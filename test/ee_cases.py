@@ -1,0 +1,141 @@
+# -*- coding: utf-8 -*-
+"""电工预设离线自测（bode / truth_table / kmap）。
+
+跑法：
+    python test/ee_cases.py
+
+覆盖三类断言：
+1. 展开正确性：bode 频响与 sympy 独立对照（sympy 从随包 .pylibs 加载）；
+   kmap 的 Gray 码布局；truth_table 的行数与报错。
+2. 双算法互检：bode 的直接幂和 vs Horner（引擎内建，出现坏值会让用例失败）。
+3. 渲染冒烟：三个预设经 figure.py 主入口各出一张 PNG（当前解释器的后端）。
+"""
+import json
+import math
+import os
+import sys
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
+sys.path.insert(0, os.path.join(PLUGIN, ".pylibs"))
+
+import presets  # noqa: E402
+import sympy  # noqa: E402
+
+RESULTS = []
+
+
+def record(name, passed, detail=""):
+    RESULTS.append((name, bool(passed), detail))
+    print("%-4s %-56s %s" % ("PASS" if passed else "FAIL", name, detail))
+
+
+# ---------------------------------------------------------------- bode
+spec = {"preset": "bode", "num": [100.0], "den": [1.0, 2.0, 100.0], "wmin": 0.1, "wmax": 1e3,
+        "poles": [{"re": -1.0, "im": 9.9499}, {"re": -1.0, "im": -9.9499}]}
+built = presets.expand(dict(spec))
+axes = built["axes"]
+record("bode：幅频/相频双面板，logx 坐标", len(axes) == 2 and all(a["type"] == "logx" for a in axes))
+mag = axes[0]["series"][0]
+peak_db = max(mag["y"])
+peak_w = mag["x"][mag["y"].index(peak_db)]
+record("bode：谐振峰 ω≈9.7（ωn·√(1−2ζ²)）", abs(peak_w - 9.7) < 0.6,
+       "%.3f rad/s, %.2f dB" % (peak_w, peak_db))
+record("bode：谐振峰高 ≈ 14 dB（ζ=0.1）", 13.0 < peak_db < 15.5, "%.2f dB" % peak_db)
+
+
+def h_db(w):
+    s = 1j * w
+    return 20 * math.log10(abs(100.0 / (s * s + 2 * s + 100)))
+
+
+slope = h_db(1000) - h_db(100)
+record("bode：高频渐近 −40dB/dec（二阶系统）", -44 < slope < -36, "%.2f dB/dec" % slope)
+record("bode： Horner 互检自检注记", any("自检" in n for n in built["note"]))
+record("bode： 转折频率/直流增益注记", any("转折频率" in n for n in built["note"])
+       and any("直流增益" in n for n in built["note"]))
+
+s_sym = sympy.Symbol("s", positive=True)
+h_sym = 100 / (s_sym ** 2 + 2 * s_sym + 100)
+idx = min(range(len(mag["x"])), key=lambda k: abs(mag["x"][k] - 10.0))
+val_preset = 10 ** (mag["y"][idx] / 20.0)
+val_sym = complex(h_sym.subs(s_sym, 1j * 10.0).evalf(30))
+rel = abs(abs(val_sym) - val_preset) / abs(val_preset)
+record("bode：与 sympy 独立对照（ω=10）", rel < 1e-9, "相对差 %.3g" % rel)
+
+# 相频对照：ω=10 时相位应约 −90°（二阶系统在 ωn 处恰 −90°）
+pha = axes[1]["series"][0]
+idx = min(range(len(pha["x"])), key=lambda k: abs(pha["x"][k] - 10.0))
+record("bode：ω=10 相位 ≈ −90°", abs(pha["y"][idx] + 90.0) < 3.0, "%.2f°" % pha["y"][idx])
+
+# ---------------------------------------------------------------- truth_table
+built = presets.expand({"preset": "truth_table", "inputs": ["A", "B"],
+                        "outputs": [{"name": "F", "rows": ["0", "1", "1", "1"]}]})
+ser = built["axes"][0]["series"][0]
+record("truth_table：列 = 输入 + 输出", len(ser["columns"]) == 3, str(ser["columns"]))
+record("truth_table：行数 = 2^n", len(ser["rows"]) == 4)
+try:
+    presets.expand({"preset": "truth_table", "inputs": ["A", "B"],
+                    "outputs": [{"name": "F", "rows": ["0", "1"]}]})
+    record("truth_table：行数不足必须报错", False)
+except ValueError as exc:
+    record("truth_table：行数不足必须报错", "≠" in str(exc), str(exc)[:60])
+
+# ---------------------------------------------------------------- kmap
+spec = {"preset": "kmap", "vars": ["A", "B", "C", "D"],
+        "minterms": list(range(12)),
+        "groups": [[0, 1, 3, 2], [0, 4, 8, 12]], "expression": "A'B' + A'C'"}
+built = presets.expand(dict(spec))
+polys = [s for s in built["axes"][0]["series"] if s["kind"] == "polygon"]
+texts = [s for s in built["axes"][0]["series"] if s["kind"] == "text"]
+value_texts = [t for t in texts if t.get("size") == 13 and t["text"] in ("1", "0", "X")]
+record("kmap：16 个取值文本", len(value_texts) == 16)
+record("kmap：12 个 '1'（minterms 0..11）", len([t for t in value_texts if t["text"] == "1"]) == 12)
+one_at = [(t["xy"][0], t["xy"][1]) for t in value_texts if t["text"] == "1"]
+record("kmap：Gray 布局（m=1 → 0 行 1 列；m=2 → 0 行 3 列）",
+       any(abs(x - 1.5) < 1e-9 and abs(y + 0.5) < 1e-9 for x, y in one_at)
+       and any(abs(x - 3.5) < 1e-9 and abs(y + 0.5) < 1e-9 for x, y in one_at))
+record("kmap：分组色块 2 组 × 4 格", len([p for p in polys if p.get("alpha") == 0.3]) == 8)
+record("kmap：化简式进说明带", any("A'B'" in n for n in built["note"]))
+
+# 变量数越界
+try:
+    presets.expand({"preset": "kmap", "vars": ["A"], "minterms": [0]})
+    record("kmap：变量数越界必须报错", False)
+except ValueError:
+    record("kmap：变量数越界必须报错", True)
+
+# ---------------------------------------------------------------- 渲染冒烟
+import figure  # noqa: E402
+
+for name, rspec in (
+    ("bode", {"preset": "bode", "num": [100.0], "den": [1.0, 2.0, 100.0], "wmin": 0.1, "wmax": 1e3,
+              "poles": [{"re": -1.0, "im": 9.9499}, {"re": -1.0, "im": -9.9499}]}),
+    ("kmap", {"preset": "kmap", "vars": ["A", "B", "C", "D"],
+              "minterms": list(range(12)), "groups": [[0, 1, 3, 2], [0, 4, 8, 12]]}),
+    ("truth_table", {"preset": "truth_table", "inputs": ["A", "B"],
+                     "outputs": [{"name": "F", "rows": ["0", "1", "1", "1"]}]}),
+):
+    out = os.path.join(HERE, "out", "ee-" + name + ".png")
+    rspec = dict(rspec)
+    rspec["out"] = out
+    try:
+        figure.main(["--spec-json", json.dumps(rspec, ensure_ascii=False)])
+        record("render：" + name + " 出 PNG", os.path.exists(out) and os.path.getsize(out) > 1000,
+               str(os.path.getsize(out)) + " bytes" if os.path.exists(out) else "missing")
+    except Exception as exc:
+        record("render：" + name + " 出 PNG", False, str(exc)[:140])
+
+# ---------------------------------------------------------------- 汇总
+passed = sum(1 for _, ok, _ in RESULTS if ok)
+total = len(RESULTS)
+print("")
+print("%d/%d passed" % (passed, total))
+sys.exit(0 if passed == total else 1)

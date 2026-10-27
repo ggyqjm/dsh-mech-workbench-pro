@@ -1,0 +1,187 @@
+"""离线全量自测：一条命令跑完所有测试并汇总。
+
+用法：
+    python test/run_all.py
+
+解释器约定：
+  * 本脚本用**它自己所在的那个解释器**跑 Python 测试（`sys.executable`）。
+  * 验证 Pillow 降级路径需要一个"有 numpy+Pillow、没有 matplotlib"的解释器：
+    先看环境变量 MECH_NOMPL_PYTHON，再自动到 DSH 自带运行时里找（`runtime` 与
+    `office-runtime` 两种布局都认）；都找不到就**如实记为 SKIP 并计入总数**，不当成通过。
+  * Node 测试需要 `node` 在 PATH 上（DSH Desktop 自带的 Electron 也可以）。
+
+不追求"全绿"的假象：跳过项单独列出并计入总数，失败项给出标题，退出码非零。
+"""
+import glob
+import os
+import shutil
+import subprocess
+import sys
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.dirname(HERE)
+PY = sys.executable
+NODE = shutil.which("node") or shutil.which("node.exe")
+# 离线假 key（运行时拼出来，不落凭据字面量；不发真实网络请求）
+DUMMY_KEY = "test" + "-dummy" + "-key"
+VISION_DUMMY_ENV = {name: DUMMY_KEY for name in (
+    "DEEPSEEK_API_KEY", "OPENAI_API_KEY", "SILICONFLOW_API_KEY", "ZHIPU_API_KEY", "GEMINI_API_KEY")}
+
+HAVE_BASE = "import numpy, PIL"
+NO_MATPLOTLIB = "import importlib.util as u; assert u.find_spec('matplotlib') is None"
+
+
+def _probe(python, code):
+    """用一个解释器跑一行探测代码；成功返回 True。"""
+    try:
+        proc = subprocess.run([python, "-c", code], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=180)
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _nompl_candidates():
+    """自动发现「有 numpy+Pillow、没有 matplotlib」的解释器（不写死安装路径）。"""
+    env = os.environ.get("MECH_NOMPL_PYTHON")
+    if env:
+        yield env
+    patterns = []
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        patterns.append(os.path.join(local, "Programs", "*", "resources", "*", "primary-runtime",
+                                     "dependencies", "python", "python.exe"))
+    home = os.path.expanduser("~")
+    patterns.append(os.path.join(home, ".dsh", "dsh-runtimes", "*", "dependencies", "python",
+                                 "python.exe"))
+    patterns.append(os.path.join(home, ".dsh", "dsh-runtimes", "*", "primary-runtime",
+                                 "dependencies", "python", "python.exe"))
+    for pattern in patterns:
+        for path in sorted(glob.glob(pattern)):
+            yield path
+
+
+def find_nomp_python():
+    for candidate in _nompl_candidates():
+        if not candidate or not os.path.isfile(candidate):
+            continue
+        if os.path.normcase(candidate) == os.path.normcase(PY):
+            continue
+        if _probe(candidate, HAVE_BASE) and _probe(candidate, NO_MATPLOTLIB):
+            return candidate
+    return None
+
+
+PY_NOMPL = find_nomp_python()
+
+RUNS = []
+
+
+def add(title, command=None, env=None, skip=None):
+    """登记一项：给了 skip 就是本次不跑，但**照样计入总数**，不会被当成通过。"""
+    RUNS.append({"title": title, "command": command, "env": env or {}, "skip": skip})
+
+
+def node_script(name):
+    return [NODE, os.path.join(HERE, name)]
+
+
+if NODE:
+    add("selftest.mjs（插件契约 + 无损 JSON 校验）", node_script("selftest.mjs"))
+    # 本机安装副本回退：file: 依赖的 pnpm 布局（~/.dsh/profiles/desktop/node_modules/<pkg>）。
+    pnpm_copy = os.path.join(os.path.expanduser("~"), ".dsh", "profiles", "desktop",
+                             "node_modules", "dsh-mech-workbench")
+    verify_cmd = node_script("verify_installed.mjs")
+    if os.path.isdir(pnpm_copy):
+        verify_cmd.append(pnpm_copy)
+    add("verify_installed.mjs（校验已安装产物）", verify_cmd)
+else:
+    add("Node 测试（selftest / verify_installed）", skip="PATH 上没有 node")
+
+add("symbolic_cases.py（精确路径）", [PY, os.path.join(HERE, "symbolic_cases.py")])
+add("symbolic_cases.py（强制降级路径）", [PY, os.path.join(HERE, "symbolic_cases.py")],
+    {"SYMBOLIC_NO_SYMPY": "1"})
+add("ee_cases.py（电工预设：bode/kmap/truth_table 与 sympy 互检）",
+    [PY, os.path.join(HERE, "ee_cases.py")])
+add("ee_analyze_cases.py（电工内核：mna/bjt/filter/rectifier/buck/osc555）",
+    [PY, os.path.join(HERE, "ee_analyze_cases.py")])
+add("figure_cases.py（当前解释器的默认后端）", [PY, os.path.join(HERE, "figure_cases.py")])
+add("figure_cases.py（强制 Pillow 后端）",
+    [PY, os.path.join(HERE, "figure_cases.py"), "--force-backend", "pillow",
+     "--out", os.path.join(HERE, "out", "presets_pillow")])
+add("viz_cases.py（当前解释器）", [PY, os.path.join(HERE, "viz_cases.py")])
+add("vision_cases.py（第二读者链路：json_object / 整理重试 / 绝不留丢转写）",
+    [PY, os.path.join(HERE, "vision_cases.py")], dict(VISION_DUMMY_ENV))
+add("regression_cases.py（RGBA 读图 / 预设标题去重 / 注释缺参）",
+    [PY, os.path.join(HERE, "cases", "regression_cases.py")])
+if PY_NOMPL:
+    add("figure_cases.py（无 matplotlib 的解释器 → Pillow 降级）",
+        [PY_NOMPL, os.path.join(HERE, "figure_cases.py"), "--expect-backend", "pillow",
+         "--out", os.path.join(HERE, "out", "presets_nompl")])
+    add("viz_cases.py（无 matplotlib 的解释器）",
+        [PY_NOMPL, os.path.join(HERE, "viz_cases.py")])
+    add("reading_cases.py（读图预处理全算子）",
+        [PY, os.path.join(HERE, "reading_cases.py"), "--pillow-python", PY_NOMPL])
+else:
+    add("reading_cases.py（读图预处理全算子）",
+        skip="没找到「有 numpy+Pillow、无 matplotlib」的解释器（可设 MECH_NOMPL_PYTHON）")
+
+# 程序化出图自检（缺字形 tofu / 版式裁切 / 亮度对比度），与 viz_check 的视觉评审互补
+add("verify_cases.py（渲染产物程序化自检：缺字形/版式/亮度）",
+    [PY, os.path.join(HERE, "cases", "verify_cases.py"), os.path.join(HERE, "out", "reading")])
+
+print("=" * 84)
+print("工程题解工作台 · 离线全量自测")
+print("Python：%s" % PY)
+print("Node：  %s" % (NODE or "（没有）"))
+print("降级用解释器（无 matplotlib）：%s" % (PY_NOMPL or "（没有）"))
+print("=" * 84)
+
+failures = []
+skips = []
+for item in RUNS:
+    print("-" * 84)
+    if item["skip"]:
+        skips.append(item["title"])
+        print("[SKIP] %s   （%s）" % (item["title"], item["skip"]))
+        continue
+    env = dict(os.environ)
+    env.update(item["env"])
+    try:
+        procedure = subprocess.run(item["command"], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", env=env,
+                                   cwd=PLUGIN, timeout=1800)
+    except subprocess.TimeoutExpired:
+        failures.append(item["title"])
+        print("[FAIL] %s   (超时)" % item["title"])
+        continue
+    text = (procedure.stdout or "") + (procedure.stderr or "")
+    tail = [line for line in text.strip().split("\n") if line.strip()]
+    if procedure.returncode == 0:
+        verdict = "PASS"
+    elif procedure.returncode == 2:
+        # 退出码 2 = 测试自己声明"什么都没覆盖到"，只能算跳过，不能算通过
+        verdict = "SKIP"
+        skips.append(item["title"])
+    else:
+        verdict = "FAIL"
+        failures.append(item["title"])
+    print("[%s] %s   (exit=%d)" % (verdict, item["title"], procedure.returncode))
+    for line in tail[-3:]:
+        print("    " + line[:150])
+
+print("=" * 84)
+for title in skips:
+    print("跳过：%s" % title)
+print("共 %d 项：通过 %d、跳过 %d、失败 %d"
+      % (len(RUNS), len(RUNS) - len(skips) - len(failures), len(skips), len(failures)))
+if failures:
+    print("失败项：")
+    for title in failures:
+        print("  - " + title)
+sys.exit(1 if failures else 0)

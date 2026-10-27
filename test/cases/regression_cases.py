@@ -1,0 +1,97 @@
+#!/usr/bin/env python
+"""回归用例：RGBA 读图 / 多子图预设标题去重 / annotate 缺参提示。
+
+这三条都是"看着能用、换个输入就炸或画重"的问题，出过一次就别再出第二次。
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(HERE)
+SCRIPTS = os.path.join(ROOT, "scripts")
+sys.path.insert(0, SCRIPTS)
+
+failures = []
+checks = 0
+
+
+def check(name, ok, note=""):
+    global checks
+    checks += 1
+    print("%-58s %s%s" % (name, "PASS" if ok else "FAIL", ("  " + note) if note else ""))
+    if not ok:
+        failures.append(name)
+
+
+def run_preprocess(spec):
+    proc = subprocess.run(
+        [sys.executable, os.path.join(SCRIPTS, "preprocess.py"),
+         "--spec-json", json.dumps(spec, ensure_ascii=False)],
+        capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return proc
+
+
+def main():
+    try:
+        from PIL import Image
+    except Exception as exc:  # pragma: no cover
+        print("SKIP：本解释器没有 PIL（%s）" % exc)
+        return 2
+
+    tmp = tempfile.mkdtemp(prefix="mech-regression-")
+
+    # 1) 带 alpha 的 PNG 必须能读——matplotlib 输出的图就是这样
+    rgba_path = os.path.join(tmp, "rgba_in.png")
+    image = Image.new("RGBA", (240, 160), (0, 0, 0, 0))
+    for x in range(40, 200):
+        for y in range(40, 120):
+            image.putpixel((x, y), (20, 30, 40, 255))
+    image.save(rgba_path)
+    out_path = os.path.join(tmp, "rgba_out.png")
+    proc = run_preprocess({"image": rgba_path, "out": out_path,
+                           "ops": [{"op": "autocontrast"}, {"op": "grayscale"}]})
+    ok = proc.returncode == 0 and os.path.exists(out_path)
+    check("RGBA PNG 能读（autocontrast 不再抛 not supported for mode RGBA）", ok,
+          "" if ok else (proc.stderr or proc.stdout)[-200:])
+    if ok:
+        with Image.open(out_path) as produced:
+            check("RGBA 产物已转为 RGB/L", produced.mode in ("RGB", "L"),
+                  "mode=%s" % produced.mode)
+
+    # 2) 多子图预设 + 显式 title：轴标题不能把主标题再画一遍
+    try:
+        import figure
+        # 走真实链路：带 preset 的 spec 直接进 normalize_spec。
+        # （不要先手动 presets.expand——那样 "preset" 字段还在，会被当成"再展开一次"而报缺 num/den。）
+        merged, used, notes = figure.normalize_spec(
+            {"preset": "bode", "num": [1], "den": [0.001, 1], "title": "RC 低通"})
+        axis_title = (merged["axes"][0] or {}).get("title") or ""
+        check("bode 预设：主标题不再重复画在子图轴标题里",
+              str(merged.get("title")) == "RC 低通" and not str(axis_title).startswith("RC 低通"),
+              "axis0.title=%r" % axis_title)
+    except Exception as exc:
+        check("bode 预设：主标题不再重复画在子图轴标题里", False, "异常：%r" % (exc,))
+
+    # 3) annotate 的 arrow 缺 from 时要说清缺什么
+    try:
+        import annotate
+        try:
+            annotate.op_arrow(Image.new("RGB", (100, 100), (255, 255, 255)),
+                              {"op": "arrow", "to": [0.5, 0.5]}, {"kinds": []})
+            check("annotate arrow 缺 from 时给出可读错误", False, "没有报错")
+        except Exception as exc:
+            text = str(exc)
+            check("annotate arrow 缺 from 时给出可读错误",
+                  "from" in text.lower(), text[:80])
+    except Exception as exc:
+        check("annotate arrow 缺 from 时给出可读错误", False, "导入失败：%r" % (exc,))
+
+    print("\n%d 项检查，%d 项失败" % (checks, len(failures)))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

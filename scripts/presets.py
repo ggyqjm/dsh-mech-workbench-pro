@@ -1,0 +1,809 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""学科预设（preset）：把「学科习惯的数据形状」展开成**通用图元系列**。
+
+架构约定（这是本文件存在的唯一理由）
+-----------------------------------
+引擎 `figure.py` 只认「坐标系 + 通用系列（line/step/area/scatter/polygon/circle/text/annotate…）」，
+**不认识任何学科**。学科的"样子"——工程力学的阶梯内力图、应力分布图、等比例莫尔圆——
+全部落在这里：每个预设只是一个**纯函数**，输入该学科的紧凑数据（segments / dist / sigma_x…），
+输出一个标准 figure spec（axes + series + 标注）。
+
+因此：
+* 想加一种**图型**（新系列种类）→ 改 `figure.py` 的 `SERIES_KINDS`，不要动本文件；
+* 想加一种**学科外观**（新预设）→ 在 `PRESETS` 里注册一个展开函数，不要写新的渲染脚本。
+
+本文件不 import 渲染层，也不画图，只做数据 → spec 的展开，因此可以单独测试。
+所有预设都会避免两类视觉缺陷：**标注压住图形元素**、**同类信息重复标注**。
+"""
+
+import math
+import cmath
+
+# 正负配色与既有工程图习惯一致（正蓝负橙），颜色不是唯一信息通道：数值同时标注在图上
+COL_POS = "#1c60be"
+COL_NEG = "#c4710c"
+COL_CURVE = "#1c60be"
+COL_AXIS = "#2b3440"
+COL_MUTED = "#6c7888"
+COL_MARK = "#c62828"
+# 卡诺图分组配色（半透明叠加时也要能互相区分）
+GROUP_COLORS = ["#2f6fbf", "#e0603c", "#3f9a5a", "#9b59b6", "#d4a017", "#16a2b8", "#c0392b", "#8c564b"]
+
+KIND_TITLES = {
+    "axial": "轴力图 N",
+    "shear": "剪力图 Q",
+    "moment": "弯矩图 M",
+    "torque": "扭矩图 T",
+    "stress": "横截面正应力分布 σ",
+    "mohr": "莫尔应力圆",
+    "deflection": "挠曲线 v(x)",
+    "bode": "Bode 图 H(jω)",
+    "truth_table": "真值表",
+    "kmap": "卡诺图",
+}
+
+KIND_SYMBOLS = {
+    "axial": ("N", "kN"),
+    "shear": ("Q", "kN"),
+    "moment": ("M", "kN·m"),
+    "torque": ("T", "kN·m"),
+    "deflection": ("v", "mm"),
+    "bode": ("H", "dB"),
+}
+
+KIND_CONVENTIONS = {
+    "axial": "轴力：拉为正",
+    "shear": "剪力：使微段顺时针转动为正",
+    "moment": "弯矩：下侧受拉为正",
+    "torque": "扭矩：右手螺旋沿 +x 为正",
+    "stress": "正应力：拉为正",
+    "mohr": "σ 拉为正；τ 使单元顺时针转为正",
+    "deflection": "挠度：按题设正方向",
+    "bode": "横轴 ω 对数刻度；幅频 20log10|H(jω)| (dB)；相频 ∠H(jω) 已解卷绕 (°)；num/den 为 s 的降幂系数",
+    "truth_table": "行序 = 二进制计数（inputs[0] 为最高位）；1=真 0=假 X=无关项",
+    "kmap": "列/行按 Gray 码排列（相邻格只差一位）；vars[0] 为编号最高位；1=覆盖 0=不覆盖 X=无关项",
+}
+
+
+def fmt(value, digits=4):
+    """工程记法：太多小数在图上就是噪音。"""
+    if value is None:
+        return ""
+    try:
+        number = float(value)
+    except Exception:
+        return str(value)
+    if number != number or number in (float("inf"), float("-inf")):
+        return str(number)
+    if abs(number) < 1e-12:
+        return "0"
+    text = "%.*g" % (int(digits), number)
+    return text
+
+
+def _f(value, default=0.0):
+    try:
+        return float(value)
+    except Exception:
+        return default
+
+
+def _title_of(panel, default_kind):
+    return panel.get("title") or KIND_TITLES.get(panel.get("preset") or default_kind, default_kind)
+
+
+def _unit_note(symbol, unit):
+    return "%s (%s)" % (symbol, unit) if unit else symbol
+
+
+def _convention_box(panel, kind, extra=None):
+    """右上角说明：符号约定（+ 可能的关键极值）。"""
+    box = {}
+    convention = panel.get("conventions") or KIND_CONVENTIONS.get(kind)
+    if convention:
+        box["正方向"] = convention
+    if extra:
+        box.update(extra)
+    return box
+
+
+def _notes_for(panel, kind):
+    notes = []
+    for item in panel.get("footnotes") or []:
+        notes.append(str(item))
+    return notes
+
+
+def _callout_offset(panel, value, distance=26.0):
+    """标注偏移方向：默认把文字推到图形外侧。
+
+    多图纵向排列（Q/M 共享 x 轴）时，图的上方紧邻上一个子图的标题，
+    往上标注**推太远**会撞标题；但反过来朝零线一侧推，又会把文字和引线推进
+    阴影填充区里（独立评审实测："引线与曲线及填充区域重叠"）。
+    所以这里改成"仍然朝外侧，但贴紧曲线"：既离开填充区，也不会顶到子图标题。
+    """
+    if panel.get("annotate_inside"):
+        return [30.0, 12.0] if value >= 0 else [30.0, -12.0]
+    return [16.0, distance] if value >= 0 else [16.0, -distance]
+
+
+# --------------------------------------------------------------------------
+# 阶梯型内力图（轴力 / 剪力 / 扭矩）：一次展开，三种学科共用
+# --------------------------------------------------------------------------
+def _stepped_runs(segs):
+    """按正负号把连续的分段分成若干"同号段"，以便分色填充。"""
+    runs = []
+    for seg in segs:
+        value = _f(seg.get("value"))
+        sign = 1 if value > 1e-12 else (-1 if value < -1e-12 else 0)
+        if runs and runs[-1]["sign"] == sign:
+            runs[-1]["segs"].append(seg)
+        else:
+            runs.append({"sign": sign, "segs": [seg]})
+    return runs
+
+
+def _preset_stepped(panel, kind):
+    preset = panel.get("preset") or kind
+    segs_in = panel.get("segments")
+    if not isinstance(segs_in, list) or not segs_in:
+        # 分布载荷下的剪力/轴力是**线性变化**的，用 points 描述才自然。
+        # 只认阶梯段会把这一类最常见的图挡在门外（实测踩到过），所以给 points 就转曲线画法。
+        if isinstance(panel.get("points"), list) and len(panel["points"]) >= 2:
+            return _preset_curve(panel, kind)
+        raise ValueError("%s 预设需要非空的 segments:[{x0,x1,value}]，"
+                         "或改用 points:[{x,value}]（线性变化时）" % preset)
+    segments = sorted(segs_in, key=lambda item: _f(item.get("x0")))
+    unit = panel.get("unit") or KIND_SYMBOLS.get(kind, ("", ""))[1]
+    symbol = panel.get("symbol") or KIND_SYMBOLS.get(kind, ("N", ""))[0]
+    abs_labels = bool(panel.get("abs_labels"))
+
+    xs_all, vs_all = [], []
+    for seg in segments:
+        x0, x1 = _f(seg.get("x0")), _f(seg.get("x1"), _f(seg.get("x0")))
+        xs_all += [x0, x1]
+        vs_all.append(_f(seg.get("value")))
+
+    series = []
+    # 同号段分组 → 每组一个填充 + 一条阶梯折线（包含竖跳线与回到零线的收口）
+    for run in _stepped_runs(segments):
+        color = COL_POS if run["sign"] >= 0 else COL_NEG
+        points_x, points_y = [], []
+        for seg in run["segs"]:
+            x0, x1 = _f(seg.get("x0")), _f(seg.get("x1"), _f(seg.get("x0")))
+            if x1 < x0:
+                x0, x1 = x1, x0
+            value = _f(seg.get("value"))
+            points_x += [x0, x0, x1]
+            points_y += [0.0, value, value]
+        points_x.append(points_x[-1])
+        points_y.append(0.0)
+        series.append({"kind": "area", "x": list(points_x), "y": list(points_y), "baseline": 0.0,
+                       "color": color, "alpha": 0.16})
+        series.append({"kind": "line", "x": list(points_x), "y": list(points_y),
+                       "color": color, "width": 2.4})
+
+    # 分段数值直接标在图上（放在零线的另一侧，避免压住图形）
+    for seg in segments:
+        x0, x1 = _f(seg.get("x0")), _f(seg.get("x1"), _f(seg.get("x0")))
+        if x1 < x0:
+            x0, x1 = x1, x0
+        value = _f(seg.get("value"))
+        if abs(value) < 1e-12:
+            continue
+        label = fmt(abs(value) if abs_labels else value)
+        if unit:
+            label = "%s %s" % (label, unit)
+        if seg.get("label"):
+            label = "%s（%s）" % (label, seg["label"])
+        mid = (x0 + x1) / 2.0
+        series.append({
+            "kind": "text", "xy": [mid, value],
+            "text": label, "size": 9,
+            "color": COL_POS if value > 0 else COL_NEG,
+            "ha": "center", "va": "bottom" if value > 0 else "top",
+        })
+
+    # 间断跳变：只在分段之间真的不连续时标一次，且用引线引到图上（引线不会穿过文字）
+    extras = {}
+    jump_index = 0
+    for previous, current in zip(segments, segments[1:]):
+        before, after = _f(previous.get("value")), _f(current.get("value"))
+        if abs(after - before) < 1e-12:
+            continue
+        x = _f(current.get("x0"))
+        target = max(before, after, key=abs)
+        text = "%s → %s" % (fmt(before), fmt(after))
+        if unit:
+            text = "%s %s" % (text, unit)
+        series.append({
+            "kind": "annotate", "xy": [x, target], "text": text,
+            "xytext": _callout_offset(panel, target, 28.0),
+            "size": 8.5, "color": COL_MARK,
+        })
+        jump_index += 1
+
+    # 显式极值标记（marks）：值只在图上标一次，不再另起一行汇总
+    for mark in panel.get("marks") or []:
+        value = _f(mark.get("value"))
+        x = _f(mark.get("x"))
+        text = mark.get("text")
+        if not text:
+            text = fmt(value)
+            if unit:
+                text = "%s %s" % (text, unit)
+        series.append({
+            "kind": "scatter", "x": [x], "y": [value], "size": 34, "color": COL_MARK,
+        })
+        series.append({
+            "kind": "annotate", "xy": [x, value], "text": text,
+            "xytext": _callout_offset(panel, value, 28.0),
+            "size": 9, "color": COL_MARK,
+        })
+
+    xlim = panel.get("xlim") or [min(xs_all), max(xs_all)]
+    if xlim[0] == xlim[1]:
+        xlim = [xlim[0], xlim[1] + 1.0]
+    lo, hi = min(vs_all + [0.0]), max(vs_all + [0.0])
+    if hi - lo < 1e-12:
+        hi, lo = hi + 1.0, lo - 1.0
+    pad = (hi - lo) * 0.26
+    ylim = panel.get("ylim") or [lo - pad, hi + pad]
+
+    axes = [{
+        "type": "cartesian",
+        "title": _title_of(panel, kind),
+        "xlim": xlim,
+        "ylim": ylim,
+        "xlabel": panel.get("x_label") or "x",
+        "ylabel": _unit_note(symbol, unit) if panel.get("ylabel") is None else panel.get("ylabel"),
+        "unit": _convention_box(panel, kind),
+        "grid": True,
+        "legend": False,
+        "series": series,
+    }]
+    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
+
+
+# --------------------------------------------------------------------------
+# 曲线型（弯矩图 / 挠曲线）
+# --------------------------------------------------------------------------
+def _preset_curve(panel, kind):
+    preset = panel.get("preset") or kind
+    if panel.get("segments") and not panel.get("points"):
+        return _preset_stepped(panel, kind)
+    points_in = panel.get("points")
+    if not isinstance(points_in, list) or len(points_in) < 2:
+        raise ValueError("%s 预设需要 points:[{x,value}]（至少 2 点），或给 segments 走阶梯图" % preset)
+    points = sorted(((_f(p.get("x")), _f(p.get("value"))) for p in points_in), key=lambda item: item[0])
+    unit = panel.get("unit") or KIND_SYMBOLS.get(kind, ("", ""))[1]
+    symbol = panel.get("symbol") or KIND_SYMBOLS.get(kind, ("M", ""))[0]
+    xs = [item[0] for item in points]
+    ys = [item[1] for item in points]
+
+    series = []
+    if points[0][1] * points[-1][1] >= 0 and panel.get("fill", True):
+        series.append({"kind": "area", "x": xs, "y": ys, "baseline": 0.0, "color": COL_CURVE, "alpha": 0.14})
+    series.append({"kind": "line", "x": xs, "y": ys, "color": COL_CURVE, "width": 2.6})
+
+    # 端值标注：两端都是 0（简支梁两端、铰支端的常态）时一个都不标——零线本来就在图上，
+    # 两端各写一个一模一样的 "0 kN·m" 是典型的"同类信息重复标注"；两端同值也只标一次。
+    ends = [(points[0], 1.0), (points[-1], -1.0)]
+    if abs(points[0][1]) < 1e-12 and abs(points[-1][1]) < 1e-12:
+        ends = []
+    elif abs(points[0][1] - points[-1][1]) < 1e-12:
+        ends = [(points[0], 1.0)]
+    for (x, value), direction in ends:
+        label = fmt(value) + ((" " + unit) if unit else "")
+        series.append({"kind": "annotate", "xy": [x, value], "text": label, "size": 9,
+                       "color": COL_CURVE, "arrow": False,
+                       "xytext": [direction * 6.0, 8.0 if value >= 0 else -14.0]})
+    extremum = max(points, key=lambda item: abs(item[1]))
+    if extremum not in (points[0], points[-1]) and abs(extremum[1]) > 1e-12:
+        label = fmt(extremum[1]) + ((" " + unit) if unit else "")
+        series.append({"kind": "scatter", "x": [extremum[0]], "y": [extremum[1]],
+                       "size": 34, "color": COL_MARK})
+        series.append({"kind": "annotate", "xy": [extremum[0], extremum[1]], "text": label,
+                       "xytext": _callout_offset(panel, extremum[1], 28.0),
+                       "size": 9.5, "color": COL_MARK})
+
+    for mark in panel.get("marks") or []:
+        value, x = _f(mark.get("value")), _f(mark.get("x"))
+        text = mark.get("text") or (fmt(value) + ((" " + unit) if unit else ""))
+        series.append({"kind": "scatter", "x": [x], "y": [value], "size": 30, "color": COL_MARK})
+        series.append({"kind": "annotate", "xy": [x, value], "text": text,
+                       "xytext": _callout_offset(panel, value, 28.0), "size": 9, "color": COL_MARK})
+
+    lo, hi = min(ys + [0.0]), max(ys + [0.0])
+    if hi - lo < 1e-12:
+        hi, lo = hi + 1.0, lo - 1.0
+    pad = (hi - lo) * 0.26
+    unit_box = _convention_box(panel, kind)
+    if panel.get("show_extremum", False):
+        unit_box = _convention_box(panel, kind, {
+            "极值": "%s%s @x=%s" % (fmt(extremum[1]), (" " + unit) if unit else "", fmt(extremum[0])),
+        })
+    axes = [{
+        "type": "cartesian",
+        "title": _title_of(panel, kind),
+        "xlim": panel.get("xlim") or [xs[0], xs[-1]],
+        "ylim": panel.get("ylim") or [lo - pad, hi + pad],
+        "xlabel": panel.get("x_label") or "x",
+        "ylabel": _unit_note(symbol, unit) if panel.get("ylabel") is None else panel.get("ylabel"),
+        "unit": unit_box,
+        "grid": True,
+        "legend": False,
+        "series": series,
+    }]
+    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
+
+
+# --------------------------------------------------------------------------
+# 应力分布（横轴 σ，纵轴截面高度 y）
+# --------------------------------------------------------------------------
+def _preset_stress(panel, kind="stress"):
+    dist_in = panel.get("dist")
+    if not isinstance(dist_in, list) or len(dist_in) < 2:
+        raise ValueError("stress 预设需要 dist:[{y,sigma}]（至少 2 点）")
+    dist = sorted(((_f(p.get("y")), _f(p.get("sigma"))) for p in dist_in), key=lambda item: item[0])
+    unit = panel.get("unit") or "MPa"
+    ys = [item[0] for item in dist]
+    sigmas = [item[1] for item in dist]
+
+    lo, hi = min(sigmas + [0.0]), max(sigmas + [0.0])
+    span = hi - lo or 1.0
+    # 左侧留出画截面示意的余量；右侧留出标注余量
+    xlim = panel.get("xlim") or [lo - span * 0.62, hi + span * 0.30]
+    ylo, yhi = min(ys), max(ys)
+    yspan = (yhi - ylo) or 1.0
+    ylim = panel.get("ylim") or [ylo - yspan * 0.16, yhi + yspan * 0.16]
+
+    shape = str(panel.get("type") or "linear")
+    curve = []
+    if shape == "parabolic":
+        steps = 60
+        s0, s1 = dist[0][1], dist[-1][1]
+        for index in range(steps + 1):
+            t = index / float(steps)
+            y = ylo + (yhi - ylo) * t
+            sigma = s0 + (s1 - s0) * (1.0 - (2.0 * t - 1.0) ** 2)
+            curve.append((y, sigma))
+    else:
+        curve = list(dist)
+
+    fill_points = [[0.0, curve[0][0]]] + [[sigma, y] for y, sigma in curve] + [[0.0, curve[-1][0]]]
+    face = COL_POS if curve[-1][1] >= 0 else COL_NEG
+    series = [
+        {"kind": "polygon", "xy": fill_points, "facecolor": face, "color": face,
+         "alpha": 0.20, "closed": True},
+        {"kind": "line", "x": [sigma for _, sigma in curve], "y": [y for y, _ in curve],
+         "color": COL_CURVE, "width": 2.6},
+        # σ = 0 的轴线必须真的画在 σ = 0
+        {"kind": "vline", "x": 0.0, "color": COL_AXIS, "width": 1.8},
+    ]
+
+    neutral = panel.get("neutral_axis")
+    if neutral is None and ylo <= 0.0 <= yhi:
+        neutral = 0.0
+    if neutral is not None:
+        series.append({"kind": "hline", "y": _f(neutral), "color": COL_AXIS, "width": 1.2,
+                       "style": (0, (6, 4))})
+        series.append({"kind": "text", "xy": [xlim[1], _f(neutral)], "text": "中性轴 σ=0",
+                       "size": 8.5, "color": COL_MUTED, "ha": "right",
+                       "va": "bottom" if _f(neutral) >= 0 else "top"})
+
+    # 截面示意（放在左侧留白里，不与曲线重叠）
+    section_x0 = xlim[0] + span * 0.10
+    section_x1 = xlim[0] + span * 0.34
+    series.append({"kind": "polygon",
+                   "xy": [[section_x0, ylo], [section_x1, ylo], [section_x1, yhi], [section_x0, yhi]],
+                   "facecolor": "#e8ecf1", "color": COL_MUTED, "alpha": 0.9, "closed": True})
+    series.append({"kind": "text", "xy": [(section_x0 + section_x1) / 2.0, yhi + yspan * 0.06],
+                   "text": "截面", "size": 8.5, "color": COL_MUTED, "ha": "center", "va": "bottom"})
+
+    # 上下边缘应力：各自朝远离 σ=0 轴的方向标注，不会压住曲线
+    for index in (0, len(dist) - 1):
+        y, sigma = dist[index]
+        label = "%s %s" % (fmt(sigma), unit)
+        outward = 1 if sigma >= 0 else -1
+        series.append({"kind": "scatter", "x": [sigma], "y": [y], "size": 26,
+                       "color": COL_POS if sigma >= 0 else COL_NEG})
+        series.append({"kind": "annotate", "xy": [sigma, y], "text": label,
+                       "xytext": [outward * 22, 4 if y >= 0 else -14], "size": 9,
+                       "color": COL_POS if sigma >= 0 else COL_NEG})
+
+    axes = [{
+        "type": "cartesian",
+        "title": _title_of(panel, kind),
+        "xlim": xlim,
+        "ylim": ylim,
+        "xlabel": panel.get("x_label") or ("σ (%s)" % unit),
+        "ylabel": panel.get("y_label") or "y（截面高度）",
+        "unit": _convention_box(panel, kind),
+        "grid": True,
+        "legend": False,
+        "series": series,
+    }]
+    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
+
+
+# --------------------------------------------------------------------------
+# 莫尔应力圆：等比例是硬要求
+# --------------------------------------------------------------------------
+def _preset_mohr(panel, kind="mohr"):
+    sx = _f(panel.get("sigma_x"))
+    sy = _f(panel.get("sigma_y"))
+    txy = _f(panel.get("tau_xy"))
+    unit = panel.get("unit") or "MPa"
+    cx = (sx + sy) / 2.0
+    radius = math.hypot((sx - sy) / 2.0, txy)
+    s1, s2 = cx + radius, cx - radius
+    lim = max(radius * 1.28, abs(cx) + radius * 1.12, 1e-9)
+    # 等比例 + x/y 跨度相同 ⇒ 圆一定是正圆；画框自动居中，不会偏上或留空
+    xlim = [cx - lim, cx + lim]
+    ylim = [-lim, lim]
+
+    series = [
+        # τ 轴（σ = 0 的竖脊）必须落在 σ = 0，而不是画框边缘
+        {"kind": "vline", "x": 0.0, "color": COL_AXIS, "width": 1.6},
+        {"kind": "hline", "y": 0.0, "color": COL_AXIS, "width": 1.6},
+        {"kind": "circle", "center": [cx, 0.0], "r": radius, "color": COL_CURVE, "width": 2.6},
+    ]
+
+    def outward(point_x, point_y, distance=30.0):
+        """把标注推到圆的**外侧**，保证不压圆弧。"""
+        dx, dy = point_x - cx, point_y - 0.0
+        norm = math.hypot(dx, dy) or 1.0
+        return [dx / norm * distance, dy / norm * distance]
+
+    # 圆心：标注放到左下（远离直径线 AB），并带引线
+    series.append({"kind": "scatter", "x": [cx], "y": [0.0], "size": 28, "color": COL_AXIS})
+    series.append({"kind": "annotate", "xy": [cx, 0.0], "text": "O′(%s, 0)" % fmt(cx),
+                   "xytext": [-14, -30], "size": 8.5, "color": COL_MUTED})
+
+    # 代表点 A(σx, τxy)、B(σy, −τxy)：直径线 + 外推标注
+    for point_x, point_y, name in ((sx, txy, "A"), (sy, -txy, "B")):
+        series.append({"kind": "line", "x": [cx, point_x], "y": [0.0, point_y],
+                       "color": "#b98a8a", "width": 1.2, "style": (0, (5, 4))})
+        series.append({"kind": "scatter", "x": [point_x], "y": [point_y], "size": 30, "color": COL_MARK})
+        series.append({"kind": "annotate", "xy": [point_x, point_y],
+                       "text": "%s(%s, %s)" % (name, fmt(point_x), fmt(point_y)),
+                       "xytext": outward(point_x, point_y), "size": 8.5, "color": COL_MARK})
+
+    # 主应力点：位置用实心点标出，数值统一放在图上方说明带（不重复标注）
+    for value in (s1, s2):
+        series.append({"kind": "scatter", "x": [value], "y": [0.0], "size": 26, "color": COL_AXIS})
+    series.append({"kind": "scatter", "x": [cx], "y": [radius], "size": 24, "color": COL_MUTED})
+    # "τmax" 抬到圆弧上方一点：正好写在圆顶点上时，文字会与圆弧笔画叠在一起糊成一片（独立评审实测）
+    series.append({"kind": "text", "xy": [cx, radius * 1.08 + 0.6], "text": "τmax", "size": 8.5,
+                   "color": COL_MUTED, "ha": "center", "va": "bottom"})
+    # σ₁ / σ₂ 正好落在圆与 σ 轴的交点上，所以必须**沿 σ 轴向外**推出去，否则会压住圆弧
+    # 注意用 ASCII 的 σ1 / σ2：U+2081/U+2082 下标字符在两套字体里都会渲染成空心方框（独立评审实测）
+    series.append({"kind": "annotate", "xy": [s1, 0.0], "text": "σ1", "size": 9,
+                   "color": COL_AXIS, "xytext": [10.0, -20.0], "arrow": False})
+    series.append({"kind": "annotate", "xy": [s2, 0.0], "text": "σ2", "size": 9,
+                   "color": COL_AXIS, "xytext": [-10.0, -20.0], "arrow": False})
+
+    axes = [{
+        "type": "cartesian",
+        "title": _title_of(panel, kind),
+        "xlim": xlim,
+        "ylim": ylim,
+        "aspect": "equal",
+        "xlabel": "σ (%s)" % unit,
+        "ylabel": "τ (%s)" % unit,
+        "unit": {
+            "σ1": "%s %s" % (fmt(s1), unit),
+            "σ2": "%s %s" % (fmt(s2), unit),
+            "τmax": "%s %s" % (fmt(radius), unit),
+        },
+        "legend": False,
+        "series": series,
+    }]
+    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
+
+
+# --------------------------------------------------------------------------
+# 电工电子预设（信号系统 / 模电 / 数电）：与力学预设同一契约——
+# 纯函数、数据 → 通用图元，不 import 渲染层。频响计算只用纯 Python 复数运算，
+# 并按铁律 3 走两条独立算法（直接幂和 vs Horner）逐点互检。
+# --------------------------------------------------------------------------
+_GRAY1 = [0, 1]
+_GRAY2 = [0, 1, 3, 2]
+
+
+def _eval_poly_power(coeffs, s):
+    """降幂系数在 s 处求值（直接幂和法）。"""
+    total = 0j
+    degree = len(coeffs) - 1
+    for k, c in enumerate(coeffs):
+        total += c * (s ** (degree - k))
+    return total
+
+
+def _eval_poly_horner(coeffs, s):
+    """同一求值的 Horner 法（第二条独立算法，用于互检）。"""
+    total = 0j
+    for c in coeffs:
+        total = total * s + c
+    return total
+
+
+def _complex_of(value):
+    """接受 {'re':..,'im':..} 或实数。"""
+    if isinstance(value, dict):
+        return complex(_f(value.get("re")), _f(value.get("im")))
+    return complex(_f(value), 0.0)
+
+
+def _preset_bode(panel):
+    num = panel.get("num")
+    den = panel.get("den")
+    if not isinstance(num, list) or not isinstance(den, list) or not num or not den:
+        raise ValueError("bode 需要 num[] 与 den[]（H(s) 的降幂系数，最高次在前，如 H=100/(s^2+2s+100) 传 num:[100], den:[1,2,100]）")
+    num = [_f(item) for item in num]
+    den = [_f(item) for item in den]
+    if max(abs(item) for item in den) == 0:
+        raise ValueError("den 全为 0：分母是零多项式")
+    while len(num) > 1 and abs(num[0]) < 1e-15:
+        num.pop(0)
+    if max(abs(item) for item in num) == 0:
+        raise ValueError("num 全为 0：零传递函数没有 Bode 图")
+    points = int(panel.get("points") or 81)
+    if points < 10 or points > 1001:
+        raise ValueError("points 应在 10~1001（当前 %d）" % points)
+    wmin = _f(panel.get("wmin"), 1e-2)
+    wmax = _f(panel.get("wmax"), 1e4)
+    if wmin <= 0 or wmax <= wmin:
+        raise ValueError("要求 wmin > 0 且 wmax > wmin（当前 %g ~ %g）" % (wmin, wmax))
+    unit = panel.get("unit") or "rad/s"
+
+    ws = []
+    mag_db = []
+    phase_deg = []
+    worst = 0.0
+    step = (math.log10(wmax) - math.log10(wmin)) / (points - 1)
+    previous = None
+    for k in range(points):
+        w = 10 ** (math.log10(wmin) + k * step)
+        s = 1j * w
+        direct = _eval_poly_power(num, s) / _eval_poly_power(den, s)
+        horner = _eval_poly_horner(num, s) / _eval_poly_horner(den, s)
+        worst = max(worst, abs(direct - horner) / max(1.0, abs(horner)))
+        ws.append(w)
+        mag_db.append(20.0 * math.log10(max(abs(direct), 1e-300)))
+        angle = math.degrees(cmath.phase(direct))
+        if previous is not None:
+            while angle - previous > 180.0:
+                angle -= 360.0
+            while angle - previous < -180.0:
+                angle += 360.0
+        phase_deg.append(angle)
+        previous = angle
+    if worst > 1e-9:
+        raise ValueError("频响自检未通过：直接幂和与 Horner 两种求值最大相对差 %.3g（实现错误，请报告）" % worst)
+
+    series_mag = [{"kind": "line", "x": ws, "y": mag_db, "width": 2.0, "color": COL_CURVE}]
+    series_phase = [{"kind": "line", "x": ws, "y": phase_deg, "width": 2.0, "color": COL_CURVE}]
+    corners_text = ""
+    for kind_name, values, color in (("极点", panel.get("poles"), COL_MARK),
+                                     ("零点", panel.get("zeros"), "#3f9a5a")):
+        if not isinstance(values, list):
+            continue
+        for item in values:
+            root = _complex_of(item)
+            corner = abs(root)
+            if corner <= 0 or not (wmin <= corner <= wmax):
+                continue
+            corners_text += "%s |s|=%.3g  " % (kind_name, corner)
+            series_mag.append({"kind": "vline", "x": corner, "color": color, "style": "--", "width": 1.2})
+            series_phase.append({"kind": "vline", "x": corner, "color": color, "style": "--", "width": 1.2})
+    notes = ["自检：直接幂和与 Horner 两种独立求值逐点互检，最大相对差 %.3g（≤1e-9）" % worst]
+    if abs(den[-1]) > 1e-15:
+        notes.append("直流增益 20log10|H(0)| = %.4g dB" % (20.0 * math.log10(max(abs(num[-1] / den[-1]), 1e-300))))
+    else:
+        notes.append("den 常数项为 0（含积分环节 s），直流增益无定义")
+    if corners_text:
+        notes.append("转折频率（红虚线）：%s" % corners_text)
+    notes.append("渐近线斜率：每极点 -20dB/dec，每零点 +20dB/dec（建议用 solve_math op=roots 复核极零点）")
+    notes += _notes_for(panel, "bode")
+    axes = [
+        {"type": "logx", "title": (_title_of(panel, "bode") + " — 幅频特性") if not panel.get("title_override")
+         else "幅频特性", "xlabel": "ω (%s)" % unit, "ylabel": "|H| (dB)",
+         "legend": False, "series": series_mag},
+        {"type": "logx", "title": "相频特性", "xlabel": "ω (%s)" % unit, "ylabel": "∠H (°)",
+         "legend": False, "series": series_phase},
+    ]
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+def _preset_truth_table(panel):
+    inputs = panel.get("inputs")
+    if not isinstance(inputs, list) or not inputs or len(inputs) > 8:
+        raise ValueError("truth_table 需要 inputs（1~8 个变量名）")
+    outputs = panel.get("outputs")
+    if not isinstance(outputs, list) or not outputs:
+        raise ValueError("truth_table 需要 outputs：[{\"name\":\"F\",\"rows\":[\"0\",\"1\",...]}]，rows 长度 = 2^n")
+    expected_rows = 1 << len(inputs)
+    columns = [str(item) for item in inputs]
+    all_rows = []
+    for index in range(expected_rows):
+        all_rows.append([str((index >> (len(inputs) - 1 - k)) & 1) for k in range(len(inputs))])
+    for entry in outputs:
+        if not isinstance(entry, dict) or "rows" not in entry:
+            raise ValueError("每个 output 都要有 name 和 rows")
+        name = str(entry.get("name") or "F")
+        rows = [str(item) for item in (entry.get("rows") or [])]
+        if len(rows) != expected_rows:
+            raise ValueError("输出 %s 的 rows 长度 %d ≠ 2^%d = %d（行序 = 二进制计数，%s 为最高位）"
+                             % (name, len(rows), len(inputs), expected_rows, inputs[0]))
+        for k, item in enumerate(rows):
+            if item not in ("0", "1", "X", "x"):
+                raise ValueError("输出 %s 第 %d 行取值 %r 只能是 0 / 1 / X" % (name, k, item))
+        columns.append(name)
+        for k in range(expected_rows):
+            all_rows[k].append(rows[k].upper())
+    notes = ["行序 = 二进制计数（%s 为最高位）；X = 无关项" % inputs[0]]
+    notes.append("化简请配 solve_math op=logic（真值表全遍历等价复核）")
+    notes += _notes_for(panel, "truth_table")
+    series = [{"kind": "table", "columns": columns, "rows": all_rows,
+               "size": float(panel.get("size") or 10.0), "row_scale": 1.4}]
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, "truth_table"),
+        "xlim": [0, 1], "ylim": [0, 1], "legend": False, "series": series,
+    }]
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+def _preset_kmap(panel):
+    vars_in = panel.get("vars")
+    if not isinstance(vars_in, list) or len(vars_in) not in (2, 3, 4):
+        raise ValueError("kmap 需要 vars（2~4 个变量名）")
+    n = len(vars_in)
+    row_bits = 1 if n in (2, 3) else 2
+    col_bits = n - row_bits
+    gray_row = _GRAY1 if row_bits == 1 else _GRAY2
+    gray_col = _GRAY1 if col_bits == 1 else _GRAY2
+    minterms = [int(item) for item in (panel.get("minterms") or [])]
+    dontcares = [int(item) for item in (panel.get("dontcares") or [])]
+    total = 1 << n
+    for item in minterms + dontcares:
+        if not 0 <= item < total:
+            raise ValueError("最小项 %d 超出 %d 个变量的编号范围（0~%d）" % (item, n, total - 1))
+    value_of = {}
+    for item in range(total):
+        value_of[item] = "X" if item in dontcares else ("1" if item in minterms else "0")
+
+    series = []
+    cell_w, cell_h = 1.0, 1.0
+    cols_count = len(gray_col)
+    rows_count = len(gray_row)
+    # 网格：row r 在 y 方向自上而下（第 0 行在最上），col c 自左向右
+    for r in range(rows_count):
+        for c in range(cols_count):
+            index = (gray_row[r] << col_bits) | gray_col[c]
+            x0, y0 = c * cell_w, -(r + 1) * cell_h
+            series.append({"kind": "polygon",
+                           "xy": [[x0, y0], [x0 + cell_w, y0], [x0 + cell_w, y0 + cell_h], [x0, y0 + cell_h]],
+                           "facecolor": "#dcebff" if value_of[index] == "1" else ("#eeeeee" if value_of[index] == "X" else "white"),
+                           "edgecolor": COL_AXIS, "closed": True})
+            series.append({"kind": "text", "xy": [x0 + cell_w / 2, y0 + cell_h / 2],
+                           "text": value_of[index], "size": 13, "color": COL_AXIS})
+            series.append({"kind": "text", "xy": [x0 + 0.12, y0 + 0.12],
+                           "text": str(index), "size": 7, "color": COL_MUTED, "ha": "left", "va": "bottom"})
+    # 列头（Gray 码）与行头
+    col_label = "".join(str(item) for item in vars_in[row_bits:])
+    row_label = "".join(str(item) for item in vars_in[:row_bits])
+    for c in range(cols_count):
+        code = "".join(str(bit) for bit in [(gray_col[c] >> (col_bits - 1 - k)) & 1 for k in range(col_bits)])
+        series.append({"kind": "text", "xy": [c * cell_w + cell_w / 2, 0.35],
+                       "text": code, "size": 10, "color": COL_AXIS, "ha": "center"})
+    series.append({"kind": "text", "xy": [cols_count * cell_w / 2, 0.8],
+                   "text": col_label, "size": 11, "color": COL_AXIS, "ha": "center"})
+    for r in range(rows_count):
+        code = "".join(str(bit) for bit in [(gray_row[r] >> (row_bits - 1 - k)) & 1 for k in range(row_bits)])
+        series.append({"kind": "text", "xy": [-0.35, -(r + 0.5) * cell_h],
+                       "text": code, "size": 10, "color": COL_AXIS, "ha": "center"})
+    series.append({"kind": "text", "xy": [-0.8, -(rows_count * cell_h) / 2],
+                   "text": row_label, "size": 11, "color": COL_AXIS, "ha": "center"})
+
+    # 分组：每组 = 一组 cell 编号，同色半透明覆盖（覆盖在格子上形成"块"的观感）
+    groups = panel.get("groups")
+    if isinstance(groups, list):
+        for k, group in enumerate(groups):
+            if not isinstance(group, list):
+                raise ValueError("groups[%d] 必须是 cell 编号列表" % k)
+            color = GROUP_COLORS[k % len(GROUP_COLORS)]
+            for item in group:
+                index = int(item)
+                if not 0 <= index < total:
+                    raise ValueError("groups[%d] 里的 cell 编号 %d 越界" % (k, index))
+                r = gray_row.index(index >> col_bits)
+                c = gray_col.index(index & ((1 << col_bits) - 1))
+                x0, y0 = c * cell_w, -(r + 1) * cell_h
+                series.append({"kind": "polygon",
+                               "xy": [[x0 + 0.06, y0 + 0.06], [x0 + cell_w - 0.06, y0 + 0.06],
+                                      [x0 + cell_w - 0.06, y0 + cell_h - 0.06], [x0 + 0.06, y0 + cell_h - 0.06]],
+                               "facecolor": color, "edgecolor": color, "alpha": 0.3, "closed": True})
+        notes_groups = "分组 %d 个：同色块为一组（每组应为 2^m 个相邻格）" % len(groups)
+    else:
+        notes_groups = "未给 groups：请自行按最简覆盖画组，或配 solve_math op=logic 的化简结果"
+
+    box = {"变量": "%s（vars[0]=%s 为编号最高位）" % (", ".join(vars_in), vars_in[0])}
+    if panel.get("expression"):
+        box["化简式"] = str(panel["expression"])
+    extra = {"说明": notes_groups}
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, "kmap"),
+        "xlim": [-1.2, cols_count * cell_w + 0.2],
+        "ylim": [-(rows_count * cell_h) - 0.2, 1.1],
+        "aspect": "equal", "axis_off": True, "legend": False, "series": series,
+    }]
+    notes = [item for item in (box.get("变量"), box.get("化简式")) if item]
+    notes.append(notes_groups)
+    notes += _notes_for(panel, "kmap")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+PRESETS = {
+    "axial": lambda panel: _preset_stepped(panel, "axial"),
+    "shear": lambda panel: _preset_stepped(panel, "shear"),
+    "torque": lambda panel: _preset_stepped(panel, "torque"),
+    "moment": lambda panel: _preset_curve(panel, "moment"),
+    "deflection": lambda panel: _preset_curve(panel, "deflection"),
+    "stress": lambda panel: _preset_stress(panel, "stress"),
+    "mohr": lambda panel: _preset_mohr(panel, "mohr"),
+    "bode": _preset_bode,
+    "truth_table": _preset_truth_table,
+    "kmap": _preset_kmap,
+}
+
+PRESET_NAMES = sorted(PRESETS)
+
+# 预设自己管理轴名与配色时，这些键不必再传给渲染层
+_CONSUMED_KEYS = (
+    "preset", "segments", "points", "dist", "marks", "unit", "symbol", "abs_labels",
+    "conventions", "footnotes", "sigma_x", "sigma_y", "tau_xy", "neutral_axis",
+    "show_extremum", "fill", "x_label", "y_label", "title_override",
+    "num", "den", "wmin", "wmax", "poles", "zeros",
+    "inputs", "outputs", "minterms", "dontcares", "groups", "expression", "vars",
+)
+
+
+def expand(panel):
+    """把一个带 preset 的 panel 展开成标准 axes 列表 + 附加信息。
+
+    @param panel - 含 `preset` 的字典（顶层 spec 或 `panels` 里的一项）。
+    @returns `{"axes": [...], "title": ..., "note": [...], "preset": name}`。
+    @throws ValueError 预设名未知或必需数据缺失时给出可读原因。
+    """
+    preset = panel.get("preset")
+    if preset not in PRESETS:
+        raise ValueError("未知 preset=%r（可用：%s）" % (preset, "/".join(PRESET_NAMES)))
+    built = PRESETS[preset](panel)
+    axes = built.get("axes") or []
+    # 调用方显式给的通用字段（slot / xlim / ylim / hide_xticklabels / xlabel…）优先级最高
+    passthrough = {key: panel[key] for key in ("slot", "hide_xticklabels", "sharex") if key in panel}
+    for index, axis in enumerate(axes):
+        if index == 0:
+            axis.update(passthrough)
+        if panel.get("xlim") and panel.get("xlim") != axis.get("xlim"):
+            axis["xlim"] = panel["xlim"]
+        if panel.get("ylim"):
+            axis["ylim"] = panel["ylim"]
+        if panel.get("title") and index == 0:
+            axis["title"] = panel["title"]
+    return {
+        "axes": axes,
+        # 调用方显式写 main_title 就该赢过预设自带的默认标题，
+        # 否则"我明明指定了标题，出来的却是别的话"（实测踩到过）
+        "title": panel.get("main_title") or built.get("title"),
+        "note": built.get("note") or [],
+        "preset": preset,
+    }
+
+
+def consumed_keys():
+    """预设已经处理掉的字段（避免渲染层再当成未知字段）。"""
+    return _CONSUMED_KEYS

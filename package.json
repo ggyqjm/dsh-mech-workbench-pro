@@ -18,6 +18,7 @@
     "skills",
     "locale",
     "tools",
+    "docs",
     ".pylibs",
     "icon.svg",
     "cordis.patch.yml",

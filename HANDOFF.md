@@ -1,12 +1,14 @@
 # 交接单：dsh-mech-workbench（通用工科题解工作台）
 
-> **现状横幅（2026-10-27，v0.3.2）**：本文第二行起是 **0.2.0 时期的历史记录**，保留供追溯。
-> 当前真实状态请对照 `D:\DSHwork\dsh-mech-workbench-EE增强-交接.md` 与文末「第二轮扩展：电工电子内核」段。
-> 0.3.2 已修：解释器自动发现（`office-runtime` → `runtime` + 自管运行时 + 插件 venv 兜底）、
-> 测试静默跳过与假绿（SKIP 计入总数）、`ee.py` 必填参数校验、版式自检零覆盖、版本号统一。
-> **注意**：本机这个插件是从 npm 装的（profile 里写 `"dsh-mech-workbench": "^0.3.1"`），
-> 就地改 `node_modules` 只在本次有效；DSH 升级/重装 profile 会从 registry 拉回 0.3.1。
-> 要不被覆盖，就用 plugin_manager 从本地目录安装（见文末「本地安装」）。
+> **现状横幅（2026-10-27，v0.3.3）**：本文第二行起是 **0.2.0 时期的历史记录**，保留供追溯。
+> 当前真实状态请对照文末「第二轮扩展：电工电子内核」段与 `docs/使用手册.md`；环境自检跑 `node tools/doctor.mjs`。
+> **安装方式已改成本地链接**：profile 里现在是
+> `"dsh-mech-workbench": "link:C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench"`，
+> `node_modules/dsh-mech-workbench` 是指向本仓库的符号链接——改这里的源码即时生效，重装 profile 也不会被 npm 上的旧版本覆盖。
+> 0.3.2 修：解释器自动发现（`office-runtime` → `runtime` + 自管运行时 + 插件 venv 兜底）、测试静默跳过与假绿（SKIP 计入总数）、
+> `ee.py` 必填参数校验、版式自检零覆盖、版本号统一。
+> 0.3.3 修：RGBA/LA/PA/P 读图直接报错、多子图预设标题重复、`numpy+matplotlib` 被当成一个模块名、
+> annotate 缺参提示、`laplace` 方向用错时无提示；新增 `tools/doctor.mjs`（九项环境自检）与 `docs/使用手册.md`、`docs/解题模板.md`。
 
 > **恢复与重建说明（2026-10-27）**：本文件正文曾被 0.3.2 的补丁脚本整段误覆盖。0.2.0 版正文
 > 已从 GitHub 仓库 `insideyou-0501/dsh-mech-workbench` 的 `main` 分支取回原文；此前丢失的

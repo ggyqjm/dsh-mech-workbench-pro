@@ -352,10 +352,13 @@ def _numeric(value, digits=6):
         return None
     if not (math.isfinite(number.real) and math.isfinite(number.imag)):
         return None
+    # 用**有效数字**而不是小数位数：round(4.3e-5, 3) == 0.0，会让耗尽层宽度、氧化层厚度、
+    # 元电荷这类 1e-5~1e-19 量级的半导体/工艺量在 numeric 字段里悄悄变成 0
+    #（exact 又是对的，所以复核照样 PASS，最容易骗人）。
     if abs(number.imag) < 1e-12:
-        rounded = round(number.real, digits)
-        return float(rounded) if rounded != 0 else 0.0
-    return {"re": round(number.real, digits), "im": round(number.imag, digits)}
+        return float("%.*g" % (digits, number.real))
+    return {"re": float("%.*g" % (digits, number.real)),
+            "im": float("%.*g" % (digits, number.imag))}
 
 
 def _float_of(value, default=None):

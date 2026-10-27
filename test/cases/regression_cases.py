@@ -127,6 +127,18 @@ def main():
     except Exception as exc:
         check("多未知量的精确解已是文本（不再是 [object Object]）", False, "异常：%r" % (exc,))
 
+    # 7) 小量级数值（半导体/工艺题全是 1e-5~1e-19）不许被舍入成 0
+    try:
+        import symbolic
+        tiny = symbolic._numeric(4.298e-5, 3)
+        charge = symbolic._numeric(1.602e-19, 3)
+        ok = (tiny != 0.0 and abs(tiny / 4.298e-5 - 1.0) < 1e-2
+              and abs(charge / 1.602e-19 - 1.0) < 1e-2)
+        check("小量级数值不被舍成 0（有效数字而非小数位）", ok,
+              "4.298e-5->%r, 1.602e-19->%r" % (tiny, charge))
+    except Exception as exc:
+        check("小量级数值不被舍成 0（有效数字而非小数位）", False, "异常：%r" % (exc,))
+
     print("\n%d 项检查，%d 项失败" % (checks, len(failures)))
     return 1 if failures else 0
 

@@ -163,7 +163,8 @@ case("含符号参数的乘积式（RB·EI − 40·EI，带 positive 假设）",
 # ---------------------------------------------------------------- 微积分
 case("参数化求解（含符号系数）",
      {"op": "solve", "equations": ["a*x+b=0"], "unknowns": ["x"]},
-     lambda v: (v["exact"] and v["exact"][0]["x"] == "-b/a", str(v["exact"])), mode="unsupported")
+     # 0.3.4 起 exact 里的字典已拍平成 "x = -b/a" 文本（原来放字典会让上层显示 [object Object]）
+     lambda v: (v["exact"] and v["exact"][0] == "x = -b/a", str(v["exact"])), mode="unsupported")
 
 case("三角方程 sin(x)=1/2",
      {"op": "solve", "equations": ["sin(x)-1/2=0"], "unknowns": ["x"]},

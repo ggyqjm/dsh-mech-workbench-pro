@@ -328,7 +328,9 @@ def _exact(value):
     if isinstance(value, (list, tuple)):
         return [_exact(item) for item in value]
     if isinstance(value, dict):
-        return {str(key): _exact(item) for key, item in value.items()}
+        # 字典直接返回会让上层 `exact.join("；")` 打出 [object Object]（solve 的多未知量解就是字典）。
+        # 这里直接拍平成 "x = 2, y = 3" 这样的文本，谁用都不用再特判。
+        return ", ".join("%s = %s" % (str(key), _exact(item)) for key, item in value.items())
     if sympy is not None and isinstance(value, sympy.Basic):
         return sympy.sstr(value)
     if isinstance(value, bool):
@@ -997,6 +999,14 @@ def _ode_parse(text, func_name, var_name):
     运行时就是那句让人摸不着头脑的 "'y' object is not callable"。
     """
     body = _guard(text, "微分方程")
+    # 写成函数调用形式（y(x)、y'(x)、diff(y(x), x)）时，下面的"一次扫描"会把裸 y 换成
+    # y(x)，得到 y(x)(x) 这种式子，运行时抛的却是 "can't multiply sequence by non-int"
+    # 之类跟写法毫无关系的错误——学生只会以为"这个工具不支持我的题"。这里提前拦住。
+    if re.search(r"(?<![\w'.])%s\s*\(" % re.escape(func_name), body) or re.search(r"\bdiff\s*\(", body):
+        raise SpecError(
+            "微分方程的写法不对：请用撇号表示导数，例如 `%s'' + 4*%s = 0`"
+            "（func=%r、var=%r）；不要写成 %s(%s) 或 diff(%s(%s), %s) 这类函数调用形式"
+            % (func_name, func_name, func_name, var_name, func_name, var_name, func_name, var_name, var_name))
     pattern = re.compile(r"\b%s(''|′{2}|'|′)?(\s*\()?" % re.escape(func_name))
 
     def rewrite(match):

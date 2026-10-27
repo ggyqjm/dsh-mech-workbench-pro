@@ -950,6 +950,22 @@ function registerTools(ctx) {
         void error
       }
       const result = await runScript('symbolic.py', spec, { timeoutMs: 240000, python })
+      // exact/numeric 里偶尔会是对象（多未知量的数值解 {x: {re, im}} 等），
+      // 直接 join 会打出 [object Object]，这里统一拍成可读文本。
+      const describeValue = (value) => {
+        if (typeof value === 'number') return String(value)
+        if (typeof value === 'string') return value
+        if (value && typeof value === 'object') {
+          if ('re' in value && 'im' in value) {
+            const im = Number(value.im)
+            return `${Number(value.re)} ${im < 0 ? '-' : '+'} ${Math.abs(im)}j`
+          }
+          return Object.entries(value)
+            .map(([key, item]) => `${key} = ${describeValue(item)}`)
+            .join(', ')
+        }
+        return String(value ?? '')
+      }
       const exact = (result.exact ?? []).filter((item) => item !== null && item !== undefined)
       const numeric = (result.numeric ?? []).filter((item) => item !== null && item !== undefined)
       const checks = (result.checks ?? []).map(
@@ -957,8 +973,8 @@ function registerTools(ctx) {
       )
       const summary = [
         `op=${result.op ?? spec.op}　解释器：${symbolic ? '带 sympy（精确符号路径）' : '无 sympy（数值降级路径）'}`,
-        exact.length ? `精确解：${exact.join('；')}` : '',
-        numeric.length ? `数值：${numeric.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v))).join('；')}` : '',
+        exact.length ? `精确解：${exact.map(describeValue).join('；')}` : '',
+        numeric.length ? `数值：${numeric.map(describeValue).join('；')}` : '',
         (result.latex ?? []).length ? `LaTeX：${result.latex.join('　')}` : '',
         (result.steps ?? []).length
           ? `过程：${result.steps.map(describeStep).filter(Boolean).join('；')}` : '',

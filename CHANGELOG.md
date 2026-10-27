@@ -3,6 +3,28 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [0.3.4] - 2026-10-27
+
+### 修复
+
+- **`ee_analyze` 的 BJT 饱和区 IB 不再沿用放大区公式**：放大区的
+  `IB = (V_TH − V_BE)/(R_TH + (1+β)R_E)` 建立在 `IE = (1+β)·IB` 之上，饱和时该关系已失效，
+  但旧代码仍用它算 IB、只用输出回路重算 IC，导致基极回路 KVL 残差可达 1.3 V（自检会 FAIL）。
+  现在改由基极回路 + 输出回路两段 KVL 联立解出 IB 与 IC（`IE = IC + IB` 恒成立）。
+  固定偏置 RB=470 kΩ / RC=4.7 kΩ / RE=1 kΩ / β=200 的算例：IB 由 1.684e-5 A 修正为 1.960e-5 A，
+  IC 由 3.368e-3 A 修正为 2.067e-3 A，基极 KVL 残差 1.3 V → 0。
+- **微分方程写成函数调用形式时给可读报错**：`v(t)`、`diff(v(t), t)` 这类写法以前会抛出
+  `can't multiply sequence by non-int of type 'Mul'` / `list index out of range`，
+  与"写法不对"毫无关系，容易被误判成"不支持这道题"。现在直接提示撇号写法 `v'' + 4*v = 0`。
+- **多未知量的解不再显示成 `[object Object]`**：`solve` 的解是字典，`exact` 里直接放字典会让
+  上层拼字符串时打印成 `[object Object]`。`_exact` 现在把字典拍平成 `x = 2, y = 3`，
+  `index.js` 另加 `describeValue` 处理复数 `{re, im}` 等对象。
+
+### 测试
+
+- `test/cases/regression_cases.py` 增加 3 项：BJT 饱和 IB 重解（基极 KVL 自洽）、
+  ODE 函数调用写法的报错文本、多未知量 `exact` 不再是字典。
+
 ## [0.3.3] - 2026-10-27
 
 ### 修复

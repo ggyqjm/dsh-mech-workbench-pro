@@ -383,15 +383,26 @@ def op_bjt(spec, result):
         vce = vcc
         note = "V_TH ≤ V_BE(on)：发射结未正偏，管子截止"
     elif vce_active < vce_sat:
-        # 饱和：β 关系失效。输出回路定 IC：VCC = IC·RC + VCE,sat + IE·RE，
-        # 其中 IE = IC + IB（晶体管 KCL 恒成立）、RC 只流 IC（IB 从基极网络来）：
-        #   IC = (VCC − VCE,sat − IB·RE) / (RC + RE)
-        # IB 仍由基极回路给出（IE=(1+β)IB 由晶体管 KCL 恒成立，故基极回路式不变）。
+        # 饱和：β 关系失效，IB 也不能再沿用放大区的 (V_TH − V_BE)/(R_TH + (1+β)R_E)——
+        # 那个式子建立在 IE = (1+β)·IB 之上，而饱和时这个关系已经断了。
+        # 两个未知量由两段回路 KVL 联立确定：
+        #   基极回路：V_TH = IB·R_TH + V_BE + IE·R_E
+        #   输出回路：VCC = IC·R_C + V_CE,sat + IE·R_E
+        #   晶体管 KCL：IE = IC + IB
+        # 消去 IE 后是二元一次方程组，直接解（rc 只流 IC，re 流 IE）。
+        base_den = rth + re
+        if base_den <= 0:
+            raise SpecError("基极串联电阻（R_TH）与 R_E 之和为 0：IB 无法由回路确定，请给出 rb/r1/r2/re 中至少一个")
+        num_ic = (vcc - vce_sat) - re * (vth - vbe_on) / base_den
+        den_ic = (rc + re) - (re * re) / base_den
+        if den_ic <= 0:
+            raise SpecError("饱和联立方程奇异（RC + RE ≤ RE²/(R_TH+RE)）：请检查电阻取值")
         region = "saturation"
-        ic = (vcc - vce_sat - ib * re) / (rc + re)
+        ic = num_ic / den_ic
+        ib = (vth - vbe_on - ic * re) / base_den
         ie = ic + ib
         vce = vce_sat
-        note = ("假设放大区算出 V_CE < V_CE(sat)：判定饱和，改用输出回路定 IC"
+        note = ("假设放大区算出 V_CE < V_CE(sat)：判定饱和，改由基极/输出两段回路联立重解 IB 与 IC"
                 "（β 关系失效，复核项会验证 IC < β·IB）")
     else:
         region = "active"

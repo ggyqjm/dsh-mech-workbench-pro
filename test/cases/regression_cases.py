@@ -89,6 +89,44 @@ def main():
     except Exception as exc:
         check("annotate arrow 缺 from 时给出可读错误", False, "导入失败：%r" % (exc,))
 
+    # 4) BJT 固定偏置进入饱和：IB 必须按饱和模型重解，基极回路 KVL 要自洽
+    try:
+        import ee
+        result = ee.dispatch({"op": "bjt", "kind": "npn", "config": "fixed",
+                              "vcc": 12, "r1": 470000, "rc": 4700, "re": 1000, "beta": 200})
+        data = result["data"]
+        base = [item for item in result["checks"] if item["name"].startswith("基极回路 KVL")]
+        ok = (data["region"] == "saturation" and abs(data["ib_a"] - 1.9604e-5) < 3e-8
+              and bool(base) and base[0]["pass"])
+        check("BJT 饱和：IB 按饱和模型重解（基极 KVL 自洽）", ok,
+              "IB=%.6g A IC=%.6g A region=%s" % (data["ib_a"], data["ic_a"], data["region"]))
+    except Exception as exc:
+        check("BJT 饱和：IB 按饱和模型重解（基极 KVL 自洽）", False, "异常：%r" % (exc,))
+
+    # 5) ODE 写成函数调用形式时，报错要指出撇号写法（而不是 TypeError）
+    try:
+        import symbolic
+        try:
+            symbolic.dispatch({"op": "dsolve", "ode": "v(t) + 0.001*diff(v(t), t) = 5",
+                               "func": "v", "var": "t", "ics": {"v(0)": 0}})
+            check("ODE 函数调用写法给出可读报错", False, "没有报错")
+        except Exception as exc:
+            text = str(exc)
+            check("ODE 函数调用写法给出可读报错", "撇号" in text, text[:70])
+    except Exception as exc:
+        check("ODE 函数调用写法给出可读报错", False, "导入失败：%r" % (exc,))
+
+    # 6) 多未知量的解不能以对象形式返回（否则上层显示成 [object Object]）
+    try:
+        import symbolic
+        result = symbolic.dispatch({"op": "solve", "equations": ["x + y = 3", "x - y = 1"],
+                                    "unknowns": ["x", "y"]})
+        bad = [item for item in result["exact"] if isinstance(item, dict)]
+        check("多未知量的精确解已是文本（不再是 [object Object]）", not bad,
+              "exact=%r" % (result["exact"][:1],))
+    except Exception as exc:
+        check("多未知量的精确解已是文本（不再是 [object Object]）", False, "异常：%r" % (exc,))
+
     print("\n%d 项检查，%d 项失败" % (checks, len(failures)))
     return 1 if failures else 0
 

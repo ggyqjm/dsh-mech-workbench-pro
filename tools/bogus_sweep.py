@@ -5,7 +5,8 @@
     python tools/bogus_sweep.py
 
 口径：
-  * 运行时 op 清单直接来自五个分析内核的 OPS 字典（ee / semi / signal / rf / symbolic），
+  * 运行时 op 清单直接来自七个分析内核的 OPS 字典
+    （ee / semi / signal / rf / symbolic / comm / mcu），
     不写死数字——新增 op 自动进扫描。
   * 假键走与 dispatch 完全相同的 `_unknown_key_warnings`（dispatch 在调用 op 前就是
     用它把告警写进 Result.warnings），所以这里断言的是真实生效的机制。

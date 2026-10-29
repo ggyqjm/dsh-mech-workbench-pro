@@ -3,6 +3,45 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.0.3] - 2026-10-30
+
+**一句话**：修掉强化测试交接的 9 个缺陷（Z-1~Z-9）——P0 的「理想介质平面波直接不可用」、
+两个 P1 的「自洽输入反而红」与「78 个 op 缺参报错不给全量清单」，外加示例可达性、
+路径泄漏、覆盖盲区与提速。
+
+### 修复
+
+- **Z-1（P0）`rf:plane_wave`**：理想介质（σ=0）时 `skin_depth_m` 置 null 并警告「无趋肤
+  效应」，不再输出 `1/0→inf` 的非法 JSON 字面量 `Infinity`（node `JSON.parse` 直接炸，
+  模型看到的是整个调用失败）。同类隐患一并处理：`polarization` 线极化（E_min=0）的
+  除零与 `axial_ratio` 置 null、`transmission_line` 短路 λ/4 的 `Zin→∞` 置 null；
+  新增 `scripts/jsonsafe.py` 出口兜底（递归 inf/nan → null + warning），接入
+  rf/signal/symbolic/comm/mcu 五个内核（ee/semi 原有 raise 守卫保留）。
+- **Z-2（P1）`semi:amplifier`**：只给 `gbw_hz/fp1_hz/fp2_hz` 时不再静默默认 `a0=1e5`
+  （与用户 GBW 打架导致自检恒红），改为按 `A0=GBW/fp1` 推出并写进 steps；显式给 a0 时
+  新增「GBW=A0·fp1 自洽」复核（打架照样红，诊断能力保留）；补 2 条独立复核
+  （fc 数值回代、闭环直流增益逼近 1/β）。
+- **Z-3（P1）缺参报错**：78 个 op 的「缺参数」报错统一成
+  「缺少必需参数 'x'；本 op 需要：<全量清单>」——symbolic 新增 `_NEED_TEXT` 全量表 +
+  `_missing` 构造器；semi 的 `op_register` 顺带建别名映射（ion_implant/diff/le 等
+  别名也能解析出规范名清单）；signal/comm/mcu/ee/rf 的手写单参数报错全部收编。
+  实测 fuzz_audit A 段 78/222 → **0/222**。
+- **Z-4（P1）示例可达性**：七个内核全部支持 `--list-ops`（每行一个 op：首行说明 +
+  参数清单 + 实测可用示例 spec）；`scripts/op_examples.json` 的 222 个示例全部来自
+  强化测试实跑通过的 spec，非手编数据。
+- **Z-5（P2）`symbolic:probe`**：不再把 `C:\Users\...` 绝对路径写进输出（改相对描述）。
+- **Z-6（P2）`symbolic:dsolve/ode`**：缺 `ode` 先拦（不再把 `'NoneType' object has no
+  attribute 'atoms'` 抖给模型）；`ode` 非字符串、`ics` 非对象给可读中文错误。
+- **Z-7（P2）课程覆盖盲区**：`course_matrix.json` 197 → 313 条探针，触及 op
+  106 → **222/222**（新增 116 条「op 覆盖网」探针，规格与期望值全部实跑生成并双进程
+  核对，标注不计真题证据）；`coverage.mjs` 新增 `op_coverage` 自检（现场 import 内核
+  取清单，<0.90 置红、退出码 1）。实测 1.0、14 门课仍全 100。
+- **Z-8（P2）`signal:fourier_transform`**：5.0 s → **0.9 s**——等距网格几何序列用
+  「首项 exp + cumprod」替代 2×33M 次逐点复 exp；实信号 Hermitian 对称只算半边
+  （能量差 ~1e-13、谱抽样逐点相等，复核容差 1e-9 远未触及）。
+- **Z-9（P3）陈旧表述**：HANDOFF.md 的 comm/mcu op 数改为「7 函数 / 15 op 名、
+  8 函数 / 16 op 名」；`bogus_sweep.py` 文档「五个内核」→「七个」。
+
 ## [1.0.2] - 2026-10-29
 
 **一句话**：把 1.0.1 埋下的两处「仪表绿、功能不可用」堵上——通信/单片机内核

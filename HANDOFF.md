@@ -7,8 +7,8 @@
 > 安装副本 `verify_installed.mjs` 11/11 通过）。
 > 本轮新增：`tools/course_matrix.json`（197 条可执行 probe）+ 重写 `tools/coverage.mjs`
 > （现场跑 probe、E3 公式、退出码 0/1/2）+ `tools/bogus_sweep.py`；
-> 新内核 `scripts/comm.py`（7 op：调制/数字调制/PCM/信道编码/匹配滤波/信道模型/链路预算）
-> 与 `scripts/mcu.py`（8 op：UART/定时器/ADC/PWM/I²C/SPI/GPIO/功耗）；
+> 新内核 `scripts/comm.py`（7 个求解函数 / **15 个 op 名**：调制/数字调制/PCM/信道编码/匹配滤波/信道模型/链路预算）
+> 与 `scripts/mcu.py`（8 个求解函数 / **16 个 op 名**：UART/定时器/ADC/PWM/I²C/SPI/GPIO/功耗）；
 > 既有内核扩 20 op：semi 异质结/量子阱/吸收/fT/击穿/温度/刻蚀/CVD/CMP/热预算/良率/
 > fsm_minimize/gate_sim/counter/opamp_design/noise_breakdown/cmrr_psrr/output_swing/
 > sta_multi/parasitic/power_breakdown/clock_tree，ee 二端口/耦合电感/三相/稳压器/

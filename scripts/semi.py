@@ -79,7 +79,7 @@ OP_PARAMS = {
                       "可选 vds_out（输出管 VDS，默认=参考管 VGS 即零失配）",
     "diff_pair": "iss（尾电流 A）、kn（A/V²）、wl、vth；可选 lambda（默认 0）、"
                  "ro_tail（尾电流源输出阻抗 Ω，给则算 CMRR）、delta_vth（尖配 mV/V，给则报失谐）",
-    "opamp": "gbw_hz、fp1_hz、fp2_hz（两极点模型）；可选 a0（默认 1e5）、beta（反馈系数，默认 1）",
+    "opamp": "gbw_hz、fp1_hz、fp2_hz（两极点模型）；可选 a0（不给则按 GBW/fp1 推出，给了会做 GBW=A0·fp1 自洽复核）、beta（反馈系数，默认 1）",
     "logic_effort": "stages（数组，每级 g 逻辑努力/p 寄生/h 电气努力）；可选 tau_s（FO4 反相器延时，给了才换算秒）",
     "mos_iv": "kn（A/V²）、wl、vth；vgs_list/vds_list 至少一个（都给=输出特性族，只给 vgs_list=转移特性）；"
              "可选 lambda、m_sub（亚阈斜率系数，默认 1.3）、i0_scale（亚阈电流尺度，默认 1e-4）、T、polarity",
@@ -1347,6 +1347,8 @@ def op_opamp(spec, result):
 
     spec：{"op":"opamp","a0":1e5,"gbw_hz":1e6,"fp1_hz":10,"fp2_hz":2e7,"beta":1.0}
     模型 A(s)=A0/((1+s/p1)(1+s/p2))，GBW=A0·p1（Hz）；beta 为反馈系数（0<β≤1）。
+    a0 可以不给：不 给 时按 A0=GBW/fp1 推出（开环增益由 GBW 与主极点唯一确定），
+    显式给 a0 时会做"GBW=A0·fp1 自洽"复核——两套参数打架本结果不可信。
 
     公式：闭环转折 fc=GBW·β；PM=180°−atan(fc/fp1)−atan(fc/fp2)；
     闭环二阶等效 ωn=√(ω1·ω2·(1+A0β))、ζ=(ω1+ω2)/(2ωn)；
@@ -1355,7 +1357,6 @@ def op_opamp(spec, result):
     对比——两者的偏差本身就量化了 "fp2≫fc" 近似的适用性（>10° 时警告用数值值）。
     出处：Sedra & Smith《Microelectronic Circuits》Ch.14；Razavi Ch.10 同式。
     """
-    a0 = _fnum(spec, "a0", default=1e5, positive=True)
     gbw = _fnum(spec, "gbw_hz", positive=True)
     fp1 = _fnum(spec, "fp1_hz", positive=True)
     fp2 = _fnum(spec, "fp2_hz", positive=True)
@@ -1364,13 +1365,27 @@ def op_opamp(spec, result):
         raise SpecError("beta（反馈系数）应在 (0, 1]，收到 %r" % beta)
     if fp2 <= fp1:
         raise SpecError("fp2=%.4g Hz 应大于 fp1=%.4g Hz（主极点在低频、次极点在高频）" % (fp2, fp1))
-    gbw_from_a0 = a0 * fp1
     if gbw < fp1:
-        raise SpecError("GBW=%.4g Hz 应 ≥ fp1=%.4g Hz（GBW=A0·fp1=%.4g Hz）"
-                        % (gbw, fp1, gbw_from_a0))
-    if abs(gbw - gbw_from_a0) / gbw_from_a0 > 0.5:
-        result.warnings.append("参数自洽提示：GBW=%.4g 与 A0·fp1=%.4g 相差超过 50%%，"
-                               "请核对三者一致" % (gbw, gbw_from_a0))
+        raise SpecError("GBW=%.4g Hz 应 ≥ fp1=%.4g Hz（GBW=A0·fp1）" % (gbw, fp1))
+    # A0 的两种来源：显式给出（做自洽复核）或缺省（按 GBW/fp1 推出，天然自洽）。
+    # v1.0.2 在这里静默默认 1e5：用户只给 GBW/fp1/fp2 时 A0·fp1 与 GBW 打架，
+    # "数值 vs 闭式"复核恒红——自洽输入反而失败（Z-2）。
+    if spec.get("a0") is not None:
+        a0 = _fnum(spec, "a0", positive=True)
+        gbw_from_a0 = a0 * fp1
+        dev_gbw = abs(gbw - gbw_from_a0) / gbw_from_a0
+        result.check("GBW 自洽：GBW=A0·fp1（相对偏差 ≤50%，打架则两套模型结果不可信）",
+                     dev_gbw <= 0.5,
+                     "GBW=%.4g Hz vs A0·fp1=%.4g Hz（偏差 %.2f%%）"
+                     % (gbw, gbw_from_a0, dev_gbw * 100))
+        if dev_gbw > 0.5:
+            result.warnings.append("参数自洽提示：GBW=%.4g 与 A0·fp1=%.4g 相差超过 50%%，"
+                                   "请核对三者一致（或去掉 a0 让内核按 GBW/fp1 推出）"
+                                   % (gbw, gbw_from_a0))
+    else:
+        a0 = gbw / fp1
+        result.steps.append({"A0 推导": "未给 a0：按 A0=GBW/fp1=%.6g 推出"
+                             "（开环增益由 GBW 与主极点唯一确定，与 GBW 严格自洽）" % a0})
     fc_closed = gbw * beta
     pm_closed = 180.0 - math.degrees(math.atan(fc_closed / fp1)) - math.degrees(math.atan(fc_closed / fp2))
 
@@ -1395,6 +1410,20 @@ def op_opamp(spec, result):
                      "数值 fc=%.4g Hz、PM=%.2f° vs 闭式 fc=%.4g Hz、PM=%.2f°（差 %.2f°；"
                      "偏差来自 fp2≫fc 近似，fp2 不够远时以数值为准）"
                      % (fc_num, pm_num, fc_closed, pm_closed, pm_dev))
+        result.check("数值 fc 回代：|A(j·fc_num)·β|=1（相对偏差 ≤1e-6）",
+                     abs(mag_beta(fc_num) - 1.0) <= 1e-6,
+                     "|A(j·%.6g)β|=%.9f" % (fc_num, mag_beta(fc_num)))
+    else:
+        result.check("环路增益存在过 1 穿越（|Aβ| 从 >1 降到 <1）", False,
+                     "当前参数下 |A(jf)β| 全频段无穿越（环路增益 A0β=%.4g 不足）——"
+                     "闭环带宽/裕度结论不可用" % (a0 * beta))
+    t_dc = a0 / (1.0 + a0 * beta)
+    t_ideal = 1.0 / beta
+    dc_dev = abs(t_dc - t_ideal) / t_ideal
+    result.check("闭环直流增益 A0/(1+A0β) 逼近理想 1/β（偏差 ≤5%，即环路增益 A0β ≥ 19）",
+                 dc_dev <= 0.05,
+                 "T(0)=%.6g vs 1/β=%.6g（偏差 %.3g%%，A0β=%.4g）"
+                 % (t_dc, t_ideal, dc_dev * 100, a0 * beta))
     w1, w2 = 2.0 * math.pi * fp1, 2.0 * math.pi * fp2
     wn = math.sqrt(w1 * w2 * (1.0 + a0 * beta))
     zeta = (w1 + w2) / (2.0 * wn)
@@ -1419,6 +1448,8 @@ def op_opamp(spec, result):
                                "请加补偿（Miller 电容/调零电阻）或降低 β" % pm_closed)
     result.data = {
         "a0_vv": a0, "gbw_hz": gbw, "fp1_hz": fp1, "fp2_hz": fp2, "beta": beta,
+        "a0_source": ("推导 GBW/fp1" if spec.get("a0") is None else "spec 显式给出"),
+        "t_dc_vv": t_dc,
         "fc_closed_hz": fc_closed,
         "fc_numeric_hz": fc_num,
         "pm_closed_deg": pm_closed, "pm_numeric_deg": pm_num,

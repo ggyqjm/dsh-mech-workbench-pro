@@ -612,6 +612,22 @@ def main():
     check("opamp：全部复核通过（数值扫频 vs 闭式）", ok,
           "；".join(item["name"] for item in failed_checks(result)))
 
+    result = run_op({"op": "amplifier", "gbw_hz": 1e6, "fp1_hz": 1e3, "fp2_hz": 1e8})
+    data = result.get("data") or {}
+    ok = (result.get("ok")
+          and abs(data.get("a0_vv", 0) - 1000.0) <= 1e-9
+          and data.get("a0_source") == "推导 GBW/fp1"
+          and not failed_checks(result) and len(result.get("checks", [])) >= 3)
+    check("opamp：只给 GBW/fp1/fp2 → a0 按 GBW/fp1=1000 推出、复核全绿 ≥3 条（Z-2 回归）",
+          ok, "a0_vv=%r checks=%d red=%s" % (data.get("a0_vv"), len(result.get("checks", [])),
+                                             failed_checks(result)))
+
+    result = run_op({"op": "amplifier", "gbw_hz": 1e6, "fp1_hz": 1e3, "fp2_hz": 1e8, "a0": 1e5})
+    ok = (result.get("ok") and failed_checks(result)
+          and any("GBW 自洽" in item["name"] for item in failed_checks(result)))
+    check("opamp：显式 a0 与 GBW 打架 → GBW 自洽复核变红（诊断能力保留，Z-2 回归）",
+          ok, "；".join(item["name"] for item in failed_checks(result)))
+
     result = run_op({"op": "opamp", "a0": 1e5, "gbw_hz": 1e6, "fp1_hz": 10, "fp2_hz": 1.2e6})
     data = result.get("data") or {}
     ok = (result.get("ok")

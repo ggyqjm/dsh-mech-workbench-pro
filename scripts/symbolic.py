@@ -1180,11 +1180,11 @@ def _ode_ics(raw, func_name, var_name):
 
 
 def op_dsolve(spec, result):
-    if not result.need_sympy("dsolve"):
-        return result.to_dict()
+    # 参数校验放在 need_sympy 之前（与 op_logic 同一约定）：降级路径下也给出
+    # 同样的输入错误，而不是笼统的 unsupported（v1.0.2 在这里直接
+    # _ode_parse(str(None))，'None' 混进 sympy 后炸出 'NoneType' object has no
+    # attribute 'atoms' 内部异常——Z-6）
     if spec.get("ode") is None:
-        # v1.0.2 在这里直接 _ode_parse(str(None))：'None' 混进 sympy 后炸出
-        # "'NoneType' object has no attribute 'atoms'" 内部异常（Z-6）——先拦住
         raise _missing("dsolve", "'ode'")
     ode_raw = spec.get("ode")
     if not isinstance(ode_raw, str) or not ode_raw.strip():
@@ -1195,6 +1195,8 @@ def op_dsolve(spec, result):
     if ics_raw is not None and not isinstance(ics_raw, dict):
         raise SpecError("参数 'ics' 必须是对象（如 {\"y(0)\": 1, \"y'(0)\": 0}），收到 %r；"
                         "本 op 需要：%s" % (ics_raw, _NEED_TEXT["dsolve"]))
+    if not result.need_sympy("dsolve"):
+        return result.to_dict()
     func_name = str(spec.get("func") or "y")
     var_name = str(spec.get("var") or "x")
     ode = _ode_parse(str(spec.get("ode")), func_name, var_name)

@@ -29,6 +29,7 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import constants as _c  # noqa: E402  M1 常数库（eps0/mu0/c）
+import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
 
 EPS0 = _c.PHYS["eps0"]
 MU0 = _c.PHYS["mu0"]
@@ -398,13 +399,16 @@ def op_transmission_line(spec, result):
                                % (vswr, gamma_mag))
     if gamma_mag >= 1.0:
         result.warnings.append("|Γ|≥1（纯电抗/短路/开路终端）：VSWR→∞ 无定义，只输出 Γ 与 Zin")
+    if not z_in_finite:
+        result.warnings.append("短路/开路端接且长度为 λ/4 整数倍：Zin→∞ 发散，zin 已置 null"
+                               "（λ/4 变换式 Zin=Z0²/ZL 的物理极限）")
     result.data = {
         "z0_ohm": z0, "zl": _cx(zl), "f_hz": f, "er": er,
         "length_m": length, "lambda0_m": wavelength0,
         "electrical_length_deg": round(math.degrees(theta), 6),
         "gamma_l": _cx(gamma_l), "gamma_mag": gamma_mag,
         "vswr": round(vswr, 8) if math.isfinite(vswr) else None,
-        "zin": _cx(z_in), "quarter_wave": quarter,
+        "zin": _cx(z_in) if z_in_finite else None, "quarter_wave": quarter,
         "note": "ΓL=(ZL−Z0)/(ZL+Z0)；Zin=Z0(ZL+jZ0tanβl)/(Z0+jZLtanβl)，β=2πf√εr/c；"
                 "λ/4 处用 Zin=Z0²/ZL；ABCD 矩阵为独立第二算法",
     }
@@ -433,9 +437,14 @@ def op_plane_wave(spec, result):
     alpha, beta = gamma.real, gamma.imag
     vp = omega / beta if beta > 0 else float("inf")
     wavelength = 2 * math.pi / beta if beta > 0 else float("inf")
-    skin_depth = 1.0 / alpha if alpha > 0 else float("inf")
+    # 理想介质（σ=0）α=0：无衰减也就没有趋肤效应，δ=1/α 无定义——置 None + 如实警告，
+    # 不能让 1/0 → inf 混进结果（json.dumps 会写成非法字面量 Infinity，node 侧直接炸）
+    skin_depth = 1.0 / alpha if alpha > 0 else None
     loss_tangent = sigma / (omega * eps) if omega * eps > 0 else float("inf")
     ratio = sigma / (omega * eps) if omega * eps > 0 else float("inf")
+    if skin_depth is None:
+        result.warnings.append("理想介质（σ=0）无趋肤效应，skin_depth_m 无定义（已置 null）；"
+                               "要算趋肤深度请给有耗介质的 σ（S/m）")
     if ratio < 0.01:
         # 弱耗：η ≈ √(μ/ε)（实数），β ≈ ω√(με)
         eta_approx = cmath.sqrt(mu / eps)
@@ -485,7 +494,7 @@ def op_plane_wave(spec, result):
                 "弱耗/良导体近似只在对应区间做对照复核",
     }
     result.steps.append({"区间": result.data["regime"], "|η|": "%.6g Ω" % abs(eta),
-                         "δ": "%.6g m" % skin_depth if math.isfinite(skin_depth) else "∞（无耗）"})
+                         "δ": ("%.6g m" % skin_depth) if skin_depth is not None else "∞（无耗）"})
     return result.to_dict()
 
 
@@ -1158,6 +1167,9 @@ def op_polarization(spec, result):
     s3 = 2.0 * ex * ey * math.sin(math.radians(phase))
     e_max2 = (s0 + math.sqrt(s1 * s1 + s2 * s2)) / 2.0
     e_min2 = (s0 - math.sqrt(s1 * s1 + s2 * s2)) / 2.0
+    # 线极化（ey=0）时 E_min=0：AR 无定义。inf 不是合法 JSON、0 作分母会直接除零——
+    # 这里统一按"无定义置 None + 复核换用 E_min=0 判据"处理
+    linear_pol = e_min2 <= 0.0
     ar = math.sqrt(e_max2 / e_min2) if e_min2 > 0 else float("inf")
     ar_db = 20.0 * math.log10(ar) if ar > 0 and math.isfinite(ar) else float("inf")
     handed = "圆极化" if abs(ar - 1.0) < 0.05 else ("线极化" if abs(s3) < 1e-12 * max(s0, 1e-300) else
@@ -1165,12 +1177,17 @@ def op_polarization(spec, result):
     result.check("Stokes 恒等式 S0²=S1²+S2²+S3²（完全极化 ≤1e-12）",
                  abs(s0 * s0 - (s1 * s1 + s2 * s2 + s3 * s3)) <= 1e-12 * s0 * s0,
                  "S0=%.4g" % s0)
-    result.check("轴比 AR=E_max/E_min 与 Stokes 一致",
-                 abs(ar - math.sqrt(e_max2 / e_min2)) <= 1e-12 * max(ar, 1.0),
-                 "AR=%.4g" % ar)
+    if linear_pol:
+        result.check("轴比 AR=E_max/E_min 与 Stokes 一致", ar == float("inf") and abs(s1) <= s0 * (1.0 + 1e-12),
+                     "E_min=0（线极化），轴比无定义（输出 null）")
+    else:
+        result.check("轴比 AR=E_max/E_min 与 Stokes 一致",
+                     abs(ar - math.sqrt(e_max2 / e_min2)) <= 1e-12 * max(ar, 1.0),
+                     "AR=%.4g" % ar)
     result.data = {"ex": ex, "ey": ey, "phase_deg": phase,
                    "stokes": {"S0": s0, "S1": s1, "S2": s2, "S3": s3},
-                   "axial_ratio": ar, "axial_ratio_db": ar_db,
+                   "axial_ratio": ar if not linear_pol else None,
+                   "axial_ratio_db": ar_db if not linear_pol else None,
                    "handedness": handed,
                    "note": "线/圆/椭圆由 Stokes 参数判：S3≈0 线极化、S1≈S2≈0 圆极化；"
                            "AR=E_max/E_min；旋向由 S3 符号"}
@@ -1267,6 +1284,9 @@ def main(argv):
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},
                                     ensure_ascii=False))
         return 1
+    # 严格 JSON 兜底：散落的 inf/nan 置 null 并记警告（json.dumps 会把它们写成
+    # 非法字面量 Infinity/NaN，node 侧 JSON.parse 直接抛错——Z-1 的教训）
+    result = jsonsafe.apply_to(result)
     sys.stdout.write(json.dumps(result, ensure_ascii=False))
     return 0
 

@@ -32,6 +32,7 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import numpy as np  # noqa: E402
+import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
 
 # 与 symbolic.py 的关系：本文件与标准库 signal 同名，若被 stdlib 语义意外加载
  # （比如 sys.path 前部有 scripts/ 时 sympy/subprocess 链条 import signal），
@@ -2205,6 +2206,8 @@ def main(argv):
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},
                                     ensure_ascii=False))
         return 1
+    # 严格 JSON 兜底：散落的 inf/nan 置 null 并记警告（否则 json.dumps 写出非法字面量）
+    result = jsonsafe.apply_to(result)
     sys.stdout.write(json.dumps(result, ensure_ascii=False))
     return 0
 

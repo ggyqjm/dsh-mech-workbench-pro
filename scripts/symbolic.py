@@ -62,6 +62,7 @@ _prepare_path()
 import constants as _domain_constants  # noqa: E402  # M1 常数库（同目录 scripts/constants.py，纯标准库）
 import units as _domain_units  # noqa: E402  # M1-B 单位换算与量级哨兵（同目录 scripts/units.py，纯标准库）
 import numpy as np  # noqa: E402
+import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
 
 sympy = None
 SYMPY_ERROR = None
@@ -2013,7 +2014,7 @@ def main(argv):
     except Exception as exc:
         return {"ok": False, "error": "读 spec 失败：%s" % exc}
     try:
-        return dispatch(spec)
+        return jsonsafe.apply_to(dispatch(spec))
     except SpecError as exc:
         return {"ok": False, "error": str(exc)}
     except Exception as exc:  # 不让 traceback 污染 stdout

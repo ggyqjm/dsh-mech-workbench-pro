@@ -28,6 +28,8 @@ SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
+import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
+
 
 class SpecError(Exception):
     """参数非法（可读中文原因）。"""
@@ -552,7 +554,7 @@ def main(argv):
     except Exception as exc:
         return {"ok": False, "error": "读 spec 失败：%s" % exc}
     try:
-        return dispatch(spec)
+        return jsonsafe.apply_to(dispatch(spec))
     except SpecError as exc:
         return {"ok": False, "error": str(exc)}
     except Exception as exc:
@@ -564,5 +566,5 @@ if __name__ == "__main__":
         payload = main(sys.argv[1:])
     except Exception as fatal:
         payload = {"ok": False, "error": "未捕获异常：%s" % fatal}
-    sys.stdout.write(json.dumps(payload, ensure_ascii=False))
+    sys.stdout.write(json.dumps(jsonsafe.apply_to(payload), ensure_ascii=False))
     sys.exit(0 if payload.get("ok") else 1)

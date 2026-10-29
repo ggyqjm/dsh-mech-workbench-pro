@@ -43,9 +43,16 @@ def run(spec):
     if len(lines) != 1:
         return {"ok": False, "error": "stdout 不是单个 JSON（%d 行）" % len(lines)}
     try:
-        return json.loads(lines[0])
+        value = json.loads(lines[0])
     except Exception as exc:
         return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}
+    try:
+        # 严格 JSON 回转：Infinity/NaN 字面量能被 Python json.loads 读回来，但 node 的
+        # JSON.parse 会炸——必须用 allow_nan=False 把这类输出拦在测试层（Z-1 回归防线）
+        json.dumps(value, allow_nan=False)
+    except ValueError as exc:
+        return {"ok": False, "error": "stdout 含非严格 JSON 值（%s）" % exc}
+    return value
 
 
 def run_ok(name, spec, verify=None, note=""):
@@ -192,6 +199,24 @@ run_ok("plane_wave：海水 @1GHz（σ=4，εr=81）→ 过渡区如实声明只
 run_err("plane_wave：f ≤ 0 给可读错误", {"op": "plane_wave", "f": 0}, "f")
 
 run_err("plane_wave：σ < 0 给可读错误", {"op": "plane_wave", "f": 1e9, "sigma": -1}, "sigma")
+
+value = run({"op": "plane_wave", "f": 1e10})
+check("plane_wave：真空/理想介质（σ 缺省=0）→ ok=true、skin_depth_m=null、无趋肤警告（Z-1 回归）",
+      value.get("ok") is True and value.get("data", {}).get("skin_depth_m") is None
+      and has_warning(value, "无趋肤效应"),
+      "δ=1/α 在 α=0 时无定义；v1.0.2 在这里输出 Infinity（非法 JSON）")
+
+value = run({"op": "polarization", "ex_v_m": 1.0})
+check("polarization：线极化（ey=0）→ ok=true、axial_ratio=null、判为线极化（除零回归）",
+      value.get("ok") is True and value.get("data", {}).get("axial_ratio") is None
+      and value.get("data", {}).get("handedness") == "线极化",
+      str(value.get("error") or "E_min=0，轴比无定义")[:110])
+
+value = run({"op": "transmission_line", "z0": 50, "zl": 0, "f": 1e9, "length": 0.0749481145})
+check("transmission_line：短路线 λ/4 → Zin→∞ 置 null、VSWR None、输出仍是严格 JSON",
+      value.get("ok") is True and value["data"]["vswr"] is None
+      and value["data"]["zin"] is None
+      and has_warning(value, "|Γ|≥1"), str(value.get("warnings"))[:110])
 
 # ---------------------------------------------------------------- waveguide
 run_ok("waveguide：WR-90 TE10 → fc=c/(2a)=6.557GHz（教材标准值）",

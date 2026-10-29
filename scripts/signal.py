@@ -276,20 +276,57 @@ def op_fourier_transform(spec, result):
         vals = np.where(finite, vals, 0.0)
         result.warnings.append("时域采样含非有限点（窗边界？），已按 0 处理并如实提示")
     ws = np.linspace(-w_max, w_max, 2048)
+    n_w = len(ws)
+    d_w = ws[1] - ws[0]
+    dt_t = ts[1] - ts[0]
+    # Z-8 提速（两招，结果与逐点 exp 版一致到 ~1e-12）：
+    # ① 等距网格上 e^{-jωt_k} = e^{-jωt_min}·(e^{-jωΔt})^k 是几何序列——逐点复 exp
+    #    （2×33M 次，~5 s 的主要开销）换成"每块 2 次 exp + 累乘复乘"，首项直接放 grid[:,0]；
+    # ② vals 已强制实信号 → X(-ω)=X̄(ω)（Hermitian），只算 ω<0 的半边，正半边取共轭；
+    #    重建用成对项 2·Re[X e^{jωt}] 合并（半边权重与全网格分块梯形权逐点一致）。
+    def _phase_over_t(freqs, sign):
+        """(len(freqs), n_t) 的 e^{sign·j·freqs⊗t}，cumprod 实现（首项已含 e^{±jωt_min}）。"""
+        grid = np.empty((len(freqs), n_t), dtype=complex)
+        grid[:, 0] = np.exp(sign * 1j * freqs * t_min)
+        grid[:, 1:] = np.exp(sign * 1j * freqs * dt_t)[:, None]
+        np.cumprod(grid, axis=1, out=grid)
+        return grid
+
+    half = n_w // 2
+    symmetric = n_w % 2 == 0 and abs(ws[0] + ws[-1]) <= 1e-12 * w_max
+    n_comp = half if symmetric else n_w
     # X(ω) = ∫ x(t) e^{-jωt} dt（梯形；分块计算控制内存：2048×16384 复数矩阵 ≈ 512MB，禁止一次成型）
-    X = np.empty(len(ws), dtype=complex)
-    for i in range(0, len(ws), 128):
-        chunk = slice(i, min(i + 128, len(ws)))
-        phase = np.exp(-1j * np.outer(ws[chunk], ts))
+    X = np.empty(n_w, dtype=complex)
+    for i in range(0, n_comp, 128):
+        chunk = slice(i, min(i + 128, n_comp))
+        phase = _phase_over_t(ws[chunk], -1)
         X[chunk] = (np.trapezoid(phase * vals, ts, axis=1) if hasattr(np, "trapezoid")
                     else np.trapz(phase * vals, ts, axis=1))
-    # 复核 1：逆变换重建 x(t) = 1/(2π) ∫ X(ω) e^{jωt} dω（同样分块）
-    recon = np.zeros_like(vals)
-    for i in range(0, len(ws), 128):
-        chunk = slice(i, min(i + 128, len(ws)))
-        recon += np.real(np.trapezoid(
-            X[chunk][:, None] * np.exp(1j * np.outer(ws[chunk], ts)), ws[chunk], axis=0))
-    recon /= (2.0 * math.pi)
+    if symmetric:
+        X[half:] = np.conj(X[:n_w - half][::-1])
+    # 复核 1：逆变换重建 x(t) = 1/(2π) ∫ X(ω) e^{jωt} dω（同样分块；e^{jω t_k} 沿等距 t 网格累乘）
+    if symmetric:
+        # 共轭对合并：Σ_{k<half} 2·w_k·Re[X_k e^{jω_k t}]（w_k 与全网格分块梯形权逐点一致）
+        recon = np.zeros(n_t)
+        for i in range(0, half, 128):
+            chunk = slice(i, min(i + 128, half))
+            phase = _phase_over_t(ws[chunk], +1)
+            w_tr = np.full(chunk.stop - chunk.start, d_w)
+            w_tr[0] *= 0.5
+            w_tr[-1] *= 0.5                       # 与 np.trapezoid 的块内梯形权一致
+            recon += 2.0 * np.real((X[chunk] * w_tr) @ phase)
+        recon /= (2.0 * math.pi)
+    else:
+        recon = np.zeros(n_t, dtype=complex)
+        for i in range(0, n_w, 128):
+            chunk = slice(i, min(i + 128, n_w))
+            w_ch = ws[chunk]
+            phase = _phase_over_t(w_ch, +1)
+            w_tr = np.full(len(w_ch), d_w)
+            w_tr[0] *= 0.5
+            w_tr[-1] *= 0.5                       # 与 np.trapezoid 的块内梯形权一致
+            recon += (X[chunk] * w_tr) @ phase
+        recon = np.real(recon) / (2.0 * math.pi)
     # Gibbs 过冲出现在距跳变 ~π/w_max 处（截断带宽决定），按一个旁瓣宽度排除邻域
     max_err, scale = _recon_max_err(vals, recon, jump_radius=1.5 * (2 * math.pi / w_max) / (ts[1] - ts[0]))
     rec_err = max_err / scale

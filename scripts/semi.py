@@ -137,7 +137,7 @@ def _fnum(spec, key, default=None, positive=False, op=""):
             raw = default
         else:
             name = op or _CURRENT_OP
-            hint = OP_PARAMS.get(name)
+            hint = _param_hint(name)
             raise SpecError(
                 "缺少必需参数 %r%s；本 op 需要：%s"
                 % (key, "（%s）" % name if name else "", hint or "见该 op 的说明"))
@@ -197,6 +197,7 @@ class Result(object):
 
 OPS = {}
 _CURRENT_OP = ""
+_ALIAS2CANON = {}  # 别名 → 规范名（op_register 建）：缺参提示按规范名查 OP_PARAMS
 
 
 def op_register(*names):
@@ -205,8 +206,17 @@ def op_register(*names):
         fn._canon = names[0]
         for name in names:
             OPS[name] = fn
+        for alias in names[1:]:
+            _ALIAS2CANON[alias] = names[0]
         return fn
     return deco
+
+
+def _param_hint(name):
+    """op 的参数清单文本（含别名解析）：ion_implant 这类别名也能拿到规范名的清单。"""
+    if name in OP_PARAMS:
+        return OP_PARAMS[name]
+    return OP_PARAMS.get(_ALIAS2CANON.get(name))
 
 
 # ---------------------------------------------------------------------------
@@ -585,8 +595,10 @@ def op_mos_cap(spec, result):
     sign = 1.0 if polarity == "nmos" else -1.0
     doping_key = "na" if polarity == "nmos" else "nd"
     if spec.get(doping_key) is None:
-        raise SpecError("%s 需要衬底掺杂 %s（cm^-3）：%s 对应 p 型衬底，nd 对应 n 型衬底"
-                        % (polarity, doping_key, "na" if polarity == "nmos" else "nd"))
+        raise SpecError("缺少必需参数 %r（cm^-3，%s 对应 p 型衬底、nd 对应 n 型衬底）；"
+                        "本 op 需要：%s"
+                        % (doping_key, "na" if polarity == "nmos" else "nd",
+                           _param_hint(_CURRENT_OP) or "tox_nm/tox、vfb、na 或 nd"))
     key, mat = _band_material(spec)
     T = _fnum(spec, "T", default=300.0, positive=True)
     n_sub = _fnum(spec, doping_key, positive=True)
@@ -854,7 +866,8 @@ def op_diffusion(spec, result):
     """
     mode = str(spec.get("mode") or "").strip().lower()
     if mode not in ("predep", "drivein"):
-        raise SpecError("mode 只支持 predep（预淀积，恒定源）/ drivein（再分布，有限源），收到 %r" % mode)
+        raise SpecError("mode 只支持 predep（预淀积，恒定源）/ drivein（再分布，有限源），收到 %r；"
+                        "本 op 需要：%s" % (mode, _param_hint(_CURRENT_OP) or "mode、d、t_min、cb"))
     if spec.get("d") is not None:
         d = _fnum(spec, "d", positive=True)
     elif spec.get("d0") is not None:
@@ -864,7 +877,8 @@ def op_diffusion(spec, result):
         kt_ev = _c.PHYS["k"] / _c.PHYS["q"] * (t_c + 273.15)
         d = d0 * math.exp(-ea / kt_ev)
     else:
-        raise SpecError("需要 d（扩散系数，cm²/s）或 d0+ea_ev+t_c（Arrhenius 三件套）之一")
+        raise SpecError("缺少必需参数：d（扩散系数，cm²/s）或 d0+ea_ev+t_c（Arrhenius 三件套）之一；"
+                        "本 op 需要：%s" % (_param_hint(_CURRENT_OP) or "mode、d、t_min、cb"))
     t_min = _fnum(spec, "t_min", positive=True)
     cb = _fnum(spec, "cb", positive=True)
     t_s = t_min * 60.0
@@ -977,8 +991,9 @@ def op_implant(spec, result):
     哨兵：Rp/ΔRp/np/剂量量级窗；沟道效应与退火声明。
     """
     if spec.get("rp_um") is None or spec.get("drp_um") is None:
-        raise SpecError("需要 rp_um 与 drp_um（投影射程/标准偏差，μm；查 LSS 表或教材题给出）——"
-                        "本内核不内置按离子/能量的射程表，宁可让你给数也不编数据")
+        raise SpecError("缺少必需参数 'rp_um' 与 'drp_um'（投影射程/标准偏差，μm；查 LSS 表或教材题给出）"
+                        "——本内核不内置按离子/能量的射程表，宁可让你给数也不编数据；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "rp_um、drp_um、dose"))
     rp = _fnum(spec, "rp_um", positive=True) * 1e-4   # μm → cm
     drp = _fnum(spec, "drp_um", positive=True) * 1e-4
     dose = _fnum(spec, "dose", positive=True)
@@ -1485,7 +1500,8 @@ def op_logic_effort(spec, result):
     """
     stages = spec.get("stages")
     if not isinstance(stages, list) or not stages:
-        raise SpecError("logic_effort 需要 stages（非空数组，每级含 g/p/h）")
+        raise SpecError("缺少必需参数 'stages'（非空数组，每级含 g/p/h）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "stages（[{g,p,h}]）"))
     tau_s = spec.get("tau_s")
     tau_f = _fnum(spec, "tau_s", positive=True) if tau_s is not None else None
     total = 0.0
@@ -1903,9 +1919,11 @@ def op_elmore(spec, result):
     resistors = spec.get("resistors")
     caps = spec.get("caps")
     if not isinstance(resistors, list) or not resistors:
-        raise SpecError("elmore 需要 resistors（[{name,from,to,r},...]）")
+        raise SpecError("缺少必需参数 'resistors'（[{name,from,to,r},...]）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "driver、resistors、caps"))
     if not isinstance(caps, list) or not caps:
-        raise SpecError("elmore 需要 caps（[{node,c},...]）")
+        raise SpecError("缺少必需参数 'caps'（[{node,c},...]）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "driver、resistors、caps"))
     parent = {}      # node -> (from_node, r)
     r_of = {}
     for idx, res in enumerate(resistors):
@@ -2406,7 +2424,8 @@ def op_fsm(spec, result):
     """
     states = spec.get("states")
     if not isinstance(states, list) or not states or len(states) > 16:
-        raise SpecError("states 要是 1~16 个状态名列表")
+        raise SpecError("缺少必需参数 'states'（1~16 个状态名列表）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "states、state_table、input_sequence"))
     states = [str(x) for x in states]
     state_set = set(states)
     initial = str(spec.get("initial") or states[0])
@@ -3125,7 +3144,8 @@ def op_cmp(spec, result):
 def op_thermal_budget(spec, result):
     steps_in = spec.get("steps")
     if not isinstance(steps_in, list) or not steps_in:
-        raise SpecError("thermal_budget 需要 steps（[{t_c,t_min}]，至少一步）")
+        raise SpecError("缺少必需参数 'steps'（[{t_c,t_min}]，至少一步）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "steps、d0_cm2_s"))
     d0 = _fnum(spec, "d0_cm2_s", positive=True)
     ea = _fnum(spec, "ea_ev", default=3.46)
     total_dt = 0.0
@@ -3188,9 +3208,11 @@ def op_fsm_minimize(spec, result):
     out_tab = spec.get("output_table") or {}
     seq = spec.get("input_sequence")
     if not isinstance(states, list) or not states or len(states) > 16:
-        raise SpecError("states 要是 1~16 个状态名列表")
+        raise SpecError("缺少必需参数 'states'（1~16 个状态名列表）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "states、state_table、output_table、input_sequence"))
     if not isinstance(table, dict):
-        raise SpecError("state_table 要是 {状态:{0/1:次态}}")
+        raise SpecError("缺少必需参数 'state_table'（{状态:{0/1:次态}}）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "states、state_table、output_table、input_sequence"))
     if not isinstance(seq, list) or not seq or any(x not in (0, 1) for x in seq):
         raise SpecError("input_sequence 要是 0/1 数组")
     states = [str(x) for x in states]
@@ -3288,7 +3310,9 @@ def _term_lit(term):
 def op_gate_sim(spec, result):
     terms = spec.get("terms")
     if not isinstance(terms, list) or not terms:
-        raise SpecError("gate_sim 需要 terms（SOP 乘积项，如 [[\"A\",\"B\"],[\"~A\",\"C\"]]）")
+        raise SpecError("缺少必需参数 'terms'（SOP 乘积项，如 [[\"A\",\"B\"],[\"~A\",\"C\"]]）；"
+                        "本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "terms、inputs（{变量:[0/1 序列]}）"))
     inputs = spec.get("inputs")
     if not isinstance(inputs, dict) or not inputs:
         raise SpecError("gate_sim 需要 inputs（{变量名:[0/1 序列]}，等长）")
@@ -3494,7 +3518,8 @@ def op_opamp_design(spec, result):
 def op_noise_breakdown(spec, result):
     devices = spec.get("devices")
     if not isinstance(devices, list) or not devices:
-        raise SpecError("noise_breakdown 需要 devices（[{name,gm_s,gamma,kf,cox,wl}]）")
+        raise SpecError("缺少必需参数 'devices'（[{name,gm_s,gamma,kf,cox,wl}]）；本 op 需要：%s"
+                        % (_param_hint(_CURRENT_OP) or "devices（[{name,gm_s,gamma,kf,cox,wl}]）"))
     f = _fnum(spec, "f_hz", default=1e4, positive=True)
     t_k = _fnum(spec, "T", default=300.0, positive=True)
     rows = []

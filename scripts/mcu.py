@@ -464,7 +464,8 @@ def op_gpio_current(spec, result):
 def op_power_budget(spec, result):
     modes = spec.get("modes")
     if not isinstance(modes, list) or not modes:
-        raise SpecError("power_budget 需要 modes（[{name,current_ma/current_ua,time_ms}]）")
+        raise SpecError("缺少必需参数 'modes'（[{name,current_ma/current_ua,time_ms}]）；"
+                        "本 op 需要：%s" % OP_PARAMS.get(_CURRENT_OP, "modes、battery_mah"))
     battery_mah = _fnum(spec, "battery_mah", positive=True)
     rows = []
     total_ms = 0.0

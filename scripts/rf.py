@@ -163,8 +163,11 @@ def _cnum(spec, key, default=None, what=None):
     if raw is None and default is not None:
         return complex(default)
     if raw is None:
-        raise SpecError("缺少必需参数 '%s'%s（复数可写 \"50+25j\" 或 {\"re\":50,\"im\":25}）"
-                        % (key, "（%s）" % what if what else ""))
+        hint = OP_PARAMS.get(_CURRENT_OP)
+        raise SpecError("缺少必需参数 '%s'%s（复数可写 \"50+25j\" 或 {\"re\":50,\"im\":25}）；"
+                        "本 op 需要：%s"
+                        % (key, "（%s）" % what if what else "",
+                           hint or "见该 op 的说明"))
     if isinstance(raw, bool):
         raise SpecError("参数 '%s' 类型不对：收到布尔值" % key)
     if isinstance(raw, (int, float)):
@@ -767,7 +770,8 @@ def op_fresnel(spec, result):
     if n2 is None and er2 is not None:
         n2 = math.sqrt(float(er2))
     if n1 is None or n2 is None:
-        raise SpecError("需要 n1/n2（折射率）或 er1/er2（相对介电常数，n=√εr）之一组")
+        raise SpecError("缺少必需参数：n1/n2（折射率）或 er1/er2（相对介电常数，n=√εr）之一组；"
+                        "本 op 需要：%s" % OP_PARAMS.get(_CURRENT_OP, "n1/n2（或 er1/er2）、theta_i"))
     n1, n2 = float(n1), float(n2)
     if n1 <= 0 or n2 <= 0:
         raise SpecError("n1/n2 必须 > 0")

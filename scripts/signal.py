@@ -103,7 +103,9 @@ def _fnum(spec, key, default=None, positive=False, op=""):
 def _flist(spec, key, what="序列", min_len=1):
     raw = spec.get(key)
     if not isinstance(raw, (list, tuple)) or len(raw) < min_len:
-        raise SpecError("缺少必需参数 '%s'（非空数组，至少 %d 个数）" % (key, min_len))
+        hint = OP_PARAMS.get(_CURRENT_OP)
+        raise SpecError("缺少必需参数 '%s'（非空数组，至少 %d 个数）；本 op 需要：%s"
+                        % (key, min_len, hint or "数值序列参数"))
     out = []
     for idx, item in enumerate(raw):
         if isinstance(item, bool) or not isinstance(item, (int, float)):
@@ -120,7 +122,9 @@ def _expr_func(spec, var, what="表达式", t_min=None, t_max=None):
     sym = _get_sym()
     raw = spec.get("expr")
     if raw is None:
-        raise SpecError("缺少必需参数 'expr'（以 %s 为自变量的数学表达式，只接受数学语法）" % var)
+        hint = OP_PARAMS.get(_CURRENT_OP)
+        raise SpecError("缺少必需参数 'expr'（以 %s 为自变量的数学表达式，只接受数学语法）；"
+                        "本 op 需要：%s" % (var, hint or "expr（数学表达式字符串）"))
     names = [var]
     return sym._numeric_func(str(raw), names, what)
 
@@ -465,7 +469,8 @@ def op_convolution(spec, result):
     func_x = _expr_func(spec, "t", "x(t) 表达式")
     raw_h = spec.get("h_expr")
     if raw_h is None:
-        raise SpecError("连续卷积需要 h_expr（h(t) 的数学表达式；x(t) 用 expr 键）")
+        raise SpecError("缺少必需参数 'h_expr'（h(t) 的数学表达式；x(t) 用 expr 键）；本 op 需要：%s"
+                        % OP_PARAMS.get(_CURRENT_OP, "mode=continuous：expr、h_expr、t_min/t_max"))
     func_h = _get_sym()._numeric_func(str(raw_h), ["t"], "h(t) 表达式")
     t_min = _fnum(spec, "t_min", default=0.0, op="convolution")
     t_max = _fnum(spec, "t_max", positive=True, op="convolution")
@@ -813,7 +818,9 @@ def _mat2d(spec, key, what, n_rows=None, n_cols=None, flat="keep"):
     """读二维数值矩阵；flat='col'/'row' 时接受一维数组并按列/行向量解释。"""
     raw = spec.get(key)
     if raw is None:
-        raise SpecError("缺少必需参数 '%s'（%s，二维数组如 [[1,2],[3,4]]）" % (key, what))
+        hint = OP_PARAMS.get(_CURRENT_OP)
+        raise SpecError("缺少必需参数 '%s'（%s，二维数组如 [[1,2],[3,4]]）；本 op 需要：%s"
+                        % (key, what, hint or "%s（二维数组）" % key))
     if isinstance(raw, (list, tuple)) and raw and isinstance(raw[0], (int, float)):
         if flat == "col":
             raw = [[v] for v in raw]
@@ -1848,7 +1855,9 @@ def op_sys_interconnect(spec, result):
     h2 = spec.get("H2")
     for name, item in (("H1", h1), ("H2", h2)):
         if not isinstance(item, dict):
-            raise SpecError("%s 要是 {num:[...],den:[...]} 对象" % name)
+            raise SpecError("%s 要是 {num:[...],den:[...]} 对象；本 op 需要：%s"
+                            % (name, OP_PARAMS.get(_CURRENT_OP,
+                                                   "mode（series/parallel/feedback）、H1、H2（{num,den}）")))
     n1 = [float(x) for x in (h1.get("num") or [])]
     d1 = [float(x) for x in (h1.get("den") or [])]
     n2 = [float(x) for x in (h2.get("num") or [])]

@@ -487,7 +487,7 @@ def _symbols_of(exprs, spec):
 def _equations(spec, result, local_extra=None):
     raw = spec.get("equations") or spec.get("eqs") or spec.get("equation")
     if raw is None and spec.get("ode") is None:
-        raise SpecError("solve 需要 equations:[...]（字符串数组，等号可省）")
+        raise _missing("solve", "'equations'（字符串数组，等号可省）")
     if isinstance(raw, str):
         raw = [raw]
     if not isinstance(raw, list) or not raw:
@@ -622,7 +622,7 @@ def _solve_numeric(spec, result):
             "constants 字段的常数注入只有 sympy 精确路径支持；数值路径请把常数直接写成数值")
     raw = spec.get("equations") or spec.get("eqs") or spec.get("equation")
     if raw is None:
-        raise SpecError("solve 需要 equations:[...]（字符串数组，等号可省）")
+        raise _missing("solve", "'equations'（字符串数组，等号可省）")
     if isinstance(raw, str):
         raw = [raw]
     if not isinstance(raw, list) or not raw:
@@ -699,10 +699,63 @@ def _solve_numeric(spec, result):
     return result.to_dict()
 
 
-def _single_expr(spec):
+# Z-3：缺参报错统一格式——"缺少必需参数 'x'；本 op 需要：<全量清单>"。
+# 模型拿到清单才能一次补对；只报第一个缺席的键名等于让它来回猜。
+# 键 = op 名（含别名，别名直接查这里，不用再过 _ALIAS2CANON）。
+_NEED_TEXT = {
+    "solve": "equations:[...]（字符串数组，等号可省）或 expr（单方程）；可选 unknowns、constants、subs",
+    "solve_system": "equations:[...]（字符串数组，等号可省）；可选 unknowns",
+    "equations": "equations:[...]（字符串数组，等号可省）；可选 unknowns",
+    "simplify": "expr（数学表达式字符串）；可选 var（变量，默认自动识别）",
+    "expand": "expr（数学表达式字符串）；可选 var",
+    "factor": "expr（数学表达式字符串）；可选 var",
+    "together": "expr（数学表达式字符串）；可选 var",
+    "apart": "expr（数学表达式字符串）、var（对哪个变量做部分分式）",
+    "laplace": "expr（f(t)，时域表达式）；可选 var（默认 t）、svar（默认 s）",
+    "ilaplace": "expr（F(s)，复频域表达式）；可选 var（默认 s）、tvar（默认 t）",
+    "logic": "vars（变量名列表，如 [\"A\",\"B\",\"C\"]）+ minterms（最小项编号）或 expr（逻辑式）二选一；可选 form（sop/pos）、dontcares",
+    "sop": "vars（变量名列表）+ minterms 或 expr 二选一；可选 form（默认 sop）、dontcares",
+    "pos": "vars（变量名列表）+ minterms 或 expr 二选一；可选 form（pos）、dontcares",
+    "boolmin": "vars（变量名列表）+ minterms 或 expr 二选一；可选 form、dontcares",
+    "diff": "expr（数学表达式）；可选 var（默认 x）、order（默认 1）、at（某点求值，无 sympy 时必给）",
+    "derivative": "expr（数学表达式）；可选 var（默认 x）、order（默认 1）、at",
+    "integrate": "expr（被积表达式）；可选 var（默认 x）、limits（[下限, 上限]，给则定积分）",
+    "integral": "expr（被积表达式）；可选 var、limits",
+    "limit": "expr、point（趋近点，可写 \"0+\"）；可选 var（默认 x）、dir（+/-）",
+    "series": "expr；可选 var（默认 x）、point（展开点，默认 0）、order（默认 6）",
+    "dsolve": "ode（字符串，如 \"y'' + y = 0\"，导数用撇号）；可选 func（默认 y）、var（默认 x）、ics（{\"y(0)\":1,\"y'(0)\":0}）",
+    "ode": "ode（字符串，如 \"y'' + y = 0\"）；可选 func、var、ics",
+    "matrix": "a（二维数组 [[..],[..]]）、action（det/inverse/rank/rref/transpose/eigen/solve/power）；action=solve 另需 b、action=power 另需 n",
+    "linear": "a（二维数组）、action（det/inverse/rank/rref/transpose/eigen/solve/power）",
+    "evaluate": "expr（数学表达式）；可选 subs（{变量: 值}）、constants、unit_in/unit_out",
+    "subs": "expr（数学表达式）；可选 subs（{变量: 值}）、constants、unit_in/unit_out",
+    "roots": "expr（多项式表达式）或 coefficients（系数数组）二选一；可选 var（默认 x）",
+    "solve_poly": "expr 或 coefficients 二选一；可选 var",
+    "optimize": "expr（目标函数）；可选 var（默认 x）、mode（min/max）、range（[low,high]，默认 [-10,10]）",
+    "max": "expr（目标函数）；可选 var、range；mode 固定 max",
+    "min": "expr（目标函数）；可选 var、range；mode 固定 min",
+    "fit": "x、y（等宽数组，至少 2 组）；可选 degree（默认 1）、weights",
+    "table": "expr；可选 var（默认 x）、from/to（取值区间）、step 或 n",
+    "probe": "（本 op 不需要参数——环境自检）",
+}
+
+
+def _missing(op, text):
+    """统一构造"缺参"SpecError：必须带上本 op 的全量参数清单（Z-3）。"""
+    need = _NEED_TEXT.get(op)
+    if need:
+        return SpecError("缺少必需参数 %s；本 op 需要：%s" % (text, need))
+    return SpecError("缺少必需参数 %s；本 op 需要：见该 op 的说明" % text)
+
+
+# dispatch 正在求解的 op（含别名）：_single_expr 等辅助函数缺参报错时用它查 _NEED_TEXT
+_CURRENT_ACTION = ""
+
+
+def _single_expr(spec, op=None):
     raw = spec.get("expr")
     if raw is None:
-        raise SpecError("该 op 需要 expr")
+        raise _missing(op or _CURRENT_ACTION, "'expr'")
     return raw
 
 
@@ -731,7 +784,7 @@ def op_transform(spec, result, action):
         result.check("通分前后恒等", sympy.simplify(value - expr) == 0, "差已化简为 0")
     elif action == "apart":
         if not symbols:
-            raise SpecError("apart 需要 var（对哪个变量做部分分式）")
+            raise _missing("apart", "'var'（对哪个变量做部分分式）")
         value = sympy.apart(expr, symbols[0])
         result.emit(value)
         result.check("部分分式前后恒等", sympy.simplify(value - expr) == 0, "差已化简为 0")
@@ -1128,6 +1181,10 @@ def _ode_ics(raw, func_name, var_name):
 def op_dsolve(spec, result):
     if not result.need_sympy("dsolve"):
         return result.to_dict()
+    if spec.get("ode") is None:
+        # v1.0.2 在这里直接 _ode_parse(str(None))：'None' 混进 sympy 后炸出
+        # "'NoneType' object has no attribute 'atoms'" 内部异常（Z-6）——先拦住
+        raise _missing("dsolve", "'ode'")
     func_name = str(spec.get("func") or "y")
     var_name = str(spec.get("var") or "x")
     ode = _ode_parse(str(spec.get("ode")), func_name, var_name)
@@ -1157,7 +1214,7 @@ def op_dsolve(spec, result):
 def _matrix_of(spec, result):
     raw = spec.get("a")
     if raw is None:
-        raise SpecError("matrix 需要 a:[[...],[...]]")
+        raise _missing("matrix", "'a'（二维数组 [[..],[..]]）")
     if sympy is None:
         return np.asarray(raw, dtype=float)
     rows = []
@@ -1174,7 +1231,7 @@ def op_matrix(spec, result):
     # 不写 action 就默认 det 太隐晦（会被误当成"算什么就是什么"），这里要求显式给出。
     raw_action = spec.get("action") or spec.get("matrix_op")
     if raw_action is None:
-        raise SpecError("matrix 需要 action：det / inverse / rank / rref / transpose / eigen / solve / power")
+        raise _missing("matrix", "'action'（缺省不再是 det，请显式给出）")
     action = str(raw_action).lower()
     matrix = _matrix_of(spec, result)
     if sympy is None:
@@ -1688,7 +1745,7 @@ def op_fit(spec, result):
     xs = spec.get("x")
     ys = spec.get("y")
     if not isinstance(xs, list) or not isinstance(ys, list) or len(xs) != len(ys) or len(xs) < 2:
-        raise SpecError("fit 需要等长的 x 与 y 数组（至少 2 组）")
+        raise _missing("fit", "'x' 与 'y'（等宽数组，至少 2 组）")
     degree = int(spec.get("degree") or 1)
     weights = spec.get("weights")
     x_array = np.asarray(xs, dtype=float)
@@ -1798,7 +1855,7 @@ def op_logic(spec, result):
     """
     vars_in = spec.get("vars")
     if not isinstance(vars_in, list) or not vars_in:
-        raise SpecError("logic 需要 vars（变量名列表，如 [\"A\",\"B\",\"C\"]）")
+        raise _missing("logic", "'vars'（变量名列表，如 [\"A\",\"B\",\"C\"]）")
     var_names = [str(item) for item in vars_in]
     if len(set(var_names)) != len(var_names):
         raise SpecError("vars 里有重复变量名")
@@ -1965,6 +2022,8 @@ def dispatch(spec):
         raise SpecError("spec 缺少 op；可用：%s" % " / ".join(sorted(OPS)))
     if action not in OPS:
         raise SpecError("未知 op=%r；可用：%s" % (action, " / ".join(sorted(OPS))))
+    global _CURRENT_ACTION
+    _CURRENT_ACTION = action
     result = Result(action)
     result.warnings.extend(_unknown_key_warnings(spec, action))
     # digits 是通用字段：必须真的生效，否则用户写 digits=3 却拿到 6 位，等于没这个字段

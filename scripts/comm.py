@@ -406,7 +406,9 @@ _HAMMING_H = [
 def _bits_of(spec, key, length=None):
     raw = spec.get(key)
     if not isinstance(raw, list) or not raw:
-        raise SpecError("channel_coding 需要 %s（0/1 数组，至少 1 位）" % key)
+        hint = OP_PARAMS.get(_CURRENT_OP)
+        raise SpecError("缺少必需参数 %r（0/1 数组，至少 1 位）；本 op 需要：%s"
+                        % (key, hint or "见该 op 说明"))
     bits = []
     for item in raw:
         if item not in (0, 1):
@@ -545,7 +547,8 @@ def op_channel_coding(spec, result):
 def op_matched_filter(spec, result):
     raw = spec.get("s")
     if not isinstance(raw, list) or not raw:
-        raise SpecError("matched_filter 需要 s（脉冲采样数组，至少 1 点）")
+        raise SpecError("缺少必需参数 's'（脉冲采样数组，至少 1 点）；本 op 需要：%s"
+                        % OP_PARAMS.get(_CURRENT_OP, "s（脉冲采样数组）、dt、n0"))
     try:
         s = [float(x) for x in raw]
     except (TypeError, ValueError):

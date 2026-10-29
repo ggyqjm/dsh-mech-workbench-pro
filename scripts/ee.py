@@ -283,7 +283,8 @@ def _mna_ctrl_keys(el, k, name):
 def _parse_mna_dc(elements):
     """DC MNA 元件解析：类型校验在节点数校验之前（D6 顺序）。"""
     if not isinstance(elements, list) or not elements:
-        raise SpecError("mna 需要 elements（元件列表，每个含 type/name/nodes/value）")
+        raise SpecError("缺少必需参数 'elements'（元件列表，每个含 type/name/nodes/value）；"
+                        "本 op 需要：%s" % OP_PARAMS.get(_CURRENT_OP, "elements、…"))
     parsed = []
     for k, el in enumerate(elements):
         if not isinstance(el, dict):
@@ -339,7 +340,8 @@ def _check_vsource_refs(parsed):
 def _parse_mna_ac(elements):
     """AC 相量 MNA 元件解析：R/L/C + 受控源 + 复数值 V/I（数字 / "a+bj" / "a∠b" / {amp,phase}）。"""
     if not isinstance(elements, list) or not elements:
-        raise SpecError("mna_ac 需要 elements（元件列表）")
+        raise SpecError("缺少必需参数 'elements'（元件列表）；本 op 需要：%s"
+                        % OP_PARAMS.get(_CURRENT_OP, "freq、elements、ground（可选）"))
 
     def cnum(raw, what):
         if isinstance(raw, (int, float)) and not isinstance(raw, bool):
@@ -1199,7 +1201,8 @@ def op_two_port(spec, result):
         raise SpecError("form 只支持 z / y / abcd / h，收到 %r" % form)
     p = spec.get("p")
     if not isinstance(p, list) or len(p) != 4:
-        raise SpecError("two_port 需要 p（四个参数 [z11,z12,z21,z22] 等，按 form 顺序）")
+        raise SpecError("缺少必需参数 'p'（四个参数 [z11,z12,z21,z22] 等，按 form 顺序）；"
+                        "本 op 需要：%s" % OP_PARAMS.get(_CURRENT_OP, "p（[四个参数]）、form"))
     vals = [float(x) for x in p]
     m = [[vals[0], vals[1]], [vals[2], vals[3]]]
     if form == "z":

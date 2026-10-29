@@ -152,9 +152,61 @@ def _local_dict(text, extra=None):
     return mapping
 
 
+_DOS_FUNCS = {"factorial", "gamma", "binomial", "factorial2"}
+
+
+def _sympy_dos_scan(text, what="表达式"):
+    """sympy 路径的 DoS 预扫描（R 加固）。
+
+    parse_expr 会在解析时**立即求值** factorial(10**7) 这类巨数（实测 >20s 且吃 GB
+    级内存，而且进程内没有超时手段能救）。AST 预扫描拒绝三类已知不可控的构造：
+    巨参阶乘/伽马、指数塔、巨指数。隐式乘法等非 Python 语法解析不了就放行
+    （与 _validate_numeric_ast 的数值路径白名单同源的两条规则）。
+    """
+    import ast
+    body = _strip_equals(str(text)).replace("^", "**")
+    try:
+        tree = ast.parse(body, "<expr>", "eval")
+    except SyntaxError:
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                and node.func.id in _DOS_FUNCS:
+            for arg in node.args:
+                for inner in ast.walk(arg):
+                    # 参数是幂式（10**7、2**64）或大常量（≥1e4）就会在解析时被立即求值
+                    if isinstance(inner, ast.BinOp) and isinstance(inner.op, ast.Pow):
+                        raise SpecError(
+                            "%s 里 %s(…) 的参数含幂式（如 10**7）：阶乘/伽马在解析时就会被"
+                            "立即求值，时间/内存不可控，拒绝执行" % (what, node.func.id))
+                    if isinstance(inner, ast.Constant) \
+                            and isinstance(inner.value, (int, float)) \
+                            and abs(inner.value) >= 1e4:
+                        raise SpecError(
+                            "%s 里 %s(…) 的参数量级 ≥ 1e4：阶乘/伽马在解析时就会被立即求值，"
+                            "时间/内存不可控，拒绝执行（如需组合数请用数量级估算）"
+                            % (what, node.func.id))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Pow):
+            for inner in ast.walk(node.right):
+                if isinstance(inner, ast.BinOp) and isinstance(inner.op, ast.Pow):
+                    raise SpecError("%s 出现了指数塔（指数里还有幂）：拒绝执行可能耗尽资源的表达式"
+                                    % what)
+                if isinstance(inner, ast.Constant) \
+                        and isinstance(inner.value, (int, float)) \
+                        and abs(inner.value) >= 1e5:
+                    raise SpecError("%s 的指数 %.3g ≥ 1e5：结果位数不可控，拒绝执行"
+                                    % (what, inner.value))
+
+
 def _to_sympy(text, warnings=None, local_dict=None, what="表达式"):
     if sympy is None:
         raise SpecError("没有 sympy，无法做符号解析")
+    # R 加固：expr 只接受字符串/数字——list/dict/bool 混进 sympy 后会在
+    # .free_symbols/.subs 处以 AttributeError/IndexError 形式泄漏内部异常
+    if isinstance(text, bool) or not isinstance(text, (str, int, float)) or text is None:
+        raise SpecError("%s 必须是字符串（数学表达式）或数字，收到 %r；"
+                        "数组/对象请拆成字段" % (what, text))
+    _sympy_dos_scan(text, what)
     body = _strip_equals(_guard(text, what))
     mapping = _local_dict(body, local_dict)
     parsed = None
@@ -582,7 +634,28 @@ def op_solve(spec, result):
     if _assumptions(spec):
         result.steps.append({"已套用的假设": dict(_assumptions(spec))})
     if len(symbols) == 1:
-        solutions = sympy.solve(equations, symbols[0], dict=True)
+        # R 加固：单未知量、次数 >8 的多项式方程，sympy 符号求根代价不可控
+        # （实测 x**12-3*x**4+1 与 x**99-1 都 >20s 挂死）——降级 np.roots 数值根，
+        # 下游 emit/代回残差复核照做；次数 ≤8 的仍走精确路径
+        equation = equations[0] if len(equations) == 1 else None
+        symbol = symbols[0]
+        solutions = None
+        if equation is not None and equation.is_polynomial(symbol):
+            try:
+                degree = sympy.Poly(equation, symbol).degree()
+            except sympy.PolynomialError:
+                degree = 0
+            if degree > 8:
+                try:
+                    numbers = [float(item) for item in sympy.Poly(equation, symbol).all_coeffs()]
+                except TypeError:
+                    raise SpecError("次数 %d 的方程含符号参数：无法数值降级，请先代入参数值" % degree)
+                result.unsupported.append(
+                    "次数 %d > 8 的多项式方程：sympy 符号求根代价不可控（实测 12 次 >20s），"
+                    "已降级 np.roots 数值根（浮点近似）" % degree)
+                solutions = [{symbol: sympy.sympify(complex(root))} for root in np.roots(numbers)]
+        if solutions is None:
+            solutions = sympy.solve(equations, symbols[0], dict=True)
     else:
         solutions = sympy.solve(equations, symbols, dict=True)
     if not solutions:
@@ -845,6 +918,20 @@ def op_transform(spec, result, action):
         s = sympy.Symbol(s_name)
         t = sympy.Symbol(t_name)
         expr = _to_sympy(_single_expr(spec), result.warnings)
+        # R 加固：分母次数 >5 时 sympy 求根不可控（实测 1/(s**6+1) 与 1/(s**8+1) 都
+        # >20s 挂死、1/(s**7+1) 靠运气完成）——给可读指引
+        try:
+            _, den = sympy.fraction(sympy.together(expr))
+            if den.is_polynomial(s):
+                den_degree = sympy.Poly(den, s).degree()
+            else:
+                den_degree = 0
+        except sympy.PolynomialError:
+            den_degree = 0
+        if den_degree > 5:
+            raise SpecError("逆变换分母对 %s 的次数 %d > 5：%d 次多项式无根式解，sympy 会"
+                            "长时间搜索（实测 1/(s**6+1) >20s）；请先部分分式降阶（数值部分"
+                            "可用 op=roots 的系数法）" % (s_name, den_degree, den_degree))
         value = sympy.inverse_laplace_transform(expr, s, t, noconds=True)
         result.emit(value)
         parameters = sorted((expr.free_symbols - {s}), key=str)
@@ -1200,6 +1287,24 @@ def op_dsolve(spec, result):
     func_name = str(spec.get("func") or "y")
     var_name = str(spec.get("var") or "x")
     ode = _ode_parse(str(spec.get("ode")), func_name, var_name)
+    # R 加固：阶数 ≥2 且未知函数与超越/未定义函数出现在同一加和项（变系数）里时，
+    # sympy 的解法搜索时间不可控（实测 y''+sin(100*x)*y=0 >20s 挂死）。放行的情形：
+    # 常系数/多项式系数（Airy 等毫秒级）、右端为 f(x) 的纯 forcing（逐次积分即可）、
+    # 一阶方程（可分离/线性，sympy 稳定地快）。
+    derivative_orders = [getattr(item, "derivative_count", 1)
+                         for item in ode.atoms(sympy.Derivative)]
+    if max(derivative_orders or [0]) >= 2:
+        for term in sympy.Add.make_args(ode):
+            funcs = term.atoms(sympy.Function)
+            has_dependent = any(f.func.__name__ == func_name for f in funcs)
+            has_other = any(f.func.__name__ != func_name for f in funcs)
+            if has_dependent and has_other:
+                others = sorted({f.func.__name__ for f in funcs if f.func.__name__ != func_name})
+                raise SpecError(
+                    "%d 阶 ODE 的系数里出现超越/未定义函数（%s）：该类变系数方程 sympy 的"
+                    "解法搜索时间不可控（实测 y''+sin(100*x)*y=0 >20s），本工具只接常系数/"
+                    "多项式系数，或右端为 f(x) 的情形——右端是自变量的函数时请用 op=integrate "
+                    "逐次积分，或改用数值工具" % (max(derivative_orders), "、".join(others)))
     function = sympy.Function(func_name)
     variable = sympy.Symbol(var_name)
     ics, ic_checks = _ode_ics(spec.get("ics"), func_name, var_name)
@@ -1248,6 +1353,12 @@ def op_matrix(spec, result):
     matrix = _matrix_of(spec, result)
     if sympy is None:
         return _matrix_numeric(spec, result, matrix, action)
+    # R 加固：含自由符号的矩阵，det/inverse/eigen/solve/power 是阶乘级符号展开
+    # （实测 8×8 符号求逆 >20s 挂死）——超过 5 阶给可读指引
+    if getattr(matrix, "free_symbols", None) and matrix.shape[0] > 5 \
+            and action in ("det", "inverse", "inv", "eigen", "eigenvalues", "solve", "power"):
+        raise SpecError("符号矩阵 %dx%d 的 %s 运算要展开阶乘级符号式（代价不可控）；"
+                        "请代入具体数值后再算，或改用其它 op" % (matrix.shape[0], matrix.shape[1], action))
     try:
         return _matrix_sympy(spec, result, matrix, action)
     except SpecError:
@@ -1614,23 +1725,28 @@ def op_roots(spec, result):
     var_name = str(spec.get("var") or "x")
     var = sympy.Symbol(var_name) if sympy is not None else None
     if coefficients is not None:
-        numbers = [float(item) for item in coefficients]
-        while numbers and abs(numbers[0]) < 1e-15:
-            numbers.pop(0)
-        if not numbers:
-            raise SpecError("coefficients 不能全是 0")
-        degree = len(numbers) - 1
-        numeric_roots = np.roots(numbers)
-        result.emit([complex(item) for item in numeric_roots])
-        polynomial = np.poly1d(numbers)
-        worst = max(abs(complex(polynomial(root))) for root in numeric_roots)
-        result.check("代回多项式（残差 ≤ 1e-6·系数尺度）",
-                     worst <= 1e-6 * max(1.0, max(abs(item) for item in numbers)),
-                     "最大残差 %.3g，次数 %d" % (worst, degree))
+        try:
+            numbers = [float(item) for item in coefficients]
+        except (TypeError, ValueError):
+            raise SpecError("coefficients 必须是数字数组，收到 %r" % (coefficients,))
+        return _roots_from_coeffs(numbers, result)
     else:
         if sympy is None:
             raise SpecError("没有 sympy 时必须给 coefficients（多项式系数），无法从表达式直接求根")
         expr = _to_sympy(_single_expr(spec), result.warnings)
+        # R 加固：次数 >8 的多项式 sympy 符号求根代价不可控（实测 12 次方程 >20s 挂死），
+        # 自动降级 np.roots 数值根（毫秒级），代回残差复核照做
+        if expr.is_polynomial(var):
+            try:
+                degree = sympy.Poly(expr, var).degree()
+            except sympy.PolynomialError:
+                degree = 0
+            if degree > 8:
+                try:
+                    numbers = [float(item) for item in sympy.Poly(expr, var).all_coeffs()]
+                except TypeError:
+                    raise SpecError("次数 %d 的多项式含符号参数：无法数值降级，请先代入参数值" % degree)
+                return _roots_from_coeffs(numbers, result)
         value = sympy.solve(expr, var)
         result.emit(value)
         worst = 0.0
@@ -1640,6 +1756,23 @@ def op_roots(spec, result):
                 continue
             worst = max(worst, abs(_float_of(sympy.N(expr.subs(var, item), 30)) or 0.0))
         result.check("代回原式（残差 ≤ 1e-8）", worst <= 1e-8, "最大残差 %.3g，%d 个根" % (worst, len(value)))
+    return result.to_dict()
+
+
+def _roots_from_coeffs(numbers, result):
+    """np.roots 数值求根（共享给 coefficients 路径与高次表达式降级路径）。"""
+    while numbers and abs(numbers[0]) < 1e-15:
+        numbers.pop(0)
+    if not numbers:
+        raise SpecError("coefficients 不能全是 0")
+    degree = len(numbers) - 1
+    numeric_roots = np.roots(numbers)
+    result.emit([complex(item) for item in numeric_roots])
+    polynomial = np.poly1d(numbers)
+    worst = max(abs(complex(polynomial(root))) for root in numeric_roots)
+    result.check("代回多项式（残差 ≤ 1e-6·系数尺度）",
+                 worst <= 1e-6 * max(1.0, max(abs(item) for item in numbers)),
+                 "最大残差 %.3g，次数 %d" % (worst, degree))
     return result.to_dict()
 
 
@@ -1693,8 +1826,15 @@ def op_optimize(spec, result):
         return result.to_dict()
     var = sympy.Symbol(var_name)
     expr = _to_sympy(raw, result.warnings)
-    derivative = sympy.diff(expr, var)
-    candidates = sympy.solve(derivative, var)
+    try:
+        derivative = sympy.diff(expr, var)
+        candidates = sympy.solve(derivative, var)
+    except Exception as exc:
+        # R 加固：gamma/polygamma 这类函数的驻点求解会抛 NotImplementedError
+        # （multiple generators…），原样抖出去就是内部异常泄漏——给可读指引
+        raise SpecError("该函数的驻点符号求解超出本工具能力（%s）；"
+                        "请限定 range 后改用无 sympy 的数值寻优，或先化简函数"
+                        % str(exc)[:120])
     inside = []
     for item in candidates:
         number = _float_of(item)
@@ -1802,6 +1942,11 @@ def op_table(spec, result):
         if step == 0:
             raise SpecError("step 不能为 0")
         grid = np.arange(low, high + step / 2.0, step)
+    if len(grid) > 10000:
+        # R 加固：网格无上限时 n=10^7 会内存/时间双爆（实测 60s+ 超时），输出表也会
+        # 撑爆返回值——两条路径（n= 与 step=）统一按点数封顶
+        raise SpecError("取值点 %d 超过 10000：输出表会撑爆返回值（实测 n=10^7 卡 60s 以上）；"
+                        "请加大 step、减小区间或减小 n" % len(grid))
     if sympy is not None:
         expr = _to_sympy(raw, result.warnings)
         var = sympy.Symbol(var_name)
@@ -2098,6 +2243,14 @@ def main(argv):
         return jsonsafe.apply_to(dispatch(spec))
     except SpecError as exc:
         return {"ok": False, "error": str(exc)}
+    except ZeroDivisionError:
+        # R 加固：兜底异常分级给可读中文——类型名（TypeError/ValueError…）本身就是
+        # 内部异常泄漏（强化测试 BAD_TEXT 判据）
+        return {"ok": False, "error": "出现除零：当前参数组合使某个分母为 0（含 0/-0.0），请检查参数"}
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        return {"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]}
+    except RecursionError:
+        return {"ok": False, "error": "表达式过深/过大：请拆分或化简后再算"}
     except Exception as exc:  # 不让 traceback 污染 stdout
         return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
 

@@ -160,6 +160,51 @@ case("含符号参数的乘积式（RB·EI − 40·EI，带 positive 假设）",
                 "RA=%s RB=%s（EI 按参数处理并被约掉）" % (numeric_at(v)["RA"], numeric_at(v)["RB"])),
      mode="unsupported")
 
+# ---------------------------------------------------------------- M2 收口：solve 的 constants 字段
+# 裸物理常数/材料标量 opt-in 注入 solve（与 evaluate 同源）；不给 constants 时 q/k 等仍是普通变量。
+eva_value = case("evaluate constants：kT·ln(NA·ND/ni²)（Si 300K，锚点 ≈0.80 V；库内 kT 已是 kT/q 伏特）",
+                 {"op": "evaluate", "expr": "kT*ln(1e17*1e16/ni**2)",
+                  "constants": {"material": "Si", "T": 300}},
+                 lambda v: (abs(numeric_at(v) - 0.7993) < 2e-3, "Vbi=%s V" % numeric_at(v)),
+                 mode="exact")
+
+case("solve constants：同一内建电位按方程解出（与 evaluate 互检 + 锚点）",
+     {"op": "solve", "equations": ["kT*ln(1e17*1e16/ni**2) - Vbi = 0"],
+      "unknowns": ["Vbi"], "constants": {"material": "Si", "T": 300}},
+     lambda v: (bool(eva_value.get("numeric"))
+                and abs(numeric_at(v)["Vbi"] - numeric_at(eva_value)) <= 1e-9 * max(1.0, abs(numeric_at(eva_value)))
+                and abs(numeric_at(v)["Vbi"] - 0.7993) < 2e-3,
+                "solve=%s evaluate=%s（solve 的 constants 注入与 evaluate 同源）"
+                % (numeric_at(v)["Vbi"], numeric_at(eva_value))),
+     mode="exact")
+
+case("不带 constants 时 q 仍是普通变量（力学分布载荷保护，solve 侧同款）",
+     {"op": "solve", "equations": ["2*q-10=0"], "unknowns": ["q"]},
+     lambda v: (abs(numeric_at(v)["q"] - 5.0) < 1e-9,
+                "q=%s（若被元电荷抢占会错成 1e-19 量级）" % numeric_at(v)["q"]))
+
+value = run({"op": "solve", "equations": ["x-T=0"], "unknowns": ["T"],
+             "constants": {"material": "Si", "T": 300}})
+if NO_SYMPY:
+    record("solve constants：unknowns 撞名（降级路径如实进 unsupported）",
+           bool(value.get("unsupported")),
+           str((value.get("unsupported") or [str(value.get("error"))])[0])[:70])
+else:
+    record("solve constants：unknowns 撞名给可读错误",
+           value.get("ok") is False and "撞名" in str(value.get("error")),
+           str(value.get("error"))[:70])
+
+value = run({"op": "solve", "equations": ["kTf*x-1=0"], "unknowns": ["x"],
+             "constants": {"material": "Si"}})
+if NO_SYMPY:
+    record("solve constants：裸写 kTf（降级路径如实进 unsupported）",
+           bool(value.get("unsupported")),
+           str((value.get("unsupported") or [str(value.get("error"))])[0])[:70])
+else:
+    record("solve constants：裸写常数函数给可读错误",
+           value.get("ok") is False and "kTf" in str(value.get("error")),
+           str(value.get("error"))[:70])
+
 # ---------------------------------------------------------------- 微积分
 case("参数化求解（含符号系数）",
      {"op": "solve", "equations": ["a*x+b=0"], "unknowns": ["x"]},

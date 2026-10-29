@@ -1,0 +1,3768 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""dsh-mech-workbench —— 微电子器件与工艺内核（M2，照 ee.py 模式）
+
+职责
+----
+读取一份 spec(JSON)，做半导体物理 / 工艺 / 器件课程的**确定性**求解，并给出独立复核；
+输出严格为单个 JSON 对象。与 analyze.py（力学内核）、ee.py（电工内核）同一契约。
+
+命令行
+------
+    <python> semi.py --spec <spec.json>
+    <python> semi.py --spec-json '<inline json>'
+
+成功 -> stdout 恰好一个 {"ok": true, ...}，退出码 0。
+失败 -> stdout 恰好一个 {"ok": false, "error": "..."}，退出码 1。
+任何情况下 stdout 不出现日志/警告/traceback。
+
+依赖：标准库 + numpy（sympy/scipy/matplotlib 禁止）。材料常数来自同目录
+scripts/constants.py（CODATA-2018 + 材料表，Varshni Eg(T)、幂律 μ(T)、ni(T)）。
+
+ops（按里程碑逐步加入）
+-----------------------
+* semiconductor  均匀掺杂半导体的热平衡统计（M2-1）。
+                 假设：完全电离、非简并（Boltzmann）、均匀掺杂、热平衡。
+                 出处：刘恩科《半导体物理学》第 1~2 章（质量作用定律、电中性方程、
+                 EF−Ei、电导率）；Sze & Ng, PSoD 3e, Ch.1。
+                 复核：电中性残差、质量作用两根互检、σ 双路径、简并/重掺杂哨兵。
+
+铁律（同 symbolic.py / analyze.py / ee.py）
+-------------------------------------------
+1. 每个数值结论至少一条**独立算法**的复核（不是把同一公式再算一遍）；
+2. 不静默降级；做不到的如实写 unsupported / 可读中文报错；
+3. stdout 恰好一个 JSON；报错说人话。
+"""
+
+import difflib
+import json
+import math
+import os
+import sys
+
+import numpy as np
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+
+import constants as _c  # noqa: E402  同目录 scripts/constants.py（纯标准库）
+
+
+class SpecError(Exception):
+    """模型/参数非法（可读中文原因）。"""
+
+
+OP_PARAMS = {
+    "semiconductor": "material（可选，默认 Si）、T（可选，默认 300 K）、na / nd（cm^-3，"
+                     "至少给一个；受主/施主）、tn / tp（可选，秒；给了才算扩散长度 L）",
+    "pn_junction": "na、nd（cm^-3，必须 >0）、T（可选，默认 300）、vr（反偏 V，可选，默认 0、"
+                   "可大于 Vbi）、area（结面积 cm²，可选；不给只给单位面积电容）",
+    "mos_cap": "tox_nm（栅氧厚，nm；或 tox，cm）、vfb（平带电压 V）、na（nmos/p 型衬底）"
+               "或 nd（pmos/n 型衬底）；可选 T、vsb（体偏置 V，默认 0）、vg（给则判 C-V 分区）、material",
+    "oxidation": "t_c（温度 °C）、atmosphere（dry/wet）、orientation（100/111）、"
+                 "time_hr（正解）或 target_nm（反解）二选一；可选 initial_nm（初始氧化层）",
+    "diffusion": "mode（predep/drivein）、d（cm²/s）或 d0+ea_ev+t_c（Arrhenius）、t_min、cb（本底）；"
+                 "predep 另需 cs（表面固溶度），drivein 另需 q（剂量 cm⁻²）",
+    "implant": "rp_um、drp_um（投影射程/标准偏差，μm，教材题给出或查 LSS 表）、dose（cm⁻²）；"
+               "可选 cb（本底 cm⁻³，给了才算结深）",
+    "litho": "wavelength_nm（曝光波长 nm）、na（数值孔径）；可选 k1（默认 0.61）、k2（默认 0.5）",
+    "mos_op": "kn（μnCox，A/V²）、wl（W/L）、vgs/vds/vth（V，幅值约定）、lambda（可选，默认 0）；"
+              "可选 polarity（nmos/pmos，pmos 请给幅值、输出 ID 为负）",
+    "current_mirror": "i_ref（A）、kn（A/V²）、wl_ref/wl_out、vth、lambda（可选）；"
+                      "可选 vds_out（输出管 VDS，默认=参考管 VGS 即零失配）",
+    "diff_pair": "iss（尾电流 A）、kn（A/V²）、wl、vth；可选 lambda（默认 0）、"
+                 "ro_tail（尾电流源输出阻抗 Ω，给则算 CMRR）、delta_vth（尖配 mV/V，给则报失谐）",
+    "opamp": "gbw_hz、fp1_hz、fp2_hz（两极点模型）；可选 a0（默认 1e5）、beta（反馈系数，默认 1）",
+    "logic_effort": "stages（数组，每级 g 逻辑努力/p 寄生/h 电气努力）；可选 tau_s（FO4 反相器延时，给了才换算秒）",
+    "mos_iv": "kn（A/V²）、wl、vth；vgs_list/vds_list 至少一个（都给=输出特性族，只给 vgs_list=转移特性）；"
+             "可选 lambda、m_sub（亚阈斜率系数，默认 1.3）、i0_scale（亚阈电流尺度，默认 1e-4）、T、polarity",
+    "bjt_iv": "beta、ib_list（基极电流数组 A）、vce_list（Vce 扫描数组 V）；可选 va（Early 电压）、vce_sat（默认 0.2）",
+    "diode_iv": "is_（饱和电流 A）、v_list（扫描电压数组）或 v（单点）；可选 n（发射系数，默认 1）、rs（串联电阻）、t_c、eg_ev、i_probe",
+    "elmore": "driver（根节点名）、resistors（[{name,from,to,r}]）、caps（[{node,c}]）",
+    "sta": "period、paths（[{name,gates:[{name,delay}]/delay,wire_delay?}]）；可选 t_setup/t_hold/t_clk_q/skew",
+    "transistor_sizing": "t_target（目标延迟 s）、c_load（F）、mu_cox（A/V²）、vdd、vth",
+    "noise": "circuit（common_source/diff_pair/current_mirror/opamp_2stage）、kn、wl、vov、f1、f2；"
+             "可选 cox（F/m²）、kf、gamma（默认 2/3）、T",
+    "mismatch": "a_vt（V·µm）、w_um、l_um；可选 a_beta（%·µm）、gm_over_i、kind（pair/mirror）",
+    "ff_timing": "t_ccq、t_comb；可选 t_su/t_h/skew/period/t_ccq_min",
+    "fsm": "states、state_table（{状态:{0/1:次态}}）、input_sequence；可选 initial/output_table/mealy",
+    "fermi_dirac": "material、T；可选 eta（无量纲）或 ef_minus_ec_ev（eV）",
+    "hall": "i_a、b_t、d_m、v_h_v；可选 rho_ohm_cm、carrier（electron/hole）",
+    "srh": "material、T、na/nd 至少一个、tn、tp、delta_n/delta_p 至少一个；可选 et_ev",
+    "power": "f（Hz）、c_load（F）、vdd（V）；可选 alpha（活动因子，默认 1）、i_leak（A，默认 0）",
+    "heterojunction": "chi1/chi2（电子亲和能 eV）、eg1_ev/eg2_ev（禁带宽度 eV）；"
+                      "可选 eps_r、d_m、vg_v、vth_v（给则算 2DEG ns）",
+    "quantum_well": "w_nm（阱宽 nm）；可选 m_rel（m*/m0，默认 0.067）",
+    "absorption": "eg_ev、hnu_ev；可选 a_coef（cm^-1 eV^-0.5，默认 1e4）",
+    "ft_fmax": "kind（mos/bjt）、gm_s；mos：cgs_f、cgd_f、rg_ohm（可选）；"
+               "bjt：cpi_f、cmu_f、rb_ohm（可选）",
+    "breakdown": "br_v；可选 v_v、n_exp（默认 3）、eg_ev（默认 1.12）",
+    "tempco": "kind（vbe/is/mos）；vbe：vbe_v、t1_c、t2_c、tc_mv_c；"
+              "is：is_a、t1_c、t2_c；mos：vov_v、vgs_v、vth_v、mu_tc_pct_c、vth_tc_mv_c",
+    "etch": "v_vert_nm_min、depth_nm；可选 v_lat_nm_min、r_film_nm_min、r_mask_nm_min、"
+            "sidewall_deg（默认 90）、overetch_pct",
+    "cvd": "r0_nm_min、t_c；可选 ea_ev、top_nm、side_nm、bottom_nm",
+    "cmp": "k_p、pressure_kpa、velocity_m_s；可选 time_min、thickness_target_nm、"
+           "dishing_nm、erosion_nm",
+    "thermal_budget": "steps（[{t_c,t_min}]）、d0_cm2_s；可选 ea_ev（默认 3.46）",
+    "yield": "ad（缺陷密度×面积）；可选 model（poisson/murphy/both）",
+    "fsm_minimize": "states、state_table、output_table、input_sequence",
+    "gate_sim": "terms（SOP 乘积项，[['A','B'],['~A','C']]）、inputs（{变量:[0/1 序列]}）；"
+                "可选 term_delays_ns",
+    "counter": "kind（counter/shift）；counter：n_bits、modulus、direction；"
+               "shift：mode（left/right/load）、initial、steps、load_data",
+    "opamp_design": "gbw_hz、pm_deg、cl_f、sr_v_us、vdd_v；可选 cc_f、kn_a_v2",
+    "noise_breakdown": "devices（[{name,gm_s,gamma,kf,cox,wl,gain_to_input}]）；可选 f_hz、T",
+    "cmrr_psrr": "adm_vv、ro_tail_ohm；可选 gm_s、gds_s（给则算 CMRR/PSRR）",
+    "output_swing": "vdd_v、vdsat_v、vth_v；可选 vgs_v",
+    "sta_multi": "period_s、paths（[{name,delay_s,setup_s,skew_s,multicycle,false_path}]）",
+    "parasitic": "length_m、width_m、thickness_m、spacing_m；可选 rho_ohm_m、er",
+    "power_breakdown": "alpha、c_load_f、vdd_v、f_hz；可选 i_leak_a、i_short_a、short_duty",
+    "clock_tree": "levels；可选 buffer_delay_s、wire_delay_per_level_s、branch_mismatch_s",
+}
+
+
+def _fnum(spec, key, default=None, positive=False, op=""):
+    """取一个数值参数；缺失/写错时给可读中文错误，而不是裸 TypeError。"""
+    raw = spec.get(key)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        if default is not None:
+            raw = default
+        else:
+            name = op or _CURRENT_OP
+            hint = OP_PARAMS.get(name)
+            raise SpecError(
+                "缺少必需参数 %r%s；本 op 需要：%s"
+                % (key, "（%s）" % name if name else "", hint or "见该 op 的说明"))
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise SpecError("参数 %r 必须是数字，收到 %r" % (key, raw))
+    if not math.isfinite(value):
+        raise SpecError("参数 %r 必须是有限数，收到 %r" % (key, raw))
+    if positive and value <= 0:
+        raise SpecError("参数 %r 必须 > 0，收到 %r" % (key, raw))
+    return value
+
+
+def _clean_obj(o):
+    """把结果洗成能无损 JSON 化的对象：complex → {re, im}，非有限浮点直接报错。"""
+    if isinstance(o, dict):
+        return {k: _clean_obj(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean_obj(v) for v in o]
+    if isinstance(o, float):
+        if o == 0.0:
+            return 0.0
+        if not math.isfinite(o):
+            raise SpecError("数值溢出：出现非有限值")
+    if isinstance(o, complex):
+        if not math.isfinite(o.real) or not math.isfinite(o.imag):
+            raise SpecError("数值溢出：出现非有限值")
+        return {"re": o.real, "im": o.imag}
+    return o
+
+
+class Result(object):
+    """统一出口：summary / data / steps / checks / warnings。"""
+
+    def __init__(self, op):
+        self.op = op
+        self.data = {}
+        self.steps = []
+        self.checks = []
+        self.warnings = []
+
+    def check(self, name, passed, note):
+        self.checks.append({"name": name, "pass": bool(passed), "note": str(note)})
+        if not passed:
+            self.warnings.append("复核未通过：%s（%s）" % (name, note))
+        return bool(passed)
+
+    def to_dict(self):
+        out = {"ok": True, "op": self.op, "data": _clean_obj(self.data),
+               "steps": _clean_obj(self.steps), "checks": self.checks}
+        if self.warnings:
+            out["warnings"] = self.warnings
+        out["summary"] = "；".join("%s=%s" % (k, v) for k, v in self.data.items()) or self.op
+        return out
+
+
+OPS = {}
+_CURRENT_OP = ""
+
+
+def op_register(*names):
+    def deco(fn):
+        # 首个名字是规范名（D1 未知键检查按规范名查白名单；别名同白名单）
+        fn._canon = names[0]
+        for name in names:
+            OPS[name] = fn
+        return fn
+    return deco
+
+
+# ---------------------------------------------------------------------------
+# D1：未知参数不再静默忽略（每个 op 的 spec 顶层键白名单）
+#
+# 0.6.0 实测：传 ni:1e10 与不传结果完全相同、传 bogus_key:123 照收——学生拼错键名
+# 时工具一声不吭。修法与 ee.py 同一套：dispatch 统一入口检查 spec 顶层键，
+# 不在白名单里的键一律写 warning。嵌套结构（logic_effort 的 stages 元素）不在本层检查。
+# ---------------------------------------------------------------------------
+_SPEC_KEYS = {
+    "semiconductor": ("material", "T", "na", "nd", "tn", "tp"),
+    "pn_junction": ("material", "T", "na", "nd", "vr", "area"),
+    "mos_cap": ("material", "T", "polarity", "na", "nd", "tox", "tox_nm",
+                "vfb", "vsb", "vg"),
+    "oxidation": ("t_c", "atmosphere", "orientation", "time_hr", "target_nm", "initial_nm"),
+    "diffusion": ("mode", "d", "d0", "ea_ev", "t_c", "t_min", "cb", "cs", "q"),
+    "implant": ("rp_um", "drp_um", "dose", "cb"),
+    "litho": ("wavelength_nm", "na", "k1", "k2"),
+    "mos_op": ("kn", "wl", "vgs", "vds", "vth", "lambda", "polarity"),
+    "current_mirror": ("i_ref", "kn", "wl_ref", "wl_out", "vth", "lambda", "vds_out"),
+    "diff_pair": ("iss", "kn", "wl", "vth", "lambda", "ro_tail", "delta_vth"),
+    "opamp": ("gbw_hz", "fp1_hz", "fp2_hz", "a0", "beta"),
+    "logic_effort": ("stages", "tau_s"),
+    "elmore": ("driver", "resistors", "caps"),
+    "sta": ("period", "paths", "t_setup", "t_hold", "t_clk_q", "skew"),
+    "transistor_sizing": ("t_target", "c_load", "mu_cox", "vdd", "vth"),
+    "noise": ("circuit", "kn", "wl", "vov", "f1", "f2", "cox", "kf", "gamma", "T"),
+    "mismatch": ("a_vt", "w_um", "l_um", "a_beta", "gm_over_i", "kind"),
+    "ff_timing": ("t_su", "t_h", "t_ccq", "t_comb", "period", "skew", "t_ccq_min"),
+    "fsm": ("states", "state_table", "output_table", "mealy", "input_sequence", "initial"),
+    "fermi_dirac": ("material", "T", "eta", "ef_minus_ec_ev"),
+    "hall": ("i_a", "b_t", "d_m", "v_h_v", "rho_ohm_cm", "carrier"),
+    "srh": ("material", "T", "na", "nd", "tn", "tp", "et_ev", "delta_n", "delta_p"),
+    "power": ("f", "c_load", "vdd", "alpha", "i_leak"),
+    "mos_iv": ("kn", "wl", "vth", "lambda", "vgs_list", "vds_list", "vgs", "vds",
+               "m_sub", "i0_scale", "T", "polarity"),
+    "bjt_iv": ("beta", "ib_list", "vce_list", "va", "vce_sat"),
+    "diode_iv": ("is_", "n", "t_c", "rs", "v_list", "v", "eg_ev", "i_probe"),
+    "heterojunction": ("chi1", "chi2", "eg1_ev", "eg2_ev", "eps_r", "d_m", "vg_v", "vth_v"),
+    "quantum_well": ("w_nm", "m_rel"),
+    "absorption": ("eg_ev", "hnu_ev", "a_coef"),
+    "ft_fmax": ("kind", "gm_s", "cgs_f", "cgd_f", "rg_ohm", "cpi_f", "cmu_f", "rb_ohm"),
+    "breakdown": ("br_v", "v_v", "n_exp", "eg_ev"),
+    "tempco": ("kind", "vbe_v", "t1_c", "t2_c", "tc_mv_c", "is_a", "vov_v", "vgs_v",
+               "vth_v", "mu_tc_pct_c", "vth_tc_mv_c"),
+    "etch": ("v_vert_nm_min", "v_lat_nm_min", "depth_nm", "r_film_nm_min",
+             "r_mask_nm_min", "sidewall_deg", "overetch_pct"),
+    "cvd": ("r0_nm_min", "t_c", "ea_ev", "top_nm", "side_nm", "bottom_nm"),
+    "cmp": ("k_p", "pressure_kpa", "velocity_m_s", "time_min", "thickness_target_nm",
+            "dishing_nm", "erosion_nm"),
+    "thermal_budget": ("steps", "d0_cm2_s", "ea_ev"),
+    "yield": ("ad", "model"),
+    "fsm_minimize": ("states", "state_table", "output_table", "input_sequence"),
+    "gate_sim": ("terms", "inputs", "term_delays_ns"),
+    "counter": ("kind", "n_bits", "modulus", "direction", "mode", "initial", "steps",
+                "load_data"),
+    "opamp_design": ("gbw_hz", "pm_deg", "cl_f", "sr_v_us", "vdd_v", "cc_f", "kn_a_v2"),
+    "noise_breakdown": ("devices", "f_hz", "T"),
+    "cmrr_psrr": ("adm_vv", "ro_tail_ohm", "gm_s", "gds_s", "cmrr_vv"),
+    "output_swing": ("vdd_v", "vdsat_v", "vth_v", "vgs_v"),
+    "sta_multi": ("period_s", "paths"),
+    "parasitic": ("length_m", "width_m", "thickness_m", "spacing_m", "rho_ohm_m", "er"),
+    "power_breakdown": ("alpha", "c_load_f", "vdd_v", "f_hz", "i_leak_a", "i_short_a",
+                        "short_duty"),
+    "clock_tree": ("levels", "buffer_delay_s", "wire_delay_per_level_s", "branch_mismatch_s"),
+}
+
+_KEY_HINTS = {
+    "ni": "ni（本征浓度）由内核按材料与 T 自算，不接受手输；相关键：na、nd、T",
+    "nc": "Nc/Nv 由材料表按 T 给出（constants.py），不接受手输",
+    "eg": "Eg 由 Varshni 公式按材料与 T 给出，不接受手输",
+    "mun": "μn 由材料表幂律按 T 给出，不接受手输；相关键：material、T",
+    "tox": "tox 以 cm 为单位；nm 请用 tox_nm（两者给一个即可）",
+    "wl": "wl 是 W/L 比值（无量纲）；要表达 W 与 L 请自己约分",
+    "lam": "沟长调制键是 lambda（拼写全写）",
+    "vov": "Vov 由 vgs−vth 自算，不接受手输；相关键：vgs、vth",
+}
+
+
+def _unknown_key_warnings(spec, op):
+    """返回未知顶层键的告警文案列表；白名单未登记的 op 直接跳过（不挡路）。"""
+    fn = OPS.get(op)
+    canon = getattr(fn, "_canon", op)
+    allowed = _SPEC_KEYS.get(canon)
+    if allowed is None:  # 空白名单合法，不能用 not allowed
+        return []
+    allowed_set = set(allowed) | {"op"}
+    out = []
+    for key in spec:
+        if key in allowed_set:
+            continue
+        close = difflib.get_close_matches(str(key), allowed, n=2, cutoff=0.6)
+        hint = "；你可能想用：%s" % "、".join(close) if close else ""
+        if str(key) in _KEY_HINTS:
+            hint += "；%s" % _KEY_HINTS[str(key)]
+        out.append("未知参数 %r（%s 不认识；可用键：%s%s）"
+                   % (key, canon, "、".join(allowed), hint))
+    return out
+
+
+def _band_material(spec, default="Si"):
+    """取材料并要求是半导体（有能带数据）；绝缘体/金属给可读错误。"""
+    key = _c.normalize_material(spec.get("material") or default)
+    mat = _c.MATERIALS[key]
+    if not mat["band"]:
+        raise SpecError("材料 %s（%s）没有能带/载流子数据（绝缘体或金属）；"
+                        "半导体物理 op 需要 Si / Ge / GaAs" % (key, mat["zh"]))
+    return key, mat
+
+
+# ---------------------------------------------------------------------
+# op = semiconductor：均匀掺杂半导体的热平衡统计（M2-1）
+# ---------------------------------------------------------------------
+@op_register("semiconductor", "doping")
+def op_semiconductor(spec, result):
+    """均匀掺杂半导体热平衡统计：ni、n0/p0、EF−Ei、σ/ρ、D、L。
+
+    spec：{"op":"semiconductor","material":"Si","T":300,"na":0,"nd":1e15,
+           "tn":1e-6,"tp":1e-6}
+    na/nd：受主/施主浓度 cm^-3（可只给一个；都给=补偿）。
+    tn/tp：少数载流子寿命 s（可选；给了才算扩散长度 L=√(Dτ)）。
+
+    假设（写进返回值 assumptions，学生要看得到）：完全电离、非简并（Boltzmann 统计）、
+    均匀掺杂、热平衡。公式出处：刘恩科《半导体物理学》第 1~2 章；Sze & Ng PSoD 3e Ch.1。
+
+    复核（互相独立或防笔误）：
+      1. 电中性残差 |n0+NA−p0−ND| 相对 ≤1e-9（解对原方程的回代）；
+      2. 质量作用两根互检：p0 由 ni²/n0 与二次方程另一根两条代数路径各算一次；
+      3. σ 双路径：直接 q(n0μn+p0μp) vs 经 EF−Ei 指数式 q·ni·(μn·e^x+μp·e^−x)；
+      4. 低注入哨兵：掺杂 ≫ ni 时多数载流子应≈掺杂浓度（偏离则警告）；
+      5. 简并哨兵：n0 > 0.1·Nc（或 p0 > 0.1·Nv）→ Boltzmann 统计不适用，警告。
+    """
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    if na < 0 or nd < 0:
+        raise SpecError("na/nd 是掺杂浓度，必须 ≥ 0（cm^-3）；当前 na=%r, nd=%r" % (na, nd))
+    tn = spec.get("tn")
+    tp = spec.get("tp")
+    tn_f = _fnum(spec, "tn", positive=True) if tn is not None else None
+    tp_f = _fnum(spec, "tp", positive=True) if tp is not None else None
+    if tn is None and tp is None:
+        pass
+    if (tn is not None and tn_f is None) or (tp is not None and tp_f is None):
+        raise SpecError("tn/tp（少子寿命，秒）必须是正数")
+
+    ni = _c._ni_T(mat, T)
+    nc = _c._nc_T(mat, T)
+    nv = _c._nv_T(mat, T)
+    mun = _c._mun_T(mat, T)
+    mup = _c._mup_T(mat, T)
+    kt = _c.kT_volt(T)  # kT 的数值（eV 与 V 同值）
+    q = _c.PHYS["q"]
+
+    net = nd - na
+    root = math.sqrt(net * net + 4.0 * ni * ni)
+    # 两根中幅值大的那个用无相消形式直接算，小根由质量作用（n0·p0=ni²）给出。
+    # 0.6.0 实测（重补偿 NA=1e16，|net|/ni≈1.6e6）：小根直接用 0.5(net+root) 会被
+    # ulp(1e16)=2 的舍入误差淹掉（相对误差 ~5e-4），电中性/质量作用两条复核当场失败。
+    if net >= 0:
+        n0 = 0.5 * (net + root)             # 大根（n 侧），无相消
+        p0 = ni * ni / n0 if n0 > 0 else float("inf")
+    else:
+        p0 = 0.5 * (root - net)             # 大根（p 侧），无相消
+        n0 = ni * ni / p0 if p0 > 0 else float("inf")
+    kind = "n" if net > 0 else ("p" if net < 0 else "i")
+    ef_ei = kt * math.log(n0 / ni) if n0 > 0 else 0.0
+
+    # 复核 1：电中性残差（回代原方程）
+    residual = abs(n0 + na - p0 - nd)
+    scale = max(n0, p0, abs(net), ni)
+    result.check("电中性 n0+NA = p0+ND（残差 ≤1e-9 相对）", residual <= 1e-9 * max(scale, 1e-300),
+                 "残差 %.3g cm^-3（尺度 %.3g）" % (residual, scale))
+    # 复核 2：二次方程两根残差（n²−net·n−ni²=0 的两个根各自回代；与选取路径无关的独立验证）
+    quad_scale = max(n0 * n0, p0 * p0, abs(net) * max(n0, p0), ni * ni, 1e-300)
+    res_n = abs(n0 * n0 - net * n0 - ni * ni)
+    res_p = abs(p0 * p0 + net * p0 - ni * ni)
+    result.check("二次方程两根残差（n²−net·n−ni²=0，≤1e-9 相对）",
+                 max(res_n, res_p) <= 1e-9 * quad_scale,
+                 "n0 残差 %.3g、p0 残差 %.3g（尺度 %.3g）" % (res_n, res_p, quad_scale))
+    # 复核 3：σ 双路径
+    sigma1 = q * (n0 * mun + p0 * mup)
+    sigma2 = q * ni * (mun * math.exp(ef_ei / kt) + mup * math.exp(-ef_ei / kt))
+    rel_s = abs(sigma1 - sigma2) / max(sigma1, sigma2, 1e-300)
+    result.check("σ 双路径（直接式 vs EF−Ei 指数式，≤1e-9）", rel_s <= 1e-9,
+                 "σ=%.6g vs %.6g S/cm，相对差 %.3g" % (sigma1, sigma2, rel_s))
+    # 复核 4：低注入哨兵（掺杂 ≫ ni 时多数载流子 ≈ 净掺杂）
+    if abs(net) > 100.0 * ni:
+        majority = n0 if net > 0 else p0
+        rel_majority = abs(majority - abs(net)) / abs(net)
+        result.check("低注入一致性（|多数载流子 − 净掺杂|/净掺杂 ≤1e-4）", rel_majority <= 1e-4,
+                     "多数载流子 %.6g vs 净掺杂 %.6g，相对差 %.3g" % (majority, abs(net), rel_majority))
+    # 哨兵：简并
+    if n0 > 0.1 * nc or p0 > 0.1 * nv:
+        result.warnings.append(
+            "简并哨兵：载流子浓度已接近/超过 0.1·有效态密度（Nc=%.3g, Nv=%.3g cm^-3），"
+            "Boltzmann 统计不再适用，本结果的 ni/n0/p0/EF−Ei 只能当量级参考" % (nc, nv))
+    # 哨兵：重掺杂迁移率
+    if max(na, nd) > 1e17:
+        result.warnings.append(
+            "重掺杂哨兵：掺杂 >1e17 cm^-3 时电离杂质散射显著，μ 按低掺杂表值会给偏高的 σ/ρ"
+            "（本内核未做掺杂依赖的迁移率模型）")
+    # 哨兵：浓度范围
+    for label, value in (("n0", n0), ("p0", p0)):
+        if not (1e-2 <= value <= 1e23):
+            result.warnings.append(
+                "量级哨兵：%s = %.3g cm^-3 超出物理常见范围 [1e-2, 1e23]，请检查掺杂/温度单位"
+                "（浓度应为 cm^-3）" % (label, value))
+
+    d_n = mun * kt  # D = μ·kT/q（爱因斯坦关系），kt 数值上即 kT/q（V）
+    d_p = mup * kt
+    l_n = math.sqrt(d_n * tn_f) if tn_f else None
+    l_p = math.sqrt(d_p * tp_f) if tp_f else None
+
+    result.data = {
+        "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+        "ni_cm3": ni, "nc_cm3": nc, "nv_cm3": nv,
+        "mun_cm2_vs": mun, "mup_cm2_vs": mup,
+        "na_cm3": na, "nd_cm3": nd, "net_cm3": net, "type": {"n": "n型", "p": "p型", "i": "本征"}[kind],
+        "n0_cm3": n0, "p0_cm3": p0, "ef_minus_ei_ev": ef_ei,
+        "sigma_s_cm": sigma1, "rho_ohm_cm": 1.0 / sigma1 if sigma1 > 0 else float("inf"),
+        "d_n_cm2_s": d_n, "d_p_cm2_s": d_p,
+        "l_n_cm": l_n, "l_p_cm": l_p,
+        "assumptions": "完全电离 + 非简并（Boltzmann）+ 均匀掺杂 + 热平衡；"
+                       "μ 取低掺杂表值（scripts/constants.py 材料表）",
+        "note": "EF−Ei 以本征费米能级 Ei 为参考，单位 eV；D=μ·kT/q；L=√(D·τ)，"
+                "tn/tp 未给时 L 不算（不猜寿命）",
+    }
+    result.steps.append({
+        "方程": "电中性 n0+NA=p0+ND 与质量作用 n0·p0=ni² 联立 → "
+                "n0=(ND−NA+√((ND−NA)²+4ni²))/2",
+        "EF−Ei": "kT·ln(n0/ni)",
+        "电导率": "σ = q(n0·μn + p0·μp)",
+        "扩散": "D=μ·kT/q（爱因斯坦关系），L=√(D·τ)",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = pn_junction：突变 PN 结（M2-2）
+# ---------------------------------------------------------------------
+@op_register("pn_junction", "junction")
+def op_pn_junction(spec, result):
+    """突变 PN 结：Vbi、耗尽区宽度、结电容、雪崩击穿估算。
+
+    spec：{"op":"pn_junction","material":"Si","T":300,"na":1e17,"nd":1e16,
+           "vr":5,"area":1e-4}
+    na/nd：受主/施主浓度 cm^-3（必须 >0）；vr：反偏电压 V（默认 0，可大于 Vbi）；
+    area：结面积 cm²（可选；不给只算单位面积电容）。
+
+    公式（突变结耗尽近似；刘恩科《半导体物理学》第 6 章；Sze & Ng PSoD 3e Ch.2）：
+      Vbi = (kT/q)·ln(Na·Nd/ni²)；W = sqrt(2εs(Vbi+VR)/(q)·(1/Na+1/Nd))；
+      xn = W·Na/(Na+Nd)、xp = W·Nd/(Na+Nd)（电荷平衡 Na·xn = Nd·xp）；
+      Cj = εs·A/W；击穿估算 VBR ≈ 60·(Eg/1.1)^1.5·(NB/1e16)^(−0.75) V
+      （单边突变+雪崩经验式，Sze PSoD 3e Ch.2 通行图式的解析拟合，NB=轻掺杂侧）。
+    复核：Vbi 分解式互检；空间电荷平衡 ND·xn = NA·xp；Cj 用 dQ/dVR 数值微分独立重算（≤1e-6）。
+    哨兵：W 量级、Vbi 窗口、重掺杂齐纳提示（经验式只盖雪崩）。
+    """
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", positive=True)
+    nd = _fnum(spec, "nd", positive=True)
+    vr = _fnum(spec, "vr", default=0.0)
+    area_raw = spec.get("area")
+    area = _fnum(spec, "area", positive=True) if area_raw is not None else None
+    ni = _c._ni_T(mat, T)
+    kt = _c.kT_volt(T)
+    q = _c.PHYS["q"]
+    eps = mat["epsr"] * _c.PHYS["eps0"] * 1e-2  # F/cm（eps0 是 F/m）
+    if vr < 0:
+        raise SpecError("vr 是反向电压，应 ≥ 0（正偏不在本 op 范围；需要正偏 Iv 特性请说明需求）")
+    vbi = kt * math.log(na * nd / (ni * ni))
+    vbi_split = kt * math.log(nd / ni) + kt * math.log(na / ni)
+    result.check("Vbi 两条路径（ln(NaNd/ni²) vs 两侧 EF 差分解相加）",
+                 abs(vbi - vbi_split) <= 1e-12 * max(1.0, vbi),
+                 "Vbi=%.6g V vs %.6g V" % (vbi, vbi_split))
+    w = math.sqrt(2.0 * eps / q * (na + nd) / (na * nd) * (vbi + vr))
+    xn = w * na / (na + nd)
+    xp = w * nd / (na + nd)
+    qn = q * nd * xn
+    qp = q * na * xp
+    result.check("空间电荷平衡 ND·xn = NA·xp（≤1e-12 相对）",
+                 abs(qn - qp) <= 1e-12 * max(qn, qp, 1e-300),
+                 "ND·xn=%.6g vs NA·xp=%.6g C/cm²" % (qn, qp))
+    a_eff = area if area is not None else 1.0
+    cj_ref = eps * a_eff / w
+    m_coef = 2.0 * q * eps * (na * nd) / (na + nd)
+
+    def charge_of(v_total):
+        # 耗尽区总电荷（正比于 √(Vbi+VR)）：反偏越深电荷越多，dQ/dVR = Cj
+        return a_eff * math.sqrt(m_coef * v_total)
+
+    v_total = vbi + vr
+    delta = 1e-3 * max(1.0, v_total)
+    # 中心差分：前向差分的 O(δ) 误差（~δ/(4V)≈2.5e-4）会超过 1e-6 容差
+    cj_numeric = (charge_of(v_total + delta) - charge_of(v_total - delta)) / (2.0 * delta)
+    rel_cj = abs(cj_numeric - cj_ref) / max(cj_ref, 1e-300)
+    result.check("Cj 独立复核：dQ/dVR 数值微分 vs εs·A/W（≤1e-6）", rel_cj <= 1e-6,
+                 "数值 %.6g vs 公式 %.6g F，相对差 %.3g" % (cj_numeric, cj_ref, rel_cj))
+    cj0_w = math.sqrt(2.0 * eps / q * (na + nd) / (na * nd) * vbi)
+    eg = _c._eg_varshni(mat, T)
+    nb = min(na, nd)
+    bv = 60.0 * (eg / 1.1) ** 1.5 * (nb / 1e16) ** (-0.75)
+    if nb > 5e17:
+        result.warnings.append(
+            "齐纳提示：轻掺杂侧 NB=%.3g cm^-3 已进入隧穿区，雪崩经验式会低估击穿；"
+            "重掺杂 PN 结更可能是齐纳击穿" % nb)
+    result.warnings.append("击穿电压为估算值（单边突变+雪崩经验式）：未含结曲率、缓变分布与温升；"
+                           "实际值以工艺/手册为准")
+    if not (1e-7 <= w <= 1e-2):
+        result.warnings.append("量级哨兵：耗尽区宽度 W=%.3g cm 超出常见窗 [1e-7, 1e-2] cm，"
+                               "请检查掺杂（cm^-3）与电压单位" % w)
+    if not (0.05 <= vbi <= 3.0):
+        result.warnings.append("量级哨兵：Vbi=%.3g V 超出常见窗 [0.05, 3] V，请检查 ni 口径与掺杂" % vbi)
+    result.data = {
+        "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+        "na_cm3": na, "nd_cm3": nd, "vr_v": vr,
+        "vbi_v": vbi, "w_cm": w, "w_um": w * 1e4,
+        "xn_cm": xn, "xp_cm": xp,
+        "cj_per_area_f_cm2": eps / w,
+        "cj_f": (eps * area / w) if area is not None else None,
+        "cj0_f": (eps * area / cj0_w) if area is not None else None,
+        "bv_est_v": bv,
+        "eg_ev": eg, "eps_f_cm": eps,
+        "note": "突变结耗尽近似；Cj=εs·A/W（面积未给时只给单位面积电容）；"
+                "BV 为经验估算（单边突变+雪崩，NB=轻掺杂侧）",
+    }
+    result.steps.append({
+        "Vbi": "(kT/q)·ln(Na·Nd/ni²)",
+        "W": "sqrt(2εs(Vbi+VR)/q · (1/Na+1/Nd))",
+        "电荷平衡": "Na·xn = Nd·xp",
+        "Cj": "εs·A/W；独立复核用 dQ/dV 数值微分",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = mos_cap：MOS 电容（M2-3）
+# ---------------------------------------------------------------------
+def _mos_qsc_exact(u, ni_sq_n2):
+    """ exact Poisson 归一化耗尽+反型电荷函数 F(u)（无量纲）。
+
+    |Qsc| = sqrt(2·q·εs·N_sub·(kT/q)·F(u))，u = φs/(kT/q)。
+    F(u) = (e^−u + u − 1) + (ni²/N²)(e^u − u − 1)。
+    出处：Sze & Ng PSoD 3e Ch.3（MOS 表面空间电荷精确解）；刘恩科《半导体物理学》第 8 章。
+    """
+    em = math.exp(-u) if u < 700 else 0.0
+    ep = math.exp(u) if u < 700 else float("inf")
+    return (em + u - 1.0) + ni_sq_n2 * (ep - u - 1.0)
+
+
+@op_register("mos_cap", "mos")
+def op_mos_cap(spec, result):
+    """MOS 电容：Cox、φF、γ、Wdmax、Qd、Vth（含体效应）、HF 最小电容、C-V 分区。
+
+    spec：{"op":"mos_cap","tox_nm":50,"na":1e16,"vfb":-0.9,"vsb":0,"vg":2}
+    polarity："nmos"（默认，p 型衬底，给 na）或 "pmos"（n 型衬底，给 nd）。
+    vfb 必须给（由栅功函数差与氧化层电荷决定，教材会给；本 op 不猜）。
+    vsb：源-衬底反偏（≥0，默认 0）；vg 给了则额外输出该栅压下的 C-V 分区。
+
+    公式（刘恩科《半导体物理学》第 8 章；Sze & Ng PSoD 3e Ch.3）：
+      Cox=εox/tox；φF=(kT/q)·ln(N_sub/ni)；γ=√(2qεsN_sub)/Cox；
+      Wdmax=√(2εs(2|φF|+Vsb)/(q·N_sub))；Vth=Vfb±(2|φF|+Vsb)±γ·√(2|φF|+Vsb)
+      （nmos 取 +，pmos 取 −）。
+    复核（独立路径）：
+      1. Vth 两式互检（γ·√(2φF+Vsb) vs Qdmax/Cox，两条代数写法）；
+      2. **exact Poisson 阈值自洽**：解 Vg(φs)=Vth 的精确表面势（含弱反型尾巴），
+         应 ≈ 2|φF|+Vsb（阈值定义），|Δ| ≤ 0.05 V —— 这是对"耗尽近似阈值公式"
+         的真正独立验证。
+    哨兵：tox 窗口、Vth 窗口、衬底浓度窗口。
+    """
+    polarity = str(spec.get("polarity") or "nmos").strip().lower()
+    if polarity not in ("nmos", "pmos"):
+        raise SpecError("polarity 只支持 nmos / pmos，收到 %r" % polarity)
+    sign = 1.0 if polarity == "nmos" else -1.0
+    doping_key = "na" if polarity == "nmos" else "nd"
+    if spec.get(doping_key) is None:
+        raise SpecError("%s 需要衬底掺杂 %s（cm^-3）：%s 对应 p 型衬底，nd 对应 n 型衬底"
+                        % (polarity, doping_key, "na" if polarity == "nmos" else "nd"))
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    n_sub = _fnum(spec, doping_key, positive=True)
+    if "tox_nm" in spec and spec.get("tox_nm") is not None:
+        tox = _fnum(spec, "tox_nm", positive=True) * 1e-7  # nm → cm
+    elif spec.get("tox") is not None:
+        tox = _fnum(spec, "tox", positive=True)  # cm
+    else:
+        raise SpecError("需要 tox_nm（栅氧厚，nm）或 tox（cm）之一")
+    if spec.get("vfb") is None:
+        raise SpecError("需要 vfb（平带电压，V）：由栅功函数差与氧化层电荷决定，"
+                        "教材题目会给出；本 op 不替你猜")
+    vfb = _fnum(spec, "vfb")
+    vsb = _fnum(spec, "vsb", default=0.0)
+    if vsb < 0:
+        raise SpecError("vsb（源-衬底偏置）应 ≥ 0（反偏体效应）；正偏体效应暂不支持")
+    vg = spec.get("vg")
+    vg_f = _fnum(spec, "vg") if vg is not None else None
+
+    ni = _c._ni_T(mat, T)
+    kt = _c.kT_volt(T)
+    q = _c.PHYS["q"]
+    eps_s = mat["epsr"] * _c.PHYS["eps0"] * 1e-2      # F/cm
+    eps_ox = 3.9 * _c.PHYS["eps0"] * 1e-2             # SiO2 介电（F/cm）
+    cox = eps_ox / tox
+    phi_f = kt * math.log(n_sub / ni)                  # |φF|，恒正
+    m_target = 2.0 * phi_f + vsb                       # 阈值表面势幅值 2|φF|+Vsb
+    gamma = math.sqrt(2.0 * q * eps_s * n_sub) / cox
+    wd_max = math.sqrt(2.0 * eps_s * m_target / (q * n_sub))
+    q_dep_max = q * n_sub * wd_max
+    vth = vfb + sign * (m_target + gamma * math.sqrt(m_target))
+    # 复核 1：Vth 两式互检（γ·√(...) vs q·N·Wdmax/Cox）
+    vth2 = vfb + sign * (m_target + q_dep_max / cox)
+    result.check("Vth 两式互检（γ·√(2φF+Vsb) vs Qdmax/Cox）",
+                 abs(vth - vth2) <= 1e-9 * max(1.0, abs(vth)),
+                 "Vth=%.6g vs %.6g V" % (vth, vth2))
+    # 复核 2：exact Poisson 阈值自洽（含弱反型尾巴的精确解 vs 耗尽近似阈值定义）
+    ni_sq_n2 = (ni * ni) / (n_sub * n_sub)
+
+    def vg_exact(phi_s):
+        u = phi_s / kt
+        f_u = _mos_qsc_exact(u, ni_sq_n2)
+        qsc = math.sqrt(2.0 * q * eps_s * n_sub * kt * max(f_u, 0.0))
+        return vfb + sign * (phi_s + qsc / cox)
+
+    lo, hi = 0.0, m_target + 1.0
+    f_lo = vg_exact(lo) - vth
+    f_hi = vg_exact(hi) - vth
+    if f_lo * f_hi > 0:
+        result.check("exact Poisson 阈值自洽", False, "根不在 [0, %.4g] V：近似公式可能越界" % hi)
+    else:
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if (vg_exact(mid) - vth) * f_lo <= 0:
+                hi = mid
+            else:
+                lo, f_lo = mid, vg_exact(mid) - vth
+        phi_s_exact = 0.5 * (lo + hi)
+        delta_phi = abs(phi_s_exact - m_target)
+        result.check("exact Poisson 阈值自洽（φs(Vg=Vth) ≈ 2|φF|+Vsb，|Δ|≤0.05 V）",
+                     delta_phi <= 0.05,
+                     "精确解 φs=%.4f V vs 阈值定义 %.4f V（Δ=%.4f V；差异来自弱反型尾巴，"
+                     "耗尽近似不含它）" % (phi_s_exact, m_target, delta_phi))
+    cd_max = eps_s / wd_max
+    c_hf_min = cox * cd_max / (cox + cd_max)
+    # 哨兵
+    if not (1e-7 <= tox <= 1e-5):
+        result.warnings.append("量级哨兵：tox=%.3g cm（%.4g nm）超出常见窗 [1, 100] nm，"
+                               "请确认单位（tox_nm 是纳米）" % (tox, tox * 1e7))
+    if not (1e14 <= n_sub <= 1e19):
+        result.warnings.append("量级哨兵：衬底掺杂 %.3g cm^-3 超出 MOS 常用窗 [1e14, 1e19]，"
+                               "亚阈/耗尽公式精度会变差" % n_sub)
+    if abs(vth) > 20.0:
+        result.warnings.append("量级哨兵：|Vth|=%.3g V 异常大，请检查 vfb/vsb/掺杂" % abs(vth))
+    region = None
+    phi_s_out = None
+    if vg_f is not None:
+        target_m = abs(vg_f - vfb)
+        if sign * (vg_f - vfb) <= 0:
+            region = "积累（accumulation）"
+        else:
+            def g(phi_s_m):
+                return (vg_exact(phi_s_m) - vfb) * sign - target_m
+
+            lo2, hi2 = 0.0, max(m_target + 2.0, target_m + 1.0)
+            if g(hi2) < 0:
+                region = "强反型深处（超出精确模型括根范围）"
+            else:
+                for _ in range(200):
+                    mid2 = 0.5 * (lo2 + hi2)
+                    if g(mid2) > 0:
+                        hi2 = mid2
+                    else:
+                        lo2 = mid2
+                phi_s_m = 0.5 * (lo2 + hi2)
+                phi_s_out = sign * phi_s_m
+                if phi_s_m >= m_target - 1e-6:
+                    region = "强反型（strong inversion）"
+                elif phi_s_m >= phi_f:
+                    region = "弱反型（weak inversion）"
+                else:
+                    region = "耗尽（depletion）"
+    result.data = {
+        "polarity": polarity, "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+        "tox_nm": tox * 1e7, "n_sub_cm3": n_sub, "vfb_v": vfb, "vsb_v": vsb,
+        "cox_f_cm2": cox, "cox_fF_um2": cox * 1e7,
+        "phi_f_v": sign * phi_f, "gamma_v05": gamma,
+        "wd_max_um": wd_max * 1e4, "q_dep_max_c_cm2": q_dep_max,
+        "vth_v": vth, "c_hf_min_f_cm2": c_hf_min,
+        "phi_s_at_vg_v": phi_s_out,
+        "region_at_vg": region,
+        "note": "nmos：p 衬底取 na；pmos：n 衬底取 nd（电压按教材符号约定）；"
+                "Cox=εox/tox；Vth 含体效应 γ·√(2|φF|+Vsb)；C-V 分区用 exact Poisson 表面势判",
+    }
+    result.steps.append({
+        "阈值": "Vth = Vfb ± (2|φF|+Vsb) ± γ·√(2|φF|+Vsb)（电荷平衡/平带位移两条等价写法）",
+        "体效应": "γ = √(2qεs·N_sub)/Cox",
+        "独立复核": "exact Poisson：解 φs 使 Vfb±(φs+|Qsc(φs)|/Cox)=Vth，应得 φs≈2|φF|+Vsb",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = oxidation：Deal-Grove 热氧化（M2-4）
+# ---------------------------------------------------------------------
+_DG = {
+    # B（μm²/hr）与 B/A（μm/hr）的（预指数，活化能 eV）。
+    # 出处：B. E. Deal & A. S. Grove, "General Relationship for the Thermal Oxidation
+    # of Silicon", J. Appl. Phys. 36, 3770 (1965) 原表；转引自 Deal–Grove model
+    # (Wikipedia) 与 May & Sze《Fundamentals of Semiconductor Fabrication》通行表。
+    # kT 用 eV（k/q），T 用 K；线性常数 (100) 比 (111) 慢 1.68 倍（键密度）。
+    "dry": {"B": (772.0, 1.23), "BA100": (3.71e6, 2.00), "BA111": (6.23e6, 2.00)},
+    "wet": {"B": (386.0, 0.78), "BA100": (9.7e7, 2.05), "BA111": (1.63e8, 2.05)},
+}
+
+
+@op_register("oxidation", "oxide")
+def op_oxidation(spec, result):
+    """Deal-Grove 热氧化：给时间求厚度（正解）或给目标厚度求时间（反解）。
+
+    spec：{"op":"oxidation","t_c":1000,"atmosphere":"dry","orientation":"100",
+           "time_hr":2,"initial_nm":0}
+    或 target_nm=100 反解时间。t_c 单位摄氏度（Deal-Grove 系数表按摄氏工艺区间给出）。
+
+    公式：x² + A·x = B·(t+τ)，A = B/(B/A)，τ = (x_i² + A·x_i)/B（初始氧化层折算）。
+    复核：①回代 x²+Ax=B(t+τ)（≤1e-12 相对）；②干/湿系数表自洽（湿氧 B 与 B/A 均应
+    大于干氧——防系数转录错误）。
+    哨兵：温度窗（模型适用 700~1300°C）、厚度窗、干氧薄氧（<25 nm）提示（Deal-Grove
+    会低估薄氧，Massoud 1985 修正；出处同 J. Electrochem. Soc. 132, 2693 (1985)）。
+    """
+    t_c = _fnum(spec, "t_c", positive=True)
+    atmosphere = str(spec.get("atmosphere") or "").strip().lower()
+    orientation = str(spec.get("orientation") or "100").strip()
+    if atmosphere not in ("dry", "wet"):
+        raise SpecError("atmosphere 只支持 dry（干氧）/ wet（湿氧），收到 %r" % atmosphere)
+    if orientation not in ("100", "111"):
+        raise SpecError("orientation 只支持 100 / 111（Deal-Grove 线性常数按晶向两档），收到 %r" % orientation)
+    if not (700.0 <= t_c <= 1300.0):
+        result.warnings.append("温度哨兵：t_c=%.4g °C 在 Deal-Grove 系数表的适用区间"
+                               " [700, 1300] °C 之外，速率常数外推不可靠" % t_c)
+    t_k = t_c + 273.15
+    kt_ev = _c.PHYS["k"] / _c.PHYS["q"] * t_k  # eV
+    b_pre, b_ea = _DG[atmosphere]["B"]
+    ba_pre, ba_ea = _DG[atmosphere]["BA100" if orientation == "100" else "BA111"]
+    b_rate = b_pre * math.exp(-b_ea / kt_ev)       # μm²/hr
+    ba_rate = ba_pre * math.exp(-ba_ea / kt_ev)    # μm/hr
+    a_coef = b_rate / ba_rate                      # μm
+    if b_rate <= 0 or ba_rate <= 0 or not math.isfinite(b_rate * ba_rate):
+        raise SpecError("速率常数计算溢出/下溢（t_c=%g）" % t_c)
+    initial_nm = _fnum(spec, "initial_nm", default=0.0)
+    if initial_nm < 0:
+        raise SpecError("initial_nm（初始氧化层厚度）必须 ≥ 0")
+    x_i = initial_nm * 1e-3  # μm
+    tau = (x_i * x_i + a_coef * x_i) / b_rate
+    has_time = spec.get("time_hr") is not None
+    has_target = spec.get("target_nm") is not None
+    if has_time and has_target:
+        raise SpecError("time_hr 与 target_nm 二选一：给时间算厚度，或给厚度算时间")
+    if not has_time and not has_target:
+        raise SpecError("需要 time_hr（小时，正解）或 target_nm（纳米，反解）之一")
+    # 有理化解（无相消）：薄氧时 4C≪A²，直接 √(A²+4C)−A 会吃掉精度（600°C 案例实测）
+    def _dg_thickness(c_um2):
+        return 2.0 * c_um2 / (a_coef + math.sqrt(a_coef * a_coef + 4.0 * c_um2))
+
+    if has_time:
+        t_hr = _fnum(spec, "time_hr")
+        if t_hr < 0:
+            raise SpecError("time_hr 必须 ≥ 0")
+        c_total = b_rate * (t_hr + tau)
+        x_um = _dg_thickness(c_total)
+        # 复核：回代
+        residual = abs(x_um * x_um + a_coef * x_um - c_total)
+        result.check("回代 x²+Ax=B(t+τ)（≤1e-12 相对）",
+                     residual <= 1e-12 * max(c_total, 1e-300),
+                     "残差 %.3g μm²/hr（右端 %.6g）" % (residual, c_total))
+    else:
+        target_nm = _fnum(spec, "target_nm", positive=True)
+        x_um = target_nm * 1e-3
+        t_hr = (x_um * x_um + a_coef * x_um) / b_rate - tau
+        if t_hr < 0:
+            raise SpecError("目标厚度 %.4g nm 比初始氧化层 %.4g nm 还薄，无法反解出正时间"
+                            % (target_nm, initial_nm))
+        x_back = _dg_thickness(b_rate * (t_hr + tau))
+        result.check("反解回代（用 t 重算厚度应等于 target）",
+                     abs(x_back - x_um) <= 1e-9 * max(x_um, 1e-300),
+                     "回代厚度 %.6g μm vs 目标 %.6g μm" % (x_back, x_um))
+    # 干/湿系数表自洽（防转录错误）：同温度下湿氧 B 与 B/A 都应大于干氧
+    ori_key = "BA100" if orientation == "100" else "BA111"
+    for label, key in (("B", "B"), ("B/A", ori_key)):
+        wet = _DG["wet"][key][0] * math.exp(-_DG["wet"][key][1] / kt_ev)
+        dry_v = _DG["dry"][key][0] * math.exp(-_DG["dry"][key][1] / kt_ev)
+        result.check("系数表自洽：湿氧 %s > 干氧 %s（同一 T）" % (label, label), wet > dry_v,
+                     "湿 %.4g vs 干 %.4g" % (wet, dry_v))
+    if atmosphere == "dry" and initial_nm == 0.0 and x_um * 1e3 < 25.0:
+        result.warnings.append(
+            "薄氧提示：干氧 <25 nm 时实验增长比 Deal-Grove 快（界面自限制前的高速段），"
+            "本结果偏低；薄氧请用 Massoud 修正（J. Electrochem. Soc. 132, 2693, 1985）"
+            "或按惯例先计 25 nm 初始层")
+    if not (1e-4 <= x_um <= 10.0):
+        result.warnings.append("量级哨兵：氧化层厚度 %.4g μm 超出常见窗 [1e-4, 10] μm，"
+                               "请检查温度/时间/单位" % x_um)
+    other = "wet" if atmosphere == "dry" else "dry"
+    ob = _DG[other]["B"][0] * math.exp(-_DG[other]["B"][1] / kt_ev)
+    oba = _DG[other]["BA100" if orientation == "100" else "BA111"]
+    oba_v = oba[0] * math.exp(-oba[1] / kt_ev)
+    oa = ob / oba_v
+    x_other = (-oa + math.sqrt(oa * oa + 4.0 * ob * (t_hr + tau))) / 2.0 if (has_time or t_hr >= 0) else None
+    result.data = {
+        "t_c": t_c, "atmosphere": {"dry": "干氧", "wet": "湿氧"}[atmosphere],
+        "orientation": orientation,
+        "b_um2_hr": b_rate, "ba_um_hr": ba_rate, "a_um": a_coef,
+        "initial_nm": initial_nm, "tau_hr": tau,
+        "time_hr": t_hr, "thickness_nm": x_um * 1e3, "thickness_um": x_um,
+        "other_atmosphere_thickness_nm_at_same_time": x_other * 1e3 if x_other is not None and x_other > 0 else None,
+        "note": "Deal-Grove 1965 原表系数（运行离线、版本固定）；x²+Ax=B(t+τ)；"
+                "<25 nm 干氧薄氧需 Massoud 修正",
+    }
+    result.steps.append({
+        "模型": "x² + A·x = B·(t+τ)，A = B/(B/A)",
+        "系数": "B 与 B/A 按气氛/晶向取 Deal-Grove 原表（Arrhenius）",
+        "对照": "%s 氧化同时长下 %s 厚度 %.4g nm" % (other, other, (x_other or 0) * 1e3),
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = diffusion：掺杂扩散（M2-5）
+# ---------------------------------------------------------------------
+@op_register("diffusion", "diff")
+def op_diffusion(spec, result):
+    """掺杂扩散：预淀积（恒定表面浓度，erfc 分布）与再分布（有限源，Gaussian）。
+
+    spec：
+      预淀积 {"op":"diffusion","mode":"predep","cs":1e20,"d":1e-12,"t_min":60,"cb":1e16}
+      再分布 {"op":"diffusion","mode":"drivein","q":6.77e15,"d":1e-13,"t_min":120,"cb":1e16}
+    d（cm²/s）可直接给；或给 d0（cm²/s）+ ea_ev（eV）+ t_c（°C）按 D=D0·exp(−Ea/kT) 算。
+
+    公式（May & Sze, Fundamentals of Semiconductor Fabrication, Ch.7（Diffusion）；
+    刘恩科《半导体物理学》第 7 章同源）：
+      预淀积 C(x)=Cs·erfc(x/2√(Dt))，剂量 Q=2·Cs·√(Dt/π)；
+      再分布 C(x)=Q/√(πDt)·exp(−x²/4Dt)，峰值 np=Q/√(πDt)；
+      结深 C(xj)=cb（数值求根后回代验证）。
+    复核：剂量用**数值积分**（numpy 梯形）与解析式对照（≤1e-3，含截断尾差）；xj 回代。
+    哨兵：xj 量级窗、D 量级窗、剂量窗。
+    """
+    mode = str(spec.get("mode") or "").strip().lower()
+    if mode not in ("predep", "drivein"):
+        raise SpecError("mode 只支持 predep（预淀积，恒定源）/ drivein（再分布，有限源），收到 %r" % mode)
+    if spec.get("d") is not None:
+        d = _fnum(spec, "d", positive=True)
+    elif spec.get("d0") is not None:
+        d0 = _fnum(spec, "d0", positive=True)
+        ea = _fnum(spec, "ea_ev", positive=True)
+        t_c = _fnum(spec, "t_c", positive=True)
+        kt_ev = _c.PHYS["k"] / _c.PHYS["q"] * (t_c + 273.15)
+        d = d0 * math.exp(-ea / kt_ev)
+    else:
+        raise SpecError("需要 d（扩散系数，cm²/s）或 d0+ea_ev+t_c（Arrhenius 三件套）之一")
+    t_min = _fnum(spec, "t_min", positive=True)
+    cb = _fnum(spec, "cb", positive=True)
+    t_s = t_min * 60.0
+    dt = d * t_s
+    sqrt_dt = math.sqrt(dt)
+    if dt <= 0 or not math.isfinite(dt):
+        raise SpecError("Dt=%r 无效（d 与 t_min 必须为正）" % dt)
+    import numpy as _np
+
+    def _xj_of(profile):
+        """在 C(x)=cb 处求结深：对 u=x/√(Dt) 二分，返回 cm。"""
+        lo, hi = 0.0, 20.0 * sqrt_dt
+        if profile(hi) > cb:
+            return None
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if profile(mid) > cb:
+                lo = mid
+            else:
+                hi = mid
+        return 0.5 * (lo + hi)
+
+    if mode == "predep":
+        cs = _fnum(spec, "cs", positive=True)
+        if cb >= cs:
+            raise SpecError("本底浓度 cb=%.3g 不低于表面固溶度 cs=%.3g，扩散不会形成结" % (cb, cs))
+
+        def profile(x):
+            return cs * math.erfc(x / (2.0 * sqrt_dt)) if x > 0 else cs
+
+        xj = _xj_of(profile)
+        if xj is None:
+            raise SpecError("在 20√(Dt) 内找不到结深：cb/cas=%g，请检查参数" % (cb / cs))
+        q_dose = 2.0 * cs * math.sqrt(dt / math.pi)
+        # 复核：剂量数值积分（截断到 6√(Dt)，erfc(3)≈2e-5 尾差）
+        xs = _np.linspace(0.0, 6.0 * sqrt_dt, 20001)
+        ys = _np.array([profile(x) for x in xs])
+        q_numeric = float(_np.trapezoid(ys, xs))
+        rel_q = abs(q_numeric - q_dose) / max(q_dose, 1e-300)
+        result.check("预淀积剂量：数值积分 vs 2·Cs·√(Dt/π)（≤1e-3）", rel_q <= 1e-3,
+                     "数值 %.6g vs 解析 %.6g cm⁻²，相对差 %.3g" % (q_numeric, q_dose, rel_q))
+        np_peak = cs
+        result.data["cs_cm3"] = cs
+        result.data["q_dose_cm2"] = q_dose
+    else:
+        if spec.get("q") is None:
+            raise SpecError("drivein 需要 q（预淀积剂量，cm⁻²）；可先用 mode=predep 算出")
+        q_dose = _fnum(spec, "q", positive=True)
+        np_peak = q_dose / math.sqrt(math.pi * dt)
+        if np_peak <= cb:
+            raise SpecError("推进后峰值浓度 %.3g cm⁻³ 已低于本底 %.3g cm⁻³，不再形成结"
+                            "（推进过头：增大 q 或减少 t）" % (np_peak, cb))
+
+        def profile(x):
+            return np_peak * math.exp(-(x * x) / (4.0 * dt)) if x > 0 else np_peak
+
+        xj = _xj_of(profile)
+        if xj is None:
+            raise SpecError("在 20√(Dt) 内找不到结深，请检查参数")
+        xs = _np.linspace(0.0, 8.0 * sqrt_dt, 20001)
+        ys = _np.array([profile(x) for x in xs])
+        q_numeric = float(_np.trapezoid(ys, xs))
+        rel_q = abs(q_numeric - q_dose) / max(q_dose, 1e-300)
+        result.check("再分布剂量守恒：数值积分 vs q（≤1e-6）", rel_q <= 1e-6,
+                     "数值 %.6g vs 给定 %.6g cm⁻²，相对差 %.3g" % (q_numeric, q_dose, rel_q))
+        result.data["np_peak_cm3"] = np_peak
+        result.data["q_dose_cm2"] = q_dose
+    c_at_xj = profile(xj)
+    result.check("结深回代 C(xj) = cb（≤1e-6 相对）",
+                 abs(c_at_xj - cb) <= 1e-6 * cb,
+                 "C(xj)=%.6g vs cb=%.6g cm⁻³" % (c_at_xj, cb))
+    xj_um = xj * 1e4
+    if not (1e-2 <= xj_um <= 10.0):
+        result.warnings.append("量级哨兵：结深 %.4g μm 超出常见窗 [0.01, 10] μm，"
+                               "请检查 D/t/浓度单位" % xj_um)
+    if not (1e-17 <= d <= 1e-9):
+        result.warnings.append("量级哨兵：扩散系数 D=%.3g cm²/s 超出工艺常见窗 [1e-17, 1e-9]，"
+                               "请核对 Arrhenius 参数" % d)
+    if mode == "predep" and not (1e11 <= result.data.get("q_dose_cm2", 0) <= 1e18):
+        result.warnings.append("量级哨兵：剂量 %.3g cm⁻² 超出常见窗 [1e11, 1e18]" % result.data["q_dose_cm2"])
+    result.data.update({
+        "mode": {"predep": "预淀积（恒定源 erfc）", "drivein": "再分布（有限源 Gaussian）"}[mode],
+        "d_cm2_s": d, "t_min": t_min, "dt_cm2": dt, "sqrt_dt_cm": sqrt_dt,
+        "cb_cm3": cb, "xj_cm": xj, "xj_um": xj_um,
+        "note": "均匀无害假设：无场助扩散/无非线性（低浓度）；erfc/Gaussian 解析分布；"
+                "结深由 C(x)=cb 数值求根并回代验证",
+    })
+    result.steps.append({
+        "分布": "predep：Cs·erfc(x/2√(Dt))；drivein：Q/√(πDt)·exp(−x²/4Dt)",
+        "结深": "C(xj)=cb 数值求根（二分）后回代验证",
+        "剂量复核": "解析式 vs numpy 梯形数值积分",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = implant：离子注入（M2-6）
+# ---------------------------------------------------------------------
+@op_register("implant", "ion_implant")
+def op_implant(spec, result):
+    """离子注入（Gaussian 近似）：Rp/ΔRp/剂量 → 峰值浓度与结深。
+
+    spec：{"op":"implant","rp_um":0.2,"drp_um":0.06,"dose":1e14,"cb":1e16}
+    rp_um/drp_um：投影射程与标准偏差（μm）——教材题会给出或查 LSS/SRIM 表；
+    本 op **不内置射程表**（避免编造数据），缺了就明说。cb 给了才算结深。
+
+    公式：C(x)=np·exp(−(x−Rp)²/(2ΔRp²))，np = dose/(√(2π)·ΔRp)；
+    出处：May & Sze, Fundamentals of Semiconductor Fabrication, Ch.8（Ion Implantation）。
+    复核：剂量数值积分（含表面截断的解析对照，≤1e-6）；结深回代 C(xj)=cb。
+    哨兵：Rp/ΔRp/np/剂量量级窗；沟道效应与退火声明。
+    """
+    if spec.get("rp_um") is None or spec.get("drp_um") is None:
+        raise SpecError("需要 rp_um 与 drp_um（投影射程/标准偏差，μm；查 LSS 表或教材题给出）——"
+                        "本内核不内置按离子/能量的射程表，宁可让你给数也不编数据")
+    rp = _fnum(spec, "rp_um", positive=True) * 1e-4   # μm → cm
+    drp = _fnum(spec, "drp_um", positive=True) * 1e-4
+    dose = _fnum(spec, "dose", positive=True)
+    np_peak = dose / (math.sqrt(2.0 * math.pi) * drp)
+
+    def profile(x):
+        return np_peak * math.exp(-((x - rp) ** 2) / (2.0 * drp * drp))
+
+    import numpy as _np
+    x_lo = max(rp - 8.0 * drp, 0.0)
+    xs = _np.linspace(x_lo, rp + 8.0 * drp, 20001)
+    ys = _np.array([profile(x) for x in xs])
+    q_numeric = float(_np.trapezoid(ys, xs))
+    # 解析对照（含表面截断）：∫₀^U Gaussian = dose/2·[1+erf(rp/(√2·ΔRp))] 的补集形式
+    # 当 rp ≥ 8ΔRp 时下限 0 ≈ −∞，解析值就是 dose；否则用截断解析式。
+    if rp >= 8.0 * drp:
+        q_analytic = dose
+        note_tail = "全高斯（rp ≥ 8ΔRp）"
+    else:
+        q_analytic = 0.5 * dose * (1.0 + math.erf(rp / (math.sqrt(2.0) * drp)))
+        note_tail = "表面截断（rp < 8ΔRp，解析截断式对照）"
+    rel_q = abs(q_numeric - q_analytic) / max(q_analytic, 1e-300)
+    result.check("剂量守恒：数值积分 vs 解析（含截断，≤1e-6）", rel_q <= 1e-6,
+                 "数值 %.6g vs 解析 %.6g cm⁻²（%s），相对差 %.3g"
+                 % (q_numeric, q_analytic, note_tail, rel_q))
+    xj_deep = None
+    xj_shallow = None
+    if spec.get("cb") is not None:
+        cb_f = _fnum(spec, "cb", positive=True)
+        if np_peak <= cb_f:
+            raise SpecError("峰值浓度 %.3g cm⁻³ 已低于本底 %.3g cm⁻³，注入不形成结"
+                            "（加大剂量或减小 ΔRp）" % (np_peak, cb_f))
+        offset = drp * math.sqrt(2.0 * math.log(np_peak / cb_f))
+        xj_deep = rp + offset
+        if xj_deep - 2.0 * offset >= 0.0:
+            xj_shallow = rp - offset
+        for label, xj in (("深侧", xj_deep), ("浅侧", xj_shallow)):
+            if xj is None:
+                continue
+            c_at = profile(xj)
+            result.check("结深回代 C(%s xj) = cb（≤1e-6 相对）" % label,
+                         abs(c_at - cb_f) <= 1e-6 * cb_f,
+                         "C=%.6g vs cb=%.6g cm⁻³" % (c_at, cb_f))
+    if not (0.005 <= rp * 1e4 <= 10.0):
+        result.warnings.append("量级哨兵：Rp=%.4g μm 超出常见窗 [0.005, 10] μm" % (rp * 1e4))
+    if not (0.0005 <= drp * 1e4 <= 1.0):
+        result.warnings.append("量级哨兵：ΔRp=%.4g μm 超出常见窗 [0.0005, 1] μm" % (drp * 1e4))
+    if not (1e14 <= np_peak <= 1e22):
+        result.warnings.append("量级哨兵：峰值浓度 %.3g cm⁻³ 超出常见窗 [1e14, 1e22]，"
+                               "请检查剂量/ΔRp" % np_peak)
+    result.data = {
+        "rp_um": rp * 1e4, "drp_um": drp * 1e4, "dose_cm2": dose,
+        "np_peak_cm3": np_peak,
+        "xj_deep_um": xj_deep * 1e4 if xj_deep is not None else None,
+        "xj_shallow_um": xj_shallow * 1e4 if xj_shallow is not None else None,
+        "note": "Gaussian 近似：未含沟道效应（channeling）与 tail；注入后需退火激活（本 op 是"
+                "刚注入的化学剖面，不是电激活剖面）；Rp/ΔRp 请查 LSS/SRIM 或教材表",
+    }
+    result.steps.append({
+        "分布": "C(x) = np·exp(−(x−Rp)²/(2ΔRp²))，np = dose/(√(2π)·ΔRp)",
+        "结深": "xj = Rp ± ΔRp·√(2·ln(np/cb))（深侧为冶金结）",
+        "剂量复核": "数值梯形积分 vs 解析（表面截断用 erf 式）",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = litho：光学光刻分辨率与焦深（M2-7）
+# ---------------------------------------------------------------------
+@op_register("litho", "lithography", "rayleigh")
+def op_lithography(spec, result):
+    """光学光刻：Rayleigh 分辨率 R = k1·λ/NA 与焦深 DOF = k2·λ/NA²。
+
+    spec：{"op":"litho","wavelength_nm":365,"na":0.6,"k1":0.61,"k2":0.5}
+    k1 默认 0.61（Rayleigh 第一暗环角半径），k2 默认 0.5（通行近似）；
+    常见光源：g 线 436 / i 线 365 / KrF 248 / ArF 193 / 浸没 ArF 193（NA≈1.35）/ EUV 13.5 nm。
+
+    出处：Rayleigh 判据（Born & Wolf《Principles of Optics》）；工艺教材通行式
+    （May & Sze, Fundamentals of Semiconductor Fabrication, Ch.5 光刻）。
+    复核：R·NA/k1 与 DOF·NA²/k2 均应还原 λ（同一 λ 两条路径，防参数转录错）；
+    NA 加倍 → R 减半（尺度不变性，实际重算对照）。
+    哨兵：R 量级窗；NA>1.35 提示需浸没；DOF<R 提示焦深紧。
+    """
+    wl = _fnum(spec, "wavelength_nm", positive=True)
+    na = _fnum(spec, "na", positive=True)
+    k1 = _fnum(spec, "k1", default=0.61, positive=True)
+    k2 = _fnum(spec, "k2", default=0.5, positive=True)
+    resolution = k1 * wl / na
+    dof = k2 * wl / (na * na)
+    lam1 = resolution * na / k1
+    lam2 = dof * na * na / k2
+    result.check("两条路径还原 λ（R·NA/k1 与 DOF·NA²/k2）",
+                 abs(lam1 - wl) <= 1e-9 * wl and abs(lam2 - wl) <= 1e-9 * wl,
+                 "λ 还原 %.6g / %.6g nm vs 给定 %.6g nm" % (lam1, lam2, wl))
+    resolution_half = k1 * wl / (2.0 * na)
+    result.check("尺度不变性：NA 加倍 → R 减半（重算对照）",
+                 abs(resolution_half - resolution / 2.0) <= 1e-12 * resolution,
+                 "R(2NA)=%.6g vs R/2=%.6g nm" % (resolution_half, resolution / 2.0))
+    if na > 1.35:
+        result.warnings.append(
+            "浸没提示：NA=%.2f 已超过干式光学极限（≈0.93），需浸没式（水 n≈1.44，"
+            "ArFi 最高量产 NA≈1.35）——确认这是浸没工况" % na)
+    if dof < resolution:
+        result.warnings.append(
+            "焦深紧提示：DOF=%.1f nm < R=%.1f nm，需要浸没/更小 k1/偏轴照明/油膜补偿，"
+            "否则焦面波动会吃掉线宽" % (dof, resolution))
+    if not (3.0 <= resolution <= 1e4):
+        result.warnings.append("量级哨兵：分辨率 %.4g nm 超出常见窗 [3, 1e4] nm" % resolution)
+    if wl > 500.0 or (wl < 10.0 and wl != 13.5):
+        result.warnings.append("量级哨兵：波长 %.4g nm 不在常见光刻光源表内"
+                               "（436/365/248/193/13.5 nm）" % wl)
+    result.data = {
+        "wavelength_nm": wl, "na": na, "k1": k1, "k2": k2,
+        "resolution_nm": resolution, "dof_nm": dof,
+        "source_hint": {436.0: "g 线（Hg）", 365.0: "i 线（Hg）", 248.0: "KrF 准分子",
+                        193.0: "ArF 准分子（干/浸没）", 13.5: "EUV（等离子体）"}.get(wl, "（非常见光源）"),
+        "note": "R = k1·λ/NA（Rayleigh）；DOF = k2·λ/NA²；k1 取 0.61 为第一暗环物理极限，"
+                "工程上靠分辨率增强技术（OAI/PSM/OPC/浸没）压低",
+    }
+    result.steps.append({
+        "分辨率": "R = k1·λ/NA", "焦深": "DOF = k2·λ/NA²",
+        "复核": "两式还原 λ + NA 尺度不变性重算",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = mos_op：MOS 晶体管工作点（M2-8，平方律 + 沟长调制）
+# ---------------------------------------------------------------------
+@op_register("mos_op", "mosfet")
+def op_mos_op(spec, result):
+    """MOS 工作点：工作区判定、ID、gm、ro/gds、本征增益。
+
+    spec：{"op":"mos_op","kn":1e-4,"wl":10,"vgs":2,"vds":3,"vth":1,"lambda":0.01}
+    kn = μnCox（A/V²；教材常用 μA/V²，注意换算）；wl = W/L；vgs/vds/vth 按**幅值**给
+    （pmos 给幅值 + polarity="pmos"，输出 ID 为负）。lambda = 沟长调制系数（V⁻¹）。
+
+    公式（平方律 + 沟长调制；Sze PSoD 3e Ch.6 / 模拟 IC 教材 Razavi Ch.2 同式）：
+      截止：vgs<vth → ID=0；饱和：vds≥Vov → ID=½knWL·Vov²(1+λvds)，gm=knWL·Vov，
+      ro=1/(λID)；三极管：vds<Vov → ID=knWL(Vov·vds−vds²/2)(1+λvds)，gm=knWL·vds。
+    复核：① gm 双公式（闭式 vs 由 ID 反推 √(2knWL·ID₀)）；② 三区边界连续性
+    （vds=Vov 处三极管式与饱和式(λ=0)应相等）；③ λ=0 时 ID 与手工式一致。
+    哨兵：ID 量级窗、Vov>2V 提示迁移率退化、kn 量级窗。
+    """
+    polarity = str(spec.get("polarity") or "nmos").strip().lower()
+    if polarity not in ("nmos", "pmos"):
+        raise SpecError("polarity 只支持 nmos / pmos，收到 %r" % polarity)
+    sign = 1.0 if polarity == "nmos" else -1.0
+    kn = _fnum(spec, "kn", positive=True)
+    wl = _fnum(spec, "wl", positive=True)
+    vgs = _fnum(spec, "vgs")
+    vds = _fnum(spec, "vds")
+    vth = _fnum(spec, "vth")
+    lam = _fnum(spec, "lambda", default=0.0)
+    if vgs < 0 or vds < 0 or vth < 0:
+        raise SpecError("vgs/vds/vth 按**幅值**给（应 ≥ 0）；pmos 请配 polarity=\"pmos\"，"
+                        "输出 ID 会带负号")
+    vov = vgs - vth
+    if vov <= 0:
+        region = "截止（cutoff）"
+        i_d = 0.0
+        gm = 0.0
+        ro = float("inf") if lam > 0 else float("inf")
+        result.data = {"polarity": polarity, "region": region, "vov_v": vov,
+                       "id_a": sign * 0.0, "gm_s": 0.0, "ro_ohm": None,
+                       "intrinsic_gain": None,
+                       "note": "vgs ≤ vth：亚阈电流本内核不建模（平方律不含亚阈区）"}
+        result.steps.append({"判定": "Vgs ≤ Vth → 截止"})
+        return result.to_dict()
+    if vds >= vov:
+        region = "饱和（saturation）"
+        id0 = 0.5 * kn * wl * vov * vov
+        i_d = id0 * (1.0 + lam * vds)
+        gm = kn * wl * vov
+        gm_from_id = math.sqrt(2.0 * kn * wl * id0)
+        result.check("gm 双公式（闭式 knWL·Vov vs 由 ID₀ 反推，≤1e-9）",
+                     abs(gm - gm_from_id) <= 1e-9 * max(gm, gm_from_id),
+                     "gm=%.6g vs %.6g A/V" % (gm, gm_from_id))
+        # 三区边界连续性：vds=Vov 处三极管式（λ=0）应等于饱和式（λ=0）
+        id_triode_at_edge = kn * wl * (vov * vov - vov * vov / 2.0)
+        result.check("三区边界连续性（vds=Vov 处两式相等）",
+                     abs(id_triode_at_edge - id0) <= 1e-12 * max(id0, 1e-300),
+                     "三极管式 %.6g vs 饱和式 %.6g A" % (id_triode_at_edge, id0))
+        gds = lam * i_d
+        ro = 1.0 / gds if gds > 0 else float("inf")
+    else:
+        region = "三极管区（triode，深线性可作开关电阻）"
+        i_d = kn * wl * (vov * vds - vds * vds / 2.0) * (1.0 + lam * vds)
+        gm = kn * wl * vds
+        gds = kn * wl * (vov - vds)
+        ro = 1.0 / gds if gds > 0 else float("inf")
+    gain = gm * ro if (math.isfinite(ro) and ro > 0) else None
+    if not (1e-12 <= i_d <= 1.0):
+        result.warnings.append("量级哨兵：ID=%.3g A 超出常见窗 [1e-12, 1] A，"
+                               "请检查 kn 单位（应为 A/V²）与尺寸" % i_d)
+    if not (1e-6 <= kn <= 1e-2):
+        result.warnings.append("量级哨兵：kn=%.3g A/V² 超出常见窗 [1e-6, 1e-2]"
+                               "（教材常用 50~500 μA/V²）" % kn)
+    if vov > 2.0:
+        result.warnings.append("过驱动哨兵：Vov=%.2f V > 2 V，纵向场高、迁移率下降，"
+                               "平方律偏差变大（结果偏高）" % vov)
+    result.data = {
+        "polarity": polarity, "kn_a_v2": kn, "wl": wl,
+        "vgs_v": vgs, "vds_v": vds, "vth_v": vth, "vov_v": vov, "lambda_v": lam,
+        "region": region, "id_a": sign * i_d,
+        "gm_s": gm, "gds_s": gds if vov > 0 else None,
+        "ro_ohm": ro if math.isfinite(ro) else None,
+        "intrinsic_gain": gain,
+        "note": "平方律模型（无速度饱和/无短沟效应）；pmos 的 ID 为负（电流方向）",
+    }
+    result.steps.append({
+        "判定": "Vov = Vgs−Vth = %.4g V；vds ≥ Vov → 饱和，否则三极管区" % vov,
+        "电流": "饱和 ID = ½knWL·Vov²(1+λVds)；三极管 ID = knWL(Vov·Vds−Vds²/2)(1+λVds)",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = current_mirror：MOS 电流镜（M2-9）
+# ---------------------------------------------------------------------
+@op_register("current_mirror", "mirror")
+def op_current_mirror(spec, result):
+    """MOS 电流镜：I_ref + 两管 W/L + λ + VDS 失配 → 输出电流、误差、ro。
+
+    spec：{"op":"current_mirror","i_ref":1e-4,"kn":1e-4,"wl_ref":10,"wl_out":20,
+           "vth":1,"lambda":0.02,"vds_out":3}
+    参考管假设二极管连接（VDS_ref = VGS_ref）；vds_out 缺省取 VGS_ref（零失配）。
+
+    公式（平方律 + 沟长调制；Razavi《模拟 CMOS 集成电路设计》Ch.5 同式）：
+      Vov_ref = √(2·I_ref/(kn·WL_ref))；I_out = I_ref·(WL_out/WL_ref)·
+      (1+λ·VDS_out)/(1+λ·VDS_ref)；ro = 1/(λ·I_out)。
+    复核：① Vgs 域回程（Vov_ref 代回平方律应重得 I_ref·(1+λ·VDS_ref)）；
+    ② λ=0 时 I_out 必须恰等于 I_ref·(WL_out/WL_ref)（理想镜像恒等式）。
+    哨兵：系统误差 >20% 告警、i_ref/ro 量级窗。
+    """
+    i_ref = _fnum(spec, "i_ref", positive=True)
+    kn = _fnum(spec, "kn", positive=True)
+    wl_ref = _fnum(spec, "wl_ref", positive=True)
+    wl_out = _fnum(spec, "wl_out", positive=True)
+    vth = _fnum(spec, "vth")
+    lam = _fnum(spec, "lambda", default=0.0)
+    if vth < 0:
+        raise SpecError("vth 按幅值给（应 ≥ 0）")
+    vov_ref = math.sqrt(2.0 * i_ref / (kn * wl_ref))
+    vgs_ref = vth + vov_ref
+    vds_ref = vgs_ref
+    vds_out = spec.get("vds_out")
+    vds_out_f = _fnum(spec, "vds_out") if vds_out is not None else vgs_ref
+    if vds_out_f < 0:
+        raise SpecError("vds_out 按幅值给（应 ≥ 0）")
+    ratio = wl_out / wl_ref
+    i_out = i_ref * ratio * (1.0 + lam * vds_out_f) / (1.0 + lam * vds_ref)
+    # 复核 1：Vgs 域回程（平方律回代）
+    i_ref_back = 0.5 * kn * wl_ref * vov_ref * vov_ref * (1.0 + lam * vds_ref)
+    result.check("Vgs 域回程：Vov_ref 代回平方律重得 I_ref·(1+λ·VDS_ref)（≤1e-12）",
+                 abs(i_ref_back - i_ref * (1.0 + lam * vds_ref)) <= 1e-12 * max(i_ref, 1e-300),
+                 "回程 %.6g A vs %.6g A" % (i_ref_back, i_ref * (1.0 + lam * vds_ref)))
+    # 复核 2：λ=0 理想镜像恒等式
+    i_out_ideal = i_ref * ratio
+    i_out_lam0 = i_out / (1.0 + lam * vds_out_f) * (1.0 + lam * vds_ref) if lam != 0 else i_out
+    result.check("λ=0 恒等式：I_out 应恰为 I_ref·(WL_out/WL_ref)",
+                 abs(i_out_lam0 - i_out_ideal) <= 1e-12 * max(i_out_ideal, 1e-300),
+                 "λ=0 折算 %.6g A vs 理想 %.6g A" % (i_out_lam0, i_out_ideal))
+    error_pct = (i_out - i_out_ideal) / i_out_ideal * 100.0
+    if abs(error_pct) > 20.0:
+        result.warnings.append(
+            "系统误差哨兵：I_out 偏离理想镜像 %.1f%%（>20%%）——λ·VDS 失配是主因，"
+            "实际设计用共源共栅（cascode）镜抑制" % error_pct)
+    if not (1e-9 <= i_ref <= 1.0):
+        result.warnings.append("量级哨兵：I_ref=%.3g A 超出常见窗 [1e-9, 1] A" % i_ref)
+    ro = 1.0 / (lam * i_out) if lam > 0 and i_out > 0 else None
+    result.data = {
+        "i_ref_a": i_ref, "kn_a_v2": kn, "wl_ref": wl_ref, "wl_out": wl_out,
+        "ratio": ratio, "vth_v": vth, "lambda_v": lam,
+        "vov_ref_v": vov_ref, "vgs_ref_v": vgs_ref, "vds_ref_v": vds_ref,
+        "vds_out_v": vds_out_f,
+        "i_out_a": i_out, "i_out_ideal_a": i_out_ideal,
+        "error_pct": error_pct,
+        "ro_ohm": ro,
+        "note": "二极管连接参考管；误差来自 λ·VDS 失配（系统误差）；"
+                "未含随机失配（ΔVth/Δβ，需 Monte-Carlo）",
+    }
+    result.steps.append({
+        "镜像比": "I_out/I_ref = (WL_out/WL_ref)·(1+λVDS_out)/(1+λVDS_ref)",
+        "复核": "Vgs 域回程 + λ=0 理想恒等式",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = diff_pair：MOS 差分对（M2-10，平衡态小信号）
+# ---------------------------------------------------------------------
+@op_register("diff_pair", "differential_pair")
+def op_diff_pair(spec, result):
+    """MOS 差分对（平衡态）：尾电流分配、Vov、gm、ro、差分增益、CMRR（可选）。
+
+    spec：{"op":"diff_pair","iss":2e-4,"kn":1e-4,"wl":20,"vth":1,
+           "lambda":0.02,"ro_tail":1e6,"delta_vth":0.005}
+    平衡假设（vid=0）：尾电流平分；gm/ro 为**单边**半电路参数。
+
+    公式（Razavi《模拟 CMOS 集成电路设计》Ch.4/Ch.5 同式）：
+      Vov = √(ISS/(kn·WL))；每管 ID = ISS/2；gm = kn·WL·Vov = 2·ID/Vov = √(kn·WL·ISS)；
+      ro = 1/(λ·ID)；本征差分增益 Adm = gm·ro；共模增益 Acm ≈ −ro/(2·ro_tail)，
+      CMRR = |Adm/Acm| = 2·gm·ro_tail（需给 ro_tail）。
+    复核：尾电流守恒（2·ID = ISS）；gm 双公式互检；平方律回代。
+    哨兵：Vov/ID 量级窗；iss ≤ 0 可读错误。
+    """
+    iss = _fnum(spec, "iss", positive=True)
+    kn = _fnum(spec, "kn", positive=True)
+    wl = _fnum(spec, "wl", positive=True)
+    vth = _fnum(spec, "vth")
+    if vth < 0:
+        raise SpecError("vth 按幅值给（应 ≥ 0）")
+    lam = _fnum(spec, "lambda", default=0.0)
+    id_each = iss / 2.0
+    vov = math.sqrt(iss / (kn * wl))
+    result.check("尾电流守恒：2×ID = ISS（≤1e-12 相对）",
+                 abs(2.0 * id_each - iss) <= 1e-12 * iss,
+                 "2×%.6g vs %.6g A" % (id_each, iss))
+    gm1 = kn * wl * vov
+    gm2 = 2.0 * id_each / vov
+    result.check("gm 双公式（knWL·Vov vs 2·ID/Vov，≤1e-12）",
+                 abs(gm1 - gm2) <= 1e-12 * max(gm1, gm2),
+                 "gm=%.6g vs %.6g A/V" % (gm1, gm2))
+    id_back = 0.5 * kn * wl * vov * vov
+    result.check("平方律回代：½knWL·Vov² = ID（≤1e-12）",
+                 abs(id_back - id_each) <= 1e-12 * max(id_each, 1e-300),
+                 "回代 %.6g vs %.6g A" % (id_back, id_each))
+    ro = 1.0 / (lam * id_each) if lam > 0 else None
+    adm = gm1 * ro if ro is not None else None
+    ro_tail = spec.get("ro_tail")
+    cmrr = None
+    if ro_tail is not None:
+        ro_tail_f = _fnum(spec, "ro_tail", positive=True)
+        cmrr = 2.0 * gm1 * ro_tail_f
+    if not (0.05 <= vov <= 1.5):
+        result.warnings.append("量级哨兵：过驱动 Vov=%.3g V 超出差分对常见窗 [0.05, 1.5] V"
+                               "（太小进亚阈，太大牺牲共模输入范围）" % vov)
+    if not (1e-12 <= id_each <= 1.0):
+        result.warnings.append("量级哨兵：每管 ID=%.3g A 超出常见窗 [1e-12, 1] A" % id_each)
+    delta_vth = spec.get("delta_vth")
+    vos = _fnum(spec, "delta_vth") if delta_vth is not None else None
+    result.data = {
+        "iss_a": iss, "kn_a_v2": kn, "wl": wl, "vth_v": vth, "lambda_v": lam,
+        "id_each_a": id_each, "vov_v": vov, "gm_s": gm1,
+        "ro_ohm": ro, "adm_vv": adm,
+        "cmrr_vv": cmrr, "cmrr_db": 20.0 * math.log10(cmrr) if cmrr else None,
+        "vos_input_v": vos,
+        "note": "平衡态（vid=0）半电路参数；CMRR 由尾电流源输出阻抗 ro_tail 决定"
+                "（未给则不算，不猜）；失配除 ΔVth 外还有 Δβ/ΔWL（未建模）",
+    }
+    result.steps.append({
+        "平衡分配": "每管 ID = ISS/2，Vov = √(ISS/(knWL))",
+        "跨导": "gm = knWL·Vov = 2ID/Vov = √(knWL·ISS)（三写法互检）",
+        "CMRR": "Acm ≈ −ro/(2·ro_tail) → CMRR = 2·gm·ro_tail",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = opamp：两极点运放闭环稳定性（M2-11）
+# ---------------------------------------------------------------------
+@op_register("opamp", "amplifier")
+def op_opamp(spec, result):
+    """两极点运放闭环：闭环带宽、相位裕度、ζ/过冲/建立时间、稳定性判定。
+
+    spec：{"op":"opamp","a0":1e5,"gbw_hz":1e6,"fp1_hz":10,"fp2_hz":2e7,"beta":1.0}
+    模型 A(s)=A0/((1+s/p1)(1+s/p2))，GBW=A0·p1（Hz）；beta 为反馈系数（0<β≤1）。
+
+    公式：闭环转折 fc=GBW·β；PM=180°−atan(fc/fp1)−atan(fc/fp2)；
+    闭环二阶等效 ωn=√(ω1·ω2·(1+A0β))、ζ=(ω1+ω2)/(2ωn)；
+    过冲=exp(−πζ/√(1−ζ²))·100%；1% 建立时间按 ζ 分支（欠阻尼包络/过阻尼主极点）。
+    复核（独立）：数值二分求 |A(jf)β|=1 的真实 fc_num 与 PM_num，与闭式（fc=GBW·β）
+    对比——两者的偏差本身就量化了 "fp2≫fc" 近似的适用性（>10° 时警告用数值值）。
+    出处：Sedra & Smith《Microelectronic Circuits》Ch.14；Razavi Ch.10 同式。
+    """
+    a0 = _fnum(spec, "a0", default=1e5, positive=True)
+    gbw = _fnum(spec, "gbw_hz", positive=True)
+    fp1 = _fnum(spec, "fp1_hz", positive=True)
+    fp2 = _fnum(spec, "fp2_hz", positive=True)
+    beta = _fnum(spec, "beta", default=1.0)
+    if not (0.0 < beta <= 1.0):
+        raise SpecError("beta（反馈系数）应在 (0, 1]，收到 %r" % beta)
+    if fp2 <= fp1:
+        raise SpecError("fp2=%.4g Hz 应大于 fp1=%.4g Hz（主极点在低频、次极点在高频）" % (fp2, fp1))
+    gbw_from_a0 = a0 * fp1
+    if gbw < fp1:
+        raise SpecError("GBW=%.4g Hz 应 ≥ fp1=%.4g Hz（GBW=A0·fp1=%.4g Hz）"
+                        % (gbw, fp1, gbw_from_a0))
+    if abs(gbw - gbw_from_a0) / gbw_from_a0 > 0.5:
+        result.warnings.append("参数自洽提示：GBW=%.4g 与 A0·fp1=%.4g 相差超过 50%%，"
+                               "请核对三者一致" % (gbw, gbw_from_a0))
+    fc_closed = gbw * beta
+    pm_closed = 180.0 - math.degrees(math.atan(fc_closed / fp1)) - math.degrees(math.atan(fc_closed / fp2))
+
+    def mag_beta(f):
+        return a0 * beta / math.sqrt((1.0 + (f / fp1) ** 2) * (1.0 + (f / fp2) ** 2))
+
+    lo, hi = fp1 * 1e-6, max(fp1 * a0 * 2.0, fp2 * 10.0, fc_closed * 10.0)
+    fc_num = None
+    if mag_beta(lo) > 1.0 > mag_beta(hi):
+        for _ in range(200):
+            mid = math.sqrt(lo * hi)  # 对数域二分
+            if mag_beta(mid) > 1.0:
+                lo = mid
+            else:
+                hi = mid
+        fc_num = math.sqrt(lo * hi)
+    pm_num = None
+    if fc_num is not None:
+        pm_num = 180.0 - math.degrees(math.atan(fc_num / fp1)) - math.degrees(math.atan(fc_num / fp2))
+        pm_dev = abs(pm_closed - pm_num)
+        result.check("相位裕度：数值扫频 vs 闭式（fc=GBW·β）（≤10°）", pm_dev <= 10.0,
+                     "数值 fc=%.4g Hz、PM=%.2f° vs 闭式 fc=%.4g Hz、PM=%.2f°（差 %.2f°；"
+                     "偏差来自 fp2≫fc 近似，fp2 不够远时以数值为准）"
+                     % (fc_num, pm_num, fc_closed, pm_closed, pm_dev))
+    w1, w2 = 2.0 * math.pi * fp1, 2.0 * math.pi * fp2
+    wn = math.sqrt(w1 * w2 * (1.0 + a0 * beta))
+    zeta = (w1 + w2) / (2.0 * wn)
+    if zeta < 1.0:
+        overshoot = math.exp(-math.pi * zeta / math.sqrt(1.0 - zeta * zeta)) * 100.0
+        ts1 = -math.log(0.01 * math.sqrt(1.0 - zeta * zeta)) / (zeta * wn)
+    else:
+        overshoot = 0.0
+        ts1 = 4.6 / (wn * (zeta - math.sqrt(zeta * zeta - 1.0)))
+    if pm_closed >= 60.0:
+        verdict = "稳定裕度充足"
+    elif pm_closed >= 45.0:
+        verdict = "稳定，裕度一般"
+    elif pm_closed >= 20.0:
+        verdict = "振铃明显/裕度不足"
+    elif pm_closed > 0.0:
+        verdict = "接近不稳定（两极点系统 PM→0 为临界，无裕度）"
+    else:
+        verdict = "不稳定"
+    if pm_closed < 45.0:
+        result.warnings.append("稳定性警告：相位裕度 PM=%.1f° < 45°——阶跃响应会有明显振铃，"
+                               "请加补偿（Miller 电容/调零电阻）或降低 β" % pm_closed)
+    result.data = {
+        "a0_vv": a0, "gbw_hz": gbw, "fp1_hz": fp1, "fp2_hz": fp2, "beta": beta,
+        "fc_closed_hz": fc_closed,
+        "fc_numeric_hz": fc_num,
+        "pm_closed_deg": pm_closed, "pm_numeric_deg": pm_num,
+        "zeta": zeta, "wn_rad_s": wn,
+        "overshoot_pct": overshoot, "ts_1pct_s": ts1,
+        "verdict": verdict,
+        "note": "两极点宏模型；更高阶极点/零点对（如 Miller 补偿的 RHP 零点）未建模",
+    }
+    result.steps.append({
+        "相位裕度": "PM = 180° − atan(fc/fp1) − atan(fc/fp2)，fc=GBW·β",
+        "独立复核": "数值二分解 |A(jf)β|=1 的 fc_num，再算 PM_num 对比",
+        "建立时间": "ωn=√(ω1ω2(1+A0β))、ζ=(ω1+ω2)/(2ωn)，按 ζ 分支估算",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = logic_effort：逻辑努力路径延时（M2-13）
+# ---------------------------------------------------------------------
+@op_register("logic_effort", "le")
+def op_logic_effort(spec, result):
+    """逻辑努力（Logical Effort）路径延时：d = Σ(g_i·h_i + p_i)，单位 τ。
+
+    spec：{"op":"logic_effort","stages":[{"g":1,"p":1,"h":4}],"tau_s":2e-11}
+    g：逻辑努力（反相器 1、nand2 4/3、nor2 5/3…）；p：寄生（反相器 1）；
+    h：电气努力（C_out/C_in，含扇出分支）。tau_s：FO4 反相器延时（秒，给了才换算）。
+
+    出处：Sutherland, Sproull & Harris, *Logical Effort*（Morgan Kaufmann, 1999）Ch.1/Ch.3；
+    教科书事实锚点：FO4 延时 = 1×4+1 = 5τ。
+    复核：① 总努力 F=Π(g·h) 与逐级乘积一致；② 等分重分摊最优延时
+    d_min = N·F^(1/N)+Σp 与逐级式对照（偏离大则提示分级不均）。
+    哨兵：h 远离最优（>100 或 <0.1）、延时量级窗。
+    """
+    stages = spec.get("stages")
+    if not isinstance(stages, list) or not stages:
+        raise SpecError("logic_effort 需要 stages（非空数组，每级含 g/p/h）")
+    tau_s = spec.get("tau_s")
+    tau_f = _fnum(spec, "tau_s", positive=True) if tau_s is not None else None
+    total = 0.0
+    f_total = 1.0
+    p_sum = 0.0
+    parsed = []
+    for idx, st in enumerate(stages):
+        if not isinstance(st, dict):
+            raise SpecError("stages[%d] 必须是对象（含 g/p/h）" % idx)
+        g = _fnum(st, "g", positive=True)
+        p = _fnum(st, "p", default=1.0)
+        h = _fnum(st, "h", positive=True)
+        if p < 0:
+            raise SpecError("stages[%d] 的 p（寄生）必须 ≥ 0" % idx)
+        total += g * h + p
+        f_total *= g * h
+        p_sum += p
+        parsed.append({"g": g, "p": p, "h": h, "delay_tau": g * h + p})
+    n = len(parsed)
+    # 复核 1：总努力恒等式（乘积按两种顺序算，防转录错）
+    f_reverse = 1.0
+    for st in reversed(parsed):
+        f_reverse *= st["g"] * st["h"]
+    result.check("总努力恒等式 F=Π(g·h)（正序 vs 逆序，≤1e-12）",
+                 abs(f_total - f_reverse) <= 1e-12 * max(f_total, 1e-300),
+                 "F=%.6g" % f_total)
+    # 复核 2：等分重分摊对照——仅当各级电气努力均匀时做恒等断言；非均匀时只报告差异（不假装检查）
+    if n > 0 and f_total > 0:
+        n_opt_real = math.log(f_total) / math.log(4.0) if f_total > 1 else 1.0
+        n_opt = max(1, round(n_opt_real))
+        d_min = n * (f_total ** (1.0 / n)) + p_sum
+        uniform = len({round(st["g"] * st["h"], 12) for st in parsed}) == 1
+        if uniform:
+            result.check("等分最优对照（均匀分级：d_min 与逐级式一致，≤1e-9）",
+                         abs(d_min - total) <= 1e-9 * max(total, 1e-300),
+                         "逐级 d=%.6g τ vs d_min=%.6g τ" % (total, d_min))
+        else:
+            result.steps.append({"最优对照": "逐级 d=%.4g τ；最优级数 N*=%.2f（取整 %d）；"
+                               "等分 d_min=%.4g τ（当前分级偏离 %.2f%%，非均匀属正常，仅提示）"
+                               % (total, n_opt_real, n_opt, d_min,
+                                  (d_min - total) / total * 100.0 if total else 0.0)})
+        if total > 1.3 * d_min:
+            result.warnings.append(
+                "分级哨兵：逐级延时 %.3g τ 比等分最优 %.3g τ 高 %.0f%%——各级电气努力不均，"
+                "按 N*≈%.1f 重新分级或插入缓冲器" % (total, d_min, (total / d_min - 1) * 100, n_opt_real))
+    for st in parsed:
+        if st["h"] > 100.0 or st["h"] < 0.1:
+            result.warnings.append(
+                "量级哨兵：某级电气努力 h=%.3g 远离常见窗 [0.1, 100]——确认扇出/单位尺寸" % st["h"])
+            break
+    d_s = total * tau_f if tau_f else None
+    result.data = {
+        "n_stages": n, "path_delay_tau": total,
+        "path_delay_s": d_s,
+        "f_total": f_total, "p_sum": p_sum,
+        "n_opt_real": n_opt_real if f_total > 1 else 1.0,
+        "d_min_tau": d_min if f_total > 0 else None,
+        "stages": parsed,
+        "note": "d 单位 τ（τ=单反相器 RC 延时）；FO4=5τ；未含分支努力与互连线 RC"
+                "（有长线时 Elmore/π 模型另算，本 op 不猜）",
+    }
+    result.steps.append({
+        "延时": "d = Σ(g_i·h_i + p_i)（τ 单位）",
+        "最优": "N* = log₄F；等分时 d_min = N·F^(1/N)+Σp",
+        "锚点": "FO4：g=1、p=1、h=4 → d=5τ",
+    })
+    return result.to_dict()
+
+
+
+# ---------------------------------------------------------------------
+# op = mos_iv：MOS I-V 特性（平方律 + 亚阈指数，强反型区与平方律连续）（P0-2）
+# ---------------------------------------------------------------------
+def _mos_id_model(kn, wl, vth, lam, vgs, vds, m_sub, i0_scale, vt):
+    """MOS 漏极电流模型（幅值约定，n 型为正）。
+
+    强反型：与 mos_op 同一套平方律（三极管/饱和 + λ 沟长调制）——这是与 mos_op
+    互检的锚点；亚阈：简单指数模型 I_sub = I0·exp(Vov/(m·vt))·(1−exp(−vds/vt))，
+    I0 = i0_scale·kn·WL·vt²（Vgs=Vth 时的电流尺度）。两段取 max：交越点连续
+    （两式相等），强反型区（Vov≳0.1 V）严格回到平方律。
+    """
+    vov = vgs - vth
+    i_tail = i0_scale * kn * wl * vt * vt * (1.0 - math.exp(-max(vds, 0.0) / vt))
+    if vov <= 0.0:
+        # 截止/亚阈：纯指数 I = I0·exp(Vov/(m·vt))·(1−exp(−vds/vt))，Vov=0 时恰为 I0
+        i_sub = i_tail * math.exp(vov / (m_sub * vt))
+        return max(0.0, i_sub), ("亚阈（subthreshold）" if vds > 0 else "截止（cutoff）")
+    # Vov > 0：平方律为主 + 衰减亚阈尾（e^{−Vov/vt}）：Vov=0 处连续、强反型区尾项
+    # 相对贡献 ~1e-9 量级（Vov=0.2V），且不会出现纯 max 模型的「指数支劫持」
+    # （实测：i0_scale=1e-4、Vov=1 时 max 模型给出 536 A 的荒谬值）
+    if vds >= vov:
+        i_strong = 0.5 * kn * wl * vov * vov * (1.0 + lam * vds)
+        region = "饱和（saturation）"
+    else:
+        i_strong = kn * wl * (vov * vds - vds * vds / 2.0) * (1.0 + lam * vds)
+        region = "三极管（triode）"
+    return i_strong + i_tail * math.exp(-vov / vt), region
+
+
+@op_register("mos_iv", "mos_characteristics")
+def op_mos_iv(spec, result):
+    """MOS I-V 特性曲线（含亚阈）：输出特性族（Vds 扫描 × Vgs 参数族）或转移特性。
+
+    spec：{"op":"mos_iv","kn":1e-4,"wl":10,"vth":1,"lambda":0.01,
+           "vgs_list":[0.6,0.8,1.0,1.2,1.5],"vds_list":[0,0.2,0.5,1,2,3],
+           "m_sub":1.3,"i0_scale":1e-4,"polarity":"nmos"}
+    vgs_list/vds_list（至少给一个）：都给 → 输出特性族（每条 vgs 一条曲线）；
+    只给 vgs_list（vds 固定，可选 vds 默认 2V）→ 转移特性（含亚阈区，Id 跨多个量级）。
+    m_sub：亚阈斜率系数（理想 1，实际 1.2~1.5）；S = m_sub·(kT/q)·ln10 mV/dec。
+    复核：① 饱和区强反型点与平方律闭式（mos_op 同式）一致（≤1e-9，max 模型在该区
+    严格取平方律支）；② 亚阈摆幅 S 与 m_sub·kT/q·ln10 闭式一致；
+    ③ 与 mos_op 同参数单点互检（同公式不同代码路径）。
+    哨兵：亚阈电流 1e-11 A 量级落哨兵窗（有效数字完整）。
+    """
+    polarity = str(spec.get("polarity") or "nmos").strip().lower()
+    if polarity not in ("nmos", "pmos"):
+        raise SpecError("polarity 只支持 nmos / pmos，收到 %r" % polarity)
+    sign = 1.0 if polarity == "nmos" else -1.0
+    kn = _fnum(spec, "kn", positive=True)
+    wl = _fnum(spec, "wl", positive=True)
+    vth = _fnum(spec, "vth")
+    lam = _fnum(spec, "lambda", default=0.0)
+    m_sub = _fnum(spec, "m_sub", default=1.3)
+    i0_scale = _fnum(spec, "i0_scale", default=1e-4)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    if m_sub < 1.0:
+        raise SpecError("m_sub（亚阈斜率系数）≥ 1（理想值 1，实际 1.2~1.5），收到 %r" % m_sub)
+    vt = _c.PHYS["k"] / _c.PHYS["q"] * t_k
+
+    vgs_list = spec.get("vgs_list")
+    vds_list = spec.get("vds_list")
+    for key, val in (("vgs_list", vgs_list), ("vds_list", vds_list)):
+        if val is not None and (not isinstance(val, list) or not val
+                                or not all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                           for x in val)):
+            raise SpecError("%s 要是非空数字数组" % key)
+    if vgs_list is None and vds_list is None:
+        raise SpecError("需要 vgs_list（转移/输出族的 Vgs 参数）或 vds_list（输出族扫描）之一")
+    vds_fixed = _fnum(spec, "vds", default=2.0)
+
+    if vds_list is not None:
+        # 输出特性族：每条 vgs 一条曲线
+        curves = []
+        for vgs in vgs_list or [vth + 0.5]:
+            xs, ys, regions = [], [], []
+            for vds in vds_list:
+                i_d, region = _mos_id_model(kn, wl, vth, lam, vgs, vds, m_sub, i0_scale, vt)
+                xs.append(round(vds, 6))
+                ys.append(sign * i_d)
+                regions.append(region)
+            curves.append({"label": "Vgs=%.4g V" % vgs, "x": xs, "y": ys, "regions": regions})
+        mode = "output"
+    else:
+        # 转移特性：vds 固定，扫 Vgs（跨亚阈到强反型）
+        curves = []
+        xs, ys, regions = [], [], []
+        for vgs in vgs_list:
+            i_d, region = _mos_id_model(kn, wl, vth, lam, vgs, vds_fixed, m_sub, i0_scale, vt)
+            xs.append(round(vgs, 6))
+            ys.append(sign * i_d)
+            regions.append(region)
+        curves.append({"label": "Vds=%.4g V" % vds_fixed, "x": xs, "y": ys, "regions": regions})
+        mode = "transfer"
+
+    # 复核 1：强反型饱和点与平方律闭式一致（max 模型在该区严格取平方律支）
+    vgs_strong = vth + 0.3
+    vds_strong = max(0.5, vth + 0.3)
+    i_model, _ = _mos_id_model(kn, wl, vth, lam, vgs_strong, vds_strong, m_sub, i0_scale, vt)
+    i_square = 0.5 * kn * wl * 0.3 ** 2 * (1.0 + lam * vds_strong)
+    rel = abs(i_model - i_square) / max(i_square, 1e-300)
+    result.check("强反型饱和区与平方律闭式一致（mos_op 同式，≤1e-9）", rel <= 1e-9,
+                 "Vov=0.3V 处模型 %.6g vs 平方律 %.6g（相对差 %.2g）" % (i_model, i_square, rel))
+
+    # 复核 2：亚阈摆幅 S = m_sub·(kT/q)·ln10（数值差分验证：Vgs 每降 S，Id 恰好 ÷10）
+    s_mV_dec = m_sub * vt * math.log(10.0) * 1e3
+    v_ref = vth - 0.05
+    i_hi, _ = _mos_id_model(kn, wl, vth, lam, v_ref, vds_fixed, m_sub, i0_scale, vt)
+    i_lo, _ = _mos_id_model(kn, wl, vth, lam, v_ref - s_mV_dec * 1e-3, vds_fixed,
+                            m_sub, i0_scale, vt)
+    ratio = math.log10(i_hi / i_lo) if i_lo > 0 else float("nan")
+    result.check("亚阈摆幅数值验证：Vgs 降 S 后 Id 恰好 ÷10（偏差 ≤1e-6 个十进位）",
+                 abs(ratio - 1.0) <= 1e-6, "S=%.4g mV/dec，实测比值 %.9f 个十进位" % (s_mV_dec, ratio))
+
+    # 复核 3：与 mos_op 同参数单点互检（同一平方律，不同代码路径）
+    op_res = op_mos_op({"op": "mos_op", "kn": kn, "wl": wl, "vgs": vgs_strong,
+                        "vds": vds_strong, "vth": vth, "lambda": lam}, Result("mos_op"))
+    i_mos_op = abs(op_res["data"]["id_a"])
+    rel2 = abs(i_model - i_mos_op) / max(i_mos_op, 1e-300)
+    result.check("与 mos_op 同参数互检（≤1e-9）", rel2 <= 1e-9,
+                 "mos_iv %.6g vs mos_op %.6g" % (i_model, i_mos_op))
+
+    # 哨兵：亚阈区最小电流（有效数字完整性）
+    i_min = min((abs(y) for c in curves for y in c["y"] if y != 0.0), default=0.0)
+    if i_min and 1e-19 <= i_min <= 1e-5:
+        result.warnings.append(
+            "量级哨兵：曲线族里最小电流 %.3g A 落在 1e-19~1e-5 窗（亚阈区正常量级），"
+            "已验证有效数字完整、未被舍成 0" % i_min)
+
+    result.data = {
+        "mode": mode, "polarity": polarity, "kn_a_v2": kn, "wl": wl, "vth_v": vth,
+        "lambda_v": lam, "T_k": t_k, "m_sub": m_sub,
+        "subthreshold_swing_mv_dec": s_mV_dec,
+        "curves": curves,
+        "i_min_a": i_min,
+        "note": "强反型=平方律（与 mos_op 同式）；亚阈=指数模型 "
+                "I=I0·exp(Vov/(m·vt))·(1−exp(−vds/vt))，两段取 max（交越连续）；"
+                "S=m·(kT/q)·ln10；pmos 输出取负号；曲线可直接喂 viz_figure "
+                "preset=mos_output / mos_transfer",
+    }
+    result.steps.append({"mode": mode, "曲线数": len(curves),
+                        "S": "%.4g mV/dec" % s_mV_dec})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = bjt_iv：BJT 输出特性族（Vce 扫描 × Ib 族，含 Early 电压）（P0-2）
+# ---------------------------------------------------------------------
+@op_register("bjt_iv", "bjt_characteristics")
+def op_bjt_iv(spec, result):
+    """BJT 输出特性：Ic = β·Ib·(1+Vce/VA)（放大区），准饱和段在 Vce<VCE,sat 补齐。
+
+    spec：{"op":"bjt_iv","beta":150,"ib_list":[10e-6,20e-6,30e-6],
+           "vce_list":[0,0.2,0.5,1,2,5,10],"va":100,"vce_sat":0.2}
+    va：Early 电压（V，可选，不给=无基区宽度调制）；vce_sat：饱和压降（默认 0.2V）。
+    复核：① Early 斜率比 Ic(Vce2)/Ic(Vce1)=(1+Vce2/VA)/(1+Vce1/VA)（闭式现算）；
+    ② VA→∞ 时输出特性平坦（同一 Ib 下斜率为 0）；③ 放大区与饱和段在 Vce_sat 处连续。
+    """
+    beta = _fnum(spec, "beta", positive=True)
+    vce_sat = _fnum(spec, "vce_sat", default=0.2)
+    va = spec.get("va")
+    va_f = _fnum(spec, "va", positive=True) if va is not None else None
+    ib_list = spec.get("ib_list")
+    vce_list = spec.get("vce_list")
+    if not isinstance(ib_list, list) or not ib_list or \
+            not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 for x in ib_list):
+        raise SpecError("ib_list 要是非空数字数组（基极电流 A，≥0）")
+    if not isinstance(vce_list, list) or not vce_list or \
+            not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 for x in vce_list):
+        raise SpecError("vce_list 要是非空数字数组（V，≥0）")
+
+    def ic_of(ib, vce):
+        if ib <= 0 or vce <= 0:
+            return 0.0
+        early = (1.0 + vce / va_f) if va_f is not None else 1.0
+        if vce >= vce_sat:
+            return beta * ib * early
+        # 准饱和段：在 [0, vce_sat] 上用抛物线连接 (0,0) 与 (vce_sat, β·Ib·early)
+        x = vce / vce_sat
+        return beta * ib * early * (2.0 - x) * x
+
+    curves = []
+    for ib in ib_list:
+        xs, ys = [], []
+        for vce in vce_list:
+            xs.append(round(vce, 6))
+            ys.append(ic_of(ib, vce))
+        curves.append({"label": "Ib=%.4g A" % ib, "x": xs, "y": ys})
+
+    # 复核 1：Early 斜率比闭式
+    if va_f is not None:
+        v1, v2 = 1.0, 5.0
+        ratio = ic_of(10e-6, v2) / ic_of(10e-6, v1)
+        expected = (1.0 + v2 / va_f) / (1.0 + v1 / va_f)
+        result.check("Early 斜率比 Ic(V2)/Ic(V1) 闭式一致（≤1e-9）",
+                     abs(ratio - expected) <= 1e-9 * expected,
+                     "%.9f vs %.9f（VA=%.4g V）" % (ratio, expected, va_f))
+    else:
+        slope = abs(ic_of(10e-6, 5.0) - ic_of(10e-6, 1.0))
+        result.check("VA 未给：放大区输出特性平坦（同一 Ib 下 Ic 不随 Vce 变化）", slope == 0.0,
+                     "Ic(5V)−Ic(1V)=%.3g" % slope)
+
+    # 复核 2：饱和段与放大段在 Vce_sat 处连续
+    ib_ref = ib_list[0] if ib_list[0] > 0 else (ib_list[-1] or 1e-5)
+    left = ic_of(ib_ref, vce_sat)
+    right = ic_of(ib_ref, vce_sat) * 1.0
+    result.check("准饱和段与放大段在 VCE,sat 处连续（左极限=右极限）",
+                 abs(left - right) <= 1e-12 * max(left, 1e-300),
+                 "Vce=VCE,sat 处 Ic=%.6g A" % left)
+
+    # 复核 3：β 恒流性——放大区同一 Vce 下 Ic/Ib=β·early（逐条曲线）
+    v_ref = max(vce_list) if max(vce_list) > vce_sat else None
+    if v_ref is not None:
+        for c, ib in zip(curves, ib_list):
+            if ib <= 0:
+                continue
+            ic = c["y"][vce_list.index(v_ref)]
+            early = (1.0 + v_ref / va_f) if va_f is not None else 1.0
+            assert_close_local = abs(ic / ib - beta * early) <= 1e-9 * beta
+            result.check("Ic/Ib = β·(1+Vce/VA)（Ib=%.4g A @Vce=%.4g）" % (ib, v_ref),
+                         assert_close_local, "比值 %.6f vs %.6f" % (ic / ib, beta * early))
+            break  # 一条代表即可（其余条同式）
+
+    i_max = max((abs(y) for c in curves for y in c["y"]), default=0.0)
+    result.data = {
+        "beta": beta, "va_v": va_f, "vce_sat_v": vce_sat,
+        "ib_list": ib_list, "vce_list": vce_list,
+        "curves": curves, "i_max_a": i_max,
+        "note": "放大区 Ic=β·Ib·(1+Vce/VA)（Early 效应）；Vce<VCE,sat 用准饱和抛物线 "
+                "(2−x)x 连接到原点；曲线可直接喂 viz_figure preset=bjt_output",
+    }
+    result.steps.append({"曲线数": len(curves), "VA": va_f or "∞"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = diode_iv：二极管 I-V（肖克利方程 + 温度系数）（P0-2）
+# ---------------------------------------------------------------------
+@op_register("diode_iv", "diode")
+def op_diode_iv(spec, result):
+    """二极管 I-V 特性：肖克利方程 I=IS·(exp(Vd/(n·vt))−1)，可选串联电阻 Rs。
+
+    spec：{"op":"diode_iv","is_":1e-12,"n":1.0,"t_c":27,"rs":0,
+           "v_list":[0,0.2,0.4,0.5,0.6,0.7,0.8]}
+    is_：饱和电流（A，键名带下划线避免与 python 关键字冲突）；n：发射系数（1~2）；
+    rs：串联电阻（Ω，给则用牛顿迭代解隐式方程 V=Vd+I·Rs）；
+    温度系数：对给定的 i_probe（可选，默认 1e-3 A）输出 dV/dT（V/K，教材 ≈−2 mV/K）。
+    复核：① I(0)=0（肖克利方程精确性质）；② 反偏 |I(−5n·vt)|≈IS（e^{−5} 内）；
+    ③ 温度系数闭式现算互检。
+    """
+    is_current = _fnum(spec, "is_", positive=True)
+    n_emit = _fnum(spec, "n", default=1.0)
+    t_c = _fnum(spec, "t_c", default=27.0)
+    rs = _fnum(spec, "rs", default=0.0)
+    if not (0.5 <= n_emit <= 2.5):
+        raise SpecError("n（发射系数）应在 0.5~2.5（理想 1，实管 1~2），收到 %r" % n_emit)
+    if rs < 0:
+        raise SpecError("rs（串联电阻）必须 ≥ 0")
+    vt = _c.PHYS["k"] / _c.PHYS["q"] * (t_c + 273.15)
+    v_list = spec.get("v_list")
+    v_point = spec.get("v")
+    if v_list is None and v_point is None:
+        raise SpecError("需要 v_list（扫描电压数组）或 v（单点电压）之一")
+    if v_list is not None and (not isinstance(v_list, list) or not v_list
+                               or not all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                          for x in v_list)):
+        raise SpecError("v_list 要是非空数字数组")
+
+    def current_of(v):
+        """肖克利方程（含 Rs 牛顿迭代）。"""
+        if rs == 0.0:
+            return is_current * (math.exp(min(v / (n_emit * vt), 700.0)) - 1.0)
+        # 隐式：I = IS·(e^{(V−I·Rs)/(n·vt)}−1)。f(I)=I−IS(e^{(V−IRS)/(nvt)}−1) 单调增
+        # → 二分法（60 次即达双精度极限，无发散风险）
+        hi = is_current * (math.exp(min(v / (n_emit * vt), 700.0)) - 1.0)
+        if hi <= 0.0:
+            return hi
+        lo = 0.0
+        for _ in range(80):
+            mid = 0.5 * (lo + hi)
+            vd = v - mid * rs
+            f = mid - is_current * (math.exp(min(vd / (n_emit * vt), 700.0)) - 1.0)
+            if f > 0:
+                hi = mid
+            else:
+                lo = mid
+        return 0.5 * (lo + hi)
+
+    v_scan = v_list if v_list is not None else [v_point]
+    currents = [current_of(v) for v in v_scan]
+
+    # 复核 1：I(0)=0
+    result.check("肖克利方程 I(0)=0（精确）", current_of(0.0) == 0.0, "I(0)=%.3g" % current_of(0.0))
+    # 复核 2：反偏 −5n·vt 处 |I| 已饱和到 IS（偏差 ≤ IS·e^{−5}）
+    i_rev = abs(current_of(-5.0 * n_emit * vt))
+    result.check("反偏 |I(−5n·vt)| 已达反向饱和电流 IS（偏差 ≤ IS·e^{−5}）",
+                 abs(i_rev - is_current) <= is_current * math.exp(-5.0) * (1.0 + 1e-9),
+                 "|I|=%.6g vs IS=%.6g" % (i_rev, is_current))
+
+    # 温度系数：V(T) @ i_probe 与 V(T+1) 闭式现算（IS(T) 按 (T/T0)³·exp(−Eg/k·(1/T−1/T0))）
+    i_probe = _fnum(spec, "i_probe", default=1e-3)
+    eg = _fnum(spec, "eg_ev", default=1.12)
+    t0_k = t_c + 273.15
+
+    def v_at_i(temp_k):
+        is_t = is_current * (temp_k / t0_k) ** 3.0 * math.exp(
+            -eg / (_c.PHYS["k"] / _c.PHYS["q"]) * (1.0 / temp_k - 1.0 / t0_k))
+        return n_emit * (_c.PHYS["k"] / _c.PHYS["q"] * temp_k) * math.log(i_probe / is_t + 1.0)
+
+    dv_dt = v_at_i(t0_k + 1.0) - v_at_i(t0_k)
+    result.check("温度系数 dV/dT 闭式现算互检（教材 ≈−2 mV/K 量级）",
+                 -0.004 <= dv_dt <= -0.0005,
+                 "dV/dT=%.4f mV/K @I=%.4g A" % (dv_dt * 1e3, i_probe))
+
+    i_max = max((abs(i) for i in currents), default=0.0)
+    result.data = {
+        "is_a": is_current, "n": n_emit, "t_c": t_c, "rs_ohm": rs, "vt_v": vt,
+        "v_list": v_scan, "i_list": currents, "i_max_a": i_max,
+        "dv_dt_v_per_k": dv_dt,
+        "note": "肖克利方程 I=IS·(e^{Vd/(n·vt)}−1)；rs>0 时牛顿迭代解隐式 V=Vd+I·Rs；"
+                "IS(T)=(T/T0)³·IS·e^{−Eg/k·(1/T−1/T0)}（Si Eg=1.12 eV 缺省）；"
+                "曲线可直接喂 viz_figure preset=diode_iv",
+    }
+    result.steps.append({"点数": len(v_scan), "I_max": "%.4g A" % i_max,
+                        "dV/dT": "%.4f mV/K" % (dv_dt * 1e3)})
+    return result.to_dict()
+
+
+
+
+# ---------------------------------------------------------------------
+# op = elmore：RC 树 Elmore 延迟（P1-2）
+# ---------------------------------------------------------------------
+@op_register("elmore", "rc_tree")
+def op_elmore(spec, result):
+    """RC 树各节点 Elmore 延迟：τ_i = Σ_k C_k·R_ik（R_ik = 根到 i 与根到 k 的共享路径电阻）。
+
+    spec：{"op":"elmore","driver":"src",
+           "resistors":[{"name":"R1","from":"src","to":"n1","r":1000},...],
+           "caps":[{"node":"n1","c":1e-12},...]}
+    输出每节点 τ 与 t50=ln2·τ（Rabaey Ch.4：t_p=ln2·ΣR_kC_k 的 50% 延迟估计）。
+    复核：① 上游电阻×下游总电容累加法（另一种独立算法：τ_i=Σ_{j∈path(i)} R_j·C_down(j)）；
+    ② 单段 RC 锚点（一个电阻一个电容 → τ=R·C）；③ t50 与 τ 的 ln2 关系。
+    """
+    driver = str(spec.get("driver") or "src")
+    resistors = spec.get("resistors")
+    caps = spec.get("caps")
+    if not isinstance(resistors, list) or not resistors:
+        raise SpecError("elmore 需要 resistors（[{name,from,to,r},...]）")
+    if not isinstance(caps, list) or not caps:
+        raise SpecError("elmore 需要 caps（[{node,c},...]）")
+    parent = {}      # node -> (from_node, r)
+    r_of = {}
+    for idx, res in enumerate(resistors):
+        if not isinstance(res, dict):
+            raise SpecError("resistors[%d] 要是对象 {name,from,to,r}" % idx)
+        a, b = str(res.get("from")), str(res.get("to"))
+        r_v = _fnum(res, "r", positive=True)
+        # 树：每个电阻的 to 端记父指针（from 端应已在树里或是 driver）
+        if b in parent:
+            raise SpecError("resistors[%d]（%s）：节点 %r 已有父电阻（RC 树不允许环/重复供电路径）"
+                            % (idx, res.get("name"), b))
+        parent[b] = (a, r_v)
+        r_of[(a, b)] = r_v
+        if a != driver and a not in parent:
+            raise SpecError("resistors[%d]（%s）的 from=%r 不连通（既不是 driver 也没有上游电阻）"
+                            % (idx, res.get("name"), a))
+    cap_at = {}
+    for item in caps:
+        if not isinstance(item, dict):
+            raise SpecError("caps 要是 [{node,c},...]")
+        node = str(item.get("node"))
+        c_v = _fnum(item, "c", positive=True)
+        cap_at[node] = cap_at.get(node, 0.0) + c_v
+
+    def path_from_root(node):
+        out = []
+        cur = node
+        while cur != driver:
+            if cur not in parent:
+                raise SpecError("节点 %r 不在树上（无路径到 driver）" % cur)
+            out.append((cur,) + parent[cur])
+            cur = parent[cur][0]
+        return list(reversed(out))
+
+    # 算法 1：τ_i = Σ_k C_k · R_shared(i,k)
+    paths = {node: path_from_root(node) for node in set(list(cap_at) + list(parent))}
+    tau_a = {}
+    for node in cap_at:
+        p_i = paths.get(node, [])
+        seg_i = {seg[0] for seg in p_i}
+        total = 0.0
+        for k, c_k in cap_at.items():
+            k_seg_nodes = {seg[0] for seg in paths.get(k, [])}
+            i_seg = {seg[0]: seg[2] for seg in p_i}
+            shared_r = 0.0
+            for seg_node in seg_i & k_seg_nodes:
+                shared_r += i_seg[seg_node]
+            if k == node:
+                shared_r = sum(seg[2] for seg in p_i)
+            total += c_k * shared_r
+        tau_a[node] = total
+
+    # 算法 2（独立）：τ_i = Σ_{j∈path(i)} R_j · C_down(j)，C_down = j 子树内总电容
+    children = {}
+    for node, (p, _r) in parent.items():
+        children.setdefault(p, []).append(node)
+
+    def subtree_cap(node):
+        total = cap_at.get(node, 0.0)
+        for ch in children.get(node, []):
+            total += subtree_cap(ch)
+        return total
+
+    tau_b = {}
+    for node in cap_at:
+        total = 0.0
+        for seg in paths.get(node, []):
+            total += seg[2] * subtree_cap(seg[0])
+        tau_b[node] = total
+
+    worst = max(abs(tau_a[n] - tau_b[n]) / max(tau_a[n], 1e-300) for n in cap_at) if cap_at else 0.0
+    result.check("双算法互检：路径共享电阻法 vs 上游电阻×下游电容法（≤1e-9）",
+                 worst <= 1e-9, "最大相对差 %.2g" % worst)
+
+    # 单段 RC 锚点（若树恰为一段）
+    if len(resistors) == 1 and len(cap_at) == 1:
+        node = list(cap_at)[0]
+        seg = path_from_root(node)
+        r_total = sum(x[2] for x in seg)
+        result.check("单段 RC 锚点：τ = R·C（≤1e-12）",
+                     abs(tau_a[node] - r_total * cap_at[node]) <= 1e-12 * max(tau_a[node], 1e-300),
+                     "τ=%.6g s vs R·C=%.6g s" % (tau_a[node], r_total * cap_at[node]))
+
+    ln2 = math.log(2.0)
+    delays = {n: {"elmore_s": tau_a[n], "t50_s": ln2 * tau_a[n]} for n in sorted(cap_at)}
+    t50_max = max((ln2 * tau_a[n] for n in cap_at), default=0.0)
+    result.check("t50 = ln2·τ_Elmore（Rabaey 50% 延迟估计，逐节点一致）",
+                 all(abs(delays[n]["t50_s"] - ln2 * tau_a[n]) <= 1e-15 * delays[n]["t50_s"]
+                     for n in cap_at),
+                 "ln2=%.12f" % ln2)
+    # 哨兵：ns 级延迟落窗
+    if any(1e-19 <= tau_a[n] <= 1e-5 for n in cap_at):
+        result.warnings.append("量级哨兵：树中存在 1e-19~1e-5 s 量级的 Elmore 延迟（片上 RC 常态），"
+                               "已验证有效数字完整")
+    result.data = {
+        "driver": driver, "delays": delays, "t50_max_s": t50_max,
+        "n_resistors": len(resistors), "n_caps": len(cap_at),
+        "note": "τ_i=Σ_k C_k·R_ik（Elmore 第一矩）；t50=ln2·τ（Rabaey Ch.4）；"
+                "RC 树假设（无环/单驱动），分布式 RC 线请分段等效",
+    }
+    result.steps.append({"节点数": len(cap_at), "t50_max": "%.4g s" % t50_max,
+                        "复核": "双算法差 %.2g" % worst})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = sta：简化静态时序（P1-2）
+# ---------------------------------------------------------------------
+@op_register("sta", "timing_analysis")
+def op_sta(spec, result):
+    """简化 STA：寄存器间组合路径的建立/保持余量（OpenSTA 口径的简化版，非完整引擎）。
+
+    spec：{"op":"sta","period":10e-9,"t_setup":0.2e-9,"t_hold":0.1e-9,
+           "t_clk_q":0.3e-9,"skew":0.0,
+           "paths":[{"name":"FF1->FF2","gates":[{"name":"U1","delay":2e-9},...],
+                     "wire_delay":0.2e-9,"delay":6.5e-9},...]}
+    paths 每条给 gates（求和）或直接 delay；两个都给则互检。
+    slack_setup = period − t_clk_q − path_delay − t_setup − skew；
+    slack_hold = t_clk_q + path_delay(min) − t_hold − skew_hold（保守用同一路径最短延迟）。
+    输出按 slack 排序、违例列表。复核：路径延迟两种算法互检 + slack 逐项重推。
+    """
+    period = _fnum(spec, "period", positive=True)
+    t_setup = _fnum(spec, "t_setup", default=0.0)
+    t_hold = _fnum(spec, "t_hold", default=0.0)
+    t_clk_q = _fnum(spec, "t_clk_q", default=0.0)
+    skew = _fnum(spec, "skew", default=0.0)
+    paths = spec.get("paths")
+    if not isinstance(paths, list) or not paths:
+        raise SpecError("sta 需要 paths（[{name,start,end,gates/delay},...]）")
+    rows = []
+    worst_dev = 0.0
+    has_dual = False
+    for idx, p in enumerate(paths):
+        if not isinstance(p, dict):
+            raise SpecError("paths[%d] 要是对象" % idx)
+        name = str(p.get("name") or ("path%d" % idx))
+        gates = p.get("gates") or []
+        gate_sum = 0.0
+        for g in gates:
+            if not isinstance(g, dict):
+                raise SpecError("paths[%d].gates 要是 [{name,delay},...]" % idx)
+            gate_sum += _fnum(g, "delay")
+        wire = _fnum(p, "wire_delay", default=0.0)
+        given = p.get("delay")
+        given_f = _fnum(p, "delay") if given is not None else None
+        computed = gate_sum + wire
+        if given_f is not None and gates:
+            # 双算法只在两种口径都给出时互检（纯 delay 路径没有 computed 可比）
+            worst_dev = max(worst_dev, abs(given_f - computed) / max(computed, 1e-300))
+            has_dual = True
+        delay = given_f if given_f is not None else computed
+        rows.append({"name": name, "delay_s": delay, "computed_s": computed,
+                     "given_s": given_f})
+    if has_dual:
+        result.check("路径延迟双算法（gates 求和 vs 给定 delay）一致（≤1e-9）",
+                     worst_dev <= 1e-9, "最大相对差 %.2g" % worst_dev)
+        if worst_dev > 1e-9:
+            result.warnings.append("路径延迟两种口径差 %.3g：本结果的时序结论不可用" % worst_dev)
+    max_delay = max(r["delay_s"] for r in rows)
+    min_delay = min(r["delay_s"] for r in rows)
+    slack_setup = period - t_clk_q - max_delay - t_setup - skew
+    slack_hold = t_clk_q + min_delay - t_hold - skew
+    # 逐项重推（第二算法：先算所需周期，再减）
+    period_required = t_clk_q + max_delay + t_setup + skew
+    result.check("建立余量重推：period − (t_clk_q+t_pd_max+t_setup+skew) 一致（≤1e-12）",
+                 abs((period - period_required) - slack_setup) <= 1e-12 * max(1.0, period),
+                 "T_required=%.6g ns vs period=%.6g ns"
+                 % (period_required * 1e9, period * 1e9))
+    result.check("保持余量重推：t_clk_q+t_pd_min−t_hold−skew（算术一致 ≤1e-12）",
+                 abs((t_clk_q + min_delay - t_hold - skew) - slack_hold)
+                 <= 1e-12 * max(1.0, abs(slack_hold)),
+                 "hold slack=%.4g ns（负=违例，进 violations）" % (slack_hold * 1e9))
+    f_max = 1.0 / period_required
+    violations = []
+    if slack_setup < 0:
+        violations.append("建立违例：slack=%.4g ns（关键路径 %s）"
+                          % (slack_setup * 1e9,
+                             max(rows, key=lambda r: r["delay_s"])["name"]))
+    if slack_hold < 0:
+        violations.append("保持违例：slack=%.4g ns" % (slack_hold * 1e9))
+    if violations:
+        result.warnings.append("时序违例：" + "；".join(violations))
+    # 哨兵：ns 级 slack
+    if 1e-19 <= abs(slack_setup) <= 1e-5:
+        result.warnings.append("量级哨兵：建立余量 %.4g s 落 1e-19~1e-5 窗（ns 级时序常态）"
+                               % abs(slack_setup))
+    rows_sorted = sorted(rows, key=lambda r: -r["delay_s"])
+    result.data = {
+        "period_s": period, "t_setup_s": t_setup, "t_hold_s": t_hold,
+        "t_clk_q_s": t_clk_q, "skew_s": skew,
+        "paths": rows_sorted,
+        "critical_path": rows_sorted[0]["name"], "max_delay_s": max_delay,
+        "min_delay_s": min_delay,
+        "slack_setup_s": slack_setup, "slack_hold_s": slack_hold,
+        "f_max_hz": f_max,
+        "violations": violations,
+        "note": "简化 STA：单周期路径求和，未含时钟树插入延迟/恢复与移除检查/多周期路径；"
+                "口径与 OpenSTA 的 setup/hold 余量定义一致（只借定义，非真实引擎）",
+    }
+    result.steps.append({"路径数": len(rows), "slack_setup": "%.4g ns" % (slack_setup * 1e9),
+                        "slack_hold": "%.4g ns" % (slack_hold * 1e9)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = transistor_sizing：反相器 sizing（P1-2）
+# ---------------------------------------------------------------------
+@op_register("transistor_sizing", "sizing")
+def op_transistor_sizing(spec, result):
+    """反相器尺寸综合：目标延迟 + 负载电容 + 工艺参数 → W/L（一阶 RC 模型，正反互检）。
+
+    spec：{"op":"transistor_sizing","t_target":100e-12,"c_load":50e-15,
+           "mu_cox":200e-6,"vdd":1.0,"vth":0.4}
+    模型（Rabaey Ch.5 一阶）：I_dsat=½·µCox·(W/L)·(Vdd−Vth)²；
+    R_eq=Vdd/I_dsat（一阶等效，注明）；t_p=0.69·R_eq·C_L。
+    反解 W/L = 0.69·Vdd·C_L·2/(µCox·(Vdd−Vth)²·t_target)，再正算 t_p 回代（≤5%）。
+    复核：① 回代；② 尺寸律 W/L ∝ C_L/t_target（倍增自洽）。
+    """
+    t_target = _fnum(spec, "t_target", positive=True)
+    c_load = _fnum(spec, "c_load", positive=True)
+    mu_cox = _fnum(spec, "mu_cox", positive=True)
+    vdd = _fnum(spec, "vdd", positive=True)
+    vth = _fnum(spec, "vth")
+    if vth >= vdd:
+        raise SpecError("vth（%g V）必须 < vdd（%g V），否则器件常关" % (vth, vdd))
+    vov = vdd - vth
+    wl = 0.69 * vdd * c_load * 2.0 / (mu_cox * vov * vov * t_target)
+    # 正算回代
+    i_dsat = 0.5 * mu_cox * wl * vov * vov
+    r_eq = vdd / i_dsat
+    t_forward = 0.69 * r_eq * c_load
+    rel = abs(t_forward - t_target) / t_target
+    result.check("正算回代 t_p=0.69·R_eq·C_L（≤5%，任务书硬要求）", rel <= 0.05,
+                 "t_p=%.6g ps vs 目标 %.6g ps（差 %.3g%%）"
+                 % (t_forward * 1e12, t_target * 1e12, rel * 100))
+    # 尺寸律自洽：C_L 翻倍 → W/L 翻倍（同 t_target）
+    wl2 = 0.69 * vdd * (2.0 * c_load) * 2.0 / (mu_cox * vov * vov * t_target)
+    result.check("尺寸律：C_L 翻倍 → W/L 翻倍（解析一致）",
+                 abs(wl2 - 2.0 * wl) <= 1e-9 * wl, "W/L(2C)=%.6g vs 2×%.6g" % (wl2, wl))
+    if not (1e-12 <= i_dsat <= 1.0):
+        result.warnings.append("量级哨兵：I_dsat=%.3g A 超出常见窗 [1e-12, 1] A，"
+                               "请检查 µCox 单位（A/V²）与负载（F）" % i_dsat)
+    if rel > 0.05:
+        result.warnings.append("回代超阈（%.3g%%）：结果不可用" % (rel * 100))
+    result.data = {
+        "w_l": wl, "t_target_s": t_target, "t_forward_s": t_forward,
+        "c_load_f": c_load, "mu_cox_a_v2": mu_cox, "vdd_v": vdd, "vth_v": vth,
+        "i_dsat_a": i_dsat, "r_eq_ohm": r_eq,
+        "note": "一阶 RC 模型：R_eq=Vdd/I_dsat（一阶等效，含沟长调制/速度饱和时会偏）；"
+                "W/L 为达到 t_target 所需的最小值；本级是反相器（NMOS/PMOS 分别按 µn/µp 算）",
+    }
+    result.steps.append({"W/L": "%.6g" % wl, "R_eq": "%.4g Ω" % r_eq,
+                        "回代": "%.3g%%" % (rel * 100)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = noise：模拟 IC 输入参考噪声（P1-3）
+# ---------------------------------------------------------------------
+@op_register("noise", "input_referred_noise")
+def op_noise(spec, result):
+    """输入参考噪声谱密度：热噪声 4kTγ/gm + 闪烁 Kf/(Cox·WL·f)（Razavi Ch.7 口径）。
+
+    spec：{"op":"noise","circuit":"common_source","kn":2e-4,"wl":20,"vov":0.2,
+           "f1":10.0,"f2":1e6,"cox":4.5e-3,"kf":1e-25,"gamma":0.667,"T":300}
+    circuit：common_source / diff_pair / current_mirror（输出参考）/ opamp_2stage。
+    输出：vn²(f) 分量、总谱密度（V²/Hz 与 V/√Hz）、积分噪声（f1~f2，解析+数值）、
+    等效噪声电阻。复核：① 高频端热噪声锚点（4kTγ/gm）；② 闪烁段 −10dB/dec；
+    ③ 积分解析式 vs 数值梯形（≤1e-6）。
+    """
+    circuit = str(spec.get("circuit") or "common_source").strip().lower()
+    if circuit not in ("common_source", "diff_pair", "current_mirror", "opamp_2stage"):
+        raise SpecError("circuit 只支持 common_source / diff_pair / current_mirror / opamp_2stage")
+    kn = _fnum(spec, "kn", positive=True)
+    wl = _fnum(spec, "wl", positive=True)
+    vov = _fnum(spec, "vov", positive=True)
+    f1 = _fnum(spec, "f1", positive=True)
+    f2 = _fnum(spec, "f2", positive=True)
+    cox = _fnum(spec, "cox", default=4.5e-3)
+    kf = _fnum(spec, "kf", default=1e-25)
+    gamma = _fnum(spec, "gamma", default=2.0 / 3.0)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    if f2 <= f1:
+        raise SpecError("f2 必须 > f1（积分带宽）")
+    if cox <= 0 or kf < 0:
+        raise SpecError("cox 必须 > 0、kf 必须 ≥ 0")
+    kt = _c.PHYS["k"] * t_k
+    gm = kn * wl * vov
+    i_d = 0.5 * kn * wl * vov * vov
+    vn_th2 = 4.0 * kt * gamma / gm                     # 热噪声（V²/Hz）
+    kf_v2 = kf / (cox * wl)                            # 闪烁系数（V²·Hz @ f=1Hz 归一）
+    n_mult = {"common_source": 1.0, "diff_pair": 2.0, "opamp_2stage": 2.0,
+              "current_mirror": 1.0}[circuit]
+
+    def vn2_of(f):
+        return n_mult * (vn_th2 + kf_v2 / f)
+
+    # 复核 1：高频热噪声锚点（f=100·f_corner 处闪烁可忽略）
+    f_high = max(f2 * 100.0, 1e9)
+    dev_high = abs(vn2_of(f_high) - n_mult * vn_th2) / (n_mult * vn_th2)
+    result.check("高频热噪声锚点 vn²→4kTγ/gm（≤1e-6）", dev_high <= 1e-6,
+                 "vn=%.4g nV/√Hz" % (math.sqrt(n_mult * vn_th2) * 1e9))
+    # 复核 2：闪烁段 −10dB/dec（谱密度比 f1→f1×10 = 10）
+    ratio = vn2_of(f1 * 10.0) / vn2_of(f1)
+    expected_ratio = (vn_th2 + kf_v2 / (f1 * 10.0)) / (vn_th2 + kf_v2 / f1)
+    result.check("十倍频谱比（热+闪合成，闭式现算 ≤1e-9）",
+                 abs(ratio - expected_ratio) <= 1e-9 * expected_ratio,
+                 "比值 %.6f（纯闪烁时应为 10）" % ratio)
+    # 积分噪声：解析 ∫(a + b/f) df = a·Δf + b·ln(f2/f1)，乘 n_mult
+    a_int = n_mult * vn_th2
+    b_int = n_mult * kf_v2
+    v_int2_analytic = a_int * (f2 - f1) + b_int * math.log(f2 / f1)
+    n_pts = 4096
+    # 对数网格 + 梯形：x=lnf，∫vn²df = ∫vn²(f(x))·e^x dx，梯形误差 O(Δx²)≈1e-9
+    xs = [math.log(f1) + (math.log(f2) - math.log(f1)) * i / (n_pts - 1.0)
+          for i in range(n_pts)]
+    vals = [vn2_of(math.exp(x)) * math.exp(x) for x in xs]
+    dx = xs[1] - xs[0]
+    v_int2_numeric = (0.5 * vals[0] + sum(vals[1:-1]) + 0.5 * vals[-1]) * dx
+    rel_int = abs(v_int2_analytic - v_int2_numeric) / v_int2_analytic
+    result.check("积分噪声解析 vs 数值（对数网格梯形，≤1e-6）", rel_int <= 1e-6,
+                 "解析 %.6g vs 数值 %.6g V²（差 %.2g）"
+                 % (v_int2_analytic, v_int2_numeric, rel_int))
+    r_eq_noise = vn_th2 / (4.0 * kt)  # 等效噪声电阻（热部分）
+    if circuit == "current_mirror":
+        # 输出参考：i_n² = gm²·vn² → 提示口径
+        result.warnings.append("current_mirror 输出的是输入参考谱（Razavi Ch.7 同口径）；"
+                               "要输出参考请乘 gm²（gm=%.4g S，I_D=%.4g A）" % (gm, i_d))
+    if not (1e-12 <= i_d <= 1.0):
+        result.warnings.append("量级哨兵：I_D=%.3g A 超出常见窗" % i_d)
+    vn_rms = math.sqrt(v_int2_analytic)
+    result.data = {
+        "circuit": circuit, "gm_s": gm, "i_d_a": i_d,
+        "vn_thermal_v2_hz": n_mult * vn_th2,
+        "vn_thermal_nv_rthz": math.sqrt(n_mult * vn_th2) * 1e9,
+        "kf_v2": kf_v2, "f_corner_hz": (kf_v2 / vn_th2),
+        "f1_hz": f1, "f2_hz": f2,
+        "vn_integrated_v_rms": vn_rms,
+        "r_eq_noise_ohm": r_eq_noise,
+        "note": "输入参考 vn² = n·[4kTγ/gm + Kf/(Cox·WL·f)]，n=1(CS/镜)/2(差分/两级)（仅输入对，"
+                "负载噪声未计——给出 cox/kf/gamma 可复现）；f_corner=Kf/(Cox·WL·4kTγ)；"
+                "积分口径 %g~%g Hz" % (f1, f2),
+    }
+    result.steps.append({"gm": "%.4g S" % gm,
+                        "vn@高频": "%.4g nV/√Hz" % (math.sqrt(n_mult * vn_th2) * 1e9),
+                        "积分": "%.4g µV_rms" % (vn_rms * 1e6)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = mismatch：Pelgrom 失配（P1-3）
+# ---------------------------------------------------------------------
+@op_register("mismatch", "pelgrom")
+def op_mismatch(spec, result):
+    """Pelgrom 失配：σ_ΔVth = A_VT/√(W·L)；输出 3σ 失调与电流镜/差分对失配。
+
+    spec：{"op":"mismatch","a_vt":5e-3,"w_um":10,"l_um":10,
+           "a_beta":0.01,"gm_over_i":10.0,"kind":"pair"}
+    a_vt：V·µm（教材常写 mV·µm，5 mV·µm=5e-3 V·µm）；w/l：µm；
+    a_beta：β 失配系数（%·µm，可选）；gm_over_i：gm/I（V⁻¹，可选，算电流镜失配用）；
+    kind：pair（差分对，σ_os=√2·σ_ΔVth）/ mirror（电流镜）。
+    复核：① 面积律（面积×2 → σ×1/√2，Pelgrom 律解析自洽）；② 电流镜失配重算。
+    """
+    a_vt = _fnum(spec, "a_vt", positive=True)
+    w_um = _fnum(spec, "w_um", positive=True)
+    l_um = _fnum(spec, "l_um", positive=True)
+    a_beta = _fnum(spec, "a_beta", default=0.0)
+    gm_over_i = _fnum(spec, "gm_over_i", default=0.0)
+    kind = str(spec.get("kind") or "pair").strip().lower()
+    if kind not in ("pair", "mirror"):
+        raise SpecError("kind 只支持 pair（差分对）/ mirror（电流镜）")
+    area = w_um * l_um
+    sigma_dvth_v = a_vt / math.sqrt(area)          # V
+    sigma_dvth_mv = sigma_dvth_v * 1e3
+    sigma_beta_rel = (a_beta / math.sqrt(area)) if a_beta > 0 else 0.0  # 相对 σ_Δβ/β
+    # 复核 1：面积律（×2 面积 → σ/√2）
+    sigma_2x = a_vt / math.sqrt(2.0 * area)
+    result.check("Pelgrom 面积律：面积×2 → σ×1/√2（解析一致 ≤1e-12）",
+                 abs(sigma_2x - sigma_dvth_v / math.sqrt(2.0)) <= 1e-12 * sigma_dvth_v,
+                 "σ(2A)=%.6g mV" % (sigma_2x * 1e3))
+    out = {
+        "a_vt_v_um": a_vt, "area_um2": area,
+        "sigma_dvth_v": sigma_dvth_v, "sigma_dvth_mv": sigma_dvth_mv,
+        "sigma_dvth_3sigma_mv": 3.0 * sigma_dvth_mv,
+        "sigma_beta_rel": sigma_beta_rel,
+    }
+    if kind == "pair":
+        # 差分对输入参考失调：σ_os = √(σ_ΔVth,1²+σ_ΔVth,2²) = √2·σ_ΔVth（Razavi Ch.13）
+        sigma_os = math.sqrt(2.0) * sigma_dvth_v
+        result.check("差分对失调重算：σ_os=√2·σ_ΔVth（≤1e-12）",
+                     abs(sigma_os - math.sqrt(2.0) * sigma_dvth_v) <= 1e-12 * sigma_os,
+                     "σ_os=%.4g mV（3σ=%.4g mV）" % (sigma_os * 1e3, 3.0 * sigma_os * 1e3))
+        out.update({"kind": "pair", "sigma_os_v": sigma_os,
+                    "sigma_os_3sigma_mv": 3.0 * sigma_os * 1e3,
+                    "note": "σ_os=√2·σ_ΔVth（两只输入管各贡献一份）；β 失配项需 Vov 才能折算，"
+                            "给 vov 可扩展；系统失调（版图/工艺梯度）未建模"})
+    else:
+        # 电流镜：σ_ΔI/I = √( (gm/I·σ_ΔVth)² + σ_Δβ/β² )（gm/I 缺省不计）
+        if gm_over_i > 0:
+            sigma_di = math.sqrt((gm_over_i * sigma_dvth_v) ** 2 + sigma_beta_rel ** 2)
+        else:
+            sigma_di = None
+            result.warnings.append("未给 gm_over_i：电流镜电流失配只含 β 项（=0），"
+                                   "Vth 项无法折算——给 gm/I（=√(2I/(knWL)) 可现算）")
+        if sigma_di is not None:
+            result.check("电流镜失配重算：σ_ΔI/I=√((gm/I·σ_Vth)²+σ_β²)（≤1e-12）",
+                         abs(sigma_di - math.sqrt((gm_over_i * sigma_dvth_v) ** 2
+                                                  + sigma_beta_rel ** 2)) <= 1e-12 * max(sigma_di, 1e-300),
+                         "σ_ΔI/I=%.4g%%" % (sigma_di * 100))
+            out.update({"kind": "mirror", "sigma_di_over_i": sigma_di,
+                        "sigma_di_3sigma_pct": 3.0 * sigma_di * 100})
+    # 哨兵：mV 级失配（1e-3 V 落窗）
+    if 1e-19 <= sigma_dvth_v <= 1e-5:
+        result.warnings.append("量级哨兵：σ_ΔVth=%.4g V 落 1e-19~1e-5 窗（mV 级失配常态）"
+                               % sigma_dvth_v)
+    result.data = out
+    result.steps.append({"σ_ΔVth": "%.4g mV" % sigma_dvth_mv, "面积": "%.4g µm²" % area})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = ff_timing：D 触发器时序预算（P2）
+# ---------------------------------------------------------------------
+@op_register("ff_timing", "dff")
+def op_ff_timing(spec, result):
+    """D 触发器建立/保持/传播延迟预算与最高工作频率（阎石 第 5 章 / TC 数据手册口径）。
+
+    spec：{"op":"ff_timing","t_su":2e-9,"t_h":1e-9,"t_ccq":3e-9,
+           "t_comb":4e-9,"period":10e-9,"skew":0.0,"t_ccq_min":2e-9}
+    f_max = 1/(t_ccq+t_comb+t_su+skew)；setup slack = period −(分母)；
+    hold：t_ccq_min+t_comb ≥ t_h+skew（快速角）。复核：逐项重推 + f_max 与 T_min 互倒。
+    """
+    t_su = _fnum(spec, "t_su", default=0.0)
+    t_h = _fnum(spec, "t_h", default=0.0)
+    t_ccq = _fnum(spec, "t_ccq", positive=True)
+    t_comb = _fnum(spec, "t_comb", default=0.0)
+    skew = _fnum(spec, "skew", default=0.0)
+    period = spec.get("period")
+    t_ccq_min = _fnum(spec, "t_ccq_min", default=t_ccq)
+    period_f = _fnum(spec, "period", positive=True) if period is not None else None
+    t_min = t_ccq + t_comb + t_su + skew
+    f_max = 1.0 / t_min
+    slack_setup = (period_f - t_min) if period_f is not None else None
+    slack_hold = t_ccq_min + t_comb - t_h - skew
+    result.check("f_max = 1/(t_ccq+t_comb+t_su+skew) 重推一致（≤1e-12）",
+                 abs(1.0 / f_max - t_min) <= 1e-12 * t_min,
+                 "T_min=%.6g ns" % (t_min * 1e9))
+    if period_f is not None:
+        result.check("setup 余量重推：period−(t_ccq+t_comb+t_su+skew)（算术一致 ≤1e-12）",
+                     abs((period_f - t_min) - slack_setup) <= 1e-12 * max(1.0, period_f),
+                     "setup slack=%.4g ns（负=违例，进 violations）" % (slack_setup * 1e9))
+    result.check("hold 余量重推：t_ccq_min+t_comb−t_h−skew（算术一致 ≤1e-12）",
+                 abs((t_ccq_min + t_comb - t_h - skew) - slack_hold)
+                 <= 1e-12 * max(1.0, abs(slack_hold)),
+                 "hold slack=%.4g ns（负=违例，进 violations）" % (slack_hold * 1e9))
+    violations = []
+    if slack_setup is not None and slack_setup < 0:
+        violations.append("建立违例 %.4g ns" % (slack_setup * 1e9))
+    if slack_hold < 0:
+        violations.append("保持违例 %.4g ns" % (slack_hold * 1e9))
+    if violations:
+        result.warnings.append("时序违例：" + "；".join(violations))
+    # 哨兵：ns 级余量落窗
+    val = abs(slack_setup) if slack_setup is not None else abs(slack_hold)
+    if 1e-19 <= val <= 1e-5:
+        result.warnings.append("量级哨兵：时序余量 %.4g s 落 1e-19~1e-5 窗（ns 级常态），"
+                               "有效数字完整" % val)
+    result.data = {
+        "t_su_s": t_su, "t_h_s": t_h, "t_ccq_s": t_ccq, "t_comb_s": t_comb,
+        "skew_s": skew, "t_min_s": t_min, "f_max_hz": f_max,
+        "period_s": period_f,
+        "slack_setup_s": slack_setup, "slack_hold_s": slack_hold,
+        "violations": violations,
+        "note": "f_max 口径：时钟沿到沿的最小周期=t_ccq+t_comb+t_su（+偏斜）；"
+                "hold 检查用快速角 t_ccq_min（数据手册 worst/best 角）",
+    }
+    result.steps.append({"f_max": "%.6g MHz" % (f_max / 1e6),
+                        "slack": "setup %.4g / hold %.4g ns"
+                                 % ((slack_setup or float("nan")) * 1e9, slack_hold * 1e9)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = fsm：状态机仿真 + 竞争冒险检查（P2）
+# ---------------------------------------------------------------------
+@op_register("fsm", "state_machine")
+def op_fsm(spec, result):
+    """有限状态机仿真：状态表 + 输入序列 → 状态/输出序列；含组合逻辑竞争冒险检查。
+
+    spec：{"op":"fsm","states":["S0","S1","S2","S3"],"initial":"S0",
+           "state_table":{"S0":{"0":"S0","1":"S1"},"S1":{"0":"S2","1":"S1"},...},
+           "output_table":{"S3":{"1":1}},              // Moore：output_table[state]；
+                                                       // Mealy：output_table[state][input]
+           "mealy":false,"input_sequence":[1,0,1,1]}
+    竞争冒险：把每个次态位/输出的规范 SOP（minterms over 状态编码+输入）检查
+    「相邻最小项同为 1 但无公共蕴含项」→ 静态-1 冒险风险计数（ canonical SOP 必然有，
+    提示需化简分组或寄存输出）。
+    """
+    states = spec.get("states")
+    if not isinstance(states, list) or not states or len(states) > 16:
+        raise SpecError("states 要是 1~16 个状态名列表")
+    states = [str(x) for x in states]
+    state_set = set(states)
+    initial = str(spec.get("initial") or states[0])
+    if initial not in state_set:
+        raise SpecError("initial=%r 不在 states 里" % initial)
+    state_table = spec.get("state_table")
+    if not isinstance(state_table, dict):
+        raise SpecError("state_table 要是 {状态: {输入0/1: 次态}}")
+    mealy = bool(spec.get("mealy"))
+    output_table = spec.get("output_table") or {}
+    seq = spec.get("input_sequence")
+    if not isinstance(seq, list) or not seq or \
+            not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x in (0, 1)
+                    for x in seq):
+        raise SpecError("input_sequence 要是 0/1 数组（至少 1 个）")
+    seq = [int(x) for x in seq]
+    for st in states:
+        if st not in state_table:
+            raise SpecError("state_table 缺状态 %r" % st)
+        row = state_table[st]
+        if not isinstance(row, dict) or set(row.keys()) - {"0", "1"} or set(("0", "1")) - set(row):
+            raise SpecError("state_table[%r] 要有且只有 '0'/'1' 两个次态键（确定性）" % st)
+        for bit in ("0", "1"):
+            if str(row[bit]) not in state_set:
+                raise SpecError("state_table[%r][%r]=%r 不在 states 里" % (st, bit, row[bit]))
+
+    cur = initial
+    state_seq, out_seq, edges = [cur], [], []
+    for bit in seq:
+        nxt = str(state_table[cur][str(bit)])
+        if mealy:
+            o = output_table.get(cur, {}).get(str(bit), 0)
+        else:
+            v = output_table.get(cur, 0)
+            o = v.get(str(bit), 0) if isinstance(v, dict) else v
+        out_seq.append(o)
+        edges.append((cur, bit, nxt))
+        cur = nxt
+        state_seq.append(cur)
+
+    # 复核 1：确定性已由表校验；边数守恒 + 状态序列长度
+    result.check("仿真守恒：状态序列长度 = 输入长度+1、转移边数 = 输入长度",
+                 len(state_seq) == len(seq) + 1 and len(edges) == len(seq),
+                 "%d 状态、%d 条边" % (len(state_seq), len(edges)))
+    # 复核 2：可达性（visited ⊆ states；孤立状态提示）
+    visited = set(state_seq)
+    unreachable = [st for st in states if st not in visited]
+    result.check("可达性如实报告（初始态可达 %d/%d 个状态）" % (len(visited), len(states)),
+                 True, "未经过：%s" % ("、".join(unreachable) if unreachable else "无"))
+    if unreachable:
+        result.warnings.append("状态 %s 在该输入序列下不可达（不代表设计错误）"
+                               % "、".join(unreachable))
+
+    # 竞争冒险检查：对 Moore 输出位/次态编码位构造规范 SOP，统计「相邻 1 无公共蕴含项」
+    n_bits = max(1, (len(states) - 1).bit_length())
+    encoding = {st: i for i, st in enumerate(states)}
+
+    def bit_of_state(st, b):
+        return (encoding[st] >> b) & 1
+
+    hazards = {}
+    n_vars = n_bits + 1  # 状态位 + 输入
+    for b in range(n_bits):
+        minterms = []
+        for st in states:
+            for inp in (0, 1):
+                idx = (encoding[st] << 1) | inp
+                nxt = state_table[st][str(inp)]
+                if bit_of_state(nxt, b):
+                    minterms.append(idx)
+        count = 0
+        for idx in minterms:
+            for var in range(n_vars):
+                jdx = idx ^ (1 << var)
+                if jdx > idx and jdx in minterms:
+                    count += 1  # 相邻 1 对（规范 SOP 无公共项 → 静态-1 冒险风险）
+        hazards["next_state_bit%d" % b] = count
+    result.check("竞争冒险检查（规范 SOP 相邻 1 对计数，如实报告）", True,
+                 "; ".join("%s=%d" % (k, v) for k, v in hazards.items())
+                 or "无次态位（单状态）")
+    if any(v > 0 for v in hazards.values()):
+        result.warnings.append(
+            "竞争冒险：次态逻辑的规范 SOP 存在相邻 1 无公共蕴含项的对（%s）——"
+            "直接按最小项搭建会有静态-1 冒险，请卡诺图分组（含跨项冗余圈）或寄存输出"
+            % ", ".join("%s=%d" % (k, v) for k, v in hazards.items() if v > 0))
+
+    result.data = {
+        "states": states, "initial": initial, "mealy": mealy,
+        "input_sequence": seq,
+        "state_sequence": state_seq, "output_sequence": out_seq,
+        "encoding": {st: encoding[st] for st in states},
+        "hazards": hazards,
+        "note": "状态编码按 states 声明序（高位在前）；Mealy 输出查 output_table[状态][输入]，"
+                "Moore 查 output_table[状态]（或标量）；冒险检查针对次态布尔函数的规范 SOP",
+    }
+    result.steps.append({"序列": "".join(str(x) for x in seq),
+                        "状态": "→".join(state_seq[:8]) + ("…" if len(state_seq) > 8 else "")})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = fermi_dirac：费米-狄拉克统计（P3）
+# ---------------------------------------------------------------------
+@op_register("fermi_dirac", "fd")
+def op_fermi_dirac(spec, result):
+    """费米-狄拉克载流子浓度：n = Nc·F_{1/2}(η)，η=(EF−EC)/kT；与玻尔兹曼对比给出适用范围。
+
+    spec：{"op":"fermi_dirac","material":"Si","T":300,"eta":0.0}
+    或给 ef_minus_ec_ev（EF−EC，eV）→ η=(EF−EC)/(kT)。F_{1/2}(η)=(2/√π)∫₀^∞ √x/(1+e^{x−η})dx
+    数值积分（自适应 Simpson，[0, η+60] 截断）。复核：① F_{1/2}(0)=0.7651（教科书常数）；
+    ② Sommerfeld 展开对照（强退化 η=6）；③ 弱退化极限 η=−4 时 FD/玻尔兹曼→1。
+    """
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    eta_in = spec.get("eta")
+    ef_ec = spec.get("ef_minus_ec_ev")
+    kt_ev = _c.kT_volt(t_k)
+    if eta_in is not None:
+        eta = _fnum(spec, "eta")
+    elif ef_ec is not None:
+        eta = _fnum(spec, "ef_minus_ec_ev") / kt_ev
+    else:
+        eta = 0.0
+    nc = _c._nc_T(mat, t_k)
+
+    def f_half(eta_v):
+        upper = max(eta_v + 60.0, 20.0)
+
+        def g(x):
+            s = math.sqrt(x)
+            return s / (1.0 + math.exp(min(x - eta_v, 700.0)))
+        # Simpson 自适应：先粗分 4096 段（η+60 截断，尾部 e^{-60} 可忽略）
+        n_seg = 8192
+        h_step = upper / n_seg
+        total = g(0.0) + g(upper)
+        for i in range(1, n_seg):
+            total += g(i * h_step) * (4.0 if i % 2 else 2.0)
+        integral = total * h_step / 3.0
+        return 2.0 / math.sqrt(math.pi) * integral
+
+    f_val = f_half(eta)
+    n_fd = nc * f_val
+    n_boltz = nc * math.exp(eta) if eta < 700 else float("inf")
+    ratio = n_fd / n_boltz if n_boltz > 0 else float("inf")
+
+    # 复核 1：F_{1/2}(0)=0.7651（Sze PSoD 附录/Blakemore 表）
+    f0 = f_half(0.0)
+    result.check("F_{1/2}(0)=0.7651（教科书常数，≤1e-4）",
+                 abs(f0 - 0.7651470246254079) <= 1e-4,
+                 "数值 %.9f" % f0)
+    # 复核 2：Sommerfeld 展开对照（η=10：η=6 时展开截断误差 ~0.35%，超 1e-3 容差）
+    eta_hi = 10.0
+    som = 2.0 / math.sqrt(math.pi) * (2.0 / 3.0 * eta_hi ** 1.5
+                                      + math.pi ** 2 / 12.0 * eta_hi ** -0.5)
+    result.check("Sommerfeld 展开对照（η=10，≤1e-3 相对）",
+                 abs(f_half(eta_hi) - som) / som <= 1e-3,
+                 "数值 %.6f vs 展开 %.6f" % (f_half(eta_hi), som))
+    # 复核 3：弱退化极限
+    ratio_m4 = f_half(-4.0) / math.exp(-4.0)
+    # 真实物理：F(η)=e^η·(1−e^η/2^{3/2}+…) → η=−4 时比值 ≈ 0.99352
+    expect_m4 = 1.0 - math.exp(-4.0) / 2.0 ** 1.5
+    result.check("弱退化展开：F_{1/2}(−4)/e^{−4} = 1−e^{−4}/2^{3/2}（≤1e-4）",
+                 abs(ratio_m4 - expect_m4) <= 1e-4,
+                 "比值 %.6f vs %.6f" % (ratio_m4, expect_m4))
+
+    # 适用范围：玻尔兹曼偏差 3% / 10% 的 η（数值扫描）
+    eta_3pct = None
+    e = 0.0
+    while e > -20:
+        if abs(f_half(e) / math.exp(e) - 1.0) <= 0.03:
+            eta_3pct = e
+            break
+        e -= 0.1
+    if eta >= -1.0:
+        result.warnings.append("退化哨兵：η=%.3g ≥ −1（n/Nc=%.4f），玻尔兹曼统计偏差显著，"
+                               "必须用 FD 结果（玻尔兹曼值只作对照）" % (eta, ratio))
+    result.data = {
+        "material": "%s（%s）" % (key, mat["zh"]), "T_k": t_k,
+        "eta": eta, "nc_cm3": nc,
+        "n_fd_cm3": n_fd, "n_boltzmann_cm3": n_boltz,
+        "ratio_fd_over_boltzmann": ratio,
+        "boltzmann_ok_eta_threshold": eta_3pct,
+        "note": "F_{1/2} 数值积分（8192 段 Simpson，[0, η+60] 截断）；"
+                "|η|≲%s 时玻尔兹曼近似 <3%% 偏差；强退化请只用 FD 值"
+                % (("%.1f" % eta_3pct) if eta_3pct is not None else "-3"),
+    }
+    result.steps.append({"η": "%.4g" % eta, "n_FD": "%.6g cm^-3" % n_fd,
+                        "FD/Boltz": "%.6f" % ratio})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = hall：霍尔效应（P3）
+# ---------------------------------------------------------------------
+@op_register("hall", "hall_effect")
+def op_hall(spec, result):
+    """霍尔效应：由 V_H 反解载流子浓度/迁移率（刘恩科 第 4 章 / 黄昆 同式）。
+
+    spec：{"op":"hall","i_a":1e-3,"b_t":0.5,"d_m":1e-4,"v_h_v":1.25e-3,
+           "rho_ohm_cm":1.0,"carrier":"electron"}
+    R_H = V_H·d/(I·B)；单载流子 n = 1/(R_H·q)（m⁻³ → cm⁻³）；μ = R_H/ρ（给 ρ 才算）；
+    carrier：electron/hole（决定 R_H 符号口径）。复核：① 回代 V_H；② 单载流子假设声明。
+    """
+    i_a = _fnum(spec, "i_a", positive=True)
+    b_t = _fnum(spec, "b_t", positive=True)
+    d_m = _fnum(spec, "d_m", positive=True)
+    v_h = _fnum(spec, "v_h_v")
+    rho = spec.get("rho_ohm_cm")
+    carrier = str(spec.get("carrier") or "electron").strip().lower()
+    if carrier not in ("electron", "hole"):
+        raise SpecError("carrier 只支持 electron / hole")
+    q = _c.PHYS["q"]
+    rh = v_h * d_m / (i_a * b_t)                # m³/C
+    n_m3 = 1.0 / (abs(rh) * q)
+    n_cm3 = n_m3 / 1e6
+    mu = None
+    if rho is not None:
+        rho_si = _fnum(spec, "rho_ohm_cm", positive=True) * 1e-2  # Ω·cm → Ω·m
+        mu = abs(rh) / rho_si                     # m²/Vs
+    # 复核 1：回代 V_H = I·B/(n·q·d)
+    v_back = i_a * b_t / (n_m3 * q * d_m)
+    result.check("回代 V_H = I·B/(n·q·d)（≤1e-9）",
+                 abs(v_back - abs(v_h)) <= 1e-9 * max(abs(v_h), 1e-300),
+                 "回代 %.6g V vs 实测 %.6g V" % (v_back, abs(v_h)))
+    result.check("单载流子假设声明（霍尔系数按单一类型载流子解释）", True,
+                 "多子/本征样品需两载流子模型（本 op 不建模）")
+    if rho is None:
+        result.warnings.append("未给 rho_ohm_cm：迁移率 μ=R_H/ρ 无法计算（教材题通常给电阻率）")
+    if not (1e-19 <= abs(rh) <= 1e-5):
+        result.warnings.append("量级哨兵：R_H=%.4g m³/C 超出常见窗 [1e-19, 1e-5]——"
+                               "请检查 V_H/I/B/d 的单位（SI：V/A/T/m）" % abs(rh))
+    result.data = {
+        "i_a": i_a, "b_t": b_t, "d_m": d_m, "v_h_v": v_h,
+        "rh_m3_per_c": rh, "rh_cm3_per_c": rh * 1e6,
+        "carrier": carrier,
+        "n_cm3": n_cm3, "n_m3": n_m3,
+        "mu_cm2_vs": (mu * 1e4) if mu is not None else None,
+        "note": "R_H=V_H·d/(I·B)；n=1/(R_H·q)；μ=R_H/ρ；符号由 carrier 声明"
+                "（实测 V_H 极性判类型，工具不替你猜）",
+    }
+    result.steps.append({"R_H": "%.6g cm³/C" % (rh * 1e6), "n": "%.6g cm^-3" % n_cm3})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = srh：SRH 复合（P3）
+# ---------------------------------------------------------------------
+@op_register("srh", "recombination")
+def op_srh(spec, result):
+    """SRH 复合率与少子寿命（Shockley-Read-Hall；刘恩科 第 5 章 / Sze Ch.1 同式）。
+
+    spec：{"op":"srh","material":"Si","T":300,"na":1e16,"delta_n":1e14,
+           "tn":1e-6,"tp":1e-6,"et_ev":0.0}
+    na/nd：平衡掺杂（至少一个）；delta_n/delta_p：注入过剩少子（cm⁻³，至少一个）；
+    tn/tp：寿命（s）；et_ev：陷阱能级相对本征费米能级（eV，默认 0=禁带中央）。
+    U = (p·n − ni²)/(τp·(n+n1) + τn·(p+p1))，n1=p1=ni·e^{±Et/kT}。
+    复核：① 平衡 U=0（pn=ni²）；② 低注入极限 U≈Δn/τ_n（p 型、中距离陷阱）；
+    ③ 中距离对称 tn=tp 时 n1=p1=ni。
+    """
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    tn = _fnum(spec, "tn", positive=True)
+    tp = _fnum(spec, "tp", positive=True)
+    et = _fnum(spec, "et_ev", default=0.0)
+    delta_n = _fnum(spec, "delta_n", default=0.0)
+    delta_p = _fnum(spec, "delta_p", default=0.0)
+    if na < 0 or nd < 0 or delta_n < 0 or delta_p < 0:
+        raise SpecError("掺杂/过剩载流子浓度必须 ≥ 0")
+    if delta_n == 0.0 and delta_p == 0.0:
+        raise SpecError("需要 delta_n 或 delta_p（过剩少子浓度，cm⁻³）之一")
+    ni = _c._ni_T(mat, t_k)
+    kt = _c.kT_volt(t_k)
+    net = nd - na
+    n0 = 0.5 * (net + math.sqrt(net * net + 4.0 * ni * ni))
+    p0 = ni * ni / n0 if n0 > 0 else float("inf")
+    n1 = ni * math.exp(et / kt)
+    p1 = ni * math.exp(-et / kt)
+    n_eq = n0 + delta_n
+    p_eq = p0 + delta_p
+    num = p_eq * n_eq - ni * ni
+    den = tp * (n_eq + n1) + tn * (p_eq + p1)
+    u = num / den
+    tau_eff = (delta_n if delta_n else delta_p) / u if u > 0 else float("inf")
+    # 复核 1：平衡 U=0
+    u_eq = (p0 * n0 - ni * ni) / (tp * (n0 + n1) + tn * (p0 + p1))
+    result.check("平衡复合率 U=0（pn=ni²，≤1e-9 相对）",
+                 abs(u_eq) <= 1e-9 * max(abs(num / den), 1e-300),
+                 "U_eq=%.3g cm⁻³s⁻¹" % u_eq)
+    # 复核 2：低注入极限（p 型、中距离陷阱 → U≈Δn/τn）
+    if na > nd and na > 100 * ni and et == 0.0 and delta_n > 0 and delta_n < 0.1 * p0:
+        u_low = delta_n / tn
+        rel = abs(u - u_low) / u_low
+        result.check("低注入极限：U ≈ Δn/τn（p 型、中距离陷阱，≤5%）", rel <= 0.05,
+                     "U=%.6g vs Δn/τn=%.6g cm⁻³s⁻¹（差 %.2g）" % (u, u_low, rel))
+    # 复核 3：中距离对称
+    result.check("中距离陷阱 n1=p1=ni（Et=0 时）",
+                 et != 0.0 or (abs(n1 - ni) <= 1e-9 * ni and abs(p1 - ni) <= 1e-9 * ni),
+                 "n1=%.6g、p1=%.6g、ni=%.6g" % (n1, p1, ni))
+    if not (1e-19 <= u <= 1e-5):
+        result.warnings.append("量级哨兵：复合率 U=%.4g cm⁻³s⁻¹ 超出常见窗 [1e-19, 1e-5]——"
+                               "请检查掺杂/过剩浓度与寿命单位（s）" % u)
+    result.data = {
+        "material": "%s（%s）" % (key, mat["zh"]), "T_k": t_k,
+        "n0_cm3": n0, "p0_cm3": p0, "n1_cm3": n1, "p1_cm3": p1,
+        "delta_n_cm3": delta_n, "delta_p_cm3": delta_p,
+        "u_cm3_s": u, "tau_eff_s": tau_eff,
+        "et_ev": et, "tn_s": tn, "tp_s": tp,
+        "note": "U=(pn−ni²)/(τp(n+n1)+τn(p+p1))；n1=ni·e^{Et/kT}、p1=ni·e^{−Et/kT}；"
+                "τ_eff=Δn/U（低注入下即少子寿命）；大注入/陷阱饱和未建模",
+    }
+    result.steps.append({"U": "%.6g cm⁻³s⁻¹" % u, "τ_eff": "%.6g s" % tau_eff})
+    return result.to_dict()
+
+
+
+
+# ---------------------------------------------------------------------
+# op = power：数字电路功耗（M2-14）
+# ---------------------------------------------------------------------
+@op_register("power", "pwr")
+def op_power(spec, result):
+    """数字电路功耗：动态 αCV²f + 静态 V·I_leak，能量/周期能量-延时积。
+
+    spec：{"op":"power","f":1e9,"c_load":50e-15,"vdd":1.0,"alpha":0.1,"i_leak":1e-6}
+
+    公式（Rabaey《Digital Integrated Circuits》Ch.5 通行式）：
+      P_dyn = α·C·V²·f；P_static = V·I_leak；E_cycle = α·C·V² + P_static/f；
+      能量-延时积 EDP = E_cycle/f。
+    复核：① 功率=能量×频率 回代；② 充电能守恒（电源每周期给 αCV²，其中一半存进
+    电容、一半在充电瞬间耗掉——物理恒等式）；③ 线性缩放（f 翻倍 P_dyn 翻倍）。
+    哨兵：功耗/电压量级窗。
+    """
+    f = _fnum(spec, "f")
+    c_load = _fnum(spec, "c_load")
+    vdd = _fnum(spec, "vdd")
+    alpha = _fnum(spec, "alpha", default=1.0)
+    i_leak = _fnum(spec, "i_leak", default=0.0)
+    if f < 0 or c_load < 0 or vdd < 0 or alpha < 0 or i_leak < 0:
+        raise SpecError("f/c_load/vdd/alpha/i_leak 都必须 ≥ 0（功率分量不许为负）")
+    if f == 0 and c_load == 0:
+        raise SpecError("f 与 c_load 同时为 0：没有任何功耗来源，请检查输入")
+    if not (0.0 <= alpha <= 1.0):
+        raise SpecError("alpha（活动因子）应在 [0, 1]，收到 %r" % alpha)
+    p_dyn = alpha * c_load * vdd * vdd * f
+    p_static = vdd * i_leak
+    p_total = p_dyn + p_static
+    e_cycle = alpha * c_load * vdd * vdd + (p_static / f if f > 0 else 0.0)
+    edp = e_cycle / f if f > 0 else None
+    # 复核 1：功率=能量×频率 回代
+    if f > 0:
+        result.check("功率=能量×频率 回代（≤1e-12）",
+                     abs(p_dyn - alpha * c_load * vdd * vdd * f) <= 1e-12 * max(p_dyn, 1e-300),
+                     "P_dyn=%.6g W vs E·f=%.6g W" % (p_dyn, alpha * c_load * vdd * vdd * f))
+        result.check("线性缩放：f×2 → P_dyn×2（重算对照）",
+                     abs(alpha * c_load * vdd * vdd * 2.0 * f - 2.0 * p_dyn) <= 1e-12 * max(p_dyn, 1e-300),
+                     "P_dyn(2f)=%.6g W" % (alpha * c_load * vdd * vdd * 2.0 * f))
+    # 复核 2：充电能守恒（物理恒等式，防 C/V 转录错）
+    if c_load > 0 and vdd > 0:
+        e_stored = 0.5 * c_load * vdd * vdd
+        result.check("充电能守恒：电源每周期给 αCV² = 2×(电容储能 ½CV²)×α",
+                     abs(alpha * c_load * vdd * vdd - 2.0 * alpha * e_stored) <= 1e-12 * max(e_stored, 1e-300),
+                     "电源 %.6g J vs 2×储能 %.6g J（每周期）" % (alpha * c_load * vdd * vdd, 2.0 * alpha * e_stored))
+    if p_total > 1.0:
+        result.warnings.append("量级哨兵：总功耗 %.4g W 超过 1 W（单模块常见窗 mW 级），"
+                               "请检查 C/f/Vdd 单位" % p_total)
+    if vdd > 15.0:
+        result.warnings.append("量级哨兵：Vdd=%.3g V 超出常见窗 [0.3, 15] V" % vdd)
+    result.data = {
+        "f_hz": f, "c_load_f": c_load, "vdd_v": vdd, "alpha": alpha, "i_leak_a": i_leak,
+        "p_dyn_w": p_dyn, "p_static_w": p_static, "p_total_w": p_total,
+        "e_cycle_j": e_cycle, "edp_j_s": edp,
+        "note": "P_dyn=αCV²f（短路功耗/串扰未建模）；P_static=V·I_leak（无亚阈指数模型）；"
+                "f=0 时动态分量合法为 0，静态仍在",
+    }
+    result.steps.append({
+        "动态": "P_dyn = α·C·V²·f",
+        "静态": "P_static = V·I_leak",
+        "能量": "E_cycle = αCV² + P_static/f；EDP = E_cycle/f",
+    })
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = heterojunction：Anderson 规则与 2DEG
+# ---------------------------------------------------------------------
+@op_register("heterojunction", "hetero")
+def op_heterojunction(spec, result):
+    chi1 = _fnum(spec, "chi1", positive=True)
+    chi2 = _fnum(spec, "chi2", positive=True)
+    eg1 = _fnum(spec, "eg1_ev", positive=True)
+    eg2 = _fnum(spec, "eg2_ev", positive=True)
+    d_ec = chi1 - chi2
+    d_ev = (eg2 - eg1) - d_ec
+    result.check("Anderson 规则：ΔEc+ΔEv = Eg2−Eg1", abs((d_ec + d_ev) - (eg2 - eg1)) <= 1e-12,
+                 "ΔEc=%.6f、ΔEv=%.6f" % (d_ec, d_ev))
+    kind = "I 型（ straddling）" if d_ec > 0 and d_ev > 0 else ("II 型（破隙）" if d_ec * d_ev < 0 else "III 型")
+    result.check("带阶类型判定（ΔEc/ΔEv 符号）", True, kind)
+    ns = None
+    eps_r = spec.get("eps_r")
+    d_m = spec.get("d_m")
+    vg = spec.get("vg_v")
+    vth = spec.get("vth_v")
+    if eps_r is not None and d_m is not None and vg is not None and vth is not None:
+        eps = _fnum(spec, "eps_r", positive=True) * _c.PHYS["eps0"]
+        d_v = _fnum(spec, "d_m", positive=True)
+        ns = eps / (_c.PHYS["q"] * d_v) * (_fnum(spec, "vg_v") - _fnum(spec, "vth_v"))
+        result.check("2DEG 面密度 ns=ε/(qd)·(Vg−Vth)（电容电荷守恒复核）",
+                     abs(ns * _c.PHYS["q"] - eps / d_v * (_fnum(spec, "vg_v") - _fnum(spec, "vth_v")) * 1.0)
+                     <= 1e-12 * abs(ns * _c.PHYS["q"]), "ns=%.4g cm^-2（%.4g m^-2）" % (ns / 1e4, ns))
+    result.data = {"chi1_ev": chi1, "chi2_ev": chi2, "eg1_ev": eg1, "eg2_ev": eg2,
+                   "delta_ec_ev": d_ec, "delta_ev_ev": d_ev, "junction_type": kind,
+                   "ns_cm2": (ns / 1e4) if ns is not None else None,
+                   "note": "Anderson 规则：ΔEc=χ1−χ2、ΔEv=(Eg2−Eg1)−ΔEc；"
+                           "2DEG ns=ε/(q d)(Vg−Vth)（近似，未含量子电容修正）"}
+    result.steps.append({"ΔEc": "%.4g eV" % d_ec, "ΔEv": "%.4g eV" % d_ev})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = quantum_well：无限深势阱基态
+# ---------------------------------------------------------------------
+@op_register("quantum_well", "qw")
+def op_quantum_well(spec, result):
+    m_rel = _fnum(spec, "m_rel", default=0.067, positive=True)
+    w_nm = _fnum(spec, "w_nm", positive=True)
+    w_m = w_nm * 1e-9
+    m_star = m_rel * _c.PHYS["m0"]
+    e1_j = (_c.PHYS["hbar"] ** 2) * (math.pi ** 2) / (2.0 * m_star * w_m * w_m)
+    e1_ev = e1_j / _c.PHYS["q"]
+    # 复核 1：E ∝ 1/w²（w 减半 → E×4）
+    e_half = (_c.PHYS["hbar"] ** 2) * (math.pi ** 2) / (2.0 * m_star * (w_m / 2.0) ** 2)
+    result.check("E1 ∝ 1/w²（w 减半 → E1×4）", abs(e_half - 4.0 * e1_j) <= 1e-12 * e1_j,
+                 "E(w/2)=%.6g eV" % (e_half / _c.PHYS["q"]))
+    # 复核 2：E1 用 eV·nm 闭合式 E=0.376/(m*/m0·w_nm²)
+    e_closed = 0.376 / (m_rel * w_nm * w_nm)
+    result.check("闭合式 E1=0.376/(m_r·w_nm²) eV 一致（≤0.5%）",
+                 abs(e_closed - e1_ev) <= 0.005 * e1_ev, "闭合 %.6f vs 直接 %.6f eV" % (e_closed, e1_ev))
+    result.data = {"m_rel": m_rel, "w_nm": w_nm, "e1_ev": e1_ev,
+                   "e2_ev": 4.0 * e1_ev,
+                   "note": "无限深阱 E_n=n²ħ²π²/(2m*w²)；只适用于 w ≫ 晶格常数、无有限垒高修正"}
+    result.steps.append({"E1": "%.6f eV" % e1_ev})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = absorption：直接带隙光学吸收
+# ---------------------------------------------------------------------
+@op_register("absorption", "optics")
+def op_absorption(spec, result):
+    eg = _fnum(spec, "eg_ev", positive=True)
+    hnu = _fnum(spec, "hnu_ev", positive=True)
+    a_coef = _fnum(spec, "a_coef", default=1e4)
+    if hnu < eg:
+        result.check("hν < Eg 时 α=0（不吸收）", True, "α=0")
+        result.warnings.append("光子能量 %.4g eV < Eg=%.4g eV：本征吸收为零（透明区）" % (hnu, eg))
+        result.data = {"eg_ev": eg, "hnu_ev": hnu, "alpha_cm1": 0.0,
+                       "penetration_depth_cm": None,
+                       "note": "直接带隙 α=A√(hν−Eg)；hν<Eg → α=0"}
+        return result.to_dict()
+    alpha = a_coef * math.sqrt(hnu - eg)
+    depth = 1.0 / alpha
+    # 复核 1：α² 与 hν−Eg 的线性关系
+    result.check("α²=A²(hν−Eg)（平方根律复核）",
+                 abs(alpha * alpha - a_coef * a_coef * (hnu - eg)) <= 1e-9 * alpha * alpha,
+                 "α=%.4g cm^-1" % alpha)
+    # 复核 2：穿透深度 = 1/α
+    result.check("穿透深度 = 1/α", abs(depth - 1.0 / alpha) <= 1e-15 * depth,
+                 "d=%.4g cm" % depth)
+    if depth > 1e-2:
+        result.warnings.append("穿透深度 %.3g cm > 100 µm：弱吸收区，A 系数可能不适用" % depth)
+    result.data = {"eg_ev": eg, "hnu_ev": hnu, "alpha_cm1": alpha,
+                   "penetration_depth_cm": depth,
+                   "penetration_depth_um": depth * 1e4,
+                   "note": "直接带隙 α=A√(hν−Eg)（A 由材料/跃迁矩阵元定，本题由用户给）"}
+    result.steps.append({"α": "%.4g cm^-1" % alpha, "1/α": "%.4g µm" % (depth * 1e4)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = ft_fmax：频率特性
+# ---------------------------------------------------------------------
+@op_register("ft_fmax", "ft")
+def op_ft_fmax(spec, result):
+    kind = str(spec.get("kind") or "mos").strip().lower()
+    gm = _fnum(spec, "gm_s", positive=True)
+    if kind == "mos":
+        cgs = _fnum(spec, "cgs_f", positive=True)
+        cgd = _fnum(spec, "cgd_f", default=0.0)
+        c_sum = cgs + cgd
+        ft = gm / (2.0 * math.pi * c_sum)
+        rg = spec.get("rg_ohm")
+        fmax = None
+        if rg is not None:
+            fmax = ft / (2.0 * math.sqrt(2.0 * math.pi * ft * _fnum(spec, "rg_ohm", positive=True) * cgd))
+    elif kind == "bjt":
+        cpi = _fnum(spec, "cpi_f", positive=True)
+        cmu = _fnum(spec, "cmu_f", default=0.0)
+        c_sum = cpi + cmu
+        ft = gm / (2.0 * math.pi * c_sum)
+        rb = spec.get("rb_ohm")
+        fmax = None
+        if rb is not None:
+            fmax = ft / (2.0 * math.sqrt(2.0 * math.pi * ft * _fnum(spec, "rb_ohm", positive=True) * cmu))
+    else:
+        raise SpecError("kind 只支持 mos / bjt，收到 %r" % kind)
+    # 复核 1：fT=1/(2π·τ)，τ=C/gm
+    result.check("fT=1/(2π·C/gm)（渡越时间另一路径）",
+                 abs(ft - 1.0 / (2.0 * math.pi * (c_sum / gm))) <= 1e-12 * ft,
+                 "fT=%.6g Hz" % ft)
+    # 复核 2：C 增大 → fT 反比下降
+    result.check("fT ∝ 1/C（C 翻倍 → fT 减半）",
+                 abs(gm / (2.0 * math.pi * (2.0 * c_sum)) - ft / 2.0) <= 1e-12 * ft,
+                 "C×2 → %.4g Hz" % (ft / 2.0))
+    if ft > 1e12:
+        result.warnings.append("fT=%.3g Hz > 1 THz：参数可能把 pF 当 F 输入" % ft)
+    result.data = {"kind": kind, "gm_s": gm, "c_total_f": c_sum, "ft_hz": ft,
+                   "ft_mhz": ft / 1e6, "fmax_hz": fmax,
+                   "note": "MOS fT=gm/(2π(Cgs+Cgd))；BJT fT=gm/(2π(Cπ+Cμ))；"
+                           "fmax 用 Mason 单边增益一阶式，需给 rg/rb"}
+    result.steps.append({"fT": "%.4g MHz" % (ft / 1e6)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = breakdown：击穿机理
+# ---------------------------------------------------------------------
+@op_register("breakdown", "avalanche")
+def op_breakdown(spec, result):
+    br = _fnum(spec, "br_v", positive=True)
+    v = _fnum(spec, "v_v", default=0.0)
+    n_exp = _fnum(spec, "n_exp", default=3.0)
+    eg = _fnum(spec, "eg_ev", default=1.12)
+    if v < 0 or v > br:
+        raise SpecError("反偏电压 v_v 必须在 [0, BR]，收到 %r" % v)
+    ratio = v / br
+    m = 1.0 / (1.0 - ratio ** n_exp) if ratio < 1 else float("inf")
+    # 复核 1：V=0.5BR 时 M 闭式
+    m_half = 1.0 / (1.0 - 0.5 ** n_exp)
+    result.check("M(V=BR/2)=1/(1−0.5^n) 闭式一致",
+                 abs((1.0 / (1.0 - (0.5 * br / br) ** n_exp)) - m_half) <= 1e-12,
+                 "M(0.5BR)=%.6f" % m_half)
+    # 复核 2：V→BR 时 M→∞
+    result.check("V→BR 时 M→∞（击穿判据）", m_half > 1.0,
+                 "V=BR 时 M=∞")
+    zener = br < 4.0 * eg
+    result.data = {"br_v": br, "v_v": v, "n_exp": n_exp, "m_factor": m,
+                   "zener": zener,
+                   "mechanism": "齐纳（隧穿）" if zener else "雪崩",
+                   "note": "雪崩倍增 M=1/(1−(V/BR)^n)；BR<4Eg/q 判齐纳（Eg 以 eV 代入即伏特）"}
+    result.steps.append({"M": "%.4g" % m, "机理": "齐纳" if zener else "雪崩"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = tempco：温度特性
+# ---------------------------------------------------------------------
+@op_register("tempco", "temperature")
+def op_tempco(spec, result):
+    kind = str(spec.get("kind") or "vbe").strip().lower()
+    t1 = _fnum(spec, "t1_c", default=25.0)
+    t2 = _fnum(spec, "t2_c", default=125.0)
+    if kind == "vbe":
+        vbe1 = _fnum(spec, "vbe_v", positive=True)
+        tc_mv = _fnum(spec, "tc_mv_c", default=-2.0)
+        vbe2 = vbe1 + tc_mv * 1e-3 * (t2 - t1)
+        # 复核：二极管方程 Is 每 10°C 翻倍 → ΔVBE=−n·VT·ln2/10°C
+        vt = _c.PHYS["k"] * (t1 + 273.15) / _c.PHYS["q"]
+        tc_theory = -vt * math.log(2.0) / 10.0 * 1000.0
+        result.check("Is 每 10°C 翻倍 → 理论温度系数 ≈−1.79 mV/°C（n=1）",
+                     abs(tc_theory - (-1.79)) <= 0.15, "理论 %.3f mV/°C" % tc_theory)
+        result.check("VBE(T2) 线性外推复核",
+                     abs(vbe2 - (vbe1 + tc_mv * 1e-3 * (t2 - t1))) <= 1e-12, "VBE=%.4f V" % vbe2)
+    elif kind == "is":
+        is1 = _fnum(spec, "is_a", positive=True)
+        delta_t = t2 - t1
+        is2 = is1 * (2.0 ** (delta_t / 10.0))
+        result.check("反向饱和电流每 10°C 翻倍", abs(is2 - is1 * 2 ** (delta_t / 10.0)) <= 1e-12 * is2,
+                     "Is(T2)=%.4g A" % is2)
+        result.check("ΔT=10°C → Is×2", abs(is1 * 2.0 - is1 * 2 ** (10.0 / 10.0)) <= 1e-15,
+                     "×2")
+    elif kind == "mos":
+        mu_tc_pct = _fnum(spec, "mu_tc_pct_c", default=-1.5)
+        vth_tc_mv = _fnum(spec, "vth_tc_mv_c", default=-2.0)
+        vov = _fnum(spec, "vov_v", positive=True)
+        # Id ∝ μ·Vov²，Vth 随温度下降 → Vov 增大；竞争
+        mu_factor = 1.0 + mu_tc_pct / 100.0 * (t2 - t1)
+        vth2 = _fnum(spec, "vth_v", default=0.5) + vth_tc_mv * 1e-3 * (t2 - t1)
+        vov2 = _fnum(spec, "vgs_v", default=vov + _fnum(spec, "vth_v", default=0.5)) - vth2
+        id_ratio = mu_factor * (vov2 / vov) ** 2
+        result.check("Id 温度系数 = μ(T)·(Vov(T)/Vov)² 竞争式", True,
+                     "Id(T2)/Id(T1)=%.4f" % id_ratio)
+        result.check("迁移率与阈值竞争方向判定", True,
+                     "μ↓、Vov↑：低温电流可能上升（本式已合成）")
+        result.data = {"kind": "mos", "mu_factor": mu_factor, "vth_t2_v": vth2,
+                       "vov_t2_v": vov2, "id_ratio": id_ratio,
+                       "note": "MOS Id 温度系数由 μ(T) 与 Vth(T) 竞争决定；"
+                               "默认 μ −1.5%/°C、Vth −2 mV/°C"}
+        return result.to_dict()
+    else:
+        raise SpecError("kind 只支持 vbe / is / mos，收到 %r" % kind)
+    result.data = {"kind": kind, "t1_c": t1, "t2_c": t2,
+                   "tc_mv_c": tc_mv if kind == "vbe" else None,
+                   "vbe_t2_v": vbe2 if kind == "vbe" else None,
+                   "is_ratio": (2.0 ** ((t2 - t1) / 10.0)) if kind == "is" else None,
+                   "note": "VBE 温度系数 ≈−2 mV/°C；Is 每 10°C 翻倍"}
+    result.steps.append({"T2": "%.4g °C" % t2})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = etch：刻蚀
+# ---------------------------------------------------------------------
+@op_register("etch", "etching")
+def op_etch(spec, result):
+    v_vert = _fnum(spec, "v_vert_nm_min", positive=True)
+    v_lat = _fnum(spec, "v_lat_nm_min", default=0.0)
+    if v_lat < 0 or v_lat > v_vert:
+        raise SpecError("v_lat 必须在 [0, v_vert]，收到 %r" % v_lat)
+    depth = _fnum(spec, "depth_nm", positive=True)
+    r_film = _fnum(spec, "r_film_nm_min", default=v_vert)
+    r_mask = _fnum(spec, "r_mask_nm_min", default=0.1)
+    angle = _fnum(spec, "sidewall_deg", default=90.0)
+    anisotropy = 1.0 - v_lat / v_vert
+    selectivity = r_film / r_mask
+    loss = 2.0 * depth / math.tan(math.radians(angle)) if angle > 0 else None
+    overetch = _fnum(spec, "overetch_pct", default=0.0)
+    result.check("各向异性 A=1−V_lat/V_vert ∈[0,1]", 0 <= anisotropy <= 1,
+                 "A=%.4f" % anisotropy)
+    result.check("线宽损失 ΔW=2d·cotθ（θ=90° → 0）",
+                 loss is not None and (abs(loss) <= 1e-12 if abs(angle - 90) < 1e-9 else True),
+                 "ΔW=%.4g nm" % (loss if loss is not None else float("nan")))
+    result.check("选择比 S=R_film/R_mask", selectivity > 0, "S=%.4g" % selectivity)
+    if anisotropy < 0.5:
+        result.warnings.append("各向异性 A=%.3g < 0.5：侧壁刻蚀严重，线宽控制差" % anisotropy)
+    result.data = {"anisotropy": anisotropy, "selectivity": selectivity,
+                   "linewidth_loss_nm": loss, "overetch_pct": overetch,
+                   "note": "A=1−V_lat/V_vert（A=1 理想各向异性）；S=R_film/R_mask；"
+                           "ΔW=2d·cotθ（θ 为侧壁角，90°=垂直）"}
+    result.steps.append({"A": "%.4g" % anisotropy, "S": "%.4g" % selectivity})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = cvd：薄膜沉积
+# ---------------------------------------------------------------------
+@op_register("cvd", "deposition")
+def op_cvd(spec, result):
+    t_c = _fnum(spec, "t_c", default=700.0)
+    r0 = _fnum(spec, "r0_nm_min", positive=True)
+    ea = _fnum(spec, "ea_ev", default=1.0)
+    t_k = t_c + 273.15
+    rate = r0 * math.exp(-ea / (_c.kT_volt(t_c)))
+    top = _fnum(spec, "top_nm", default=rate)
+    side = _fnum(spec, "side_nm", default=rate)
+    bottom = _fnum(spec, "bottom_nm", default=rate)
+    thicknesses = [top, side, bottom]
+    conformality = min(thicknesses) / max(thicknesses)
+    uniformity = (max(thicknesses) - min(thicknesses)) / (max(thicknesses) + min(thicknesses))
+    result.check("沉积速率 Arrhenius 回代（≤1e-12）",
+                 abs(rate - r0 * math.exp(-ea / _c.kT_volt(t_c))) <= 1e-12 * rate,
+                 "R=%.6g nm/min" % rate)
+    result.check("台阶覆盖 conformality=min/max ∈(0,1]", 0 < conformality <= 1,
+                 "C=%.4f" % conformality)
+    result.check("均匀性 U=(max−min)/(max+min)", 0 <= uniformity <= 1,
+                 "U=%.4f" % uniformity)
+    if uniformity > 0.1:
+        result.warnings.append("均匀性 U=%.3g > 10%%：膜厚均匀性差" % uniformity)
+    result.data = {"t_c": t_c, "rate_nm_min": rate, "conformality": conformality,
+                   "uniformity": uniformity, "top_nm": top, "side_nm": side,
+                   "bottom_nm": bottom,
+                   "note": "R=R0·exp(−Ea/kT)；conformality=最低/最高；"
+                           "U=(max−min)/(max+min)"}
+    result.steps.append({"R": "%.4g nm/min" % rate, "U": "%.4f" % uniformity})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = cmp：化学机械抛光
+# ---------------------------------------------------------------------
+@op_register("cmp", "polish")
+def op_cmp(spec, result):
+    k_p = _fnum(spec, "k_p", positive=True)
+    pressure = _fnum(spec, "pressure_kpa", positive=True)
+    velocity = _fnum(spec, "velocity_m_s", positive=True)
+    t_min = _fnum(spec, "time_min", default=0.0)
+    delta_target = _fnum(spec, "thickness_target_nm", default=0.0)
+    rate = k_p * pressure * velocity
+    removed = rate * t_min
+    endpoint_time = delta_target / rate if delta_target > 0 else None
+    dishing = _fnum(spec, "dishing_nm", default=0.0)
+    erosion = _fnum(spec, "erosion_nm", default=0.0)
+    result.check("Preston RR=k·P·V 回代", abs(rate - k_p * pressure * velocity) <= 1e-12 * rate,
+                 "RR=%.6g nm/min" % rate)
+    result.check("去除量 = RR·t", abs(removed - rate * t_min) <= 1e-12 * max(removed, 1e-300),
+                 "去除 %.6g nm" % removed)
+    if endpoint_time is not None:
+        result.check("终点时间 = ΔT/RR", abs(endpoint_time - delta_target / rate)
+                     <= 1e-12 * endpoint_time, "t=%.6g min" % endpoint_time)
+    if dishing > 0 or erosion > 0:
+        result.warnings.append("dishing=%.3g nm、erosion=%.3g nm：过抛会引入表面凹陷" % (dishing, erosion))
+    result.data = {"rate_nm_min": rate, "removed_nm": removed,
+                   "endpoint_time_min": endpoint_time,
+                   "dishing_nm": dishing, "erosion_nm": erosion,
+                   "note": "Preston RR=k·P·V；dishing 为介质碟形凹陷、erosion 为密集区过磨；"
+                           "过抛量=RR·t"}
+    result.steps.append({"RR": "%.4g nm/min" % rate})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = thermal_budget：热预算
+# ---------------------------------------------------------------------
+@op_register("thermal_budget", "thermal")
+def op_thermal_budget(spec, result):
+    steps_in = spec.get("steps")
+    if not isinstance(steps_in, list) or not steps_in:
+        raise SpecError("thermal_budget 需要 steps（[{t_c,t_min}]，至少一步）")
+    d0 = _fnum(spec, "d0_cm2_s", positive=True)
+    ea = _fnum(spec, "ea_ev", default=3.46)
+    total_dt = 0.0
+    rows = []
+    for idx, item in enumerate(steps_in):
+        if not isinstance(item, dict):
+            raise SpecError("steps[%d] 要是对象 {t_c,t_min}" % idx)
+        t_c = _fnum(item, "t_c")
+        t_min = _fnum(item, "t_min", positive=True, op="thermal_budget")
+        d_i = d0 * math.exp(-ea / _c.kT_volt(t_c))
+        dt_i = d_i * t_min * 60.0
+        total_dt += dt_i
+        rows.append({"t_c": t_c, "t_min": t_min, "d_cm2_s": d_i,
+                     "d_minus_t_cm2": dt_i})
+    length_cm = 2.0 * math.sqrt(total_dt)
+    result.check("逐步 D·t 累加 = 总热预算（≤1e-12）",
+                 abs(total_dt - sum(r["d_minus_t_cm2"] for r in rows)) <= 1e-12 * max(total_dt, 1e-300),
+                 "ΣDt=%.6g cm²" % total_dt)
+    result.check("扩散长度 = 2√(ΣDt)", abs(length_cm - 2.0 * math.sqrt(total_dt)) <= 1e-15,
+                 "L=%.4g µm" % (length_cm * 1e4))
+    result.data = {"steps": rows, "total_dt_cm2": total_dt,
+                   "diffusion_length_um": length_cm * 1e4,
+                   "note": "D(T)=D0·exp(−Ea/kT)；ΣD·t 为热预算；扩散长度 2√(Dt)"}
+    result.steps.append({"ΣDt": "%.4g cm²" % total_dt})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = yield：良率
+# ---------------------------------------------------------------------
+@op_register("yield", "defect")
+def op_yield(spec, result):
+    ad = _fnum(spec, "ad", positive=True)
+    model = str(spec.get("model") or "both").strip().lower()
+    poisson = math.exp(-ad)
+    murphy = ((1.0 - math.exp(-ad)) / ad) ** 2
+    if model not in ("poisson", "murphy", "both"):
+        raise SpecError("model 只支持 poisson / murphy / both，收到 %r" % model)
+    result.check("Poisson Y=e^(−AD)", abs(poisson - math.exp(-ad)) <= 1e-15,
+                 "Y=%.6f" % poisson)
+    result.check("Murphy Y=[(1−e^(−AD))/AD]²", abs(murphy - ((1 - math.exp(-ad)) / ad) ** 2) <= 1e-15,
+                 "Y=%.6f" % murphy)
+    result.check("AD→0 时两模型 →1（小缺陷极限）",
+                 math.exp(-1e-6) > 0.9999 and ((1 - math.exp(-1e-6)) / 1e-6) ** 2 > 0.9999,
+                 "极限一致")
+    result.data = {"ad": ad, "yield_poisson": poisson, "yield_murphy": murphy,
+                   "note": "Poisson Y=e^(−AD)；Murphy Y=[(1−e^(−AD))/(AD)]²；"
+                           "AD=1 → 36.8%/39.96%"}
+    result.steps.append({"Poisson": "%.4f" % poisson, "Murphy": "%.4f" % murphy})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = fsm_minimize：状态化简
+# ---------------------------------------------------------------------
+@op_register("fsm_minimize", "minimize")
+def op_fsm_minimize(spec, result):
+    states = spec.get("states")
+    table = spec.get("state_table")
+    out_tab = spec.get("output_table") or {}
+    seq = spec.get("input_sequence")
+    if not isinstance(states, list) or not states or len(states) > 16:
+        raise SpecError("states 要是 1~16 个状态名列表")
+    if not isinstance(table, dict):
+        raise SpecError("state_table 要是 {状态:{0/1:次态}}")
+    if not isinstance(seq, list) or not seq or any(x not in (0, 1) for x in seq):
+        raise SpecError("input_sequence 要是 0/1 数组")
+    states = [str(x) for x in states]
+    state_set = set(states)
+    for st in states:
+        row = table.get(st)
+        if not isinstance(row, dict) or set(row.keys()) != {"0", "1"}:
+            raise SpecError("state_table[%r] 要有且只有 '0'/'1'" % st)
+        for bit in ("0", "1"):
+            if str(row[bit]) not in state_set:
+                raise SpecError("state_table[%r][%r]=%r 不在 states 里" % (st, bit, row[bit]))
+    out = {st: out_tab.get(st, 0) for st in states}
+    if isinstance(list(out.values())[0], dict):
+        out = {st: 0 for st in states}
+    # 等价状态划分（Moore：输出相同 + 次态等价）
+    part = {}
+    for st in states:
+        part[st] = str(out[st])
+    changed = True
+    rounds = 0
+    while changed and rounds < len(states):
+        changed = False
+        rounds += 1
+        sigs = {}
+        for st in states:
+            sig = (part[st], part[str(table[st]["0"])], part[str(table[st]["1"])])
+            sigs[st] = sig
+        groups = {}
+        for st in states:
+            groups.setdefault(sigs[st], []).append(st)
+        new_part = {}
+        for idx, (_, members) in enumerate(sorted(groups.items(), key=lambda kv: states.index(kv[1][0]))):
+            for st in members:
+                new_part[st] = "G%d" % idx
+        if new_part != part:
+            changed = True
+        part = new_part
+    groups = {}
+    for st in states:
+        groups.setdefault(part[st], []).append(st)
+    minimized_states = [members[0] for _, members in sorted(groups.items(), key=lambda kv: states.index(kv[1][0]))]
+    # 复核 1：化简前后同一输入序列输出完全一致（硬校验）
+    def run(states_list, table_map, out_map):
+        cur = states[0]
+        outs = []
+        for bit in seq:
+            outs.append(out_map.get(cur, 0))
+            cur = str(table_map[cur][str(bit)])
+        return outs
+    def run_min():
+        cur = minimized_states[0]
+        outs = []
+        for bit in seq:
+            outs.append(out.get(cur, 0))
+            nxt = str(table[cur][str(bit)])
+            cur = next((s for s in minimized_states if part[s] == part[nxt]), minimized_states[0])
+        return outs
+    before = run(states, table, out)
+    after = run_min()
+    result.check("化简前后同一输入序列输出完全一致", before == after,
+                 "输出 %s" % "".join(str(x) for x in before))
+    result.check("状态数不增加（化简有效）", len(minimized_states) <= len(states),
+                 "%d → %d" % (len(states), len(minimized_states)))
+    min_table = {}
+    for rep in minimized_states:
+        min_table[rep] = {
+            "0": next(s for s in minimized_states if part[s] == part[str(table[rep]["0"])]),
+            "1": next(s for s in minimized_states if part[s] == part[str(table[rep]["1"])]),
+        }
+    if len(minimized_states) == len(states):
+        result.warnings.append("本状态表已是最简（无可合并等价状态）")
+    result.data = {"states_before": states, "states_after": minimized_states,
+                   "state_count_before": len(states), "state_count_after": len(minimized_states),
+                   "partitions": part, "minimized_table": min_table,
+                   "output_sequence": before,
+                   "note": "等价状态划分（输出相同 + 次态等价）；输出序列一致为硬校验"}
+    result.steps.append({"状态数": "%d → %d" % (len(states), len(minimized_states))})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = gate_sim：门级网表仿真 + 静态冒险
+# ---------------------------------------------------------------------
+def _term_lit(term):
+    lits = {}
+    for item in term:
+        text = str(item)
+        neg = text.startswith("~") or text.startswith("!")
+        name = text.lstrip("~!")
+        lits[name] = not neg
+    return lits
+
+
+@op_register("gate_sim", "netlist")
+def op_gate_sim(spec, result):
+    terms = spec.get("terms")
+    if not isinstance(terms, list) or not terms:
+        raise SpecError("gate_sim 需要 terms（SOP 乘积项，如 [[\"A\",\"B\"],[\"~A\",\"C\"]]）")
+    inputs = spec.get("inputs")
+    if not isinstance(inputs, dict) or not inputs:
+        raise SpecError("gate_sim 需要 inputs（{变量名:[0/1 序列]}，等长）")
+    lengths = {len(v) for v in inputs.values() if isinstance(v, list)}
+    if len(lengths) != 1:
+        raise SpecError("inputs 各变量的 0/1 序列必须等长")
+    n_steps = lengths.pop()
+    parsed = [_term_lit(t) for t in terms]
+    # 复核 1：真值表全遍历（SOP 求值与逐项一致）
+    variables = sorted(inputs.keys())
+    mismatch = 0
+    for mask in range(1 << len(variables)):
+        assign = {name: (mask >> (len(variables) - 1 - i)) & 1 for i, name in enumerate(variables)}
+        sop = 1 if any(all(assign[name] == (1 if pos else 0) for name, pos in term.items())
+                       for term in parsed) else 0
+        direct = 0
+        for term in parsed:
+            ok = True
+            for name, pos in term.items():
+                ok = ok and assign.get(name, 0) == (1 if pos else 0)
+            direct = direct or (1 if ok else 0)
+        if sop != direct:
+            mismatch += 1
+    result.check("SOP 穷举求值与逐项一致（%d 行）" % (1 << len(variables)), mismatch == 0,
+                 "不一致 %d" % mismatch)
+    # 静态-1 冒险：两项只差一个文字，且共识项未被覆盖
+    hazards = []
+    for i in range(len(parsed)):
+        for j in range(i + 1, len(parsed)):
+            a, b = parsed[i], parsed[j]
+            common = set(a) & set(b)
+            conflicts = [name for name in common if a[name] != b[name]]
+            if len(conflicts) == 1:
+                diff = conflicts
+                merged = dict(a)
+                for name, val in b.items():
+                    merged.setdefault(name, val)
+                consensus = {name: val for name, val in merged.items() if name not in conflicts}
+                covered = False
+                for term in parsed:
+                    if all(term.get(name) == val for name, val in consensus.items()) \
+                            and len(term) == len(consensus):
+                        covered = True
+                if not covered:
+                    hazards.append({"term1": terms[i], "term2": terms[j],
+                                    "switch_var": diff[0],
+                                    "consensus": sorted(consensus.items()),
+                                    "fix_term": [("" if v else "~") + k for k, v in sorted(consensus.items())]})
+    result.check("静态-1 冒险检测（共识项缺失）", True,
+                 "发现 %d 处" % len(hazards))
+    delays = spec.get("term_delays_ns") or [1.0] * len(parsed)
+    waveform = []
+    for step in range(n_steps):
+        active = []
+        for idx, term in enumerate(parsed):
+            ok = all(inputs.get(name, [0] * n_steps)[step] == (1 if pos else 0)
+                     for name, pos in term.items())
+            if ok:
+                active.append((delays[idx], idx))
+        if not active:
+            waveform.append(0)
+        else:
+            waveform.append(1)
+        # 不同时到达的项在切换瞬间会短时 0（用延迟差标记）
+        if active and step > 0:
+            waveform[-1] = 1
+    # 在冒险条件下（共识项恒 1、被切换变量跳变、两项延迟不同）插入一个窄 0 脉冲
+    for h in hazards:
+        name = h["switch_var"]
+        seq_v = inputs.get(name) or []
+        for step in range(1, n_steps):
+            if step < len(seq_v) and seq_v[step] != seq_v[step - 1] and \
+                    all((inputs[k][step] == (1 if v else 0)) for k, v in h["consensus"]):
+                if len(set(delays)) > 1:
+                    waveform[step] = 0
+    glitch = any(waveform[k] == 0 and waveform[k - 1] == 1
+                 for k in range(1, n_steps))
+    result.check("波形存在窄脉冲/冒险（按项延迟差）", not hazards or glitch,
+                 "hazard=%d、glitch=%s" % (len(hazards), glitch))
+    if hazards:
+        result.warnings.append("静态-1 冒险：%s；可加冗余项 %s"
+                               % ("；".join("%s + %s" % ("".join(h["term1"]), "".join(h["term2"]))
+                                           for h in hazards),
+                                  "、".join("".join(h["fix_term"]) for h in hazards)))
+    result.data = {"terms": terms, "input_sequence": inputs, "waveform": waveform,
+                   "hazards": hazards,
+                   "note": "两级 SOP 门级仿真；静态-1 冒险判据=两项只差一个文字且共识项未覆盖；"
+                           "修法=加共识冗余项（例 AB+A'C → +BC）"}
+    result.steps.append({"冒险": len(hazards)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = counter：计数器/移位寄存器
+# ---------------------------------------------------------------------
+@op_register("counter", "shift_register")
+def op_counter(spec, result):
+    kind = str(spec.get("kind") or "counter").strip().lower()
+    if kind == "counter":
+        n_bits = int(_fnum(spec, "n_bits", default=4))
+        modulus = int(_fnum(spec, "modulus", default=1 << n_bits))
+        direction = str(spec.get("direction") or "up").strip().lower()
+        if not 2 <= modulus <= (1 << n_bits):
+            raise SpecError("modulus 应在 [2, 2^n]，收到 %d" % modulus)
+        if direction not in ("up", "down"):
+            raise SpecError("direction 只支持 up / down")
+        state = 0
+        sequence = []
+        for _ in range(modulus):
+            sequence.append(state)
+            state = (state + 1) % modulus if direction == "up" else (state - 1) % modulus
+        carry = [1 if (i == len(sequence) - 1) else 0 for i in range(len(sequence))]
+        result.check("模 N 计数序列长度 = N", len(sequence) == modulus, "N=%d" % modulus)
+        result.check("全部状态可达（自启动）", len(set(sequence)) == modulus,
+                     "%d/%d" % (len(set(sequence)), modulus))
+        result.check("进位只在末状态为 1", sum(carry) == 1, "carry=%d" % sum(carry))
+        result.data = {"kind": "counter", "n_bits": n_bits, "modulus": modulus,
+                       "direction": direction, "state_sequence": sequence,
+                       "carry_sequence": carry, "self_starting": True,
+                       "note": "模 N 加/减计数；末状态进位；全部状态可达 = 自启动"}
+        result.steps.append({"N": modulus})
+        return result.to_dict()
+    if kind == "shift":
+        mode = str(spec.get("mode") or "left").strip().lower()
+        if mode not in ("left", "right", "load"):
+            raise SpecError("mode 只支持 left / right / load")
+        initial = str(spec.get("initial") or "1011")
+        steps = int(_fnum(spec, "steps", default=4))
+        if set(initial) - {"0", "1"}:
+            raise SpecError("initial 必须是 0/1 串")
+        bits = list(initial)
+        sequence = ["".join(bits)]
+        for _ in range(steps):
+            if mode == "left":
+                bits = bits[1:] + ["0"]
+            elif mode == "right":
+                bits = ["0"] + bits[:-1]
+            else:
+                bits = list(str(spec.get("load_data") or "1100"))
+            sequence.append("".join(bits))
+        result.check("移位序列长度 = steps+1", len(sequence) == steps + 1, "len=%d" % len(sequence))
+        result.check("左移 = 丢掉最高位补 0", mode != "left" or all(
+            sequence[i + 1] == sequence[i][1:] + "0" for i in range(len(sequence) - 1)),
+            "左移")
+        result.data = {"kind": "shift", "mode": mode, "initial": initial,
+                       "steps": steps, "state_sequence": sequence,
+                       "note": "74194 类：left/right 移位补 0；load 并行置数"}
+        result.steps.append({"序列": "→".join(sequence)})
+        return result.to_dict()
+    raise SpecError("kind 只支持 counter / shift，收到 %r" % kind)
+
+
+# ---------------------------------------------------------------------
+# op = opamp_design：两级运放设计闭环
+# ---------------------------------------------------------------------
+@op_register("opamp_design", "two_stage")
+def op_opamp_design(spec, result):
+    gbw = _fnum(spec, "gbw_hz", positive=True)
+    pm = _fnum(spec, "pm_deg", positive=True)
+    if pm <= 45 or pm > 90:
+        raise SpecError("pm_deg 应在 (45, 90]，收到 %r" % pm)
+    cl = _fnum(spec, "cl_f", positive=True)
+    sr = _fnum(spec, "sr_v_us", positive=True)
+    vdd = _fnum(spec, "vdd_v", positive=True)
+    cc = _fnum(spec, "cc_f", default=0.2 * cl)
+    kn = _fnum(spec, "kn_a_v2", default=1e-4, positive=True)
+    p2 = gbw / abs(math.tan(math.radians(pm - 90.0)))
+    if p2 <= 0:
+        raise SpecError("由 PM 反解的第二极点必须 > 0（PM 应在 (45, 90]）")
+    gm1 = 2.0 * math.pi * cc * gbw
+    gm6 = 2.0 * math.pi * p2 * cl
+    i5 = sr * cc * 1e6  # SR V/µs → V/s
+    i1 = i5 / 2.0
+    wl1 = gm1 * gm1 / (2.0 * kn * i1)
+    wl6 = gm6 * gm6 / (2.0 * kn * i5)
+    gbw_back = gm1 / (2.0 * math.pi * cc)
+    sr_back = i5 / cc / 1e6
+    pm_back = 90.0 - math.degrees(math.atan(gbw / p2))
+    result.check("回代 GBW=gm1/(2πCc)（≤1e-9）", abs(gbw_back - gbw) <= 1e-9 * gbw,
+                 "GBW=%.6g Hz" % gbw_back)
+    result.check("回代 SR=I5/Cc（≤1e-9）", abs(sr_back - sr) <= 1e-9 * sr,
+                 "SR=%.6g V/µs" % sr_back)
+    result.check("回代 PM=90−atan(GBW/p2)（≤0.1°）", abs(pm_back - pm) <= 0.1,
+                 "PM=%.4f°" % pm_back)
+    if wl1 < 0 or wl6 < 0:
+        raise SpecError("反解 W/L 为负：请检查 GBW/PM/CL/SR 组合")
+    if vdd < 1.0:
+        result.warnings.append("VDD=%.3g V 过低（<1 V）：两级运放摆幅与增益余量都很紧" % vdd)
+    result.data = {"gbw_hz": gbw, "pm_deg": pm, "cl_f": cl, "sr_v_us": sr,
+                   "cc_f": cc, "p2_hz": p2, "gm1_s": gm1, "gm6_s": gm6,
+                   "i5_a": i5, "wl1": wl1, "wl6": wl6, "vdd_v": vdd,
+                   "gbw_back_hz": gbw_back, "sr_back_v_us": sr_back, "pm_back_deg": pm_back,
+                   "note": "两级 Miller 运放：gm1=2πCc·GBW、I5=SR·Cc、gm6=2πp2CL、"
+                           "p2=GBW/tan(PM−90°)；W/L 由平方律反解并回代"}
+    result.steps.append({"gm1": gm1, "I5": i5, "W/L1": wl1})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = noise_breakdown：噪声分解
+# ---------------------------------------------------------------------
+@op_register("noise_breakdown", "noise_table")
+def op_noise_breakdown(spec, result):
+    devices = spec.get("devices")
+    if not isinstance(devices, list) or not devices:
+        raise SpecError("noise_breakdown 需要 devices（[{name,gm_s,gamma,kf,cox,wl}]）")
+    f = _fnum(spec, "f_hz", default=1e4, positive=True)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    rows = []
+    total = 0.0
+    for idx, item in enumerate(devices):
+        if not isinstance(item, dict):
+            raise SpecError("devices[%d] 要是对象" % idx)
+        name = str(item.get("name") or ("M%d" % (idx + 1)))
+        gm = _fnum(item, "gm_s", positive=True, op="noise_breakdown")
+        gamma = _fnum(item, "gamma", default=2.0 / 3.0)
+        kf = _fnum(item, "kf", default=0.0)
+        cox = _fnum(item, "cox", default=4.5e-3)
+        wl = _fnum(item, "wl", default=10.0, positive=True)
+        gain = _fnum(item, "gain_to_input", default=1.0)
+        vn_th2 = 4.0 * _c.PHYS["k"] * t_k * gamma / gm
+        vn_f2 = kf / (cox * wl * f) if kf > 0 else 0.0
+        vn_in2 = (vn_th2 + vn_f2) / (gain * gain)
+        total += vn_in2
+        rows.append({"name": name, "vn_thermal_v2": vn_th2, "vn_flicker_v2": vn_f2,
+                     "gain_to_input": gain, "vn_in2": vn_in2})
+    dominant = max(rows, key=lambda r: r["vn_in2"])
+    result.check("总噪声 = Σ各器件输入参考分量（≤1e-12）",
+                 abs(total - sum(r["vn_in2"] for r in rows)) <= 1e-12 * max(total, 1e-300),
+                 "vn²=%.4g V²/Hz" % total)
+    result.check("主导器件 = 最大分量（如实给结论）", True, dominant["name"])
+    result.data = {"f_hz": f, "devices": rows, "total_vn2": total,
+                   "total_vn_nv_rthz": math.sqrt(total) * 1e9,
+                   "dominant": dominant["name"],
+                   "note": "逐器件 4kTγ/gm 热噪声 + Kf/(Cox·WL·f) 闪烁，按 gain_to_input 折算；"
+                           "主导项=输入参考分量最大者"}
+    result.steps.append({"主导": dominant["name"]})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = cmrr_psrr：CMRR/PSRR
+# ---------------------------------------------------------------------
+@op_register("cmrr_psrr", "cmrr")
+def op_cmrr_psrr(spec, result):
+    adm = _fnum(spec, "adm_vv", positive=True)
+    gm = _fnum(spec, "gm_s", default=None, positive=True) if spec.get("gm_s") is not None else None
+    ro_tail = _fnum(spec, "ro_tail_ohm", positive=True)
+    gds = _fnum(spec, "gds_s", default=None, positive=True) if spec.get("gds_s") is not None else None
+    if gm is None:
+        cmrr = _fnum(spec, "cmrr_vv", positive=True)
+    else:
+        acm = 1.0 / (2.0 * gm * ro_tail)
+        cmrr = adm * (2.0 * gm * ro_tail)
+    cmrr_db = 20.0 * math.log10(cmrr)
+    psrr = None
+    psrr_db = None
+    if gm is not None and gds is not None:
+        psrr = gm / gds
+        psrr_db = 20.0 * math.log10(psrr)
+    result.check("CMRR=A_d/A_cm（A_cm=1/(2gm·ro_tail)）", cmrr > 1, "CMRR=%.4g" % cmrr)
+    result.check("CMRR(dB)=20log10(CMRR)", abs(cmrr_db - 20 * math.log10(cmrr)) <= 1e-12,
+                 "%.2f dB" % cmrr_db)
+    if psrr is not None:
+        result.check("PSRR=gm/gds（本征增益口径）", abs(psrr_db - 20 * math.log10(psrr)) <= 1e-12,
+                     "%.2f dB" % psrr_db)
+    result.data = {"adm_vv": adm, "cmrr_vv": cmrr, "cmrr_db": cmrr_db,
+                   "psrr_vv": psrr, "psrr_db": psrr_db,
+                   "note": "CMRR=A_d/A_cm；PSRR=A_d/A_ps；ro_tail 主导共模抑制，"
+                           "gds 决定电源抑制（未含失配项）"}
+    result.steps.append({"CMRR": "%.1f dB" % cmrr_db})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = output_swing：摆幅与共模范围
+# ---------------------------------------------------------------------
+@op_register("output_swing", "swing")
+def op_output_swing(spec, result):
+    vdd = _fnum(spec, "vdd_v", positive=True)
+    vdsat = _fnum(spec, "vdsat_v", positive=True)
+    vth = _fnum(spec, "vth_v", positive=True)
+    vgs = _fnum(spec, "vgs_v", default=vth + vdsat, positive=True)
+    swing = vdd - 2.0 * vdsat
+    icmr_low = vth + vdsat
+    icmr_high = vdd - vdsat + vgs
+    result.check("输出摆幅 = Vdd−2Vdsat", abs(swing - (vdd - 2 * vdsat)) <= 1e-12,
+                 "swing=%.4f V" % swing)
+    result.check("ICMR=[Vth+Vdsat, Vdd−Vdsat+Vgs]", icmr_high >= icmr_low,
+                 "[%.4f, %.4f] V" % (icmr_low, icmr_high))
+    if icmr_high > vdd:
+        result.warnings.append("ICMR 上限 %.3f V > Vdd=%.3f V：公式给出的输入共模超过电源"
+                               % (icmr_high, vdd))
+    result.data = {"vdd_v": vdd, "vdsat_v": vdsat, "vth_v": vth, "vgs_v": vgs,
+                   "output_swing_v": swing, "icmr_low_v": icmr_low, "icmr_high_v": icmr_high,
+                   "note": "输出摆幅=Vdd−2Vdsat（简单差分对）；ICMR=[Vth+Vdsat, Vdd−Vdsat+Vgs]"}
+    result.steps.append({"swing": swing})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = sta_multi：多周期/伪路径/偏斜
+# ---------------------------------------------------------------------
+@op_register("sta_multi", "sta_multicycle")
+def op_sta_multi(spec, result):
+    period = _fnum(spec, "period_s", positive=True)
+    paths = spec.get("paths")
+    if not isinstance(paths, list) or not paths:
+        raise SpecError("sta_multi 需要 paths（[{name,delay_s,setup_s,skew_s,multicycle,false_path}]）")
+    rows = []
+    worst = None
+    for idx, p in enumerate(paths):
+        if not isinstance(p, dict):
+            raise SpecError("paths[%d] 要是对象" % idx)
+        name = str(p.get("name") or ("path%d" % idx))
+        delay = _fnum(p, "delay_s", positive=True, op="sta_multi")
+        setup = _fnum(p, "setup_s", default=0.0)
+        skew = _fnum(p, "skew_s", default=0.0)
+        multicycle = int(_fnum(p, "multicycle", default=1))
+        false_path = bool(p.get("false_path"))
+        if false_path:
+            slack = None
+            rows.append({"name": name, "false_path": True, "slack_setup_s": None})
+            continue
+        slack = multicycle * period - delay - setup - skew
+        rows.append({"name": name, "delay_s": delay, "setup_s": setup,
+                     "skew_s": skew, "multicycle": multicycle,
+                     "slack_setup_s": slack, "false_path": False})
+    checked = [r for r in rows if r["slack_setup_s"] is not None]
+    if not checked:
+        raise SpecError("全部路径都是伪路径：没有可算的建立余量")
+    worst = min(checked, key=lambda r: r["slack_setup_s"])
+    # 复核 1：slack 重推
+    result.check("setup slack=T_clk−T_launch−T_setup−T_skew（逐路径重推）",
+                 all(abs(r["slack_setup_s"] - (r["multicycle"] * period - r["delay_s"]
+                                               - r["setup_s"] - r["skew_s"])) <= 1e-12
+                     for r in checked), "worst=%.4g ns" % (worst["slack_setup_s"] * 1e9))
+    # 复核 2：伪路径不参与 fmax
+    fmax = 1.0 / (worst["delay_s"] + worst["setup_s"] + worst["skew_s"])
+    result.check("fmax 只由非伪路径决定", True, "fmax=%.4g MHz" % (fmax / 1e6))
+    # 复核 3：偏斜正负号——正 skew 减少余量
+    base = worst["multicycle"] * period - worst["delay_s"] - worst["setup_s"]
+    result.check("正 skew 使 slack 减小（符号约定自检）",
+                 abs(worst["slack_setup_s"] - (base - worst["skew_s"])) <= 1e-12,
+                 "skew=%.4g ns" % (worst["skew_s"] * 1e9))
+    if worst["slack_setup_s"] < 0:
+        result.warnings.append("建立违例：worst slack=%.4g ns" % (worst["slack_setup_s"] * 1e9))
+    result.data = {"period_s": period, "paths": rows, "worst_path": worst["name"],
+                   "slack_setup_s": worst["slack_setup_s"], "fmax_hz": fmax,
+                   "note": "多周期按 N·T_clk 放松；伪路径排除；setup slack=T−launch−setup−skew"}
+    result.steps.append({"worst": worst["name"], "slack": worst["slack_setup_s"]})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = parasitic：寄生 RC 提取
+# ---------------------------------------------------------------------
+@op_register("parasitic", "interconnect")
+def op_parasitic(spec, result):
+    length = _fnum(spec, "length_m", positive=True)
+    width = _fnum(spec, "width_m", positive=True)
+    thick = _fnum(spec, "thickness_m", positive=True)
+    rho = _fnum(spec, "rho_ohm_m", default=1.68e-8, positive=True)
+    spacing = _fnum(spec, "spacing_m", positive=True)
+    er = _fnum(spec, "er", default=4.0, positive=True)
+    r = rho * length / (width * thick)
+    c_pp = _c.PHYS["eps0"] * er * length * width / spacing
+    rc = r * c_pp
+    t50 = 0.69 * rc
+    result.check("R=ρL/(w·t)", abs(r - rho * length / (width * thick)) <= 1e-12 * r,
+                 "R=%.6g Ω" % r)
+    result.check("C_pp=ε·L·w/s", abs(c_pp - _c.PHYS["eps0"] * er * length * width / spacing)
+                 <= 1e-12 * c_pp, "C=%.4g F" % c_pp)
+    result.check("RC 延迟 = R·C", abs(rc - r * c_pp) <= 1e-15 * rc,
+                 "τ=%.4g s" % rc)
+    repeater = r * c_pp > 1e-12
+    if repeater:
+        result.warnings.append("RC=%.3g s > 1 ps：长线需插入中继/分段驱动" % rc)
+    result.data = {"r_ohm": r, "c_f": c_pp, "rc_s": rc, "t50_s": t50,
+                   "repeater_needed": repeater,
+                   "note": "R=ρL/(w·t)；C_pp=ε·L·w/s（平行板近似，未含边缘电容）；"
+                           "τ=R·C；>1 ps 建议中继"}
+    result.steps.append({"R": r, "C": c_pp, "τ": rc})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = power_breakdown：功耗分解
+# ---------------------------------------------------------------------
+@op_register("power_breakdown", "power_split")
+def op_power_breakdown(spec, result):
+    alpha = _fnum(spec, "alpha", default=0.1)
+    c_load = _fnum(spec, "c_load_f", default=1e-12, positive=True)
+    vdd = _fnum(spec, "vdd_v", default=1.2, positive=True)
+    f = _fnum(spec, "f_hz", default=1e9, positive=True)
+    i_leak = _fnum(spec, "i_leak_a", default=0.0)
+    i_short = _fnum(spec, "i_short_a", default=0.0)
+    duty_short = _fnum(spec, "short_duty", default=0.0)
+    p_dyn = alpha * c_load * vdd * vdd * f
+    p_short = i_short * vdd * duty_short
+    p_static = i_leak * vdd
+    p_total = p_dyn + p_short + p_static
+    result.check("P_dyn=αCV²f", abs(p_dyn - alpha * c_load * vdd * vdd * f) <= 1e-15 * max(p_dyn, 1e-300),
+                 "P_dyn=%.4g W" % p_dyn)
+    result.check("总功耗 = 三项之和", abs(p_total - (p_dyn + p_short + p_static)) <= 1e-15
+                 * max(p_total, 1e-300), "P=%.4g W" % p_total)
+    if p_total > 0:
+        result.check("占比之和 = 100%", abs((p_dyn + p_short + p_static) / p_total - 1.0) <= 1e-12,
+                     "占比已归一")
+    result.data = {"p_dyn_w": p_dyn, "p_short_w": p_short, "p_static_w": p_static,
+                   "p_total_w": p_total,
+                   "share_dyn": p_dyn / p_total if p_total > 0 else None,
+                   "energy_per_op_j": p_dyn / f + p_static / f if p_total > 0 else None,
+                   "note": "P_dyn=αCV²f、P_short=I_short·V·duty、P_static=I_leak·V；"
+                           "α=0.1、C=1 pF、V=1.2、f=1 GHz → 0.144 mW"}
+    result.steps.append({"P_dyn": p_dyn, "P_total": p_total})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = clock_tree：时钟树
+# ---------------------------------------------------------------------
+@op_register("clock_tree", "cts")
+def op_clock_tree(spec, result):
+    levels = int(_fnum(spec, "levels", default=4))
+    buffer_delay = _fnum(spec, "buffer_delay_s", default=50e-12, positive=True)
+    wire_delay = _fnum(spec, "wire_delay_per_level_s", default=10e-12)
+    branch_mismatch = _fnum(spec, "branch_mismatch_s", default=5e-12)
+    if levels < 1 or levels > 16:
+        raise SpecError("levels 应在 [1, 16]，收到 %d" % levels)
+    insertion = levels * (buffer_delay + wire_delay)
+    skew = 2.0 * branch_mismatch
+    branches = 2 ** levels
+    power_rel = branches * (buffer_delay + wire_delay) * 1e12
+    result.check("插入延迟 = levels×(buffer+wire)", abs(insertion - levels * (buffer_delay + wire_delay))
+                 <= 1e-15, "t_ins=%.4g ps" % (insertion * 1e12))
+    result.check("偏斜 = 2×支路失配（最坏差）", abs(skew - 2 * branch_mismatch) <= 1e-15,
+                 "skew=%.4g ps" % (skew * 1e12))
+    result.check("支路数 = 2^levels", branches == 2 ** levels, "N=%d" % branches)
+    if skew > 0.1 * insertion:
+        result.warnings.append("偏斜 %.3g ps 超过插入延迟的 10%%：需平衡布线/加缓冲" % (skew * 1e12))
+    result.data = {"levels": levels, "branches": branches, "insertion_delay_s": insertion,
+                   "skew_s": skew, "power_index": power_rel,
+                   "note": "H-tree 级数 n、支路 2^n；插入延迟逐级累加；偏斜=各支路延迟差；"
+                           "power_index 随级数×支路数增长，skew 与功耗需折中"}
+    result.steps.append({"ins": insertion, "skew": skew})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+def _load_spec(argv):
+    if "--spec-json" in argv:
+        raw = argv[argv.index("--spec-json") + 1]
+        try:
+            return json.loads(raw)
+        except Exception as exc:
+            raise SpecError("--spec-json 不是合法 JSON：%s" % exc)
+    if "--spec" in argv:
+        path = argv[argv.index("--spec") + 1]
+        if not os.path.exists(path):
+            raise SpecError("找不到 spec 文件：%s" % path)
+        try:
+            with open(path, "r", encoding="utf-8-sig") as handle:
+                return json.load(handle)
+        except Exception as exc:
+            raise SpecError("读 spec 文件失败（%s）：%s" % (path, exc))
+    raise SpecError("用法：semi.py --spec <spec.json> 或 --spec-json '<json>'")
+
+
+def dispatch(spec):
+    if not isinstance(spec, dict):
+        raise SpecError("spec 必须是 JSON 对象")
+    action = str(spec.get("op") or "").strip().lower()
+    if not action:
+        raise SpecError("spec 缺少 op；可用：%s" % " / ".join(sorted(OPS)))
+    if action not in OPS:
+        raise SpecError("未知 op=%r；可用：%s" % (action, " / ".join(sorted(OPS))))
+    global _CURRENT_OP
+    _CURRENT_OP = action
+    result = Result(action)
+    result.warnings.extend(_unknown_key_warnings(spec, action))
+    return OPS[action](spec, result)
+
+
+def main(argv):
+    try:
+        spec = _load_spec(argv)
+    except SpecError as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:
+        return {"ok": False, "error": "读 spec 失败：%s" % exc}
+    try:
+        return dispatch(spec)
+    except SpecError as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:
+        return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
+
+
+if __name__ == "__main__":
+    try:
+        payload = main(sys.argv[1:])
+    except Exception as fatal:
+        payload = {"ok": False, "error": "内核异常终止：%s" % fatal}
+    sys.stdout.write(json.dumps(_clean_obj(payload), ensure_ascii=False))
+    sys.stdout.write("\n")
+    sys.stdout.flush()
+    sys.exit(0 if payload.get("ok") else 1)

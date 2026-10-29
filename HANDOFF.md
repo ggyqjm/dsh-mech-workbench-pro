@@ -1,6 +1,37 @@
 # 交接单：dsh-mech-workbench（通用工科题解工作台）
 
-> **现状横幅（2026-10-27，v0.3.3）**：本文第二行起是 **0.2.0 时期的历史记录**，保留供追溯。
+> **现状横幅（2026-10-29，v1.0.0 工作树 / 强化完成）**：14 门课 E3 覆盖全部达标
+> （`node tools/coverage.mjs` → 平均 99.8、达标 14/14、exit 0）；全量回归 24 项全绿、
+> 0 跳过 0 失败；`python tools/bogus_sweep.py` → 扫描 222 / 告警 222；`doctor` **9/9**
+> （工作树已同步到 `~/.dsh/bundles-src/dsh-mech-workbench`，profile junction 立即生效；
+> 安装副本 `verify_installed.mjs` 11/11 通过）。
+> 本轮新增：`tools/course_matrix.json`（197 条可执行 probe）+ 重写 `tools/coverage.mjs`
+> （现场跑 probe、E3 公式、退出码 0/1/2）+ `tools/bogus_sweep.py`；
+> 新内核 `scripts/comm.py`（7 op：调制/数字调制/PCM/信道编码/匹配滤波/信道模型/链路预算）
+> 与 `scripts/mcu.py`（8 op：UART/定时器/ADC/PWM/I²C/SPI/GPIO/功耗）；
+> 既有内核扩 20 op：semi 异质结/量子阱/吸收/fT/击穿/温度/刻蚀/CVD/CMP/热预算/良率/
+> fsm_minimize/gate_sim/counter/opamp_design/noise_breakdown/cmrr_psrr/output_swing/
+> sta_multi/parasitic/power_breakdown/clock_tree，ee 二端口/耦合电感/三相/稳压器/
+> 功放/运放非理想，rf y 参数/混频器/相位噪声/稳定圆/多层 Fresnel/波导场/极化/阵列，
+> signal 系统响应/互联/多速率/Welch/LMS；viz_figure 新增 constellation/eye/ber_curve。
+> 下文 1.0.0/0.6.0 及更早横幅是历史。
+
+> **现状横幅（2026-10-28，v0.6.0）**：三里程碑全部收口。v0.6.0（M3）新增 `signal_analyze`
+> （signal.py，8 op：fourier_series/fourier_transform/ztransform/iztransform/convolution/
+> sampling/dft/filter_design——每 op 带双算法或解析锚点复核）与 `rf_analyze`（rf.py，6 op：
+> resonator/matching/transmission_line/plane_wave/waveguide/antenna——Q/BW 双式、指数式 vs
+> ABCD 双算法、η0=376.730313668Ω 与铜 δ≈2.09µm 教材锚点）；viz_figure 新增 spectrum/polezero/
+> smith/timing 四预设（_CONSUMED_KEYS 同步，expand 透传预设附加数据）。**全量自测 22 项全绿**
+> （signal_cases 42 项、rf_cases 35 项、schematic_cases 24 项、ee_cases 32 项、selftest 31 项
+> 含 signal/rf/schematic 工具层冒烟）；doctor 9/9。三个里程碑各自的"为什么"见 CHANGELOG
+> 0.4.0/0.5.0/0.6.0 三节；环境自检 `node tools/doctor.mjs`。下文 0.5.0 及更早横幅是历史。
+> **0.5.0（M2+M2.5）**：M2——`semi_analyze` 13 op（器件物理/工艺/模拟 IC/数字）、solve 支持
+> constants 字段（opt-in 保守策略）；M2.5——`viz_schematic`（schemdraw 0.23 vendored，
+> JSON 网表 → 教材级原理图 + ee_result 红色 MNA 标注；单环自动矩形布局、多支路 nodes 坐标）。
+> **0.4.0（M1 领域基础层）**：`scripts/constants.py`（CODATA-2018 + Si/Ge/GaAs/SiO2/Si3N4/金属，
+> Varshni Eg(T)、幂律 μ(T)）与 evaluate 的 `constants`/`unit_in`/`unit_out` 字段；evaluate 复核
+> 新增 mpmath 50 位独立重算与 exp/log/sqrt 区间稳健性。带材料后缀的名字无条件可用，
+> 裸常数需显式 constants 字段（保护力学 q）。
 > 当前真实状态请对照文末「第二轮扩展：电工电子内核」段与 `docs/使用手册.md`；环境自检跑 `node tools/doctor.mjs`。
 > **安装方式已改成本地链接**：profile 里现在是
 > `"dsh-mech-workbench": "link:C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench"`，

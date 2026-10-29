@@ -112,6 +112,58 @@ try:
 except ValueError:
     record("kmap：变量数越界必须报错", True)
 
+# ---------------------------------------------------------------- M3 预设（spectrum/polezero/smith/timing）
+built = presets.expand({"preset": "spectrum", "freqs": [1000, 3000, 5000],
+                        "mags": [1.0, 0.1, 0.001]})
+spec_series = built["axes"][0]["series"]
+stems = [s for s in spec_series if s["kind"] == "line" and len(s["x"]) == 2 and s["x"][0] == s["x"][1]]
+record("spectrum：3 根谱线杆 + 线性自动转 dB（0dB/-20dB/-60dB）",
+       len(stems) == 3 and abs(stems[1]["y"][1] + 20.0) < 1e-6
+       and built["axes"][0]["ylabel"].endswith("(dB)"),
+       "mags_db=%s" % [round(s["y"][1], 2) for s in stems])
+try:
+    presets.expand({"preset": "spectrum", "freqs": [1, 2], "mags": [1.0]})
+    record("spectrum：mags 与 freqs 不等长必须报错", False)
+except ValueError:
+    record("spectrum：mags 与 freqs 不等长必须报错", True)
+
+built = presets.expand({"preset": "polezero", "poles": [0.5, "0.3+0.4j"],
+                        "zeros": ["-1"]})
+record("polezero：2 极点 1 零点（×/○ 散点 + 单位圆）+ 稳定说明",
+       any("单位圆" in n for n in built["note"]) and len(built["axes"][0]["series"]) >= 5,
+       "series=%d" % len(built["axes"][0]["series"]))
+built = presets.expand({"preset": "polezero", "poles": [1.1]})
+record("polezero：极点出单位圆 → 不稳定说明",
+       any("不稳定" in n for n in built["note"]))
+
+built = presets.expand({"preset": "smith", "points": [{"z": "0.5+0.5j", "label": "S11"}]})
+gam = built["points"][0]["gamma"]
+expect_g = (complex(0.5, 0.5) - 1) / (complex(0.5, 0.5) + 1)
+record("smith：Γ=(z−1)/(z+1) 数值正确（z=0.5+0.5j）+ 圆族与点齐备",
+       abs(gam["re"] - expect_g.real) < 1e-9 and abs(gam["im"] - expect_g.imag) < 1e-9
+       and abs(gam["mag"] - 0.4472136) < 1e-5,
+       "Γ=%.3f%+.3fj |Γ|=%.4f" % (gam["re"], gam["im"], gam["mag"]))
+try:
+    presets.expand({"preset": "smith", "points": [{"z": "垃圾"}]})
+    record("smith：复数解析失败必须报错", False)
+except (ValueError,):
+    record("smith：复数解析失败必须报错", True)
+
+built = presets.expand({"preset": "timing",
+                        "signals": [{"name": "CLK", "waves": "0101"},
+                                    {"name": "DATA", "waves": "0011"}], "step": 2.0})
+line_series = [s for s in built["axes"][0]["series"] if s["kind"] == "line" and len(s["x"]) > 2]
+name_texts = [s for s in built["axes"][0]["series"]
+              if s["kind"] == "text" and s["text"] in ("CLK", "DATA")]
+record("timing：两行波形（每信号折线 8 点）+ 信号名 text 标注",
+       len(line_series) == 2 and len(name_texts) == 2,
+       "rows=%d names=%d" % (len(line_series), len(name_texts)))
+try:
+    presets.expand({"preset": "timing", "signals": [{"name": "X", "waves": "0121"}]})
+    record("timing：waves 含非法字符必须报错", False)
+except ValueError:
+    record("timing：waves 含非法字符必须报错", True)
+
 # ---------------------------------------------------------------- 渲染冒烟
 import figure  # noqa: E402
 
@@ -122,6 +174,17 @@ for name, rspec in (
               "minterms": list(range(12)), "groups": [[0, 1, 3, 2], [0, 4, 8, 12]]}),
     ("truth_table", {"preset": "truth_table", "inputs": ["A", "B"],
                      "outputs": [{"name": "F", "rows": ["0", "1", "1", "1"]}]}),
+    ("spectrum", {"preset": "spectrum", "freqs": [1000, 2000, 3000, 5000],
+                  "mags": [1.0, 0.5, 0.08, 0.002], "window": "hamming"}),
+    ("polezero", {"preset": "polezero", "poles": [{"re": 0.5, "im": 0.3}, {"re": 0.5, "im": -0.3}],
+                  "zeros": [0.0]}),
+    ("smith", {"preset": "smith", "points": [{"z": "0.5+0.5j", "label": "S11"},
+                                             {"z": "1-1.2j", "label": "Zin"}]}),
+    ("timing", {"preset": "timing",
+                "signals": [{"name": "CLK", "waves": "01010101"},
+                            {"name": "D", "waves": "00110011"},
+                            {"name": "Q", "waves": "00001111"}],
+                "regions": [{"from": 4, "to": 6, "label": "建立窗口"}]}),
 ):
     out = os.path.join(HERE, "out", "ee-" + name + ".png")
     rspec = dict(rspec)

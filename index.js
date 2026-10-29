@@ -15,6 +15,13 @@
  *   * `viz_check`           独立视觉评审（图面质检，也能当"代看"通道）；
  *   * `mech_card`           题目卡片持久化，供后续轮次按 id 取回原图与结论；
  *   * `ee_analyze`          电工电子确定性内核：DC 电路 MNA、BJT 工作点、滤波器设计、整流稳压、Buck、555。
+ *   * `semi_analyze`        微电子器件与工艺确定性内核（M2）：半导体物理/工艺/模拟 IC/数字，13 个 op。
+ *   * `viz_schematic`       电路原理图渲染（M2.5）：JSON 网表 → schemdraw 教材级原理图，ee_analyze
+ *                           结果原样传入即得红色 MNA 标注（节点电压/支路电流）。
+ *   * `signal_analyze`      信号与系统/DSP 内核（M3）：傅里叶级数/变换、z 变换、卷积、采样、DFT、FIR/IIR 设计。
+ *   * `rf_analyze`          高频/电磁内核（M3）：谐振、阻抗匹配、传输线、平面波、波导、天线。
+ *   * `comm_analyze`        通信原理内核（M4）：模拟/数字调制、PCM、信道编码、匹配滤波、信道模型、链路预算。
+ *   * `mcu_analyze`         单片机内核（M4）：UART/定时器/ADC/PWM/I²C/SPI/GPIO 电流/功耗预算。
  *
  * 以及五个随包技能（见 `skills/`，含电工电子专项 electrical-signals-circuits）。
  *
@@ -648,7 +655,7 @@ function registerTools(ctx) {
   ctx.tools.register(defineTool({
     name: 'viz_figure',
     description:
-      '通用出图工具（学科无关，不逐学科枚举图型）：给一份声明式 spec，引擎负责排版。坐标系支持直角/对数/极坐标/三维；系列支持折线·阶梯·散点·柱·填充·误差棒·向量场·等高线·热力图·三维曲面·函数曲线与参数曲线（受限表达式求值）；另有图元层（多边形·圆·椭圆·箭头·竖线横线·文字·引线标注）与多子图网格。局部放大用 kind="inset"（在主图上框一块区域另画放大镜，标书/讲义里的"放大 x→0 附近"直接这么画）。所有文字（标题、轴名、图例、文字标注、表格）都支持 mathtext（KaTeX 子集）：公式写在 $...$ 里，例如 "$\\frac{\\sin x}{x}$"、"$\\sigma_1$"、"$\\sum_{n=1}^{\\infty} a_n x^n$"、"$\\int_a^b f(x)\\,dx$"；中文写在公式外面，不要把中文塞进 $...$（会缺字形变空框），不需要本机装 LaTeX。系列一多就用 legend:{ncol:2,size:9} 排两列，别让图例竖着盖住曲线。matplotlib 优先，缺 matplotlib 时自动退回 Pillow 基础后端（含基础图例）并如实列出不支持项。也可以直接给 preset 让引擎展开学科外观（力学：axial/shear/moment/torque/stress/mohr/deflection；电工：bode=幅频+相频双面板（num/den 为 s 降幂系数，poles/zeros 可标转折频率）、kmap=卡诺图（vars+minterms+groups）、truth_table=真值表（inputs+outputs））。缺字形（如 ⇒、σ₁）会写进 warnings，看到就改成 ASCII 或 mathtext。check=true 时出图后自动跑一次独立视觉评审。',
+      '通用出图工具（学科无关，不逐学科枚举图型）：给一份声明式 spec，引擎负责排版。坐标系支持直角/对数/极坐标/三维；系列支持折线·阶梯·散点·柱·填充·误差棒·向量场·等高线·热力图·三维曲面·函数曲线与参数曲线（受限表达式求值）；另有图元层（多边形·圆·椭圆·箭头·竖线横线·文字·引线标注）与多子图网格。局部放大用 kind="inset"（在主图上框一块区域另画放大镜，标书/讲义里的"放大 x→0 附近"直接这么画）。所有文字（标题、轴名、图例、文字标注、表格）都支持 mathtext（KaTeX 子集）：公式写在 $...$ 里，例如 "$\\frac{\\sin x}{x}$"、"$\\sigma_1$"、"$\\sum_{n=1}^{\\infty} a_n x^n$"、"$\\int_a^b f(x)\\,dx$"；中文写在公式外面，不要把中文塞进 $...$（会缺字形变空框），不需要本机装 LaTeX。系列一多就用 legend:{ncol:2,size:9} 排两列，别让图例竖着盖住曲线。matplotlib 优先，缺 matplotlib 时自动退回 Pillow 基础后端（含基础图例）并如实列出不支持项。也可以直接给 preset 让引擎展开学科外观（力学：axial/shear/moment/torque/stress/mohr/deflection；电工：bode=幅频+相频双面板（num/den 为 s 降幂系数，poles/zeros 可标转折频率）、kmap=卡诺图（vars+minterms+groups）、truth_table=真值表（inputs+outputs）；信号/DSP/高频（M3）：spectrum=频谱杆图（freqs+mags 自动转 dB）、polezero=零极点图（poles/zeros+单位圆稳定域）、smith=Smith 圆图（points 归一化阻抗 → Γ）、timing=数字时序波形（signals 波形串+regions 标窗））。缺字形（如 ⇒、σ₁）会写进 warnings，看到就改成 ASCII 或 mathtext。check=true 时出图后自动跑一次独立视觉评审。',
     parameters: {
       spec: {
         type: 'json',
@@ -849,6 +856,97 @@ function registerTools(ctx) {
     },
   }))
 
+  // 9.5) 电路原理图渲染内核（M2.5：schematic.py，schemdraw vendored 于 .pylibs）
+  ctx.tools.register(defineTool({
+    name: 'viz_schematic',
+    description:
+      '画电路原理图（教材级符号，PNG 高分辨率 + SVG 矢量双格式）：给结构化 JSON 网表' +
+      '（元件类型/节点连接/参数值，与 ee_analyze op=mna 的 elements 同一套写法）→ 标准原理图。' +
+      '支持 R/C/L/二极管/BJT/MOS 管/理想运放/直流源/交流源/电流源/地。' +
+      '计算联动（核心亮点）：把 ee_analyze 的完整返回原样传给 ee_result（或 annotate 直给 ' +
+      '{voltages:{节点:V},currents:{元件:A}}），节点电压与支路电流会用**红色**自动标注在对应节点/元件旁。' +
+      '布局：单环回路（分压/串联回路）自动走矩形教科书画法；多支路电路给 nodes 显式坐标' +
+      '（mech_read_problem 读手绘电路图后按原图布局转网表+坐标，即可重绘成教材级标准图）。' +
+      '防呆铁律与全工具一致：悬空节点/网表不连通/未知元件/重名/值非法给可读中文错误，绝不静默；' +
+      '字体链与 viz_figure 同源，画风一致。',
+    parameters: {
+      spec: {
+        type: 'json',
+        required: true,
+        description:
+          '图定义：{"netlist":[...], "ground"?, "annotate"?/ee_result?, "nodes"?, "wires"?, "title"?, "font_family"?}。' +
+          'netlist 每项：{"type":"R","name":"R1","nodes":["n1","n2"],"value":1000}；' +
+          '类型 R/C/L/D/V/VAC/I/Q/M/U；value 支持数字或 "1k"/"4.7u" 字符串。' +
+          '方向约定：V 正极在 nodes[0]、I 从 nodes[0] 流向 nodes[1]、D nodes[0]=阳极；' +
+          'Q nodes=[集电极,基极,发射极]（polarity:"pnp" 或 name 含 pnp → PNP）、' +
+          'M nodes=[漏极,栅极,源极]（polarity:"pmos" → PMOS）、' +
+          'U nodes=[in1(−反相), in2(+同相), out]（反相放大器：信号→in1、地→in2）。' +
+          '单环网表自动布局成矩形；其余必须给 nodes:{节点:[x,y]}（1 格 ≈ 一个元件长度；' +
+          'Q/M/U 可给元件级 "at":[x,y] 摆符号位，2 端口可给 "via":[x,y] 定 L 形走线拐点，' +
+          'spec.wires:[{from,to}] 画地轨/母线）。open_ports:true 放行开路端口（默认悬空=可读错误）；' +
+          '电压 >1000 V 或电流 >100 A 触发量级哨兵警告。',
+      },
+      out: { type: 'string', description: '输出路径；缺省 <workspace>/figures/schematic-<时间戳>.png（同名 .svg 一并生成）' },
+      python: { type: 'string', description: '显式指定解释器路径（缺省自动探测带 matplotlib 的解释器；电路图没有 Pillow 降级路径，没有 matplotlib 会明确报错）' },
+      workspace: { type: 'string' },
+    },
+    timeoutMs: 300000,
+    output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
+    async execute(args) {
+      const workspace = workspaceOf(args)
+      const spec = { ...(args.spec ?? {}) }
+      if (!spec.out) {
+        spec.out = args.out
+          ? resolve(workspace, args.out)
+          : join(workspace, 'figures', `schematic-${stamp()}.png`)
+      }
+      let python = null
+      if (args.python) {
+        python = resolve(workspace, args.python)
+      } else {
+        try {
+          python = await resolvePython('matplotlib')
+        } catch (error) {
+          throw new Error(
+            `viz_schematic 需要带 matplotlib 的解释器（${String(error?.message ?? error).slice(0, 200)}）；` +
+            '电路图没有 Pillow 降级路径，请先跑 node tools/doctor.mjs 检查出图环境')
+        }
+      }
+      const result = await runScript('schematic.py', spec, { timeoutMs: 240000, python })
+      const { image, note } = await saveImageRef(ctx, result.out)
+      const checks = (result.checks ?? []).map(
+        (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+      )
+      const data = result.data ?? {}
+      const summary = [
+        `已出图：${result.out}（${result.width}x${result.height} px，${result.bytes} 字节；SVG：${result.svg}）`,
+        `布局 ${data.layout ?? '?'}；元件 ${data.elements ?? 0} 个（${(result.kinds ?? []).join('、')}）；` +
+          `地节点 ${data.ground ?? '（无）'}`,
+        data.annotated_voltages || data.annotated_currents
+          ? `MNA 红色标注：节点电压 ${data.annotated_voltages} 处、元件电流 ${data.annotated_currents} 处`
+          : '未做 MNA 标注（要联动就把 ee_analyze 返回原样传给 ee_result）',
+        checks.length ? `验算：${checks.join('；')}` : '',
+        result.warnings?.length ? `提示：${result.warnings.join('；')}` : '',
+      ].filter(Boolean).join('\n')
+      return {
+        ok: true,
+        path: result.out,
+        svg: result.svg,
+        backend: result.backend,
+        width: result.width,
+        height: result.height,
+        bytes: result.bytes,
+        kinds: result.kinds ?? [],
+        data,
+        checks: result.checks ?? [],
+        warnings: result.warnings ?? [],
+        image,
+        imageNote: note,
+        summary,
+      }
+    },
+  }))
+
   // 10) 电工电子求解内核：DC 电路 MNA / BJT 工作点 / 滤波器设计 / 整流稳压 / Buck / 555
   ctx.tools.register(defineTool({
     name: 'ee_analyze',
@@ -862,7 +960,10 @@ function registerTools(ctx) {
       '用一般公式重算 ω0/Q 做独立复核，输出可直接喂 viz_figure preset=bode 的 num/den）、' +
       'op=rectifier（整流+电容滤波：Vpk/Vdc 双模型/纹波/PIV）、' +
       'op=buck（Buck CCM 稳态：占空比/纹波电流/输出纹波/CCM-DCM 判定，复核=伏秒平衡+功率平衡）、' +
-      'op=osc555（555 无稳态：精确 ln2 公式与教科书 1.44 近似互检）。' +
+      'op=osc555（555 无稳态：精确 ln2 公式与教科书 1.44 近似互检）、mna_ac（交流相量 MNA：同一拓扑给 R/L/C 与 freq → 复数节点电压，KCL/功率平衡复核）、' +
+      'two_port（Z/Y/ABCD/H 四参数互转 + 级联 ABCD 相乘）、coupled（M=k√(L1L2)/顺反接等效/反射阻抗）、' +
+      'three_phase（Y/Δ 线相关系 + P/Q/S + 中性点位移）、regulator（线性稳压 Vout 分压/Pd/效率）、' +
+      'power_amp（甲/乙/甲乙类 Pout/η）、opamp_nonideal（Vos/Ib/CMRR/PSRR/SR → 满功率带宽/闭环带宽）。' +
       '二极管等非线性元件按 electrical-signals-circuits 技能的假设-验证流程用 solve_math 处理。',
     parameters: {
       spec: {
@@ -875,7 +976,10 @@ function registerTools(ctx) {
           '{"op":"filter","topology":"sk_lp","fc":1000,"q":0.707,"c2":1e-7}；' +
           '{"op":"rectifier","type":"full","v_rms":12,"f_mains":50,"c":2200e-6,"i_load":0.5}；' +
           '{"op":"buck","vin":12,"vout":5,"fs":100000,"l":47e-6,"c":100e-6,"r_load":5}；' +
-          '{"op":"osc555","ra":1000,"rb":4700,"c":1e-5}。',
+          '{"op":"osc555","ra":1000,"rb":4700,"c":1e-5}；' +
+          '{"op":"two_port","form":"z","p":[100,10,15,50],"abcd2":[[1,0],[0.01,1]],"zl_ohm":50}；' +
+          '{"op":"regulator","vin_v":12,"vout_v":5,"i_load_a":0.5}；' +
+          '{"op":"power_amp","class":"b","vcc_v":12,"rl_ohm":8}。',
       },
       workspace: { type: 'string' },
     },
@@ -906,6 +1010,340 @@ function registerTools(ctx) {
     },
   }))
 
+  // 8.5) 微电子器件与工艺内核（M2：semi.py）
+  ctx.tools.register(defineTool({
+    name: 'semi_analyze',
+    description:
+      '微电子器件与工艺确定性求解内核（半导体物理/工艺/器件/模拟IC/数字，材料常数内置）：' +
+      'op=semiconductor（热平衡统计 ni/n0/p0/EF−Ei/σ/D/L）、pn_junction（Vbi/耗尽区/Cj/BV）、' +
+      'mos_cap（Cox/γ/Vth exact-Poisson 自洽/C-V 分区）、oxidation（Deal-Grove 干湿氧正反解）、' +
+      'diffusion（预淀积 erfc/再分布 Gaussian）、implant（双 Gaussian，rp/ΔRp 由 LSS 表或题面给）、' +
+      'litho（Rayleigh R/DOF）、mos_op（MOS 平方律工作点）、current_mirror（镜像电流/失配）、' +
+      'diff_pair（差分对 Adm/CMRR/失谐）、opamp（两极点 PM/fc/ts 稳定性）、' +
+      'logic_effort（逻辑努力路径延时/FO4）、power（αCV²f+静态功耗、E_cycle/EDP）、'
+      +
+      'mos_iv/bjt_iv/diode_iv（器件 I-V 曲线族：亚阈指数尾与平方律连续、与工作点 op 互检）、'
+      +
+      'sta/elmore/transistor_sizing（STA 建立/保持余量、RC 树 Elmore 延迟、反解 W/L）、'
+      +
+      'noise/mismatch（输入参考热+闪烁噪声、Pelgrom 失配 σΔVth）、'
+      +
+      'ff_timing/fsm（D 触发器时序预算、状态机仿真+竞争冒险检查）、'
+      +
+      'fermi_dirac/hall/srh（费米-狄拉克退化积分/霍尔系数/SRH 复合）、' +
+      'heterojunction/quantum_well/absorption（Anderson 带阶+2DEG/量子阱基态/直接带隙吸收）、' +
+      'ft_fmax/breakdown/tempco（fT/fmax、雪崩倍增与齐纳判据、VBE/Is/MOS 温度系数）、' +
+      'etch/cvd/cmp/thermal_budget/yield（刻蚀/CVD/CMP/热预算/良率）、' +
+      'fsm_minimize/gate_sim/counter（状态化简/门级仿真+静态冒险/计数器与移位寄存器）、' +
+      'opamp_design/noise_breakdown/cmrr_psrr/output_swing（两级运放设计/噪声分解/CMRR-PSRR/摆幅-ICMR）、' +
+      'sta_multi/parasitic/power_breakdown/clock_tree（多周期 STA/寄生 RC/功耗分解/时钟树）。' +
+      '每个 op 返回 checks（独立复核）与 warnings（量级/模型适用哨兵）。',
+    parameters: {
+      spec: {
+        type: 'json',
+        required: true,
+        description:
+          '求解定义：{"op":"<op 名>", …参数}。例：' +
+          '{"op":"semiconductor","material":"Si","T":300,"nd":1e15}（na/nd 至少一个，cm^-3）；' +
+          '{"op":"pn_junction","na":1e17,"nd":1e16,"vr":5}；' +
+          '{"op":"oxidation","t_c":1000,"atmosphere":"dry","orientation":"100","time_hr":2}；' +
+          '{"op":"power","f":1e9,"c_load":50e-15,"vdd":1.0,"alpha":0.1,"i_leak":1e-6}；' +
+          '{"op":"heterojunction","chi1":4.07,"chi2":3.87,"eg1_ev":1.42,"eg2_ev":1.80}；' +
+          '{"op":"sta_multi","period_s":7e-9,"paths":[{"name":"p","delay_s":6.5e-9,"setup_s":0.2e-9}]}；' +
+          '{"op":"opamp_design","gbw_hz":1e6,"pm_deg":60,"cl_f":1e-12,"sr_v_us":10,"vdd_v":3.3}。' +
+          '各 op 必填/可选参数见 scripts/semi.py 的 OP_PARAMS 注释；缺参/错值给可读中文错误。',
+      },
+      workspace: { type: 'string' },
+    },
+    timeoutMs: 120000,
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: value.summary }],
+    },
+    async execute(args) {
+      const spec = args.spec ?? {}
+      const python = await resolvePython('numpy')
+      const result = await runScript('semi.py', spec, { timeoutMs: 60000, python })
+      const checks = (result.checks ?? []).map(
+        (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+      )
+      const data = result.data ?? {}
+      const kv = Object.entries(data)
+        .filter(([key]) => !['note', 'assumptions'].includes(key))
+        .map(([key, item]) => `${key}=${typeof item === 'object' ? JSON.stringify(item) : item}`)
+      const summary = [
+        `op=${result.op ?? spec.op}`,
+        kv.join('　'),
+        result.warnings?.length ? `警告：${result.warnings.join('；')}` : '',
+        checks.length ? checks.join('；') : '',
+        data.assumptions ? `假设：${data.assumptions}` : '',
+        data.note ?? '',
+      ].filter(Boolean).join('\n')
+      return { ...result, data, summary }
+    },
+  }))
+
+  // 8.6) 信号与系统 / DSP 内核（M3：signal.py）
+  ctx.tools.register(defineTool({
+    name: 'signal_analyze',
+    description:
+      '信号与系统 / DSP 确定性求解内核（公式引擎 + 独立复核）：' +
+      'op=fourier_series（周期信号 → a0/an/bn，复核=级数收敛性+系数双算法+Bessel 不等式；' +
+      '表达式写成 [0,T) 上一个周期，方波 sign(sin(t))）、fourier_transform（数值 X(ω)，' +
+      '复核=逆变换重建+Parseval；高斯/矩形/单边指数有解析锚点）、ztransform（有限序列 → X(z) ' +
+      '与 DTFT 取样，双算法）、iztransform（有理 X(z)=B/A → 单位脉冲响应 h[n]，递推 vs 长除法' +
+      '双算法 + 极点稳定性哨兵）、convolution（离散直接 vs FFT 双算法；连续卷积数值积分，' +
+      '给 ans 解析式可对照）、sampling（Nyquist 判据 + 混叠折叠 FFT 验证 + sinc 重建误差）、' +
+      'dft（numpy FFT vs 手算 DFT 矩阵双算法 + Parseval + THD，magnitude 可直接喂 viz_figure ' +
+      'preset=spectrum）、filter_design（窗函数法 FIR：线性相位群延时 (N−1)/2 与阻带衰减回代；' +
+      '双线性 Butterworth IIR：|H(fc)|=1/√2 教科书锚点回代；type=cheby1/cheby2/ellip'
+      +
+      '（mpmath 原型，指标回代 10^(−rp/20) 与 10^(−rs/20)）、method=remez（迭代加权最小二乘'
+      +
+      '等波纹 + 自动加阶到指标满足）、mode=active（Sallen-Key/MFB 有源滤波元件值综合，'
+      +
+      '元件回代 ω0/Q ≤1e-9）、statespace（状态空间：极点/稳定性/能控能观秩/Leverrier tf/'
+      +
+      '二阶 ζ ωn σ%）、window_analysis（窗谱：主瓣/旁瓣/ENBW/泄漏，Hamming −42.7 dB 等锚点）、'
+      +
+      'sysresp（二阶阶跃 Mp/tp/ts：解析式 vs RK4 数值峰值对拍）、sys_interconnect（级联/并联/反馈）、'
+      +
+      'multirate（抽取/内插，dc 增益回代）、psd_welch（分段+窗+重叠，Parseval 复核）、'
+      +
+      'lms（自适应滤波，与 Wiener 解 R⁻¹p 对拍）。'
+      +
+      '每个 op 返回 checks（独立复核）与 warnings（混叠/不稳定/量级哨兵）。',
+    parameters: {
+      spec: {
+        type: 'json',
+        required: true,
+        description:
+          '求解定义：{"op":"<op 名>", …参数}。例：' +
+          '{"op":"fourier_series","expr":"sign(sin(t))","T":6.2832,"n":7}；' +
+          '{"op":"fourier_transform","expr":"exp(-t**2)","at":[0,1,2]}；' +
+          '{"op":"ztransform","x":[1,2,1]}；{"op":"iztransform","b":[1],"a":[1,-0.5]}；' +
+          '{"op":"convolution","x":[1,2,3],"h":[0,1,0.5]}；' +
+          '{"op":"sampling","fs":8000,"freqs":[1000],"expr":"sin(2*pi*1000*t)"}；' +
+          '{"op":"dft","x":[1,2,3,4]}；' +
+          '{"op":"filter_design","mode":"fir","fs":8000,"fc":2000,"n_taps":31}；' +
+          '{"op":"sysresp","wn_rad_s":10,"zeta":0.5}；' +
+          '{"op":"multirate","mode":"decimate","x":[1,2,3,4,5,6,7,8],"factor":2}；' +
+          '{"op":"psd_welch","fs_hz":8000,"expr":"sin(2*pi*1000*t)","n_pts":1024}；' +
+          '{"op":"lms","x":[1,2,3,4],"d":[2,4,6,8],"mu":0.001,"order":1}。' +
+          '表达式求值用受限数学语法（sin/cos/exp/abs/sign/pi…）；fs/fc/T 单位 Hz/秒；' +
+          '缺参/错值给可读中文错误。各 op 参数详见 scripts/signal.py 的 OP_PARAMS。',
+      },
+      workspace: { type: 'string' },
+    },
+    timeoutMs: 120000,
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: value.summary }],
+    },
+    async execute(args) {
+      const spec = args.spec ?? {}
+      const python = await resolvePython('numpy')
+      const result = await runScript('signal.py', spec, { timeoutMs: 120000, python })
+      const checks = (result.checks ?? []).map(
+        (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+      )
+      const data = result.data ?? {}
+      const kv = Object.entries(data)
+        .filter(([key]) => !['note', 'spectrum_abs', 'spectrum_w', 'h'].includes(key))
+        .map(([key, item]) => `${key}=${typeof item === 'object' ? JSON.stringify(item) : item}`)
+      const summary = [
+        `op=${result.op ?? spec.op}`,
+        kv.join('　'),
+        result.warnings?.length ? `警告：${result.warnings.join('；')}` : '',
+        checks.length ? checks.join('；') : '',
+        data.note ?? '',
+      ].filter(Boolean).join('\n')
+      return { ...result, data, summary }
+    },
+  }))
+
+  // 8.7) 高频 / 电磁内核（M3：rf.py）
+  ctx.tools.register(defineTool({
+    name: 'rf_analyze',
+    description:
+      '高频电子线路 / 电磁场确定性求解内核（公式引擎 + 独立复核，常数用 M1 的 CODATA-2018 库）：' +
+      'op=resonator（LC 串/并联谐振 f0/Q/BW，Q 与 BW 各两条公式互检，教材锚点 L=100µH/C=100pF/R=10Ω ' +
+      '→ 1.59MHz/Q=100）、matching（L 型/π 型阻抗匹配，回代 Zin 实部=目标、虚部=0）、' +
+      'transmission_line（Γ/VSWR/Zin，指数式 vs ABCD 矩阵双算法；λ/4 变换 Zin=Z0²/ZL 锚点）、' +
+      'plane_wave（波阻抗 η=√(jωμ/(σ+jωε))、趋肤深度；自由空间 η0=376.730313668Ω 精确锚点、' +
+      '铜 @1GHz δ≈2.09µm；无耗/良导体近似只在对应区间对照）、waveguide（矩形波导 fc(m,n)、λg、' +
+      'vp/vg，λg 两式一致；WR-90 TE10 fc=6.557GHz 锚点）、antenna（λ=c/f、半波偶极子教材参考值 ' +
+      '73.1+j42.5Ω/2.15dBi 如实标注为引用、短偶极子 Rr=80π²(l/λ)² 平方律自洽）、'
+      +
+      'microstrip（Hammerstad 微带线 Z0/εe/λg/损耗 + 由 Z0 反解线宽，正反解互检 ≤1%）、'
+      +
+      'fresnel（斜入射 TE/TM 反射透射系数，能量守恒 R+T=1、Brewster 角）、' +
+      'yparams（Mason U/fmax/MSG）、mixer（变频损耗/镜像频率/IIP3 经验式）、' +
+      'phasenoise（Leeson 1/f² 斜率与拐点）、stability（K/Δ/源载稳定圆）、' +
+      'fresnel_multilayer（多层特征矩阵，N=1,d=0 退化自检）、waveguide_mode（TE10 场分布）、' +
+      'polarization（Stokes/轴比/旋向）、array_factor（均匀线阵方向图/副瓣/栅瓣）。' +
+      '复数阻抗写 "50+25j" 或 {"re":..,"im":..}。每个 op 返回 checks 与 warnings' +
+      '（截止区/不稳定/全反射/写反哨兵）。',
+    parameters: {
+      spec: {
+        type: 'json',
+        required: true,
+        description:
+          '求解定义：{"op":"<op 名>", …参数}。例：' +
+          '{"op":"resonator","kind":"series","L":100e-6,"C":100e-12,"R":10}；' +
+          '{"op":"matching","mode":"L","f":1e6,"r_source":50,"r_load":100}；' +
+          '{"op":"transmission_line","z0":50,"zl":"100","f":1e9,"length":0.0749}；' +
+          '{"op":"plane_wave","f":1e9,"er":1,"mur":1,"sigma":0}；' +
+          '{"op":"waveguide","a":0.02286,"b":0.01016,"m":1,"n":0,"f":10e9}；' +
+          '{"op":"antenna","f":100e6,"length":1.5}；' +
+          '{"op":"yparams","y11":0.01,"y12":0.0001,"y21":0.02,"y22":0.005,"f_hz":1e9}；' +
+          '{"op":"fresnel_multilayer","n_out":1.5,"layers":[{"n":1.5,"d_m":0}],"theta_i_deg":30}；' +
+          '{"op":"array_factor","n_elements":8,"d_over_lambda":0.5}。' +
+          '单位：L 亨利、C 法拉、R/Z0 欧姆、f Hz、length/尺寸 米、sigma S/m。' +
+          '各 op 必填/可选参数见 scripts/rf.py 的 OP_PARAMS；缺参/错值给可读中文错误。',
+      },
+      workspace: { type: 'string' },
+    },
+    timeoutMs: 120000,
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: value.summary }],
+    },
+    async execute(args) {
+      const spec = args.spec ?? {}
+      const python = await resolvePython('numpy')
+      const result = await runScript('rf.py', spec, { timeoutMs: 120000, python })
+      const checks = (result.checks ?? []).map(
+        (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+      )
+      const data = result.data ?? {}
+      const kv = Object.entries(data)
+        .filter(([key]) => !['note'].includes(key))
+        .map(([key, item]) => `${key}=${typeof item === 'object' ? JSON.stringify(item) : item}`)
+      const summary = [
+        `op=${result.op ?? spec.op}`,
+        kv.join('　'),
+        result.warnings?.length ? `警告：${result.warnings.join('；')}` : '',
+        checks.length ? checks.join('；') : '',
+        data.note ?? '',
+      ].filter(Boolean).join('\n')
+      return { ...result, data, summary }
+    },
+  }))
+
+  // 8.8) 通信原理内核（M4-1：comm.py）
+  ctx.tools.register(defineTool({
+    name: 'comm_analyze',
+    description:
+      '通信原理确定性求解内核（模拟/数字调制、PCM、信道编码、匹配滤波、信道模型、链路预算）：' +
+      'op=modulation（AM/FM/PM：调制度、功率效率、Carson 带宽）、' +
+      'digital_mod（BASK/BFSK/BPSK/QPSK/16QAM：星座点、d_min、理论误码率，erfc 自算）、' +
+      'pcm（量化间隔 Δ、量化噪声 σq²、SQNR、码率）、' +
+      'channel_coding（汉明(7,4)/CRC/卷积(2,1,3)：编码、纠错译码、d_min/d_free）、' +
+      'matched_filter（h(t)=s(T−t)、峰值 SNR=2E/N0）、' +
+      'channel_model（AWGN/瑞利衰落 BER，闭式与数值积分互检）、' +
+      'link_budget（Friis 自由空间损耗、接收功率、噪声底、灵敏度）。' +
+      '每个 op 返回 checks（独立复核）与 warnings（近似式适用性/量级哨兵）。',
+    parameters: {
+      spec: {
+        type: 'json',
+        required: true,
+        description:
+          '求解定义：{"op":"<op 名>", …参数}。例：' +
+          '{"op":"digital_mod","scheme":"bpsk","eb_n0_db":10}；' +
+          '{"op":"modulation","kind":"am","ac":1,"am":1,"fm":1000}；' +
+          '{"op":"pcm","vp":2,"n_bits":8,"fs":8000}；' +
+          '{"op":"channel_coding","kind":"hamming","bits":[1,0,1,1]}；' +
+          '{"op":"matched_filter","s":[0,1,1,0],"dt":1e-6,"n0":1e-12}；' +
+          '{"op":"channel_model","scheme":"rayleigh","snr_db":10}；' +
+          '{"op":"link_budget","pt_dbm":0,"gt_dbi":0,"gr_dbi":0,"f_mhz":2400,"d_km":0.1}。' +
+          '各 op 必填/可选参数见 scripts/comm.py 的 OP_PARAMS 注释；缺参/错值给可读中文错误。',
+      },
+      workspace: { type: 'string' },
+    },
+    timeoutMs: 120000,
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: value.summary }],
+    },
+    async execute(args) {
+      const spec = args.spec ?? {}
+      const python = await resolvePython('numpy')
+      const result = await runScript('comm.py', spec, { timeoutMs: 60000, python })
+      const checks = (result.checks ?? []).map(
+        (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+      )
+      const data = result.data ?? {}
+      const kv = Object.entries(data)
+        .filter(([key]) => !['note', 'assumptions'].includes(key))
+        .map(([key, item]) => `${key}=${typeof item === 'object' ? JSON.stringify(item) : item}`)
+      const summary = [
+        `op=${result.op ?? spec.op}`,
+        kv.join('　'),
+        result.warnings?.length ? `警告：${result.warnings.join('；')}` : '',
+        checks.length ? checks.join('；') : '',
+        data.note ?? '',
+      ].filter(Boolean).join('\n')
+      return { ...result, data, summary }
+    },
+  }))
+
+  // 8.9) 单片机和嵌入式内核（M4-2：mcu.py）
+  ctx.tools.register(defineTool({
+    name: 'mcu_analyze',
+    description:
+      '单片机/嵌入式确定性求解内核（查手册公式 → 算寄存器值和时序，ATmega328P/STM32/8051 通用口径）：' +
+      'op=uart_baud（UBRR/误差）、timer_config（分频/比较值/实际定时）、' +
+      'adc_spec（LSB/量化误差/采样保持与源阻抗）、pwm_config（频率/占空比/TOP 反解）、' +
+      'i2c_timing（标准/快速模式上升时间与上下拉电阻）、spi_mode（CPOL/CPHA 与时钟约束）、' +
+      'gpio_current（限流电阻/端口总电流校验）、power_budget（分模式占空比平均电流与电池寿命）。' +
+      '每个 op 返回 checks（独立复核）与 warnings（手册极限/量级哨兵）。',
+    parameters: {
+      spec: {
+        type: 'json',
+        required: true,
+        description:
+          '求解定义：{"op":"<op 名>", …参数}。例：' +
+          '{"op":"uart_baud","f_osc_hz":16000000,"baud":9600}；' +
+          '{"op":"timer_config","f_clk_hz":8000000,"prescaler":8,"t_target_s":0.001,"bits":16}；' +
+          '{"op":"adc_spec","vref":5,"n_bits":10}；' +
+          '{"op":"pwm_config","f_clk_hz":16000000,"prescaler":64,"n_bits":8}；' +
+          '{"op":"i2c_timing","mode":"standard"}；' +
+          '{"op":"spi_mode","cpol":0,"cpha":0}；' +
+          '{"op":"gpio_current","vdd":5,"vf":2,"i_ma":10}；' +
+          '{"op":"power_budget","modes":[{"name":"run","current_ma":20,"time_ms":10},' +
+          '{"name":"sleep","current_ua":5,"time_ms":4990}],"battery_mah":2000}。' +
+          '各 op 必填/可选参数见 scripts/mcu.py 的 OP_PARAMS 注释；缺参/错值给可读中文错误。',
+      },
+      workspace: { type: 'string' },
+    },
+    timeoutMs: 120000,
+    output: {
+      schema: { type: 'json' },
+      render: (_args, value) => [{ type: 'text', text: value.summary }],
+    },
+    async execute(args) {
+      const spec = args.spec ?? {}
+      const python = await resolvePython('numpy')
+      const result = await runScript('mcu.py', spec, { timeoutMs: 60000, python })
+      const checks = (result.checks ?? []).map(
+        (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+      )
+      const data = result.data ?? {}
+      const kv = Object.entries(data)
+        .filter(([key]) => !['note', 'assumptions'].includes(key))
+        .map(([key, item]) => `${key}=${typeof item === 'object' ? JSON.stringify(item) : item}`)
+      const summary = [
+        `op=${result.op ?? spec.op}`,
+        kv.join('　'),
+        result.warnings?.length ? `警告：${result.warnings.join('；')}` : '',
+        checks.length ? checks.join('；') : '',
+        data.note ?? '',
+      ].filter(Boolean).join('\n')
+      return { ...result, data, summary }
+    },
+  }))
+
   // 9) 通用求解内核：学科无关的符号/数值求解 + 独立验算
   ctx.tools.register(defineTool({
     name: 'solve_math',
@@ -927,7 +1365,14 @@ function registerTools(ctx) {
           '{"op":"dsolve","ode":"y\'\' + 2*y\' + y = 0","func":"y","ics":{"y(0)":1,"y\'(0)":0}}；' +
           '{"op":"matrix","a":[[2,1],[1,3]],"op":"eigen"}；' +
           '{"op":"fit","x":[0,1,2,3],"y":[1.1,2.9,5.2,6.8],"degree":1}。' +
-          '可选 digits（有效位）。',
+          '可选 digits（有效位）。' +
+          'evaluate 与 solve 另支持 constants（微电子常数库：{"material":"Si","T":300} 注入裸名 ni/Eg/Nc/Nv/mun/mup/kT/T 与物理常数 q/k/h/eps0/mu0/c/m0；' +
+          '{"constants":{}} 只注入物理常数。表达式里始终可用带材料后缀的名字：ni_Si(300)、Eg_GaAs(400)、Nc_Si(400)、epsr_SiO2、rho_Cu、ebd_Si…，' +
+          '材料：Si/Ge/GaAs/SiO2/Si3N4/Al/Cu/Au；来源说明在返回 steps 的常数来源里；' +
+          'solve 的 constants 只在 sympy 精确路径生效（无 sympy 时如实进 unsupported），且 unknowns 不得与注入名撞名）；' +
+          'evaluate 另支持 unit_in/unit_out（单位换算+量级哨兵：{"op":"evaluate","expr":"43","unit_in":"nm","unit_out":"m"} → 4.3e-08 m；' +
+          '结果超出常见量级窗 3 个数量级会写 warning，如把 43 nm 算成 43 m 时）。' +
+          '通信原理类题目请用 comm_analyze；单片机/嵌入式时序、寄存器值与功耗类请用 mcu_analyze。',
       },
       workspace: { type: 'string' },
     },

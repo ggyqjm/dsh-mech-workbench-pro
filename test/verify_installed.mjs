@@ -142,7 +142,7 @@ const workspace = process.env.VERIFY_WORKSPACE ?? join(HERE, 'tmp', 'verify-ws')
 const assets = process.env.VERIFY_ASSETS ?? join(HERE, 'cases')
 const sample = join(assets, 'q1_beam.png')
 
-check('安装副本注册了 10 个工具', registered.size === 10, [...registered.keys()].join(', '))
+check('安装副本注册了 16 个工具', registered.size === 16, [...registered.keys()].join(', '))
 
 const diagramArgs = {
   workspace,

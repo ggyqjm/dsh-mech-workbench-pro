@@ -5,6 +5,7 @@ __pycache__/
 
 # 测试与调试产物（test/cases 等源码与用例保留，仅排除输出）
 test/out/
+test/cases/out/
 test/tmp/
 test/tmp2/
 .tmp/

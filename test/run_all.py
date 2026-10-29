@@ -119,7 +119,21 @@ add("vision_cases.py（第二读者链路：json_object / 整理重试 / 绝不�
     [PY, os.path.join(HERE, "vision_cases.py")], dict(VISION_DUMMY_ENV))
 add("regression_cases.py（RGBA 读图 / 预设标题去重 / 注释缺参）",
     [PY, os.path.join(HERE, "cases", "regression_cases.py")])
+add("constants_cases.py（M1 常数库：材料常数/自检/来源说明）",
+    [PY, os.path.join(HERE, "cases", "constants_cases.py")])
+add("constants_cases.py（强制降级路径）",
+    [PY, os.path.join(HERE, "cases", "constants_cases.py")], {"SYMBOLIC_NO_SYMPY": "1"})
+add("semi_cases.py（M2 半导体内核：semiconductor）",
+    [PY, os.path.join(HERE, "cases", "semi_cases.py")])
+add("schematic_cases.py（M2.5 电路原理图：网表→schemdraw + MNA 红色标注）",
+    [PY, os.path.join(HERE, "cases", "schematic_cases.py")])
+add("signal_cases.py（M3 信号/DSP：fourier/z/conv/sampling/dft/filter_design）",
+    [PY, os.path.join(HERE, "cases", "signal_cases.py")])
+add("rf_cases.py（M3 高频/电磁：resonator/matching/tline/plane_wave/waveguide/antenna）",
+    [PY, os.path.join(HERE, "cases", "rf_cases.py")])
 if PY_NOMPL:
+    add("schematic_cases.py（无 matplotlib 解释器 → 如实拒绝）",
+        [PY_NOMPL, os.path.join(HERE, "cases", "schematic_cases.py"), "--expect-no-mpl"])
     add("figure_cases.py（无 matplotlib 的解释器 → Pillow 降级）",
         [PY_NOMPL, os.path.join(HERE, "figure_cases.py"), "--expect-backend", "pillow",
          "--out", os.path.join(HERE, "out", "presets_nompl")])
@@ -134,6 +148,17 @@ else:
 # 程序化出图自检（缺字形 tofu / 版式裁切 / 亮度对比度），与 viz_check 的视觉评审互补
 add("verify_cases.py（渲染产物程序化自检：缺字形/版式/亮度）",
     [PY, os.path.join(HERE, "cases", "verify_cases.py"), os.path.join(HERE, "out", "reading")])
+# 课程覆盖仪表（E2/E3）：真跑 course_matrix.json 的每条 probe；零覆盖会 exit 2 记为 SKIP
+# 故意不注入 MECH_COVERAGE_PYTHON：让 coverage.mjs 走它自己的解释器发现链（这条链也会被验收）
+add("coverage.mjs（14 门课 probe 实测）", [NODE, os.path.join(HERE, "..", "tools", "coverage.mjs")])
+# 假键扫描（D1）：运行时全部 op 各传假键，必须告警
+add("bogus_sweep.py（全部已注册 op 的假键扫描）", [PY, os.path.join(HERE, "..", "tools", "bogus_sweep.py")])
+# 工具清单一致性：内核有、index.js 没注册 = 模型调不到，必须红
+if NODE:
+    add("tool_list.mjs（对外工具清单与契约：16 个）",
+        [NODE, os.path.join(HERE, "cases", "tool_list.mjs")])
+else:
+    add("tool_list.mjs（对外工具清单与契约）", skip="PATH 上没有 node")
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

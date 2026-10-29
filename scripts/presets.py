@@ -41,6 +41,10 @@ KIND_TITLES = {
     "bode": "Bode 图 H(jω)",
     "truth_table": "真值表",
     "kmap": "卡诺图",
+    "spectrum": "频谱（幅值 dB）",
+    "polezero": "零极点图（s 平面 / z 平面单位圆）",
+    "smith": "Smith 圆图",
+    "timing": "数字时序波形",
 }
 
 KIND_SYMBOLS = {
@@ -63,6 +67,10 @@ KIND_CONVENTIONS = {
     "bode": "横轴 ω 对数刻度；幅频 20log10|H(jω)| (dB)；相频 ∠H(jω) 已解卷绕 (°)；num/den 为 s 的降幂系数",
     "truth_table": "行序 = 二进制计数（inputs[0] 为最高位）；1=真 0=假 X=无关项",
     "kmap": "列/行按 Gray 码排列（相邻格只差一位）；vars[0] 为编号最高位；1=覆盖 0=不覆盖 X=无关项",
+    "spectrum": "横轴 f (Hz)、纵轴 20log10|X| (dB)；线性幅值自动转 dB",
+    "polezero": "×=极点、○=零点；单位圆内为离散稳定域（连续系统看左半平面）",
+    "smith": "归一化阻抗 z=Z/Z0；Γ=(z−1)/(z+1)；右端开路、左端短路、圆心 z=1 匹配",
+    "timing": "每位宽度 step；高电平=1、低电平=0；y 轴刻度即信号名",
 }
 
 
@@ -746,6 +754,369 @@ def _preset_kmap(panel):
     return {"axes": axes, "title": panel.get("title_override"), "note": notes}
 
 
+# --------------------------------------------------------------------------
+# M3 预设：spectrum / polezero / smith / timing（信号·DSP·高频·数字）
+# --------------------------------------------------------------------------
+def _complex_of_m3(value):
+    """复数容忍输入：数字、"a+bj" 字符串、{"re","im"}、[re,im]。"""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return complex(float(value), 0.0)
+    if isinstance(value, str):
+        return complex(value.replace(" ", ""), )
+    if isinstance(value, dict):
+        return complex(float(value.get("re", 0.0)), float(value.get("im", 0.0)))
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return complex(float(value[0]), float(value[1]))
+    raise ValueError("复数要写 数字 / \"a+bj\" / {\"re\":..,\"im\":..} / [re,im]，收到 %r" % (value,))
+
+
+def _preset_spectrum(panel):
+    """频谱图：freqs + mags（线性，自动转 dB）或 mags_db。数据可直接来自 signal_analyze op=dft。"""
+    freqs = panel.get("freqs")
+    if not isinstance(freqs, list) or not freqs:
+        raise ValueError("spectrum 需要 freqs（非空数字数组，Hz）")
+    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in freqs):
+        raise ValueError("freqs 必须是数字数组")
+    mags_db = panel.get("mags_db")
+    if mags_db is None:
+        mags = panel.get("mags")
+        if not isinstance(mags, list) or len(mags) != len(freqs):
+            raise ValueError("spectrum 需要 mags（与 freqs 等长的线性幅值数组）或 mags_db")
+        mags_db = [20.0 * math.log10(max(float(v), 1e-12)) for v in mags]
+    elif not isinstance(mags_db, list) or len(mags_db) != len(freqs):
+        raise ValueError("mags_db 必须与 freqs 等长")
+    mags_db = [float(v) for v in mags_db]
+    floor_db = float(panel.get("db_floor") or max(mags_db) - 80.0)
+    mags_db = [max(v, floor_db) for v in mags_db]
+    stem_w = max((max(freqs) - min(freqs)) or 1.0, 1.0) * 0.04
+    series = []
+    for f, m in zip(freqs, mags_db):
+        series.append({"kind": "line", "x": [f, f], "y": [floor_db, m],
+                       "color": COL_CURVE, "width": 2.5, "label": None})
+    series.append({"kind": "scatter", "x": list(freqs), "y": mags_db,
+                   "color": COL_MARK, "size": 4, "label": None})
+    series.append({"kind": "line", "x": [min(freqs) - stem_w, max(freqs) + stem_w],
+                   "y": [floor_db, floor_db], "color": COL_AXIS, "width": 1.0, "label": None})
+    for f, m in zip(freqs, mags_db):
+        if m > floor_db + 3.0:
+            series.append({"kind": "text", "xy": [f, m], "text": fmt(m, 3),
+                           "size": 8, "color": COL_AXIS, "va": "bottom"})
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, "spectrum"),
+        "xlim": [min(freqs) - stem_w * 3, max(freqs) + stem_w * 3],
+        "ylim": [floor_db - (max(mags_db) - floor_db) * 0.15, max(mags_db) + (max(mags_db) - floor_db) * 0.2],
+        "xlabel": "f (Hz)", "ylabel": "幅值 (dB)", "series": series,
+    }]
+    window = panel.get("window")
+    notes = ["幅值 20·log10|X|（dB）；线性幅值自动转 dB" if panel.get("mags_db") is None
+             else "幅值已按 dB 给出"]
+    if window:
+        notes.append("窗函数：%s——旁瓣/主瓣宽度由窗决定" % window)
+    notes += _notes_for(panel, "spectrum")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+def _preset_polezero(panel):
+    """零极点图：s 平面（含单位圆与稳定域说明）；poles/zeros 接受复数容忍输入。"""
+    poles_raw = panel.get("poles") or []
+    zeros_raw = panel.get("zeros") or []
+    poles = [_complex_of_m3(v) for v in poles_raw]
+    zeros = [_complex_of_m3(v) for v in zeros_raw]
+    if not poles and not zeros:
+        raise ValueError("polezero 需要 poles / zeros 至少一项")
+    all_roots = poles + zeros
+    span = max([1.4] + [1.15 * max(abs(r.real), abs(r.imag), 0.5) for r in all_roots])
+    unit = [{"kind": "line",
+             "x": [math.cos(2 * math.pi * i / 180.0) for i in range(181)],
+             "y": [math.sin(2 * math.pi * i / 180.0) for i in range(181)],
+             "color": COL_AXIS, "width": 1.2, "label": None}]
+    series = unit + [
+        {"kind": "line", "x": [-span, span], "y": [0, 0], "color": COL_MUTED, "width": 0.8, "label": None},
+        {"kind": "line", "x": [0, 0], "y": [-span, span], "color": COL_MUTED, "width": 0.8, "label": None},
+        {"kind": "scatter", "x": [r.real for r in zeros], "y": [r.imag for r in zeros],
+         "color": "#2f6fbf", "size": 7, "label": "零点 ○" if zeros else None},
+        {"kind": "scatter", "x": [r.real for r in poles], "y": [r.imag for r in poles],
+         "color": COL_MARK, "size": 7, "label": "极点 ×" if poles else None},
+    ]
+    for r in zeros:
+        series.append({"kind": "text", "xy": [r.real, r.imag], "text": "○", "size": 13,
+                       "color": "#2f6fbf", "va": "center", "ha": "center"})
+    for r in poles:
+        series.append({"kind": "text", "xy": [r.real, r.imag], "text": "×", "size": 13,
+                       "color": COL_MARK, "va": "center", "ha": "center"})
+    unstable = [r for r in poles if abs(r) >= 1.0]
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, "polezero"),
+        "xlim": [-span, span], "ylim": [-span, span], "aspect": "equal",
+        "xlabel": "Re", "ylabel": "Im", "legend": bool(zeros and poles), "series": series,
+    }]
+    notes = ["单位圆内为离散稳定域；×=极点、○=零点"]
+    if unstable:
+        notes.append("有极点在单位圆外/上（|p|≥1）：系统不稳定，冲激响应不收敛")
+    notes += _notes_for(panel, "polezero")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+def _preset_smith(panel):
+    """Smith 圆图：等电阻/等电抗圆族 + 归一化阻抗点（Γ=(z−1)/(z+1)，纯数据展开）。"""
+    r_lines = [float(v) for v in (panel.get("r_lines") or [0.2, 0.5, 1.0, 2.0, 5.0])]
+    x_lines = [float(v) for v in (panel.get("x_lines") or [0.5, 1.0, 2.0, -0.5, -1.0, -2.0])]
+    points_raw = panel.get("points") or []
+    series = []
+    # |Γ|=1 边界（r=0 的等电阻圆：圆心 0 半径 1）
+    series.append({"kind": "circle", "center": [0.0, 0.0], "r": 1.0,
+                   "color": COL_AXIS, "width": 1.4, "label": None})
+    for r in r_lines:
+        center_r = r / (1.0 + r)
+        radius = 1.0 / (1.0 + r)
+        series.append({"kind": "circle", "center": [center_r, 0.0], "r": radius,
+                       "color": COL_MUTED, "width": 0.9, "label": None})
+        series.append({"kind": "text", "xy": [center_r, 0.0], "text": "r=%g" % r,
+                       "size": 7, "color": COL_MUTED, "va": "bottom"})
+    for x in x_lines:
+        # 等电抗圆：圆心 (1, 1/x)、半径 1/|x|，只取单位圆内的弧（r 从 1e-3 到 1e3 采样）
+        pts = []
+        for i in range(121):
+            r = 10.0 ** (-3.0 + 6.0 * i / 120.0)
+            g = complex(r, x)
+            gamma = (g - 1.0) / (g + 1.0)
+            if abs(gamma) <= 1.0:
+                pts.append((gamma.real, gamma.imag))
+        if len(pts) > 1:
+            series.append({"kind": "line", "x": [p[0] for p in pts], "y": [p[1] for p in pts],
+                           "color": COL_MUTED, "width": 0.9, "label": None,
+                           "dash": True})
+    labeled_points = []
+    for item in points_raw:
+        if isinstance(item, dict):
+            z = _complex_of_m3(item.get("z", 0))
+            label = item.get("label")
+        else:
+            z = _complex_of_m3(item)
+            label = None
+        gamma = (z - 1.0) / (z + 1.0) if z != 1 else complex(0, 0)
+        labeled_points.append({"z_re": z.real, "z_im": z.imag,
+                               "gamma": {"re": round(gamma.real, 6), "im": round(gamma.imag, 6),
+                                         "mag": round(abs(gamma), 6)}})
+        series.append({"kind": "scatter", "x": [gamma.real], "y": [gamma.imag],
+                       "color": COL_MARK, "size": 6, "label": label or None})
+        if label:
+            series.append({"kind": "text", "xy": [gamma.real, gamma.imag], "text": label,
+                           "size": 9, "color": COL_MARK})
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, "smith"),
+        "xlim": [-1.08, 1.08], "ylim": [-1.08, 1.08], "aspect": "equal",
+        "axis_off": True, "legend": bool(points_raw), "series": series,
+    }]
+    notes = ["归一化阻抗 z=Z/Z0；Γ=(z−1)/(z+1)；圆图右端开路、左端短路、圆心匹配（z=1）"]
+    notes += _notes_for(panel, "smith")
+    out = {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    if labeled_points:
+        out["points"] = labeled_points
+    return out
+
+
+def _preset_timing(panel):
+    """数字时序波形：signals=[{name, waves:"0101"...}]，step 为每位宽度（可选 regions 标窗）。"""
+    signals = panel.get("signals")
+    if not isinstance(signals, list) or not signals:
+        raise ValueError("timing 需要 signals（非空数组，每项 {name, waves:\"0101\"}）")
+    step = float(panel.get("step") or 1.0)
+    if step <= 0:
+        raise ValueError("step 必须 > 0（每位宽度，单位与横轴一致）")
+    rows = len(signals)
+    series = []
+    span_bits = max(len(str(item.get("waves") or "")) for item in signals)
+    for idx, item in enumerate(signals):
+        name = str(item.get("name") or ("sig%d" % idx))
+        waves = str(item.get("waves") or "")
+        if not waves or any(ch not in "01" for ch in waves):
+            raise ValueError("signals[%d]（%s）的 waves 只能是 0/1 字符串，收到 %r"
+                             % (idx, name, item.get("waves")))
+        base = float(rows - 1 - idx)
+        xs, ys = [], []
+        for k, ch in enumerate(waves):
+            level = base + (0.62 if ch == "1" else 0.0)
+            xs += [k * step, (k + 1) * step]
+            ys += [level, level]
+        series.append({"kind": "line", "x": xs, "y": ys, "color": COL_CURVE,
+                       "width": 1.8, "label": None})
+        # 信号名画在波形左侧（figure.py 的 yticks 只收数值，名字用 text 系列）
+        series.append({"kind": "text", "xy": [-step * 0.28, base + 0.31], "text": name,
+                       "size": 10, "color": COL_AXIS, "ha": "right", "va": "center"})
+    regions = panel.get("regions") or []
+    for reg in regions:
+        if not isinstance(reg, dict) or "from" not in reg or "to" not in reg:
+            raise ValueError("regions 每项要 {\"from\":x,\"to\":x,label?}")
+        series.append({"kind": "line", "x": [float(reg["from"]), float(reg["from"])],
+                       "y": [-0.4, rows - 0.4], "color": COL_MARK, "width": 1.0,
+                       "dash": True, "label": None})
+        series.append({"kind": "line", "x": [float(reg["to"]), float(reg["to"])],
+                       "y": [-0.4, rows - 0.4], "color": COL_MARK, "width": 1.0,
+                       "dash": True, "label": None})
+        if reg.get("label"):
+            series.append({"kind": "text", "xy": [(float(reg["from"]) + float(reg["to"])) / 2.0,
+                                                  rows - 0.2],
+                           "text": str(reg["label"]), "size": 8, "color": COL_MARK})
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, "timing"),
+        "xlim": [-step * 2.2, span_bits * step + step * 0.3],
+        "ylim": [-0.5, rows + 0.1],
+        "yticks": [],
+        "xlabel": "t (ms)" if panel.get("unit_ms") else "t",
+        "series": series,
+    }]
+    notes = ["每位宽度 step=%.4g；信号名标在波形左侧（高电平=1、低电平=0）" % step]
+    notes += _notes_for(panel, "timing")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+
+def _preset_family(panel, kind):
+    """I-V 曲线族通用渲染（P0-2 四预设共用）：curves=[{label, x, y}, ...]。
+
+    数据来自 semi_analyze op=mos_iv / bjt_iv / diode_iv 的 curves 字段（原样喂入），
+    也可以手工给任意族曲线。学科差异只体现在轴标签默认值——遵守"学科差异是数据"铁律。
+    """
+    curves = panel.get("curves")
+    if not isinstance(curves, list) or not curves:
+        raise ValueError("preset=%s 需要 curves（非空数组，每条含 label/x/y 等长数组）" % kind)
+    series = []
+    for idx, curve in enumerate(curves):
+        if not isinstance(curve, dict):
+            raise ValueError("curves[%d] 要是对象（label/x/y）" % idx)
+        xs = curve.get("x")
+        ys = curve.get("y")
+        if (not isinstance(xs, list) or not isinstance(ys, list) or not xs
+                or len(xs) != len(ys)):
+            raise ValueError("curves[%d] 的 x/y 要是等长非空数组" % idx)
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in list(xs) + list(ys)):
+            raise ValueError("curves[%d] 的 x/y 必须是数字" % idx)
+        series.append({"kind": "line", "x": [float(v) for v in xs],
+                       "y": [float(v) for v in ys],
+                       "label": str(curve.get("label") or "曲线%d" % (idx + 1)),
+                       "width": 1.8})
+    defaults = {
+        "mos_output": ("Vds (V)", "Id (A)", "MOS 输出特性族（Vgs 参数族）"),
+        "mos_transfer": ("Vgs (V)", "Id (A)", "MOS 转移特性（含亚阈区）"),
+        "bjt_output": ("Vce (V)", "Ic (A)", "BJT 输出特性族（Ib 参数族）"),
+        "diode_iv": ("Vd (V)", "I (A)", "二极管 I-V 特性（肖克利方程）"),
+    }
+    xlabel, ylabel, _title = defaults[kind]
+    axes = [{
+        "type": "cartesian", "title": _title_of(panel, kind),
+        "xlabel": panel.get("xlabel") or xlabel,
+        "ylabel": panel.get("ylabel") or ylabel,
+        "legend": bool(panel.get("legend", len(series) > 1)),
+        "series": series,
+    }]
+    notes = ["曲线来自 semi_analyze（curves 原样透传）；标签在图例中（%d 条）" % len(series)]
+    notes += _notes_for(panel, kind)
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes,
+            "curves": len(series)}
+
+
+def _preset_constellation(panel):
+    """星座图：scheme 或直接给 points[{i,q}]；画判决轴与点标注。"""
+    scheme = str(panel.get("scheme") or "").strip().lower()
+    if scheme:
+        if scheme == "bpsk":
+            pts = [(-1.0, 0.0), (1.0, 0.0)]
+        elif scheme == "qpsk":
+            s = 1.0 / math.sqrt(2.0)
+            pts = [(-s, -s), (-s, s), (s, -s), (s, s)]
+        elif scheme == "16qam":
+            pts = [(a / math.sqrt(10.0), b / math.sqrt(10.0))
+                   for a in (-3.0, -1.0, 1.0, 3.0) for b in (-3.0, -1.0, 1.0, 3.0)]
+        else:
+            raise ValueError("scheme 只支持 bpsk/qpsk/16qam（或直接给 points）")
+    else:
+        raw = panel.get("points")
+        if not isinstance(raw, list) or not raw:
+            raise ValueError("constellation 需要 scheme 或 points（[{i,q}]）")
+        pts = []
+        for item in raw:
+            if isinstance(item, dict):
+                pts.append((float(item.get("i", 0.0)), float(item.get("q", 0.0))))
+            elif isinstance(item, (list, tuple)) and len(item) == 2:
+                pts.append((float(item[0]), float(item[1])))
+            else:
+                raise ValueError("points 元素要写 {i,q} 或 [i,q]")
+    dmin = min(math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])
+               for i in range(len(pts)) for j in range(i + 1, len(pts))) if len(pts) > 1 else None
+    span = max([1.2] + [1.25 * max(abs(i), abs(q)) for i, q in pts])
+    series = [
+        {"kind": "line", "x": [-span, span], "y": [0, 0], "color": COL_AXIS, "width": 1.0,
+         "label": None},
+        {"kind": "line", "x": [0, 0], "y": [-span, span], "color": COL_AXIS, "width": 1.0,
+         "label": None},
+        {"kind": "scatter", "x": [i for i, _ in pts], "y": [q for _, q in pts],
+         "color": COL_MARK, "size": 8, "label": "星座点"},
+    ]
+    for idx, (i, q) in enumerate(pts):
+        series.append({"kind": "text", "xy": [i, q + span * 0.045], "text": "s%d" % idx,
+                       "size": 8, "color": COL_AXIS, "va": "bottom"})
+    axes = [{"type": "cartesian", "title": _title_of(panel, "constellation"),
+             "xlim": [-span, span], "ylim": [-span, span],
+             "xlabel": "I", "ylabel": "Q", "series": series}]
+    notes = ["判决边界：I/Q 轴（硬判决到最近星座点）"]
+    if dmin is not None:
+        notes.append("最小欧氏距离 d_min=%.4g（归一化 Es=1）" % dmin)
+    notes += _notes_for(panel, "constellation")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+def _preset_eye(panel):
+    """眼图：bits + sps（每符号采样点）→ 2 符号窗叠加；也可直接给 traces。"""
+    traces = panel.get("traces")
+    if traces is None:
+        bits = panel.get("bits")
+        sps = int(panel.get("sps") or 8)
+        if not isinstance(bits, list) or not bits or sps < 2:
+            raise ValueError("eye 需要 bits（0/1 数组）+ sps≥2，或直接给 traces（[[...]]）")
+        if any(b not in (0, 1) for b in bits):
+            raise ValueError("bits 只能含 0/1")
+        samples = []
+        for bit in bits:
+            samples.extend([float(bit)] * sps)
+        window = 2 * sps
+        traces = [samples[i:i + window] for i in range(0, len(samples) - window + 1, sps)]
+    traces = [[float(v) for v in trace] for trace in traces if isinstance(trace, (list, tuple))]
+    if not traces or not traces[0]:
+        raise ValueError("eye 的 traces 不能为空")
+    series = []
+    for trace in traces[:80]:
+        series.append({"kind": "line", "x": list(range(len(trace))), "y": trace,
+                       "color": COL_CURVE, "width": 1.0, "label": None})
+    axes = [{"type": "cartesian", "title": _title_of(panel, "eye"),
+             "xlabel": "采样点", "ylabel": "幅度", "series": series}]
+    notes = ["眼图：多段 2 符号窗叠加；张开度越小说明 ISI/噪声越大"]
+    notes += _notes_for(panel, "eye")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
+def _preset_ber_curve(panel):
+    """BER 曲线：eb_n0_db + pe（线性误码率）→ 半对数轴。"""
+    ebn0 = panel.get("eb_n0_db")
+    pe = panel.get("pe")
+    if not isinstance(ebn0, list) or not isinstance(pe, list) or len(ebn0) != len(pe):
+        raise ValueError("ber_curve 需要等长的 eb_n0_db 与 pe（线性误码率）")
+    ebn0 = [float(v) for v in ebn0]
+    pe = [max(float(v), 1e-18) for v in pe]
+    series = [{"kind": "line", "x": ebn0, "y": pe, "color": COL_CURVE,
+               "width": 2.0, "label": "理论 BER", "marker": "o"}]
+    meas = panel.get("pe_meas")
+    if isinstance(meas, list) and len(meas) == len(ebn0):
+        series.append({"kind": "scatter", "x": ebn0,
+                       "y": [max(float(v), 1e-18) for v in meas],
+                       "color": COL_MARK, "size": 5, "label": "实测 BER"})
+    axes = [{"type": "logy", "title": _title_of(panel, "ber_curve"),
+             "xlabel": "Eb/N0 (dB)", "ylabel": "BER", "series": series}]
+    notes = ["半对数纵轴（logy）；理论曲线与实测点叠加对比"]
+    notes += _notes_for(panel, "ber_curve")
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+
+
 PRESETS = {
     "axial": lambda panel: _preset_stepped(panel, "axial"),
     "shear": lambda panel: _preset_stepped(panel, "shear"),
@@ -757,6 +1128,17 @@ PRESETS = {
     "bode": _preset_bode,
     "truth_table": _preset_truth_table,
     "kmap": _preset_kmap,
+    "spectrum": _preset_spectrum,
+    "polezero": _preset_polezero,
+    "smith": _preset_smith,
+    "timing": _preset_timing,
+    "mos_output": lambda panel: _preset_family(panel, "mos_output"),
+    "mos_transfer": lambda panel: _preset_family(panel, "mos_transfer"),
+    "bjt_output": lambda panel: _preset_family(panel, "bjt_output"),
+    "diode_iv": lambda panel: _preset_family(panel, "diode_iv"),
+    "constellation": _preset_constellation,
+    "eye": _preset_eye,
+    "ber_curve": _preset_ber_curve,
 }
 
 PRESET_NAMES = sorted(PRESETS)
@@ -768,7 +1150,12 @@ _CONSUMED_KEYS = (
     "show_extremum", "fill", "x_label", "y_label", "title_override",
     "num", "den", "wmin", "wmax", "poles", "zeros",
     "inputs", "outputs", "minterms", "dontcares", "groups", "expression", "vars",
-)
+    "freqs", "mags", "mags_db", "db_floor", "window",
+    "r_lines", "x_lines", "points",
+    "signals", "step", "regions", "unit_ms",
+    "bits", "sps", "traces", "eb_n0_db", "pe", "pe_meas", "scheme",
+
+    "curves", "legend",)
 
 
 def expand(panel):
@@ -794,7 +1181,7 @@ def expand(panel):
             axis["ylim"] = panel["ylim"]
         if panel.get("title") and index == 0:
             axis["title"] = panel["title"]
-    return {
+    result = {
         "axes": axes,
         # 调用方显式写 main_title 就该赢过预设自带的默认标题，
         # 否则"我明明指定了标题，出来的却是别的话"（实测踩到过）
@@ -802,6 +1189,11 @@ def expand(panel):
         "note": built.get("note") or [],
         "preset": preset,
     }
+    # 预设附带的额外数据（如 smith 的 points 换算结果）原样透传，供调用方复核
+    for key, value in built.items():
+        if key not in result:
+            result[key] = value
+    return result
 
 
 def consumed_keys():

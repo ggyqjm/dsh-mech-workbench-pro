@@ -33,10 +33,20 @@ except Exception:
     pass
 
 PLUGIN_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def _prepare_path():
     """把随包依赖目录插到 sys.path 前面（.pylibs 里放了 sympy + mpmath）。"""
+    # 同目录兄弟模块（constants/units）不能指望「脚本目录自动在 sys.path[0]」：
+    # 有的解释器带 safe_path（等价 -P / PYTHONSAFEPATH），sys.path[0] 不会是脚本目录，
+    # 实测会让 `import constants` 直接 ModuleNotFoundError（0.6.0 在本机踩到）。
+    # 显式补进 sys.path，但用**追加**而不是 insert(0)：scripts/ 里有与标准库同名的
+    # signal.py，插到最前面会让 `import sympy` 链条上的 `import signal`（标准库）
+    # 命中我们的内核，触发循环导入（实测踩到）；constants/units 与标准库不重名，
+    # 追加到末尾同样能解析。
+    if SCRIPTS_DIR and SCRIPTS_DIR not in sys.path:
+        sys.path.append(SCRIPTS_DIR)
     candidates = []
     extra = os.environ.get("SYMBOLIC_PYLIB")
     if extra:
@@ -49,6 +59,8 @@ def _prepare_path():
 
 _prepare_path()
 
+import constants as _domain_constants  # noqa: E402  # M1 常数库（同目录 scripts/constants.py，纯标准库）
+import units as _domain_units  # noqa: E402  # M1-B 单位换算与量级哨兵（同目录 scripts/units.py，纯标准库）
 import numpy as np  # noqa: E402
 
 sympy = None
@@ -143,20 +155,26 @@ def _to_sympy(text, warnings=None, local_dict=None, what="表达式"):
         raise SpecError("没有 sympy，无法做符号解析")
     body = _strip_equals(_guard(text, what))
     mapping = _local_dict(body, local_dict)
+    parsed = None
     try:
-        return parse_expr(body, local_dict=mapping,
-                          transformations=standard_transformations + (convert_xor,))
+        parsed = parse_expr(body, local_dict=mapping,
+                            transformations=standard_transformations + (convert_xor,))
     except Exception:
         pass
-    try:
-        expr = parse_expr(body, local_dict=mapping,
-                          transformations=standard_transformations
-                          + (convert_xor, implicit_multiplication_application))
-        if warnings is not None:
-            warnings.append("%s %r 按隐式乘法解释（2x 记作 2*x）；多字母符号请显式写 *" % (what, text))
-        return expr
-    except Exception as exc:
-        raise SpecError("无法解析%s %r：%s" % (what, text, exc))
+    if parsed is None:
+        try:
+            parsed = parse_expr(body, local_dict=mapping,
+                                transformations=standard_transformations
+                                + (convert_xor, implicit_multiplication_application))
+            if warnings is not None:
+                warnings.append("%s %r 按隐式乘法解释（2x 记作 2*x）；多字母符号请显式写 *" % (what, text))
+        except Exception as exc:
+            raise SpecError("无法解析%s %r：%s" % (what, text, exc))
+    if not isinstance(parsed, sympy.Basic):
+        # 局部字典里的 Python 函数/标量被求值后原样返回 float/int（常数库注入的
+        # ni_Si(300) 就是这样）——包成 sympy 对象，否则下游 .subs/.simplify 直接崩。
+        parsed = sympy.sympify(parsed)
+    return parsed
 
 
 # --------------------------------------------------------------------------
@@ -175,7 +193,7 @@ _NUM_ENV = {
 _ALLOWED_NODES = None
 
 
-def _validate_numeric_ast(body, text, what):
+def _validate_numeric_ast(body, text, what, extra_callables=()):
     """数值求值前先过 AST 白名单：只允许"数字 / 变量 / 数学函数调用 / 四则与幂"。
 
     为什么不能只靠黑名单：`[1,2].pop()`、`print(1)`、`(1).real` 这类**非数学语法**能绕过字符串黑名单，
@@ -196,14 +214,15 @@ def _validate_numeric_ast(body, text, what):
         tree = ast.parse(body, "<expr>", "eval")
     except SyntaxError as exc:
         raise SpecError("无法把%s %r 变成数值表达式：%s" % (what, text, exc))
+    allowed_calls = set(_NUM_ENV) | set(extra_callables or ())
     for node in ast.walk(tree):
         if type(node) not in _ALLOWED_NODES:
             raise SpecError("%s %r 里出现了不允许的语法 %s：只接受数学表达式"
                             % (what, text, type(node).__name__))
         if isinstance(node, ast.Call):
-            if not isinstance(node.func, ast.Name) or node.func.id not in _NUM_ENV:
+            if not isinstance(node.func, ast.Name) or node.func.id not in allowed_calls:
                 raise SpecError("%s %r 调用了不允许的函数：只接受 %s"
-                                % (what, text, "/".join(sorted(_NUM_ENV))))
+                                % (what, text, "/".join(sorted(allowed_calls))))
         if isinstance(node, ast.Constant):
             if isinstance(node.value, bool) or not isinstance(node.value, (int, float)):
                 raise SpecError("%s %r 里出现了非数值常量：只接受数字" % (what, text))
@@ -223,15 +242,22 @@ def _validate_numeric_ast(body, text, what):
     return tree
 
 
-def _numeric_func(text, names, what="表达式"):
-    """把一个数学表达式编译成只认数学函数的 numpy 函数（无 __builtins__，无属性访问）。"""
+def _numeric_func(text, names, what="表达式", extra_env=None):
+    """把一个数学表达式编译成只认数学函数的 numpy 函数（无 __builtins__，无属性访问）。
+
+    extra_env：常数库注入的额外名字（浮点标量或常数函数），只来自 scripts/constants.py
+    的白名单条目；AST 白名单同步放行这些函数名（见 _validate_numeric_ast）。
+    """
     body = _strip_equals(_guard(text, what)).replace("^", "**")
-    _validate_numeric_ast(body, text, what)
+    extra = dict(extra_env) if extra_env else {}
+    _validate_numeric_ast(body, text, what,
+                          extra_callables=[key for key, item in extra.items() if callable(item)])
     try:
         code = compile(body, "<expr>", "eval")
     except SyntaxError as exc:
         raise SpecError("无法把%s %r 变成数值表达式：%s" % (what, text, exc))
     env = dict(_NUM_ENV)
+    env.update(extra)
     for name in names:
         env[name] = 0.0
 
@@ -457,7 +483,7 @@ def _symbols_of(exprs, spec):
     return out
 
 
-def _equations(spec, result):
+def _equations(spec, result, local_extra=None):
     raw = spec.get("equations") or spec.get("eqs") or spec.get("equation")
     if raw is None and spec.get("ode") is None:
         raise SpecError("solve 需要 equations:[...]（字符串数组，等号可省）")
@@ -465,7 +491,8 @@ def _equations(spec, result):
         raw = [raw]
     if not isinstance(raw, list) or not raw:
         raise SpecError("equations 必须是非空字符串数组")
-    return [_to_sympy(item, result.warnings, what="方程") for item in raw]
+    return [_to_sympy(item, result.warnings, local_dict=local_extra, what="方程")
+            for item in raw]
 
 
 def _check_solution(equations, symbols, solution, result):
@@ -506,7 +533,36 @@ def op_solve(spec, result):
     # 数值降级路径永远走不到（这是最初的降级路径 7 个用例全挂的原因）。
     if sympy is None:
         return _solve_numeric(spec, result)
-    equations = _equations(spec, result)
+    # ---- M2 收口：constants 字段 opt-in（与 evaluate 同款保守策略）----
+    # 裸物理常数/材料标量只在显式给 constants 字段时注入——否则力学题的分布载荷 q
+    # 会被元电荷抢占（evaluate 的教训原样适用）。unit_in/unit_out 仍是 evaluate-only。
+    local_extra = None
+    optin_constants = spec.get("constants")
+    if optin_constants is not None:
+        try:
+            local_extra, constants_meta, constants_self_rows = \
+                _domain_constants.resolve_constants_field(optin_constants)
+        except ValueError as exc:
+            raise SpecError(str(exc))
+        requested = spec.get("unknowns")
+        clash = sorted({str(item) for item in requested} & set(local_extra)) \
+            if isinstance(requested, list) else []
+        if clash:
+            raise SpecError(
+                "unknowns 与 constants 注入的名字撞名（%s）：一个名字不能既是常数又是未知量；"
+                "把它从 unknowns 里去掉，或不要在 constants 里带它" % "、".join(clash))
+        raw_for_guard = spec.get("equations") or spec.get("eqs") or spec.get("equation")
+        if isinstance(raw_for_guard, str):
+            raw_for_guard = [raw_for_guard]
+        try:
+            _domain_constants.guard_bare_calls(
+                " | ".join(str(item) for item in (raw_for_guard or [])), local_extra)
+        except ValueError as exc:
+            raise SpecError(str(exc))
+        result.steps.append({"常数来源": constants_meta})
+        for check_name, check_ok, check_note in constants_self_rows:
+            result.check(check_name, check_ok, check_note)
+    equations = _equations(spec, result, local_extra=local_extra)
     symbols = _symbols_of(equations, spec)
     if not symbols:
         raise SpecError("没有识别出未知量：请写清变量名，或用 unknowns 指定")
@@ -560,6 +616,9 @@ def op_solve(spec, result):
 def _solve_numeric(spec, result):
     """没有 sympy：能做的数值求解，做不到的如实标注。"""
     result.unsupported.append("没有 sympy：只能给数值解，且非线性方程组不可用（%s）" % SYMPY_ERROR)
+    if spec.get("constants") is not None:
+        result.unsupported.append(
+            "constants 字段的常数注入只有 sympy 精确路径支持；数值路径请把常数直接写成数值")
     raw = spec.get("equations") or spec.get("eqs") or spec.get("equation")
     if raw is None:
         raise SpecError("solve 需要 equations:[...]（字符串数组，等号可省）")
@@ -605,7 +664,8 @@ def _solve_numeric(spec, result):
         if not roots:
             result.warnings.append("在 [-60, 60] 内没有扫到符号变化；如果有解，请用 sympy 或缩小范围重试")
         for root in roots:
-            result.emit({"x": root})
+            # 键用真实变量名（与多未知量路径一致）：解 T 也返回 {"x": …} 是契约 bug
+            result.emit({names[0]: root})
             result.check("代回原方程（残差 ≤ 1e-6）", abs(float(scalar(np.array([root]))[0])) <= 1e-6,
                          "残差 %.3g" % abs(float(scalar(np.array([root]))[0])))
         return result.to_dict()
@@ -1251,42 +1311,231 @@ def _gauss_jordan(matrix):
     return work, pivots
 
 
+def _apply_units(result, value_float, spec):
+    """M1-B：unit_in/unit_out 换算 + 量级哨兵。
+
+    未启用（两个都没传）返回 None，调用方按原样 emit；启用但结果不可换算时
+    raise SpecError（可读中文）。换算过程写进 steps，哨兵只进 warnings 不改数值。
+    """
+    unit_in = spec.get("unit_in")
+    unit_out = spec.get("unit_out")
+    if unit_in is None and unit_out is None:
+        return None
+    if value_float is None or not math.isfinite(value_float):
+        raise SpecError("unit_in/unit_out 需要结果能算成有限数值；当前 %r。"
+                        "请先把 subs 补齐（或去掉单位字段）" % (value_float,))
+    try:
+        conv = _domain_units.convert(value_float, unit_in, unit_out)
+    except ValueError as exc:
+        raise SpecError(str(exc))
+    warning = _domain_units.sentinel(conv["si"], conv["dim"],
+                                     conv["out"], conv["out_name"])
+    if warning:
+        result.warnings.append(warning)
+    result.steps.append({"单位换算": {"原始值": value_float,
+                                    "unit_in": conv["in_name"],
+                                    "SI": conv["si"],
+                                    "输出单位": conv["out_name"],
+                                    "输出值": conv["out"]}})
+    result.check("单位换算（unit_in → SI → unit_out）", True,
+                 "%s %s = %.6g %s" % (value_float, conv["in_name"] or "（无单位）",
+                                      conv["out"], conv["out_name"]))
+    return conv["out"]
+
+
+# ---------------------------------------------------------------------------
+# M1-C：evaluate 的“真复核”——不同实现的独立通道
+# ---------------------------------------------------------------------------
+def _mpmath_env(extra_env):
+    """给降级路径用的 mpmath 求值环境（函数集与 _NUM_ENV 一一对应，实现不同）。"""
+    import mpmath
+    env = {
+        "sin": mpmath.sin, "cos": mpmath.cos, "tan": mpmath.tan,
+        "asin": mpmath.asin, "acos": mpmath.acos, "atan": mpmath.atan,
+        "arcsin": mpmath.asin, "arccos": mpmath.acos, "arctan": mpmath.atan,
+        "sinh": mpmath.sinh, "cosh": mpmath.cosh, "tanh": mpmath.tanh,
+        "exp": mpmath.exp, "log": mpmath.log, "ln": mpmath.log, "log10": mpmath.log10,
+        "sqrt": mpmath.sqrt, "abs": mpmath.fabs, "sign": mpmath.sign,
+        "floor": mpmath.floor, "ceil": mpmath.ceil, "pow": mpmath.power,
+        "pi": mpmath.pi, "e": mpmath.e, "inf": mpmath.inf,
+        "maximum": lambda a, b: a if a > b else b,
+        "minimum": lambda a, b: a if a < b else b,
+    }
+    for name, item in (extra_env or {}).items():
+        env[name] = mpmath.mpf(repr(item)) if isinstance(item, float) else item
+    return env
+
+
+def _deviation(mp_value, reference):
+    """相对偏差；结果接近 0 时退回绝对偏差判据（相对偏差在 0 附近没有意义）。"""
+    import mpmath
+    mp_value = mpmath.mpf(mp_value)
+    reference = mpmath.mpf(repr(reference))
+    abs_dev = abs(mp_value - reference)
+    rel_dev = float(abs_dev / max(abs(mp_value), abs(reference), mpmath.mpf("1e-300")))
+    return float(abs_dev), rel_dev
+
+
+def _declare_mpmath_skip(result, reason):
+    result.steps.append({"mpmath 复核": "跳过：%s" % reason})
+    result.warnings.append("未做 mpmath 独立复核：%s（不视为通过）" % reason)
+
+
+def _mpmath_recheck_sympy(result, value, exact):
+    """sympy 路径的独立复核：lambdify 到 mpmath，50 位精度重算（与 sympy N() 不同实现）。"""
+    try:
+        import mpmath
+    except Exception:
+        _declare_mpmath_skip(result, "环境没有 mpmath")
+        return
+    if value.free_symbols:
+        return  # 未完全数值化的结果由“符号结果可数值化”提示负责
+    try:
+        function = sympy.lambdify([], value, modules="mpmath")
+        with mpmath.workdps(50):
+            mp_value = mpmath.mpf(function())
+    except Exception as exc:
+        _declare_mpmath_skip(result, "mpmath 路径无法表达该表达式（%s）" % exc)
+        return
+    abs_dev, rel_dev = _deviation(mp_value, exact)
+    ok = abs_dev <= 1e-30 or rel_dev <= 1e-12
+    result.check("mpmath 高精度独立重算（50 位，相对偏差 ≤ 1e-12）", ok,
+                 "mpmath %.12g vs 主通道 %.12g，相对偏差 %.3g" % (float(mp_value), exact, rel_dev))
+
+
+def _mpmath_recheck_numeric(result, raw, value, names, values, extra_env):
+    """降级路径的独立复核：同一表达式在 mpmath 50 位精度下重算（mpmath vs numpy 两种实现）。"""
+    try:
+        import mpmath
+    except Exception:
+        _declare_mpmath_skip(result, "环境没有 mpmath")
+        return
+    body = _strip_equals(_guard(raw, "表达式")).replace("^", "**")
+    try:
+        _validate_numeric_ast(body, raw, "表达式",
+                              extra_callables=[key for key, item in (extra_env or {}).items() if callable(item)])
+        code = compile(body, "<expr>", "eval")
+        env = _mpmath_env(extra_env)
+        with mpmath.workdps(50):
+            local = dict(env)
+            for name, item in zip(names, values):
+                local[name] = mpmath.mpf(repr(item))
+            mp_value = mpmath.mpf(eval(code, {"__builtins__": {}}, local))  # noqa: S307 - 已过 AST 白名单
+    except Exception as exc:
+        _declare_mpmath_skip(result, "mpmath 路径无法表达该表达式（%s）" % exc)
+        return
+    abs_dev, rel_dev = _deviation(mp_value, value)
+    ok = abs_dev <= 1e-30 or rel_dev <= 1e-12
+    result.check("mpmath 高精度独立重算（50 位，相对偏差 ≤ 1e-12）", ok,
+                 "mpmath %.12g vs 主通道 %.12g，相对偏差 %.3g" % (float(mp_value), value, rel_dev))
+
+
+_INTERVAL_FUNCS = re.compile(r"\b(?:exp|log|ln|sqrt)\b")
+
+
+def _interval_check(result, raw, names, values, exact, extra_env):
+    """M1-C：exp/log/sqrt 类表达式的邻域采样（两端点 + 中点，符号一致性）。"""
+    if not names:
+        return  # 纯常数表达式没有可扰动的变量，mpmath 复核已覆盖
+    if not _INTERVAL_FUNCS.search(str(raw)):
+        return
+    try:
+        function = _numeric_func(raw, names, "表达式", extra_env=extra_env)
+    except SpecError as exc:
+        result.check("区间稳健性（exp/log/sqrt 邻域采样）", False, "无法数值化：%s" % exc)
+        return
+    lows = []
+    highs = []
+    for item in values:
+        delta = 1e-6 * abs(item)
+        lows.append(item - delta if item != 0 else item)
+        highs.append(item + (delta if delta else 1e-12))
+    try:
+        f_lo = float(np.asarray(function(*[np.array([a]) for a in lows]), dtype=float)[0])
+        f_hi = float(np.asarray(function(*[np.array([a]) for a in highs]), dtype=float)[0])
+    except Exception as exc:
+        result.check("区间稳健性（exp/log/sqrt 邻域采样）", False, "邻域采样失败：%s" % exc)
+        return
+    if not (math.isfinite(f_lo) and math.isfinite(f_hi)):
+        result.check("区间稳健性（exp/log/sqrt 邻域采样）", False,
+                     "邻域出现非有限值（lo=%.6g, hi=%.6g）——采样点落在定义域边缘" % (f_lo, f_hi))
+        return
+    mid_sign = 0 if exact == 0 else (1 if exact > 0 else -1)
+    endpoint_signs = {0 if x == 0 else (1 if x > 0 else -1) for x in (f_lo, f_hi)}
+    ok = mid_sign == 0 or mid_sign in endpoint_signs
+    non_monotone = (f_lo - exact) * (f_hi - exact) > 0
+    result.check("区间稳健性（exp/log/sqrt 邻域采样，符号一致）", ok,
+                 "lo=%.6g, mid=%.6g, hi=%.6g%s"
+                 % (f_lo, exact, f_hi, "（局部非单调：中点是极值，按符号一致判定）" if non_monotone else ""))
+
+
 def op_evaluate(spec, result):
     raw = _single_expr(spec)
     subs = spec.get("subs") or {}
     if not isinstance(subs, dict):
         raise SpecError("subs 要是 {变量: 值} 这样的对象")
+    # ---- M1 常数库注入（scripts/constants.py）----
+    # 带材料后缀的名字（ni_Si(T) 等）无条件可用；裸物理常数（q/k/…）只在显式给
+    # constants 字段时注入——否则力学题里的分布载荷 q 会被元电荷抢占（静默算错）。
+    constants_meta = None
+    constants_self_rows = []
+    try:
+        constant_env = _domain_constants.resolve_constant_callables()
+        optin_constants = spec.get("constants")
+        if optin_constants is not None:
+            more, constants_meta, constants_self_rows = _domain_constants.resolve_constants_field(optin_constants)
+            constant_env.update(more)
+        _domain_constants.guard_bare_calls(raw, constant_env)
+    except ValueError as exc:
+        raise SpecError(str(exc))
+    used_materials = _domain_constants.materials_in_text(str(raw))
+    if used_materials:
+        result.steps.append({"常数来源": _domain_constants.meta_for_materials(used_materials)})
+    elif constants_meta:
+        result.steps.append({"常数来源": constants_meta})
+    for check_name, check_ok, check_note in constants_self_rows:
+        result.check(check_name, check_ok, check_note)
     if sympy is None:
         names = [str(key) for key in subs]
-        function = _numeric_func(raw, names, "表达式")
+        function = _numeric_func(raw, names, "表达式", extra_env=constant_env)
         values = [float(np.asarray(_numeric_func(str(item), [], "取值")())) if isinstance(item, str) else float(item)
                   for item in subs.values()]
-        value = function(*values)
-        result.emit(float(np.asarray(value, dtype=float)))
+        value = float(np.asarray(function(*values), dtype=float))
+        converted = _apply_units(result, value, spec)
+        result.emit(converted if converted is not None else value)
+        _mpmath_recheck_numeric(result, raw, value, names, values, constant_env)
+        _interval_check(result, raw, names, values, value, constant_env)
         result.unsupported.append("没有 sympy：evaluate 只给数值（%s）" % SYMPY_ERROR)
         return result.to_dict()
-    expr = _to_sympy(raw, result.warnings)
+    expr = _to_sympy(raw, result.warnings, local_dict=constant_env)
     mapping = {}
     for key, item in subs.items():
         symbol = sympy.Symbol(str(key))
         mapping[symbol] = _to_sympy(item, result.warnings, what="取值") if isinstance(item, str) else sympy.sympify(item)
     value = expr.subs(mapping)
-    result.emit(sympy.simplify(value))
     exact = _float_of(sympy.N(value, 30))
+    converted = _apply_units(result, exact, spec)
+    if converted is not None:
+        result.emit(converted)
+    else:
+        result.emit(sympy.simplify(value))
     if exact is None:
         result.check("符号结果可数值化", False, "结果仍含自由符号（%s），请把 subs 补齐后再与数值对照"
                      % "、".join(sorted(str(item) for item in value.free_symbols)))
     else:
+        names = [str(item) for item in subs.keys()]
+        values = [float(np.asarray(_numeric_func(str(item), [], "取值")())) if isinstance(item, str) else float(item)
+                  for item in subs.values()]
         try:
             # 变量名要用字符串：symbolic 的 Symbol 当 dict 键喂给 eval 是找不到的
-            approximate = float(np.asarray(_numeric_func(raw, [str(item) for item in subs.keys()], "表达式")(
-                *[float(np.asarray(_numeric_func(str(item), [], "取值")())) for item in subs.values()]),
-                dtype=float))
+            approximate = float(np.asarray(_numeric_func(raw, names, "表达式", extra_env=constant_env)(*values), dtype=float))
             deviation = abs(approximate - exact) / max(1.0, abs(exact))
             result.check("与独立数值求值对比（相对偏差 ≤ 1e-9）", deviation <= 1e-9,
                          "数值 %.10g vs 精确 %.10g，相对偏差 %.3g" % (approximate, exact, deviation))
         except Exception as exc:
             result.check("与独立数值求值对比", False, "数值对照没能做成：%s" % exc)
+        _mpmath_recheck_sympy(result, value, exact)
+        _interval_check(result, raw, names, values, exact, constant_env)
     return result.to_dict()
 
 
@@ -1618,6 +1867,23 @@ def op_logic(spec, result):
                          rows if n <= 8 else "共 %d 行，已逐行比对（n>8 不打印全表）" % (1 << n)})
     result.check("真值表全遍历等价（%d 个确定行，X 行跳过）" % compared,
                  compared > 0 and mismatch == 0, "不一致行数 %d" % mismatch)
+    # 复核 2：SOP/POS 双形式代数等价——两条不同 sympy 例程构建（SOPform/POSform 或
+    # simplify_logic 的 dnf/cnf 两种方向），再用 Equivalent 化简验证；
+    # 与上面的逐行真值表是两套独立算法（代数化简 vs 暴力枚举）。
+    # n≤8 才做（Equivalent 化简最坏指数级；真值表那条复核始终在）。
+    if n <= 8:
+        try:
+            if minterms is not None:
+                other = POSform(variables, mint, dontcares) if form == "sop" \
+                    else SOPform(variables, mint, dontcares)
+            else:
+                other = simplify_logic(original, form="cnf" if form == "sop" else "dnf")
+            equiv = sympy.simplify(sympy.Equivalent(value, other))
+            result.check("SOP/POS 双形式代数等价（Equivalent 化简后恒真）", equiv == sympy.true,
+                         "另一形式：%s" % sympy.sstr(other))
+        except Exception as exc:
+            result.warnings.append("SOP/POS 双形式等价检查无法完成（%s）——"
+                                   "结果只由真值表全遍历保证" % exc)
     return result.to_dict()
 
 
@@ -1642,6 +1908,54 @@ OPS = {
 }
 
 
+# ---------------------------------------------------------------------------
+# D1：未知参数不再静默忽略（spec 顶层键白名单；与 ee/semi/signal/rf 四内核同一套）。
+# 按规范 op 分组，别名（sop/pos/ode/…）共用同组白名单；op/digits 是通用字段。
+# ---------------------------------------------------------------------------
+_TRANSFORM_KEYS = ("expr", "var", "tvar", "svar")
+_SYMBOLIC_KEYS = {
+    "solve": ("eqs", "equation", "equations", "expr", "unknowns", "constants", "subs"),
+    "simplify": _TRANSFORM_KEYS,
+    "expand": _TRANSFORM_KEYS,
+    "factor": _TRANSFORM_KEYS,
+    "together": _TRANSFORM_KEYS,
+    "apart": _TRANSFORM_KEYS,
+    "laplace": _TRANSFORM_KEYS,
+    "ilaplace": _TRANSFORM_KEYS,
+    "logic": ("minterms", "dontcares", "vars", "expr", "expression", "form"),
+    "diff": ("expr", "var", "order", "at", "point"),
+    "integrate": ("expr", "var", "limits"),
+    "limit": ("expr", "var", "point", "dir"),
+    "series": ("expr", "var", "point", "order"),
+    "dsolve": ("ode", "func", "var", "ics", "a"),
+    "matrix": ("a", "matrix", "action", "b", "matrix_op", "n", "unit_in", "unit_out", "expr"),
+    "evaluate": ("expr", "constants", "subs", "unit_in", "unit_out"),
+    "roots": ("expr", "coefficients", "var"),
+    "optimize": ("expr", "var", "mode", "range"),
+    "fit": ("x", "y", "degree", "weights"),
+    "table": ("expr", "var", "from", "to", "step", "n"),
+    "probe": (),
+}
+_ALIAS2CANON = {
+    "solve_system": "solve", "equations": "solve",
+    "sop": "logic", "pos": "logic", "boolmin": "logic",
+    "derivative": "diff", "integral": "integrate", "ode": "dsolve", "linear": "matrix",
+    "subs": "evaluate", "solve_poly": "roots", "max": "optimize", "min": "optimize",
+}
+_COMMON_KEYS = {"op", "digits"}
+
+
+def _unknown_key_warnings(spec, action):
+    canon = _ALIAS2CANON.get(action, action)
+    allowed = _SYMBOLIC_KEYS.get(canon)
+    if allowed is None:  # 注意：空白名单（probe）是合法的，不能用 not allowed 判断
+        return []
+    allowed_set = set(allowed) | _COMMON_KEYS
+    return ["未知参数 %r（%s 不认识；可用键：%s）"
+            % (key, canon, "、".join(allowed))
+            for key in spec if key not in allowed_set]
+
+
 def dispatch(spec):
     if not isinstance(spec, dict):
         raise SpecError("spec 必须是 JSON 对象")
@@ -1651,6 +1965,7 @@ def dispatch(spec):
     if action not in OPS:
         raise SpecError("未知 op=%r；可用：%s" % (action, " / ".join(sorted(OPS))))
     result = Result(action)
+    result.warnings.extend(_unknown_key_warnings(spec, action))
     # digits 是通用字段：必须真的生效，否则用户写 digits=3 却拿到 6 位，等于没这个字段
     raw_digits = spec.get("digits", 6)
     try:

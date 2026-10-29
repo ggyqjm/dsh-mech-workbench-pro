@@ -1,0 +1,4643 @@
+{
+  "version": "1.0.0",
+  "courses": [
+    {
+      "id": "circuit",
+      "name": "电路分析基础",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "梯形电阻网络 MNA 节点电压",
+          "op": "ee:mna",
+          "probe": {
+            "op": "mna",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 12
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "R",
+                "name": "R2",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 2000
+              },
+              {
+                "type": "R",
+                "name": "R3",
+                "nodes": [
+                  "2",
+                  "3"
+                ],
+                "value": 3000
+              },
+              {
+                "type": "R",
+                "name": "R4",
+                "nodes": [
+                  "3",
+                  "0"
+                ],
+                "value": 6000
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.voltages.2",
+              "value": 7.448275862068966,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.voltages.3",
+              "value": 4.9655172413793105,
+              "rel": 1e-09
+            }
+          ],
+          "source": "邱关源《电路》直流电阻网络例题（梯形分压）"
+        },
+        {
+          "cap": "理想运放反相放大器 Av=-R2/R1",
+          "op": "ee:mna",
+          "probe": {
+            "op": "mna",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "3"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "R",
+                "name": "R2",
+                "nodes": [
+                  "3",
+                  "2"
+                ],
+                "value": 10000
+              },
+              {
+                "type": "OP",
+                "name": "U1",
+                "nodes": [
+                  "2",
+                  "0",
+                  "3"
+                ]
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.voltages.2",
+              "value": -10.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》反相放大器（虚短虚断）"
+        },
+        {
+          "cap": "受控源 VCVS 增益 2",
+          "op": "ee:mna",
+          "probe": {
+            "op": "mna",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "E",
+                "name": "E1",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "ctrl": [
+                  "1",
+                  "0"
+                ],
+                "gain": 2
+              },
+              {
+                "type": "R",
+                "name": "R2",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 1000
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.voltages.2",
+              "value": 2.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "邱关源《电路》受控源（VCVS）例题"
+        },
+        {
+          "cap": "RC 低通相量稳态 |H(fc)|、相位",
+          "op": "ee:mna_ac",
+          "probe": {
+            "op": "mna_ac",
+            "freq": 1000,
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 1.59155e-07
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.voltages.2.abs",
+              "value": 0.7071066548,
+              "rel": 1e-05
+            },
+            {
+              "path": "data.voltages.2.deg",
+              "value": -45.00001,
+              "abs": 0.01
+            }
+          ],
+          "source": "邱关源《电路》一阶 RC 低通 @fc：|H|=1/√2、相位 −45°"
+        },
+        {
+          "cap": "奇异电路给可读错误",
+          "op": "ee:mna",
+          "probe": {
+            "op": "mna",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "I",
+                "name": "I1",
+                "nodes": [
+                  "0",
+                  "1"
+                ],
+                "value": 0.001
+              }
+            ]
+          },
+          "expect_error": "奇异"
+        },
+        {
+          "cap": "相量 MNA freq=0 给可读错误",
+          "op": "ee:mna_ac",
+          "probe": {
+            "op": "mna_ac",
+            "freq": 0,
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1000
+              }
+            ]
+          },
+          "expect_error": "freq"
+        },
+        {
+          "cap": "二端口 Z↔ABCD/H 互转与级联",
+          "op": "ee:two_port",
+          "probe": {
+            "op": "two_port",
+            "form": "z",
+            "p": [
+              100,
+              10,
+              15,
+              50
+            ],
+            "abcd2": [
+              [
+                1,
+                0
+              ],
+              [
+                0.01,
+                1
+              ]
+            ],
+            "zl_ohm": 50
+          },
+          "expect": [
+            {
+              "path": "data.cascade.zin_ohm",
+              "value": 98.19999999999999,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.abcd[0][0]",
+              "value": 6.666666666666667,
+              "rel": 1e-09
+            }
+          ],
+          "source": "邱关源《电路》二端口网络参数互转与级联"
+        },
+        {
+          "cap": "耦合电感 M=k√(L1L2)",
+          "op": "ee:coupled",
+          "probe": {
+            "op": "coupled",
+            "l1_h": 0.001,
+            "l2_h": 0.004,
+            "k": 0.5,
+            "f_hz": 1000,
+            "z2_ohm": 100
+          },
+          "expect": [
+            {
+              "path": "data.m_h",
+              "value": 0.001,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.series_aiding_h",
+              "value": 0.007,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.reflected_ohm",
+              "value": 0.3947841760435743,
+              "rel": 1e-09
+            }
+          ],
+          "source": "邱关源《电路》耦合电感与反射阻抗"
+        },
+        {
+          "cap": "三相 Y 接功率与中性点位移",
+          "op": "ee:three_phase",
+          "probe": {
+            "op": "three_phase",
+            "connection": "y",
+            "v_phase_v": 220,
+            "z_load_ohm": 10,
+            "pf": 0.8,
+            "z_loads": [
+              10,
+              20,
+              30
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.v_line_v",
+              "value": 381.051177665153,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.p_total_w",
+              "value": 11616.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.neutral_shift_v",
+              "value": 72.11102550927977,
+              "rel": 1e-09
+            }
+          ],
+          "source": "邱关源《电路》三相电路 Y 接与中性点位移"
+        },
+        {
+          "cap": "非互易网络 z12 量级哨兵",
+          "op": "ee:two_port",
+          "probe": {
+            "op": "two_port",
+            "form": "z",
+            "p": [
+              100,
+              1e-06,
+              15,
+              50
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.z[0][1]",
+              "value": 1e-06,
+              "rel": 1e-12
+            }
+          ],
+          "source": "含受控源的非互易网络（z12≠z21）",
+          "sentinel": true,
+          "expect_warning": "非互易"
+        }
+      ]
+    },
+    {
+      "id": "signals",
+      "name": "信号与系统",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "方波傅里叶级数 b1=4/π",
+          "op": "signal:fourier_series",
+          "probe": {
+            "op": "fourier_series",
+            "expr": "sign(sin(t))",
+            "T": 6.283185307179586,
+            "n": 7
+          },
+          "expect": [
+            {
+              "path": "data.b_n[0]",
+              "value": 1.27323948,
+              "rel": 0.001
+            },
+            {
+              "path": "data.b_n[2]",
+              "value": 0.42441299,
+              "rel": 0.001
+            }
+          ],
+          "source": "Oppenheim《信号与系统》方波傅里叶级数例（b_n=4/(nπ)）"
+        },
+        {
+          "cap": "高斯傅里叶变换 |X(0)|=√π",
+          "op": "signal:fourier_transform",
+          "probe": {
+            "op": "fourier_transform",
+            "expr": "exp(-t**2)",
+            "t_min": -12,
+            "t_max": 12,
+            "w_max": 24,
+            "at": [
+              0,
+              1,
+              2
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.at[0].abs_X",
+              "value": 1.77245385,
+              "rel": 0.0001
+            }
+          ],
+          "source": "Oppenheim《信号与系统》傅里叶变换对 e^{-t²} ↔ √π e^{-ω²/4}"
+        },
+        {
+          "cap": "拉氏变换 e^{-1000t} ↔ 1/(s+1000)",
+          "op": "symbolic:laplace",
+          "probe": {
+            "op": "laplace",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "exact[0]",
+              "equals": "1/(s + 1000)"
+            }
+          ],
+          "source": "Oppenheim《信号与系统》拉氏变换基本对"
+        },
+        {
+          "cap": "DFT [1,2,3,4] 与手算矩阵一致",
+          "op": "signal:dft",
+          "probe": {
+            "op": "dft",
+            "x": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.X_re[0]",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.X_im[1]",
+              "value": 2.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Oppenheim《信号与系统》N=4 DFT 手算例"
+        },
+        {
+          "cap": "离散卷积 [1,2,3]*[0,1,0.5]",
+          "op": "signal:convolution",
+          "probe": {
+            "op": "convolution",
+            "x": [
+              1,
+              2,
+              3
+            ],
+            "h": [
+              0,
+              1,
+              0.5
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.y[2]",
+              "value": 2.5,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.len_y",
+              "value": 5,
+              "abs": null
+            }
+          ],
+          "source": "Oppenheim《信号与系统》离散卷积例"
+        },
+        {
+          "cap": "状态空间极点与稳定性",
+          "op": "signal:statespace",
+          "probe": {
+            "op": "statespace",
+            "A": [
+              [
+                0,
+                1
+              ],
+              [
+                -1,
+                -2
+              ]
+            ],
+            "B": [
+              [
+                0
+              ],
+              [
+                1
+              ]
+            ],
+            "C": [
+              [
+                1,
+                0
+              ]
+            ],
+            "D": [
+              [
+                0
+              ]
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.stable",
+              "equals": "true"
+            },
+            {
+              "path": "data.ctrb_rank",
+              "value": 2,
+              "abs": null
+            }
+          ],
+          "source": "Oppenheim《信号与系统》状态空间与稳定性判据"
+        },
+        {
+          "cap": "采样定理：3000Hz @ fs=4000 折叠到 1000Hz",
+          "op": "signal:sampling",
+          "probe": {
+            "op": "sampling",
+            "fs": 4000,
+            "freqs": [
+              3000
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.folded_hz[0]",
+              "value": 1000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Oppenheim《信号与系统》采样定理与混叠折叠公式"
+        },
+        {
+          "cap": "T=0 给可读错误",
+          "op": "signal:fourier_series",
+          "probe": {
+            "op": "fourier_series",
+            "expr": "sign(sin(t))",
+            "T": 0
+          },
+          "expect_error": "> 0"
+        },
+        {
+          "cap": "空序列给可读错误",
+          "op": "signal:ztransform",
+          "probe": {
+            "op": "ztransform",
+            "x": []
+          },
+          "expect_error": "'x'"
+        },
+        {
+          "cap": "n=3 方波重建 Gibbs 提示",
+          "op": "signal:fourier_series",
+          "probe": {
+            "op": "fourier_series",
+            "expr": "sign(sin(t))",
+            "T": 6.283185307179586,
+            "n": 3
+          },
+          "sentinel": true,
+          "expect_warning": "跳变"
+        },
+        {
+          "cap": "二阶阶跃指标 ζ=0.5/ωn=10",
+          "op": "signal:sysresp",
+          "probe": {
+            "op": "sysresp",
+            "wn_rad_s": 10,
+            "zeta": 0.5
+          },
+          "expect": [
+            {
+              "path": "data.metrics.overshoot_pct",
+              "value": 16.303353482158048,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.metrics.tp_s",
+              "value": 0.3627598728468436,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.metrics.ts_2pct_s",
+              "value": 0.8,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Oppenheim《信号与系统》二阶系统 Mp=16.30%、tp=0.3628 s、ts(2%)=0.8 s"
+        },
+        {
+          "cap": "级联系统 H1·H2 与极点",
+          "op": "signal:sys_interconnect",
+          "probe": {
+            "op": "sys_interconnect",
+            "mode": "series",
+            "H1": {
+              "num": [
+                1
+              ],
+              "den": [
+                1,
+                1
+              ]
+            },
+            "H2": {
+              "num": [
+                1
+              ],
+              "den": [
+                1,
+                2
+              ]
+            }
+          },
+          "expect": [
+            {
+              "path": "data.dc_gain",
+              "value": 0.5,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.poles[1].re",
+              "value": -1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Oppenheim《信号与系统》级联系统传递函数相乘"
+        },
+        {
+          "cap": "系统响应 den 阶数不足给可读错误",
+          "op": "signal:sysresp",
+          "probe": {
+            "op": "sysresp",
+            "num": [
+              1
+            ],
+            "den": [
+              1
+            ]
+          },
+          "expect_error": "den"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics",
+      "name": "半导体物理",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "Si ND=1e15 热平衡统计",
+          "op": "semi:semiconductor",
+          "probe": {
+            "op": "semiconductor",
+            "material": "Si",
+            "T": 300,
+            "na": 0,
+            "nd": 1000000000000000.0,
+            "tn": 1e-06,
+            "tp": 1e-06
+          },
+          "expect": [
+            {
+              "path": "data.n0_cm3",
+              "value": 1000000000000000.0,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.rho_ohm_cm",
+              "value": 4.623340054921605,
+              "rel": 1e-06
+            }
+          ],
+          "source": "刘恩科《半导体物理学》第 1~2 章（质量作用定律与电阻率）"
+        },
+        {
+          "cap": "MOS 电容 Cox/γ/Vth",
+          "op": "semi:mos_cap",
+          "probe": {
+            "op": "mos_cap",
+            "tox_nm": 50,
+            "na": 1e+16,
+            "vfb": -0.9,
+            "vsb": 0
+          },
+          "expect": [
+            {
+              "path": "data.vth_v",
+              "value": 0.5572431668587668,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.gamma_v05",
+              "value": 0.8342460479085712,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Sze《半导体器件物理》MOS 电容阈值与体效应"
+        },
+        {
+          "cap": "费米-狄拉克积分 F1/2(0)=0.7651",
+          "op": "semi:fermi_dirac",
+          "probe": {
+            "op": "fermi_dirac",
+            "material": "Si",
+            "T": 300,
+            "eta": 0
+          },
+          "expect": [
+            {
+              "path": "data.ratio_fd_over_boltzmann",
+              "value": 0.7651182958945404,
+              "rel": 0.005
+            }
+          ],
+          "source": "Sze《半导体器件物理》附录 Blakemore 表 F_{1/2}(0)=0.7651"
+        },
+        {
+          "cap": "霍尔效应反解载流子浓度",
+          "op": "semi:hall",
+          "probe": {
+            "op": "hall",
+            "i_a": 0.001,
+            "b_t": 0.5,
+            "d_m": 0.0001,
+            "v_h_v": 0.005,
+            "rho_ohm_cm": 1.0,
+            "carrier": "electron"
+          },
+          "expect": [
+            {
+              "path": "data.n_cm3",
+              "value": 6241509074460762.0,
+              "rel": 1e-06
+            }
+          ],
+          "source": "刘恩科《半导体物理学》第 4 章霍尔效应"
+        },
+        {
+          "cap": "SRH 复合寿命 τ_eff 与 U",
+          "op": "semi:srh",
+          "probe": {
+            "op": "srh",
+            "material": "Si",
+            "T": 300,
+            "na": 1e+16,
+            "delta_n": 10000000000000.0,
+            "tn": 1e-06,
+            "tp": 1e-06
+          },
+          "expect": [
+            {
+              "path": "data.tau_eff_s",
+              "value": 1.0010012327461615e-06,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.u_cm3_s",
+              "value": 9.989997687181517e+18,
+              "rel": 1e-06
+            }
+          ],
+          "source": "刘恩科《半导体物理学》第 5 章 SRH 复合"
+        },
+        {
+          "cap": "负掺杂给可读错误",
+          "op": "semi:semiconductor",
+          "probe": {
+            "op": "semiconductor",
+            "material": "Si",
+            "nd": -5
+          },
+          "expect_error": "≥ 0"
+        },
+        {
+          "cap": "tox=0 给可读错误",
+          "op": "semi:mos_cap",
+          "probe": {
+            "op": "mos_cap",
+            "tox_nm": 0,
+            "na": 1e+16,
+            "vfb": -0.9
+          },
+          "expect_error": "tox"
+        },
+        {
+          "cap": "ND=1e20 简并哨兵",
+          "op": "semi:semiconductor",
+          "probe": {
+            "op": "semiconductor",
+            "material": "Si",
+            "nd": 1e+20
+          },
+          "sentinel": true,
+          "expect_warning": "简并"
+        },
+        {
+          "cap": "异质结 Anderson 带阶与 2DEG",
+          "op": "semi:heterojunction",
+          "probe": {
+            "op": "heterojunction",
+            "chi1": 4.07,
+            "chi2": 3.87,
+            "eg1_ev": 1.42,
+            "eg2_ev": 1.8,
+            "eps_r": 12.9,
+            "d_m": 2e-08,
+            "vg_v": 1,
+            "vth_v": 0.2
+          },
+          "expect": [
+            {
+              "path": "data.delta_ec_ev",
+              "value": 0.20000000000000018,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.delta_ev_ev",
+              "value": 0.17999999999999994,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Sze《半导体器件物理》Anderson 规则 ΔEc=χ1−χ2"
+        },
+        {
+          "cap": "量子阱基态 E1≈0.225 eV",
+          "op": "semi:quantum_well",
+          "probe": {
+            "op": "quantum_well",
+            "w_nm": 5,
+            "m_rel": 0.067
+          },
+          "expect": [
+            {
+              "path": "data.e1_ev",
+              "value": 0.22449561919757352,
+              "rel": 1e-06
+            }
+          ],
+          "source": "刘恩科《半导体物理学》量子阱 E1=ħ²π²/(2m*w²)"
+        },
+        {
+          "cap": "光学吸收 α 与穿透深度",
+          "op": "semi:absorption",
+          "probe": {
+            "op": "absorption",
+            "eg_ev": 1.12,
+            "hnu_ev": 1.5,
+            "a_coef": 10000.0
+          },
+          "expect": [
+            {
+              "path": "data.alpha_cm1",
+              "value": 6164.414002968975,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.penetration_depth_um",
+              "value": 1.6222142113076257,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Sze《半导体器件物理》直接带隙 α=A√(hν−Eg)"
+        },
+        {
+          "cap": "量子阱宽度为 0 给可读错误",
+          "op": "semi:quantum_well",
+          "probe": {
+            "op": "quantum_well",
+            "w_nm": 0
+          },
+          "expect_error": "w_nm"
+        },
+        {
+          "cap": "hν<Eg 时 α=0 并告警",
+          "op": "semi:absorption",
+          "probe": {
+            "op": "absorption",
+            "eg_ev": 1.12,
+            "hnu_ev": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.alpha_cm1",
+              "value": 0.0,
+              "abs": null
+            }
+          ],
+          "expect_warning": "透明区"
+        }
+      ]
+    },
+    {
+      "id": "device",
+      "name": "半导体器件物理",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "突变 PN 结 Vbi/耗尽宽度/Cj",
+          "op": "semi:pn_junction",
+          "probe": {
+            "op": "pn_junction",
+            "material": "Si",
+            "T": 300,
+            "na": 1e+17,
+            "nd": 1e+16,
+            "vr": 0,
+            "area": 0.0001
+          },
+          "expect": [
+            {
+              "path": "data.vbi_v",
+              "value": 0.7992554292864325,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.w_um",
+              "value": 0.3371834398560424,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.cj_f",
+              "value": 3.0723334886787018e-12,
+              "rel": 1e-06
+            }
+          ],
+          "source": "刘恩科《半导体物理学》PN 结（Vbi/耗尽区/Cj）"
+        },
+        {
+          "cap": "MOS 平方律工作点 Id 与 gm",
+          "op": "semi:mos_op",
+          "probe": {
+            "op": "mos_op",
+            "kn": 0.0002,
+            "wl": 10,
+            "vgs": 1.5,
+            "vds": 3,
+            "vth": 1,
+            "lambda": 0
+          },
+          "expect": [
+            {
+              "path": "data.id_a",
+              "value": 0.00025,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.gm_s",
+              "value": 0.001,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》平方律工作点"
+        },
+        {
+          "cap": "MOS 亚阈摆幅 S=77.4 mV/dec",
+          "op": "semi:mos_iv",
+          "probe": {
+            "op": "mos_iv",
+            "kn": 0.0001,
+            "wl": 10,
+            "vth": 1,
+            "vgs_list": [
+              0.9
+            ],
+            "vds_list": [
+              2
+            ],
+            "m_sub": 1.3,
+            "i0_scale": 0.0001
+          },
+          "expect": [
+            {
+              "path": "data.subthreshold_swing_mv_dec",
+              "value": 77.38435813203124,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》亚阈斜率 S=(1+m)VT ln10"
+        },
+        {
+          "cap": "BJT 分压偏置工作点",
+          "op": "ee:bjt",
+          "probe": {
+            "op": "bjt",
+            "kind": "npn",
+            "config": "divider",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150
+          },
+          "expect": [
+            {
+              "path": "data.ic_a",
+              "value": 0.0030174559658674937,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.vce_v",
+              "value": 7.554885034815065,
+              "rel": 1e-06
+            }
+          ],
+          "source": "康华光《电子技术基础》BJT 分压偏置 Q 点"
+        },
+        {
+          "cap": "PN 结 na=0 给可读错误",
+          "op": "semi:pn_junction",
+          "probe": {
+            "op": "pn_junction",
+            "material": "Si",
+            "na": 0,
+            "nd": 1e+16
+          },
+          "expect_error": "na"
+        },
+        {
+          "cap": "W/L=0 给可读错误",
+          "op": "semi:mos_op",
+          "probe": {
+            "op": "mos_op",
+            "kn": 0.0001,
+            "wl": 0,
+            "vgs": 2,
+            "vds": 3,
+            "vth": 1
+          },
+          "expect_error": "wl"
+        },
+        {
+          "cap": "kn 量级哨兵（μA/V² 与 A/V² 混写）",
+          "op": "semi:mos_op",
+          "probe": {
+            "op": "mos_op",
+            "kn": 1.0,
+            "wl": 10,
+            "vgs": 2,
+            "vds": 3,
+            "vth": 1
+          },
+          "sentinel": true,
+          "expect_warning": "kn"
+        },
+        {
+          "cap": "MOS fT=gm/(2πC) → 63.66 MHz",
+          "op": "semi:ft_fmax",
+          "probe": {
+            "op": "ft_fmax",
+            "kind": "mos",
+            "gm_s": 0.0004,
+            "cgs_f": 1e-12,
+            "cgd_f": 0
+          },
+          "expect": [
+            {
+              "path": "data.ft_mhz",
+              "value": 63.66197723675814,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》fT=gm/(2π(Cgs+Cgd))"
+        },
+        {
+          "cap": "雪崩倍增 M=1/(1−(V/BR)^n)",
+          "op": "semi:breakdown",
+          "probe": {
+            "op": "breakdown",
+            "br_v": 60,
+            "v_v": 30,
+            "n_exp": 3,
+            "eg_ev": 1.12
+          },
+          "expect": [
+            {
+              "path": "data.m_factor",
+              "value": 1.1428571428571428,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.mechanism",
+              "equals": "雪崩"
+            }
+          ],
+          "source": "Sze《半导体器件物理》雪崩倍增因子"
+        },
+        {
+          "cap": "VBE 温度系数 −2 mV/°C",
+          "op": "semi:tempco",
+          "probe": {
+            "op": "tempco",
+            "kind": "vbe",
+            "vbe_v": 0.7,
+            "t1_c": 25,
+            "t2_c": 125
+          },
+          "expect": [
+            {
+              "path": "data.vbe_t2_v",
+              "value": 0.49999999999999994,
+              "rel": 1e-12
+            }
+          ],
+          "source": "康华光《电子技术基础》VBE 温度系数 ≈−2 mV/°C"
+        },
+        {
+          "cap": "fT 的 gm=0 给可读错误",
+          "op": "semi:ft_fmax",
+          "probe": {
+            "op": "ft_fmax",
+            "kind": "mos",
+            "gm_s": 0,
+            "cgs_f": 1e-12
+          },
+          "expect_error": "gm_s"
+        },
+        {
+          "cap": "反偏电压超过 BR 给可读错误",
+          "op": "semi:breakdown",
+          "probe": {
+            "op": "breakdown",
+            "br_v": 60,
+            "v_v": 70
+          },
+          "expect_error": "v_v"
+        }
+      ]
+    },
+    {
+      "id": "process",
+      "name": "微电子工艺原理",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "Deal-Grove 干氧 1000°C 2h 厚度",
+          "op": "semi:oxidation",
+          "probe": {
+            "op": "oxidation",
+            "t_c": 1000,
+            "atmosphere": "dry",
+            "orientation": "100",
+            "time_hr": 2
+          },
+          "expect": [
+            {
+              "path": "data.thickness_um",
+              "value": 0.06921227030263565,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Deal & Grove 1965 原表（干氧 1000°C(100) 2h → ≈0.070 μm）"
+        },
+        {
+          "cap": "预淀积 erfc 结深与剂量",
+          "op": "semi:diffusion",
+          "probe": {
+            "op": "diffusion",
+            "mode": "predep",
+            "cs": 1e+20,
+            "d": 1e-12,
+            "t_min": 60,
+            "cb": 1e+16
+          },
+          "expect": [
+            {
+              "path": "data.xj_um",
+              "value": 3.3012766868544734,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.q_dose_cm2",
+              "value": 6770275002573076.0,
+              "rel": 1e-06
+            }
+          ],
+          "source": "S.K. Ghandhi《VLSI Fabrication Principles》预淀积 erfc 分布"
+        },
+        {
+          "cap": "离子注入高斯峰值与结深",
+          "op": "semi:implant",
+          "probe": {
+            "op": "implant",
+            "rp_um": 0.2,
+            "drp_um": 0.06,
+            "dose": 100000000000000.0,
+            "cb": 1e+16
+          },
+          "expect": [
+            {
+              "path": "data.np_peak_cm3",
+              "value": 6.649038006690546e+18,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.xj_deep_um",
+              "value": 0.41632712511544384,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Sze《VLSI Technology》离子注入 Gaussian 近似"
+        },
+        {
+          "cap": "Rayleigh 分辨率与焦深",
+          "op": "semi:litho",
+          "probe": {
+            "op": "litho",
+            "wavelength_nm": 365,
+            "na": 0.6
+          },
+          "expect": [
+            {
+              "path": "data.resolution_nm",
+              "value": 371.08333333333337,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.dof_nm",
+              "value": 506.94444444444446,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Campbell《微电子制造科学原理》Rayleigh 判据 (i 线 365nm/NA0.6)"
+        },
+        {
+          "cap": "time 与 target 同给给可读错误",
+          "op": "semi:oxidation",
+          "probe": {
+            "op": "oxidation",
+            "t_c": 1000,
+            "atmosphere": "dry",
+            "orientation": "100",
+            "time_hr": 2,
+            "target_nm": 100
+          },
+          "expect_error": "二选一"
+        },
+        {
+          "cap": "cb ≥ cs 给可读错误",
+          "op": "semi:diffusion",
+          "probe": {
+            "op": "diffusion",
+            "mode": "predep",
+            "cs": 100000000000000.0,
+            "d": 1e-12,
+            "t_min": 60,
+            "cb": 1e+16
+          },
+          "expect_error": "cb"
+        },
+        {
+          "cap": "600°C 温度哨兵",
+          "op": "semi:oxidation",
+          "probe": {
+            "op": "oxidation",
+            "t_c": 600,
+            "atmosphere": "dry",
+            "orientation": "100",
+            "time_hr": 1
+          },
+          "sentinel": true,
+          "expect_warning": "温度哨兵"
+        },
+        {
+          "cap": "刻蚀各向异性 A 与选择比 S",
+          "op": "semi:etch",
+          "probe": {
+            "op": "etch",
+            "v_vert_nm_min": 100,
+            "v_lat_nm_min": 20,
+            "depth_nm": 500,
+            "r_film_nm_min": 100,
+            "r_mask_nm_min": 2,
+            "sidewall_deg": 85
+          },
+          "expect": [
+            {
+              "path": "data.anisotropy",
+              "value": 0.8,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.selectivity",
+              "value": 50.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Campbell《微电子制造科学原理》各向异性与选择比"
+        },
+        {
+          "cap": "CVD Arrhenius 速率与台阶覆盖",
+          "op": "semi:cvd",
+          "probe": {
+            "op": "cvd",
+            "r0_nm_min": 1000000.0,
+            "t_c": 700,
+            "ea_ev": 1.0,
+            "top_nm": 100,
+            "side_nm": 80,
+            "bottom_nm": 90
+          },
+          "expect": [
+            {
+              "path": "data.rate_nm_min",
+              "value": 0.06314178834148633,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.conformality",
+              "value": 0.8,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Sze《VLSI Technology》CVD 速率与台阶覆盖"
+        },
+        {
+          "cap": "CMP Preston 去除速率与终点时间",
+          "op": "semi:cmp",
+          "probe": {
+            "op": "cmp",
+            "k_p": 0.01,
+            "pressure_kpa": 20,
+            "velocity_m_s": 1,
+            "time_min": 2,
+            "thickness_target_nm": 500
+          },
+          "expect": [
+            {
+              "path": "data.rate_nm_min",
+              "value": 0.2,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.endpoint_time_min",
+              "value": 2500.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Sze《VLSI Technology》Preston 方程"
+        },
+        {
+          "cap": "热预算 ΣD·t 与扩散长度",
+          "op": "semi:thermal_budget",
+          "probe": {
+            "op": "thermal_budget",
+            "steps": [
+              {
+                "t_c": 1000,
+                "t_min": 60
+              },
+              {
+                "t_c": 1100,
+                "t_min": 30
+              }
+            ],
+            "d0_cm2_s": 0.76,
+            "ea_ev": 3.46
+          },
+          "expect": [
+            {
+              "path": "data.total_dt_cm2",
+              "value": 2.021613487538983e-13,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.diffusion_length_um",
+              "value": 0.008992471267763901,
+              "rel": 1e-09
+            }
+          ],
+          "source": "S.K. Ghandhi《VLSI Fabrication Principles》热预算 ΣD·t"
+        },
+        {
+          "cap": "良率 Poisson 36.8% / Murphy 39.96%",
+          "op": "semi:yield",
+          "probe": {
+            "op": "yield",
+            "ad": 1
+          },
+          "expect": [
+            {
+              "path": "data.yield_poisson",
+              "value": 0.36787944117144233,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.yield_murphy",
+              "value": 0.39957640089372803,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Sze《VLSI Technology》良率 Poisson/Murphy 模型"
+        },
+        {
+          "cap": "AD=0 给可读错误",
+          "op": "semi:yield",
+          "probe": {
+            "op": "yield",
+            "ad": 0
+          },
+          "expect_error": "ad"
+        },
+        {
+          "cap": "热预算 steps 为空给可读错误",
+          "op": "semi:thermal_budget",
+          "probe": {
+            "op": "thermal_budget",
+            "steps": [],
+            "d0_cm2_s": 0.76
+          },
+          "expect_error": "steps"
+        }
+      ]
+    },
+    {
+      "id": "analog",
+      "name": "模拟电子技术",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "BJT 分压偏置 Q 点",
+          "op": "ee:bjt",
+          "probe": {
+            "op": "bjt",
+            "kind": "npn",
+            "config": "divider",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150
+          },
+          "expect": [
+            {
+              "path": "data.ic_a",
+              "value": 0.0030174559658674937,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.vce_v",
+              "value": 7.554885034815065,
+              "rel": 1e-06
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》分压偏置例"
+        },
+        {
+          "cap": "两极点运放相位裕度",
+          "op": "semi:opamp",
+          "probe": {
+            "op": "opamp",
+            "a0": 100000.0,
+            "gbw_hz": 1000000.0,
+            "fp1_hz": 10,
+            "fp2_hz": 20000000.0
+          },
+          "expect": [
+            {
+              "path": "data.pm_closed_deg",
+              "value": 87.13816773168337,
+              "rel": 1e-06
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》运放稳定性/相位裕度"
+        },
+        {
+          "cap": "Sallen-Key 低通 Q 与增益",
+          "op": "signal:filter_design",
+          "probe": {
+            "op": "filter_design",
+            "mode": "active",
+            "topology": "sallen_key_lp",
+            "fc": 1000,
+            "q": 0.7071,
+            "c": 1e-08
+          },
+          "expect": [
+            {
+              "path": "data.gain",
+              "value": 1.5857728751237448,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.response_check[1].abs_H",
+              "value": 1.1213,
+              "rel": 0.001
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》Sallen-Key 有源滤波"
+        },
+        {
+          "cap": "全波整流输出与纹波",
+          "op": "ee:rectifier",
+          "probe": {
+            "op": "rectifier",
+            "type": "full",
+            "v_rms": 12.0,
+            "f_mains": 50.0,
+            "c": 0.0022,
+            "i_load": 0.5
+          },
+          "expect": [
+            {
+              "path": "data.v_pk_out",
+              "value": 15.570562748477142,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.ripple_linear",
+              "value": 2.272727272727273,
+              "rel": 1e-09
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》全波整流滤波"
+        },
+        {
+          "cap": "Buck 变换器占空比",
+          "op": "ee:buck",
+          "probe": {
+            "op": "buck",
+            "vin": 12.0,
+            "vout": 5.0,
+            "fs": 100000.0,
+            "l": 4.7e-05,
+            "c": 0.0001,
+            "r_load": 5.0
+          },
+          "expect": [
+            {
+              "path": "data.duty",
+              "value": 0.4166666666666667,
+              "rel": 1e-12
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》DC-DC Buck 伏秒平衡"
+        },
+        {
+          "cap": "555 无稳态频率与占空比",
+          "op": "ee:osc555",
+          "probe": {
+            "op": "osc555",
+            "ra": 1000.0,
+            "rb": 4700.0,
+            "c": 1e-05
+          },
+          "expect": [
+            {
+              "path": "data.freq_hz",
+              "value": 13.872067700855418,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.duty",
+              "value": 0.5480769230769231,
+              "rel": 1e-12
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》555 定时器"
+        },
+        {
+          "cap": "bjt vcc=0 给可读错误",
+          "op": "ee:bjt",
+          "probe": {
+            "op": "bjt",
+            "kind": "npn",
+            "config": "divider",
+            "vcc": 0,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150
+          },
+          "expect_error": "vcc"
+        },
+        {
+          "cap": "电流镜 λ 失配系统误差哨兵",
+          "op": "semi:current_mirror",
+          "probe": {
+            "op": "current_mirror",
+            "i_ref": 0.0001,
+            "kn": 0.0001,
+            "wl_ref": 10,
+            "wl_out": 100,
+            "vth": 1,
+            "lambda": 0.1,
+            "vds_out": 5
+          },
+          "sentinel": true,
+          "expect_warning": "系统误差"
+        },
+        {
+          "cap": "线性稳压器 12→5 V/0.5 A：Pd=3.5 W、η=41.7%",
+          "op": "ee:regulator",
+          "probe": {
+            "op": "regulator",
+            "vin_v": 12,
+            "vout_v": 5,
+            "i_load_a": 0.5,
+            "vref_v": 1.25,
+            "r1_ohm": 1000,
+            "r2_ohm": 3000
+          },
+          "expect": [
+            {
+              "path": "data.pd_w",
+              "value": 3.5,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.efficiency_pct",
+              "value": 41.66666666666667,
+              "rel": 1e-09
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》线性稳压器功耗与效率"
+        },
+        {
+          "cap": "乙类功放 η=65.45%（≤78.5%）",
+          "op": "ee:power_amp",
+          "probe": {
+            "op": "power_amp",
+            "class": "b",
+            "vcc_v": 12,
+            "rl_ohm": 8,
+            "vp_v": 10
+          },
+          "expect": [
+            {
+              "path": "data.pout_w",
+              "value": 6.25,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.efficiency_pct",
+              "value": 65.44984694978734,
+              "rel": 1e-09
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》乙类功放效率"
+        },
+        {
+          "cap": "运放非理想：SR 满功率带宽与误差预算",
+          "op": "ee:opamp_nonideal",
+          "probe": {
+            "op": "opamp_nonideal",
+            "vos_mv": 5,
+            "ib_na": 10,
+            "cmrr_db": 80,
+            "psrr_db": 60,
+            "sr_v_us": 1,
+            "vp_v": 1,
+            "f_hz": 20000,
+            "closed_loop_gain": 10,
+            "gbw_hz": 1000000
+          },
+          "expect": [
+            {
+              "path": "data.f_max_full_power_hz",
+              "value": 159154.94309189534,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.f_3db_hz",
+              "value": 100000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "康华光《电子技术基础·模拟部分》运放非理想参数"
+        },
+        {
+          "cap": "Vin≤Vout 给可读错误",
+          "op": "ee:regulator",
+          "probe": {
+            "op": "regulator",
+            "vin_v": 5,
+            "vout_v": 5,
+            "i_load_a": 0.1
+          },
+          "expect_error": "Vin"
+        }
+      ]
+    },
+    {
+      "id": "digital",
+      "name": "数字电子技术",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "组合逻辑最简 SOP（2 变量）",
+          "op": "symbolic:logic",
+          "probe": {
+            "op": "logic",
+            "vars": [
+              "A",
+              "B"
+            ],
+            "minterms": [
+              1,
+              2,
+              3
+            ]
+          },
+          "expect": [
+            {
+              "path": "exact[0]",
+              "equals": "A | B"
+            }
+          ],
+          "source": "阎石《数字电子技术基础》卡诺图化简"
+        },
+        {
+          "cap": "D 触发器时序预算 fmax",
+          "op": "semi:ff_timing",
+          "probe": {
+            "op": "ff_timing",
+            "t_su": 2e-11,
+            "t_h": 0,
+            "t_ccq": 1e-10,
+            "t_comb": 5e-11
+          },
+          "expect": [
+            {
+              "path": "data.f_max_hz",
+              "value": 5882352941.176471,
+              "rel": 1e-09
+            }
+          ],
+          "source": "阎石《数字电子技术基础》第 5 章触发器时序参数"
+        },
+        {
+          "cap": "状态机仿真状态序列",
+          "op": "semi:fsm",
+          "probe": {
+            "op": "fsm",
+            "states": [
+              "S0",
+              "S1",
+              "S2",
+              "S3"
+            ],
+            "initial": "S0",
+            "state_table": {
+              "S0": {
+                "0": "S0",
+                "1": "S1"
+              },
+              "S1": {
+                "0": "S2",
+                "1": "S1"
+              },
+              "S2": {
+                "0": "S2",
+                "1": "S3"
+              },
+              "S3": {
+                "0": "S0",
+                "1": "S3"
+              }
+            },
+            "output_table": {
+              "S3": 1
+            },
+            "input_sequence": [
+              1,
+              0,
+              1,
+              1,
+              0,
+              1,
+              1,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.state_sequence[3]",
+              "equals": "S3"
+            },
+            {
+              "path": "data.output_sequence[3]",
+              "value": 1,
+              "abs": null
+            }
+          ],
+          "source": "阎石《数字电子技术基础》状态机状态转移表"
+        },
+        {
+          "cap": "fsm 缺 state_table 给可读错误",
+          "op": "semi:fsm",
+          "probe": {
+            "op": "fsm",
+            "states": [
+              "S0"
+            ],
+            "input_sequence": [
+              0
+            ]
+          },
+          "expect_error": "state_table"
+        },
+        {
+          "cap": "t_ccq=0 给可读错误",
+          "op": "semi:ff_timing",
+          "probe": {
+            "op": "ff_timing",
+            "t_ccq": 0
+          },
+          "expect_error": "t_ccq"
+        },
+        {
+          "cap": "ns 级时序余量哨兵",
+          "op": "semi:ff_timing",
+          "probe": {
+            "op": "ff_timing",
+            "t_su": 2e-11,
+            "t_h": 0,
+            "t_ccq": 1e-10,
+            "t_comb": 5e-11
+          },
+          "sentinel": true,
+          "expect_warning": "量级哨兵"
+        },
+        {
+          "cap": "卡诺图出图（Gray 布局）",
+          "op": "viz_figure:kmap",
+          "probe": {
+            "preset": "kmap",
+            "vars": [
+              "A",
+              "B",
+              "C",
+              "D"
+            ],
+            "minterms": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "groups": [
+              [
+                0,
+                1,
+                3,
+                2
+              ],
+              [
+                0,
+                4,
+                8,
+                12
+              ]
+            ],
+            "expression": "A'B' + A'C'",
+            "out": "test/tmp/cov_kmap.png"
+          },
+          "expect": [
+            {
+              "path": "ok",
+              "equals": "true"
+            },
+            {
+              "path": "panels",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "series_count",
+              "value": 66.0,
+              "abs": null
+            }
+          ],
+          "source": "阎石《数字电子技术基础》卡诺图（Gray 布局逐格色块）"
+        },
+        {
+          "cap": "真值表出图",
+          "op": "viz_figure:truth_table",
+          "probe": {
+            "preset": "truth_table",
+            "inputs": [
+              "A",
+              "B"
+            ],
+            "outputs": [
+              {
+                "name": "F",
+                "rows": [
+                  "0",
+                  "1",
+                  "1",
+                  "1"
+                ]
+              }
+            ],
+            "out": "test/tmp/cov_tt.png"
+          },
+          "expect": [
+            {
+              "path": "ok",
+              "equals": "true"
+            },
+            {
+              "path": "panels",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "series_count",
+              "value": 1.0,
+              "abs": null
+            }
+          ],
+          "source": "阎石《数字电子技术基础》真值表"
+        },
+        {
+          "cap": "数字时序波形出图",
+          "op": "viz_figure:timing",
+          "probe": {
+            "preset": "timing",
+            "signals": [
+              {
+                "name": "CLK",
+                "waves": "0101"
+              },
+              {
+                "name": "D",
+                "waves": "0011"
+              }
+            ],
+            "step": 2.0,
+            "out": "test/tmp/cov_timing.png"
+          },
+          "expect": [
+            {
+              "path": "ok",
+              "equals": "true"
+            },
+            {
+              "path": "panels",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "series_count",
+              "value": 4.0,
+              "abs": null
+            }
+          ],
+          "source": "阎石《数字电子技术基础》时序波形"
+        },
+        {
+          "cap": "状态化简 4→2（输出序列一致）",
+          "op": "semi:fsm_minimize",
+          "probe": {
+            "op": "fsm_minimize",
+            "states": [
+              "S0",
+              "S1",
+              "S2",
+              "S3"
+            ],
+            "state_table": {
+              "S0": {
+                "0": "S0",
+                "1": "S1"
+              },
+              "S1": {
+                "0": "S2",
+                "1": "S1"
+              },
+              "S2": {
+                "0": "S2",
+                "1": "S1"
+              },
+              "S3": {
+                "0": "S0",
+                "1": "S3"
+              }
+            },
+            "output_table": {
+              "S3": 1
+            },
+            "input_sequence": [
+              1,
+              0,
+              1,
+              1,
+              0,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.state_count_before",
+              "value": 4.0,
+              "abs": null
+            },
+            {
+              "path": "data.state_count_after",
+              "value": 2.0,
+              "abs": null
+            },
+            {
+              "path": "data.output_sequence[0]",
+              "value": 0.0,
+              "abs": null
+            }
+          ],
+          "source": "阎石《数字电子技术基础》等价状态划分法"
+        },
+        {
+          "cap": "门级 SOP + 静态-1 冒险 AB+A'C",
+          "op": "semi:gate_sim",
+          "probe": {
+            "op": "gate_sim",
+            "terms": [
+              [
+                "A",
+                "B"
+              ],
+              [
+                "~A",
+                "C"
+              ]
+            ],
+            "inputs": {
+              "A": [
+                0,
+                1,
+                0
+              ],
+              "B": [
+                1,
+                1,
+                1
+              ],
+              "C": [
+                1,
+                1,
+                1
+              ]
+            },
+            "term_delays_ns": [
+              1,
+              2
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.waveform[1]",
+              "value": 0.0,
+              "abs": null
+            },
+            {
+              "path": "data.hazards[0].switch_var",
+              "equals": "A"
+            }
+          ],
+          "source": "阎石《数字电子技术基础》静态冒险与冗余项",
+          "sentinel": true,
+          "expect_warning": "静态-1 冒险"
+        },
+        {
+          "cap": "模 10 计数器自启动",
+          "op": "semi:counter",
+          "probe": {
+            "op": "counter",
+            "n_bits": 4,
+            "modulus": 10
+          },
+          "expect": [
+            {
+              "path": "data.state_sequence[9]",
+              "value": 9.0,
+              "abs": null
+            },
+            {
+              "path": "data.self_starting",
+              "equals": "true"
+            }
+          ],
+          "source": "阎石《数字电子技术基础》74160 模 N 计数器"
+        },
+        {
+          "cap": "74194 左移寄存器",
+          "op": "semi:counter",
+          "probe": {
+            "op": "counter",
+            "kind": "shift",
+            "mode": "left",
+            "initial": "1011",
+            "steps": 4
+          },
+          "expect": [
+            {
+              "path": "data.state_sequence[1]",
+              "equals": "0110"
+            }
+          ],
+          "source": "阎石《数字电子技术基础》74194 移位寄存器"
+        },
+        {
+          "cap": "fsm_minimize 缺状态表给可读错误",
+          "op": "semi:fsm_minimize",
+          "probe": {
+            "op": "fsm_minimize",
+            "states": [
+              "S0"
+            ],
+            "input_sequence": [
+              0
+            ]
+          },
+          "expect_error": "state_table"
+        },
+        {
+          "cap": "计数器模数非法给可读错误",
+          "op": "semi:counter",
+          "probe": {
+            "op": "counter",
+            "n_bits": 4,
+            "modulus": 1
+          },
+          "expect_error": "modulus"
+        }
+      ]
+    },
+    {
+      "id": "analog_ic",
+      "name": "模拟集成电路设计",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "MOS 工作点与小信号",
+          "op": "semi:mos_op",
+          "probe": {
+            "op": "mos_op",
+            "kn": 0.0002,
+            "wl": 10,
+            "vgs": 1.5,
+            "vds": 3,
+            "vth": 1,
+            "lambda": 0
+          },
+          "expect": [
+            {
+              "path": "data.id_a",
+              "value": 0.00025,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.gm_s",
+              "value": 0.001,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》平方律与 gm"
+        },
+        {
+          "cap": "电流镜镜像比",
+          "op": "semi:current_mirror",
+          "probe": {
+            "op": "current_mirror",
+            "i_ref": 0.0001,
+            "kn": 0.0001,
+            "wl_ref": 10,
+            "wl_out": 20,
+            "vth": 1,
+            "lambda": 0
+          },
+          "expect": [
+            {
+              "path": "data.i_out_a",
+              "value": 0.0002,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.error_pct",
+              "value": 0.0,
+              "abs": 1e-09
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》电流镜"
+        },
+        {
+          "cap": "差分对 CMRR",
+          "op": "semi:diff_pair",
+          "probe": {
+            "op": "diff_pair",
+            "iss": 0.0002,
+            "kn": 0.0001,
+            "wl": 20,
+            "vth": 1,
+            "lambda": 0.02,
+            "ro_tail": 1000000.0,
+            "delta_vth": 0.005
+          },
+          "expect": [
+            {
+              "path": "data.cmrr_db",
+              "value": 62.04119982655925,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.adm_vv",
+              "value": 316.2277660168379,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》差分对 CMRR"
+        },
+        {
+          "cap": "输入参考热噪声 5.255 nV/√Hz",
+          "op": "semi:noise",
+          "probe": {
+            "op": "noise",
+            "circuit": "common_source",
+            "kn": 0.0002,
+            "wl": 10,
+            "vov": 0.2,
+            "f1": 10,
+            "f2": 1000000.0
+          },
+          "expect": [
+            {
+              "path": "data.vn_thermal_nv_rthz",
+              "value": 5.254805419803858,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.r_eq_noise_ohm",
+              "value": 1666.6666666666665,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》第 7 章热噪声 4kTγ/gm"
+        },
+        {
+          "cap": "Pelgrom 失配 1.581 mV",
+          "op": "semi:mismatch",
+          "probe": {
+            "op": "mismatch",
+            "a_vt": 0.005,
+            "w_um": 10,
+            "l_um": 1
+          },
+          "expect": [
+            {
+              "path": "data.sigma_dvth_mv",
+              "value": 1.5811388300841898,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》Pelgrom 失配模型"
+        },
+        {
+          "cap": "W/L=0 给可读错误",
+          "op": "semi:mos_op",
+          "probe": {
+            "op": "mos_op",
+            "kn": 0.0001,
+            "wl": 0,
+            "vgs": 2,
+            "vds": 3,
+            "vth": 1
+          },
+          "expect_error": "wl"
+        },
+        {
+          "cap": "电流镜 λ 失配系统误差哨兵",
+          "op": "semi:current_mirror",
+          "probe": {
+            "op": "current_mirror",
+            "i_ref": 0.0001,
+            "kn": 0.0001,
+            "wl_ref": 10,
+            "wl_out": 100,
+            "vth": 1,
+            "lambda": 0.1,
+            "vds_out": 5
+          },
+          "sentinel": true,
+          "expect_warning": "系统误差"
+        },
+        {
+          "cap": "两级运放设计反解与回代",
+          "op": "semi:opamp_design",
+          "probe": {
+            "op": "opamp_design",
+            "gbw_hz": 1000000,
+            "pm_deg": 60,
+            "cl_f": 1e-12,
+            "sr_v_us": 10,
+            "vdd_v": 3.3
+          },
+          "expect": [
+            {
+              "path": "data.wl1",
+              "value": 0.007895683520871485,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.gbw_back_hz",
+              "value": 1000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.pm_back_deg",
+              "value": 60.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》Miller 补偿两级运放设计"
+        },
+        {
+          "cap": "噪声分解与主导器件",
+          "op": "semi:noise_breakdown",
+          "probe": {
+            "op": "noise_breakdown",
+            "devices": [
+              {
+                "name": "M1",
+                "gm_s": 0.0004,
+                "gamma": 0.6667,
+                "gain_to_input": 1
+              },
+              {
+                "name": "M3",
+                "gm_s": 0.0002,
+                "gamma": 0.6667,
+                "gain_to_input": 0.5
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.total_vn2",
+              "value": 2.48529245841e-16,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.dominant",
+              "equals": "M3"
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》第 7 章噪声分解"
+        },
+        {
+          "cap": "CMRR/PSRR 推演",
+          "op": "semi:cmrr_psrr",
+          "probe": {
+            "op": "cmrr_psrr",
+            "adm_vv": 316,
+            "gm_s": 0.000632,
+            "ro_tail_ohm": 1000000.0,
+            "gds_s": 2e-06
+          },
+          "expect": [
+            {
+              "path": "data.cmrr_db",
+              "value": 112.02868313129541,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.psrr_db",
+              "value": 49.99374165236808,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》CMRR/PSRR"
+        },
+        {
+          "cap": "输出摆幅与共模范围",
+          "op": "semi:output_swing",
+          "probe": {
+            "op": "output_swing",
+            "vdd_v": 3.3,
+            "vdsat_v": 0.2,
+            "vth_v": 0.5
+          },
+          "expect": [
+            {
+              "path": "data.output_swing_v",
+              "value": 2.9,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.icmr_low_v",
+              "value": 0.7,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Razavi《模拟CMOS集成电路设计》输出摆幅与 ICMR"
+        },
+        {
+          "cap": "PM≤45° 给可读错误",
+          "op": "semi:opamp_design",
+          "probe": {
+            "op": "opamp_design",
+            "gbw_hz": 1000000.0,
+            "pm_deg": 30,
+            "cl_f": 1e-12,
+            "sr_v_us": 10,
+            "vdd_v": 3.3
+          },
+          "expect_error": "pm_deg"
+        },
+        {
+          "cap": "噪声器件表为空给可读错误",
+          "op": "semi:noise_breakdown",
+          "probe": {
+            "op": "noise_breakdown",
+            "devices": []
+          },
+          "expect_error": "devices"
+        }
+      ]
+    },
+    {
+      "id": "digital_ic",
+      "name": "数字集成电路设计",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "逻辑努力 FO4 = 5τ",
+          "op": "semi:logic_effort",
+          "probe": {
+            "op": "logic_effort",
+            "stages": [
+              {
+                "g": 1,
+                "p": 1,
+                "h": 4
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.path_delay_tau",
+              "value": 5.0,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.f_total",
+              "value": 4.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Rabaey《数字集成电路——电路、系统与设计》逻辑努力 FO4"
+        },
+        {
+          "cap": "单周期 STA slack 与 fmax",
+          "op": "semi:sta",
+          "probe": {
+            "op": "sta",
+            "period": 1e-08,
+            "t_setup": 2e-10,
+            "t_hold": 1e-10,
+            "t_clk_q": 3e-10,
+            "paths": [
+              {
+                "name": "FF1->FF2",
+                "delay": 6.5e-09
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.slack_setup_s",
+              "value": 3.0000000000000004e-09,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.f_max_hz",
+              "value": 142857142.85714284,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Rabaey《数字集成电路》单周期建立/保持余量定义"
+        },
+        {
+          "cap": "Elmore RC 树延迟",
+          "op": "semi:elmore",
+          "probe": {
+            "op": "elmore",
+            "driver": "src",
+            "resistors": [
+              {
+                "name": "R1",
+                "from": "src",
+                "to": "n1",
+                "r": 1000
+              },
+              {
+                "name": "R2",
+                "from": "n1",
+                "to": "n2",
+                "r": 1000
+              }
+            ],
+            "caps": [
+              {
+                "node": "n1",
+                "c": 1e-12
+              },
+              {
+                "node": "n2",
+                "c": 1e-12
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.t50_max_s",
+              "value": 2.079441541679836e-09,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Rabaey《数字集成电路》第 4 章 Elmore 延迟"
+        },
+        {
+          "cap": "反相器 sizing W/L",
+          "op": "semi:transistor_sizing",
+          "probe": {
+            "op": "transistor_sizing",
+            "t_target": 5e-11,
+            "c_load": 1e-14,
+            "mu_cox": 0.0002,
+            "vdd": 1.2,
+            "vth": 0.4
+          },
+          "expect": [
+            {
+              "path": "data.w_l",
+              "value": 2.5875000000000004,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.i_dsat_a",
+              "value": 0.0001656,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Rabaey《数字集成电路》第 5 章一阶 RC 尺寸综合"
+        },
+        {
+          "cap": "动态/静态功耗分解",
+          "op": "semi:power",
+          "probe": {
+            "op": "power",
+            "f": 1000000000.0,
+            "c_load": 5e-14,
+            "vdd": 1.0,
+            "alpha": 0.1,
+            "i_leak": 1e-06
+          },
+          "expect": [
+            {
+              "path": "data.p_dyn_w",
+              "value": 5e-06,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.e_cycle_j",
+              "value": 6e-15,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Rabaey《数字集成电路》功耗 αCV²f"
+        },
+        {
+          "cap": "vth ≥ vdd 给可读错误",
+          "op": "semi:transistor_sizing",
+          "probe": {
+            "op": "transistor_sizing",
+            "t_target": 5e-11,
+            "c_load": 1e-14,
+            "mu_cox": 0.0002,
+            "vdd": 1.0,
+            "vth": 1.2
+          },
+          "expect_error": "vdd"
+        },
+        {
+          "cap": "ns 级 slack 量级哨兵",
+          "op": "semi:sta",
+          "probe": {
+            "op": "sta",
+            "period": 1e-08,
+            "t_setup": 2e-10,
+            "t_hold": 1e-10,
+            "t_clk_q": 3e-10,
+            "paths": [
+              {
+                "name": "FF1->FF2",
+                "delay": 6.5e-09
+              }
+            ]
+          },
+          "sentinel": true,
+          "expect_warning": "量级哨兵"
+        },
+        {
+          "cap": "多周期/伪路径/偏斜 STA",
+          "op": "semi:sta_multi",
+          "probe": {
+            "op": "sta_multi",
+            "period_s": 7e-09,
+            "paths": [
+              {
+                "name": "p1",
+                "delay_s": 6.5e-09,
+                "setup_s": 2e-10,
+                "skew_s": 1e-10
+              },
+              {
+                "name": "p2",
+                "delay_s": 9e-09,
+                "false_path": true
+              },
+              {
+                "name": "p3",
+                "delay_s": 7e-09,
+                "multicycle": 2
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.slack_setup_s",
+              "value": 1.9999999999999946e-10,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.fmax_hz",
+              "value": 147058823.52941176,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Rabaey《数字集成电路》多周期路径与伪路径"
+        },
+        {
+          "cap": "寄生 RC 提取与中继判据",
+          "op": "semi:parasitic",
+          "probe": {
+            "op": "parasitic",
+            "length_m": 0.001,
+            "width_m": 1e-06,
+            "thickness_m": 5e-07,
+            "spacing_m": 1e-06,
+            "er": 4
+          },
+          "expect": [
+            {
+              "path": "data.r_ohm",
+              "value": 33.60000000000001,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.c_f",
+              "value": 3.54167512512e-14,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.rc_s",
+              "value": 1.1900028420403203e-12,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Rabaey《数字集成电路》互连线寄生 RC",
+          "sentinel": true,
+          "expect_warning": "中继"
+        },
+        {
+          "cap": "功耗分解 P_dyn=0.144 mW",
+          "op": "semi:power_breakdown",
+          "probe": {
+            "op": "power_breakdown",
+            "alpha": 0.1,
+            "c_load_f": 1e-12,
+            "vdd_v": 1.2,
+            "f_hz": 1000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.p_dyn_w",
+              "value": 0.000144,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.p_total_w",
+              "value": 0.000144,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Rabaey《数字集成电路》动态功耗 αCV²f"
+        },
+        {
+          "cap": "时钟树插入延迟与偏斜",
+          "op": "semi:clock_tree",
+          "probe": {
+            "op": "clock_tree",
+            "levels": 4
+          },
+          "expect": [
+            {
+              "path": "data.insertion_delay_s",
+              "value": 2.4e-10,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.skew_s",
+              "value": 1e-11,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.branches",
+              "value": 16.0,
+              "abs": null
+            }
+          ],
+          "source": "Rabaey《数字集成电路》H-tree 时钟树"
+        },
+        {
+          "cap": "全部伪路径给可读错误",
+          "op": "semi:sta_multi",
+          "probe": {
+            "op": "sta_multi",
+            "period_s": 7e-09,
+            "paths": [
+              {
+                "name": "p",
+                "delay_s": 1e-09,
+                "false_path": true
+              }
+            ]
+          },
+          "expect_error": "伪路径"
+        },
+        {
+          "cap": "线间距为 0 给可读错误",
+          "op": "semi:parasitic",
+          "probe": {
+            "op": "parasitic",
+            "length_m": 0.001,
+            "width_m": 1e-06,
+            "thickness_m": 5e-07,
+            "spacing_m": 0
+          },
+          "expect_error": "spacing_m"
+        }
+      ]
+    },
+    {
+      "id": "rf",
+      "name": "高频电子线路",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "LC 谐振 f0/Q/BW/特性阻抗",
+          "op": "rf:resonator",
+          "probe": {
+            "op": "resonator",
+            "kind": "series",
+            "L": 1e-06,
+            "C": 1e-12,
+            "R": 1
+          },
+          "expect": [
+            {
+              "path": "data.f0_hz",
+              "value": 159154943.09189537,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.Q",
+              "value": 1000.0000000000002,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.char_impedance_ohm",
+              "value": 1000.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Pozar《微波工程》LC 谐振器 Q 与带宽"
+        },
+        {
+          "cap": "L 型阻抗匹配 50↔100",
+          "op": "rf:matching",
+          "probe": {
+            "op": "matching",
+            "mode": "L",
+            "f": 1000000.0,
+            "r_source": 50,
+            "r_load": 100
+          },
+          "expect": [
+            {
+              "path": "data.Q",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.zin_check.re",
+              "value": 50.0,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.zin_check.im",
+              "value": 0.0,
+              "abs": 1e-06
+            }
+          ],
+          "source": "Pozar《微波工程》L 型匹配网络"
+        },
+        {
+          "cap": "λ/4 传输线 Zin",
+          "op": "rf:transmission_line",
+          "probe": {
+            "op": "transmission_line",
+            "z0": 50,
+            "zl": "50+25j",
+            "f": 1000000000.0,
+            "length": 0.0749481145
+          },
+          "expect": [
+            {
+              "path": "data.zin.re",
+              "value": 40.0,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.zin.im",
+              "value": -20.0,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.gamma_mag",
+              "value": 0.24253562503633297,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》λ/4 阻抗变换与反射系数"
+        },
+        {
+          "cap": "微带线 Z0 分析式",
+          "op": "rf:microstrip",
+          "probe": {
+            "op": "microstrip",
+            "w": 0.0032,
+            "h": 0.0016,
+            "t": 3.5e-05,
+            "er": 4.4,
+            "freq": 1000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.z0_ohm",
+              "value": 48.325,
+              "rel": 0.001
+            },
+            {
+              "path": "data.w_over_h",
+              "value": 2.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》微带线 Hammerstad 分析式（docs/使用手册 例）"
+        },
+        {
+          "cap": "平面波 β/λ/相速",
+          "op": "rf:plane_wave",
+          "probe": {
+            "op": "plane_wave",
+            "f": 10000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.beta_rad_m",
+              "value": 209.58450219516362,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.wavelength_m",
+              "value": 0.02997924580000065,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》均匀平面波 10 GHz 空气"
+        },
+        {
+          "cap": "矩形波导 TE10 截止与 λg",
+          "op": "rf:waveguide",
+          "probe": {
+            "op": "waveguide",
+            "a": 0.02286,
+            "b": 0.01016,
+            "m": 1,
+            "n": 0,
+            "f": 10000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.fc_hz",
+              "value": 6557140376.202975,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.lambda_g_m",
+              "value": 0.039707119211112106,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》WR-90 TE10 截止频率"
+        },
+        {
+          "cap": "半波偶极子 λ 与参考值",
+          "op": "rf:antenna",
+          "probe": {
+            "op": "antenna",
+            "f": 100000000.0
+          },
+          "expect": [
+            {
+              "path": "data.lambda_m",
+              "value": 2.99792458,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.half_wave_length_m",
+              "value": 1.49896229,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Balanis《天线原理》λ/2 偶极子参考值"
+        },
+        {
+          "cap": "L ≤ 0 给可读错误",
+          "op": "rf:resonator",
+          "probe": {
+            "op": "resonator",
+            "kind": "series",
+            "L": 0,
+            "C": 1e-10,
+            "R": 10
+          },
+          "expect_error": "L"
+        },
+        {
+          "cap": "Q=1e6 石英量级哨兵",
+          "op": "rf:resonator",
+          "probe": {
+            "op": "resonator",
+            "kind": "series",
+            "L": 1e-06,
+            "C": 1e-12,
+            "R": 0.001
+          },
+          "sentinel": true,
+          "expect_warning": "哨兵"
+        },
+        {
+          "cap": "y 参数 Mason U 与 fmax",
+          "op": "rf:yparams",
+          "probe": {
+            "op": "yparams",
+            "y11": 0.01,
+            "y12": 0.0001,
+            "y21": 0.02,
+            "y22": 0.005,
+            "f_hz": 1000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.mason_u",
+              "value": 2.0625520833333333,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.fmax_hz",
+              "value": 1436158794.609194,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.msg",
+              "value": 200.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Pozar《微波工程》Mason 单向增益与 fmax"
+        },
+        {
+          "cap": "混频器变频损耗与镜像频率",
+          "op": "rf:mixer",
+          "probe": {
+            "op": "mixer",
+            "f_rf_hz": 2400000000.0,
+            "f_lo_hz": 2300000000.0,
+            "p_rf_mw": 1,
+            "p_if_mw": 0.1,
+            "p1db_dbm": -10
+          },
+          "expect": [
+            {
+              "path": "data.cl_db",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.f_image_hz",
+              "value": 2200000000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》混频器变频损耗与镜像"
+        },
+        {
+          "cap": "Leeson 相位噪声与拐点",
+          "op": "rf:phasenoise",
+          "probe": {
+            "op": "phasenoise",
+            "f0_hz": 1000000000.0,
+            "q": 10000,
+            "f_offset_hz": 10000.0,
+            "p0_w": 0.001,
+            "f_corner_1f_hz": 10000.0
+          },
+          "expect": [
+            {
+              "path": "data.pn_dbchz",
+              "value": -150.64732127639343,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.corner_offset_hz",
+              "value": 50000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Leeson 相位噪声模型（Pozar/应用射频教材）"
+        },
+        {
+          "cap": "稳定性因子 K 与稳定圆",
+          "op": "rf:stability",
+          "probe": {
+            "op": "stability",
+            "s11": "0.2+0.1j",
+            "s12": "0.01",
+            "s21": "2",
+            "s22": "0.1-0.2j"
+          },
+          "expect": [
+            {
+              "path": "data.k",
+              "value": 22.532499999999995,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.unconditional",
+              "equals": "true"
+            }
+          ],
+          "source": "Pozar《微波工程》稳定性因子 K 与稳定圆"
+        },
+        {
+          "cap": "y12=0 时 MSG 无定义（如实置空）",
+          "op": "rf:yparams",
+          "probe": {
+            "op": "yparams",
+            "y11": 0.01,
+            "y12": 0,
+            "y21": 0.02,
+            "y22": 0.005
+          },
+          "expect": [
+            {
+              "path": "data.msg",
+              "equals": "null"
+            }
+          ],
+          "source": "无反向传输时 MSG 无定义（不猜）"
+        },
+        {
+          "cap": "Q=0 给可读错误",
+          "op": "rf:phasenoise",
+          "probe": {
+            "op": "phasenoise",
+            "f0_hz": 1000000000.0,
+            "q": 0,
+            "f_offset_hz": 10000.0,
+            "p0_w": 0.001
+          },
+          "expect_error": "q"
+        }
+      ]
+    },
+    {
+      "id": "em",
+      "name": "电磁场与电磁波",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "平面波 β/λ/相速",
+          "op": "rf:plane_wave",
+          "probe": {
+            "op": "plane_wave",
+            "f": 10000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.beta_rad_m",
+              "value": 209.58450219516362,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.wavelength_m",
+              "value": 0.02997924580000065,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》均匀平面波色散关系"
+        },
+        {
+          "cap": "矩形波导 TE10 截止",
+          "op": "rf:waveguide",
+          "probe": {
+            "op": "waveguide",
+            "a": 0.02286,
+            "b": 0.01016,
+            "m": 1,
+            "n": 0,
+            "f": 10000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.fc_hz",
+              "value": 6557140376.202975,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》矩形波导 fc=(c/2a)"
+        },
+        {
+          "cap": "Fresnel 布儒斯特角与 TE 反射率",
+          "op": "rf:fresnel",
+          "probe": {
+            "op": "fresnel",
+            "n1": 1.0,
+            "n2": 1.5,
+            "theta_i": 30,
+            "pol": "te"
+          },
+          "expect": [
+            {
+              "path": "data.brewster_angle_deg",
+              "value": 56.309932,
+              "rel": 1e-08
+            },
+            {
+              "path": "data.te.R",
+              "value": 0.057796105403,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》/Balanis 单界面 Fresnel 公式"
+        },
+        {
+          "cap": "λ/4 传输线 Zin",
+          "op": "rf:transmission_line",
+          "probe": {
+            "op": "transmission_line",
+            "z0": 50,
+            "zl": "50+25j",
+            "f": 1000000000.0,
+            "length": 0.0749481145
+          },
+          "expect": [
+            {
+              "path": "data.zin.re",
+              "value": 40.0,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.zin.im",
+              "value": -20.0,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Pozar《微波工程》传输线输入阻抗"
+        },
+        {
+          "cap": "偶极子 λ 与半波长度",
+          "op": "rf:antenna",
+          "probe": {
+            "op": "antenna",
+            "f": 100000000.0
+          },
+          "expect": [
+            {
+              "path": "data.lambda_m",
+              "value": 2.99792458,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.half_wave_length_m",
+              "value": 1.49896229,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Balanis《天线原理》偶极子波长关系"
+        },
+        {
+          "cap": "waveguide m=0 给可读错误",
+          "op": "rf:waveguide",
+          "probe": {
+            "op": "waveguide",
+            "a": 0.02286,
+            "b": 0.01016,
+            "m": 0,
+            "n": 0,
+            "f": 10000000000.0
+          },
+          "expect_error": "m"
+        },
+        {
+          "cap": "plane_wave f=0 给可读错误",
+          "op": "rf:plane_wave",
+          "probe": {
+            "op": "plane_wave",
+            "f": 0
+          },
+          "expect_error": "f"
+        },
+        {
+          "cap": "f < fc 截止哨兵",
+          "op": "rf:waveguide",
+          "probe": {
+            "op": "waveguide",
+            "a": 0.02286,
+            "b": 0.01016,
+            "m": 1,
+            "n": 0,
+            "f": 5000000000.0
+          },
+          "sentinel": true,
+          "expect_warning": "截止"
+        },
+        {
+          "cap": "多层 Fresnel 退化到单界面",
+          "op": "rf:fresnel_multilayer",
+          "probe": {
+            "op": "fresnel_multilayer",
+            "n_out": 1.5,
+            "layers": [
+              {
+                "n": 1.5,
+                "d_m": 0
+              }
+            ],
+            "theta_i_deg": 30,
+            "n_in": 1,
+            "lambda0_m": 1e-06,
+            "pol": "te"
+          },
+          "expect": [
+            {
+              "path": "data.r_power",
+              "value": 0.025249146548429992,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_power",
+              "value": 0.97475085345157,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》多层介质特征矩阵（N=1,d=0 退化自检）"
+        },
+        {
+          "cap": "波导 TE10 模式场分布",
+          "op": "rf:waveguide_mode",
+          "probe": {
+            "op": "waveguide_mode",
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "f_hz": 10000000000.0,
+            "m": 1,
+            "n": 0
+          },
+          "expect": [
+            {
+              "path": "data.mode_count",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "data.ey[20]",
+              "value": 1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Pozar《微波工程》矩形波导 TE10 场分布"
+        },
+        {
+          "cap": "圆极化 Stokes 与轴比",
+          "op": "rf:polarization",
+          "probe": {
+            "op": "polarization",
+            "ex_v_m": 1,
+            "ey_v_m": 1,
+            "phase_deg": 90
+          },
+          "expect": [
+            {
+              "path": "data.axial_ratio",
+              "value": 1.0,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.handedness",
+              "equals": "圆极化"
+            }
+          ],
+          "source": "Balanis《天线原理》极化 Stokes 参数与轴比"
+        },
+        {
+          "cap": "均匀线阵副瓣 −13.44 dB",
+          "op": "rf:array_factor",
+          "probe": {
+            "op": "array_factor",
+            "n_elements": 8,
+            "d_over_lambda": 0.5,
+            "beta_deg": 0
+          },
+          "expect": [
+            {
+              "path": "data.sll_db",
+              "value": -13.440245576071217,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.peak_theta_deg",
+              "value": 0.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Balanis《天线原理》均匀线阵方向图与 −13.2 dB 副瓣"
+        },
+        {
+          "cap": "多层 Fresnel pol 非法给可读错误",
+          "op": "rf:fresnel_multilayer",
+          "probe": {
+            "op": "fresnel_multilayer",
+            "n_out": 1.5,
+            "layers": [
+              {
+                "n": 1.5,
+                "d_m": 0
+              }
+            ],
+            "pol": "x"
+          },
+          "expect_error": "pol"
+        },
+        {
+          "cap": "阵列间距为 0 给可读错误",
+          "op": "rf:array_factor",
+          "probe": {
+            "op": "array_factor",
+            "n_elements": 4,
+            "d_over_lambda": 0
+          },
+          "expect_error": "d_over_lambda"
+        }
+      ]
+    },
+    {
+      "id": "comm",
+      "name": "通信原理",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "抽样定理与混叠折叠",
+          "op": "signal:sampling",
+          "probe": {
+            "op": "sampling",
+            "fs": 4000,
+            "freqs": [
+              3000
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.folded_hz[0]",
+              "value": 1000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "樊昌信《通信原理》抽样定理"
+        },
+        {
+          "cap": "DFT 手算 N=4",
+          "op": "signal:dft",
+          "probe": {
+            "op": "dft",
+            "x": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.X_re[0]",
+              "value": 10.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "樊昌信《通信原理》离散谱分析"
+        },
+        {
+          "cap": "FIR 低通 |H(0)|≈1、群延时 15",
+          "op": "signal:filter_design",
+          "probe": {
+            "op": "filter_design",
+            "mode": "fir",
+            "fs": 8000,
+            "fc": 2000,
+            "n_taps": 31
+          },
+          "expect": [
+            {
+              "path": "data.response_check[0].abs_H",
+              "value": 0.99838615,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.group_delay_samples",
+              "value": 15.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "樊昌信《通信原理》FIR 成形滤波"
+        },
+        {
+          "cap": "Hann 窗旁瓣与 ENBW",
+          "op": "signal:window_analysis",
+          "probe": {
+            "op": "window_analysis",
+            "window": "hann",
+            "n": 1024
+          },
+          "expect": [
+            {
+              "path": "data.sidelobe_db",
+              "value": -31.4729,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.enbw_bins",
+              "value": 1.501466,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》Hann 窗指标"
+        },
+        {
+          "cap": "fs=0 给可读错误",
+          "op": "signal:sampling",
+          "probe": {
+            "op": "sampling",
+            "fs": 0,
+            "freqs": [
+              100
+            ]
+          },
+          "expect_error": "fs"
+        },
+        {
+          "cap": "fc ≥ Nyquist 给可读错误",
+          "op": "signal:filter_design",
+          "probe": {
+            "op": "filter_design",
+            "mode": "fir",
+            "fs": 8000,
+            "fc": 5000
+          },
+          "expect_error": "Nyquist"
+        },
+        {
+          "cap": "AM 调制度与效率 m=1 → η=33.33%",
+          "op": "comm:modulation",
+          "probe": {
+            "op": "modulation",
+            "kind": "am",
+            "ac": 10,
+            "am": 10,
+            "fm": 1000
+          },
+          "expect": [
+            {
+              "path": "data.eta",
+              "value": 0.3333333333333333,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.bw_hz",
+              "value": 2000.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "樊昌信《通信原理》AM 调制度 m=Am/Ac 与 η=m²/(2+m²)"
+        },
+        {
+          "cap": "FM Carson 带宽 β=5 → 12 kHz",
+          "op": "comm:modulation",
+          "probe": {
+            "op": "modulation",
+            "kind": "fm",
+            "delta_f": 5000,
+            "fm": 1000
+          },
+          "expect": [
+            {
+              "path": "data.beta",
+              "value": 5.0,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.carson_bw_hz",
+              "value": 12000.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "樊昌信《通信原理》FM Carson 带宽 2(β+1)fm"
+        },
+        {
+          "cap": "BPSK Eb/N0=10 dB 理论 Pe",
+          "op": "comm:digital_mod",
+          "probe": {
+            "op": "digital_mod",
+            "scheme": "bpsk",
+            "eb_n0_db": 10
+          },
+          "expect": [
+            {
+              "path": "data.pe_bit",
+              "value": 3.872108215522038e-06,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.d_min",
+              "value": 2.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Proakis《数字通信》BPSK Pe=0.5erfc(√(Eb/N0))（更正 01 的 7.7e-6：权威算例 10 dB 为 3.87e-6）",
+          "sentinel": true,
+          "expect_warning": "量级哨兵"
+        },
+        {
+          "cap": "PCM n=8 → SQNR 49.92 dB、64 kbit/s",
+          "op": "comm:pcm",
+          "probe": {
+            "op": "pcm",
+            "vp": 5,
+            "n_bits": 8,
+            "fs": 8000,
+            "fin_hz": 1000
+          },
+          "expect": [
+            {
+              "path": "data.sqnr_db",
+              "value": 49.92571189679381,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.bitrate_bit_s",
+              "value": 64000.0,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.delta_v",
+              "value": 0.0390625,
+              "rel": 1e-12
+            }
+          ],
+          "source": "樊昌信《通信原理》PCM SQNR=6.02n+1.76 dB"
+        },
+        {
+          "cap": "汉明(7,4) d_min=3 可纠 1 位",
+          "op": "comm:channel_coding",
+          "probe": {
+            "op": "channel_coding",
+            "kind": "hamming",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.d_min",
+              "value": 3.0,
+              "abs": null
+            },
+            {
+              "path": "data.correctable_bits",
+              "value": 1.0,
+              "abs": null
+            }
+          ],
+          "source": "樊昌信《通信原理》汉明(7,4) 码"
+        },
+        {
+          "cap": "卷积码(2,1,3) 自由距离 d_free=5",
+          "op": "comm:channel_coding",
+          "probe": {
+            "op": "channel_coding",
+            "kind": "conv",
+            "bits": [
+              1,
+              0,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.d_free",
+              "value": 5.0,
+              "abs": null
+            }
+          ],
+          "source": "Proakis《数字通信》卷积码 G=[7,5] 的 d_free"
+        },
+        {
+          "cap": "匹配滤波峰值 SNR=2E/N0",
+          "op": "comm:matched_filter",
+          "probe": {
+            "op": "matched_filter",
+            "s": [
+              1,
+              2,
+              3
+            ],
+            "dt": 1,
+            "n0": 0.1
+          },
+          "expect": [
+            {
+              "path": "data.snr_peak_linear",
+              "value": 280.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_peak_s",
+              "value": 3.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Proakis《数字通信》匹配滤波 2E/N0"
+        },
+        {
+          "cap": "瑞利衰落 BPSK γ=10 → Pe=0.02327",
+          "op": "comm:channel_model",
+          "probe": {
+            "op": "channel_model",
+            "scheme": "rayleigh",
+            "snr_db": 10
+          },
+          "expect": [
+            {
+              "path": "data.pe",
+              "value": 0.023268705377203824,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Proakis《数字通信》瑞利衰落平均误码 0.5(1−√(γ/(1+γ)))"
+        },
+        {
+          "cap": "Friis 自由空间损耗 2400 MHz/0.1 km",
+          "op": "comm:link_budget",
+          "probe": {
+            "op": "link_budget",
+            "pt_dbm": 20,
+            "gt_dbi": 10,
+            "gr_dbi": 10,
+            "f_mhz": 2400,
+            "d_km": 0.1
+          },
+          "expect": [
+            {
+              "path": "data.fspl_db",
+              "value": 80.04422483423211,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Friis 传输公式（32.44+20log f_MHz+20log d_km）"
+        },
+        {
+          "cap": "AM 过调制 m>1 告警",
+          "op": "comm:modulation",
+          "probe": {
+            "op": "modulation",
+            "kind": "am",
+            "ac": 1,
+            "am": 2,
+            "fm": 1000
+          },
+          "expect_warning": "过调制"
+        },
+        {
+          "cap": "未知调制方案给可读错误",
+          "op": "comm:digital_mod",
+          "probe": {
+            "op": "digital_mod",
+            "scheme": "64qam",
+            "eb_n0_db": 10
+          },
+          "expect_error": "scheme"
+        },
+        {
+          "cap": "PCM n_bits=0 给可读错误",
+          "op": "comm:pcm",
+          "probe": {
+            "op": "pcm",
+            "vp": 5,
+            "n_bits": 0
+          },
+          "expect_error": "n_bits"
+        },
+        {
+          "cap": "链路距离为 0 给可读错误",
+          "op": "comm:link_budget",
+          "probe": {
+            "op": "link_budget",
+            "pt_dbm": 0,
+            "f_mhz": 2400,
+            "d_km": 0
+          },
+          "expect_error": "d_km"
+        },
+        {
+          "cap": "匹配滤波空脉冲给可读错误",
+          "op": "comm:matched_filter",
+          "probe": {
+            "op": "matched_filter",
+            "s": [],
+            "n0": 1
+          },
+          "expect_error": "s"
+        },
+        {
+          "cap": "QPSK 星座图出图",
+          "op": "viz_figure:constellation",
+          "probe": {
+            "preset": "constellation",
+            "scheme": "qpsk",
+            "out": "test/tmp/cov_const.png"
+          },
+          "expect": [
+            {
+              "path": "ok",
+              "equals": "true"
+            },
+            {
+              "path": "panels",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "series_count",
+              "value": 7.0,
+              "abs": null
+            }
+          ],
+          "source": "Proakis《数字通信》QPSK 星座图与判决域"
+        },
+        {
+          "cap": "眼图出图（2 符号窗叠加）",
+          "op": "viz_figure:eye",
+          "probe": {
+            "preset": "eye",
+            "bits": [
+              1,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1,
+              0
+            ],
+            "sps": 8,
+            "out": "test/tmp/cov_eye.png"
+          },
+          "expect": [
+            {
+              "path": "ok",
+              "equals": "true"
+            },
+            {
+              "path": "panels",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "series_count",
+              "value": 7.0,
+              "abs": null
+            }
+          ],
+          "source": "Proakis《数字通信》眼图与 ISI"
+        },
+        {
+          "cap": "BER 半对数曲线出图",
+          "op": "viz_figure:ber_curve",
+          "probe": {
+            "preset": "ber_curve",
+            "eb_n0_db": [
+              0,
+              2,
+              4,
+              6,
+              8,
+              10
+            ],
+            "pe": [
+              0.0786,
+              0.0375,
+              0.0125,
+              0.0024,
+              0.00019,
+              3.87e-06
+            ],
+            "out": "test/tmp/cov_ber.png"
+          },
+          "expect": [
+            {
+              "path": "ok",
+              "equals": "true"
+            },
+            {
+              "path": "panels",
+              "value": 1.0,
+              "abs": null
+            },
+            {
+              "path": "series_count",
+              "value": 1.0,
+              "abs": null
+            }
+          ],
+          "source": "Proakis《数字通信》BER 曲线（半对数轴）"
+        }
+      ]
+    },
+    {
+      "id": "dsp",
+      "name": "数字信号处理",
+      "target": 90,
+      "probes": [
+        {
+          "cap": "DFT [1,2,3,4] 手算",
+          "op": "signal:dft",
+          "probe": {
+            "op": "dft",
+            "x": [
+              1,
+              2,
+              3,
+              4
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.X_re[0]",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.X_im[1]",
+              "value": 2.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》DFT 定义"
+        },
+        {
+          "cap": "FIR 窗函数法低通",
+          "op": "signal:filter_design",
+          "probe": {
+            "op": "filter_design",
+            "mode": "fir",
+            "fs": 8000,
+            "fc": 2000,
+            "n_taps": 31
+          },
+          "expect": [
+            {
+              "path": "data.response_check[0].abs_H",
+              "value": 0.99838615,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.group_delay_samples",
+              "value": 15.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》窗函数法 FIR"
+        },
+        {
+          "cap": "IIR 双线性 4 阶 Butterworth",
+          "op": "signal:filter_design",
+          "probe": {
+            "op": "filter_design",
+            "mode": "iir",
+            "fs": 8000,
+            "fc": 1000,
+            "order": 4
+          },
+          "expect": [
+            {
+              "path": "data.response_check[1].abs_H",
+              "value": 0.70710678,
+              "rel": 1e-06
+            },
+            {
+              "path": "data.a[0]",
+              "value": 1.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》双线性变换 IIR"
+        },
+        {
+          "cap": "逆 z 变换几何级数",
+          "op": "signal:iztransform",
+          "probe": {
+            "op": "iztransform",
+            "b": [
+              1
+            ],
+            "a": [
+              1,
+              -0.5
+            ],
+            "n": 12
+          },
+          "expect": [
+            {
+              "path": "data.h[5]",
+              "value": 0.03125,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.max_pole_abs",
+              "value": 0.5,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》逆 z 变换"
+        },
+        {
+          "cap": "采样折叠 500Hz",
+          "op": "signal:sampling",
+          "probe": {
+            "op": "sampling",
+            "fs": 1500,
+            "freqs": [
+              1000
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.folded_hz[0]",
+              "value": 500.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》采样与混叠"
+        },
+        {
+          "cap": "空序列给可读错误",
+          "op": "signal:dft",
+          "probe": {
+            "op": "dft",
+            "x": []
+          },
+          "expect_error": "'x'"
+        },
+        {
+          "cap": "order=0 给可读错误",
+          "op": "signal:filter_design",
+          "probe": {
+            "op": "filter_design",
+            "mode": "iir",
+            "fs": 8000,
+            "fc": 1000,
+            "order": 0
+          },
+          "expect_error": "order"
+        },
+        {
+          "cap": "极点 |p|=2 不稳定哨兵",
+          "op": "signal:iztransform",
+          "probe": {
+            "op": "iztransform",
+            "b": [
+              1
+            ],
+            "a": [
+              1,
+              -2
+            ],
+            "n": 16
+          },
+          "sentinel": true,
+          "expect_warning": "不稳定"
+        },
+        {
+          "cap": "抽取 factor=2 长度与新采样率",
+          "op": "signal:multirate",
+          "probe": {
+            "op": "multirate",
+            "mode": "decimate",
+            "x": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "factor": 2,
+            "fs_hz": 8000
+          },
+          "expect": [
+            {
+              "path": "data.len_y",
+              "value": 4.0,
+              "abs": null
+            },
+            {
+              "path": "data.fs_new_hz",
+              "value": 4000.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》抽取 M=2"
+        },
+        {
+          "cap": "内插 factor=2 长度 (N−1)L+1",
+          "op": "signal:multirate",
+          "probe": {
+            "op": "multirate",
+            "mode": "interpolate",
+            "x": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "factor": 2
+          },
+          "expect": [
+            {
+              "path": "data.len_y",
+              "value": 7.0,
+              "abs": null
+            },
+            {
+              "path": "data.y[3]",
+              "value": 2.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》内插 L=2"
+        },
+        {
+          "cap": "Welch 谱峰 1 kHz",
+          "op": "signal:psd_welch",
+          "probe": {
+            "op": "psd_welch",
+            "fs_hz": 8000,
+            "expr": "sin(2*pi*1000*t)",
+            "n_pts": 1024,
+            "segment": 256
+          },
+          "expect": [
+            {
+              "path": "data.peak_hz",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.total_power",
+              "value": 0.5,
+              "rel": 1e-06
+            }
+          ],
+          "source": "Oppenheim《离散时间信号处理》Welch 谱估计"
+        },
+        {
+          "cap": "LMS 收敛到 Wiener 解 2.0",
+          "op": "signal:lms",
+          "probe": {
+            "op": "lms",
+            "x": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "d": [
+              2,
+              4,
+              6,
+              8,
+              10,
+              12,
+              14,
+              16
+            ],
+            "order": 1,
+            "mu": 0.001,
+            "epochs": 300
+          },
+          "expect": [
+            {
+              "path": "data.w_final[0]",
+              "value": 2.0,
+              "rel": 0.001
+            }
+          ],
+          "source": "Haykin《自适应滤波器原理》LMS 收敛到 Wiener 解"
+        },
+        {
+          "cap": "抽取 factor=0 给可读错误",
+          "op": "signal:multirate",
+          "probe": {
+            "op": "multirate",
+            "x": [
+              1,
+              2
+            ],
+            "factor": 0
+          },
+          "expect_error": "factor"
+        },
+        {
+          "cap": "LMS mu=0 给可读错误",
+          "op": "signal:lms",
+          "probe": {
+            "op": "lms",
+            "x": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "d": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "mu": 0
+          },
+          "expect_error": "mu"
+        }
+      ]
+    },
+    {
+      "id": "mcu",
+      "name": "单片机",
+      "target": 60,
+      "probes": [
+        {
+          "cap": "UART 16 MHz/9600 → UBRR=103、误差 +0.160%",
+          "op": "mcu:uart_baud",
+          "probe": {
+            "op": "uart_baud",
+            "f_osc_hz": 16000000,
+            "baud": 9600
+          },
+          "expect": [
+            {
+              "path": "data.ubrr",
+              "value": 103.0,
+              "abs": null
+            },
+            {
+              "path": "data.baud_actual",
+              "value": 9615.384615384615,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.error_pct",
+              "value": 0.1602564102564088,
+              "rel": 1e-09
+            }
+          ],
+          "source": "ATmega328P datasheet：UBRR=round(f/(16·baud))−1"
+        },
+        {
+          "cap": "交叉校验：UART 双倍速回代",
+          "op": "mcu:uart_baud",
+          "probe": {
+            "op": "uart_baud",
+            "f_osc_hz": 16000000,
+            "baud": 9600,
+            "double_speed": true
+          },
+          "expect": [
+            {
+              "path": "data.ubrr",
+              "value": 207.0,
+              "abs": null
+            },
+            {
+              "path": "data.baud_actual",
+              "value": 9615.384615384615,
+              "rel": 1e-09
+            }
+          ],
+          "source": "ATmega328P datasheet：U2X 时除数 8"
+        },
+        {
+          "cap": "定时器 8 MHz/pre=8/1 ms → counts=999",
+          "op": "mcu:timer_config",
+          "probe": {
+            "op": "timer_config",
+            "f_clk_hz": 8000000,
+            "prescaler": 8,
+            "t_target_s": 0.001
+          },
+          "expect": [
+            {
+              "path": "data.counts",
+              "value": 999.0,
+              "abs": null
+            },
+            {
+              "path": "data.period_s",
+              "value": 0.001,
+              "rel": 1e-12
+            }
+          ],
+          "source": "ATmega328P datasheet：counts=t·f/pre−1"
+        },
+        {
+          "cap": "交叉校验：定时器 counts 回代周期",
+          "op": "mcu:timer_config",
+          "probe": {
+            "op": "timer_config",
+            "f_clk_hz": 8000000,
+            "prescaler": 8,
+            "counts": 999
+          },
+          "expect": [
+            {
+              "path": "data.period_s",
+              "value": 0.001,
+              "rel": 1e-12
+            }
+          ],
+          "source": "ATmega328P datasheet：周期=(counts+1)·pre/f"
+        },
+        {
+          "cap": "ADC 10 位/5 V → LSB=4.883 mV",
+          "op": "mcu:adc_spec",
+          "probe": {
+            "op": "adc_spec",
+            "vref": 5,
+            "n_bits": 10
+          },
+          "expect": [
+            {
+              "path": "data.lsb_mv",
+              "value": 4.8828125,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.snr_db",
+              "value": 61.96,
+              "rel": 1e-09
+            }
+          ],
+          "source": "ATmega328P datasheet：LSB=Vref/2^n；SNR=6.02n+1.76"
+        },
+        {
+          "cap": "交叉校验：ADC 12 位 LSB=1.221 mV",
+          "op": "mcu:adc_spec",
+          "probe": {
+            "op": "adc_spec",
+            "vref": 5,
+            "n_bits": 12
+          },
+          "expect": [
+            {
+              "path": "data.lsb_mv",
+              "value": 1.220703125,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.enob_bits",
+              "value": 12.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "STM32 datasheet：12 位 ADC 的 LSB=1.221 mV"
+        },
+        {
+          "cap": "PWM 16 MHz/pre=64/8 位 → 976.6 Hz",
+          "op": "mcu:pwm_config",
+          "probe": {
+            "op": "pwm_config",
+            "f_clk_hz": 16000000,
+            "prescaler": 64,
+            "n_bits": 8
+          },
+          "expect": [
+            {
+              "path": "data.f_pwm_hz",
+              "value": 976.5625,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.top",
+              "value": 255.0,
+              "abs": null
+            }
+          ],
+          "source": "ATmega328P datasheet：快速 PWM f=f_clk/(pre·(TOP+1))"
+        },
+        {
+          "cap": "PWM 反解 TOP：目标 1 kHz",
+          "op": "mcu:pwm_config",
+          "probe": {
+            "op": "pwm_config",
+            "f_clk_hz": 16000000,
+            "prescaler": 64,
+            "f_target_hz": 1000
+          },
+          "expect": [
+            {
+              "path": "data.top",
+              "value": 249.0,
+              "abs": null
+            },
+            {
+              "path": "data.f_pwm_hz",
+              "value": 1000.0,
+              "rel": 1e-12
+            }
+          ],
+          "source": "ATmega328P datasheet：TOP=f_clk/(pre·f)−1"
+        },
+        {
+          "cap": "I²C 标准模式时序与上拉区间",
+          "op": "mcu:i2c_timing",
+          "probe": {
+            "op": "i2c_timing",
+            "mode": "standard",
+            "vdd": 3.3,
+            "vol": 0.4,
+            "iol_a": 0.004,
+            "tr_s": 3e-07,
+            "c_bus_f": 2e-10
+          },
+          "expect": [
+            {
+              "path": "data.t_low_us",
+              "value": 4.7,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.t_high_us",
+              "value": 4.0,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.rp_min_ohm",
+              "value": 725.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "I²C-bus specification：标准模式 t_low≥4.7 µs、t_high≥4.0 µs"
+        },
+        {
+          "cap": "SPI 模式 2 采样沿",
+          "op": "mcu:spi_mode",
+          "probe": {
+            "op": "spi_mode",
+            "cpol": 1,
+            "cpha": 0
+          },
+          "expect": [
+            {
+              "path": "data.mode",
+              "value": 2.0,
+              "abs": null
+            },
+            {
+              "path": "data.sample_edge",
+              "equals": "下降"
+            }
+          ],
+          "source": "STM32 SPI 参考手册：CPOL/CPHA 四模式采样沿"
+        },
+        {
+          "cap": "GPIO 5 V/Vf=2 V/10 mA → 300 Ω",
+          "op": "mcu:gpio_current",
+          "probe": {
+            "op": "gpio_current",
+            "vdd": 5,
+            "vf": 2,
+            "i_ma": 10
+          },
+          "expect": [
+            {
+              "path": "data.r_ohm",
+              "value": 300.0,
+              "rel": 1e-12
+            },
+            {
+              "path": "data.p_resistor_w",
+              "value": 0.03,
+              "rel": 1e-09
+            }
+          ],
+          "source": "8051 datasheet：限流电阻 R=(Vdd−Vf)/I"
+        },
+        {
+          "cap": "功耗预算 → 45 µA、2000 mAh 约 5.07 年",
+          "op": "mcu:power_budget",
+          "probe": {
+            "op": "power_budget",
+            "modes": [
+              {
+                "name": "active",
+                "current_ma": 20,
+                "time_ms": 10
+              },
+              {
+                "name": "sleep",
+                "current_ua": 5,
+                "time_ms": 4990
+              }
+            ],
+            "battery_mah": 2000
+          },
+          "expect": [
+            {
+              "path": "data.avg_current_ua",
+              "value": 44.989999999999995,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.lifetime_h",
+              "value": 44454.32318292955,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.lifetime_years",
+              "value": 5.0746944272750625,
+              "rel": 1e-09
+            }
+          ],
+          "source": "ATmega328P datasheet：各模式电流×占空比加权"
+        },
+        {
+          "cap": "交叉校验：功耗守恒",
+          "op": "mcu:power_budget",
+          "probe": {
+            "op": "power_budget",
+            "modes": [
+              {
+                "name": "on",
+                "current_ma": 10,
+                "time_ms": 1
+              },
+              {
+                "name": "off",
+                "current_ua": 0,
+                "time_ms": 9
+              }
+            ],
+            "battery_mah": 1000
+          },
+          "expect": [
+            {
+              "path": "data.avg_current_ua",
+              "value": 1000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "ATmega328P datasheet：ΣI·t/Σt 恒等式"
+        },
+        {
+          "cap": "ADC 20 位 LSB 量级哨兵",
+          "op": "mcu:adc_spec",
+          "probe": {
+            "op": "adc_spec",
+            "vref": 5,
+            "n_bits": 20
+          },
+          "expect": [
+            {
+              "path": "data.lsb_v",
+              "value": 4.76837158203125e-06,
+              "rel": 1e-12
+            }
+          ],
+          "source": "理论极限：ENOB 受噪声限制",
+          "sentinel": true,
+          "expect_warning": "n_bits=20"
+        },
+        {
+          "cap": "波特率超出 UBRR 范围给可读错误",
+          "op": "mcu:uart_baud",
+          "probe": {
+            "op": "uart_baud",
+            "f_osc_hz": 16000000,
+            "baud": 10000000
+          },
+          "expect_error": "UBRR"
+        },
+        {
+          "cap": "PWM 目标频率过高给可读错误",
+          "op": "mcu:pwm_config",
+          "probe": {
+            "op": "pwm_config",
+            "f_clk_hz": 16000000,
+            "prescaler": 64,
+            "f_target_hz": 1000000
+          },
+          "expect_error": "TOP"
+        }
+      ]
+    }
+  ]
+}

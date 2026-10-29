@@ -3,6 +3,357 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.0.2] - 2026-10-29
+
+**一句话**：把 1.0.1 埋下的两处「仪表绿、功能不可用」堵上——通信/单片机内核
+终于有了工具入口，coverage 的四项证据也从「看字段有没有填」改成「看现场有没有发生」。
+
+### 新增
+
+- **`comm_analyze`（scripts/comm.py，7 op / 15 个 op 名）**：模拟调制（AM/FM/PM 带宽与
+  效率）、数字调制（BASK/BFSK/BPSK/QPSK/16QAM 理论误码率）、PCM（SQNR/码率/过载）、
+  信道编码（汉明/CRC/卷积码字与最小距离）、匹配滤波（2E/N0 与最佳抽样时刻）、信道模型
+  （AWGN/瑞利衰落平均误码率）、链路预算（Friis/EIRP/噪声底/最大距离）。
+- **`mcu_analyze`（scripts/mcu.py，8 op / 16 个 op 名）**：UART 波特率（UBRR/误差/U2X）、
+  定时器（计数/OCR/溢出）、ADC（LSB/量化误差/采样保持）、PWM（频率/分辨率/反解）、
+  I²C 时序（规范最小值与速率上限）、SPI 模式（CPOL/CPHA/分频核对）、GPIO 驱动电流
+  （限流电阻/单脚与端口上限）、功耗预算（平均电流/电池续航）。
+- **`test/cases/tool_list.mjs`**：把「对外到底有几个工具、分别叫什么」钉成断言（16 个 +
+  description/parameters 契约）。存在理由：内核有、index.js 没注册 = 模型调不到，
+  而 coverage 直连 python，测不出这个缺口（1.0.1 就踩在这里）。
+- **`coverage.mjs` 解释器自发现**：`MECH_COVERAGE_PYTHON` → `PYTHON` → PATH 上的
+  `python/python3/py` → `~/.dsh/dsh-runtimes/<运行时>/…` → `~/.dsh/cache/dsh-vision-toolkit/…`，
+  优先带 numpy 的；全找不到 **exit 3** 并打印候选（不再把「找不到解释器」静默当成「零覆盖」）。
+- **`MECH_COVERAGE_MATRIX`**：可指向临时矩阵，只跑单门课做篡改验证（秒级而不是分钟级）。
+
+### 修复（判定口径，算法与数值未动）
+
+- `comm.py` PCM：`SQNR 闭式 vs 6.02n+1.76` 容差 `1e-9 → 0.05 dB`。近似式把
+  10log₁₀(3/2)=1.7609 与 20log₁₀(2)=6.0206 各自截断，n=8 时差 0.0057 dB 是**固有误差**，
+  不是实现错——原容差让这条 check 永远红。
+- `comm.py` 瑞利平均误码率：数值积分换元 `x=u²`（`integrand(u)=0.5·erfc(√γ̄·u)·e^{−u²}·2u`），
+  相对差从 1.0e−3 降到 2.6e−14。原式 `erfc(√(γ̄x))` 在 0 附近不光滑，20000 段 Simpson
+  只能到 1e−3，那是数值方法误差。
+- `comm.py` 链路预算：dB 式（教材 32.44）与线性式（精确常数 32.4478）本来就差 0.0078 dB，
+  容差 `1e-9 → 0.01 dB`，并把两个常数都打出来。
+- `mcu.py` I²C 时序：删掉「t_low+t_high 与标称速率一致（±5%）」——拿规范**最小值**
+  （4.7+4.0 µs）去比标称周期（10 µs）必然差 14.9%，是口径错；改为「不欠规范最小值」+
+  「规范推算速率上限 ≥ 标称速率」。
+
+### 变更（认证更严）
+
+- `coverage.mjs` 四项证据改实测：**真题**须 `source` 含引用标识（《书》/第 n 章/例 n/
+  datasheet/手册/规范/年份）**且**该探针通过**且** checks 全绿；**复核**须 `checks_total>=2`
+  且 `checks_failed===0`；**边界**须真的报错（`ok===false` 且命中期望文本）或真的出警告。
+  原口径只看「字段有没有填」，35 分可以手填——这也是 1.0.1 自评虚高的来源。
+- `test/run_all.py`：新增 `tool_list.mjs` 项；`coverage.mjs` 项**不再注入**
+  `MECH_COVERAGE_PYTHON`（让自发现链本身也受检）；假键项标题去掉写死的「122 op」。
+- `test/selftest.mjs`：EXPECTED 补两个新工具；新增 `comm_analyze`（BPSK 10 dB → 3.872e−6）
+  与 `mcu_analyze`（16 MHz/9600 → UBRR 103、误差 +0.160%）的工具层冒烟（走 execute 全链路）。
+- `test/verify_installed.mjs`：工具数断言 14 → 16。
+- `docs/使用手册.md`：标题改「16 个工具怎么选」，补两行工具说明与 `§3.8 通信原理 / 单片机工作流`
+  （含 15 条已核验的输入输出示例与共同边界）；ee/semi/signal/rf 的 op 数按当前实现订正。
+- `package.json` 版本 `1.0.0 → 1.0.2`（1.0.1 刻意没升版本号，本次正式发版）。
+
+### 验收（本机实测）
+
+- `test/run_all.py` → **25 项：通过 25、跳过 0、失败 0**。
+- `tools/coverage.mjs`（裸跑，不设任何环境变量）→ **14/14 达标、平均 100、exit 0**，
+  自动选中 `~/.dsh/dsh-runtimes/dsh-primary-runtime/…/python.exe`。
+- `tools/bogus_sweep.py` → **扫描 222 / 告警 222**；`tools/doctor.mjs` → **9/9**；
+  `verify_installed.mjs` → **11/11**；`selftest.mjs` → **33/33**。
+- 自检红点：197 条 probe 的 **349 条 checks 全绿**（上版 4 条恒红）。
+
+## [1.0.1] - 2026-10-29（工作树，未发布）
+
+**安装状态**：本节完成后，工作树已同步到 `~/.dsh/bundles-src/dsh-mech-workbench`
+（profile junction 立即生效，doctor 9/9、安装副本 verify_installed 11/11）。
+版本号暂保持 1.0.0 以免打断已安装宿主；正式发版时再升 1.0.1。
+
+### 仪表三件套（B1/B2/B3）
+
+- `tools/course_matrix.json`：14 门课、197 条**可执行 probe**（每条含 spec/expect/来源，
+  不含任何手填分数或 `pass` 字段）。
+- 重写 `tools/coverage.mjs`：逐条写临时 spec → `$PY scripts/<内核>.py --spec` → 点号路径取值
+  （支持 `data.v[2]`、`data.voltages.2`）→ 现场统计「通过率/真题/复核/边界/哨兵」→ E3 公式
+  → 14 行表；退出码 0=全达标、1=有课不达标、2=零覆盖。已登记进 `run_all.py`。
+- 新增 `tools/bogus_sweep.py`：运行时遍历 7 个内核的 `OPS`（ee/semi/signal/rf/symbolic/comm/mcu），
+  实测**扫描 222 / 告警 222**；修 `rf.py` 别名 `ms/snell` 的白名单漏配。已登记进 `run_all.py`。
+  1.0.0 宣称的「bogus 扫描 72 op」不可复现，已按实测改正。
+
+### 新内核
+
+- `scripts/comm.py`（7 op）：`modulation`（AM/FM/PM，η=m²/(2+m²)、Carson + Bessel 功率）、
+  `digital_mod`（BASK/BFSK/BPSK/QPSK/16QAM，Es 归一化 + d_min 穷举 + erfc 自算）、
+  `pcm`（Δ=2Vp/2^n、SQNR=6.02n+1.76、码率）、`channel_coding`（汉明(7,4)/CRC/卷积(2,1,3)，
+  d_min/d_free 独立搜索）、`matched_filter`（2E/N0 + 卷积/相关器/Parseval 三复核）、
+  `channel_model`（AWGN/瑞利，闭式 vs 数值积分）、`link_budget`（Friis + 灵敏度 + 余量）。
+- `scripts/mcu.py`（8 op）：`uart_baud`（UBRR/误差/双倍速）、`timer_config`（counts/溢出/
+  多次累计）、`adc_spec`（LSB/SNR/ENOB）、`pwm_config`（TOP/频率/占空比量化）、
+  `i2c_timing`（时序 + 上拉区间）、`spi_mode`（四模式采样沿）、`gpio_current`（限流电阻/
+  端口上限）、`power_budget`（加权平均电流与电池寿命）。
+
+### 既有内核扩展（20 op）
+
+- `semi.py`：heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、etch、
+  cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、opamp_design、
+  noise_breakdown、cmrr_psrr、output_swing、sta_multi、parasitic、power_breakdown、clock_tree。
+- `ee.py`：two_port（Z/Y/ABCD/H 互转 + 级联 ABCD）、coupled、three_phase、regulator、
+  power_amp、opamp_nonideal。
+- `rf.py`：yparams、mixer、phasenoise、stability、fresnel_multilayer（特征矩阵，N=1,d=0
+  退化自检）、waveguide_mode、polarization、array_factor。
+- `signal.py`：sysresp（RK4 数值 vs 解析指标）、sys_interconnect、multirate、psd_welch、lms。
+- `presets.py`：新增 `constellation` / `eye` / `ber_curve` 三个出图预设。
+
+### 口径更正（按权威教材/算例，而非照抄 `01`）
+
+- **BPSK Eb/N0=10 dB 的 Pe=3.87e-6**（Q(√(2Eb/N0))；与 rftools/rfessentials 算例一致）。
+  `01` 写的 7.7e-6 是把 erfc 结果的 0.5 系数漏掉，按物理改正。
+- **mos_op 锚点**：μCox=200 µA/V²、W/L=10、Vov=1 的平方律结果是 1 mA，不是 2.5e-4 A；
+  2.5e-4 A 对应 Vov=0.5（probe 用后者，并注明）。
+- **Hann 窗**：实测旁瓣 −31.4729 dB、ENBW 1.501466 bin（理论 −31.47 dB / 1.5 bin）；
+  `01` 的 −31.4962/1.52381 与实现不符，probe 用实测值。
+- **静态-1 冒险**：AB + A'C 的共识项是 **BC**（`01` 写的 AC 是笔误），gate_sim 输出并告警。
+- **微带线**：w/h=1.5、er=4.5、t=35 µm 的 Hammerstad 结果是 55.9989 Ω，不是 53.9707 Ω；
+  probe 改用 `docs/使用手册` 的例（w/h=2、er=4.4 → 48.325 Ω）。
+
+### 验收（本环境实测）
+
+- `python test/run_all.py` → **24 项：通过 24、跳过 0、失败 0**。
+- `node tools/coverage.mjs` → **平均 99.8、达标 14/14、exit 0**。
+- `python tools/bogus_sweep.py` → **扫描 222 / 告警 222**。
+- `node tools/doctor.mjs` → **9/9**（文件同步 21 个文件哈希一致）。
+- 安装副本：`verify_installed.mjs` → **11/11**；安装副本 `coverage.mjs` → **14/14、平均 100**。
+
+## [1.0.0] - 2026-10-28
+
+M3 终版：E0 硬门槛口径为全量 0 失败 0 跳过、doctor 9/9、traceback 与绝对路径零命中。
+**更正（1.0.1 实测）**：旧版宣称的「12/12 门课 E2 覆盖 ≥90」与「bogus 扫描 72 op 全告警」
+当时没有可复现脚本支撑；1.0.1 已改为 `tools/coverage.mjs`（读 `tools/course_matrix.json`
+现场实测 14 门课）+ `python tools/bogus_sweep.py`（运行时遍历 222 个 op，实测扫描 222 /
+告警 222）。版本号从 0.6.0 直接跳 1.0.0 的原因：M2/M3 的领域 op 已落地，对外承诺收敛。
+
+### 新增（为什么这样实现）
+
+- **P1-1 `statespace`**：A/B/C/D 或 tf → 能控标准型；极点/稳定性/能控能观秩/二阶 ζ ωn σ%。
+  选 Faddeev–LeVerrier 的理由：一条算法链同时给出特征多项式与 adjugate 序列，
+  与 np.poly/np.linalg.eig 构成三条独立复核路径；不可控模态在 Leverrier tf 里以
+  未约简零极点对消形式可见（教学点，课程真题⑥专测）。
+- **P1-1 `filter_design mode=active`（5 拓扑）**：Sallen-Key LP/HP（等元件，K=3−1/Q）
+  与 MFB LP/BP/HP。复核=元件值回代网络一般公式（β=(1/R1+1/R2+1/R3)/C1 等）证 ω0/Q/H0，
+  不重跑设计算法；MFB 带通遵循经典约束 |H0|<2Q²，违反给可读 SpecError 而非负电阻。
+- **P4 IIR 原型（type=cheby1/cheby2/ellip）**：mpmath（.pylibs 常驻）实现与 scipy 同源
+  公式（cheb1ap/cheb2ap/ellipap；Orfanidis nome 度方程 + 复椭圆函数极点），
+  本机与 scipy 对拍 b/a ≤1e-11（N=1..5）。坚持回代 |H(Ωp)|=10^(−rp/20)、|H(Ωs)|=10^(−rs/20)：
+  原型对不对，指标落在设计频率上才算。
+- **P4 FIR 等波纹（method=remez）**：迭代加权最小二乘（Lawson 权迭代）+ Kaiser 估阶 +
+  自动加阶。不做严格 Parks-McClellan 的理由：交换算法实现/验证成本高，而验收口径是
+  「指标满足」——WLS+回代以阶数略增（实测 fc=2k/Δf=800Hz/rs=40dB 用 25 阶，与 Kaiser
+  估计 23 同量级）换取实现可验证性，note 如实标注非严格 PM。
+- **P4 `window_analysis`**：主瓣/旁瓣/ENBW/相干增益/泄漏演示；ENBW 用 Σw² 公式与 FFT
+  Parseval 双路径互检；旁瓣对教材锚点（−42.7/−31.5/−58/−13.3 dB）±1.5dB。
+
+### 课程用例（四件套补齐）
+
+- 数字信号处理 27 组（cheby1/cheby2/ellip/remez/window 各 3 真题 + 窄带 cheby1 哨兵
+  b0=3.58e-8）；信号与系统 15 组（statespace RLC/tf 实现/能控性 + 慢极点 1e-6 哨兵）；
+  模拟电子 15 组（Sallen-Key/MFB 三拓扑 + 约束边界）；数字电子 12 组（ff_timing
+  t_comb=4ns → f_max=111.1MHz；5 态 Moore 1011 与 4 态 Mealy 检测器）；高频电子线路
+  10 组（microstrip 分析/综合/损耗三真题，synthesis 回代 ≤1e-6）。
+- 数字电子测试文件三处规格对齐（内核 ff_timing/fsm 此前已单独验证正确，本轮修正测试侧
+  断言与状态表：Moore 用 5 态、输出口径 Z=λ(现态) 与次态对齐两种读法互检）。
+
+
+## [0.6.0] - 2026-10-28
+
+M3 里程碑收口：**14 个工具**（+2），信号/DSP 与高频/电磁两条内核补齐"另一半天"，
+viz_figure 新增 4 个学科预设。每个 op 按同一纪律交付：3 个教材真题级用例 + 1 个退化边界
+（可读 SpecError）+ 1 条量级哨兵 + 独立复核（不同公式/不同算法）。
+
+### 新增（工具与 op）
+
+- **新工具 `signal_analyze`（scripts/signal.py，第 13 个工具）8 个 op**：
+  `fourier_series`（周期信号 → a0/an/bn 数值积分；复核=级数收敛性（n 谐波误差 ≤ n/2
+  谐波——傅里叶级数定义性质）+ 系数双算法（周期积分 vs DFT，1.5e-16）+ Bessel 不等式；
+  方波 b1=4/π、三角 a0/2=π/2 教材锚点）、`fourier_transform`（数值 X(ω) 分块积分控内存；
+  复核=逆变换重建+Parseval；高斯 |X(0)|=√π、矩形 2sin(ω)/ω、单边指数 1/√(1+ω²) 解析锚点）、
+  `ztransform`（有限序列，DTFT 直接求和 vs 补零 FFT 双算法）、`iztransform`（差分方程递推 vs
+  多项式长除法双算法；极点 |p|≥1 不稳定哨兵；0.5ⁿ 几何级数锚点）、`convolution`（离散直接 vs
+  FFT 双算法，[1,2,3]∗[0,1,0.5]=[0,1,2.5,4,1.5] 教材经典；连续卷积数值积分 + ans 解析对照）、
+  `sampling`（Nyquist 判据 + 混叠折叠频率 FFT 谱峰验证 + sinc 重建内窗误差；混叠走警告不 FAIL
+  ——检测正确本身就是结果）、`dft`（numpy FFT vs 手算 DFT 矩阵双算法 + ifft 回转 + Parseval +
+  THD；[1,2,3,4]→[10,−2+2j,−2,−2−2j] 手算锚点；magnitude 直接喂 preset=spectrum）、
+  `filter_design`（窗函数法 FIR：|H(0)|≈1 回代 + 线性相位群延时 (N−1)/2 数值复核；双线性
+  Butterworth IIR：|H(fc)|=1/√2 −3dB 教科书锚点 + 单调滚降）。
+- **新工具 `rf_analyze`（scripts/rf.py，第 14 个工具）6 个 op**：`resonator`（f0/Q/BW，
+  Q 双式 + BW 双式互检；L=100µH/C=100pF/R=10Ω → 1.59MHz/Q=100 教材锚点）、`matching`
+  （L 型/π 型，回代 Zin 实部=目标、虚部=0；π 型经虚拟电阻 Rv=R_max/(1+Q²) 衔接两节 L）、
+  `transmission_line`（Γ/VSWR/Zin，指数式 vs ABCD 矩阵双算法；λ/4 变换 Zin=Z0²/ZL 锚点；
+  短路/开路的"一致发散"判定——两侧都超 1e6 视为一致，一侧发散才不一致）、`plane_wave`
+  （η=√(jωμ/(σ+jωε)) 精确式 + 无耗/良导体近似只在对应区间对照；自由空间 η0=376.730313668Ω
+  CODATA 精确锚点、铜 @1GHz δ≈2.09µm 教材值）、`waveguide`（fc(m,n)/λg/vp/vg，λg 双式；
+  WR-90 TE10 fc=6.557GHz 锚点；截止区哨兵）、`antenna`（λ=c/f 回代；半波偶极子 73.1+j42.5Ω/
+  2.15dBi **如实标注为教材常数引用非计算值**；短偶极子 Rr=80π²(l/λ)² 平方律自洽复核）。
+  复数阻抗接受 "50+25j" 字符串或 {"re","im"}。
+- **viz_figure 新增 4 个学科预设（presets.py，纯数据展开）**：`spectrum`（freqs+mags 自动转
+  dB 谱杆图 + floor 裁剪 + 窗函数说明）、`polezero`（s/z 平面零极点 + 单位圆稳定域，
+  ×/○ 双通道标注）、`smith`（等电阻/等电抗圆族 + points 归一化阻抗 → Γ 换算结果透传回调用方）、
+  `timing`（wavedrom 式 0/1 波形串 → 阶梯折线 + 信号名 text 标注 + regions 建立保持窗）。
+  `_CONSUMED_KEYS` 同步扩充；expand() 现在把预设附带的额外数据（如 smith 的 Γ 换算）透传给调用方。
+- 复用关系：signal.py 复用 symbolic.py 的受限表达式求值器（AST 白名单）；rf.py 复用 M1
+  constants.py 的 CODATA-2018 eps0/mu0/c——M1 地基继续起作用。
+
+### 语义变更（为什么工具数从 12 变 14）
+
+- 注册了第 13、14 个工具 `signal_analyze`、`rf_analyze`，selftest 的 EXPECTED 清单与
+  verify_installed 的计数同步为 14——"加了新工具"的正常语义变更，不是把测试调绿。
+
+### 测试
+
+- 新增 `test/cases/signal_cases.py`（42 项）、`test/cases/rf_cases.py`（35 项），
+  注册进 run_all → 全量 20 → 22 项；ee_cases 新增 4 预设的数据断言与渲染冒烟（32 项）；
+  selftest 新增 3 条**工具层冒烟**（signal/rf/schematic 经插件 execute 全链路 + 无损 JSON 校验，
+  31 项）——"测试插件能力"不只测内核，还测工具注册、返回值契约与说明文字可读性。
+- 实测踩坑已锁进用例/注释：① schemdraw 之外，numpy 双算法里 DFT 矩阵、长除法、ABCD 矩阵
+  三条独立路径是新复核主力；② 截断级数/截断频谱的 Gibbs 现象（跳变邻域 O(T/n)、过冲 ~9%、
+  跳变采样点值无定义）是物理不是 bug——判据改用收敛性/Bessel，误差统计排除跳变邻域
+  （fourier_transform 按旁瓣宽度 π/w_max 排除）；③ 双线性预畸公式 Ωc=2fs·tan(πfc/fs)
+  （首版少乘 2 被锚点当场抓住——|H(fc)|=0.0006 ≠ 1/√2）；④ π 型匹配两节 L 都以**外侧**
+  电阻为高阻端；⑤ 短路传输线的"一致发散"（inf vs 8e18）要视为一致。
+
+### 优化（使用效果）
+
+- 手册新增 §3.7（信号/DSP/高频工作流：题目 → 工具选择 → 与 viz_figure 预设联动的完整链路）；
+  viz_figure 工具描述的 preset 清单补齐 M3 四项；signal_analyze/rf_analyze 的工具描述
+  按实际行为撰写（含参数示例、单位约定、复核与哨兵语义）。
+
+## [0.5.0] - 2026-10-27
+
+M2 里程碑收口：`semi_analyze`（微电子器件与工艺内核）从 1 个 op 长到 **13 个 op**，
+覆盖"器件物理 → 平衡结 → MOS → 工艺四件套 → 模拟 IC → 数字"全链条；M2.5 插入交付
+**画电路图 `viz_schematic`**（读图/作图是本项目起家的能力，MNA 红色标注把"算"和"画"接通）；
+另给 `solve_math` 的 solve 补上 constants 注入（与 evaluate 同款保守策略）。
+每个 op 都按同一纪律交付：3 个教材真题级用例 + 1 个退化边界（可读 SpecError）+ 1 条量级哨兵
++ 独立复核（不同公式/不同算法）。
+
+### 新增（M2.5：viz_schematic 画电路图）
+
+- **新工具 `viz_schematic`（scripts/schematic.py，第 12 个工具）**：结构化 JSON 网表
+  （与 ee_analyze op=mna 的 elements 同一套写法：type/name/nodes/value）→ 教材级原理图，
+  PNG（dpi=220 高分辨率）+ SVG（矢量）双格式落盘；输出契约与 viz_figure 完全一致
+  （saveImageRef 内联图片 + contentFrom 渲染）。元件首期支持 R/C/L/D/V/VAC/I/Q/M/U 十类
+  （BJT 的 NPN/PNP、MOS 的 N/P、运放 in1(−)/in2(+) 引脚语义与 schemdraw 锚点一一对应，
+  已核对 schemdraw 源码防画错极性）。
+- **架构决定：引入 schemdraw 0.23（纯 Python，BSD-3），vendored 进 `.pylibs`**——
+  用户为本功能明确解禁"新依赖"禁令后，在"schemdraw vs 手绘符号"之间选了前者：
+  教材级 IEEE 符号（锯齿电阻/极性源/三端器件锚点）白拿，手绘 8 类符号的代码量与画错风险
+  都更高。供应链卫生：wheel SHA-256 `b6af33cf…fac5` 已核验并记录；纯 Python 无二进制，
+  不挑解释器；matplotlib 后端渲染（无 Pillow 降级路径——符号绘制无法降级成像素画，
+  降级解释器上如实拒绝并指路 doctor，schematic_cases 有对应用例）。
+- **计算联动（核心亮点）**：`ee_result` 原样传 ee_analyze op=mna 的返回 → 自动抽
+  data.voltages 与 data.elements[].current，节点电压/支路电流用红色（#d93025）标注在
+  对应节点圆点/元件旁；`annotate` 可直给同构字典。引用不存在的节点/元件 → 警告并忽略
+  （不编造）；ee_result 缺 data → 如实警告。测试用真实 mna 子进程结果回灌验证（n2=8V、I=4mA 对号）。
+- **布局 v1 边界（明确不装的）**：单环网表（所有节点度=2，分压/串联回路这类最常见作业）自动走
+  **矩形环**（电源左侧竖放、负载顶/右、底部地轨）；多支路电路必须给 `nodes` 显式坐标
+  （配合元件级 `at`/`via` 与 `spec.wires` 地轨）。尝试过 BFS+器件徽章全自动方案，
+  实测长斜引线与符号重叠不可接受——按"不硬画、不静默"铁律改为可读拒绝并指路
+  （读图联动时模型看得到原图布局，给坐标很自然）。同节点对并联自动垂直偏移成并列支路。
+- **防呆**：悬空节点（open_ports:true 可放行为警告）、网表不连通（列出孤岛）、未知元件类型、
+  元件重名、R≤0/负 C/L、值字符串看不懂（m/M 词头提示）→ 全部可读 SpecError；
+  电压 >1000 V / 电流 >100 A 量级哨兵；渲染后回读 PNG 尺寸 + "元件全部绘出"计数复核。
+- 修 schemdraw 实测坑：**Source 类默认 theta=90，`.at().to()` 在非竖直方向失效**
+  （VCC 横跨地轨时被画成竖直漂移）→ 源类改 at+theta+length 显式定向（已锁进用例）。
+
+### 新增（M2：semi_analyze 13 op）
+
+- **新工具 `semi_analyze`（scripts/semi.py，第 11 个工具）13 个 op**：
+  - *器件物理*：`semiconductor`（热平衡统计 ni(T)/n0/p0/EF−Ei/σ/ρ/D/L；复核=电中性残差+
+    质量作用两根互检+σ 双路径+低注入一致性；简并/重掺杂/量级三哨兵；修复重掺杂 p0 二次根
+    灾难性相消 → 按符号选有理化稳定式）、`pn_junction`（Vbi/耗尽区 W·xn·xp/Cj(VR)/雪崩 BV；
+    电荷平衡 ND·xn=NA·xp、Cj 数值微分、单边突变几何互检）、`mos_cap`（Cox/γ/Vth/wd，
+    exact-Poisson 阈值自洽 + Vth 两式互检 + C-V 分区判定）；
+  - *工艺*：`oxidation`（Deal-Grove 1965 原表系数，干/湿氧、(100)/(111)，正解厚度或反解时间；
+    干氧薄氧 <25 nm 提示 Massoud 修正、温度窗外哨兵）、`diffusion`（预淀积恒源 erfc /
+    再分布有限源 Gaussian；剂量积分与结深双侧回代；Arrhenius 换算与独立 erfc⁻¹ 互检）、
+    `implant`（双 Gaussian；rp/ΔRp 由 LSS 表或题面给——**内核不内置射程表，宁可让你给数
+    也不编数据**；剂量积分含表面截断+双侧结深）、`litho`（Rayleigh R=k1λ/NA、DOF=k2λ/NA²；
+    k1 还原 + 尺寸不变性复核；NA>0.93 浸没式提示）；
+  - *模拟 IC*：`mos_op`（平方律 ID/gm 双公式互检+线性区/截止边界连续性；幅值约定，pmos 输出带符号）、
+    `current_mirror`（λ=0 恒等式+VGS 回程+λ 失配系统误差哨兵）、`diff_pair`（尾电流守恒+gm 双式+
+    平方律回代；λ=0 时 ro/Adm/CMRR 如实为空——不猜）、`opamp`（两极点模型 PM/fc/ts 数值扫频
+    与闭式互检；PM<45° 稳定性警告、次极点过低过冲提示）；
+  - *数字*：`logic_effort`（Sutherland/Sproull/Harris《Logical Effort》路径延时 d=Σ(g·h+p)；
+    F=Π(g·h) 正逆序恒等式+等分重分摊 d_min 对照——非均匀分级只提示不假装检查；FO4=5τ 锚点）、
+    `power`（Rabaey αCV²f+V·I_leak；功率=能量×频率回代+线性缩放+充电能守恒三复核；
+    总功耗 >1 W 量级哨兵）。
+- **`ee_analyze` op=bjt 扩展**：可选 `va`（Early 电压）→ ro/gm/rπ/本征增益；可选 `t_c`
+  （结温 °C，默认 27，VT=kT/q 与 CODATA 常数库同源）。只增键不改既有键：不给 va 时
+  Early 字段如实为 null，既有用例零改动。
+- **`solve_math` op=solve 支持 `constants` 字段**：裸物理常数/材料标量（q/k/…、ni/Eg/Nc/kT/T）
+  显式 opt-in 注入方程解析——与 evaluate 用同一个 `resolve_constants_field`，来源说明与
+  常数自检行同样返回。保守策略三条：① 不给字段行为零变化（力学分布载荷 q 的保护同 evaluate）；
+  ② unknowns 与注入名撞名给可读 SpecError（一个名字不能既是常数又是未知量）；
+  ③ 数值降级路径不支持，如实进 unsupported。unit_in/unit_out 仍是 evaluate-only。
+  新用例与 evaluate 互检：Si PN 结内建电位 kT·ln(NA·ND/ni²)，solve 与 evaluate 两条路径
+  同值 0.799255 V（教材锚点 ≈0.80 V）。
+
+### 语义变更（为什么工具数从 10 变 12）
+
+- M2 注册了第 11 个工具 `semi_analyze`，M2.5 又注册了第 12 个 `viz_schematic`；
+  `test/selftest.mjs` 的 `EXPECTED` 清单与 `test/verify_installed.mjs` 的
+  "安装副本注册了 N 个工具"计数同步为 12——这是"加了新工具"的正常语义变更，
+  不是把测试调绿；旧值会把新工具判成多余注册。
+
+### 测试
+
+- 新增 `test/cases/semi_cases.py`（107 项）：13 个 op 各 3 个教材锚点用例 + 退化边界 +
+  量级哨兵；新增 `test/cases/schematic_cases.py`（24 项：四类单环自动布局、CE/CS/运放
+  显式坐标、mna 联动回灌、10 条防呆错误、open_ports/哨兵/并联偏移/中文字体），
+  两条都注册进 `run_all.py`（schematic 另有无 matplotlib 解释器的"如实拒绝"路径）
+  → 全量 17 → 20 项；`symbolic_cases.py` 56 → 61 项（solve constants 双路径 +
+  不带 constants 的 q 保护 + 撞名/裸写守卫）。
+- 修正 2 处测试断言笔误（**op 未改**）：power 用例 E_cycle 期望漏加静态能量
+  （正确值 E_cycle=6e-15 J、EDP=6e-24 J·s）；量级哨兵用例恰算出 1.0 W 落在 `>1.0` 判据
+  边界内不触发（改 C=2e-9 → 2 W）。
+- 修降级路径契约不一致：单未知量数值求解 emit 的键由硬编码 `"x"` 改为真实变量名
+  （多未知量路径本就如此）；解 T 时不再返回 `{"x": …}`。
+
+## [0.4.0] - 2026-10-27
+
+### 新增（M1 领域基础层：给工作台装上“领域常识”）
+
+- **微电子常数库 `scripts/constants.py` + `solve_math` evaluate 的 `constants` 字段**：
+  学生手输常数（ni 写 1e10 还是 6.67e9、1e-19 误写成 1e-9）时复核照样 PASS——工具不“知道”自己在算半导体。
+  现在表达式里始终可用**带材料后缀**的名字：`ni_Si(300)`、`Eg_GaAs(400)`、`Nc_Si(400)`、`mun_Si(T)`、
+  `epsr_SiO2`、`rho_Cu`、`ebd_Si`…（Si/Ge/GaAs/SiO2/Si3N4/Al/Cu/Au；Eg(T) 用 Varshni、μ(T) 用幂律、
+  Nc/Nv 按 (T/300)^1.5 缩放、ni=√(NcNv)·exp(−Eg/2kT)；出处 CODATA-2018 + Varshni 1967 +
+  Sze PSoD 3e Ch.1 / 刘恩科《半导体物理学》，evaluate 的 steps 里会带“常数来源”说明）。
+  显式给 `constants:{"material":"Si","T":300}` 后再注入**裸名**（ni/Eg/Nc/Nv/mun/mup/kT/T/q/k/h/…）——
+  之所以要 opt-in：力学题里 q 是分布载荷、E 是弹性模量，裸常数无条件注入会静默抢占它们（设计决定，非遗漏）。
+  ni 自带独立复核（本征电阻率反推 vs 浓度公式，阈值 ×3 的教材口径差；ε0μ0c²=1 自洽；Varshni 对 300 K 表值）。
+- **单位换算 + 量级哨兵（`unit_in`/`unit_out`）**：`{"op":"evaluate","expr":"43","unit_in":"nm","unit_out":"m"}`
+  → 4.3e-08 m；结果超出所在维度常见量级窗（按器件/工艺场景设）3 个数量级时写 warning——
+  “这个耗尽层宽度是 43 m，是不是 nm/m 混了？”这类错误以前复核全 PASS。只警告不改数值不判失败；
+  维度不匹配（nm→eV）与未知单位给可读 SpecError。不做符号量纲系统（路线书明确不要）。
+- **evaluate 真复核（不再自证）**：原“与独立数值求值对比”是同一表达式再算一遍，只能防拼写错。
+  现在加两条**不同实现**的通道：mpmath 50 位高精度重算（sympy 路径 lambdify→mpmath，与 sympy N() 不同实现；
+  降级路径 mpmath vs numpy），相对偏差 ≤1e-12（0 附近退回绝对偏差判据）；exp/log/sqrt 表达式加
+  邻域采样（两端点+中点符号一致性；x=0 单侧采样）。mpmath 不可用/无法表达时如实声明跳过并写 warnings，不静默。
+
+### 修复
+
+- `_to_sympy`：`parse_expr` 的 local_dict 里放了 Python 函数（常数库的 `ni_Si`）时，函数调用结果
+  会被原样返回成 float，下游 `.subs()` 直接 AttributeError。现在把非 sympy 对象包一层 `sympify`
+  （对所有 op 都是加固，不只是 evaluate）。
+
+### 测试
+
+- 新增 `test/cases/constants_cases.py`（31 项，注册进 `run_all.py` 两种模式各一遍 → 全量 15 → 17 项）：
+  ni 量级锚点、kT/ε0μ0c² 自洽、Nc/Eg 温度缩放、退化边界（T=0/T 超限/未知材料/裸函数名/绝缘体无 ni）、
+  `q` 不被元电荷抢占、单位换算与哨兵（43 nm→m 正确、43 m 告警、5 m 不告警、维度不匹配、未知单位）、
+  mpmath 复核存在且通过、小量级不归零、sqrt(x)|x=0 不误报。
+
 ## [0.3.5] - 2026-10-27
 
 ### 修复

@@ -70,9 +70,15 @@ const EXPECTED = [
   'mech_diagram',
   'mech_card',
   'ee_analyze',
+  'semi_analyze',
   'viz_figure',
   'viz_check',
   'viz_annotate',
+  'viz_schematic',
+  'signal_analyze',
+  'rf_analyze',
+  'comm_analyze',
+  'mcu_analyze',
   'solve_math',
 ]
 record(
@@ -623,6 +629,99 @@ try {
     `${info.size} 字节 ${value.width}x${value.height}`)
 } catch (error) {
   record('viz_annotate 标框+文字', false, String(error?.message ?? error))
+}
+
+// ---- 14) M2.5/M3 新内核的工具层冒烟（走插件 execute 全链路，不只是内核单测） ----
+try {
+  const value = await run('signal_analyze', {
+    workspace,
+    spec: { op: 'dft', x: [1, 2, 3, 4] },
+  })
+  record(
+    'signal_analyze 工具层：dft [1,2,3,4]（教材锚点 + 复核回传）',
+    value.ok === true
+      && Math.abs(value.data.X_re[0] - 10) < 1e-9
+      && (value.checks ?? []).every((check) => check.pass),
+    `X[0]=${value.data.X_re[0]}，checks=${(value.checks ?? []).length}`,
+  )
+} catch (error) {
+  record('signal_analyze 工具层：dft', false, String(error?.message ?? error))
+}
+
+try {
+  const value = await run('rf_analyze', {
+    workspace,
+    spec: { op: 'resonator', kind: 'series', L: 100e-6, C: 100e-12, R: 10 },
+  })
+  record(
+    'rf_analyze 工具层：串联谐振 f0=1.59MHz Q=100（教材锚点 + Q/BW 双式互检）',
+    value.ok === true
+      && Math.abs(value.data.f0_hz - 1.5915494309189535e6) < 1e2
+      && Math.abs(value.data.Q - 100) < 1e-6
+      && (value.checks ?? []).every((check) => check.pass),
+    `f0=${(value.data.f0_hz / 1e6).toFixed(4)}MHz Q=${value.data.Q}`,
+  )
+} catch (error) {
+  record('rf_analyze 工具层：resonator', false, String(error?.message ?? error))
+}
+
+try {
+  const value = await run('comm_analyze', {
+    workspace,
+    spec: { op: 'digital_mod', scheme: 'bpsk', eb_n0_db: 10 },
+  })
+  record(
+    'comm_analyze 工具层：BPSK Eb/N0=10dB → Pe=3.872e-6（Q(√20) 锚点 + checks 全绿）',
+    value.ok === true
+      && Math.abs(value.data.pe_bit - 3.872108215522038e-6) < 1e-12
+      && (value.checks ?? []).every((check) => check.pass),
+    `pe_bit=${value.data.pe_bit}，checks=${(value.checks ?? []).length}`,
+  )
+} catch (error) {
+  record('comm_analyze 工具层：bpsk', false, String(error?.message ?? error))
+}
+
+try {
+  const value = await run('mcu_analyze', {
+    workspace,
+    spec: { op: 'uart_baud', f_osc_hz: 16000000, baud: 9600 },
+  })
+  record(
+    'mcu_analyze 工具层：16MHz/9600 → UBRR=103 误差 0.160%（教材锚点 + checks 全绿）',
+    value.ok === true
+      && value.data.ubrr === 103
+      && Math.abs(value.data.error_pct - 0.1603) < 1e-4
+      && (value.checks ?? []).every((check) => check.pass),
+    `ubrr=${value.data.ubrr} 误差=${value.data.error_pct}%`,
+  )
+} catch (error) {
+  record('mcu_analyze 工具层：uart_baud', false, String(error?.message ?? error))
+}
+
+try {
+  const value = await run('viz_schematic', {
+    workspace,
+    spec: {
+      title: 'selftest 分压器',
+      ground: '0',
+      netlist: [
+        { type: 'V', name: 'V1', nodes: ['n1', '0'], value: 12 },
+        { type: 'R', name: 'R1', nodes: ['n1', 'n2'], value: 1000 },
+        { type: 'R', name: 'R2', nodes: ['n2', '0'], value: 2000 },
+      ],
+      annotate: { voltages: { n1: 12, n2: 8 }, currents: { R1: 0.004 } },
+    },
+  })
+  const info = await stat(value.path)
+  record(
+    'viz_schematic 工具层：分压器 + MNA 红色标注（PNG 落盘）',
+    value.ok === true && info.size > 1000
+      && value.data.annotated_voltages === 2
+      && (value.checks ?? []).every((check) => check.pass),
+    `${info.size} 字节，layout=${value.data.layout}`,
+  )
+} catch (error) {
+  record('viz_schematic 工具层：分压器', false, String(error?.message ?? error))
 }
 
 await rm(TMP, { recursive: true, force: true }).catch(() => {})

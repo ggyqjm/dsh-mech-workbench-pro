@@ -162,6 +162,42 @@ record("mna：奇异电路给出可读错误（不假装成功）",
        v.get("ok") is False and ("奇异" in str(v.get("error")) or "悬空" in str(v.get("error"))),
        str(v.get("error"))[:80])
 
+# ---- M2-12：bjt Early 电压扩展（可选字段；既有输出不变）----
+vt_expected = 1.380649e-23 / 1.602176634e-19 * 300.15  # CODATA kT/q @ 300.15 K
+v = run({"op": "bjt", "kind": "npn", "config": "divider", "vcc": 12, "r1": 10000,
+         "r2": 2200, "rc": 1000, "re": 470, "beta": 150, "va": 100})
+data_bjt = v.get("data") or {}
+gm_expected = data_bjt.get("ic_a", 0) / vt_expected
+ok = (v.get("ok") and data_bjt.get("va_v") == 100.0
+      and data_bjt.get("vt_v") is not None
+      and abs(data_bjt.get("vt_v") - vt_expected) <= 1e-9 * vt_expected
+      and data_bjt.get("gm_s") is not None
+      and abs(data_bjt.get("gm_s") - gm_expected) <= 1e-9 * gm_expected
+      and data_bjt.get("ro_ohm") is not None
+      and abs(data_bjt.get("ro_ohm") - 100.0 / data_bjt.get("ic_a", 1))
+      <= 1e-9 * (100.0 / data_bjt.get("ic_a", 1))
+      and data_bjt.get("intrinsic_gain") is not None
+      and abs(data_bjt.get("intrinsic_gain") - 100.0 / vt_expected)
+      <= 1e-6 * (100.0 / vt_expected)
+      and data_bjt.get("r_pi_ohm") is not None
+      and abs(data_bjt.get("r_pi_ohm") - 150.0 / gm_expected)
+      <= 1e-9 * (150.0 / gm_expected))
+record("bjt Early（divider 有源点）：ro=VA/IC、gm=IC/VT、rπ=β/gm、增益=VA/VT≈3868", ok,
+       "ro=%r gain=%r" % (data_bjt.get("ro_ohm"), data_bjt.get("intrinsic_gain")))
+
+v = run({"op": "bjt", "kind": "npn", "config": "divider", "vcc": 12, "r1": 10000,
+         "r2": 2200, "rc": 1000, "re": 470, "beta": 150})
+ok = (v.get("ok") and (v.get("data") or {}).get("va_v") is None
+      and (v.get("data") or {}).get("ro_ohm") is None)
+record("bjt 不给 va：既有行为不变（Early 字段如实为空）", ok,
+       "ro=%r" % (v.get("data") or {}).get("ro_ohm"))
+
+v = run({"op": "bjt", "kind": "npn", "config": "divider", "vcc": 12, "r1": 10000,
+         "r2": 2200, "rc": 1000, "re": 470, "beta": 150, "va": 100, "t_c": 27})
+ok = (v.get("ok") and (v.get("data") or {}).get("vt_v") is not None
+      and abs((v.get("data") or {}).get("vt_v") - vt_expected) <= 1e-9 * vt_expected)
+record("bjt t_c 默认 27°C：VT=kT/q 与 CODATA 同源", ok, str((v.get("data") or {}).get("vt_v")))
+
 # ---- 汇总 ----
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 print("")

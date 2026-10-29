@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "courses": [
     {
       "id": "circuit",
@@ -403,6 +403,562 @@
           "source": "含受控源的非互易网络（z12≠z21）",
           "sentinel": true,
           "expect_warning": "非互易"
+        },
+        {
+          "cap": "op 覆盖网：ee:ac（实测 spec 回归，非教材题）",
+          "op": "ee:ac",
+          "probe": {
+            "op": "ac",
+            "freq": 1000,
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 1.59155e-07
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.freq_hz",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.omega_rad_s",
+              "value": 6283.185307179586,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:circuit（实测 spec 回归，非教材题）",
+          "op": "ee:circuit",
+          "probe": {
+            "op": "circuit",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 12
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "R",
+                "name": "R2",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 2000
+              },
+              {
+                "type": "R",
+                "name": "R3",
+                "nodes": [
+                  "2",
+                  "3"
+                ],
+                "value": 3000
+              },
+              {
+                "type": "R",
+                "name": "R4",
+                "nodes": [
+                  "3",
+                  "0"
+                ],
+                "value": 6000
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.voltages.0",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.voltages.1",
+              "value": 12.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.voltages.2",
+              "value": 7.448275862068966,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:dc（实测 spec 回归，非教材题）",
+          "op": "ee:dc",
+          "probe": {
+            "op": "dc",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 12
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "R",
+                "name": "R2",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 2000
+              },
+              {
+                "type": "R",
+                "name": "R3",
+                "nodes": [
+                  "2",
+                  "3"
+                ],
+                "value": 3000
+              },
+              {
+                "type": "R",
+                "name": "R4",
+                "nodes": [
+                  "3",
+                  "0"
+                ],
+                "value": 6000
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.voltages.0",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.voltages.1",
+              "value": 12.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.voltages.2",
+              "value": 7.448275862068966,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:phasor（实测 spec 回归，非教材题）",
+          "op": "ee:phasor",
+          "probe": {
+            "op": "phasor",
+            "freq": 1000,
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 1.59155e-07
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.freq_hz",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.omega_rad_s",
+              "value": 6283.185307179586,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:three-phase（实测 spec 回归，非教材题）",
+          "op": "ee:three-phase",
+          "probe": {
+            "op": "three-phase",
+            "v_phase_v": 5.0,
+            "z_load_ohm": 1000.0
+          },
+          "expect": [
+            {
+              "path": "data.v_phase_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.v_line_v",
+              "value": 8.660254037844386,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_phase_a",
+              "value": 0.005,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.connection",
+              "equals": "Y"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:transformer（实测 spec 回归，非教材题）",
+          "op": "ee:transformer",
+          "probe": {
+            "op": "transformer",
+            "l1_h": 1.0,
+            "l2_h": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.l1_h",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.l2_h",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.k",
+              "value": 0.0,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:twoport（实测 spec 回归，非教材题）",
+          "op": "ee:twoport",
+          "probe": {
+            "p": [
+              50,
+              10,
+              1000,
+              20
+            ],
+            "form": "z",
+            "op": "twoport"
+          },
+          "expect": [
+            {
+              "path": "data.form",
+              "equals": "z"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:apart（实测 spec 回归，非教材题）",
+          "op": "symbolic:apart",
+          "probe": {
+            "expr": "1/(x**2 - 4)",
+            "var": "x",
+            "op": "apart"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "apart"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:dsolve（实测 spec 回归，非教材题）",
+          "op": "symbolic:dsolve",
+          "probe": {
+            "op": "dsolve",
+            "ode": "y'' + y = 0",
+            "func": "y",
+            "var": "x",
+            "ics": {
+              "y(0)": 1,
+              "y'(0)": 0
+            }
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "dsolve"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:equations（实测 spec 回归，非教材题）",
+          "op": "symbolic:equations",
+          "probe": {
+            "equations": [
+              "x + y = 3",
+              "x - y = 1"
+            ],
+            "op": "equations"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "equations"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:expand（实测 spec 回归，非教材题）",
+          "op": "symbolic:expand",
+          "probe": {
+            "op": "expand",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "expand"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:factor（实测 spec 回归，非教材题）",
+          "op": "symbolic:factor",
+          "probe": {
+            "op": "factor",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "factor"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:linear（实测 spec 回归，非教材题）",
+          "op": "symbolic:linear",
+          "probe": {
+            "op": "linear",
+            "a": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "action": "det"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "linear"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:matrix（实测 spec 回归，非教材题）",
+          "op": "symbolic:matrix",
+          "probe": {
+            "op": "matrix",
+            "a": [
+              [
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            "action": "det"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "matrix"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:ode（实测 spec 回归，非教材题）",
+          "op": "symbolic:ode",
+          "probe": {
+            "op": "ode",
+            "ode": "y'' + y = 0",
+            "func": "y",
+            "var": "x",
+            "ics": {
+              "y(0)": 1,
+              "y'(0)": 0
+            }
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "ode"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:simplify（实测 spec 回归，非教材题）",
+          "op": "symbolic:simplify",
+          "probe": {
+            "op": "simplify",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "simplify"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:solve（实测 spec 回归，非教材题）",
+          "op": "symbolic:solve",
+          "probe": {
+            "equations": [
+              "x**2 - 4 = 0"
+            ],
+            "op": "solve"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "solve"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:solve_system（实测 spec 回归，非教材题）",
+          "op": "symbolic:solve_system",
+          "probe": {
+            "equations": [
+              "x + y = 3",
+              "x - y = 1"
+            ],
+            "op": "solve_system"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "solve_system"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:together（实测 spec 回归，非教材题）",
+          "op": "symbolic:together",
+          "probe": {
+            "op": "together",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "together"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -708,6 +1264,141 @@
             ]
           },
           "expect_error": "den"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:derivative（实测 spec 回归，非教材题）",
+          "op": "symbolic:derivative",
+          "probe": {
+            "op": "derivative",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "derivative"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:diff（实测 spec 回归，非教材题）",
+          "op": "symbolic:diff",
+          "probe": {
+            "op": "diff",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "diff"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:ilaplace（实测 spec 回归，非教材题）",
+          "op": "symbolic:ilaplace",
+          "probe": {
+            "expr": "1/(s*(s+1))",
+            "op": "ilaplace"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "ilaplace"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:integral（实测 spec 回归，非教材题）",
+          "op": "symbolic:integral",
+          "probe": {
+            "op": "integral",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "integral"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:integrate（实测 spec 回归，非教材题）",
+          "op": "symbolic:integrate",
+          "probe": {
+            "op": "integrate",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "integrate"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:limit（实测 spec 回归，非教材题）",
+          "op": "symbolic:limit",
+          "probe": {
+            "op": "limit",
+            "expr": "sin(x)/x",
+            "var": "x",
+            "point": 0
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "limit"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:probe（实测 spec 回归，非教材题）",
+          "op": "symbolic:probe",
+          "probe": {
+            "op": "probe",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "probe"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:series（实测 spec 回归，非教材题）",
+          "op": "symbolic:series",
+          "probe": {
+            "op": "series",
+            "expr": "exp(x)",
+            "var": "x",
+            "point": 0,
+            "order": 4
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "series"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -956,6 +1647,334 @@
             }
           ],
           "expect_warning": "透明区"
+        },
+        {
+          "cap": "op 覆盖网：semi:doping（实测 spec 回归，非教材题）",
+          "op": "semi:doping",
+          "probe": {
+            "op": "doping",
+            "levels": 4
+          },
+          "expect": [
+            {
+              "path": "data.T_k",
+              "value": 300.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.ni_cm3",
+              "value": 6117160445.052663,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.nc_cm3",
+              "value": 2.8e+19,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.material",
+              "equals": "Si（硅）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:fd（实测 spec 回归，非教材题）",
+          "op": "semi:fd",
+          "probe": {
+            "op": "fd",
+            "levels": 4
+          },
+          "expect": [
+            {
+              "path": "data.T_k",
+              "value": 300.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.eta",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.nc_cm3",
+              "value": 2.8e+19,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.material",
+              "equals": "Si（硅）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:hall_effect（实测 spec 回归，非教材题）",
+          "op": "semi:hall_effect",
+          "probe": {
+            "op": "hall_effect",
+            "i_a": 0.001,
+            "b_t": 1.0,
+            "d_m": 1.0,
+            "v_h_v": 5.0
+          },
+          "expect": [
+            {
+              "path": "data.i_a",
+              "value": 0.001,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.b_t",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.d_m",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.carrier",
+              "equals": "electron"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:hetero（实测 spec 回归，非教材题）",
+          "op": "semi:hetero",
+          "probe": {
+            "op": "hetero",
+            "chi1": 1.0,
+            "chi2": 1.0,
+            "eg1_ev": 1.12,
+            "eg2_ev": 1.12
+          },
+          "expect": [
+            {
+              "path": "data.chi1_ev",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.chi2_ev",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.eg1_ev",
+              "value": 1.12,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.junction_type",
+              "equals": "III 型"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:mos（实测 spec 回归，非教材题）",
+          "op": "semi:mos",
+          "probe": {
+            "op": "mos",
+            "tox_nm": 50,
+            "na": 1e+16,
+            "vfb": -0.9,
+            "vsb": 0,
+            "vg": 2
+          },
+          "expect": [
+            {
+              "path": "data.T_k",
+              "value": 300.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.tox_nm",
+              "value": 49.99999999999999,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n_sub_cm3",
+              "value": 1e+16,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.polarity",
+              "equals": "nmos"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:optics（实测 spec 回归，非教材题）",
+          "op": "semi:optics",
+          "probe": {
+            "eg_ev": 1.12,
+            "hnu_ev": 1.5,
+            "op": "optics"
+          },
+          "expect": [
+            {
+              "path": "data.eg_ev",
+              "value": 1.12,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.hnu_ev",
+              "value": 1.5,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.alpha_cm1",
+              "value": 6164.414002968975,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:qw（实测 spec 回归，非教材题）",
+          "op": "semi:qw",
+          "probe": {
+            "op": "qw",
+            "w_nm": 10.0
+          },
+          "expect": [
+            {
+              "path": "data.m_rel",
+              "value": 0.067,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.w_nm",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.e1_ev",
+              "value": 0.05612390479939338,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:recombination（实测 spec 回归，非教材题）",
+          "op": "semi:recombination",
+          "probe": {
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "delta_n": 100000000000000.0,
+            "op": "recombination"
+          },
+          "expect": [
+            {
+              "path": "data.T_k",
+              "value": 300.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n0_cm3",
+              "value": 6117160445.052663,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.p0_cm3",
+              "value": 6117160445.052663,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.material",
+              "equals": "Si（硅）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:temperature（实测 spec 回归，非教材题）",
+          "op": "semi:temperature",
+          "probe": {
+            "op": "temperature",
+            "vbe_v": 5.0
+          },
+          "expect": [
+            {
+              "path": "data.t1_c",
+              "value": 25.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t2_c",
+              "value": 125.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.tc_mv_c",
+              "value": -2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "vbe"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:evaluate（实测 spec 回归，非教材题）",
+          "op": "symbolic:evaluate",
+          "probe": {
+            "op": "evaluate",
+            "expr": "x**2 + 1",
+            "subs": {
+              "x": 2
+            }
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "evaluate"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:subs（实测 spec 回归，非教材题）",
+          "op": "symbolic:subs",
+          "probe": {
+            "op": "subs",
+            "expr": "x**2 + 1",
+            "subs": {
+              "x": 3
+            }
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "subs"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:table（实测 spec 回归，非教材题）",
+          "op": "symbolic:table",
+          "probe": {
+            "op": "table",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "table"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -1194,6 +2213,250 @@
             "v_v": 70
           },
           "expect_error": "v_v"
+        },
+        {
+          "cap": "op 覆盖网：semi:avalanche（实测 spec 回归，非教材题）",
+          "op": "semi:avalanche",
+          "probe": {
+            "op": "avalanche",
+            "br_v": 5.0
+          },
+          "expect": [
+            {
+              "path": "data.br_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.v_v",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.n_exp",
+              "value": 3.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.zener",
+              "equals": false
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:bjt_characteristics（实测 spec 回归，非教材题）",
+          "op": "semi:bjt_characteristics",
+          "probe": {
+            "beta": 100,
+            "ib_list": [
+              1e-05,
+              2e-05,
+              3e-05
+            ],
+            "vce_list": [
+              0.1,
+              0.2,
+              0.5,
+              1,
+              2,
+              5
+            ],
+            "va": 100,
+            "op": "bjt_characteristics"
+          },
+          "expect": [
+            {
+              "path": "data.beta",
+              "value": 100.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.va_v",
+              "value": 100.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vce_sat_v",
+              "value": 0.2,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:bjt_iv（实测 spec 回归，非教材题）",
+          "op": "semi:bjt_iv",
+          "probe": {
+            "beta": 100,
+            "ib_list": [
+              1e-05,
+              2e-05
+            ],
+            "vce_list": [
+              0.1,
+              1,
+              5
+            ],
+            "op": "bjt_iv"
+          },
+          "expect": [
+            {
+              "path": "data.beta",
+              "value": 100.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vce_sat_v",
+              "value": 0.2,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_max_a",
+              "value": 0.002,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:ft（实测 spec 回归，非教材题）",
+          "op": "semi:ft",
+          "probe": {
+            "op": "ft",
+            "gm_s": 0.001,
+            "cgs_f": 1e-07
+          },
+          "expect": [
+            {
+              "path": "data.gm_s",
+              "value": 0.001,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.c_total_f",
+              "value": 1e-07,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.ft_hz",
+              "value": 1591.5494309189535,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "mos"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:junction（实测 spec 回归，非教材题）",
+          "op": "semi:junction",
+          "probe": {
+            "na": 1e+17,
+            "nd": 1e+17,
+            "op": "junction"
+          },
+          "expect": [
+            {
+              "path": "data.T_k",
+              "value": 300.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.na_cm3",
+              "value": 1e+17,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.nd_cm3",
+              "value": 1e+17,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.material",
+              "equals": "Si（硅）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:mos_characteristics（实测 spec 回归，非教材题）",
+          "op": "semi:mos_characteristics",
+          "probe": {
+            "kn": 0.0002,
+            "wl": 20,
+            "vth": 0.5,
+            "vgs_list": [
+              0.6,
+              1.0,
+              1.5
+            ],
+            "vds_list": [
+              0,
+              0.2,
+              0.5,
+              1.0
+            ],
+            "op": "mos_characteristics"
+          },
+          "expect": [
+            {
+              "path": "data.kn_a_v2",
+              "value": 0.0002,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.wl",
+              "value": 20.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vth_v",
+              "value": 0.5,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.mode",
+              "equals": "output"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:mosfet（实测 spec 回归，非教材题）",
+          "op": "semi:mosfet",
+          "probe": {
+            "op": "mosfet",
+            "kn": 1.0,
+            "wl": 1.0,
+            "vgs": 1.0,
+            "vds": 1.0,
+            "vth": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.vov_v",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.id_a",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.gm_s",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.polarity",
+              "equals": "nmos"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -1479,6 +2742,300 @@
             "d0_cm2_s": 0.76
           },
           "expect_error": "steps"
+        },
+        {
+          "cap": "op 覆盖网：semi:defect（实测 spec 回归，非教材题）",
+          "op": "semi:defect",
+          "probe": {
+            "op": "defect",
+            "ad": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.ad",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.yield_poisson",
+              "value": 0.36787944117144233,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.yield_murphy",
+              "value": 0.39957640089372803,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:deposition（实测 spec 回归，非教材题）",
+          "op": "semi:deposition",
+          "probe": {
+            "op": "deposition",
+            "r0_nm_min": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.t_c",
+              "value": 700.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.rate_nm_min",
+              "value": 6.314178834148633e-08,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.conformality",
+              "value": 1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:diff（实测 spec 回归，非教材题）",
+          "op": "semi:diff",
+          "probe": {
+            "op": "diff",
+            "mode": "predep",
+            "cs": 1e+20,
+            "d": 1e-12,
+            "t_min": 60,
+            "cb": 1e+16
+          },
+          "expect": [
+            {
+              "path": "data.cs_cm3",
+              "value": 1e+20,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.q_dose_cm2",
+              "value": 6770275002573076.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.d_cm2_s",
+              "value": 1e-12,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.mode",
+              "equals": "预淀积（恒定源 erfc）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:etching（实测 spec 回归，非教材题）",
+          "op": "semi:etching",
+          "probe": {
+            "op": "etching",
+            "v_vert_nm_min": 1.0,
+            "depth_nm": 10.0
+          },
+          "expect": [
+            {
+              "path": "data.anisotropy",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.selectivity",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.linewidth_loss_nm",
+              "value": 1.2246467991473533e-15,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:ion_implant（实测 spec 回归，非教材题）",
+          "op": "semi:ion_implant",
+          "probe": {
+            "op": "ion_implant",
+            "rp_um": 0.2,
+            "drp_um": 0.06,
+            "dose": 100000000000000.0,
+            "cb": 1e+16
+          },
+          "expect": [
+            {
+              "path": "data.rp_um",
+              "value": 0.2,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.drp_um",
+              "value": 0.060000000000000005,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.dose_cm2",
+              "value": 100000000000000.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:lithography（实测 spec 回归，非教材题）",
+          "op": "semi:lithography",
+          "probe": {
+            "op": "lithography",
+            "wavelength_nm": 10.0,
+            "na": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.wavelength_nm",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.na",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.k1",
+              "value": 0.61,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.source_hint",
+              "equals": "（非常见光源）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:oxide（实测 spec 回归，非教材题）",
+          "op": "semi:oxide",
+          "probe": {
+            "op": "oxide",
+            "t_c": 1000,
+            "atmosphere": "dry",
+            "orientation": "100",
+            "time_hr": 2,
+            "initial_nm": 0
+          },
+          "expect": [
+            {
+              "path": "data.t_c",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.b_um2_hr",
+              "value": 0.01043875876744057,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.ba_um_hr",
+              "value": 0.044910930971926125,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.atmosphere",
+              "equals": "干氧"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:polish（实测 spec 回归，非教材题）",
+          "op": "semi:polish",
+          "probe": {
+            "op": "polish",
+            "k_p": 1.0,
+            "pressure_kpa": 1.0,
+            "velocity_m_s": 0.001
+          },
+          "expect": [
+            {
+              "path": "data.rate_nm_min",
+              "value": 0.001,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.removed_nm",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.dishing_nm",
+              "value": 0.0,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:rayleigh（实测 spec 回归，非教材题）",
+          "op": "semi:rayleigh",
+          "probe": {
+            "op": "rayleigh",
+            "wavelength_nm": 10.0,
+            "na": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.wavelength_nm",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.na",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.k1",
+              "value": 0.61,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.source_hint",
+              "equals": "（非常见光源）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:thermal（实测 spec 回归，非教材题）",
+          "op": "semi:thermal",
+          "probe": {
+            "op": "thermal",
+            "steps": [
+              {
+                "t_c": 1000,
+                "t_min": 60
+              }
+            ],
+            "d0_cm2_s": 0.6,
+            "ea_ev": 3.6
+          },
+          "expect": [
+            {
+              "path": "data.total_dt_cm2",
+              "value": 1.5532890616950696e-15,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.diffusion_length_um",
+              "value": 0.0007882357671902665,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -1749,6 +3306,364 @@
             "i_load_a": 0.1
           },
           "expect_error": "Vin"
+        },
+        {
+          "cap": "op 覆盖网：ee:dcdc（实测 spec 回归，非教材题）",
+          "op": "ee:dcdc",
+          "probe": {
+            "vin": 12,
+            "vout": 5,
+            "fs": 100000,
+            "l": 4.7e-05,
+            "c": 0.0001,
+            "r_load": 5,
+            "op": "dcdc"
+          },
+          "expect": [
+            {
+              "path": "data.duty",
+              "value": 0.4166666666666667,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_out_a",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_in_a",
+              "value": 0.4166666666666667,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.topology",
+              "equals": "Buck（CCM 公式）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:filter（实测 spec 回归，非教材题）",
+          "op": "ee:filter",
+          "probe": {
+            "op": "filter",
+            "fc": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.fc_hz",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.q",
+              "value": 0.7071,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.w0_rad_s",
+              "value": 6.283185307179586,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.topology",
+              "equals": "Sallen-Key 低通（unity 增益）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:ldo（实测 spec 回归，非教材题）",
+          "op": "ee:ldo",
+          "probe": {
+            "vin_v": 5.0,
+            "vout_v": 3.3,
+            "i_load_a": 0.1,
+            "op": "ldo"
+          },
+          "expect": [
+            {
+              "path": "data.vin_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vout_v",
+              "value": 3.3,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_load_a",
+              "value": 0.1,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:opamp-nonideal（实测 spec 回归，非教材题）",
+          "op": "ee:opamp-nonideal",
+          "probe": {
+            "op": "opamp-nonideal",
+            "ground": "0",
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "1",
+                  "0"
+                ],
+                "value": 12
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "1",
+                  "2"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "R",
+                "name": "R2",
+                "nodes": [
+                  "2",
+                  "0"
+                ],
+                "value": 2000
+              },
+              {
+                "type": "R",
+                "name": "R3",
+                "nodes": [
+                  "2",
+                  "3"
+                ],
+                "value": 3000
+              },
+              {
+                "type": "R",
+                "name": "R4",
+                "nodes": [
+                  "3",
+                  "0"
+                ],
+                "value": 6000
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.vos_mv",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.ib_na",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.cmrr_db",
+              "value": 100.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:pa（实测 spec 回归，非教材题）",
+          "op": "ee:pa",
+          "probe": {
+            "op": "pa",
+            "vcc_v": 5.0,
+            "rl_ohm": 1000.0
+          },
+          "expect": [
+            {
+              "path": "data.vcc_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.rl_ohm",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vp_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.class",
+              "equals": "B"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:qpoint（实测 spec 回归，非教材题）",
+          "op": "ee:qpoint",
+          "probe": {
+            "op": "qpoint",
+            "kind": "npn",
+            "config": "divider",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150,
+            "vbe_on": 0.7,
+            "vce_sat": 0.2
+          },
+          "expect": [
+            {
+              "path": "data.ib_a",
+              "value": 2.011637310578329e-05,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.ic_a",
+              "value": 0.0030174559658674937,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.ie_a",
+              "value": 0.003037572338973277,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.region",
+              "equals": "active"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:sallenkey（实测 spec 回归，非教材题）",
+          "op": "ee:sallenkey",
+          "probe": {
+            "op": "sallenkey",
+            "fc": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.fc_hz",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.q",
+              "value": 0.7071,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.w0_rad_s",
+              "value": 6.283185307179586,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.topology",
+              "equals": "Sallen-Key 低通（unity 增益）"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：ee:timer555（实测 spec 回归，非教材题）",
+          "op": "ee:timer555",
+          "probe": {
+            "op": "timer555",
+            "ra": 1.0,
+            "rb": 1.0,
+            "c": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.ra_ohm",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.rb_ohm",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.c_f",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.circuit",
+              "equals": "555 astable"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:diode（实测 spec 回归，非教材题）",
+          "op": "semi:diode",
+          "probe": {
+            "is_": 1e-14,
+            "v": 0.6,
+            "n": 1.0,
+            "op": "diode"
+          },
+          "expect": [
+            {
+              "path": "data.is_a",
+              "value": 1e-14,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.n",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_c",
+              "value": 27.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:diode_iv（实测 spec 回归，非教材题）",
+          "op": "semi:diode_iv",
+          "probe": {
+            "is_": 1e-14,
+            "v_list": [
+              0.0,
+              0.3,
+              0.6,
+              0.7
+            ],
+            "op": "diode_iv"
+          },
+          "expect": [
+            {
+              "path": "data.is_a",
+              "value": 1e-14,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.n",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_c",
+              "value": 27.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -2202,6 +4117,263 @@
             "modulus": 1
           },
           "expect_error": "modulus"
+        },
+        {
+          "cap": "op 覆盖网：semi:dff（实测 spec 回归，非教材题）",
+          "op": "semi:dff",
+          "probe": {
+            "op": "dff",
+            "t_ccq": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.t_su_s",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.t_h_s",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.t_ccq_s",
+              "value": 1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:minimize（实测 spec 回归，非教材题）",
+          "op": "semi:minimize",
+          "probe": {
+            "op": "minimize",
+            "states": [
+              "s0",
+              "s1"
+            ],
+            "state_table": {
+              "s0": {
+                "0": "s0",
+                "1": "s1"
+              },
+              "s1": {
+                "0": "s0",
+                "1": "s1"
+              }
+            },
+            "input_sequence": [
+              1,
+              0,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.state_count_before",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.state_count_after",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.partitions.s0",
+              "equals": "G0"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:netlist（实测 spec 回归，非教材题）",
+          "op": "semi:netlist",
+          "probe": {
+            "op": "netlist",
+            "terms": [
+              [
+                "A",
+                "B"
+              ],
+              [
+                "~A",
+                "C"
+              ]
+            ],
+            "inputs": {
+              "A": [
+                0,
+                1,
+                0,
+                1
+              ],
+              "B": [
+                0,
+                0,
+                1,
+                1
+              ],
+              "C": [
+                1,
+                1,
+                0,
+                0
+              ]
+            }
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "netlist"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:shift_register（实测 spec 回归，非教材题）",
+          "op": "semi:shift_register",
+          "probe": {
+            "op": "shift_register",
+            "levels": 4
+          },
+          "expect": [
+            {
+              "path": "data.n_bits",
+              "value": 4.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.modulus",
+              "value": 16.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "counter"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:state_machine（实测 spec 回归，非教材题）",
+          "op": "semi:state_machine",
+          "probe": {
+            "states": [
+              "s0",
+              "s1"
+            ],
+            "state_table": {
+              "s0": {
+                "0": "s0",
+                "1": "s1"
+              },
+              "s1": {
+                "0": "s1",
+                "1": "s0"
+              }
+            },
+            "input_sequence": [
+              1,
+              0,
+              1,
+              1
+            ],
+            "op": "state_machine"
+          },
+          "expect": [
+            {
+              "path": "data.encoding.s0",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.encoding.s1",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.hazards.next_state_bit0",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.initial",
+              "equals": "s0"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:boolmin（实测 spec 回归，非教材题）",
+          "op": "symbolic:boolmin",
+          "probe": {
+            "vars": [
+              "A",
+              "B"
+            ],
+            "minterms": [
+              1,
+              2
+            ],
+            "dontcares": [
+              3
+            ],
+            "op": "boolmin"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "boolmin"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:pos（实测 spec 回归，非教材题）",
+          "op": "symbolic:pos",
+          "probe": {
+            "vars": [
+              "A",
+              "B"
+            ],
+            "minterms": [
+              0,
+              1,
+              3
+            ],
+            "op": "pos"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "pos"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:sop（实测 spec 回归，非教材题）",
+          "op": "symbolic:sop",
+          "probe": {
+            "vars": [
+              "A",
+              "B"
+            ],
+            "minterms": [
+              1,
+              2
+            ],
+            "op": "sop"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "sop"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -2493,6 +4665,339 @@
             "devices": []
           },
           "expect_error": "devices"
+        },
+        {
+          "cap": "op 覆盖网：semi:amplifier（实测 spec 回归，非教材题）",
+          "op": "semi:amplifier",
+          "probe": {
+            "gbw_hz": 1000000.0,
+            "fp1_hz": 1000.0,
+            "fp2_hz": 1000000.0,
+            "op": "amplifier"
+          },
+          "expect": [
+            {
+              "path": "data.a0_vv",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.gbw_hz",
+              "value": 1000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.fp1_hz",
+              "value": 1000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.a0_source",
+              "equals": "推导 GBW/fp1"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:cmrr（实测 spec 回归，非教材题）",
+          "op": "semi:cmrr",
+          "probe": {
+            "op": "cmrr",
+            "adm_vv": 100.0,
+            "ro_tail_ohm": 1000000.0,
+            "cmrr_vv": 80.0
+          },
+          "expect": [
+            {
+              "path": "data.adm_vv",
+              "value": 100.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.cmrr_vv",
+              "value": 80.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.cmrr_db",
+              "value": 38.06179973983887,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:differential_pair（实测 spec 回归，非教材题）",
+          "op": "semi:differential_pair",
+          "probe": {
+            "op": "differential_pair",
+            "iss": 1.0,
+            "kn": 1.0,
+            "wl": 1.0,
+            "vth": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.iss_a",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kn_a_v2",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.wl",
+              "value": 1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:input_referred_noise（实测 spec 回归，非教材题）",
+          "op": "semi:input_referred_noise",
+          "probe": {
+            "kn": 0.0002,
+            "wl": 20,
+            "vov": 0.2,
+            "f1": 1000.0,
+            "f2": 1000000.0,
+            "op": "input_referred_noise"
+          },
+          "expect": [
+            {
+              "path": "data.gm_s",
+              "value": 0.0008,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_d_a",
+              "value": 8e-05,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vn_thermal_v2_hz",
+              "value": 1.3806489999999998e-17,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.circuit",
+              "equals": "common_source"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:mirror（实测 spec 回归，非教材题）",
+          "op": "semi:mirror",
+          "probe": {
+            "op": "mirror",
+            "i_ref": 1.0,
+            "kn": 1.0,
+            "wl_ref": 1.0,
+            "wl_out": 1.0,
+            "vth": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.i_ref_a",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kn_a_v2",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.wl_ref",
+              "value": 1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:noise_table（实测 spec 回归，非教材题）",
+          "op": "semi:noise_table",
+          "probe": {
+            "devices": [
+              {
+                "name": "M1",
+                "gm_s": 0.001,
+                "gamma": 0.6666666666666666,
+                "kf": 1e-25,
+                "cox": 0.0025,
+                "wl": 20
+              }
+            ],
+            "op": "noise_table"
+          },
+          "expect": [
+            {
+              "path": "data.f_hz",
+              "value": 10000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.total_vn2",
+              "value": 1.1045192000199999e-17,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.total_vn_nv_rthz",
+              "value": 3.323430757545582,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.dominant",
+              "equals": "M1"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:pelgrom（实测 spec 回归，非教材题）",
+          "op": "semi:pelgrom",
+          "probe": {
+            "op": "pelgrom",
+            "a_vt": 1.0,
+            "w_um": 10.0,
+            "l_um": 10.0
+          },
+          "expect": [
+            {
+              "path": "data.a_vt_v_um",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.area_um2",
+              "value": 100.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.sigma_dvth_v",
+              "value": 0.1,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "pair"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:swing（实测 spec 回归，非教材题）",
+          "op": "semi:swing",
+          "probe": {
+            "op": "swing",
+            "vdd_v": 5.0,
+            "vdsat_v": 5.0,
+            "vth_v": 5.0
+          },
+          "expect": [
+            {
+              "path": "data.vdd_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vdsat_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vth_v",
+              "value": 5.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:two_stage（实测 spec 回归，非教材题）",
+          "op": "semi:two_stage",
+          "probe": {
+            "op": "two_stage",
+            "gbw_hz": 1000000.0,
+            "pm_deg": 60,
+            "cl_f": 2e-12,
+            "sr_v_us": 1.0,
+            "vdd_v": 1.2
+          },
+          "expect": [
+            {
+              "path": "data.gbw_hz",
+              "value": 1000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.pm_deg",
+              "value": 60.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.cl_f",
+              "value": 2e-12,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:max（实测 spec 回归，非教材题）",
+          "op": "symbolic:max",
+          "probe": {
+            "op": "max",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "max"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:min（实测 spec 回归，非教材题）",
+          "op": "symbolic:min",
+          "probe": {
+            "op": "min",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "min"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:optimize（实测 spec 回归，非教材题）",
+          "op": "symbolic:optimize",
+          "probe": {
+            "op": "optimize",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "optimize"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -2828,6 +5333,329 @@
             "spacing_m": 0
           },
           "expect_error": "spacing_m"
+        },
+        {
+          "cap": "op 覆盖网：semi:cts（实测 spec 回归，非教材题）",
+          "op": "semi:cts",
+          "probe": {
+            "op": "cts",
+            "levels": 4
+          },
+          "expect": [
+            {
+              "path": "data.levels",
+              "value": 4.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.branches",
+              "value": 16.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.insertion_delay_s",
+              "value": 2.4e-10,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:interconnect（实测 spec 回归，非教材题）",
+          "op": "semi:interconnect",
+          "probe": {
+            "op": "interconnect",
+            "length_m": 1.0,
+            "width_m": 1.0,
+            "thickness_m": 1.0,
+            "spacing_m": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.r_ohm",
+              "value": 1.68e-08,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.c_f",
+              "value": 3.54167512512e-11,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.rc_s",
+              "value": 5.950014210201601e-19,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.repeater_needed",
+              "equals": false
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:le（实测 spec 回归，非教材题）",
+          "op": "semi:le",
+          "probe": {
+            "stages": [
+              {
+                "g": 1,
+                "p": 1,
+                "h": 2
+              },
+              {
+                "g": 1,
+                "p": 1,
+                "h": 4
+              }
+            ],
+            "op": "le"
+          },
+          "expect": [
+            {
+              "path": "data.n_stages",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.path_delay_tau",
+              "value": 8.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.f_total",
+              "value": 8.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:power_split（实测 spec 回归，非教材题）",
+          "op": "semi:power_split",
+          "probe": {
+            "op": "power_split",
+            "levels": 4
+          },
+          "expect": [
+            {
+              "path": "data.p_dyn_w",
+              "value": 0.000144,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.p_short_w",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.p_static_w",
+              "value": 0.0,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:pwr（实测 spec 回归，非教材题）",
+          "op": "semi:pwr",
+          "probe": {
+            "op": "pwr",
+            "f": 1000000000.0,
+            "c_load": 5e-14,
+            "vdd": 1.0,
+            "alpha": 0.1,
+            "i_leak": 1e-06
+          },
+          "expect": [
+            {
+              "path": "data.f_hz",
+              "value": 1000000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.c_load_f",
+              "value": 5e-14,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.vdd_v",
+              "value": 1.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:rc_tree（实测 spec 回归，非教材题）",
+          "op": "semi:rc_tree",
+          "probe": {
+            "op": "rc_tree",
+            "driver": "src",
+            "resistors": [
+              {
+                "name": "R1",
+                "from": "src",
+                "to": "n1",
+                "r": 1000
+              },
+              {
+                "name": "R2",
+                "from": "n1",
+                "to": "n2",
+                "r": 2000
+              }
+            ],
+            "caps": [
+              {
+                "node": "n1",
+                "c": 1e-12
+              },
+              {
+                "node": "n2",
+                "c": 2e-12
+              }
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.t50_max_s",
+              "value": 4.852030263919617e-09,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.n_resistors",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n_caps",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.driver",
+              "equals": "src"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:sizing（实测 spec 回归，非教材题）",
+          "op": "semi:sizing",
+          "probe": {
+            "t_target": 5e-11,
+            "c_load": 1e-14,
+            "mu_cox": 0.0002,
+            "vdd": 1.2,
+            "vth": 0.4,
+            "op": "sizing"
+          },
+          "expect": [
+            {
+              "path": "data.w_l",
+              "value": 2.5875000000000004,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_target_s",
+              "value": 5e-11,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.t_forward_s",
+              "value": 5e-11,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:sta_multicycle（实测 spec 回归，非教材题）",
+          "op": "semi:sta_multicycle",
+          "probe": {
+            "period_s": 1e-09,
+            "paths": [
+              {
+                "name": "p1",
+                "delay_s": 4e-10,
+                "setup_s": 1e-10,
+                "skew_s": 5e-11,
+                "multicycle": 2,
+                "false_path": false
+              }
+            ],
+            "op": "sta_multicycle"
+          },
+          "expect": [
+            {
+              "path": "data.period_s",
+              "value": 1e-09,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.slack_setup_s",
+              "value": 1.45e-09,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.fmax_hz",
+              "value": 1818181818.181818,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.worst_path",
+              "equals": "p1"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：semi:timing_analysis（实测 spec 回归，非教材题）",
+          "op": "semi:timing_analysis",
+          "probe": {
+            "period": 2e-09,
+            "paths": [
+              {
+                "name": "p1",
+                "start": "r1",
+                "end": "r2",
+                "gates": [
+                  {
+                    "name": "g1",
+                    "delay": 1e-10
+                  },
+                  {
+                    "name": "g2",
+                    "delay": 2e-10
+                  }
+                ]
+              }
+            ],
+            "op": "timing_analysis"
+          },
+          "expect": [
+            {
+              "path": "data.period_s",
+              "value": 2e-09,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.t_setup_s",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.t_hold_s",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.critical_path",
+              "equals": "p1"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -3172,6 +6000,36 @@
             "p0_w": 0.001
           },
           "expect_error": "q"
+        },
+        {
+          "cap": "op 覆盖网：rf:ms（实测 spec 回归，非教材题）",
+          "op": "rf:ms",
+          "probe": {
+            "op": "ms",
+            "w": 0.0032,
+            "h": 0.0016,
+            "t": 3.5e-05,
+            "er": 4.4,
+            "freq": 1000000000.0
+          },
+          "expect": [
+            {
+              "path": "data.w_m",
+              "value": 0.0032,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.h_m",
+              "value": 0.0016,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_m",
+              "value": 3.5e-05,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -3452,6 +6310,35 @@
             "d_over_lambda": 0
           },
           "expect_error": "d_over_lambda"
+        },
+        {
+          "cap": "op 覆盖网：rf:snell（实测 spec 回归，非教材题）",
+          "op": "rf:snell",
+          "probe": {
+            "n1": 1.0,
+            "n2": 1.5,
+            "theta_i": 45.0,
+            "pol": "te",
+            "op": "snell"
+          },
+          "expect": [
+            {
+              "path": "data.n1",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n2",
+              "value": 1.5,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.theta_i_deg",
+              "value": 45.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -3936,6 +6823,265 @@
             }
           ],
           "source": "Proakis《数字通信》BER 曲线（半对数轴）"
+        },
+        {
+          "cap": "op 覆盖网：comm:am（实测 spec 回归，非教材题）",
+          "op": "comm:am",
+          "probe": {
+            "op": "am",
+            "ac": 1.0,
+            "fm": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.m",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.eta",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.bw_hz",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "AM"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:analog_mod（实测 spec 回归，非教材题）",
+          "op": "comm:analog_mod",
+          "probe": {
+            "op": "analog_mod",
+            "ac": 1.0,
+            "fm": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.m",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.eta",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.bw_hz",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "AM"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:channel（实测 spec 回归，非教材题）",
+          "op": "comm:channel",
+          "probe": {
+            "op": "channel",
+            "kind": "hamming",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.snr_db",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.gamma_linear",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.pe",
+              "value": 3.872108215522038e-06,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.scheme",
+              "equals": "AWGN"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:coding（实测 spec 回归，非教材题）",
+          "op": "comm:coding",
+          "probe": {
+            "op": "coding",
+            "kind": "hamming",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.d_min",
+              "value": 3.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.correctable_bits",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.kind",
+              "equals": "hamming(7,4)"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:friis（实测 spec 回归，非教材题）",
+          "op": "comm:friis",
+          "probe": {
+            "op": "friis",
+            "pt_dbm": 1.0,
+            "f_mhz": 1.0,
+            "d_km": 1.0
+          },
+          "expect": [
+            {
+              "path": "data.pt_dbm",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.gt_dbi",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.gr_dbi",
+              "value": 0.0,
+              "abs": 1e-12
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:mf（实测 spec 回归，非教材题）",
+          "op": "comm:mf",
+          "probe": {
+            "s": [
+              1,
+              1,
+              -1,
+              -1,
+              1,
+              1
+            ],
+            "dt": 1e-06,
+            "n0": 1e-19,
+            "op": "mf"
+          },
+          "expect": [
+            {
+              "path": "data.dt_s",
+              "value": 1e-06,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n0_w_hz",
+              "value": 1e-19,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.energy_j",
+              "value": 6e-06,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:modem（实测 spec 回归，非教材题）",
+          "op": "comm:modem",
+          "probe": {
+            "op": "modem",
+            "kind": "hamming",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          },
+          "expect": [
+            {
+              "path": "data.bits_per_symbol",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.eb_n0_db",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.eb_n0_linear",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.scheme",
+              "equals": "BPSK"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：comm:quantization（实测 spec 回归，非教材题）",
+          "op": "comm:quantization",
+          "probe": {
+            "op": "quantization",
+            "vp": 1.0,
+            "n_bits": 8
+          },
+          "expect": [
+            {
+              "path": "data.vp_v",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n_bits",
+              "value": 8.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.levels",
+              "value": 256.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.on_bits",
+              "equals": "理论 SNRu=6.02n+1.76 dB（满幅正弦）；过载时出现削顶噪声"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -4267,6 +7413,67 @@
             "mu": 0
           },
           "expect_error": "mu"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:fit（实测 spec 回归，非教材题）",
+          "op": "symbolic:fit",
+          "probe": {
+            "x": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "y": [
+              1,
+              3,
+              5,
+              7
+            ],
+            "degree": 1,
+            "op": "fit"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "fit"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:roots（实测 spec 回归，非教材题）",
+          "op": "symbolic:roots",
+          "probe": {
+            "op": "roots",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "roots"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：symbolic:solve_poly（实测 spec 回归，非教材题）",
+          "op": "symbolic:solve_poly",
+          "probe": {
+            "op": "solve_poly",
+            "expr": "exp(-1000*t)",
+            "var": "t",
+            "svar": "s"
+          },
+          "expect": [
+            {
+              "path": "op",
+              "equals": "solve_poly"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     },
@@ -4636,6 +7843,257 @@
             "f_target_hz": 1000000
           },
           "expect_error": "TOP"
+        },
+        {
+          "cap": "op 覆盖网：mcu:adc（实测 spec 回归，非教材题）",
+          "op": "mcu:adc",
+          "probe": {
+            "op": "adc",
+            "vref": 1.0,
+            "n_bits": 8
+          },
+          "expect": [
+            {
+              "path": "data.vref_v",
+              "value": 1.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n_bits",
+              "value": 8.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.levels",
+              "value": 256.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:battery（实测 spec 回归，非教材题）",
+          "op": "mcu:battery",
+          "probe": {
+            "modes": [
+              {
+                "name": "run",
+                "current_ma": 20.0,
+                "time_ms": 10.0
+              },
+              {
+                "name": "sleep",
+                "current_ua": 5.0,
+                "time_ms": 4990.0
+              }
+            ],
+            "battery_mah": 2000.0,
+            "op": "battery"
+          },
+          "expect": [
+            {
+              "path": "data.period_ms",
+              "value": 5000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.avg_current_ma",
+              "value": 0.044989999999999995,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.avg_current_ua",
+              "value": 44.989999999999995,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:gpio（实测 spec 回归，非教材题）",
+          "op": "mcu:gpio",
+          "probe": {
+            "op": "gpio",
+            "i_ma": 10.0
+          },
+          "expect": [
+            {
+              "path": "data.vdd_v",
+              "value": 5.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.vf_v",
+              "value": 2.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.i_ma",
+              "value": 10.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.port_ok",
+              "equals": true
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:i2c（实测 spec 回归，非教材题）",
+          "op": "mcu:i2c",
+          "probe": {
+            "op": "i2c",
+            "mode": "standard",
+            "vdd": 3.3,
+            "vol": 0.4,
+            "iol_a": 0.004,
+            "tr_s": 3e-07,
+            "c_bus_f": 2e-10
+          },
+          "expect": [
+            {
+              "path": "data.f_khz",
+              "value": 100.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_low_us",
+              "value": 4.7,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.t_high_us",
+              "value": 4.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.mode",
+              "equals": "standard"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:pwm（实测 spec 回归，非教材题）",
+          "op": "mcu:pwm",
+          "probe": {
+            "op": "pwm",
+            "f_clk_hz": 16000000.0,
+            "prescaler": 8
+          },
+          "expect": [
+            {
+              "path": "data.f_clk_hz",
+              "value": 16000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.prescaler",
+              "value": 8.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.n_bits",
+              "value": 8.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:spi（实测 spec 回归，非教材题）",
+          "op": "mcu:spi",
+          "probe": {
+            "op": "spi",
+            "mode": "standard",
+            "vdd": 3.3,
+            "vol": 0.4,
+            "iol_a": 0.004,
+            "tr_s": 3e-07,
+            "c_bus_f": 2e-10
+          },
+          "expect": [
+            {
+              "path": "data.mode",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.cpol",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.cpha",
+              "value": 0.0,
+              "abs": 1e-12
+            },
+            {
+              "path": "data.idle_level",
+              "equals": "低"
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:timer（实测 spec 回归，非教材题）",
+          "op": "mcu:timer",
+          "probe": {
+            "op": "timer",
+            "f_clk_hz": 16000000.0,
+            "prescaler": 8,
+            "t_target_s": 0.001
+          },
+          "expect": [
+            {
+              "path": "data.f_clk_hz",
+              "value": 16000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.prescaler",
+              "value": 8.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.bits",
+              "value": 16.0,
+              "rel": 1e-09
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
+        },
+        {
+          "cap": "op 覆盖网：mcu:uart（实测 spec 回归，非教材题）",
+          "op": "mcu:uart",
+          "probe": {
+            "f_osc_hz": 16000000,
+            "baud": 9600,
+            "op": "uart"
+          },
+          "expect": [
+            {
+              "path": "data.f_osc_hz",
+              "value": 16000000.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.baud_target",
+              "value": 9600.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.ubrr",
+              "value": 103.0,
+              "rel": 1e-09
+            },
+            {
+              "path": "data.double_speed",
+              "equals": false
+            }
+          ],
+          "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据"
         }
       ]
     }

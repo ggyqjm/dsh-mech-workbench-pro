@@ -319,6 +319,53 @@ try {
 const totalPassed = rows.reduce((acc, row) => acc + row.passed, 0)
 const zeroCoverage = totalPassed === 0
 
+// Z-7：探针 op 覆盖率自检——probe 触及的 op 数 / 七内核注册的 op 总数。
+// "14 门课 100 分"只证明被探针触到的 op；覆盖率 < 0.90 说明一半以上 op 没有
+// 任何实测探针，仪表本身就要红。op 清单由现场 import 内核得出（不是硬编码 222）。
+function discoverKernelOps() {
+  const snippet = [
+    'import json, os, sys',
+    "sys.path.insert(0, os.path.join(os.getcwd(), 'scripts'))",
+    'out = {}',
+    'for name in ["ee", "semi", "signal", "rf", "symbolic", "comm", "mcu"]:',
+    '    out[name] = sorted(__import__(name).OPS)',
+    'print(json.dumps(out))',
+  ].join('\n')
+  const done = spawnSync(PYTHON, ['-X', 'utf8', '-c', snippet], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 180000,
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+  })
+  try {
+    const last = (done.stdout || '').trim().split('\n').filter(Boolean).pop()
+    const parsed = JSON.parse(last)
+    const ops = new Set()
+    for (const [kernel, list] of Object.entries(parsed)) {
+      for (const op of list) ops.add(`${kernel}:${op}`)
+    }
+    return ops
+  } catch (error) {
+    return null
+  }
+}
+
+const kernelOps = discoverKernelOps()
+const probedOps = new Set()
+for (const course of summary.courses || []) {
+  for (const probe of course.probes || []) {
+    if (probe.op) probedOps.add(String(probe.op))
+  }
+}
+let opCoverage = null
+let opCoverageOk = false
+if (kernelOps && kernelOps.size) {
+  let covered = 0
+  for (const op of probedOps) if (kernelOps.has(op)) covered += 1
+  opCoverage = Math.round((covered / kernelOps.size) * 1000) / 1000
+  opCoverageOk = opCoverage >= 0.9
+}
+
 if (process.argv.includes('--json')) {
   const average = Math.round(rows.reduce((acc, row) => acc + row.score, 0) / Math.max(1, rows.length) * 10) / 10
   process.stdout.write(JSON.stringify({
@@ -329,9 +376,16 @@ if (process.argv.includes('--json')) {
     courses_pass: rows.filter((row) => row.pass).length,
     average,
     zero_coverage: zeroCoverage,
+    op_coverage: opCoverage,
+    op_coverage_ok: opCoverageOk,
+    op_coverage_detail: {
+      kernel_ops: kernelOps ? kernelOps.size : null,
+      probed_ops: probedOps.size,
+    },
     rows,
   }, null, 2) + '\n')
-  process.exitCode = zeroCoverage ? 2 : (rows.every((row) => row.pass) ? 0 : 1)
+  process.exitCode = zeroCoverage ? 2
+    : (rows.every((row) => row.pass) && opCoverageOk ? 0 : 1)
 } else {
   process.stdout.write('课程覆盖表（E3 实测·四项证据均需现场验证）\n'
     + '评分 = 40*probe通过率 + 20*(真题≥3) + 15*(复核≥2) + 15*(边界≥2) + 10*(哨兵≥1)\n'
@@ -350,6 +404,12 @@ if (process.argv.includes('--json')) {
   const average = Math.round(rows.reduce((acc, row) => acc + row.score, 0) / Math.max(1, rows.length) * 10) / 10
   process.stdout.write(`\n平均 ${average}   达标 ${rows.filter((row) => row.pass).length}/${rows.length}   `
     + `Python：${PYTHON}${picked.numpy ? '' : '（缺 numpy，probe 会大面积失败）'}\n`)
+  if (opCoverage === null) {
+    process.stdout.write('探针 op 覆盖率：无法统计（内核 op 清单获取失败）\n')
+  } else {
+    process.stdout.write(`探针 op 覆盖率：${opCoverage}（${probedOps.size}/${kernelOps.size} 个 op 有探针，`
+      + `门槛 0.90 → ${opCoverageOk ? 'OK' : '不达标'}）\n`)
+  }
   const failedRows = rows.filter((row) => !row.pass)
   if (failedRows.length) {
     process.stdout.write('未达标：\n')
@@ -364,5 +424,6 @@ if (process.argv.includes('--json')) {
       ? '\n零覆盖：没有任何 probe 跑通（exit 2）\n'
       : '\n有课未达标（exit 1）\n')
   }
-  process.exitCode = zeroCoverage ? 2 : (failedRows.length ? 1 : 0)
+  process.exitCode = zeroCoverage ? 2
+    : (failedRows.length || !opCoverageOk ? 1 : 0)
 }

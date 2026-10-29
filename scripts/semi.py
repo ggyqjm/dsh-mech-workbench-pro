@@ -320,9 +320,15 @@ def _unknown_key_warnings(spec, op):
 
 
 def _band_material(spec, default="Si"):
-    """取材料并要求是半导体（有能带数据）；绝缘体/金属给可读错误。"""
-    key = _c.normalize_material(spec.get("material") or default)
-    mat = _c.MATERIALS[key]
+    """取材料并要求是半导体（有能带数据）；绝缘体/金属/未知值给可读错误。"""
+    raw = spec.get("material") or default
+    try:
+        key = _c.normalize_material(raw)
+        mat = _c.MATERIALS[key]
+    except (KeyError, ValueError, TypeError):
+        # R 加固：material='abc'/数组/inf 原来会以 ValueError 泄漏内部异常
+        known = "、".join(sorted(name for name, item in _c.MATERIALS.items() if item["band"]))
+        raise SpecError("material=%r 不是本库认识的材料；半导体物理 op 支持：%s" % (raw, known))
     if not mat["band"]:
         raise SpecError("材料 %s（%s）没有能带/载流子数据（绝缘体或金属）；"
                         "半导体物理 op 需要 Si / Ge / GaAs" % (key, mat["zh"]))
@@ -3811,6 +3817,10 @@ def main(argv):
         return dispatch(spec)
     except SpecError as exc:
         return {"ok": False, "error": str(exc)}
+    except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
+        return {"ok": False, "error": "出现除零：当前参数组合使某个分母为 0（含 0/-0.0），请检查参数"}
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        return {"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]}
     except Exception as exc:
         return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
 

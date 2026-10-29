@@ -1498,6 +1498,10 @@ def main(argv):
         return dispatch(spec)
     except SpecError as exc:
         return {"ok": False, "error": str(exc)}
+    except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
+        return {"ok": False, "error": "出现除零：当前参数组合使某个分母为 0（含 0/-0.0），请检查参数"}
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        return {"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]}
     except Exception as exc:
         return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
 

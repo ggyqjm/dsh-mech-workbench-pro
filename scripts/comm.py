@@ -410,6 +410,10 @@ def _bits_of(spec, key, length=None):
         hint = OP_PARAMS.get(_CURRENT_OP)
         raise SpecError("缺少必需参数 %r（0/1 数组，至少 1 位）；本 op 需要：%s"
                         % (key, hint or "见该 op 说明"))
+    if len(raw) > 65536:
+        # R 加固：1e6 位卷积码实测 21s 且输出 50MB（撑爆返回值）——按位数封顶
+        raise SpecError("%s 有 %d 位，超过 65536 上限（输出码字会撑爆返回值）；"
+                        "请分段处理" % (key, len(raw)))
     bits = []
     for item in raw:
         if item not in (0, 1):
@@ -600,10 +604,12 @@ def op_channel_model(spec, result):
         raise SpecError("scheme 只支持 awgn / rayleigh，收到 %r" % scheme)
     if spec.get("eb_n0_db") is not None:
         snr_db = _fnum(spec, "eb_n0_db")
-        gamma = 10.0 ** (snr_db / 10.0)
     else:
         snr_db = _fnum(spec, "snr_db", default=10.0)
-        gamma = 10.0 ** (snr_db / 10.0)
+    # R 加固：db > ~309 时 10^(db/10) 直接 OverflowError（实测 2e5 点曲线扫描泄内部异常）
+    if not -316.0 <= snr_db <= 316.0:
+        raise SpecError("snr_db=%.4g 超出 [-316, 316] dB：10^(db/10) 会溢出 float 范围" % snr_db)
+    gamma = 10.0 ** (snr_db / 10.0)
     if scheme == "awgn":
         pe = 0.5 * math.erfc(math.sqrt(gamma))
         result.check("AWGN BPSK Pe 的 erfc 式与 Q 式一致（≤1e-12）",
@@ -635,9 +641,15 @@ def op_channel_model(spec, result):
     scan = spec.get("eb_n0_db_list") or [0, 2, 4, 6, 8, 10, 12]
     if not isinstance(scan, list) or len(scan) < 2:
         raise SpecError("eb_n0_db_list 至少 2 个点")
+    if len(scan) > 4096:
+        raise SpecError("eb_n0_db_list 有 %d 个点，超过 4096 上限（BER 曲线会撑爆返回值）；"
+                        "请加粗采样间隔" % len(scan))
     curve = []
     for db in scan:
-        g = 10.0 ** (float(db) / 10.0)
+        db_value = float(db)
+        if not -316.0 <= db_value <= 316.0:
+            raise SpecError("eb_n0_db_list 里 %.4g dB 超出 [-316, 316]：10^(db/10) 会溢出 float" % db_value)
+        g = 10.0 ** (db_value / 10.0)
         curve.append({"eb_n0_db": float(db),
                       "pe": (0.5 * math.erfc(math.sqrt(g)) if scheme == "awgn"
                              else 0.5 * (1.0 - math.sqrt(g / (1.0 + g))))})
@@ -752,6 +764,10 @@ def main(argv):
         return jsonsafe.apply_to(dispatch(spec))
     except SpecError as exc:
         return {"ok": False, "error": str(exc)}
+    except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
+        return {"ok": False, "error": "出现除零：当前参数组合使某个分母为 0（含 0/-0.0），请检查参数"}
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        return {"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]}
     except Exception as exc:
         return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
 

@@ -33,6 +33,7 @@ if SCRIPTS_DIR not in sys.path:
 
 import numpy as np  # noqa: E402
 import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
+import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
 
 # 与 symbolic.py 的关系：本文件与标准库 signal 同名，若被 stdlib 语义意外加载
  # （比如 sys.path 前部有 scripts/ 时 sympy/subprocess 链条 import signal），
@@ -2199,7 +2200,19 @@ def _load_spec(argv):
     return spec
 
 
+def list_ops_text():
+    """--list-ops：op → 首行说明 + 必填参数 + 实测可用示例 spec（Z-4）。"""
+    rows = opinfo.build_rows(
+        "signal", OPS,
+        lambda op: opinfo.first_docline(OPS[op], OP_PARAMS.get(op)),
+        params_of=lambda op: OP_PARAMS.get(op))
+    return opinfo.to_jsonl(rows)
+
+
 def main(argv):
+    if "--list-ops" in argv:
+        sys.stdout.write(list_ops_text())
+        return 0
     _get_sym()  # 与 dispatch 同：先把 symbolic 拉进来，SpecError 才是内核的那一个
     spec = _load_spec(argv)
     if spec is None:

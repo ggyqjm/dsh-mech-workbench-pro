@@ -63,6 +63,7 @@ import constants as _domain_constants  # noqa: E402  # M1 常数库（同目录 
 import units as _domain_units  # noqa: E402  # M1-B 单位换算与量级哨兵（同目录 scripts/units.py，纯标准库）
 import numpy as np  # noqa: E402
 import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
+import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
 
 sympy = None
 SYMPY_ERROR = None
@@ -2075,6 +2076,15 @@ def _load_spec(argv):
     raise SpecError("用法：symbolic.py --spec <spec.json> 或 --spec-json '<json>'")
 
 
+def list_ops_text():
+    """--list-ops：op → 一行说明（_NEED_TEXT 当参数清单）+ 实测可用示例 spec（Z-4）。"""
+    rows = opinfo.build_rows(
+        "symbolic", OPS,
+        lambda op: opinfo.first_docline(OPS[op], _NEED_TEXT.get(op)),
+        params_of=lambda op: _NEED_TEXT.get(op))
+    return opinfo.to_jsonl(rows)
+
+
 def main(argv):
     try:
         spec = _load_spec(argv)
@@ -2091,6 +2101,9 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if "--list-ops" in sys.argv[1:]:
+        sys.stdout.write(list_ops_text())
+        sys.exit(0)
     try:
         payload = main(sys.argv[1:])
     except Exception as fatal:  # 最后一道兜底

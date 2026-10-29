@@ -30,6 +30,7 @@ if SCRIPTS_DIR not in sys.path:
 
 import constants as _c  # noqa: E402  M1 常数库（eps0/mu0/c）
 import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
+import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
 
 EPS0 = _c.PHYS["eps0"]
 MU0 = _c.PHYS["mu0"]
@@ -1262,7 +1263,19 @@ def dispatch(spec):
     return OPS[op](spec, result)
 
 
+def list_ops_text():
+    """--list-ops：op → 首行说明 + 必填参数 + 实测可用示例 spec（Z-4）。"""
+    rows = opinfo.build_rows(
+        "rf", OPS,
+        lambda op: opinfo.first_docline(OPS[op], OP_PARAMS.get(op)),
+        params_of=lambda op: OP_PARAMS.get(op))
+    return opinfo.to_jsonl(rows)
+
+
 def main(argv):
+    if "--list-ops" in argv:
+        sys.stdout.write(list_ops_text())
+        return 0
     spec = None
     i = 0
     while i < len(argv):

@@ -29,6 +29,7 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
+import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
 
 
 class SpecError(Exception):
@@ -562,7 +563,19 @@ def main(argv):
         return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
 
 
+def list_ops_text():
+    """--list-ops：op → 首行说明 + 必填参数 + 实测可用示例 spec（Z-4）。"""
+    rows = opinfo.build_rows(
+        "mcu", OPS,
+        lambda op: opinfo.first_docline(OPS[op], OP_PARAMS.get(op)),
+        params_of=lambda op: OP_PARAMS.get(op))
+    return opinfo.to_jsonl(rows)
+
+
 if __name__ == "__main__":
+    if "--list-ops" in sys.argv[1:]:
+        sys.stdout.write(list_ops_text())
+        sys.exit(0)
     try:
         payload = main(sys.argv[1:])
     except Exception as fatal:

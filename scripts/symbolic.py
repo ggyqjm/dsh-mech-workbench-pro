@@ -1185,6 +1185,15 @@ def op_dsolve(spec, result):
         # v1.0.2 在这里直接 _ode_parse(str(None))：'None' 混进 sympy 后炸出
         # "'NoneType' object has no attribute 'atoms'" 内部异常（Z-6）——先拦住
         raise _missing("dsolve", "'ode'")
+    ode_raw = spec.get("ode")
+    if not isinstance(ode_raw, str) or not ode_raw.strip():
+        # 非字符串的 ode（数字/数组/空串）进 sympy 同样会炸出内部异常——给可读原因
+        raise SpecError("参数 'ode' 必须是非空字符串（如 \"y'' + y = 0\"，导数用撇号），收到 %r；"
+                        "本 op 需要：%s" % (ode_raw, _NEED_TEXT["dsolve"]))
+    ics_raw = spec.get("ics")
+    if ics_raw is not None and not isinstance(ics_raw, dict):
+        raise SpecError("参数 'ics' 必须是对象（如 {\"y(0)\": 1, \"y'(0)\": 0}），收到 %r；"
+                        "本 op 需要：%s" % (ics_raw, _NEED_TEXT["dsolve"]))
     func_name = str(spec.get("func") or "y")
     var_name = str(spec.get("var") or "x")
     ode = _ode_parse(str(spec.get("ode")), func_name, var_name)

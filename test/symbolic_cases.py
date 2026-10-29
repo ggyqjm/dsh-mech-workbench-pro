@@ -257,6 +257,22 @@ case("梁挠曲线 ODE（机械·EI·v'' = -M）",
       "ics": {"v(0)": 0, "v(1)": 0}},
      lambda v: ("M*x/(2*EI)" in v["exact"][0].replace(" ", ""), str(v["exact"])), mode="unsupported")
 
+# Z-6 回归：dsolve 缺 ode / 脏类型必须给可读错误，不得泄漏 atoms/NoneType 内部异常
+for _label, _spec in (
+        ("缺 ode", {"op": "dsolve"}),
+        ("ode=None", {"op": "dsolve", "ode": None}),
+        ("ode 非字符串", {"op": "dsolve", "ode": 123}),
+        ("ics 非对象", {"op": "dsolve", "ode": "y'' + y = 0", "ics": [1, 0]}),
+):
+    _value = run(_spec)
+    _text = json.dumps(_value, ensure_ascii=False)
+    _good = (_value.get("ok") is False
+             and "本 op 需要" in str(_value.get("error"))
+             and "atoms" not in _text and "NoneType" not in _text
+             and any(ord(ch) > 127 for ch in str(_value.get("error"))))
+    record("dsolve %s → 可读错误不泄漏内部异常（Z-6）" % _label, _good,
+           str(_value.get("error"))[:90])
+
 # ---------------------------------------------------------------- 线性代数
 case("2×2 矩阵求逆",
      {"op": "matrix", "a": [[2, 1], [1, 3]], "action": "inverse"})

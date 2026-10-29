@@ -73,8 +73,17 @@ class Result:
         return [item for item in self.checks if not item["pass"]]
 
     def to_dict(self):
-        out = {"ok": not self.failed(), "op": self.op, "data": self.data,
+        failed = self.failed()
+        out = {"ok": not failed, "op": self.op, "data": self.data,
                "steps": self.steps, "checks": self.checks}
+        if failed:
+            # R 契约加固：ok=false 必须带可读 error（工具层 runScript 只把 error 文本给模型）
+            out["error"] = "复核未通过：" + "；".join(
+                "%s（%s）" % (item["name"], item["note"]) for item in failed[:3])
+            for item in failed:
+                marker = "复核未通过：%s" % item["name"]
+                if not any(marker in warning for warning in self.warnings):
+                    self.warnings.append("%s（%s）" % (marker, item["note"]))
         if self.warnings:
             out["warnings"] = self.warnings
         return out
@@ -373,18 +382,25 @@ def op_fourier_transform(spec, result):
 # ---------------------------------------------------------------------------
 def op_ztransform(spec, result):
     x = _flist(spec, "x", "序列 x[n]", min_len=1)
+    if len(x) > 65536:
+        # R 加固：逐点 DTFT 求和是 O(n×len(at))，且 x 会在输出里回显两份——封顶
+        raise SpecError("序列有 %d 个点，超过 65536 上限（DTFT 求和与输出回显都按 n 线性增长）；"
+                        "请截短序列" % len(x))
     at = spec.get("at") or [0.0, math.pi / 4, math.pi / 2, math.pi]
     if not isinstance(at, list) or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in at):
         raise SpecError("at 要是数字数组（DTFT 取样的 ω 点，弧度）")
     n = len(x)
+    x_arr = np.asarray(x, dtype=float)
+    ks = np.arange(n)
     # X(z) = Σ x[k] z^{-k}：系数按 z^{-1} 升幂
-    # 算法 1：直接 DTFT 求和
+    # 算法 1：直接 DTFT 求和（R 向量化：1e5 点 Python 逐项求和秒级 → numpy 毫秒级）
     dtft_direct = []
     for w in at:
-        ks = np.arange(n)
-        dtft_direct.append(complex(sum(x[k] * np.exp(-1j * w * k) for k in range(n))))
+        dtft_direct.append(complex(np.sum(x_arr * np.exp(-1j * w * ks))))
     # 算法 2：补零 FFT 采样（在 ω=2πm/L 网格上的 DTFT 是独立实现）
-    L = 1024
+    # R 修复：L 写死 1024 时，np.fft.fft(x, n=L) 对 len(x)>1024 的输入会**截断**——
+    # 截断后的"对照"与直接求和必红（实测 5000 点偏差 0.8）。补零到 ≥n 的 2 次幂。
+    L = max(1024, 1 << (n - 1).bit_length()) if n > 1 else 1
     spectrum = np.fft.fft(x, n=L)
     dtft_fft = []
     for w in at:
@@ -484,6 +500,11 @@ def op_convolution(spec, result):
     if mode == "discrete":
         x = _flist(spec, "x", "序列 x[n]")
         h = _flist(spec, "h", "序列 h[n]")
+        # R 加固：直接卷积 O(N·M) 无上限时 1e5×1e5 实测 51s——按规模封顶
+        if len(x) + len(h) > 2000000 or len(x) * len(h) > 10000000:
+            raise SpecError("序列过长（len(x)=%d、len(h)=%d）：直接卷积是 O(N·M)（实测 1e5×1e5 "
+                            "需 51s），上限 len(x)+len(h) ≤ 2e6 且 len(x)·len(h) ≤ 1e7；"
+                            "请截短或降采样" % (len(x), len(h)))
         y_direct = np.convolve(x, h)
         # 算法 2：FFT 乘法（零填充到 ≥ N+M−1，取实部——输入为实序列）
         L = 1 << (len(x) + len(h) - 2).bit_length()
@@ -527,6 +548,10 @@ def op_convolution(spec, result):
     if not isinstance(taus, list) or not taus or \
             not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in taus):
         raise SpecError("taus 要是数字数组（输出 y(τ) 的取样点）")
+    if len(taus) > 4096:
+        # R 加固：每个 τ 都要做一次 4096 点数值积分（Python 循环）
+        raise SpecError("taus 有 %d 个点，超过 4096 上限（每点一次数值积分，总耗时不可控）；"
+                        "请加粗取样" % len(taus))
     y_out = []
     for tau in taus:
         shifted = float(tau) - ts
@@ -564,6 +589,9 @@ def op_convolution(spec, result):
 def op_sampling(spec, result):
     fs = _fnum(spec, "fs", positive=True, op="sampling")
     freqs = _flist(spec, "freqs", "信号频率分量 freqs[Hz]", min_len=1)
+    if len(freqs) > 4096:
+        # R 加固：freqs 会原样回显进输出，分量列表按长度封顶
+        raise SpecError("freqs 有 %d 个分量，超过 4096 上限（输出会撑爆返回值）；请精简分量" % len(freqs))
     expr = spec.get("expr")
     var = str(spec.get("var") or "t")
     func = _expr_func(spec, var, "时域表达式") if expr is not None else None
@@ -2067,6 +2095,10 @@ def op_lms(spec, result):
     d = _flist(spec, "d", "d", min_len=8)
     if len(x) != len(d):
         raise SpecError("x 与 d 长度必须相同（%d vs %d）" % (len(x), len(d)))
+    if len(x) > 20000:
+        # R 加固：LMS 内层是 epochs×N 步 Python 循环（实测 2e5 点 50 轮 55s）——封顶
+        raise SpecError("序列有 %d 个点，超过 20000 上限（LMS 是 epochs×N 步逐点迭代，"
+                        "实测 2e5 点需 55s）；请截短序列或减小 epochs" % len(x))
     order = int(_fnum(spec, "order", default=4))
     if not 1 <= order <= 32:
         raise SpecError("order 应在 [1, 32]，收到 %d" % order)
@@ -2260,6 +2292,14 @@ def main(argv):
         result = dispatch(spec)
     except SpecError as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 1
+    except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
+        sys.stdout.write(json.dumps({"ok": False, "error": "出现除零：当前参数组合使某个分母为 0"
+                                     "（含 0/-0.0），请检查参数"}, ensure_ascii=False))
+        return 1
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        sys.stdout.write(json.dumps({"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]},
+                                    ensure_ascii=False))
         return 1
     except Exception as exc:  # 求解期异常也要给可读原因
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},

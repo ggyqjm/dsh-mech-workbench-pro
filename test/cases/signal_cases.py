@@ -48,6 +48,19 @@ def run(spec):
         return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}
 
 
+def run_spec_file(spec_path):
+    """大 spec 走 --spec 文件（Windows argv ~32KB 放不下巨数组）。"""
+    proc = subprocess.run([sys.executable, SCRIPT, "--spec", spec_path],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
+    lines = [line for line in (proc.stdout or "").strip().splitlines() if line.strip()]
+    if len(lines) != 1:
+        return {"ok": False, "error": "stdout 不是单个 JSON（%d 行）" % len(lines)}
+    try:
+        return json.loads(lines[0])
+    except Exception as exc:
+        return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}
+
+
 def run_ok(name, spec, verify=None, note=""):
     value = run(spec)
     if not value.get("ok"):
@@ -275,6 +288,25 @@ run_err("filter_design：fc ≥ Nyquist 给可读错误",
 
 run_err("filter_design：order=0 给可读错误",
         {"op": "filter_design", "mode": "iir", "fs": 8000, "fc": 1000, "order": 0}, "order")
+
+# R 加固回归：巨输入必须秒级给可读错误（v1.0.3 实测 1e5×1e5 卷积 51s、2e5 点 LMS 55s）。
+# 大 spec 走 --spec 文件（test/cases/specs/r_big_*.json，Windows argv ~32KB 放不下）；
+# 2e5 点 LMS / n=1e7 table 级别的上限由 round2 的文件战役验证（D:\DSHwork\tmp\intense\round2\）。
+run_err("convolution：序列规模超限给可读错误（R）",
+        {"op": "convolution", "x": [1] * 3300, "h": [1] * 3300}, "O(N·M)")
+
+run_err("convolution 连续：taus 超限给可读错误（R）",
+        {"op": "convolution", "mode": "continuous", "expr": "t", "h_expr": "t",
+         "t_max": 1, "taus": [1] * 4200}, "4096")
+
+_value = run_spec_file(os.path.join(HERE, "specs", "r_big_ztrans.json"))
+check("ztransform：序列超长给可读错误（R，spec 走文件）",
+      _value.get("ok") is False and "65536" in str(_value.get("error")),
+      str(_value.get("error"))[:110])
+run_ok("ztransform：大序列向量化 DTFT 正常出结果（R 性能回归）",
+       {"op": "ztransform", "x": [0.5] * 5000},
+       lambda d: abs(d["at"][0]["abs_X"] - 2500.0) < 1e-6,
+       "直流 DTFT = Σx = 2500")
 
 # ---------------------------------------------------------------- 汇总
 print("\n%d 项检查，%d 项失败" % (CHECKS, len(FAILURES)))

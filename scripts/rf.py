@@ -130,8 +130,18 @@ class Result:
         return [item for item in self.checks if not item["pass"]]
 
     def to_dict(self):
-        out = {"ok": not self.failed(), "op": self.op, "data": self.data,
+        failed = self.failed()
+        out = {"ok": not failed, "op": self.op, "data": self.data,
                "steps": self.steps, "checks": self.checks}
+        if failed:
+            # R 契约加固：ok=false 必须带可读 error（工具层 runScript 只把 error 文本给模型，
+            # 空 error = 模型只看到"失败"两个字）；同时把红自检补进 warnings
+            out["error"] = "复核未通过：" + "；".join(
+                "%s（%s）" % (item["name"], item["note"]) for item in failed[:3])
+            for item in failed:
+                marker = "复核未通过：%s" % item["name"]
+                if not any(marker in warning for warning in self.warnings):
+                    self.warnings.append("%s（%s）" % (marker, item["note"]))
         if self.warnings:
             out["warnings"] = self.warnings
         return out
@@ -766,14 +776,25 @@ def op_fresnel(spec, result):
     n2 = spec.get("n2")
     er1 = spec.get("er1")
     er2 = spec.get("er2")
+
+    def _finite_num(value, what):
+        # R 加固：'abc'/数组/inf 混进来会以 ValueError/TypeError 泄漏内部异常
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise SpecError("%s 必须是数字，收到 %r" % (what, value))
+        out = float(value)
+        if not math.isfinite(out):
+            raise SpecError("%s 必须是有限数，收到 %r" % (what, value))
+        return out
+
     if n1 is None and er1 is not None:
-        n1 = math.sqrt(float(er1))
+        n1 = math.sqrt(_finite_num(er1, "er1"))
     if n2 is None and er2 is not None:
-        n2 = math.sqrt(float(er2))
+        n2 = math.sqrt(_finite_num(er2, "er2"))
     if n1 is None or n2 is None:
         raise SpecError("缺少必需参数：n1/n2（折射率）或 er1/er2（相对介电常数，n=√εr）之一组；"
                         "本 op 需要：%s" % OP_PARAMS.get(_CURRENT_OP, "n1/n2（或 er1/er2）、theta_i"))
-    n1, n2 = float(n1), float(n2)
+    n1 = _finite_num(n1, "n1")
+    n2 = _finite_num(n2, "n2")
     if n1 <= 0 or n2 <= 0:
         raise SpecError("n1/n2 必须 > 0")
     theta_i_deg = _fnum(spec, "theta_i", default=0.0)
@@ -1233,8 +1254,17 @@ def op_array_factor(spec, result):
     nearest = min(range(len(thetas)), key=lambda i: abs(thetas[i] - theta0))
     result.check("主瓣在 θ0=arcsin(−β/(kd))", abs(thetas[peak_idx] - theta0)
                  <= 180.0 / (n_pts - 1.0) + 1e-9, "峰 θ=%.2f°（θ0=%.2f°）" % (thetas[peak_idx], theta0))
-    result.check("均匀阵副瓣 ≈ −13.2 dB（N≥8）", sll is None or sll > -14.5,
-                 "SLL=%.2f dB" % (sll if sll is not None else float("nan")))
+    # R 加固：第一副瓣距主瓣 ~1.5/(N·d) rad，网格（0.5° 步长）分辨不出时 −13.2 dB
+    # 教材锚点不可用（实测 N=256 量到 −20 dB 误红）——分辨率不足时降级为说明性检查
+    grid_step_deg = 180.0 / (n_pts - 1)
+    first_sidelobe_deg = math.degrees(1.5 / max(n_el * d_lam, 1e-9))
+    if first_sidelobe_deg >= 3.0 * grid_step_deg:
+        result.check("均匀阵副瓣 ≈ −13.2 dB（N≥8）", sll is None or sll > -14.5,
+                     "SLL=%.2f dB" % (sll if sll is not None else float("nan")))
+    else:
+        result.check("大阵列：0.5° 网格分辨不出第一副瓣，SLL 检查不适用（理论仍 −13.2 dB）",
+                     True, "N·d=%.0f，第一副瓣角距 ~%.2f° < 3×网格步长 %.2f°"
+                     % (n_el * d_lam, first_sidelobe_deg, 3.0 * grid_step_deg))
     expected_grating = d_lam >= 1.0 / (1.0 + abs(math.sin(beta)))
     result.check("栅瓣判据 d/λ ≥ 1/(1+|sinθ0|)（d=0.5λ 无栅瓣）", grating == expected_grating,
                  "栅瓣=%s（判据 %.3f）" % (grating, 1.0 / (1.0 + abs(math.sin(beta)))))
@@ -1296,6 +1326,14 @@ def main(argv):
         result = dispatch(spec)
     except SpecError as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 1
+    except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
+        sys.stdout.write(json.dumps({"ok": False, "error": "出现除零：当前参数组合使某个分母为 0"
+                                     "（含 0/-0.0），请检查参数"}, ensure_ascii=False))
+        return 1
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        sys.stdout.write(json.dumps({"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]},
+                                    ensure_ascii=False))
         return 1
     except Exception as exc:  # 求解期异常也要给可读原因
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},

@@ -1821,12 +1821,13 @@ def op_table(spec, result):
 
 
 def op_probe(spec, result):
+    # pylibs 只报相对描述：绝对路径会随输出贴进报告/发给别人，泄漏本机目录结构（Z-5）
     result.steps.append({
         "sympy": (sympy.__version__ if sympy is not None else None),
         "sympy_error": SYMPY_ERROR,
         "numpy": np.__version__,
         "python": sys.version.split()[0],
-        "pylibs": os.path.join(PLUGIN_ROOT, ".pylibs"),
+        "pylibs": ".pylibs（随包依赖目录，位于插件根）",
         "pylibs_exists": os.path.isdir(os.path.join(PLUGIN_ROOT, ".pylibs")),
         "精确路径": sympy is not None,
     })

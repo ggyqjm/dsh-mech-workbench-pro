@@ -273,40 +273,42 @@ for _label, _spec in (
     record("dsolve %s → 可读错误不泄漏内部异常（Z-6）" % _label, _good,
            str(_value.get("error"))[:90])
 
-# R 加固回归：DoS 守卫——挂起类输入必须在秒级给可读错误或数值降级，不得挂死
-for _label, _spec, _expect_in in (
-        ("12 次多项式求根降级", {"op": "solve", "equations": ["x**12 - 3*x**4 + 1 = 0"],
-                               "unknowns": ["x"]}, "np.roots"),
-        ("99 次多项式求根降级", {"op": "solve", "equations": ["x**99 - 1 = 0"],
-                               "unknowns": ["x"]}, "np.roots"),
-        ("solve_poly 50 次降级", {"op": "solve_poly", "expr": "x**50 - 3*x**20 + 1"},
-         "代回多项式"),
-        ("factorial 巨参拒绝", {"op": "evaluate", "expr": "factorial(10**7)"}, "拒绝执行"),
-        ("指数塔拒绝", {"op": "evaluate", "expr": "2**(2**20)"}, "指数塔"),
-        ("dsolve 变系数拒绝", {"op": "dsolve", "ode": "y'' + sin(100*x)*y = 0"}, "时间不可控"),
-        ("ilaplace 9 次分母拒绝", {"op": "ilaplace", "expr": "1/(s**9+1)"}, "> 5"),
-        ("matrix 8x8 符号求逆拒绝", {"op": "matrix", "action": "inverse",
-                                   "a": [["s%d%d" % (i, j) for j in range(8)] for i in range(8)]},
-         "阶乘级符号式"),
-        ("table n=1e6 拒绝", {"op": "table", "expr": "sin(x)", "from": 0, "to": 1, "n": 1000000},
-         "超过 10000"),
-):
-    _value = run(_spec)
-    _text = json.dumps(_value, ensure_ascii=False)
-    _ok_shape = (_value.get("ok") is True and _expect_in in _text) or \
-                (_value.get("ok") is False and _expect_in in str(_value.get("error")))
-    record("DoS 守卫：%s（秒级返回）" % _label, _ok_shape,
-           str(_value.get("error") or "ok")[:90])
+# R 加固回归：DoS 守卫——挂起类输入必须在秒级给可读错误或数值降级，不得挂死。
+# 这些用例测的是 sympy 路径的守卫；降级路径（无 sympy）有各自的诚实行为，跳过。
+if not NO_SYMPY:
+    for _label, _spec, _expect_in in (
+            ("12 次多项式求根降级", {"op": "solve", "equations": ["x**12 - 3*x**4 + 1 = 0"],
+                                   "unknowns": ["x"]}, "np.roots"),
+            ("99 次多项式求根降级", {"op": "solve", "equations": ["x**99 - 1 = 0"],
+                                   "unknowns": ["x"]}, "np.roots"),
+            ("solve_poly 50 次降级", {"op": "solve_poly", "expr": "x**50 - 3*x**20 + 1"},
+             "代回多项式"),
+            ("factorial 巨参拒绝", {"op": "evaluate", "expr": "factorial(10**7)"}, "拒绝执行"),
+            ("指数塔拒绝", {"op": "evaluate", "expr": "2**(2**20)"}, "指数塔"),
+            ("dsolve 变系数拒绝", {"op": "dsolve", "ode": "y'' + sin(100*x)*y = 0"}, "时间不可控"),
+            ("ilaplace 9 次分母拒绝", {"op": "ilaplace", "expr": "1/(s**9+1)"}, "> 5"),
+            ("matrix 8x8 符号求逆拒绝", {"op": "matrix", "action": "inverse",
+                                       "a": [["s%d%d" % (i, j) for j in range(8)] for i in range(8)]},
+             "阶乘级符号式"),
+            ("table n=1e6 拒绝", {"op": "table", "expr": "sin(x)", "from": 0, "to": 1,
+                                  "n": 1000000}, "超过 10000"),
+    ):
+        _value = run(_spec)
+        _text = json.dumps(_value, ensure_ascii=False)
+        _ok_shape = (_value.get("ok") is True and _expect_in in _text) or \
+                    (_value.get("ok") is False and _expect_in in str(_value.get("error")))
+        record("DoS 守卫：%s（秒级返回）" % _label, _ok_shape,
+               str(_value.get("error") or "ok")[:90])
 
-_value = run({"op": "optimize", "expr": "sin(x)*exp(-x**4)*gamma(x)", "var": "x"})
-record("optimize gamma 病态 → 可读错误不泄漏 NotImplementedError（R）",
-       _value.get("ok") is False and "超出本工具能力" in str(_value.get("error"))
-       and "NotImplementedError" not in json.dumps(_value, ensure_ascii=False),
-       str(_value.get("error"))[:90])
+    _value = run({"op": "optimize", "expr": "sin(x)*exp(-x**4)*gamma(x)", "var": "x"})
+    record("optimize gamma 病态 → 可读错误不泄漏 NotImplementedError（R）",
+           _value.get("ok") is False and "超出本工具能力" in str(_value.get("error"))
+           and "NotImplementedError" not in json.dumps(_value, ensure_ascii=False),
+           str(_value.get("error"))[:90])
 
-_value = run({"op": "evaluate", "expr": "gamma(x)+factorial(20)"})
-record("evaluate：符号 gamma + 小阶乘不受 DoS 守卫误伤（R）",
-       _value.get("ok") is True, str(_value.get("error"))[:90])
+    _value = run({"op": "evaluate", "expr": "gamma(x)+factorial(20)"})
+    record("evaluate：符号 gamma + 小阶乘不受 DoS 守卫误伤（R）",
+           _value.get("ok") is True, str(_value.get("error"))[:90])
 
 # ---------------------------------------------------------------- 线性代数
 case("2×2 矩阵求逆",

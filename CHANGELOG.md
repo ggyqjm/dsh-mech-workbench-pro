@@ -3,6 +3,56 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.1.0] - 2026-10-30
+
+**一句话**：第二轮暴力测试（子进程超时战役 + 逐字段脏输入 5820 例 + 巨输入文件战役）
+的加固收口——把「能让模型干等 180 秒」的挂起类输入、撑爆返回值的巨输出、
+以及 131 例内部异常泄漏全部封死；两个既有数值 bug（ztransform FFT 截断、
+大阵列 SLL 误判）顺带修掉。
+
+### 加固（DoS/健壮性，全部实测复现后修复）
+
+- **挂起类（原来会让工具层 runScript 卡满 180s）**：
+  - `solve/solve_poly`：单未知量次数 >8 的多项式自动降级 `np.roots` 数值根
+    （实测 12/50/99 次方程 sympy 均超 20s；降级后毫秒级，代回残差复核照做）；
+  - `_to_sympy` 统一入口 DoS 预扫描：factorial/gamma/binomial 的巨参/幂式参数、
+    指数塔、巨指数（factorial(10**7) 在 parse_expr 解析时就会被立即求值，20s+）；
+  - `matrix`：含自由符号的矩阵 >5 阶拒绝 det/inverse/eigen/solve/power（8×8 符号求逆挂死）；
+  - `ilaplace`：分母次数 >5 拒绝（1/(s**6+1) 实测挂死）；
+  - `dsolve`：阶 ≥2 且未知函数与超越函数同项的变系数 ODE 拒绝
+    （y''+sin(100x)y=0 挂死；常系数/Airy/右端 f(x)/一阶不受影响）。
+- **巨输入类（时间或输出爆炸）**：
+  - `convolution` 离散规模封顶（1e5×1e5 实测 51s）+ 连续卷积 taus ≤4096；
+  - `lms` ≤20000 点（2e5 点 50 轮实测 55s）；`ztransform` ≤65536（输出回显两份 x）；
+  - `table` 取值点 >10000 拒绝（n=1e7 实测 60s+ 内存/时间双爆）；
+  - `channel_coding` bits ≤65536（1e6 位实测 21s + **50MB** 输出）；
+  - `channel_model` BER 曲线 ≤4096 点、db 值域 [-316,316]（>309 时 `10^(db/10)`
+    直接 OverflowError）。
+- **泄漏类（131 例脏输入实测）**：
+  - `_to_sympy` 类型守卫：expr 传数组/字典不再以 AttributeError/IndexError 泄漏；
+  - semi `material` 未知值从 ValueError 改为列出支持材料的可读错误；
+  - rf `fresnel` 的 n1/n2/er1/er2 数值校验（'abc'/数组/inf）；
+  - 七内核 main() 兜底异常分级：ZeroDivisionError/TypeError/ValueError/… 一律给
+    可读中文，不再吐类型名（强化测试 BAD_TEXT 判据口径）。
+
+### 修复（既有数值 bug，暴力测试暴露）
+
+- `ztransform` 的 FFT 对照把 L 写死 1024：`np.fft.fft(x, n=1024)` 对 len(x)>1024
+  的输入会**截断**，"双算法对照"与直接求和必红（实测 5000 点偏差 0.8）——
+  补零到 ≥n 的 2 次幂；直接 DTFT 求和同步向量化（1e5 点从秒级到毫秒级）。
+- `array_factor` 的 −13.2 dB 副瓣锚点在 N·d 大于网格分辨率时失真（N=256 实测
+  量到 −20 dB 误红且 ok=false 无 error）——第一副瓣角距 <3×网格步长时降级为
+  说明性检查。
+- `Result.to_dict`（rf/signal）：ok=false 现在必带可读 error（工具层只把 error
+  文本给模型，红 check 时模型原来只看到空错误）；红自检同步补进 warnings。
+
+### 测试资产
+
+- `round2/`（强化测试目录）：子进程超时战役（222 op × PYTHONHASHSEED 双跑
+  → 跨进程非确定性 0）、逐字段脏输入 5820 例、36 用例 DoS 探针、巨输入
+  文件战役、--list-ops 222 示例全验；修复后全部复跑确认清零。
+- `symbolic_cases.py` +11 条、`signal_cases.py` +5 条回归 + 大 spec 文件资产。
+
 ## [1.0.3] - 2026-10-30
 
 **一句话**：修掉强化测试交接的 9 个缺陷（Z-1~Z-9）——P0 的「理想介质平面波直接不可用」、

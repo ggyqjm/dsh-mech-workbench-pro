@@ -73,17 +73,15 @@ class Result:
         return [item for item in self.checks if not item["pass"]]
 
     def to_dict(self):
-        failed = self.failed()
-        out = {"ok": not failed, "op": self.op, "data": self.data,
+        # v1.1.01（缺陷 2）：ok 只表示"有没有算出结果"。复核没过 → 结果仍在、checks 记红、
+        # warnings 必有一条"复核未通过"；不再判 ok=false，否则工具层 lib/python.js:327
+        # 会把本来算对的结果当异常抛掉（与 symbolic/ee/semi 的口径对齐）。
+        for item in self.failed():
+            marker = "复核未通过：%s" % item["name"]
+            if not any(marker in warning for warning in self.warnings):
+                self.warnings.append("%s（%s）" % (marker, item["note"]))
+        out = {"ok": True, "op": self.op, "data": self.data,
                "steps": self.steps, "checks": self.checks}
-        if failed:
-            # R 契约加固：ok=false 必须带可读 error（工具层 runScript 只把 error 文本给模型）
-            out["error"] = "复核未通过：" + "；".join(
-                "%s（%s）" % (item["name"], item["note"]) for item in failed[:3])
-            for item in failed:
-                marker = "复核未通过：%s" % item["name"]
-                if not any(marker in warning for warning in self.warnings):
-                    self.warnings.append("%s（%s）" % (marker, item["note"]))
         if self.warnings:
             out["warnings"] = self.warnings
         return out
@@ -401,18 +399,28 @@ def op_ztransform(spec, result):
     # R 修复：L 写死 1024 时，np.fft.fft(x, n=L) 对 len(x)>1024 的输入会**截断**——
     # 截断后的"对照"与直接求和必红（实测 5000 点偏差 0.8）。补零到 ≥n 的 2 次幂。
     L = max(1024, 1 << (n - 1).bit_length()) if n > 1 else 1
-    spectrum = np.fft.fft(x, n=L)
-    dtft_fft = []
-    for w in at:
-        m = int(round(w * L / (2 * math.pi))) % L
-        dtft_fft.append(complex(spectrum[m]))
-    dev = max(abs(d - f) for d, f in zip(dtft_direct, dtft_fft)) / max(
-        max(abs(d) for d in dtft_direct), 1e-30)
-    result.check("DTFT 双算法：直接求和 vs 补零 FFT 采样（相对偏差 ≤ 1e-9）", dev <= 1e-9,
-                 "最大相对偏差 %.2g" % dev)
-    if dev > 1e-9:
-        result.warnings.append("DTFT 双算法偏差 %.3g 超阈：at 点不在 2π/L 网格上时 FFT 采样有插值误差，"
-                               "以直接求和为准" % dev)
+    # v1.1.01（缺陷 1）：任意 ω 若不在 2π/L 网格上，FFT 采样只能取最近的 bin，对照
+    # 自带插值误差（5000 点 ω=0.7 实测偏差 0.65），与"直接求和"根本不可比。
+    # 只在 ω 真落在网格上时做双算法复核；否则跳过并明确告警。
+    on_grid = all(abs(w * L / (2 * math.pi) - round(w * L / (2 * math.pi))) < 1e-9
+                  for w in at)
+    dev = None
+    if on_grid:
+        spectrum = np.fft.fft(x, n=L)
+        dtft_fft = []
+        for w in at:
+            m = int(round(w * L / (2 * math.pi))) % L
+            dtft_fft.append(complex(spectrum[m]))
+        dev = max(abs(d - f) for d, f in zip(dtft_direct, dtft_fft)) / max(
+            max(abs(d) for d in dtft_direct), 1e-30)
+        result.check("DTFT 双算法：直接求和 vs 补零 FFT 采样（相对偏差 ≤ 1e-9）", dev <= 1e-9,
+                     "最大相对偏差 %.2g" % dev)
+        if dev > 1e-9:
+            result.warnings.append("DTFT 双算法偏差 %.3g 超阈：at 点不在 2π/L 网格上时 FFT 采样有插值误差，"
+                                   "以直接求和为准" % dev)
+    else:
+        result.warnings.append("at 未落在 2π/L 网格上（len=%d），跳过 FFT 采样对照，结果以直接求和为准"
+                               % n)
     result.data = {
         "n": n, "x": x,
         "xz_coeffs": x,  # X(z) = x[0] + x[1] z^{-1} + ...
@@ -423,7 +431,9 @@ def op_ztransform(spec, result):
         "note": "X(z)=Σ x[k]z^{-k}（有限序列，全平面收敛除 z=0）；at 为 DTFT 取样 ω（弧度）；"
                 "有限序列的 z 变换在 z=0 处可能有多重零点，ROC 为除 0 外全平面",
     }
-    result.steps.append({"序列长度": n, "复核": "DTFT 双算法偏差 %.2g" % dev})
+    result.steps.append({"序列长度": n,
+                         "复核": ("DTFT 双算法偏差 %.2g" % dev) if on_grid
+                         else "at 不在 2π/L 网格上，跳过 FFT 采样对照（以直接求和为准）"})
     return result.to_dict()
 
 

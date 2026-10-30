@@ -450,20 +450,25 @@ def op_channel_coding(spec, result):
         weights = [sum(cw) for cw in codewords if sum(cw) > 0]
         dmin = min(weights)
         result.check("汉明(7,4) d_min=3（16 个码字穷举最小重量）", dmin == 3, "d_min=%d" % dmin)
-        # 单比特错误纠正：翻转第 0 位 → 伴随式定位并纠正
+        # 单比特错误纠正：翻转第 0 位 → 伴随式定位并纠正（演示用，另存 demo_syndrome）
         broken = list(code)
         broken[0] ^= 1
-        s = _hamming_syndrome(broken)
-        pos = (s[2] << 2) | (s[1] << 1) | s[0]
+        demo_syndrome = _hamming_syndrome(broken)
+        pos = (demo_syndrome[2] << 2) | (demo_syndrome[1] << 1) | demo_syndrome[0]
         corrected = list(broken)
         if pos != 0:
             corrected[pos - 1] ^= 1
         result.check("单比特错误可纠（伴随式非零并还原原码字）",
-                     corrected == code, "syndrome=%s" % s)
+                     corrected == code, "syndrome=%s" % demo_syndrome)
+        # v1.1.01（缺陷 6）：对外给的 syndrome 必须是**输入码字**的伴随式（干净码字应为
+        # [0,0,0]）；原来给的是上面"故意翻 1 位"的内部演示值，容易误读成输入有错。
+        syndrome = _hamming_syndrome(code)
         result.data = {"kind": "hamming(7,4)", "data_bits": data, "codeword": code,
                        "d_min": dmin, "correctable_bits": 1,
-                       "syndrome": s, "corrected": corrected,
-                       "note": "生成矩阵 G=[I4|P]，校验 H=[Pᵀ|I3]；d_min=3 可纠 1 位/检 2 位"}
+                       "syndrome": syndrome, "demo_syndrome": demo_syndrome,
+                       "corrected": corrected,
+                       "note": "系统汉明码，校验位在码字第 1/2/4 位（数据位 3/5/6/7），"
+                               "H=[1010101;0110011;0001111]；d_min=3 可纠 1 位/检 2 位"}
         return result.to_dict()
     if kind == "crc":
         bits = _bits_of(spec, "bits")

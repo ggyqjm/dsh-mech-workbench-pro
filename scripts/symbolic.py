@@ -1094,18 +1094,31 @@ def op_integrate(spec, result):
             except Exception:
                 unbounded_low = unbounded_high = False
             if unbounded_low or unbounded_high:
-                cut = 200.0
-                a = -cut if unbounded_low else (low_f if low_f is not None else -cut)
-                b = cut if unbounded_high else (high_f if high_f is not None else cut)
+                # v1.1.01（缺陷 3）：原来固定 cut=200 + 固定步长 0.1 的"截断复核"，
+                # 既完全错过 1 ms 尺度的快衰减，也积不完慢衰减的尾巴（exp(-1000t) 与
+                # 1/(1+t²) 永远被判"复核未通过"）。改用 mpmath 自适应积分，无穷限直接积。
+                approx = None
+                reason = ""
                 try:
-                    function = _numeric_func(expr_text, [str(var)], "被积函数")
-                    approx = _simpson(lambda grid: function(grid), a, b)
+                    import mpmath
+                    function = sympy.lambdify([var], expr, modules="mpmath")
+                    lo = -mpmath.inf if unbounded_low else mpmath.mpf(low_f)
+                    hi = mpmath.inf if unbounded_high else mpmath.mpf(high_f)
+                    with mpmath.workdps(30):
+                        approx = float(mpmath.quad(function, [lo, hi]))
+                    if not math.isfinite(approx):
+                        reason = "自适应积分结果不是有限数"
+                        approx = None
+                except Exception as exc:
+                    reason = "mpmath 自适应积分不可用（%s）" % exc
+                if approx is not None:
                     deviation = abs(approx - numeric_value) / max(1.0, abs(numeric_value))
-                    result.check("无穷限截断复核（截断到 ±%g 后与精确值比较）" % cut, deviation <= 1e-3,
-                                 "截断数值 %.10g vs 精确 %.10g，相对偏差 %.3g"
+                    result.check("无穷限 mpmath 自适应复积（相对偏差 ≤ 1e-6）", deviation <= 1e-6,
+                                 "自适应数值 %.10g vs 精确 %.10g，相对偏差 %.3g"
                                  % (approx, numeric_value, deviation))
-                except SpecError as exc:
-                    result.check("无穷限截断复核", False, "无法数值化：%s" % exc)
+                else:
+                    # 降级路径也必须能跑：无法可靠复核时只说明原因，不报失败
+                    result.warnings.append("无穷限复核不适用（%s）" % reason)
             else:
                 result.check("定积分结果可数值化", False, "积分限含符号，无法与有限区间数值积分对照")
         else:

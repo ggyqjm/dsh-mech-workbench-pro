@@ -1258,13 +1258,19 @@ def op_array_factor(spec, result):
     # 教材锚点不可用（实测 N=256 量到 −20 dB 误红）——分辨率不足时降级为说明性检查
     grid_step_deg = 180.0 / (n_pts - 1)
     first_sidelobe_deg = math.degrees(1.5 / max(n_el * d_lam, 1e-9))
-    if first_sidelobe_deg >= 3.0 * grid_step_deg:
+    sll_reliable = first_sidelobe_deg >= 3.0 * grid_step_deg
+    if sll_reliable:
         result.check("均匀阵副瓣 ≈ −13.2 dB（N≥8）", sll is None or sll > -14.5,
                      "SLL=%.2f dB" % (sll if sll is not None else float("nan")))
     else:
         result.check("大阵列：0.5° 网格分辨不出第一副瓣，SLL 检查不适用（理论仍 −13.2 dB）",
                      True, "N·d=%.0f，第一副瓣角距 ~%.2f° < 3×网格步长 %.2f°"
                      % (n_el * d_lam, first_sidelobe_deg, 3.0 * grid_step_deg))
+        # v1.1.01（缺陷 4）：网格分辨不出第一副瓣时，sll 是量偏了的错数（N=256 实测 −21.4 dB，
+        # 真值 −13.15 dB）。检查可以降级为"不适用"，但错数不能再往外给 → 置空 + 明确告警。
+        result.warnings.append(
+            "θ 网格 %.1f° 分辨不出第一副瓣（N·d=%.0f），sll_db 不可信已置空，理论值 −13.2 dB"
+            % (grid_step_deg, n_el * d_lam))
     expected_grating = d_lam >= 1.0 / (1.0 + abs(math.sin(beta)))
     result.check("栅瓣判据 d/λ ≥ 1/(1+|sinθ0|)（d=0.5λ 无栅瓣）", grating == expected_grating,
                  "栅瓣=%s（判据 %.3f）" % (grating, 1.0 / (1.0 + abs(math.sin(beta)))))
@@ -1272,11 +1278,12 @@ def op_array_factor(spec, result):
         result.warnings.append("d/λ=%.3g ≥ 1/(1+|sinθ0|)：会出现栅瓣（主瓣复制）" % d_lam)
     result.data = {"n_elements": n_el, "d_over_lambda": d_lam, "beta_deg": beta_deg,
                    "theta_deg": thetas[::4], "af_db": af_db[::4],
-                   "peak_theta_deg": thetas[peak_idx], "sll_db": sll,
+                   "peak_theta_deg": thetas[peak_idx], "sll_db": sll if sll_reliable else None,
                    "grating_lobe": grating,
                    "note": "AF=Σ exp(j(n·kd·sinθ+β))（均匀激励）；副瓣电平均匀阵理想 −13.2 dB；"
                            "栅瓣条件 d/λ ≥ 1/(1+|sinθ0|)"}
-    result.steps.append({"SLL": sll, "栅瓣": grating})
+    result.steps.append({"SLL": sll if sll_reliable else "网格不足，不可信（已置空）",
+                         "栅瓣": grating})
     return result.to_dict()
 
 

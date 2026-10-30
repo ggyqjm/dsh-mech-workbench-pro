@@ -263,6 +263,40 @@ def _node_index(nodes, ground):
 _MNA_TYPES = ("R", "V", "I", "E", "F", "G", "H", "OP")
 _AC_TYPES = ("R", "L", "C", "V", "I", "E", "F", "G", "H", "OP")
 
+# v1.1.01（缺陷 5）：元件内层键白名单。bogus_sweep 只扫 spec 顶层键，元件里把 nodes
+# 拼成 n1/n2 时原先会误报"必须接 2 个不同节点"，把人带向错误方向。
+_MNA_ELEMENT_KEYS = {
+    "R": ("type", "name", "nodes", "value"),
+    "C": ("type", "name", "nodes", "value"),
+    "L": ("type", "name", "nodes", "value"),
+    "V": ("type", "name", "nodes", "value"),
+    "I": ("type", "name", "nodes", "value"),
+    "E": ("type", "name", "nodes", "ctrl", "gain"),
+    "G": ("type", "name", "nodes", "ctrl", "gain"),
+    "F": ("type", "name", "nodes", "vsource", "gain"),
+    "H": ("type", "name", "nodes", "vsource", "gain"),
+    # gain 留在白名单里，交给后面的"理想运放不接受 gain"专门报错
+    "OP": ("type", "name", "nodes", "gain"),
+}
+
+
+def _check_element_keys(el, k, etype):
+    """元件级未知键点名（必须在节点数校验之前，否则键名写错会误报节点数）。"""
+    allowed = _MNA_ELEMENT_KEYS.get(etype, ("type", "name", "nodes", "value"))
+    unknown = [str(key) for key in el if str(key) not in allowed]
+    if unknown:
+        name = str(el.get("name") or ("%s%d" % (etype, k)))
+        raise SpecError("elements[%d]（%s）未知键 %r（可用：%s）"
+                        % (k, name, unknown[0], "、".join(allowed)))
+
+
+def _missing_nodes(etype, el, k, nterm):
+    """nodes 缺失时点名缺失键与期望形状（而不是笼统报节点数不足）。"""
+    name = str(el.get("name") or ("%s%d" % (etype, k)))
+    expect = "[节点+, 节点−]" if nterm == 2 else "[节点+, 节点−, 输出]"
+    return SpecError("elements[%d]（%s）缺少 nodes（应为 %s）" % (k, name, expect))
+
+
 
 def _cx(value):
     """复数 → JSON 友好 dict（与 rf.py 同款）。"""
@@ -300,6 +334,9 @@ def _parse_mna_dc(elements):
                 "二极管等非线性元件按技能里的假设-验证流程用 solve_math）"
                 % (k, el.get("type"), "/".join(_MNA_TYPES)))
         nterm = 3 if etype == "OP" else 2
+        _check_element_keys(el, k, etype)
+        if "nodes" not in el:
+            raise _missing_nodes(etype, el, k, nterm)
         nodes = [str(node) for node in (el.get("nodes") or [])]
         if len(nodes) != nterm or (nterm == 2 and nodes[0] == nodes[1]):
             raise SpecError("elements[%d]（%s）必须接 %d 个%s节点"
@@ -376,6 +413,9 @@ def _parse_mna_ac(elements):
             raise SpecError("elements[%d] 类型 %r 不支持（AC 支持：%s）"
                             % (k, el.get("type"), "/".join(_AC_TYPES)))
         nterm = 3 if etype == "OP" else 2
+        _check_element_keys(el, k, etype)
+        if "nodes" not in el:
+            raise _missing_nodes(etype, el, k, nterm)
         nodes = [str(node) for node in (el.get("nodes") or [])]
         if len(nodes) != nterm or (nterm == 2 and nodes[0] == nodes[1]):
             raise SpecError("elements[%d]（%s）必须接 %d 个%s节点"

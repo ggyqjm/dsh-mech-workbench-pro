@@ -262,8 +262,8 @@ def op_mixer(spec, result):
     spec：{"op":"hf:mixer","f_rf_hz":1e7,"f_lo_hz":1.55e7,"p_rf_dbm":-20,
            "p_if_dbm":-23,"gm_s":0.005,"r_load_ohm":1000}
       f_IF=|f_RF−f_LO|；镜像 f_img=2f_LO−f_RF（两侧分析式与该式两路径互检）；
-      实测变频增益 gain_meas_power_db=10log10(P_IF/P_RF)（功率口径，含实际损耗）；
-      开关模型 gain_model_ideal_db=20log10((2/π)·gm·R_L)（双平衡一阶口径的**理想无损上限**，
+      实测变频增益 gain_power_meas_db=10log10(P_IF/P_RF)（功率口径，含实际失配/损耗）；
+      开关模型 gain_voltage_model_db=20log10((2/π)·gm·R_L)（双平衡一阶口径的**理想无损上限**，
       2/π 为方波基波系数——数值傅里叶积分另作独立路径校核）；
       组合频率 |m·f_RF±n·f_LO|（m,n≤spur_order）列表，声明口径。
     复核：① 镜像两路径：2f_LO−f_RF vs 注入侧分析（≤1e-12）；
@@ -352,12 +352,13 @@ def op_mixer(spec, result):
                  if_found,
                  "%d 个组合频率（m,n≤%d，已去重）" % (len(spurs), spur_order))
     out = {"f_rf_hz": f_rf, "f_lo_hz": f_lo, "f_if_hz": f_if, "f_image_hz": f_img,
-           "gain_meas_power_db": gain_meas, "gain_model_ideal_db": gain_model,
+           "gain_power_meas_db": gain_meas, "gain_voltage_model_db": gain_model,
            "spur_order": spur_order, "spurs": spurs,
            "note": "f_IF=|f_RF−f_LO|、f_img=2f_LO−f_RF（与 rf:mixer 同式交叉）；"
-                   "gain_meas_power_db=10log10(P_IF/P_RF) 功率口径实测；"
-                   "gain_model_ideal_db=20log10((2/π)gm·R_L) 为理想无损上限（双平衡开关一阶，"
-                   "未计转换损耗/非线性）；组合频率为声明口径表，实际抑制取决于混频器平衡度"}
+                   "gain_power_meas_db=10log10(P_IF/P_RF) 功率口径实测（含实际失配/损耗）；"
+                   "gain_voltage_model_db=20log10((2/π)gm·R_L) 为理想无损上限（双平衡开关一阶，"
+                   "模型不含失配/损耗——与实测差 >6dB 只告警）；"
+                   "组合频率为声明口径表，实际抑制取决于混频器平衡度"}
     result.data = out
     result.steps.append({"f_IF": "%.6g MHz" % (f_if / 1e6),
                          "f_img": "%.6g MHz" % (f_img / 1e6),

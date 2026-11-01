@@ -803,19 +803,28 @@ def op_dft(spec, result):
                  abs(fc_direct - fc_stable) <= 1e-9 * max(fc_direct, 1e-300),
                  "FC=%.6f（patterns=%d、p=%.2f）" % (fc_direct, patterns, p_detect))
     log_undet = patterns * math.log1p(-p_detect)
-    # 单调锚点在 log 域比较：undetected=(1−p)^k=exp(k·ln(1−p))，k→k+1 时 k·ln(1−p)
-    # 严格减小恒成立，且不经 1−x 的浮点加减——k·ln(1−p)<−36.7 后 (1−p)^k<1.1e-16，
-    # 1−x 饱和成 1.0，ΔFC=0 是双精度下溢而非模型失效（B3 返单必修 1：原 −700 门限
-    # 使 k·ln(1−p) 落在 (−700,−36.7) 的合法输入误报失败）。
-    log_undet_next = (patterns + 1) * math.log1p(-p_detect)
-    fc_next = 1.0 - (1.0 - p_detect) ** (patterns + 1)
-    result.check("单调锚点：图样数 k→k+1 → undetected=(1−p)^k 严格下降（log 域，避开 1−x 饱和）",
-                 log_undet_next < log_undet and fc_next >= fc_direct,
-                 "k·ln(1−p)=%.4g→%.4g（Δ=ln(1−p)=%.3g<0 恒成立）；FC=%.6f→%.6f%s"
-                 % (log_undet, log_undet_next, math.log1p(-p_detect),
-                    fc_direct, fc_next,
-                    "（ΔFC=0：undetected 低于双精度分辨率，下溢非失效）"
-                    if fc_next == fc_direct else "（ΔFC>0）"))
+    # 单调锚点（v1.5-C4 改解析式断言，替代依赖差分的锚点——差分在饱和后无意义）：
+    # 恒等式 ln(1−FC(k)) = k·ln(1−p) 在 log 域成立（全程不经 1−x 的浮点减法）；
+    # 由 ln(1−p)<0 与 2k>k 解析地推出 FC 严格单调增。倍深 k2=2k 上验证计算值满足
+    # 解析律；k·ln(1−p)<−36.7 后 (1−p)^k<1.1e-16，1−x 饱和成 1.0，ΔFC=0 是双精度
+    # 下溢而非模型失效（B3 返单必修 1 的口径保持）。
+    log_undet_x2 = (patterns * 2) * math.log1p(-p_detect)
+    fc_x2 = -math.expm1(log_undet_x2)   # = 1−(1−p)^(2k)，稳定式
+    if fc_stable < 1.0:
+        law_dev = abs(math.log1p(-fc_stable) - log_undet)
+        law_ok = (law_dev <= 1e-9 * max(1.0, abs(log_undet))
+                  and log_undet_x2 < log_undet and fc_x2 >= fc_stable)
+    else:
+        # 饱和：1−FC(k) 已下溢为 0，log1p(−FC) 不可计算——解析律直接在 log 域断言
+        #（log_undet 本身就是 ln(1−FC(k)) 的稳定计算值）
+        law_ok = log_undet_x2 < log_undet <= -36.7
+    result.check("解析式单调：ln(1−FC)=k·ln(1−p)，ln(1−p)<0 ∧ 2k>k ⟹ FC(2k)>FC(k)（log 域）",
+                 law_ok,
+                 "k·ln(1−p)=%.4g → 2k·ln(1−p)=%.4g（Δ=ln(1−p)=%.3g<0 恒成立）；FC=%.6f → %.6f%s"
+                 % (log_undet, log_undet_x2, math.log1p(-p_detect),
+                    fc_stable, fc_x2,
+                    "（FC 饱和为 1：undetected 低于双精度分辨率，单调性在 log 域成立，下溢非失效）"
+                    if fc_stable >= 1.0 else "（ΔFC>0）"))
     if log_undet <= -40.0:
         result.check("深度饱和锚点：k·ln(1−p)≤−40 → (1−p)^k<4.3e-18，两路径 FC 一致饱和为 1",
                      fc_direct == 1.0 and fc_stable == 1.0,

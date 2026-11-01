@@ -52,6 +52,25 @@
   输出无 probe 清单 + 到期版本；JSON 增 plugin_version / knowledge_gate /
   probe_gate_ok / op_coverage_detail.without_probe。
 
+### C 批｜可读性与口径（2026-11-01）
+
+- **C1 GBK `--list-ops`**：实测不可复现——B4 返单已给全部 15 内核补 stdout/stderr
+  reconfigure，本批用两种解释器（venv 3.13 / DSH runtime）× 三种入口
+  （--list-ops / 无参数 / --spec NUL）在 chcp 936 + 清空 PYTHONIOENCODING 下全部
+  exit 0。为防退化，`test/cases/v15_c_cases.py` 新增「15 内核 --list-ops 全量 GBK 门」
+  （清空编码环境变量逐内核实测 exit 0），新增内核漏配 reconfigure 即红。
+- **C2 hf:mixer 字段口径**：`gain_meas_power_db` → **`gain_power_meas_db`**（功率口径
+  实测，含实际失配/损耗）、`gain_model_ideal_db` → **`gain_voltage_model_db`**
+  （20log10((2/π)gm·R_L) 理想无损上限，模型不含失配/损耗），docstring/note 同步；
+  b4_cases 同步。
+- **C3 level_interface 近名提示**：实测已在（B3 返单修的 difflib 提示，
+  driver="cmos3v3" → 「你可能想用：lvcmos33、cmos5v」）——本批加回归钉
+  （报错含合法值清单 + 近名提示指向 lvcmos33），不再单独改码。
+- **C4 dft 解析式单调断言**（`scripts/ic.py`）：原「k→k+1 相邻差分」锚点在饱和后
+  无意义，改为解析律断言——ln(1−FC(k))=k·ln(1−p)（全程 log1p/expm1，不经 1−x），
+  由 ln(1−p)<0 ∧ 2k>k 解析推出 FC 严格单调增；倍深 2k 上验证计算值满足解析律
+  （未饱和校 log1p(−FC) 回代一致，饱和改在 log 域直接断言并声明下溢非失效）。
+
 ## [1.4.0] - 2026-10-31
 
 **一句话**：M3 知识条目新格式（410 条 notes 重写）+ P1 补齐第一批次

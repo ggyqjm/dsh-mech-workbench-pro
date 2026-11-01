@@ -203,8 +203,8 @@ _v = run_ok("hf:mixer：10M/15.5M → IF=5.5M、img=21M、G_c=−3dB",
                    "p_if_dbm": -23, "gm_s": 0.005, "r_load_ohm": 1000},
             lambda d: abs(d["f_if_hz"] - 5.5e6) < 1e-6
             and abs(d["f_image_hz"] - 2.1e7) < 1e-6
-            and abs(d["gain_meas_power_db"] + 3.0) < 1e-12
-            and abs(d["gain_model_ideal_db"] - 20 * math.log10(2 / math.pi * 5)) < 1e-9,
+            and abs(d["gain_power_meas_db"] + 3.0) < 1e-12
+            and abs(d["gain_voltage_model_db"] - 20 * math.log10(2 / math.pi * 5)) < 1e-9,
             "高边注入：f_img=f_LO+f_IF=2f_LO−f_RF；理想模型为无损上限")
 check("  └ 最小输入回归：镜像两路径 + rf:mixer 交叉 + 2/π 数值积分",
       has_cross(_v, "与 rf:mixer op 交叉", min_checks=3))

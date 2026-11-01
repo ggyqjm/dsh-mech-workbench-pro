@@ -171,6 +171,10 @@ if NODE:
 else:
     add("tool_list.mjs（对外工具清单与契约）", skip="PATH 上没有 node")
 
+# golden 数值快照（P0-R2）：op 数值 / check 记录面任何变化必须在此显性暴露（0 diff 才过）
+add("golden_check.py（数值快照比对：op_default 308 + op_seed + preset，0 diff 才过）",
+    [PY, os.path.join(HERE, "..", "tools", "golden_check.py")])
+
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")
 print("Python：%s" % PY)

@@ -219,6 +219,16 @@ def op_adc_dac(spec, result):
         f_clk_f = _fnum(spec, "f_clk", positive=True)
         t_conv = (n_bits / f_clk_f) if arch == "sar" else (1.0 / f_clk_f)
         fs_max = 1.0 / t_conv
+        # v1.5-A2：arch 分支此前没有 check 钉住 t_conv/fs_max（sar/flash 分支的
+        # 变异不可捕）——补机械回代：SAR 逐位比较 n 拍、flash 一拍；fs_max 互逆。
+        expected_beats = float(n_bits) if arch == "sar" else 1.0
+        result.check("%s 转换时间回代：t_conv·f_clk = %g 拍（≤1e-12）"
+                     % ("SAR" if arch == "sar" else "flash", expected_beats),
+                     abs(t_conv * f_clk_f - expected_beats) <= 1e-12 * expected_beats,
+                     "t_conv·f_clk=%.9g vs %g 拍" % (t_conv * f_clk_f, expected_beats))
+        result.check("fs_max 与 t_conv 互逆：fs_max·t_conv = 1（≤1e-12）",
+                     abs(fs_max * t_conv - 1.0) <= 1e-12 * 1.0,
+                     "fs_max=%.6g Hz（%s 结构最高转换率）" % (fs_max, arch.upper()))
     fs = spec.get("fs_hz")
     fin = spec.get("fin_hz")
     nyquist_ok = None
@@ -396,11 +406,17 @@ def op_level_interface(spec, result):
     nml = r["vil"] - d["vol"]
     matched = nmh >= 0.0 and nml >= 0.0
     # 判据本身是本 op 的输出（不匹配是合法结论，进 data+warning，不做成红 check）
-    result.check("电平判据机械验证：matched 标志与 NMH/NML 符号一致",
-                 matched == (nmh >= 0.0 and nml >= 0.0),
-                 "NMH=%.3g V、NML=%.3g V → %s（%s → %s）"
-                 % (nmh, nml, "匹配" if matched else "不匹配",
-                    d["label"], r["label"]))
+    # v1.5-A2：NMH/NML 在 check 里从族表独立重算——赋值行被改（操作数写反、拿错
+    # 字段）时这里必红；matched 标志与符号的一致性一并机械验证。
+    nmh_ref = d["voh"] - r["vih"]
+    nml_ref = r["vil"] - d["vol"]
+    result.check("电平判据机械验证：NMH/NML 与族表重算一致且 matched 标志同号",
+                 (matched == (nmh >= 0.0 and nml >= 0.0))
+                 and abs(nmh - nmh_ref) <= 1e-12 * max(1.0, abs(nmh_ref))
+                 and abs(nml - nml_ref) <= 1e-12 * max(1.0, abs(nml_ref)),
+                 "NMH=%.3g V（表重算 %.3g）、NML=%.3g V（表重算 %.3g）→ %s（%s → %s）"
+                 % (nmh, nmh_ref, nml, nml_ref,
+                    "匹配" if matched else "不匹配", d["label"], r["label"]))
     ioh_ok = abs(d["ioh"]) >= fanout * r["iih"]
     iol_ok = d["iol"] >= fanout * abs(r["iil"])
     result.check("电流预算：|IOH| ≥ n·IIH 且 IOL ≥ n·|IIL|（两侧独立约束）",

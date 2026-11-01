@@ -308,6 +308,12 @@ def _preset_curve(panel, kind):
                        "color": COL_CURVE, "arrow": False,
                        "xytext": [direction * 6.0, 8.0 if value >= 0 else -14.0]})
     extremum = max(points, key=lambda item: abs(item[1]))
+    # v1.5-A3（moment）：极值从**原始输入**独立重算一遍，与排序后的绘图数据对账——
+    # 排序或取极值的键写错（比如按带符号 value 而不是 |value|）会在这里变红。
+    raw_extremum = None
+    if kind == "moment":
+        raw_items = [(_f(p.get("x")), _f(p.get("value"))) for p in points_in]
+        raw_extremum = max(raw_items, key=lambda item: abs(item[1]))
     if extremum not in (points[0], points[-1]) and abs(extremum[1]) > 1e-12:
         label = fmt(extremum[1]) + ((" " + unit) if unit else "")
         series.append({"kind": "scatter", "x": [extremum[0]], "y": [extremum[1]],
@@ -344,6 +350,15 @@ def _preset_curve(panel, kind):
         "legend": False,
         "series": series,
     }]
+    if kind == "moment" and raw_extremum is not None:
+        tol = 1e-9 * max(1.0, abs(extremum[1]), abs(raw_extremum[1]))
+        return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind),
+                "checks": [{"name": "moment 极值与原始输入回代一致",
+                            "pass": (abs(extremum[0] - raw_extremum[0]) <= 1e-9 * max(1.0, abs(extremum[0]))
+                                     and abs(extremum[1] - raw_extremum[1]) <= tol),
+                            "note": "绘图用 %s@x=%s，原始输入重算 %s@x=%s（阈 %.1e）"
+                                    % (fmt(extremum[1]), fmt(extremum[0]),
+                                       fmt(raw_extremum[1]), fmt(raw_extremum[0]), tol)}]}
     return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
 
 
@@ -509,7 +524,22 @@ def _preset_mohr(panel, kind="mohr"):
         "legend": False,
         "series": series,
     }]
-    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
+    # v1.5-A3：主应力用不变量二次方程独立复解（λ²−(σx+σy)λ+(σxσy−τxy²)=0），
+    # 与主路径「圆心 ± 半径」互为两条路径；任一处写错都会在这里变红。
+    half_trace = (sx + sy) * 0.5
+    root = math.sqrt(max(half_trace * half_trace - (sx * sy - txy * txy), 0.0))
+    s1_e, s2_e = half_trace + root, half_trace - root
+    tol = 1e-9 * max(1.0, abs(s1), abs(s2), abs(radius))
+    mohr_checks = [
+        {"name": "mohr σ1/σ2 与不变量二次方程独立复解一致", "pass": abs(s1 - s1_e) <= tol and abs(s2 - s2_e) <= tol,
+         "note": "主路径 圆心±半径 = %s/%s，复解 %s/%s（阈 %.1e）" % (fmt(s1), fmt(s2), fmt(s1_e), fmt(s2_e), tol)},
+        {"name": "mohr 不变量 σ1+σ2=σx+σy", "pass": abs((s1 + s2) - (sx + sy)) <= tol,
+         "note": "σ1+σ2=%s，σx+σy=%s（阈 %.1e）" % (fmt(s1 + s2), fmt(sx + sy), tol)},
+        {"name": "mohr τmax=(σ1−σ2)/2", "pass": abs(radius - (s1 - s2) * 0.5) <= tol,
+         "note": "τmax=%s，(σ1−σ2)/2=%s（阈 %.1e）" % (fmt(radius), fmt((s1 - s2) * 0.5), tol)},
+    ]
+    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind),
+            "checks": mohr_checks}
 
 
 # --------------------------------------------------------------------------
@@ -519,6 +549,29 @@ def _preset_mohr(panel, kind="mohr"):
 # --------------------------------------------------------------------------
 _GRAY1 = [0, 1]
 _GRAY2 = [0, 1, 3, 2]
+
+
+def _cyclic_interval(values, size):
+    """去重后的 values 是否构成模 size 环上的连续区间（允许跨边界环绕）。
+
+    卡诺图的行/列按**循环** Gray 码排布（_GRAY1/_GRAY2 的首尾也相邻），所以
+    "环上连续"就等价于"这一维上能圈成一个合法块"——4 变量图取行 {0,3} 是
+    跨边界环绕的合法 2 格组，而 {0,2}（对角）不是。
+    """
+    vs = sorted(set(values))
+    k = len(vs)
+    if k == 0 or k > size:
+        return False
+    if k == 1:
+        return True
+    gaps = [t for t in range(k - 1) if vs[t + 1] != vs[t] + 1]
+    if not gaps:
+        return True
+    if len(gaps) == 1 and vs[0] == 0 and vs[-1] == size - 1:
+        # 唯一断口的环绕段：[0..j] ∪ [x..size-1]，两段各自连续
+        t = gaps[0]
+        return k == (vs[t] + 1) + (size - vs[t + 1])
+    return False
 
 
 def _eval_poly_power(coeffs, s):
@@ -589,8 +642,10 @@ def _preset_bode(panel):
                 angle += 360.0
         phase_deg.append(angle)
         previous = angle
-    if worst > 1e-9:
-        raise ValueError("频响自检未通过：直接幂和与 Horner 两种求值最大相对差 %.3g（实现错误，请报告）" % worst)
+    # v1.5-A3：互检从 raise 改为 checks——失败不再整图报废，而是红 check + ok=false，
+    # 注入错误时能在返回体里看到是哪条判据红了。
+    bode_checks = [{"name": "bode 频响双算法互检（直接幂和 vs Horner）", "pass": worst <= 1e-9,
+                    "note": "最大相对差 %.3g（阈值 1e-9）" % worst}]
 
     series_mag = [{"kind": "line", "x": ws, "y": mag_db, "width": 2.0, "color": COL_CURVE}]
     series_phase = [{"kind": "line", "x": ws, "y": phase_deg, "width": 2.0, "color": COL_CURVE}]
@@ -607,7 +662,7 @@ def _preset_bode(panel):
             corners_text += "%s |s|=%.3g  " % (kind_name, corner)
             series_mag.append({"kind": "vline", "x": corner, "color": color, "style": "--", "width": 1.2})
             series_phase.append({"kind": "vline", "x": corner, "color": color, "style": "--", "width": 1.2})
-    notes = ["自检：直接幂和与 Horner 两种独立求值逐点互检，最大相对差 %.3g（≤1e-9）" % worst]
+    notes = ["自检：直接幂和与 Horner 两种独立求值逐点互检，最大相对差 %.3g（阈值 1e-9，判定见 checks）" % worst]
     if abs(den[-1]) > 1e-15:
         notes.append("直流增益 20log10|H(0)| = %.4g dB" % (20.0 * math.log10(max(abs(num[-1] / den[-1]), 1e-300))))
     else:
@@ -623,7 +678,8 @@ def _preset_bode(panel):
         {"type": "logx", "title": "相频特性", "xlabel": "ω (%s)" % unit, "ylabel": "∠H (°)",
          "legend": False, "series": series_phase},
     ]
-    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes,
+            "checks": bode_checks}
 
 
 def _preset_truth_table(panel):
@@ -716,25 +772,89 @@ def _preset_kmap(panel):
     series.append({"kind": "text", "xy": [-0.8, -(rows_count * cell_h) / 2],
                    "text": row_label, "size": 11, "color": COL_AXIS, "ha": "center"})
 
-    # 分组：每组 = 一组 cell 编号，同色半透明覆盖（覆盖在格子上形成"块"的观感）
+    # 分组：每组 = 一组 cell 编号，同色半透明覆盖（覆盖在格子上形成"块"的观感）。
+    # v1.5-A1：分组必须校验合法性——卡诺图圈错（含 0 的格 / 3 格组 / 对角 / 非相邻）
+    # 是数电核心考点，绝不能照画涂色装作正确。校验三条：①组内无 0 格（全 1、全 X、
+    # 1+X 混组都合法——X 是无关项，可当 1 用）②格数 = 2^m ③组在 Gray 环上是矩形块
+    # （行、列各自构成循环连续区间，含跨边界环绕）。非法组**照样画图**，但逐格红框
+    # 标出，并在 checks 逐组记 pass=false（figure 层汇总为 ok=false + 中文 error）。
     groups = panel.get("groups")
+    group_checks = []
+    invalid_groups = []
     if isinstance(groups, list):
         for k, group in enumerate(groups):
             if not isinstance(group, list):
                 raise ValueError("groups[%d] 必须是 cell 编号列表" % k)
-            color = GROUP_COLORS[k % len(GROUP_COLORS)]
+            cells = []
             for item in group:
                 index = int(item)
                 if not 0 <= index < total:
                     raise ValueError("groups[%d] 里的 cell 编号 %d 越界" % (k, index))
-                r = gray_row.index(index >> col_bits)
-                c = gray_col.index(index & ((1 << col_bits) - 1))
-                x0, y0 = c * cell_w, -(r + 1) * cell_h
-                series.append({"kind": "polygon",
-                               "xy": [[x0 + 0.06, y0 + 0.06], [x0 + cell_w - 0.06, y0 + 0.06],
-                                      [x0 + cell_w - 0.06, y0 + cell_h - 0.06], [x0 + 0.06, y0 + cell_h - 0.06]],
-                               "facecolor": color, "edgecolor": color, "alpha": 0.3, "closed": True})
-        notes_groups = "分组 %d 个：同色块为一组（每组应为 2^m 个相邻格）" % len(groups)
+                cells.append(index)
+            label = "第 %d 组 [%s]" % (k + 1, ",".join(str(c) for c in cells))
+            reasons = []
+            if not cells:
+                reasons.append("空组")
+            if len(set(cells)) != len(cells):
+                reasons.append("组内有重复格")
+            zero_cells = [c for c in cells if value_of[c] == "0"]
+            if zero_cells:
+                reasons.append("含非 1 格（%s 的值为 0），不能成组"
+                               % "、".join("minterm %d" % c for c in zero_cells[:4]))
+            size_pow = bool(cells) and (len(cells) & (len(cells) - 1)) == 0
+            if cells and not size_pow:
+                reasons.append("格数 %d 不是 2^m（只能圈 1/2/4/8/16 格）" % len(cells))
+            if size_pow and not reasons:
+                rows_of = [gray_row.index(c >> col_bits) for c in cells]
+                cols_of = [gray_col.index(c & ((1 << col_bits) - 1)) for c in cells]
+                a, b = len(set(rows_of)), len(set(cols_of))
+                if a * b != len(cells):
+                    # 如 [0,15]：两格占 2×2 网格的两角，行列各自"连续"但合不成完整块
+                    reasons.append("格数与矩形形状不符：%d 格占 %d×%d 网格（矩形块必须取满 行×列 全部格子）"
+                                   % (len(cells), a, b))
+                elif not (_cyclic_interval(rows_of, rows_count) and _cyclic_interval(cols_of, cols_count)):
+                    reasons.append("组内格子在 Gray 环上不构成矩形块（行/列两个方向都必须是"
+                                   "循环连续段，允许跨边界环绕；对角与非相邻格不能成组）")
+            ok_group = not reasons
+            color = GROUP_COLORS[k % len(GROUP_COLORS)]
+            if ok_group:
+                for c in cells:
+                    r = gray_row.index(c >> col_bits)
+                    cc = gray_col.index(c & ((1 << col_bits) - 1))
+                    x0, y0 = cc * cell_w, -(r + 1) * cell_h
+                    series.append({"kind": "polygon",
+                                   "xy": [[x0 + 0.06, y0 + 0.06], [x0 + cell_w - 0.06, y0 + 0.06],
+                                          [x0 + cell_w - 0.06, y0 + cell_h - 0.06], [x0 + 0.06, y0 + cell_h - 0.06]],
+                                   "facecolor": color, "edgecolor": color, "alpha": 0.3, "closed": True})
+            else:
+                invalid_groups.append((k, cells, "；".join(reasons)))
+                for c in cells:
+                    r = gray_row.index(c >> col_bits)
+                    cc = gray_col.index(c & ((1 << col_bits) - 1))
+                    x0, y0 = cc * cell_w, -(r + 1) * cell_h
+                    series.append({"kind": "polygon",
+                                   "xy": [[x0 + 0.03, y0 + 0.03], [x0 + cell_w - 0.03, y0 + 0.03],
+                                          [x0 + cell_w - 0.03, y0 + cell_h - 0.03], [x0 + 0.03, y0 + cell_h - 0.03]],
+                                   "facecolor": "none", "edgecolor": "#c62828", "alpha": 0.95,
+                                   "width": 3.2, "closed": True})
+                if cells:
+                    mid_r = sum(gray_row.index(c >> col_bits) for c in cells) / float(len(cells))
+                    mid_c = sum(gray_col.index(c & ((1 << col_bits) - 1)) for c in cells) / float(len(cells))
+                    series.append({"kind": "text",
+                                   "xy": [mid_c * cell_w + cell_w / 2, -(mid_r + 0.5) * cell_h],
+                                   "text": "非法组", "size": 9, "color": "#c62828"})
+            group_checks.append({
+                "name": "kmap %s 分组合法" % label,
+                "pass": ok_group,
+                "note": ("；".join(reasons) if reasons else
+                         "%d 格（2^m）、无 0 格、Gray 环上矩形块（含跨边界环绕）" % len(cells)),
+            })
+        if invalid_groups:
+            notes_groups = ("分组 %d 个，其中 %d 个非法（红框标出）：%s"
+                            % (len(groups), len(invalid_groups),
+                               "；".join("第 %d 组：%s" % (k + 1, why) for k, _c, why in invalid_groups)))
+        else:
+            notes_groups = "分组 %d 个：同色块为一组（每组 2^m 格、Gray 环上矩形块，含跨边界环绕）" % len(groups)
     else:
         notes_groups = "未给 groups：请自行按最简覆盖画组，或配 solve_math op=logic 的化简结果"
 
@@ -751,7 +871,8 @@ def _preset_kmap(panel):
     notes = [item for item in (box.get("变量"), box.get("化简式")) if item]
     notes.append(notes_groups)
     notes += _notes_for(panel, "kmap")
-    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes,
+            "checks": group_checks}
 
 
 # --------------------------------------------------------------------------
@@ -927,6 +1048,7 @@ def _preset_timing(panel):
     rows = len(signals)
     series = []
     span_bits = max(len(str(item.get("waves") or "")) for item in signals)
+    span_seen = []   # v1.5-A3：逐信号记录实际画出的末端 x，回查与 waves 长度一致
     for idx, item in enumerate(signals):
         name = str(item.get("name") or ("sig%d" % idx))
         waves = str(item.get("waves") or "")
@@ -941,6 +1063,7 @@ def _preset_timing(panel):
             ys += [level, level]
         series.append({"kind": "line", "x": xs, "y": ys, "color": COL_CURVE,
                        "width": 1.8, "label": None})
+        span_seen.append(xs[-1] if xs else 0.0)
         # 信号名画在波形左侧（figure.py 的 yticks 只收数值，名字用 text 系列）
         series.append({"kind": "text", "xy": [-step * 0.28, base + 0.31], "text": name,
                        "size": 10, "color": COL_AXIS, "ha": "right", "va": "center"})
@@ -968,7 +1091,25 @@ def _preset_timing(panel):
     }]
     notes = ["每位宽度 step=%.4g；信号名标在波形左侧（高电平=1、低电平=0）" % step]
     notes += _notes_for(panel, "timing")
-    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    # v1.5-A3：checks——绘图跨度与数据一致（防"画出来的比数据短/长"的静默失真）、
+    # regions 区间不越界（越界的窗没有物理意义，原先会被悄悄画出界外）。
+    span_total = span_bits * step
+    bad_regions = [(float(reg["from"]), float(reg["to"])) for reg in regions
+                   if not (0.0 <= float(reg["from"]) <= float(reg["to"]) <= span_total + 1e-9)]
+    timing_checks = [
+        {"name": "timing 波形绘制跨度与 waves 长度一致",
+         "pass": bool(span_seen) and all(
+             abs(seen - len(str(item.get("waves") or "")) * step) <= 1e-9
+             for seen, item in zip(span_seen, signals)),
+         "note": "逐信号核对绘图末端 x = len(waves)×step（总跨 %g）" % span_total},
+        {"name": "timing regions 区间不越界",
+         "pass": not bad_regions,
+         "note": ("越界 region（from,to）：%s（允许 0~%g）"
+                  % (", ".join("(%g, %g)" % rc for rc in bad_regions[:3]), span_total))
+         if bad_regions else "%d 个 region 全在 0~%g 内" % (len(regions), span_total)},
+    ]
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes,
+            "checks": timing_checks}
 
 
 
@@ -1017,7 +1158,12 @@ def _preset_family(panel, kind):
 
 
 def _preset_constellation(panel):
-    """星座图：scheme 或直接给 points[{i,q}]；画判决轴与点标注。"""
+    """星座图：scheme 或直接给 points[{i,q}]。
+
+    v1.5-A4：等比例（IQ 平面必须正方形）、判决边界画上（I/Q 轴 + 16QAM 的 3 条
+    电平判决线）、点径放大、可选比特标注（label_bits，映射声明式写在注里）。
+    v1.5-A3：checks——点数 = 2^bits、PSK 等幅 / 16QAM 方形栅格、点不重合。
+    """
     scheme = str(panel.get("scheme") or "").strip().lower()
     if scheme:
         if scheme == "bpsk":
@@ -1050,20 +1196,87 @@ def _preset_constellation(panel):
          "label": None},
         {"kind": "line", "x": [0, 0], "y": [-span, span], "color": COL_AXIS, "width": 1.0,
          "label": None},
+        # A4：点径放大——size 是 mpl 的面积 pt²，8 → 60 才看得清（Pillow 后端按
+        # sqrt(size) 折算半径，见 figure.py 的 scatter 分支）
         {"kind": "scatter", "x": [i for i, _ in pts], "y": [q for _, q in pts],
-         "color": COL_MARK, "size": 8, "label": "星座点"},
+         "color": COL_MARK, "size": 60, "label": "星座点"},
     ]
+    # A4：判决边界画出来——I/Q 轴本就是 bpsk/qpsk 的判决线；16QAM 再补 3 条电平
+    # 判决线（±2/√10 与 0，两个方向共 6 条虚线）。
+    if scheme == "16qam":
+        for level in (-2.0 / math.sqrt(10.0), 0.0, 2.0 / math.sqrt(10.0)):
+            series.append({"kind": "vline", "x": level, "color": "#8ea4b8", "width": 0.9,
+                           "style": (0, (4, 3)), "label": None})
+            series.append({"kind": "hline", "y": level, "color": "#8ea4b8", "width": 0.9,
+                           "style": (0, (4, 3)), "label": None})
     for idx, (i, q) in enumerate(pts):
-        series.append({"kind": "text", "xy": [i, q + span * 0.045], "text": "s%d" % idx,
+        series.append({"kind": "text", "xy": [i, q + span * 0.05], "text": "s%d" % idx,
                        "size": 8, "color": COL_AXIS, "va": "bottom"})
+    # A4：比特标注（可选开关）——映射**声明式**写进注里，不自创调制映射。
+    label_bits = bool(panel.get("label_bits"))
+    bit_notes = []
+
+    def _qam_level(v):
+        for level, code in ((-3.0, "00"), (-1.0, "01"), (1.0, "11"), (3.0, "10")):
+            if abs(v * math.sqrt(10.0) - level) < 1e-6:
+                return code
+        return None
+
+    if label_bits and scheme:
+        for idx, (i, q) in enumerate(pts):
+            if scheme == "bpsk":
+                bits = "0" if i > 0 else "1"
+            elif scheme == "qpsk":
+                bits = ("00" if i > 0 and q > 0 else "01" if i < 0 and q > 0
+                        else "11" if i < 0 and q < 0 else "10")
+            else:  # 16qam：I 两位 + Q 两位，各轴 Gray
+                ib, qb = _qam_level(i), _qam_level(q)
+                bits = (ib + qb) if (ib and qb) else None
+            if bits:
+                series.append({"kind": "text", "xy": [i, q - span * 0.05], "text": bits,
+                               "size": 7.5, "color": "#546e7a", "va": "top"})
+        if scheme == "bpsk":
+            bit_notes.append("比特标注映射（声明）：BPSK +1→0、−1→1")
+        elif scheme == "qpsk":
+            bit_notes.append("比特标注映射（声明）：QPSK Gray，第一象限 00、逆时针 01/11/10")
+        else:
+            bit_notes.append("比特标注映射（声明）：16QAM 每轴 Gray（−3→00、−1→01、+1→11、+3→10），标签 = I 两位 + Q 两位")
+    elif label_bits:
+        bit_notes.append("自定义 points 没有比特映射约定，label_bits 仅对 scheme 生效")
     axes = [{"type": "cartesian", "title": _title_of(panel, "constellation"),
-             "xlim": [-span, span], "ylim": [-span, span],
+             "xlim": [-span, span], "ylim": [-span, span], "aspect": "equal",
              "xlabel": "I", "ylabel": "Q", "series": series}]
-    notes = ["判决边界：I/Q 轴（硬判决到最近星座点）"]
+    notes = ["判决边界：I/Q 轴（硬判决到最近星座点）"
+             + ("；虚线为 16QAM 电平判决线（±2/√10 与 0）" if scheme == "16qam" else "")]
     if dmin is not None:
         notes.append("最小欧氏距离 d_min=%.4g（归一化 Es=1）" % dmin)
+    notes += bit_notes
     notes += _notes_for(panel, "constellation")
-    return {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    cons_checks = []
+    bits_of = {"bpsk": 1, "qpsk": 2, "16qam": 4}.get(scheme)
+    if bits_of is not None:
+        cons_checks.append({"name": "constellation 星座点数 = 2^%d" % bits_of,
+                            "pass": len(pts) == (1 << bits_of),
+                            "note": "实际 %d 点，期望 %d" % (len(pts), 1 << bits_of)})
+    if scheme in ("bpsk", "qpsk"):
+        mods = [math.hypot(i, q) for i, q in pts]
+        spread = max(mods) - min(mods)
+        cons_checks.append({"name": "constellation 等幅（PSK 恒模）",
+                            "pass": spread <= 1e-9 * max(mods),
+                            "note": "模长 %s~%s（极差 %.2g）" % (fmt(min(mods)), fmt(max(mods)), spread)})
+    elif scheme == "16qam":
+        levels_i = sorted({round(i * math.sqrt(10.0), 6) for i, _ in pts})
+        levels_q = sorted({round(q * math.sqrt(10.0), 6) for _, q in pts})
+        grid_ok = (levels_i == [-3.0, -1.0, 1.0, 3.0] and levels_q == [-3.0, -1.0, 1.0, 3.0]
+                   and len(set(pts)) == 16)
+        cons_checks.append({"name": "constellation 16QAM 方形栅格（I/Q 电平 ±1/±3，Es=1 归一）",
+                            "pass": grid_ok,
+                            "note": "QAM 非等幅——等幅校验不适用，改为校验栅格电平与归一化（I 电平 %s）" % levels_i})
+    if dmin is not None:
+        cons_checks.append({"name": "constellation 星座点互不重合（d_min>0）",
+                            "pass": dmin > 1e-12, "note": "d_min=%.4g" % dmin})
+    return {"axes": axes, "title": panel.get("title_override"), "note": notes,
+            "checks": cons_checks}
 
 
 def _preset_eye(panel):
@@ -1153,7 +1366,7 @@ _CONSUMED_KEYS = (
     "freqs", "mags", "mags_db", "db_floor", "window",
     "r_lines", "x_lines", "points",
     "signals", "step", "regions", "unit_ms",
-    "bits", "sps", "traces", "eb_n0_db", "pe", "pe_meas", "scheme",
+    "bits", "sps", "traces", "eb_n0_db", "pe", "pe_meas", "scheme", "label_bits",
 
     "curves", "legend",)
 

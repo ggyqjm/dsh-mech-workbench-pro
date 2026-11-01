@@ -1717,8 +1717,11 @@ def render_pillow(spec, out, width, height, scale):
                     for (cx, cy), y in zip(pts, yv):
                         draw.rectangle([cx - half, cy, cx + half, py(0.0)], fill=color)
                 elif skind == "scatter":
+                    # v1.5-A4：点径尊重 series.size（mpl 的 s 是面积 pt²；Pillow 按
+                    # sqrt(s) 折算半径，默认 28 → 4px 与历史行为一致）
+                    dot_r = max(2.0, 0.75 * math.sqrt(float(series.get("size", 28) or 28))) * scale
                     for cx, cy in pts:
-                        draw.ellipse([cx - 4 * scale, cy - 4 * scale, cx + 4 * scale, cy + 4 * scale], fill=color)
+                        draw.ellipse([cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r], fill=color)
                 elif skind == "area":
                     draw.polygon(pts + [(pts[-1][0], py(0.0)), (pts[0][0], py(0.0))],
                                  fill=color + "55" if len(color) == 7 else color)
@@ -2020,7 +2023,11 @@ def render_pillow(spec, out, width, height, scale):
 # 预设展开：把「学科数据」翻译成通用 axes（唯一允许出现学科概念的地方就是 presets.py）
 # --------------------------------------------------------------------------
 def normalize_spec(spec):
-    """展开 spec / panels 里的 `preset`，返回 (新 spec, 用到的预设名, 提示)。"""
+    """展开 spec / panels 里的 `preset`，返回 (新 spec, 用到的预设名, 提示, checks)。
+
+    v1.5-A3：预设自带的 checks（真自检判据）在这里统一收集，交给 render() 汇总进
+    返回体——有 check 红了就 ok=false，"看着像自检其实不是"的时代结束。
+    """
     if not isinstance(spec, dict):
         raise SpecError("spec 必须是 JSON 对象")
     top_preset = bool(spec.get("preset"))
@@ -2029,13 +2036,14 @@ def normalize_spec(spec):
         isinstance(item, dict) and item.get("preset") for item in panels
     )
     if not top_preset and not panel_presets:
-        return dict(spec), [], []
+        return dict(spec), [], [], []
 
     if preset_registry is None:
         raise SpecError("预设模块 presets.py 不可用（%s）" % (PRESET_IMPORT_ERROR or "未知原因"))
 
     used = []
     notes = []
+    checks = []
     axes = []
     built_title = None
     try:
@@ -2043,6 +2051,7 @@ def normalize_spec(spec):
             built = preset_registry.expand(spec)
             used.append(built["preset"])
             notes += built.get("note") or []
+            checks += built.get("checks") or []
             built_title = built.get("title")
             axes = list(built["axes"])
         else:
@@ -2058,6 +2067,7 @@ def normalize_spec(spec):
                     built = preset_registry.expand(source)
                     used.append(built["preset"])
                     notes += built.get("note") or []
+                    checks += built.get("checks") or []
                     # panel 级 main_title 原先也被静默丢掉：expand 把它放在 built["title"] 里，
                     # 而这里只 extend 了 axes，标题就没了。显式给的名字要覆盖预设默认轴标题。
                     if built.get("title"):
@@ -2129,14 +2139,14 @@ def normalize_spec(spec):
                 item["xlabel"] = None
         merged.setdefault("grid", {"rows": len(axes), "cols": 1, "sharex": True})
 
-    return merged, used, []
+    return merged, used, [], checks
 
 
 # --------------------------------------------------------------------------
 def render(spec):
     if not isinstance(spec, dict):
         raise SpecError("spec 必须是 JSON 对象")
-    spec, presets_used, preset_warnings = normalize_spec(spec)
+    spec, presets_used, preset_warnings, preset_checks = normalize_spec(spec)
     out = _require(spec, "out", str, "spec")
     width = int(spec.get("width") or 1400)
     height = int(spec.get("height") or 900)
@@ -2196,6 +2206,9 @@ def render(spec):
         "ok": True, "out": out, "backend": info["backend"], "width": final_w, "height": final_h,
         "bytes": os.path.getsize(out), "panels": info["panels"], "kinds": info["kinds"],
         "series_count": sum(len(p.get("series") or []) for p in axes),
+        # v1.5-A3：checks 统一进返回体（无判据的图型给空数组；21 个 preset 的
+        # 「有 checks / 仅渲染」清单见 v1.5 交付报告）
+        "checks": list(preset_checks),
     }
     if presets_used:
         summary["presets"] = presets_used
@@ -2216,6 +2229,15 @@ def render(spec):
             "画布尺寸异常放大（%dx%d，请求 %dx%d）：通常是有元素落在坐标范围外，请检查标注偏移或数据范围"
             % (final_w, final_h, int(width * scale), int(height * scale))
         )
+    # v1.5-A3：任一 check 红 → ok=false + 中文 error（图与 PNG 已落盘，error 里带
+    # 路径；红项明细在 checks 数组里逐条可查）。失败绝不静默。
+    failed_checks = [c for c in preset_checks if isinstance(c, dict) and not c.get("pass")]
+    if failed_checks:
+        first = failed_checks[0]
+        summary["ok"] = False
+        summary["error"] = ("图已渲染但自检未通过：%d 项红 check，第一项「%s」——%s。"
+                            "PNG 已落盘：%s（问题位置已在图上标出）。请修正后重试。"
+                            % (len(failed_checks), first.get("name", ""), first.get("note", ""), out))
     return summary
 
 
@@ -2245,7 +2267,9 @@ def main(argv):
                                     ensure_ascii=False))
         return 1
     sys.stdout.write(json.dumps(result, ensure_ascii=False))
-    return 0
+    # v1.5-A3：check 红 → ok=false，退出码同错误路径（工具层只把 error 给模型，
+    # 所以 error 文本里必须带 out 路径与红项明细）
+    return 0 if result.get("ok", True) else 1
 
 
 if __name__ == "__main__":

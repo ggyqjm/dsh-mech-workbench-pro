@@ -3,6 +3,39 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [Unreleased · v1.5] - 2026-11-01 起
+
+**一句话**：缺陷清账批次（v1.5 开工单 A/B/C 三类），不新增功能；每批一个 commit，
+全部复核通过后打 tag v1.5.0。
+
+### A 批｜教学正确性（2026-11-01）
+
+- **A1 kmap 分组校验**（`scripts/presets.py`）：分组必须满足 ①无 0 格（全 1/全 X/1+X
+  混组合法）②格数 = 2^m ③Gray 环上矩形块（行/列各自构成循环连续区间，含跨边界
+  环绕，且格数 = 行跨度×列跨度）。非法组逐格红框 + 图注标明原因 + checks 逐组
+  pass=false（figure 层汇总 ok=false，error 带路径与明细）。`test/cases/v15_a_cases.py`
+  9 个非法 + 4 个合法（含四角环绕 [0,2,8,10]）用例。
+- **A2 枚举分支盲区**（legal_grid_sweep）：新增 `tools/enum_branches.py`（AST 静态发现
+  15 内核的枚举键与取值，83 op/272 分支值）与 `tools/gen_branch_seeds.py`（缺失分支
+  自动生成种子、dispatch 实测、人工种子走 `tools/branch_seeds_manual.json`）；
+  `scripts/op_examples.json` 新增 branch_seeds 226 条；legal_grid_sweep 接入分支种子 +
+  运行时枚举组合扰动（63 op/4417 组 → 5330 组）；knowledge_audit 新增「分支种子
+  齐全」门槛。首战修复 `hf:oscillator` crystal 分支两处（泰勒余量自适应阈值、
+  cm/c0 低于分辨率时序判据降级声明、cm/c0>0.01 拒绝非晶体量级）；硬化
+  `digital:adc_dac`（sar/flash 的 t_conv·f_clk 回代 + fs_max 互逆，此前分支无 check）
+  与 `digital:level_interface`（NMH/NML 表重算一致性）。变异测试 6 轮全捕：
+  capture/pwm、lowpower stop/standby、oscillator colpitts、adc_dac sar/flash、
+  level_interface 判据行。
+- **A3 figure checks**（`scripts/figure.py` + `scripts/presets.py`）：返回体统一新增
+  `checks: [{name, pass, note}]`，红 check → ok=false + error（带 PNG 路径）。落真检查：
+  bode 互检（原 raise 改 checks）、mohr σ1/σ2 不变量二次方程独立复解、moment 极值
+  与原始输入对账、timing 绘图跨度与 regions 越界、kmap 逐组校验（A1）、constellation
+  点数=2^bits/PSK 等幅/16QAM 方形栅格/点不重合。21 preset 的「有 checks/仅渲染」
+  清单见 v1.5 交付报告。
+- **A4 constellation 视觉**：等比例（aspect=equal）、点径 8→60（Pillow 后端按 sqrt(size)
+  折算半径）、16QAM 画 3+3 条电平判决线、可选比特标注（label_bits，映射声明式写
+  进注：BPSK +1→0/−1→1；QPSK Gray 第一象限 00 逆时针；16QAM 每轴 Gray）。
+
 ## [1.4.0] - 2026-10-31
 
 **一句话**：M3 知识条目新格式（410 条 notes 重写）+ P1 补齐第一批次

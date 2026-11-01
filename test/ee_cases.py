@@ -102,7 +102,16 @@ one_at = [(t["xy"][0], t["xy"][1]) for t in value_texts if t["text"] == "1"]
 record("kmap：Gray 布局（m=1 → 0 行 1 列；m=2 → 0 行 3 列）",
        any(abs(x - 1.5) < 1e-9 and abs(y + 0.5) < 1e-9 for x, y in one_at)
        and any(abs(x - 3.5) < 1e-9 and abs(y + 0.5) < 1e-9 for x, y in one_at))
-record("kmap：分组色块 2 组 × 4 格", len([p for p in polys if p.get("alpha") == 0.3]) == 8)
+# v1.5-A1：第 2 组 [0,4,8,12] 含 minterm 12（值为 0）→ 非法组：不涂色、逐格红框、
+# checks 逐组记 pass=false（figure 层 ok=false）；合法组照常涂色。
+record("kmap：合法组涂色 4 格（第 2 组含 0 格，改判非法）",
+       len([p for p in polys if p.get("alpha") == 0.3]) == 4)
+record("kmap：非法组逐格红框 4 格（#c62828 描边）",
+       len([p for p in polys if p.get("edgecolor") == "#c62828"]) == 4)
+record("kmap：非法组 checks 记 pass=false 并给原因",
+       any(("第 2 组" in c.get("name", "")) and not c.get("pass") and "值为 0" in c.get("note", "")
+           for c in built.get("checks") or []))
+record("kmap：图注标明第 2 组非法", any("第 2 组" in n and "非法" in n for n in built["note"]))
 record("kmap：化简式进说明带", any("A'B'" in n for n in built["note"]))
 
 # 变量数越界

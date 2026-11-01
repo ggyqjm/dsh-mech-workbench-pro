@@ -516,19 +516,35 @@ def op_oscillator(spec, result):
         cm = _fnum(spec, "cm_f", positive=True)
         c0 = _fnum(spec, "c0_f", positive=True)
         c_load = _fnum(spec, "c_load_f", default=1e-11, positive=True)
-        if cm >= c0:
-            raise SpecError("C_m=%.6g F ≥ C_0=%.6g F：晶体动态臂电容远小于电极电容，"
-                            "参数量级不对" % (cm, c0))
+        if cm >= c0 or cm > 0.01 * c0:
+            raise SpecError("cm/c0=%.3g：晶体动态臂电容应远小于电极电容（典型 1e-3~1e-5），"
+                            "参数量级不对（C_m=%.6g F、C_0=%.6g F）" % (cm / c0, cm, c0))
         f_l_exact = fs * math.sqrt(1.0 + cm / (c0 + c_load))
         f_l_taylor = fs * (1.0 + cm / (2.0 * (c0 + c_load)))
-        result.check("晶体 f_L 两路径：精确式 vs 一阶泰勒（≤1e-6 相对）",
-                     abs(f_l_exact - f_l_taylor) <= 1e-6 * f_l_exact,
-                     "f_L=%.9g Hz（C_m/(C0+C_L)=%.3g，一阶泰勒适用）"
-                     % (f_l_exact, cm / (c0 + c_load)))
+        # v1.5-A2（网格扫描发现）：一阶泰勒余量是 O(x²)，x=cm/(C0+C_L) 大时写死 1e-6
+        # 会对合法输入误红——阈值按余量自适应（x ≤ 2e-3 时仍是 1e-6），放宽即告警声明。
+        x_ratio = cm / (c0 + c_load)
+        taylor_tol = max(1e-6, 0.25 * x_ratio * x_ratio)
+        result.check("晶体 f_L 两路径：精确式 vs 一阶泰勒（相对 ≤ max(1e-6, x²/4)）",
+                     abs(f_l_exact - f_l_taylor) <= taylor_tol * f_l_exact,
+                     "f_L=%.9g Hz（C_m/(C0+C_L)=%.3g，泰勒阈 %.2g%s）"
+                     % (f_l_exact, x_ratio, taylor_tol,
+                        "，按泰勒余量放宽" if taylor_tol > 1e-6 else "，一阶泰勒适用"))
+        if taylor_tol > 1e-6:
+            result.warnings.append("C_m/(C_0+C_L)=%.3g 偏大：一阶泰勒余量 O(x²)≈%.2g 超过 1e-6，"
+                                   "两路径阈值已按余量放宽（以精确式为准）"
+                                   % (x_ratio, 0.25 * x_ratio * x_ratio))
         f_p = fs * math.sqrt(1.0 + cm / c0)
-        result.check("谐振点序：fs < f_L < f_p（负载谐振落在串/并联谐振之间，机械）",
-                     fs < f_l_exact < f_p,
-                     "fs=%.9g、f_L=%.9g、f_p=%.9g Hz" % (fs, f_l_exact, f_p))
+        if cm / c0 >= 1e-10:
+            result.check("谐振点序：fs < f_L < f_p（负载谐振落在串/并联谐振之间，机械）",
+                         fs < f_l_exact < f_p,
+                         "fs=%.9g、f_L=%.9g、f_p=%.9g Hz" % (fs, f_l_exact, f_p))
+        else:
+            # v1.5-A2（网格扫描发现）：cm/c0 低于双精度可分辨极限时 f_p 与 fs 差小于
+            # 1 ulp，严格不等号在浮点上退化——如实声明判据不适用，不再硬红。
+            result.warnings.append(
+                "C_m/C_0=%.3g 低于双精度可分辨极限（f_p−fs 小于 1 ulp），谐振点序判据"
+                "不适用；结果以精确式为准" % (cm / c0))
         pull_ppm = (f_l_exact - fs) / fs * 1e6
         if pull_ppm > 1000.0:
             result.warnings.append("牵引量 %.0f ppm 偏大：负载电容范围要重选"

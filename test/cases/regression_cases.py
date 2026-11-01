@@ -66,7 +66,7 @@ def main():
         import figure
         # 走真实链路：带 preset 的 spec 直接进 normalize_spec。
         # （不要先手动 presets.expand——那样 "preset" 字段还在，会被当成"再展开一次"而报缺 num/den。）
-        merged, used, notes = figure.normalize_spec(
+        merged, used, notes, preset_checks = figure.normalize_spec(
             {"preset": "bode", "num": [1], "den": [0.001, 1], "title": "RC 低通"})
         axis_title = (merged["axes"][0] or {}).get("title") or ""
         check("bode 预设：主标题不再重复画在子图轴标题里",

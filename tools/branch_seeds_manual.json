@@ -1,0 +1,207 @@
+{
+  "analog:barkhausen": [
+    {
+      "branch": "kind=direct",
+      "why": "direct 口径给环路传递声明值（t_mag/t_phase_deg/f0_hz），wien 的 r/c/a 不适用",
+      "spec": {"op": "barkhausen", "kind": "direct", "t_mag": 1.2, "t_phase_deg": 0.0, "f0_hz": 1000.0}
+    }
+  ],
+  "comm:am": [
+    {
+      "branch": "kind=fm",
+      "why": "FM 需要 delta_f（峰值频偏），AM 的 ac/am 字段不够",
+      "spec": {"op": "am", "kind": "fm", "ac": 1.0, "fm": 1.0, "delta_f": 5.0}
+    },
+    {
+      "branch": "kind=pm",
+      "why": "PM 需要 beta_phase（调相指数）",
+      "spec": {"op": "am", "kind": "pm", "ac": 1.0, "fm": 1.0, "beta_phase": 2.0}
+    }
+  ],
+  "comm:analog_mod": [
+    {
+      "branch": "kind=fm",
+      "why": "FM 需要 delta_f",
+      "spec": {"op": "analog_mod", "kind": "fm", "ac": 1.0, "fm": 1.0, "delta_f": 5.0}
+    },
+    {
+      "branch": "kind=pm",
+      "why": "PM 需要 beta_phase",
+      "spec": {"op": "analog_mod", "kind": "pm", "ac": 1.0, "fm": 1.0, "beta_phase": 2.0}
+    }
+  ],
+  "comm:modulation": [
+    {
+      "branch": "kind=fm",
+      "why": "FM 需要 delta_f（β=5，Carson 带宽内 Bessel 功率 ≥98%）",
+      "spec": {"op": "modulation", "kind": "fm", "ac": 10.0, "fm": 1000.0, "delta_f": 5000.0}
+    },
+    {
+      "branch": "kind=pm",
+      "why": "PM 需要 beta_phase",
+      "spec": {"op": "modulation", "kind": "pm", "ac": 10.0, "fm": 1000.0, "beta_phase": 2.0}
+    }
+  ],
+  "digital:encoder_decoder": [
+    {
+      "branch": "mode=decoder",
+      "why": "译码器用 in_bits+addr（one-hot），与编码器的 inputs 数组字段不同",
+      "spec": {"op": "encoder_decoder", "mode": "decoder", "in_bits": 3, "addr": 5}
+    }
+  ],
+  "ee:parseval": [
+    {
+      "branch": "mode=continuous",
+      "why": "连续模式需要 f(t) 表达式与积分区间，离散的 x 序列不适用",
+      "spec": {"op": "parseval", "mode": "continuous", "f": "exp(-t)", "t_min": 0.0, "t_max": 5.0}
+    },
+    {
+      "branch": "mode=ct",
+      "why": "continuous 的别名取值（ct），同字段",
+      "spec": {"op": "parseval", "mode": "ct", "f": "exp(-t)", "t_min": 0.0, "t_max": 5.0}
+    },
+    {
+      "branch": "mode=连续",
+      "why": "continuous 的中文别名取值，同字段",
+      "spec": {"op": "parseval", "mode": "连续", "f": "exp(-t)", "t_min": 0.0, "t_max": 5.0}
+    }
+  ],
+  "em:electrostatics": [
+    {
+      "branch": "kind=point",
+      "why": "点电荷要 q + r（平行板的 q/area/d 不适用）",
+      "spec": {"op": "electrostatics", "kind": "point", "q": 1e-09, "r": 0.05}
+    },
+    {
+      "branch": "kind=charge",
+      "why": "point 的别名取值，同字段",
+      "spec": {"op": "electrostatics", "kind": "charge", "q": 1e-09, "r": 0.05}
+    },
+    {
+      "branch": "kind=sheet",
+      "why": "无限大面电荷要 rho_s",
+      "spec": {"op": "electrostatics", "kind": "sheet", "rho_s": 1e-06}
+    },
+    {
+      "branch": "kind=plane",
+      "why": "sheet 的别名取值",
+      "spec": {"op": "electrostatics", "kind": "plane", "rho_s": 1e-06}
+    },
+    {
+      "branch": "kind=sphere",
+      "why": "导体球要 q + a（半径）",
+      "spec": {"op": "electrostatics", "kind": "sphere", "q": 1e-09, "a": 0.02}
+    },
+    {
+      "branch": "kind=shell",
+      "why": "sphere 的别名取值",
+      "spec": {"op": "electrostatics", "kind": "shell", "q": 1e-09, "a": 0.02}
+    }
+  ],
+  "em:magnetostatics": [
+    {
+      "branch": "kind=wire",
+      "why": "无限长导线要 r（到导线距离），螺线管的 n_turns/area/length 不适用",
+      "spec": {"op": "magnetostatics", "kind": "wire", "i": 2.0, "r": 0.05}
+    },
+    {
+      "branch": "kind=line",
+      "why": "wire 的别名取值",
+      "spec": {"op": "magnetostatics", "kind": "line", "i": 2.0, "r": 0.05}
+    }
+  ],
+  "hf:oscillator": [
+    {
+      "branch": "kind=crystal",
+      "why": "晶体口径要 fs_hz/cm_f/c0_f/c_load_f，Colpitts 的 l_h/c1_f/c2_f 不适用",
+      "spec": {"op": "oscillator", "kind": "crystal", "fs_hz": 8000000.0, "cm_f": 1e-14, "c0_f": 3e-12, "c_load_f": 1e-11}
+    }
+  ],
+  "mcu:capture_compare": [
+    {
+      "branch": "mode=capture",
+      "why": "输入捕获给 counts（节拍差），PWM 的 arr/ccr 不适用（B4 必修 1 所在分支）",
+      "spec": {"op": "capture_compare", "mode": "capture", "f_clk_hz": 72000000.0, "prescaler": 72.0, "counts": 1000}
+    }
+  ],
+  "mcu:interrupt": [
+    {
+      "branch": "variant=8051",
+      "why": "8051 用固定向量源名（int0/timer0），无 irq 字段；stm32f1 的 EXTI0 源不存在",
+      "spec": {"op": "interrupt", "variant": "8051", "sources": [{"name": "int0", "priority": 1}, {"name": "timer0", "priority": 2}]}
+    },
+    {
+      "branch": "variant=avr",
+      "why": "avr 用 int0/timer0_ovf 等源名（固定向量）",
+      "spec": {"op": "interrupt", "variant": "avr", "sources": [{"name": "int0", "priority": 1}, {"name": "timer0_ovf", "priority": 2}]}
+    }
+  ],
+  "semi:diff": [
+    {
+      "branch": "mode=drivein",
+      "why": "推进模式要预淀积剂量 q，predep 的 cs（表面浓度）不适用",
+      "spec": {"op": "diff", "mode": "drivein", "cb": 1e+16, "d": 1e-12, "t_min": 60.0, "q": 1e+15}
+    }
+  ],
+  "semi:diffusion": [
+    {
+      "branch": "mode=drivein",
+      "why": "同 semi:diff（别名 op）",
+      "spec": {"op": "diffusion", "mode": "drivein", "cb": 1e+16, "d": 1e-12, "t_min": 60.0, "q": 1e+15}
+    }
+  ],
+  "semi:early_voltage": [
+    {
+      "branch": "mode=wb_mod",
+      "why": "基区宽度调制口径要 wb_um 与 dwb_dvce_nm_v，两点拟合字段不适用",
+      "spec": {"op": "early_voltage", "mode": "wb_mod", "wb_um": 0.5, "dwb_dvce_nm_v": 9.7}
+    }
+  ],
+  "semi:lifetime": [
+    {
+      "branch": "kind=p",
+      "why": "p 型少子用 tp（空穴体寿命），n 种子的 tn 不适用",
+      "spec": {"op": "lifetime", "kind": "p", "material": "Si", "T": 300.0, "na": 1e+16, "tp": 1e-06, "s_surf": 100.0, "w_cm": 0.05}
+    }
+  ],
+  "semi:mos": [
+    {
+      "branch": "polarity=pmos",
+      "why": "pmos 衬底是 n 型，要 nd（na 是 nmos 的 p 型衬底浓度）",
+      "spec": {"op": "mos", "polarity": "pmos", "tox_nm": 50.0, "vfb": -0.9, "vg": 2.0, "vsb": 0.0, "nd": 1e+16}
+    }
+  ],
+  "semi:mos_cap": [
+    {
+      "branch": "polarity=pmos",
+      "why": "同 semi:mos",
+      "spec": {"op": "mos_cap", "polarity": "pmos", "tox_nm": 50.0, "vfb": -0.9, "vsb": 0.0, "nd": 1e+16}
+    }
+  ],
+  "semi:mos_cv": [
+    {
+      "branch": "polarity=pmos",
+      "why": "同 semi:mos（C-V 扫描）",
+      "spec": {"op": "mos_cv", "polarity": "pmos", "tox_nm": 10.0, "vfb": -0.9, "n_points": 41.0, "nd": 1e+16}
+    }
+  ],
+  "signal:convolution": [
+    {
+      "branch": "mode=continuous",
+      "why": "连续卷积要 expr/h_expr 表达式与积分区间，离散的 x/h 序列不适用",
+      "spec": {"op": "convolution", "mode": "continuous", "expr": "exp(-t)", "h_expr": "exp(-2*t)", "t_min": 0.0, "t_max": 5.0}
+    }
+  ],
+  "signal:filter_design": [
+    {
+      "branch": "mode=fir",
+      "why": "FIR 窗函数法要 fs/fc/n_taps/window，active 的 c/q/topology 不适用",
+      "spec": {"op": "filter_design", "mode": "fir", "fs": 10000.0, "fc": 1000.0, "n_taps": 31.0, "window": "hann"}
+    },
+    {
+      "branch": "mode=iir",
+      "why": "IIR 双线性要 fs/fc/type",
+      "spec": {"op": "filter_design", "mode": "iir", "fs": 10000.0, "fc": 1000.0, "type": "butter"}
+    }
+  ]
+}

@@ -472,6 +472,7 @@ if (matrix) {
 const formulaReport = []
 const skippedChecks = []
 let formulaQuality = null
+let branchSeedStats = null
 const pythonUsable = PYPROBE.found && PYPROBE.numpy
 if (!SCHEMA_ONLY) {
   if (!pythonUsable) {
@@ -507,6 +508,48 @@ if (!SCHEMA_ONLY) {
     if (!opProbeOk) skippedChecks.push('supported_op_existence')
     formulaQuality = runFormulaQuality(ONLY_COURSE)
     if (!formulaQuality) warn('formula_quality', '公式质量抽样未返回结果')
+
+    // v1.5-A2：枚举分支种子门槛——op_examples.json 必须为每个 op 的每个
+    // mode/variant/kind 取值各给一条种子（legal_grid_sweep 分支覆盖的地基；
+    // B4 复核裁决：种子只盖 pwm 分支时，capture 分支的 bug 扫一万组也看不见）。
+    try {
+      const branchDone = spawnSync(PYTHON, [...PYPROBE.prefix, '-X', 'utf8',
+        join(ROOT, 'tools', 'enum_branches.py'), '--json'], {
+        cwd: ROOT, encoding: 'utf8', timeout: 300000,
+        env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+      })
+      const outLines = String(branchDone.stdout || '').trim().split('\n')
+      const branchMap = JSON.parse(outLines[outLines.length - 1] || '{}')
+      const examplesPath = join(ROOT, 'scripts', 'op_examples.json')
+      const examples = existsSync(examplesPath) ? JSON.parse(readFileSync(examplesPath, 'utf8')) : {}
+      let branchTotal = 0
+      let branchMissing = 0
+      for (const [fullOp, keys] of Object.entries(branchMap)) {
+        const colon = fullOp.indexOf(':')
+        const kernelName = fullOp.slice(0, colon)
+        const opName = fullOp.slice(colon + 1)
+        const entry = (examples[kernelName] || {})[opName]
+        if (!entry || !entry.spec) {
+          fail(`branch_seed/${fullOp}`, 'op_examples.json 无 spec，枚举分支无从覆盖')
+          continue
+        }
+        const seeds = [entry.spec, ...((entry.branch_seeds || []).map((s) => s.spec || {}))]
+        for (const [key, values] of Object.entries(keys)) {
+          for (const value of values) {
+            branchTotal += 1
+            const hit = seeds.some((spec) => String(spec[key] ?? '').trim().toLowerCase()
+              === String(value).trim().toLowerCase())
+            if (!hit) {
+              branchMissing += 1
+              fail(`branch_seed/${fullOp}`, `枚举分支缺种子：${key}=${value}（主 spec 与 branch_seeds 都没覆盖）`)
+            }
+          }
+        }
+      }
+      branchSeedStats = { ops: Object.keys(branchMap).length, total: branchTotal, missing: branchMissing }
+    } catch (error) {
+      warn('branch_seed', `枚举分支门槛执行失败（${error.message}），请检查 tools/enum_branches.py`)
+    }
   }
 }
 
@@ -571,6 +614,7 @@ const summary = {
   formulas: formulaReport,
   formula_quality: (formulaQuality && formulaQuality.formula_quality) || null,
   formula_quality_details: (formulaQuality && formulaQuality.details) || [],
+  branch_seed: branchSeedStats,
   violations,
   warnings,
 }
@@ -645,6 +689,10 @@ if (ONLY_COURSE) {
       const q = summary.formula_quality
       process.stdout.write(`- formulas 质量：constant_like=${q.constant_like} / degenerate=${q.degenerate}`
         + ` / unsampled=${q.unsampled} / 常数声明=${q.constant_declared}（ok_rate=${q.ok_rate}）\n`)
+    }
+    if (branchSeedStats) {
+      process.stdout.write(`- 枚举分支种子：${branchSeedStats.ops} 个 op / ${branchSeedStats.total} 个分支值，`
+        + `缺 ${branchSeedStats.missing} 条\n`)
     }
   } else {
     process.stdout.write('- formulas 解析/质量：已跳过（无 Python）\n')

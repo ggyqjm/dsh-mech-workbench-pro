@@ -18,6 +18,12 @@ from golden_lib import build_document, file_dumps  # noqa: E402
 
 
 def main():
+    try:
+        # stdout 重定向落盘统一 LF：Windows 默认把 \n 翻成 CRLF，会与 git 的 LF
+        # 归一化打架（每次 regen 都变成整文件行尾 diff 噪音）
+        sys.stdout.reconfigure(newline="")
+    except Exception:
+        pass
     doc = build_document()
     sys.stdout.write(file_dumps(doc))
     counts = doc["counts"]

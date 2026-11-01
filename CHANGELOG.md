@@ -3,10 +3,10 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
-## [Unreleased · v1.5] - 2026-11-01 起
+## [1.5.0] - 2026-11-01
 
-**一句话**：缺陷清账批次（v1.5 开工单 A/B/C 三类），不新增功能；每批一个 commit，
-全部复核通过后打 tag v1.5.0。
+**一句话**：缺陷清账批次（v1.5 开工单 A/B/C 三类 + C5 存量 notes 同源清零 +
+mcu.reset 变更请求裁决），不新增功能；主管复核通过后定版，打轻量 tag v1.5.0。
 
 ### A 批｜教学正确性（2026-11-01）
 
@@ -70,6 +70,31 @@
   无意义，改为解析律断言——ln(1−FC(k))=k·ln(1−p)（全程 log1p/expm1，不经 1−x），
   由 ln(1−p)<0 ∧ 2k>k 解析推出 FC 严格单调增；倍深 2k 上验证计算值满足解析律
   （未饱和校 log1p(−FC) 回代一致，饱和改在 log 域直接断言并声明下溢非失效）。
+
+### C5 批｜存量 notes 同源清零（2026-11-01）
+
+- **C5a–C5d 存量替换 332 条**：`scan_same_source.py` 实测 notes 首段逐字拷贝本条
+  trap why 的同源条目 333 条，按课程分四批改写（C5a：mcu 75 + digital_ic 6 + rf_ic 2；
+  C5b：comm 54 + digital 17 + dsp 13；C5c：analog_ic 15 + device 17 + process 27 +
+  semi_physics 22；C5d：analog 20 + circuit 24 + em 20 + signals 20），全部经
+  `apply_c5.mjs` 四道门（前缀三选一 / 字数 50–120 / 含本条 claim 原文 / 首段去同源）
+  写盘，每批一 commit；b0 三脚本复跑全绿。
+- **C5e 收口（主管复核返单）**：主管按更严口径（按「。」切首段、不筛
+  exam_abilities）复扫出残余 10 条——why 内含「；」的模板 notes 会被「按。；切
+  首句」的项目扫描漏检。改写剩余 9 条（analog.base.ch07.s01e01、
+  circuit.base.ch01.s01e02、comm.base.ch09.ml、digital.base.ch04.s01e01、
+  digital.base.ch08.s01e01、process.base.ch11.s01e02、semi_physics.base.ch04.s01e01、
+  semi_physics.base.ch04.s02e01、signals.base.ch01.s01e01；mcs51.reset 随 CR 裁决
+  一并改写），同源两种口径均归零。
+
+### CR 批｜变更请求裁决（2026-11-01）
+
+- **mcu.variant.mcs51.reset trap 数据修正**（主管裁决，v1.5 唯一变更请求）：原
+  claim「8051 高电平复位」是真实事实却标 verdict=false，语义自相矛盾；claim 改为
+  学生真实易混的表述「8051 的复位与 STM32 一样低电平有效」（verdict=false 恢复
+  自洽），why 写明「8051 为高电平复位，STM32 为低电平复位，二者极性相反」，notes
+  按 C5 口径同步改写（两种极性对比 + 低有效复位源误接后果）。改后 b0-contradiction
+  self_contradiction=0，b0 三脚本与收口前基线逐项一致。
 
 ## [1.4.0] - 2026-10-31
 

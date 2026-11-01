@@ -1,5 +1,27 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
+  "knowledge_gate": {
+    "1.5.0": 0,
+    "1.6.0": 30,
+    "1.7.0": 45,
+    "1.8.0": 60
+  },
+  "probe_due": {
+    "analog:bode_stability": "1.6.0",
+    "comm:entropy": "1.6.0",
+    "comm:gain_system": "1.6.0",
+    "comm:nyquist_rolloff": "1.6.0",
+    "comm:rate_convert": "1.6.0",
+    "comm:shannon": "1.6.0",
+    "dsp:fir_linear_phase": "1.6.0",
+    "ee:ac_power_complex": "1.6.0",
+    "ee:transient_first": "1.6.0",
+    "ee:transient_second": "1.6.0",
+    "em:magnetostatics": "1.6.0",
+    "em:maxwell_boundary": "1.6.0",
+    "em:poynting": "1.6.0",
+    "mcu:interrupt": "1.6.0"
+  },
   "courses": [
     {
       "id": "circuit",

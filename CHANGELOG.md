@@ -36,6 +36,22 @@
   折算半径）、16QAM 画 3+3 条电平判决线、可选比特标注（label_bits，映射声明式写
   进注：BPSK +1→0/−1→1；QPSK Gray 第一象限 00 逆时针；16QAM 每轴 Gray）。
 
+### B 批｜门槛与记分（2026-11-01）
+
+- **B1 CR-2 双门槛生效**（`tools/coverage.mjs` + `tools/course_matrix.json`）：pass 改为
+  `legacy ≥ 目标 且 knowledgeScore ≥ 本期门槛`；门槛分阶段（course_matrix.knowledge_gate：
+  v1.5→0 只亮灯、v1.6→30、v1.7→45、v1.8→60，表值主管可调）。逐课档位灯
+  （knowledge_probe_rate <0.3 红 / <0.6 黄 / ≥0.6 绿），知识覆盖列改为
+  「已覆盖/分母（supported 总数）」——首跑 14 门全红（4/82、4/78、5/74…），
+  "平均 100 但覆盖率 2%"的错觉破除。
+- **B2 探针门槛分档收紧**：目标「全部注册 op 有探针」；无 probe 的 14 个 op
+  （analog:bode_stability、comm:{entropy,gain_system,nyquist_rolloff,rate_convert,shannon}、
+  dsp:fir_linear_phase、ee:{ac_power_complex,transient_first,transient_second}、
+  em:{magnetostatics,maxwell_boundary,poynting}、mcu:interrupt）按
+  course_matrix.probe_due 标宽限 **v1.6.0**，到期（≤ 当前插件版本）直接红（exit 1）。
+  输出无 probe 清单 + 到期版本；JSON 增 plugin_version / knowledge_gate /
+  probe_gate_ok / op_coverage_detail.without_probe。
+
 ## [1.4.0] - 2026-10-31
 
 **一句话**：M3 知识条目新格式（410 条 notes 重写）+ P1 补齐第一批次

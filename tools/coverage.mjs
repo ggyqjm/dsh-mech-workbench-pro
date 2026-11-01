@@ -94,6 +94,40 @@ if (!picked) {
 }
 const PYTHON = picked.cmd
 
+/** 插件版本（knowledge_gate / probe_due 的分阶段到期判定用）。 */
+function pluginVersion() {
+  try {
+    return String(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version || '0.0.0')
+  } catch { return '0.0.0' }
+}
+const PLUGIN_VERSION = pluginVersion()
+
+/** 语义化版本比较：a ≥ b。 */
+function versionAtLeast(a, b) {
+  const pa = String(a).split('.').map((x) => parseInt(x, 10) || 0)
+  const pb = String(b).split('.').map((x) => parseInt(x, 10) || 0)
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return true
+    if ((pa[i] || 0) < (pb[i] || 0)) return false
+  }
+  return true
+}
+
+/**
+ * CR-2（v1.5-B1 生效）：knowledgeScore 双门槛的分阶段阈值。
+ * course_matrix.knowledge_gate = {"<插件版本>": <knowledgeScore 门槛>}，取
+ * 「版本 ≤ 当前插件版本」里最大的那档。v1.5 起门槛机制生效（v1.5 档 = 0，
+ * 只亮灯不拦；v1.6 起按表收紧——表值由主管在 course_matrix 里调整）。
+ */
+function knowledgeGateTarget(matrix, version) {
+  const gate = (matrix && matrix.knowledge_gate) || {}
+  let best = 0
+  for (const [ver, threshold] of Object.entries(gate)) {
+    if (versionAtLeast(version, ver) && Number(threshold) > best) best = Number(threshold)
+  }
+  return best
+}
+
 const KERNELS = {
   ee: 'ee.py',
   semi: 'semi.py',
@@ -356,6 +390,18 @@ try {
       ? Math.round(((knProbes.length - mappingErrors.length) / knProbes.length) * 1000) / 1000
       : null
     const target = Number(course.target ?? 90)
+    // CR-2（v1.5-B1）：knowledgeScore 进 pass 判定（双门槛），分阶段阈值见
+    // knowledge_gate；同时逐课亮红/黄/绿档位灯（<0.3 红 / <0.6 黄 / ≥0.6 绿，
+    // 按 knowledge_probe_rate），分母（supported 总数）与覆盖数并列输出——
+    // 杜绝"平均 100 但覆盖率 2%"的错觉。
+    const knowledgeTarget = knowledgeGateTarget(summary, PLUGIN_VERSION)
+    const knowledgeGrade = knowledgeProbeRate === null ? null
+      : (knowledgeProbeRate < 0.3 ? '红' : (knowledgeProbeRate < 0.6 ? '黄' : '绿'))
+    const failures2 = failures
+    if (knowledgeScore !== null && knowledgeScore < knowledgeTarget) {
+      failures2.push(`knowledgeScore ${knowledgeScore} < 本期门槛 ${knowledgeTarget}`
+        + `（CR-2 分阶段，course_matrix.knowledge_gate）`)
+    }
     rows.push({
       id: course.id,
       name: course.name,
@@ -375,8 +421,11 @@ try {
       // deprecated（B4）：旧键保留一份，v1.5 移除
       knowledge_rate: knowledgeProbeRate,
       knowledge_score: knowledgeScore,
-      pass: cases > 0 && legacyScore >= target,
-      failures,
+      knowledge_grade: knowledgeGrade,
+      knowledge_target: knowledgeTarget,
+      pass: cases > 0 && legacyScore >= target
+        && (knowledgeScore === null || knowledgeScore >= knowledgeTarget),
+      failures: failures2,
     })
   }
 } finally {
@@ -428,12 +477,25 @@ for (const course of summary.courses || []) {
 }
 let opCoverage = null
 let opCoverageOk = false
+const opsWithoutProbe = []
+let overdueOps = []
 if (kernelOps && kernelOps.size) {
   let covered = 0
   for (const op of probedOps) if (kernelOps.has(op)) covered += 1
   opCoverage = Math.round((covered / kernelOps.size) * 1000) / 1000
   opCoverageOk = opCoverage >= 0.9
+  // v1.5-B2：探针门槛分档收紧——目标「全部注册 op 都有探针」；无 probe 的 op 按
+  // course_matrix.probe_due 的版本宽限，无宽限或宽限已过期（≤ 当前插件版本）直接红。
+  for (const op of kernelOps) {
+    if (!probedOps.has(op)) {
+      const due = String((summary.probe_due || {})[op] || '')
+      opsWithoutProbe.push({ op, due: due || null })
+      if (!due || versionAtLeast(PLUGIN_VERSION, due)) overdueOps.push(op)
+    }
+  }
+  opsWithoutProbe.sort((a, b) => a.op.localeCompare(b.op))
 }
+const probeGateOk = Boolean(opCoverageOk) && overdueOps.length === 0
 
 if (process.argv.includes('--json')) {
   const average = Math.round(rows.reduce((acc, row) => acc + row.score, 0) / Math.max(1, rows.length) * 10) / 10
@@ -441,6 +503,7 @@ if (process.argv.includes('--json')) {
     python: PYTHON,
     python_has_numpy: picked.numpy,
     version: summary.version,
+    plugin_version: PLUGIN_VERSION,
     courses_total: rows.length,
     courses_pass: rows.filter((row) => row.pass).length,
     average,
@@ -449,40 +512,65 @@ if (process.argv.includes('--json')) {
     deprecated_keys: {
       knowledge_rate: 'use knowledge_probe_rate; removed in v1.5',
     },
+    knowledge_gate: {
+      thresholds: (summary.knowledge_gate || {}),
+      current_target: knowledgeGateTarget(summary, PLUGIN_VERSION),
+    },
     op_coverage: opCoverage,
     op_coverage_ok: opCoverageOk,
+    probe_gate_ok: probeGateOk,
     op_coverage_detail: {
       kernel_ops: kernelOps ? kernelOps.size : null,
       probed_ops: probedOps.size,
+      without_probe: opsWithoutProbe,
+      overdue_no_probe: overdueOps,
     },
     rows,
   }, null, 2) + '\n')
   process.exitCode = zeroCoverage ? 2
-    : (rows.every((row) => row.pass) && opCoverageOk && !mappingFailures ? 0 : 1)
+    : (rows.every((row) => row.pass) && probeGateOk && !mappingFailures ? 0 : 1)
 } else {
   process.stdout.write('课程覆盖表（E3 实测·四项证据均需现场验证）\n'
-    + '评分 = 40*probe通过率 + 20*(真题≥3) + 15*(复核≥2) + 15*(边界≥2) + 10*(哨兵≥1)\n'
-    + '真题=有引用标识且该探针通过且 checks 全绿；复核=≥2 条 checks 全绿；'
-    + '边界=真的报错/真的告警；哨兵=真跑通且 warnings 非空\n\n')
+    + 'legacy 评分 = 40*probe通过率 + 20*(真题≥3) + 15*(复核≥2) + 15*(边界≥2) + 10*(哨兵≥1)\n'
+    + 'CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledgeScore ≥ 本期门槛'
+    + `（当前插件 v${PLUGIN_VERSION}，门槛 ${knowledgeGateTarget(summary, PLUGIN_VERSION)}，`
+    + '分阶段表在 course_matrix.knowledge_gate）\n'
+    + '档位灯按 knowledge_probe_rate：<0.3 红 / <0.6 黄 / ≥0.6 绿；'
+    + '知识覆盖=已覆盖知识点/分母（该课 supported 总数）\n\n')
   process.stdout.write(`${'课程'.padEnd(22)}${'目标'.padEnd(5)}${'分'.padEnd(7)}`
     + `${'probe'.padEnd(9)}${'真题'.padEnd(6)}${'复核'.padEnd(6)}${'边界'.padEnd(6)}`
-    + `${'哨兵'.padEnd(6)}${'探针覆盖率'.padEnd(12)}判定\n`)
+    + `${'哨兵'.padEnd(6)}${'知识覆盖'.padEnd(12)}${'档位'.padEnd(5)}判定\n`)
   for (const row of rows) {
-    const kr = row.knowledge_probe_rate === null ? '-' : row.knowledge_probe_rate
+    const kr = row.knowledge_probe_rate === null ? '-'
+      : `${row.knowledge_covered}/${row.knowledge_supported}`
     process.stdout.write(`${row.name.padEnd(22)}${String(row.target).padEnd(5)}`
       + `${String(row.score).padEnd(7)}${`${row.passed}/${row.cases}`.padEnd(9)}`
       + `${String(row.textbook).padEnd(6)}${String(row.checks).padEnd(6)}`
       + `${String(row.edges).padEnd(6)}${String(row.sentinels).padEnd(6)}`
-      + `${String(kr).padEnd(9)}${row.pass ? 'OK' : '未达标'}\n`)
+      + `${String(kr).padEnd(12)}${String(row.knowledge_grade || '-').padEnd(5)}`
+      + `${row.pass ? 'OK' : '未达标'}\n`)
   }
   const average = Math.round(rows.reduce((acc, row) => acc + row.score, 0) / Math.max(1, rows.length) * 10) / 10
-  process.stdout.write(`\n平均 ${average}   达标 ${rows.filter((row) => row.pass).length}/${rows.length}   `
+  process.stdout.write(`\n平均 ${average}（legacy 口径）   达标 ${rows.filter((row) => row.pass).length}/${rows.length}   `
     + `Python：${PYTHON}${picked.numpy ? '' : '（缺 numpy，probe 会大面积失败）'}\n`)
   if (opCoverage === null) {
     process.stdout.write('探针 op 覆盖率：无法统计（内核 op 清单获取失败）\n')
   } else {
     process.stdout.write(`探针 op 覆盖率：${opCoverage}（${probedOps.size}/${kernelOps.size} 个 op 有探针，`
       + `门槛 0.90 → ${opCoverageOk ? 'OK' : '不达标'}）\n`)
+    if (opsWithoutProbe.length) {
+      process.stdout.write(`无 probe 的 op（${opsWithoutProbe.length} 个，目标：全部注册 op 有探针；`
+        + '宽限表 course_matrix.probe_due）：\n')
+      for (const item of opsWithoutProbe.slice(0, 40)) {
+        process.stdout.write(`  - ${item.op}${item.due ? `（宽限至 v${item.due}）` : '（无宽限——立即红）'}\n`)
+      }
+      if (opsWithoutProbe.length > 40) {
+        process.stdout.write(`  · 其余 ${opsWithoutProbe.length - 40} 条略\n`)
+      }
+    } else {
+      process.stdout.write('无 probe 的 op：0（全部注册 op 都有探针）\n')
+    }
+    process.stdout.write(`宽限已过期的无 probe op：${overdueOps.length} 个 → ${overdueOps.length ? '红（exit 1）' : '无'}\n`)
   }
   const failedRows = rows.filter((row) => !row.pass)
   if (failedRows.length) {
@@ -497,7 +585,10 @@ if (process.argv.includes('--json')) {
     process.stdout.write(zeroCoverage
       ? '\n零覆盖：没有任何 probe 跑通（exit 2）\n'
       : '\n有课未达标（exit 1）\n')
+  } else if (overdueOps.length) {
+    process.stdout.write(`\n${overdueOps.length} 个 op 的探针宽限已过期（probe_due ≤ v${PLUGIN_VERSION}）`
+      + '——按 v1.5-B2 直接红（exit 1）\n')
   }
   process.exitCode = zeroCoverage ? 2
-    : (failedRows.length || !opCoverageOk || mappingFailures ? 1 : 0)
+    : (failedRows.length || !probeGateOk || mappingFailures ? 1 : 0)
 }

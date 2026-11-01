@@ -1,0 +1,537 @@
+# -*- coding: utf-8 -*-
+"""probe_audit（P0）：按开工单 §2 判据逐条审计 probe，现状盘点只读不改条目。
+
+【判据来源】
+* 开工单 §2 的 P1–P6（机器可判的合格判据，逐条实现，见 CODES）；
+* 主管 2026-11-01 口谕的六个运营口径，全部落成显式分类：
+  同义反复（H_SPEC_COPIED）、只复述 title（H_CAP_ECHOES_TITLE）、
+  无 op 绑定（S_NO_OP_BINDING）、op_regression 无算式（S_REGRESSION_CLASS，
+  §2 P1 明文：note/source 含「op 覆盖网/回归/smoke/实测 spec」不计入）、
+  断言太弱（S_ZERO_EXPECT / S_TOLERANCE_WEAK / S_NO_NUMERIC_ASSERT）、
+  跳过不报（本工具行为准则：todo/异常/无法实跑一律列出，绝不静默）。
+
+【双格式】
+* legacy（course_matrix.json 现行 389 条）：op / probe(spec) / expect[] /
+  expect_error / expect_warning / source(str) / kind(textbook|knowledge|smoke|edge)
+  / knowledge[]（绑定点）；
+* §2 目标格式（P1+ 批要写的）：id / course / point / kind(textbook_example|exam|
+  derivation|design_task) / source{textbook,chapter,page,note} / spec / expected /
+  tolerance / handcheck / evidence。
+  两种格式都归一到内部形状后过同一套判据；§2 必填字段缺失单独记 F_*（格式迁移债）。
+
+【P6 实跑口径】与 tools/coverage.mjs 完全一致（valueAt 点号路径含 [i] 下标 /
+rel=|a−e|≤rel·(|e| or 1) / abs / equals 去空白字符串比较 / expect_error 必须
+ok=false 且 error 含关键词 / expect_warning 必须 ok=true 且 warnings 含关键词），
+跑法走 golden_lib 的进程内通道（dispatch → jsonsafe，与 CLI --spec stdout 同管线）；
+期望报错的 probe 镜像内核 main() 的兜底：异常 → {"ok": false, "error": str(exc)}。
+
+【§2 格式的 expected/evidence 约定】evidence = op 输出里被断言子树的点号路径前缀，
+expected 的每个键 = 该前缀下的相对路径，值按 tolerance 作相对误差判定
+（|a−e|/max(|e|,1) ≤ tolerance）。P1+ 批写 §2 probe 时按此契约。
+
+【输出】逐类计数 + id 清单（--json 给全量明细）。退出码恒 0——现状盘点是报告
+不是门禁；门禁行为由 test/cases/probe_cases.py 承担（3 条人造坏 probe 必须全被
+标记 + 1 条合法 §2 probe 必须零违规）。
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(PLUGIN, "scripts"))
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+from golden_lib import kernels  # noqa: E402  进程内运行器复用（含 15 内核加载）
+
+MATRIX_PATH = os.path.join(PLUGIN, "tools", "course_matrix.json")
+KNOWLEDGE_GLOB = os.path.join(PLUGIN, "assets", "knowledge", "**", "*.json")
+
+# §2 目标格式的 kind 白名单与必填字段
+KIND_WHITELIST = {"textbook_example", "exam", "derivation", "design_task"}
+LEGACY_KINDS = {"textbook", "knowledge", "smoke", "edge"}
+S2_REQUIRED = ["id", "course", "point", "kind", "source", "spec", "expected",
+               "tolerance", "handcheck", "evidence"]
+
+# 引用标识（与 coverage.mjs 的 CITATION 同源）：教材《书名》/章/例题/习题、
+# datasheet/手册/规范、带年份文献。没有它，真题证据不成立（§2 P1 精神）。
+CITATION = re.compile(
+    r"《[^》]+》|第\s*[0-9一二三四五六七八九十]+\s*章|(?:例|习题)\s*[0-9一二三四五六七八九十]"
+    r"|data\s*sheet|datasheet|手册|规范|specification|\b(?:19|20)\d{2}\b", re.IGNORECASE)
+
+# §2 P1：note/source 含这些词 = 回归类，不计入真题/合格分子
+REGRESSION_WORDS = ("op 覆盖网", "回归", "smoke", "实测 spec", "merged_specs", "强化测试")
+
+WEAK_TOLERANCE = 2e-2   # §5：容差 > 2e-2 必须逐条给理由，现行格式无 note 字段 → 一律算无理由
+
+
+def _norm(text):
+    return re.sub(r"\s+", "", str(text or "")).lower()
+
+
+def _js_str(value):
+    """JS String() 语义（coverage.mjs 的 equals 比较建立在其上）：None→"null"、
+    True→"true"、False→"false"，其余 str()。"""
+    if value is None:
+        return "null"
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    return str(value)
+
+
+def load_registry():
+    """308 个注册 op（kernel:op，含别名）——无 op 绑定判据的分母。"""
+    registry = set()
+    for kernel, module in kernels().items():
+        for op in getattr(module, "OPS", {}):
+            registry.add("%s:%s" % (kernel, op))
+    return registry
+
+
+def load_knowledge():
+    """全部知识条目：id -> {status, title}（P3 判据 + 复述嫌疑的 title 来源）。"""
+    table = {}
+    for path in sorted(glob.glob(KNOWLEDGE_GLOB, recursive=True)):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                doc = json.load(handle)
+        except Exception:
+            continue
+        items = doc.get("entries") if isinstance(doc, dict) else doc
+        if not isinstance(items, list):
+            continue
+        for entry in items:
+            if isinstance(entry, dict) and entry.get("id"):
+                table[entry["id"]] = {"status": entry.get("status"),
+                                      "title": str(entry.get("title") or "")}
+    return table
+
+
+def load_matrix():
+    with open(MATRIX_PATH, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+_EXAMPLES = None
+
+
+def _examples_cache():
+    """op_examples.json 单次加载（同义反复嫌疑判据用）。"""
+    global _EXAMPLES
+    if _EXAMPLES is None:
+        try:
+            with open(os.path.join(PLUGIN, "scripts", "op_examples.json"), encoding="utf-8") as handle:
+                _EXAMPLES = json.load(handle)
+        except Exception:
+            _EXAMPLES = {}
+    return _EXAMPLES
+
+
+# --------------------------------------------------------------------------
+# P6 实跑：valueAt / near / equals 与 coverage.mjs 同口径
+# --------------------------------------------------------------------------
+def value_at(root, path):
+    tokens = []
+    for part in str(path).split("."):
+        if not part:
+            continue
+        base = re.sub(r"\[\d+\]", "", part)
+        if base:
+            tokens.append(base)
+        for hit in re.finditer(r"\[(\d+)\]", part):
+            tokens.append(int(hit.group(1)))
+    cur = root
+    for token in tokens:
+        if cur is None:
+            return None
+        if isinstance(token, int):
+            if isinstance(cur, list):
+                cur = cur[token] if 0 <= token < len(cur) else None
+            elif isinstance(cur, dict):
+                cur = cur.get(str(token))
+            else:
+                return None
+            continue
+        if isinstance(cur, dict):
+            if token in cur:
+                cur = cur[token]
+            else:
+                cur = cur.get(token)   # 数字字符串键兜底（voltages.2 类）
+                if cur is None:
+                    return None
+        elif isinstance(cur, list) and token.isdigit():
+            index = int(token)
+            cur = cur[index] if 0 <= index < len(cur) else None
+        else:
+            return None
+    return cur
+
+
+def near(actual, item):
+    """rel/abs 比对，语义与 coverage.mjs 的 near() 逐行对齐。"""
+    target = item.get("value")
+    value = actual.get("value") if isinstance(actual, dict) else actual
+    try:
+        value = float(value)
+        target = float(target)
+    except (TypeError, ValueError):
+        return False
+    if value != value or target != target:   # NaN
+        return False
+    if abs(value) == float("inf") or abs(target) == float("inf"):
+        return False
+    if item.get("rel") is not None:
+        tol = abs(float(item["rel"]) * (abs(target) or 1.0))
+    elif item.get("abs") is not None:
+        tol = abs(float(item["abs"]))
+    else:
+        tol = 1e-9
+    return abs(value - target) <= tol
+
+
+def equals_ok(actual, want):
+    """与 coverage.mjs 同口径：JS String() 语义去空白比较（None→"null"）。"""
+    return _norm(_js_str(actual)) == _norm(_js_str(want)) if want is not None else False
+
+
+def run_payload(entry):
+    """进程内跑一条 probe，返回与 CLI stdout 同管线的 payload。
+
+    期望报错的 probe 镜像内核 main() 的兜底：异常 → {"ok": False, "error": str(exc)}。
+    """
+    spec = entry.get("probe") if "probe" in entry else entry.get("spec") or {}
+    spec = dict(spec or {})
+    op_full = str(entry.get("op") or "")
+    kernel_name = op_full.split(":")[0]
+    module = kernels().get(kernel_name)
+    if module is None and "op" in spec:
+        # §2 格式可能只有 spec.op（无 op 前缀字段）——按 spec.op 找内核
+        for name, mod in kernels().items():
+            if spec.get("op") in getattr(mod, "OPS", {}):
+                module, kernel_name = mod, name
+                break
+    if module is None:
+        return None, "无 op 绑定：%r 不在注册表" % op_full
+    if not str(spec.get("op") or ""):
+        spec["op"] = op_full.split(":")[-1]
+    try:
+        from jsonsafe import apply_to
+        return apply_to(module.dispatch(spec)), ""
+    except Exception as exc:   # 镜像 main() 兜底：可读错误进 error，ok=false
+        return {"ok": False, "error": str(exc)}, ""
+
+
+# --------------------------------------------------------------------------
+# 单条审计：返回违规列表 [(code, detail)]
+# --------------------------------------------------------------------------
+def audit_probe(entry, registry, knowledge, dup_index=None, course_id="", index=0):
+    violations = []
+    pid = str(entry.get("id") or ("%s#%03d" % (course_id, index)))
+    kind = str(entry.get("kind") or "")
+    source = entry.get("source")
+    source_text = ""
+    if isinstance(source, dict):
+        source_text = " ".join(str(source.get(k) or "") for k in
+                               ("textbook", "chapter", "note", "page"))
+    else:
+        source_text = str(source or "")
+    cap = str(entry.get("cap") or "")
+    searchable = source_text + " " + cap
+
+    # ---- §2 格式层（迁移债：legacy 格式必然缺，如实计数） ----
+    for field in S2_REQUIRED:
+        if entry.get(field) in (None, "", [], {}):
+            violations.append(("F_MISS_" + field.upper(), "缺 §2 必填字段 %s" % field))
+    if kind not in KIND_WHITELIST:
+        violations.append(("F_KIND_NOT_IN_WHITELIST",
+                           "kind=%r 不在 §2 白名单 %s" % (kind, sorted(KIND_WHITELIST))))
+    if not isinstance(source, dict):
+        violations.append(("F_SOURCE_NOT_OBJECT", "source 是 %s，§2 要求对象" %
+                           type(source).__name__))
+
+    # ---- S 无 op 绑定 ----
+    op_full = str(entry.get("op") or "")
+    spec = entry.get("probe") if "probe" in entry else entry.get("spec") or {}
+    spec_op = str((spec or {}).get("op") or "")
+    bound = op_full in registry or (spec_op and any(spec_op in getattr(m, "OPS", {})
+                                                    for m in kernels().values()))
+    if not op_full and not spec_op:
+        violations.append(("S_NO_OP_BINDING", "op 与 spec.op 均缺失"))
+    elif not bound:
+        violations.append(("S_NO_OP_BINDING", "op=%r 不在注册表" % (op_full or spec_op)))
+
+    # ---- S 回归类（P1：不计入分子）——含 §6.2 点名的 op_regression 无算式 ----
+    if kind == "op_regression":
+        violations.append(("S_REGRESSION_CLASS", "kind=op_regression（§6.2 要求为 0）"))
+    if kind == "smoke" or any(word in searchable for word in REGRESSION_WORDS):
+        violations.append(("S_REGRESSION_CLASS",
+                           "回归类（kind=%s 或 cap/source 含覆盖网/回归/实测 spec）——P1 不计入" % kind))
+
+    # ---- P1 source ----
+    if not source_text.strip():
+        violations.append(("S_SOURCE_EMPTY", "source 为空（P1：不计入）"))
+    elif entry.get("kind") in ("textbook", "textbook_example", "exam") \
+            and not CITATION.search(searchable):
+        violations.append(("S_NO_CITATION", "教材/真题类无引用标识（不计入真题分子）"))
+
+    # ---- P3 知识点存在且 supported ----
+    points = entry.get("knowledge") or ([entry["point"]] if entry.get("point") else [])
+    if entry.get("kind") == "knowledge" and not points:
+        violations.append(("S_KNOWLEDGE_MISSING_MAPPING",
+                           "kind=knowledge 但缺 knowledge 映射（coverage 同款）"))
+    for point in points:
+        info = knowledge.get(str(point))
+        if info is None:
+            violations.append(("S_POINT_NOT_SUPPORTED", "绑定点 %r 不在知识库" % point))
+        elif info["status"] != "supported":
+            violations.append(("S_POINT_NOT_SUPPORTED",
+                               "绑定点 %s status=%r" % (point, info["status"])))
+
+    # ---- 断言强度（P2'/§5） ----
+    expect = entry.get("expect") or []
+    has_edge = entry.get("expect_error") is not None or entry.get("expect_warning") is not None
+    s2_expected = entry.get("expected")
+    if entry.get("todo"):
+        violations.append(("S_TODO", "todo（能力未实现）——跳过不报为零容忍"))
+    if not expect and not has_edge and not s2_expected:
+        violations.append(("S_ZERO_EXPECT", "expect/expected 为空且无边界断言"))
+    for item in expect:
+        if not isinstance(item, dict):
+            continue
+        for key in ("rel", "abs"):
+            if item.get(key) is not None and abs(float(item[key])) > WEAK_TOLERANCE:
+                violations.append(("S_TOLERANCE_WEAK",
+                                   "%s=%s 超过 2e-2 且现行格式无理由字段" % (key, item[key])))
+    if isinstance(entry.get("tolerance"), (int, float)) \
+            and abs(float(entry["tolerance"])) > WEAK_TOLERANCE:
+        violations.append(("S_TOLERANCE_WEAK",
+                           "tolerance=%s 超过 2e-2（§5 要逐条理由，note=%r）"
+                           % (entry["tolerance"], (source or {}).get("note") if isinstance(source, dict) else "")))
+    numeric = [item for item in expect if isinstance(item, dict) and "value" in item]
+    if expect and not numeric and not has_edge:
+        violations.append(("S_NO_NUMERIC_ASSERT", "断言全是 equals/非数值，无数值锚点"))
+    if s2_expected and not isinstance(s2_expected, dict):
+        violations.append(("S_ZERO_EXPECT", "expected 不是对象"))
+
+    # ---- 同义反复嫌疑：spec 与 op_examples 的默认/种子 spec 逐字相同且无引用 ----
+    if spec_op and not CITATION.search(searchable):
+        kernel_name = op_full.split(":")[0] or None
+        pool = []
+        for mod_name, mod in kernels().items():
+            if kernel_name and mod_name != kernel_name:
+                continue
+            ops = getattr(mod, "OPS", {})
+            if spec_op in ops:
+                ex = (_examples_cache().get(mod_name) or {}).get(spec_op) or {}
+                pool.append(ex.get("spec") or {})
+                for seed in ex.get("branch_seeds") or []:
+                    pool.append(seed.get("spec") or {})
+        for example_spec in pool:
+            if example_spec and _norm(json.dumps(example_spec, sort_keys=True)) == \
+                    _norm(json.dumps(spec, sort_keys=True)):
+                violations.append(("H_SPEC_COPIED",
+                                   "spec 与 op_examples 示例逐字相同且无引用标识（同义反复嫌疑）"))
+                break
+
+    # ---- 只复述 title 嫌疑：cap 归一化后与所绑知识点标题完全相同 ----
+    for point in points:
+        info = knowledge.get(str(point)) or {}
+        title = _norm(info.get("title"))
+        if title and _norm(cap) == title:
+            violations.append(("H_CAP_ECHOES_TITLE",
+                               "cap 与绑定点标题逐字相同（%s）——无独立信息" % point))
+
+    # ---- P5 重复：同绑定点下 spec+expect 重复 ----
+    if dup_index is not None:
+        key = (json.dumps(points, sort_keys=True, ensure_ascii=False),
+               json.dumps(spec, sort_keys=True, ensure_ascii=False),
+               json.dumps(expect, sort_keys=True, ensure_ascii=False))
+        dup_index.setdefault(key, []).append(pid)
+
+    return violations
+
+
+def run_p6(entry):
+    """P6 实跑判定，返回 (状态, 明细)。状态 ∈ pass|fail|error|unrunnable|todo。"""
+    if entry.get("todo"):
+        return "todo", "能力尚未实现（coverage 同款跳过口径，不静默）"
+    payload, err = run_payload(entry)
+    if payload is None:
+        return "unrunnable", err
+    expect_error = entry.get("expect_error")
+    if expect_error is not None:
+        good = payload.get("ok") is False and expect_error in str(payload.get("error") or "")
+        return ("pass", "") if good else ("fail", "期望错误含「%s」，实际：%s"
+                                          % (expect_error, payload.get("ok") and "ok=true" or payload.get("error")))
+    expect_warning = entry.get("expect_warning")
+    warnings = payload.get("warnings") or []
+    if expect_warning is not None:
+        has = payload.get("ok") is True and any(expect_warning in str(w) for w in warnings)
+        if not has:
+            return "fail", "期望 warning 含「%s」，实际 warnings=%s" % (
+                expect_warning, json.dumps(warnings, ensure_ascii=False)[:120])
+    if payload.get("ok") is not True and expect_error is None:
+        return "fail", "内核报错：%s" % payload.get("error")
+    failures = []
+    if isinstance(entry.get("expected"), dict):
+        # §2 格式：evidence 前缀 + expected 相对键，tolerance 相对误差
+        prefix = str(entry.get("evidence") or "")
+        tol = entry.get("tolerance")
+        for key, want in entry["expected"].items():
+            actual = value_at(payload, "%s.%s" % (prefix, key) if prefix else key)
+            try:
+                rel = abs((float(actual) - float(want)) / (abs(float(want)) or 1.0))
+            except (TypeError, ValueError):
+                failures.append("%s=%r 不是数值（期望 %r）" % (key, actual, want))
+                continue
+            if rel > float(tol if tol is not None else 1e-9):
+                failures.append("%s=%r 期望 %r（相对误差 %.3g > %s）"
+                                % (key, actual, want, rel, tol))
+    for item in entry.get("expect") or []:
+        if not isinstance(item, dict):
+            continue
+        actual = value_at(payload, item.get("path") or "")
+        if item.get("equals") is not None:
+            if not equals_ok(actual, item.get("equals")):
+                failures.append("%s=%r，期望 equals %r" % (item.get("path"), actual, item["equals"]))
+        elif not near(actual, item):
+            failures.append("%s=%r，期望 %r" % (item.get("path"), actual, item.get("value")))
+    return ("fail", "；".join(failures[:3])) if failures else ("pass", "")
+
+
+# --------------------------------------------------------------------------
+# 全库盘点
+# --------------------------------------------------------------------------
+def audit_all():
+    registry = load_registry()
+    knowledge = load_knowledge()
+    matrix = load_matrix()
+    dup_index = {}
+    records = []
+    for course in matrix.get("courses") or []:
+        for index, entry in enumerate(course.get("probes") or []):
+            pid = str(entry.get("id") or "%s#%03d" % (course.get("id"), index))
+            violations = audit_probe(entry, registry, knowledge, dup_index,
+                                     course_id=str(course.get("id")), index=index)
+            status, detail = run_p6(entry)
+            records.append({"id": pid, "course": course.get("id"),
+                            "course_name": course.get("name"), "cap": entry.get("cap"),
+                            "kind": entry.get("kind"), "p6": status, "p6_detail": detail,
+                            "violations": violations})
+    duplicates = []
+    for key, ids in dup_index.items():
+        if len(ids) > 1:
+            duplicates.append(ids)
+            # P5：重复组每条都标（分子只算一次的口径在报告里声明）
+            for record in records:
+                if record["id"] in ids:
+                    record["violations"].append(
+                        ("S_DUPLICATE", "同绑定点下 spec+expect 与 %s 重复" % ids[0]))
+    return {"registry": registry, "knowledge_total": len(knowledge), "records": records,
+            "duplicates": duplicates}
+
+
+def summarize(result):
+    counts = {}
+    for record in result["records"]:
+        for code, _detail in record["violations"]:
+            counts[code] = counts.get(code, 0) + 1
+    p6_counts = {}
+    for record in result["records"]:
+        p6_counts[record["p6"]] = p6_counts.get(record["p6"], 0) + 1
+    return counts, p6_counts
+
+
+CODE_TITLES = {
+    "F_MISS_ID": "§2 缺 id", "F_MISS_COURSE": "§2 缺 course", "F_MISS_POINT": "§2 缺 point",
+    "F_MISS_KIND": "§2 缺 kind", "F_MISS_SOURCE": "§2 缺 source 对象",
+    "F_MISS_SPEC": "§2 缺 spec", "F_MISS_EXPECTED": "§2 缺 expected",
+    "F_MISS_TOLERANCE": "§2 缺 tolerance", "F_MISS_HANDCHECK": "§2 缺 handcheck",
+    "F_MISS_EVIDENCE": "§2 缺 evidence",
+    "F_KIND_NOT_IN_WHITELIST": "kind 在 §2 白名单外",
+    "F_SOURCE_NOT_OBJECT": "source 非 §2 对象",
+    "S_SOURCE_EMPTY": "P1 source 为空", "S_NO_CITATION": "P1 无引用标识（不计真题）",
+    "S_REGRESSION_CLASS": "P1 回归类（op 覆盖网/smoke/实测 spec）",
+    "S_NO_OP_BINDING": "无 op 绑定", "S_KNOWLEDGE_MISSING_MAPPING": "knowledge 类缺映射",
+    "S_POINT_NOT_SUPPORTED": "P3 绑定点缺失/非 supported", "S_ZERO_EXPECT": "断言为零",
+    "S_TOLERANCE_WEAK": "容差超 2e-2 无理由", "S_NO_NUMERIC_ASSERT": "无数值断言",
+    "S_DUPLICATE": "P5 重复（只算一次）", "S_TODO": "todo 跳过",
+    "H_SPEC_COPIED": "同义反复嫌疑（spec=example）", "H_CAP_ECHOES_TITLE": "cap 复述标题嫌疑",
+    "P6_FAIL": "P6 实跑失败", "P6_ERROR": "P6 实跑异常",
+}
+
+
+def print_report(result, out=sys.stdout):
+    records = result["records"]
+    counts, p6_counts = summarize(result)
+    per_course = {}
+    for record in records:
+        per_course.setdefault(record["course_name"], {"total": 0, "bad": 0})
+        per_course[record["course_name"]]["total"] += 1
+        if record["violations"] or record["p6"] != "pass":
+            per_course[record["course_name"]]["bad"] += 1
+    kind_counts = {}
+    for record in records:
+        kind_counts[record["kind"]] = kind_counts.get(record["kind"], 0) + 1
+
+    print("probe_audit —— §2 判据现状盘点（只读，未改任何条目）")
+    print("语料：course_matrix %d 门课 / %d 条 probe；知识库 %d 条；op 注册表 %d 个"
+          % (len(per_course), len(records), result["knowledge_total"], len(result["registry"])))
+    print("kind 分布：%s" % json.dumps(kind_counts, ensure_ascii=False, sort_keys=True))
+    print("")
+    print("[P6 实跑]（coverage.mjs 同口径，进程内执行）：%s"
+          % json.dumps(p6_counts, ensure_ascii=False, sort_keys=True))
+    bad_p6 = [r for r in records if r["p6"] not in ("pass",)]
+    for record in bad_p6[:20]:
+        print("  %s [%s] %s → %s：%s" % (record["id"], record["kind"], record["cap"],
+                                         record["p6"], record["p6_detail"]))
+    if len(bad_p6) > 20:
+        print("  · 其余 %d 条略" % (len(bad_p6) - 20))
+    print("")
+    print("[判据命中计数]（一条 probe 可命中多类）")
+    for code in sorted(counts):
+        print("  %-26s %-28s %d" % (code, CODE_TITLES.get(code, ""), counts[code]))
+    print("")
+    print("[逐课分布]（总数 / 命中≥1 类判据的条数）")
+    for name, stat in sorted(per_course.items(), key=lambda kv: -kv[1]["bad"]):
+        print("  %-14s %3d / %3d" % (name, stat["bad"], stat["total"]))
+    print("")
+    dup_ids = [ids for ids in result["duplicates"]]
+    if dup_ids:
+        print("[P5 重复组] %d 组（组内只算一次）：" % len(dup_ids))
+        for ids in dup_ids[:10]:
+            print("  " + " = ".join(ids))
+    print("")
+    clean = [r for r in records if not r["violations"] and r["p6"] == "pass"]
+    print("[结论] 按 §2 全字段口径：%d/%d 条存在迁移债或实质命中；"
+          % (len(records) - len(clean), len(records)))
+    print("       其中 P6 实跑失败 %d 条、无 op 绑定 %d 条、回归类 %d 条——"
+          % (p6_counts.get("fail", 0), counts.get("S_NO_OP_BINDING", 0),
+             counts.get("S_REGRESSION_CLASS", 0)))
+    print("       明细清单见 --json（本报告不美化，数量即现状）。")
+
+
+def main():
+    result = audit_all()
+    if "--json" in sys.argv:
+        counts, p6_counts = summarize(result)
+        print(json.dumps({"counts": counts, "p6": p6_counts,
+                          "duplicates": result["duplicates"],
+                          "records": result["records"]},
+                         ensure_ascii=False, indent=1))
+    else:
+        print_report(result)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

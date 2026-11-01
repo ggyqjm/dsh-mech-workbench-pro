@@ -174,6 +174,9 @@ else:
 # golden 数值快照（P0-R2）：op 数值 / check 记录面任何变化必须在此显性暴露（0 diff 才过）
 add("golden_check.py（数值快照比对：op_default 308 + op_seed + preset，0 diff 才过）",
     [PY, os.path.join(HERE, "..", "tools", "golden_check.py")])
+# probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
+add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
+    [PY, os.path.join(HERE, "cases", "probe_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

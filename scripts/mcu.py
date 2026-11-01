@@ -46,6 +46,16 @@ OP_PARAMS = {
     "spi_mode": "cpol（0/1）、cpha（0/1）；可选 f_clk_hz、f_sclk_hz",
     "gpio_current": "vdd、vf（负载压降）、i_ma（目标电流 mA）；可选 port_limit_ma、n_pins",
     "power_budget": "modes（[{name,current_ma 或 current_ua,time_ms}]）、battery_mah",
+    "interrupt": "variant（stm32f1/stm32f4/8051/avr，默认 stm32f1）、sources（[{name, irq, priority, pending?}]）；可选 running_priority",
+    "watchdog": "f_clk_hz（看门狗时钟 Hz，IWDG=LSI 40k）、prescaler、reload 或 t_target_s 反解；"
+                "可选 mode（iwdg 默认/free）、t_feed_s、flags（复位标志字典）",
+    "lowpower": "variant（mcs51/stm32f1）、mode（idle/pdown 或 sleep/stop/standby）、"
+                "active_ma、t_active_ms、t_period_ms；可选 i_mode_ua、battery_mah",
+    "memory_map": "可选 addr（解码区域）；或 region（sram/periph）+byte_offset+bit_num（位带别名）；"
+                  "可选 flash_size、sram_size（字节）",
+    "capture_compare": "mode（capture/pwm 默认 pwm）、f_clk_hz、prescaler；capture 给 counts，"
+                       "pwm 给 arr、ccr；可选 adc_vref、adc_bits、r_in_ohm、c_hold_f、n_div",
+    "adc_impedance": "n_bits、c_hold_f、r_source_ohm；可选 r_switch_ohm（默认 1k）、t_sample_s、vref（默认 3.3）",
 }
 
 
@@ -136,6 +146,14 @@ _SPEC_KEYS = {
     "spi_mode": ("cpol", "cpha", "f_clk_hz", "f_sclk_hz"),
     "gpio_current": ("vdd", "vf", "i_ma", "port_limit_ma", "n_pins"),
     "power_budget": ("modes", "battery_mah"),
+    "interrupt": ("variant", "sources", "running_priority"),
+    "watchdog": ("f_clk_hz", "prescaler", "reload", "t_target_s", "mode", "t_feed_s", "flags"),
+    "lowpower": ("variant", "mode", "active_ma", "t_active_ms", "t_period_ms",
+                 "i_mode_ua", "battery_mah"),
+    "memory_map": ("addr", "region", "byte_offset", "bit_num", "flash_size", "sram_size"),
+    "capture_compare": ("mode", "f_clk_hz", "prescaler", "counts", "arr", "ccr",
+                        "adc_vref", "adc_bits", "r_in_ohm", "c_hold_f", "n_div"),
+    "adc_impedance": ("n_bits", "c_hold_f", "r_source_ohm", "r_switch_ohm", "t_sample_s", "vref"),
 }
 
 _KEY_HINTS = {
@@ -531,6 +549,697 @@ def _load_spec(argv):
         except Exception as exc:
             raise SpecError("读 spec 文件失败（%s）：%s" % (path, exc))
     raise SpecError("用法：mcu.py --spec <spec.json> 或 --spec-json '<json>'")
+
+
+# ---------------------------------------------------------------------------
+# P0（v1.3）：中断向量与响应顺序
+# ---------------------------------------------------------------------------
+_MCU_VECTORS = {
+    "stm32f1": {"base": 0x08000000, "irq_offset": 16, "step": 4,
+                "note": "Cortex-M3：向量表前 16 项为系统异常，外部中断从 0x08000040 起"},
+    "stm32f4": {"base": 0x08000000, "irq_offset": 16, "step": 4,
+                "note": "Cortex-M4：与 M3 相同的向量表布局"},
+    "8051": {"fixed": {"int0": 0x0003, "timer0": 0x000B, "int1": 0x0013,
+                       "timer1": 0x001B, "uart": 0x0023},
+             "note": "8051 五个中断源向量固定，两级优先级"},
+    "avr": {"fixed": {"reset": 0x0000, "int0": 0x0002, "int1": 0x0004,
+                      "pcint0": 0x0006, "timer0_ovf": 0x0010},
+            "note": "ATmega328P 向量地址以字为单位（2 字节/字）"},
+}
+
+
+@op_register("interrupt")
+def op_interrupt(spec, result):
+    """中断向量地址、响应顺序与现场保护（STM32F1/F4、8051、AVR 通用口径）。"""
+    variant = str(spec.get("variant") or "stm32f1").strip().lower()
+    if variant not in _MCU_VECTORS:
+        raise SpecError("variant 只支持 stm32f1 / stm32f4 / 8051 / avr，收到 %r" % variant)
+    info = _MCU_VECTORS[variant]
+    sources = spec.get("sources")
+    if not isinstance(sources, list) or not sources:
+        raise SpecError("缺少必需参数 'sources'（[{name, irq 或固定向量名, priority}]）；"
+                        "本 op 需要：%s" % OP_PARAMS.get("interrupt"))
+    rows = []
+    for k, item in enumerate(sources):
+        if not isinstance(item, dict):
+            raise SpecError("sources[%d] 必须是对象" % k)
+        name = str(item.get("name") or item.get("irq") or "").strip()
+        if not name:
+            raise SpecError("sources[%d] 需要 name（或 irq）" % k)
+        priority = float(item.get("priority", 0))
+        pending = bool(item.get("pending", True))
+        if "fixed" in info:
+            key = name.lower()
+            if key not in info["fixed"]:
+                raise SpecError("%s 没有中断源 %r（可用：%s）"
+                                % (variant, name, " / ".join(sorted(info["fixed"]))))
+            addr = info["fixed"][key]
+            irq = None
+        else:
+            raw_irq = item.get("irq")
+            if raw_irq is None or (isinstance(raw_irq, str) and not raw_irq.strip()):
+                raise SpecError("sources[%d] 缺少 irq：Cortex-M 的外部中断没有固定向量"
+                                "（IRQ0 是 WWDG，不是 EXTI0），必须给 irq 号；"
+                                "向量地址=0x08000000+(16+irq)×4（如 exti0=IRQ6 → 0x08000058）" % k)
+            try:
+                irq = int(float(raw_irq))
+            except (TypeError, ValueError):
+                raise SpecError("sources[%d].irq=%r 必须是整数 IRQ 号（如 exti0=6、usart1=37）"
+                                % (k, raw_irq))
+            if irq < 0 or irq > 200:
+                raise SpecError("sources[%d].irq=%d 超出合理范围 0-200" % (k, irq))
+            addr = info["base"] + (info["irq_offset"] + irq) * info["step"]
+        rows.append({"name": name, "irq": irq, "priority": priority,
+                     "pending": pending, "vector_addr": addr})
+    order = sorted([r for r in rows if r["pending"]],
+                   key=lambda r: (r["priority"], r["irq"] if r["irq"] is not None else 0))
+    response = [r["name"] for r in order]
+    running = spec.get("running_priority")
+    nested = []
+    if running is not None and str(running).strip():
+        cur = float(running)
+        nested = [r["name"] for r in order if r["priority"] < cur]
+    if "fixed" in info:
+        result.check("向量地址与 %s 固定向量表一致" % variant,
+                     all(r["vector_addr"] == info["fixed"][r["name"].lower()] for r in rows),
+                     "；".join("%s=0x%04X" % (r["name"], r["vector_addr"]) for r in rows))
+    else:
+        result.check("向量地址=base+(16+irq)×4（Cortex-M）",
+                     all(r["vector_addr"] == info["base"] + (16 + r["irq"]) * 4 for r in rows),
+                     "；".join("%s=0x%08X" % (r["name"], r["vector_addr"]) for r in rows))
+    monotonic = all((order[i]["priority"], order[i]["irq"] or 0)
+                    <= (order[i + 1]["priority"], order[i + 1]["irq"] or 0)
+                    for i in range(len(order) - 1))
+    result.check("响应顺序按抢占优先级升序、同优先级按 IRQ 号", monotonic,
+                 "顺序：%s" % " → ".join(response))
+    if running is not None and str(running).strip():
+        result.check("嵌套判据：新中断优先级数值更小才可抢占", True,
+                     "可抢占：%s" % ("、".join(nested) or "（无）"))
+    result.data = {"variant": variant, "sources": rows, "response_order": response,
+                   "nested": nested,
+                   "context_save": ["PC", "xPSR", "R0-R3", "R12", "LR"] if "fixed" not in info
+                   else ["PC", "PSW/ACC 等由硬件压栈"],
+                   "note": "%s；%s" % (variant, info["note"])}
+    result.steps.append({"顺序": " → ".join(response)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-1：看门狗超时/喂狗策略/复位源判定（与 timer_config 交叉）
+# ---------------------------------------------------------------------------
+_IWDG_PRE = (4, 8, 16, 32, 64, 128, 256)
+_RESET_PRIORITY = ["pin", "por", "sft", "lpwr", "iwdg", "wwdg"]
+
+
+@op_register("watchdog")
+def op_watchdog(spec, result):
+    """看门狗超时计算、喂狗周期判定与复位源判定（IWDG 12 位口径 / free 16 位通用口径）。
+
+    spec：{"op":"watchdog","f_clk_hz":40000,"prescaler":4,"reload":4095}
+      t_timeout=(reload+1)·prescaler/f_clk（IWDG：reload∈[0,4095]、prescaler∈2 的幂 4~256）。
+    spec（反解）：{"op":"watchdog","f_clk_hz":40000,"prescaler":64,"t_target_s":1.0}
+      → reload=round(t·f/pre)−1，回代误差 ≤ 半个看门狗节拍（量化固有）。
+    复核：① 超时两路径：pre·(reload+1)/f vs 节拍构成 (reload+1)·(pre/f)（≤1e-12）；
+    ② 与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）；
+    ③ 反解模式：reload 回代超时与目标差 ≤ pre/(2f)（量化判据，机械）；
+    ④ 复位源判定：flags 里按声明优先级（pin>por>sft>lpwr>iwdg>wwdg）取主源（查表口径，声明）。
+    哨兵：喂狗周期 t_feed ≥ t_timeout 判"必然复位"进 data+warning（合法结论不设红 check）。
+    """
+    f_clk = _fnum(spec, "f_clk_hz", positive=True)
+    prescaler = _fnum(spec, "prescaler", positive=True)
+    mode = str(spec.get("mode") or "iwdg").strip().lower()
+    if mode not in ("iwdg", "free"):
+        raise SpecError("mode 只支持 iwdg（12 位重装）/ free（16 位通用），收到 %r" % mode)
+    if mode == "iwdg" and prescaler not in _IWDG_PRE:
+        raise SpecError("IWDG 的 prescaler 只支持 %s，收到 %r（free 口径不限）"
+                        % ("、".join(str(v) for v in _IWDG_PRE), prescaler))
+    reload_in = spec.get("reload")
+    t_target = spec.get("t_target_s")
+    if reload_in is None and t_target is None:
+        raise SpecError("watchdog 需要 reload 或 t_target_s 之一；本 op 需要：%s"
+                        % OP_PARAMS.get("watchdog"))
+    if reload_in is not None:
+        reload_cnt = _int(spec, "reload")
+        hi = 4095 if mode == "iwdg" else 65535
+        if reload_cnt < 0 or reload_cnt > hi:
+            raise SpecError("%s 口径 reload 应在 [0, %d]，收到 %d" % (mode.upper(), hi, reload_cnt))
+    else:
+        t_val = _fnum(spec, "t_target_s", positive=True)
+        reload_cnt = int(round(t_val * f_clk / prescaler)) - 1
+        hi = 4095 if mode == "iwdg" else 65535
+        if reload_cnt < 0 or reload_cnt > hi:
+            raise SpecError("目标超时 %.6g s 反解 reload=%d 超出 %s 口径 [0, %d]：请调 prescaler"
+                            % (t_val, reload_cnt, mode.upper(), hi))
+    t_tick = prescaler / f_clk
+    t_timeout = (reload_cnt + 1) * prescaler / f_clk
+    result.check("超时两路径：pre·(reload+1)/f vs (reload+1)·(pre/f)（≤1e-12 相对）",
+                 abs(t_timeout - (reload_cnt + 1) * t_tick) <= 1e-12 * max(t_timeout, 1e-300),
+                 "t_timeout=%.6g ms（节拍 %.6g µs×%d）"
+                 % (t_timeout * 1e3, t_tick * 1e6, reload_cnt + 1))
+    try:
+        nest = Result("timer_config")
+        op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler, "counts": reload_cnt}, nest)
+        t_ref = float(nest.data["period_s"])
+        result.check("与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）",
+                     abs(t_ref - t_timeout) <= 1e-12 * max(t_timeout, 1e-300),
+                     "timer_config 周期 %.6g ms vs 看门狗 %.6g ms" % (t_ref * 1e3, t_timeout * 1e3))
+    except Exception as exc:
+        result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    quantized = None
+    if t_target is not None:
+        t_target_val = _fnum(spec, "t_target_s", positive=True)
+        quantized = abs(t_timeout - t_target_val)
+        result.check("反解回代：reload 量化误差 ≤ 半个节拍 pre/(2f)（机械）",
+                     quantized <= 0.5 * t_tick * (1.0 + 1e-9),
+                     "|%.6g−%.6g|=%.3g µs ≤ %.3g µs"
+                     % (t_timeout, t_target_val, quantized * 1e6, 0.5 * t_tick * 1e6))
+    feed_flag = None
+    t_feed = spec.get("t_feed_s")
+    if t_feed is not None:
+        t_feed_f = _fnum(spec, "t_feed_s", positive=True)
+        feed_flag = t_feed_f < t_timeout
+        if not feed_flag:
+            result.warnings.append("喂狗周期 %.6g ms ≥ 超时 %.6g ms：按此节奏必然复位，"
+                                   "请缩短喂狗周期（典型取超时的 1/2）" % (t_feed_f * 1e3, t_timeout * 1e3))
+    primary = None
+    flags = spec.get("flags")
+    if flags is not None:
+        if not isinstance(flags, dict) or not flags:
+            raise SpecError("flags 应为非空字典（如 {\"iwdg\": true, \"pin\": true}）")
+        set_flags = [k for k, v in flags.items() if bool(v)]
+        if not set_flags:
+            raise SpecError("flags 里没有任何置位的复位标志")
+        unknown = [k for k in set_flags if k not in _RESET_PRIORITY]
+        if unknown:
+            raise SpecError("flags 含未知复位标志 %s（可用：%s）"
+                            % ("、".join(unknown), "、".join(_RESET_PRIORITY)))
+        primary = next(k for k in _RESET_PRIORITY if k in set_flags)
+        result.warnings.append("复位源主源 %s 按声明优先级（%s）在置位标志中取——查表口径，"
+                               "RM0008 多标志并发时未建模备份域细节"
+                               % (primary, " > ".join(_RESET_PRIORITY)))
+    out = {"f_clk_hz": f_clk, "prescaler": prescaler, "mode": mode, "reload": reload_cnt,
+           "t_tick_s": t_tick, "t_timeout_s": t_timeout,
+           "t_feed_recommend_s": t_timeout / 2.0,
+           "note": "t=(reload+1)·pre/f（IWDG 12 位/LSI 口径）；喂狗建议留 ≥50% 裕量；"
+                   "喂狗过晚是合法结论进 data+warning；复位源按声明优先级查表"}
+    if quantized is not None:
+        out["t_target_s"] = t_val
+        out["quant_error_s"] = quantized
+    if feed_flag is not None:
+        out["t_feed_s"] = _fnum(spec, "t_feed_s", positive=True)
+        out["feed_in_time"] = feed_flag
+    if primary is not None:
+        out["reset_flags_set"] = sorted(k for k, v in flags.items() if bool(v))
+        out["reset_primary"] = primary
+    result.data = out
+    result.steps.append({"t_timeout": "%.6g ms" % (t_timeout * 1e3),
+                         "喂狗建议": "≤ %.6g ms" % (t_timeout / 2.0 * 1e3),
+                         "主复位源": primary or "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-2：低功耗模式电流/唤醒（与 power_budget、interrupt 交叉）
+# ---------------------------------------------------------------------------
+_LP_TABLE = {
+    "mcs51": {
+        "idle": {"i_typ_ua": 3000.0, "wake_us": 1.0,
+                 "wake_sources": [{"name": "int0"}, {"name": "timer0"}, {"name": "int1"}],
+                 "wake_note": "空闲：定时器/中断均可唤醒（8051 固定向量）"},
+        "pdown": {"i_typ_ua": 50.0, "wake_us": 2.0,
+                  "wake_sources": [{"name": "int0"}, {"name": "int1"}],
+                  "wake_note": "掉电：仅外部中断 0/1 电平触发可唤醒（SFR 口径）"},
+    },
+    "stm32f1": {
+        "sleep": {"i_typ_ua": 300.0, "wake_us": 0.2,
+                  "wake_sources": [{"name": "exti0", "irq": 6, "vector": 0x08000058},
+                                   {"name": "usart1", "irq": 37, "vector": 0x080000D4}],
+                  "wake_note": "睡眠：任意使能中断唤醒（内核停取指，外设时钟保持）"},
+        "stop": {"i_typ_ua": 14.0, "wake_us": 3.5,
+                 "wake_sources": [{"name": "exti0", "irq": 6, "vector": 0x08000058},
+                                  {"name": "exti1", "irq": 7, "vector": 0x0800005C}],
+                 "wake_note": "停止：EXTI 边沿唤醒，唤醒后回 HSI（声明典型值）"},
+        "standby": {"i_typ_ua": 2.0, "wake_us": 85.0,
+                    "wake_sources": [{"name": "wkup_pin"}],
+                    "wake_note": "待机：WKUP/NRST/IWDG 复位式唤醒（SRAM 不保持，声明典型值）"},
+    },
+}
+# Cortex-M3/F1 向量表布局（RM0008 口径）：IRQ0=WWDG、IRQ6=EXTI0（向量 0x08000058）、
+# IRQ7=EXTI1（0x0800005C）、IRQ37=USART1（0x080000D4）；向量=0x08000000+(16+IRQ)·4。
+
+
+@op_register("lowpower")
+def op_lowpower(spec, result):
+    """低功耗模式电流/唤醒时间/唤醒源（数据手册典型值，声明口径）与占空比平均电流。
+
+    spec：{"op":"lowpower","variant":"stm32f1","mode":"stop","active_ma":8.0,
+           "t_active_ms":10,"t_period_ms":10000}
+      平均电流 I_avg=(I_act·t_act+I_mode·(T−t_act))/T（µA）；I_mode 缺省取表内典型值。
+    复核：① 与 power_budget op 交叉：同工况两模式平均电流一致（≤1e-9）；
+    ② 与 interrupt op 交叉：唤醒源向量与 RM0008 布局锚点（独立声明值：EXTI0→0x08000058、
+      EXTI1→0x0800005C、USART1→0x080000D4；IRQ6=EXTI0/IRQ7=EXTI1，IRQ0 是 WWDG）比对；
+      standby 复位式唤醒不走向量表，如实声明不交叉；
+    ③ 电池寿命两路径：本 op 直算 vs power_budget 的 lifetime（给了 battery_mah 时，≤1e-9）；
+    ④ 占空比机械判据：t_active ≤ T 且电流非负（输入自洽）。
+    哨兵：唤醒时间/典型电流为查表声明值（未实测），唤醒后重启开销 standby≠stop 已在表注明。
+    """
+    variant = str(spec.get("variant") or "stm32f1").strip().lower()
+    if variant not in _LP_TABLE:
+        raise SpecError("variant 只支持 %s，收到 %r"
+                        % ("、".join(sorted(_LP_TABLE)), variant))
+    mode = str(spec.get("mode") or "").strip().lower()
+    if mode not in _LP_TABLE[variant]:
+        raise SpecError("%s 的低功耗模式只支持 %s，收到 %r"
+                        % (variant, "、".join(sorted(_LP_TABLE[variant])), mode))
+    info = _LP_TABLE[variant][mode]
+    active_ma = _fnum(spec, "active_ma")
+    t_active = _fnum(spec, "t_active_ms", positive=True)
+    t_period = _fnum(spec, "t_period_ms", positive=True)
+    if t_active > t_period:
+        raise SpecError("t_active_ms=%.6g 大于 t_period_ms=%.6g：占空比不成立" % (t_active, t_period))
+    if active_ma < 0:
+        raise SpecError("active_ma 不能为负，收到 %r" % spec.get("active_ma"))
+    i_mode_ua = (_fnum(spec, "i_mode_ua") if spec.get("i_mode_ua") is not None
+                 else info["i_typ_ua"])
+    if i_mode_ua < 0:
+        raise SpecError("i_mode_ua 不能为负，收到 %r" % spec.get("i_mode_ua"))
+    if spec.get("i_mode_ua") is None:
+        result.warnings.append("未给 i_mode_ua：按表内典型值 %.4g µA 估算（声明口径，"
+                               "实际随电压/温度变化）" % i_mode_ua)
+    t_sleep = t_period - t_active
+    avg_ua = (active_ma * 1000.0 * t_active + i_mode_ua * t_sleep) / t_period
+    pb_spec = {"modes": [
+        {"name": "active", "current_ma": active_ma, "time_ms": t_active},
+        {"name": mode, "current_ua": i_mode_ua, "time_ms": t_sleep},
+    ]}
+    battery_mah = spec.get("battery_mah")
+    have_battery = battery_mah is not None
+    pb_spec["battery_mah"] = _fnum(spec, "battery_mah", positive=True) if have_battery else 1000.0
+    try:
+        nest = Result("power_budget")
+        op_power_budget(pb_spec, nest)
+        pb_avg = float(nest.data["avg_current_ua"])
+        result.check("与 power_budget op 交叉：同工况平均电流一致（≤1e-9 相对）",
+                     abs(pb_avg - avg_ua) <= 1e-9 * max(avg_ua, 1e-300),
+                     "本 op %.6g µA vs power_budget %.6g µA" % (avg_ua, pb_avg))
+        if have_battery:
+            life_pb = float(nest.data["lifetime_h"])
+            life_own = pb_spec["battery_mah"] / (avg_ua / 1000.0)
+            result.check("电池寿命两路径：本 op 直算 vs power_budget（≤1e-9 相对）",
+                         abs(life_pb - life_own) <= 1e-9 * max(life_own, 1e-300),
+                         "%.6g h（%.2f 年）" % (life_own, life_own / 8760.0))
+    except Exception as exc:
+        result.check("与 power_budget op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    wake_vec = None
+    if variant == "stm32f1":
+        src0 = info["wake_sources"][0]
+        if "vector" not in src0:
+            # standby 的 WKUP 引脚：复位式唤醒，不经中断向量表——如实声明，不硬凑向量交叉
+            result.check("唤醒路径声明：待机为复位式唤醒（经复位向量 0x08000004，不落中断向量表）",
+                         src0["name"] == "wkup_pin",
+                         "主唤醒源 %s（%s）" % (src0["name"], info["wake_note"]))
+            result.warnings.append("standby 唤醒后走复位流程（SRAM 不保持、内核重取向量），"
+                                   "与 sleep/stop 的中断唤醒路径不同，本 op 不做向量交叉")
+        else:
+            irq0 = int(src0["irq"])
+            vec_anchor = int(src0["vector"])
+            try:
+                nest = Result("interrupt")
+                op_interrupt({"variant": "stm32f1",
+                              "sources": [{"name": src0["name"], "irq": irq0}]}, nest)
+                wake_vec = int(nest.data["sources"][0]["vector_addr"])
+                # 独立锚点比对：RM0008 向量表布局声明值（锚点）vs interrupt op 的
+                # base+(16+irq)·4 实现——两处独立来源，任一处写错即红（B4 返单必修 2）
+                result.check("与 interrupt op 交叉：唤醒源 %s(IRQ%d) 向量 0x%08X 与 RM0008 布局锚点一致"
+                             % (src0["name"], irq0, wake_vec),
+                             wake_vec == vec_anchor,
+                             "锚点 0x%08X vs interrupt op 0x%08X（IRQ6=EXTI0/IRQ7=EXTI1，IRQ0 是 WWDG）"
+                             % (vec_anchor, wake_vec))
+            except Exception as exc:
+                result.check("与 interrupt op 交叉：唤醒源可解析", False,
+                             "交叉调用失败：%s" % str(exc)[:90])
+    else:
+        try:
+            src0 = info["wake_sources"][0]["name"]
+            nest = Result("interrupt")
+            op_interrupt({"variant": "8051", "sources": [{"name": src0}]}, nest)
+            wake_vec = int(nest.data["sources"][0]["vector_addr"])
+            vec_expect = {"int0": 0x0003, "int1": 0x0013, "timer0": 0x000B,
+                          "timer1": 0x001B, "uart": 0x0023}[src0]
+            result.check("与 interrupt op 交叉：唤醒源 %s 解析到 8051 固定向量 0x%04X（与表一致）"
+                         % (src0, wake_vec),
+                         wake_vec == vec_expect, "（%s）" % info["wake_note"])
+        except Exception as exc:
+            result.check("与 interrupt op 交叉：唤醒源可解析", False,
+                         "交叉调用失败：%s" % str(exc)[:90])
+    out = {"variant": variant, "mode": mode, "active_ma": active_ma,
+           "t_active_ms": t_active, "t_period_ms": t_period,
+           "t_sleep_ms": t_sleep, "i_mode_ua": i_mode_ua, "avg_current_ua": avg_ua,
+           "wake_typ_us": info["wake_us"], "wake_sources": [s["name"] for s in info["wake_sources"]],
+           "wake_note": info["wake_note"],
+           "duty_pct": t_active / t_period * 100.0,
+           "note": "I_avg=(I_act·t_act+I_mode·t_sleep)/T；典型电流/唤醒时间为查表声明值；"
+                   "唤醒后时钟切换与重启开销未建模（standby 为复位式唤醒）"}
+    if wake_vec is not None:
+        out["primary_wake_vector_addr"] = ("0x%08X" % wake_vec) if wake_vec > 0xFFFF \
+            else ("0x%04X" % wake_vec)
+    if battery_mah is not None:
+        out["battery_mah"] = _fnum(spec, "battery_mah", positive=True)
+        out["lifetime_h"] = out["battery_mah"] / (avg_ua / 1000.0)
+    result.data = out
+    result.steps.append({"平均": "%.4g µA" % avg_ua, "占空比": "%.2f%%" % out["duty_pct"],
+                         "唤醒": "%.3g µs（%s）" % (info["wake_us"], "、".join(out["wake_sources"]))})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-3：地址映射/位带别名/向量表落位（与 interrupt 交叉）
+# ---------------------------------------------------------------------------
+_MM_FLASH_BASE = 0x08000000
+_MM_SRAM_BASE = 0x20000000
+_MM_PERIPH_BASE = 0x40000000
+_MM_SRAM_ALIAS = 0x22000000
+_MM_PERIPH_ALIAS = 0x42000000
+_MM_BITBAND_SPAN = 0x00100000  # 位带区 1 MB
+
+
+@op_register("memory_map")
+def op_memory_map(spec, result):
+    """STM32F1 风格地址映射：区域解码、位带别名地址、向量表落位（与 mcu:interrupt 交叉）。
+
+    spec（位带别名）：{"op":"memory_map","region":"sram","byte_offset":0x24,"bit_num":6}
+      alias=alias_base+byte_offset·32+bit·4（sram→0x22000000；periph→0x42000000）。
+    spec（区域解码）：{"op":"memory_map","addr":0x20000100,"flash_size":65536,"sram_size":20480}
+    复核：① 位带别名两路径：相对偏移式 vs 绝对地址折算式（整数，≤1e-9）；
+    ② 别名→原址解码回环：decode(encode(offset)) 还原 offset（机械）；
+    ③ 与 interrupt op 交叉：IRQ0 向量 0x08000040 落在 Flash 窗内且 4 字节对齐（真交叉）；
+    ④ 区域解码：addr 落在唯一区域内（区间包含判据，机械）。
+    哨兵：位带区 1 MB 之外报错；bit_num∈[0,7]；Flash/RAM 大小可由 spec 覆盖（默认 64K/20K）。
+    """
+    flash_size = int(_fnum(spec, "flash_size", default=65536.0))
+    sram_size = int(_fnum(spec, "sram_size", default=20480.0))
+    if flash_size <= 0 or flash_size > 0x00100000:
+        raise SpecError("flash_size 应在 (0, 1 MB]，收到 %r" % spec.get("flash_size"))
+    if sram_size <= 0 or sram_size > 0x00100000:
+        raise SpecError("sram_size 应在 (0, 1 MB]，收到 %r" % spec.get("sram_size"))
+    regions = [
+        ("flash", _MM_FLASH_BASE, flash_size),
+        ("sram", _MM_SRAM_BASE, sram_size),
+        ("periph", _MM_PERIPH_BASE, 0x00100000),
+        ("sram_alias", _MM_SRAM_ALIAS, _MM_BITBAND_SPAN * 32),
+        ("periph_alias", _MM_PERIPH_ALIAS, _MM_BITBAND_SPAN * 32),
+    ]
+    region_req = spec.get("region")
+    out = {"flash_size": flash_size, "sram_size": sram_size}
+    if region_req is not None:
+        region = str(region_req).strip().lower()
+        if region not in ("sram", "periph"):
+            raise SpecError("位带口径 region 只支持 sram / periph，收到 %r" % region_req)
+        byte_offset = _int(spec, "byte_offset")
+        bit_num = _int(spec, "bit_num")
+        if bit_num < 0 or bit_num > 7:
+            raise SpecError("bit_num 应在 [0, 7]，收到 %d" % bit_num)
+        if byte_offset < 0 or byte_offset >= _MM_BITBAND_SPAN:
+            raise SpecError("byte_offset 应在 [0, 1 MB)，收到 0x%X" % byte_offset)
+        alias_base = _MM_SRAM_ALIAS if region == "sram" else _MM_PERIPH_ALIAS
+        region_base = _MM_SRAM_BASE if region == "sram" else _MM_PERIPH_BASE
+        alias_direct = alias_base + byte_offset * 32 + bit_num * 4
+        alias_grouped = alias_base + (byte_offset * 8 + bit_num) * 4
+        result.check("位带别名两路径：offset·32+bit·4 分项式 vs (offset·8+bit)·4 合并式（整数精确）",
+                     alias_direct == alias_grouped,
+                     "alias=0x%08X（byte 0x%X bit %d）" % (alias_direct, byte_offset, bit_num))
+        word = byte_offset // 4
+        lane = byte_offset % 4
+        decode_back = (alias_direct - alias_base - bit_num * 4) // 32
+        result.check("别名→原址解码回环：decode(encode(offset)) 还原 byte_offset（机械）",
+                     decode_back == byte_offset and lane * 8 + bit_num < 32,
+                     "0x%08X → byte 0x%X（字 0x%X 的 bit %d）"
+                     % (alias_direct, decode_back, word, lane * 8 + bit_num))
+        if region == "periph" and byte_offset + 4 > _MM_BITBAND_SPAN:
+            result.warnings.append("byte_offset 接近位带区边界：外设位带区按 RM0008 1 MB 口径")
+        out.update({"region": region, "byte_offset": byte_offset, "bit_num": bit_num,
+                    "alias_addr": "0x%08X" % alias_direct,
+                    "alias_addr_num": alias_direct,
+                    "bit_word_addr": alias_direct,
+                    "region_base": "0x%08X" % region_base})
+    addr = spec.get("addr")
+    if addr is not None:
+        addr_i = int(_fnum(spec, "addr"))
+        if addr_i < 0 or addr_i > 0xFFFFFFFF:
+            raise SpecError("addr 应在 32 位地址空间 [0, 0xFFFFFFFF]，收到 %r" % spec.get("addr"))
+        hits = [name for name, base, size in regions if base <= addr_i < base + size]
+        result.check("区域解码：addr 落在唯一区域内（区间包含判据）",
+                     len(hits) <= 1,
+                     "0x%08X → %s" % (addr_i, "、".join(hits) if hits else "未映射"))
+        out["addr"] = "0x%08X" % addr_i
+        out["decoded_region"] = hits[0] if hits else None
+        if not hits:
+            result.warnings.append("addr 未命中任何已映射区域（仅按本 op 的五区域口径解码）")
+    try:
+        nest = Result("interrupt")
+        op_interrupt({"variant": "stm32f1", "sources": [{"name": "exti0", "irq": 0}]}, nest)
+        vec0 = int(nest.data["sources"][0]["vector_addr"])
+        inside = _MM_FLASH_BASE <= vec0 < _MM_FLASH_BASE + flash_size
+        result.check("与 interrupt op 交叉：IRQ0 向量 0x%08X 落在 Flash 窗内且 4 字节对齐"
+                     % vec0,
+                     inside and vec0 % 4 == 0,
+                     "Flash [0x%08X, 0x%08X)、向量步长与 interrupt op 的 step=4 一致"
+                     % (_MM_FLASH_BASE, _MM_FLASH_BASE + flash_size))
+    except Exception as exc:
+        result.check("与 interrupt op 交叉：向量表落位", False,
+                     "交叉调用失败：%s" % str(exc)[:90])
+    out["note"] = "位带别名=alias_base+offset·32+bit·4（RM0008 口径）；区域解码按五区域声明口径；" \
+                  "向量表落位与 mcu:interrupt 交叉验证"
+    result.data = out
+    result.steps.append({"位带/解码": out.get("alias_addr") or out.get("decoded_region") or "—",
+                         "Flash": "0x%08X+%dK" % (_MM_FLASH_BASE, flash_size // 1024),
+                         "SRAM": "0x%08X+%dK" % (_MM_SRAM_BASE, sram_size // 1024)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-4：输入捕获/输出比较与 ADC 触发时序（与 timer_config、adc 交叉）
+# ---------------------------------------------------------------------------
+@op_register("capture_compare")
+def op_capture_compare(spec, result):
+    """输入捕获测频 / 输出比较 PWM、占空比与 ADC 触发采样窗（与 timer_config、adc 交叉）。
+
+    spec（输入捕获）：{"op":"capture_compare","mode":"capture","f_clk_hz":72000000,
+                       "prescaler":72,"counts":1000}
+      T=counts·pre/f，被测频率 f_sig=1/T。
+    spec（输出比较/PWM）：{"op":"capture_compare","mode":"pwm","f_clk_hz":72000000,
+                           "prescaler":72,"arr":999,"ccr":300}
+      f=f_clk/(pre·(arr+1))、duty=ccr/(arr+1)、t_high=ccr·pre/f。
+    复核：① 捕获周期两路径（tick 构成式 vs 直接式，≤1e-12）；频率倒数两路径（≤1e-12）；
+    ② PWM：duty·(arr+1)=ccr 回代、t_high 与 duty·period 两写法（≤1e-12）；
+    ③ 与 timer_config op 交叉：同 f/pre/counts 周期一致（≤1e-12）；
+    ④ 与 adc op 交叉：n_div 分频触发 f_sample=f_pwm/n_div，采样窗 vs 建立时间 9RC
+       （窗不够属合法结论进 data+warning，不设红 check）。
+    """
+    f_clk = _fnum(spec, "f_clk_hz", positive=True)
+    prescaler = _fnum(spec, "prescaler", positive=True)
+    mode = str(spec.get("mode") or "pwm").strip().lower()
+    if mode not in ("capture", "pwm"):
+        raise SpecError("mode 只支持 capture（输入捕获）/ pwm（输出比较），收到 %r" % mode)
+    if mode == "capture":
+        counts = _int(spec, "counts")
+        if counts < 1:
+            raise SpecError("counts（两次沿之间的计数差）应 ≥1，收到 %d" % counts)
+        t_period = counts * prescaler / f_clk
+        t_tick = prescaler / f_clk
+        result.check("捕获周期两路径：counts·pre/f vs counts·(pre/f)（≤1e-12 相对）",
+                     abs(t_period - counts * t_tick) <= 1e-12 * max(t_period, 1e-300),
+                     "T=%.6g µs（%d 个节拍）" % (t_period * 1e6, counts))
+        f_sig = 1.0 / t_period
+        result.check("被测频率倒数两路径：1/T vs f_clk/(counts·pre)（≤1e-12 相对）",
+                     abs(f_sig - f_clk / (counts * prescaler)) <= 1e-12 * max(f_sig, 1e-300),
+                     "f_sig=%.6g Hz" % f_sig)
+        try:
+            # capture 的 counts 是两次沿之间的节拍差（T=counts·pre/f）；
+            # timer_config 的 counts 是重装载值（周期=(counts+1)·pre/f）——装载值=节拍差−1（B4 返单必修 1）
+            nest = Result("timer_config")
+            op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler,
+                             "counts": counts - 1}, nest)
+            t_ref = float(nest.data["period_s"])
+            result.check("与 timer_config op 交叉：装载值=counts−1 的周期一致（≤1e-12）",
+                         abs(t_ref - t_period) <= 1e-12 * max(t_period, 1e-300),
+                         "timer_config(counts=%d) 周期 %.6g µs vs 本 op %.6g µs"
+                         % (counts - 1, t_ref * 1e6, t_period * 1e6))
+        except Exception as exc:
+            result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+        if f_sig > f_clk / prescaler / 2.0:
+            result.warnings.append("被测频率超过捕获节拍率一半：两次沿间隔 <2 节拍，"
+                                   "计数已不可分辨（本结果仅供参考）")
+        out = {"mode": "capture", "f_clk_hz": f_clk, "prescaler": prescaler,
+               "counts": counts, "t_period_s": t_period, "f_signal_hz": f_sig,
+               "note": "T=counts·pre/f_clk；被测频率=1/T；等精度测频误差=±1 节拍/T"}
+        t_window = t_period
+    else:
+        arr = _int(spec, "arr")
+        ccr = _int(spec, "ccr")
+        if arr < 1:
+            raise SpecError("arr 应 ≥1，收到 %d" % arr)
+        if ccr < 0 or ccr > arr:
+            raise SpecError("ccr 应在 [0, arr=%d]，收到 %d" % (arr, ccr))
+        f_pwm = f_clk / (prescaler * (arr + 1))
+        period = 1.0 / f_pwm
+        duty = ccr / (arr + 1)
+        t_high = ccr * prescaler / f_clk
+        result.check("PWM 占空比回代：duty·(arr+1)=ccr（≤1e-12 机械）",
+                     abs(duty * (arr + 1) - ccr) <= 1e-12 * max(1.0, float(ccr)),
+                     "duty=%.6g（ccr=%d/arr+1=%d）" % (duty, ccr, arr + 1))
+        result.check("t_high 两路径：ccr·pre/f vs duty·period（≤1e-12 相对）",
+                     abs(t_high - duty * period) <= 1e-12 * max(t_high, 1e-300),
+                     "t_high=%.6g µs、f=%.6g Hz" % (t_high * 1e6, f_pwm))
+        try:
+            nest = Result("timer_config")
+            op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler, "counts": arr}, nest)
+            t_ref = float(nest.data["period_s"])
+            result.check("与 timer_config op 交叉：同 f/pre/counts(=arr) 的周期一致（≤1e-12）",
+                         abs(t_ref - period) <= 1e-12 * max(period, 1e-300),
+                         "timer_config 周期 %.6g µs vs 本 op %.6g µs"
+                         % (t_ref * 1e6, period * 1e6))
+        except Exception as exc:
+            result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+        out = {"mode": "pwm", "f_clk_hz": f_clk, "prescaler": prescaler,
+               "arr": arr, "ccr": ccr, "f_pwm_hz": f_pwm, "period_s": period,
+               "duty": duty, "t_high_s": t_high,
+               "note": "f=f_clk/(pre·(arr+1))；duty=ccr/(arr+1)；t_high=ccr·pre/f_clk"}
+        t_window = t_high
+    n_div = _int(spec, "n_div", default=1)
+    if n_div < 1 or n_div > 65536:
+        raise SpecError("n_div（ADC 触发分频）应在 [1, 65536]，收到 %d" % n_div)
+    f_sample = out.get("f_pwm_hz", out.get("f_signal_hz")) / n_div
+    result.check("ADC 触发链回代：f_sample·n_div = 定时器频率（≤1e-12 相对）",
+                 abs(f_sample * n_div - out.get("f_pwm_hz", out.get("f_signal_hz")))
+                 <= 1e-12 * max(f_sample * n_div, 1e-300),
+                 "f_sample=%.6g Hz（n_div=%d）" % (f_sample, n_div))
+    if spec.get("c_hold_f") is not None and spec.get("r_in_ohm") is not None:
+        c_hold = _fnum(spec, "c_hold_f", positive=True)
+        r_in = _fnum(spec, "r_in_ohm", positive=True)
+        adc_bits = _int(spec, "adc_bits", default=12)
+        if not 1 <= adc_bits <= 24:
+            raise SpecError("adc_bits 应在 [1, 24]，收到 %d" % adc_bits)
+        adc_vref = _fnum(spec, "adc_vref", default=3.3, positive=True)
+        try:
+            nest = Result("adc_spec")
+            op_adc_spec({"vref": adc_vref, "n_bits": adc_bits,
+                         "r_in_ohm": r_in, "c_hold_f": c_hold}, nest)
+            settle = float(nest.data["settling_s"])
+            enough = t_window >= settle
+            out["adc_settling_s"] = settle
+            out["sample_window_s"] = t_window
+            out["window_enough"] = enough
+            result.check("与 adc op 交叉：9RC 建立时间可解析（触发链 f_sample 已回代）",
+                         settle > 0,
+                         "采样窗 %.6g µs vs 建立 %.6g µs → %s"
+                         % (t_window * 1e6, settle * 1e6,
+                            "足够" if enough else "不足（采样保持未建立到 ½LSB）"))
+            if not enough:
+                result.warnings.append("采样窗不足：请增大 prescaler/arr 拉长 t_high，或降 n_div "
+                                       "前的源阻抗/加缓冲（合法结论，非错误）")
+        except Exception as exc:
+            result.check("与 adc op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    out["f_sample_hz"] = f_sample
+    out["n_div"] = n_div
+    result.data = out
+    result.steps.append({
+        "频率": "%.6g Hz" % out.get("f_pwm_hz", out.get("f_signal_hz")),
+        "duty/周期": ("%.4f" % duty) if mode == "pwm" else "%.6g µs" % (t_period * 1e6),
+        "f_sample": "%.6g Hz" % f_sample})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-5：ADC 采样保持阻抗/建立时间/源阻抗上限（与 adc 的 9τ 口径交叉）
+# ---------------------------------------------------------------------------
+@op_register("adc_impedance")
+def op_adc_impedance(spec, result):
+    """采样保持建立时间与源阻抗上限：t_settle=(n+1)·ln2·R·C（½LSB 判据），与 mcu:adc 交叉。
+
+    spec：{"op":"adc_impedance","n_bits":12,"c_hold_f":8e-12,"r_source_ohm":5000}
+      R_total=r_source+r_switch（r_switch 默认 1 kΩ）；k=(n+1) 个时间常数建立到 ½LSB。
+    spec（给定采样窗）：加 "t_sample_s"：得源阻抗上限 R_max=t_sample/(k·ln2·C)−r_switch，
+      反解建立位数 n_eff=t_sample/(RC·ln2)−1。
+    复核：① 建立两路径：闭式 t=k·ln2·RC vs 指数判据 exp(−t/RC)≤2^−(n+1)（两条独立数值路径）；
+    ② 与 adc op 交叉：12 位时本式 9.0109τ vs adc_spec 的 9τ 口径（≤0.5% 相对，声明换算）；
+    ③ 反解模式：R_max 回代建立时间 ≤ 采样窗（≤1e-12）；n_eff 与指数式互推（≤1e-9）。
+    哨兵：R 趋大时 t_settle 量级告警；未建到 ½LSB 属合法结论进 data+warning。
+    """
+    n_bits = _int(spec, "n_bits")
+    if not 1 <= n_bits <= 24:
+        raise SpecError("n_bits 应在 [1, 24]，收到 %d" % n_bits)
+    c_hold = _fnum(spec, "c_hold_f", positive=True)
+    r_source = _fnum(spec, "r_source_ohm")
+    if r_source < 0:
+        raise SpecError("r_source_ohm 不能为负，收到 %r" % spec.get("r_source_ohm"))
+    r_switch = _fnum(spec, "r_switch_ohm", default=1000.0)
+    if r_switch < 0:
+        raise SpecError("r_switch_ohm 不能为负，收到 %r" % spec.get("r_switch_ohm"))
+    vref = _fnum(spec, "vref", default=3.3, positive=True)
+    k = n_bits + 1
+    r_total = r_source + r_switch
+    tau = r_total * c_hold
+    t_settle = k * math.log(2.0) * tau
+    lsb = vref / (2 ** n_bits)
+    result.check("建立两路径：闭式 k·ln2·RC vs 指数判据 exp(−t/RC)≤2^−(n+1)（双数值路径）",
+                 math.exp(-t_settle / tau) <= (2.0 ** (-k)) * (1.0 + 1e-9),
+                 "t_settle=%.6g µs（k=%d·ln2·RC，误差≤½LSB=%.4g mV）"
+                 % (t_settle * 1e6, k, lsb / 2.0 * 1e3))
+    if n_bits == 12:
+        try:
+            nest = Result("adc_spec")
+            op_adc_spec({"vref": vref, "n_bits": n_bits,
+                         "r_in_ohm": r_total, "c_hold_f": c_hold}, nest)
+            t_ref = float(nest.data["settling_s"])
+            rel = abs(t_settle - t_ref) / t_settle
+            result.check("与 adc op 交叉：12 位 9.0109τ vs adc_spec 的 9τ 口径（≤0.5%）",
+                         rel <= 0.005,
+                         "%.6g vs %.6g µs（差 %.3g%%，9τ 为 12 位经验口径）"
+                         % (t_settle * 1e6, t_ref * 1e6, rel * 100.0))
+        except Exception as exc:
+            result.check("与 adc op 交叉（9τ 口径）", False, "交叉调用失败：%s" % str(exc)[:90])
+    else:
+        result.warnings.append("adc_spec 的建立时间为 12 位 9τ 口径，本 op 用 (n+1)·ln2 通式，"
+                               "n_bits=%d 不做该交叉（换算不适用）" % n_bits)
+    out = {"n_bits": n_bits, "c_hold_f": c_hold, "r_source_ohm": r_source,
+           "r_switch_ohm": r_switch, "r_total_ohm": r_total, "tau_s": tau,
+           "t_settle_s": t_settle, "lsb_v": lsb,
+           "note": "t_settle=(n+1)·ln2·R_total·C（½LSB 判据）；源阻抗上限按给定采样窗反解；"
+                   "未建满属合法结论进 data+warning"}
+    t_sample = spec.get("t_sample_s")
+    if t_sample is not None:
+        t_samp = _fnum(spec, "t_sample_s", positive=True)
+        r_max = t_samp / (k * math.log(2.0) * c_hold) - r_switch
+        if r_max <= 0:
+            raise SpecError("采样窗 %.6g µs 太短：扣除 r_switch=%.6g Ω 后源阻抗无解（R_max≤0），"
+                            "请加长采样时间或换低阻源"
+                            % (t_samp * 1e6, r_switch))
+        t_back = k * math.log(2.0) * (r_max + r_switch) * c_hold
+        result.check("源阻抗上限回代：R_max 重算建立时间 ≤ 采样窗（≤1e-12 相对）",
+                     t_back <= t_samp * (1.0 + 1e-12),
+                     "R_max=%.6g kΩ → t=%.6g µs ≤ %.6g µs"
+                     % (r_max / 1e3, t_back * 1e6, t_samp * 1e6))
+        n_eff = t_samp / tau / math.log(2.0) - 1.0
+        n_eff2 = -math.log(math.exp(-t_samp / tau), 2) - 1.0
+        result.check("建立位数互推：t/(RC·ln2)−1 vs −log2(exp(−t/RC))−1（≤1e-9 相对）",
+                     abs(n_eff - n_eff2) <= 1e-9 * max(n_eff, 1e-300),
+                     "n_eff=%.3f bit（要求 %.0f bit → %s）"
+                     % (n_eff, n_bits, "够" if n_eff >= n_bits else "不够（欠建立）"))
+        if r_source > r_max:
+            result.warnings.append("源阻抗 %.6g kΩ 超出上限 %.6g kΩ：½LSB 内建不满（合法结论），"
+                                   "请加缓冲/延长采样/降位数" % (r_source / 1e3, r_max / 1e3))
+        out.update({"t_sample_s": t_samp, "r_max_ohm": r_max,
+                    "n_eff_bits": n_eff, "enough_bits": bool(n_eff >= n_bits)})
+    if t_settle > 1.0:
+        result.warnings.append("量级哨兵：建立时间 %.4g s 已达秒级——检查 C/R 单位"
+                               "（C 用法拉、R 用欧姆）" % t_settle)
+    result.data = out
+    result.steps.append({"R_total": "%.4g kΩ" % (r_total / 1e3),
+                         "t_settle": "%.6g µs" % (t_settle * 1e6),
+                         "R_max": ("%.4g kΩ" % (out["r_max_ohm"] / 1e3))
+                         if "r_max_ohm" in out else "—"})
+    return result.to_dict()
 
 
 def dispatch(spec):

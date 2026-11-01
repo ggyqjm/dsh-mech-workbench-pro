@@ -1,0 +1,2597 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "rf_ic",
+  "name": "射频集成电路",
+  "textbooks": [
+    {
+      "id": "razavi_rf2",
+      "title": "射频微电子学",
+      "author": "Behzad Razavi",
+      "edition": "第2版",
+      "publisher": "电子工业出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "rf_base",
+    "signal_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "rf_ic.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 射频基本概念",
+      "section": "波长/趋肤/寄生",
+      "title": "射频与低频的差异",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第1章 射频基本概念",
+        "section": "波长/趋肤/寄生",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "射频电路只是频率更高的低频电路",
+          "verdict": false,
+          "why": "正确表述应为射频必须按分布参数处理，波长与器件尺寸可比时相位与寄生主导，不能沿用集总假设"
+        }
+      ],
+      "notes": "定义：射频与低频的差异——射频必须按分布参数处理，波长与器件尺寸可比时相位与寄生主导，不能沿用集总假设。易错说法「射频电路只是频率更高的低频电路」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 射频基本概念",
+      "section": "波长/趋肤/寄生",
+      "title": "波长与频率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第1章 射频基本概念",
+        "section": "波长/趋肤/寄生",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "频率越高波长越长",
+          "verdict": false,
+          "why": "正确表述应为波长与频率成反比，射频波长在厘米到米量级，与芯片尺寸可比"
+        }
+      ],
+      "notes": "定义：波长与频率——成反比，射频波长在厘米到米量级，与芯片尺寸可比。易错说法「频率越高波长越长」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 射频基本概念",
+      "section": "波长/趋肤/寄生",
+      "title": "趋肤效应与寄生",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第1章 射频基本概念",
+        "section": "波长/趋肤/寄生",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "趋肤效应只影响直流电阻",
+          "verdict": false,
+          "why": "正确表述应为趋肤效应使高频电流集中表面，交流电阻随频率上升，还改变电感与损耗"
+        }
+      ],
+      "notes": "定义：趋肤效应与寄生——趋肤效应使高频电流集中表面，交流电阻随频率上升，还改变电感与损耗。易错说法「趋肤效应只影响直流电阻」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 射频基本概念",
+      "section": "波长/趋肤/寄生",
+      "title": "趋肤深度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第1章 射频基本概念",
+        "section": "波长/趋肤/寄生",
+        "page": null
+      },
+      "formulas": [
+        "delta = sqrt(2/(w*mu*sigma))"
+      ],
+      "traps": [
+        {
+          "claim": "频率越高趋肤深度越大",
+          "verdict": false,
+          "why": "频率越高趋肤深度越小，高频电阻增大，与低频相比损耗显著上升"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch01.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 射频基本概念",
+      "section": "波长/趋肤/寄生",
+      "title": "寄生参数提取方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第1章 射频基本概念",
+        "section": "波长/趋肤/寄生",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寄生可以忽略只算理想元件",
+          "verdict": false,
+          "why": "射频寄生决定匹配与稳定性，须用 EM 仿真或 S 参数提取，忽略寄生会完全偏离实测"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch01.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 射频基本概念",
+      "section": "波长/趋肤/寄生",
+      "title": "射频布局要点",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第1章 射频基本概念",
+        "section": "波长/趋肤/寄生",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "射频布线可以随意走线",
+          "verdict": false,
+          "why": "正确表述应为须控制阻抗、长度与耦合，参考面完整、过孔电感与地回流都必须规划"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "S 参数定义",
+      "title": "S 参数与阻抗参数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:yparams"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "S 参数定义",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "S 参数只能描述无源网络",
+          "verdict": false,
+          "why": "正确表述应为 S 参数对任意线性网络都适用，有源器件同样可用，只是无源时满足额外约束"
+        }
+      ],
+      "notes": "定义：S 参数与阻抗参数——S 参数对任意线性网络都适用，有源器件同样可用，只是无源时满足额外约束。易错说法「S 参数只能描述无源网络」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "S 参数定义",
+      "title": "S11 定义式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:s_params"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "S 参数定义",
+        "page": null
+      },
+      "formulas": [
+        "s11 = b1/a1"
+      ],
+      "traps": [
+        {
+          "claim": "S11 表示正向传输",
+          "verdict": false,
+          "why": "S11 是输入端反射系数，S21 才是正向传输，编号顺序最易混淆"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "S 参数定义",
+      "title": "S21 定义式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:s_params"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "S 参数定义",
+        "page": null
+      },
+      "formulas": [
+        "s21 = b2/a1"
+      ],
+      "traps": [
+        {
+          "claim": "S21 越大匹配越差",
+          "verdict": false,
+          "why": "正确表述应为 S21 为正向增益，与匹配无关；匹配看 S11 与 S22，增益与匹配是两个指标"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "S 参数定义",
+      "title": "ABCD 与 S 参数互换",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:s_params"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "S 参数定义",
+        "page": null
+      },
+      "formulas": [
+        "s21 = 2/(a_abcd + b_abcd/z0 + c_abcd*z0 + d_abcd)"
+      ],
+      "traps": [
+        {
+          "claim": "S 参数与 ABCD 可以任意互换",
+          "verdict": false,
+          "why": "正确表述应为只在同一参考阻抗下可互换，阻抗不同须先归一化，否则结果错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "S 参数定义",
+      "title": "匹配点反射系数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:s_params"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "S 参数定义",
+        "page": null
+      },
+      "formulas": [
+        "gamma = (z - z0)/(z + z0)"
+      ],
+      "traps": [
+        {
+          "claim": "反射系数为零表示全反射",
+          "verdict": false,
+          "why": "反射系数为零表示完全匹配，模为 1 才全反射，方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "S 参数定义",
+      "title": "S 参数测量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:s_params"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "S 参数定义",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "测量不需要校准",
+          "verdict": false,
+          "why": "正确表述应为须做 SOLT 或 TRL 校准去除夹具与线缆误差，否则相位与幅度全部失真"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "互易/无源条件",
+      "title": "互易与无源约束",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:yparams"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "互易/无源条件",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有二端口都满足 S12=S21",
+          "verdict": false,
+          "why": "正确表述应为只有互易网络满足，含铁氧体或有源器件时不互易，隔离器正是利用非互易"
+        }
+      ],
+      "notes": "定义：互易与无源约束——只有互易网络满足，含铁氧体或有源器件时不互易，隔离器正是利用非互易。易错说法「所有二端口都满足 S12=S21」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "互易/无源条件",
+      "title": "互易条件公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:yparams"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "互易/无源条件",
+        "page": null
+      },
+      "formulas": [
+        "s12 = s21"
+      ],
+      "traps": [
+        {
+          "claim": "放大器也满足互易",
+          "verdict": false,
+          "why": "晶体管放大器通常 S12 远小于 S21，非互易，反馈电容决定反向隔离"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "互易/无源条件",
+      "title": "无损耗（幺正）条件",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:yparams"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "互易/无源条件",
+        "page": null
+      },
+      "formulas": [
+        "s21 = sqrt(1 - abs(s11)**2 - abs(s22)**2)"
+      ],
+      "traps": [
+        {
+          "claim": "无源网络增益可以大于 1",
+          "verdict": false,
+          "why": "无源网络满足 |S11|²+|S21|²≤1，增益不能大于 1，大于 1 说明有源"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 S 参数与二端口",
+      "section": "互易/无源条件",
+      "title": "稳定性判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 S 参数与二端口",
+        "section": "互易/无源条件",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "稳定系数只由 S11 决定",
+          "verdict": false,
+          "why": "正确表述应为须同时用 K 与 Δ 判据或稳定圆，单看 S11 不能判断潜在不稳定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 史密斯圆图与匹配",
+      "section": "圆图/匹配网络",
+      "title": "史密斯圆图与阻抗",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "section": "圆图/匹配网络",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "圆图中心对应全反射",
+          "verdict": false,
+          "why": "正确表述应为圆图中心对应反射系数为零即匹配，外边界才对应全反射"
+        }
+      ],
+      "notes": "定义：史密斯圆图与阻抗——圆图中心对应反射系数为零即匹配，外边界才对应全反射。易错说法「圆图中心对应全反射」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 史密斯圆图与匹配",
+      "section": "圆图/匹配网络",
+      "title": "反射系数圆图关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "section": "圆图/匹配网络",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "gamma = (zin - z0)/(zin + z0)"
+      ],
+      "traps": [
+        {
+          "claim": "圆图上等电阻圆半径为 1",
+          "verdict": false,
+          "why": "正确表述应为等电阻圆半径随电阻变化，圆心在实轴上，只有特定值才为 1"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 史密斯圆图与匹配",
+      "section": "圆图/匹配网络",
+      "title": "L 型匹配 Q 值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "section": "圆图/匹配网络",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "q = sqrt(r_high/r_low - 1)"
+      ],
+      "traps": [
+        {
+          "claim": "Q 越小匹配带宽越窄",
+          "verdict": false,
+          "why": "Q 越小带宽越宽，Q 越大匹配网络越窄，高 Q 适合窄带但灵敏度高"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 史密斯圆图与匹配",
+      "section": "圆图/匹配网络",
+      "title": "匹配网络设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "section": "圆图/匹配网络",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "匹配网络只有一种拓扑",
+          "verdict": false,
+          "why": "正确表述应为 L、π、T 型都可实现匹配，选择取决于带宽、Q 与元件值可实现性"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 片上无源",
+      "section": "电感 Q/电容/变容管",
+      "title": "片上电感与 Q 值",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 片上无源",
+        "section": "电感 Q/电容/变容管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "片上电感 Q 值可以无限高",
+          "verdict": false,
+          "why": "正确表述应为金属损耗、衬底损耗与辐射限制 Q，通常 5-20，高频与面积是主要约束"
+        }
+      ],
+      "notes": "定义：片上电感与 Q 值——金属损耗、衬底损耗与辐射限制 Q，通常 5-20，高频与面积是主要约束。易错说法「片上电感 Q 值可以无限高」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 片上无源",
+      "section": "电感 Q/电容/变容管",
+      "title": "电感 Q 值公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 片上无源",
+        "section": "电感 Q/电容/变容管",
+        "page": null
+      },
+      "formulas": [
+        "q_ind = w*l/r"
+      ],
+      "traps": [
+        {
+          "claim": "频率越高电感 Q 越低",
+          "verdict": false,
+          "why": "频率升高使感抗增大而串联电阻因趋肤增大，Q 通常先升后降，不能一概而论"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 片上无源",
+      "section": "电感 Q/电容/变容管",
+      "title": "变容管公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 片上无源",
+        "section": "电感 Q/电容/变容管",
+        "page": null
+      },
+      "formulas": [
+        "c_var = c0/sqrt(1 + v/v0)"
+      ],
+      "traps": [
+        {
+          "claim": "变容管电容随反压增大",
+          "verdict": false,
+          "why": "变容管电容随反压增大而减小，用于调谐，方向记反会使 VCO 调谐反向"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 片上无源",
+      "section": "电感 Q/电容/变容管",
+      "title": "片上无源设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 片上无源",
+        "section": "电感 Q/电容/变容管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电感可以用理想元件替代",
+          "verdict": false,
+          "why": "正确表述应为片上电感有寄生电阻电容与衬底耦合，必须用 EM 模型，理想元件会低估损耗"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 片上无源",
+      "section": "电感 Q/电容/变容管",
+      "title": "Q 值优化方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 片上无源",
+        "section": "电感 Q/电容/变容管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大线宽一定提高 Q",
+          "verdict": false,
+          "why": "正确表述应为线宽增大降低电阻但增加电容与衬底损耗，存在最优宽度，超过后 Q 下降"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 片上无源",
+      "section": "电感 Q/电容/变容管",
+      "title": "电容与变容管选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 片上无源",
+        "section": "电感 Q/电容/变容管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "变容管线性度不影响 VCO",
+          "verdict": false,
+          "why": "正确表述应为变容管非线性使 VCO 增益随调谐电压变化，影响环路稳定性与相位噪声"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 传输线与微带",
+      "section": "微带/传输线",
+      "title": "微带线与传输线",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:microstrip"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第5章 传输线与微带",
+        "section": "微带/传输线",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "微带线可以支持 TEM 模",
+          "verdict": false,
+          "why": "正确表述应为微带为混合介质，主模为准 TEM，严格 TEM 需要均匀介质如带状线"
+        }
+      ],
+      "notes": "定义：微带线与传输线——微带为混合介质，主模为准 TEM，严格 TEM 需要均匀介质如带状线。易错说法「微带线可以支持 TEM 模」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 传输线与微带",
+      "section": "微带/传输线",
+      "title": "特性阻抗与介质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:microstrip"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第5章 传输线与微带",
+        "section": "微带/传输线",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "特性阻抗与介质无关",
+          "verdict": false,
+          "why": "正确表述应为特性阻抗由单位长度电感电容决定，介质介电常数直接改变 Z0 与波长"
+        }
+      ],
+      "notes": "定义：特性阻抗与介质——特性阻抗由单位长度电感电容决定，介质介电常数直接改变 Z0 与波长。易错说法「特性阻抗与介质无关」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 传输线与微带",
+      "section": "微带/传输线",
+      "title": "微带特性阻抗",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:microstrip"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第5章 传输线与微带",
+        "section": "微带/传输线",
+        "page": null
+      },
+      "formulas": [
+        "z0 = sqrt(l_per/c_per)"
+      ],
+      "traps": [
+        {
+          "claim": "微带 Z0 与线宽无关",
+          "verdict": false,
+          "why": "线宽增大会降低 Z0，介质厚度与介电常数也影响，设计须联合求解"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 传输线与微带",
+      "section": "微带/传输线",
+      "title": "微带设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:microstrip"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第5章 传输线与微带",
+        "section": "微带/传输线",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "微带长度不影响阻抗",
+          "verdict": false,
+          "why": "正确表述应为长度不改变特性阻抗但改变相位与损耗，匹配与谐振都依赖电长度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "噪声系数/级联 Friis",
+      "title": "噪声系数与噪声温度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第6章 噪声",
+        "section": "噪声系数/级联 Friis",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "噪声系数可以为负",
+          "verdict": false,
+          "why": "正确表述应为噪声系数 ≥1，理想无噪网络为 1（0dB），负值只可能来自计算或测量错误"
+        }
+      ],
+      "notes": "定义：噪声系数与噪声温度——噪声系数 ≥1，理想无噪网络为 1（0dB），负值只可能来自计算或测量错误。易错说法「噪声系数可以为负」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "噪声系数/级联 Friis",
+      "title": "噪声系数定义",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第6章 噪声",
+        "section": "噪声系数/级联 Friis",
+        "page": null
+      },
+      "formulas": [
+        "nf = 1 + t_e/t0"
+      ],
+      "traps": [
+        {
+          "claim": "噪声系数与增益无关",
+          "verdict": false,
+          "why": "噪声系数定义含增益归一，但级联时前级增益直接影响总噪声，二者耦合"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "噪声系数/级联 Friis",
+      "title": "Friis 级联公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第6章 噪声",
+        "section": "噪声系数/级联 Friis",
+        "page": null
+      },
+      "formulas": [
+        "nf_total = nf1 + (nf2 - 1)/g1"
+      ],
+      "traps": [
+        {
+          "claim": "后级噪声系数不影响总噪声",
+          "verdict": false,
+          "why": "后级噪声被前级增益压缩，前级增益越大后级影响越小，但前级噪声始终主导"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "噪声系数/级联 Friis",
+      "title": "噪声系数 dB 换算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第6章 噪声",
+        "section": "噪声系数/级联 Friis",
+        "page": null
+      },
+      "formulas": [
+        "nf_db = 10*log(nf)"
+      ],
+      "traps": [
+        {
+          "claim": "噪声系数 3dB 表示噪声功率减半",
+          "verdict": false,
+          "why": "3dB 表示噪声系数约 2 倍，噪声功率增加一倍，方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch06.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "噪声系数/级联 Friis",
+      "title": "灵敏度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第6章 噪声",
+        "section": "噪声系数/级联 Friis",
+        "page": null
+      },
+      "formulas": [
+        "p_min = -174 + nf_db + 10*log(bw)"
+      ],
+      "traps": [
+        {
+          "claim": "灵敏度与带宽无关",
+          "verdict": false,
+          "why": "带宽越宽噪声越大，灵敏度要求更高的输入功率，带宽与灵敏度直接相关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch06.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "噪声系数/级联 Friis",
+      "title": "噪声测量方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第6章 噪声",
+        "section": "噪声系数/级联 Friis",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "噪声系数可以用频谱仪直接读",
+          "verdict": false,
+          "why": "正确表述应为须用 Y 因子法或噪声系数分析仪并校准，直接读数含仪器噪声与增益误差"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "LNA 结构与指标",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "LNA 增益越大噪声越好",
+          "verdict": false,
+          "why": "正确表述应为增益提高可抑制后级噪声，但过高会降低线性度与稳定性，须折中"
+        }
+      ],
+      "notes": "定义：LNA 结构与指标——增益提高可抑制后级噪声，但过高会降低线性度与稳定性，须折中。易错说法「LNA 增益越大噪声越好」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "LNA 噪声与增益折中",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益提高可无限改善噪声",
+          "verdict": false,
+          "why": "正确表述应为增益提高抑制后级噪声，但受线性度与稳定性限制，存在最优增益"
+        }
+      ],
+      "notes": "定义：LNA 噪声与增益折中——增益提高抑制后级噪声，但受线性度与稳定性限制，存在最优增益。易错说法「增益提高可无限改善噪声」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "LNA 增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [
+        "gain = gm*rl"
+      ],
+      "traps": [
+        {
+          "claim": "LNA 增益与噪声无关",
+          "verdict": false,
+          "why": "增益提高可降低后级噪声贡献，但输入匹配与噪声匹配会相互牵制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "最小噪声系数近似式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [
+        "nf_min = 1 + gamma_opt*gm"
+      ],
+      "traps": [
+        {
+          "claim": "噪声最优匹配等于功率匹配",
+          "verdict": false,
+          "why": "噪声最优阻抗与功率匹配阻抗通常不同，须用源极退化电感折中两者"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "源极退化输入阻抗",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [
+        "zin_opt = gm*l_s/c_gs"
+      ],
+      "traps": [
+        {
+          "claim": "噪声匹配可以任意选择",
+          "verdict": false,
+          "why": "正确表述应为须兼顾增益、输入匹配与稳定性，常用源极电感退化实现同时噪声与功率匹配"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "cascode LNA 设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "cascode 会降低增益",
+          "verdict": false,
+          "why": "cascode 提高输出电阻与反向隔离，增益与稳定性改善，代价是电压余度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "LNA 线性度设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "线性度与增益无关",
+          "verdict": false,
+          "why": "正确表述应为增益提高会降低输入参考线性度，须用源极退化或反馈改善 IIP3"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e08",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "LNA 稳定性校核",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "稳定性只需看低频",
+          "verdict": false,
+          "why": "正确表述应为须在全频带用 K 与 Δ 或稳定圆校核，射频与低频都可能不稳定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 混频器",
+      "section": "Gilbert/无源混频",
+      "title": "混频器基本原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第8章 混频器",
+        "section": "Gilbert/无源混频",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "混频器是线性时变电路",
+          "verdict": false,
+          "why": "正确表述应为混频依靠开关或非线性实现频率搬移，本质是时变，不是线性时不变"
+        }
+      ],
+      "notes": "定义：混频器基本原理——混频依靠开关或非线性实现频率搬移，本质是时变，不是线性时不变。易错说法「混频器是线性时变电路」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 混频器",
+      "section": "Gilbert/无源混频",
+      "title": "转换增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第8章 混频器",
+        "section": "Gilbert/无源混频",
+        "page": null
+      },
+      "formulas": [
+        "cg = 2/pi*gm*rl"
+      ],
+      "traps": [
+        {
+          "claim": "转换增益与本地振荡幅度无关",
+          "verdict": false,
+          "why": "转换增益随 LO 幅度变化，开关不完全时增益下降，LO 驱动不足会恶化噪声与线性度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 混频器",
+      "section": "Gilbert/无源混频",
+      "title": "中频频率关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第8章 混频器",
+        "section": "Gilbert/无源混频",
+        "page": null
+      },
+      "formulas": [
+        "f_if = abs(f_rf - f_lo)"
+      ],
+      "traps": [
+        {
+          "claim": "中频等于射频加本振之和",
+          "verdict": false,
+          "why": "下变频取差频绝对值，和频为上变频或镜像分量，公式方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch08.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 混频器",
+      "section": "Gilbert/无源混频",
+      "title": "Gilbert 混频器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第8章 混频器",
+        "section": "Gilbert/无源混频",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Gilbert 混频器噪声很低",
+          "verdict": false,
+          "why": "正确表述应为 Gilbert 结构噪声与线性度折中，尾电流与开关管尺寸决定性能"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch08.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 混频器",
+      "section": "Gilbert/无源混频",
+      "title": "无源混频器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第8章 混频器",
+        "section": "Gilbert/无源混频",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "无源混频器增益高",
+          "verdict": false,
+          "why": "正确表述应为无源混频器转换增益小于 1 但线性度好、功耗低，适合高线性接收机"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch08.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 混频器",
+      "section": "Gilbert/无源混频",
+      "title": "镜像抑制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第8章 混频器",
+        "section": "Gilbert/无源混频",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "镜像频率无法抑制",
+          "verdict": false,
+          "why": "正确表述应为可用镜像抑制混频器、Hartley 或 Weaver 结构，幅度相位匹配决定抑制比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 线性度",
+      "section": "IIP3/1dB 压缩",
+      "title": "IIP3 与 1dB 压缩",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第9章 线性度",
+        "section": "IIP3/1dB 压缩",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "IIP3 越大线性度越差",
+          "verdict": false,
+          "why": "IIP3 越大线性度越好，1dB 压缩点也越高，二者相关但定义不同"
+        }
+      ],
+      "notes": "定义：IIP3 与 1dB 压缩——IIP3 越大线性度越好，1dB 压缩点也越高，二者相关但定义不同。易错说法「IIP3 越大线性度越差」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 线性度",
+      "section": "IIP3/1dB 压缩",
+      "title": "IIP3 与 P1dB 公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第9章 线性度",
+        "section": "IIP3/1dB 压缩",
+        "page": null
+      },
+      "formulas": [
+        "iip3 = sqrt(4*a1/(3*a3))",
+        "p1db = iip3 - 9.6"
+      ],
+      "traps": [
+        {
+          "claim": "IIP3 与三阶系数无关",
+          "verdict": false,
+          "why": "IIP3 由一阶与三阶系数比值决定，a3 越小线性度越好，IIP3 越高"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 线性度",
+      "section": "IIP3/1dB 压缩",
+      "title": "三阶互调与阻塞",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第9章 线性度",
+        "section": "IIP3/1dB 压缩",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "阻塞只由带外强信号引起",
+          "verdict": false,
+          "why": "阻塞由强干扰压缩增益，三阶互调由两个强信号混出落在带内，机理与后果都不同"
+        }
+      ],
+      "notes": "定义：三阶互调与阻塞——阻塞由强干扰压缩增益，三阶互调由两个强信号混出落在带内，机理与后果都不同。易错说法「阻塞只由带外强信号引起」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch09.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 线性度",
+      "section": "IIP3/1dB 压缩",
+      "title": "线性度测量方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第9章 线性度",
+        "section": "IIP3/1dB 压缩",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "IIP3 可以用单音测量",
+          "verdict": false,
+          "why": "正确表述应为 IIP3 须用双音测试观察三阶互调分量，单音无法测三阶"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_ic.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "VCO/Leeson 相噪",
+      "title": "VCO 与相位噪声",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:phasenoise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "VCO/Leeson 相噪",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相位噪声只影响幅度",
+          "verdict": false,
+          "why": "正确表述应为相位噪声是相位随机抖动，影响时钟与频谱，还会造成邻道干扰与误码"
+        }
+      ],
+      "notes": "定义：VCO 与相位噪声——相位噪声是相位随机抖动，影响时钟与频谱，还会造成邻道干扰与误码。易错说法「相位噪声只影响幅度」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "VCO/Leeson 相噪",
+      "title": "振荡频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:phasenoise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "VCO/Leeson 相噪",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f0 = 1/(2*pi*sqrt(l*c))"
+      ],
+      "traps": [
+        {
+          "claim": "VCO 频率与 Q 值有关",
+          "verdict": false,
+          "why": "正确表述应为频率由 LC 决定，Q 影响相噪与稳定性，不改变中心频率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "VCO/Leeson 相噪",
+      "title": "谐振器相位噪声近似式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:phasenoise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "VCO/Leeson 相噪",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "pn = f0**2/(4*q**2*df**2)"
+      ],
+      "traps": [
+        {
+          "claim": "Q 越高相位噪声越差",
+          "verdict": false,
+          "why": "Q 越高相位噪声越好，相噪与 Q 平方成反比，高 Q 谐振器是低相噪关键"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch10.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "VCO/Leeson 相噪",
+      "title": "VCO 设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:phasenoise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "VCO/Leeson 相噪",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "VCO 调谐范围越宽相噪越好",
+          "verdict": false,
+          "why": "正确表述应为调谐范围与 Q 相互制约，宽调谐通常降低 Q 并恶化相噪"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch10.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "PLL 基础",
+      "title": "PLL 基本原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "PLL 基础",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "PLL 只用于频率合成",
+          "verdict": false,
+          "why": "正确表述应为 PLL 还用于时钟恢复、抖动过滤与相位对齐，用途远不止频率合成"
+        }
+      ],
+      "notes": "定义：PLL 基本原理——PLL 还用于时钟恢复、抖动过滤与相位对齐，用途远不止频率合成。易错说法「PLL 只用于频率合成」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch10.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "PLL 基础",
+      "title": "PLL 输出频率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "PLL 基础",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f_out = n*f_ref"
+      ],
+      "traps": [
+        {
+          "claim": "PLL 输出与参考频率无关",
+          "verdict": false,
+          "why": "输出等于分频比乘以参考频率，分频比与环路滤波决定输出，参考必须存在"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch10.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "PLL 基础",
+      "title": "PLL 环路设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "PLL 基础",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "环路带宽越大越好",
+          "verdict": false,
+          "why": "正确表述应为带宽与锁定时间、相噪与稳定性折中，过宽会放大参考噪声"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch10.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 VCO/PLL",
+      "section": "PLL 基础",
+      "title": "PLL 稳定性校核",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 VCO/PLL",
+        "section": "PLL 基础",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "PLL 不需要相位裕度",
+          "verdict": false,
+          "why": "正确表述应为环路滤波器须保证相位裕度，否则振荡或锁定缓慢，裕度通常要求 45 度以上"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch11.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 功率放大器",
+      "section": "PA 类别/负载线/效率",
+      "title": "PA 类别与效率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第11章 功率放大器",
+        "section": "PA 类别/负载线/效率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "A 类效率最高",
+          "verdict": false,
+          "why": "正确表述应为 A 类效率最低，AB/D/E/F 依次提高，线性度与效率存在根本折中"
+        }
+      ],
+      "notes": "定义：PA 类别与效率——A 类效率最低，AB/D/E/F 依次提高，线性度与效率存在根本折中。易错说法「A 类效率最高」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch11.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 功率放大器",
+      "section": "PA 类别/负载线/效率",
+      "title": "PA 线性度与效率折中",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第11章 功率放大器",
+        "section": "PA 类别/负载线/效率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "效率与线性度可以同时最大化",
+          "verdict": false,
+          "why": "正确表述应为 PA 效率与线性度根本矛盾，须用数字预失真或包络跟踪折中"
+        }
+      ],
+      "notes": "定义：PA 线性度与效率折中——PA 效率与线性度根本矛盾，须用数字预失真或包络跟踪折中。易错说法「效率与线性度可以同时最大化」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch11.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 功率放大器",
+      "section": "PA 类别/负载线/效率",
+      "title": "PA 效率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第11章 功率放大器",
+        "section": "PA 类别/负载线/效率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "eta = pout/pdc"
+      ],
+      "traps": [
+        {
+          "claim": "效率与输出功率无关",
+          "verdict": false,
+          "why": "效率是输出与直流功率之比，随输出功率上升，接近饱和时最高"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch11.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 功率放大器",
+      "section": "PA 类别/负载线/效率",
+      "title": "负载线设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第11章 功率放大器",
+        "section": "PA 类别/负载线/效率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "负载线可以任意选取",
+          "verdict": false,
+          "why": "正确表述应为负载线由电源电压与最大电流决定，失配会降低输出功率与效率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch12.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 收发机架构",
+      "section": "超外差/零中频/低中频",
+      "title": "收发机架构对比",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第12章 收发机架构",
+        "section": "超外差/零中频/低中频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "零中频没有镜像问题",
+          "verdict": false,
+          "why": "正确表述应为零中频镜像就是自身，但存在直流失调与闪烁噪声问题，各有取舍"
+        }
+      ],
+      "notes": "定义：收发机架构对比——零中频镜像就是自身，但存在直流失调与闪烁噪声问题，各有取舍。易错说法「零中频没有镜像问题」不成立。"
+    },
+    {
+      "id": "rf_ic.base.ch12.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 收发机架构",
+      "section": "超外差/零中频/低中频",
+      "title": "镜像频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第12章 收发机架构",
+        "section": "超外差/零中频/低中频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f_image = f_lo + (f_lo - f_rf)"
+      ],
+      "traps": [
+        {
+          "claim": "镜像频率与中频无关",
+          "verdict": false,
+          "why": "正确表述应为镜像频率由本振与射频决定，与中频选择直接相关"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch12.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 收发机架构",
+      "section": "超外差/零中频/低中频",
+      "title": "中频选择公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第12章 收发机架构",
+        "section": "超外差/零中频/低中频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f_if = f_rf - f_lo"
+      ],
+      "traps": [
+        {
+          "claim": "中频越高镜像抑制越难",
+          "verdict": false,
+          "why": "正确表述应为中频越高镜像离得越远越易滤波，但高 IF 带来选择性与功耗问题"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch12.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 收发机架构",
+      "section": "超外差/零中频/低中频",
+      "title": "架构选择方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第12章 收发机架构",
+        "section": "超外差/零中频/低中频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "超外差架构已经淘汰",
+          "verdict": false,
+          "why": "正确表述应为超外差仍广泛用于高选择性与宽动态范围场合，零中频适合集成但需解决直流与闪烁噪声"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "rf_ic.base.ch07.s01e09",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 LNA",
+      "section": "CS/cascode/噪声匹配",
+      "title": "LNA 噪声匹配与功率匹配折衷",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "rf:lna_nfmatch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第7章 LNA",
+        "section": "CS/cascode/噪声匹配",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "F = Fmin + (4*rn/z0)*abs(gs - go)**2/((1 - gs**2)*abs(1 + go)**2)",
+        "delta_nf_db = 10*log10(F_pm/F_min)"
+      ],
+      "traps": [
+        {
+          "claim": "噪声匹配与功率匹配总是同时达到",
+          "verdict": false,
+          "why": "Γopt 由噪声参数决定、Γin* 由 S11 决定，两者一般不重合；偏离 Γopt 的 NF 代价由 4Rn/Z0 项定价，Rn 小的器件折衷代价小"
+        },
+        {
+          "claim": "Rn 越大噪声匹配越宽容",
+          "verdict": false,
+          "why": "NF 圆半径正比于 Rn：Rn 大意味着 Γs 偏离 Γopt 一点 NF 就涨很多，等噪声圆更小更严，不是更宽容"
+        }
+      ],
+      "notes": "公式：F=Fmin+(4Rn/Z0)|Γs−Γopt|²/((1−|Γs|²)|1+Γopt|²)。易错说法「噪声/功率匹配总同时达到」不成立：两者由不同参数组决定。源极退化把 Γin 拉向实轴正是为了折衷。"
+    },
+    {
+      "id": "rf_ic.base.ch09.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 非线性与失配",
+      "section": "IIP3/1dB 压缩",
+      "title": "级联 IIP3 与双音测量",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:iip3"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第9章 非线性与失配",
+        "section": "IIP3/1dB 压缩",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "iip3_dbm = p_in_dbm + (p_fund_dbm - p_im3_dbm)/2",
+        "one_over_iip3_mw = 1/iip3_1_mw + g1_lin/iip3_2_mw"
+      ],
+      "traps": [
+        {
+          "claim": "级联 IIP3 主要由末级决定",
+          "verdict": false,
+          "why": "Friis 式 1/IIP3=1/IIP3_1+G1/IIP3_2+… 中第一项权重最大：IIP3 由前级主导（与 NF 同为「前级为王」），末级要留线性余量但不是主导"
+        },
+        {
+          "claim": "IIP3 越接近 P1dB 越好",
+          "verdict": false,
+          "why": "典型器件 IIP3≈P1dB+9.6~15 dB；两者差距过小说明器件提前压缩，动态范围上限（SFDR）同时受 NF 与 IIP3 制约"
+        }
+      ],
+      "notes": "公式：IIP3=P_in+ΔP/2（IM3 每倍 P_in 走 3 dB、基波走 1 dB，斜率 3:1 外推）；级联按线性 mW 的倒数和。易错说法「级联 IIP3 由末级决定」不成立：前级权重最大。"
+    },
+    {
+      "id": "rf_ic.base.ch10.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 振荡器与 PLL",
+      "section": "VCO/Leeson 相噪",
+      "title": "VCO 变容管调谐与 Kvco",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:vco_tuning"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 振荡器与 PLL",
+        "section": "VCO/Leeson 相噪",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "c_v = cj0*(1 + v/phi)**(-m)",
+        "f0 = 1/(2*pi*sqrt(l*c_v))",
+        "kvco = f0*m/(2*phi*(1 + v/phi))"
+      ],
+      "traps": [
+        {
+          "claim": "Kvco 越大越好",
+          "verdict": false,
+          "why": "Kvco 大虽然覆盖宽，但控制线噪声被放大成频率噪声（相噪 ∝ Kvco²），且调谐曲线非线性加剧 PLL 设计难度；覆盖与相噪要折衷"
+        },
+        {
+          "claim": "变容管加正偏电压可以扩大调谐范围",
+          "verdict": false,
+          "why": "变容管必须反偏（V≥0 口径）：正偏导通使 Q 值崩塌、调谐失去意义"
+        }
+      ],
+      "notes": "公式：C(V)=Cj0(1+V/φ)^(−m)、f=1/(2π√(LC(V)))、局部 Kvco=f·m/(2φ(1+V/φ))。易错说法「Kvco 越大越好」不成立：相噪与非线性都随 Kvco 恶化。"
+    },
+    {
+      "id": "rf_ic.base.ch11.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 功率放大器",
+      "section": "PA 类别/负载线/效率",
+      "title": "PA 导通角效率与负载线",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:pa_loadline"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第11章 功率放大器",
+        "section": "PA 类别/负载线/效率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "eta = (theta - sin(theta)*cos(theta))/(2*(sin(theta) - theta*cos(theta)))",
+        "i1 = i_max*(theta - sin(theta)*cos(theta))/pi",
+        "p_out = i1*(vcc - v_sat)/2"
+      ],
+      "traps": [
+        {
+          "claim": "导通角越小越好（效率趋近 100%）",
+          "verdict": false,
+          "why": "θ→0 的理想极限下 η 趋近 1 没有错，但基波分量 I_1 同步坍缩（输出功率没了）、谐波急剧增加、所需激励加大，工程丙类导通角很少低于 60°"
+        },
+        {
+          "claim": "负载线匹配只要共轭匹配就输出最大功率",
+          "verdict": false,
+          "why": "大信号下受 V_cc/I_max 摆幅限制，最佳负载 R_opt=(V_cc−V_sat)²/(2P_out) 是负载线口径，与小信号 S22 共轭匹配不是一回事"
+        }
+      ],
+      "notes": "公式：η(θc)=(θc−sinθc·cosθc)/(2(sinθc−θc·cosθc))，θc=180°/2 时 π/4（乙类）、全导通时 1/2（甲类）。易错说法「导通角越小越好」不成立：效率只是指标之一。"
+    },
+    {
+      "id": "rf_ic.base.ch04.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 无源器件与寄生",
+      "section": "电感 Q/电容/变容管",
+      "title": "片上螺旋电感 L/Q/SRF 估算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:onchip_inductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 无源器件与寄生",
+        "section": "电感 Q/电容/变容管",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "l = (mu0*n**2*d_avg*c1/2)*(log(c2/rho_fill) + c3*rho_fill + c4*rho_fill**2)",
+        "f_srf = 1/(2*pi*sqrt(l*c_par))",
+        "q = omega*l/r"
+      ],
+      "traps": [
+        {
+          "claim": "片上螺旋电感 Q 很容易做到 50 以上",
+          "verdict": false,
+          "why": "常规 CMOS 金属薄、衬底涡流损耗大，平面螺旋 Q 典型 5~15；Q>30 需要厚金属/RDL/高阻衬底等特殊工艺"
+        },
+        {
+          "claim": "电感用工作频率必须远低于自谐振频率也没关系",
+          "verdict": false,
+          "why": "接近 SRF（一般要求 f<0.3·SRF）时等效电感偏离设计值且 Q 下降，模型失效"
+        }
+      ],
+      "notes": "公式：Mohan current-sheet 方形系数 c1=0.9/c2=2.07/c3=0.18/c4=0；SRF=1/(2π√(L·C_par))；Q=ωL/R（DC 上限口径，邻近效应/衬底损耗未计）。与传输线（microstrip）模型无关。"
+    }
+  ]
+}

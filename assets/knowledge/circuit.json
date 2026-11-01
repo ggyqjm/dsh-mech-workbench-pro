@@ -1,0 +1,2774 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "circuit",
+  "name": "电路分析基础",
+  "textbooks": [
+    {
+      "id": "qiu5",
+      "title": "电路",
+      "author": "邱关源 罗先觉",
+      "edition": "第5版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "circuit_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "prove",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "circuit.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "电路变量与参考方向",
+      "title": "电压电流与参考方向",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "电路变量与参考方向",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "参考方向就是电流的真实方向",
+          "verdict": false,
+          "why": "参考方向是人为设定的正方向，真实方向由计算结果的正负决定"
+        }
+      ],
+      "notes": "定义：电压电流与参考方向——参考方向是人为设定的正方向，真实方向由计算结果的正负决定。易错说法「参考方向就是电流的真实方向」不成立。"
+    },
+    {
+      "id": "circuit.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "电路变量与参考方向",
+      "title": "关联参考方向与功率符号",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "电路变量与参考方向",
+        "page": null
+      },
+      "formulas": [
+        "p = u*i"
+      ],
+      "traps": [
+        {
+          "claim": "非关联参考方向下吸收功率仍等于 u*i",
+          "verdict": false,
+          "why": "非关联时元件吸收功率为 -u*i，须先统一参考方向"
+        }
+      ],
+      "notes": "公式：p = u*i。关联参考方向与功率符号：非关联时元件吸收功率为 -u*i，须先统一参考方向。易错说法「非关联参考方向下吸收功率仍等于 u*i」不成立。"
+    },
+    {
+      "id": "circuit.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "电路变量与参考方向",
+      "title": "独立源与受控源的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "电路变量与参考方向",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "受控源的输出由外电路反向决定",
+          "verdict": false,
+          "why": "受控源输出只由控制量决定，属受控支路，不能独立激励"
+        }
+      ],
+      "notes": "定义：独立源与受控源的区别——受控源输出只由控制量决定，属受控支路，不能独立激励。易错说法「受控源的输出由外电路反向决定」不成立。"
+    },
+    {
+      "id": "circuit.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "电路变量与参考方向",
+      "title": "功率计算与正负判断",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "电路变量与参考方向",
+        "page": null
+      },
+      "formulas": [
+        "p = u*i"
+      ],
+      "traps": [
+        {
+          "claim": "功率为负说明元件发出功率",
+          "verdict": true,
+          "why": "关联参考方向下 p<0 表示元件向外提供功率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "KCL/KVL",
+      "title": "节点电流定律 KCL",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "KCL/KVL",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "KCL 只适用于线性电阻电路",
+          "verdict": false,
+          "why": "KCL 由电荷守恒导出，与元件性质无关，非线性电路同样成立"
+        }
+      ],
+      "notes": "定义：节点电流定律 KCL——KCL 由电荷守恒导出，与元件性质无关，非线性电路同样成立。易错说法「KCL 只适用于线性电阻电路」不成立。"
+    },
+    {
+      "id": "circuit.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "KCL/KVL",
+      "title": "回路电压定律 KVL",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "KCL/KVL",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "KVL 只对电源回路成立",
+          "verdict": false,
+          "why": "KVL 沿任一闭合回路成立，前提是集中参数近似下场量保守"
+        }
+      ],
+      "notes": "定义：回路电压定律 KVL——KVL 沿任一闭合回路成立，前提是集中参数近似下场量保守。易错说法「KVL 只对电源回路成立」不成立。"
+    },
+    {
+      "id": "circuit.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "KCL/KVL",
+      "title": "KCL 电流代数和",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "KCL/KVL",
+        "page": null
+      },
+      "formulas": [
+        "kcl = i1 + i2 + i3"
+      ],
+      "traps": [
+        {
+          "claim": "流入节点的电流一律取正",
+          "verdict": false,
+          "why": "须先约定流出或流入为正，代数和为零，符号约定不统一会算错"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch01.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "KCL/KVL",
+      "title": "KVL 回路电压代数和",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "KCL/KVL",
+        "page": null
+      },
+      "formulas": [
+        "kvl = u1 + u2 + u3"
+      ],
+      "traps": [
+        {
+          "claim": "绕行方向改变后 KVL 表达式不变",
+          "verdict": false,
+          "why": "绕行方向反向时各项符号全部取反，等式仍成立但写法要一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch01.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "受控源",
+      "title": "四种受控源类型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "section": "受控源",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "受控源可以单独给电路提供能量",
+          "verdict": false,
+          "why": "受控源必须有控制量，属二端口受控支路，不能作独立激励"
+        }
+      ],
+      "notes": "定义：四种受控源类型——受控源必须有控制量，属二端口受控支路，不能作独立激励。易错说法「受控源可以单独给电路提供能量」不成立。"
+    },
+    {
+      "id": "circuit.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 电阻电路的等效变换",
+      "section": "等效与串并联",
+      "title": "串联与并联等效",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第2章 电阻电路的等效变换",
+        "section": "等效与串并联",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "两电阻并联后的总阻值大于任一分电阻",
+          "verdict": false,
+          "why": "并联等效电阻小于任一分电阻，倒数相加"
+        }
+      ],
+      "notes": "定义：串联与并联等效——并联等效电阻小于任一分电阻，倒数相加。易错说法「两电阻并联后的总阻值大于任一分电阻」不成立。"
+    },
+    {
+      "id": "circuit.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 电阻电路的等效变换",
+      "section": "等效与串并联",
+      "title": "等效变换的对外等效性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第2章 电阻电路的等效变换",
+        "section": "等效与串并联",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "等效变换后电路内部功率也保持不变",
+          "verdict": false,
+          "why": "等效只保证端口伏安关系相同，内部功率与电流分配可能改变"
+        }
+      ],
+      "notes": "定义：等效变换的对外等效性——等效只保证端口伏安关系相同，内部功率与电流分配可能改变。易错说法「等效变换后电路内部功率也保持不变」不成立。"
+    },
+    {
+      "id": "circuit.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 电阻电路的等效变换",
+      "section": "等效与串并联",
+      "title": "分压与分流计算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第2章 电阻电路的等效变换",
+        "section": "等效与串并联",
+        "page": null
+      },
+      "formulas": [
+        "ugain = r2/(r1+r2)",
+        "igain = r1/(r1+r2)"
+      ],
+      "traps": [
+        {
+          "claim": "分流公式分子取本支路电阻",
+          "verdict": false,
+          "why": "分流时分子取另一支路电阻，分压时分子取本电阻"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 电阻电路的等效变换",
+      "section": "Y-Δ 与电源变换",
+      "title": "Y-Δ 变换公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第2章 电阻电路的等效变换",
+        "section": "Y-Δ 与电源变换",
+        "page": null
+      },
+      "formulas": [
+        "ry = r1*r2/(r1+r2+r3)"
+      ],
+      "traps": [
+        {
+          "claim": "Y-Δ 变换可以任意交换三个端口",
+          "verdict": false,
+          "why": "变换后端口对应关系必须保持，交换端口会改变端电压电流关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 电阻电路的等效变换",
+      "section": "Y-Δ 与电源变换",
+      "title": "电压源与电流源等效变换",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第2章 电阻电路的等效变换",
+        "section": "Y-Δ 与电源变换",
+        "page": null
+      },
+      "formulas": [
+        "is = us/r"
+      ],
+      "traps": [
+        {
+          "claim": "理想电压源可以等效为理想电流源",
+          "verdict": false,
+          "why": "理想电压源内阻为零，不能等效为有限电流源，只有含内阻的实际源才可互换"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电阻电路的一般分析",
+      "section": "网孔法与节点法",
+      "title": "网孔电流法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第3章 电阻电路的一般分析",
+        "section": "网孔法与节点法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "网孔电流是真实支路电流",
+          "verdict": false,
+          "why": "网孔电流是人为设想的环流，支路电流等于相关网孔电流的代数和"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电阻电路的一般分析",
+      "section": "网孔法与节点法",
+      "title": "节点电压法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第3章 电阻电路的一般分析",
+        "section": "网孔法与节点法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "节点法只适用于平面电路",
+          "verdict": false,
+          "why": "节点法对非平面电路同样适用，网孔法才受平面性限制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电阻电路的一般分析",
+      "section": "网孔法与节点法",
+      "title": "节点导纳矩阵列写",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第3章 电阻电路的一般分析",
+        "section": "网孔法与节点法",
+        "page": null
+      },
+      "formulas": [
+        "y11 = g1 + g2"
+      ],
+      "traps": [
+        {
+          "claim": "自导纳等于与本节点相连各电导之和取负",
+          "verdict": false,
+          "why": "自导纳取正，互导纳取负，符号弄反是最常见错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电阻电路的一般分析",
+      "section": "网孔法与节点法",
+      "title": "网孔阻抗矩阵列写",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第3章 电阻电路的一般分析",
+        "section": "网孔法与节点法",
+        "page": null
+      },
+      "formulas": [
+        "z11 = r1 + r2"
+      ],
+      "traps": [
+        {
+          "claim": "互阻抗与自阻抗符号规则相同",
+          "verdict": false,
+          "why": "自阻抗为正，互阻抗按绕行方向是否一致取正或负"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch03.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电阻电路的一般分析",
+      "section": "网孔法与节点法",
+      "title": "含受控源网络的矩阵修正",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第3章 电阻电路的一般分析",
+        "section": "网孔法与节点法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "受控源在矩阵法中可以当独立源处理",
+          "verdict": false,
+          "why": "受控源控制量须用节点电压或网孔电流表示后并入系数矩阵，不能简单移到右端"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "叠加/替代/特勒根/互易",
+      "title": "叠加定理适用条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:circuit"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "叠加/替代/特勒根/互易",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "叠加定理可以直接用于功率",
+          "verdict": false,
+          "why": "功率与电流的平方成正比，属非线性关系，只能叠加电压电流不能叠加功率"
+        }
+      ],
+      "notes": "定义：叠加定理适用条件——功率与电流的平方成正比，属非线性关系，只能叠加电压电流不能叠加功率。易错说法「叠加定理可以直接用于功率」不成立。"
+    },
+    {
+      "id": "circuit.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "叠加/替代/特勒根/互易",
+      "title": "替代定理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:circuit"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "叠加/替代/特勒根/互易",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "替代定理可以把任意支路换成任意元件",
+          "verdict": false,
+          "why": "替代后须保持该支路电压电流不变，且其余电路结构不得改动"
+        }
+      ],
+      "notes": "定义：替代定理——替代后须保持该支路电压电流不变，且其余电路结构不得改动。易错说法「替代定理可以把任意支路换成任意元件」不成立。"
+    },
+    {
+      "id": "circuit.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "叠加/替代/特勒根/互易",
+      "title": "特勒根定理功率守恒形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:circuit"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "叠加/替代/特勒根/互易",
+        "page": null
+      },
+      "formulas": [
+        "s = u1*i1 + u2*i2"
+      ],
+      "traps": [
+        {
+          "claim": "特勒根定理只适用于电阻电路",
+          "verdict": false,
+          "why": "特勒根定理只依赖 KCL 与 KVL，对任意集中参数网络都成立"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "叠加/替代/特勒根/互易",
+      "title": "互易定理应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:circuit"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "叠加/替代/特勒根/互易",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "含受控源的网络也满足互易定理",
+          "verdict": false,
+          "why": "互易定理要求网络由线性无源（双方）元件构成，含受控源一般不互易"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "戴维南/诺顿",
+      "title": "戴维南等效的适用条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:thevenin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "戴维南/诺顿",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "戴维南等效可用于非线性负载",
+          "verdict": false,
+          "why": "等效是对外端口而言，负载可以非线性，但被等效部分必须是线性含源网络"
+        }
+      ],
+      "notes": "定义：戴维南等效的适用条件——等效是对外端口而言，负载可以非线性，但被等效部分必须是线性含源网络。易错说法「戴维南等效可用于非线性负载」不成立。"
+    },
+    {
+      "id": "circuit.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "戴维南/诺顿",
+      "title": "开路电压与等效电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:thevenin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "戴维南/诺顿",
+        "page": null
+      },
+      "formulas": [
+        "rth = vth/isc"
+      ],
+      "traps": [
+        {
+          "claim": "等效电阻等于开路电压除以短路电流",
+          "verdict": false,
+          "why": "该式仅当短路电流为端口短路电流时成立，符号须与端口参考方向一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "戴维南/诺顿",
+      "title": "含受控源求等效电阻",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:thevenin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "戴维南/诺顿",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "含受控源时等效电阻恒为正",
+          "verdict": false,
+          "why": "含受控源可能出现负等效电阻，须用外加电源法或开路短路法实测"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "戴维南/诺顿",
+      "title": "诺顿等效与戴维南互换",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:thevenin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "戴维南/诺顿",
+        "page": null
+      },
+      "formulas": [
+        "inorton = vth/rth"
+      ],
+      "traps": [
+        {
+          "claim": "戴维南与诺顿等效互换时电压源方向可任取",
+          "verdict": false,
+          "why": "电流源方向须与开路电压极性对应，否则端口伏安关系符号错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "最大功率传输",
+      "title": "最大功率传输条件",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:thevenin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "最大功率传输",
+        "page": null
+      },
+      "formulas": [
+        "pmax = vth**2/(4*rth)"
+      ],
+      "traps": [
+        {
+          "claim": "负载电阻越大获得的功率越大",
+          "verdict": false,
+          "why": "匹配时功率最大，失配时功率按二次函数下降，过大或过小都会减小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch04.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 电路定理",
+      "section": "最大功率传输",
+      "title": "匹配与效率的取舍",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:thevenin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第4章 电路定理",
+        "section": "最大功率传输",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "最大功率传输时效率为 100%",
+          "verdict": false,
+          "why": "匹配时效率仅 50%，一半功率消耗在等效内阻上，电力系统不追求匹配"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 含运算放大器的电阻电路",
+      "section": "理想运放",
+      "title": "虚短与虚断",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第5章 含运算放大器的电阻电路",
+        "section": "理想运放",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "虚短在任何运放电路中恒成立",
+          "verdict": false,
+          "why": "虚短要求运放开环增益足够大且工作在线性区（有负反馈），开环或饱和时不成立"
+        }
+      ],
+      "notes": "定义：虚短与虚断——虚短要求运放开环增益足够大且工作在线性区（有负反馈），开环或饱和时不成立。易错说法「虚短在任何运放电路中恒成立」不成立。"
+    },
+    {
+      "id": "circuit.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 含运算放大器的电阻电路",
+      "section": "理想运放",
+      "title": "反相比例放大增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第5章 含运算放大器的电阻电路",
+        "section": "理想运放",
+        "page": null
+      },
+      "formulas": [
+        "af = -rf/r1"
+      ],
+      "traps": [
+        {
+          "claim": "反相比例电路输入电阻等于 rf",
+          "verdict": false,
+          "why": "反相输入端为虚地，输入电阻等于 r1，rf 只影响增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 含运算放大器的电阻电路",
+      "section": "理想运放",
+      "title": "同相/反相加法电路设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第5章 含运算放大器的电阻电路",
+        "section": "理想运放",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "加法电路的各路增益必须相同",
+          "verdict": false,
+          "why": "反相加法各路增益由各自输入电阻决定，可按需加权"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 储能元件",
+      "section": "电容/电感/串并联等效",
+      "title": "电容电感储能与连续性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第6章 储能元件",
+        "section": "电容/电感/串并联等效",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电容电压可以跃变",
+          "verdict": false,
+          "why": "有限电流下电容电压连续，电感电流连续，跃变需要冲激电流或电压"
+        }
+      ],
+      "notes": "定义：电容电感储能与连续性——有限电流下电容电压连续，电感电流连续，跃变需要冲激电流或电压。易错说法「电容电压可以跃变」不成立。"
+    },
+    {
+      "id": "circuit.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 储能元件",
+      "section": "电容/电感/串并联等效",
+      "title": "串并联等效公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第6章 储能元件",
+        "section": "电容/电感/串并联等效",
+        "page": null
+      },
+      "formulas": [
+        "ceq = c1*c2/(c1+c2)"
+      ],
+      "traps": [
+        {
+          "claim": "电容串联等效公式与电阻串联相同",
+          "verdict": false,
+          "why": "电容串联按倒数相加，与电阻并联公式形式相同，容易记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 储能元件",
+      "section": "电容/电感/串并联等效",
+      "title": "换路定则应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:dc"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第6章 储能元件",
+        "section": "电容/电感/串并联等效",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "换路定则对电阻电流同样适用",
+          "verdict": false,
+          "why": "换路定则只约束电容电压与电感电流，电阻电流可以跃变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "一阶响应与三要素",
+      "title": "一阶电路三要素法",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:transient_first"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "一阶响应与三要素",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "三要素法只适用于零状态响应",
+          "verdict": false,
+          "why": "三要素法对零输入、零状态与全响应都适用，只需正确取初值、终值与时间常数"
+        }
+      ],
+      "notes": "定义：一阶电路三要素法——三要素法对零输入、零状态与全响应都适用，只需正确取初值、终值与时间常数。易错说法「三要素法只适用于零状态响应」不成立。"
+    },
+    {
+      "id": "circuit.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "一阶响应与三要素",
+      "title": "时间常数与指数衰减",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:transient_first"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "一阶响应与三要素",
+        "page": null
+      },
+      "formulas": [
+        "vt = vs + (v0 - vs)*exp(-t/tau)"
+      ],
+      "traps": [
+        {
+          "claim": "时间常数越大衰减越快",
+          "verdict": false,
+          "why": "tau 越大变化越慢，经过 5tau 基本达到稳态"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "一阶响应与三要素",
+      "title": "零输入与零状态响应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:transient_first"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "一阶响应与三要素",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "全响应等于零输入响应与零状态响应之差",
+          "verdict": false,
+          "why": "全响应是二者之和，线性电路的分解依据是激励是否为零"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "一阶响应与三要素",
+      "title": "一阶电路初值终值判定",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:transient_first"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "一阶响应与三要素",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "终值一定等于电源电压",
+          "verdict": false,
+          "why": "终值由换路后稳态电路决定，电容开路电感短路后再求，未必等于电源电压"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "二阶 RLC 三种阻尼",
+      "title": "二阶电路三种阻尼",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:transient_second"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "二阶 RLC 三种阻尼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二阶电路只有振荡与不振荡两种情形",
+          "verdict": false,
+          "why": "按 alpha 与 omega0 关系分过阻尼、临界阻尼、欠阻尼（含无阻尼）三类"
+        }
+      ],
+      "notes": "定义：二阶电路三种阻尼——按 alpha 与 omega0 关系分过阻尼、临界阻尼、欠阻尼（含无阻尼）三类。易错说法「二阶电路只有振荡与不振荡两种情形」不成立。"
+    },
+    {
+      "id": "circuit.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "二阶 RLC 三种阻尼",
+      "title": "特征根与阻尼判别",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:transient_second"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "二阶 RLC 三种阻尼",
+        "page": null
+      },
+      "formulas": [
+        "alpha = r/(2*l)"
+      ],
+      "traps": [
+        {
+          "claim": "alpha 越大阻尼越弱",
+          "verdict": false,
+          "why": "alpha 越大阻尼越强，alpha=omega0 为临界阻尼"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "二阶 RLC 三种阻尼",
+      "title": "无阻尼自然频率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:transient_second"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "二阶 RLC 三种阻尼",
+        "page": null
+      },
+      "formulas": [
+        "omega0 = 1/sqrt(l*c)"
+      ],
+      "traps": [
+        {
+          "claim": "omega0 与电阻无关",
+          "verdict": false,
+          "why": "正确，omega0 只由 l 与 c 决定，电阻只影响衰减系数 alpha"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "二阶 RLC 三种阻尼",
+      "title": "过阻尼响应求解",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:transient_second"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "二阶 RLC 三种阻尼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "过阻尼时响应含正弦振荡项",
+          "verdict": false,
+          "why": "过阻尼特征根为两个不等负实根，响应是两个指数项之和，无振荡"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "二阶 RLC 三种阻尼",
+      "title": "临界阻尼响应求解",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:transient_second"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "二阶 RLC 三种阻尼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "临界阻尼响应比过阻尼更快到达稳态",
+          "verdict": false,
+          "why": "临界阻尼是振荡与不振荡的分界，通常是最快无超调的过渡过程"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch07.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 一阶和二阶电路",
+      "section": "二阶 RLC 三种阻尼",
+      "title": "欠阻尼振荡参数计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:transient_second"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第7章 一阶和二阶电路",
+        "section": "二阶 RLC 三种阻尼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "欠阻尼时振荡频率等于 omega0",
+          "verdict": false,
+          "why": "衰减振荡频率为阻尼振荡角频率 omega_d=sqrt(omega0²-alpha²)，小于 omega0"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 相量法",
+      "section": "正弦量与相量",
+      "title": "正弦量三要素与相位差",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第8章 相量法",
+        "section": "正弦量与相量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相位差与计时起点有关",
+          "verdict": false,
+          "why": "同频率正弦量的相位差与计时起点无关，等于初相之差"
+        }
+      ],
+      "notes": "定义：正弦量三要素与相位差——同频率正弦量的相位差与计时起点无关，等于初相之差。易错说法「相位差与计时起点有关」不成立。"
+    },
+    {
+      "id": "circuit.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 相量法",
+      "section": "正弦量与相量",
+      "title": "相量与瞬时值对应",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第8章 相量法",
+        "section": "正弦量与相量",
+        "page": null
+      },
+      "formulas": [
+        "u = um*cos(w*t + phi)"
+      ],
+      "traps": [
+        {
+          "claim": "相量直接等于瞬时值",
+          "verdict": false,
+          "why": "相量只含有效值与初相，瞬时值还含时间因子，须乘 sqrt(2) 并加 omega t"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 相量法",
+      "section": "正弦量与相量",
+      "title": "相量法解题步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第8章 相量法",
+        "section": "正弦量与相量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "不同频率的相量可以直接相加",
+          "verdict": false,
+          "why": "相量法只对单一频率正弦量有效，不同频率须分别计算再叠加瞬时值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 相量法",
+      "section": "阻抗/导纳",
+      "title": "阻抗与导纳定义",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第8章 相量法",
+        "section": "阻抗/导纳",
+        "page": null
+      },
+      "formulas": [
+        "z = r + j*x"
+      ],
+      "traps": [
+        {
+          "claim": "阻抗的虚部就是电抗的倒数",
+          "verdict": false,
+          "why": "阻抗虚部是电抗 x，导纳虚部是电纳 b，二者不是简单倒数关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch08.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 相量法",
+      "section": "阻抗/导纳",
+      "title": "阻抗串并联计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第8章 相量法",
+        "section": "阻抗/导纳",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "阻抗并联直接用电阻并联公式取倒数",
+          "verdict": false,
+          "why": "阻抗并联为各阻抗倒数之和的倒数，复数运算须先算导纳"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "相量法分析",
+      "title": "相量图辅助分析",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna_ac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "相量法分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相量图只能用于纯电阻电路",
+          "verdict": false,
+          "why": "相量图适用于任意线性正弦稳态电路，靠几何关系快速判断相位与大小"
+        }
+      ],
+      "notes": "定义：相量图辅助分析——相量图适用于任意线性正弦稳态电路，靠几何关系快速判断相位与大小。易错说法「相量图只能用于纯电阻电路」不成立。"
+    },
+    {
+      "id": "circuit.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "相量法分析",
+      "title": "正弦稳态功率因数角",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:ac_power_complex"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "相量法分析",
+        "page": null
+      },
+      "formulas": [
+        "pf = cos(phi)"
+      ],
+      "traps": [
+        {
+          "claim": "功率因数等于阻抗角的正弦",
+          "verdict": false,
+          "why": "功率因数等于 cos(phi)，phi 为电压超前电流的相位差，即阻抗角"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "相量法分析",
+      "title": "节点法求解正弦稳态",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:mna_ac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "相量法分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "正弦稳态节点法要用瞬时值列方程",
+          "verdict": false,
+          "why": "相量域内节点法形式与直流相同，只是电导换成导纳、电源换成相量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch09.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "相量法分析",
+      "title": "含源网络的相量法求解",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:mna_ac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "相量法分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相量法求解后无需再回写时域表达式",
+          "verdict": false,
+          "why": "题目要求时域量时须把相量乘 sqrt(2) 并加 omega t 还原"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch09.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "功率 P/Q/S 与功率因数",
+      "title": "有功无功与视在功率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:ac_power_complex"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "功率 P/Q/S 与功率因数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "视在功率等于有功功率",
+          "verdict": false,
+          "why": "视在功率为电压电流有效值之积，含无功分量，S²=P²+Q²"
+        }
+      ],
+      "notes": "定义：有功无功与视在功率——视在功率为电压电流有效值之积，含无功分量，S²=P²+Q²。易错说法「视在功率等于有功功率」不成立。"
+    },
+    {
+      "id": "circuit.base.ch09.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "功率 P/Q/S 与功率因数",
+      "title": "复功率守恒",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:ac_power_complex"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "功率 P/Q/S 与功率因数",
+        "page": null
+      },
+      "formulas": [
+        "s = p + j*q"
+      ],
+      "traps": [
+        {
+          "claim": "无功功率为负表示电容性负载",
+          "verdict": false,
+          "why": "感性负载 Q>0，容性负载 Q<0，符号由电流超前还是滞后电压决定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch09.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "功率 P/Q/S 与功率因数",
+      "title": "功率因数提高计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:ac_power_complex"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "功率 P/Q/S 与功率因数",
+        "page": null
+      },
+      "formulas": [
+        "c = p*(tan(phi1) - tan(phi2))/(w*u**2)"
+      ],
+      "traps": [
+        {
+          "claim": "并联电容会增大线路电流",
+          "verdict": false,
+          "why": "并联电容补偿无功后线路总电流下降，有功不变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch09.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 正弦稳态电路的分析",
+      "section": "功率 P/Q/S 与功率因数",
+      "title": "交流功率测量三表法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:ac_power_complex"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "section": "功率 P/Q/S 与功率因数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "三表法只能测有功功率",
+          "verdict": false,
+          "why": "三表法可测 P、I、U 后算得 |Z|、cos phi 与 Q，是有功与无功的综合测量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 含耦合电感的电路",
+      "section": "互感与同名端",
+      "title": "互感与同名端",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:coupled"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第10章 含耦合电感的电路",
+        "section": "互感与同名端",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "同名端由线圈绕向决定，与电流方向无关",
+          "verdict": false,
+          "why": "同名端由绕向决定，但互感电压极性同时取决于电流流入端，两者都要看"
+        }
+      ],
+      "notes": "定义：互感与同名端——同名端由绕向决定，但互感电压极性同时取决于电流流入端，两者都要看。易错说法「同名端由线圈绕向决定，与电流方向无关」不成立。"
+    },
+    {
+      "id": "circuit.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 含耦合电感的电路",
+      "section": "互感与同名端",
+      "title": "互感电压极性判别",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:coupled"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第10章 含耦合电感的电路",
+        "section": "互感与同名端",
+        "page": null
+      },
+      "formulas": [
+        "u2 = m*di1/dt"
+      ],
+      "traps": [
+        {
+          "claim": "互感电压与自感电压方向总相同",
+          "verdict": false,
+          "why": "互感电压极性取决于电流流入端与同名端关系，可能自感与互感电压相加或相减"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 含耦合电感的电路",
+      "section": "互感与同名端",
+      "title": "去耦等效化简",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:coupled"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第10章 含耦合电感的电路",
+        "section": "互感与同名端",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "互感电路不能去耦",
+          "verdict": false,
+          "why": "互感可用 T 型或理想变压器模型去耦，去耦后端口伏安关系不变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch10.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 含耦合电感的电路",
+      "section": "理想变压器",
+      "title": "理想变压器变比关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:transformer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第10章 含耦合电感的电路",
+        "section": "理想变压器",
+        "page": null
+      },
+      "formulas": [
+        "u2 = n*u1"
+      ],
+      "traps": [
+        {
+          "claim": "理想变压器可以储能",
+          "verdict": false,
+          "why": "理想变压器不储能、不耗能，只按变比变换电压电流，功率守恒"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch11.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电路的频率响应",
+      "section": "网络函数与频率响应（RC/RL 低通高通、截止频率、波特图）",
+      "title": "网络函数与频率响应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:resonance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第11章 电路的频率响应",
+        "section": "网络函数与频率响应（RC/RL 低通高通、截止频率、波特图）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "网络函数只由激励决定",
+          "verdict": false,
+          "why": "网络函数由网络结构与元件参数决定，与激励无关，定义为响应相量与激励相量之比"
+        }
+      ],
+      "notes": "定义：网络函数与频率响应——网络函数由网络结构与元件参数决定，与激励无关，定义为响应相量与激励相量之比。易错说法「网络函数只由激励决定」不成立。"
+    },
+    {
+      "id": "circuit.base.ch11.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电路的频率响应",
+      "section": "网络函数与频率响应（RC/RL 低通高通、截止频率、波特图）",
+      "title": "RC 低通截止频率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:resonance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第11章 电路的频率响应",
+        "section": "网络函数与频率响应（RC/RL 低通高通、截止频率、波特图）",
+        "page": null
+      },
+      "formulas": [
+        "fc = 1/(2*pi*r*c)"
+      ],
+      "traps": [
+        {
+          "claim": "截止频率处增益下降 6dB",
+          "verdict": false,
+          "why": "截止频率处幅值下降 3dB（约 0.707），不是 6dB"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch11.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电路的频率响应",
+      "section": "串联/并联谐振与谐振频率、特性阻抗",
+      "title": "串联与并联谐振条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:resonance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第11章 电路的频率响应",
+        "section": "串联/并联谐振与谐振频率、特性阻抗",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "串联谐振时总阻抗最大",
+          "verdict": false,
+          "why": "串联谐振时感抗与容抗抵消，总阻抗最小且为纯电阻"
+        }
+      ],
+      "notes": "定义：串联与并联谐振条件——串联谐振时感抗与容抗抵消，总阻抗最小且为纯电阻。易错说法「串联谐振时总阻抗最大」不成立。"
+    },
+    {
+      "id": "circuit.base.ch11.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电路的频率响应",
+      "section": "串联/并联谐振与谐振频率、特性阻抗",
+      "title": "谐振频率与特性阻抗",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:resonance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第11章 电路的频率响应",
+        "section": "串联/并联谐振与谐振频率、特性阻抗",
+        "page": null
+      },
+      "formulas": [
+        "f0 = 1/(2*pi*sqrt(l*c))"
+      ],
+      "traps": [
+        {
+          "claim": "谐振频率与电阻有关",
+          "verdict": false,
+          "why": "谐振频率只由 l 与 c 决定，电阻只影响 Q 与带宽"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch11.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电路的频率响应",
+      "section": "品质因数 Q、通频带与选择性",
+      "title": "品质因数与通频带",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:resonance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第11章 电路的频率响应",
+        "section": "品质因数 Q、通频带与选择性",
+        "page": null
+      },
+      "formulas": [
+        "bw = f0/q"
+      ],
+      "traps": [
+        {
+          "claim": "Q 越大通频带越宽",
+          "verdict": false,
+          "why": "Q 越大带宽越窄、选择性越好，二者互为倒数关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch11.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电路的频率响应",
+      "section": "无源滤波器（低通/高通/带通/带阻）",
+      "title": "无源滤波器类型判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第11章 电路的频率响应",
+        "section": "无源滤波器（低通/高通/带通/带阻）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高通滤波器的低频增益为零",
+          "verdict": false,
+          "why": "一阶高通在直流处增益为零，但高阻带衰减速率有限，需按截止频率与阶数判断"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch12.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 三相电路",
+      "section": "对称三相",
+      "title": "对称三相电源相序",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:three_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第12章 三相电路",
+        "section": "对称三相",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相序改变会改变线电压有效值",
+          "verdict": false,
+          "why": "相序只改变相位排列，对称时线电压有效值不变，仍为相电压的 sqrt(3) 倍"
+        }
+      ],
+      "notes": "定义：对称三相电源相序——相序只改变相位排列，对称时线电压有效值不变，仍为相电压的 sqrt(3) 倍。易错说法「相序改变会改变线电压有效值」不成立。"
+    },
+    {
+      "id": "circuit.base.ch12.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 三相电路",
+      "section": "对称三相",
+      "title": "线电压与相电压关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:three_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第12章 三相电路",
+        "section": "对称三相",
+        "page": null
+      },
+      "formulas": [
+        "ul = sqrt(3)*up"
+      ],
+      "traps": [
+        {
+          "claim": "星形连接线电压等于相电压",
+          "verdict": false,
+          "why": "星形接线电压为相电压 sqrt(3) 倍且超前 30 度，三角形接法线电压等于相电压"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch12.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 三相电路",
+      "section": "对称三相",
+      "title": "对称三相电路计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:three_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第12章 三相电路",
+        "section": "对称三相",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "三相电路必须逐相分别求解",
+          "verdict": false,
+          "why": "对称时可化为一相计算，中线电流为零，减少三分之二工作量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch12.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 三相电路",
+      "section": "三相功率",
+      "title": "三相功率计算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:three_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第12章 三相电路",
+        "section": "三相功率",
+        "page": null
+      },
+      "formulas": [
+        "p3 = sqrt(3)*ul*il*cos(phi)"
+      ],
+      "traps": [
+        {
+          "claim": "三相功率等于三个相功率之和再取平均",
+          "verdict": false,
+          "why": "对称时总有功等于 sqrt(3) 倍线电压线电流与功率因数之积，与逐相求和结果一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch13.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第13章 非正弦周期电流电路",
+      "section": "有效值/平均值/波形因数与谐波分析",
+      "title": "非正弦周期量的有效值",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第13章 非正弦周期电流电路",
+        "section": "有效值/平均值/波形因数与谐波分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "非正弦量的有效值等于各次谐波有效值之和",
+          "verdict": false,
+          "why": "有效值按平方和开方合成，不是算术相加，谐波相位差不影响有效值"
+        }
+      ],
+      "notes": "定义：非正弦周期量的有效值——有效值按平方和开方合成，不是算术相加，谐波相位差不影响有效值。易错说法「非正弦量的有效值等于各次谐波有效值之和」不成立。"
+    },
+    {
+      "id": "circuit.base.ch13.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第13章 非正弦周期电流电路",
+      "section": "有效值/平均值/波形因数与谐波分析",
+      "title": "有效值与波形因数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第13章 非正弦周期电流电路",
+        "section": "有效值/平均值/波形因数与谐波分析",
+        "page": null
+      },
+      "formulas": [
+        "irms = sqrt(i0**2 + i1**2 + i2**2)"
+      ],
+      "traps": [
+        {
+          "claim": "波形因数等于有效值除以平均值",
+          "verdict": true,
+          "why": "波形因数定义为有效值与平均值之比，整流平均值须按绝对值取平均"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch13.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第13章 非正弦周期电流电路",
+      "section": "有效值/平均值/波形因数与谐波分析",
+      "title": "谐波分析法步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:phasor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第13章 非正弦周期电流电路",
+        "section": "有效值/平均值/波形因数与谐波分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "非正弦激励下可以用一个相量统一计算",
+          "verdict": false,
+          "why": "须分解为各次谐波分别用相量法求解，再在时域叠加瞬时值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch14.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第14章 拉普拉斯变换与网络函数",
+      "section": "s 域分析",
+      "title": "拉氏变换的 s 域阻抗",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mna_ac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "section": "s 域分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "s 域分析只能用于正弦激励",
+          "verdict": false,
+          "why": "s 域分析对任意激励与任意初始状态都适用，正弦稳态只是 s=j omega 的特例"
+        }
+      ],
+      "notes": "定义：拉氏变换的 s 域阻抗——s 域分析对任意激励与任意初始状态都适用，正弦稳态只是 s=j omega 的特例。易错说法「s 域分析只能用于正弦激励」不成立。"
+    },
+    {
+      "id": "circuit.base.ch14.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第14章 拉普拉斯变换与网络函数",
+      "section": "s 域分析",
+      "title": "s 域网络函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna_ac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "section": "s 域分析",
+        "page": null
+      },
+      "formulas": [
+        "h = uout/uin"
+      ],
+      "traps": [
+        {
+          "claim": "网络函数的极点决定稳态幅值",
+          "verdict": false,
+          "why": "极点决定暂态变化模式与稳定性，稳态幅值由 s=j omega 处的频率响应决定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch15.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第15章 二端口网络",
+      "section": "Z/Y/ABCD 参数与端接等效",
+      "title": "二端口网络参数定义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:two_port"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第15章 二端口网络",
+        "section": "Z/Y/ABCD 参数与端接等效",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二端口参数与端接负载无关",
+          "verdict": false,
+          "why": "Z/Y/ABCD 参数只描述网络本身，与外部端接无关，端接改变的是端口电压电流"
+        }
+      ],
+      "notes": "定义：二端口网络参数定义——Z/Y/ABCD 参数只描述网络本身，与外部端接无关，端接改变的是端口电压电流。易错说法「二端口参数与端接负载无关」不成立。"
+    },
+    {
+      "id": "circuit.base.ch15.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第15章 二端口网络",
+      "section": "Z/Y/ABCD 参数与端接等效",
+      "title": "Z 参数与 ABCD 参数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:two_port"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第15章 二端口网络",
+        "section": "Z/Y/ABCD 参数与端接等效",
+        "page": null
+      },
+      "formulas": [
+        "z11 = u1/i1"
+      ],
+      "traps": [
+        {
+          "claim": "Z 参数矩阵恒为对称阵",
+          "verdict": false,
+          "why": "只有互易网络 Z12=Z21，含受控源网络不对称"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch15.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第15章 二端口网络",
+      "section": "Z/Y/ABCD 参数与端接等效",
+      "title": "二端口端接等效计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:two_port"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第15章 二端口网络",
+        "section": "Z/Y/ABCD 参数与端接等效",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二端口级联时 ABCD 矩阵相加",
+          "verdict": false,
+          "why": "级联时总 ABCD 矩阵为各矩阵按顺序相乘，不是相加"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit.base.ch10.mutual_inductance",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 含有耦合电感的电路",
+      "section": "互感与耦合系数",
+      "title": "互感与耦合系数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:mutual_inductance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第10章 含有耦合电感的电路",
+        "section": "互感与耦合系数",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "耦合系数 k 可以大于 1",
+          "verdict": false,
+          "why": "能量法保证 M≤√(L1L2)，k>1 意味着线圈组对外供能，违反无源性质"
+        }
+      ],
+      "notes": "定义：互感与耦合系数——相邻线圈磁通相互交链，M 表征交链强弱，k=M/√(L1L2)∈[0,1]。串联顺接等效电感为 L1+L2+2M，反接时减去 2M，同名端决定互感电压极性。易错说法「耦合系数 k 可以大于 1」不成立。"
+    },
+    {
+      "id": "circuit.base.ch15.nonsinusoidal_rms",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第15章 非正弦周期电流电路",
+      "section": "有效值与失真度",
+      "title": "非正弦周期量的有效值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:nonsinusoidal_rms"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第15章 非正弦周期电流电路",
+        "section": "有效值与失真度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "非正弦周期量的有效值等于各次谐波有效值之和",
+          "verdict": false,
+          "why": "有效值按平方和开方合成而非直接相加，正弦谐波的有效值是幅值除以 √2"
+        }
+      ],
+      "notes": "定义：非正弦周期量——直流分量与各次谐波的叠加；有效值取各分量平方和开方，不能把谐波有效值直接相加。波形因数=有效值/整流平均，失真度 THD 以基波为基准反映畸变。易错说法「非正弦周期量的有效值等于各次谐波有效值之和」不成立。"
+    }
+  ]
+}

@@ -1,0 +1,2903 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "analog_ic",
+  "name": "模拟集成电路设计",
+  "textbooks": [
+    {
+      "id": "razavi_analog2",
+      "title": "模拟 CMOS 集成电路设计",
+      "author": "Behzad Razavi",
+      "edition": "第2版",
+      "publisher": "西安交通大学出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "semiconductor_base",
+    "circuit_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "analog_ic.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "大信号/小信号",
+      "title": "MOS 大信号模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "平方律模型在所有工艺节点都精确",
+          "verdict": false,
+          "why": "平方律在短沟道与亚阈值失效，先进节点须用 BSIM 等紧凑模型并考虑速度饱和"
+        }
+      ],
+      "notes": "定义：MOS 大信号模型——平方律在短沟道与亚阈值失效，先进节点须用 BSIM 等紧凑模型并考虑速度饱和。易错说法「平方律模型在所有工艺节点都精确」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "大信号/小信号",
+      "title": "饱和区电流公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "id = 0.5*k*(vgs - vt)**2"
+      ],
+      "traps": [
+        {
+          "claim": "电流与过驱动电压线性相关",
+          "verdict": false,
+          "why": "饱和区电流与过驱动电压平方成正比，线性区才近似线性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "大信号/小信号",
+      "title": "小信号跨导",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "gm = 2*id/vov"
+      ],
+      "traps": [
+        {
+          "claim": "跨导与过驱动电压成正比",
+          "verdict": false,
+          "why": "gm=2ID/VOV，固定电流下过驱动越大跨导越小，关系是反比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "大信号/小信号",
+      "title": "输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "rout = va/id"
+      ],
+      "traps": [
+        {
+          "claim": "输出电阻与偏置电流成正比",
+          "verdict": false,
+          "why": "rout=VA/ID，偏置电流越大输出电阻越小，本征增益随之下降"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "大信号/小信号",
+      "title": "体效应跨导",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "gmb = gm*body_factor"
+      ],
+      "traps": [
+        {
+          "claim": "体效应跨导可以忽略",
+          "verdict": false,
+          "why": "体效应跨导约为 gm 的 0.1-0.3 倍，源体不短接时不可忽略"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "大信号/小信号",
+      "title": "小信号模型建立方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "小信号模型与偏置无关",
+          "verdict": false,
+          "why": "gm、ro、gmb 都由偏置决定，工作点改变必须重算，跨偏置复用模型会严重失真"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "二级效应",
+      "title": "二级效应概述",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "二级效应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二级效应只在大电流下出现",
+          "verdict": false,
+          "why": "沟道长度调制、体效应、亚阈值与速度饱和在各电流水平都可能出现，短沟道更显著"
+        }
+      ],
+      "notes": "定义：二级效应概述——沟道长度调制、体效应、亚阈值与速度饱和在各电流水平都可能出现，短沟道更显著。易错说法「二级效应只在大电流下出现」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "二级效应",
+      "title": "沟道长度调制修正",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "二级效应",
+        "page": null
+      },
+      "formulas": [
+        "id = 0.5*k*(vgs - vt)**2*(1 + lam*vds)"
+      ],
+      "traps": [
+        {
+          "claim": "λ 与沟道长度无关",
+          "verdict": false,
+          "why": "沟道越短 λ 越大，输出电阻越低，这是短沟道本征增益下降的主因"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "二级效应",
+      "title": "二级效应建模方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "二级效应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二级效应可以全部忽略",
+          "verdict": false,
+          "why": "设计时须按精度要求选择模型等级，忽略体效应会误判阈值，忽略 λ 会高估增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch01.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 器件模型",
+      "section": "二级效应",
+      "title": "短沟道效应补偿",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第1章 MOS 器件模型",
+        "section": "二级效应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大沟道长度可以抑制短沟道效应",
+          "verdict": true,
+          "why": "正确，长沟道降低 DIBL 与 λ，但牺牲速度与面积，须按指标折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "CS/CG/CD",
+      "title": "共源放大器特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "CS/CG/CD",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "共源级输出电阻很低",
+          "verdict": false,
+          "why": "共源输出电阻为 ro 与 RD 并联，通常较高，输出电阻低的是共漏（源跟随）"
+        }
+      ],
+      "notes": "定义：共源放大器特性——共源输出电阻为 ro 与 RD 并联，通常较高，输出电阻低的是共漏（源跟随）。易错说法「共源级输出电阻很低」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "CS/CG/CD",
+      "title": "共源增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "CS/CG/CD",
+        "page": null
+      },
+      "formulas": [
+        "av = -gm*rd"
+      ],
+      "traps": [
+        {
+          "claim": "共源增益为正",
+          "verdict": false,
+          "why": "共源为反相放大，增益带负号，符号错误会导致相位判断错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "CS/CG/CD",
+      "title": "共栅输入电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "CS/CG/CD",
+        "page": null
+      },
+      "formulas": [
+        "rin = 1/gm"
+      ],
+      "traps": [
+        {
+          "claim": "共栅输入电阻很高",
+          "verdict": false,
+          "why": "共栅输入电阻约 1/gm，很低，适合做电流缓冲与低输入阻抗匹配"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "CS/CG/CD",
+      "title": "共漏增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "CS/CG/CD",
+        "page": null
+      },
+      "formulas": [
+        "av_cd = gm*rs/(1 + gm*rs)"
+      ],
+      "traps": [
+        {
+          "claim": "共漏电压增益大于 1",
+          "verdict": false,
+          "why": "共漏增益小于 1（源跟随），用于阻抗变换，不能放大电压"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "CS/CG/CD",
+      "title": "共源输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "CS/CG/CD",
+        "page": null
+      },
+      "formulas": [
+        "rout = rd"
+      ],
+      "traps": [
+        {
+          "claim": "五种组态输出电阻都相同",
+          "verdict": false,
+          "why": "不同组态输入输出电阻差别很大，共栅输入低、共漏输出低，不能一概而论"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "CS/CG/CD",
+      "title": "单级放大器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "CS/CG/CD",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益与带宽可以独立优化",
+          "verdict": false,
+          "why": "增益与带宽通过 gm、ro、C 耦合，提高增益通常牺牲带宽，须按指标折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "cascode",
+      "title": "cascode 结构与增益",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "cascode",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "cascode 会降低输出电阻",
+          "verdict": false,
+          "why": "cascode 通过共栅管提高输出电阻约 gm*ro 倍，从而显著提高增益"
+        }
+      ],
+      "notes": "定义：cascode 结构与增益——cascode 通过共栅管提高输出电阻约 gm*ro 倍，从而显著提高增益。易错说法「cascode 会降低输出电阻」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "cascode",
+      "title": "cascode 增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "cascode",
+        "page": null
+      },
+      "formulas": [
+        "av = gm*rout"
+      ],
+      "traps": [
+        {
+          "claim": "cascode 增益与单管相同",
+          "verdict": false,
+          "why": "cascode 输出电阻提高约 gm*ro 倍，增益随之提高，代价是摆幅与电压余度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "cascode",
+      "title": "cascode 输出摆幅限制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "cascode",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "cascode 不影响输出摆幅",
+          "verdict": false,
+          "why": "cascode 需要额外过驱动电压，输出摆幅减少约一个 Vov，低压设计须权衡"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "cascode",
+      "title": "cascode 偏置设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "cascode",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "cascode 偏置可以任意设置",
+          "verdict": false,
+          "why": "须保证共栅管处于饱和区，偏置电压须按 Vov 叠加，偏置不当会使管子进入线性区"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "cascode",
+      "title": "低压 cascode 技术",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "cascode",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "低压 cascode 可以完全恢复摆幅",
+          "verdict": true,
+          "why": "正确，折叠 cascode 与宽摆幅镜像通过额外偏置把摆幅损失补回，代价是复杂度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch02.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "cascode",
+      "title": "cascode 高频特性",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "cascode",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "cascode 会降低高频增益",
+          "verdict": false,
+          "why": "cascode 抑制密勒效应并提高输出电阻，通常改善高频增益与带宽，但引入额外极点"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电流镜",
+      "section": "基本/cascode/Wilson",
+      "title": "电流镜基本原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:current_mirror"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第3章 电流镜",
+        "section": "基本/cascode/Wilson",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电流镜复制精度与失配无关",
+          "verdict": false,
+          "why": "电流镜误差来自阈值失配、沟道长度调制与版图失配，须用 cascode 或 trimming 改善"
+        }
+      ],
+      "notes": "定义：电流镜基本原理——电流镜误差来自阈值失配、沟道长度调制与版图失配，须用 cascode 或 trimming 。易错说法「电流镜复制精度与失配无关」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电流镜",
+      "section": "基本/cascode/Wilson",
+      "title": "电流镜复制公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:current_mirror"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第3章 电流镜",
+        "section": "基本/cascode/Wilson",
+        "page": null
+      },
+      "formulas": [
+        "io = iref*(w2/w1)"
+      ],
+      "traps": [
+        {
+          "claim": "电流镜输出可以大于参考电流",
+          "verdict": false,
+          "why": "通过宽度比可以放大电流，但精度受失配限制，比例越大误差越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电流镜",
+      "section": "基本/cascode/Wilson",
+      "title": "cascode 电流镜输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:current_mirror"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第3章 电流镜",
+        "section": "基本/cascode/Wilson",
+        "page": null
+      },
+      "formulas": [
+        "rout = ro*gm*ro2"
+      ],
+      "traps": [
+        {
+          "claim": "基本电流镜输出电阻已足够高",
+          "verdict": false,
+          "why": "基本电流镜输出电阻仅 ro，cascode 提高到 gm*ro²，镜像精度显著改善"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 电流镜",
+      "section": "基本/cascode/Wilson",
+      "title": "电流镜设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:current_mirror"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第3章 电流镜",
+        "section": "基本/cascode/Wilson",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电流镜不需要考虑电压余度",
+          "verdict": false,
+          "why": "cascode 镜像需要额外电压余度，低压设计中须在精度与摆幅间折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "大信号/小信号",
+      "title": "差分对大信号特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diff_pair"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "差分对输出与共模输入无关",
+          "verdict": false,
+          "why": "理想对称差分对共模被抑制，但失配与有限尾电流阻抗使共模产生输出误差"
+        }
+      ],
+      "notes": "定义：差分对大信号特性——理想对称差分对共模被抑制，但失配与有限尾电流阻抗使共模产生输出误差。易错说法「差分对输出与共模输入无关」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "大信号/小信号",
+      "title": "差分对跨导",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diff_pair"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "gm = sqrt(k*iss)"
+      ],
+      "traps": [
+        {
+          "claim": "差分对跨导与尾电流无关",
+          "verdict": false,
+          "why": "gm=sqrt(k*Iss)，与尾电流平方根成正比，增大尾电流可提高跨导"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "大信号/小信号",
+      "title": "差模增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diff_pair"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "ad = gm*rd"
+      ],
+      "traps": [
+        {
+          "claim": "差模增益与尾电流成反比",
+          "verdict": false,
+          "why": "差模增益随 gm 增大而增大，尾电流增大时增益上升，关系方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "大信号/小信号",
+      "title": "过驱动电压",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diff_pair"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [
+        "vov = vgs - vt"
+      ],
+      "traps": [
+        {
+          "claim": "过驱动电压越小线性范围越宽",
+          "verdict": false,
+          "why": "过驱动越小线性范围越窄，但功耗与增益会增加，二者矛盾"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "大信号/小信号",
+      "title": "差分对小信号分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:diff_pair"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "差模与共模可以一起分析",
+          "verdict": false,
+          "why": "须用半电路法分别分析差模与共模，二者等效电路不同，混在一起会算错"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "大信号/小信号",
+      "title": "差分对线性化",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:diff_pair"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "大信号/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大过驱动可以改善线性度",
+          "verdict": true,
+          "why": "正确，过驱动增大使平方律区更宽，但增益下降，可用源极退化兼顾线性与增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "CMRR/输入共模范围",
+      "title": "CMRR 与共模抑制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:cmrr"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "CMRR/输入共模范围",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "理想差分对 CMRR 为无穷大",
+          "verdict": true,
+          "why": "正确，完全对称且尾电流无穷大时共模增益为零，实际受失配与有限输出阻抗限制"
+        }
+      ],
+      "notes": "定义：CMRR 与共模抑制——完全对称且尾电流无穷大时共模增益为零，实际受失配与有限输出阻抗限制。注意「理想差分对 CMRR 为无穷大」是正确表述。"
+    },
+    {
+      "id": "analog_ic.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "CMRR/输入共模范围",
+      "title": "CMRR 公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmrr"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "CMRR/输入共模范围",
+        "page": null
+      },
+      "formulas": [
+        "cmrr = ad/ac"
+      ],
+      "traps": [
+        {
+          "claim": "CMRR 越大共模抑制越弱",
+          "verdict": false,
+          "why": "CMRR 越大抑制能力越强，通常用 dB 表示，数值同向"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "CMRR/输入共模范围",
+      "title": "输入共模范围",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmrr_psrr"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "CMRR/输入共模范围",
+        "page": null
+      },
+      "formulas": [
+        "icmr = vdd - vov - vdsat"
+      ],
+      "traps": [
+        {
+          "claim": "输入共模范围与电源电压无关",
+          "verdict": false,
+          "why": "ICMR 直接由电源电压减去各管过驱动决定，低压设计会压缩输入范围"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 差分对",
+      "section": "CMRR/输入共模范围",
+      "title": "CMRR 提升方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:cmrr"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第4章 差分对",
+        "section": "CMRR/输入共模范围",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "提高尾电流阻抗会降低 CMRR",
+          "verdict": false,
+          "why": "提高尾电流输出电阻可降低共模增益，从而提高 CMRR，方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "极点/零点",
+      "title": "极点零点与带宽",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "极点/零点",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "极点提高增益",
+          "verdict": false,
+          "why": "极点使幅频随频率下降并引入相位滞后，零点才可能提升幅频，二者作用相反"
+        }
+      ],
+      "notes": "定义：极点零点与带宽——极点使幅频随频率下降并引入相位滞后，零点才可能提升幅频，二者作用相反。易错说法「极点提高增益」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "极点/零点",
+      "title": "极点频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "极点/零点",
+        "page": null
+      },
+      "formulas": [
+        "fp = 1/(2*pi*r*c)"
+      ],
+      "traps": [
+        {
+          "claim": "极点频率与电阻成正比",
+          "verdict": false,
+          "why": "极点频率与 RC 乘积成反比，电阻越大极点越低，带宽越窄"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "极点/零点",
+      "title": "主极点估算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "极点/零点",
+        "page": null
+      },
+      "formulas": [
+        "p1 = 1/(rout*c1)"
+      ],
+      "traps": [
+        {
+          "claim": "主极点由输出电阻与负载电容决定",
+          "verdict": true,
+          "why": "正确，主极点近似 1/(Rout·C)，输出节点阻抗与电容是带宽主因"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "极点/零点",
+      "title": "零点位置",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "极点/零点",
+        "page": null
+      },
+      "formulas": [
+        "z1 = gm/c1"
+      ],
+      "traps": [
+        {
+          "claim": "零点总在左半平面",
+          "verdict": false,
+          "why": "MOS 电路中常见右半平面零点，会恶化相位裕度，须用调零电阻或 cascode 消除"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "极点/零点",
+      "title": "频率响应分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "极点/零点",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "极点可以随意合并",
+          "verdict": false,
+          "why": "须按节点逐个求极点再用极点分裂近似，随意合并会误判带宽与稳定性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "极点/零点",
+      "title": "带宽扩展方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "极点/零点",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大 gm 可以扩展带宽",
+          "verdict": true,
+          "why": "正确，增大 gm 降低节点阻抗，主极点升高，但功耗增加，须折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿/极点分裂",
+      "title": "米勒效应与补偿",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿/极点分裂",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "米勒电容会提高输入极点频率",
+          "verdict": false,
+          "why": "米勒效应把补偿电容放大到输入节点，降低主极点频率，同时实现极点分裂"
+        }
+      ],
+      "notes": "定义：米勒效应与补偿——米勒效应把补偿电容放大到输入节点，降低主极点频率，同时实现极点分裂。易错说法「米勒电容会提高输入极点频率」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿/极点分裂",
+      "title": "米勒补偿电容",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿/极点分裂",
+        "page": null
+      },
+      "formulas": [
+        "cc = gm2/(2*pi*f_un)"
+      ],
+      "traps": [
+        {
+          "claim": "补偿电容越大带宽越宽",
+          "verdict": false,
+          "why": "补偿电容越大主极点越低、带宽越窄，但相位裕度改善，是稳定性与速度的折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿/极点分裂",
+      "title": "极点分裂公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿/极点分裂",
+        "page": null
+      },
+      "formulas": [
+        "p2 = gm2/cc"
+      ],
+      "traps": [
+        {
+          "claim": "极点分裂会降低第二极点频率",
+          "verdict": false,
+          "why": "极点分裂把第二极点推向更高频（gm2/CC），主极点降低，从而实现稳定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿/极点分裂",
+      "title": "主极点公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿/极点分裂",
+        "page": null
+      },
+      "formulas": [
+        "p1 = 1/(rout*cc)"
+      ],
+      "traps": [
+        {
+          "claim": "主极点与补偿电容无关",
+          "verdict": false,
+          "why": "主极点由输出电阻与米勒电容决定，补偿电容越大主极点越低"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿/极点分裂",
+      "title": "相位裕度估算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿/极点分裂",
+        "page": null
+      },
+      "formulas": [
+        "pm = 90 - atan(gbw/p2)"
+      ],
+      "traps": [
+        {
+          "claim": "相位裕度与第二极点位置无关",
+          "verdict": false,
+          "why": "第二极点越靠近穿越频率相位裕度越小，相位裕度直接由 p2/gbw 决定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿/极点分裂",
+      "title": "米勒补偿设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿/极点分裂",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "补偿电容越大越好",
+          "verdict": false,
+          "why": "补偿电容过大会降低带宽与摆率，须按相位裕度 60 度与摆率要求折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "摆率",
+      "title": "摆率限制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "摆率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "摆率与小信号带宽相同",
+          "verdict": false,
+          "why": "摆率是大信号限制，由尾电流对补偿电容充电决定，与小信号带宽是不同指标"
+        }
+      ],
+      "notes": "定义：摆率限制——摆率是大信号限制，由尾电流对补偿电容充电决定，与小信号带宽是不同指标。易错说法「摆率与小信号带宽相同」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch05.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "摆率",
+      "title": "摆率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "摆率",
+        "page": null
+      },
+      "formulas": [
+        "sr = iss/cc"
+      ],
+      "traps": [
+        {
+          "claim": "摆率与补偿电容成正比",
+          "verdict": false,
+          "why": "摆率与尾电流成正比、与补偿电容成反比，增大电容会降低摆率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "摆率",
+      "title": "摆率与带宽折中",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "摆率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "提高摆率不影响功耗",
+          "verdict": false,
+          "why": "正确表述应为提高摆率须增大尾电流或减小补偿电容，前者增加功耗，后者降低稳定性，必须折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch05.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "摆率",
+      "title": "满摆幅输出设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:opamp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "摆率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "满摆幅输出不需要额外级",
+          "verdict": false,
+          "why": "正确，rail-to-rail 输出通常用互补共源级，需要额外偏置与交越控制，不是免费获得"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "热噪声/闪烁噪声",
+      "title": "噪声类型与来源",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:noise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第6章 噪声",
+        "section": "热噪声/闪烁噪声",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "闪烁噪声随频率升高而增大",
+          "verdict": false,
+          "why": "闪烁噪声按 1/f 衰减，低频显著，高频被热噪声掩盖，趋势不能记反"
+        }
+      ],
+      "notes": "定义：噪声类型与来源——闪烁噪声按 1/f 衰减，低频显著，高频被热噪声掩盖，趋势不能记反。易错说法「闪烁噪声随频率升高而增大」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "热噪声/闪烁噪声",
+      "title": "热噪声公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:noise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第6章 噪声",
+        "section": "热噪声/闪烁噪声",
+        "page": null
+      },
+      "formulas": [
+        "v_n2 = 4*k*t*r*bw"
+      ],
+      "traps": [
+        {
+          "claim": "热噪声与温度无关",
+          "verdict": false,
+          "why": "热噪声功率正比于绝对温度，降温可降低热噪声，但不能降为零"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "热噪声/闪烁噪声",
+      "title": "噪声分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:noise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第6章 噪声",
+        "section": "热噪声/闪烁噪声",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "噪声可以按电压直接相加",
+          "verdict": false,
+          "why": "不相干噪声按功率（平方）相加，直接加电压会高估总噪声，相关系数另计"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "输入折算/噪声优化",
+      "title": "输入参考噪声",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:input_referred_noise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第6章 噪声",
+        "section": "输入折算/噪声优化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "输入参考噪声与增益无关",
+          "verdict": false,
+          "why": "输出噪声除以增益得到输入参考噪声，增益越高输入参考噪声越小"
+        }
+      ],
+      "notes": "定义：输入参考噪声——输出噪声除以增益得到输入参考噪声，增益越高输入参考噪声越小。易错说法「输入参考噪声与增益无关」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "输入折算/噪声优化",
+      "title": "输入折算公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:input_referred_noise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第6章 噪声",
+        "section": "输入折算/噪声优化",
+        "page": null
+      },
+      "formulas": [
+        "vin2 = vout2/a0**2"
+      ],
+      "traps": [
+        {
+          "claim": "输入噪声与输出噪声成正比",
+          "verdict": false,
+          "why": "输入参考噪声等于输出噪声除以增益平方，增益提高可降低输入参考噪声"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 噪声",
+      "section": "输入折算/噪声优化",
+      "title": "噪声优化方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:input_referred_noise"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第6章 噪声",
+        "section": "输入折算/噪声优化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大 gm 会增大输入噪声",
+          "verdict": false,
+          "why": "增大 gm 降低输入参考噪声，但增加功耗与面积，须与线性度折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 失配与版图匹配",
+      "section": "Pelgrom/失配",
+      "title": "失配的来源与影响",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mismatch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第7章 失配与版图匹配",
+        "section": "Pelgrom/失配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "失配只影响直流精度",
+          "verdict": false,
+          "why": "失配同时影响失调、共模抑制与线性度，还会引入偶次谐波与噪声"
+        }
+      ],
+      "notes": "定义：失配的来源与影响——失配同时影响失调、共模抑制与线性度，还会引入偶次谐波与噪声。易错说法「失配只影响直流精度」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 失配与版图匹配",
+      "section": "Pelgrom/失配",
+      "title": "Pelgrom 失配公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pelgrom"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第7章 失配与版图匹配",
+        "section": "Pelgrom/失配",
+        "page": null
+      },
+      "formulas": [
+        "sigma = a_pelgrom/sqrt(w*l)"
+      ],
+      "traps": [
+        {
+          "claim": "面积越大失配越大",
+          "verdict": false,
+          "why": "失配与面积平方根成反比，面积越大失配越小，这是 Pelgrom 定律的核心"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 失配与版图匹配",
+      "section": "Pelgrom/失配",
+      "title": "失配抑制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mismatch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第7章 失配与版图匹配",
+        "section": "Pelgrom/失配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "失配无法抑制",
+          "verdict": false,
+          "why": "正确表述应为失配不能消除但可通过增大面积、共质心与 trimming 降低，须按精度预算设计"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 失配与版图匹配",
+      "section": "共质心/虚拟器件",
+      "title": "共质心版图",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mismatch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第7章 失配与版图匹配",
+        "section": "共质心/虚拟器件",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "共质心版图会增加失配",
+          "verdict": false,
+          "why": "共质心使梯度误差一阶抵消，显著降低失配，是匹配设计的标准做法"
+        }
+      ],
+      "notes": "定义：共质心版图——共质心使梯度误差一阶抵消，显著降低失配，是匹配设计的标准做法。易错说法「共质心版图会增加失配」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 失配与版图匹配",
+      "section": "共质心/虚拟器件",
+      "title": "虚拟器件与匹配",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mismatch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第7章 失配与版图匹配",
+        "section": "共质心/虚拟器件",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "虚拟器件会恶化匹配",
+          "verdict": false,
+          "why": "dummy 器件保证刻蚀与应力环境一致，改善边缘器件匹配，不能省略"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 带隙基准",
+      "section": "VBE/ΔVBE/曲率补偿",
+      "title": "带隙基准原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:temperature"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第8章 带隙基准",
+        "section": "VBE/ΔVBE/曲率补偿",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "VBE 随温度升高而增大",
+          "verdict": false,
+          "why": "VBE 随温度升高而下降（约 -2mV/K），ΔVBE 随温度升高而增大，二者加权抵消得到零温度系数"
+        }
+      ],
+      "notes": "定义：带隙基准原理——VBE 随温度升高而下降（约 -2mV/K），ΔVBE 呈正温度系数，二者加权抵消得到零温度系数。易错说法「VBE 随温度升高而增大」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 带隙基准",
+      "section": "VBE/ΔVBE/曲率补偿",
+      "title": "带隙基准电压",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:temperature"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第8章 带隙基准",
+        "section": "VBE/ΔVBE/曲率补偿",
+        "page": null
+      },
+      "formulas": [
+        "vref = vbe + m*dvbe"
+      ],
+      "traps": [
+        {
+          "claim": "带隙电压与电源电压成正比",
+          "verdict": false,
+          "why": "带隙电压约 1.2V 由材料禁带决定，与电源电压无关，电源抑制靠反馈环路"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 带隙基准",
+      "section": "VBE/ΔVBE/曲率补偿",
+      "title": "曲率补偿方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:temperature"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第8章 带隙基准",
+        "section": "VBE/ΔVBE/曲率补偿",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "一阶补偿即可零温度系数",
+          "verdict": false,
+          "why": "正确表述应为一阶补偿后仍有曲率误差，须二阶曲率补偿才能在宽温区保持低漂移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 开关电容",
+      "section": "采样保持/电荷注入",
+      "title": "开关电容与采样保持",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第9章 开关电容",
+        "section": "采样保持/电荷注入",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "采样保持不需要考虑电荷注入",
+          "verdict": false,
+          "why": "MOS 开关关断时沟道电荷注入与时钟馈通会造成采样误差，须用 dummy 开关或差分结构抑制"
+        }
+      ],
+      "notes": "定义：开关电容与采样保持——MOS 开关关断时沟道电荷注入与时钟馈通会造成采样误差，须用 dummy 开关或差分结构抑制。易错说法「采样保持不需要考虑电荷注入」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 开关电容",
+      "section": "采样保持/电荷注入",
+      "title": "电荷注入公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第9章 开关电容",
+        "section": "采样保持/电荷注入",
+        "page": null
+      },
+      "formulas": [
+        "q_inj = c_gd*vdrive"
+      ],
+      "traps": [
+        {
+          "claim": "电荷注入与时钟速率无关",
+          "verdict": true,
+          "why": "正确，电荷注入量由栅电容与驱动电压决定，但与采样率通过建立时间与误差累积相关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 开关电容",
+      "section": "采样保持/电荷注入",
+      "title": "采样误差抑制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第9章 开关电容",
+        "section": "采样保持/电荷注入",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大采样电容可以减小电荷注入误差",
+          "verdict": false,
+          "why": "增大采样电容会降低电荷注入的相对误差但增加建立时间与功耗，还须配合 dummy 开关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog_ic.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "设计流程",
+      "title": "两级运放设计流程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:opamp_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "设计流程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益与带宽可以独立设定",
+          "verdict": false,
+          "why": "两级运放增益由两级 gm*ro 决定，带宽由补偿与负载决定，二者相互制约"
+        }
+      ],
+      "notes": "定义：两级运放设计流程——两级运放增益由两级 gm*ro 决定，带宽由补偿与负载决定，二者相互制约。易错说法「增益与带宽可以独立设定」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "设计流程",
+      "title": "两级增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:opamp_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "设计流程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "a0 = gm1*gm2*r1*r2"
+      ],
+      "traps": [
+        {
+          "claim": "两级增益与补偿电容无关",
+          "verdict": true,
+          "why": "低频增益确实与补偿电容无关，但补偿电容决定带宽与相位裕度，不能忽略"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "设计流程",
+      "title": "设计指标分配",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:opamp_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "设计流程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益指标可以全部由第二级承担",
+          "verdict": false,
+          "why": "须按摆幅、噪声与功耗分配增益，第二级承担过多会使补偿困难与摆率受限"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "设计流程",
+      "title": "偏置与功耗预算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:opamp_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "设计流程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "功耗预算与噪声无关",
+          "verdict": false,
+          "why": "噪声与 gm 直接相关，gm 由功耗决定，须先按噪声分配电流再校核功耗"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "设计流程",
+      "title": "版图与寄生复核",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:opamp_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "设计流程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "设计完成不需要后仿",
+          "verdict": false,
+          "why": "正确表述应为须用寄生提取后仿复核相位裕度与带宽，前仿不能代表实际性能"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+      "title": "相位裕度与稳定性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:output_swing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相位裕度越大响应越快",
+          "verdict": false,
+          "why": "相位裕度越大超调越小但带宽与速度下降，工程常取 60 度折中"
+        }
+      ],
+      "notes": "定义：相位裕度与稳定性——相位裕度越大超调越小但带宽与速度下降，工程常取 60 度折中。易错说法「相位裕度越大响应越快」不成立。"
+    },
+    {
+      "id": "analog_ic.base.ch10.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+      "title": "相位裕度与效率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:output_swing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "pm = 180 - phi",
+        "eta = pout/pdc"
+      ],
+      "traps": [
+        {
+          "claim": "相位裕度为零表示稳定",
+          "verdict": false,
+          "why": "正确表述应为相位裕度为 0 表示临界稳定，负值才振荡，60 度是设计余量"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+      "title": "相位裕度校核",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:output_swing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相位裕度只看开环增益",
+          "verdict": false,
+          "why": "正确表述应为须看环路增益的相频与幅频穿越点，开环增益本身不能判定稳定性"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+      "title": "输出摆幅优化",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:output_swing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大过驱动可以增大摆幅",
+          "verdict": true,
+          "why": "正确，过驱动增大使管子更易饱和，但增益下降，摆幅与增益需折中"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+      "title": "效率优化",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:output_swing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "A 类放大器效率最高",
+          "verdict": false,
+          "why": "A 类效率最低，AB 类与 D 类效率更高，须按失真要求选择类别"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch10.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 两级运放设计",
+      "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+      "title": "稳定性与摆率联调",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:output_swing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第10章 两级运放设计",
+        "section": "稳定性/摆幅/效率（相位裕度 60°、米勒补偿交叉引用）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "稳定性与摆率可以独立优化",
+          "verdict": false,
+          "why": "正确表述应为二者都由尾电流与补偿电容决定，调整一方必然影响另一方"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog_ic.base.ch02.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 单级放大器",
+      "section": "单级增益实算",
+      "title": "CS/CG/CD/cascode 增益与输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:single_stage"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第2章 单级放大器",
+        "section": "单级增益实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "gm = kn*WL*Vov",
+        "ro = 1/(lam*ID)",
+        "Av_cs = -gm*ro",
+        "Rout_cas = gm2*ro1*ro2"
+      ],
+      "traps": [
+        {
+          "claim": "cascode 增益是单管的两倍",
+          "verdict": false,
+          "why": "cascode 增益量级为 gm1·gm2·ro1·ro2，比单管高约 gm·ro 倍，来自输出电阻被 cascode 管抬升"
+        }
+      ],
+      "notes": "公式：gm=knWL·Vov、ro=1/(λ·ID)；CS 增益 −gm·ro，cascode Rout≈gm2·ro1·ro2。易错说法「cascode 增益是单管两倍」不成立：抬升来自输出电阻放大 gm·ro 倍。"
+    },
+    {
+      "id": "analog_ic.base.ch05.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "米勒补偿实算",
+      "title": "米勒补偿与极点分裂实算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ic:miller_comp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "米勒补偿实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "GBW = gm1/(2*pi*Cc)",
+        "fz = gm2/(2*pi*Cc)",
+        "fp2 = gm2/(2*pi*CL)"
+      ],
+      "traps": [
+        {
+          "claim": "米勒补偿电容越大带宽越高",
+          "verdict": false,
+          "why": "GBW=gm1/(2πCc)，Cc 增大 GBW 下降，换来的是极点分裂拉开的相位裕度，两者是折中"
+        }
+      ],
+      "notes": "公式：GBW=gm1/(2πCc)、fp2=gm2/(2πCL)、无 Rz 时 RHP 零点 fz=gm2/(2πCc)。易错说法「Cc 越大带宽越高」不成立：GBW 随 Cc 下降，换来相位裕度。"
+    },
+    {
+      "id": "analog_ic.base.ch05.s05e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 频率响应",
+      "section": "摆率实算",
+      "title": "摆率与建立时间",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:slew_rate"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第5章 频率响应",
+        "section": "摆率实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "SR = I_tail/Cc",
+        "t_slew = Vstep/SR",
+        "t_settle = t_slew + tau*ln(1/target)"
+      ],
+      "traps": [
+        {
+          "claim": "摆率由小信号增益决定",
+          "verdict": false,
+          "why": "SR=I_tail/Cc 是大信号极限，由尾电流给 Cc 充电的能力决定，与小信号 gm 无直接关系"
+        }
+      ],
+      "notes": "公式：SR=I_tail/Cc，建立=压摆段+τ·ln(1/target) 指数段。易错说法「摆率由小信号增益决定」不成立：摆率是大信号极限，由尾电流充电能力决定。"
+    },
+    {
+      "id": "analog_ic.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 带隙基准",
+      "section": "带隙实算",
+      "title": "带隙基准 Vref 与零温度系数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:bandgap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第8章 带隙基准",
+        "section": "带隙实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "dVBE = VT*ln(n)",
+        "K = 1.79e-3/((VT/T)*ln(n))",
+        "Vref = VBE + K*dVBE"
+      ],
+      "traps": [
+        {
+          "claim": "带隙基准在任意温度都严格 1.26 V",
+          "verdict": false,
+          "why": "零温度系数只在基准点成立，宽温区存在 VBE 的 log 曲率项，高精度需求要曲率补偿"
+        }
+      ],
+      "notes": "公式：Vref=VBE+K·VT·ln(n)，K 按零 TC 解出（n=8 时 K≈10）。易错说法「任意温度都严格 1.26 V」不成立：零 TC 只在基准点，宽温区有曲率项。"
+    },
+    {
+      "id": "analog_ic.base.ch09.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 开关电容",
+      "section": "开关电容实算",
+      "title": "开关电容等效电阻与电荷注入",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:sc_circuit"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_analog2",
+        "chapter": "第9章 开关电容",
+        "section": "开关电容实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Req = 1/(f*C)",
+        "v2 = k*T/C",
+        "dVinj = Cox*W*L*(VDD-VTH)/(2*CL)"
+      ],
+      "traps": [
+        {
+          "claim": "开关电容电阻消耗静态电流",
+          "verdict": false,
+          "why": "开关电容靠电荷搬运等效电阻，理想开关不耗静态功率，功耗随 f·C·V² 走"
+        }
+      ],
+      "notes": "公式：Req=1/(fC)、采样噪声 kT/C、沟道电荷注入 ΔV=CoxWL(VDD−VTH)/(2CL)。易错说法「开关电容电阻耗静态电流」不成立：靠电荷搬运等效。"
+    }
+  ]
+}

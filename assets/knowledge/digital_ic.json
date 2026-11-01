@@ -1,0 +1,2702 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "digital_ic",
+  "name": "数字集成电路设计",
+  "textbooks": [
+    {
+      "id": "rabaey2",
+      "title": "数字集成电路——电路、系统与设计",
+      "author": "Jan M. Rabaey",
+      "edition": "第2版",
+      "publisher": "电子工业出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "semiconductor_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "digital_ic.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 开关模型",
+      "section": "开关/RC",
+      "title": "MOS 开关模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第1章 MOS 开关模型",
+        "section": "开关/RC",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "MOS 开关导通时电阻为零",
+          "verdict": false,
+          "why": "MOS 开关导通时等效电阻约为 1/(k(Vgs-Vt))，有限且随电压变化，关断时漏电不为零"
+        }
+      ],
+      "notes": "定义：MOS 开关模型——MOS 开关导通时等效电阻约为 1/(k(Vgs-Vt))，有限且随电压变化。易错说法「MOS 开关导通时电阻为零」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 开关模型",
+      "section": "开关/RC",
+      "title": "RC 延迟公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:elmore"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第1章 MOS 开关模型",
+        "section": "开关/RC",
+        "page": null
+      },
+      "formulas": [
+        "t = r*c"
+      ],
+      "traps": [
+        {
+          "claim": "延迟与电容成正比",
+          "verdict": false,
+          "why": "延迟与 RC 乘积成正比，减小电阻或电容都能降延迟，只减一项效果有限"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 开关模型",
+      "section": "开关/RC",
+      "title": "方块电阻与连线电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第1章 MOS 开关模型",
+        "section": "开关/RC",
+        "page": null
+      },
+      "formulas": [
+        "r = r_sheet*l/w"
+      ],
+      "traps": [
+        {
+          "claim": "连线电阻与线长成反比",
+          "verdict": false,
+          "why": "电阻与线长成正比、与线宽成反比，线越长越细电阻越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 开关模型",
+      "section": "开关/RC",
+      "title": "氧化层电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第1章 MOS 开关模型",
+        "section": "开关/RC",
+        "page": null
+      },
+      "formulas": [
+        "c = c_ox*w*l"
+      ],
+      "traps": [
+        {
+          "claim": "电容与线长成反比",
+          "verdict": false,
+          "why": "电容与面积成正比，线越长越宽电容越大，与线长方向相反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch01.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 MOS 开关模型",
+      "section": "开关/RC",
+      "title": "RC 模型适用范围",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:elmore"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第1章 MOS 开关模型",
+        "section": "开关/RC",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "RC 模型适用于所有尺度",
+          "verdict": false,
+          "why": "RC 模型在长互连与分布效应显著时才必要，短线下集总近似足够，先进节点还须考虑电感"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "VTC/噪声容限",
+      "title": "CMOS 反相器 VTC",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "VTC/噪声容限",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "VTC 开关阈值固定在 VDD/2",
+          "verdict": false,
+          "why": "开关阈值由 PMOS/NMOS 尺寸比决定，比例改变会使阈值偏移，影响噪声容限"
+        }
+      ],
+      "notes": "定义：CMOS 反相器 VTC——开关阈值由 PMOS/NMOS 尺寸比决定，比例改变会使阈值偏移，影响噪声容限。易错说法「VTC 开关阈值固定在 VDD/2」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "VTC/噪声容限",
+      "title": "对称反相器开关阈值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "VTC/噪声容限",
+        "page": null
+      },
+      "formulas": [
+        "vm = vdd/2"
+      ],
+      "traps": [
+        {
+          "claim": "开关阈值与晶体管尺寸无关",
+          "verdict": false,
+          "why": "VM 由两管驱动能力比决定，调整宽度比可移动阈值，尺寸无关的说法错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "VTC/噪声容限",
+      "title": "噪声容限公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "VTC/噪声容限",
+        "page": null
+      },
+      "formulas": [
+        "nmh = voh - vih"
+      ],
+      "traps": [
+        {
+          "claim": "噪声容限越大抗干扰越差",
+          "verdict": false,
+          "why": "噪声容限越大抗扰越强，NMH/NML 由 VOH、VIH、VOL、VIL 决定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "VTC/噪声容限",
+      "title": "VTC 测量方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "VTC/噪声容限",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "VTC 只需测输出高电平",
+          "verdict": false,
+          "why": "正确表述应为须扫描输入电压并记录输出，才能得到完整 VTC、VM 与噪声容限，单点不够"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "VTC/噪声容限",
+      "title": "噪声容限提升",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "VTC/噪声容限",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "静态 CMOS 中提高 VDD 会提高绝对噪声容限",
+          "verdict": true,
+          "why": "正确，静态 CMOS 的绝对容限随 VDD 增大，但相对比例下降；动态逻辑与比率逻辑不适用此结论"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "功耗",
+      "title": "动态功耗",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "功耗",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "动态功耗只在翻转时产生",
+          "verdict": true,
+          "why": "正确，功耗来自负载电容充放电，静态时理论上无功耗，实际有漏电"
+        }
+      ],
+      "notes": "定义：动态功耗——功耗来自负载电容充放电，静态时理论上无功耗，实际有漏电。注意「动态功耗只在翻转时产生」是正确表述。"
+    },
+    {
+      "id": "digital_ic.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "功耗",
+      "title": "动态功耗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "功耗",
+        "page": null
+      },
+      "formulas": [
+        "p = c*vdd**2*f"
+      ],
+      "traps": [
+        {
+          "claim": "功耗与电源电压成正比",
+          "verdict": false,
+          "why": "功耗与电源电压平方成正比，降压是降低功耗最有效的手段"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "功耗",
+      "title": "短路功耗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "功耗",
+        "page": null
+      },
+      "formulas": [
+        "psc = i_sc*vdd"
+      ],
+      "traps": [
+        {
+          "claim": "短路功耗与输入翻转时间无关",
+          "verdict": false,
+          "why": "输入跳变越慢，两管同时导通时间越长，短路功耗越大，须平衡尺寸"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 CMOS 反相器",
+      "section": "功耗",
+      "title": "功耗优化方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第2章 CMOS 反相器",
+        "section": "功耗",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "降低频率是唯一降功耗手段",
+          "verdict": false,
+          "why": "还可降压、减小电容、抑制漏电与电源门控，频率只是其中一项"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "传输门",
+      "title": "传输门结构与导通",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "传输门",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "NMOS 传输门可以无失真传高电平",
+          "verdict": false,
+          "why": "NMOS 传高电平有阈值损失，须用 PMOS 并行构成传输门才能满摆幅传输"
+        }
+      ],
+      "notes": "定义：传输门结构与导通——NMOS 传高电平有阈值损失，须用 PMOS 并行构成传输门才能满摆幅传输。易错说法「NMOS 传输门可以无失真传高电平」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "传输门",
+      "title": "传输门导通电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "传输门",
+        "page": null
+      },
+      "formulas": [
+        "ron = 1/(k*(vgs - vt))"
+      ],
+      "traps": [
+        {
+          "claim": "导通电阻与过驱动电压成正比",
+          "verdict": false,
+          "why": "过驱动越大导通电阻越小，电阻与过驱动成反比，开关速度随之提高"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "传输门",
+      "title": "电荷共享公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "传输门",
+        "page": null
+      },
+      "formulas": [
+        "v = c1*v1/(c1 + c2)"
+      ],
+      "traps": [
+        {
+          "claim": "电荷共享不会造成误差",
+          "verdict": false,
+          "why": "正确表述应为电荷共享使节点电压按电容比例重分配，产生动态逻辑误差，须预充电或隔离"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "传输门",
+      "title": "传输门设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "传输门",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "传输门不需要考虑体效应",
+          "verdict": false,
+          "why": "正确表述应为体效应会改变阈值进而改变导通电阻，须把体接到合适电位或采用补偿"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "动态逻辑",
+      "title": "动态逻辑原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "动态逻辑",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "动态逻辑静态功耗大",
+          "verdict": false,
+          "why": "动态逻辑无静态直通电流，静态功耗低，但存在电荷泄漏与电荷共享问题"
+        }
+      ],
+      "notes": "定义：动态逻辑原理——动态逻辑无静态直通电流，静态功耗低，但存在电荷泄漏与电荷共享问题。易错说法「动态逻辑静态功耗大」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "动态逻辑",
+      "title": "电荷泄漏公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "动态逻辑",
+        "page": null
+      },
+      "formulas": [
+        "dv = i_leak*t/cl"
+      ],
+      "traps": [
+        {
+          "claim": "动态节点电压随时间保持不变",
+          "verdict": false,
+          "why": "正确表述应为动态节点靠电容保持电荷，泄漏使电压按 dv=i*t/C 缓慢下降，须定期刷新"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "动态逻辑",
+      "title": "动态逻辑设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "动态逻辑",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "动态逻辑不需要时钟",
+          "verdict": false,
+          "why": "正确表述应为动态逻辑必须用预充与求值两相时钟，时钟停止会丢失数据，比静态逻辑时序约束更严"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch03.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "动态逻辑",
+      "title": "动态逻辑 keeper 比",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "动态逻辑",
+        "page": null
+      },
+      "formulas": [
+        "keeper_ratio = gm_keeper/gm_eval"
+      ],
+      "traps": [
+        {
+          "claim": "keeper 越强动态逻辑越稳定",
+          "verdict": false,
+          "why": "keeper 过强会与求值管竞争降低速度，过弱无法抑制泄漏，须按速度与噪声折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "逻辑努力",
+      "title": "逻辑努力的概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:logic_effort"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "逻辑努力",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "逻辑努力与晶体管尺寸无关",
+          "verdict": true,
+          "why": "正确，逻辑努力 g 由拓扑决定，电气努力 h 由负载比决定，总延迟还含寄生 p"
+        }
+      ],
+      "notes": "定义：逻辑努力的概念——逻辑努力 g 由拓扑决定，电气努力 h 由负载比决定，总延迟还含寄生 p。注意「逻辑努力与晶体管尺寸无关」是正确表述。"
+    },
+    {
+      "id": "digital_ic.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "逻辑努力",
+      "title": "延迟公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:logic_effort"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "逻辑努力",
+        "page": null
+      },
+      "formulas": [
+        "delay = p*g*f"
+      ],
+      "traps": [
+        {
+          "claim": "延迟与扇出无关",
+          "verdict": false,
+          "why": "延迟随扇出 f 增大，逻辑努力模型把延迟分解为寄生与努力部分，扇出直接影响"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "逻辑努力",
+      "title": "扇出公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:logic_effort"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "逻辑努力",
+        "page": null
+      },
+      "formulas": [
+        "f = cl/cin"
+      ],
+      "traps": [
+        {
+          "claim": "扇出是输出电容与输入电容之比",
+          "verdict": true,
+          "why": "正确，电气努力 f=Cout/Cin，是逻辑努力模型的核心变量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "逻辑努力",
+      "title": "最优级数设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:logic_effort"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "逻辑努力",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "级数越多延迟越小",
+          "verdict": false,
+          "why": "正确表述应为存在最优级数，级数过少单级努力过大，过多寄生累积，须求极小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "逻辑努力",
+      "title": "路径努力分配",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:logic_effort"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "逻辑努力",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "各级努力应平均分配",
+          "verdict": true,
+          "why": "正确，最优设计中各级努力相等，总延迟最小，偏置会增大总延迟"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "逻辑努力",
+      "title": "逻辑努力应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:logic_effort"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "逻辑努力",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "逻辑努力只适用于反相器",
+          "verdict": false,
+          "why": "正确表述应为适用于任意静态 CMOS 门，只需给出 g 与 p 参数即可估算延迟"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "Elmore/互连",
+      "title": "互连延迟模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:elmore"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "Elmore/互连",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Elmore 延迟与线长成正比",
+          "verdict": false,
+          "why": "正确表述应为分布 RC 线延迟与线长平方成正比，集总模型才近似线性"
+        }
+      ],
+      "notes": "定义：互连延迟模型——分布 RC 线延迟与线长平方成正比，集总模型才近似线性。易错说法「Elmore 延迟与线长成正比」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "Elmore/互连",
+      "title": "Elmore 延迟公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:elmore"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "Elmore/互连",
+        "page": null
+      },
+      "formulas": [
+        "td = r1*c1 + (r1+r2)*c2"
+      ],
+      "traps": [
+        {
+          "claim": "Elmore 延迟只需总电阻",
+          "verdict": false,
+          "why": "正确表述应为 Elmore 延迟按各节点时间常数加权求和，不能只用总 RC 乘积"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "Elmore/互连",
+      "title": "分布 RC 延迟",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:elmore"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "Elmore/互连",
+        "page": null
+      },
+      "formulas": [
+        "td = r*c*l**2"
+      ],
+      "traps": [
+        {
+          "claim": "线长加倍延迟加倍",
+          "verdict": false,
+          "why": "正确表述应为分布 RC 延迟与线长平方成正比，线长加倍延迟约四倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "Elmore/互连",
+      "title": "互连优化方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "Elmore/互连",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "加宽线宽一定改善延迟",
+          "verdict": false,
+          "why": "正确表述应为加宽降低电阻但增大电容，存在最优宽度，超过后延迟反而上升"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "Elmore/互连",
+      "title": "缓冲器插入",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "Elmore/互连",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "任意长线都可以用缓冲器优化",
+          "verdict": false,
+          "why": "正确表述应为缓冲器数量和尺寸须按 RC 与负载优化，过多缓冲器增加面积与功耗"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch04.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑延迟",
+      "section": "Elmore/互连",
+      "title": "中继器与低摆幅",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第4章 组合逻辑延迟",
+        "section": "Elmore/互连",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "降低摆幅可以提高互连速度",
+          "verdict": true,
+          "why": "正确，低摆幅信号减小充放电能量与延迟，代价是噪声容限降低，须配合差分或编码"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "建立/保持",
+      "title": "建立时间与保持时间",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "建立/保持",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "建立时间可以为零",
+          "verdict": false,
+          "why": "正确表述应为触发器需要数据在时钟沿前稳定一段时间，建立时间由工艺决定，不能为零"
+        }
+      ],
+      "notes": "定义：建立时间与保持时间——触发器需要数据在时钟沿前稳定一段时间，建立时间由工艺决定，不能为零。易错说法「建立时间可以为零」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "建立/保持",
+      "title": "建立时间余量公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "建立/保持",
+        "page": null
+      },
+      "formulas": [
+        "tslack = t_period - t_path"
+      ],
+      "traps": [
+        {
+          "claim": "时序余量与路径延迟无关",
+          "verdict": false,
+          "why": "余量等于周期减去路径延迟与建立时间，路径延迟直接决定余量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "建立/保持",
+      "title": "建立时间校核",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "建立/保持",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "建立时间与保持时间可以同时优化",
+          "verdict": false,
+          "why": "正确表述应为二者矛盾：插入延迟可修保持但恶化建立，须按最差路径折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "建立/保持",
+      "title": "保持时间校核",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "建立/保持",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "保持时间违反只能靠降频修复",
+          "verdict": false,
+          "why": "保持时间违反与频率无关，只能加缓冲器或调整路径延迟，降频无效"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "建立/保持",
+      "title": "时序收敛方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "建立/保持",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时序收敛只靠增大尺寸",
+          "verdict": false,
+          "why": "正确表述应为可用重定时、流水线、时钟调整与逻辑重构，增大尺寸只是手段之一"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "建立/保持",
+      "title": "多周期路径",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta_multicycle"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "建立/保持",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有路径都必须单周期完成",
+          "verdict": false,
+          "why": "正确表述应为多周期路径可用 multicycle 约束，但须保证功能正确并显式声明"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "时钟偏差/时钟树",
+      "title": "时钟偏差与抖动",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:clock_tree"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "时钟偏差/时钟树",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时钟偏差只会改善时序",
+          "verdict": false,
+          "why": "正确表述应为偏差可能改善也可能恶化建立与保持，须按路径方向分别分析"
+        }
+      ],
+      "notes": "定义：时钟偏差与抖动——偏差可能改善也可能恶化建立与保持，须按路径方向分别分析。易错说法「时钟偏差只会改善时序」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "时钟偏差/时钟树",
+      "title": "时钟偏差公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:clock_tree"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "时钟偏差/时钟树",
+        "page": null
+      },
+      "formulas": [
+        "tskew = t2 - t1"
+      ],
+      "traps": [
+        {
+          "claim": "时钟偏差对保持时间无影响",
+          "verdict": false,
+          "why": "偏差同时影响建立与保持，正偏差有利建立不利保持，反之亦然"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "时钟偏差/时钟树",
+      "title": "时钟树延迟公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:clock_tree"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "时钟偏差/时钟树",
+        "page": null
+      },
+      "formulas": [
+        "tclk = nbuf*tbuf"
+      ],
+      "traps": [
+        {
+          "claim": "时钟树深度不影响偏差",
+          "verdict": false,
+          "why": "正确表述应为层级越深偏差累积越大，须用 H 树与对称布线控制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时序",
+      "section": "时钟偏差/时钟树",
+      "title": "时钟树设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:clock_tree"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第5章 时序",
+        "section": "时钟偏差/时钟树",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时钟树不需要考虑功耗",
+          "verdict": false,
+          "why": "正确表述应为时钟树功耗可占动态功耗很大比例，须用门控时钟与低摆幅降低"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "动态/静态/短路",
+      "title": "功耗组成",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "动态/静态/短路",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "静态功耗可以忽略",
+          "verdict": false,
+          "why": "先进工艺漏电占比很高，静态功耗可达总功耗 30% 以上，必须专门优化"
+        }
+      ],
+      "notes": "定义：功耗组成——先进工艺漏电占比很高，静态功耗可达总功耗 30% 以上，必须专门优化。易错说法「静态功耗可以忽略」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "动态/静态/短路",
+      "title": "漏电功耗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "动态/静态/短路",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "pleak = i_leak*vdd"
+      ],
+      "traps": [
+        {
+          "claim": "漏电功耗与温度无关",
+          "verdict": false,
+          "why": "漏电随温度指数上升，高温下漏电急剧增大，是热失控风险来源"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "动态/静态/短路",
+      "title": "功耗分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "动态/静态/短路",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "动态功耗与输入模式无关",
+          "verdict": false,
+          "why": "动态功耗依赖翻转活动率，数据模式与编码直接影响，仿真须用真实激励"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "动态/静态/短路",
+      "title": "低功耗设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "动态/静态/短路",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "降低电源电压不影响性能",
+          "verdict": false,
+          "why": "正确表述应为降压降低功耗但延迟增大，须配合并行或流水保持吞吐"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "电源门控/多阈值/体偏置",
+      "title": "低功耗技术",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "电源门控/多阈值/体偏置",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电源门控会增大漏电",
+          "verdict": false,
+          "why": "正确表述应为电源门控切断供电可大幅降低漏电，但引入唤醒时间与数据保持问题"
+        }
+      ],
+      "notes": "定义：低功耗技术——电源门控切断供电可大幅降低漏电，但引入唤醒时间与数据保持问题。易错说法「电源门控会增大漏电」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "电源门控/多阈值/体偏置",
+      "title": "多阈值与体偏置",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "电源门控/多阈值/体偏置",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "体偏置只能降低阈值",
+          "verdict": false,
+          "why": "正向体偏置降低阈值提高速度，反向体偏置提高阈值降低漏电，双向可用"
+        }
+      ],
+      "notes": "定义：多阈值与体偏置——正向体偏置降低阈值提高速度，反向体偏置提高阈值降低漏电，双向可用。易错说法「体偏置只能降低阈值」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "电源门控/多阈值/体偏置",
+      "title": "体偏置阈值公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "电源门控/多阈值/体偏置",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vt = vt0 - gamma_body*vsb"
+      ],
+      "traps": [
+        {
+          "claim": "体偏置不影响阈值",
+          "verdict": false,
+          "why": "正确表述应为体偏置直接改变阈值，正向偏置降低阈值，反向提高，须控制范围防闩锁"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch06.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "电源门控/多阈值/体偏置",
+      "title": "电源门控设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "电源门控/多阈值/体偏置",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电源门控不需要隔离单元",
+          "verdict": false,
+          "why": "正确表述应为须加隔离单元防止浮空信号与漏电，还要加保持寄存器保存状态"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch06.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "电源门控/多阈值/体偏置",
+      "title": "多阈值分配",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "电源门控/多阈值/体偏置",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "全部门都用低阈值最省功耗",
+          "verdict": false,
+          "why": "正确表述应为非关键路径用高阈值降漏电，关键路径用低阈值保速度，须按时序分配"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch06.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "电源门控/多阈值/体偏置",
+      "title": "体偏置控制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "电源门控/多阈值/体偏置",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "体偏置可以无限调节",
+          "verdict": false,
+          "why": "正确表述应为体偏置范围受结正偏限制，过大会产生闩锁与漏电，须闭环控制"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 sizing 与优化",
+      "section": "尺寸优化",
+      "title": "尺寸优化原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:sizing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第7章 sizing 与优化",
+        "section": "尺寸优化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大尺寸总是降低延迟",
+          "verdict": false,
+          "why": "正确表述应为增大尺寸降低驱动电阻但增加电容与功耗，存在最优尺寸，超过后延迟反弹"
+        }
+      ],
+      "notes": "定义：尺寸优化原理——增大尺寸降低驱动电阻但增加电容与功耗，存在最优尺寸，超过后延迟反弹。易错说法「增大尺寸总是降低延迟」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 sizing 与优化",
+      "section": "尺寸优化",
+      "title": "最优尺寸公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:sizing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第7章 sizing 与优化",
+        "section": "尺寸优化",
+        "page": null
+      },
+      "formulas": [
+        "w_opt = w_min*sqrt(f)"
+      ],
+      "traps": [
+        {
+          "claim": "最优尺寸与扇出无关",
+          "verdict": false,
+          "why": "最优尺寸随扇出平方根增大，扇出越大尺寸应越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 sizing 与优化",
+      "section": "尺寸优化",
+      "title": "级数优化公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:sizing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第7章 sizing 与优化",
+        "section": "尺寸优化",
+        "page": null
+      },
+      "formulas": [
+        "n_opt = log(f)/log(eff)"
+      ],
+      "traps": [
+        {
+          "claim": "级数越多越好",
+          "verdict": false,
+          "why": "正确表述应为存在最优级数使总延迟最小，须按总努力与每级努力求解"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 sizing 与优化",
+      "section": "尺寸优化",
+      "title": "尺寸优化方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sizing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第7章 sizing 与优化",
+        "section": "尺寸优化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "尺寸优化只考虑延迟",
+          "verdict": false,
+          "why": "正确表述应为须同时满足功耗、面积与噪声约束，单目标优化会牺牲其他指标"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 串扰与噪声",
+      "section": "耦合电容/串扰",
+      "title": "串扰机理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第8章 串扰与噪声",
+        "section": "耦合电容/串扰",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "串扰只发生在相邻线之间",
+          "verdict": false,
+          "why": "正确表述应为耦合电容存在于所有邻近导体，包括上下层与斜向，不止同层相邻"
+        }
+      ],
+      "notes": "定义：串扰机理——耦合电容存在于所有邻近导体，包括上下层与斜向，不止同层相邻。易错说法「串扰只发生在相邻线之间」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 串扰与噪声",
+      "section": "耦合电容/串扰",
+      "title": "耦合噪声公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第8章 串扰与噪声",
+        "section": "耦合电容/串扰",
+        "page": null
+      },
+      "formulas": [
+        "vnoise = c_coup/(c_coup + c_gnd)*vswing"
+      ],
+      "traps": [
+        {
+          "claim": "耦合噪声与耦合电容成反比",
+          "verdict": false,
+          "why": "耦合电容越大噪声越大，噪声按电容分压比例分配，方向相反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 串扰与噪声",
+      "section": "耦合电容/串扰",
+      "title": "串扰抑制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第8章 串扰与噪声",
+        "section": "耦合电容/串扰",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大线间距是唯一抗串扰手段",
+          "verdict": false,
+          "why": "正确表述应为还可用屏蔽线、差分信号、降低摆幅与版图交错，间距只是其一"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch08.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 串扰与噪声",
+      "section": "耦合电容/串扰",
+      "title": "串扰时序影响",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第8章 串扰与噪声",
+        "section": "耦合电容/串扰",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "串扰只影响噪声不影响延迟",
+          "verdict": false,
+          "why": "正确表述应为串扰会改变有效负载电容，影响延迟与信号完整性，须时序与噪声联合分析"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital_ic.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 版图与 DRC",
+      "section": "设计规则",
+      "title": "设计规则的作用",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第9章 版图与 DRC",
+        "section": "设计规则",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "设计规则只限制最小尺寸",
+          "verdict": false,
+          "why": "正确表述应为还限制间距、包围、密度与天线比，违反任一项都会影响良率"
+        }
+      ],
+      "notes": "定义：设计规则的作用——还限制间距、包围、密度与天线比，违反任一项都会影响良率。易错说法「设计规则只限制最小尺寸」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 版图与 DRC",
+      "section": "设计规则",
+      "title": "天线效应与 latch-up",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第9章 版图与 DRC",
+        "section": "设计规则",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "天线效应只发生在封装后",
+          "verdict": false,
+          "why": "正确表述应为等离子刻蚀过程中电荷积累导致栅氧击穿，须用跳线或二极管修复"
+        }
+      ],
+      "notes": "定义：天线效应与 latch-up——等离子刻蚀过程中电荷积累导致栅氧击穿，须用跳线或二极管修复。易错说法「天线效应只发生在封装后」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 版图与 DRC",
+      "section": "设计规则",
+      "title": "设计规则检查方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第9章 版图与 DRC",
+        "section": "设计规则",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DRC 通过就表示版图可制造",
+          "verdict": false,
+          "why": "正确表述应为还须 LVS、ERC 与密度检查，DRC 只验证几何规则"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 DFT 与可测性",
+      "section": "扫描链/故障覆盖率",
+      "title": "扫描链与可测性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第10章 DFT 与可测性",
+        "section": "扫描链/故障覆盖率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扫描链会降低电路性能",
+          "verdict": false,
+          "why": "正确表述应为扫描插入多路选择器会增加面积与少量延迟，但大幅提高可测性，需权衡"
+        }
+      ],
+      "notes": "定义：扫描链与可测性——扫描插入多路选择器会增加面积与少量延迟，但大幅提高可测性，需权衡。易错说法「扫描链会降低电路性能」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 DFT 与可测性",
+      "section": "扫描链/故障覆盖率",
+      "title": "故障覆盖率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第10章 DFT 与可测性",
+        "section": "扫描链/故障覆盖率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "fc = n_det/n_total"
+      ],
+      "traps": [
+        {
+          "claim": "覆盖率 100% 表示无缺陷",
+          "verdict": false,
+          "why": "正确表述应为覆盖率只表示已建模故障的检出比例，未建模故障与模拟缺陷仍可能漏检"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 DFT 与可测性",
+      "section": "扫描链/故障覆盖率",
+      "title": "扫描测试方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第10章 DFT 与可测性",
+        "section": "扫描链/故障覆盖率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扫描测试不需要测试向量",
+          "verdict": false,
+          "why": "正确表述应为须生成 ATPG 向量并做移位与捕获，覆盖率与测试时间都依赖向量质量"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch11.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 标准单元库",
+      "section": ".lib 表征",
+      "title": "标准单元库表征",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第11章 标准单元库",
+        "section": ".lib 表征",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": ".lib 只描述功能",
+          "verdict": false,
+          "why": "正确表述应为还描述时序、功耗、噪声与面积，功能只是其中一部分"
+        }
+      ],
+      "notes": "定义：标准单元库表征——还描述时序、功耗、噪声与面积，功能只是其中一部分。易错说法「.lib 只描述功能」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch11.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 标准单元库",
+      "section": ".lib 表征",
+      "title": "时序表征方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第11章 标准单元库",
+        "section": ".lib 表征",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时序表征只测典型工艺角",
+          "verdict": false,
+          "why": "正确表述应为须覆盖 SS/TT/FF 与温度电压角，最坏角决定时序收敛"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch11.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 标准单元库",
+      "section": ".lib 表征",
+      "title": "库选择与应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:sta"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第11章 标准单元库",
+        "section": ".lib 表征",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "标准单元可以随意替换",
+          "verdict": false,
+          "why": "正确表述应为替换须核对时序、功耗与驱动能力，引脚兼容不代表电气等价"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch12.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 存储器",
+      "section": "SRAM/DRAM 单元",
+      "title": "SRAM 与 DRAM 单元",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第12章 存储器",
+        "section": "SRAM/DRAM 单元",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SRAM 需要定期刷新",
+          "verdict": false,
+          "why": "正确表述应为 SRAM 用双稳态锁存不需刷新，DRAM 靠电容存储才须刷新"
+        }
+      ],
+      "notes": "定义：SRAM 与 DRAM 单元——SRAM 用双稳态锁存不需刷新，DRAM 靠电容存储才须刷新。易错说法「SRAM 需要定期刷新」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch12.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 存储器",
+      "section": "SRAM/DRAM 单元",
+      "title": "SRAM 单元比公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第12章 存储器",
+        "section": "SRAM/DRAM 单元",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "beta_ratio = w_access/w_drive"
+      ],
+      "traps": [
+        {
+          "claim": "单元比越大读写越稳",
+          "verdict": false,
+          "why": "正确表述应为读稳定性要求单元比足够大，写能力要求上拉比，二者矛盾须折中"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch12.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 存储器",
+      "section": "SRAM/DRAM 单元",
+      "title": "DRAM 刷新与电容",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第12章 存储器",
+        "section": "SRAM/DRAM 单元",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DRAM 单元不需要刷新",
+          "verdict": false,
+          "why": "DRAM 靠电容存储电荷，泄漏使电荷衰减，必须周期性刷新，刷新开销是 DRAM 的主要缺点"
+        }
+      ],
+      "notes": "定义：DRAM 刷新与电容——DRAM 靠电容存储电荷，泄漏使电荷衰减，必须周期性刷新，刷新开销是 DRAM 的主要缺点。易错说法「DRAM 单元不需要刷新」不成立。"
+    },
+    {
+      "id": "digital_ic.base.ch12.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 存储器",
+      "section": "SRAM/DRAM 单元",
+      "title": "存储器设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第12章 存储器",
+        "section": "SRAM/DRAM 单元",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "存储器不需要考虑良率",
+          "verdict": false,
+          "why": "正确表述应为存储阵列缺陷须用冗余与修复，良率与面积强相关，是存储器设计的核心"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital_ic.base.ch03.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 传输门与动态逻辑",
+      "section": "传输门实算",
+      "title": "传输门导通电阻与动态节点",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:tg_dynamic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第3章 传输门与动态逻辑",
+        "section": "传输门实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Ron_n = 1/(kn*WL*(VDD-VTH-Vout))",
+        "Ron_tg = Ron_n*Ron_p/(Ron_n+Ron_p)",
+        "V = (C1*V1 + C2*V2)/(C1+C2)"
+      ],
+      "traps": [
+        {
+          "claim": "传输门对任意电平都呈低阻",
+          "verdict": false,
+          "why": "NMOS 传高电平靠近 VDD 时关断，须 PMOS 并联互补，单管在边缘电平呈高阻"
+        }
+      ],
+      "notes": "公式：TG 导通电阻=NMOS‖PMOS（中点口径）；动态节点 V=(C1V1+C2V2)/(C1+C2)。易错说法「传输门对任意电平低阻」不成立：NMOS 传高电平边缘关断。"
+    },
+    {
+      "id": "digital_ic.base.ch06.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 功耗与低功耗",
+      "section": "低功耗实算",
+      "title": "功耗分解与门控/多阈值",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ic:low_power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第6章 功耗与低功耗",
+        "section": "低功耗实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "P_dyn = alpha*C*V*V*f",
+        "P_static = V*I_leak",
+        "save = V*(1-duty)*(I_leak-I_leak_off)"
+      ],
+      "traps": [
+        {
+          "claim": "降低功耗只能靠降电压",
+          "verdict": false,
+          "why": "动态项 αCV²f 之外还有漏电项，电源门控/多阈值/时钟门控各自只省其中一部分"
+        }
+      ],
+      "notes": "公式：P=P_dyn+P_static（αCV²f+V·I_leak）；门控省 (1−duty)·V·ΔI_leak。易错说法「降功耗只能降电压」不成立：漏电项靠门控/多阈值，动态项靠 α/C/f。"
+    },
+    {
+      "id": "digital_ic.base.ch10.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 DFT 与可测性",
+      "section": "DFT 实算",
+      "title": "扫描链时间与故障覆盖率",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第10章 DFT 与可测性",
+        "section": "DFT 实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "t_test = patterns*(n_ff/n_chains/f_shift + 1/f_clk)",
+        "FC = 1-(1-p)**patterns"
+      ],
+      "traps": [
+        {
+          "claim": "扫描链只测时序故障",
+          "verdict": false,
+          "why": "扫描链把触发器变成可控可观察点，主要覆盖 stuck-at，时序路径仍需 at-speed 测试"
+        }
+      ],
+      "notes": "方法：每图样移位 n_ff/n_chains 拍+捕获 1 拍；随机图样 FC=1−(1−p)^k。易错说法「扫描链只测时序故障」不成立：它主要测 stuck-at。"
+    },
+    {
+      "id": "digital_ic.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 串扰与噪声",
+      "section": "串扰实算",
+      "title": "串扰噪声与延时影响",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "ic:crosstalk"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "rabaey2",
+        "chapter": "第8章 串扰与噪声",
+        "section": "串扰实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Cc = eps*L*w/s",
+        "Cg = eps*L*w/h",
+        "dVv = Cc/(Cc+Cg)*dVa",
+        "dly = 2*Cc/Cg"
+      ],
+      "traps": [
+        {
+          "claim": "增加线间距对串扰没用",
+          "verdict": false,
+          "why": "Cc 正比于 1/s，间距翻倍耦合电容减半，分压噪声与延时影响同步下降"
+        }
+      ],
+      "notes": "公式：Cc=εL·w/s、Cg=εL·w/h；静默线噪声=Cc/(Cc+Cg)·ΔVa，反向切换延时增 2Cc/Cg。易错说法「加间距没用」不成立：Cc∝1/s，间距翻倍串扰减半。"
+    }
+  ]
+}

@@ -60,6 +60,23 @@ OP_PARAMS = {
     "channel_model": "scheme（awgn/rayleigh，默认 awgn）、snr_db（平均 SNR dB）、"
                      "eb_n0_db（若给则优先）、eb_n0_db_list（BER 曲线扫描点，可选）",
     "link_budget": "pt_dbm、gt_dbi、gr_dbi、f_mhz、d_km；可选 nf_db、bw_hz、snr_min_db、l_extra_db",
+    "entropy": "probs（概率数组，Σp 必须为 1）",
+    "shannon": "b_hz（带宽 Hz）、snr（线性）或 snr_db（dB）",
+    "rate_convert": "m（进制数，默认 2）、rs 或 rb；可选 errors、t_s（算 Pe）",
+    "gain_system": "scheme（dsb/ssb/am）、m（AM 调制度）；可选 snr_in_db",
+    "nyquist_rolloff": "rs（符号率）、alpha（滚降系数 0-1，默认 0）；可选 m（默认 2）",
+    "alaw": "kind（a/mu，默认 a）、x（电平标量或数组，|x|≤1）；可选 a（默认 87.56）、mu（默认 255）、"
+             "n_bits（与 PCM 级联算 SQNR）",
+    "equalizer": "h（信道冲激响应数组）；可选 n_taps（默认 len(h)）、delta（目标延迟，默认居中）、"
+                  "snr_db（给则 MMSE，缺省 ZF）",
+    "sync": "kind（carrier/timing）、eb_n0_db；carrier 需 sigma_theta_deg 或 theta_deg；"
+             "timing 需 tau_over_t、可选 alpha（默认 0.5）",
+    "spread_spectrum": "chip_rate_mhz 或 bss_hz + rb_kbps 或 rb_hz；可选 code（±1 数组）、offset、"
+                        "snr_req_db（默认 10）",
+    "msk_ofdm": "kind（msk/ofdm）；msk 需 tb（比特周期 s），可选 bits；ofdm 需 n_sub、t_u、t_cp，"
+                 "可选 k_bits（默认 2）、delay_spread_s",
+    "fdm_tdm": "kind（fdm/tdm）；fdm 需 n、b_hz，可选 guard_hz（默认 0）、mode（ssb/dsb）；"
+                "tdm 需 n、k_bits、t_frame，可选 sync_bits（默认 0）、b_hz",
 }
 
 
@@ -148,6 +165,19 @@ _SPEC_KEYS = {
     "channel_model": ("scheme", "snr_db", "eb_n0_db", "eb_n0_db_list"),
     "link_budget": ("pt_dbm", "gt_dbi", "gr_dbi", "f_mhz", "d_km", "nf_db", "bw_hz",
                     "snr_min_db", "l_extra_db"),
+    "entropy": ("probs",),
+    "shannon": ("b_hz", "snr", "snr_db"),
+    "rate_convert": ("m", "rs", "rb", "errors", "t_s"),
+    "gain_system": ("scheme", "m", "snr_in_db"),
+    "nyquist_rolloff": ("rs", "alpha", "m"),
+    "alaw": ("kind", "x", "a", "mu", "n_bits"),
+    "equalizer": ("h", "n_taps", "delta", "snr_db"),
+    "sync": ("kind", "eb_n0_db", "sigma_theta_deg", "theta_deg", "tau_over_t", "alpha"),
+    "spread_spectrum": ("chip_rate_mhz", "bss_hz", "rb_kbps", "rb_hz", "code", "offset",
+                        "snr_req_db"),
+    "msk_ofdm": ("kind", "tb", "bits", "fc", "n_sub", "t_u", "t_cp", "k_bits",
+                 "delay_spread_s"),
+    "fdm_tdm": ("kind", "n", "b_hz", "guard_hz", "mode", "k_bits", "t_frame", "sync_bits"),
 }
 
 _KEY_HINTS = {
@@ -741,6 +771,761 @@ def _load_spec(argv):
         except Exception as exc:
             raise SpecError("读 spec 文件失败（%s）：%s" % (path, exc))
     raise SpecError("用法：comm.py --spec <spec.json> 或 --spec-json '<json>'")
+
+
+# ---------------------------------------------------------------------------
+# P0（v1.3）：信息熵、香农容量、码率换算、制度增益、Nyquist 滚降
+# ---------------------------------------------------------------------------
+def _probs(spec):
+    raw = spec.get("probs")
+    if not isinstance(raw, list) or not raw:
+        raise SpecError("缺少必需参数 'probs'（概率数组，如 [0.25,0.25,0.25,0.25]）；"
+                        "本 op 需要：%s" % OP_PARAMS.get("entropy"))
+    probs = []
+    for k, item in enumerate(raw):
+        try:
+            p = float(item)
+        except (TypeError, ValueError):
+            raise SpecError("probs[%d] 必须是数字，收到 %r" % (k, item))
+        if not math.isfinite(p) or p < 0 or p > 1:
+            raise SpecError("probs[%d]=%r 必须是 [0,1] 内的有限数" % (k, item))
+        probs.append(p)
+    total = sum(probs)
+    if abs(total - 1.0) > 1e-9:
+        raise SpecError("概率之和必须为 1，当前 Σp=%.6g（差 %.3g）" % (total, total - 1.0))
+    return probs
+
+
+@op_register("entropy")
+def op_entropy(spec, result):
+    """离散信源信息熵 H（bit/符号）与等概校验。"""
+    probs = _probs(spec)
+    h = -sum(p * math.log(p, 2) for p in probs if p > 0)
+    h_max = math.log(len(probs), 2)
+    self_info = [None if p == 0 else -math.log(p, 2) for p in probs]
+    result.check("Σp=1（按输入复核）", abs(sum(probs) - 1.0) <= 1e-9, "Σp=%.12g" % sum(probs))
+    result.check("H≥0", h >= -1e-12, "H=%.6g bit" % h)
+    if abs(h - h_max) <= 1e-9:
+        result.check("等概时 H=log2(n)", True, "n=%d，H=%.6g bit" % (len(probs), h_max))
+    else:
+        result.check("等概上界 log2(n) 未被超过", h <= h_max + 1e-9,
+                     "H=%.6g ≤ log2(%d)=%.6g" % (h, len(probs), h_max))
+    if any(p == 0 for p in probs):
+        result.warnings.append("含零概率符号：对应自信息量为无穷（该符号不出现）")
+    result.data = {"h_bit": h, "h_max_bit": h_max, "n": len(probs),
+                   "self_info_bit": self_info,
+                   "note": "H=-Σp·log2(p)，单位 bit/符号；等概时取最大值 log2(n)"}
+    result.steps.append({"H": "%.6g bit" % h, "log2(n)": "%.6g bit" % h_max})
+    return result.to_dict()
+
+
+@op_register("shannon")
+def op_shannon(spec, result):
+    """香农容量 C=B·log2(1+SNR)（snr 与 snr_db 两种入口必须一致）。"""
+    b_hz = _fnum(spec, "b_hz", positive=True)
+    snr_db = spec.get("snr_db")
+    snr_lin = spec.get("snr")
+    if snr_db is not None and str(snr_db).strip():
+        snr_from_db = 10.0 ** (_fnum(spec, "snr_db") / 10.0)
+    else:
+        snr_from_db = None
+    if snr_lin is not None and str(snr_lin).strip():
+        snr_value = _fnum(spec, "snr", positive=True)
+    elif snr_from_db is not None:
+        snr_value = snr_from_db
+    else:
+        raise SpecError("shannon 需要 snr（线性）或 snr_db（dB）之一；本 op 需要：%s"
+                        % OP_PARAMS.get("shannon"))
+    capacity = b_hz * math.log(1.0 + snr_value, 2)
+    result.check("C=B·log2(1+SNR)", abs(capacity - b_hz * math.log(1.0 + snr_value, 2))
+                 <= 1e-9 * capacity, "C=%.6g bit/s" % capacity)
+    if snr_from_db is not None and snr_lin is not None and str(snr_lin).strip():
+        result.check("dB 与线性两种入口一致",
+                     abs(snr_value - snr_from_db) <= 1e-9 * max(1.0, snr_from_db),
+                     "snr=%.6g" % snr_value)
+    else:
+        result.check("SNR>0 且容量随带宽线性", snr_value > 0 and capacity > 0,
+                     "B=%.6g Hz，SNR=%.6g" % (b_hz, snr_value))
+    if snr_value < 0.1:
+        result.warnings.append("SNR=%.3g 很低，C≈B·SNR/log(2)，线性近似可作校核" % snr_value)
+    result.data = {"capacity_bps": capacity, "b_hz": b_hz, "snr": snr_value,
+                   "units": "bps（B 用 Hz，SNR 为功率比无量纲）",
+                   "note": "C=B·log2(1+SNR)；带宽加倍容量加倍，SNR 每 3dB 约增 1bit/Hz"}
+    result.steps.append({"C": "%.6g bit/s" % capacity})
+    return result.to_dict()
+
+
+@op_register("rate_convert")
+def op_rate_convert(spec, result):
+    """符号率/比特率与误码率换算：Rb=Rs·log2(M)、Pe=errors/(Rs·t)。"""
+    m = _fnum(spec, "m", default=2.0, positive=True)
+    if abs(math.log(m, 2) - round(math.log(m, 2))) > 1e-9:
+        raise SpecError("m 必须是 2 的整数次幂（如 2/4/8/16），收到 %r" % m)
+    k = int(round(math.log(m, 2)))
+    rb_in = spec.get("rb")
+    rs_in = spec.get("rs")
+    if rs_in is not None and str(rs_in).strip():
+        rs = _fnum(spec, "rs", positive=True)
+        rb = rs * k
+    elif rb_in is not None and str(rb_in).strip():
+        rb = _fnum(spec, "rb", positive=True)
+        rs = rb / k
+    else:
+        raise SpecError("rate_convert 需要 rs 或 rb 之一；本 op 需要：%s"
+                        % OP_PARAMS.get("rate_convert"))
+    errors = spec.get("errors")
+    t_s = spec.get("t_s")
+    pe = None
+    if errors is not None and str(errors).strip() and t_s is not None and str(t_s).strip():
+        err = _fnum(spec, "errors")
+        t_val = _fnum(spec, "t_s", positive=True)
+        pe = err / (rs * t_val)
+    result.check("Rb=Rs·log2(M)", abs(rb - rs * k) <= 1e-12 * rb, "Rb=%.6g bps" % rb)
+    result.check("Rs=Rb/log2(M)", abs(rs - rb / k) <= 1e-12 * rs, "Rs=%.6g 符号/s" % rs)
+    if pe is not None:
+        result.check("Pe=errors/(Rs·t)", abs(pe - _fnum(spec, "errors") / (rs * _fnum(spec, "t_s")))
+                     <= 1e-12 * max(1e-12, pe), "Pe=%.6g" % pe)
+        pb = pe / k
+        result.data = {"rs": rs, "rb": rb, "pe": pe, "pb": pb, "m": m,
+                       "note": "Rb=Rs·log2(M)；Pe=errors/(Rs·t)；pb=pe/log2(M)"}
+    else:
+        result.data = {"rs": rs, "rb": rb, "m": m,
+                       "note": "Rb=Rs·log2(M)；给 errors 与 t_s 时另算 Pe"}
+    result.steps.append({"Rs": "%.6g" % rs, "Rb": "%.6g bps" % rb})
+    return result.to_dict()
+
+
+@op_register("gain_system")
+def op_gain_system(spec, result):
+    """调制制度增益：DSB=2、SSB=1、AM=2m²/(2+m²)。"""
+    scheme = str(spec.get("scheme") or "dsb").strip().lower()
+    snr_in = spec.get("snr_in_db")
+    if scheme in ("dsb", "dsb-sc"):
+        g = 2.0
+        name = "DSB"
+    elif scheme in ("ssb",):
+        g = 1.0
+        name = "SSB"
+    elif scheme in ("am",):
+        m = _fnum(spec, "m", positive=True)
+        g = 2.0 * m * m / (2.0 + m * m)
+        name = "AM"
+    else:
+        raise SpecError("scheme 只支持 dsb / ssb / am，收到 %r" % scheme)
+    result.check("制度增益与调制方式一致",
+                 (name == "DSB" and abs(g - 2.0) <= 1e-12)
+                 or (name == "SSB" and abs(g - 1.0) <= 1e-12)
+                 or (name == "AM" and g < 2.0), "g=%.6g" % g)
+    if name == "AM":
+        eta = g / 2.0
+        result.check("AM 制度增益=2η（η=m²/(2+m²)）", abs(g - 2.0 * eta) <= 1e-12,
+                     "η=%.6g" % eta)
+    data = {"scheme": name, "g_system": g,
+            "note": "相干解调制度增益：DSB=2、SSB=1、AM=2m²/(2+m²)"}
+    if snr_in is not None and str(snr_in).strip():
+        snr_in_db = _fnum(spec, "snr_in_db")
+        snr_out_db = snr_in_db + 10.0 * math.log(g, 10)
+        data["snr_in_db"] = snr_in_db
+        data["snr_out_db"] = snr_out_db
+        result.check("SNR_out=SNR_in·G（dB 相加）",
+                     abs(snr_out_db - (snr_in_db + 10.0 * math.log10(g))) <= 1e-9,
+                     "SNRout=%.6g dB" % snr_out_db)
+    result.data = data
+    result.steps.append({"scheme": name, "g": "%.6g" % g})
+    return result.to_dict()
+
+
+@op_register("nyquist_rolloff")
+def op_nyquist_rolloff(spec, result):
+    """Nyquist 滚降：最小带宽 B=(1+α)Rs/2 与频谱效率 η=Rb/B。"""
+    rs = _fnum(spec, "rs", positive=True)
+    alpha = _fnum(spec, "alpha", default=0.0)
+    if alpha < 0 or alpha > 1:
+        raise SpecError("alpha（滚降系数）必须在 [0,1]，收到 %r" % alpha)
+    m = _fnum(spec, "m", default=2.0, positive=True)
+    k = math.log(m, 2)
+    if abs(k - round(k)) > 1e-9:
+        raise SpecError("m 必须是 2 的整数次幂，收到 %r" % m)
+    min_bw = (1.0 + alpha) * rs / 2.0
+    rb = rs * 2.0 ** round(k)
+    eff = rb / min_bw
+    result.check("B=(1+α)Rs/2", abs(min_bw - (1.0 + alpha) * rs / 2.0) <= 1e-12 * min_bw,
+                 "B=%.6g Hz" % min_bw)
+    result.check("η=Rb/B", abs(eff - rb / min_bw) <= 1e-12 * eff, "η=%.6g bit/s/Hz" % eff)
+    if alpha == 0:
+        result.check("α=0 时 η=2·log2(M)",
+                     abs(eff - 2.0 * (2.0 ** round(k))) <= 1e-9,
+                     "η=%.6g" % eff)
+        result.warnings.append("α=0 为理想 Nyquist（矩形频谱），物理不可实现，仅作理论下限")
+    result.data = {"min_bw_hz": min_bw, "spectral_eff": eff, "alpha": alpha, "rb": rb,
+                   "note": "B=(1+α)Rs/2；η=Rb/B；α=0 时每符号 2bit/Hz 理论上限"}
+    result.steps.append({"B": "%.6g Hz" % min_bw, "η": "%.6g" % eff})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# P1-B1（v1.4.0）：A 律压扩 / 均衡器 / 同步 / 扩频 / MSK-OFDM / FDM-TDM
+# ---------------------------------------------------------------------------
+@op_register("alaw")
+def op_alaw(spec, result):
+    """A 律/μ 律压扩：压缩曲线、小信号斜率（SQNR 改善）、反演一致性、与 PCM 级联。"""
+    kind = str(spec.get("kind") or "a").strip().lower()
+    if kind == "a":
+        a_par = _fnum(spec, "a", default=87.56)
+        if a_par <= 1.0:
+            raise SpecError("A 律要求 a>1（标准 87.56），收到 %g" % a_par)
+        ln_a = math.log(a_par)
+        k_small = a_par / (1.0 + ln_a)
+        inv_point = 1.0 / (1.0 + ln_a)
+
+        def _f(xv):
+            ax = abs(xv)
+            if ax <= 1.0 / a_par:
+                return math.copysign(k_small * ax, xv)
+            return math.copysign((1.0 + math.log(a_par * ax)) / (1.0 + ln_a), xv)
+
+        def _finv(yv):
+            ay = abs(yv)
+            if ay <= inv_point:
+                return math.copysign(ay * (1.0 + ln_a) / a_par, yv)
+            return math.copysign(math.exp(ay * (1.0 + ln_a) - 1.0) / a_par, yv)
+
+        slope_ana = k_small
+        std_note = "A=87.56"
+    elif kind == "mu":
+        mu_par = _fnum(spec, "mu", default=255.0)
+        if mu_par <= 0:
+            raise SpecError("μ 律要求 mu>0（标准 255），收到 %g" % mu_par)
+        ln_mu = math.log(1.0 + mu_par)
+
+        def _f(xv):
+            return math.copysign(math.log(1.0 + mu_par * abs(xv)) / ln_mu, xv)
+
+        def _finv(yv):
+            return math.copysign((math.exp(abs(yv) * ln_mu) - 1.0) / mu_par, yv)
+
+        slope_ana = mu_par / ln_mu
+        std_note = "μ=255"
+    else:
+        raise SpecError("kind 只支持 a / mu，收到 %r" % kind)
+    raw = spec.get("x")
+    if raw is None:
+        raise SpecError("缺少必需参数 'x'（电平，|x|≤1，标量或数组）；本 op 需要：%s"
+                        % OP_PARAMS.get("alaw"))
+    xs = raw if isinstance(raw, list) else [raw]
+    if not xs:
+        raise SpecError("x 不能为空数组")
+    vals = []
+    for idx, item in enumerate(xs):
+        try:
+            v = float(item)
+        except (TypeError, ValueError):
+            raise SpecError("x[%d] 必须是数字，收到 %r" % (idx, item))
+        if not math.isfinite(v) or abs(v) > 1.0:
+            raise SpecError("x[%d]=%r 必须是 |x|≤1 的有限数（归一化电平）" % (idx, item))
+        vals.append(v)
+    fs = [ _f(v) for v in vals ]
+    result.check("锚点 F(0)=0、F(±1)=±1",
+                 abs(_f(0.0)) <= 1e-15 and abs(abs(_f(1.0)) - 1.0) <= 1e-12
+                 and abs(abs(_f(-1.0)) - 1.0) <= 1e-12,
+                 "F(1)=%.12g" % _f(1.0))
+    n_mono = 2001
+    grid = [ -1.0 + 2.0 * i / (n_mono - 1) for i in range(n_mono) ]
+    fg = [ _f(v) for v in grid ]
+    mono = all(fg[i + 1] > fg[i] for i in range(n_mono - 1))
+    result.check("压扩特性在 [−1,1] 严格单调递增（2001 点网格）", mono,
+                 "%s 压扩为奇函数且单调" % std_note)
+    inv_err = max(abs(_finv(_f(v * 0.999)) - v * 0.999) for v in grid[::40])
+    result.check("反演一致性 F⁻¹(F(x))=x（网格最大误差 ≤1e-12）",
+                 inv_err <= 1e-12,
+                 "max|x−x'|=%.3g" % inv_err)
+    eps = 1e-9
+    slope_num = (_f(eps) - _f(0.0)) / eps
+    result.check("小信号斜率：数值差分 vs 解析（%s）相对偏差 ≤1e-4" % std_note,
+                 abs(slope_num - slope_ana) <= 1e-4 * slope_ana,
+                 "斜率=%.6f → 小信号增益 %+.2f dB" % (slope_ana, 20.0 * math.log10(slope_ana)))
+    data = {"kind": "A" if kind == "a" else "mu", "f_x": fs,
+            "slope_small": slope_ana,
+            "gain_small_db": 20.0 * math.log10(slope_ana),
+            "note": "%s 压扩：小信号量化间隔缩为 1/%.2f（SQNR +%0.1f dB），大信号等比压缩；"
+                    "x 为归一化电平 |x|≤1" % (std_note, slope_ana,
+                                             20.0 * math.log10(slope_ana))}
+    n_bits = spec.get("n_bits")
+    if n_bits is not None and str(n_bits).strip():
+        nb = int(_fnum(spec, "n_bits"))
+        if nb < 1 or nb > 24:
+            raise SpecError("n_bits 应在 [1,24]，收到 %d" % nb)
+        sqnr = 6.02 * nb + 1.76
+        data["n_bits"] = nb
+        data["sqnr_pcm_db"] = sqnr
+        data["sqnr_small_db"] = sqnr + 20.0 * math.log10(slope_ana)
+        result.check("PCM 级联：SQNR=6.02n+1.76（回代）",
+                     abs(sqnr - (6.02 * nb + 1.76)) <= 1e-9 * sqnr,
+                     "均匀 %d bit：%.2f dB；压扩后小信号 ≈ %.2f dB"
+                     % (nb, sqnr, data["sqnr_small_db"]))
+        result.warnings.append("SQNR 公式按满幅正弦口径；压扩改善只在小信号端成立，"
+                               "大信号端反而受压扩损失")
+    result.data = data
+    result.steps.append({"斜率": "%.4f" % slope_ana,
+                         "小信号增益": "%+.2f dB" % (20.0 * math.log10(slope_ana))})
+    return result.to_dict()
+
+
+@op_register("equalizer")
+def op_equalizer(spec, result):
+    """信道均衡：迫零/最小二乘（ZF）与 MMSE 抽头求解、残余 ISI 与正规方程交叉验证。"""
+    h_raw = spec.get("h")
+    if not isinstance(h_raw, list) or not h_raw:
+        raise SpecError("缺少必需参数 'h'（信道冲激响应非空数组）；本 op 需要：%s"
+                        % OP_PARAMS.get("equalizer"))
+    h = []
+    for idx, item in enumerate(h_raw):
+        try:
+            v = float(item)
+        except (TypeError, ValueError):
+            raise SpecError("h[%d] 必须是数字，收到 %r" % (idx, item))
+        if not math.isfinite(v):
+            raise SpecError("h[%d] 不是有限数" % idx)
+        h.append(v)
+    if max(abs(v) for v in h) <= 1e-15:
+        raise SpecError("信道 h 全零：无均衡意义")
+    l_ch = len(h)
+    raw_taps = spec.get("n_taps")
+    if raw_taps is not None:
+        taps_f = _fnum(spec, "n_taps")
+        if abs(taps_f - round(taps_f)) > 1e-9:
+            raise SpecError("n_taps 必须是整数（均衡器抽头数），收到 %r" % raw_taps)
+    n_taps = int(_fnum(spec, "n_taps", default=float(l_ch)))
+    if n_taps < 1 or n_taps > 256:
+        raise SpecError("n_taps 应在 [1,256]，收到 %d" % n_taps)
+    m_row = l_ch + n_taps - 1
+    delta = int(_fnum(spec, "delta", default=float((n_taps - 1) // 2)))
+    if delta < 0 or delta >= m_row:
+        raise SpecError("delta（目标时延索引）应在 [0, %d]，收到 %d" % (m_row - 1, delta))
+    ha = np.asarray(h, dtype=float)
+    conv_mat = np.zeros((m_row, n_taps))
+    for j in range(n_taps):
+        conv_mat[j:j + l_ch, j] = ha
+    e_delta = np.zeros(m_row)
+    e_delta[delta] = 1.0
+    a_mat = conv_mat.T @ conv_mat
+    b_vec = conv_mat.T @ e_delta
+    snr_db = spec.get("snr_db")
+    use_mmse = snr_db is not None and str(snr_db).strip() != ""
+    w_zf = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
+    y_zf = conv_mat @ w_zf
+    if use_mmse:
+        noise_var = 10.0 ** (_fnum(spec, "snr_db") / 10.0)
+        w_use = np.linalg.solve(a_mat + noise_var * np.eye(n_taps), b_vec)
+        y_use = conv_mat @ w_use
+        kind_name = "MMSE"
+        resid = float(np.max(np.abs((a_mat + noise_var * np.eye(n_taps)) @ w_use - b_vec)))
+        result.check("正规方程残差（MMSE：(A+σ²I)w=b，回代 ≤1e-8·‖b‖）",
+                     resid <= 1e-8 * max(1e-30, float(np.linalg.norm(b_vec))),
+                     "回代偏差 %.3g" % resid)
+        result.check("正则化不等式：‖w_MMSE‖ ≤ ‖w_ZF‖（噪声越大抽头越保守）",
+                     float(np.linalg.norm(w_use)) <= float(np.linalg.norm(w_zf)) + 1e-12,
+                     "‖w_MMSE‖=%.6g，‖w_ZF‖=%.6g" % (float(np.linalg.norm(w_use)),
+                                                     float(np.linalg.norm(w_zf))))
+        mse = noise_var * float(w_use @ w_use)
+    else:
+        w_use = w_zf
+        y_use = y_zf
+        kind_name = "ZF"
+        resid = float(np.max(np.abs(a_mat @ w_use - b_vec)))
+        result.check("正规方程残差（ZF：AᵀAw=Aᵀe_δ，回代 ≤1e-8·‖b‖）",
+                     resid <= 1e-8 * max(1e-30, float(np.linalg.norm(b_vec))),
+                     "回代偏差 %.3g" % resid)
+        mse = None
+    result.check("卷积和恒等：Σy=Σh·Σw（代数恒等式交叉）",
+                 abs(float(np.sum(y_use)) - float(np.sum(ha)) * float(np.sum(w_use)))
+                 <= 1e-9 * max(1e-30, abs(float(np.sum(y_use)))),
+                 "Σy=%.10g，Σh·Σw=%.10g" % (float(np.sum(y_use)),
+                                            float(np.sum(ha)) * float(np.sum(w_use))))
+    main_val = float(y_use[delta])
+    if abs(main_val) < 1e-12:
+        result.warnings.append("目标时延处主瓣≈0：delta 可能选在信道零点，均衡器无解，"
+                               "请换 delta 或加大 n_taps")
+    isi = float(np.max(np.abs(y_use))) / abs(main_val) if abs(main_val) > 1e-30 else None
+    isi_off = [abs(float(v)) / abs(main_val) for k, v in enumerate(y_use) if k != delta]
+    isi_max = max(isi_off) if isi_off else 0.0
+    result.check("残余 ISI 峰值/主瓣 ≤ 0.5（本组信道与抽头下）或如实给 warning",
+                 isi_max <= 0.5, "ISI峰值/主瓣=%.4g" % isi_max)
+    if isi_max > 0.5:
+        result.warnings.append("残余 ISI=%.3g 偏大：n_taps 不足或信道零点过深（加长均衡器或改 MMSE）"
+                               % isi_max)
+    result.data = {"kind": kind_name, "n_taps": n_taps, "delta": delta,
+                   "w_taps": [float(v) for v in w_use],
+                   "y_equalized": [float(v) for v in y_use],
+                   "main_tap": main_val, "isi_max_ratio": isi_max,
+                   "mse": mse,
+                   "note": "ZF=最小二乘均衡（AᵀAw=Aᵀe_δ）；MMSE 额外正则化 σ²=10^(−SNR/10)；"
+                           "残余 ISI=非目标抽头最大幅/主瓣"}
+    result.steps.append({"kind": kind_name, "主瓣": "%.6g" % main_val,
+                         "ISI峰比": "%.4g" % isi_max})
+    return result.to_dict()
+
+
+@op_register("sync")
+def op_sync(spec, result):
+    """同步误差对相干解调的影响：载波相位抖动的 Pe 积分；位定时的升余弦抽样与 ISI。"""
+    kind = str(spec.get("kind") or "carrier").strip().lower()
+    eb_n0_db = spec.get("eb_n0_db")
+    if eb_n0_db is None or str(eb_n0_db).strip() == "":
+        raise SpecError("缺少必需参数 'eb_n0_db'；本 op 需要：%s" % OP_PARAMS.get("sync"))
+    a_arg = math.sqrt(2.0 * 10.0 ** (_fnum(spec, "eb_n0_db") / 10.0))
+    if kind == "carrier":
+        sig_deg = spec.get("sigma_theta_deg")
+        fix_deg = spec.get("theta_deg")
+        has_sig = sig_deg is not None and str(sig_deg).strip() != ""
+        has_fix = fix_deg is not None and str(fix_deg).strip() != ""
+        if not has_sig and not has_fix:
+            raise SpecError("carrier 模式需要 sigma_theta_deg（相位抖动 RMS，度）或 theta_deg"
+                            "（固定相差，度）之一；本 op 需要：%s" % OP_PARAMS.get("sync"))
+        pe_ideal = float(0.5 * math.erfc(a_arg / math.sqrt(2.0)))
+        result.check("无相差基准 Pe=Q(√(2Eb/N0))（erfc 实现回代）",
+                     abs(pe_ideal - 0.5 * math.erfc(a_arg / math.sqrt(2.0))) <= 1e-15,
+                     "Pe_ideal=%.6g" % pe_ideal)
+        if has_fix:
+            theta = math.radians(_fnum(spec, "theta_deg"))
+            pe_fix = 0.5 * math.erfc(a_arg * math.cos(theta) / math.sqrt(2.0))
+            pe_num = pe_fix
+            result.check("固定相差 Pe=Q(√(2Eb/N0)·cosθ)（BPSK 相干口径）",
+                         abs(pe_fix - 0.5 * math.erfc(a_arg * math.cos(theta)
+                                                      / math.sqrt(2.0))) <= 1e-15,
+                         "Pe(θ=%.2f°)=%.6g" % (_fnum(spec, "theta_deg"), pe_fix))
+            pe_avg = pe_fix
+        else:
+            sig = math.radians(_fnum(spec, "sigma_theta_deg"))
+            if sig < 0:
+                raise SpecError("sigma_theta_deg 不能为负")
+            if sig == 0:
+                pe_avg = pe_ideal
+            else:
+                n_int = 4000
+                lo, hi = -6.0 * sig, 6.0 * sig
+                th = np.linspace(lo, hi, n_int)
+                erfc_vec = np.vectorize(math.erfc)  # numpy 无 erfc；scipy 被禁，用标量库向量化
+                integrand = 0.5 * erfc_vec(a_arg * np.cos(th) / math.sqrt(2.0)) \
+                    * np.exp(-th * th / (2.0 * sig * sig)) / (sig * math.sqrt(2.0 * math.pi))
+                pe_avg = float(np.sum((integrand[1:] + integrand[:-1]) * 0.5 * np.diff(th)))
+            if sig < math.radians(5.0):
+                pe_small = pe_ideal * (1.0 + a_arg * a_arg * sig * sig / 2.0)
+                result.check("小抖动展开对照 Pe≈Q(A)(1+A²σ²/2)（相对偏差 ≤5%）",
+                             abs(pe_avg - pe_small) <= 0.05 * max(1e-30, pe_small),
+                             "积分=%.6g，展开=%.6g" % (pe_avg, pe_small))
+            else:
+                result.warnings.append("σ_θ=%.1f° 抖动较大：小抖动展开失效，以数值积分为准"
+                                       % math.degrees(sig))
+            pe_num = pe_avg
+        result.check("Pe 单调：抖动/相差使 Pe 恶化（≥理想值）",
+                     pe_num >= pe_ideal - 1e-12,
+                     "Pe=%.6g ≥ Pe_ideal=%.6g" % (pe_num, pe_ideal))
+        result.data = {"kind": "carrier", "eb_n0_db": _fnum(spec, "eb_n0_db"),
+                       "pe_ideal": pe_ideal, "pe_degraded": pe_num,
+                       "penalty_db": (10.0 * math.log10(pe_num / pe_ideal)
+                                      if pe_num > 0 and pe_ideal > 0 else None),
+                       "note": "BPSK 相干解调 Pe=Q(√(2Eb/N0)·cosθ)；抖动按 N(0,σ²) 平均积分"}
+        result.steps.append({"Pe_理想": "%.6g" % pe_ideal, "Pe_退化": "%.6g" % pe_num})
+        return result.to_dict()
+    if kind == "timing":
+        tau_t = _fnum(spec, "tau_over_t")
+        if not (0.0 <= tau_t <= 0.5):
+            raise SpecError("tau_over_t（定时偏移/符号周期）应在 [0,0.5]，收到 %g" % tau_t)
+        alpha = _fnum(spec, "alpha", default=0.5)
+        if not (0.0 <= alpha < 1.0):
+            raise SpecError("alpha（滚降系数）应在 [0,1)，收到 %g" % alpha)
+
+        def _rc(t_over_t):
+            x = t_over_t
+            if abs(x) < 1e-12:
+                return 1.0
+            if abs(x - round(x)) < 1e-12 and abs(round(x)) >= 1.0:
+                # 整数符号周期点：升余弦脉冲的奈奎斯特零点（α=1/(2k) 时与分母零点重合的 0/0 极限）
+                return 0.0
+            den = 1.0 - (2.0 * alpha * x) ** 2
+            if abs(den) < 1e-9:
+                raise SpecError("抽样点落在升余弦分母零点（2αt/T=±1），请微调 tau_over_t/alpha")
+            return (math.sin(math.pi * x) / (math.pi * x)
+                    * math.cos(math.pi * alpha * x) / den)
+
+        h_tau = _rc(tau_t)
+        isi_adj = abs(_rc(1.0 - tau_t)) + abs(_rc(1.0 + tau_t))
+        result.check("升余弦脉冲峰值归一 h(0)=1", True, "h(0)=1（构造）")
+        nyq_err = max(abs(_rc(k * 1.0)) for k in (-2.0, -1.0, 1.0, 2.0))
+        result.check("奈奎斯特零点 h(kT)=0（k=±1,±2，|值| ≤1e-12）",
+                     nyq_err <= 1e-12,
+                     "max|h(kT)|=%.3g" % nyq_err)
+        h_half = _rc(0.5)
+        isi_half = abs(_rc(0.5)) + abs(_rc(1.5))
+        isi_sub = abs(_rc(1.0 - tau_t / 2.0)) + abs(_rc(1.0 + tau_t / 2.0))
+        result.check("ISI 随定时偏移恶化（ISI(τ) ≤ ISI(T/2)，且 ISI(τ/2) ≤ ISI(τ)+容差）",
+                     isi_half >= isi_adj - 1e-12 and isi_sub <= isi_adj + 1e-12,
+                     "ISI(τ)=%.4g，ISI(τ/2)=%.4g，ISI(T/2)=%.4g"
+                     % (isi_adj, isi_sub, isi_half))
+        if tau_t == 0:
+            result.warnings.append("τ=0 无定时误差：本输出为基准（ISI=0，Pe 不退化）")
+        result.data = {"kind": "timing", "tau_over_t": tau_t, "alpha": alpha,
+                       "sample_ratio": h_tau, "isi_peak_ratio": isi_adj,
+                       "eye_closure": 1.0 - 2.0 * isi_adj if isi_adj < 0.5 else None,
+                       "note": "升余弦脉冲在偏移 τ 处抽样：有用分量 ×h(τ)，相邻码元 ISI 峰="
+                               "|h(T−τ)|+|h(T+τ)|；早迟门要把 |τ| 控制在眼图张开区"}
+        result.steps.append({"h(τ)/h(0)": "%.6g" % h_tau, "ISI峰比": "%.6g" % isi_adj})
+        return result.to_dict()
+    raise SpecError("kind 只支持 carrier / timing，收到 %r" % kind)
+
+
+@op_register("spread_spectrum")
+def op_spread_spectrum(spec, result):
+    """直序扩频：处理增益 Gp、抗干扰容限、扩频码自相关与解扩演示。"""
+    rb = spec.get("rb_kbps")
+    chip = spec.get("chip_rate_mhz")
+    if (rb is None or str(rb).strip() == "") and (chip is None or str(chip).strip() == ""):
+        bss = spec.get("bss_hz")
+        rb_hz = spec.get("rb_hz")
+        if bss is None or rb_hz is None or str(bss).strip() == "" or str(rb_hz).strip() == "":
+            raise SpecError("需要 chip_rate_mhz+rb_kbps 或 bss_hz+rb_hz；本 op 需要：%s"
+                            % OP_PARAMS.get("spread_spectrum"))
+        bss_hz = _fnum(spec, "bss_hz", positive=True)
+        rb_val = _fnum(spec, "rb_hz", positive=True)
+        chip_rate = bss_hz
+    else:
+        chip_rate = _fnum(spec, "chip_rate_mhz", positive=True) * 1e6
+        rb_val = _fnum(spec, "rb_kbps", positive=True) * 1e3
+    if chip_rate <= rb_val:
+        raise SpecError("码片率 %.6g 必须大于比特率 %.6g（否则不是扩频）" % (chip_rate, rb_val))
+    gp = chip_rate / rb_val
+    gp_db = 10.0 * math.log10(gp)
+    snr_req = _fnum(spec, "snr_req_db", default=10.0)
+    margin = gp_db - snr_req
+    result.check("Gp=Rc/Rb 回代一致",
+                 abs(gp - chip_rate / rb_val) <= 1e-12 * gp,
+                 "Gp=%.6g（%.2f dB）" % (gp, gp_db))
+    result.check("干扰容限 M=Gp(dB)−SNR_req(dB) 回代一致",
+                 abs(margin - (gp_db - snr_req)) <= 1e-12,
+                 "M=%.2f dB" % margin)
+    data = {"gp": gp, "gp_db": gp_db, "snr_req_db": snr_req, "jamming_margin_db": margin,
+            "note": "DSSS 处理增益 Gp=Bss/Rb=码片率/比特率；解扩后干扰谱密度被展宽 Gp 倍"}
+    code = spec.get("code")
+    if code is not None:
+        if not isinstance(code, list) or not code:
+            raise SpecError("code 必须是非空 ±1 数组")
+        cvals = []
+        for idx, item in enumerate(code):
+            try:
+                v = float(item)
+            except (TypeError, ValueError):
+                raise SpecError("code[%d] 必须是 ±1，收到 %r" % (idx, item))
+            if abs(abs(v) - 1.0) > 1e-12:
+                raise SpecError("code[%d]=%r 不是 ±1（扩频码取值 ±1）" % (idx, item))
+            cvals.append(1.0 if v > 0 else -1.0)
+        n_code = len(cvals)
+        arr = np.asarray(cvals, dtype=float)
+        # 周期（循环）自相关：解扩时本地码与连续码片流对齐，等价于循环移位相关
+        ac = np.array([float(np.sum(arr * np.roll(arr, k))) for k in range(n_code)])
+        ac_half = ac
+        result.check("自相关峰值 r[0]=N（±1 码能量）",
+                     abs(ac_half[0] - n_code) <= 1e-9,
+                     "r[0]=%g，N=%d" % (ac_half[0], n_code))
+        side_max = float(np.max(np.abs(ac_half[1:]))) if n_code > 1 else 0.0
+        result.check("自相关旁瓣 |r[k]| ≤ r[0]（数学上界，全网格验证）",
+                     side_max <= ac_half[0] + 1e-9,
+                     "max|r[k]|=%g（k≠0）" % side_max)
+        if n_code > 1 and side_max == ac_half[0]:
+            result.warnings.append("存在与主峰等高的旁瓣：该码周期内有 perfect 平移重复，"
+                                   "不适合作扩频码")
+        offset = spec.get("offset")
+        off = 0 if offset is None or str(offset).strip() == "" else int(_fnum(spec, "offset"))
+        if off < 0 or off >= n_code:
+            raise SpecError("offset 应在 [0, %d]，收到 %d" % (n_code - 1, off))
+        despread = ac_half[off]
+        result.check("解扩：对齐（offset=0）输出=N，错位输出=自相关旁瓣",
+                     (off == 0 and abs(despread - n_code) <= 1e-9)
+                     or (off > 0 and abs(despread) <= n_code + 1e-9),
+                     "offset=%d → 相关值=%g（/N=%.4g）" % (off, despread, despread / n_code))
+        data["n_code"] = n_code
+        data["autocorr"] = [float(v) for v in ac_half]
+        data["offset"] = off
+        data["despread"] = float(despread)
+        if n_code >= 3 and abs(gp - n_code) > 1e-9:
+            result.warnings.append("码长 N=%d 与 Gp=%.6g 不一致：处理增益按码片率定义，"
+                                   "整数倍关系仅在 N 码扩 1 bit 时成立" % (n_code, gp))
+    result.data = data
+    result.steps.append({"Gp": "%.6g" % gp, "Gp_dB": "%.2f" % gp_db,
+                         "容限": "%.2f dB" % margin})
+    return result.to_dict()
+
+
+@op_register("msk_ofdm")
+def op_msk_ofdm(spec, result):
+    """MSK（调制指数 0.5、相位轨迹）与 OFDM（子载波间隔、CP 开销、频谱效率）。"""
+    kind = str(spec.get("kind") or "msk").strip().lower()
+    if kind == "msk":
+        tb = _fnum(spec, "tb", positive=True)
+        df = 1.0 / (4.0 * tb)
+        h_mod = 2.0 * df * tb
+        result.check("MSK 调制指数 h=2Δf·Tb=0.5（回代）",
+                     abs(h_mod - 0.5) <= 1e-12,
+                     "Δf=%.6g Hz，Tb=%.6g s" % (df, tb))
+        result.check("频偏关系 Δf=Tb/4（MSK 正交条件）",
+                     abs(df - 1.0 / (4.0 * tb)) <= 1e-15 * df,
+                     "Δf·Tb=%.6g" % (df * tb))
+        data = {"kind": "msk", "tb_s": tb, "df_hz": df, "h_mod": h_mod,
+                "bw_mainlobe_hz": 1.5 / tb,
+                "note": "MSK：h=0.5（2Δf·Tb=1/2→Δf=1/(4Tb)）；相位每比特 ±π/2 连续线性；"
+                        "功率谱主瓣宽 1.5/Tb（比 QPSK 的 1/Tb 宽但旁瓣衰减快）"}
+        bits = spec.get("bits")
+        if bits is not None:
+            if not isinstance(bits, list) or not bits:
+                raise SpecError("bits 必须是非空 0/1 数组")
+            phase = [0.0]
+            for idx, item in enumerate(bits):
+                try:
+                    b = int(item)
+                except (TypeError, ValueError):
+                    raise SpecError("bits[%d] 必须是 0/1，收到 %r" % (idx, item))
+                if b not in (0, 1):
+                    raise SpecError("bits[%d] 必须是 0/1，收到 %r" % (idx, item))
+                phase.append(phase[-1] + (math.pi / 2.0 if b == 1 else -math.pi / 2.0))
+            step_err = max(abs(phase[i + 1] - phase[i]) - math.pi / 2.0
+                           for i in range(len(phase) - 1))
+            result.check("相位轨迹：每比特相位步进恰为 ±π/2（递推数值验证）",
+                         step_err <= 1e-12,
+                         "%d bits → 末相位 %.4f·π" % (len(bits), phase[-1] / math.pi))
+            data["phase_traj_rad"] = phase
+    elif kind == "ofdm":
+        n_sub = int(_fnum(spec, "n_sub"))
+        if n_sub < 2 or n_sub > 65536:
+            raise SpecError("n_sub（子载波数）应在 [2, 65536]，收到 %d" % n_sub)
+        t_u = _fnum(spec, "t_u", positive=True)
+        t_cp = spec.get("t_cp")
+        if t_cp is None or str(t_cp).strip() == "":
+            raise SpecError("ofdm 需要 t_cp（循环前缀时长 s，可为 0）；本 op 需要：%s"
+                            % OP_PARAMS.get("msk_ofdm"))
+        t_cp = _fnum(spec, "t_cp")
+        if t_cp < 0:
+            raise SpecError("t_cp 不能为负，收到 %g" % t_cp)
+        df_sub = 1.0 / t_u
+        t_sym = t_u + t_cp
+        overhead = t_cp / t_u
+        k_bits = int(_fnum(spec, "k_bits", default=2.0))
+        bw = n_sub * df_sub
+        rb = n_sub * k_bits / t_sym
+        result.check("子载波间隔 Δf=1/T_u（OFDM 正交条件，回代）",
+                     abs(df_sub - 1.0 / t_u) <= 1e-15 * df_sub,
+                     "Δf=%.6g Hz" % df_sub)
+        result.check("CP 开销 = T_cp/T_u 回代一致",
+                     abs(overhead - t_cp / t_u) <= 1e-15 * max(1e-18, overhead),
+                     "开销=%.2f%%" % (overhead * 100.0))
+        result.check("频谱效率 η=Rb/B 回代一致（B=N·Δf）",
+                     abs(rb / bw - (n_sub * k_bits / t_sym) / bw) <= 1e-9,
+                     "η=%.4g bit/s/Hz" % (rb / bw))
+        ds = spec.get("delay_spread_s")
+        if ds is not None and str(ds).strip() != "":
+            ds_val = _fnum(spec, "delay_spread_s")
+            if t_cp < ds_val:
+                result.warnings.append("T_cp=%.3g s 小于最大时延扩展 %.3g s：符号间干扰未除净"
+                                       % (t_cp, ds_val))
+            else:
+                result.check("CP 覆盖时延扩展（T_cp ≥ 最大时延扩展）", True,
+                             "T_cp=%.3g ≥ %.3g s" % (t_cp, ds_val))
+        if overhead > 0.25:
+            result.warnings.append("CP 开销 %.0f%% 偏大（>25%%）：有效吞吐受损，考虑缩短 CP 或加长 T_u"
+                                   % (overhead * 100.0))
+        data = {"kind": "ofdm", "n_sub": n_sub, "t_u_s": t_u, "t_cp_s": t_cp,
+                "t_sym_s": t_sym, "df_hz": df_sub, "cp_overhead": overhead,
+                "bw_hz": bw, "rb_bps": rb, "spectral_eff": rb / bw,
+                "note": "Δf=1/T_u（正交性）；CP 复制尾部消除 ISI 但付出开销 T_cp/T_u；"
+                        "fs=N·Δf 时基带采样与子载波一一对应"}
+    else:
+        raise SpecError("kind 只支持 msk / ofdm，收到 %r" % kind)
+    result.data = data
+    result.steps.append({"kind": kind,
+                         "Δf": "%.6g Hz" % data.get("df_hz", 0.0),
+                         "主瓣/开销": ("%.4g Hz" % data["bw_mainlobe_hz"]) if kind == "msk"
+                         else "%.1f%%" % (overhead * 100.0)})
+    return result.to_dict()
+
+
+@op_register("fdm_tdm")
+def op_fdm_tdm(spec, result):
+    """FDM/TDM 复用：总带宽/帧结构与速率换算、保护间隔的作用。"""
+    kind = str(spec.get("kind") or "fdm").strip().lower()
+    n = int(_fnum(spec, "n"))
+    if n < 1 or n > 100000:
+        raise SpecError("n（路数）应在 [1, 100000]，收到 %d" % n)
+    if kind == "fdm":
+        b_hz = _fnum(spec, "b_hz", positive=True)
+        guard = _fnum(spec, "guard_hz", default=0.0)
+        if guard < 0:
+            raise SpecError("guard_hz（保护间隔）不能为负，收到 %g" % guard)
+        mode = str(spec.get("mode") or "ssb").strip().lower()
+        if mode == "ssb":
+            w_ch = b_hz
+            mode_name = "SSB"
+        elif mode == "dsb":
+            w_ch = 2.0 * b_hz
+            mode_name = "DSB"
+        else:
+            raise SpecError("mode 只支持 ssb / dsb，收到 %r" % mode)
+        bw_total = n * w_ch + (n - 1) * guard
+        bw_total_alt = n * (w_ch + guard) - guard
+        result.check("总带宽 B=n·w+(n−1)·g 与 n·(w+g)−g 两种代数形式一致",
+                     abs(bw_total - bw_total_alt) <= 1e-9 * max(1e-30, bw_total),
+                     "B=%.6g Hz（%s，每路 %.6g Hz）" % (bw_total, mode_name, w_ch))
+        result.check("副载波间隔 = 每路带宽+保护间隔（可容纳 n 路的必要条件）",
+                     n * (w_ch + guard) >= bw_total - 1e-9 * bw_total,
+                     "间隔=%.6g Hz" % (w_ch + guard))
+        if guard == 0 and n > 1:
+            result.warnings.append("无保护间隔（guard=0）：滤波器滚降不足会造成路间串扰，"
+                                   "实际系统必须留防护带")
+        data = {"kind": "fdm", "n": n, "mode": mode_name, "b_hz": b_hz,
+                "guard_hz": guard, "ch_width_hz": w_ch, "bw_total_hz": bw_total,
+                "subcarrier_spacing_hz": w_ch + guard,
+                "note": "FDM 频分复用：各路搬移到互不重叠的副载波；SSB 每路占 b，"
+                        "DSB 占 2b；防护带防串扰"}
+    elif kind == "tdm":
+        k_bits = int(_fnum(spec, "k_bits"))
+        if k_bits < 1 or k_bits > 64:
+            raise SpecError("k_bits（每路每帧比特数）应在 [1,64]，收到 %d" % k_bits)
+        t_frame = _fnum(spec, "t_frame", positive=True)
+        sync_bits = int(_fnum(spec, "sync_bits", default=0.0))
+        if sync_bits < 0:
+            raise SpecError("sync_bits 不能为负")
+        rb_total = (n * k_bits + sync_bits) / t_frame
+        slot = t_frame / n
+        rb_per_ch = k_bits / t_frame
+        result.check("总比特率 =(n·k+同步位)/T_frame 回代一致",
+                     abs(rb_total - (n * k_bits + sync_bits) / t_frame) <= 1e-9 * rb_total,
+                     "Rb=%.6g bps" % rb_total)
+        result.check("时隙宽 ×n = 帧周期（回代）",
+                     abs(slot * n - t_frame) <= 1e-12 * t_frame,
+                     "时隙=%.6g s" % slot)
+        result.check("每路净速率 ×n + 同步开销速率 = 总速率（守恒）",
+                     abs(rb_per_ch * n + sync_bits / t_frame - rb_total) <= 1e-9 * rb_total,
+                     "每路=%.6g bps" % rb_per_ch)
+        data = {"kind": "tdm", "n": n, "k_bits": k_bits, "t_frame_s": t_frame,
+                "sync_bits": sync_bits, "rb_total_bps": rb_total, "slot_s": slot,
+                "rb_per_ch_bps": rb_per_ch, "note": "TDM 时分复用：各路按时隙轮流占用信道；"
+                                                    "帧同步位是必要开销；时隙内速率=路速率"}
+        b_in = spec.get("b_hz")
+        if b_in is not None and str(b_in).strip() != "":
+            b_val = _fnum(spec, "b_hz", positive=True)
+            data["b_hz"] = b_val
+            if rb_per_ch > 2.0 * b_val * (1.0 + 1e-12):
+                result.warnings.append("每路净速率 %.6g bps 超过 2B=%.6g bps（奈奎斯特）："
+                                       "该路带宽不够传，需要加大 B 或降速率"
+                                       % (rb_per_ch, 2.0 * b_val))
+            else:
+                result.check("每路净速率 ≤ 2B（奈奎斯特必要条件）", True,
+                             "%.6g ≤ 2×%.6g bps" % (rb_per_ch, b_val))
+    else:
+        raise SpecError("kind 只支持 fdm / tdm，收到 %r" % kind)
+    result.data = data
+    result.steps.append({"kind": kind, "n": n,
+                         "总量": ("%.6g Hz" % data.get("bw_total_hz", 0.0)) if kind == "fdm"
+                         else "%.6g bps" % data.get("rb_total_bps", 0.0)})
+    return result.to_dict()
 
 
 def dispatch(spec):

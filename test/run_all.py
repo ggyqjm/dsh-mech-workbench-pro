@@ -106,6 +106,15 @@ else:
 add("symbolic_cases.py（精确路径）", [PY, os.path.join(HERE, "symbolic_cases.py")])
 add("symbolic_cases.py（强制降级路径）", [PY, os.path.join(HERE, "symbolic_cases.py")],
     {"SYMBOLIC_NO_SYMPY": "1"})
+add("concept_cases.py（概念题通道：判断/简答/拆分 + example_spec 回放）",
+    [PY, os.path.join(HERE, "concept_cases.py")])
+add("formula_quality_cases.py（公式质量规则：合法单变量/伪装常数正反例）",
+    [PY, os.path.join(HERE, "formula_quality_cases.py")])
+if NODE:
+    add("audit_no_python.mjs（无 Python 审计回归：[SKIPPED] + exit 0 / --require-python exit 2）",
+        [NODE, os.path.join(HERE, "audit_no_python.mjs")])
+else:
+    add("audit_no_python.mjs（无 Python 审计回归）", skip="PATH 上没有 node")
 add("ee_cases.py（电工预设：bode/kmap/truth_table 与 sympy 互检）",
     [PY, os.path.join(HERE, "ee_cases.py")])
 add("ee_analyze_cases.py（电工内核：mna/bjt/filter/rectifier/buck/osc555）",
@@ -131,6 +140,8 @@ add("signal_cases.py（M3 信号/DSP：fourier/z/conv/sampling/dft/filter_design
     [PY, os.path.join(HERE, "cases", "signal_cases.py")])
 add("rf_cases.py（M3 高频/电磁：resonator/matching/tline/plane_wave/waveguide/antenna）",
     [PY, os.path.join(HERE, "cases", "rf_cases.py")])
+add("e2e_comm_midterm.py（B4 端到端：通信期中两道题，comm op 求解并断言数值）",
+    [PY, os.path.join(HERE, "e2e_comm_midterm.py")])
 if PY_NOMPL:
     add("schematic_cases.py（无 matplotlib 解释器 → 如实拒绝）",
         [PY_NOMPL, os.path.join(HERE, "cases", "schematic_cases.py"), "--expect-no-mpl"])

@@ -1,0 +1,2656 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "em",
+  "name": "电磁场与电磁波",
+  "textbooks": [
+    {
+      "id": "xie_em5",
+      "title": "电磁场与电磁波",
+      "author": "谢处方 饶克谨",
+      "edition": "第5版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "rf_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "prove"
+  ],
+  "entries": [
+    {
+      "id": "em.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "矢量代数与坐标系",
+      "title": "矢量代数与坐标系",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "矢量代数与坐标系",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "矢量点积满足交换律而叉积也满足交换律",
+          "verdict": false,
+          "why": "点积可交换，叉积反交换 A×B=-B×A，方向由右手螺旋决定"
+        }
+      ],
+      "notes": "定义：矢量代数与坐标系——点积可交换，叉积反交换 A×B=-B×A，方向由右手螺旋决定。易错说法「矢量点积满足交换律而叉积也满足交换律」不成立。"
+    },
+    {
+      "id": "em.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "矢量代数与坐标系",
+      "title": "矢量点积公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "矢量代数与坐标系",
+        "page": null
+      },
+      "formulas": [
+        "d = ax*bx + ay*by + az*bz"
+      ],
+      "traps": [
+        {
+          "claim": "点积结果为矢量",
+          "verdict": false,
+          "why": "点积是标量，叉积才是矢量，二者几何意义分别是投影与面积"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "矢量代数与坐标系",
+      "title": "柱坐标分量变换关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "矢量代数与坐标系",
+        "page": null
+      },
+      "formulas": [
+        "ax = ay*cos(phi) - az*sin(phi)"
+      ],
+      "traps": [
+        {
+          "claim": "坐标变换只改变分量个数不改变矢量大小",
+          "verdict": false,
+          "why": "变换后矢量模保持不变，但各分量的表达式随坐标系改变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "矢量代数与坐标系",
+      "title": "坐标系选取与积分方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "矢量代数与坐标系",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "坐标系选择不影响积分结果但影响难度",
+          "verdict": true,
+          "why": "正确，选与边界一致的坐标系可把三重积分化为单重积分，结果等价"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "梯度/散度/旋度",
+      "title": "梯度散度旋度的物理意义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "梯度/散度/旋度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "散度为零说明场一定为零",
+          "verdict": false,
+          "why": "散度为零只表示无源，旋度或边界条件仍可支持非零场，如无源区恒定磁场"
+        }
+      ],
+      "notes": "定义：梯度散度旋度的物理意义——散度为零只表示无源，旋度或边界条件仍可支持非零场，如无源区恒定磁场。易错说法「散度为零说明场一定为零」不成立。"
+    },
+    {
+      "id": "em.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "梯度/散度/旋度",
+      "title": "梯度定义式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "梯度/散度/旋度",
+        "page": null
+      },
+      "formulas": [
+        "grad = df/dx"
+      ],
+      "traps": [
+        {
+          "claim": "梯度方向与等值面平行",
+          "verdict": false,
+          "why": "梯度垂直于等值面并指向函数增大方向，平行等值面方向变化率为零"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "梯度/散度/旋度",
+      "title": "散度定义式（直角坐标）",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "梯度/散度/旋度",
+        "page": null
+      },
+      "formulas": [
+        "div = dfx/dx + dfy/dy"
+      ],
+      "traps": [
+        {
+          "claim": "旋度为零的场一定可以表示为标量势的梯度",
+          "verdict": false,
+          "why": "在单连通区域内旋度为零才可引入标量势，多连通区域须另加环量条件"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "库仑定律与高斯定理",
+      "title": "库仑定律与叠加原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "库仑定律与高斯定理",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "库仑力与距离成反比",
+          "verdict": false,
+          "why": "库仑力与距离平方成反比，与两电荷量乘积成正比"
+        }
+      ],
+      "notes": "定义：库仑定律与叠加原理——库仑力与距离平方成反比，与两电荷量乘积成正比。易错说法「库仑力与距离成反比」不成立。"
+    },
+    {
+      "id": "em.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "库仑定律与高斯定理",
+      "title": "库仑定律公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "库仑定律与高斯定理",
+        "page": null
+      },
+      "formulas": [
+        "f = q1*q2/(4*pi*eps*r**2)"
+      ],
+      "traps": [
+        {
+          "claim": "点电荷场强随距离一次方衰减",
+          "verdict": false,
+          "why": "点电荷场强按 1/r² 衰减，电位才按 1/r 衰减"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "库仑定律与高斯定理",
+      "title": "高斯定理积分形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "库仑定律与高斯定理",
+        "page": null
+      },
+      "formulas": [
+        "flux = q/eps"
+      ],
+      "traps": [
+        {
+          "claim": "高斯面必须通过电荷所在点",
+          "verdict": false,
+          "why": "高斯面是任意闭合曲面，只要包围的净电荷确定，通量就确定，面形状不影响结果"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "库仑定律与高斯定理",
+      "title": "面电荷与线电荷场强",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "库仑定律与高斯定理",
+        "page": null
+      },
+      "formulas": [
+        "e = rho_s/(2*eps)"
+      ],
+      "traps": [
+        {
+          "claim": "无限大面电荷场强随距离衰减",
+          "verdict": false,
+          "why": "无限大均匀面电荷场强为常数，与距离无关，有限面电荷才随距离衰减"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "库仑定律与高斯定理",
+      "title": "用高斯定理求对称场",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "库仑定律与高斯定理",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "先积分后判对称性",
+          "verdict": false,
+          "why": "须先由电荷分布判断对称性选高斯面，再令场强在面上为常数才能把积分提出"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "电位与电容",
+      "title": "电位与电压的定义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "电位与电容",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电位参考点选择会影响电场强度",
+          "verdict": false,
+          "why": "电位是相对量，参考点只改变电位零点，场强等于电位梯度不受参考点影响"
+        }
+      ],
+      "notes": "定义：电位与电压的定义——电位是相对量，参考点只改变电位零点，场强等于电位梯度不受参考点影响。易错说法「电位参考点选择会影响电场强度」不成立。"
+    },
+    {
+      "id": "em.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "电位与电容",
+      "title": "点电荷电位公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "电位与电容",
+        "page": null
+      },
+      "formulas": [
+        "v = q/(4*pi*eps*r)"
+      ],
+      "traps": [
+        {
+          "claim": "电位可以突变穿过带电面",
+          "verdict": false,
+          "why": "电位连续，其法向导数（场强法向）在带电面处跳变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "电位与电容",
+      "title": "电容定义式 C=Q/V",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "电位与电容",
+        "page": null
+      },
+      "formulas": [
+        "c = q/v"
+      ],
+      "traps": [
+        {
+          "claim": "电容与所加电压有关",
+          "verdict": false,
+          "why": "电容只由几何与介质决定，与电压电荷无关，Q=CV 是线性关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "电位与电容",
+      "title": "静电屏蔽与边缘效应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "电位与电容",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "平行板电容可以忽略全部边缘效应",
+          "verdict": false,
+          "why": "边缘效应在板间距与板尺寸可比时显著，工程上须修正或加保护环"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "电位与电容",
+      "title": "电容串并联计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "电位与电容",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电容串联等效公式与电阻串联相同",
+          "verdict": false,
+          "why": "电容串联按倒数相加，与电阻并联公式形式相同，容易记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "静电场能量",
+      "title": "静电场能量与能量密度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "静电场能量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "静电场能量储存在电荷上而不是场中",
+          "verdict": false,
+          "why": "能量储存在电场中，能量密度 ½εE²，可用场强体积分计算"
+        }
+      ],
+      "notes": "定义：静电场能量与能量密度——能量储存在电场中，能量密度 ½εE²，可用场强体积分计算。易错说法「静电场能量储存在电荷上而不是场中」不成立。"
+    },
+    {
+      "id": "em.base.ch02.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "静电场能量",
+      "title": "电容储能公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "静电场能量",
+        "page": null
+      },
+      "formulas": [
+        "w = 0.5*c*u**2"
+      ],
+      "traps": [
+        {
+          "claim": "电容储能与电压成正比",
+          "verdict": false,
+          "why": "储能与电压平方成正比，电压加倍储能变为四倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "静电场能量",
+      "title": "电场能量密度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "静电场能量",
+        "page": null
+      },
+      "formulas": [
+        "wv = 0.5*eps*e**2"
+      ],
+      "traps": [
+        {
+          "claim": "能量密度可以为负",
+          "verdict": false,
+          "why": "能量密度恒为非负，负值只可能来自符号或单位错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch02.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "静电场能量",
+      "title": "用能量法求电场力",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "静电场能量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电场力只能由库仑定律求",
+          "verdict": false,
+          "why": "能量法用虚位移求力，对复杂电极结构比逐点积分更简便，两种方法结果应一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 恒定电流场",
+      "section": "电流连续性",
+      "title": "电流连续性与恒定条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第3章 恒定电流场",
+        "section": "电流连续性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "恒定电流场中电荷密度随时间变化",
+          "verdict": false,
+          "why": "恒定电流要求 ∂ρ/∂t=0，电流连续性方程退化为电流无散，电荷分布不随时间变化"
+        }
+      ],
+      "notes": "定义：电流连续性与恒定条件——恒定电流要求 ∂ρ/∂t=0，电流连续性方程退化为电流无散，电荷分布不随时间变化。易错说法「恒定电流场中电荷密度随时间变化」不成立。"
+    },
+    {
+      "id": "em.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 恒定电流场",
+      "section": "电流连续性",
+      "title": "连续性方程微分形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第3章 恒定电流场",
+        "section": "电流连续性",
+        "page": null
+      },
+      "formulas": [
+        "divj = -drho/dt"
+      ],
+      "traps": [
+        {
+          "claim": "恒定电流下连续性方程失去意义",
+          "verdict": false,
+          "why": "恒定电流时右边为零，方程仍成立，说明流入等于流出"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 恒定电流场",
+      "section": "电流连续性",
+      "title": "欧姆定律与焦耳定律",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第3章 恒定电流场",
+        "section": "电流连续性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电导率与电阻率互为倒数但单位相同",
+          "verdict": false,
+          "why": "电导率单位 S/m，电阻率单位 Ω·m，数值互为倒数但量纲不同"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 恒定电流场",
+      "section": "电阻与接地",
+      "title": "电阻计算与接地电阻",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第3章 恒定电流场",
+        "section": "电阻与接地",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "接地电阻可以用两电极间电容换算",
+          "verdict": false,
+          "why": "由 R=ε/(σC) 的静电比拟可把电阻问题化为电容问题，接地电阻随电极尺寸增大而减小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "安培环路与磁通",
+      "title": "安培环路定律与磁场无散",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "安培环路与磁通",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "恒定磁场是有源场",
+          "verdict": false,
+          "why": "磁通连续性要求 B 无散，恒定磁场无源，磁力线闭合，磁单极不存在"
+        }
+      ],
+      "notes": "定义：安培环路定律与磁场无散——磁通连续性要求 B 无散，恒定磁场无源，磁力线闭合，磁单极不存在。易错说法「恒定磁场是有源场」不成立。"
+    },
+    {
+      "id": "em.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "安培环路与磁通",
+      "title": "无限长导线磁场公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "安培环路与磁通",
+        "page": null
+      },
+      "formulas": [
+        "h = i/(2*pi*r)"
+      ],
+      "traps": [
+        {
+          "claim": "无限长导线磁场随距离平方衰减",
+          "verdict": false,
+          "why": "磁场按 1/r 衰减，与电场 1/r² 不同，长直导线由安培环路直接得出"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "安培环路与磁通",
+      "title": "安培环路定律应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "安培环路与磁通",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "安培环路任意选取时环路积分都等于零",
+          "verdict": false,
+          "why": "只有环路包围净电流时积分非零，环路不包围电流时积分为零，但场本身不为零"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "电感与磁场能量",
+      "title": "自感与互感定义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "电感与磁场能量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电感与电流大小成正比",
+          "verdict": false,
+          "why": "电感是磁通与电流之比，由几何与磁导率决定，与电流大小无关，非线性磁芯除外"
+        }
+      ],
+      "notes": "定义：自感与互感定义——电感是磁通与电流之比，由几何与磁导率决定，与电流大小无关，非线性磁芯除外。易错说法「电感与电流大小成正比」不成立。"
+    },
+    {
+      "id": "em.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "电感与磁场能量",
+      "title": "电感定义式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "电感与磁场能量",
+        "page": null
+      },
+      "formulas": [
+        "l = flux/i"
+      ],
+      "traps": [
+        {
+          "claim": "电感与匝数无关",
+          "verdict": false,
+          "why": "自感与匝数平方成正比，匝数加倍电感约变为四倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "电感与磁场能量",
+      "title": "磁场能量与能量密度",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "电感与磁场能量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "磁场能量储存在电流中而不是磁场中",
+          "verdict": false,
+          "why": "能量储存在磁场中，能量密度 ½μH²，可用磁场体积分计算"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "电感与磁场能量",
+      "title": "螺线管电感计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "电感与磁场能量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "长螺线管电感与长度无关",
+          "verdict": false,
+          "why": "长螺线管电感与长度成反比（单位长度匝数平方乘以体积），有限长须做端部修正"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "麦克斯韦方程",
+      "title": "位移电流与麦克斯韦方程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "麦克斯韦方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "位移电流是真实电荷的移动",
+          "verdict": false,
+          "why": "位移电流是电场变化等效的电流，不涉及电荷定向移动，但同样产生磁场"
+        }
+      ],
+      "notes": "定义：位移电流与麦克斯韦方程——位移电流是电场变化等效的电流，不涉及电荷定向移动，但同样产生磁场。易错说法「位移电流是真实电荷的移动」不成立。"
+    },
+    {
+      "id": "em.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "麦克斯韦方程",
+      "title": "法拉第电磁感应定律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "麦克斯韦方程",
+        "page": null
+      },
+      "formulas": [
+        "curl_e = -db/dt"
+      ],
+      "traps": [
+        {
+          "claim": "感应电动势方向与磁通变化方向相同",
+          "verdict": false,
+          "why": "由楞次定律，感应电动势阻碍磁通变化，方向与磁通增量相反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "麦克斯韦方程",
+      "title": "位移电流密度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "麦克斯韦方程",
+        "page": null
+      },
+      "formulas": [
+        "jd = eps*de/dt"
+      ],
+      "traps": [
+        {
+          "claim": "位移电流只在真空存在",
+          "verdict": false,
+          "why": "位移电流存在于任何介质与真空，由电场变化率决定，与是否有导体无关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "麦克斯韦方程",
+      "title": "麦克斯韦方程组应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "麦克斯韦方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "静态场不需要位移电流项",
+          "verdict": false,
+          "why": "静态场电场不随时间变化，位移电流为零，但时变场中该项不可省，否则与电荷守恒矛盾"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "边界条件",
+      "title": "边界条件的物理意义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "边界条件",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "切向场分量在边界两侧相等",
+          "verdict": false,
+          "why": "切向 E 与 H 连续（无面电流时），法向 D 与 B 才按面电荷与面磁荷跳变"
+        }
+      ],
+      "notes": "定义：边界条件的物理意义——切向 E 与 H 连续（无面电流时），法向 D 与 B 才按面电荷与面磁荷跳变。易错说法「切向场分量在边界两侧相等」不成立。"
+    },
+    {
+      "id": "em.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "边界条件",
+      "title": "切向场连续条件",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "边界条件",
+        "page": null
+      },
+      "formulas": [
+        "e1t = e2t"
+      ],
+      "traps": [
+        {
+          "claim": "法向电场在介质边界连续",
+          "verdict": false,
+          "why": "法向 D 连续仅当无面自由电荷，一般情况下 D 法向跳变等于面电荷密度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "边界条件",
+      "title": "边界条件应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "边界条件",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "边界条件只用于导体表面",
+          "verdict": false,
+          "why": "任何两种介质分界面都须满足边界条件，导体表面只是其中一种特例"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "坡印廷矢量",
+      "title": "坡印廷矢量与功率流",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:poynting"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "坡印廷矢量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "坡印廷矢量表示电荷运动方向",
+          "verdict": false,
+          "why": "坡印廷矢量表示电磁功率流密度，方向为 E×H，与电荷运动方向无必然联系"
+        }
+      ],
+      "notes": "定义：坡印廷矢量与功率流——坡印廷矢量表示电磁功率流密度，方向为 E×H，与电荷运动方向无必然联系。易错说法「坡印廷矢量表示电荷运动方向」不成立。"
+    },
+    {
+      "id": "em.base.ch05.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "坡印廷矢量",
+      "title": "瞬时坡印廷矢量",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:poynting"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "坡印廷矢量",
+        "page": null
+      },
+      "formulas": [
+        "s = e*h"
+      ],
+      "traps": [
+        {
+          "claim": "平均坡印廷矢量等于瞬时值",
+          "verdict": false,
+          "why": "正弦稳态下时间平均为 ½Re(E×H*)，瞬时值含二倍频振荡项"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch05.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "坡印廷矢量",
+      "title": "平均功率与辐射功率",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "em:poynting"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "坡印廷矢量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "坡印廷矢量积分与电路功率无关",
+          "verdict": false,
+          "why": "闭合面积分的坡印廷矢量等于该区域内消耗与储存功率的变化率，与电路功率一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "极化与传播",
+      "title": "平面波的极化与传播方向",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "极化与传播",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "极化方向就是传播方向",
+          "verdict": false,
+          "why": "极化指电场矢量端点轨迹，与传播方向垂直，传播方向由 E×H 确定"
+        }
+      ],
+      "notes": "定义：平面波的极化与传播方向——极化指电场矢量端点轨迹，与传播方向垂直，传播方向由 E×H 确定。易错说法「极化方向就是传播方向」不成立。"
+    },
+    {
+      "id": "em.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "极化与传播",
+      "title": "本征阻抗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "极化与传播",
+        "page": null
+      },
+      "formulas": [
+        "eta = sqrt(mu/eps)"
+      ],
+      "traps": [
+        {
+          "claim": "自由空间本征阻抗约为 377 欧",
+          "verdict": true,
+          "why": "正确，真空 η0=sqrt(μ0/ε0)≈376.73Ω，工程常取 377Ω"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "极化与传播",
+      "title": "传播常数与波长",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "极化与传播",
+        "page": null
+      },
+      "formulas": [
+        "gamma_c = alpha + j*beta_c"
+      ],
+      "traps": [
+        {
+          "claim": "波长与频率成正比",
+          "verdict": false,
+          "why": "波长与频率成反比，λ=c/f，频率越高波长越短"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "极化与传播",
+      "title": "极化类型判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:polarization"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "极化与传播",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "圆极化可以由两个同相正交分量合成",
+          "verdict": false,
+          "why": "圆极化要求两正交分量幅度相等且相位差 90 度，同相合成是线极化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "反射与折射",
+      "title": "反射与折射的基本规律",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:fresnel"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "反射与折射",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "垂直入射时没有反射",
+          "verdict": false,
+          "why": "垂直入射反射系数由波阻抗差决定，只有两侧波阻抗相等时才无反射"
+        }
+      ],
+      "notes": "定义：反射与折射的基本规律——垂直入射反射系数由波阻抗差决定，只有两侧波阻抗相等时才无反射。易错说法「垂直入射时没有反射」不成立。"
+    },
+    {
+      "id": "em.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "反射与折射",
+      "title": "反射系数公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:fresnel"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "反射与折射",
+        "page": null
+      },
+      "formulas": [
+        "gamma_r = (z2 - z1)/(z2 + z1)"
+      ],
+      "traps": [
+        {
+          "claim": "反射系数模可以大于 1",
+          "verdict": false,
+          "why": "无源介质中反射系数模不大于 1，大于 1 只可能出现在有源或计算错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "反射与折射",
+      "title": "斯涅尔定律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:fresnel"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "反射与折射",
+        "page": null
+      },
+      "formulas": [
+        "n1*sin(th1) = n2*sin(th2)"
+      ],
+      "traps": [
+        {
+          "claim": "折射角随入射角增大而减小",
+          "verdict": false,
+          "why": "由光密到光疏时折射角大于入射角并可能发生全反射，方向要按折射率比判断"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "反射与折射",
+      "title": "全反射与布儒斯特角",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:fresnel"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "反射与折射",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "布儒斯特角下反射系数为零对所有极化成立",
+          "verdict": false,
+          "why": "布儒斯特角只使某一极化（通常 TM）反射为零，另一极化仍有反射"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "反射与折射",
+      "title": "多层介质反射计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:fresnel_multilayer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "反射与折射",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "多层介质可以只按第一界面计算",
+          "verdict": false,
+          "why": "多层须用特征矩阵逐层递推，层间多次反射会改变总反射系数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch06.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "衰减与色散",
+      "title": "衰减常数与趋肤效应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "衰减与色散",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "良导体中电磁波可以无衰减传播",
+          "verdict": false,
+          "why": "良导体中衰减常数很大，场按指数快速衰减，穿透深度为趋肤深度量级"
+        }
+      ],
+      "notes": "定义：衰减常数与趋肤效应——良导体中衰减常数很大，场按指数快速衰减，穿透深度为趋肤深度量级。易错说法「良导体中电磁波可以无衰减传播」不成立。"
+    },
+    {
+      "id": "em.base.ch06.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "衰减与色散",
+      "title": "趋肤深度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "衰减与色散",
+        "page": null
+      },
+      "formulas": [
+        "delta = sqrt(2/(w*mu*sigma))"
+      ],
+      "traps": [
+        {
+          "claim": "频率越高趋肤深度越大",
+          "verdict": false,
+          "why": "频率越高趋肤深度越小，高频电流集中在表面，等效电阻增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "传输线方程与特性阻抗",
+      "title": "传输线方程与分布参数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "传输线方程与特性阻抗",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "低频导线不需要考虑传输线效应",
+          "verdict": false,
+          "why": "当线长与波长可比时必须按分布参数处理，否则相位与反射全部算错"
+        }
+      ],
+      "notes": "定义：传输线方程与分布参数——当线长与波长可比时必须按分布参数处理，否则相位与反射全部算错。易错说法「低频导线不需要考虑传输线效应」不成立。"
+    },
+    {
+      "id": "em.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "传输线方程与特性阻抗",
+      "title": "特性阻抗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "传输线方程与特性阻抗",
+        "page": null
+      },
+      "formulas": [
+        "z0 = sqrt(l/c)"
+      ],
+      "traps": [
+        {
+          "claim": "特性阻抗与线长有关",
+          "verdict": false,
+          "why": "特性阻抗只由单位长度电感电容决定，与线长无关，线长只影响相位"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "传输线方程与特性阻抗",
+      "title": "终端短路与开路的输入阻抗",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "传输线方程与特性阻抗",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "短路终端输入阻抗为零",
+          "verdict": false,
+          "why": "短路终端在任意长度处输入阻抗为 jZ0tan(βl)，只有 l=0 时才为零"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "传输线方程与特性阻抗",
+      "title": "传输线输入阻抗计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "传输线方程与特性阻抗",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "输入阻抗可以直接用直流电阻公式",
+          "verdict": false,
+          "why": "须用含反射系数的输入阻抗公式，λ/4 变换与阻抗重复性都由此得出"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "驻波比与匹配",
+      "title": "驻波比与反射系数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "驻波比与匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "驻波比可以为负",
+          "verdict": false,
+          "why": "驻波比定义为电压最大值与最小值之比，恒大于等于 1，负值只可能是公式取反"
+        }
+      ],
+      "notes": "定义：驻波比与反射系数——驻波比定义为电压最大值与最小值之比，恒大于等于 1，负值只可能是公式取反。易错说法「驻波比可以为负」不成立。"
+    },
+    {
+      "id": "em.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "驻波比与匹配",
+      "title": "驻波比公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "驻波比与匹配",
+        "page": null
+      },
+      "formulas": [
+        "vswr = (1 + abs(gamma_r))/(1 - abs(gamma_r))"
+      ],
+      "traps": [
+        {
+          "claim": "驻波比等于反射系数",
+          "verdict": false,
+          "why": "驻波比与反射系数模一一对应但数值不同，匹配时反射系数为零、驻波比为 1"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "驻波比与匹配",
+      "title": "λ/4 阻抗变换",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "驻波比与匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "λ/4 变换器可以把任意负载变为 50 欧",
+          "verdict": false,
+          "why": "λ/4 变换只把负载实部按 Z0²/ZL 变换，虚部不能被消除，须先用短截线调谐"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "驻波比与匹配",
+      "title": "单/双短截线匹配",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "驻波比与匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "短截线匹配只能用于窄带",
+          "verdict": true,
+          "why": "正确，短截线位置固定，频率偏离后匹配迅速恶化，宽带需多节变换"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "史密斯圆图",
+      "title": "反射系数与归一化阻抗",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "史密斯圆图",
+        "page": null
+      },
+      "formulas": [
+        "gamma = (zin - z0)/(zin + z0)"
+      ],
+      "traps": [
+        {
+          "claim": "圆图上圆心对应反射系数为 1",
+          "verdict": false,
+          "why": "圆心对应反射系数为零即完全匹配，圆图外边界才对应全反射"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch07.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "史密斯圆图",
+      "title": "圆图读图与匹配设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "史密斯圆图",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "圆图上顺时针移动表示向负载方向移动",
+          "verdict": false,
+          "why": "顺时针为向负载（或波长增加方向需按习惯核对），圆图方向弄反是最常见错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "em.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 矩形波导",
+      "section": "TE10 与截止频率",
+      "title": "矩形波导的传输模式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:waveguide"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第8章 矩形波导",
+        "section": "TE10 与截止频率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "矩形波导可以传输 TEM 模",
+          "verdict": false,
+          "why": "单导体波导不能传 TEM 模，最低模式为 TE10，TEM 需要双导体结构"
+        }
+      ],
+      "notes": "定义：矩形波导的传输模式——单导体波导不能传 TEM 模，最低模式为 TE10，TEM 需要双导体结构。易错说法「矩形波导可以传输 TEM 模」不成立。"
+    },
+    {
+      "id": "em.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 矩形波导",
+      "section": "TE10 与截止频率",
+      "title": "TE10 截止频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:waveguide"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第8章 矩形波导",
+        "section": "TE10 与截止频率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "fc = c/(2*a)"
+      ],
+      "traps": [
+        {
+          "claim": "波导尺寸越大截止频率越高",
+          "verdict": false,
+          "why": "尺寸越大截止频率越低，宽边 a 增大使 fc 下降，可传更低频率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 矩形波导",
+      "section": "TE10 与截止频率",
+      "title": "波导波长与相速计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:waveguide"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第8章 矩形波导",
+        "section": "TE10 与截止频率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "波导波长总大于自由空间波长",
+          "verdict": true,
+          "why": "正确，λg=λ/sqrt(1-(fc/f)²) 大于 λ，相速大于 c 而群速小于 c"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "电偶极子辐射",
+      "title": "电偶极子辐射场",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "电偶极子辐射",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电偶极子辐射是全向的",
+          "verdict": false,
+          "why": "电偶极子方向图为 sinθ，沿轴向辐射为零，赤道面才全向"
+        }
+      ],
+      "notes": "定义：电偶极子辐射场——电偶极子方向图为 sinθ，沿轴向辐射为零，赤道面才全向。易错说法「电偶极子辐射是全向的」不成立。"
+    },
+    {
+      "id": "em.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "电偶极子辐射",
+      "title": "辐射电阻公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "电偶极子辐射",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "rr = 80*pi**2*(l_over_lambda)**2"
+      ],
+      "traps": [
+        {
+          "claim": "短偶极子辐射电阻与长度成正比",
+          "verdict": false,
+          "why": "辐射电阻与长度波长比的平方成正比，长度加倍电阻约变为四倍"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "电偶极子辐射",
+      "title": "近区与远区场判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "电偶极子辐射",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "近区场与远区场表达式相同",
+          "verdict": false,
+          "why": "近区感应场按 1/r²、1/r³ 衰减，远区辐射场按 1/r，判据为 r 与波长及天线尺寸之比"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch09.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "天线增益/有效面积",
+      "title": "方向性与增益的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "天线增益/有效面积",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益与方向性系数是同一个量",
+          "verdict": false,
+          "why": "增益等于方向性系数乘以效率，有损耗时增益小于方向性系数"
+        }
+      ],
+      "notes": "定义：方向性与增益的区别——增益等于方向性系数乘以效率，有损耗时增益小于方向性系数。易错说法「增益与方向性系数是同一个量」不成立。"
+    },
+    {
+      "id": "em.base.ch09.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "天线增益/有效面积",
+      "title": "增益与有效面积公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "天线增益/有效面积",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "g = 4*pi*a_eff/lam**2"
+      ],
+      "traps": [
+        {
+          "claim": "有效面积与增益无关",
+          "verdict": false,
+          "why": "有效面积与增益通过该式直接关联，增益越高有效面积越大"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch09.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "天线增益/有效面积",
+      "title": "天线效率与损耗",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "天线增益/有效面积",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "天线效率只与导体损耗有关",
+          "verdict": false,
+          "why": "效率为辐射功率与输入功率之比，介质损耗与匹配失配都会降低效率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch09.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "阵列与方向图",
+      "title": "均匀线阵的阵因子",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:array_factor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "阵列与方向图",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "阵元间距越大主瓣越宽",
+          "verdict": false,
+          "why": "间距增大主瓣变窄，但超过半波长会出现栅瓣，增益反而被分散"
+        }
+      ],
+      "notes": "定义：均匀线阵的阵因子——间距增大主瓣变窄，但超过半波长会出现栅瓣，增益反而被分散。易错说法「阵元间距越大主瓣越宽」不成立。"
+    },
+    {
+      "id": "em.base.ch09.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "阵列与方向图",
+      "title": "阵因子公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:array_factor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "阵列与方向图",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "af = sin(n*psi/2)/sin(psi/2)"
+      ],
+      "traps": [
+        {
+          "claim": "阵因子与单元方向图无关",
+          "verdict": false,
+          "why": "总方向图等于单元方向图乘以阵因子，二者都不能忽略"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch09.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 电磁辐射",
+      "section": "阵列与方向图",
+      "title": "栅瓣与副瓣抑制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:array_factor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第9章 电磁辐射",
+        "section": "阵列与方向图",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "栅瓣只由阵列长度决定",
+          "verdict": false,
+          "why": "栅瓣由单元间距大于半波长引起，与阵元数关系较弱，抑制栅瓣须控制间距"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "em.base.ch06.dipole_radiation",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 电磁波的辐射",
+      "section": "电偶极子的辐射",
+      "title": "电偶极子的辐射",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:dipole_radiation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 电磁波的辐射",
+        "section": "电偶极子的辐射",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电偶极子在轴线方向也有辐射",
+          "verdict": false,
+          "why": "方向图函数 F(θ)=sinθ 在 θ=0° 与 180° 处为零，轴向是结构性零辐射方向"
+        }
+      ],
+      "notes": "定义：电偶极子——远小于波长的基本辐射单元；远场 Eθ=η0Il·sinθ/(2λr)、Hφ=Eθ/η0，辐射电阻约 80π²(l/λ)²，方向图 F(θ)=sinθ，轴向无辐射。易错说法「电偶极子在轴线方向也有辐射」不成立。"
+    },
+    {
+      "id": "em.base.ch02.image_method",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "镜像法",
+      "title": "镜像法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:image_method"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "镜像法",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "镜像电荷可以放在导体表面上",
+          "verdict": false,
+          "why": "镜像电荷必须位于求解区域之外，放在表面上会破坏该区域原有的场结构"
+        }
+      ],
+      "notes": "适用条件：镜像法：接地导体平面上方点电荷用对称位置的 −q 等效，上半空间场由两者叠加；表面切向场为零、法向场加倍可作校核，感应电荷总和为 −q。易错说法「镜像电荷可以放在导体表面上」不成立。"
+    },
+    {
+      "id": "em.base.ch08.antenna_gain",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 天线",
+      "section": "方向性系数与增益",
+      "title": "方向性系数与增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:antenna_gain"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第8章 天线",
+        "section": "方向性系数与增益",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "天线增益就等于方向性系数",
+          "verdict": false,
+          "why": "G=η_rad·D，辐射效率小于 1 时增益低于方向性系数，二者不可混用"
+        }
+      ],
+      "notes": "定义：方向性系数 D 与增益 G=η_rad·D 是两个指标，有效面积 Ae=λ²G/4π 搭建天线与功率的桥；各向同性 D=1，半波偶极子 D=1.64（2.15dBi）。易错说法「天线增益就等于方向性系数」不成立。"
+    },
+    {
+      "id": "em.base.ch07.cavity",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 导行电磁波",
+      "section": "矩形谐振腔",
+      "title": "矩形谐振腔",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:cavity"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 导行电磁波",
+        "section": "矩形谐振腔",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "矩形谐振腔的 TM 模可以取 m=0",
+          "verdict": false,
+          "why": "TM_mnp 模要求 m、n≥1，TM_00、TM_10、TM_01 都不存在，TE 模才是 m、n 不同时为零"
+        }
+      ],
+      "notes": "定义：矩形谐振腔——金属封闭的微波谐振器，f_mnp=(c/2√μr)√((m/a)²+(n/b)²+(p/d)²)；TE 需 m、n 不同时为零且 p≥1，Q=ω·储能/壁损耗。易错说法「矩形谐振腔的 TM 模可以取 m=0」不成立。"
+    }
+  ]
+}

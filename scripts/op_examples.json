@@ -1,2719 +1,3629 @@
 {
- "comm": {
-  "am": {
-   "spec": {
-    "ac": 1.0,
-    "fm": 1.0,
-    "op": "am"
-   }
-  },
-  "analog_mod": {
-   "spec": {
-    "ac": 1.0,
-    "fm": 1.0,
-    "op": "analog_mod"
-   }
-  },
-  "channel": {
-   "spec": {
-    "bits": [
-     1,
-     0,
-     1,
-     1
-    ],
-    "kind": "hamming",
-    "op": "channel"
-   }
-  },
-  "channel_coding": {
-   "spec": {
-    "bits": [
-     1,
-     0,
-     1,
-     1
-    ],
-    "kind": "hamming",
-    "op": "channel_coding"
-   }
-  },
-  "channel_model": {
-   "spec": {
-    "op": "channel_model",
-    "scheme": "rayleigh",
-    "snr_db": 10
-   }
-  },
-  "coding": {
-   "spec": {
-    "bits": [
-     1,
-     0,
-     1,
-     1
-    ],
-    "kind": "hamming",
-    "op": "coding"
-   }
-  },
-  "digital_mod": {
-   "spec": {
-    "eb_n0_db": 10,
-    "op": "digital_mod",
-    "scheme": "bpsk"
-   }
-  },
-  "friis": {
-   "spec": {
-    "d_km": 1.0,
-    "f_mhz": 1.0,
-    "op": "friis",
-    "pt_dbm": 1.0
-   }
-  },
-  "link_budget": {
-   "spec": {
-    "d_km": 0.1,
-    "f_mhz": 2400,
-    "gr_dbi": 10,
-    "gt_dbi": 10,
-    "op": "link_budget",
-    "pt_dbm": 20
-   }
-  },
-  "matched_filter": {
-   "spec": {
-    "dt": 1,
-    "n0": 0.1,
-    "op": "matched_filter",
-    "s": [
-     1,
-     2,
-     3
-    ]
-   }
-  },
-  "mf": {
-   "spec": {
-    "dt": 1e-06,
-    "n0": 1e-19,
-    "op": "mf",
-    "s": [
-     1,
-     1,
-     -1,
-     -1,
-     1,
-     1
-    ]
-   }
-  },
-  "modem": {
-   "spec": {
-    "bits": [
-     1,
-     0,
-     1,
-     1
-    ],
-    "kind": "hamming",
-    "op": "modem"
-   }
-  },
-  "modulation": {
-   "spec": {
-    "ac": 10,
-    "am": 10,
-    "fm": 1000,
-    "kind": "am",
-    "op": "modulation"
-   }
-  },
-  "pcm": {
-   "spec": {
-    "fin_hz": 1000,
-    "fs": 8000,
-    "n_bits": 8,
-    "op": "pcm",
-    "vp": 5
-   }
-  },
-  "quantization": {
-   "spec": {
-    "n_bits": 8,
-    "op": "quantization",
-    "vp": 1.0
-   }
-  }
- },
- "ee": {
-  "ac": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 1
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "C1",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "C",
-      "value": 1.59155e-07
-     }
-    ],
-    "freq": 1000,
-    "ground": "0",
-    "op": "ac"
-   }
-  },
-  "bjt": {
-   "spec": {
-    "beta": 150,
-    "config": "divider",
-    "kind": "npn",
-    "op": "bjt",
-    "r1": 10000,
-    "r2": 2200,
-    "rc": 1000,
-    "re": 470,
-    "vcc": 12
-   }
-  },
-  "buck": {
-   "spec": {
-    "c": 0.0001,
-    "fs": 100000.0,
-    "l": 4.7e-05,
-    "op": "buck",
-    "r_load": 5.0,
-    "vin": 12.0,
-    "vout": 5.0
-   }
-  },
-  "circuit": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 12
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "R2",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "R",
-      "value": 2000
-     },
-     {
-      "name": "R3",
-      "nodes": [
-       "2",
-       "3"
-      ],
-      "type": "R",
-      "value": 3000
-     },
-     {
-      "name": "R4",
-      "nodes": [
-       "3",
-       "0"
-      ],
-      "type": "R",
-      "value": 6000
-     }
-    ],
-    "ground": "0",
-    "op": "circuit"
-   }
-  },
-  "coupled": {
-   "spec": {
-    "f_hz": 1000,
-    "k": 0.5,
-    "l1_h": 0.001,
-    "l2_h": 0.004,
-    "op": "coupled",
-    "z2_ohm": 100
-   }
-  },
-  "dc": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 12
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "R2",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "R",
-      "value": 2000
-     },
-     {
-      "name": "R3",
-      "nodes": [
-       "2",
-       "3"
-      ],
-      "type": "R",
-      "value": 3000
-     },
-     {
-      "name": "R4",
-      "nodes": [
-       "3",
-       "0"
-      ],
-      "type": "R",
-      "value": 6000
-     }
-    ],
-    "ground": "0",
-    "op": "dc"
-   }
-  },
-  "dcdc": {
-   "spec": {
-    "c": 0.0001,
-    "fs": 100000,
-    "l": 4.7e-05,
-    "op": "dcdc",
-    "r_load": 5,
-    "vin": 12,
-    "vout": 5
-   }
-  },
-  "filter": {
-   "spec": {
-    "fc": 1.0,
-    "op": "filter"
-   }
-  },
-  "ldo": {
-   "spec": {
-    "i_load_a": 0.1,
-    "op": "ldo",
-    "vin_v": 5.0,
-    "vout_v": 3.3
-   }
-  },
-  "mna": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 12
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "R2",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "R",
-      "value": 2000
-     },
-     {
-      "name": "R3",
-      "nodes": [
-       "2",
-       "3"
-      ],
-      "type": "R",
-      "value": 3000
-     },
-     {
-      "name": "R4",
-      "nodes": [
-       "3",
-       "0"
-      ],
-      "type": "R",
-      "value": 6000
-     }
-    ],
-    "ground": "0",
-    "op": "mna"
-   }
-  },
-  "mna_ac": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 1
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "C1",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "C",
-      "value": 1.59155e-07
-     }
-    ],
-    "freq": 1000,
-    "ground": "0",
-    "op": "mna_ac"
-   }
-  },
-  "opamp-nonideal": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 12
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "R2",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "R",
-      "value": 2000
-     },
-     {
-      "name": "R3",
-      "nodes": [
-       "2",
-       "3"
-      ],
-      "type": "R",
-      "value": 3000
-     },
-     {
-      "name": "R4",
-      "nodes": [
-       "3",
-       "0"
-      ],
-      "type": "R",
-      "value": 6000
-     }
-    ],
-    "ground": "0",
-    "op": "opamp-nonideal"
-   }
-  },
-  "opamp_nonideal": {
-   "spec": {
-    "closed_loop_gain": 10,
-    "cmrr_db": 80,
-    "f_hz": 20000,
-    "gbw_hz": 1000000,
-    "ib_na": 10,
-    "op": "opamp_nonideal",
-    "psrr_db": 60,
-    "sr_v_us": 1,
-    "vos_mv": 5,
-    "vp_v": 1
-   }
-  },
-  "osc555": {
-   "spec": {
-    "c": 1e-05,
-    "op": "osc555",
-    "ra": 1000.0,
-    "rb": 4700.0
-   }
-  },
-  "pa": {
-   "spec": {
-    "op": "pa",
-    "rl_ohm": 1000.0,
-    "vcc_v": 5.0
-   }
-  },
-  "phasor": {
-   "spec": {
-    "elements": [
-     {
-      "name": "V1",
-      "nodes": [
-       "1",
-       "0"
-      ],
-      "type": "V",
-      "value": 1
-     },
-     {
-      "name": "R1",
-      "nodes": [
-       "1",
-       "2"
-      ],
-      "type": "R",
-      "value": 1000
-     },
-     {
-      "name": "C1",
-      "nodes": [
-       "2",
-       "0"
-      ],
-      "type": "C",
-      "value": 1.59155e-07
-     }
-    ],
-    "freq": 1000,
-    "ground": "0",
-    "op": "phasor"
-   }
-  },
-  "power_amp": {
-   "spec": {
-    "class": "b",
-    "op": "power_amp",
-    "rl_ohm": 8,
-    "vcc_v": 12,
-    "vp_v": 10
-   }
-  },
-  "qpoint": {
-   "spec": {
-    "beta": 150,
-    "config": "divider",
-    "kind": "npn",
-    "op": "qpoint",
-    "r1": 10000,
-    "r2": 2200,
-    "rc": 1000,
-    "re": 470,
-    "vbe_on": 0.7,
-    "vcc": 12,
-    "vce_sat": 0.2
-   }
-  },
-  "rectifier": {
-   "spec": {
-    "c": 0.0022,
-    "f_mains": 50.0,
-    "i_load": 0.5,
-    "op": "rectifier",
-    "type": "full",
-    "v_rms": 12.0
-   }
-  },
-  "regulator": {
-   "spec": {
-    "i_load_a": 0.5,
-    "op": "regulator",
-    "r1_ohm": 1000,
-    "r2_ohm": 3000,
-    "vin_v": 12,
-    "vout_v": 5,
-    "vref_v": 1.25
-   }
-  },
-  "sallenkey": {
-   "spec": {
-    "fc": 1.0,
-    "op": "sallenkey"
-   }
-  },
-  "three-phase": {
-   "spec": {
-    "op": "three-phase",
-    "v_phase_v": 5.0,
-    "z_load_ohm": 1000.0
-   }
-  },
-  "three_phase": {
-   "spec": {
-    "connection": "y",
-    "op": "three_phase",
-    "pf": 0.8,
-    "v_phase_v": 220,
-    "z_load_ohm": 10,
-    "z_loads": [
-     10,
-     20,
-     30
-    ]
-   }
-  },
-  "timer555": {
-   "spec": {
-    "c": 1.0,
-    "op": "timer555",
-    "ra": 1.0,
-    "rb": 1.0
-   }
-  },
-  "transformer": {
-   "spec": {
-    "l1_h": 1.0,
-    "l2_h": 1.0,
-    "op": "transformer"
-   }
-  },
-  "two_port": {
-   "spec": {
-    "abcd2": [
-     [
-      1,
-      0
-     ],
-     [
-      0.01,
-      1
-     ]
-    ],
-    "form": "z",
-    "op": "two_port",
-    "p": [
-     100,
-     10,
-     15,
-     50
-    ],
-    "zl_ohm": 50
-   }
-  },
-  "twoport": {
-   "spec": {
-    "form": "z",
-    "op": "twoport",
-    "p": [
-     50,
-     10,
-     1000,
-     20
-    ]
-   }
-  }
- },
- "mcu": {
-  "adc": {
-   "spec": {
-    "n_bits": 8,
-    "op": "adc",
-    "vref": 1.0
-   }
-  },
-  "adc_spec": {
-   "spec": {
-    "n_bits": 10,
-    "op": "adc_spec",
-    "vref": 5
-   }
-  },
-  "battery": {
-   "spec": {
-    "battery_mah": 2000.0,
-    "modes": [
-     {
-      "current_ma": 20.0,
-      "name": "run",
-      "time_ms": 10.0
-     },
-     {
-      "current_ua": 5.0,
-      "name": "sleep",
-      "time_ms": 4990.0
-     }
-    ],
-    "op": "battery"
-   }
-  },
-  "gpio": {
-   "spec": {
-    "i_ma": 10.0,
-    "op": "gpio"
-   }
-  },
-  "gpio_current": {
-   "spec": {
-    "i_ma": 10,
-    "op": "gpio_current",
-    "vdd": 5,
-    "vf": 2
-   }
-  },
-  "i2c": {
-   "spec": {
-    "c_bus_f": 2e-10,
-    "iol_a": 0.004,
-    "mode": "standard",
-    "op": "i2c",
-    "tr_s": 3e-07,
-    "vdd": 3.3,
-    "vol": 0.4
-   }
-  },
-  "i2c_timing": {
-   "spec": {
-    "c_bus_f": 2e-10,
-    "iol_a": 0.004,
-    "mode": "standard",
-    "op": "i2c_timing",
-    "tr_s": 3e-07,
-    "vdd": 3.3,
-    "vol": 0.4
-   }
-  },
-  "power_budget": {
-   "spec": {
-    "battery_mah": 2000,
-    "modes": [
-     {
-      "current_ma": 20,
-      "name": "active",
-      "time_ms": 10
-     },
-     {
-      "current_ua": 5,
-      "name": "sleep",
-      "time_ms": 4990
-     }
-    ],
-    "op": "power_budget"
-   }
-  },
-  "pwm": {
-   "spec": {
-    "f_clk_hz": 16000000.0,
-    "op": "pwm",
-    "prescaler": 8
-   }
-  },
-  "pwm_config": {
-   "spec": {
-    "f_clk_hz": 16000000,
-    "n_bits": 8,
-    "op": "pwm_config",
-    "prescaler": 64
-   }
-  },
-  "spi": {
-   "spec": {
-    "c_bus_f": 2e-10,
-    "iol_a": 0.004,
-    "mode": "standard",
-    "op": "spi",
-    "tr_s": 3e-07,
-    "vdd": 3.3,
-    "vol": 0.4
-   }
-  },
-  "spi_mode": {
-   "spec": {
-    "cpha": 0,
-    "cpol": 1,
-    "op": "spi_mode"
-   }
-  },
-  "timer": {
-   "spec": {
-    "f_clk_hz": 16000000.0,
-    "op": "timer",
-    "prescaler": 8,
-    "t_target_s": 0.001
-   }
-  },
-  "timer_config": {
-   "spec": {
-    "f_clk_hz": 8000000,
-    "op": "timer_config",
-    "prescaler": 8,
-    "t_target_s": 0.001
-   }
-  },
-  "uart": {
-   "spec": {
-    "baud": 9600,
-    "f_osc_hz": 16000000,
-    "op": "uart"
-   }
-  },
-  "uart_baud": {
-   "spec": {
-    "baud": 9600,
-    "f_osc_hz": 16000000,
-    "op": "uart_baud"
-   }
-  }
- },
- "rf": {
-  "antenna": {
-   "spec": {
-    "f": 100000000.0,
-    "op": "antenna"
-   }
-  },
-  "array_factor": {
-   "spec": {
-    "beta_deg": 0,
-    "d_over_lambda": 0.5,
-    "n_elements": 8,
-    "op": "array_factor"
-   }
-  },
-  "fresnel": {
-   "spec": {
-    "n1": 1.0,
-    "n2": 1.5,
-    "op": "fresnel",
-    "pol": "te",
-    "theta_i": 30
-   }
-  },
-  "fresnel_multilayer": {
-   "spec": {
-    "lambda0_m": 1e-06,
-    "layers": [
-     {
-      "d_m": 0,
-      "n": 1.5
-     }
-    ],
-    "n_in": 1,
-    "n_out": 1.5,
-    "op": "fresnel_multilayer",
-    "pol": "te",
-    "theta_i_deg": 30
-   }
-  },
-  "matching": {
-   "spec": {
-    "f": 1000000.0,
-    "mode": "L",
-    "op": "matching",
-    "r_load": 100,
-    "r_source": 50
-   }
-  },
-  "microstrip": {
-   "spec": {
-    "er": 4.4,
-    "freq": 1000000000.0,
-    "h": 0.0016,
-    "op": "microstrip",
-    "t": 3.5e-05,
-    "w": 0.0032
-   }
-  },
-  "mixer": {
-   "spec": {
-    "f_lo_hz": 2300000000.0,
-    "f_rf_hz": 2400000000.0,
-    "op": "mixer",
-    "p1db_dbm": -10,
-    "p_if_mw": 0.1,
-    "p_rf_mw": 1
-   }
-  },
-  "ms": {
-   "spec": {
-    "er": 4.4,
-    "freq": 1000000000.0,
-    "h": 0.0016,
-    "op": "ms",
-    "t": 3.5e-05,
-    "w": 0.0032
-   }
-  },
-  "phasenoise": {
-   "spec": {
-    "f0_hz": 1000000000.0,
-    "f_corner_1f_hz": 10000.0,
-    "f_offset_hz": 10000.0,
-    "op": "phasenoise",
-    "p0_w": 0.001,
-    "q": 10000
-   }
-  },
-  "plane_wave": {
-   "spec": {
-    "f": 10000000000.0,
-    "op": "plane_wave"
-   }
-  },
-  "polarization": {
-   "spec": {
-    "ex_v_m": 1,
-    "ey_v_m": 1,
-    "op": "polarization",
-    "phase_deg": 90
-   }
-  },
-  "resonator": {
-   "spec": {
-    "C": 1e-12,
-    "L": 1e-06,
-    "R": 1,
-    "kind": "series",
-    "op": "resonator"
-   }
-  },
-  "snell": {
-   "spec": {
-    "n1": 1.0,
-    "n2": 1.5,
-    "op": "snell",
-    "pol": "te",
-    "theta_i": 45.0
-   }
-  },
-  "stability": {
-   "spec": {
-    "op": "stability",
-    "s11": "0.2+0.1j",
-    "s12": "0.01",
-    "s21": "2",
-    "s22": "0.1-0.2j"
-   }
-  },
-  "transmission_line": {
-   "spec": {
-    "f": 1000000000.0,
-    "length": 0.0749481145,
-    "op": "transmission_line",
-    "z0": 50,
-    "zl": "50+25j"
-   }
-  },
-  "waveguide": {
-   "spec": {
-    "a": 0.02286,
-    "b": 0.01016,
-    "f": 10000000000.0,
-    "m": 1,
-    "n": 0,
-    "op": "waveguide"
-   }
-  },
-  "waveguide_mode": {
-   "spec": {
-    "a_m": 0.02286,
-    "b_m": 0.01016,
-    "f_hz": 10000000000.0,
-    "m": 1,
-    "n": 0,
-    "op": "waveguide_mode"
-   }
-  },
-  "yparams": {
-   "spec": {
-    "f_hz": 1000000000.0,
-    "op": "yparams",
-    "y11": 0.01,
-    "y12": 0.0001,
-    "y21": 0.02,
-    "y22": 0.005
-   }
-  }
- },
- "semi": {
-  "absorption": {
-   "spec": {
-    "a_coef": 10000.0,
-    "eg_ev": 1.12,
-    "hnu_ev": 1.5,
-    "op": "absorption"
-   }
-  },
-  "amplifier": {
-   "spec": {
-    "fp1_hz": 1000.0,
-    "fp2_hz": 1000000.0,
-    "gbw_hz": 1000000.0,
-    "op": "amplifier"
-   }
-  },
-  "avalanche": {
-   "spec": {
-    "br_v": 5.0,
-    "op": "avalanche"
-   }
-  },
-  "bjt_characteristics": {
-   "spec": {
-    "beta": 100,
-    "ib_list": [
-     1e-05,
-     2e-05,
-     3e-05
-    ],
-    "op": "bjt_characteristics",
-    "va": 100,
-    "vce_list": [
-     0.1,
-     0.2,
-     0.5,
-     1,
-     2,
-     5
-    ]
-   }
-  },
-  "bjt_iv": {
-   "spec": {
-    "beta": 100,
-    "ib_list": [
-     1e-05,
-     2e-05
-    ],
-    "op": "bjt_iv",
-    "vce_list": [
-     0.1,
-     1,
-     5
-    ]
-   }
-  },
-  "breakdown": {
-   "spec": {
-    "br_v": 60,
-    "eg_ev": 1.12,
-    "n_exp": 3,
-    "op": "breakdown",
-    "v_v": 30
-   }
-  },
-  "clock_tree": {
-   "spec": {
-    "levels": 4,
-    "op": "clock_tree"
-   }
-  },
-  "cmp": {
-   "spec": {
-    "k_p": 0.01,
-    "op": "cmp",
-    "pressure_kpa": 20,
-    "thickness_target_nm": 500,
-    "time_min": 2,
-    "velocity_m_s": 1
-   }
-  },
-  "cmrr": {
-   "spec": {
-    "adm_vv": 100.0,
-    "cmrr_vv": 80.0,
-    "op": "cmrr",
-    "ro_tail_ohm": 1000000.0
-   }
-  },
-  "cmrr_psrr": {
-   "spec": {
-    "adm_vv": 316,
-    "gds_s": 2e-06,
-    "gm_s": 0.000632,
-    "op": "cmrr_psrr",
-    "ro_tail_ohm": 1000000.0
-   }
-  },
-  "counter": {
-   "spec": {
-    "modulus": 10,
-    "n_bits": 4,
-    "op": "counter"
-   }
-  },
-  "cts": {
-   "spec": {
-    "levels": 4,
-    "op": "cts"
-   }
-  },
-  "current_mirror": {
-   "spec": {
-    "i_ref": 0.0001,
-    "kn": 0.0001,
-    "lambda": 0.1,
-    "op": "current_mirror",
-    "vds_out": 5,
-    "vth": 1,
-    "wl_out": 100,
-    "wl_ref": 10
-   }
-  },
-  "cvd": {
-   "spec": {
-    "bottom_nm": 90,
-    "ea_ev": 1.0,
-    "op": "cvd",
-    "r0_nm_min": 1000000.0,
-    "side_nm": 80,
-    "t_c": 700,
-    "top_nm": 100
-   }
-  },
-  "defect": {
-   "spec": {
-    "ad": 1.0,
-    "op": "defect"
-   }
-  },
-  "deposition": {
-   "spec": {
-    "op": "deposition",
-    "r0_nm_min": 1.0
-   }
-  },
-  "dff": {
-   "spec": {
-    "op": "dff",
-    "t_ccq": 1.0
-   }
-  },
-  "diff": {
-   "spec": {
-    "cb": 1e+16,
-    "cs": 1e+20,
-    "d": 1e-12,
-    "mode": "predep",
-    "op": "diff",
-    "t_min": 60
-   }
-  },
-  "diff_pair": {
-   "spec": {
-    "delta_vth": 0.005,
-    "iss": 0.0002,
-    "kn": 0.0001,
-    "lambda": 0.02,
-    "op": "diff_pair",
-    "ro_tail": 1000000.0,
-    "vth": 1,
-    "wl": 20
-   }
-  },
-  "differential_pair": {
-   "spec": {
-    "iss": 1.0,
-    "kn": 1.0,
-    "op": "differential_pair",
-    "vth": 1.0,
-    "wl": 1.0
-   }
-  },
-  "diffusion": {
-   "spec": {
-    "cb": 1e+16,
-    "cs": 1e+20,
-    "d": 1e-12,
-    "mode": "predep",
-    "op": "diffusion",
-    "t_min": 60
-   }
-  },
-  "diode": {
-   "spec": {
-    "is_": 1e-14,
-    "n": 1.0,
-    "op": "diode",
-    "v": 0.6
-   }
-  },
-  "diode_iv": {
-   "spec": {
-    "is_": 1e-14,
-    "op": "diode_iv",
-    "v_list": [
-     0.0,
-     0.3,
-     0.6,
-     0.7
-    ]
-   }
-  },
-  "doping": {
-   "spec": {
-    "levels": 4,
-    "op": "doping"
-   }
-  },
-  "elmore": {
-   "spec": {
-    "caps": [
-     {
-      "c": 1e-12,
-      "node": "n1"
-     },
-     {
-      "c": 1e-12,
-      "node": "n2"
-     }
-    ],
-    "driver": "src",
-    "op": "elmore",
-    "resistors": [
-     {
-      "from": "src",
-      "name": "R1",
-      "r": 1000,
-      "to": "n1"
-     },
-     {
-      "from": "n1",
-      "name": "R2",
-      "r": 1000,
-      "to": "n2"
-     }
-    ]
-   }
-  },
-  "etch": {
-   "spec": {
-    "depth_nm": 500,
-    "op": "etch",
-    "r_film_nm_min": 100,
-    "r_mask_nm_min": 2,
-    "sidewall_deg": 85,
-    "v_lat_nm_min": 20,
-    "v_vert_nm_min": 100
-   }
-  },
-  "etching": {
-   "spec": {
-    "depth_nm": 10.0,
-    "op": "etching",
-    "v_vert_nm_min": 1.0
-   }
-  },
-  "fd": {
-   "spec": {
-    "levels": 4,
-    "op": "fd"
-   }
-  },
-  "fermi_dirac": {
-   "spec": {
-    "T": 300,
-    "eta": 0,
-    "material": "Si",
-    "op": "fermi_dirac"
-   }
-  },
-  "ff_timing": {
-   "spec": {
-    "op": "ff_timing",
-    "t_ccq": 1e-10,
-    "t_comb": 5e-11,
-    "t_h": 0,
-    "t_su": 2e-11
-   }
-  },
-  "fsm": {
-   "spec": {
-    "initial": "S0",
-    "input_sequence": [
-     1,
-     0,
-     1,
-     1,
-     0,
-     1,
-     1,
-     1
-    ],
-    "op": "fsm",
-    "output_table": {
-     "S3": 1
+  "comm": {
+    "am": {
+      "spec": {
+        "ac": 1,
+        "fm": 1,
+        "op": "am"
+      }
     },
-    "state_table": {
-     "S0": {
-      "0": "S0",
-      "1": "S1"
-     },
-     "S1": {
-      "0": "S2",
-      "1": "S1"
-     },
-     "S2": {
-      "0": "S2",
-      "1": "S3"
-     },
-     "S3": {
-      "0": "S0",
-      "1": "S3"
-     }
+    "analog_mod": {
+      "spec": {
+        "ac": 1,
+        "fm": 1,
+        "op": "analog_mod"
+      }
     },
-    "states": [
-     "S0",
-     "S1",
-     "S2",
-     "S3"
-    ]
-   }
-  },
-  "fsm_minimize": {
-   "spec": {
-    "input_sequence": [
-     1,
-     0,
-     1,
-     1,
-     0,
-     1
-    ],
-    "op": "fsm_minimize",
-    "output_table": {
-     "S3": 1
+    "channel": {
+      "spec": {
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "kind": "hamming",
+        "op": "channel"
+      }
     },
-    "state_table": {
-     "S0": {
-      "0": "S0",
-      "1": "S1"
-     },
-     "S1": {
-      "0": "S2",
-      "1": "S1"
-     },
-     "S2": {
-      "0": "S2",
-      "1": "S1"
-     },
-     "S3": {
-      "0": "S0",
-      "1": "S3"
-     }
+    "channel_coding": {
+      "spec": {
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "kind": "hamming",
+        "op": "channel_coding"
+      }
     },
-    "states": [
-     "S0",
-     "S1",
-     "S2",
-     "S3"
-    ]
-   }
-  },
-  "ft": {
-   "spec": {
-    "cgs_f": 1e-07,
-    "gm_s": 0.001,
-    "op": "ft"
-   }
-  },
-  "ft_fmax": {
-   "spec": {
-    "cgd_f": 0,
-    "cgs_f": 1e-12,
-    "gm_s": 0.0004,
-    "kind": "mos",
-    "op": "ft_fmax"
-   }
-  },
-  "gate_sim": {
-   "spec": {
-    "inputs": {
-     "A": [
-      0,
-      1,
-      0
-     ],
-     "B": [
-      1,
-      1,
-      1
-     ],
-     "C": [
-      1,
-      1,
-      1
-     ]
+    "channel_model": {
+      "spec": {
+        "op": "channel_model",
+        "scheme": "rayleigh",
+        "snr_db": 10
+      }
     },
-    "op": "gate_sim",
-    "term_delays_ns": [
-     1,
-     2
-    ],
-    "terms": [
-     [
-      "A",
-      "B"
-     ],
-     [
-      "~A",
-      "C"
-     ]
-    ]
-   }
-  },
-  "hall": {
-   "spec": {
-    "b_t": 0.5,
-    "carrier": "electron",
-    "d_m": 0.0001,
-    "i_a": 0.001,
-    "op": "hall",
-    "rho_ohm_cm": 1.0,
-    "v_h_v": 0.005
-   }
-  },
-  "hall_effect": {
-   "spec": {
-    "b_t": 1.0,
-    "d_m": 1.0,
-    "i_a": 0.001,
-    "op": "hall_effect",
-    "v_h_v": 5.0
-   }
-  },
-  "hetero": {
-   "spec": {
-    "chi1": 1.0,
-    "chi2": 1.0,
-    "eg1_ev": 1.12,
-    "eg2_ev": 1.12,
-    "op": "hetero"
-   }
-  },
-  "heterojunction": {
-   "spec": {
-    "chi1": 4.07,
-    "chi2": 3.87,
-    "d_m": 2e-08,
-    "eg1_ev": 1.42,
-    "eg2_ev": 1.8,
-    "eps_r": 12.9,
-    "op": "heterojunction",
-    "vg_v": 1,
-    "vth_v": 0.2
-   }
-  },
-  "implant": {
-   "spec": {
-    "cb": 1e+16,
-    "dose": 100000000000000.0,
-    "drp_um": 0.06,
-    "op": "implant",
-    "rp_um": 0.2
-   }
-  },
-  "input_referred_noise": {
-   "spec": {
-    "f1": 1000.0,
-    "f2": 1000000.0,
-    "kn": 0.0002,
-    "op": "input_referred_noise",
-    "vov": 0.2,
-    "wl": 20
-   }
-  },
-  "interconnect": {
-   "spec": {
-    "length_m": 1.0,
-    "op": "interconnect",
-    "spacing_m": 1.0,
-    "thickness_m": 1.0,
-    "width_m": 1.0
-   }
-  },
-  "ion_implant": {
-   "spec": {
-    "cb": 1e+16,
-    "dose": 100000000000000.0,
-    "drp_um": 0.06,
-    "op": "ion_implant",
-    "rp_um": 0.2
-   }
-  },
-  "junction": {
-   "spec": {
-    "na": 1e+17,
-    "nd": 1e+17,
-    "op": "junction"
-   }
-  },
-  "le": {
-   "spec": {
-    "op": "le",
-    "stages": [
-     {
-      "g": 1,
-      "h": 2,
-      "p": 1
-     },
-     {
-      "g": 1,
-      "h": 4,
-      "p": 1
-     }
-    ]
-   }
-  },
-  "litho": {
-   "spec": {
-    "na": 0.6,
-    "op": "litho",
-    "wavelength_nm": 365
-   }
-  },
-  "lithography": {
-   "spec": {
-    "na": 1.0,
-    "op": "lithography",
-    "wavelength_nm": 10.0
-   }
-  },
-  "logic_effort": {
-   "spec": {
-    "op": "logic_effort",
-    "stages": [
-     {
-      "g": 1,
-      "h": 4,
-      "p": 1
-     }
-    ]
-   }
-  },
-  "minimize": {
-   "spec": {
-    "input_sequence": [
-     1,
-     0,
-     1
-    ],
-    "op": "minimize",
-    "state_table": {
-     "s0": {
-      "0": "s0",
-      "1": "s1"
-     },
-     "s1": {
-      "0": "s0",
-      "1": "s1"
-     }
+    "coding": {
+      "spec": {
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "kind": "hamming",
+        "op": "coding"
+      }
     },
-    "states": [
-     "s0",
-     "s1"
-    ]
-   }
-  },
-  "mirror": {
-   "spec": {
-    "i_ref": 1.0,
-    "kn": 1.0,
-    "op": "mirror",
-    "vth": 1.0,
-    "wl_out": 1.0,
-    "wl_ref": 1.0
-   }
-  },
-  "mismatch": {
-   "spec": {
-    "a_vt": 0.005,
-    "l_um": 1,
-    "op": "mismatch",
-    "w_um": 10
-   }
-  },
-  "mos": {
-   "spec": {
-    "na": 1e+16,
-    "op": "mos",
-    "tox_nm": 50,
-    "vfb": -0.9,
-    "vg": 2,
-    "vsb": 0
-   }
-  },
-  "mos_cap": {
-   "spec": {
-    "na": 1e+16,
-    "op": "mos_cap",
-    "tox_nm": 50,
-    "vfb": -0.9,
-    "vsb": 0
-   }
-  },
-  "mos_characteristics": {
-   "spec": {
-    "kn": 0.0002,
-    "op": "mos_characteristics",
-    "vds_list": [
-     0,
-     0.2,
-     0.5,
-     1.0
-    ],
-    "vgs_list": [
-     0.6,
-     1.0,
-     1.5
-    ],
-    "vth": 0.5,
-    "wl": 20
-   }
-  },
-  "mos_iv": {
-   "spec": {
-    "i0_scale": 0.0001,
-    "kn": 0.0001,
-    "m_sub": 1.3,
-    "op": "mos_iv",
-    "vds_list": [
-     2
-    ],
-    "vgs_list": [
-     0.9
-    ],
-    "vth": 1,
-    "wl": 10
-   }
-  },
-  "mos_op": {
-   "spec": {
-    "kn": 0.0002,
-    "lambda": 0,
-    "op": "mos_op",
-    "vds": 3,
-    "vgs": 1.5,
-    "vth": 1,
-    "wl": 10
-   }
-  },
-  "mosfet": {
-   "spec": {
-    "kn": 1.0,
-    "op": "mosfet",
-    "vds": 1.0,
-    "vgs": 1.0,
-    "vth": 1.0,
-    "wl": 1.0
-   }
-  },
-  "netlist": {
-   "spec": {
-    "inputs": {
-     "A": [
-      0,
-      1,
-      0,
-      1
-     ],
-     "B": [
-      0,
-      0,
-      1,
-      1
-     ],
-     "C": [
-      1,
-      1,
-      0,
-      0
-     ]
+    "digital_mod": {
+      "spec": {
+        "eb_n0_db": 10,
+        "op": "digital_mod",
+        "scheme": "bpsk"
+      }
     },
-    "op": "netlist",
-    "terms": [
-     [
-      "A",
-      "B"
-     ],
-     [
-      "~A",
-      "C"
-     ]
-    ]
-   }
-  },
-  "noise": {
-   "spec": {
-    "circuit": "common_source",
-    "f1": 10,
-    "f2": 1000000.0,
-    "kn": 0.0002,
-    "op": "noise",
-    "vov": 0.2,
-    "wl": 10
-   }
-  },
-  "noise_breakdown": {
-   "spec": {
-    "devices": [
-     {
-      "gain_to_input": 1,
-      "gamma": 0.6667,
-      "gm_s": 0.0004,
-      "name": "M1"
-     },
-     {
-      "gain_to_input": 0.5,
-      "gamma": 0.6667,
-      "gm_s": 0.0002,
-      "name": "M3"
-     }
-    ],
-    "op": "noise_breakdown"
-   }
-  },
-  "noise_table": {
-   "spec": {
-    "devices": [
-     {
-      "cox": 0.0025,
-      "gamma": 0.6666666666666666,
-      "gm_s": 0.001,
-      "kf": 1e-25,
-      "name": "M1",
-      "wl": 20
-     }
-    ],
-    "op": "noise_table"
-   }
-  },
-  "opamp": {
-   "spec": {
-    "a0": 100000.0,
-    "fp1_hz": 10,
-    "fp2_hz": 20000000.0,
-    "gbw_hz": 1000000.0,
-    "op": "opamp"
-   }
-  },
-  "opamp_design": {
-   "spec": {
-    "cl_f": 1e-12,
-    "gbw_hz": 1000000,
-    "op": "opamp_design",
-    "pm_deg": 60,
-    "sr_v_us": 10,
-    "vdd_v": 3.3
-   }
-  },
-  "optics": {
-   "spec": {
-    "eg_ev": 1.12,
-    "hnu_ev": 1.5,
-    "op": "optics"
-   }
-  },
-  "output_swing": {
-   "spec": {
-    "op": "output_swing",
-    "vdd_v": 3.3,
-    "vdsat_v": 0.2,
-    "vth_v": 0.5
-   }
-  },
-  "oxidation": {
-   "spec": {
-    "atmosphere": "dry",
-    "op": "oxidation",
-    "orientation": "100",
-    "t_c": 1000,
-    "time_hr": 2
-   }
-  },
-  "oxide": {
-   "spec": {
-    "atmosphere": "dry",
-    "initial_nm": 0,
-    "op": "oxide",
-    "orientation": "100",
-    "t_c": 1000,
-    "time_hr": 2
-   }
-  },
-  "parasitic": {
-   "spec": {
-    "er": 4,
-    "length_m": 0.001,
-    "op": "parasitic",
-    "spacing_m": 1e-06,
-    "thickness_m": 5e-07,
-    "width_m": 1e-06
-   }
-  },
-  "pelgrom": {
-   "spec": {
-    "a_vt": 1.0,
-    "l_um": 10.0,
-    "op": "pelgrom",
-    "w_um": 10.0
-   }
-  },
-  "pn_junction": {
-   "spec": {
-    "T": 300,
-    "area": 0.0001,
-    "material": "Si",
-    "na": 1e+17,
-    "nd": 1e+16,
-    "op": "pn_junction",
-    "vr": 0
-   }
-  },
-  "polish": {
-   "spec": {
-    "k_p": 1.0,
-    "op": "polish",
-    "pressure_kpa": 1.0,
-    "velocity_m_s": 0.001
-   }
-  },
-  "power": {
-   "spec": {
-    "alpha": 0.1,
-    "c_load": 5e-14,
-    "f": 1000000000.0,
-    "i_leak": 1e-06,
-    "op": "power",
-    "vdd": 1.0
-   }
-  },
-  "power_breakdown": {
-   "spec": {
-    "alpha": 0.1,
-    "c_load_f": 1e-12,
-    "f_hz": 1000000000.0,
-    "op": "power_breakdown",
-    "vdd_v": 1.2
-   }
-  },
-  "power_split": {
-   "spec": {
-    "levels": 4,
-    "op": "power_split"
-   }
-  },
-  "pwr": {
-   "spec": {
-    "alpha": 0.1,
-    "c_load": 5e-14,
-    "f": 1000000000.0,
-    "i_leak": 1e-06,
-    "op": "pwr",
-    "vdd": 1.0
-   }
-  },
-  "quantum_well": {
-   "spec": {
-    "m_rel": 0.067,
-    "op": "quantum_well",
-    "w_nm": 5
-   }
-  },
-  "qw": {
-   "spec": {
-    "op": "qw",
-    "w_nm": 10.0
-   }
-  },
-  "rayleigh": {
-   "spec": {
-    "na": 1.0,
-    "op": "rayleigh",
-    "wavelength_nm": 10.0
-   }
-  },
-  "rc_tree": {
-   "spec": {
-    "caps": [
-     {
-      "c": 1e-12,
-      "node": "n1"
-     },
-     {
-      "c": 2e-12,
-      "node": "n2"
-     }
-    ],
-    "driver": "src",
-    "op": "rc_tree",
-    "resistors": [
-     {
-      "from": "src",
-      "name": "R1",
-      "r": 1000,
-      "to": "n1"
-     },
-     {
-      "from": "n1",
-      "name": "R2",
-      "r": 2000,
-      "to": "n2"
-     }
-    ]
-   }
-  },
-  "recombination": {
-   "spec": {
-    "delta_n": 100000000000000.0,
-    "op": "recombination",
-    "tn": 1e-06,
-    "tp": 1e-06
-   }
-  },
-  "semiconductor": {
-   "spec": {
-    "T": 300,
-    "material": "Si",
-    "na": 0,
-    "nd": 1000000000000000.0,
-    "op": "semiconductor",
-    "tn": 1e-06,
-    "tp": 1e-06
-   }
-  },
-  "shift_register": {
-   "spec": {
-    "levels": 4,
-    "op": "shift_register"
-   }
-  },
-  "sizing": {
-   "spec": {
-    "c_load": 1e-14,
-    "mu_cox": 0.0002,
-    "op": "sizing",
-    "t_target": 5e-11,
-    "vdd": 1.2,
-    "vth": 0.4
-   }
-  },
-  "srh": {
-   "spec": {
-    "T": 300,
-    "delta_n": 10000000000000.0,
-    "material": "Si",
-    "na": 1e+16,
-    "op": "srh",
-    "tn": 1e-06,
-    "tp": 1e-06
-   }
-  },
-  "sta": {
-   "spec": {
-    "op": "sta",
-    "paths": [
-     {
-      "delay": 6.5e-09,
-      "name": "FF1->FF2"
-     }
-    ],
-    "period": 1e-08,
-    "t_clk_q": 3e-10,
-    "t_hold": 1e-10,
-    "t_setup": 2e-10
-   }
-  },
-  "sta_multi": {
-   "spec": {
-    "op": "sta_multi",
-    "paths": [
-     {
-      "delay_s": 6.5e-09,
-      "name": "p1",
-      "setup_s": 2e-10,
-      "skew_s": 1e-10
-     },
-     {
-      "delay_s": 9e-09,
-      "false_path": true,
-      "name": "p2"
-     },
-     {
-      "delay_s": 7e-09,
-      "multicycle": 2,
-      "name": "p3"
-     }
-    ],
-    "period_s": 7e-09
-   }
-  },
-  "sta_multicycle": {
-   "spec": {
-    "op": "sta_multicycle",
-    "paths": [
-     {
-      "delay_s": 4e-10,
-      "false_path": false,
-      "multicycle": 2,
-      "name": "p1",
-      "setup_s": 1e-10,
-      "skew_s": 5e-11
-     }
-    ],
-    "period_s": 1e-09
-   }
-  },
-  "state_machine": {
-   "spec": {
-    "input_sequence": [
-     1,
-     0,
-     1,
-     1
-    ],
-    "op": "state_machine",
-    "state_table": {
-     "s0": {
-      "0": "s0",
-      "1": "s1"
-     },
-     "s1": {
-      "0": "s1",
-      "1": "s0"
-     }
+    "friis": {
+      "spec": {
+        "d_km": 1,
+        "f_mhz": 1,
+        "op": "friis",
+        "pt_dbm": 1
+      }
     },
-    "states": [
-     "s0",
-     "s1"
-    ]
-   }
-  },
-  "swing": {
-   "spec": {
-    "op": "swing",
-    "vdd_v": 5.0,
-    "vdsat_v": 5.0,
-    "vth_v": 5.0
-   }
-  },
-  "tempco": {
-   "spec": {
-    "kind": "vbe",
-    "op": "tempco",
-    "t1_c": 25,
-    "t2_c": 125,
-    "vbe_v": 0.7
-   }
-  },
-  "temperature": {
-   "spec": {
-    "op": "temperature",
-    "vbe_v": 5.0
-   }
-  },
-  "thermal": {
-   "spec": {
-    "d0_cm2_s": 0.6,
-    "ea_ev": 3.6,
-    "op": "thermal",
-    "steps": [
-     {
-      "t_c": 1000,
-      "t_min": 60
-     }
-    ]
-   }
-  },
-  "thermal_budget": {
-   "spec": {
-    "d0_cm2_s": 0.76,
-    "ea_ev": 3.46,
-    "op": "thermal_budget",
-    "steps": [
-     {
-      "t_c": 1000,
-      "t_min": 60
-     },
-     {
-      "t_c": 1100,
-      "t_min": 30
-     }
-    ]
-   }
-  },
-  "timing_analysis": {
-   "spec": {
-    "op": "timing_analysis",
-    "paths": [
-     {
-      "end": "r2",
-      "gates": [
-       {
-        "delay": 1e-10,
-        "name": "g1"
-       },
-       {
-        "delay": 2e-10,
-        "name": "g2"
-       }
-      ],
-      "name": "p1",
-      "start": "r1"
-     }
-    ],
-    "period": 2e-09
-   }
-  },
-  "transistor_sizing": {
-   "spec": {
-    "c_load": 1e-14,
-    "mu_cox": 0.0002,
-    "op": "transistor_sizing",
-    "t_target": 5e-11,
-    "vdd": 1.2,
-    "vth": 0.4
-   }
-  },
-  "two_stage": {
-   "spec": {
-    "cl_f": 2e-12,
-    "gbw_hz": 1000000.0,
-    "op": "two_stage",
-    "pm_deg": 60,
-    "sr_v_us": 1.0,
-    "vdd_v": 1.2
-   }
-  },
-  "yield": {
-   "spec": {
-    "ad": 1,
-    "op": "yield"
-   }
-  }
- },
- "signal": {
-  "convolution": {
-   "spec": {
-    "h": [
-     0,
-     1,
-     0.5
-    ],
-    "op": "convolution",
-    "x": [
-     1,
-     2,
-     3
-    ]
-   }
-  },
-  "dft": {
-   "spec": {
-    "op": "dft",
-    "x": [
-     1,
-     2,
-     3,
-     4
-    ]
-   }
-  },
-  "filter_design": {
-   "spec": {
-    "c": 1e-08,
-    "fc": 1000,
-    "mode": "active",
-    "op": "filter_design",
-    "q": 0.7071,
-    "topology": "sallen_key_lp"
-   }
-  },
-  "fourier_series": {
-   "spec": {
-    "T": 6.283185307179586,
-    "expr": "sign(sin(t))",
-    "n": 7,
-    "op": "fourier_series"
-   }
-  },
-  "fourier_transform": {
-   "spec": {
-    "at": [
-     0,
-     1,
-     2
-    ],
-    "expr": "exp(-t**2)",
-    "op": "fourier_transform",
-    "t_max": 12,
-    "t_min": -12,
-    "w_max": 24
-   }
-  },
-  "iztransform": {
-   "spec": {
-    "a": [
-     1,
-     -0.5
-    ],
-    "b": [
-     1
-    ],
-    "n": 12,
-    "op": "iztransform"
-   }
-  },
-  "lms": {
-   "spec": {
-    "d": [
-     2,
-     4,
-     6,
-     8,
-     10,
-     12,
-     14,
-     16
-    ],
-    "epochs": 300,
-    "mu": 0.001,
-    "op": "lms",
-    "order": 1,
-    "x": [
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8
-    ]
-   }
-  },
-  "multirate": {
-   "spec": {
-    "factor": 2,
-    "fs_hz": 8000,
-    "mode": "decimate",
-    "op": "multirate",
-    "x": [
-     1,
-     2,
-     3,
-     4,
-     5,
-     6,
-     7,
-     8
-    ]
-   }
-  },
-  "psd_welch": {
-   "spec": {
-    "expr": "sin(2*pi*1000*t)",
-    "fs_hz": 8000,
-    "n_pts": 1024,
-    "op": "psd_welch",
-    "segment": 256
-   }
-  },
-  "sampling": {
-   "spec": {
-    "freqs": [
-     3000
-    ],
-    "fs": 4000,
-    "op": "sampling"
-   }
-  },
-  "statespace": {
-   "spec": {
-    "A": [
-     [
-      0,
-      1
-     ],
-     [
-      -1,
-      -2
-     ]
-    ],
-    "B": [
-     [
-      0
-     ],
-     [
-      1
-     ]
-    ],
-    "C": [
-     [
-      1,
-      0
-     ]
-    ],
-    "D": [
-     [
-      0
-     ]
-    ],
-    "op": "statespace"
-   }
-  },
-  "sys_interconnect": {
-   "spec": {
-    "H1": {
-     "den": [
-      1,
-      1
-     ],
-     "num": [
-      1
-     ]
+    "link_budget": {
+      "spec": {
+        "d_km": 0.1,
+        "f_mhz": 2400,
+        "gr_dbi": 10,
+        "gt_dbi": 10,
+        "op": "link_budget",
+        "pt_dbm": 20
+      }
     },
-    "H2": {
-     "den": [
-      1,
-      2
-     ],
-     "num": [
-      1
-     ]
+    "matched_filter": {
+      "spec": {
+        "dt": 1,
+        "n0": 0.1,
+        "op": "matched_filter",
+        "s": [
+          1,
+          2,
+          3
+        ]
+      }
     },
-    "mode": "series",
-    "op": "sys_interconnect"
-   }
-  },
-  "sysresp": {
-   "spec": {
-    "op": "sysresp",
-    "wn_rad_s": 10,
-    "zeta": 0.5
-   }
-  },
-  "window_analysis": {
-   "spec": {
-    "n": 1024,
-    "op": "window_analysis",
-    "window": "hann"
-   }
-  },
-  "ztransform": {
-   "spec": {
-    "h": [
-     0,
-     1,
-     0.5
-    ],
-    "op": "ztransform",
-    "x": [
-     1,
-     2,
-     3
-    ]
-   }
-  }
- },
- "symbolic": {
-  "apart": {
-   "spec": {
-    "expr": "1/(x**2 - 4)",
-    "op": "apart",
-    "var": "x"
-   }
-  },
-  "boolmin": {
-   "spec": {
-    "dontcares": [
-     3
-    ],
-    "minterms": [
-     1,
-     2
-    ],
-    "op": "boolmin",
-    "vars": [
-     "A",
-     "B"
-    ]
-   }
-  },
-  "derivative": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "derivative",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "diff": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "diff",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "dsolve": {
-   "spec": {
-    "func": "y",
-    "ics": {
-     "y'(0)": 0,
-     "y(0)": 1
+    "mf": {
+      "spec": {
+        "dt": 0.000001,
+        "n0": 1e-19,
+        "op": "mf",
+        "s": [
+          1,
+          1,
+          -1,
+          -1,
+          1,
+          1
+        ]
+      }
     },
-    "ode": "y'' + y = 0",
-    "op": "dsolve",
-    "var": "x"
-   }
-  },
-  "equations": {
-   "spec": {
-    "equations": [
-     "x + y = 3",
-     "x - y = 1"
-    ],
-    "op": "equations"
-   }
-  },
-  "evaluate": {
-   "spec": {
-    "expr": "x**2 + 1",
-    "op": "evaluate",
-    "subs": {
-     "x": 2
+    "modem": {
+      "spec": {
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "kind": "hamming",
+        "op": "modem"
+      }
+    },
+    "modulation": {
+      "spec": {
+        "ac": 10,
+        "am": 10,
+        "fm": 1000,
+        "kind": "am",
+        "op": "modulation"
+      }
+    },
+    "pcm": {
+      "spec": {
+        "fin_hz": 1000,
+        "fs": 8000,
+        "n_bits": 8,
+        "op": "pcm",
+        "vp": 5
+      }
+    },
+    "quantization": {
+      "spec": {
+        "n_bits": 8,
+        "op": "quantization",
+        "vp": 1
+      }
+    },
+    "entropy": {
+      "spec": {
+        "op": "entropy",
+        "probs": [
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ]
+      }
+    },
+    "shannon": {
+      "spec": {
+        "op": "shannon",
+        "b_hz": 1000,
+        "snr_db": 10
+      }
+    },
+    "rate_convert": {
+      "spec": {
+        "op": "rate_convert",
+        "rs": 1000,
+        "m": 4,
+        "errors": 50,
+        "t_s": 1
+      }
+    },
+    "gain_system": {
+      "spec": {
+        "op": "gain_system",
+        "scheme": "am",
+        "m": 1
+      }
+    },
+    "nyquist_rolloff": {
+      "spec": {
+        "op": "nyquist_rolloff",
+        "rs": 1000,
+        "alpha": 0.25
+      }
+    },
+    "alaw": {
+      "spec": {
+        "op": "alaw",
+        "kind": "a",
+        "x": [
+          0,
+          0.25,
+          0.5,
+          1
+        ],
+        "n_bits": 8
+      }
+    },
+    "equalizer": {
+      "spec": {
+        "op": "equalizer",
+        "h": [
+          1,
+          0.5
+        ],
+        "n_taps": 3,
+        "delta": 1
+      }
+    },
+    "sync": {
+      "spec": {
+        "op": "sync",
+        "kind": "carrier",
+        "eb_n0_db": 9.6,
+        "sigma_theta_deg": 5
+      }
+    },
+    "spread_spectrum": {
+      "spec": {
+        "op": "spread_spectrum",
+        "chip_rate_mhz": 100,
+        "rb_kbps": 1000,
+        "snr_req_db": 10
+      }
+    },
+    "msk_ofdm": {
+      "spec": {
+        "op": "msk_ofdm",
+        "kind": "ofdm",
+        "n_sub": 64,
+        "t_u": 0.0001,
+        "t_cp": 0.00002,
+        "k_bits": 2
+      }
+    },
+    "fdm_tdm": {
+      "spec": {
+        "op": "fdm_tdm",
+        "kind": "tdm",
+        "n": 24,
+        "k_bits": 8,
+        "t_frame": 0.000125,
+        "sync_bits": 8
+      }
     }
-   }
   },
-  "expand": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "expand",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "factor": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "factor",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "fit": {
-   "spec": {
-    "degree": 1,
-    "op": "fit",
-    "x": [
-     0,
-     1,
-     2,
-     3
-    ],
-    "y": [
-     1,
-     3,
-     5,
-     7
-    ]
-   }
-  },
-  "ilaplace": {
-   "spec": {
-    "expr": "1/(s*(s+1))",
-    "op": "ilaplace"
-   }
-  },
-  "integral": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "integral",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "integrate": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "integrate",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "laplace": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "laplace",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "limit": {
-   "spec": {
-    "expr": "sin(x)/x",
-    "op": "limit",
-    "point": 0,
-    "var": "x"
-   }
-  },
-  "linear": {
-   "spec": {
-    "a": [
-     [
-      1,
-      2
-     ],
-     [
-      3,
-      4
-     ]
-    ],
-    "action": "det",
-    "op": "linear"
-   }
-  },
-  "logic": {
-   "spec": {
-    "minterms": [
-     1,
-     2,
-     3
-    ],
-    "op": "logic",
-    "vars": [
-     "A",
-     "B"
-    ]
-   }
-  },
-  "matrix": {
-   "spec": {
-    "a": [
-     [
-      1,
-      2
-     ],
-     [
-      3,
-      4
-     ]
-    ],
-    "action": "det",
-    "op": "matrix"
-   }
-  },
-  "max": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "max",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "min": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "min",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "ode": {
-   "spec": {
-    "func": "y",
-    "ics": {
-     "y'(0)": 0,
-     "y(0)": 1
+  "ee": {
+    "ac": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 1
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "C1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "C",
+            "value": 1.59155e-7
+          }
+        ],
+        "freq": 1000,
+        "ground": "0",
+        "op": "ac"
+      }
     },
-    "ode": "y'' + y = 0",
-    "op": "ode",
-    "var": "x"
-   }
-  },
-  "optimize": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "optimize",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "pos": {
-   "spec": {
-    "minterms": [
-     0,
-     1,
-     3
-    ],
-    "op": "pos",
-    "vars": [
-     "A",
-     "B"
-    ]
-   }
-  },
-  "probe": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "probe",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "roots": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "roots",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "series": {
-   "spec": {
-    "expr": "exp(x)",
-    "op": "series",
-    "order": 4,
-    "point": 0,
-    "var": "x"
-   }
-  },
-  "simplify": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "simplify",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "solve": {
-   "spec": {
-    "equations": [
-     "x**2 - 4 = 0"
-    ],
-    "op": "solve"
-   }
-  },
-  "solve_poly": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "solve_poly",
-    "svar": "s",
-    "var": "t"
-   }
-  },
-  "solve_system": {
-   "spec": {
-    "equations": [
-     "x + y = 3",
-     "x - y = 1"
-    ],
-    "op": "solve_system"
-   }
-  },
-  "sop": {
-   "spec": {
-    "minterms": [
-     1,
-     2
-    ],
-    "op": "sop",
-    "vars": [
-     "A",
-     "B"
-    ]
-   }
-  },
-  "subs": {
-   "spec": {
-    "expr": "x**2 + 1",
-    "op": "subs",
-    "subs": {
-     "x": 3
+    "bjt": {
+      "spec": {
+        "beta": 150,
+        "config": "divider",
+        "kind": "npn",
+        "op": "bjt",
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "vcc": 12
+      }
+    },
+    "buck": {
+      "spec": {
+        "c": 0.0001,
+        "fs": 100000,
+        "l": 0.000047,
+        "op": "buck",
+        "r_load": 5,
+        "vin": 12,
+        "vout": 5
+      }
+    },
+    "circuit": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 12
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "R",
+            "value": 2000
+          },
+          {
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "type": "R",
+            "value": 3000
+          },
+          {
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "type": "R",
+            "value": 6000
+          }
+        ],
+        "ground": "0",
+        "op": "circuit"
+      }
+    },
+    "coupled": {
+      "spec": {
+        "f_hz": 1000,
+        "k": 0.5,
+        "l1_h": 0.001,
+        "l2_h": 0.004,
+        "op": "coupled",
+        "z2_ohm": 100
+      }
+    },
+    "dc": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 12
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "R",
+            "value": 2000
+          },
+          {
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "type": "R",
+            "value": 3000
+          },
+          {
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "type": "R",
+            "value": 6000
+          }
+        ],
+        "ground": "0",
+        "op": "dc"
+      }
+    },
+    "dcdc": {
+      "spec": {
+        "c": 0.0001,
+        "fs": 100000,
+        "l": 0.000047,
+        "op": "dcdc",
+        "r_load": 5,
+        "vin": 12,
+        "vout": 5
+      }
+    },
+    "filter": {
+      "spec": {
+        "fc": 1,
+        "op": "filter"
+      }
+    },
+    "ldo": {
+      "spec": {
+        "i_load_a": 0.1,
+        "op": "ldo",
+        "vin_v": 5,
+        "vout_v": 3.3
+      }
+    },
+    "mna": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 12
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "R",
+            "value": 2000
+          },
+          {
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "type": "R",
+            "value": 3000
+          },
+          {
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "type": "R",
+            "value": 6000
+          }
+        ],
+        "ground": "0",
+        "op": "mna"
+      }
+    },
+    "mna_ac": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 1
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "C1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "C",
+            "value": 1.59155e-7
+          }
+        ],
+        "freq": 1000,
+        "ground": "0",
+        "op": "mna_ac"
+      }
+    },
+    "opamp-nonideal": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 12
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "R",
+            "value": 2000
+          },
+          {
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "type": "R",
+            "value": 3000
+          },
+          {
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "type": "R",
+            "value": 6000
+          }
+        ],
+        "ground": "0",
+        "op": "opamp-nonideal"
+      }
+    },
+    "opamp_nonideal": {
+      "spec": {
+        "closed_loop_gain": 10,
+        "cmrr_db": 80,
+        "f_hz": 20000,
+        "gbw_hz": 1000000,
+        "ib_na": 10,
+        "op": "opamp_nonideal",
+        "psrr_db": 60,
+        "sr_v_us": 1,
+        "vos_mv": 5,
+        "vp_v": 1
+      }
+    },
+    "osc555": {
+      "spec": {
+        "c": 0.00001,
+        "op": "osc555",
+        "ra": 1000,
+        "rb": 4700
+      }
+    },
+    "pa": {
+      "spec": {
+        "op": "pa",
+        "rl_ohm": 1000,
+        "vcc_v": 5
+      }
+    },
+    "phasor": {
+      "spec": {
+        "elements": [
+          {
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "type": "V",
+            "value": 1
+          },
+          {
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "type": "R",
+            "value": 1000
+          },
+          {
+            "name": "C1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "type": "C",
+            "value": 1.59155e-7
+          }
+        ],
+        "freq": 1000,
+        "ground": "0",
+        "op": "phasor"
+      }
+    },
+    "power_amp": {
+      "spec": {
+        "class": "b",
+        "op": "power_amp",
+        "rl_ohm": 8,
+        "vcc_v": 12,
+        "vp_v": 10
+      }
+    },
+    "qpoint": {
+      "spec": {
+        "beta": 150,
+        "config": "divider",
+        "kind": "npn",
+        "op": "qpoint",
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "vbe_on": 0.7,
+        "vcc": 12,
+        "vce_sat": 0.2
+      }
+    },
+    "rectifier": {
+      "spec": {
+        "c": 0.0022,
+        "f_mains": 50,
+        "i_load": 0.5,
+        "op": "rectifier",
+        "type": "full",
+        "v_rms": 12
+      }
+    },
+    "regulator": {
+      "spec": {
+        "i_load_a": 0.5,
+        "op": "regulator",
+        "r1_ohm": 1000,
+        "r2_ohm": 3000,
+        "vin_v": 12,
+        "vout_v": 5,
+        "vref_v": 1.25
+      }
+    },
+    "sallenkey": {
+      "spec": {
+        "fc": 1,
+        "op": "sallenkey"
+      }
+    },
+    "three-phase": {
+      "spec": {
+        "op": "three-phase",
+        "v_phase_v": 5,
+        "z_load_ohm": 1000
+      }
+    },
+    "three_phase": {
+      "spec": {
+        "connection": "y",
+        "op": "three_phase",
+        "pf": 0.8,
+        "v_phase_v": 220,
+        "z_load_ohm": 10,
+        "z_loads": [
+          10,
+          20,
+          30
+        ]
+      }
+    },
+    "timer555": {
+      "spec": {
+        "c": 1,
+        "op": "timer555",
+        "ra": 1,
+        "rb": 1
+      }
+    },
+    "transformer": {
+      "spec": {
+        "l1_h": 1,
+        "l2_h": 1,
+        "op": "transformer"
+      }
+    },
+    "two_port": {
+      "spec": {
+        "abcd2": [
+          [
+            1,
+            0
+          ],
+          [
+            0.01,
+            1
+          ]
+        ],
+        "form": "z",
+        "op": "two_port",
+        "p": [
+          100,
+          10,
+          15,
+          50
+        ],
+        "zl_ohm": 50
+      }
+    },
+    "twoport": {
+      "spec": {
+        "form": "z",
+        "op": "twoport",
+        "p": [
+          50,
+          10,
+          1000,
+          20
+        ]
+      }
+    },
+    "transient_first": {
+      "spec": {
+        "op": "transient_first",
+        "r": 1000,
+        "c": 0.000001,
+        "vs": 5,
+        "v0": 0,
+        "t": 0.001
+      }
+    },
+    "transient_second": {
+      "spec": {
+        "op": "transient_second",
+        "r": 10,
+        "l": 0.001,
+        "c": 0.000001,
+        "v0": 1,
+        "i0": 0,
+        "t": 0.00001
+      }
+    },
+    "resonance": {
+      "spec": {
+        "op": "resonance",
+        "l": 0.0001,
+        "c": 1e-10,
+        "r": 10
+      }
+    },
+    "thevenin": {
+      "spec": {
+        "op": "thevenin",
+        "elements": [
+          {
+            "type": "V",
+            "name": "vs",
+            "nodes": [
+              "in",
+              "0"
+            ],
+            "value": 10
+          },
+          {
+            "type": "R",
+            "name": "r1",
+            "nodes": [
+              "in",
+              "out"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "r2",
+            "nodes": [
+              "out",
+              "0"
+            ],
+            "value": 1000
+          }
+        ],
+        "port": [
+          "out",
+          "0"
+        ]
+      }
+    },
+    "ac_power_complex": {
+      "spec": {
+        "op": "ac_power_complex",
+        "v": "10",
+        "i": "2∠-30"
+      }
+    },
+    "mutual_inductance": {
+      "spec": {
+        "op": "mutual_inductance",
+        "l1": 0.1,
+        "l2": 0.4,
+        "k": 0.5,
+        "f_hz": 50,
+        "i1": 1
+      }
+    },
+    "nonsinusoidal_rms": {
+      "spec": {
+        "op": "nonsinusoidal_rms",
+        "harmonics": [
+          {
+            "n": 1,
+            "amp": 1
+          },
+          {
+            "n": 3,
+            "amp": 0.3
+          }
+        ],
+        "dc": 0
+      }
+    },
+    "convolution_continuous": {
+      "spec": {
+        "op": "convolution_continuous",
+        "f": "exp(-2*t)",
+        "g": "1",
+        "t": 1
+      }
+    },
+    "stability_routh": {
+      "spec": {
+        "op": "stability_routh",
+        "coeffs": [
+          1,
+          2,
+          3,
+          1
+        ]
+      }
+    },
+    "parseval": {
+      "spec": {
+        "op": "parseval",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
     }
-   }
   },
-  "table": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "table",
-    "svar": "s",
-    "var": "t"
-   }
+  "mcu": {
+    "adc": {
+      "spec": {
+        "n_bits": 8,
+        "op": "adc",
+        "vref": 1
+      }
+    },
+    "adc_spec": {
+      "spec": {
+        "n_bits": 10,
+        "op": "adc_spec",
+        "vref": 5
+      }
+    },
+    "battery": {
+      "spec": {
+        "battery_mah": 2000,
+        "modes": [
+          {
+            "current_ma": 20,
+            "name": "run",
+            "time_ms": 10
+          },
+          {
+            "current_ua": 5,
+            "name": "sleep",
+            "time_ms": 4990
+          }
+        ],
+        "op": "battery"
+      }
+    },
+    "gpio": {
+      "spec": {
+        "i_ma": 10,
+        "op": "gpio"
+      }
+    },
+    "gpio_current": {
+      "spec": {
+        "i_ma": 10,
+        "op": "gpio_current",
+        "vdd": 5,
+        "vf": 2
+      }
+    },
+    "i2c": {
+      "spec": {
+        "c_bus_f": 2e-10,
+        "iol_a": 0.004,
+        "mode": "standard",
+        "op": "i2c",
+        "tr_s": 3e-7,
+        "vdd": 3.3,
+        "vol": 0.4
+      }
+    },
+    "i2c_timing": {
+      "spec": {
+        "c_bus_f": 2e-10,
+        "iol_a": 0.004,
+        "mode": "standard",
+        "op": "i2c_timing",
+        "tr_s": 3e-7,
+        "vdd": 3.3,
+        "vol": 0.4
+      }
+    },
+    "power_budget": {
+      "spec": {
+        "battery_mah": 2000,
+        "modes": [
+          {
+            "current_ma": 20,
+            "name": "active",
+            "time_ms": 10
+          },
+          {
+            "current_ua": 5,
+            "name": "sleep",
+            "time_ms": 4990
+          }
+        ],
+        "op": "power_budget"
+      }
+    },
+    "pwm": {
+      "spec": {
+        "f_clk_hz": 16000000,
+        "op": "pwm",
+        "prescaler": 8
+      }
+    },
+    "pwm_config": {
+      "spec": {
+        "f_clk_hz": 16000000,
+        "n_bits": 8,
+        "op": "pwm_config",
+        "prescaler": 64
+      }
+    },
+    "spi": {
+      "spec": {
+        "c_bus_f": 2e-10,
+        "iol_a": 0.004,
+        "mode": "standard",
+        "op": "spi",
+        "tr_s": 3e-7,
+        "vdd": 3.3,
+        "vol": 0.4
+      }
+    },
+    "spi_mode": {
+      "spec": {
+        "cpha": 0,
+        "cpol": 1,
+        "op": "spi_mode"
+      }
+    },
+    "timer": {
+      "spec": {
+        "f_clk_hz": 16000000,
+        "op": "timer",
+        "prescaler": 8,
+        "t_target_s": 0.001
+      }
+    },
+    "timer_config": {
+      "spec": {
+        "f_clk_hz": 8000000,
+        "op": "timer_config",
+        "prescaler": 8,
+        "t_target_s": 0.001
+      }
+    },
+    "uart": {
+      "spec": {
+        "baud": 9600,
+        "f_osc_hz": 16000000,
+        "op": "uart"
+      }
+    },
+    "uart_baud": {
+      "spec": {
+        "baud": 9600,
+        "f_osc_hz": 16000000,
+        "op": "uart_baud"
+      }
+    },
+    "interrupt": {
+      "spec": {
+        "op": "interrupt",
+        "variant": "stm32f1",
+        "sources": [
+          {
+            "name": "EXTI0",
+            "irq": 6,
+            "priority": 2
+          },
+          {
+            "name": "TIM2",
+            "irq": 28,
+            "priority": 1
+          }
+        ]
+      }
+    },
+    "watchdog": {
+      "spec": {
+        "f_clk_hz": 40000,
+        "prescaler": 64,
+        "reload": 624,
+        "op": "watchdog"
+      }
+    },
+    "lowpower": {
+      "spec": {
+        "variant": "stm32f1",
+        "mode": "stop",
+        "active_ma": 8,
+        "t_active_ms": 10,
+        "t_period_ms": 10000,
+        "op": "lowpower"
+      }
+    },
+    "memory_map": {
+      "spec": {
+        "region": "sram",
+        "byte_offset": 36,
+        "bit_num": 6,
+        "op": "memory_map"
+      }
+    },
+    "capture_compare": {
+      "spec": {
+        "mode": "pwm",
+        "f_clk_hz": 72000000,
+        "prescaler": 72,
+        "arr": 999,
+        "ccr": 300,
+        "op": "capture_compare"
+      }
+    },
+    "adc_impedance": {
+      "spec": {
+        "n_bits": 12,
+        "c_hold_f": 8e-12,
+        "r_source_ohm": 5000,
+        "op": "adc_impedance"
+      }
+    }
   },
-  "together": {
-   "spec": {
-    "expr": "exp(-1000*t)",
-    "op": "together",
-    "svar": "s",
-    "var": "t"
-   }
+  "rf": {
+    "antenna": {
+      "spec": {
+        "f": 100000000,
+        "op": "antenna"
+      }
+    },
+    "array_factor": {
+      "spec": {
+        "beta_deg": 0,
+        "d_over_lambda": 0.5,
+        "n_elements": 8,
+        "op": "array_factor"
+      }
+    },
+    "fresnel": {
+      "spec": {
+        "n1": 1,
+        "n2": 1.5,
+        "op": "fresnel",
+        "pol": "te",
+        "theta_i": 30
+      }
+    },
+    "fresnel_multilayer": {
+      "spec": {
+        "lambda0_m": 0.000001,
+        "layers": [
+          {
+            "d_m": 0,
+            "n": 1.5
+          }
+        ],
+        "n_in": 1,
+        "n_out": 1.5,
+        "op": "fresnel_multilayer",
+        "pol": "te",
+        "theta_i_deg": 30
+      }
+    },
+    "matching": {
+      "spec": {
+        "f": 1000000,
+        "mode": "L",
+        "op": "matching",
+        "r_load": 100,
+        "r_source": 50
+      }
+    },
+    "microstrip": {
+      "spec": {
+        "er": 4.4,
+        "freq": 1000000000,
+        "h": 0.0016,
+        "op": "microstrip",
+        "t": 0.000035,
+        "w": 0.0032
+      }
+    },
+    "mixer": {
+      "spec": {
+        "f_lo_hz": 2300000000,
+        "f_rf_hz": 2400000000,
+        "op": "mixer",
+        "p1db_dbm": -10,
+        "p_if_mw": 0.1,
+        "p_rf_mw": 1
+      }
+    },
+    "ms": {
+      "spec": {
+        "er": 4.4,
+        "freq": 1000000000,
+        "h": 0.0016,
+        "op": "ms",
+        "t": 0.000035,
+        "w": 0.0032
+      }
+    },
+    "phasenoise": {
+      "spec": {
+        "f0_hz": 1000000000,
+        "f_corner_1f_hz": 10000,
+        "f_offset_hz": 10000,
+        "op": "phasenoise",
+        "p0_w": 0.001,
+        "q": 10000
+      }
+    },
+    "plane_wave": {
+      "spec": {
+        "f": 10000000000,
+        "op": "plane_wave"
+      }
+    },
+    "polarization": {
+      "spec": {
+        "ex_v_m": 1,
+        "ey_v_m": 1,
+        "op": "polarization",
+        "phase_deg": 90
+      }
+    },
+    "resonator": {
+      "spec": {
+        "C": 1e-12,
+        "L": 0.000001,
+        "R": 1,
+        "kind": "series",
+        "op": "resonator"
+      }
+    },
+    "snell": {
+      "spec": {
+        "n1": 1,
+        "n2": 1.5,
+        "op": "snell",
+        "pol": "te",
+        "theta_i": 45
+      }
+    },
+    "stability": {
+      "spec": {
+        "op": "stability",
+        "s11": "0.2+0.1j",
+        "s12": "0.01",
+        "s21": "2",
+        "s22": "0.1-0.2j"
+      }
+    },
+    "transmission_line": {
+      "spec": {
+        "f": 1000000000,
+        "length": 0.0749481145,
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": "50+25j"
+      }
+    },
+    "waveguide": {
+      "spec": {
+        "a": 0.02286,
+        "b": 0.01016,
+        "f": 10000000000,
+        "m": 1,
+        "n": 0,
+        "op": "waveguide"
+      }
+    },
+    "waveguide_mode": {
+      "spec": {
+        "a_m": 0.02286,
+        "b_m": 0.01016,
+        "f_hz": 10000000000,
+        "m": 1,
+        "n": 0,
+        "op": "waveguide_mode"
+      }
+    },
+    "yparams": {
+      "spec": {
+        "f_hz": 1000000000,
+        "op": "yparams",
+        "y11": 0.01,
+        "y12": 0.0001,
+        "y21": 0.02,
+        "y22": 0.005
+      }
+    },
+    "s_params": {
+      "spec": {
+        "op": "s_params",
+        "z0": 50,
+        "s11": "0.1+0.05j",
+        "s12": "0.03+0j",
+        "s21": "0.03+0j",
+        "s22": "-0.05+0.03j"
+      }
+    },
+    "lna_nfmatch": {
+      "spec": {
+        "nfmin_db": 0.5,
+        "gamma_opt_mag": 0.5,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 10,
+        "gamma_s_mag": 0.2,
+        "gamma_s_deg": 0,
+        "op": "lna_nfmatch"
+      }
+    },
+    "iip3": {
+      "spec": {
+        "p_in_dbm": -10,
+        "p_fund_dbm": -5,
+        "p_im3_dbm": -25,
+        "op": "iip3"
+      }
+    },
+    "vco_tuning": {
+      "spec": {
+        "l_h": 1e-7,
+        "cj0_f": 2e-11,
+        "m": 0.5,
+        "phi_v": 0.9,
+        "v_min": 0.3,
+        "v_max": 3,
+        "op": "vco_tuning"
+      }
+    },
+    "pa_loadline": {
+      "spec": {
+        "vcc": 12,
+        "i_max": 1,
+        "conduction_angle_deg": 180,
+        "op": "pa_loadline"
+      }
+    },
+    "onchip_inductor": {
+      "spec": {
+        "n_turns": 6,
+        "w_um": 5,
+        "s_um": 2,
+        "d_out_um": 200,
+        "freq_hz": 1000000000,
+        "op": "onchip_inductor"
+      }
+    }
+  },
+  "semi": {
+    "absorption": {
+      "spec": {
+        "a_coef": 10000,
+        "eg_ev": 1.12,
+        "hnu_ev": 1.5,
+        "op": "absorption"
+      }
+    },
+    "amplifier": {
+      "spec": {
+        "fp1_hz": 1000,
+        "fp2_hz": 1000000,
+        "gbw_hz": 1000000,
+        "op": "amplifier"
+      }
+    },
+    "avalanche": {
+      "spec": {
+        "br_v": 5,
+        "op": "avalanche"
+      }
+    },
+    "bjt_characteristics": {
+      "spec": {
+        "beta": 100,
+        "ib_list": [
+          0.00001,
+          0.00002,
+          0.00003
+        ],
+        "op": "bjt_characteristics",
+        "va": 100,
+        "vce_list": [
+          0.1,
+          0.2,
+          0.5,
+          1,
+          2,
+          5
+        ]
+      }
+    },
+    "bjt_iv": {
+      "spec": {
+        "beta": 100,
+        "ib_list": [
+          0.00001,
+          0.00002
+        ],
+        "op": "bjt_iv",
+        "vce_list": [
+          0.1,
+          1,
+          5
+        ]
+      }
+    },
+    "breakdown": {
+      "spec": {
+        "br_v": 60,
+        "eg_ev": 1.12,
+        "n_exp": 3,
+        "op": "breakdown",
+        "v_v": 30
+      }
+    },
+    "clock_tree": {
+      "spec": {
+        "levels": 4,
+        "op": "clock_tree"
+      }
+    },
+    "cmp": {
+      "spec": {
+        "k_p": 0.01,
+        "op": "cmp",
+        "pressure_kpa": 20,
+        "thickness_target_nm": 500,
+        "time_min": 2,
+        "velocity_m_s": 1
+      }
+    },
+    "cmrr": {
+      "spec": {
+        "adm_vv": 100,
+        "cmrr_vv": 80,
+        "op": "cmrr",
+        "ro_tail_ohm": 1000000
+      }
+    },
+    "cmrr_psrr": {
+      "spec": {
+        "adm_vv": 316,
+        "gds_s": 0.000002,
+        "gm_s": 0.000632,
+        "op": "cmrr_psrr",
+        "ro_tail_ohm": 1000000
+      }
+    },
+    "counter": {
+      "spec": {
+        "modulus": 10,
+        "n_bits": 4,
+        "op": "counter"
+      }
+    },
+    "cts": {
+      "spec": {
+        "levels": 4,
+        "op": "cts"
+      }
+    },
+    "current_mirror": {
+      "spec": {
+        "i_ref": 0.0001,
+        "kn": 0.0001,
+        "lambda": 0.1,
+        "op": "current_mirror",
+        "vds_out": 5,
+        "vth": 1,
+        "wl_out": 100,
+        "wl_ref": 10
+      }
+    },
+    "cvd": {
+      "spec": {
+        "bottom_nm": 90,
+        "ea_ev": 1,
+        "op": "cvd",
+        "r0_nm_min": 1000000,
+        "side_nm": 80,
+        "t_c": 700,
+        "top_nm": 100
+      }
+    },
+    "defect": {
+      "spec": {
+        "ad": 1,
+        "op": "defect"
+      }
+    },
+    "deposition": {
+      "spec": {
+        "op": "deposition",
+        "r0_nm_min": 1
+      }
+    },
+    "dff": {
+      "spec": {
+        "op": "dff",
+        "t_ccq": 1
+      }
+    },
+    "diff": {
+      "spec": {
+        "cb": 10000000000000000,
+        "cs": 100000000000000000000,
+        "d": 1e-12,
+        "mode": "predep",
+        "op": "diff",
+        "t_min": 60
+      }
+    },
+    "diff_pair": {
+      "spec": {
+        "delta_vth": 0.005,
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "lambda": 0.02,
+        "op": "diff_pair",
+        "ro_tail": 1000000,
+        "vth": 1,
+        "wl": 20
+      }
+    },
+    "differential_pair": {
+      "spec": {
+        "iss": 1,
+        "kn": 1,
+        "op": "differential_pair",
+        "vth": 1,
+        "wl": 1
+      }
+    },
+    "diffusion": {
+      "spec": {
+        "cb": 10000000000000000,
+        "cs": 100000000000000000000,
+        "d": 1e-12,
+        "mode": "predep",
+        "op": "diffusion",
+        "t_min": 60
+      }
+    },
+    "diode": {
+      "spec": {
+        "is_": 1e-14,
+        "n": 1,
+        "op": "diode",
+        "v": 0.6
+      }
+    },
+    "diode_iv": {
+      "spec": {
+        "is_": 1e-14,
+        "op": "diode_iv",
+        "v_list": [
+          0,
+          0.3,
+          0.6,
+          0.7
+        ]
+      }
+    },
+    "doping": {
+      "spec": {
+        "levels": 4,
+        "op": "doping"
+      }
+    },
+    "elmore": {
+      "spec": {
+        "caps": [
+          {
+            "c": 1e-12,
+            "node": "n1"
+          },
+          {
+            "c": 1e-12,
+            "node": "n2"
+          }
+        ],
+        "driver": "src",
+        "op": "elmore",
+        "resistors": [
+          {
+            "from": "src",
+            "name": "R1",
+            "r": 1000,
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "name": "R2",
+            "r": 1000,
+            "to": "n2"
+          }
+        ]
+      }
+    },
+    "etch": {
+      "spec": {
+        "depth_nm": 500,
+        "op": "etch",
+        "r_film_nm_min": 100,
+        "r_mask_nm_min": 2,
+        "sidewall_deg": 85,
+        "v_lat_nm_min": 20,
+        "v_vert_nm_min": 100
+      }
+    },
+    "etching": {
+      "spec": {
+        "depth_nm": 10,
+        "op": "etching",
+        "v_vert_nm_min": 1
+      }
+    },
+    "fd": {
+      "spec": {
+        "levels": 4,
+        "op": "fd"
+      }
+    },
+    "fermi_dirac": {
+      "spec": {
+        "T": 300,
+        "eta": 0,
+        "material": "Si",
+        "op": "fermi_dirac"
+      }
+    },
+    "ff_timing": {
+      "spec": {
+        "op": "ff_timing",
+        "t_ccq": 1e-10,
+        "t_comb": 5e-11,
+        "t_h": 0,
+        "t_su": 2e-11
+      }
+    },
+    "fsm": {
+      "spec": {
+        "initial": "S0",
+        "input_sequence": [
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          1,
+          1
+        ],
+        "op": "fsm",
+        "output_table": {
+          "S3": 1
+        },
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S3"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ]
+      }
+    },
+    "fsm_minimize": {
+      "spec": {
+        "input_sequence": [
+          1,
+          0,
+          1,
+          1,
+          0,
+          1
+        ],
+        "op": "fsm_minimize",
+        "output_table": {
+          "S3": 1
+        },
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ]
+      }
+    },
+    "ft": {
+      "spec": {
+        "cgs_f": 1e-7,
+        "gm_s": 0.001,
+        "op": "ft"
+      }
+    },
+    "ft_fmax": {
+      "spec": {
+        "cgd_f": 0,
+        "cgs_f": 1e-12,
+        "gm_s": 0.0004,
+        "kind": "mos",
+        "op": "ft_fmax"
+      }
+    },
+    "gate_sim": {
+      "spec": {
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0
+          ],
+          "B": [
+            1,
+            1,
+            1
+          ],
+          "C": [
+            1,
+            1,
+            1
+          ]
+        },
+        "op": "gate_sim",
+        "term_delays_ns": [
+          1,
+          2
+        ],
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "~A",
+            "C"
+          ]
+        ]
+      }
+    },
+    "hall": {
+      "spec": {
+        "b_t": 0.5,
+        "carrier": "electron",
+        "d_m": 0.0001,
+        "i_a": 0.001,
+        "op": "hall",
+        "rho_ohm_cm": 1,
+        "v_h_v": 0.005
+      }
+    },
+    "hall_effect": {
+      "spec": {
+        "b_t": 1,
+        "d_m": 1,
+        "i_a": 0.001,
+        "op": "hall_effect",
+        "v_h_v": 5
+      }
+    },
+    "hetero": {
+      "spec": {
+        "chi1": 1,
+        "chi2": 1,
+        "eg1_ev": 1.12,
+        "eg2_ev": 1.12,
+        "op": "hetero"
+      }
+    },
+    "heterojunction": {
+      "spec": {
+        "chi1": 4.07,
+        "chi2": 3.87,
+        "d_m": 2e-8,
+        "eg1_ev": 1.42,
+        "eg2_ev": 1.8,
+        "eps_r": 12.9,
+        "op": "heterojunction",
+        "vg_v": 1,
+        "vth_v": 0.2
+      }
+    },
+    "implant": {
+      "spec": {
+        "cb": 10000000000000000,
+        "dose": 100000000000000,
+        "drp_um": 0.06,
+        "op": "implant",
+        "rp_um": 0.2
+      }
+    },
+    "input_referred_noise": {
+      "spec": {
+        "f1": 1000,
+        "f2": 1000000,
+        "kn": 0.0002,
+        "op": "input_referred_noise",
+        "vov": 0.2,
+        "wl": 20
+      }
+    },
+    "interconnect": {
+      "spec": {
+        "length_m": 1,
+        "op": "interconnect",
+        "spacing_m": 1,
+        "thickness_m": 1,
+        "width_m": 1
+      }
+    },
+    "ion_implant": {
+      "spec": {
+        "cb": 10000000000000000,
+        "dose": 100000000000000,
+        "drp_um": 0.06,
+        "op": "ion_implant",
+        "rp_um": 0.2
+      }
+    },
+    "junction": {
+      "spec": {
+        "na": 100000000000000000,
+        "nd": 100000000000000000,
+        "op": "junction"
+      }
+    },
+    "le": {
+      "spec": {
+        "op": "le",
+        "stages": [
+          {
+            "g": 1,
+            "h": 2,
+            "p": 1
+          },
+          {
+            "g": 1,
+            "h": 4,
+            "p": 1
+          }
+        ]
+      }
+    },
+    "litho": {
+      "spec": {
+        "na": 0.6,
+        "op": "litho",
+        "wavelength_nm": 365
+      }
+    },
+    "lithography": {
+      "spec": {
+        "na": 1,
+        "op": "lithography",
+        "wavelength_nm": 10
+      }
+    },
+    "logic_effort": {
+      "spec": {
+        "op": "logic_effort",
+        "stages": [
+          {
+            "g": 1,
+            "h": 4,
+            "p": 1
+          }
+        ]
+      }
+    },
+    "minimize": {
+      "spec": {
+        "input_sequence": [
+          1,
+          0,
+          1
+        ],
+        "op": "minimize",
+        "state_table": {
+          "s0": {
+            "0": "s0",
+            "1": "s1"
+          },
+          "s1": {
+            "0": "s0",
+            "1": "s1"
+          }
+        },
+        "states": [
+          "s0",
+          "s1"
+        ]
+      }
+    },
+    "mirror": {
+      "spec": {
+        "i_ref": 1,
+        "kn": 1,
+        "op": "mirror",
+        "vth": 1,
+        "wl_out": 1,
+        "wl_ref": 1
+      }
+    },
+    "mismatch": {
+      "spec": {
+        "a_vt": 0.005,
+        "l_um": 1,
+        "op": "mismatch",
+        "w_um": 10
+      }
+    },
+    "mos": {
+      "spec": {
+        "na": 10000000000000000,
+        "op": "mos",
+        "tox_nm": 50,
+        "vfb": -0.9,
+        "vg": 2,
+        "vsb": 0
+      }
+    },
+    "mos_cap": {
+      "spec": {
+        "na": 10000000000000000,
+        "op": "mos_cap",
+        "tox_nm": 50,
+        "vfb": -0.9,
+        "vsb": 0
+      }
+    },
+    "mos_characteristics": {
+      "spec": {
+        "kn": 0.0002,
+        "op": "mos_characteristics",
+        "vds_list": [
+          0,
+          0.2,
+          0.5,
+          1
+        ],
+        "vgs_list": [
+          0.6,
+          1,
+          1.5
+        ],
+        "vth": 0.5,
+        "wl": 20
+      }
+    },
+    "mos_iv": {
+      "spec": {
+        "i0_scale": 0.0001,
+        "kn": 0.0001,
+        "m_sub": 1.3,
+        "op": "mos_iv",
+        "vds_list": [
+          2
+        ],
+        "vgs_list": [
+          0.9
+        ],
+        "vth": 1,
+        "wl": 10
+      }
+    },
+    "mos_op": {
+      "spec": {
+        "kn": 0.0002,
+        "lambda": 0,
+        "op": "mos_op",
+        "vds": 3,
+        "vgs": 1.5,
+        "vth": 1,
+        "wl": 10
+      }
+    },
+    "mosfet": {
+      "spec": {
+        "kn": 1,
+        "op": "mosfet",
+        "vds": 1,
+        "vgs": 1,
+        "vth": 1,
+        "wl": 1
+      }
+    },
+    "netlist": {
+      "spec": {
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "B": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "C": [
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "op": "netlist",
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "~A",
+            "C"
+          ]
+        ]
+      }
+    },
+    "noise": {
+      "spec": {
+        "circuit": "common_source",
+        "f1": 10,
+        "f2": 1000000,
+        "kn": 0.0002,
+        "op": "noise",
+        "vov": 0.2,
+        "wl": 10
+      }
+    },
+    "noise_breakdown": {
+      "spec": {
+        "devices": [
+          {
+            "gain_to_input": 1,
+            "gamma": 0.6667,
+            "gm_s": 0.0004,
+            "name": "M1"
+          },
+          {
+            "gain_to_input": 0.5,
+            "gamma": 0.6667,
+            "gm_s": 0.0002,
+            "name": "M3"
+          }
+        ],
+        "op": "noise_breakdown"
+      }
+    },
+    "noise_table": {
+      "spec": {
+        "devices": [
+          {
+            "cox": 0.0025,
+            "gamma": 0.6666666666666666,
+            "gm_s": 0.001,
+            "kf": 1e-25,
+            "name": "M1",
+            "wl": 20
+          }
+        ],
+        "op": "noise_table"
+      }
+    },
+    "opamp": {
+      "spec": {
+        "a0": 100000,
+        "fp1_hz": 10,
+        "fp2_hz": 20000000,
+        "gbw_hz": 1000000,
+        "op": "opamp"
+      }
+    },
+    "opamp_design": {
+      "spec": {
+        "cl_f": 1e-12,
+        "gbw_hz": 1000000,
+        "op": "opamp_design",
+        "pm_deg": 60,
+        "sr_v_us": 10,
+        "vdd_v": 3.3
+      }
+    },
+    "optics": {
+      "spec": {
+        "eg_ev": 1.12,
+        "hnu_ev": 1.5,
+        "op": "optics"
+      }
+    },
+    "output_swing": {
+      "spec": {
+        "op": "output_swing",
+        "vdd_v": 3.3,
+        "vdsat_v": 0.2,
+        "vth_v": 0.5
+      }
+    },
+    "oxidation": {
+      "spec": {
+        "atmosphere": "dry",
+        "op": "oxidation",
+        "orientation": "100",
+        "t_c": 1000,
+        "time_hr": 2
+      }
+    },
+    "oxide": {
+      "spec": {
+        "atmosphere": "dry",
+        "initial_nm": 0,
+        "op": "oxide",
+        "orientation": "100",
+        "t_c": 1000,
+        "time_hr": 2
+      }
+    },
+    "parasitic": {
+      "spec": {
+        "er": 4,
+        "length_m": 0.001,
+        "op": "parasitic",
+        "spacing_m": 0.000001,
+        "thickness_m": 5e-7,
+        "width_m": 0.000001
+      }
+    },
+    "pelgrom": {
+      "spec": {
+        "a_vt": 1,
+        "l_um": 10,
+        "op": "pelgrom",
+        "w_um": 10
+      }
+    },
+    "pn_junction": {
+      "spec": {
+        "T": 300,
+        "area": 0.0001,
+        "material": "Si",
+        "na": 100000000000000000,
+        "nd": 10000000000000000,
+        "op": "pn_junction",
+        "vr": 0
+      }
+    },
+    "polish": {
+      "spec": {
+        "k_p": 1,
+        "op": "polish",
+        "pressure_kpa": 1,
+        "velocity_m_s": 0.001
+      }
+    },
+    "power": {
+      "spec": {
+        "alpha": 0.1,
+        "c_load": 5e-14,
+        "f": 1000000000,
+        "i_leak": 0.000001,
+        "op": "power",
+        "vdd": 1
+      }
+    },
+    "power_breakdown": {
+      "spec": {
+        "alpha": 0.1,
+        "c_load_f": 1e-12,
+        "f_hz": 1000000000,
+        "op": "power_breakdown",
+        "vdd_v": 1.2
+      }
+    },
+    "power_split": {
+      "spec": {
+        "levels": 4,
+        "op": "power_split"
+      }
+    },
+    "pwr": {
+      "spec": {
+        "alpha": 0.1,
+        "c_load": 5e-14,
+        "f": 1000000000,
+        "i_leak": 0.000001,
+        "op": "pwr",
+        "vdd": 1
+      }
+    },
+    "quantum_well": {
+      "spec": {
+        "m_rel": 0.067,
+        "op": "quantum_well",
+        "w_nm": 5
+      }
+    },
+    "qw": {
+      "spec": {
+        "op": "qw",
+        "w_nm": 10
+      }
+    },
+    "rayleigh": {
+      "spec": {
+        "na": 1,
+        "op": "rayleigh",
+        "wavelength_nm": 10
+      }
+    },
+    "rc_tree": {
+      "spec": {
+        "caps": [
+          {
+            "c": 1e-12,
+            "node": "n1"
+          },
+          {
+            "c": 2e-12,
+            "node": "n2"
+          }
+        ],
+        "driver": "src",
+        "op": "rc_tree",
+        "resistors": [
+          {
+            "from": "src",
+            "name": "R1",
+            "r": 1000,
+            "to": "n1"
+          },
+          {
+            "from": "n1",
+            "name": "R2",
+            "r": 2000,
+            "to": "n2"
+          }
+        ]
+      }
+    },
+    "recombination": {
+      "spec": {
+        "delta_n": 100000000000000,
+        "op": "recombination",
+        "tn": 0.000001,
+        "tp": 0.000001
+      }
+    },
+    "semiconductor": {
+      "spec": {
+        "T": 300,
+        "material": "Si",
+        "na": 0,
+        "nd": 1000000000000000,
+        "op": "semiconductor",
+        "tn": 0.000001,
+        "tp": 0.000001
+      }
+    },
+    "shift_register": {
+      "spec": {
+        "levels": 4,
+        "op": "shift_register"
+      }
+    },
+    "sizing": {
+      "spec": {
+        "c_load": 1e-14,
+        "mu_cox": 0.0002,
+        "op": "sizing",
+        "t_target": 5e-11,
+        "vdd": 1.2,
+        "vth": 0.4
+      }
+    },
+    "srh": {
+      "spec": {
+        "T": 300,
+        "delta_n": 10000000000000,
+        "material": "Si",
+        "na": 10000000000000000,
+        "op": "srh",
+        "tn": 0.000001,
+        "tp": 0.000001
+      }
+    },
+    "sta": {
+      "spec": {
+        "op": "sta",
+        "paths": [
+          {
+            "delay": 6.5e-9,
+            "name": "FF1->FF2"
+          }
+        ],
+        "period": 1e-8,
+        "t_clk_q": 3e-10,
+        "t_hold": 1e-10,
+        "t_setup": 2e-10
+      }
+    },
+    "sta_multi": {
+      "spec": {
+        "op": "sta_multi",
+        "paths": [
+          {
+            "delay_s": 6.5e-9,
+            "name": "p1",
+            "setup_s": 2e-10,
+            "skew_s": 1e-10
+          },
+          {
+            "delay_s": 9e-9,
+            "false_path": true,
+            "name": "p2"
+          },
+          {
+            "delay_s": 7e-9,
+            "multicycle": 2,
+            "name": "p3"
+          }
+        ],
+        "period_s": 7e-9
+      }
+    },
+    "sta_multicycle": {
+      "spec": {
+        "op": "sta_multicycle",
+        "paths": [
+          {
+            "delay_s": 4e-10,
+            "false_path": false,
+            "multicycle": 2,
+            "name": "p1",
+            "setup_s": 1e-10,
+            "skew_s": 5e-11
+          }
+        ],
+        "period_s": 1e-9
+      }
+    },
+    "state_machine": {
+      "spec": {
+        "input_sequence": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "op": "state_machine",
+        "state_table": {
+          "s0": {
+            "0": "s0",
+            "1": "s1"
+          },
+          "s1": {
+            "0": "s1",
+            "1": "s0"
+          }
+        },
+        "states": [
+          "s0",
+          "s1"
+        ]
+      }
+    },
+    "swing": {
+      "spec": {
+        "op": "swing",
+        "vdd_v": 5,
+        "vdsat_v": 5,
+        "vth_v": 5
+      }
+    },
+    "tempco": {
+      "spec": {
+        "kind": "vbe",
+        "op": "tempco",
+        "t1_c": 25,
+        "t2_c": 125,
+        "vbe_v": 0.7
+      }
+    },
+    "temperature": {
+      "spec": {
+        "op": "temperature",
+        "vbe_v": 5
+      }
+    },
+    "thermal": {
+      "spec": {
+        "d0_cm2_s": 0.6,
+        "ea_ev": 3.6,
+        "op": "thermal",
+        "steps": [
+          {
+            "t_c": 1000,
+            "t_min": 60
+          }
+        ]
+      }
+    },
+    "thermal_budget": {
+      "spec": {
+        "d0_cm2_s": 0.76,
+        "ea_ev": 3.46,
+        "op": "thermal_budget",
+        "steps": [
+          {
+            "t_c": 1000,
+            "t_min": 60
+          },
+          {
+            "t_c": 1100,
+            "t_min": 30
+          }
+        ]
+      }
+    },
+    "timing_analysis": {
+      "spec": {
+        "op": "timing_analysis",
+        "paths": [
+          {
+            "end": "r2",
+            "gates": [
+              {
+                "delay": 1e-10,
+                "name": "g1"
+              },
+              {
+                "delay": 2e-10,
+                "name": "g2"
+              }
+            ],
+            "name": "p1",
+            "start": "r1"
+          }
+        ],
+        "period": 2e-9
+      }
+    },
+    "transistor_sizing": {
+      "spec": {
+        "c_load": 1e-14,
+        "mu_cox": 0.0002,
+        "op": "transistor_sizing",
+        "t_target": 5e-11,
+        "vdd": 1.2,
+        "vth": 0.4
+      }
+    },
+    "two_stage": {
+      "spec": {
+        "cl_f": 2e-12,
+        "gbw_hz": 1000000,
+        "op": "two_stage",
+        "pm_deg": 60,
+        "sr_v_us": 1,
+        "vdd_v": 1.2
+      }
+    },
+    "yield": {
+      "spec": {
+        "ad": 1,
+        "op": "yield"
+      }
+    },
+    "conductivity": {
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "nd": 1000000000000000,
+        "t2": 350
+      }
+    },
+    "diffusion_current": {
+      "spec": {
+        "op": "diffusion_current",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "profile": "linear",
+        "n1": 10000000000000000,
+        "n2": 1000000000000000,
+        "dx_cm": 0.0001
+      }
+    },
+    "lifetime": {
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 10000000000000000,
+        "tn": 0.000001,
+        "s_surf": 100,
+        "w_cm": 0.05
+      }
+    },
+    "fermi_temperature": {
+      "spec": {
+        "op": "fermi_temperature",
+        "material": "Si",
+        "nd": 10000000000000000,
+        "T": 300,
+        "t2": 400
+      }
+    },
+    "gummel": {
+      "spec": {
+        "op": "gummel",
+        "ne": 10000000000000000000,
+        "we_um": 1,
+        "nb": 100000000000000000,
+        "wb_um": 0.5,
+        "material": "Si",
+        "T": 300
+      }
+    },
+    "early_voltage": {
+      "spec": {
+        "op": "early_voltage",
+        "mode": "two_point",
+        "vce1": 1,
+        "ic1": 0.00105,
+        "vce2": 5,
+        "ic2": 0.00113,
+        "ic_a": 0.00113
+      }
+    },
+    "clm": {
+      "spec": {
+        "op": "clm",
+        "lambda": 0.02,
+        "kn": 0.001,
+        "wl": 10,
+        "vov": 0.3,
+        "vds": 2
+      }
+    },
+    "dibl": {
+      "spec": {
+        "op": "dibl",
+        "vth_vds1": 0.42,
+        "vth_vds2": 0.4,
+        "vds1": 0.1,
+        "vds2": 1.8
+      }
+    },
+    "mos_cv": {
+      "spec": {
+        "op": "mos_cv",
+        "tox_nm": 10,
+        "na": 10000000000000000,
+        "vfb": -0.9,
+        "n_points": 41
+      }
+    }
+  },
+  "signal": {
+    "convolution": {
+      "spec": {
+        "h": [
+          0,
+          1,
+          0.5
+        ],
+        "op": "convolution",
+        "x": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "dft": {
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "filter_design": {
+      "spec": {
+        "c": 1e-8,
+        "fc": 1000,
+        "mode": "active",
+        "op": "filter_design",
+        "q": 0.7071,
+        "topology": "sallen_key_lp"
+      }
+    },
+    "fourier_series": {
+      "spec": {
+        "T": 6.283185307179586,
+        "expr": "sign(sin(t))",
+        "n": 7,
+        "op": "fourier_series"
+      }
+    },
+    "fourier_transform": {
+      "spec": {
+        "at": [
+          0,
+          1,
+          2
+        ],
+        "expr": "exp(-t**2)",
+        "op": "fourier_transform",
+        "t_max": 12,
+        "t_min": -12,
+        "w_max": 24
+      }
+    },
+    "iztransform": {
+      "spec": {
+        "a": [
+          1,
+          -0.5
+        ],
+        "b": [
+          1
+        ],
+        "n": 12,
+        "op": "iztransform"
+      }
+    },
+    "lms": {
+      "spec": {
+        "d": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16
+        ],
+        "epochs": 300,
+        "mu": 0.001,
+        "op": "lms",
+        "order": 1,
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    },
+    "multirate": {
+      "spec": {
+        "factor": 2,
+        "fs_hz": 8000,
+        "mode": "decimate",
+        "op": "multirate",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      }
+    },
+    "psd_welch": {
+      "spec": {
+        "expr": "sin(2*pi*1000*t)",
+        "fs_hz": 8000,
+        "n_pts": 1024,
+        "op": "psd_welch",
+        "segment": 256
+      }
+    },
+    "sampling": {
+      "spec": {
+        "freqs": [
+          3000
+        ],
+        "fs": 4000,
+        "op": "sampling"
+      }
+    },
+    "statespace": {
+      "spec": {
+        "A": [
+          [
+            0,
+            1
+          ],
+          [
+            -1,
+            -2
+          ]
+        ],
+        "B": [
+          [
+            0
+          ],
+          [
+            1
+          ]
+        ],
+        "C": [
+          [
+            1,
+            0
+          ]
+        ],
+        "D": [
+          [
+            0
+          ]
+        ],
+        "op": "statespace"
+      }
+    },
+    "sys_interconnect": {
+      "spec": {
+        "H1": {
+          "den": [
+            1,
+            1
+          ],
+          "num": [
+            1
+          ]
+        },
+        "H2": {
+          "den": [
+            1,
+            2
+          ],
+          "num": [
+            1
+          ]
+        },
+        "mode": "series",
+        "op": "sys_interconnect"
+      }
+    },
+    "sysresp": {
+      "spec": {
+        "op": "sysresp",
+        "wn_rad_s": 10,
+        "zeta": 0.5
+      }
+    },
+    "window_analysis": {
+      "spec": {
+        "n": 1024,
+        "op": "window_analysis",
+        "window": "hann"
+      }
+    },
+    "ztransform": {
+      "spec": {
+        "h": [
+          0,
+          1,
+          0.5
+        ],
+        "op": "ztransform",
+        "x": [
+          1,
+          2,
+          3
+        ]
+      }
+    }
+  },
+  "symbolic": {
+    "apart": {
+      "spec": {
+        "expr": "1/(x**2 - 4)",
+        "op": "apart",
+        "var": "x"
+      }
+    },
+    "boolmin": {
+      "spec": {
+        "dontcares": [
+          3
+        ],
+        "minterms": [
+          1,
+          2
+        ],
+        "op": "boolmin",
+        "vars": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    "derivative": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "derivative",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "diff": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "diff",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "dsolve": {
+      "spec": {
+        "func": "y",
+        "ics": {
+          "y'(0)": 0,
+          "y(0)": 1
+        },
+        "ode": "y'' + y = 0",
+        "op": "dsolve",
+        "var": "x"
+      }
+    },
+    "equations": {
+      "spec": {
+        "equations": [
+          "x + y = 3",
+          "x - y = 1"
+        ],
+        "op": "equations"
+      }
+    },
+    "evaluate": {
+      "spec": {
+        "expr": "x**2 + 1",
+        "op": "evaluate",
+        "subs": {
+          "x": 2
+        }
+      }
+    },
+    "expand": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "expand",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "factor": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "factor",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "fit": {
+      "spec": {
+        "degree": 1,
+        "op": "fit",
+        "x": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "y": [
+          1,
+          3,
+          5,
+          7
+        ]
+      }
+    },
+    "ilaplace": {
+      "spec": {
+        "expr": "1/(s*(s+1))",
+        "op": "ilaplace"
+      }
+    },
+    "integral": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "integral",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "integrate": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "integrate",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "laplace": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "laplace",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "limit": {
+      "spec": {
+        "expr": "sin(x)/x",
+        "op": "limit",
+        "point": 0,
+        "var": "x"
+      }
+    },
+    "linear": {
+      "spec": {
+        "a": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "action": "det",
+        "op": "linear"
+      }
+    },
+    "logic": {
+      "spec": {
+        "minterms": [
+          1,
+          2,
+          3
+        ],
+        "op": "logic",
+        "vars": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    "matrix": {
+      "spec": {
+        "a": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "action": "det",
+        "op": "matrix"
+      }
+    },
+    "max": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "max",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "min": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "min",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "ode": {
+      "spec": {
+        "func": "y",
+        "ics": {
+          "y'(0)": 0,
+          "y(0)": 1
+        },
+        "ode": "y'' + y = 0",
+        "op": "ode",
+        "var": "x"
+      }
+    },
+    "optimize": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "optimize",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "pos": {
+      "spec": {
+        "minterms": [
+          0,
+          1,
+          3
+        ],
+        "op": "pos",
+        "vars": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    "probe": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "probe",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "roots": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "roots",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "series": {
+      "spec": {
+        "expr": "exp(x)",
+        "op": "series",
+        "order": 4,
+        "point": 0,
+        "var": "x"
+      }
+    },
+    "simplify": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "simplify",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "solve": {
+      "spec": {
+        "equations": [
+          "x**2 - 4 = 0"
+        ],
+        "op": "solve"
+      }
+    },
+    "solve_poly": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "solve_poly",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "solve_system": {
+      "spec": {
+        "equations": [
+          "x + y = 3",
+          "x - y = 1"
+        ],
+        "op": "solve_system"
+      }
+    },
+    "sop": {
+      "spec": {
+        "minterms": [
+          1,
+          2
+        ],
+        "op": "sop",
+        "vars": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    "subs": {
+      "spec": {
+        "expr": "x**2 + 1",
+        "op": "subs",
+        "subs": {
+          "x": 3
+        }
+      }
+    },
+    "table": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "table",
+        "svar": "s",
+        "var": "t"
+      }
+    },
+    "together": {
+      "spec": {
+        "expr": "exp(-1000*t)",
+        "op": "together",
+        "svar": "s",
+        "var": "t"
+      }
+    }
+  },
+  "concept": {
+    "claim_split": {
+      "spec": {
+        "op": "claim_split",
+        "text": "正弦稳态电路可以用相量法分析，并且功率分为有功和无功。"
+      }
+    },
+    "claim_judge": {
+      "spec": {
+        "op": "claim_judge",
+        "claim": "2DPSK 误码率与 2PSK 相同",
+        "course": "comm"
+      }
+    },
+    "short_rubric": {
+      "spec": {
+        "op": "short_rubric",
+        "question": "简述 AM 调制效率与调制度的关系",
+        "max_score": 10
+      }
+    }
+  },
+  "em": {
+    "maxwell_boundary": {
+      "spec": {
+        "op": "maxwell_boundary",
+        "er1": 1,
+        "er2": 4,
+        "theta_i": 30
+      }
+    },
+    "electrostatics": {
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 1e-9,
+        "area": 0.01,
+        "d": 0.001,
+        "eps_r": 2.5
+      }
+    },
+    "magnetostatics": {
+      "spec": {
+        "op": "magnetostatics",
+        "kind": "solenoid",
+        "i": 2,
+        "n_turns": 1000,
+        "length": 0.1,
+        "area": 0.0001
+      }
+    },
+    "poynting": {
+      "spec": {
+        "op": "poynting",
+        "e": 10,
+        "h": 0.0265,
+        "area_m2": 0.5
+      }
+    },
+    "dipole_radiation": {
+      "spec": {
+        "op": "dipole_radiation",
+        "i": 1,
+        "l": 0.01,
+        "f": 300000000,
+        "r": 10
+      }
+    },
+    "image_method": {
+      "spec": {
+        "op": "image_method",
+        "q": 1e-9,
+        "h": 0.1,
+        "rho": 0.1,
+        "z": 0.05
+      }
+    },
+    "antenna_gain": {
+      "spec": {
+        "op": "antenna_gain",
+        "kind": "dipole_half",
+        "f": 300000000
+      }
+    },
+    "cavity": {
+      "spec": {
+        "op": "cavity",
+        "a": 0.02,
+        "b": 0.01,
+        "d": 0.03,
+        "m": 1,
+        "n": 0,
+        "p": 1,
+        "sigma": 58000000
+      }
+    }
+  },
+  "dsp": {
+    "fft_butterfly": {
+      "spec": {
+        "op": "fft_butterfly",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    "fir_linear_phase": {
+      "spec": {
+        "op": "fir_linear_phase",
+        "h": [
+          1,
+          2,
+          3,
+          2,
+          1
+        ]
+      }
+    },
+    "window_compare": {
+      "spec": {
+        "op": "window_compare"
+      }
+    },
+    "frequency_sampling": {
+      "spec": {
+        "op": "frequency_sampling",
+        "h_mag": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "passband_bins": 7
+      }
+    },
+    "quantization_error": {
+      "spec": {
+        "op": "quantization_error",
+        "vp": 1,
+        "n_bits": 8,
+        "fin_hz": 1000,
+        "fs_hz": 8000
+      }
+    },
+    "circular_conv": {
+      "spec": {
+        "op": "circular_conv",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "h": [
+          1,
+          1,
+          1
+        ],
+        "n_out": 6
+      }
+    }
+  },
+  "analog": {
+    "feedback_type": {
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "series",
+        "a": 1000,
+        "f": 0.01,
+        "ri": 10000,
+        "ro": 1000
+      }
+    },
+    "bode_stability": {
+      "spec": {
+        "op": "bode_stability",
+        "poles_hz": [
+          1000,
+          1000000,
+          100000000
+        ],
+        "dc_gain": 10000
+      }
+    },
+    "diff_amp_cmrr": {
+      "spec": {
+        "op": "diff_amp_cmrr",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "lambda": 0.02,
+        "ro_tail": 1000000,
+        "delta_vth": 0.005
+      }
+    },
+    "schmitt": {
+      "spec": {
+        "op": "schmitt",
+        "r1": 10000,
+        "r2": 20000,
+        "vom": 12
+      }
+    },
+    "barkhausen": {
+      "spec": {
+        "op": "barkhausen",
+        "kind": "wien",
+        "r": 1000,
+        "c": 1.59e-8,
+        "a": 3.2
+      }
+    }
+  },
+  "process": {
+    "epitaxy": {
+      "spec": {
+        "op": "epitaxy",
+        "rate_um_min": 1,
+        "t_min": 10,
+        "n_s": 10000000000000000000,
+        "n_epi": 1000000000000000,
+        "d_cm2_s": 3e-15,
+        "t_diff_min": 10
+      }
+    },
+    "ald": {
+      "spec": {
+        "op": "ald",
+        "gpc_max_nm": 0.12,
+        "dose": 2,
+        "sat_dose": 1,
+        "cycles": 500
+      }
+    },
+    "metallization": {
+      "spec": {
+        "op": "metallization",
+        "length_um": 100,
+        "width_nm": 100,
+        "thickness_nm": 300,
+        "spacing_nm": 100,
+        "barrier_nm": 5,
+        "j_ma_cm2": 1,
+        "t_c": 105
+      }
+    },
+    "cmos_flow": {
+      "spec": {
+        "op": "cmos_flow",
+        "variant": "nwell"
+      }
+    },
+    "mask": {
+      "spec": {
+        "op": "mask",
+        "wavelength_nm": 193,
+        "na": 1.35,
+        "feature_nm": 45,
+        "sigma_a_nm": 2,
+        "sigma_b_nm": 1.5,
+        "overlay_layers": 3,
+        "variant": "nwell",
+        "n_metal": 3
+      }
+    }
+  },
+  "digital": {
+    "adc_dac": {
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 12,
+        "vref": 2.5,
+        "arch": "sar",
+        "f_clk": 10000000,
+        "fs_hz": 800000,
+        "fin_hz": 200000
+      }
+    },
+    "memory_size": {
+      "spec": {
+        "op": "memory_size",
+        "depth": 64,
+        "width": 4,
+        "unit_depth": 32,
+        "unit_width": 4
+      }
+    },
+    "level_interface": {
+      "spec": {
+        "op": "level_interface",
+        "driver": "ttl5v",
+        "receiver": "cmos5v",
+        "fanout": 1
+      }
+    },
+    "encoder_decoder": {
+      "spec": {
+        "op": "encoder_decoder",
+        "mode": "encoder",
+        "inputs": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      }
+    }
+  },
+  "ic": {
+    "single_stage": {
+      "spec": {
+        "op": "single_stage",
+        "kind": "cs",
+        "kn": 0.0001,
+        "wl": 10,
+        "vov": 0.2,
+        "lambda": 0.05,
+        "vds": 0.5
+      }
+    },
+    "miller_comp": {
+      "spec": {
+        "op": "miller_comp",
+        "gm1": 0.001,
+        "gm2": 0.002,
+        "cc": 1e-12,
+        "cl": 2e-12,
+        "i_tail": 0.00002
+      }
+    },
+    "slew_rate": {
+      "spec": {
+        "op": "slew_rate",
+        "i_tail": 0.00002,
+        "cc": 1e-12,
+        "vstep": 2,
+        "gbw_hz": 159000000
+      }
+    },
+    "bandgap": {
+      "spec": {
+        "op": "bandgap",
+        "n": 8,
+        "t_c": 27,
+        "vbe0": 0.72
+      }
+    },
+    "sc_circuit": {
+      "spec": {
+        "op": "sc_circuit",
+        "c_f": 1e-12,
+        "f_clk": 1000000,
+        "w_um": 2,
+        "l_um": 0.18,
+        "cox_f2": 0.0086,
+        "c_load_f": 2e-12,
+        "vdd": 1.8,
+        "vth": 0.4
+      }
+    },
+    "tg_dynamic": {
+      "spec": {
+        "op": "tg_dynamic",
+        "kn": 0.0001,
+        "wl": 5,
+        "vdd": 1.8,
+        "vth": 0.4,
+        "kp_ratio": 1,
+        "c_node_f": 5e-14,
+        "i_leak_a": 1e-12
+      }
+    },
+    "low_power": {
+      "spec": {
+        "op": "low_power",
+        "f": 1000000000,
+        "c_load": 5e-14,
+        "vdd": 1,
+        "alpha": 0.1,
+        "i_leak": 0.000001,
+        "i_leak_off": 1e-9,
+        "duty_active": 0.5
+      }
+    },
+    "dft": {
+      "spec": {
+        "op": "dft",
+        "n_ff": 2000,
+        "n_gates": 50000,
+        "patterns": 1000,
+        "p_detect": 0.6,
+        "f_shift_hz": 10000000
+      }
+    },
+    "crosstalk": {
+      "spec": {
+        "op": "crosstalk",
+        "length_um": 100,
+        "width_nm": 100,
+        "spacing_nm": 100,
+        "h_nm": 200,
+        "er": 4,
+        "dv_aggr": 1
+      }
+    }
+  },
+  "hf": {
+    "lc_resonant_amp": {
+      "spec": {
+        "l_h": 0.00001,
+        "c_f": 1e-10,
+        "r_s": 5,
+        "gm_s": 0.01,
+        "op": "lc_resonant_amp"
+      }
+    },
+    "mixer": {
+      "spec": {
+        "f_rf_hz": 10000000,
+        "f_lo_hz": 15500000,
+        "p_rf_dbm": -20,
+        "p_if_dbm": -23,
+        "op": "mixer"
+      }
+    },
+    "hf_power_amp": {
+      "spec": {
+        "vcc": 24,
+        "i_max": 2,
+        "conduction_angle_deg": 120,
+        "v_sat": 1,
+        "op": "hf_power_amp"
+      }
+    },
+    "oscillator": {
+      "spec": {
+        "kind": "colpitts",
+        "l_h": 0.00005,
+        "c1_f": 1e-8,
+        "c2_f": 3.9e-8,
+        "gm_s": 0.015,
+        "q": 50,
+        "op": "oscillator"
+      }
+    }
   }
- }
 }

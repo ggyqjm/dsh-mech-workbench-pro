@@ -1,0 +1,2540 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "process",
+  "name": "微电子工艺原理",
+  "textbooks": [
+    {
+      "id": "guan2",
+      "title": "硅集成电路工艺基础",
+      "author": "关旭东",
+      "edition": "第2版",
+      "publisher": "北京大学出版社",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "process.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论与硅片制备",
+      "section": "硅片/晶向/清洗与沾污控制",
+      "title": "硅片制备与晶向选择",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第1章 绪论与硅片制备",
+        "section": "硅片/晶向/清洗与沾污控制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "(100) 与 (111) 硅片可以任意互换",
+          "verdict": false,
+          "why": "(100) 界面态低、迁移率高，是 CMOS 主流；(111) 原子面密排但氧化质量与刻蚀特性不同"
+        }
+      ],
+      "notes": "定义：硅片制备与晶向选择——(100) 界面态低、迁移率高，是 CMOS 主流。易错说法「(100) 与 (111) 硅片可以任意互换」不成立。"
+    },
+    {
+      "id": "process.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论与硅片制备",
+      "section": "硅片/晶向/清洗与沾污控制",
+      "title": "晶体生长与切片工艺",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第1章 绪论与硅片制备",
+        "section": "硅片/晶向/清洗与沾污控制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "直拉法与区熔法得到相同质量的硅",
+          "verdict": false,
+          "why": "直拉法成本低但含氧碳杂质，区熔法纯度高但电阻率分布难控，用途不同"
+        }
+      ],
+      "notes": "定义：晶体生长与切片工艺——直拉法成本低但含氧碳杂质，区熔法纯度高但电阻率分布难控，用途不同。易错说法「直拉法与区熔法得到相同质量的硅」不成立。"
+    },
+    {
+      "id": "process.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论与硅片制备",
+      "section": "硅片/晶向/清洗与沾污控制",
+      "title": "清洗与沾污控制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:defect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第1章 绪论与硅片制备",
+        "section": "硅片/晶向/清洗与沾污控制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SC1 与 SC2 可以互换使用",
+          "verdict": false,
+          "why": "SC1（氨水双氧水）去颗粒与有机物，SC2（盐酸双氧水）去金属离子，顺序与作用不能颠倒"
+        }
+      ],
+      "notes": "定义：清洗与沾污控制——SC1（氨水双氧水）去颗粒与有机物，SC2（盐酸双氧水）去金属离子，顺序与作用不能颠倒。易错说法「SC1 与 SC2 可以互换使用」不成立。"
+    },
+    {
+      "id": "process.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论与硅片制备",
+      "section": "硅片/晶向/清洗与沾污控制",
+      "title": "硅片清洗流程",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:defect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第1章 绪论与硅片制备",
+        "section": "硅片/晶向/清洗与沾污控制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "RCA 清洗只需一步",
+          "verdict": false,
+          "why": "标准 RCA 分 SC1、SC2 多步并配漂洗与干燥，漏步会残留颗粒或金属"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch01.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论与硅片制备",
+      "section": "硅片/晶向/清洗与沾污控制",
+      "title": "晶向与工艺选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第1章 绪论与硅片制备",
+        "section": "硅片/晶向/清洗与沾污控制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "任意晶向都适合做栅氧化",
+          "verdict": false,
+          "why": "栅氧化质量与晶向强相关，(100) 界面态最低，晶向选择直接影响阈值与可靠性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 热氧化",
+      "section": "Deal-Grove 模型",
+      "title": "热氧化生长机理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:oxidation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第2章 热氧化",
+        "section": "Deal-Grove 模型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "氧化只发生在硅表面之上",
+          "verdict": false,
+          "why": "氧化消耗硅衬底，界面向下推进，氧化层约 44% 厚度在原始硅面以下"
+        }
+      ],
+      "notes": "定义：热氧化生长机理——氧化消耗硅衬底，界面向下推进，氧化层约 44% 厚度在原始硅面以下。易错说法「氧化只发生在硅表面之上」不成立。"
+    },
+    {
+      "id": "process.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 热氧化",
+      "section": "Deal-Grove 模型",
+      "title": "Deal-Grove 模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:oxidation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第2章 热氧化",
+        "section": "Deal-Grove 模型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "氧化速率与时间始终成正比",
+          "verdict": false,
+          "why": "薄氧化层为线性区，厚氧化层为抛物线区，速率随时间下降，两段模型不能混用"
+        }
+      ],
+      "notes": "定义：Deal-Grove 模型——薄氧化层为线性区，厚氧化层为抛物线区，速率随时间下降，两段模型不能混用。易错说法「氧化速率与时间始终成正比」不成立。"
+    },
+    {
+      "id": "process.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 热氧化",
+      "section": "Deal-Grove 模型",
+      "title": "氧化层厚度与时间",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:oxidation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第2章 热氧化",
+        "section": "Deal-Grove 模型",
+        "page": null
+      },
+      "formulas": [
+        "x_ox = sqrt(b*t)"
+      ],
+      "traps": [
+        {
+          "claim": "氧化温度越高生长越慢",
+          "verdict": false,
+          "why": "温度升高反应与扩散都加快，氧化速率增大，厚度随温度显著增加"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 热氧化",
+      "section": "Deal-Grove 模型",
+      "title": "线性与抛物线区判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:oxidation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第2章 热氧化",
+        "section": "Deal-Grove 模型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "氧化模型只需要温度参数",
+          "verdict": false,
+          "why": "还须区分干氧湿氧、晶向与掺杂，湿氧速率约为干氧的 10 倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 热氧化",
+      "section": "Deal-Grove 模型",
+      "title": "氧化工艺参数设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:oxidation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第2章 热氧化",
+        "section": "Deal-Grove 模型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "氧化时间加倍厚度加倍",
+          "verdict": false,
+          "why": "抛物线区厚度与时间平方根成正比，时间加倍厚度约增 1.4 倍，线性区另有规律"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 热氧化",
+      "section": "氧化掩蔽能力",
+      "title": "氧化掩蔽能力",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:oxidation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第2章 热氧化",
+        "section": "氧化掩蔽能力",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "氧化层越薄掩蔽能力越强",
+          "verdict": false,
+          "why": "掩蔽能力要求氧化层足够厚以阻挡扩散杂质穿透，薄氧化层会漏扩，掩蔽能力随厚度增加"
+        }
+      ],
+      "notes": "定义：氧化掩蔽能力——掩蔽能力要求氧化层足够厚以阻挡扩散杂质穿透，薄氧化层会漏扩，掩蔽能力随厚度增加。易错说法「氧化层越薄掩蔽能力越强」不成立。"
+    },
+    {
+      "id": "process.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 扩散",
+      "section": "Fick 定律",
+      "title": "扩散的基本机制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第3章 扩散",
+        "section": "Fick 定律",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扩散方向与浓度梯度同向",
+          "verdict": false,
+          "why": "扩散流由高浓度指向低浓度，与梯度方向相反，Fick 定律带负号"
+        }
+      ],
+      "notes": "定义：扩散的基本机制——扩散流由高浓度指向低浓度，与梯度方向相反，Fick 定律带负号。易错说法「扩散方向与浓度梯度同向」不成立。"
+    },
+    {
+      "id": "process.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 扩散",
+      "section": "Fick 定律",
+      "title": "Fick 第一定律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第3章 扩散",
+        "section": "Fick 定律",
+        "page": null
+      },
+      "formulas": [
+        "j = -d*dc/dx"
+      ],
+      "traps": [
+        {
+          "claim": "扩散系数与温度无关",
+          "verdict": false,
+          "why": "扩散系数按 Arrhenius 随温度指数增大，温度是扩散工艺最敏感的参数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 扩散",
+      "section": "Fick 定律",
+      "title": "扩散工艺计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第3章 扩散",
+        "section": "Fick 定律",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扩散时间与结深无关",
+          "verdict": false,
+          "why": "结深随扩散时间平方根增大，温度与时间共同决定结深与表面浓度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 扩散",
+      "section": "erfc/高斯解",
+      "title": "预淀积与驱入的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第3章 扩散",
+        "section": "erfc/高斯解",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "预淀积与驱入的浓度分布形式相同",
+          "verdict": false,
+          "why": "预淀积为恒定表面浓度 erfc 分布，驱入为有限源高斯分布，两者边界条件不同"
+        }
+      ],
+      "notes": "定义：预淀积与驱入的区别——预淀积为恒定表面浓度 erfc 分布，驱入为有限源高斯分布，两者边界条件不同。易错说法「预淀积与驱入的浓度分布形式相同」不成立。"
+    },
+    {
+      "id": "process.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 扩散",
+      "section": "erfc/高斯解",
+      "title": "erfc 浓度分布",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第3章 扩散",
+        "section": "erfc/高斯解",
+        "page": null
+      },
+      "formulas": [
+        "c = c_s*erfc(x/(2*sqrt(d*t)))"
+      ],
+      "traps": [
+        {
+          "claim": "erfc 分布表面浓度随扩散时间下降",
+          "verdict": false,
+          "why": "恒定表面源下表面浓度保持不变，浓度随深度按 erfc 衰减"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 扩散",
+      "section": "erfc/高斯解",
+      "title": "高斯浓度分布",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第3章 扩散",
+        "section": "erfc/高斯解",
+        "page": null
+      },
+      "formulas": [
+        "c = c_s*exp(-x**2/(4*d*t))"
+      ],
+      "traps": [
+        {
+          "claim": "高斯分布总剂量随扩散时间增大",
+          "verdict": false,
+          "why": "有限源扩散总剂量守恒，表面浓度随扩散时间下降，深度展宽"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 离子注入",
+      "section": "射程/沟道效应/损伤",
+      "title": "离子注入基本过程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:ion_implant"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第4章 离子注入",
+        "section": "射程/沟道效应/损伤",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "离子注入不受掩模限制",
+          "verdict": false,
+          "why": "注入必须用光刻胶或氧化层作掩模，否则离子进入非目标区域"
+        }
+      ],
+      "notes": "定义：离子注入基本过程——注入必须用光刻胶或氧化层作掩模，否则离子进入非目标区域。易错说法「离子注入不受掩模限制」不成立。"
+    },
+    {
+      "id": "process.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 离子注入",
+      "section": "射程/沟道效应/损伤",
+      "title": "离子射程与能量",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:ion_implant"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第4章 离子注入",
+        "section": "射程/沟道效应/损伤",
+        "page": null
+      },
+      "formulas": [
+        "rp = k_range*e_ion"
+      ],
+      "traps": [
+        {
+          "claim": "注入能量越高射程越浅",
+          "verdict": false,
+          "why": "能量越高射程越深，射程随能量增大，沟道效应还会形成拖尾"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 离子注入",
+      "section": "射程/沟道效应/损伤",
+      "title": "沟道效应与损伤控制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:ion_implant"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第4章 离子注入",
+        "section": "射程/沟道效应/损伤",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "沟道效应无法抑制",
+          "verdict": false,
+          "why": "倾斜注入、预非晶化与屏幕氧化层都能抑制沟道效应，注入损伤也须退火修复"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 离子注入",
+      "section": "退火与激活",
+      "title": "退火与激活的机理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:thermal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第4章 离子注入",
+        "section": "退火与激活",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "退火温度越高激活越充分且扩散越少",
+          "verdict": false,
+          "why": "温度越高激活充分但扩散加剧，快速热退火用短时间高温兼顾两者"
+        }
+      ],
+      "notes": "定义：退火与激活的机理——温度越高激活充分但扩散加剧，快速热退火用短时间高温兼顾两者。易错说法「退火温度越高激活越充分且扩散越少」不成立。"
+    },
+    {
+      "id": "process.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 离子注入",
+      "section": "退火与激活",
+      "title": "扩散系数温度关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第4章 离子注入",
+        "section": "退火与激活",
+        "page": null
+      },
+      "formulas": [
+        "d = d0*exp(-ea/(k*t))"
+      ],
+      "traps": [
+        {
+          "claim": "扩散系数随温度升高而下降",
+          "verdict": false,
+          "why": "温度升高扩散系数指数增大，退火温度直接决定结深漂移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 离子注入",
+      "section": "退火与激活",
+      "title": "退火工艺选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:thermal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第4章 离子注入",
+        "section": "退火与激活",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "炉退火优于快速热退火",
+          "verdict": false,
+          "why": "RTA 热预算低、结深控制好，炉退火时间长扩散严重，先进工艺以 RTA 为主"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "CVD",
+      "title": "CVD 反应与膜质控制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:cvd"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "CVD",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CVD 只用于沉积金属",
+          "verdict": false,
+          "why": "CVD 可沉积多晶硅、氧化硅、氮化硅与金属，用途覆盖介质与半导体层"
+        }
+      ],
+      "notes": "定义：CVD 反应与膜质控制——CVD 可沉积多晶硅、氧化硅、氮化硅与金属，用途覆盖介质与半导体层。易错说法「CVD 只用于沉积金属」不成立。"
+    },
+    {
+      "id": "process.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "CVD",
+      "title": "CVD 沉积速率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cvd"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "CVD",
+        "page": null
+      },
+      "formulas": [
+        "r = k_cvd*p"
+      ],
+      "traps": [
+        {
+          "claim": "沉积速率与气压无关",
+          "verdict": false,
+          "why": "速率与反应气体分压相关，低压 CVD 可提高均匀性并降低颗粒"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "CVD",
+      "title": "CVD 工艺参数",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:cvd"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "CVD",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "温度对 CVD 无影响",
+          "verdict": false,
+          "why": "温度决定反应速率与膜质，低温 CVD 需等离子体辅助，温度是首要参数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "外延与自掺杂/过渡区",
+      "title": "外延生长与自掺杂",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:cvd"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "外延与自掺杂/过渡区",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "外延层掺杂不受衬底影响",
+          "verdict": false,
+          "why": "衬底杂质会向外延层扩散形成自掺杂，须用低温柔性外延或封闭腔工艺抑制"
+        }
+      ],
+      "notes": "定义：外延生长与自掺杂——衬底杂质会向外延层扩散形成自掺杂，须用低温柔性外延或封闭腔工艺抑制。易错说法「外延层掺杂不受衬底影响」不成立。"
+    },
+    {
+      "id": "process.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "外延与自掺杂/过渡区",
+      "title": "外延过渡区",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:cvd"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "外延与自掺杂/过渡区",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "外延界面可以做到无限陡峭",
+          "verdict": false,
+          "why": "自掺杂与固相扩散使界面存在过渡区，过渡区宽度影响器件性能"
+        }
+      ],
+      "notes": "定义：外延过渡区——自掺杂与固相扩散使界面存在过渡区，过渡区宽度影响器件性能。易错说法「外延界面可以做到无限陡峭」不成立。"
+    },
+    {
+      "id": "process.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "外延与自掺杂/过渡区",
+      "title": "外延工艺控制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:cvd"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "外延与自掺杂/过渡区",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "外延层厚度只由时间决定",
+          "verdict": false,
+          "why": "厚度由时间、温度与气体流量共同决定，还须监控过渡区与缺陷密度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 物理气相沉积",
+      "section": "PVD/ALD",
+      "title": "PVD 与 ALD 的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:deposition"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第6章 物理气相沉积",
+        "section": "PVD/ALD",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "PVD 与 ALD 都只能沉积金属",
+          "verdict": false,
+          "why": "PVD 可沉积金属与部分介质，ALD 靠自限制反应可沉积原子层精度介质与金属"
+        }
+      ],
+      "notes": "定义：PVD 与 ALD 的区别——PVD 可沉积金属与部分介质，ALD 靠自限制反应可沉积原子层精度介质与金属。易错说法「PVD 与 ALD 都只能沉积金属」不成立。"
+    },
+    {
+      "id": "process.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 物理气相沉积",
+      "section": "PVD/ALD",
+      "title": "PVD 沉积速率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:deposition"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第6章 物理气相沉积",
+        "section": "PVD/ALD",
+        "page": null
+      },
+      "formulas": [
+        "thick = rate*t"
+      ],
+      "traps": [
+        {
+          "claim": "PVD 厚度与时间无关",
+          "verdict": false,
+          "why": "厚度等于沉积速率乘以时间，速率由功率与气压决定，须标定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 物理气相沉积",
+      "section": "PVD/ALD",
+      "title": "PVD 工艺选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:deposition"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第6章 物理气相沉积",
+        "section": "PVD/ALD",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "PVD 保形性优于 CVD",
+          "verdict": false,
+          "why": "PVD 保形性差（视线沉积），深孔与高深宽比结构须用 CVD 或 ALD"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 物理气相沉积",
+      "section": "保形性与循环数-厚度",
+      "title": "ALD 自限制与保形性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:deposition"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第6章 物理气相沉积",
+        "section": "保形性与循环数-厚度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "ALD 沉积速率越高越好",
+          "verdict": false,
+          "why": "ALD 每循环约一个原子层，速率慢但保形性极佳，追求的是均匀与薄层控制"
+        }
+      ],
+      "notes": "定义：ALD 自限制与保形性——ALD 每循环约一个原子层，速率慢但保形性极佳，追求的是均匀与薄层控制。易错说法「ALD 沉积速率越高越好」不成立。"
+    },
+    {
+      "id": "process.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 物理气相沉积",
+      "section": "保形性与循环数-厚度",
+      "title": "ALD 厚度与循环数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:deposition"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第6章 物理气相沉积",
+        "section": "保形性与循环数-厚度",
+        "page": null
+      },
+      "formulas": [
+        "t = n_cycle*t_cycle"
+      ],
+      "traps": [
+        {
+          "claim": "ALD 厚度与循环数无关",
+          "verdict": false,
+          "why": "厚度等于循环数与每循环生长量之积，循环数是精确控厚的唯一手段"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 物理气相沉积",
+      "section": "保形性与循环数-厚度",
+      "title": "保形性评估方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:deposition"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第6章 物理气相沉积",
+        "section": "保形性与循环数-厚度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "保形性只需看平面厚度",
+          "verdict": false,
+          "why": "须测深孔侧壁与底部厚度并与平面比较，阶梯覆盖率才反映保形性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "分辨率 R=kλ/NA 与 DOF",
+      "title": "光刻分辨率极限",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "分辨率 R=kλ/NA 与 DOF",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "缩短波长会降低分辨率",
+          "verdict": false,
+          "why": "分辨率 R=kλ/NA，波长越短分辨率越高，NA 越大分辨率越高"
+        }
+      ],
+      "notes": "定义：光刻分辨率极限——分辨率 R=kλ/NA，波长越短分辨率越高，NA 越大分辨率越高。易错说法「缩短波长会降低分辨率」不成立。"
+    },
+    {
+      "id": "process.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "分辨率 R=kλ/NA 与 DOF",
+      "title": "分辨率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "分辨率 R=kλ/NA 与 DOF",
+        "page": null
+      },
+      "formulas": [
+        "r = k*lam/na"
+      ],
+      "traps": [
+        {
+          "claim": "NA 越大焦深越大",
+          "verdict": false,
+          "why": "NA 增大会提高分辨率但减小焦深，二者是光刻最核心的折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "分辨率 R=kλ/NA 与 DOF",
+      "title": "焦深公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "分辨率 R=kλ/NA 与 DOF",
+        "page": null
+      },
+      "formulas": [
+        "dof = lam/(2*na**2)"
+      ],
+      "traps": [
+        {
+          "claim": "焦深与波长成反比",
+          "verdict": false,
+          "why": "焦深与波长成正比、与 NA 平方成反比，短波长与高 NA 都会压缩焦深"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "分辨率 R=kλ/NA 与 DOF",
+      "title": "分辨率与焦深折中",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "分辨率 R=kλ/NA 与 DOF",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "提高 NA 可以同时改善分辨率与焦深",
+          "verdict": false,
+          "why": "提高 NA 改善分辨率但恶化焦深，须用浸没式、相移掩模或 OPC 补偿"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "掩模版/光刻胶/套刻",
+      "title": "掩模版与光刻胶",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "掩模版/光刻胶/套刻",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "正胶曝光部分保留",
+          "verdict": false,
+          "why": "正胶曝光部分被显影去除，负胶曝光部分保留，极性弄反整层图形反转"
+        }
+      ],
+      "notes": "定义：掩模版与光刻胶——正胶曝光部分被显影去除，负胶曝光部分保留，极性弄反整层图形反转。易错说法「正胶曝光部分保留」不成立。"
+    },
+    {
+      "id": "process.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "掩模版/光刻胶/套刻",
+      "title": "曝光剂量公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "掩模版/光刻胶/套刻",
+        "page": null
+      },
+      "formulas": [
+        "dose = i*t_exp"
+      ],
+      "traps": [
+        {
+          "claim": "曝光剂量与光强无关",
+          "verdict": false,
+          "why": "剂量等于光强乘以曝光时间，剂量不足会欠曝，过量会扩边"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch07.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "掩模版/光刻胶/套刻",
+      "title": "套刻精度控制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:lithography"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "掩模版/光刻胶/套刻",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "套刻误差只影响孤立图形",
+          "verdict": false,
+          "why": "套刻误差影响所有层间对准，密集图形更敏感，须用对准标记与反馈校正"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "等离子体刻蚀机理/各向异性/选择比",
+      "title": "等离子体刻蚀机理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "等离子体刻蚀机理/各向异性/选择比",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "等离子体刻蚀是纯化学过程",
+          "verdict": false,
+          "why": "等离子刻蚀是化学与物理轰击协同，离子轰击提供各向异性，纯化学刻蚀是各向同性"
+        }
+      ],
+      "notes": "定义：等离子体刻蚀机理——等离子刻蚀是化学与物理轰击协同，离子轰击提供各向异性，纯化学刻蚀是各向同性。易错说法「等离子体刻蚀是纯化学过程」不成立。"
+    },
+    {
+      "id": "process.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "等离子体刻蚀机理/各向异性/选择比",
+      "title": "各向异性与选择比",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "等离子体刻蚀机理/各向异性/选择比",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "选择比越高刻蚀越各向异性",
+          "verdict": false,
+          "why": "选择比是不同材料速率之比，各向异性是纵横速率之比，二者独立指标"
+        }
+      ],
+      "notes": "定义：各向异性与选择比——选择比是不同材料速率之比，各向异性是纵横速率之比，二者独立指标。易错说法「选择比越高刻蚀越各向异性」不成立。"
+    },
+    {
+      "id": "process.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "等离子体刻蚀机理/各向异性/选择比",
+      "title": "选择比与各向异性公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "等离子体刻蚀机理/各向异性/选择比",
+        "page": null
+      },
+      "formulas": [
+        "sel = r1/r2",
+        "a_ratio = 1 - r_lateral/r_vertical"
+      ],
+      "traps": [
+        {
+          "claim": "选择比为负说明刻蚀停止",
+          "verdict": false,
+          "why": "选择比为正比值，小于 1 表示对第二种材料刻蚀更快，负值无物理意义"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch08.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "等离子体刻蚀机理/各向异性/选择比",
+      "title": "各向异性控制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "等离子体刻蚀机理/各向异性/选择比",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "各向异性比可以大于 1",
+          "verdict": false,
+          "why": "各向异性比在 0 到 1 之间，1 为理想垂直刻蚀，0 为完全各向同性，须靠侧壁钝化与离子轰击控制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch08.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "等离子体刻蚀机理/各向异性/选择比",
+      "title": "刻蚀工艺参数优化",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "等离子体刻蚀机理/各向异性/选择比",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "刻蚀速率越快越好",
+          "verdict": false,
+          "why": "速率过快会降低选择比与均匀性，还造成侧壁粗糙与损伤，须按图形尺寸优化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "刻蚀终点检测",
+      "title": "终点检测原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "刻蚀终点检测",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "终点检测只能靠时间控制",
+          "verdict": false,
+          "why": "可用光学发射谱（OES）或质谱监测反应产物浓度突变，时间控制仅作备份"
+        }
+      ],
+      "notes": "定义：终点检测原理——可用光学发射谱（OES）或质谱监测反应产物浓度突变，时间控制仅作备份。易错说法「终点检测只能靠时间控制」不成立。"
+    },
+    {
+      "id": "process.base.ch08.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 等离子体刻蚀",
+      "section": "刻蚀终点检测",
+      "title": "终点检测方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:etching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第8章 等离子体刻蚀",
+        "section": "刻蚀终点检测",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "过刻蚀不会损伤下层",
+          "verdict": false,
+          "why": "过刻蚀会造成下层损耗与侧壁形貌恶化，须按选择比设定过刻蚀比例"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "Al/Cu/阻挡层",
+      "title": "金属化材料与阻挡层",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "Al/Cu/阻挡层",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Cu 可以直接与硅接触",
+          "verdict": false,
+          "why": "Cu 在硅中扩散极快并形成深能级，必须用 Ta/TaN 阻挡层并配合籽晶层电镀"
+        }
+      ],
+      "notes": "定义：金属化材料与阻挡层——Cu 在硅中扩散极快并形成深能级，必须用 Ta/TaN 阻挡层并配合籽晶层电镀。易错说法「Cu 可以直接与硅接触」不成立。"
+    },
+    {
+      "id": "process.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "Al/Cu/阻挡层",
+      "title": "方块电阻公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "Al/Cu/阻挡层",
+        "page": null
+      },
+      "formulas": [
+        "rs = rho/t"
+      ],
+      "traps": [
+        {
+          "claim": "方块电阻与线宽无关",
+          "verdict": true,
+          "why": "正确，方块电阻只与电阻率和厚度有关，线宽只改变方块个数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "Al/Cu/阻挡层",
+      "title": "金属化工艺选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "Al/Cu/阻挡层",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Al 互连优于 Cu",
+          "verdict": false,
+          "why": "Cu 电阻率低、抗电迁移好，先进工艺用 Cu 大马士革，Al 只用于低成本或特殊层"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch09.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "电迁移（Black 方程）",
+      "title": "电迁移机理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "电迁移（Black 方程）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电迁移由电场直接推离子引起",
+          "verdict": false,
+          "why": "电迁移是电子风动量交换，与电流密度和温度强相关，交流电下净效应小"
+        }
+      ],
+      "notes": "定义：电迁移机理——电迁移是电子风动量交换，与电流密度和温度强相关，交流电下净效应小。易错说法「电迁移由电场直接推离子引起」不成立。"
+    },
+    {
+      "id": "process.base.ch09.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "电迁移（Black 方程）",
+      "title": "Black 方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "电迁移（Black 方程）",
+        "page": null
+      },
+      "formulas": [
+        "mtf = a*j**-n*exp(ea/(k*t))"
+      ],
+      "traps": [
+        {
+          "claim": "电流密度越大寿命越长",
+          "verdict": false,
+          "why": "电流密度越大寿命越短，Black 方程中 j 的指数为负，n 通常取 1-2"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch09.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "电迁移（Black 方程）",
+      "title": "抗电迁移设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "电迁移（Black 方程）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "加宽线宽一定提高寿命",
+          "verdict": false,
+          "why": "加宽降低电流密度但可能增加热应力，还须控制温度与晶界，竹节结构与合金化同样有效"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 化学机械抛光",
+      "section": "CMP 与平坦化",
+      "title": "CMP 原理与平坦化",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:polish"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第10章 化学机械抛光",
+        "section": "CMP 与平坦化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CMP 只靠机械研磨",
+          "verdict": false,
+          "why": "CMP 是化学腐蚀与机械研磨协同，浆料化学作用软化表面，机械作用去除，单一机制无法实现全局平坦"
+        }
+      ],
+      "notes": "定义：CMP 原理与平坦化——CMP 是化学腐蚀与机械研磨协同，浆料化学作用软化表面，机械作用去除。易错说法「CMP 只靠机械研磨」不成立。"
+    },
+    {
+      "id": "process.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 化学机械抛光",
+      "section": "CMP 与平坦化",
+      "title": "CMP 工艺参数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:polish"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第10章 化学机械抛光",
+        "section": "CMP 与平坦化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "压力越大平坦度越好",
+          "verdict": false,
+          "why": "压力过大会造成碟形凹陷与划伤，须与转速、浆料配比共同优化，还要考虑图形密度"
+        }
+      ],
+      "notes": "定义：CMP 工艺参数——压力过大会造成碟形凹陷与划伤，须与转速、浆料配比共同优化，还要考虑图形密度。易错说法「压力越大平坦度越好」不成立。"
+    },
+    {
+      "id": "process.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 化学机械抛光",
+      "section": "CMP 与平坦化",
+      "title": "CMP 均匀性控制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:polish"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第10章 化学机械抛光",
+        "section": "CMP 与平坦化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CMP 不需要终点检测",
+          "verdict": false,
+          "why": "须用电机电流或光学终点检测控制过抛光，否则会凹陷与侵蚀，损伤良率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch10.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 化学机械抛光",
+      "section": "CMP 与平坦化",
+      "title": "碟形凹陷与侵蚀抑制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:polish"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第10章 化学机械抛光",
+        "section": "CMP 与平坦化",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "虚拟图形会降低平坦度",
+          "verdict": false,
+          "why": "合理布置 dummy 图形可改善图形密度均匀性，减小碟形凹陷与侵蚀"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch11.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+      "title": "CMOS 工艺集成流程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:thermal_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CMOS 流程可以任意调整工序顺序",
+          "verdict": false,
+          "why": "工序顺序受热预算与掩模层约束，高温步骤必须前置，否则破坏已形成的浅结与金属"
+        }
+      ],
+      "notes": "定义：CMOS 工艺集成流程——工序顺序受热预算与掩模层约束，高温步骤必须前置，否则破坏已形成的浅结与金属。易错说法「CMOS 流程可以任意调整工序顺序」不成立。"
+    },
+    {
+      "id": "process.base.ch11.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+      "title": "隔离技术 LOCOS 与 STI",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:thermal_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "STI 比 LOCOS 占用更大面积",
+          "verdict": false,
+          "why": "STI 用浅沟槽填充，横向占用小、无鸟嘴，是先进工艺主流；LOCOS 有鸟嘴与面积浪费"
+        }
+      ],
+      "notes": "定义：隔离技术 LOCOS 与 STI——STI 用浅沟槽填充，横向占用小、无鸟嘴，是先进工艺主流；LOCOS 有鸟嘴与面积浪费。易错说法「STI 比 LOCOS 占用更大面积」不成立。"
+    },
+    {
+      "id": "process.base.ch11.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+      "title": "良率与缺陷密度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:yield"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "良率与芯片面积无关",
+          "verdict": false,
+          "why": "良率随芯片面积指数下降（缺陷密度模型），大芯片对缺陷更敏感"
+        }
+      ],
+      "notes": "定义：良率与缺陷密度——良率随芯片面积指数下降（缺陷密度模型），大芯片对缺陷更敏感。易错说法「良率与芯片面积无关」不成立。"
+    },
+    {
+      "id": "process.base.ch11.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+      "title": "热预算与工序排序",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:thermal_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "热预算只与最高温度有关",
+          "verdict": false,
+          "why": "热预算是温度与时间的累积（D t 积分），长时间中温同样消耗预算，须整体规划"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch11.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+      "title": "隔离工艺选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:thermal_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "LOCOS 适合先进节点",
+          "verdict": false,
+          "why": "先进节点用 STI，LOCOS 只用于成熟工艺或特殊区域，鸟嘴限制其缩小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch11.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+      "title": "良率提升方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:yield"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程/隔离（LOCOS/STI）/良率/热预算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "良率只由设计决定",
+          "verdict": false,
+          "why": "良率由设计、工艺、洁净度与测试共同决定，须用缺陷密度模型与统计工艺控制联合提升"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "process.base.ch11.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "SOI 与 FinFET",
+      "title": "SOI 与体硅的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:thermal_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "SOI 与 FinFET",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SOI 器件存在闩锁效应",
+          "verdict": false,
+          "why": "SOI 有埋氧隔离，彻底消除闩锁，并降低结电容，但自热效应更严重"
+        }
+      ],
+      "notes": "定义：SOI 与体硅的区别——SOI 有埋氧隔离，彻底消除闩锁，并降低结电容，但自热效应更严重。易错说法「SOI 器件存在闩锁效应」不成立。"
+    },
+    {
+      "id": "process.base.ch11.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "SOI 与 FinFET",
+      "title": "FinFET 结构与优势",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:thermal_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "SOI 与 FinFET",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "FinFET 靠增大平面面积改善栅控",
+          "verdict": false,
+          "why": "FinFET 用鳍片三面栅控，栅控能力增强、短沟道效应抑制更好，面积反而缩小"
+        }
+      ],
+      "notes": "定义：FinFET 结构与优势——FinFET 用鳍片三面栅控，栅控能力增强、短沟道效应抑制更好，面积反而缩小。易错说法「FinFET 靠增大平面面积改善栅控」不成立。"
+    },
+    {
+      "id": "process.base.ch11.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "掺杂浓度测量（四探针/SIMS/C-V）",
+      "title": "掺杂测量方法对比",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:doping"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "掺杂浓度测量（四探针/SIMS/C-V）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "四探针可以直接给出结深",
+          "verdict": false,
+          "why": "四探针只测薄层电阻，须结合结深或剖面才能算浓度，SIMS 与 C-V 才给深度分布"
+        }
+      ],
+      "notes": "定义：掺杂测量方法对比——四探针只测薄层电阻，须结合结深或剖面才能算浓度，SIMS 与 C-V 才给深度分布。易错说法「四探针可以直接给出结深」不成立。"
+    },
+    {
+      "id": "process.base.ch11.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "掺杂浓度测量（四探针/SIMS/C-V）",
+      "title": "四探针测量步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:doping"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "掺杂浓度测量（四探针/SIMS/C-V）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "四探针测量与探针间距无关",
+          "verdict": false,
+          "why": "电阻率与探针间距 s 成正比，间距必须已知且足够大，边缘还需修正"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "process.base.ch11.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "掺杂浓度测量（四探针/SIMS/C-V）",
+      "title": "掺杂测量流程",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:doping"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "掺杂浓度测量（四探针/SIMS/C-V）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SIMS 可以测电活性浓度",
+          "verdict": false,
+          "why": "SIMS 测总化学浓度，C-V 与霍尔测电活性浓度，二者差异反映激活率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "process.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论与硅片制备",
+      "section": "外延与自掺杂",
+      "title": "外延层与埋层外扩散",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "process:epitaxy"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第1章 绪论与硅片制备",
+        "section": "外延与自掺杂",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "h = rate*t",
+        "N = N_s*erfc(x/(2*sqrt(D*t)))"
+      ],
+      "traps": [
+        {
+          "claim": "外延过渡区宽度只由固体扩散决定",
+          "verdict": false,
+          "why": "实际由气相自掺杂主导（µm 量级），固体外扩散只是下限"
+        }
+      ],
+      "notes": "适用条件：厚度 h=速率×时间；埋层外扩散 N=N_s·erfc(x/2√(Dt)) 是固体扩散下限。易错说法「外延过渡区宽度只由固体扩散决定」不成立：实际由气相自掺杂主导，达 µm 量级，比固体外扩散宽得多。"
+    },
+    {
+      "id": "process.base.ch05.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 化学气相沉积",
+      "section": "ALD 与饱和生长",
+      "title": "ALD 自限制生长",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "process:ald"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第5章 化学气相沉积",
+        "section": "ALD 与饱和生长",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "t = gpc*cycles",
+        "theta = d/(d + d_sat)"
+      ],
+      "traps": [
+        {
+          "claim": "ALD 厚度与温度强相关",
+          "verdict": false,
+          "why": "自限制窗口内每循环生长量由表面化学饱和决定，对温度不敏感（温度只移动窗口）"
+        }
+      ],
+      "notes": "定义：ALD 厚度=GPC×循环数（自限制线性），饱和度 θ=d/(d+d_sat)，理想保形性 100%。易错说法「ALD 厚度与温度强相关」不成立：饱和窗口内 GPC 由表面化学决定，温度不敏感，窗口边界才随温度移动。"
+    },
+    {
+      "id": "process.base.ch09.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 金属化与互连",
+      "section": "电迁移与可靠性",
+      "title": "互连电迁移与 Black 方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "process:metallization"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第9章 金属化与互连",
+        "section": "电迁移与可靠性",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "MTTF = A*J**-n*exp(Ea/(k*T))",
+        "R = rho*L/(w*t)"
+      ],
+      "traps": [
+        {
+          "claim": "加大线宽总能降低电迁移风险",
+          "verdict": false,
+          "why": "加大线宽降低电流密度有利，但寿命对 J 是幂律、对 T 是指数，降温常是更强杠杆"
+        }
+      ],
+      "notes": "适用条件：Black 方程 MTTF=A·J⁻ⁿ·e^{Ea/kT}（n≈2，空洞主导），R=ρL/(w_core·t)。易错说法「加大线宽总能降低电迁移风险」不成立：寿命对 J 幂律、对 T 指数，降温往往比加宽更有效。"
+    },
+    {
+      "id": "process.base.ch11.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 工艺集成与先进工艺",
+      "section": "CMOS 流程与热预算",
+      "title": "CMOS 流程热预算与掩模",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "process:cmos_flow"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "section": "CMOS 流程与热预算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Dt_total = D0*exp(-Ea/(k*T))*t"
+      ],
+      "traps": [
+        {
+          "claim": "CMOS 流程中阱推进退火温度可以随意降低",
+          "verdict": false,
+          "why": "阱推进决定结深与后续所有步骤的扩散叠加，是全流程热预算的锚点"
+        }
+      ],
+      "notes": "适用条件：ΣD·t 为热预算，等效时间 t_eq=ΣD·t/D(T_ref)；n 阱 Si 栅 CMOS 教材口径 7 张掩模。易错说法「CMOS 流程中阱推进退火温度可以随意降低」不成立：阱推进定结深，是全流程热预算锚点。"
+    },
+    {
+      "id": "process.base.ch07.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光刻",
+      "section": "掩模版数与套刻",
+      "title": "光刻套刻与分辨率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "process:mask"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "guan2",
+        "chapter": "第7章 光刻",
+        "section": "掩模版数与套刻",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "R = k1*lam/NA",
+        "sigma_total = sqrt(sigma_a**2 + sigma_b**2)"
+      ],
+      "traps": [
+        {
+          "claim": "分辨率达到就等于套刻没问题",
+          "verdict": false,
+          "why": "分辨率 R=k1λ/NA 决定最小线宽，套刻是层间对准误差（RSS 合成），两套独立指标"
+        }
+      ],
+      "notes": "定义：R=k1·λ/NA、DOF=k2·λ/NA² 定单层线宽；层间套刻 σ=√(σa²+σb²)，预算判据 σ≤CD/3。易错说法「分辨率达到就等于套刻没问题」不成立：分辨率与套刻是两套独立指标，套刻超标照样废片。"
+    }
+  ]
+}

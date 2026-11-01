@@ -1,0 +1,2693 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "digital",
+  "name": "数字电子技术",
+  "textbooks": [
+    {
+      "id": "yan6",
+      "title": "数字电子技术基础",
+      "author": "阎石",
+      "edition": "第6版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "digital.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 数制与码制",
+      "section": "进制/编码",
+      "title": "进制转换公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第1章 数制与码制",
+        "section": "进制/编码",
+        "page": null
+      },
+      "formulas": [
+        "d = b2*4 + b1*2 + b0"
+      ],
+      "traps": [
+        {
+          "claim": "进制转换与位数无关",
+          "verdict": false,
+          "why": "转换须按权展开，位数越多权值范围越大，漏位或多位都会改变数值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 数制与码制",
+      "section": "进制/编码",
+      "title": "补码与有符号运算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第1章 数制与码制",
+        "section": "进制/编码",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "补码零有两种表示",
+          "verdict": false,
+          "why": "补码零唯一，原码才有正零与负零，这是补码优于原码的原因之一"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 数制与码制",
+      "section": "进制/编码",
+      "title": "常用编码与校验",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第1章 数制与码制",
+        "section": "进制/编码",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "奇偶校验可以纠错",
+          "verdict": false,
+          "why": "奇偶校验只能检出奇数位错误，不能定位与纠正，纠错需海明码等更强编码"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "布尔代数",
+      "title": "吸收律公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:boolmin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "布尔代数",
+        "page": null
+      },
+      "formulas": [
+        "y = a + a*b"
+      ],
+      "traps": [
+        {
+          "claim": "吸收律可以把两项合并为一项",
+          "verdict": true,
+          "why": "正确，A+AB=A，吸收律用于化简冗余项，卡诺图中表现为相邻圈合并"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "布尔代数",
+      "title": "逻辑函数化简方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:sop"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "布尔代数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "代数化简一定得到唯一最简式",
+          "verdict": false,
+          "why": "代数化简依赖技巧，结果可能不同但等价，最简式须用卡诺图或奎恩法确认"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "布尔代数",
+      "title": "最小项与最大项",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:pos"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "布尔代数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "最小项与最大项可以任意互换",
+          "verdict": false,
+          "why": "最小项之或与最大项之与互为反演，写错会把函数取反，须按定义核对"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "布尔代数",
+      "title": "反演规则应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:boolmin"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "布尔代数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "反演只需取反变量",
+          "verdict": false,
+          "why": "反演规则须同时交换与或运算并取反变量与常数，只取反变量是常见错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "卡诺图化简",
+      "title": "卡诺图化简公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "卡诺图化简",
+        "page": null
+      },
+      "formulas": [
+        "y = a*b + a*c"
+      ],
+      "traps": [
+        {
+          "claim": "卡诺图圈越大项越多越好",
+          "verdict": false,
+          "why": "圈越大消去的变量越多，但圈必须为 2 的幂且覆盖所有 1，圈数最少才最简"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "卡诺图化简",
+      "title": "卡诺图圈组方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "卡诺图化简",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "卡诺图可以任意圈 1",
+          "verdict": false,
+          "why": "圈须为矩形且边长为 2 的幂，必须覆盖全部 1，可以重复圈以消去更多变量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "卡诺图化简",
+      "title": "无关项处理",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "卡诺图化简",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "无关项可以随意取 0",
+          "verdict": false,
+          "why": "无关项应按有利于化简的取值，取 0 或 1 均可，取决于能否合并更大的圈"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 逻辑代数与卡诺图",
+      "section": "卡诺图化简",
+      "title": "多输出函数化简",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "section": "卡诺图化简",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "多输出函数须各自独立化简",
+          "verdict": false,
+          "why": "多个输出可共享公共项以减少门数，独立化简会失去共享机会"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "TTL 与非门内部结构",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "TTL 输出高电平由三极管导通提供",
+          "verdict": false,
+          "why": "TTL 输出高电平由集电极电阻与多发射极晶体管提供，低电平才由三极管饱和导通拉低"
+        }
+      ],
+      "notes": "定义：TTL 与非门内部结构——TTL 输出高电平由集电极电阻与多发射极晶体管提供，低电平才由三极管饱和导通拉低。易错说法「TTL 输出高电平由三极管导通提供」不成立。"
+    },
+    {
+      "id": "digital.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "CMOS 反相器结构",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CMOS 反相器静态功耗很大",
+          "verdict": false,
+          "why": "CMOS 静态时总有一个管子截止，静态功耗极小，功耗主要来自翻转时的动态功耗"
+        }
+      ],
+      "notes": "定义：CMOS 反相器结构——CMOS 静态时总有一个管子截止，静态功耗极小，功耗主要来自翻转时的动态功耗。易错说法「CMOS 反相器静态功耗很大」不成立。"
+    },
+    {
+      "id": "digital.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "TTL 与 CMOS 电平比较",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "TTL 与 CMOS 可以直接互连",
+          "verdict": false,
+          "why": "电平与驱动能力可能不匹配，TTL 输出高电平可能低于 CMOS 输入门限，须加电平转换"
+        }
+      ],
+      "notes": "定义：TTL 与 CMOS 电平比较——电平与驱动能力可能不匹配，TTL 输出高电平可能低于 CMOS 输入门限，须加电平转换。易错说法「TTL 与 CMOS 可以直接互连」不成立。"
+    },
+    {
+      "id": "digital.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "扇出与负载能力",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扇出只由输出电流决定",
+          "verdict": false,
+          "why": "扇出受输出电流与输入电容共同限制，高频时电容负载使扇出下降"
+        }
+      ],
+      "notes": "定义：扇出与负载能力——扇出受输出电流与输入电容共同限制，高频时电容负载使扇出下降。易错说法「扇出只由输出电流决定」不成立。"
+    },
+    {
+      "id": "digital.base.ch03.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "噪声容限公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [
+        "vnh = voh - vih"
+      ],
+      "traps": [
+        {
+          "claim": "噪声容限越大抗干扰越差",
+          "verdict": false,
+          "why": "噪声容限越大抗干扰越强，VNH/VNL 分别对应高电平与低电平容限"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch03.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "门电路参数测量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "传输延迟与扇出无关",
+          "verdict": false,
+          "why": "负载电容与扇出增大使传输延迟增加，延迟还随温度与电源电压变化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch03.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 门电路",
+      "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+      "title": "功耗与延迟折中",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第3章 门电路",
+        "section": "TTL 与非门/CMOS 反相器内部电路、扇出/噪声容限计算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "降低电源电压可以同时改善功耗与速度",
+          "verdict": false,
+          "why": "降压降低功耗但延迟变差，须在功耗与速度间折中，或用并行与流水补偿"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "分析与设计",
+      "title": "组合逻辑分析与设计",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "分析与设计",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "组合逻辑输出可以存储状态",
+          "verdict": false,
+          "why": "组合逻辑输出只由当前输入决定，无记忆；含状态需时序逻辑与触发器"
+        }
+      ],
+      "notes": "定义：组合逻辑分析与设计——组合逻辑输出只由当前输入决定，无记忆；含状态需时序逻辑与触发器。易错说法「组合逻辑输出可以存储状态」不成立。"
+    },
+    {
+      "id": "digital.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "分析与设计",
+      "title": "组合逻辑设计公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:sop"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "分析与设计",
+        "page": null
+      },
+      "formulas": [
+        "y = a*b + a*c"
+      ],
+      "traps": [
+        {
+          "claim": "组合逻辑设计可以任意化简",
+          "verdict": false,
+          "why": "须在满足功能与冒险约束下化简，过度化简可能引入竞争冒险"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "分析与设计",
+      "title": "组合逻辑分析步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "分析与设计",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "分析只需写真值表",
+          "verdict": false,
+          "why": "须由表达式推真值表并检查功能，再判断是否可实现，缺一步容易漏功能错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "分析与设计",
+      "title": "设计流程与门级实现",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:sop"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "分析与设计",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "设计可直接从门电路开始",
+          "verdict": false,
+          "why": "须先写真值表、化简、选器件，再画逻辑图，直接画门极易遗漏输入组合"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "编码/译码/数据选择",
+      "title": "编码器与译码器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "编码/译码/数据选择",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "编码器与译码器功能对称可互换",
+          "verdict": false,
+          "why": "编码器把独热输入编成二进制，译码器相反，方向不能互换，优先级编码还有互斥约束"
+        }
+      ],
+      "notes": "定义：编码器与译码器——编码器把独热输入编成二进制，译码器相反，方向不能互换，优先级编码还有互斥约束。易错说法「编码器与译码器功能对称可互换」不成立。"
+    },
+    {
+      "id": "digital.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "编码/译码/数据选择",
+      "title": "译码器输出数公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "编码/译码/数据选择",
+        "page": null
+      },
+      "formulas": [
+        "m = 2**n"
+      ],
+      "traps": [
+        {
+          "claim": "译码器输出数与输入无关",
+          "verdict": false,
+          "why": "n 位输入对应 2^n 个输出，输入位数直接决定输出数量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "编码/译码/数据选择",
+      "title": "数据选择器应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "编码/译码/数据选择",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "数据选择器只能选数据不能实现逻辑",
+          "verdict": false,
+          "why": "数据选择器可作通用逻辑元件实现任意组合函数，把输入接到数据端即可"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "编码/译码/数据选择",
+      "title": "编码器优先级设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "编码/译码/数据选择",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "优先级编码器不需要屏蔽低优先级",
+          "verdict": false,
+          "why": "须用屏蔽逻辑保证高优先级输入有效时低优先级被忽略，否则编码输出错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "加法/比较",
+      "title": "加法器与比较器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "加法/比较",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "半加器可以处理进位输入",
+          "verdict": false,
+          "why": "半加器无进位输入，全加器才有 Cin，级联进位链须用全加器"
+        }
+      ],
+      "notes": "定义：加法器与比较器——半加器无进位输入，全加器才有 Cin，级联进位链须用全加器。易错说法「半加器可以处理进位输入」不成立。"
+    },
+    {
+      "id": "digital.base.ch04.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "加法/比较",
+      "title": "全加器逻辑表达式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "加法/比较",
+        "page": null
+      },
+      "formulas": [
+        "s = a*b + cin*(a + b)"
+      ],
+      "traps": [
+        {
+          "claim": "全加器进位与和输出相同",
+          "verdict": false,
+          "why": "和与进位是不同函数，进位用于级联，和用于结果位，逻辑表达式不能混"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "加法/比较",
+      "title": "加法器级联设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "加法/比较",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "串行进位速度与位数无关",
+          "verdict": false,
+          "why": "串行进位延迟随位数线性增加，超前进位可并行产生进位，速度显著提高"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "加法/比较",
+      "title": "数值比较器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "加法/比较",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "比较器只需比较最低位",
+          "verdict": false,
+          "why": "须从高位到低位逐位比较，高位相等才看低位，顺序颠倒结果错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "竞争与冒险",
+      "title": "竞争与冒险的成因",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "竞争与冒险",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "竞争一定产生冒险",
+          "verdict": false,
+          "why": "竞争是信号到达时间不同，冒险是输出出现窄脉冲，只有特定路径才形成冒险"
+        }
+      ],
+      "notes": "定义：竞争与冒险的成因——竞争是信号到达时间不同，冒险是输出出现窄脉冲，只有特定路径才形成冒险。易错说法「竞争一定产生冒险」不成立。"
+    },
+    {
+      "id": "digital.base.ch04.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "竞争与冒险",
+      "title": "冒险判别公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "竞争与冒险",
+        "page": null
+      },
+      "formulas": [
+        "glitch = a*b + a2*c"
+      ],
+      "traps": [
+        {
+          "claim": "冒险只与电路规模有关",
+          "verdict": false,
+          "why": "冒险与信号路径延迟差和函数形式有关，小电路同样会出现静态冒险"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s04e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "竞争与冒险",
+      "title": "静态与动态冒险判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "竞争与冒险",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增加冗余项可以消除全部冒险",
+          "verdict": false,
+          "why": "冗余项只消除静态 1 冒险，动态冒险需从结构上重构，不能一概消除"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch04.s04e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "竞争与冒险",
+      "title": "冒险消除方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "symbolic:logic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "竞争与冒险",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "加滤波电容可以根治冒险",
+          "verdict": false,
+          "why": "电容只能抑制窄脉冲，不能从逻辑上消除，根治须加冗余项或选格雷码编码"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "RS/D/JK/T",
+      "title": "触发器类型与特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "RS/D/JK/T",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "RS 触发器允许两输入同时有效",
+          "verdict": false,
+          "why": "基本 RS 触发器两输入同时有效时状态不确定，须加约束或用 JK 主从结构避免"
+        }
+      ],
+      "notes": "定义：触发器类型与特性——基本 RS 触发器两输入同时有效时状态不确定，须加约束或用 JK 主从结构避免。易错说法「RS 触发器允许两输入同时有效」不成立。"
+    },
+    {
+      "id": "digital.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "RS/D/JK/T",
+      "title": "JK 触发器方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "RS/D/JK/T",
+        "page": null
+      },
+      "formulas": [
+        "qnext = j*qb + kb*q"
+      ],
+      "traps": [
+        {
+          "claim": "JK 触发器存在不定状态",
+          "verdict": false,
+          "why": "JK 通过互补输入消除 RS 的不定态，J=K=1 时翻转，功能完整"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "RS/D/JK/T",
+      "title": "触发器功能转换",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "RS/D/JK/T",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "D 触发器可以代替任何触发器",
+          "verdict": false,
+          "why": "D 触发器加组合逻辑可转换出 JK/T 功能，但需额外门电路，不是直接替代"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "RS/D/JK/T",
+      "title": "时钟触发方式",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "RS/D/JK/T",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "边沿触发与电平触发等效",
+          "verdict": false,
+          "why": "边沿触发只在跳变瞬间采样，电平触发在有效电平期间透明，抗干扰与 timing 完全不同"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "RS/D/JK/T",
+      "title": "触发器时序约束",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "RS/D/JK/T",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "建立时间可以忽略",
+          "verdict": false,
+          "why": "建立与保持时间不满足会导致亚稳态，高频设计必须校核，不能忽略"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "激励表/状态方程",
+      "title": "激励表与状态方程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "激励表/状态方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "激励表与状态表可以互换",
+          "verdict": false,
+          "why": "激励表由现态与次态反推输入，状态表由输入推次态，方向相反不能混用"
+        }
+      ],
+      "notes": "定义：激励表与状态方程——激励表由现态与次态反推输入，状态表由输入推次态，方向相反不能混用。易错说法「激励表与状态表可以互换」不成立。"
+    },
+    {
+      "id": "digital.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "激励表/状态方程",
+      "title": "状态方程形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "激励表/状态方程",
+        "page": null
+      },
+      "formulas": [
+        "qnext = a*q + b*x"
+      ],
+      "traps": [
+        {
+          "claim": "状态方程只能描述 D 触发器",
+          "verdict": false,
+          "why": "JK/T 触发器也可写状态方程，只是激励表达式不同，形式统一为次态函数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "激励表/状态方程",
+      "title": "激励表推输入逻辑",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "激励表/状态方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "激励表可以直接给出门级电路",
+          "verdict": false,
+          "why": "须先选触发器类型，再由激励表化简输入方程，最后画电路，顺序不能跳"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "激励表/状态方程",
+      "title": "状态方程化简",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "激励表/状态方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "状态方程不需要约束条件",
+          "verdict": false,
+          "why": "须检查无效状态的自恢复，否则上电进入无效态可能死锁"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch05.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 触发器",
+      "section": "激励表/状态方程",
+      "title": "触发器选型方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:dff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第5章 触发器",
+        "section": "激励表/状态方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "触发器类型对电路无影响",
+          "verdict": false,
+          "why": "类型影响激励逻辑复杂度与门数，D 触发器最简，JK 可减少翻转逻辑"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "时序分析",
+      "title": "时序逻辑分析",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:fsm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "时序分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时序逻辑输出只由输入决定",
+          "verdict": false,
+          "why": "时序输出还依赖现态，是输入与状态的函数，这是与组合逻辑的根本区别"
+        }
+      ],
+      "notes": "定义：时序逻辑分析——时序输出还依赖现态，是输入与状态的函数，这是与组合逻辑的根本区别。易错说法「时序逻辑输出只由输入决定」不成立。"
+    },
+    {
+      "id": "digital.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "时序分析",
+      "title": "状态转移方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fsm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "时序分析",
+        "page": null
+      },
+      "formulas": [
+        "qnext = d_in"
+      ],
+      "traps": [
+        {
+          "claim": "时序分析不需要状态表",
+          "verdict": false,
+          "why": "须列状态表与状态图判断功能，只看方程无法确认完整行为与自恢复"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "时序分析",
+      "title": "时序分析步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:fsm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "时序分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "分析可以从任意状态开始",
+          "verdict": false,
+          "why": "须从初始状态出发遍历所有可达状态，随意起点会漏状态或误判功能"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "时序分析",
+      "title": "状态图绘制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:fsm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "时序分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "状态图与状态表信息不等价",
+          "verdict": false,
+          "why": "二者信息等价可互相转换，状态图直观、状态表便于化简，缺一不可"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "时序分析",
+      "title": "无效状态处理",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:fsm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "时序分析",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "无效状态可以忽略",
+          "verdict": false,
+          "why": "须验证无效状态能否自恢复，不能自恢复的要加复位或修改设计"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "状态机设计与化简",
+      "title": "状态机设计流程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:fsm_minimize"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "状态机设计与化简",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "状态数越多电路越可靠",
+          "verdict": false,
+          "why": "状态数越多触发器与逻辑越复杂，应在功能等价前提下最小化状态数"
+        }
+      ],
+      "notes": "定义：状态机设计流程——状态数越多触发器与逻辑越复杂，应在功能等价前提下最小化状态数。易错说法「状态数越多电路越可靠」不成立。"
+    },
+    {
+      "id": "digital.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "状态机设计与化简",
+      "title": "状态数上限公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fsm_minimize"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "状态机设计与化简",
+        "page": null
+      },
+      "formulas": [
+        "nst = 2**nff"
+      ],
+      "traps": [
+        {
+          "claim": "状态数可以超过 2 的幂",
+          "verdict": false,
+          "why": "n 个触发器最多 2^n 个状态，编码方式决定利用率，超出须增加触发器"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "状态机设计与化简",
+      "title": "状态化简方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:fsm_minimize"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "状态机设计与化简",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "状态化简会改变功能",
+          "verdict": false,
+          "why": "等价状态合并保持输入输出行为不变，化简只减少状态数，功能必须等价"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch06.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 时序逻辑",
+      "section": "状态机设计与化简",
+      "title": "状态编码选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:fsm_minimize"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第6章 时序逻辑",
+        "section": "状态机设计与化简",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "编码方式不影响电路",
+          "verdict": false,
+          "why": "独热、格雷与二进制编码影响触发器数、速度与功耗，须按约束选择"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "计数器",
+      "title": "计数器类型与模值",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:counter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "计数器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "计数器只能递增计数",
+          "verdict": false,
+          "why": "计数器可递增、递减或可逆，模值由状态数决定，还可预置与清零"
+        }
+      ],
+      "notes": "定义：计数器类型与模值——计数器可递增、递减或可逆，模值由状态数决定，还可预置与清零。易错说法「计数器只能递增计数」不成立。"
+    },
+    {
+      "id": "digital.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "计数器",
+      "title": "计数器模值公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:counter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "计数器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "mod = 2**nff"
+      ],
+      "traps": [
+        {
+          "claim": "模值可以任意设定",
+          "verdict": false,
+          "why": "n 位二进制计数器自然模为 2^n，任意模须用反馈清零或预置实现"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "计数器",
+      "title": "计数器设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:counter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "计数器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "反馈清零不需要考虑瞬态",
+          "verdict": false,
+          "why": "异步清零会产生窄脉冲毛刺，须用同步清零或预置避免误计数"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "计数器",
+      "title": "级联计数器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:counter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "计数器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "级联计数器模值相乘",
+          "verdict": true,
+          "why": "正确，多片级联总模值为各片模值之积，进位连接方式决定计数范围"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "移位寄存器",
+      "title": "移位寄存器功能",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:shift_register"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "移位寄存器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "移位寄存器可以并行输入串行输出",
+          "verdict": false,
+          "why": "移位寄存器支持串入串出、串入并出、并入串出与并入并出四种模式，不止一种"
+        }
+      ],
+      "notes": "定义：移位寄存器功能——移位寄存器支持串入串出、串入并出、并入串出与并入并出四种模式，不止一种。易错说法「移位寄存器可以并行输入串行输出」不成立。"
+    },
+    {
+      "id": "digital.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "移位寄存器",
+      "title": "移位数据关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:shift_register"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "移位寄存器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "qnext = sr_in"
+      ],
+      "traps": [
+        {
+          "claim": "移位方向不能改变",
+          "verdict": false,
+          "why": "左移与右移由控制端选择，方向改变数据顺序，设计时须明确方向约定"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch07.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 计数器与移位寄存器",
+      "section": "移位寄存器",
+      "title": "移位寄存器应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:shift_register"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第7章 计数器与移位寄存器",
+        "section": "移位寄存器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "移位寄存器不能做计数器",
+          "verdict": false,
+          "why": "环形与扭环形移位寄存器可作计数器与序列发生器，用途不止移位"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 存储器",
+      "section": "RAM/ROM 容量",
+      "title": "RAM 与 ROM 的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第8章 存储器",
+        "section": "RAM/ROM 容量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "RAM 是非易失存储器",
+          "verdict": false,
+          "why": "RAM 易失，断电丢失；ROM 非易失，但可编程 ROM 写入需特定条件"
+        }
+      ],
+      "notes": "定义：RAM 与 ROM 的区别——RAM 易失，断电丢失；ROM 非易失，但可编程 ROM 写入需特定条件。易错说法「RAM 是非易失存储器」不成立。"
+    },
+    {
+      "id": "digital.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 存储器",
+      "section": "RAM/ROM 容量",
+      "title": "存储器容量公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第8章 存储器",
+        "section": "RAM/ROM 容量",
+        "page": null
+      },
+      "formulas": [
+        "cap = w*2**n"
+      ],
+      "traps": [
+        {
+          "claim": "容量与地址线无关",
+          "verdict": false,
+          "why": "容量等于字长乘以字数，字数由地址线数决定为 2^n，地址线越多容量越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digital.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 可编程逻辑",
+      "section": "PLD/FPGA 基础",
+      "title": "PLD 与 FPGA 的结构",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第9章 可编程逻辑",
+        "section": "PLD/FPGA 基础",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "FPGA 只能实现组合逻辑",
+          "verdict": false,
+          "why": "FPGA 含触发器与查找表，可实现时序逻辑，还支持 RAM 与 DSP 硬核"
+        }
+      ],
+      "notes": "定义：PLD 与 FPGA 的结构——FPGA 含触发器与查找表，可实现时序逻辑，还支持 RAM 与 DSP 硬核。易错说法「FPGA 只能实现组合逻辑」不成立。"
+    },
+    {
+      "id": "digital.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "分辨率/量化误差",
+      "title": "ADC 分辨率与量化误差",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "分辨率/量化误差",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "量化误差可以完全消除",
+          "verdict": false,
+          "why": "量化误差由有限位数决定，只能减小不能消除，最大误差为 ±1/2LSB"
+        }
+      ],
+      "notes": "定义：ADC 分辨率与量化误差——量化误差由有限位数决定，只能减小不能消除，最大误差为 ±1/2LSB。易错说法「量化误差可以完全消除」不成立。"
+    },
+    {
+      "id": "digital.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "分辨率/量化误差",
+      "title": "分辨率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "分辨率/量化误差",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "lsb = fsr/2**n"
+      ],
+      "traps": [
+        {
+          "claim": "分辨率与参考电压无关",
+          "verdict": false,
+          "why": "LSB 等于满量程除以 2^n，参考电压改变会改变 LSB 绝对值"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "分辨率/量化误差",
+      "title": "量化误差与信噪比",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "分辨率/量化误差",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "ADC 位数与信噪比无关",
+          "verdict": false,
+          "why": "理论 SNR 约 6.02n+1.76dB，位数越高信噪比越高，量化噪声是主要限制"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "分辨率/量化误差",
+      "title": "DAC 精度与单调性",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "分辨率/量化误差",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "单调性由分辨率保证",
+          "verdict": false,
+          "why": "单调性还受电阻匹配与开关误差影响，高分辨率 DAC 也可能非单调"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "转换时间/采样率",
+      "title": "转换时间与采样率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "转换时间/采样率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "转换时间与采样率无关",
+          "verdict": false,
+          "why": "采样率受转换时间限制，转换时间越长最高采样率越低，二者直接关联"
+        }
+      ],
+      "notes": "定义：转换时间与采样率——采样率受转换时间限制，转换时间越长最高采样率越低，二者直接关联。易错说法「转换时间与采样率无关」不成立。"
+    },
+    {
+      "id": "digital.base.ch10.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "转换时间/采样率",
+      "title": "采样率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "转换时间/采样率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "fs = 1/t_conv"
+      ],
+      "traps": [
+        {
+          "claim": "采样率可以超过转换速率",
+          "verdict": false,
+          "why": "采样率上限受转换时间限制，超过则数据来不及转换，须用多路并行或流水"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "并行比较型 ADC",
+      "title": "并行比较型 ADC",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "并行比较型 ADC",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "ncomp = 2**n - 1"
+      ],
+      "traps": [
+        {
+          "claim": "并行 ADC 比较器数随位数线性增长",
+          "verdict": false,
+          "why": "比较器数为 2^n-1，随位数指数增长，速度快但面积与功耗代价大"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "逐次逼近型 ADC",
+      "title": "逐次逼近型 ADC",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "逐次逼近型 ADC",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "nclk = n_bits"
+      ],
+      "traps": [
+        {
+          "claim": "逐次逼近需要指数级比较次数",
+          "verdict": false,
+          "why": "逐次逼近每 bit 比较一次，共 n 次，速度中等、面积小，是主流折中方案"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s05e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "双积分型 ADC",
+      "title": "双积分型 ADC 积分输出式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:cmp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "双积分型 ADC",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vout = -vin*t_int/(r*c)"
+      ],
+      "traps": [
+        {
+          "claim": "双积分 ADC 速度最快",
+          "verdict": false,
+          "why": "双积分速度慢但抗工频干扰强、精度高，适合低速高精度测量"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch11.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电平接口",
+      "section": "TTL/CMOS",
+      "title": "TTL 与 CMOS 接口",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:gate_sim"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第11章 电平接口",
+        "section": "TTL/CMOS",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "TTL 与 CMOS 可以直接驱动",
+          "verdict": false,
+          "why": "TTL 高电平可能不满足 CMOS VIH，须上拉或用电平转换器，CMOS 驱动 TTL 通常可行"
+        }
+      ],
+      "notes": "定义：TTL 与 CMOS 接口——TTL 高电平可能不满足 CMOS VIH，须上拉或用电平转换器。易错说法「TTL 与 CMOS 可以直接驱动」不成立。"
+    },
+    {
+      "id": "digital.base.ch12.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 脉冲波形的产生与整形",
+      "section": "555 定时器内部结构/单稳态/多谐振荡与应用",
+      "title": "555 定时器结构与工作模式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:timer555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第12章 脉冲波形的产生与整形",
+        "section": "555 定时器内部结构/单稳态/多谐振荡与应用",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "555 只有单稳态一种模式",
+          "verdict": false,
+          "why": "555 可接成单稳态、多谐振荡与施密特触发三种模式，接线不同功能不同"
+        }
+      ],
+      "notes": "定义：555 定时器结构与工作模式——555 可接成单稳态、多谐振荡与施密特触发三种模式，接线不同功能不同。易错说法「555 只有单稳态一种模式」不成立。"
+    },
+    {
+      "id": "digital.base.ch12.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 脉冲波形的产生与整形",
+      "section": "555 定时器内部结构/单稳态/多谐振荡与应用",
+      "title": "555 单稳态与多谐振荡",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:timer555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第12章 脉冲波形的产生与整形",
+        "section": "555 定时器内部结构/单稳态/多谐振荡与应用",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "555 单稳态输出脉宽与电源电压成正比",
+          "verdict": false,
+          "why": "脉宽由 RC 时间常数决定约 1.1RC，与电源电压基本无关，电源只影响输出幅度"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "digital.base.ch10.s06e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 A/D 与 D/A",
+      "section": "分辨率与 SQNR 实算",
+      "title": "A/D 分辨率量化与转换时间",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "digital:adc_dac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第10章 A/D 与 D/A",
+        "section": "分辨率与 SQNR 实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "lsb = vref/2**n",
+        "noise = lsb**2/12",
+        "SQNR = 6.02*n + 1.76"
+      ],
+      "traps": [
+        {
+          "claim": "位数相同的 ADC 精度就相同",
+          "verdict": false,
+          "why": "SQNR=6.02n+1.76 只是量化噪声上限，INL/DNL 与热噪声会让有效位数低于标称位数"
+        }
+      ],
+      "notes": "公式：LSB=vref/2ⁿ、量化噪声 q²/12、SQNR=6.02n+1.76 dB（满幅正弦）。易错说法「位数相同精度就相同」不成立：INL/DNL 与热噪声会让有效位数低于标称。"
+    },
+    {
+      "id": "digital.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 存储器",
+      "section": "容量扩展实算",
+      "title": "存储容量与片选扩展",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "digital:memory_size"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第8章 存储器",
+        "section": "容量扩展实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "addr_bits = ceil(log2(depth))",
+        "total = depth*width",
+        "n_chip = ceil(depth/ud)*ceil(width/uw)"
+      ],
+      "traps": [
+        {
+          "claim": "存储容量可以连续取值",
+          "verdict": false,
+          "why": "地址空间按 2 的幂对齐，depth=8192 占 13 根地址线，非 2 幂的深度有固有浪费"
+        }
+      ],
+      "notes": "方法：addr_bits=⌈log2(depth)⌉，容量=depth×width，扩展 n_chip=⌈depth/ud⌉×⌈width/uw⌉。易错说法「容量可连续取值」不成立：地址空间按 2 的幂对齐。"
+    },
+    {
+      "id": "digital.base.ch11.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 电平接口",
+      "section": "电平匹配实算",
+      "title": "TTL/CMOS 电平接口与上拉",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "digital:level_interface"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第11章 电平接口",
+        "section": "电平匹配实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "NMH = VOH - VIH",
+        "NML = VIL - VOL",
+        "Rp_max = (VCC - VIH)/(n*IIH)"
+      ],
+      "traps": [
+        {
+          "claim": "TTL 驱动 CMOS 只需电平种类相同",
+          "verdict": false,
+          "why": "TTL 的 VOH=2.4 V 低于 5V-CMOS 的 VIH=3.5 V，须上拉把高电平拉到 VCC 才能可靠翻转"
+        }
+      ],
+      "notes": "方法：判据 VOH≥VIH、VOL≤VIL 与电流预算；上拉 Rp∈[(VCC−VOL)/IOL, (VCC−VIH)/(n·IIH)]。易错说法「只需电平种类相同」不成立：TTL 的 2.4 V 拉不动 3.5 V 门限。"
+    },
+    {
+      "id": "digital.base.ch04.s05e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 组合逻辑",
+      "section": "编码译码实算",
+      "title": "优先编码器与译码器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "digital:encoder_decoder"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "yan6",
+        "chapter": "第4章 组合逻辑",
+        "section": "编码译码实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "bit2 = I4 + I5 + I6 + I7",
+        "bit1 = (I2 + I3)*(1-I4)*(1-I5)*(1-I6)*(1-I7) + I6 + I7",
+        "bit0 = I1*(1-I2)*(1-I3)*(1-I4)*(1-I5)*(1-I6)*(1-I7) + I3*(1-I4)*(1-I5)*(1-I6)*(1-I7) + I5*(1-I6)*(1-I7) + I7"
+      ],
+      "traps": [
+        {
+          "claim": "普通编码器可以并行多键输入",
+          "verdict": false,
+          "why": "普通编码器多键同时按下会输出错误码，优先编码器按优先级裁决并输出 valid 标志"
+        }
+      ],
+      "notes": "方法：优先编码器输出最高置位下标的码并给 valid，译码器 2ⁿ 路 one-hot。易错说法「普通编码器可并行多键」不成立：多键同按会出错误码。"
+    }
+  ]
+}

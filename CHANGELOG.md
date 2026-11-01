@@ -3,6 +3,192 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.4.0] - 2026-10-31
+
+**一句话**：M3 知识条目新格式（410 条 notes 重写）+ P1 补齐第一批次
+（B1 电路/信号/电磁/通信/DSP 19 op、B2 半导体/器件/工艺 14 op），op 总数 245 → 278，
+工具仍 16、viz preset 仍 22；新增反壳三件套（sweep/matrix/whitelist）与每批专项 cases。
+
+### 新增
+
+- **B1（19 op）**：`ee:mutual_inductance`、`ee:nonsinusoidal_rms`、`ee:convolution_continuous`、
+  `ee:stability_routh`、`ee:parseval`；`em:dipole_radiation`、`em:image_method`、
+  `em:antenna_gain`、`em:cavity`；`comm:alaw`、`comm:equalizer`、`comm:sync`、
+  `comm:spread_spectrum`、`comm:msk_ofdm`、`comm:fdm_tdm`；`dsp:window_compare`、
+  `dsp:frequency_sampling`、`dsp:quantization_error`、`dsp:circular_conv`。
+- **B2（14 op）**：`semi:conductivity`、`semi:diffusion_current`、`semi:lifetime`、
+  `semi:fermi_temperature`、`semi:gummel`、`semi:early_voltage`、`semi:clm`、`semi:dibl`、
+  `semi:mos_cv`（挂 scripts/semi.py）；新建内核 `scripts/process.py` 承载
+  `process:epitaxy`、`process:ald`、`process:metallization`、`process:cmos_flow`、
+  `process:mask`（process: 命名空间由知识库规范 §P1 表冻结，按「前缀=内核文件」惯例立独立文件）。
+- **B3（16 op）**：`analog:diff_amp_cmrr`、`analog:schmitt`、`analog:barkhausen`
+  （挂 scripts/analog.py 原地扩展）；新建内核 `scripts/digital.py` 承载
+  `digital:adc_dac`、`digital:memory_size`、`digital:level_interface`、`digital:encoder_decoder`；
+  新建内核 `scripts/ic.py` 承载 analog_ic/digital_ic 两课共用的
+  `ic:single_stage`、`ic:miller_comp`、`ic:slew_rate`、`ic:bandgap`、`ic:sc_circuit`、
+  `ic:tg_dynamic`、`ic:low_power`、`ic:dft`、`ic:crosstalk`。
+- `test/cases/b3_cases.py`（62 项：手算数值 + 边界报错 + 最小输入「≥2 checks 含交叉」回归），
+  反壳 sweep 加 `BATCHES["B3"]`（16 op 48 项）、matrix 追加 B3 段（49 条），均不进 run_all；
+  知识条目 +16（analog 83 / digital 79 / analog_ic 85 / digital_ic 79）、
+  course_matrix knowledge probe 359 → 375、op_examples +16。
+- **B3 返单修复（必修 1）**：`ic:dft` 单调锚点改 log 域比较（(k+1)·ln(1−p) < k·ln(1−p) 恒真，
+  不经 1−x 浮点加减），消除 k·ln(1−p)∈(−700,−36.7) 饱和区间合法输入的误报失败；
+  深度饱和锚点门限 −700 → −40（两路径 FC 一致饱和为 1 可证区间）；
+  `b3_cases.py` dft 用例参数化（+200/0.5、500/0.6、100/0.9，62 → 65 项）。
+- **B3 返单建议落地**：`digital:memory_size` 译码器交叉穷举上限 addr_bits≤6 → ≤8
+  （depth≤256 全覆盖）；`digital:level_interface` 电平族报错加 difflib 近名提示
+  （cmos3v3 → 提示 lvcmos33）。
+- **B4 返单修复**：`mcu:capture_compare` capture 模式交叉 off-by-one（counts 是节拍差，
+  timer_config 装载值口径改传 counts−1）；`mcu:lowpower` EXTI0/1 IRQ 号修正（IRQ6/IRQ7，
+  IRQ0 是 WWDG）并把唤醒向量交叉改为 RM0008 布局锚点比对（去自证）、standby 声明为
+  复位式唤醒、字段更名 `primary_wake_vector_addr`；`mcu:interrupt` 缺 irq 给可读中文
+  （Cortex-M 无固定外部中断向量）。**新增 `tools/legal_grid_sweep.py`**（合法输入网格
+  扫描，反壳判据第 5 条自动化）：首战 63 op/4417 组抓出 B1–B3 共 8 个 op 的
+  「合法输入红 check/缺校验」并修复（lifetime 判据数学错误 0.01→0.005、miller_comp/mask
+  的不满足结论降级 warning、fermi_temperature 简并区交叉降级、sc_circuit 补 vdd>vth
+  校验与负容差隐患、dibl 补 vds≥0、equalizer 补 n_taps 整数、convolution_continuous
+  容差按方法差放宽），修后 4417 组违规 0。`hf:mixer` 增益字段带口径更名
+  （gain_meas_power_db / gain_model_ideal_db 理想无损上限）；digital/ic/process/hf
+  四内核补 stdout reconfigure（GBK 控制台 --list-ops 不再 UnicodeEncodeError）。
+- **B4（14 op）**：`rf:lna_nfmatch`、`rf:iip3`、`rf:vco_tuning`、`rf:pa_loadline`、
+  `rf:onchip_inductor`（挂 scripts/rf.py 原地扩展）；新建内核 `scripts/hf.py` 承载
+  `hf:lc_resonant_amp`、`hf:mixer`、`hf:hf_power_amp`、`hf:oscillator`；
+  `mcu:watchdog`、`mcu:lowpower`、`mcu:memory_map`、`mcu:capture_compare`、
+  `mcu:adc_impedance`（挂 scripts/mcu.py 原地扩展）。op 总数 294 → 308。
+- `test/e2e_comm_midterm.py`（通信期中两道题只用 comm:entropy/rate_convert/shannon 求解、
+  断言 6 个数值 + 最小带宽机械证明，注册进 run_all → 29 项）、
+  `test/cases/b4_cases.py`（47 项，不进 run_all）、反壳 sweep 加 `BATCHES["B4"]`
+  （14 op 42 项）、matrix 追加 B4 段（63 条，version 1.4.0-B4）。
+- 知识条目：mcu 27 条 missing→supported（required_ops 去 planned: 前缀，全库 missing 清零）、
+  rf_ic +5 / hf_circuit +4（rf_ic 75 / hf_circuit 64，全库 1220 条）、
+  course_matrix knowledge probe 375 → 389、op_examples +14（rf 5 / mcu 5 / 新 hf 块 4）。
+- `tools/anti_shell_sweep.py`（敏感性+边界反壳扫描，B1 57 项 / B2 42 项，不进 run_all）、
+  `tools/anti_shell_matrix.json`（33 op 的模型/交叉/手算 hint）、
+  `tools/anti_shell_whitelist.json`（纯转发 op 白名单，当前为空）。
+- `test/cases/b1_cases.py`（57 项）、`test/cases/b2_cases.py`（48 项），均不注册 run_all
+  （B2 验收返单后补最小输入回归：early_voltage 缺省 ic_a / wb_mod 静默跳过、
+  gummel·dibl·diffusion_current·epitaxy 最小输入 ≥2 checks 含交叉、routh s²−1）。
+- 知识条目：B1 新建 13 条（circuit 82 / signals 78 / em 79 / dsp 79），
+  B2 新建 14 条（semi_physics 74 / device 80 / process 75）；`tools/course_matrix.json`
+  knowledge probe 326 → 359（B1 +19、B2 +14）。
+- `scripts/op_examples.json`：+33 条实测可回放示例 spec（B1 19 + B2 14）。
+
+### 变更
+
+- `tools/knowledge_audit.mjs` / `tools/coverage.mjs` / `tools/bogus_sweep.py`：
+  内核清单加入 `process.py`（v1.3.0 同款做法，B2）。
+- `index.js`：`mech_analyze` 的学科前缀路由加入 `process:`（工具数不增）；
+  `semi_analyze` 描述补 B2 的 9 个 op。
+- `scripts/ee.py`：`ee:stability_routh` 修复首列出现 0 的临界情形——ε 替代值按
+  ε→0⁺ 约定计正号（此前被当 0 导致符号变化数少计），`stable` 增加 marginal 口径
+  （ε 行/全零行/虚轴根 → stable=false 并附 `marginal`/`on_axis_roots` 字段）。
+- （B2 验收返单）`scripts/ee.py`：`ee:stability_routh` 全零行改为辅助多项式导数行
+  **原位替换**并照常统计首列符号变化（此前辅助行被追加、零行残留把变化数吞成 0，
+  如 s²−1 应 1 变号只数出 0）；`marginal` 仅当对称根全在虚轴上（辅助多项式存在
+  右半平面根时判不稳定而非临界）。`semi:early_voltage` 未给 ic_a/beta+ib_a 时两点模式
+  用外推 Ic0 代入（ro=VA/Ic0=1/斜率）并照常交叉 clm、wb_mod 静默跳过——不再产生
+  失败的复核项；`semi:diffusion_current`/`semi:gummel`/`semi:dibl` 最小输入各补一条
+  独立路径/跨 op 交叉 check（零净电流场平衡 / bjt_iv 的 β·Ib 模型 / mos_op 趋势 +
+  亚阈摆幅模型口径），数值输出不变。
+- `scripts/process.py`：`process:epitaxy` 同式自证的 Arrhenius 回代改为**双点提取**
+  （T+100°C 声明探针反解 Ea）并新增与 cmos_flow 的 Arrhenius 引擎交叉（直接给速率时
+  用声明标定锚点）；`process:mask` 新增 `k1_effective`/`printable` 可制造性字段
+  （k1_eff=feature·NA/λ、printable=(R≤feature)，不满足时提示 RET）。
+- `package.json` 版本号 1.3.0 → 1.4.0。
+- B0：410 条 `short` notes 按新格式重写（定义/公式/适用条件三选一起头 + 本条 traps
+  易错段，50–120 字），含 mcu.variant.stm32f4.dma_double 方向纠正必修项。
+
+### 口径
+
+- run_all 保持 **28 项**（b1/b2_cases 与 anti_shell_sweep 按裁决独立跑）；
+  知识审计口径 op=278、条目 1194→1208、探针 op 覆盖率 0.946→0.971（267/275）。
+
+## [1.3.0] - 2026-10-30
+
+**一句话**：13 门课的知识库从骨架填满到 960 条，并把 M2 出口判据守门的
+「公式质量」「无 Python 审计」「概念通道」三项并入全量自测；P0 的 20 个 op 落地，
+op 总数 225 → 245，工具仍 16。
+
+### 新增
+
+- `assets/knowledge/{circuit,signals,em,dsp,semi_physics,device,process,analog,digital,analog_ic,digital_ic,rf_ic,hf_circuit}.json`
+  共 **960 条**（逐课与 `docs/outline/*.md` 一致：circuit 80 / signals 75 / em 75 / dsp 75 /
+  semi_physics 70 / device 75 / process 70 / analog 80 / digital 75 / analog_ic 80 /
+  digital_ic 75 / rf_ic 70 / hf_circuit 60）；每门课 `level` 配比与规范 §4 一致。
+- P0 20 个 op：`ee:transient_first`、`ee:transient_second`、`ee:resonance`、`ee:thevenin`、
+  `ee:ac_power_complex`；`comm:entropy`、`comm:shannon`、`comm:rate_convert`、
+  `comm:gain_system`、`comm:nyquist_rolloff`；`em:maxwell_boundary`、`em:electrostatics`、
+  `em:magnetostatics`、`em:poynting`；`dsp:fft_butterfly`、`dsp:fir_linear_phase`；
+  `analog:feedback_type`、`analog:bode_stability`；`rf:s_params`；`mcu:interrupt`。
+- 新内核脚本 `scripts/em.py`、`scripts/dsp.py`、`scripts/analog.py`（各带 `--list-ops`、
+  `--spec` 契约、未知键告警与独立 checks）；经 `mech_analyze` 的 `em:/dsp:/analog:` 前缀路由，
+  **不新增工具**。
+- `tools/course_matrix.json`：13 门课新增 knowledge probe 映射（每门至少 1 条，
+  与具体条目 id 绑定并由 coverage.mjs 实测）。
+- `CHANGELOG.md` 本节。
+
+### 变更
+
+- `test/run_all.py`：登记 `formula_quality_cases.py`（第 27 项）与 `audit_no_python.mjs`
+  （第 28 项），全量自测 28 项。
+- `tools/knowledge_audit.mjs` / `tools/bogus_sweep.py` / `tools/coverage.mjs`：内核清单加入
+  `em.py`、`dsp.py`、`analog.py`（op 枚举/假键扫描/覆盖探针不再漏）。
+- `scripts/op_examples.json`：补 20 个 P0 op 的可回放示例 spec。
+- `assets/knowledge/process.json`：教材由「待确认」改为 关旭东《硅集成电路工艺基础》第 2 版
+  （北京大学出版社），全部 anchor.textbook 同步为 `guan2`。
+
+### 口径
+
+- `knowledge_supported_rate`（审计）与 `knowledge_probe_rate`（覆盖）已分开；旧键
+  `knowledgeRate` / `knowledge_rate` 保留标 deprecated，v1.5 移除。
+- 公式质量：`constant_like=0`、`degenerate=0`；常数结论必须 `{expr, constant:true, notes}`。
+
+## [1.2.0] - 2026-10-30
+
+**一句话**：把「以 op 为中心」的覆盖改造成「以知识点为中心」——14+1 门课的
+`assets/knowledge` 骨架立起来，comm（98 条）与 mcu（110 条，3 体系）两门样板课建满，
+审计工具能从知识库反向推导 op 需求；判断/简答题第一次有了规则化通道。
+
+### 新增
+
+- `assets/knowledge/_schema.json` + `_template.json`：课程级/条目级字段约束
+  （id 规则、level/status 枚举、anchor、traps、prereq 无环等）。
+- 15 个课程文件（circuit…mcu）与 4 个 `_shared`（circuit/signal/semiconductor/rf）片段。
+- `comm.json` **98 条**（樊昌信 13 章；concept 27 / formula 41 / method 30；
+  supported 71 / missing 27，missing 全部带 planned op）。
+- `mcu.json` **110 条**（base 50 + mcs51 20 + stm32f1 20 + stm32f4 20；
+  variants 预留 esp32/riscv；concept 37 / formula 24 / method 49）。
+- `tools/knowledge_audit.mjs`：`--schema-only` / `--course` / `--ops` / `--json`，
+  四段输出（逐课清点、op 需求降序、科目缺口、交叉校验），失败条件：
+  字段违规、prereq 成环、supported 无真实 op、knowledge probe 无法映射、
+  level 缺档、formulas 抽样解析失败。
+- `scripts/concept.py`：3 个 op（`claim_split` / `claim_judge` / `short_rubric`），
+  判断题先查 `traps`，未命中强制 `unknown` + `anchor.source=""`；评分要点总分不等于
+  满分即红 check + warning。
+- `skills/concept-reasoning/SKILL.md`；`engineering-problem-solving` 插入「第 0 步：判题型」。
+- `docs/添加新学科.md`、`docs/添加新单片机体.md`、`docs/知识库设计.md`。
+- `test/concept_cases.py`：27 项检查全过。
+
+### 改造
+
+- `tools/coverage.mjs`：新增 `knowledge_supported / knowledge_covered / knowledge_cross_mapped /
+  knowledge_rate / knowledge_score`；`kind=knowledge` 的 probe 缺映射直接判失败。
+  v1.2 阶段 comm/mcu 用知识库口径，其余课（知识库为空）`knowledge_rate=null` 仍按旧公式判定，
+  避免 12 门空课一上来被误判不达标（v1.3 填满后统一切换）。
+- `tools/course_matrix.json`：comm/mcu 的 28 条 probe 加 `kind=knowledge` 与 knowledge id 映射；
+  mcu 课程加 variants 列表。
+- `index.js`：`mech_analyze` 增加概念题路由（claim_split/claim_judge/short_rubric →
+  `concept.py`），**工具总数仍 16**。
+
+### 实测
+
+- `node tools/knowledge_audit.mjs --schema-only` → exit 0
+- `node tools/knowledge_audit.mjs` → exit 0；formulas 抽样 10/10 解析通过
+- `node tools/knowledge_audit.mjs --course comm` / `--course mcu` → 98 / 110 条
+- `python test/concept_cases.py` → 27 项，0 失败
+- `python test/run_all.py` → 25 项全过（见修复报告 1.2.0）
+- `node tools/coverage.mjs` → 14/14 达标；comm knowledgeRate 0.211、mcu 0.106（v1.2 允许）
+
 ## [1.1.01] - 2026-10-30
 
 **一句话**：修掉评审方独立复现的 6 个「自检逻辑反过来咬主人」类缺陷——算法本身是对的，

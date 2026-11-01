@@ -1,0 +1,450 @@
+{
+  "_meta": {
+    "说明": "op → 实现的物理模型 / checks 交叉对象与方法。主管抽 15 op 手算时按本表核对交叉对象；逐 op 明细与 B1/B2 报告互为对照。",
+    "version": "1.4.0-B4",
+    "batch": "B1+B2+B3+B4",
+    "items": [
+      {
+        "op": "ee:mutual_inductance",
+        "kernel": "scripts/ee.py",
+        "model": "互感耦合：k=M/√(L1L2)∈[0,1]、互感电压 ωM·I1、串联顺接 L1+L2+2M / 反接 L1+L2−2M、同名端极性",
+        "cross_check": "顺反接等效电感之差=4M（独立关系式）；k↔M 双向回代；互感电压 ωM·I1 与 ωk√(L1L2)·I1 两式对照",
+        "hand_calc_hint": "l1=0.1, l2=0.4, k=0.5 → M=0.1H；L顺=0.7H、L反=0.3H；f=50Hz,i1=1A → U_M=2π·50·0.1≈31.42V"
+      },
+      {
+        "op": "ee:nonsinusoidal_rms",
+        "kernel": "scripts/ee.py",
+        "model": "有效值=√(dc²+Σ(A_n/√2)²)、整流平均、波形因数 Kf=RMS/整流平均、THD=√(Σ_{n≥2}A_n²)/A1",
+        "cross_check": "8192 点采样数值 RMS vs 解析闭式（离散求和 vs 平方和开方）；代数平均=dc；Kf≥1（均方不等式）；THD 与谐波功率比恒等",
+        "hand_calc_hint": "基波 1、三次 0.3 → RMS=√(0.545)=0.7382、THD=0.3"
+      },
+      {
+        "op": "ee:convolution_continuous",
+        "kernel": "scripts/ee.py",
+        "model": "连续卷积 (f*g)(t)=∫f(τ)g(t−τ)dτ（因果支撑 [t_min,t] 截断）：梯形数值积分 + sympy 解析积分（可用时）",
+        "cross_check": "交换律两条独立数值积分；面积守恒 ∫(f*g)=(∫f)(∫g)（离散卷积恒等式）；直接梯形 vs 离散卷积中点；sympy 解析对照",
+        "hand_calc_hint": "f=e^{−2t},g=1,t=1 → (1−e^{−2})/2≈0.43233"
+      },
+      {
+        "op": "ee:stability_routh",
+        "kernel": "scripts/ee.py",
+        "model": "劳斯表构造（ε 替代首列零、辅助多项式求导续全零行）、首列符号变化数=右半平面根数；含 K 时扫描+二分找临界增益",
+        "cross_check": "符号变化数 vs numpy.roots 实部>0 计数；Vieta 根和=−a1/a0；3 阶解析临界增益 K_crit 对照扫描值",
+        "hand_calc_hint": "s³+2s²+3s+9：劳斯首列 1,2,−1.5,9 → 2 次变号=2 个右半平面根；s³+s²+s+K → K_crit=1"
+      },
+      {
+        "op": "ee:parseval",
+        "kernel": "scripts/ee.py",
+        "model": "离散帕塞瓦尔 Σ|x|²=(1/N)Σ|X|²（numpy FFT + 手写 DFT 矩阵双算法）；连续模式 ∫f²dt 解析/数值对照 + FFT 带限近似",
+        "cross_check": "时域能量 vs FFT 频域能量；numpy FFT vs 手写 DFT 矩阵；ifft(fft(x))=x 回转；连续模式 sympy 解析 ∫f²dt vs 数值梯形",
+        "hand_calc_hint": "x=[1,2,3,4] → E=1+4+9+16=30=(1/4)Σ|X|²"
+      },
+      {
+        "op": "em:dipole_radiation",
+        "kernel": "scripts/em.py",
+        "model": "电偶极子（电流元）远场 |Eθ|=η0Il·sinθ/(2λr)、Hφ=Eθ/η0、Rr=2πη0(l/λ)²/3≈80π²(l/λ)²、P=½I²Rr、F(θ)=sinθ",
+        "cross_check": "E/H=η0（√(μ0/ε0) 独立重算）；辐射功率 ½I²Rr vs 坡印廷球面积分（数值 sin³ 积分）；Rr vs 教材式 80π²(l/λ)²",
+        "hand_calc_hint": "I=1A,l=0.01m,f=300MHz,r=10m → λ≈0.9993m，|Eθ|≈0.1885 V/m，Rr≈0.0790Ω，P≈0.0395W"
+      },
+      {
+        "op": "em:image_method",
+        "kernel": "scripts/em.py",
+        "model": "接地导体平面上方点电荷：源 q@(0,0,h) 与镜像 −q@(0,0,−h) 叠加；ρ_s=−qh/(2π(ρ²+h²)^{3/2})；F=q²/(16πε0h²)",
+        "cross_check": "表面切向场 E_ρ(z=0)=0；感应总电荷=|q|（θ=h·tanθ 参数化数值积分）；受力 vs 相距 2h 的库仑力独立公式；表面法向场=无导体时 2 倍",
+        "hand_calc_hint": "q=1nC,h=0.1m → F=q²/(16πε0h²)≈2.247e-7 N"
+      },
+      {
+        "op": "em:antenna_gain",
+        "kernel": "scripts/em.py",
+        "model": "方向性系数 D（isotropic=1/short=1.5/half=1.641/paraboloid=η_ap(πd/λ)²）、G=η_rad·D、Ae=λ²G/4π、EIRP=P_t·G",
+        "cross_check": "G=η_rad·D 回代；Ae=λ²G/4π 回代；isotropic 特例 Ae=λ²/4π；short_dipole 的 D 用方向图积分 4π/∫F²dΩ 数值反推=1.5；half 与教材 2.15dBi 对照",
+        "hand_calc_hint": "半波 f=300MHz → D=1.641，10lg(D)=2.151dBi；Ae=λ²G/4π"
+      },
+      {
+        "op": "em:cavity",
+        "kernel": "scripts/em.py",
+        "model": "矩形谐振腔 f_mnp=(c/2√μr)√((m/a)²+(n/b)²+(p/d)²)、模式合法性（TE 需 m,n 不同时 0；TM 需 m,n≥1；p≥1）、λg、TE_10p 的 Q=ω(W_e+W_m)/P_loss（场解能量积分）",
+        "cross_check": "f_mnp²=f_c²(m,n)+f_p²(p) 两条路径；谐振自洽 W_e=W_m（TE_10p 场解能量平衡）；Rs·σ·δ=1；Q 回代与 3dB 带宽=f/Q",
+        "hand_calc_hint": "a=2cm,b=1cm,d=3cm,TE_101 → f=(c/2)√((1/0.02)²+(1/0.03)²)≈9.0076GHz；铜 σ=5.8e7 → Q≈6.7e3"
+      },
+      {
+        "op": "comm:alaw",
+        "kernel": "scripts/comm.py",
+        "model": "A 律 F(x)=A|x|/(1+lnA)（|x|≤1/A 段）与 (1+ln(A|x|))/(1+lnA)；μ 律 ln(1+μ|x|)/ln(1+μ)；小信号斜率 A/(1+lnA) 或 μ/ln(1+μ)；与 PCM 级联 SQNR=6.02n+1.76",
+        "cross_check": "锚点 F(0)=0、F(±1)=±1；2001 点严格单调；反演 F⁻¹(F(x))=x；小信号斜率数值差分 vs 解析",
+        "hand_calc_hint": "A=87.56 → 斜率=87.56/(1+ln87.56)≈16.0 → 小信号 +24.08dB；μ=255 → 45.99 → +33.25dB"
+      },
+      {
+        "op": "comm:equalizer",
+        "kernel": "scripts/comm.py",
+        "model": "卷积矩阵最小二乘：ZF 解 (HᵀH)w=Hᵀe_δ（lstsq）；MMSE 解 (HᵀH+σ²I)w=Hᵀe_δ（σ²=10^(−SNR/10)）；残余 ISI=非目标抽头最大幅/主瓣",
+        "cross_check": "正规方程回代残差；卷积和恒等 Σy=Σh·Σw；正则化不等式 ‖w_MMSE‖≤‖w_ZF‖",
+        "hand_calc_hint": "h=[1,0.5],N=3,δ=1 → ZF 主瓣≈0.9529（最小二乘，非精确置 1）；残余 ISI 比≈0.198"
+      },
+      {
+        "op": "comm:sync",
+        "kernel": "scripts/comm.py",
+        "model": "载波：Pe=Q(√(2Eb/N0)·cosθ)（固定 θ 闭式 / σ 抖动按 N(0,σ²) 数值积分）；定时：升余弦脉冲 h(τ) 抽样与 ISI=|h(T−τ)|+|h(T+τ)|",
+        "cross_check": "θ=0/σ=0 退化为 Q(√(2Eb/N0))；固定 θ 闭式；小抖动展开 Pe≈Q(A)(1+A²σ²/2)；奈奎斯特零点 h(kT)=0；ISI 随 τ 单调",
+        "hand_calc_hint": "Eb/N0=0dB、θ=30° → Pe=Q(√2·cos30°)≈0.1103（理想 0.0786）"
+      },
+      {
+        "op": "comm:spread_spectrum",
+        "kernel": "scripts/comm.py",
+        "model": "DSSS：Gp=码片率/比特率、Gp_dB=10lg(Gp)、干扰容限 M=Gp_dB−SNR_req；周期（循环）自相关与解扩相关值",
+        "cross_check": "Gp 回代；自相关峰值 r[0]=N；旁瓣 |r[k]|≤r[0] 全网格；offset=0 解扩=N、m 序列 offset≠0 → −1",
+        "hand_calc_hint": "chip=100M,Rb=1M → Gp=100=20dB；SNR_req=10dB → 容限 10dB；15 位 m 序列旁瓣 −1"
+      },
+      {
+        "op": "comm:msk_ofdm",
+        "kernel": "scripts/comm.py",
+        "model": "MSK：Δf=1/(4Tb)、h=2Δf·Tb=0.5、相位轨迹每比特 ±π/2、主瓣 1.5/Tb；OFDM：Δf=1/T_u、CP 开销=T_cp/T_u、η=Rb/B",
+        "cross_check": "MSK 调制指数与频偏回代；相位递推步进=±π/2；OFDM Δf/开销/η 回代；CP 覆盖时延扩展判别",
+        "hand_calc_hint": "T_u=0.1ms、CP=0.02ms → Δf=10kHz、开销 20%、B=64·10k=640kHz、Rb=64·2/0.12ms≈1.067Mbps、η≈1.667"
+      },
+      {
+        "op": "comm:fdm_tdm",
+        "kernel": "scripts/comm.py",
+        "model": "FDM：B=n·w+(n−1)·g（SSB 每路 w=b、DSB 2b）；TDM：Rb=(n·k+同步位)/T_frame、时隙=T_frame/n、每路速率=k/T_frame",
+        "cross_check": "FDM 总带宽两种代数形式 n(w+g)−g 对照；TDM 速率回代、时隙×n=帧周期、每路×n+同步开销=总量守恒；每路 ≤2B 奈奎斯特判别",
+        "hand_calc_hint": "TDM n=24,k=8,帧 125µs,同步 8 → Rb=(192+8)/125µs=1.6Mbps"
+      },
+      {
+        "op": "dsp:window_compare",
+        "kernel": "scripts/dsp.py",
+        "model": "窗谱实测：主瓣谷后最大旁瓣(dB)、−3dB 主瓣全宽（8192 点补零网格）；boxcar/hann/hamming/blackman/kaiser(β)",
+        "cross_check": "boxcar −13.26dB、hann −31.5、hamming −42.7、blackman −58.1（教材值对照）；衰减排序；主瓣宽排序；kaiser β 可调性（β−4 对照）",
+        "hand_calc_hint": "boxcar −3dB 全宽=8 个 grid bin（N=1024、grid=8192）；旁瓣 −13.4dB 实测"
+      },
+      {
+        "op": "dsp:frequency_sampling",
+        "kernel": "scripts/dsp.py",
+        "model": "频率采样法：A[N−k]=A[k] 镜像 + 线性相位因子 H_k=A_k·e^{−jπk(N−1)/N} → h=IDFT；采样点频响精确等于设计值；Type I 限定 N 奇",
+        "cross_check": "h[n] 线性相位对称 |h[n]−h[N−1−n]|≤1e-12；|DFT(h)[k]|=A_k 回查（≤1e-9）；与同长 hann 窗法阻带对照输出",
+        "hand_calc_hint": "N=17、A=[1×7,0.5,0×9] → 中心样值 h[8]=14/17≈0.8235"
+      },
+      {
+        "op": "dsp:quantization_error",
+        "kernel": "scripts/dsp.py",
+        "model": "均匀量化 q=2vp/2ⁿ、噪声功率 q²/12（与信号电平无关）、SQNR=6.02n+1.76dB；整周期采样正弦的量化误差功率数值演示",
+        "cross_check": "q 与 SQNR 回代；每加 1 位 Δ=6.02dB 恒等；数值误差功率 vs q²/12（k_bins 与 N 可公度时扰动一个 bin 防栅格锁相）",
+        "hand_calc_hint": "vp=1,n=8 → q=2/256=0.0078125V、SQNR=49.92dB、q²/12≈5.086e-6"
+      },
+      {
+        "op": "dsp:circular_conv",
+        "kernel": "scripts/dsp.py",
+        "model": "循环卷积 y[n]=Σx[m]h[(n−m) mod N]：频域 IDFT(DFT(x)·DFT(h)) vs 时域 roll 模运算双路径；N≥len(x)+len(h)−1 时等于线性卷积",
+        "cross_check": "频域 vs 时域双算法（≤1e-9）；实输入虚部残差；N 足够时与 np.convolve 对照；N 不足时折叠残差报告",
+        "hand_calc_hint": "x=[1,2,3,4],h=[1,1,1],N=6 → 线性卷积 [1,3,6,9,7,4] 且 N=L，y[3]=9"
+      },
+      {
+        "op": "semi:conductivity",
+        "kernel": "scripts/semi.py",
+        "model": "σ=q(n0μn+p0μp)（电中性+质量作用解 n0/p0）、μ(T) 幂律、ρ=1/σ；t2 第二温度点的杂质区温度标度",
+        "cross_check": "σ 双路径（直接式 vs EF−Ei 指数式）；与 semiconductor op 嵌套交叉 σ 逐位一致；σ(t2)/σ(T)≈μmaj(t2)/μmaj(T)",
+        "hand_calc_hint": "Si 300K nd=1e15 → σ≈0.216 S/cm、ρ≈4.62 Ω·cm；t2=350K → σ 比=μn 比≈0.689"
+      },
+      {
+        "op": "semi:diffusion_current",
+        "kernel": "scripts/semi.py",
+        "model": "J_n=q·D_n·dn/dx（电子）/J_p=−q·D_p·dp/dx；线性/指数两种剖面；D=μkT/q",
+        "cross_check": "爱因斯坦关系 D/μ=kT/q 回代；指数剖面内置电场 E=−(kT/q)·k 时漂移+扩散=0（解析零点 vs 数值求和）；线性剖面梯度两路径；零净电流场平衡（E=−(kT/q)·(1/n)·dn/dx 时 J_drift+J_diff=0，独立路径，返单新增）",
+        "hand_calc_hint": "Si 300K n:1e16→1e15 over 1µm → D_n=34.90 cm²/s，J=q·D·grad=−503.2 A/cm²"
+      },
+      {
+        "op": "semi:lifetime",
+        "kernel": "scripts/semi.py",
+        "model": "1/τeff=1/τbulk+2s/w（双面表面复合）；L=√(D·τeff)；D=μ少子·kT/q",
+        "cross_check": "与 diffusion_current op 嵌套交叉 D 同源一致；无表面极限 τeff≥0.995τbulk；强表面极限 τeff≈w/(2s)（≤2%）；L²/D=τeff 回代",
+        "hand_calc_hint": "Si 300K na=1e16、tn=1µs、s=100cm/s、w=0.05cm → τeff≈9.96e-7s、L≈59.0µm"
+      },
+      {
+        "op": "semi:fermi_temperature",
+        "kernel": "scripts/semi.py",
+        "model": "EF−Ei=kT·ln(n0/ni)（电中性 n0/p0）；本征温度 T_i：ni(T_i)=|净掺杂|（ni 用 Varshni）",
+        "cross_check": "EF−Ei 两路径（电子式 vs 空穴式）；T_i 二分回代 |ni(T_i)−|net||/|net|≤1e-6；与 fermi_dirac op 嵌套交叉（FD vs Boltzmann ≤2%，兼简并哨兵）",
+        "hand_calc_hint": "Si 300K nd=1e16 → EF−Ei≈0.37 eV；本库 ni 口径下 T_i≈674 K"
+      },
+      {
+        "op": "semi:gummel",
+        "kernel": "scripts/semi.py",
+        "model": "G_B=∫N_B/D_B dx（均匀=N·W/D，可线性渐变）、G_E=N_E·W_E/D_E；β=G_E/G_B；IC=qA·ni²·e^{VBE/kT}/G_B",
+        "cross_check": "G_B 解析闭式 vs Simpson 数值积分（≤1e-6）；IC/IB 两电流路径比值=β（≤1e-9）；与 bjt_iv op 交叉（β 代入 Ic=β·Ib 模型，IC 一致，≤1e-9；未给 vbe/area 用声明参考偏置 0.7V/1cm²，返单新增）；短基区近似哨兵",
+        "hand_calc_hint": "ne=1e19/we=1µm、nb=1e17/wb=0.5µm → G_B≈1.43e11、G_E≈8.06e13 s/cm⁴、β≈562.5"
+      },
+      {
+        "op": "semi:early_voltage",
+        "kernel": "scripts/semi.py",
+        "model": "Ic=Ic0(1+Vce/VA)；两点拟合 VA=(I1V2−I2V1)/(I2−I1)、外推截距 −VA；wb_mod：VA=W_B/(dW/dVCE)；ro=VA/IC（工作点口径）",
+        "cross_check": "两点回代；VCE 截距两路径=−VA；与 clm op 交叉（λ=1/VA 时两 op 的 ro 一致，≤1e-9；缺省 ic_a 时用外推 Ic0 代入 ro=VA/Ic0=1/斜率并声明 ro_source，wb_mod 无电流则静默跳过——返单新增口径）",
+        "hand_calc_hint": "(1V,1.05mA)/(5V,1.13mA) → VA=(5.25−1.13)mV·V/mA…=51.5 V、截距 −51.5 V、ro=45575 Ω"
+      },
+      {
+        "op": "semi:clm",
+        "kernel": "scripts/semi.py",
+        "model": "Id=Id0(1+λVDS)（Id0=½kn·WL·Vov²）；ro=1/(λ·ID)（工作点口径）；ro_exact=1/(λ·Id0)=ro(1+λVDS)",
+        "cross_check": "ID 与 _mos_id_model 同参数互检（≤2e-6，亚阈尾贡献）；与 early_voltage op 交叉（VA=1/λ，ro 一致）；两口径比=1+λVDS",
+        "hand_calc_hint": "λ=0.02、kn=1e-3、WL=10、Vov=0.3、VDS=2 → Id0=0.45mA、ID=0.468mA、ro≈1.068e5 Ω、VA_eq=50V"
+      },
+      {
+        "op": "semi:dibl",
+        "kernel": "scripts/semi.py",
+        "model": "η=−ΔVth/ΔVDS（电压式）；亚阈电流式 ΔVth=−S·log10(ID2/ID1)；roll-off=vth(短)−vth(长) 单独输出",
+        "cross_check": "η 回代 Vth2=Vth1−η·ΔVDS；两模式 η 互检（≤10%）；与 mos_op op 交叉：DIBL 趋势（η>0 且给 ΔVDS 时同 Vgs 下 Vth 降 → ID 升，λ=0 平方律两点；电流模式用合成 Vth_ref=0.4V 声明，返单新增）；亚阈摆幅口径与库亚阈模型一致（m=S/(vt·ln10)，每降 S 恰好 ÷10，返单新增）；nmos 方向哨兵 η>0",
+        "hand_calc_hint": "Vth 0.42→0.40 over ΔVDS=1.7V → η=11.76 mV/V；S=80mV/dec、ID×1.778 → 同 η"
+      },
+      {
+        "op": "semi:mos_cv",
+        "kernel": "scripts/semi.py",
+        "model": "HF C-V：C=Cox·Cd/(Cox+Cd)、Cd=εs/Wd(φs)、φs≥2φF+Vsb 钳位 Cmin；积累侧精确 Poisson Csc；φs(vg) exact Poisson",
+        "cross_check": "与 mos_cap op 嵌套交叉（Cox/Vth/C_HF_min/φs）；曲线最小电容 vs 解析 Cmin（≤3%）；积累极限 C/Cox≥0.95@|Δvg|=2V",
+        "hand_calc_hint": "tox=10nm → Cox=3.453e-7 F/cm²；na=1e16 → Cmin/Cox≈0.0884、Wdmax≈0.309µm"
+      },
+      {
+        "op": "process:epitaxy",
+        "kernel": "scripts/process.py",
+        "model": "h=速率×时间（或 R0·e^{−Ea/kT}·t）；埋层外扩散 N(x)=N_s·erfc(x/2√(Dt))；x_tr：N(x)=n_epi 的深度（erfc⁻¹ 数值二分）",
+        "cross_check": "厚度回代；Arrhenius 双点提取（T+100°C 声明探针：ln(R2/R1)/(1/T1−1/T2)·k 反解 Ea，≤1e-9，返单新增，替代原同式回代）；与 cmos_flow op 交叉 Arrhenius 引擎 D(T) 同式一致（直接给速率时用声明标定锚点 r0=1e5/Ea=1.6eV/1150°C，返单新增）；erfc(0)=1→N(0)=N_s；外扩散剂量解析 N_s·2√(Dt)/√π vs 数值积分（≤1e-6）；x_tr 回代 N(x_tr)=n_epi",
+        "hand_calc_hint": "rate=1µm/min×10min → h=10µm；D=3e-15、t=600s → x_tr≈0.074µm、外扩散剂量≈1.51e13 cm⁻²"
+      },
+      {
+        "op": "process:ald",
+        "kernel": "scripts/process.py",
+        "model": "t=GPC×cycles（自限制线性）；Langmuir 饱和度 θ=d/(d+d_sat)，锚点 θ(d_sat)=1/2",
+        "cross_check": "厚度/GPC 回代=cycles；θ(d_sat)=0.5 锚点；gpc=gpc_max·θ 一致（≤1e-9）",
+        "hand_calc_hint": "gpc_max=0.12nm、dose=2·sat → θ=2/3、gpc=0.08nm、500 cyc → t=40nm"
+      },
+      {
+        "op": "process:metallization",
+        "kernel": "scripts/process.py",
+        "model": "R=ρL/(w_core·t)（w_core=w−2·barrier，阻挡层不载流保守近似）；C=ε0·εr·L·w/s；Black MTTF=A·J⁻ⁿ·e^{Ea/kT}（相对式免标定）",
+        "cross_check": "R 回代；与 semi:parasitic op 嵌套交叉（C 一致、无阻挡时 R 逐位一致）；Black 相对寿命直接式 vs 对数式（≤1e-9）",
+        "hand_calc_hint": "Cu L=100µm,w=100nm,t=300nm,barrier=5nm → R≈63.7Ω；无阻挡 57.33Ω；j×2+ΔT25K → 寿命比≈0.039"
+      },
+      {
+        "op": "process:cmos_flow",
+        "kernel": "scripts/process.py",
+        "model": "内置 n-well/twin-well 教材序列（14/16 步）；ΣD·t=D0·Σe^{−Ea/kT}·t；t_eq=ΣD·t/D(T_ref)（D0 消去）；掩模数=mask 步计数",
+        "cross_check": "ΣD·t 与 thermal_budget op 嵌套交叉（≤1e-9）；掩模数两次遍历一致；内置变体锚点 nwell=7/twinwell=8；序列结构（栅氧在多晶前、S/D 退火在注入后）",
+        "hand_calc_hint": "nwell → 7 张掩模；200min@1150°C ≈ 5600min@1000°C 等效 → 全流程 t_eq≈5658min"
+      },
+      {
+        "op": "process:mask",
+        "kernel": "scripts/process.py",
+        "model": "R=k1λ/NA、DOF=k2λ/NA²（与 litho 同式）；套刻 σ=√(σa²+σb²)（RSS）、每层预算 σ/√n、判据 σ≤CD/3；掩模数=基础流程+2×(n_metal−1)；可制造性 k1_effective=feature·NA/λ、printable=(R≤feature)（返单新增字段）",
+        "cross_check": "R/DOF 与 litho op 嵌套交叉（≤1e-12）；σ_total 回代；掩模数与 cmos_flow op 交叉（基础 7 张）；printable=false 时提示 RET（返单新增）",
+        "hand_calc_hint": "193nm/NA1.35 → R≈87.2nm、DOF≈52.9nm；σa=2,σb=1.5 → σ=2.5nm；nwell+3 层金属 → 7+4=11 张；feature=45nm → k1_eff=45·1.35/193≈0.315（<0.5 实用下限 → printable=false）"
+      },
+      {
+        "op": "analog:diff_amp_cmrr",
+        "kernel": "scripts/analog.py",
+        "model": "半电路：Vov=√(ISS/(knWL))、gm=knWL·Vov、ro=1/(λ·ISS/2)、Adm=gm·ro、Acm=−ro/(2·ro_tail)、CMRR=2·gm·ro_tail；失调≈ΔVth（Δβ/ΔWL 未建模）；增益式 adm/acm 直接给",
+        "cross_check": "与 semi:diff_pair op 交叉（同参数 Adm/CMRR 一致，≤1e-9）；CMRR 双写法（|Adm/Acm| vs 2gm·ro_tail）；增益式经 semi:cmrr_psrr 的 Acm=1/(2gm·ro_tail) 约定交叉",
+        "hand_calc_hint": "iss=2e-4,kn=1e-4,wl=20 → Vov=0.316V、gm=0.632mA/V、ro=500kΩ → Adm=316.2、Acm=−0.25、CMRR=1264.9（62.04dB）；ro_tail×10 → CMRR×10"
+      },
+      {
+        "op": "analog:schmitt",
+        "kernel": "scripts/analog.py",
+        "model": "反相迟滞：V+=(R1·Vout+R2·Vref)/(R1+R2)，VT±=(R1·(±Vom)+R2·Vref)/(R1+R2)，回差=2·R1/(R1+R2)·Vom（与饱和电压成正比）",
+        "cross_check": "行为级状态机二分求上行/下行翻转点 vs 解析门限（≤1e-6）；回差两路径（≤1e-12）；vref=0 对称锚点",
+        "hand_calc_hint": "r1=10k,r2=20k,vom=12 → VT±=±4V、回差 8V；vom×15 → 回差 10V"
+      },
+      {
+        "op": "analog:barkhausen",
+        "kernel": "scripts/analog.py",
+        "model": "文氏桥 F=1/(3+j(ωRC−1/ωRC))、f0=1/(2πRC)、T(f0)=A/3；起振 |T|>1 且 ∠T=0；direct 口径直接给 t_mag/t_phase",
+        "cross_check": "f0 解析 vs 数值二分 ∠T=0（≤1e-9 相对）；T(f0) 解析 A/3 vs 复数反馈式求值（≤1e-12）；direct 判据机械验证（裸环路增益无同物理 op，声明）",
+        "hand_calc_hint": "r=1k,c=15.9nF → f0≈10009.7Hz；a=3.2 → |T|=1.0667（+0.56dB）；a<3 不起振"
+      },
+      {
+        "op": "digital:adc_dac",
+        "kernel": "scripts/digital.py",
+        "model": "lsb=vref/2ⁿ、量化噪声 q²/12、SQNR=6.02n+1.76 dB；SAR 转换时间 n/f_clk、flash 一拍；fin≥fs/2 奈奎斯特告警",
+        "cross_check": "与 dsp:quantization_error op 嵌套交叉（vp=vref/2 时 q/噪声功率/SQNR 三量一致，≤1e-9）；LSB 回代；DAC 满码 (2ⁿ−1)·lsb=vref−lsb",
+        "hand_calc_hint": "n=12,vref=2.5 → lsb=610.35µV、SQNR=74.0dB；SAR@10MHz → t_conv=1.2µs、fs_max=833.3kHz"
+      },
+      {
+        "op": "digital:memory_size",
+        "kernel": "scripts/digital.py",
+        "model": "addr_bits=⌈log2(depth)⌉、容量=depth×width bit、片选扩展 n_chip=⌈depth/ud⌉×⌈width/uw⌉（行片选+列并联）",
+        "cross_check": "与 encoder_decoder op 交叉（addr_bits≤6 时行译码器 2ⁿ 路 one-hot 穷举、输出路数=2^addr_bits）；容量回代；浪费比；扩展容量两路径",
+        "hand_calc_hint": "64×4 → addr_bits=6、256bit、浪费 0%；32×4 单颗 → 2 颗 512bit ≥ 256bit"
+      },
+      {
+        "op": "digital:level_interface",
+        "kernel": "scripts/digital.py",
+        "model": "族表最坏值（ttl5v/cmos5v/lvttl33/lvcmos33/lvcmos18）；NMH=VOH−VIH、NML=VIL−VOL；上拉 Rp∈[(VCC−VOL)/IOL, (VCC−VIH)/(n·IIH)]",
+        "cross_check": "判据机械验证（matched 与 NMH/NML 符号一致）；电流两侧独立约束（|IOH|≥n·IIH、IOL≥n·|IIL|）；上拉中值回代高/低两态（≤1e-9）",
+        "hand_calc_hint": "ttl5v→cmos5v：NMH=2.4−3.5=−1.1V → 上拉 Rp∈[288Ω, 1.5MΩ]（中值≈20.8kΩ）；lvcmos33→lvcmos33 匹配（NMH=1.2V）"
+      },
+      {
+        "op": "digital:encoder_decoder",
+        "kernel": "scripts/digital.py",
+        "model": "8-3 优先编码（I7 优先级最高，高有效，全 0 → valid=0）；n-2ⁿ 译码器 one-hot（74138 三门使能合并为一位声明口径）",
+        "cross_check": "与 semi:gate_sim op 交叉：优先级 SOP（out2/out1/out0 各一组乘积项，等延迟）在全 256 组合与索引扫描一致；译码穷举 one-hot；码反解 argmax",
+        "hand_calc_hint": "[0,0,1,0,0,0,1,0] → I6 优先 → 码 110、index=6；全 0 → valid=0"
+      },
+      {
+        "op": "ic:single_stage",
+        "kernel": "scripts/ic.py",
+        "model": "gm=knWL·Vov、ID=½knWL·Vov²(1+λVDS)、ro=1/(λ·ID)；CS Av=−gm·ro、CG (gm+gmb)·ro、CD 分压式、cascode Rout=ro1+ro2+gm2·ro1·ro2（体效应 gmb=η·gm）",
+        "cross_check": "与 semi:mos_op op 交叉（同工作点 gm/ro，≤1e-9）；CS 增益闭式 2/(λ·Vov·(1+λVDS)) 两路径；cascode Rout 精确和 vs 近似（界 2/(gm·ro)）",
+        "hand_calc_hint": "kn=1e-4,WL=10,Vov=0.2,λ=0.05,VDS=0.5 → gm=0.2mA/V、ro=975.6kΩ、Av=−195.1；cascode Rout≈1.92e8 Ω"
+      },
+      {
+        "op": "ic:miller_comp",
+        "kernel": "scripts/ic.py",
+        "model": "GBW=gm1/(2πCc)、fp2=gm2/(2πCL)、无 Rz 时 RHP 零点 fz=gm2/(2πCc)；Rz>1/gm2 搬入左半平面（fz=1/(2πCc(1/gm2−Rz))）；PM 估算 90°−atan(GBW/fp2)",
+        "cross_check": "与 ic:slew_rate op 交叉 SR=I_tail/Cc 一致（≤1e-9，_no_cross 防递归）；GBW 回代；PM≥45° 判据；Rz 判据机械（fz 符号与 Rz>1/gm2 等价）",
+        "hand_calc_hint": "gm1=1mA/V,Cc=1pF → GBW=159.15MHz；gm2=2mA/V → fz=318.3MHz=2×GBW（<10× 告警）；SR=20V/µs"
+      },
+      {
+        "op": "ic:slew_rate",
+        "kernel": "scripts/ic.py",
+        "model": "SR=I_tail/Cc；压摆段 t_slew=(Vstep−Vlin)/SR（Vlin=SR/(2π·GBW·β)）；指数段 τ=1/(2π·β·GBW)、t_settle=t_slew+τ·ln(1/target)",
+        "cross_check": "与 ic:miller_comp op 交叉 SR 一致（≤1e-9，_no_cross 防递归）；SR·Cc=I_tail 回代锚点；t_slew 两路径（Vstep/SR vs Cc·Vstep/I_tail）",
+        "hand_calc_hint": "i_tail=20µA,Cc=1pF → SR=20V/µs；Vstep=2V → t_slew=0.1µs；GBW=159MHz、β=1 → τ≈1ns"
+      },
+      {
+        "op": "ic:bandgap",
+        "kernel": "scripts/ic.py",
+        "model": "ΔVBE=VT·ln(n)（PTAT）；dVBE/dT=−VT·ln2/10（Is 每 10°C 翻倍，T0 处口径）；零 TC：K=−tc_vbe/((VT/T0)·ln n)；Vref=VBE0+K·ΔVBE；曲率未建模（声明）",
+        "cross_check": "与 semi:tempco op 交叉（kind=vbe、tc=−1.79mV/°C 的 VBE(T2) 一致，≤1e-9）；零 TC 构造（dVref/dT≤1e-9 mV/°C）；PTAT 回代（≤1e-12）",
+        "hand_calc_hint": "n=8,T0=300.15K → ΔVBE=53.78mV、K≈10.0、Vref≈1.2581V；T0+100°C 线性外推漂移≈0"
+      },
+      {
+        "op": "ic:sc_circuit",
+        "kernel": "scripts/ic.py",
+        "model": "Req=1/(f·C)（两相非交叠时钟、每周期搬运 C·ΔV）；kT/C 采样噪声；沟道电荷 Qch=Cox·W·L·(VDD−VTH) 关断半分 ΔV=Qch/(2CL)",
+        "cross_check": "Req 两路径（直接式 vs 电荷守恒 ΔV/I，I=C·ΔV·f，≤1e-12）；kT/C 300K 锚点（v²·C/k=T）；电荷注入回代（≤1e-12）",
+        "hand_calc_hint": "1pF@1MHz → Req=1MΩ；kT/C=4.14µV² → 64.4µV rms；W=2µm,L=0.18µm,Cox=8.6fF/µm²,VDD−VTH=1.4V → Qch=4.34fC、ΔV≈1.09mV"
+      },
+      {
+        "op": "ic:tg_dynamic",
+        "kernel": "scripts/ic.py",
+        "model": "Ron_n=1/(kn·WL·(VDD−VTH−Vout))、Ron_p=1/(kp·WL·(Vout−|VTH|))、TG=并联（Vout=VDD/2 中点口径）；动态节点电荷分享 V=(C1V1+C2V2)/(C1+C2)、保持 t=C·ΔV/I_leak",
+        "cross_check": "与 semi:mos_op op 交叉：NMOS 三极管区 gds=kn·WL·(Vov−VDS) 同参数一致（≤1e-9）；Ron 乘积式 vs 电导相加式两路径（≤1e-12）；保持时间构成回代",
+        "hand_calc_hint": "kn=1e-4,WL=5,VDD=1.8,VTH=0.4,vout=0.9 → Ron_n=Ron_p=4kΩ → TG=2kΩ；50fF、跌 10%（0.18V）、1pA 泄漏 → t_hold=9µs"
+      },
+      {
+        "op": "ic:low_power",
+        "kernel": "scripts/ic.py",
+        "model": "P_dyn=αCV²f、P_static=V·I_leak；门控 P_static_avg=V·(duty·I_leak+(1−duty)·I_leak_off)、节省 (1−duty)·V·ΔI_leak；HVT 漏电按 hvt_leak_ratio 缩放（速度代价未建模）",
+        "cross_check": "与 semi:power op 交叉（P_dyn/P_static/P_total 三量一致，≤1e-9）；门控节省两路径（直接式 vs 基准−门控，≤1e-12）；duty 锚点（=1 时节省 0）",
+        "hand_calc_hint": "α=0.1,C=50fF,V=1V,f=1GHz → P_dyn=5µW；I_leak=1µA → P_static=1µW；duty=0.5、I_off=1nA → 节省≈0.4995µW"
+      },
+      {
+        "op": "ic:dft",
+        "kernel": "scripts/ic.py",
+        "model": "扫描：t_test=patterns·(n_ff/n_chains/f_shift+1/f_clk)；随机图样 FC=1−(1−p)^k（undetected=total·(1−p)^k，total≈2·(n_gates+n_ff)）；ATPG 未建模（声明）",
+        "cross_check": "FC 两路径（直接幂 vs log1p/expm1 稳定式，≤1e-9）；测试时间构成求和（≤1e-12）；单调锚点（log 域：k→k+1 时 k·ln(1−p) 严格下降，避开 1−x 饱和）/ 深度饱和锚点（≤−40 两路径 FC=1）",
+        "hand_calc_hint": "2000FF@10MHz、1000 图样 → t_test=0.2001s；p=0.6、k=1000 → undetected 下溢 → FC=1（声明统计口径）"
+      },
+      {
+        "op": "ic:crosstalk",
+        "kernel": "scripts/ic.py",
+        "model": "Cc=ε·L·w/s、Cg=ε·L·w/h；静默受害线噪声 ΔVv=Cc/(Cc+Cg)·ΔVa（准静态分压）；等效电容反向 Cg+2Cc、静默 Cg+Cc、同向 Cg → 延时增 2Cc/Cg（Miller 口径）",
+        "cross_check": "与 semi:parasitic op 交叉（同几何 Cc 一致，≤1e-9）；分压式 vs 电荷守恒 Cc(ΔVa−ΔVv)=Cg·ΔVv 两路径（≤1e-12）；三工况单调锚点",
+        "hand_calc_hint": "L=100µm,w=100nm,s=100nm,h=200nm → Cc=3.54fF、Cg=1.77fF → ΔVv=0.667V（ΔVa=1V）、延时+400%；间距翻倍 → Cc 减半"
+      },
+      {
+        "op": "rf:lna_nfmatch",
+        "kernel": "scripts/rf.py",
+        "model": "噪声参数法 F=Fmin+(4Rn/Z0)|Γs−Γopt|²/((1−|Γs|²)|1+Γopt|²)；给 Γin 时第二评估点 Γs=conj(Γin) 得功率匹配点 NF，ΔNF=NF_pm−NFmin 即折衷代价",
+        "cross_check": "Γopt 锚点（Γs=Γopt → F=Fmin，≤1e-12）；|Γs−Γopt|² 两路径（复数减法 vs 余弦定理，≤1e-9）；dB 回代；无同物理交叉 op——独立路径已声明（库内无噪声参数 op）",
+        "hand_calc_hint": "nfmin=0.5dB、Γopt=0.5∠0、Rn=10Ω、Z0=50、Γs=0.2∠0 → 项=0.8·0.09/2.16=0.0333 → F=1.1554 → NF=0.6271 dB（ΔNF≈0.127）"
+      },
+      {
+        "op": "rf:iip3",
+        "kernel": "scripts/rf.py",
+        "model": "双音：IIP3=P_in+ΔP/2（IM3 对输入功率 3:1 斜率）；级联：1/IIP3_mw=Σ(ΠG_i)/IIP3_i_mw；P1dB+9.6 dB 经验关系（与 rf:mixer 同约定）",
+        "cross_check": "双音两路径（P_in+ΔP/2 vs (3P_in−P_IM3,in)/2，IM3 折算输入，≤1e-12）；级联两路径（Friis 直和 vs 逐级递推，≤1e-9）；与 rf:mixer op 交叉 P1dB 约定（≤1e-9）",
+        "hand_calc_hint": "−10/−5/−25 dBm → ΔP=20 → IIP3=0 dBm；级联 [(10dB,0dBm),(10dB,20dBm)] → 1/1+10/100=1.1 → −0.4139 dBm"
+      },
+      {
+        "op": "rf:vco_tuning",
+        "kernel": "scripts/rf.py",
+        "model": "C(V)=Cj0(1+V/φ)^(−m)；f(V)=1/(2π√(LC(V)))；调谐范围 f(Vmin..Vmax)、Kvco_avg=Δf/ΔV、局部 Kvco=f·m/(2φ(1+V/φ))",
+        "cross_check": "Kvco 两路径（解析导数 vs 中心差分，≤1e-6）；调谐单调判据；与 rf:resonator op 交叉（V_mid 槽路 f0/Q，≤1e-9）；可选与 rf:phasenoise op 交叉（Leeson 回传，≤1e-9）",
+        "hand_calc_hint": "L=100nH、Cj0=20p、m=0.5、φ=0.9V、V=0.3~3 → C 17.32→9.61pF、f 120.93→162.37 MHz、Kvco_avg≈15.35 MHz/V"
+      },
+      {
+        "op": "rf:pa_loadline",
+        "kernel": "scripts/rf.py",
+        "model": "余弦脉冲 i=Imax(cosωt−cosθc)：I_dc/I_1 闭式 + 数值积分；P_out=I_1(V_cc−V_sat)/2、η=P_out/P_dc、R_opt=(V_cc−V_sat)²/(2P_out)",
+        "cross_check": "I_dc/I_1 闭式 vs Simpson 数值积分（≤1e-6，独立路径）；η 锚点（180°→π/4、360°→1/2）；功率平衡 ≤1e-12；与 ee:ac_power_complex op 交叉（基波 RMS 相量 P=P_out，≤1e-9）",
+        "hand_calc_hint": "12V/1A/180° → I_dc=1/π、I_1=0.5 → P_out=3W、η=π/4≈78.54%、R_opt=24Ω；120° → η≈88.7%（P_out=3.52W 口径按 v_sat=0）"
+      },
+      {
+        "op": "rf:onchip_inductor",
+        "kernel": "scripts/rf.py",
+        "model": "Mohan current-sheet 方形口径（c1=0.9,c2=2.07,c3=0.18,c4=0）：L=(μ0n²d_avg·c1/2)(ln(c2/ρ)+c3ρ+c4ρ²)；R=ρ·l/(w·t)（k_skin 经验系数）；Q=ωL/R（DC 上限口径）；C_par=ε_ox·n·w²/t_ox；SRF=1/(2π√(LC))",
+        "cross_check": "L 分项两路径（直接式 vs ln 项+修正项分项和，≤1e-12）；几何互推 ρ·d_avg=(d_out−d_in)/2；螺旋总长闭环式 vs 逐圈求和（≤1e-9）；SRF 回代——独立模型，与 rf:microstrip 无关（按提示词声明）",
+        "hand_calc_hint": "n=6/w=5µm/s=2µm/d_out=200µm → d_in=120µm、ρ=0.25 → L≈7.032nH、l=3.84mm、R_dc≈8.45Ω、C_par≈5.58fF → SRF≈25.4GHz"
+      },
+      {
+        "op": "hf:lc_resonant_amp",
+        "kernel": "scripts/hf.py",
+        "model": "回路 Q=ω0L/r_s、R_p=Q²r_s=L/(C·r_s)（串并等效）、A_v0=gm·(R_p∥R_L)、BW=f0/Q、选择性 |A/A0|=1/√(1+ξ²)，ξ=Q(ω/ω0−ω0/ω) 精确式",
+        "cross_check": "R_p 两路径（Q²r vs L/(Cr)，≤1e-9）；与 ee:resonance op 交叉（并联口径 f0/Q，≤1e-9）；窄偏调校准点（Δf=0.01f0 处精确 ξ vs 2QΔf/f0 ≤1%，声明适用域）；BW·Q=f0 回代",
+        "hand_calc_hint": "L=10µH/C=100pF/r=5Ω → f0=5.033MHz、Q=63.25、R_p=20kΩ、gm=10mS → A_v0=200（46.0dB）、BW=79.6kHz；Δf=100kHz → ξ≈2.489 → |A/A0|≈0.373（−8.57dB）"
+      },
+      {
+        "op": "hf:mixer",
+        "kernel": "scripts/hf.py",
+        "model": "f_IF=|f_RF−f_LO|、f_img=2f_LO−f_RF（镜像在 LO 另一侧）；实测 G_c=P_IF−P_RF（gain_meas_power_db 功率口径）；开关模型 G_v=(2/π)gm·R_L（gain_model_ideal_db，双平衡一阶的**理想无损上限**）；组合频率 |m·f_RF±n·f_LO| 阶数表",
+        "cross_check": "镜像两路径（2f_LO−f_RF vs 注入侧分析，≤1e-12）；2/π 系数两路径（解析 vs 方波基波数值积分 ≤1e-6）；与 rf:mixer op 交叉（f_IF/f_image 同式，≤1e-12）；组合频率表含 f_IF 机械判据",
+        "hand_calc_hint": "10MHz/15.5MHz（高边注入）→ f_IF=5.5MHz、f_img=21MHz；gm=5mS/R_L=1k → G_v=10.06dB；实测 −20/−23dBm → G_c=−3dB（无源混频损耗量级）"
+      },
+      {
+        "op": "hf:hf_power_amp",
+        "kernel": "scripts/hf.py",
+        "model": "丙类余弦脉冲 i=Imax(cosωt−cosθc)：I_dc=(Imax/π)(sinθc−θc·cosθc)、I_1=(Imax/π)(θc−sinθc·cosθc)；P_out=I_1(V_cc−V_sat)/2、η=P_out/P_dc、R_opt=(V_cc−V_sat)²/(2P_out)；L 型匹配 Q=√(R_p/R_s−1)",
+        "cross_check": "I_dc/I_1 闭式 vs Simpson 数值积分（≤1e-6，独立路径）；η 锚点（180°→π/4、360°→1/2）；功率平衡 ≤1e-12；L 型匹配 Q 两路径（√(Rp/Rs−1) vs Rp/Xp ≤1e-12）",
+        "hand_calc_hint": "24V/2A/120°/V_sat=1 → I_dc=0.218A、I_1=0.391A → P_out≈4.497W、η≈85.95%、R_opt≈58.8Ω；对 50Ω 源 L 匹配 Q≈0.42"
+      },
+      {
+        "op": "hf:oscillator",
+        "kernel": "scripts/hf.py",
+        "model": "Colpitts：C_eq=C1C2/(C1+C2)、f0=1/(2π√(LC_eq))、F=C1/(C1+C2)、R_p=Qω0L、|T|=gm·R_p·F≥1 起振；晶体：f_L=fs√(1+C_m/(C_0+C_L))、f_p=fs√(1+C_m/C_0)",
+        "cross_check": "Colpitts f0 两路径（C_eq 闭式 vs 电抗过零二分，≤1e-9）；与 analog:barkhausen op 交叉（|T| 裕度与起振判定，≤1e-9）；晶体 f_L 精确式 vs 一阶泰勒（≤1e-6）与 fs<f_L<f_p 序判据；起振裕度 dB 回代",
+        "hand_calc_hint": "L=50µH/C1=10n/C2=39n → C_eq=7.959nF → f0≈252.3kHz；Q=50 → R_p≈3.96kΩ、F=0.204、gm=15mS → |T|≈12.1（21.7dB）起振；晶体 8MHz/Cm=10fF/C0=3p/CL=10p → f_L≈8.0031MHz（384ppm）"
+      },
+      {
+        "op": "mcu:watchdog",
+        "kernel": "scripts/mcu.py",
+        "model": "t_timeout=(reload+1)·pre/f_clk（IWDG：reload 12 位、pre∈{4..256}）；喂狗判定 t_feed<t_timeout（合法结论进 data+warning）；反解 reload=round(t·f/pre)−1；复位源按声明优先级 pin>por>sft>lpwr>iwdg>wwdg 查表",
+        "cross_check": "超时两路径（pre·(reload+1)/f vs 节拍构成，≤1e-12）；与 timer_config op 交叉（同 f/pre/counts 周期一致 ≤1e-12，真交叉）；反解量化误差 ≤ 半节拍",
+        "hand_calc_hint": "LSI 40kHz/pre=64/reload=624 → 625·64/40000=1.000s；反解 t=1s → reload=624；喂狗 0.4s 及时"
+      },
+      {
+        "op": "mcu:lowpower",
+        "kernel": "scripts/mcu.py",
+        "model": "模式表（mcs51 idle/pdown、stm32f1 sleep/stop/standby）给典型电流/唤醒时间/唤醒源（声明口径）；I_avg=(I_act·t_act+I_mode·t_sleep)/T",
+        "cross_check": "与 power_budget op 交叉（同工况两模式平均电流 ≤1e-9，真交叉）；电池寿命两路径（给 battery_mah 时 ≤1e-9）；与 interrupt op 交叉（唤醒源向量解析并与 base+(16+irq)·4 对照——8051 走固定向量表）",
+        "hand_calc_hint": "stm32f1 stop、8mA×10ms + 14µA×9990ms / 10ms → avg=21.986µA；1Ah 电池 → ≈45475h；exti0=IRQ6 → primary_wake_vector_addr=0x08000058（IRQ0 是 WWDG，返单必修 2 修正）"
+      },
+      {
+        "op": "mcu:memory_map",
+        "kernel": "scripts/mcu.py",
+        "model": "五区域口径（Flash/SRAM/外设/SRAM 别名/外设别名）；位带 alias=alias_base+offset·32+bit·4；区域解码按区间包含；Flash/SRAM 大小可覆盖（默认 64K/20K）",
+        "cross_check": "位带别名两路径（分项式 vs 合并式）；别名→原址解码回环（encode→decode 还原）；与 interrupt op 交叉（IRQ0 向量 0x08000040 落在 Flash 窗内且 4 字节对齐，真交叉）；区域唯一包含判据",
+        "hand_calc_hint": "SRAM 位带 offset=0x24/bit=6 → 0x22000000+0x480+0x18=0x22000498（570426520）；addr=0x20000100 → sram"
+      },
+      {
+        "op": "mcu:capture_compare",
+        "kernel": "scripts/mcu.py",
+        "model": "捕获：T=counts·pre/f_clk、f_sig=1/T；PWM：f=f_clk/(pre·(arr+1))、duty=ccr/(arr+1)、t_high=ccr·pre/f_clk；ADC 触发链 f_sample=f_timer/n_div",
+        "cross_check": "捕获周期/频率两路径（tick 构成式 vs 直接式、倒数式 ≤1e-12）；PWM duty 回代与 t_high 两写法；与 timer_config op 交叉（同 f/pre/counts 周期 ≤1e-12，真交叉）；与 adc op 交叉（9RC 建立时间可解析，采样窗不足属合法结论进 warning）",
+        "hand_calc_hint": "72MHz/72/999/300 → f=1kHz、duty=0.3、t_high=300µs；ADC 5k+8pF → 建立 0.36µs ≪ 采样窗；捕获 1000 节拍 → f_sig=1kHz"
+      },
+      {
+        "op": "mcu:adc_impedance",
+        "kernel": "scripts/mcu.py",
+        "model": "R_total=r_source+r_switch（r_switch 默认 1k）；t_settle=(n+1)·ln2·R_total·C（½LSB 判据）；R_max=t_sample/((n+1)·ln2·C)−r_switch；n_eff=t/(RC·ln2)−1",
+        "cross_check": "建立两路径（闭式 vs 指数判据 exp(−t/RC)≤2^−(n+1)，双数值路径）；与 adc op 交叉（12 位 9.0109τ vs 9τ 口径 ≤0.5%，真交叉）；R_max 回代 ≤1e-12；n_eff 互推（≤1e-9）",
+        "hand_calc_hint": "12bit/8pF/5kΩ(+1k) → τ=48ns、t_settle=13ln2·τ≈0.4325µs；adc_spec 9τ=0.432µs（差 0.12%）；t_s=1µs → R_max≈12.87kΩ"
+      }
+    ]
+  }
+}

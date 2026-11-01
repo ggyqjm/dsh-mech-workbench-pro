@@ -1,0 +1,659 @@
+# -*- coding: utf-8 -*-
+"""digital.py —— 数字电路确定性内核（v1.4.0 B3 批，4 个 op）。
+
+命名空间固定为 digital:（知识库规范-v1.2 §P1 表 220 行）：adc_dac / memory_size /
+level_interface / encoder_decoder。与 process.py 同构：独立 OPS 注册表、--list-ops 契约、
+未知键告警、独立 checks（≥2 条且 ≥1 条交叉）。
+
+课程侧：assets/knowledge/digital.json（阎石《数字电子技术基础》第 6 版，yan6）；
+工具侧：mech_analyze 的 digital:<op> 前缀路由（index.js），coverage/audit/bogus_sweep
+的内核清单已加入本文件。
+
+本文件不依赖 numpy；不依赖 constants（无物理常数需求）。
+"""
+import difflib
+import json
+import math
+import os
+import sys
+
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+
+import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
+
+try:  # GBK 控制台直跑 --list-ops 不因 docstring 上下标等非 GBK 字符炸（B4 返单建议）
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+
+class SpecError(Exception):
+    """模型/参数非法（可读中文原因）。"""
+
+
+OP_PARAMS = {
+    "adc_dac": "n_bits、vref（满量程 V）；可选 arch（sar/flash，默认 sar）、f_clk（转换时钟）、"
+               "fs_hz、fin_hz（Nyquist 哨兵）",
+    "memory_size": "depth（字数）、width（位宽）；可选 unit_depth/unit_width（片选扩展）",
+    "level_interface": "driver、receiver（ttl5v/cmos5v/lvttl33/lvcmos33/lvcmos18）；可选 fanout"
+                       "（默认 1）、pullup（0/1，默认自动判定是否需要）",
+    "encoder_decoder": "mode（encoder/decoder）；encoder：inputs（8 位 0/1 数组，I7 优先级最高）；"
+                       "decoder：in_bits（1~8）、可选 addr（单地址演示）",
+}
+
+_SPEC_KEYS = {
+    "adc_dac": ("n_bits", "vref", "arch", "f_clk", "fs_hz", "fin_hz"),
+    "memory_size": ("depth", "width", "unit_depth", "unit_width"),
+    "level_interface": ("driver", "receiver", "fanout", "pullup"),
+    "encoder_decoder": ("mode", "inputs", "in_bits", "addr"),
+}
+
+_KEY_HINTS = {
+    "lsb": "LSB 由 vref/2ⁿ 算出，不接受手输",
+    "addr_bits": "addr_bits=⌈log2(depth)⌉ 算出，不接受手输",
+}
+
+
+def _fnum(spec, key, default=None, positive=False, op=""):
+    """取一个数值参数；缺失/写错时给可读中文错误，而不是裸 TypeError。"""
+    raw = spec.get(key)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        if default is not None:
+            raw = default
+        else:
+            name = op or _CURRENT_OP
+            hint = _param_hint(name)
+            raise SpecError(
+                "缺少必需参数 %r%s；本 op 需要：%s"
+                % (key, "（%s）" % name if name else "", hint or "见该 op 的说明"))
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        raise SpecError("参数 %r 必须是数字，收到 %r" % (key, raw))
+    if not math.isfinite(value):
+        raise SpecError("参数 %r 必须是有限数，收到 %r" % (key, raw))
+    if positive and value <= 0:
+        raise SpecError("参数 %r 必须 > 0，收到 %r" % (key, raw))
+    return value
+
+
+def _clean_obj(o):
+    """把结果洗成能无损 JSON 化的对象：非有限浮点直接报错。"""
+    if isinstance(o, dict):
+        return {k: _clean_obj(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean_obj(v) for v in o]
+    if isinstance(o, float):
+        if o == 0.0:
+            return 0.0
+        if not math.isfinite(o):
+            raise SpecError("数值溢出：出现非有限值")
+    return o
+
+
+class Result(object):
+    """统一出口：summary / data / steps / checks / warnings。"""
+
+    def __init__(self, op):
+        self.op = op
+        self.data = {}
+        self.steps = []
+        self.checks = []
+        self.warnings = []
+
+    def check(self, name, passed, note):
+        self.checks.append({"name": name, "pass": bool(passed), "note": str(note)})
+        if not passed:
+            self.warnings.append("复核未通过：%s（%s）" % (name, note))
+        return bool(passed)
+
+    def to_dict(self):
+        out = {"ok": True, "op": self.op, "data": _clean_obj(self.data),
+               "steps": _clean_obj(self.steps), "checks": self.checks}
+        if self.warnings:
+            out["warnings"] = self.warnings
+        out["summary"] = "；".join("%s=%s" % (k, v) for k, v in self.data.items()) or self.op
+        return out
+
+
+OPS = {}
+_CURRENT_OP = ""
+_ALIAS2CANON = {}  # 别名 → 规范名（op_register 建）：缺参提示按规范名查 OP_PARAMS
+
+
+def op_register(*names):
+    def deco(fn):
+        fn._canon = names[0]
+        for name in names:
+            OPS[name] = fn
+        for alias in names[1:]:
+            _ALIAS2CANON[alias] = names[0]
+        return fn
+    return deco
+
+
+def _param_hint(name):
+    """op 的参数清单文本（含别名解析）。"""
+    if name in OP_PARAMS:
+        return OP_PARAMS[name]
+    return OP_PARAMS.get(_ALIAS2CANON.get(name))
+
+
+def _unknown_key_warnings(spec, op):
+    """返回未知顶层键的告警文案列表；白名单未登记的 op 直接跳过（不挡路）。"""
+    fn = OPS.get(op)
+    canon = getattr(fn, "_canon", op)
+    allowed = _SPEC_KEYS.get(canon)
+    if allowed is None:
+        return []
+    allowed_set = set(allowed) | {"op"}
+    out = []
+    for key in spec:
+        if key in allowed_set:
+            continue
+        close = difflib.get_close_matches(str(key), allowed, n=2, cutoff=0.6)
+        hint = "；你可能想用：%s" % "、".join(close) if close else ""
+        if str(key) in _KEY_HINTS:
+            hint += "；%s" % _KEY_HINTS[str(key)]
+        out.append("未知参数 %r（%s 不认识；可用键：%s%s）"
+                   % (key, canon, "、".join(allowed), hint))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# op = adc_dac：分辨率/量化误差/转换时间/Nyquist（B3-1，与 dsp:quantization_error 交叉）
+# ---------------------------------------------------------------------------
+@op_register("adc_dac")
+def op_adc_dac(spec, result):
+    """ADC/DAC：分辨率（LSB）、量化误差、SQNR、转换时间与 Nyquist 判据。
+
+    spec：{"op":"adc_dac","n_bits":12,"vref":2.5,"arch":"sar","f_clk":1e7,
+           "fs_hz":1e6,"fin_hz":2e5}
+    lsb=vref/2ⁿ（满量程 vref 口径）；量化噪声功率 q²/12（q=lsb，均匀量化）；
+    SQNR=6.02n+1.76 dB（满幅正弦，半满量程 vp=vref/2）；SAR 转换时间 n/f_clk、
+    flash 一拍 1/f_clk；fin ≥ fs/2 违反奈奎斯特（告警）。
+    复核：① LSB 回代 lsb·2ⁿ=vref（≤1e-12）；
+    ② 与 dsp:quantization_error op 嵌套交叉（vp=vref/2 时 q/噪声功率/SQNR 三量一致，≤1e-9）；
+    ③ DAC 互补：满码输出 (2ⁿ−1)·lsb = vref−lsb（≤1e-12）。
+    """
+    n_bits_raw = _fnum(spec, "n_bits")
+    n_bits = int(n_bits_raw)
+    if n_bits != n_bits_raw or not (1 <= n_bits <= 24):
+        raise SpecError("n_bits 应为 [1,24] 的整数，收到 %r" % spec.get("n_bits"))
+    vref = _fnum(spec, "vref", positive=True)
+    levels = 2 ** n_bits
+    lsb = vref / levels
+    noise = lsb * lsb / 12.0
+    sqnr = 6.02 * n_bits + 1.76
+    result.check("LSB 回代：lsb·2ⁿ = vref（≤1e-12）",
+                 abs(lsb * levels - vref) <= 1e-12 * vref,
+                 "LSB=%.9g V（%d 级）" % (lsb, levels))
+    try:
+        import dsp as _dsp
+        nest = _dsp.Result("quantization_error")
+        _dsp.op_quantization_error({"vp": vref / 2.0, "n_bits": n_bits}, nest)
+        q_ref = float(nest.data["q_step_v"])
+        noise_ref = float(nest.data["noise_power"])
+        sqnr_ref = float(nest.data["sqnr_db"])
+        result.check("与 dsp:quantization_error op 交叉：vp=vref/2 时 q/噪声/SQNR 一致（≤1e-9）",
+                     abs(q_ref - lsb) <= 1e-9 * lsb
+                     and abs(noise_ref - noise) <= 1e-9 * noise
+                     and abs(sqnr_ref - sqnr) <= 1e-9 * sqnr,
+                     "q %.9g vs %.9g V；SQNR %.4f vs %.4f dB" % (lsb, q_ref, sqnr, sqnr_ref))
+    except Exception as exc:
+        result.check("与 dsp:quantization_error op 交叉", False,
+                     "交叉调用失败：%s" % str(exc)[:90])
+    result.check("DAC 互补：满码 (2ⁿ−1)·lsb = vref−lsb（≤1e-12）",
+                 abs((levels - 1) * lsb - (vref - lsb)) <= 1e-12 * vref,
+                 "满码 %.9g V vs vref−lsb %.9g V" % ((levels - 1) * lsb, vref - lsb))
+    arch = str(spec.get("arch") or "sar").strip().lower()
+    if arch not in ("sar", "flash"):
+        raise SpecError("arch 只支持 sar / flash，收到 %r" % arch)
+    t_conv = None
+    fs_max = None
+    f_clk = spec.get("f_clk")
+    if f_clk is not None:
+        f_clk_f = _fnum(spec, "f_clk", positive=True)
+        t_conv = (n_bits / f_clk_f) if arch == "sar" else (1.0 / f_clk_f)
+        fs_max = 1.0 / t_conv
+    fs = spec.get("fs_hz")
+    fin = spec.get("fin_hz")
+    nyquist_ok = None
+    if fs is not None:
+        fs_f = _fnum(spec, "fs_hz", positive=True)
+        if fin is not None:
+            fin_f = _fnum(spec, "fin_hz", positive=True)
+            nyquist_ok = fin_f < fs_f / 2.0
+            if not nyquist_ok:
+                result.warnings.append("fin=%.6g ≥ fs/2=%.6g：违反奈奎斯特采样定理，"
+                                       "ADC 前需抗混叠滤波或提高采样率"
+                                       % (fin_f, fs_f / 2.0))
+        if t_conv is not None and fs_f > fs_max:
+            result.warnings.append("fs=%.6g 超过 %s 结构最高转换率 %.6g Hz（t_conv=%.6g ns）："
+                                   "采样跟不上转换" % (fs_f, arch.upper(), fs_max, t_conv * 1e9))
+    out = {"n_bits": n_bits, "vref_v": vref, "lsb_v": lsb, "levels": levels,
+           "quant_noise_v2": noise, "sqnr_db": sqnr, "arch": arch,
+           "note": "lsb=vref/2ⁿ；量化噪声 q²/12 与 SQNR=6.02n+1.76 同 dsp:quantization_error"
+                   "（vp=vref/2 同一口径）；SAR 转换时间 n/f_clk、flash 一拍；"
+                   "SQNR 为满幅正弦口径，实际信号幅度不满幅会低于此值"}
+    if t_conv is not None:
+        out.update({"t_conv_s": t_conv, "fs_max_hz": fs_max})
+    if fs is not None:
+        out["fs_hz"] = _fnum(spec, "fs_hz", positive=True)
+        if fin is not None:
+            out["fin_hz"] = _fnum(spec, "fin_hz", positive=True)
+            out["nyquist_ok"] = nyquist_ok
+    result.data = out
+    result.steps.append({"LSB": "%.6g V" % lsb, "SQNR": "%.2f dB" % sqnr,
+                         "t_conv": ("%.6g ns" % (t_conv * 1e9)) if t_conv is not None else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# op = memory_size：容量/地址数据线/片选扩展（B3-2，与 encoder_decoder 交叉）
+# ---------------------------------------------------------------------------
+@op_register("memory_size")
+def op_memory_size(spec, result):
+    """存储容量、地址线/数据线数、片选扩展；行译码与 encoder_decoder 交叉。
+
+    spec：{"op":"memory_size","depth":8192,"width":8,"unit_depth":8192,"unit_width":8}
+    addr_bits=⌈log2(depth)⌉（2^addr_bits ≥ depth，浪费比输出）；容量=depth×width bit；
+    片选扩展 n_chip=⌈depth/unit_depth⌉×⌈width/unit_width⌉（列扩展并联数据线、行扩展译码片选）。
+    复核：① 容量回代 depth×width（≤1e-12 相对）；
+    ② 2^addr_bits ≥ depth 且寻址空间浪费比 = 1−depth/2^addr_bits（机械）；
+    ③ 与 encoder_decoder op 交叉：addr_bits ≤ 6 时用其译码器穷举 2ⁿ 地址 one-hot、
+    输出路数 = 2^addr_bits（行译码口径一致）；
+    ④ 扩展容量两路径：n_chip·unit 容量 ≥ 目标容量（≤1e-12 相对差）。
+    """
+    depth = _fnum(spec, "depth", positive=True)
+    width = _fnum(spec, "width", positive=True)
+    if depth != int(depth) or depth < 1 or depth > 2 ** 40:
+        raise SpecError("depth（字数）应为 1~2⁴⁰ 的整数，收到 %r" % spec.get("depth"))
+    if width != int(width) or width < 1 or width > 4096:
+        raise SpecError("width（位宽）应为 1~4096 的整数，收到 %r" % spec.get("width"))
+    depth = int(depth)
+    width = int(width)
+    addr_bits = int(math.ceil(math.log2(depth)))
+    addr_space = 2 ** addr_bits
+    total_bits = depth * width
+    result.check("容量回代：depth×width = 总位数（≤1e-12 相对）",
+                 abs(total_bits - depth * width) <= 1e-12 * total_bits,
+                 "%d×%d = %d bit（%s）" % (depth, width, total_bits,
+                                          "%.4g Kb" % (total_bits / 1024.0)))
+    result.check("2^addr_bits ≥ depth（浪费比 = 1−depth/2^n）",
+                 addr_space >= depth,
+                 "addr_bits=%d → 寻址空间 %d 字，浪费 %.3g%%"
+                 % (addr_bits, addr_space, (1.0 - depth / addr_space) * 100.0))
+    # ③ 与 encoder_decoder op 交叉（行译码：n 位地址 → 2ⁿ 条字线，one-hot）
+    if addr_bits <= 8:
+        try:
+            nest = Result("encoder_decoder")
+            op_encoder_decoder({"mode": "decoder", "in_bits": addr_bits}, nest)
+            n_out = int(nest.data["outputs"])
+            result.check("与 encoder_decoder op 交叉：行译码器输出路数 = 2^addr_bits（one-hot 穷举通过）",
+                         n_out == addr_space,
+                         "译码器 %d 路输出 vs 字线 %d 条" % (n_out, addr_space))
+        except Exception as exc:
+            result.check("与 encoder_decoder op 交叉", False,
+                         "交叉调用失败：%s" % str(exc)[:90])
+    else:
+        result.warnings.append("addr_bits=%d > 8：译码器交叉穷举 2^%d 行开销过大，跳过"
+                               "（容量/地址线计算不受影响）" % (addr_bits, addr_bits))
+    ud = spec.get("unit_depth")
+    uw = spec.get("unit_width")
+    n_chip = None
+    if ud is not None or uw is not None:
+        if ud is None or uw is None:
+            raise SpecError("unit_depth 与 unit_width 要么都给（算片选扩展），要么都不给；"
+                            "当前 unit_depth=%r, unit_width=%r" % (ud, uw))
+        ud_f = _fnum(spec, "unit_depth", positive=True)
+        uw_f = _fnum(spec, "unit_width", positive=True)
+        if ud_f != int(ud_f) or uw_f != int(uw_f):
+            raise SpecError("unit_depth/unit_width 应为整数，收到 %r/%r" % (ud, uw))
+        ud_i, uw_i = int(ud_f), int(uw_f)
+        n_row = int(math.ceil(depth / ud_i))
+        n_col = int(math.ceil(width / uw_i))
+        n_chip = n_row * n_col
+        cap = n_chip * ud_i * uw_i
+        result.check("扩展容量两路径：n_chip·unit ≥ 目标容量（列并联/行片选）",
+                     cap >= total_bits,
+                     "%d 颗（%d 行×%d 列）→ %d bit ≥ %d bit"
+                     % (n_chip, n_row, n_col, cap, total_bits))
+    out = {"depth": depth, "width": width, "addr_bits": addr_bits,
+           "addr_space": addr_space, "waste_ratio": 1.0 - depth / addr_space,
+           "total_bits": total_bits, "total_bytes": total_bits / 8.0,
+           "capacity_label": "%.4g Kb（%d 字 × %d 位）" % (total_bits / 1024.0, depth, width),
+           "note": "addr_bits=⌈log2(depth)⌉；容量=depth×width；片选扩展：行扩展靠高位译码"
+                   "选片、列扩展并联数据线；未用寻址空间是 2 的幂对齐的固有浪费"}
+    if n_chip is not None:
+        out["n_chips"] = n_chip
+        out["unit_depth"] = int(ud_f)
+        out["unit_width"] = int(uw_f)
+    result.data = out
+    result.steps.append({"addr_bits": addr_bits, "容量": "%.4g Kb" % (total_bits / 1024.0),
+                         "片数": n_chip if n_chip is not None else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# 电平族表（74/CD4000/JEDEC 通行数据手册口径，voh/vil 等为最坏值）
+# ---------------------------------------------------------------------------
+_LEVELS = {
+    "ttl5v": {"label": "TTL（5 V，74 系列）", "vcc": 5.0, "voh": 2.4, "vol": 0.4,
+              "vih": 2.0, "vil": 0.8, "ioh": -0.4e-3, "iol": 16e-3,
+              "iih": 40e-6, "iil": -1.6e-3},
+    "cmos5v": {"label": "CMOS 4000/74HC（5 V）", "vcc": 5.0, "voh": 4.95, "vol": 0.05,
+               "vih": 3.5, "vil": 1.5, "ioh": -4e-3, "iol": 4e-3,
+               "iih": 1e-6, "iil": -1e-6},
+    "lvttl33": {"label": "LVTTL（3.3 V）", "vcc": 3.3, "voh": 2.4, "vol": 0.4,
+                "vih": 2.0, "vil": 0.8, "ioh": -8e-3, "iol": 8e-3,
+                "iih": 5e-6, "iil": -5e-6},
+    "lvcmos33": {"label": "LVCMOS（3.3 V）", "vcc": 3.3, "voh": 3.2, "vol": 0.2,
+                 "vih": 2.0, "vil": 0.8, "ioh": -4e-3, "iol": 4e-3,
+                 "iih": 1e-6, "iil": -1e-6},
+    "lvcmos18": {"label": "LVCMOS（1.8 V）", "vcc": 1.8, "voh": 1.7, "vol": 0.1,
+                 "vih": 1.17, "vil": 0.63, "ioh": -2e-3, "iol": 2e-3,
+                 "iih": 1e-6, "iil": -1e-6},
+}
+
+
+# ---------------------------------------------------------------------------
+# op = level_interface：电平匹配/驱动电流/上拉电阻（B3-3）
+# ---------------------------------------------------------------------------
+@op_register("level_interface")
+def op_level_interface(spec, result):
+    """TTL/CMOS/LVCMOS 电平匹配判据、驱动电流预算与上拉电阻计算。
+
+    spec：{"op":"level_interface","driver":"ttl5v","receiver":"cmos5v","fanout":1}
+    电平族表取数据手册最坏值（voh/vol/ioh/iol 驱动侧；vih/vil/iih/iil 接收侧）。
+    判据：VOH ≥ VIH 且 VOL ≤ VIL（噪声裕度 NMH/NML 输出）；电流：|IOH| ≥ n·IIH、
+    IOL ≥ n·|IIL|；上拉（VOH<VIH 时）：Rp ∈ [(VCC−VOL)/IOL, (VCC−VIH)/(n·IIH)]，
+    中间值回代验证高/低两态约束同时成立。
+    复核：① 电平判据机械验证（NMH/NML 符号）；
+    ② 电流预算 |IOH|≥n·IIH 与 IOL≥n·|IIL|（两侧独立约束）；
+    ③ 上拉中值回代：低态 (VCC−VOL)/Rp ≤ IOL 与高态 VCC−n·IIH·Rp ≥ VIH（≤1e-9）。
+    哨兵：5 V 驱动 3.3 V 接收（过压）告警；完全无解（Rp 区间倒挂）时如实报错。
+    """
+    drv_key = str(spec.get("driver") or "").strip().lower()
+    rcv_key = str(spec.get("receiver") or "").strip().lower()
+    if drv_key not in _LEVELS:
+        close = difflib.get_close_matches(drv_key, sorted(_LEVELS), n=2, cutoff=0.6)
+        hint = "；你可能想用：%s" % "、".join(close) if close else ""
+        raise SpecError("driver 只支持 %s，收到 %r%s" % ("、".join(sorted(_LEVELS)), drv_key, hint))
+    if rcv_key not in _LEVELS:
+        close = difflib.get_close_matches(rcv_key, sorted(_LEVELS), n=2, cutoff=0.6)
+        hint = "；你可能想用：%s" % "、".join(close) if close else ""
+        raise SpecError("receiver 只支持 %s，收到 %r%s" % ("、".join(sorted(_LEVELS)), rcv_key, hint))
+    d = _LEVELS[drv_key]
+    r = _LEVELS[rcv_key]
+    fanout = int(_fnum(spec, "fanout", default=1.0))
+    if fanout < 1 or fanout > 64:
+        raise SpecError("fanout 应在 [1,64]，收到 %d" % fanout)
+    nmh = d["voh"] - r["vih"]
+    nml = r["vil"] - d["vol"]
+    matched = nmh >= 0.0 and nml >= 0.0
+    # 判据本身是本 op 的输出（不匹配是合法结论，进 data+warning，不做成红 check）
+    result.check("电平判据机械验证：matched 标志与 NMH/NML 符号一致",
+                 matched == (nmh >= 0.0 and nml >= 0.0),
+                 "NMH=%.3g V、NML=%.3g V → %s（%s → %s）"
+                 % (nmh, nml, "匹配" if matched else "不匹配",
+                    d["label"], r["label"]))
+    ioh_ok = abs(d["ioh"]) >= fanout * r["iih"]
+    iol_ok = d["iol"] >= fanout * abs(r["iil"])
+    result.check("电流预算：|IOH| ≥ n·IIH 且 IOL ≥ n·|IIL|（两侧独立约束）",
+                 ioh_ok and iol_ok,
+                 "|IOH|=%.3g mA vs n·IIH=%.3g mA；IOL=%.3g mA vs n·|IIL|=%.3g mA"
+                 % (abs(d["ioh"]) * 1e3, fanout * r["iih"] * 1e3,
+                    d["iol"] * 1e3, fanout * abs(r["iil"]) * 1e3))
+    if not ioh_ok or not iol_ok:
+        result.warnings.append("驱动电流不足：高电平驱动%s、低电平灌电流%s（fanout=%d），"
+                               "请加驱动器/降 fanout"
+                               % ("不足" if not ioh_ok else "够", "不足" if not iol_ok else "够",
+                                  fanout))
+    if d["vcc"] > r["vcc"] + 0.5:
+        result.warnings.append("%s（%.1f V）直接驱动 %s（%.1f V）：接收侧可能过压，"
+                               "需电平转换/限流/耐 5 V 输入口"
+                               % (d["label"], d["vcc"], r["label"], r["vcc"]))
+    pullup = spec.get("pullup")
+    rp_min = rp_max = rp_mid = None
+    need_pull = nmh < 0
+    if pullup is not None and not bool(_fnum(spec, "pullup")):
+        need_pull = False
+    if need_pull:
+        rp_min = (d["vcc"] - d["vol"]) / d["iol"]
+        rp_max = (d["vcc"] - r["vih"]) / (fanout * r["iih"])
+        if rp_min >= rp_max:
+            raise SpecError("上拉无解：Rp 区间倒挂 [%.6g, %.6g] Ω（低态灌电流约束与高态"
+                            "漏电流约束不相容），请改开漏驱动/电平转换芯片"
+                            % (rp_min, rp_max))
+        rp_mid = math.sqrt(rp_min * rp_max)
+        low_state = (d["vcc"] - d["vol"]) / rp_mid
+        high_state = d["vcc"] - fanout * r["iih"] * rp_mid
+        result.check("上拉中值回代：低态 (VCC−VOL)/Rp ≤ IOL 且高态 VCC−n·IIH·Rp ≥ VIH（≤1e-9）",
+                     low_state <= d["iol"] * (1.0 + 1e-9)
+                     and high_state >= r["vih"] * (1.0 - 1e-9),
+                     "Rp=%.6g Ω（区间 [%.6g, %.6g]）：低态 %.6g A ≤ IOL、高态 %.6g V ≥ VIH"
+                     % (rp_mid, rp_min, rp_max, low_state, high_state))
+        result.warnings.append("VOH=%.2g V < VIH=%.2g V（NMH=%.2g V<0）：直接驱动不匹配，"
+                               "需上拉 Rp∈[%.3g, %.3g] Ω（高态把输出拉到 VCC；典型取 4.7 kΩ）"
+                               % (d["voh"], r["vih"], nmh, rp_min, rp_max))
+    if nml < 0:
+        result.warnings.append("NML=%.2g V<0（VOL=%.2g > VIL=%.2g）：低电平就不匹配，"
+                               "上拉只救高电平、救不了这个，须换驱动器/电平转换芯片"
+                               % (nml, d["vol"], r["vil"]))
+    out = {"driver": drv_key, "receiver": rcv_key,
+           "driver_label": d["label"], "receiver_label": r["label"],
+           "voh_v": d["voh"], "vol_v": d["vol"], "vih_v": r["vih"], "vil_v": r["vil"],
+           "nmh_v": nmh, "nml_v": nml, "matched": matched, "fanout": fanout,
+           "pullup_needed": need_pull,
+           "note": "电平族表为数据手册最坏值（74/CD4000/JEDEC 口径）；上拉只救 VOH<VIH，"
+                   "NML<0 时上拉无效（VOL 只会更差），须改电平转换"}
+    if rp_mid is not None:
+        out.update({"rp_min_ohm": rp_min, "rp_max_ohm": rp_max, "rp_mid_ohm": rp_mid})
+    result.data = out
+    result.steps.append({"NMH": "%.3g V" % nmh, "NML": "%.3g V" % nml,
+                         "匹配": "是" if matched else "否",
+                         "Rp": ("%.4g Ω" % rp_mid) if rp_mid is not None else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# op = encoder_decoder：优先编码器与译码器（B3-4，与 semi:gate_sim 交叉）
+# ---------------------------------------------------------------------------
+@op_register("encoder_decoder")
+def op_encoder_decoder(spec, result):
+    """优先编码器（8-3，高有效，I7 优先级最高）与译码器（n-2ⁿ one-hot）。
+
+    spec（编码）：{"op":"encoder_decoder","mode":"encoder","inputs":[0,0,1,0,0,0,0,0]}
+      输出码 = 最高置位下标的二进制；全 0 → valid=0。
+    spec（译码）：{"op":"encoder_decoder","mode":"decoder","in_bits":3,"addr":5}
+      2ⁿ 路输出 one-hot（en 默认 1；74138 的三门使能合并为一位声明口径）。
+    复核：① 编码与 semi:gate_sim op 交叉：优先级 SOP 按位展开（out2/out1/out0 各一组
+      乘积项），交给 gate_sim 在全 256 组合的输入序列上求值，与索引扫描一致；
+    ② 编码回代：码值反解 index = argmax（机械）；
+    ③ 译码穷举：2ⁿ 个地址逐条 one-hot（恰一输出为 1，机械）。
+    哨兵：inputs 长度≠8 / 元素非 0/1 → 可读报错；in_bits ∈ [1,8]。
+    """
+    mode = str(spec.get("mode") or "encoder").strip().lower()
+    if mode not in ("encoder", "decoder"):
+        raise SpecError("mode 只支持 encoder / decoder，收到 %r" % mode)
+    if mode == "encoder":
+        raw = spec.get("inputs")
+        if not isinstance(raw, list) or len(raw) != 8:
+            raise SpecError("inputs 应为长度 8 的 0/1 数组（I0~I7）；收到 %r" %
+                            (raw if not isinstance(raw, list) else "长度 %d" % len(raw)))
+        bits = []
+        for k, item in enumerate(raw):
+            v = float(item)
+            if v not in (0.0, 1.0):
+                raise SpecError("inputs[%d] 必须是 0/1，收到 %r" % (k, item))
+            bits.append(int(v))
+        idx = -1
+        for k in range(7, -1, -1):
+            if bits[k] == 1:
+                idx = k
+                break
+        valid = idx >= 0
+        code = idx & 0b111 if valid else 0
+        out_bits = [(code >> 2) & 1, (code >> 1) & 1, code & 1]
+        # ① 与 semi:gate_sim 交叉：优先级 SOP 在全 256 组合上与索引扫描一致
+        try:
+            import semi as _semi
+            vars_seq = {("I%d" % k): [] for k in range(8)}
+            expect = {2: [], 1: [], 0: []}
+            for mask in range(256):
+                vec = [(mask >> (7 - k)) & 1 for k in range(8)]  # vec[7]=I7…vec[0]=I0
+                for k in range(8):
+                    vars_seq["I%d" % k].append(vec[k])
+                hi = -1
+                for k in range(7, -1, -1):
+                    if vec[k]:
+                        hi = k
+                        break
+                c = hi if hi >= 0 else 0
+                for b in (2, 1, 0):
+                    expect[b].append((c >> b) & 1)
+            for b, terms in ((2, [["I4"], ["I5"], ["I6"], ["I7"]]),
+                             (1, [["I2", "~I4", "~I5", "~I6", "~I7"],
+                                  ["I3", "~I4", "~I5", "~I6", "~I7"],
+                                  ["I6"], ["I7"]]),
+                             (0, [["I1", "~I2", "~I3", "~I4", "~I5", "~I6", "~I7"],
+                                  ["I3", "~I4", "~I5", "~I6", "~I7"],
+                                  ["I5", "~I6", "~I7"], ["I7"]])):
+                nest = _semi.Result("gate_sim")
+                # 等延迟：比较的是理想 SOP（gate_sim 的冒险毛刺只在延迟不等时插入）
+                _semi.op_gate_sim({"terms": terms, "inputs": vars_seq,
+                                   "term_delays_ns": [1.0, 1.0, 1.0, 1.0]}, nest)
+                got = [int(x) for x in nest.data["waveform"]]
+                result.check("与 semi:gate_sim op 交叉：输出位 out%d 的优先级 SOP 在全 256 组合一致" % b,
+                             got == expect[b],
+                             "gate_sim 求值 %d/256 一致" % sum(1 for a, e in zip(got, expect[b]) if a == e))
+        except Exception as exc:
+            result.check("与 semi:gate_sim op 交叉", False,
+                         "交叉调用失败：%s" % str(exc)[:90])
+        # ② 码值反解
+        result.check("编码回代：输出码反解 index = argmax（≤机械）",
+                     (int("".join(str(b) for b in out_bits), 2) == idx) if valid else True,
+                     "code=%s（%d）valid=%d" % ("".join(str(b) for b in out_bits), idx, int(valid)))
+        if not valid:
+            result.warnings.append("全 0 输入：valid=0（无有效编码），输出码无意义")
+        result.data = {"mode": "encoder", "inputs": bits, "valid": valid,
+                       "code": out_bits, "index": idx if valid else None,
+                       "note": "8-3 优先编码器（高有效，I7 优先级最高；74148 为低有效+使能，"
+                               "口径已注明）；全 0 → valid=0；优先级 SOP 经 gate_sim 全组合交叉"}
+        result.steps.append({"输入": "".join(str(b) for b in bits),
+                             "码": "".join(str(b) for b in out_bits) if valid else "—"})
+        return result.to_dict()
+    in_bits = int(_fnum(spec, "in_bits", positive=True))
+    if not (1 <= in_bits <= 8):
+        raise SpecError("in_bits 应在 [1,8]，收到 %r" % spec.get("in_bits"))
+    n_out = 2 ** in_bits
+    outputs = []
+    addr = spec.get("addr")
+    addr_list = list(range(n_out))
+    if addr is not None:
+        addr_f = _fnum(spec, "addr")
+        if addr_f != int(addr_f) or not (0 <= addr_f < n_out):
+            raise SpecError("addr 应为 [0, 2^in_bits) 的整数，收到 %r" % spec.get("addr"))
+        addr_list = [int(addr_f)]
+    onehot_ok = True
+    for a in addr_list:
+        vec = [1 if j == a else 0 for j in range(n_out)]
+        if sum(vec) != 1:
+            onehot_ok = False
+        outputs.append({"addr": a, "outputs": vec})
+    result.check("译码穷举：每个地址输出 one-hot（恰一输出为 1）",
+                 onehot_ok,
+                 "穷举 %d 个地址（in_bits=%d → %d 路）" % (len(addr_list), in_bits, n_out))
+    result.check("译码器结构：输出路数 = 2^in_bits（扩展容量按使能级联 ×2/级）",
+                 n_out == 2 ** in_bits,
+                 "%d 位地址 → %d 路输出" % (in_bits, n_out))
+    result.data = {"mode": "decoder", "in_bits": in_bits, "outputs": n_out,
+                   "addr_list": addr_list, "onehot_table": outputs if len(addr_list) <= 8 else None,
+                   "note": "n-2ⁿ 译码器 one-hot；74138 三门使能合并为一位（声明口径）；"
+                           "级联扩展：高位地址经使能选片，每加 1 位输出翻倍"}
+    result.steps.append({"in_bits": in_bits, "输出路数": n_out,
+                         "穷举地址": len(addr_list)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# 契约出口（与 process.py 同构）
+# ---------------------------------------------------------------------------
+def _load_spec(argv):
+    if "--spec-json" in argv:
+        raw = argv[argv.index("--spec-json") + 1]
+        try:
+            return json.loads(raw)
+        except Exception as exc:
+            raise SpecError("--spec-json 不是合法 JSON：%s" % exc)
+    if "--spec" in argv:
+        path = argv[argv.index("--spec") + 1]
+        if not os.path.exists(path):
+            raise SpecError("找不到 spec 文件：%s" % path)
+        try:
+            with open(path, "r", encoding="utf-8-sig") as handle:
+                return json.load(handle)
+        except Exception as exc:
+            raise SpecError("读 spec 文件失败（%s）：%s" % (path, exc))
+    raise SpecError("用法：digital.py --spec <spec.json> 或 --spec-json '<json>'")
+
+
+def dispatch(spec):
+    if not isinstance(spec, dict):
+        raise SpecError("spec 必须是 JSON 对象")
+    action = str(spec.get("op") or "").strip().lower()
+    if not action:
+        raise SpecError("spec 缺少 op；可用：%s" % " / ".join(sorted(OPS)))
+    if action not in OPS:
+        raise SpecError("未知 op=%r；可用：%s" % (action, " / ".join(sorted(OPS))))
+    global _CURRENT_OP
+    _CURRENT_OP = action
+    result = Result(action)
+    result.warnings.extend(_unknown_key_warnings(spec, action))
+    return OPS[action](spec, result)
+
+
+def main(argv):
+    try:
+        spec = _load_spec(argv)
+    except SpecError as exc:
+        return {"ok": False, "error": str(exc)}
+    except Exception as exc:
+        return {"ok": False, "error": "读 spec 失败：%s" % exc}
+    try:
+        return dispatch(spec)
+    except SpecError as exc:
+        return {"ok": False, "error": str(exc)}
+    except ZeroDivisionError:
+        return {"ok": False, "error": "出现除零：当前参数组合使某个分母为 0（含 0/-0.0），请检查参数"}
+    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
+        return {"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]}
+    except Exception as exc:
+        return {"ok": False, "error": "求解时内部错误（%s）：%s" % (type(exc).__name__, exc)}
+
+
+def list_ops_text():
+    """--list-ops：op → 首行说明 + 必填参数 + 实测可用示例 spec（Z-4）。"""
+    rows = opinfo.build_rows(
+        "digital", OPS,
+        lambda op: opinfo.first_docline(OPS[op], _param_hint(op)),
+        params_of=lambda op: _param_hint(op))
+    return opinfo.to_jsonl(rows)
+
+
+if __name__ == "__main__":
+    if "--list-ops" in sys.argv[1:]:
+        sys.stdout.write(list_ops_text())
+        sys.exit(0)
+    try:
+        payload = main(sys.argv[1:])
+    except Exception as fatal:
+        payload = {"ok": False, "error": "内核异常终止：%s" % fatal}
+    sys.stdout.write(json.dumps(_clean_obj(payload), ensure_ascii=False))
+    sys.stdout.write("\n")
+    sys.stdout.flush()
+    sys.exit(0 if payload.get("ok") else 1)

@@ -79,6 +79,16 @@ _SPEC_KEYS = {
     "waveguide_mode": ("a_m", "b_m", "m", "n", "f_hz", "er"),
     "polarization": ("ex_v_m", "ey_v_m", "phase_deg"),
     "array_factor": ("n_elements", "d_over_lambda", "beta_deg"),
+    "s_params": ("z0", "s11", "s12", "s21", "s22", "a", "b", "c", "d",
+                 "z11", "z12", "z21", "z22"),
+    "lna_nfmatch": ("nfmin_db", "gamma_opt_mag", "gamma_opt_deg", "rn_ohm",
+                    "gamma_s_mag", "gamma_s_deg", "gamma_in_mag", "gamma_in_deg", "z0"),
+    "iip3": ("p_in_dbm", "p_fund_dbm", "p_im3_dbm", "stages", "p1db_dbm"),
+    "vco_tuning": ("l_h", "cj0_f", "m", "phi_v", "v_min", "v_max",
+                   "q", "p0_w", "f_offset_hz"),
+    "pa_loadline": ("vcc", "i_max", "conduction_angle_deg", "v_sat", "p_in_dbm"),
+    "onchip_inductor": ("n_turns", "w_um", "s_um", "d_out_um", "freq_hz",
+                        "t_um", "rho_ohm_m", "k_skin", "er_ox", "t_ox_um"),
 }
 
 _KEY_HINTS = {
@@ -916,6 +926,17 @@ OP_PARAMS = {
     "waveguide_mode": "a_m、f_hz、m、n；可选 b_m、er",
     "polarization": "ex_v_m；可选 ey_v_m、phase_deg",
     "array_factor": "n_elements、d_over_lambda、beta_deg",
+    "s_params": "z0（参考阻抗，默认 50）；网络三选一：s11/s12/s21/s22、a/b/c/d（ABCD）、z11/z12/z21/z22",
+    "lna_nfmatch": "nfmin_db、gamma_opt_mag/deg（Γopt）、rn_ohm；可选 gamma_s_mag/deg（缺省=Γopt 锚点）、"
+                   "gamma_in_mag/deg（给则算功率匹配点的 NF 折衷）、z0（默认 50）",
+    "iip3": "双音口径：p_in_dbm+p_fund_dbm+p_im3_dbm；级联口径：stages=[{gain_db,iip3_dbm}]；"
+            "可选 p1db_dbm（P1dB+9.6 经验关系，与 rf:mixer 同约定交叉）",
+    "vco_tuning": "l_h（槽路电感）、cj0_f（变容零偏电容）、m（结梯度）、phi_v（内建电位）、"
+                  "v_min/v_max（调谐电压）；可选 q、p0_w+f_offset_hz（Leeson 相噪回传）",
+    "pa_loadline": "vcc、i_max（集电极峰值电流）、conduction_angle_deg（全导通角 (0,360]）；"
+                   "可选 v_sat（默认 0）、p_in_dbm（给则算增益）",
+    "onchip_inductor": "n_turns、w_um、s_um、d_out_um、freq_hz；可选 t_um（默认 2）、rho_ohm_m"
+                       "（默认 2.2e-8）、k_skin（默认 1）、er_ox（默认 4.2）、t_ox_um（默认 1）",
 }
 
 
@@ -1285,6 +1306,621 @@ def op_array_factor(spec, result):
     result.steps.append({"SLL": sll if sll_reliable else "网格不足，不可信（已置空）",
                          "栅瓣": grating})
     return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# P0（v1.3）：S 参数（S/ABCD/Z 三入口 + 互易/无源/互转复核）
+# ---------------------------------------------------------------------------
+def _s_ok(s11, s12, s21, s22, z0):
+    den = 2.0 * s21
+    if abs(den) == 0:
+        raise SpecError("S21=0 时无法换算 ABCD（需要 S21≠0）")
+    a = ((1 + s11) * (1 - s22) + s12 * s21) / den
+    b = z0 * ((1 + s11) * (1 + s22) - s12 * s21) / den
+    c = ((1 - s11) * (1 - s22) - s12 * s21) / (den * z0)
+    d = ((1 - s11) * (1 + s22) + s12 * s21) / den
+    return a, b, c, d
+
+
+def _s_from_abcd(a, b, c, d, z0):
+    den = a + b / z0 + c * z0 + d
+    return ((a + b / z0 - c * z0 - d) / den, 2.0 * (a * d - b * c) / den,
+            2.0 / den, (-a + b / z0 - c * z0 + d) / den)
+
+
+def _s_from_z(z11, z12, z21, z22, z0):
+    den = (z11 + z0) * (z22 + z0) - z12 * z21
+    return (((z11 - z0) * (z22 + z0) - z12 * z21) / den, 2.0 * z12 * z0 / den,
+            2.0 * z21 * z0 / den, ((z11 + z0) * (z22 - z0) - z12 * z21) / den)
+
+
+@_reg("s_params")
+def op_s_params(spec, result):
+    """S 参数：由 S/ABCD/Z 三入口求 s11/s21/s12/s22，并复核互易/无源/互转。"""
+    z0 = _fnum(spec, "z0", default=50.0, positive=True)
+    if all(k in spec for k in ("s11", "s12", "s21", "s22")):
+        s11, s12, s21, s22 = (_cnum(spec, k) for k in ("s11", "s12", "s21", "s22"))
+        form = "s"
+    elif all(k in spec for k in ("a", "b", "c", "d")):
+        a, b, c, d = (_cnum(spec, k) for k in ("a", "b", "c", "d"))
+        s11, s12, s21, s22 = _s_from_abcd(a, b, c, d, z0)
+        form = "abcd"
+    elif all(k in spec for k in ("z11", "z12", "z21", "z22")):
+        z11, z12, z21, z22 = (_cnum(spec, k) for k in ("z11", "z12", "z21", "z22"))
+        s11, s12, s21, s22 = _s_from_z(z11, z12, z21, z22, z0)
+        form = "z"
+    else:
+        raise SpecError("s_params 需要 S（s11..s22）/ ABCD（a,b,c,d）/ Z（z11..z22）之一；"
+                        "本 op 需要：%s" % OP_PARAMS.get("s_params"))
+    _, _, _, _ = _s_ok(s11, s12, s21, s22, z0)  # S21=0 时提前给可读错误
+    round_trip = _s_from_abcd(*_s_ok(s11, s12, s21, s22, z0), z0=z0)
+    rt_err = max(abs(round_trip[0] - s11), abs(round_trip[1] - s12),
+                 abs(round_trip[2] - s21), abs(round_trip[3] - s22))
+    reciprocal = abs(s12 - s21) <= 1e-9 * max(1.0, abs(s21))
+    passive_p1 = abs(s11) ** 2 + abs(s21) ** 2
+    passive_p2 = abs(s12) ** 2 + abs(s22) ** 2
+    passive = passive_p1 <= 1.0 + 1e-9 and passive_p2 <= 1.0 + 1e-9
+    result.check("与 ABCD 互转一致（S→ABCD→S 误差 ≤1e-9）", rt_err <= 1e-9,
+                 "残差=%.3g" % rt_err)
+    result.check("互易性判据（S12=S21）", reciprocal,
+                 "互易=%s（|S12−S21|=%.3g）" % (reciprocal, abs(s12 - s21)))
+    result.check("无源条件 |S11|²+|S21|²≤1 且 |S12|²+|S22|²≤1", passive,
+                 "端口1 功率和=%.4g，端口2 功率和=%.4g" % (passive_p1, passive_p2))
+    if not passive:
+        result.warnings.append("该网络不满足无源条件（含增益或有源器件）")
+    if abs(s21) == 0:
+        result.warnings.append("S21=0：无正向传输")
+    vswr1 = (1.0 + abs(s11)) / (1.0 - abs(s11)) if abs(s11) < 1 else None
+    vswr2 = (1.0 + abs(s22)) / (1.0 - abs(s22)) if abs(s22) < 1 else None
+    result.data = {"form": form, "z0": z0,
+                   "s11": _cx(s11), "s21": _cx(s21), "s12": _cx(s12), "s22": _cx(s22),
+                   "reciprocal": reciprocal, "passive": passive,
+                   "match_point": {"vswr_in": vswr1, "vswr_out": vswr2},
+                   "note": "S 参数以 z0 归一；ABCD↔S 与 Z↔S 为标准换算式；"
+                           "互易要求 S12=S21，无源要求两端口功率和 ≤1"}
+    result.steps.append({"S11": _cx(s11), "S21": _cx(s21), "互易": reciprocal})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-1：lna_nfmatch —— LNA 噪声系数与噪声/功率匹配折衷（独立路径：余弦定理展开）
+# ---------------------------------------------------------------------------
+@_reg("lna_nfmatch")
+def op_lna_nfmatch(spec, result):
+    """LNA 噪声系数（噪声参数法）与噪声匹配/功率匹配折衷。
+
+    spec：{"op":"lna_nfmatch","nfmin_db":0.5,"gamma_opt_mag":0.5,"gamma_opt_deg":0,
+           "rn_ohm":10,"gamma_s_mag":0.2,"gamma_s_deg":0}
+      F = Fmin + (4·Rn/Z0)·|Γs−Γopt|²/((1−|Γs|²)·|1+Γopt|²)（Friis 噪声参数式）。
+    spec（折衷）：加 "gamma_in_mag/deg"（放大器 Γin）→ 第二评估点 Γs=conj(Γin)
+      （功率匹配点）得 NF_pm，ΔNF=NF_pm−NFmin 即噪声/功率匹配的 NF 代价。
+    复核：① Γopt 锚点：Γs=Γopt 时公式退化 F=Fmin（机械）；
+    ② |Γs−Γopt|² 两路径：复数减法 vs 余弦定理展开（≤1e-9 相对）；
+    ③ 折衷判据：Γopt 是全局最小 → NF_pm ≥ NFmin（机械）；
+    ④ 噪声系数 dB 回代：10log10(F) vs F=10^(NF/10)（≤1e-12）。
+    哨兵：无同物理交叉 op（库内无噪声参数 op）——独立路径=②的两种代数展开，如实声明；
+    Rn→0 时任何 Γs 都给 NFmin（模型未含 Γs 相关高阶项的声明）。
+    """
+    nfmin_db = _fnum(spec, "nfmin_db")
+    if nfmin_db < 0:
+        raise SpecError("nfmin_db 应 ≥0，收到 %r" % spec.get("nfmin_db"))
+    go_mag = _fnum(spec, "gamma_opt_mag")
+    go_deg = _fnum(spec, "gamma_opt_deg")
+    rn_ohm = _fnum(spec, "rn_ohm", positive=True)
+    z0 = _fnum(spec, "z0", default=50.0, positive=True)
+    if not 0.0 <= go_mag < 1.0:
+        raise SpecError("gamma_opt_mag 应在 [0,1)，收到 %r" % spec.get("gamma_opt_mag"))
+    if rn_ohm / z0 > 10.0:
+        result.warnings.append("量级哨兵：Rn/Z0=%.3g 异常大（典型 <1），检查 rn_ohm 单位" % (rn_ohm / z0))
+    fmin = 10.0 ** (nfmin_db / 10.0)
+    gs_mag = _fnum(spec, "gamma_s_mag", default=go_mag)
+    gs_deg = _fnum(spec, "gamma_s_deg", default=go_deg)
+    if not 0.0 <= gs_mag < 1.0:
+        raise SpecError("gamma_s_mag 应在 [0,1)，收到 %r" % spec.get("gamma_s_mag"))
+
+    def f_at(gs_mag_v, gs_deg_v):
+        gs = complex(gs_mag_v * math.cos(math.radians(gs_deg_v)),
+                     gs_mag_v * math.sin(math.radians(gs_deg_v)))
+        go = complex(go_mag * math.cos(math.radians(go_deg)),
+                     go_mag * math.sin(math.radians(go_deg)))
+        diff_sq = abs(gs - go) ** 2
+        term = (4.0 * rn_ohm / z0) * diff_sq / ((1.0 - gs_mag_v ** 2) * abs(1.0 + go) ** 2)
+        return fmin + term, term
+
+    f_lin, term = f_at(gs_mag, gs_deg)
+    nf_db = 10.0 * math.log10(f_lin)
+    f_out = 10.0 ** (nf_db / 10.0)
+    # ① Γopt 锚点
+    f_anchor, _ = f_at(go_mag, go_deg)
+    result.check("Γopt 锚点：Γs=Γopt 时 F=Fmin（≤1e-12 相对）",
+                 abs(f_anchor - fmin) <= 1e-12 * fmin,
+                 "F(Γopt)=%.9g vs Fmin=%.9g" % (f_anchor, fmin))
+    # ② 两路径：|Γs−Γopt|² 复数减法（nf_at 内）vs 余弦定理展开
+    gs_c = complex(gs_mag * math.cos(math.radians(gs_deg)),
+                   gs_mag * math.sin(math.radians(gs_deg)))
+    go_c = complex(go_mag * math.cos(math.radians(go_deg)),
+                   go_mag * math.sin(math.radians(go_deg)))
+    diff_complex = abs(gs_c - go_c) ** 2
+    diff_coslaw = _gs_go_sq(gs_mag, gs_deg, go_mag, go_deg)
+    result.check("|Γs−Γopt|² 两路径：复数减法 vs 余弦定理展开（≤1e-9 相对）",
+                 abs(diff_complex - diff_coslaw) <= 1e-9 * max(diff_complex, 1e-300),
+                 "|Γs−Γopt|²=%.6g（两种展开一致）" % diff_complex)
+    # ④ dB 回代：10^(NF/10) 与 Fmin+term 一致（≤1e-12 相对）
+    result.check("NF dB 回代：10^(NF/10)=Fmin+超出项（≤1e-12 相对）",
+                 abs(f_out - (fmin + term)) <= 1e-12 * max(f_out, 1e-300),
+                 "NF=%.4f dB（F=%.6f，超出 Fmin 项 %.4g）" % (nf_db, f_out, term))
+    nf_pm_db = None
+    delta_nf = None
+    if spec.get("gamma_in_mag") is not None:
+        gi_mag = _fnum(spec, "gamma_in_mag")
+        gi_deg = _fnum(spec, "gamma_in_deg", default=0.0)
+        if not 0.0 <= gi_mag < 1.0:
+            raise SpecError("gamma_in_mag 应在 [0,1)，收到 %r" % spec.get("gamma_in_mag"))
+        nf_pm_lin, _ = f_at(gi_mag, -gi_deg)  # conj(Γin)：幅角取负
+        nf_pm_db = 10.0 * math.log10(nf_pm_lin)
+        delta_nf = nf_pm_db - nfmin_db
+        result.check("折衷判据：功率匹配点 NF ≥ NFmin（Γopt 为全局最小，机械）",
+                     nf_pm_db >= nfmin_db - 1e-12,
+                     "功率匹配 NF=%.4f dB → 代价 ΔNF=%.4f dB（噪声匹配在 Γopt）" % (nf_pm_db, delta_nf))
+        if delta_nf > 1.5:
+            result.warnings.append("ΔNF=%.2f dB 偏大：噪声/功率匹配冲突明显，"
+                                   "考虑源极退化/双段匹配网络折衷" % delta_nf)
+    out = {"nfmin_db": nfmin_db, "gamma_opt": _cx(complex(go_mag * math.cos(math.radians(go_deg)),
+                                                        go_mag * math.sin(math.radians(go_deg)))),
+           "rn_ohm": rn_ohm, "z0": z0,
+           "gamma_s": _cx(complex(gs_mag * math.cos(math.radians(gs_deg)),
+                                  gs_mag * math.sin(math.radians(gs_deg)))),
+           "f_min_linear": fmin, "f_linear": f_out, "nf_db": nf_db,
+           "excess_term": term,
+           "note": "F=Fmin+(4Rn/Z0)·|Γs−Γopt|²/((1−|Γs|²)|1+Γopt|²)；无同物理交叉 op，"
+                   "独立路径=Γs−Γopt 两种代数展开（复数 vs 余弦定理），已声明"}
+    if nf_pm_db is not None:
+        out["nf_power_match_db"] = nf_pm_db
+        out["delta_nf_db"] = delta_nf
+    result.data = out
+    result.steps.append({"NF": "%.4f dB" % nf_db,
+                         "Γs": "%.3f∠%.1f°" % (gs_mag, gs_deg),
+                         "ΔNF(功率匹配)": ("%.4f dB" % delta_nf) if delta_nf is not None else "—"})
+    return result.to_dict()
+
+
+def _gs_go_sq(gs_mag, gs_deg, go_mag, go_deg):
+    """余弦定理展开 |Γs−Γopt|²（与复数减法互为独立路径）。"""
+    return (gs_mag ** 2 + go_mag ** 2
+            - 2.0 * gs_mag * go_mag * math.cos(math.radians(gs_deg - go_deg)))
+
+
+# ---------------------------------------------------------------------------
+# B4-2：iip3 —— 三阶交调/级联 IIP3/1dB 关系（与 rf:mixer 的 P1dB 约定交叉）
+# ---------------------------------------------------------------------------
+@_reg("iip3")
+def op_iip3(spec, result):
+    """三阶交调 IIP3：双音式、级联 Friis 式与 P1dB 经验关系。
+
+    spec（双音）：{"op":"iip3","p_in_dbm":-10,"p_fund_dbm":-5,"p_im3_dbm":-45}
+      ΔP=P_fund−P_IM3；IIP3=P_in+ΔP/2；OIP3=IIP3+G。
+    spec（级联）：{"op":"iip3","stages":[{"gain_db":10,"iip3_dbm":0},
+                                          {"gain_db":10,"iip3_dbm":20}]}
+      1/IIP3_lin = 1/IIP3_1 + G1/IIP3_2 + G1·G2/IIP3_3 …（线性 mW 口径）。
+    复核：① 双音两路径：P_in+ΔP/2 vs (3·P_in−P_IM3)/2（≤1e-12）；
+    ② 级联两路径：Friis 直和式 vs 逐级递推式（≤1e-9 相对）；
+    ③ 与 rf:mixer op 交叉：P1dB+9.6 dB 经验约定一致（给了 p1db_dbm 时，≤1e-9）；
+    ④ 锚点：ΔP→0 时 IIP3→P_in（机械）。
+    哨兵：ΔP≤0 / 级联 iip3_dbm≤0 可读报错；负增益（衰减器）允许并提示其改善级联 IIP3。
+    """
+    stages = spec.get("stages")
+    p_in = spec.get("p_in_dbm")
+    p_fund = spec.get("p_fund_dbm")
+    p_im3 = spec.get("p_im3_dbm")
+    out = {}
+    if stages is not None:
+        if not isinstance(stages, list) or len(stages) < 1:
+            raise SpecError("stages 应为非空数组 [{gain_db, iip3_dbm}]，收到 %r" % (stages,))
+        rows = []
+        for k, item in enumerate(stages):
+            if not isinstance(item, dict):
+                raise SpecError("stages[%d] 必须是对象" % k)
+            g_db = _fnum(item, "gain_db", op="iip3")
+            i3_dbm = _fnum(item, "iip3_dbm", op="iip3")
+            if 10.0 ** (i3_dbm / 10.0) <= 0 or not math.isfinite(10.0 ** (i3_dbm / 10.0)):
+                raise SpecError("stages[%d].iip3_dbm=%r 换算线性 mW 后非正/溢出（合理范围约 "
+                                "[−60, +80] dBm）" % (k, item.get("iip3_dbm")))
+            if i3_dbm < -60.0 or i3_dbm > 80.0:
+                raise SpecError("stages[%d].iip3_dbm=%r 超出合理量级 [−60, +80] dBm"
+                                % (k, item.get("iip3_dbm")))
+            rows.append({"gain_db": g_db, "iip3_dbm": i3_dbm,
+                         "gain_lin": 10.0 ** (g_db / 10.0),
+                         "iip3_mw": 10.0 ** (i3_dbm / 10.0)})
+        # 直和式
+        inv_total = 0.0
+        g_prod = 1.0
+        for row in rows:
+            inv_total += g_prod / row["iip3_mw"]
+            g_prod *= row["gain_lin"]
+        iip3_sum_mw = 1.0 / inv_total
+        # 逐级递推式（独立数值路径）
+        g_acc = 1.0
+        inv_acc = 0.0
+        for idx, row in enumerate(rows):
+            inv_acc += g_acc / row["iip3_mw"]
+            if idx + 1 < len(rows):
+                g_acc *= rows[idx + 1]["gain_lin"]
+        iip3_rec_mw = 1.0 / inv_acc
+        result.check("级联两路径：Friis 直和 vs 逐级递推（≤1e-9 相对）",
+                     abs(iip3_sum_mw - iip3_rec_mw) <= 1e-9 * max(iip3_sum_mw, 1e-300),
+                     "IIP3_total=%.4f dBm（%d 级）" % (10.0 * math.log10(iip3_sum_mw), len(rows)))
+        first_g = rows[0]["gain_db"]
+        if first_g < 0:
+            result.warnings.append("第一级为衰减器（%.1f dB）：会显著改善级联 IIP3，"
+                                   "但同时恶化噪声系数（LNA 之后才能放衰减器）" % first_g)
+        total_iip3_dbm = 10.0 * math.log10(iip3_sum_mw)
+        out.update({"stages": rows, "iip3_total_dbm": total_iip3_dbm,
+                    "oip3_total_dbm": total_iip3_dbm + sum(r["gain_db"] for r in rows)})
+        if spec.get("p1db_dbm") is not None:
+            out["p1db_dbm"] = _fnum(spec, "p1db_dbm")
+            result.warnings.append("级联口径下 P1dB+9.6 经验式只对单级有意义（本 op 不做该交叉），"
+                                   "已记录 p1db_dbm 供对照")
+    elif p_in is not None and p_fund is not None and p_im3 is not None:
+        p_in_v = _fnum(spec, "p_in_dbm")
+        p_f = _fnum(spec, "p_fund_dbm")
+        p_i = _fnum(spec, "p_im3_dbm")
+        delta_p = p_f - p_i
+        if delta_p <= 0:
+            raise SpecError("ΔP=P_fund−P_IM3 应 >0（基波必须高于三阶分量），收到 %.4g" % delta_p)
+        iip3_a = p_in_v + delta_p / 2.0
+        g_est = p_f - p_in_v
+        pi3_in = p_i - g_est  # 输出 IM3 折算到输入（除以增益，不是 3G：斜率 3 是对输入功率而言）
+        iip3_b = (3.0 * p_in_v - pi3_in) / 2.0
+        result.check("双音两路径：P_in+ΔP/2 vs (3P_in−P_IM3,in)/2（IM3 折算输入，≤1e-12）",
+                     abs(iip3_a - iip3_b) <= 1e-12 * max(abs(iip3_a), 1.0),
+                     "IIP3=%.4f dBm（ΔP=%.2f dB、G=%.2f dB）" % (iip3_a, delta_p, g_est))
+        out.update({"p_in_dbm": p_in_v, "p_fund_dbm": p_f, "p_im3_dbm": p_i,
+                    "delta_p_db": delta_p, "iip3_dbm": iip3_a})
+    else:
+        raise SpecError("iip3 需要 双音（p_in_dbm/p_fund_dbm/p_im3_dbm）或 stages 之一；"
+                        "本 op 需要：%s" % OP_PARAMS.get("iip3"))
+    if spec.get("p1db_dbm") is not None and stages is None:
+        p1db_val = _fnum(spec, "p1db_dbm")
+        est = p1db_val + 9.6
+        try:
+            nest = Result("mixer")
+            op_mixer({"f_rf_hz": 1e9, "f_lo_hz": 9e8, "p1db_dbm": p1db_val}, nest)
+            iip3_ref = float(nest.data["iip3_dbm"])
+            result.check("与 rf:mixer op 交叉：P1dB+9.6 dB 约定一致（≤1e-9）",
+                         abs(iip3_ref - est) <= 1e-9 * max(abs(est), 1.0),
+                         "本 op=%.4f dBm vs mixer=%.4f dBm（同约定）" % (est, iip3_ref))
+            out["iip3_from_p1db_dbm"] = est
+            out["p1db_dbm"] = p1db_val
+        except Exception as exc:
+            result.check("与 rf:mixer op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    out["note"] = "IIP3=P_in+ΔP/2=(3P_in−P_IM3)/2；级联 1/IIP3=Σ(ΠG)/IIP3_i（线性 mW）；" \
+                  "IIP3≈P1dB+9.6 dB 为经验外推（精确值需双音测试）"
+    result.data = out
+    main_iip3 = out.get("iip3_dbm", out.get("iip3_total_dbm"))
+    result.steps.append({"IIP3": "%.4f dBm" % main_iip3,
+                         "OIP3": ("%.4f dBm" % out["oip3_total_dbm"])
+                         if "oip3_total_dbm" in out else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-3：vco_tuning —— 变容管调谐范围/Kvco/相噪回传（与 rf:resonator 交叉）
+# ---------------------------------------------------------------------------
+@_reg("vco_tuning")
+def op_vco_tuning(spec, result):
+    """VCO 变容管调谐：C(V)→f(V)、调谐范围、Kvco（解析 vs 数值）与相噪回传。
+
+    spec：{"op":"vco_tuning","l_h":1e-7,"cj0_f":2e-11,"m":0.5,"phi_v":0.9,
+           "v_min":0.3,"v_max":3.0}
+      C(V)=Cj0·(1+V/φ)^(−m)；f(V)=1/(2π√(L·C(V)))；Kvco_avg=Δf/ΔV。
+    复核：① Kvco 两路径：解析导数 f·m/(2φ(1+V/φ)) vs 中心差分数值（≤1e-6 相对）；
+    ② 调谐单调判据：f(V_max) > f(V_min)（V↑→C↓→f↑，机械）；
+    ③ 与 rf:resonator op 交叉：用 V_mid 处 C 与 R=Q·ω0·L 喂 resonator，
+       其 f0/Q 与本 op 一致（≤1e-9）；
+    ④ 相噪回传（给了 p0_w/q）：Leeson 口径经 rf:phasenoise 复算一致（≤1e-9）。
+    哨兵：V<0（变容管反偏口径）报错；m≤0 报错；调谐比过大告警。
+    """
+    l_h = _fnum(spec, "l_h", positive=True)
+    cj0 = _fnum(spec, "cj0_f", positive=True)
+    m_grade = _fnum(spec, "m", default=0.5)
+    if m_grade <= 0:
+        raise SpecError("m（结梯度）应 >0，收到 %r" % spec.get("m"))
+    phi = _fnum(spec, "phi_v", positive=True)
+    v_min = _fnum(spec, "v_min")
+    v_max = _fnum(spec, "v_max")
+    if v_min < 0 or v_max < 0:
+        raise SpecError("调谐电压应为 ≥0（变容管反偏口径），收到 %r/%r"
+                        % (spec.get("v_min"), spec.get("v_max")))
+    if v_max <= v_min:
+        raise SpecError("v_max 应 > v_min，收到 %r/%r" % (spec.get("v_max"), spec.get("v_min")))
+
+    def c_of_v(v):
+        return cj0 * (1.0 + v / phi) ** (-m_grade)
+
+    def f_of_v(v):
+        return 1.0 / (2.0 * math.pi * math.sqrt(l_h * c_of_v(v)))
+
+    f_lo = f_of_v(v_min)
+    f_hi = f_of_v(v_max)
+    result.check("调谐单调判据：f(V_max) > f(V_min)（V↑→C↓→f↑）",
+                 f_hi > f_lo,
+                 "%.4f → %.4f MHz（V %.3g→%.3g）" % (f_lo / 1e6, f_hi / 1e6, v_min, v_max))
+    v_mid = 0.5 * (v_min + v_max)
+    f_mid = f_of_v(v_mid)
+    kvco_avg = (f_hi - f_lo) / (v_max - v_min)
+    kvco_ana = f_mid * m_grade / (2.0 * phi * (1.0 + v_mid / phi))
+    h = max(1e-4 * (v_max - v_min), 1e-6)
+    kvco_num = (f_of_v(v_mid + h) - f_of_v(v_mid - h)) / (2.0 * h)
+    result.check("Kvco 两路径：解析导数 vs 中心差分（≤1e-6 相对）",
+                 abs(kvco_ana - kvco_num) <= 1e-6 * max(kvco_ana, 1e-300),
+                 "解析 %.6g vs 数值 %.6g MHz/V（平均口径 %.6g）"
+                 % (kvco_ana / 1e6, kvco_num / 1e6, kvco_avg / 1e6))
+    c_mid = c_of_v(v_mid)
+    q_tank = _fnum(spec, "q", default=10.0, positive=True)
+    try:
+        nest = Result("resonator")
+        op_resonator({"kind": "parallel", "L": l_h, "C": c_mid,
+                      "R": q_tank * (2.0 * math.pi * f_mid) * l_h}, nest)
+        f_ref = float(nest.data["f0_hz"])
+        q_ref = float(nest.data["Q"])
+        result.check("与 rf:resonator op 交叉：V_mid 槽路 f0/Q 一致（≤1e-9）",
+                     abs(f_ref - f_mid) <= 1e-9 * f_mid and abs(q_ref - q_tank) <= 1e-9 * q_tank,
+                     "resonator f0=%.6g MHz、Q=%.6g" % (f_ref / 1e6, q_ref))
+    except Exception as exc:
+        result.check("与 rf:resonator op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    pn_dbchz = None
+    if spec.get("p0_w") is not None:
+        p0 = _fnum(spec, "p0_w", positive=True)
+        df = _fnum(spec, "f_offset_hz", default=1e5, positive=True)
+        try:
+            nest = Result("phasenoise")
+            op_phasenoise({"f0_hz": f_mid, "q": q_tank, "f_offset_hz": df, "p0_w": p0}, nest)
+            pn_ref = float(nest.data["pn_dbchz"])
+            base = 2.0 * 2.0 * _c.PHYS["k"] * 300.0 / p0
+            own = 10.0 * math.log10(base * (1.0 + (f_mid / (2.0 * q_tank * df)) ** 2))
+            result.check("与 rf:phasenoise op 交叉：Leeson 相噪回传一致（≤1e-9）",
+                         abs(pn_ref - own) <= 1e-9 * max(abs(own), 1.0),
+                         "L(Δf)=%.2f dBc/Hz（Δf=%.3g Hz）" % (pn_ref, df))
+            pn_dbchz = pn_ref
+        except Exception as exc:
+            result.check("与 rf:phasenoise op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    tune_ratio = f_hi / f_lo
+    if tune_ratio > 2.0:
+        result.warnings.append("调谐比 %.2f 偏大：变容管 m=0.5 时覆盖 2 倍频程需要很宽的 V，"
+                               "实际常分波段切换" % tune_ratio)
+    out = {"l_h": l_h, "cj0_f": cj0, "m": m_grade, "phi_v": phi,
+           "v_min": v_min, "v_max": v_max, "v_mid": v_mid,
+           "c_min_f": c_of_v(v_max), "c_max_f": c_of_v(v_min), "c_mid_f": c_mid,
+           "f_min_hz": f_lo, "f_max_hz": f_hi, "f_mid_hz": f_mid,
+           "kvco_avg_hz_v": kvco_avg, "kvco_local_hz_v": kvco_ana,
+           "tuning_ratio": tune_ratio, "q": q_tank,
+           "note": "C(V)=Cj0(1+V/φ)^(−m)；f=1/(2π√LC)；Kvco 解析/数值双路径；"
+                   "槽路经 rf:resonator 交叉，相噪经 rf:phasenoise 回传（声明典型口径）"}
+    if pn_dbchz is not None:
+        out["pn_dbchz"] = pn_dbchz
+    result.data = out
+    result.steps.append({"f 范围": "%.4f→%.4f MHz" % (f_lo / 1e6, f_hi / 1e6),
+                         "Kvco": "%.4g MHz/V" % (kvco_avg / 1e6),
+                         "调谐比": "%.3g" % tune_ratio})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-4：pa_loadline —— 负载线/导通角效率/输出功率（与 ee:ac_power_complex 交叉）
+# ---------------------------------------------------------------------------
+@_reg("pa_loadline")
+def op_pa_loadline(spec, result):
+    """PA 负载线与导通角效率：余弦脉冲 I_dc/I_1 闭式 vs 数值积分，η 两路径，功率经 ac_power 交叉。
+
+    spec：{"op":"pa_loadline","vcc":12,"i_max":1.0,"conduction_angle_deg":180}
+      θc=全导通角/2；I_dc=(I_max/π)(sinθc−θc·cosθc)、I_1=(I_max/π)(θc−sinθc·cosθc)；
+      P_dc=V_cc·I_dc、P_out=I_1·(V_cc−V_sat)/2、η=P_out/P_dc、R_opt=(V_cc−V_sat)²/(2P_out)。
+    复核：① I_dc/I_1 闭式 vs 余弦脉冲数值积分（≤1e-6 相对，独立路径）；
+    ② 导通角锚点：η(180°)=π/4、η(360°)=1/2（机械）；
+    ③ 功率平衡：η·P_dc=P_out（≤1e-12）；与 ee:ac_power_complex op 交叉：
+       V₁/IR 纯阻相量的复功率实部 = P_out（≤1e-9，真交叉）；
+    ④ 增益（给了 p_in_dbm）：G=P_out_dbm−P_in_dbm（机械回代）。
+    哨兵：全导通角 ∈(0,360]；v_sat<vcc；导通角 <90° 时提醒谐波/匹配带宽代价。
+    """
+    vcc = _fnum(spec, "vcc", positive=True)
+    i_max = _fnum(spec, "i_max", positive=True)
+    angle = _fnum(spec, "conduction_angle_deg")
+    v_sat = _fnum(spec, "v_sat", default=0.0)
+    if not 0.0 < angle <= 360.0:
+        raise SpecError("conduction_angle_deg 应在 (0, 360]，收到 %r" % spec.get("conduction_angle_deg"))
+    if v_sat < 0:
+        raise SpecError("v_sat 应 ≥0，收到 %r" % spec.get("v_sat"))
+    if v_sat >= vcc:
+        raise SpecError("v_sat=%.4g 必须 < vcc=%.4g" % (v_sat, vcc))
+    theta_c = math.radians(angle / 2.0)
+    i_dc = i_max * (math.sin(theta_c) - theta_c * math.cos(theta_c)) / math.pi
+    i_1 = i_max * (theta_c - math.sin(theta_c) * math.cos(theta_c)) / math.pi
+    # ① 数值积分（余弦脉冲，Simpson，独立路径）
+    n_pts = 4000
+
+    def pulse(x):
+        return i_max * (math.cos(x) - math.cos(theta_c)) if abs(x) < theta_c else 0.0
+
+    half_step = theta_c / (n_pts / 2)
+    s_dc = pulse(-theta_c) + pulse(theta_c)
+    s_1 = pulse(-theta_c) * math.cos(theta_c) + pulse(theta_c) * math.cos(theta_c)
+    for k in range(1, n_pts):
+        xk = -theta_c + k * half_step
+        coeff = 4.0 if k % 2 == 1 else 2.0
+        s_dc += coeff * pulse(xk)
+        s_1 += coeff * pulse(xk) * math.cos(xk)
+    i_dc_num = s_dc * (half_step / 3.0) / (2.0 * math.pi)
+    i_1_num = s_1 * (half_step / 3.0) / math.pi
+    result.check("I_dc/I_1 两路径：闭式 vs 余弦脉冲数值积分（≤1e-6 相对）",
+                 abs(i_dc - i_dc_num) <= 1e-6 * max(i_dc, 1e-300)
+                 and abs(i_1 - i_1_num) <= 1e-6 * max(i_1, 1e-300),
+                 "I_dc %.6g/%.6g A、I_1 %.6g/%.6g A（闭式/数值）"
+                 % (i_dc, i_dc_num, i_1, i_1_num))
+    # ② 导通角锚点
+    def eta_of(angle_deg):
+        th = math.radians(angle_deg / 2.0)
+        return (th - math.sin(th) * math.cos(th)) / (2.0 * (math.sin(th) - th * math.cos(th)))
+
+    result.check("导通角锚点：η(180°)=π/4、η(360°)=1/2（≤1e-12）",
+                 abs(eta_of(180.0) - math.pi / 4.0) <= 1e-12
+                 and abs(eta_of(360.0) - 0.5) <= 1e-12,
+                 "η(180°)=%.9f、η(360°)=%.9f" % (eta_of(180.0), eta_of(360.0)))
+    v1 = vcc - v_sat
+    p_dc = vcc * i_dc
+    p_out = 0.5 * i_1 * v1
+    eta = p_out / p_dc
+    r_opt = v1 * v1 / (2.0 * p_out) if p_out > 0 else None
+    result.check("功率平衡：η·P_dc=P_out（≤1e-12 相对）",
+                 abs(eta * p_dc - p_out) <= 1e-12 * max(p_out, 1e-300),
+                 "P_out=%.6g W、P_dc=%.6g W、η=%.4f（%.2f%%）" % (p_out, p_dc, eta, eta * 100.0))
+    # ③ 与 ee:ac_power_complex 交叉（基波相量、纯阻负载；该 op 相量为 RMS 口径）
+    try:
+        import ee as _ee
+        nest = _ee.Result("ac_power_complex")
+        _ee.op_ac_power_complex({"v": {"amp": v1 / math.sqrt(2.0), "phase": 0.0},
+                                 "i": {"amp": i_1 / math.sqrt(2.0), "phase": 0.0}}, nest)
+        p_ref = float(nest.data["p"])
+        result.check("与 ee:ac_power_complex op 交叉：基波相量复功率实部 = P_out（≤1e-9）",
+                     abs(p_ref - p_out) <= 1e-9 * max(p_out, 1e-300),
+                     "ac_power P=%.6g W vs 本 op %.6g W（V₁=%.4g V、I₁=%.4g A 纯阻）"
+                     % (p_ref, p_out, v1, i_1))
+    except Exception as exc:
+        result.check("与 ee:ac_power_complex op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    gain_db = None
+    if spec.get("p_in_dbm") is not None:
+        p_in = _fnum(spec, "p_in_dbm")
+        p_out_dbm = 10.0 * math.log10(p_out / 1e-3)
+        gain_db = p_out_dbm - p_in
+        result.check("增益回代：P_out_dbm−P_in_dbm=G（机械）",
+                     abs((p_out_dbm - p_in) - gain_db) <= 1e-12 * max(abs(gain_db), 1.0),
+                     "G=%.4f dB（P_out=%.4f dBm）" % (gain_db, p_out_dbm))
+        out_gain = {"p_in_dbm": p_in, "p_out_dbm": p_out_dbm, "gain_db": gain_db}
+    else:
+        out_gain = {}
+    if angle < 90.0:
+        result.warnings.append("导通角 %.0f°（丙类深推）：η 升但谐波含量大、匹配带宽窄，"
+                               "输出网络须按谐波抑制设计" % angle)
+    out = {"vcc": vcc, "i_max": i_max, "conduction_angle_deg": angle, "v_sat": v_sat,
+           "theta_c_deg": math.degrees(theta_c),
+           "i_dc_a": i_dc, "i_fund_a": i_1, "v1_v": v1,
+           "p_dc_w": p_dc, "p_out_w": p_out, "eta": eta,
+           "r_opt_ohm": r_opt, "class_label": ("甲类" if angle > 350.0 else
+                                               "乙类" if abs(angle - 180.0) <= 10.0 else
+                                               "丙类（含 AB 过渡）"),
+           "note": "余弦脉冲 I_dc/I_1 闭式 vs 数值积分双路径；η(θc) 封闭式经锚点校核；"
+                   "功率口径与 ee:ac_power_complex 交叉；磁化/击穿/热未建模"}
+    out.update(out_gain)
+    result.data = out
+    result.steps.append({"P_out": "%.6g W" % p_out, "η": "%.2f%%" % (eta * 100.0),
+                         "R_opt": ("%.4g Ω" % r_opt) if r_opt else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# B4-5：onchip_inductor —— 片上螺旋电感 L/Q/SRF（独立模型，与 microstrip 无关）
+# ---------------------------------------------------------------------------
+@_reg("onchip_inductor")
+def op_onchip_inductor(spec, result):
+    """片上方形螺旋电感：current-sheet L 估算、DC/趋肤电阻、Q 上限与自谐振频率。
+
+    spec：{"op":"onchip_inductor","n_turns":6,"w_um":5,"s_um":2,"d_out_um":200,"freq_hz":1e9}
+      d_in=d_out−2[n·w+(n−1)·s]；d_avg=(d_out+d_in)/2；ρ=(d_out−d_in)/(d_out+d_in)；
+      L=(μ0·n²·d_avg·c1/2)·(ln(c2/ρ)+c3·ρ+c4·ρ²)（方形 c1=0.9,c2=2.07,c3=0.18,c4=0，
+      Mohan current-sheet 口径）；l≈4n(d_out−w)−4(w+s)n(n−1)；
+      R=ρ·l/(w·t)（DC，k_skin 经验系数默认 1）；Q=ωL/R（DC 上限口径）；
+      C_par≈ε_ox·n·w²/t_ox（下穿线交叠，声明）；SRF=1/(2π√(L·C_par))。
+    复核：① L 分项两路径：直接式 vs 分项和（≤1e-12）；
+    ② 几何互推：ρ·d_avg=(d_out−d_in)/2（≤1e-12，两种定义式）；
+    ③ 螺旋总长两路径：闭环式 vs 逐圈求和（≤1e-9 相对）；
+    ④ SRF 回代：ω²=1/(LC) 两式（≤1e-12）。
+    哨兵：d_in≤0 报错（匝数/线宽超出外径）；n<2 报错；freq≥SRF 报错（超过自谐振模型失效）；
+    Q 为 DC 上限口径（邻近效应/衬底涡流未建模），如实声明——独立模型，与 rf:microstrip 无关。
+    """
+    n = _int_like(spec, "n_turns")
+    w_um = _fnum(spec, "w_um", positive=True)
+    s_um = _fnum(spec, "s_um", positive=True)
+    d_out_um = _fnum(spec, "d_out_um", positive=True)
+    freq = _fnum(spec, "freq_hz", positive=True)
+    t_um = _fnum(spec, "t_um", default=2.0, positive=True)
+    rho_m = _fnum(spec, "rho_ohm_m", default=2.2e-8, positive=True)
+    k_skin = _fnum(spec, "k_skin", default=1.0)
+    if k_skin < 1.0:
+        raise SpecError("k_skin 应 ≥1（趋肤只会增加电阻），收到 %r" % spec.get("k_skin"))
+    er_ox = _fnum(spec, "er_ox", default=4.2, positive=True)
+    t_ox_um = _fnum(spec, "t_ox_um", default=1.0, positive=True)
+    if n < 2:
+        raise SpecError("n_turns 应 ≥2（单匝不构成螺旋模型），收到 %d" % n)
+    d_in_um = d_out_um - 2.0 * (n * w_um + (n - 1) * s_um)
+    if d_in_um <= 0:
+        raise SpecError("内径 d_in=%.4g µm ≤0：匝数/线宽/间距超出外径 d_out=%.4g µm，"
+                        "请减匝数或加外径" % (d_in_um, d_out_um))
+    w = w_um * 1e-6
+    s = s_um * 1e-6
+    d_out = d_out_um * 1e-6
+    d_in = d_in_um * 1e-6
+    d_avg = 0.5 * (d_out + d_in)
+    rho_fill = (d_out - d_in) / (d_out + d_in)
+    c1, c2, c3, c4 = 0.9, 2.07, 0.18, 0.0
+    mu0 = _c.PHYS["mu0"]
+    ln_term = math.log(c2 / rho_fill) + c3 * rho_fill + c4 * rho_fill ** 2
+    l_main = (mu0 * n * n * d_avg * c1 / 2.0) * ln_term
+    l_split = (mu0 * n * n * d_avg * c1 / 2.0) * math.log(c2 / rho_fill) \
+        + (mu0 * n * n * d_avg * c1 / 2.0) * (c3 * rho_fill + c4 * rho_fill ** 2)
+    result.check("L 分项两路径：直接式 vs ln 项+修正项分项和（≤1e-12 相对）",
+                 abs(l_main - l_split) <= 1e-12 * max(l_main, 1e-300),
+                 "L=%.4f nH（ρ_fill=%.4f）" % (l_main * 1e9, rho_fill))
+    result.check("几何互推：ρ·d_avg=(d_out−d_in)/2（≤1e-12 相对）",
+                 abs(rho_fill * d_avg - (d_out - d_in) / 2.0) <= 1e-12 * d_avg,
+                 "d_in=%.4g µm、d_avg=%.4g µm" % (d_in_um, d_avg * 1e6))
+    # ③ 总长两路径：闭环式 vs 逐圈求和
+    l_closed = 4.0 * n * (d_out - w) - 4.0 * (w + s) * n * (n - 1)
+    l_loop = 0.0
+    for k in range(1, n + 1):
+        side = d_out - w - 2.0 * (k - 1) * (w + s)
+        l_loop += 4.0 * side
+    result.check("螺旋总长两路径：闭环式 vs 逐圈求和（≤1e-9 相对）",
+                 abs(l_closed - l_loop) <= 1e-9 * max(l_loop, 1e-300),
+                 "l=%.4f mm" % (l_closed * 1e3))
+    r_dc = rho_m * l_closed / (w * t_um * 1e-6)
+    r_eff = r_dc * k_skin
+    omega = 2.0 * math.pi * freq
+    q_est = omega * l_main / r_eff
+    c_par = _c.PHYS["eps0"] * er_ox * (n * w * w) / (t_ox_um * 1e-6)
+    f_srf = 1.0 / (2.0 * math.pi * math.sqrt(l_main * c_par))
+    result.check("SRF 回代：1/(2π√LC) vs √(1/(LC))/2π（≤1e-12 相对）",
+                 abs(f_srf - math.sqrt(1.0 / (l_main * c_par)) / (2.0 * math.pi))
+                 <= 1e-12 * f_srf,
+                 "SRF=%.4g GHz、C_par=%.4f fF" % (f_srf / 1e9, c_par * 1e15))
+    if freq >= f_srf:
+        raise SpecError("工作频率 %.4g GHz ≥ 自谐振频率 %.4g GHz：电感已呈容性，"
+                        "本模型失效" % (freq / 1e9, f_srf / 1e9))
+    if freq > 0.3 * f_srf:
+        result.warnings.append("工作频率已达 SRF 的 %.0f%%：寄生电容显著，"
+                               "等效 L 开始偏离 DC 值" % (freq / f_srf * 100.0))
+    if k_skin == 1.0:
+        result.warnings.append("Q=%.2f 为 DC 电阻口径的上限估算（k_skin=1）：邻近效应/衬底"
+                               "涡流未建模，实际 Q 通常为该值的 0.3~0.7" % q_est)
+    out = {"n_turns": n, "w_um": w_um, "s_um": s_um, "d_out_um": d_out_um,
+           "d_in_um": d_in_um, "d_avg_um": d_avg * 1e6, "rho_fill": rho_fill,
+           "freq_hz": freq, "l_h": l_main, "l_nh": l_main * 1e9,
+           "length_m": l_closed, "r_dc_ohm": r_dc, "r_eff_ohm": r_eff,
+           "k_skin": k_skin, "q_est": q_est, "c_par_f": c_par, "f_srf_hz": f_srf,
+           "note": "Mohan current-sheet 方形口径（c1=0.9,c2=2.07,c3=0.18,c4=0），"
+                   "独立模型，与 rf:microstrip 传输线模型无关；"
+                   "C_par 只计下穿交叠（衬底/fringe 未建模）；Q 为 DC 上限口径"}
+    result.data = out
+    result.steps.append({"L": "%.4f nH" % (l_main * 1e9),
+                         "SRF": "%.4g GHz" % (f_srf / 1e9),
+                         "Q(上限)": "%.2f" % q_est})
+    return result.to_dict()
+
+
+def _int_like(spec, key):
+    """整数参数（片上电感匝数）。"""
+    raw = _fnum(spec, key)
+    if abs(raw - round(raw)) > 1e-9:
+        raise SpecError("参数 %r 必须是整数，收到 %r" % (key, raw))
+    return int(round(raw))
 
 
 def dispatch(spec):

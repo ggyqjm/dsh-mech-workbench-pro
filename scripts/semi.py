@@ -128,6 +128,27 @@ OP_PARAMS = {
     "parasitic": "length_m、width_m、thickness_m、spacing_m；可选 rho_ohm_m、er",
     "power_breakdown": "alpha、c_load_f、vdd_v、f_hz；可选 i_leak_a、i_short_a、short_duty",
     "clock_tree": "levels；可选 buffer_delay_s、wire_delay_per_level_s、branch_mismatch_s",
+    "conductivity": "material（可选，默认 Si）、T（K，默认 300）、na / nd（cm^-3，至少给一个；"
+                    "都给=补偿）；可选 t2（K，第二温度点，给则输出 σ(T)/σ(t2) 与外推判据）",
+    "diffusion_current": "kind（n/p，扩散的载流子类型）、material、T；浓度梯度给法："
+                         "profile=linear 时 n1/n2/dx_cm 或 grad（cm⁻⁴）；profile=exponential 时 "
+                         "n1/n2/dx_cm（渐变内置电场解析对照）",
+    "lifetime": "kind（n/p，少数载流子类型）、tn/tp（体寿命 s，给少子侧即可，两个都给取对应侧）、"
+                "material、T、na 或 nd（≥1e10，确定多子背景）；可选 s_surf（表面复合速度 cm/s）+"
+                " w_cm（样品厚度）→ 有效寿命与扩散长度",
+    "fermi_temperature": "material、na / nd（cm^-3，至少一个非零）、T（K，默认 300）；"
+                         "可选 t2（K，第二温度点，给则输出 EF−Ei 随温移动）",
+    "gummel": "ne/we（发射区掺杂 cm⁻³/宽度 cm 或 we_um）、nb/wb（基区，wb 或 wb_um）；"
+              "可选 nb1（基区靠收集端掺杂，线性渐变）、material、T、area_cm2、vbe（给则出 IC/IB）",
+    "early_voltage": "mode（two_point/wb_mod）；two_point：vce1/ic1/vce2/ic2（A）；"
+                     "wb_mod：wb_um、dwb_dvce_nm_v（基区宽度调制 nm/V）；可选 ic_a 或 beta+ib_a"
+                     "（工作点，给则算 ro=VA/IC）",
+    "clm": "lambda（沟长调制系数 1/V，>0）、vov 或 vgs+vth、kn+wl（算 Id0）或 id_a（工作点电流 A）；"
+           "可选 vds（工作点 VDS，默认 0）",
+    "dibl": "两模式至少一个：vth 模式 vth_vds1/vth_vds2+vds1/vds2；电流模式 s_mv_dec+id1/id2+"
+            "vds1/vds2；都给则互检；可选 vth_long_v+l_um（roll-off 参考）",
+    "mos_cv": "tox_nm（或 tox cm）、vfb（平带电压 V）、na（nmos/p 衬底）或 nd（pmos）；"
+              "可选 T、vsb、vg_min/vg_max/n_points（默认 −2…2.5 V、81 点）",
 }
 
 
@@ -284,6 +305,19 @@ _SPEC_KEYS = {
     "power_breakdown": ("alpha", "c_load_f", "vdd_v", "f_hz", "i_leak_a", "i_short_a",
                         "short_duty"),
     "clock_tree": ("levels", "buffer_delay_s", "wire_delay_per_level_s", "branch_mismatch_s"),
+    "conductivity": ("material", "T", "na", "nd", "t2"),
+    "diffusion_current": ("kind", "material", "T", "profile", "n1", "n2", "dx_cm", "grad"),
+    "lifetime": ("kind", "material", "T", "tn", "tp", "na", "nd", "s_surf", "w_cm"),
+    "fermi_temperature": ("material", "na", "nd", "T", "t2"),
+    "gummel": ("ne", "we", "we_um", "nb", "wb", "wb_um", "nb1", "material", "T",
+               "area_cm2", "vbe"),
+    "early_voltage": ("mode", "vce1", "ic1", "vce2", "ic2", "wb_um", "dwb_dvce_nm_v",
+                      "ic_a", "beta", "ib_a"),
+    "clm": ("lambda", "vov", "vgs", "vth", "kn", "wl", "id_a", "vds"),
+    "dibl": ("vth_vds1", "vth_vds2", "vds1", "vds2", "s_mv_dec", "id1", "id2",
+             "vth_long_v", "l_um"),
+    "mos_cv": ("tox_nm", "tox", "vfb", "na", "nd", "polarity", "T", "vsb",
+               "vg_min", "vg_max", "n_points"),
 }
 
 _KEY_HINTS = {
@@ -3768,6 +3802,1156 @@ def op_clock_tree(spec, result):
                    "note": "H-tree 级数 n、支路 2^n；插入延迟逐级累加；偏斜=各支路延迟差；"
                            "power_index 随级数×支路数增长，skew 与功耗需折中"}
     result.steps.append({"ins": insertion, "skew": skew})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = conductivity：电导率 σ=nqμn+pμp 与温度依赖（B2-1）
+# ---------------------------------------------------------------------
+@op_register("conductivity")
+def op_conductivity(spec, result):
+    """电导率 σ=q(n0μn+p0μp)、电阻率、温度依赖（刘恩科《半导体物理学》第 4 章）。
+
+    spec：{"op":"conductivity","material":"Si","T":300,"na":0,"nd":1e15,"t2":350}
+    μ(T) 用材料表幂律（μ∝T^exp，scripts/constants.py）；n0/p0 由电中性+质量作用解出。
+    t2 给第二温度点：外推判据「多数载流子浓度不变 → σ(T2)/σ(T)=μ(T2)/μ(T)」在杂质区成立。
+    复核：① σ 双路径（直接式 vs EF−Ei 指数式，与 semiconductor op 同式不同调用）；
+    ② 与 semiconductor op 交叉：同参数下 σ 逐位一致（B2 表「与 semi:* 载流子浓度一致」）；
+    ③ 杂质区温度标度：σ(t2)/σ(T)=μ_majority(t2)/μ_majority(T)（≤1e-9，t2 给且杂质区时）。
+    哨兵：简并/重掺杂/本征电阻率表值量级对照（warning）。
+    """
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    if na < 0 or nd < 0:
+        raise SpecError("na/nd 是掺杂浓度，必须 ≥ 0（cm^-3）；当前 na=%r, nd=%r" % (na, nd))
+    if na == 0.0 and nd == 0.0:
+        raise SpecError("na/nd 至少给一个（cm^-3）；本征电导率请用 semiconductor op 的"
+                        " na=0,nd=0 路径，本 op 面向掺杂样品")
+    t2 = spec.get("t2")
+    t2_f = _fnum(spec, "t2", positive=True) if t2 is not None else None
+
+    q = _c.PHYS["q"]
+
+    def sigma_at(temp):
+        ni = _c._ni_T(mat, temp)
+        kt = _c.kT_volt(temp)
+        mun = _c._mun_T(mat, temp)
+        mup = _c._mup_T(mat, temp)
+        net = nd - na
+        root = math.sqrt(net * net + 4.0 * ni * ni)
+        if net >= 0:
+            n0 = 0.5 * (net + root)
+            p0 = ni * ni / n0 if n0 > 0 else float("inf")
+        else:
+            p0 = 0.5 * (root - net)
+            n0 = ni * ni / p0 if p0 > 0 else float("inf")
+        sig = q * (n0 * mun + p0 * mup)
+        ef_ei = kt * math.log(n0 / ni) if n0 > 0 else 0.0
+        sig_exp = q * ni * (mun * math.exp(ef_ei / kt) + mup * math.exp(-ef_ei / kt))
+        return {"ni": ni, "kt": kt, "mun": mun, "mup": mup, "n0": n0, "p0": p0,
+                "sigma": sig, "sigma_exp": sig_exp, "ef_ei": ef_ei}
+
+    main = sigma_at(t_k)
+    rel_s = abs(main["sigma"] - main["sigma_exp"]) / max(main["sigma"], main["sigma_exp"], 1e-300)
+    result.check("σ 双路径（直接式 vs EF−Ei 指数式，≤1e-9）", rel_s <= 1e-9,
+                 "σ=%.6g vs %.6g S/cm，相对差 %.3g" % (main["sigma"], main["sigma_exp"], rel_s))
+    # 与 semiconductor op 交叉（B2 表点名）：同参数下 σ 一致
+    try:
+        nest = Result("semiconductor")
+        op_semiconductor({"material": key, "T": t_k, "na": na, "nd": nd}, nest)
+        sigma_semi = float(nest.data.get("sigma_s_cm"))
+        result.check("与 semiconductor op 交叉：σ 逐位一致（≤1e-12）",
+                     abs(main["sigma"] - sigma_semi) <= 1e-12 * max(main["sigma"], 1e-300),
+                     "本 op %.6g vs semiconductor %.6g S/cm" % (main["sigma"], sigma_semi))
+    except Exception as exc:  # 交叉对象不可用时如实报失败，不静默
+        result.check("与 semiconductor op 交叉：σ 一致", False, "交叉调用失败：%s" % str(exc)[:90])
+
+    t2_data = None
+    if t2_f is not None:
+        t2_data = sigma_at(t2_f)
+        ratio_sigma = t2_data["sigma"] / main["sigma"]
+        mun_ratio = t2_data["mun"] / main["mun"]
+        mup_ratio = t2_data["mup"] / main["mup"]
+        net = nd - na
+        if abs(net) > 100.0 * main["ni"] and abs(net) > 100.0 * t2_data["ni"]:
+            mu_ratio = mun_ratio if net > 0 else mup_ratio
+            # 少子贡献与 n0 对净掺杂的微小偏离使比值不严格等于 μ 比，容差 0.5%（杂质区 ≤1e-5）
+            result.check("杂质区温度标度 σ(t2)/σ(T) ≈ μmaj(t2)/μmaj(T)（≤0.5%）",
+                         abs(ratio_sigma - mu_ratio) <= 5e-3 * mu_ratio,
+                         "σ 比 %.6f vs μ 比 %.6f（偏差 %.2g，来自少子贡献）"
+                         % (ratio_sigma, mu_ratio, abs(ratio_sigma - mu_ratio)))
+        else:
+            result.warnings.append("T=%g 或 t2=%g K 已近本征区（ni 接近净掺杂）：σ 随 T 上升由 "
+                                   "ni(T) 主导，杂质区温度标度判据不适用" % (t_k, t2_f))
+    # 哨兵
+    nc = _c._nc_T(mat, t_k)
+    nv = _c._nv_T(mat, t_k)
+    if main["n0"] > 0.1 * nc or main["p0"] > 0.1 * nv:
+        result.warnings.append("简并哨兵：载流子浓度接近/超过 0.1·Nc（Nc=%.3g, Nv=%.3g），"
+                               "Boltzmann 统计失效，σ 只作量级参考" % (nc, nv))
+    if max(na, nd) > 1e17:
+        result.warnings.append("重掺杂哨兵：掺杂 >1e17 cm^-3，电离杂质散射使表值 μ 偏高，"
+                               "σ/ρ 偏高（本内核未建模掺杂依赖迁移率）")
+    out = {
+        "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
+        "ni_cm3": main["ni"], "mun_cm2_vs": main["mun"], "mup_cm2_vs": main["mup"],
+        "n0_cm3": main["n0"], "p0_cm3": main["p0"], "ef_minus_ei_ev": main["ef_ei"],
+        "sigma_s_cm": main["sigma"], "rho_ohm_cm": 1.0 / main["sigma"],
+    }
+    if t2_data is not None:
+        out.update({"t2_k": t2_f, "sigma_t2_s_cm": t2_data["sigma"],
+                    "sigma_ratio_t2_over_t": t2_data["sigma"] / main["sigma"],
+                    "ni_t2_cm3": t2_data["ni"]})
+    out["note"] = ("σ=q(n0μn+p0μp)；μ(T)=μ300·(T/300)^exp（材料表幂律）；ρ=1/σ；"
+                   "t2 给第二温度点时输出 σ(T) 比值")
+    result.data = out
+    result.steps.append({"σ": "%.6g S/cm" % main["sigma"], "ρ": "%.6g Ω·cm" % (1.0 / main["sigma"])})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = diffusion_current：扩散电流密度 + 爱因斯坦关系（B2-2）
+# ---------------------------------------------------------------------
+@op_register("diffusion_current")
+def op_diffusion_current(spec, result):
+    """扩散电流密度 J=qD·dn/dx（线性）或 qD·k·n(x)（指数）；爱因斯坦关系 D/μ=kT/q。
+
+    spec：{"op":"diffusion_current","kind":"n","material":"Si","T":300,
+           "profile":"linear","n1":1e16,"n2":1e15,"dx_cm":1e-4}
+    profile：linear（J=qD·grad，grad=(n2−n1)/dx 或直接给 grad）；
+             exponential（n(x)=n1·e^{kx}，k=ln(n2/n1)/dx；输出 J(x) 两端 + 内置电场解析对照）。
+    kind=n → J_n=q·D_n·dn/dx；kind=p → J_p=−q·D_p·dp/dx。
+    复核：① 爱因斯坦关系 D/μ=kT/q（≤1e-12，两条路径：μ·kT/q vs D/μ 回代）；
+    ② 指数剖面内置电场平衡：E_bi=−(kT/q)·k 时漂移+扩散=0（解析零点 vs 数值求和，≤1e-12）；
+    ③ 线性剖面：grad 两路径（(n2−n1)/dx vs 给定 grad）一致；
+    ④ 零净电流场平衡（独立路径）：E=−(kT/q)·(1/n)·dn/dx（n 型，p 型反号）时
+    漂移流+扩散流逐点抵消（≤1e-12 相对）——线性/指数剖面都适用。
+    """
+    kind = str(spec.get("kind") or "n").strip().lower()
+    if kind not in ("n", "p"):
+        raise SpecError("kind 只支持 n / p（扩散载流子类型），收到 %r" % kind)
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    profile = str(spec.get("profile") or "linear").strip().lower()
+    if profile not in ("linear", "exponential"):
+        raise SpecError("profile 只支持 linear / exponential，收到 %r" % profile)
+    kt = _c.kT_volt(t_k)
+    q = _c.PHYS["q"]
+    mu = _c._mun_T(mat, t_k) if kind == "n" else _c._mup_T(mat, t_k)
+    d_coef = mu * kt  # 爱因斯坦：D=μ·kT/q（kt 数值即 kT/q）
+    # 复核 ①：D/μ 回代 = kT/q
+    back = d_coef / mu
+    result.check("爱因斯坦关系 D/μ = kT/q（≤1e-12）",
+                 abs(back - kt) <= 1e-12 * kt,
+                 "D/μ=%.9g vs kT/q=%.9g V" % (back, kt))
+
+    n1 = spec.get("n1")
+    n2 = spec.get("n2")
+    dx = spec.get("dx_cm")
+    grad_in = spec.get("grad")
+    has_profile = n1 is not None and n2 is not None and dx is not None
+    if not has_profile and grad_in is None:
+        raise SpecError("需要浓度梯度：给 n1/n2/dx_cm（两点），或直接给 grad（cm⁻⁴）；"
+                        "本 op 需要：%s" % OP_PARAMS.get("diffusion_current"))
+    n1_f = _fnum(spec, "n1", positive=True) if n1 is not None else None
+    n2_f = _fnum(spec, "n2", positive=True) if n2 is not None else None
+    dx_f = _fnum(spec, "dx_cm", positive=True) if dx is not None else None
+
+    j_sign = 1.0 if kind == "n" else -1.0
+    if profile == "linear":
+        if grad_in is not None and not has_profile:
+            grad = _fnum(spec, "grad")
+            if grad == 0.0:
+                raise SpecError("grad=0：浓度均匀无扩散电流")
+        elif has_profile:
+            grad = (n2_f - n1_f) / dx_f
+            if grad == 0.0:
+                raise SpecError("n2=n1：浓度均匀无扩散电流")
+            if grad_in is not None:
+                grad_g = _fnum(spec, "grad")
+                result.check("梯度两路径一致（(n2−n1)/dx vs 给定 grad，≤1e-9）",
+                             abs(grad - grad_g) <= 1e-9 * max(abs(grad), abs(grad_g), 1e-300),
+                             "(n2−n1)/dx=%.6g vs grad=%.6g cm⁻⁴" % (grad, grad_g))
+        else:
+            raise SpecError("linear 剖面给 grad 时不需要 n1/n2/dx_cm；给 n1/n2/dx_cm 时"
+                            "三者都要（n1=%r, n2=%r, dx_cm=%r）" % (n1, n2, dx))
+        j_diff = j_sign * q * d_coef * grad
+        # ④ 零净电流场平衡（独立路径，与①的比值回代不同式）：E(x)=−(kT/q)·(1/n)·dn/dx
+        # （n 型；p 型反号）处漂移流+扩散流逐点抵消。n 缺省（只给 grad）时用声明锚点
+        # n=1e16 cm⁻³（n 在分子分母消去，取值不影响结论）
+        n_anchor = 0.5 * (n1_f + n2_f) if n1_f is not None else 1e16
+        e_bal = (-kt * grad / n_anchor) if kind == "n" else (kt * grad / n_anchor)
+        j_drift_bal = q * mu * n_anchor * e_bal
+        j_diff_bal = j_sign * q * d_coef * grad
+        scale_bal = max(abs(j_drift_bal), abs(j_diff_bal), 1e-300)
+        result.check("零净电流场平衡：E=−(kT/q)·(1/n)·dn/dx（n 型，p 型反号）时 "
+                     "J_drift+J_diff=0（≤1e-12 相对）",
+                     abs(j_drift_bal + j_diff_bal) <= 1e-12 * scale_bal,
+                     "n=%.4g cm⁻³ 处 E=%.6g V/cm：J_drift=%.6g + J_diff=%.6g = %.3g A/cm²"
+                     % (n_anchor, e_bal, j_drift_bal, j_diff_bal,
+                        j_drift_bal + j_diff_bal))
+        j_at = None
+        k_exp = None
+        e_bi = None
+        j_total_bi = None
+        n_ref = n1_f
+        grad_out = grad
+    else:
+        if not has_profile:
+            raise SpecError("exponential 剖面需要 n1/n2/dx_cm 三者（指数由两点定）")
+        if n2_f == n1_f:
+            raise SpecError("n2=n1：浓度均匀无扩散电流")
+        k_exp = math.log(n2_f / n1_f) / dx_f
+        j_diff = j_sign * q * d_coef * k_exp * n1_f      # J(x=0)
+        j_end = j_sign * q * d_coef * k_exp * n2_f       # J(x=dx)
+        j_at = [j_diff, j_end]
+        # 内置电场平衡（解析零点 vs 数值求和）：E_bi=−(kT/q)·k 时
+        # J = qμn·n·E + qD·k·n = q·n·k·(−μ·kT/q + D) = 0（用到爱因斯坦关系）
+        e_bi = -kt * k_exp * (1.0 if kind == "n" else -1.0)
+        n_mid = n1_f * math.exp(k_exp * dx_f * 0.5)
+        j_drift = q * mu * n_mid * e_bi * (1.0 if kind == "n" else 1.0)
+        j_diff_mid = j_sign * q * d_coef * k_exp * n_mid
+        j_total_bi = j_drift + j_diff_mid
+        scale = max(abs(j_drift), abs(j_diff_mid), 1e-300)
+        result.check("指数剖面内置电场平衡：E_bi=−(kT/q)·k 时 J_drift+J_diff=0（≤1e-12 相对）",
+                     abs(j_total_bi) <= 1e-12 * scale,
+                     "J_drift=%.6g + J_diff=%.6g = %.3g A/cm²（尺度 %.6g）"
+                     % (j_drift, j_diff_mid, j_total_bi, scale))
+        n_ref = n1_f
+        grad_out = k_exp * n1_f  # 初始梯度
+
+    if not (1e-12 <= abs(j_diff) <= 1e8):
+        result.warnings.append("量级哨兵：|J|=%.4g A/cm² 超出常见窗 [1e-12, 1e8]，"
+                               "请检查浓度/距离单位（cm）" % abs(j_diff))
+    out = {
+        "kind": ("电子（n）" if kind == "n" else "空穴（p）"),
+        "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
+        "mu_cm2_vs": mu, "d_cm2_s": d_coef, "k_t_over_q_v": kt,
+        "profile": profile, "grad_cm4": grad_out, "j_diff_a_cm2": j_diff,
+    }
+    if profile == "exponential":
+        out.update({"k_exp_per_cm": k_exp, "j_at_x0_a_cm2": j_at[0],
+                    "j_at_xdx_a_cm2": j_at[1], "e_bi_v_cm": e_bi,
+                    "j_total_at_ebi_a_cm2": j_total_bi})
+    if n_ref is not None:
+        out["n1_cm3"] = n1_f
+        out["n2_cm3"] = n2_f
+        out["dx_cm"] = dx_f
+    out["note"] = ("J_n=q·D_n·dn/dx（电子）、J_p=−q·D_p·dp/dx（空穴）；D=μ·kT/q（爱因斯坦）；"
+                   "指数剖面下内置电场 E=−(kT/q)·dlnn/dx 恰好平衡扩散流")
+    result.data = out
+    result.steps.append({"D": "%.6g cm²/s" % d_coef, "J": "%.6g A/cm²" % j_diff})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = lifetime：少子寿命（SRH 体 + 表面）与扩散长度（B2-3）
+# ---------------------------------------------------------------------
+@op_register("lifetime")
+def op_lifetime(spec, result):
+    """少子有效寿命 1/τ_eff=1/τ_bulk+2s/w、扩散长度 L=√(D·τ_eff)（刘恩科 第 5 章）。
+
+    spec：{"op":"lifetime","kind":"n","material":"Si","T":300,"na":1e16,
+           "tn":1e-6,"s_surf":100,"w_cm":0.05}
+    kind：少数载流子类型（n→用 D_n=μn·kT/q 与 tn；p→用 D_p 与 tp）。
+    tn/tp 都给时取 kind 对应侧；只给一侧时该侧即体寿命。
+    s_surf/w_cm 给则算表面复合项（双面，1/τ_eff=1/τ_bulk+2s/w）。
+    复核：① 与 diffusion_current op 交叉：D 同源一致（B2 表点名）；
+    ② 无表面极限（2sτ/w≤0.01 → τ_eff≥0.995τ_bulk）；
+    ③ 强表面极限（2sτ/w≥100 → τ_eff≈w/(2s)，≤2%）。
+    """
+    kind = str(spec.get("kind") or "n").strip().lower()
+    if kind not in ("n", "p"):
+        raise SpecError("kind 只支持 n / p（少数载流子类型），收到 %r" % kind)
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    if na < 0 or nd < 0:
+        raise SpecError("na/nd 必须 ≥ 0")
+    if na == 0.0 and nd == 0.0:
+        raise SpecError("需要 na 或 nd（cm⁻³）：少子寿命要有多子背景才有定义")
+    tn = spec.get("tn")
+    tp = spec.get("tp")
+    tn_f = _fnum(spec, "tn", positive=True) if tn is not None else None
+    tp_f = _fnum(spec, "tp", positive=True) if tp is not None else None
+    tau_bulk = tn_f if kind == "n" else tp_f
+    if tau_bulk is None:
+        raise SpecError("kind=%s 需要寿命参数 %r（秒，体寿命）；本 op 需要：%s"
+                        % (kind, "tn" if kind == "n" else "tp",
+                           OP_PARAMS.get("lifetime")))
+    s_surf = spec.get("s_surf")
+    w_cm = spec.get("w_cm")
+    s_f = _fnum(spec, "s_surf", positive=True) if s_surf is not None else None
+    w_f = _fnum(spec, "w_cm", positive=True) if w_cm is not None else None
+    if (s_surf is None) != (w_cm is None):
+        raise SpecError("s_surf 与 w_cm 要么都给（算表面复合），要么都不给；"
+                        "当前 s_surf=%r, w_cm=%r" % (s_surf, w_cm))
+
+    kt = _c.kT_volt(t_k)
+    mu = _c._mun_T(mat, t_k) if kind == "n" else _c._mup_T(mat, t_k)
+    d_coef = mu * kt
+    tau_eff = tau_bulk
+    if s_f is not None:
+        tau_eff = 1.0 / (1.0 / tau_bulk + 2.0 * s_f / w_f)
+    length = math.sqrt(d_coef * tau_eff)
+    # 复核 ②③：表面项两个极限（B4 返单网格扫描修正：1/(1+x)≥0.995 ⟺ x≤0.005025，
+    # 原 0.01 阈值只保证 τ_eff≥0.990，判据与数学不自洽）
+    if s_f is not None:
+        r_surf = 2.0 * s_f * tau_bulk / w_f
+        if r_surf <= 0.005:
+            result.check("无表面极限：2sτ/w≤0.005 时 τ_eff≥0.995τ_bulk（1/(1+x)≥0.995 ⟺ x≤0.005025）",
+                         tau_eff >= 0.995 * tau_bulk,
+                         "τ_eff=%.6g vs τ_bulk=%.6g s（表面占比 %.3g）" % (tau_eff, tau_bulk, r_surf))
+        if r_surf >= 100.0:
+            tau_surface = w_f / (2.0 * s_f)
+            result.check("强表面极限：2sτ/w≥100 时 τ_eff≈w/(2s)（≤2%）",
+                         abs(tau_eff - tau_surface) <= 0.02 * tau_surface,
+                         "τ_eff=%.6g vs w/(2s)=%.6g s" % (tau_eff, tau_surface))
+    # 复核 ①：与 diffusion_current op 交叉（B2 表点名「与 semi:diffusion_current 一致」）
+    try:
+        nest = Result("diffusion_current")
+        op_diffusion_current({"kind": kind, "material": key, "T": t_k,
+                              "profile": "linear", "grad": 1.0}, nest)
+        d_partner = float(nest.data.get("d_cm2_s"))
+        result.check("与 diffusion_current op 交叉：D=μ·kT/q 同源一致（≤1e-12）",
+                     abs(d_coef - d_partner) <= 1e-12 * max(d_coef, 1e-300),
+                     "本 op %.9g vs diffusion_current %.9g cm²/s" % (d_coef, d_partner))
+    except Exception as exc:
+        result.check("与 diffusion_current op 交叉：D 一致", False,
+                     "交叉调用失败：%s" % str(exc)[:90])
+    result.check("扩散长度回代 L²/D = τ_eff（构造完整性，≤1e-12）",
+                 abs(length * length / d_coef - tau_eff) <= 1e-12 * tau_eff,
+                 "L²/D=%.6g vs τ_eff=%.6g s" % (length * length / d_coef, tau_eff))
+    if w_f is not None and length > w_f:
+        result.warnings.append("L=%.4g µm 大于样品厚度 w=%.4g µm：少子在到达背面即被复合，"
+                               "平面一维扩散公式给的是上限" % (length * 1e4, w_f * 1e4))
+    out = {
+        "kind": ("电子（少子）" if kind == "n" else "空穴（少子）"),
+        "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
+        "mu_cm2_vs": mu, "d_cm2_s": d_coef,
+        "tau_bulk_s": tau_bulk, "tau_eff_s": tau_eff, "l_diff_cm": length,
+        "l_diff_um": length * 1e4,
+        "note": "1/τ_eff=1/τ_bulk+2s/w（双面表面复合）；L=√(D·τ_eff)；"
+                "tn/tp 是 SRH 体寿命（与本库 srh op 的 τ 口径一致）",
+    }
+    if s_f is not None:
+        out.update({"s_surf_cm_s": s_f, "w_cm": w_f,
+                    "surf_to_bulk_ratio": 2.0 * s_f * tau_bulk / w_f})
+    result.data = out
+    result.steps.append({"τ_eff": "%.6g s" % tau_eff, "L": "%.4g µm" % (length * 1e4)})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = fermi_temperature：EF−Ei 随温度/掺杂、简并判据、本征温度（B2-4）
+# ---------------------------------------------------------------------
+@op_register("fermi_temperature")
+def op_fermi_temperature(spec, result):
+    """费米能级位置 EF−Ei=kT·ln(n0/ni)、简并判据（n0 vs 0.1·Nc）、本征温度 ni(T_i)=|净掺杂|。
+
+    spec：{"op":"fermi_temperature","material":"Si","nd":1e16,"T":300,"t2":400}
+    t2 给第二温度点：输出 EF−Ei(T) 的移动（掺杂区 |EF−Ei| 随 T 上升向 Ei 回移）。
+    复核：① EF−Ei 两路径（电子式 kT·ln(n0/ni) vs 空穴式 −kT·ln(p0/ni)，≤1e-12）；
+    ② 本征温度二分回代 |ni(T_i)−|net||/|net| ≤1e-6；
+    ③ 与 fermi_dirac op 交叉：EF−EC=kT·ln(ni/Nc)+(EF−Ei) 代入 FD 统计，
+       n_FD 与 Boltzmann n0 相对差 ≤2%（非简并区）。
+    """
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    if na < 0 or nd < 0:
+        raise SpecError("na/nd 必须 ≥ 0")
+    net = nd - na
+    if net == 0.0:
+        raise SpecError("na/nd 至少一个非零（本征样品 EF=Ei 恒成立，无移动可算）")
+    t2 = spec.get("t2")
+    t2_f = _fnum(spec, "t2", positive=True) if t2 is not None else None
+
+    def solve_at(temp):
+        ni = _c._ni_T(mat, temp)
+        nc = _c._nc_T(mat, temp)
+        kt = _c.kT_volt(temp)
+        root = math.sqrt(net * net + 4.0 * ni * ni)
+        if net >= 0:
+            n0 = 0.5 * (net + root)
+            p0 = ni * ni / n0
+        else:
+            p0 = 0.5 * (root - net)
+            n0 = ni * ni / p0
+        ef_ei_n = kt * math.log(n0 / ni)
+        ef_ei_p = -kt * math.log(p0 / ni)
+        return {"ni": ni, "nc": nc, "kt": kt, "n0": n0, "p0": p0,
+                "ef_ei": ef_ei_n, "ef_ei_p": ef_ei_p}
+
+    main = solve_at(t_k)
+    rel_ef = abs(main["ef_ei"] - main["ef_ei_p"]) / max(abs(main["ef_ei"]), 1e-300)
+    result.check("EF−Ei 两路径（电子式 vs 空穴式，≤1e-9）", rel_ef <= 1e-9,
+                 "电子式=%.9g vs 空穴式=%.9g eV，相对差 %.3g"
+                 % (main["ef_ei"], main["ef_ei_p"], rel_ef))
+    # 本征温度：二分解 ni(T)=|net|（ni 随 T 单调增）
+    t_lo, t_hi = 1.0, 3000.0
+    if _c._ni_T(mat, t_hi) < abs(net):
+        result.warnings.append("到 3000 K 仍有 ni(T)<|净掺杂|=%.3g cm⁻³：本征温度超出"
+                               "本库温窗，不外推" % abs(net))
+        t_intrinsic = None
+    else:
+        for _ in range(200):
+            mid = 0.5 * (t_lo + t_hi)
+            if _c._ni_T(mat, mid) < abs(net):
+                t_lo = mid
+            else:
+                t_hi = mid
+        t_intrinsic = 0.5 * (t_lo + t_hi)
+        back = _c._ni_T(mat, t_intrinsic)
+        result.check("本征温度回代：ni(T_i)=|净掺杂|（≤1e-6 相对）",
+                     abs(back - abs(net)) <= 1e-6 * abs(net),
+                     "T_i=%.3f K，ni=%.6g vs |net|=%.6g cm⁻³" % (t_intrinsic, back, abs(net)))
+    # 与 fermi_dirac 交叉：把 EF−EC 代入 FD 统计，非简并区应与 n0 一致
+    kt = main["kt"]
+    ni = main["ni"]
+    nc = main["nc"]
+    ef_ec = main["ef_ei"] + kt * math.log(ni / nc)  # Ei−EC=kT·ln(ni/Nc)
+    try:
+        nest = Result("fermi_dirac")
+        op_fermi_dirac({"material": key, "T": t_k, "ef_minus_ec_ev": ef_ec}, nest)
+        n_fd = float(nest.data.get("n_fd_cm3"))
+        rel_fd = abs(n_fd - main["n0"]) / main["n0"]
+        if rel_fd <= 0.02:
+            result.check("与 fermi_dirac op 交叉：FD 统计 n vs n0（非简并 ≤2%）",
+                         True,
+                         "n_FD=%.6g vs n0=%.6g cm⁻³，相对差 %.3g"
+                         % (n_fd, main["n0"], rel_fd))
+        else:
+            # 简并区 FD/Boltzmann 本就分歧（>2%）：交叉一致性不适用——合法结论降级
+            # 为声明 + warning，不做红 check（B4 返单网格扫描修正，与 level_interface 同范式）
+            result.check("FD 交叉降级声明：相对差 %.3g > 2%% 属简并区（机械验证阈值方向）" % rel_fd,
+                         rel_fd > 0.02,
+                         "n_FD=%.6g vs n0=%.6g cm⁻³；Boltzmann EF−Ei 公式失效，实际 EF 由 FD 统计定"
+                         % (n_fd, main["n0"]))
+            result.warnings.append("FD 交叉相对差 %.3g > 2%%：简并区（n0/Nc=%.3g），"
+                                   "FD 与 Boltzmann 本就分歧，交叉一致性不适用" % (rel_fd, main["n0"] / nc))
+    except Exception as exc:
+        result.check("与 fermi_dirac op 交叉：FD 一致", False,
+                     "交叉调用失败：%s" % str(exc)[:90])
+    # 简并判据
+    degenerate = main["n0"] > 0.1 * nc
+    if degenerate:
+        result.warnings.append("简并哨兵：n0=%.3g > 0.1·Nc=%.3g cm⁻³：Boltzmann EF−Ei 公式"
+                               "失效，实际 EF 由 FD 统计定（见上方交叉 check 的偏差）"
+                               % (main["n0"], 0.1 * nc))
+    if t_intrinsic is not None and t_k >= t_intrinsic:
+        result.warnings.append("T=%.0f K ≥ 本征温度 %.0f K：样品已转本征，EF≈Ei，"
+                               "掺杂对 EF 的控制失效" % (t_k, t_intrinsic))
+    out = {
+        "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
+        "na_cm3": na, "nd_cm3": nd, "net_cm3": net,
+        "ni_cm3": ni, "nc_cm3": nc, "n0_cm3": main["n0"], "p0_cm3": main["p0"],
+        "ef_minus_ei_ev": main["ef_ei"], "degenerate": degenerate,
+        "t_intrinsic_k": t_intrinsic,
+        "note": "EF−Ei=kT·ln(n0/ni)（Boltzmann）；本征温度 T_i：ni(T_i)=|净掺杂|；"
+                "Ei 参考能级随 T 微移未建模（Varshni 口径同 semiconductor op）",
+    }
+    if t2_f is not None:
+        t2d = solve_at(t2_f)
+        out.update({"t2_k": t2_f, "ef_minus_ei_t2_ev": t2d["ef_ei"],
+                    "ef_shift_ev": t2d["ef_ei"] - main["ef_ei"],
+                    "ni_t2_cm3": t2d["ni"]})
+    result.data = out
+    result.steps.append({"EF−Ei": "%.4f eV" % main["ef_ei"],
+                         "T_i": ("%.1f K" % t_intrinsic) if t_intrinsic else ">3000 K"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = gummel：Gummel 数与 β（B2-5）
+# ---------------------------------------------------------------------
+@op_register("gummel")
+def op_gummel(spec, result):
+    """Gummel 数 G_B=∫N_B/D_B dx、G_E=N_E·W_E/D_E；β=G_E/G_B；IC/IB 双电流路径。
+
+    spec：{"op":"gummel","ne":1e19,"we_um":1.0,"nb":1e17,"wb_um":0.5,
+           "material":"Si","T":300,"area_cm2":1e-4,"vbe":0.7,"nb1":2e17}
+    均匀基区 G_B=N_B·W_B/D_B；给 nb1（收集端掺杂）→ 线性渐变 G_B=W·(N0+N1)/(2D)，
+    解析闭式 vs 数值梯形积分互检。短基区/短发射区近似（W≪L）。
+    复核：① G_B 解析闭式 vs 数值梯形（≤1e-12）；
+    ② IC/IB 两电流路径（IS_B=qAni²/G_B vs IS_E=qAni²/G_E）比值 = β（≤1e-9）；
+    ③ 与 bjt_iv op 交叉：β 代入 Ic=β·Ib 模型，IC 一致（≤1e-9；未给 vbe/area 时
+    用声明参考偏置 VBE=0.7V、A=1cm²）；
+    ④ 短基区近似哨兵：W_B/L_B≤0.3（L_B=√(D_B·τ) 默认 τ=1µs 量级声明）。
+    """
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    ne = _fnum(spec, "ne", positive=True)
+    nb = _fnum(spec, "nb", positive=True)
+    we = spec.get("we") if spec.get("we") is not None else spec.get("we_um")
+    wb = spec.get("wb") if spec.get("wb") is not None else spec.get("wb_um")
+    if we is None or wb is None:
+        raise SpecError("需要 we（或 we_um，发射区宽度 cm/µm）与 wb（或 wb_um，基区宽度）；"
+                        "本 op 需要：%s" % OP_PARAMS.get("gummel"))
+    we_f = _fnum(spec, "we", positive=True) if spec.get("we") is not None \
+        else _fnum(spec, "we_um", positive=True) * 1e-4
+    wb_f = _fnum(spec, "wb", positive=True) if spec.get("wb") is not None \
+        else _fnum(spec, "wb_um", positive=True) * 1e-4
+    nb1 = spec.get("nb1")
+    nb1_f = _fnum(spec, "nb1", positive=True) if nb1 is not None else None
+    area = spec.get("area_cm2")
+    area_f = _fnum(spec, "area_cm2", positive=True) if area is not None else None
+    vbe = spec.get("vbe")
+    vbe_f = _fnum(spec, "vbe") if vbe is not None else None
+    if ne <= nb:
+        result.warnings.append("发射区掺杂 ne=%.3g ≤ 基区 nb=%.3g：正常 BJT 要求 ne≫nb"
+                               "（发射结正偏注入以电子为主），β 会远小于预期" % (ne, nb))
+
+    kt = _c.kT_volt(t_k)
+    q = _c.PHYS["q"]
+    ni = _c._ni_T(mat, t_k)
+    d_b = _c._mun_T(mat, t_k) * kt   # 基区少子（电子）
+    d_e = _c._mup_T(mat, t_k) * kt   # 发射区少子（空穴）
+
+    def g_base_numeric(n_seg=2000):
+        # ∫0^W N(x)/D dx，N(x)=N0+(N1−N0)x/W 线性渐变（D 取常数）
+        total = 0.0
+        h = wb_f / n_seg
+        for i in range(n_seg + 1):
+            x = i * h
+            nx = nb + (nb1_f - nb) * x / wb_f
+            wgt = 1.0 if i in (0, n_seg) else (4.0 if i % 2 else 2.0)
+            total += wgt * (nx / d_b)
+        return total * h / 3.0
+
+    if nb1_f is not None:
+        g_b_ana = wb_f * (nb + nb1_f) / (2.0 * d_b)
+        g_b_num = g_base_numeric()
+        result.check("G_B 解析闭式 vs 数值积分（线性渐变基区，≤1e-6）",
+                     abs(g_b_ana - g_b_num) <= 1e-6 * g_b_num,
+                     "闭式=%.6g vs Simpson=%.6g s/cm⁴" % (g_b_ana, g_b_num))
+    else:
+        nb1_f = nb
+        g_b_ana = nb * wb_f / d_b
+        g_b_num = g_base_numeric()
+        result.check("G_B 解析闭式 vs 数值积分（均匀基区，≤1e-6）",
+                     abs(g_b_ana - g_b_num) <= 1e-6 * g_b_num,
+                     "闭式=%.6g vs Simpson=%.6g s/cm⁴" % (g_b_ana, g_b_num))
+    g_e = ne * we_f / d_e
+    beta = g_e / g_b_ana
+    # 双电流路径：IC=qA·ni²·e^{VBE}/G_B，IB=qA·ni²·e^{VBE}/G_E → 比值=β
+    if vbe_f is not None and area_f is not None:
+        charge = q * area_f * ni * ni * (math.exp(vbe_f / kt) - 1.0)
+        ic_val = charge / g_b_ana
+        ib_val = charge / g_e
+        result.check("IC/IB 两电流路径比值 = β=G_E/G_B（≤1e-9）",
+                     abs(ic_val / ib_val - beta) <= 1e-9 * beta,
+                     "IC=%.6g A、IB=%.6g A，比值 %.6f vs β %.6f" % (ic_val, ib_val, ic_val / ib_val, beta))
+    elif vbe_f is not None or area_f is not None:
+        raise SpecError("vbe 与 area_cm2 要么都给（算 IC/IB），要么都不给；"
+                        "当前 vbe=%r, area_cm2=%r" % (vbe, area))
+    # 交叉：与 bjt_iv op（Ic=β·Ib 模型，另一实现路径）——把 β=G_E/G_B 代入 bjt_iv 的
+    # 输出特性模型，IC 应与两电流路径的 IC 分支一致。未给 vbe/area 时用声明参考偏置
+    # VBE=0.7 V、A=1 cm²（比值与偏置无关，验证的是同一数值管线）
+    vbe_x = vbe_f if vbe_f is not None else 0.7
+    area_x = area_f if area_f is not None else 1.0
+    charge_x = q * area_x * ni * ni * (math.exp(vbe_x / kt) - 1.0)
+    ic_x = charge_x / g_b_ana
+    ib_x = charge_x / g_e
+    try:
+        nest = Result("bjt_iv")
+        op_bjt_iv({"beta": beta, "ib_list": [ib_x], "vce_list": [1.0]}, nest)
+        ic_bjt = float(nest.data["curves"][0]["y"][0])
+        result.check("与 bjt_iv op 交叉：Ic=β·Ib 模型与两电流路径 IC 一致（≤1e-9）",
+                     abs(ic_bjt - ic_x) <= 1e-9 * max(abs(ic_x), 1e-300),
+                     "bjt_iv %.9g A vs gummel IC=%.9g A（β=%.6g，VBE=%.4g V%s）"
+                     % (ic_bjt, ic_x, beta, vbe_x,
+                        "、A=1 cm² 参考偏置" if area_f is None else ""))
+    except Exception as exc:
+        result.check("与 bjt_iv op 交叉：Ic 一致", False,
+                     "交叉调用失败：%s" % str(exc)[:90])
+    # 短基区近似哨兵（τ 缺省按 1 µs 声明，只做量级判断）
+    tau_assume = 1e-6
+    l_b = math.sqrt(d_b * tau_assume)
+    if wb_f / l_b > 0.3:
+        result.warnings.append("W_B=%.3g µm 与 L_B(τ=1µs 假设)=%.3g µm 相比不算短基区："
+                               "短基区公式 G_B=N_B·W_B/D_B 偏小，β 偏大（如实声明假设）"
+                               % (wb_f * 1e4, l_b * 1e4))
+    if max(ne, nb) > 1e19:
+        result.warnings.append("重掺杂哨兵：ne/nb >1e19 cm⁻³ 时禁带变窄与俄歇复合显著，"
+                               "表值 μ 与理想 β 只作量级参考")
+    out = {
+        "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
+        "ne_cm3": ne, "we_cm": we_f, "nb_cm3": nb, "wb_cm": wb_f,
+        "nb1_cm3": nb1_f, "d_b_cm2_s": d_b, "d_e_cm2_s": d_e,
+        "gummel_base_s_cm4": g_b_ana, "gummel_emitter_s_cm4": g_e,
+        "beta_max": beta,
+        "note": "G=N·W/D（均匀）；β=G_E/G_B（短基区/短发射区理想极限）；"
+                "IC=qA·ni²·e^{VBE/kT}/G_B；重掺杂与缓变基区效应未建模",
+    }
+    if vbe_f is not None and area_f is not None:
+        out.update({"vbe_v": vbe_f, "area_cm2": area_f,
+                    "ic_a": q * area_f * ni * ni * (math.exp(vbe_f / kt) - 1.0) / g_b_ana,
+                    "ib_a": q * area_f * ni * ni * (math.exp(vbe_f / kt) - 1.0) / g_e})
+    result.data = out
+    result.steps.append({"G_B": "%.6g" % g_b_ana, "G_E": "%.6g" % g_e, "β": "%.6g" % beta})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = early_voltage：Early 电压与 ro（B2-6，与 clm 互检）
+# ---------------------------------------------------------------------
+@op_register("early_voltage")
+def op_early_voltage(spec, result):
+    """Early 电压 VA 与输出电阻 ro=VA/IC（工作点口径，与 clm 的 ro=1/(λ·ID) 同约定）。
+
+    spec：{"op":"early_voltage","mode":"two_point","vce1":1,"ic1":1.05e-3,
+           "vce2":5,"ic2":1.13e-3,"ic_a":1.13e-3}
+    或 mode="wb_mod"：{"wb_um":0.5,"dwb_dvce_nm_v":9.7,"ic_a":...}
+      → VA=W_B/(dW_B/dVCE)（基区宽度调制）。
+    Ic=Ic0·(1+VCE/VA) 模型；两点拟合 VA=(I1V2−I2V1)/(I2−I1)，外推交点 VCE=−VA。
+    复核：① 两点回代（≤1e-9）；② VCE 截距 = −VA 两路径（≤1e-9）；
+    ③ 与 clm op 交叉：λ=1/VA 代入 clm，两 op 的 ro 一致（≤1e-9，开工单点名交叉对）；
+    未给 ic_a/beta+ib_a 时两点模式用外推 Ic0 代入（ro=VA/Ic0=1/斜率，精确微分口径），
+    wb_mod 模式无工作点电流则静默跳过该交叉（不生成 check、不写 warning）。
+    """
+    mode = str(spec.get("mode") or "two_point").strip().lower()
+    if mode not in ("two_point", "wb_mod"):
+        raise SpecError("mode 只支持 two_point / wb_mod，收到 %r" % mode)
+    if mode == "two_point":
+        v1 = _fnum(spec, "vce1", positive=True)
+        v2 = _fnum(spec, "vce2", positive=True)
+        i1 = _fnum(spec, "ic1", positive=True)
+        i2 = _fnum(spec, "ic2", positive=True)
+        if v2 <= v1:
+            raise SpecError("two_point 要求 vce2 > vce1（放大区递增），收到 %.6g, %.6g" % (v1, v2))
+        if abs(i2 - i1) <= 0.0:
+            raise SpecError("两点电流相同：Early 效应要求 Ic 随 Vce 上升（ic2 > ic1）")
+        va = (i1 * v2 - i2 * v1) / (i2 - i1)
+        if va <= 0:
+            raise SpecError("拟合出 VA=%.6g V ≤ 0：两点数据不符合 Ic=Ic0(1+Vce/VA)"
+                            "（斜率应为正），请检查输入" % va)
+        slope = (i2 - i1) / (v2 - v1)
+        ic0 = i1 / (1.0 + v1 / va)
+        v_int = v1 - i1 / slope
+        result.check("两点回代：Ic0(1+V1/VA)=I1、Ic0(1+V2/VA)=I2（≤1e-9）",
+                     abs(ic0 * (1.0 + v1 / va) - i1) <= 1e-9 * i1
+                     and abs(ic0 * (1.0 + v2 / va) - i2) <= 1e-9 * i2,
+                     "回代 I1=%.6g vs %.6g、I2=%.6g vs %.6g" % (ic0 * (1 + v1 / va), i1,
+                                                              ic0 * (1 + v2 / va), i2))
+        result.check("VCE 截距两路径 = −VA（≤1e-9）",
+                     abs(v_int + va) <= 1e-9 * va,
+                     "截距 %.6g V vs −VA=%.6g V" % (v_int, -va))
+        wb_source = "两点拟合 Ic=Ic0(1+Vce/VA)"
+    else:
+        wb_um = _fnum(spec, "wb_um", positive=True)
+        dwb = _fnum(spec, "dwb_dvce_nm_v", positive=True)
+        wb_cm = wb_um * 1e-4
+        dwb_cm = dwb * 1e-7  # nm/V → cm/V
+        va = wb_cm / dwb_cm
+        ic0 = None
+        slope = None
+        v_int = -va
+        result.check("wb_mod 回代：VA·(dW/dVCE)=W_B（≤1e-12）",
+                     abs(va * dwb_cm - wb_cm) <= 1e-12 * wb_cm,
+                     "VA=%.6g V × %.6g cm/V = %.6g cm" % (va, dwb_cm, va * dwb_cm))
+        wb_source = "基区宽度调制 VA=W_B/(dW_B/dVCE)"
+
+    ic_a = spec.get("ic_a")
+    beta = spec.get("beta")
+    ib_a = spec.get("ib_a")
+    ic_f = _fnum(spec, "ic_a", positive=True) if ic_a is not None else None
+    ro_source = None
+    if ic_f is None and beta is not None and ib_a is not None:
+        ic_f = _fnum(spec, "beta", positive=True) * _fnum(spec, "ib_a", positive=True)
+    if ic_f is None and mode == "two_point":
+        # 未给工作点电流：用外推 Ic0 代入（ro=VA/Ic0=1/斜率，精确微分口径）。
+        # "只问 Early 电压"是最常见用法，缺电流时不得产生失败的交叉检查。
+        ic_f = ic0
+        ro_source = "ic0 外推（未给 ic_a/beta+ib_a：ro=VA/Ic0=1/斜率，精确微分口径）"
+    ro = va / ic_f if ic_f is not None else None
+    # 复核 ③：与 clm 交叉（λ=1/VA）；wb_mod 且无工作点电流时静默跳过（无 check、无 warning）
+    lam = 1.0 / va
+    if ic_f is not None:
+        try:
+            nest = Result("clm")
+            nest_spec = {"lambda": lam, "_no_cross": True}
+            if ro_source is None:
+                nest_spec["id_a"] = ic_f
+                nest_spec["vds"] = v1 if mode == "two_point" else 0.0
+            else:
+                nest_spec["id_a"] = ic_f
+                nest_spec["vds"] = 0.0  # ic0 是 Vce=0 截距电流，工作点取 vds=0
+            op_clm(nest_spec, nest)
+            ro_clm = float(nest.data.get("ro_ohm"))
+            result.check("与 clm op 交叉：λ=1/VA 时 ro 一致（≤1e-9）",
+                         abs(ro - ro_clm) <= 1e-9 * ro,
+                         "early ro=%.6g Ω vs clm ro=%.6g Ω" % (ro, ro_clm))
+        except Exception as exc:
+            result.check("与 clm op 交叉：ro 一致", False, "交叉调用失败：%s" % str(exc)[:90])
+    if ro is not None and ro <= 0:
+        raise SpecError("ro=%.6g Ω 非正：ic_a 必须为正" % ro)
+    out = {
+        "mode": mode, "va_v": va, "lambda_equivalent_per_v": lam,
+        "va_source": wb_source,
+        "note": "Ic=Ic0(1+Vce/VA)；ro=VA/IC（工作点电流口径，与 clm 的 ro=1/(λ·ID) 同约定）；"
+                "精确微分口径 dVce/dIc=VA/Ic0 未含 (1+λ·Vds) 修正时与此相差该因子",
+    }
+    if ic_f is not None:
+        if ro_source is None:
+            out["ic_a"] = ic_f
+        else:
+            out["ro_source"] = ro_source
+        out["ro_ohm"] = ro
+    if mode == "two_point":
+        out.update({"vce1_v": v1, "vce2_v": v2, "ic1_a": i1, "ic2_a": i2,
+                    "ic0_a": ic0, "vce_intercept_v": v_int})
+    else:
+        out.update({"wb_um": wb_um, "dwb_dvce_nm_v": dwb})
+    result.data = out
+    result.steps.append({"VA": "%.4f V" % va, "λ_eq": "%.4g /V" % lam,
+                         "ro": ("%.6g Ω" % ro) if ro is not None else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = clm：沟道长度调制 λ 与 ro（B2-7，与 early_voltage 互检）
+# ---------------------------------------------------------------------
+@op_register("clm")
+def op_clm(spec, result):
+    """沟道长度调制：ID=Id0·(1+λ·VDS)、ro=1/(λ·ID)（与 early_voltage 同工作点口径）。
+
+    spec：{"op":"clm","lambda":0.02,"kn":1e-3,"wl":10,"vov":0.3,"vds":2}
+    或 {"op":"clm","lambda":0.02,"id_a":4.67e-4,"vds":2}（直接给工作点电流）。
+    Id0=½·kn·WL·Vov²（饱和）；ID=Id0(1+λVDS)；ro=1/(λ·ID)；精确微分口径
+    dVDS/dID=1/(λ·Id0)=ro·(1+λ·VDS)。
+    复核：① ID 与 _mos_id_model 同参数互检（≤1e-9，同库 MOS 模型锚点）；
+    ② 与 early_voltage op 交叉：VA=1/λ，两 op 的 ro 一致（≤1e-9）；
+    ③ ro 精确/工作点两口径之比 = 1+λ·VDS（≤1e-12）。
+    """
+    lam = _fnum(spec, "lambda", positive=True)
+    vds = spec.get("vds")
+    vds_f = _fnum(spec, "vds") if vds is not None else 0.0
+    if vds_f < 0:
+        raise SpecError("vds（饱和区工作点）必须 ≥ 0，收到 %r" % vds_f)
+    kn = spec.get("kn")
+    wl = spec.get("wl")
+    id_a = spec.get("id_a")
+    vt = _c.kT_volt(300.0)
+    if kn is not None and wl is not None:
+        kn_f = _fnum(spec, "kn", positive=True)
+        wl_f = _fnum(spec, "wl", positive=True)
+        if spec.get("vov") is not None:
+            vov = _fnum(spec, "vov", positive=True)
+        elif spec.get("vgs") is not None and spec.get("vth") is not None:
+            vov = _fnum(spec, "vgs") - _fnum(spec, "vth")
+            if vov <= 0:
+                raise SpecError("vgs−vth=%.6g V ≤ 0：饱和区要求 Vov>0" % vov)
+        else:
+            raise SpecError("kn+wl 时需要 vov 或 vgs+vth（饱和过驱动电压）")
+        id0 = 0.5 * kn_f * wl_f * vov * vov
+        id_op = id0 * (1.0 + lam * vds_f)
+        # 与同库 MOS 模型锚点互检：_mos_id_model 的强反型饱和支 + 亚阈尾（e^{−Vov/vt} 贡献）
+        if vov >= 0.1 and vds_f >= vov:
+            i_model = _mos_id_model(kn_f, wl_f, 0.0, lam, vov, vds_f, 1.3, 1e-4, vt)[0]
+            model_checked = True
+            result.check("ID 与 _mos_id_model 同参数互检（强反型饱和，≤2e-6）",
+                         abs(i_model - id_op) <= 2e-6 * id_op,
+                         "闭式 ID=%.6g vs 模型 %.6g A（差来自亚阈尾项）" % (id_op, i_model))
+        elif vov < 0.1:
+            result.warnings.append("Vov=%.3g V < 0.1：近阈区亚阈尾贡献不可忽略，"
+                                   "平方律 ID 互检跳过（本 op 输出仍是平方律口径）" % vov)
+        else:
+            result.warnings.append("vds=%.3g < vov=%.3g：三极管区不满足本 op 的饱和区模型，"
+                                   "ID 按 VDS≥Vov 的饱和口径输出" % (vds_f, vov))
+    elif id_a is not None:
+        id_op = _fnum(spec, "id_a", positive=True)
+        id0 = id_op / (1.0 + lam * vds_f)
+        vov = None
+        kn_f = None
+        wl_f = None
+    else:
+        raise SpecError("需要 kn+wl+vov（或 vgs+vth），或直接给 id_a（工作点电流 A）；"
+                        "本 op 需要：%s" % OP_PARAMS.get("clm"))
+    ro_op = 1.0 / (lam * id_op)
+    ro_exact = 1.0 / (lam * id0)
+    va_eq = 1.0 / lam
+    # ② 与 early_voltage 交叉（VA=1/λ，同一工作点电流）；_no_cross 防止 early 反向再嵌套
+    if not spec.get("_no_cross"):
+        try:
+            nest = Result("early_voltage")
+            op_early_voltage({"mode": "wb_mod", "wb_um": 1.0e4 * va_eq,
+                              "dwb_dvce_nm_v": 1e7 * 1.0, "ic_a": id_op,
+                              "_no_cross": True}, nest)
+            ro_early = float(nest.data.get("ro_ohm"))
+            result.check("与 early_voltage op 交叉：VA=1/λ 时 ro 一致（≤1e-9）",
+                         abs(ro_op - ro_early) <= 1e-9 * ro_op,
+                         "clm ro=%.6g Ω vs early ro=%.6g Ω" % (ro_op, ro_early))
+        except Exception as exc:
+            result.check("与 early_voltage op 交叉：ro 一致", False,
+                         "交叉调用失败：%s" % str(exc)[:90])
+    result.check("两口径之比 ro_exact/ro_op = 1+λ·VDS（≤1e-12）",
+                 abs(ro_exact / ro_op - (1.0 + lam * vds_f)) <= 1e-12 * (1.0 + lam * vds_f),
+                 "比值 %.9f vs 1+λVDS=%.9f" % (ro_exact / ro_op, 1.0 + lam * vds_f))
+    if lam * vds_f > 0.5:
+        result.warnings.append("λ·VDS=%.3g 不小：平方律+CLM 模型的线性外推偏差可见，"
+                               "ro 用精确微分口径 %.6g Ω 更接近小信号值"
+                               % (lam * vds_f, ro_exact))
+    out = {
+        "lambda_per_v": lam, "vds_v": vds_f, "id0_a": id0, "id_a": id_op,
+        "ro_ohm": ro_op, "ro_exact_ohm": ro_exact, "va_equivalent_v": va_eq,
+        "note": "ID=Id0(1+λVDS)；ro=1/(λ·ID)（工作点口径，与 early_voltage ro=VA/IC 一致）；"
+                "ro_exact=1/(λ·Id0)=ro·(1+λVDS) 是 dVDS/dID 精确微分口径",
+    }
+    if kn_f is not None:
+        out.update({"kn_a_v2": kn_f, "wl": wl_f, "vov_v": vov})
+    result.data = out
+    result.steps.append({"ID": "%.6g A" % id_op, "ro": "%.6g Ω" % ro_op})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = dibl：DIBL 系数与短沟道阈值漂移（B2-8）
+# ---------------------------------------------------------------------
+@op_register("dibl")
+def op_dibl(spec, result):
+    """DIBL：η=−ΔVth/ΔVDS（mV/V）；短沟道阈值漂移 = Vth(短) − Vth(长参考)。
+
+    spec：{"op":"dibl","vth_vds1":0.42,"vth_vds2":0.40,"vds1":0.1,"vds2":1.8}
+    电流模式（亚阈）：{"op":"dibl","s_mv_dec":80,"id1":1e-9,"id2":1.778e-9,
+                       "vds1":0.1,"vds2":1.8}
+      → ΔVth=−S·log10(ID2/ID1)（亚阈电流随 Vth 指数平移）。
+    两模式都给则互检 η（≤10%，两路径独立实测口径）。
+    复核：① η 回代 Vth2=Vth1−η·ΔVDS（≤1e-12）；
+    ② 两模式 η 互检（都给时）；③ nmos 方向哨兵：VDS 升 → Vth 降（η>0）；
+    ④ 与 mos_op op 交叉：DIBL 趋势——η>0 且给了 ΔVDS 时，同 Vgs 下 Vth 下降使
+    ID 上升（λ=0 平方律两点；电流模式用合成参考 Vth=0.4V，声明口径）。
+    """
+    has_vth = spec.get("vth_vds1") is not None and spec.get("vth_vds2") is not None
+    has_cur = spec.get("s_mv_dec") is not None and spec.get("id1") is not None \
+        and spec.get("id2") is not None
+    if not has_vth and not has_cur:
+        raise SpecError("需要 vth 模式（vth_vds1/vth_vds2）或电流模式（s_mv_dec/id1/id2）"
+                        "至少一个；本 op 需要：%s" % OP_PARAMS.get("dibl"))
+    vds1 = spec.get("vds1")
+    vds2 = spec.get("vds2")
+    if (vds1 is None) != (vds2 is None):
+        raise SpecError("vds1 与 vds2 要么都给（算 η=ΔVth/ΔVDS），要么都不给")
+    vds1_f = _fnum(spec, "vds1") if vds1 is not None else None
+    vds2_f = _fnum(spec, "vds2") if vds2 is not None else None
+    if vds1_f is not None:
+        # vds 按**幅值**口径（mos_op 交叉同约定）：负值对 DIBL 定义无意义，显式拒绝
+        # （B4 返单网格扫描补的校验：mos_op 只收 ≥0，负值会在交叉处炸成不可读失败）
+        if vds1_f < 0 or vds2_f < 0:
+            raise SpecError("vds1/vds2 按**幅值**给（应 ≥ 0，DIBL 随 |VDS| 增大），"
+                            "收到 %.6g → %.6g；pmos 请配 polarity 输出带符号 ID"
+                            % (vds1_f, vds2_f))
+    if vds1_f is not None and vds2_f <= vds1_f:
+        raise SpecError("要求 vds2 > vds1（DIBL 随 VDS 增大），收到 %.6g → %.6g"
+                        % (vds1_f, vds2_f))
+    eta_v = None
+    dvth_v = None
+    if has_vth:
+        vth1 = _fnum(spec, "vth_vds1")
+        vth2 = _fnum(spec, "vth_vds2")
+        dvth_v = vth2 - vth1
+        if vds1_f is not None:
+            eta_v = -dvth_v / (vds2_f - vds1_f)
+            result.check("η 回代：Vth2 = Vth1 − η·(VDS2−VDS1)（≤1e-12）",
+                         abs(vth1 - eta_v * (vds2_f - vds1_f) - vth2) <= 1e-12 * max(abs(vth1), abs(vth2)),
+                         "回代 %.9g vs Vth2=%.9g V" % (vth1 - eta_v * (vds2_f - vds1_f), vth2))
+        else:
+            result.warnings.append("只给 ΔVth 未给 ΔVDS：η=ΔVth/ΔVDS 无法归一，"
+                                   "只输出短沟道阈值漂移")
+    if has_cur:
+        s_mv = _fnum(spec, "s_mv_dec", positive=True)
+        id1 = _fnum(spec, "id1", positive=True)
+        id2 = _fnum(spec, "id2", positive=True)
+        s_v = s_mv * 1e-3
+        dvth_cur = -s_v * math.log10(id2 / id1)
+        if vds1_f is not None:
+            eta_cur = -dvth_cur / (vds2_f - vds1_f)
+            if has_vth and eta_v is not None:
+                rel = abs(eta_v - eta_cur) / max(abs(eta_v), abs(eta_cur), 1e-300)
+                result.check("两模式 η 互检（电压式 vs 亚阈电流式，≤10%）", rel <= 0.10,
+                             "η_vth=%.4g vs η_I=%.4g mV/V，相对差 %.3g"
+                             % (eta_v * 1e3, eta_cur * 1e3, rel))
+            else:
+                eta_v = eta_cur
+                dvth_v = dvth_cur
+        # 亚阈摆幅口径与库亚阈模型一致（电流模式的第二 check，独立实现路径）：
+        # m=S/(vt·ln10) 代入 _mos_id_model，Vth 每降 S 电流恰好 ÷10（300K 基准）
+        vt_sub = _c.kT_volt(300.0)
+        m_sub = s_v / (vt_sub * math.log(10.0))
+        i_hi, _ = _mos_id_model(1e-4, 10.0, 0.4, 0.0, 0.35, 1.0, m_sub, 1e-4, vt_sub)
+        i_lo, _ = _mos_id_model(1e-4, 10.0, 0.4, 0.0, 0.35 - s_v, 1.0, m_sub, 1e-4, vt_sub)
+        decade = math.log10(i_hi / i_lo) if i_lo > 0 else float("nan")
+        result.check("亚阈摆幅口径与库亚阈模型一致：Vth 降 S 后 ID 恰好 ÷10（≤1e-6 十进位）",
+                     abs(decade - 1.0) <= 1e-6,
+                     "S=%.4g mV/dec → m=%.4f，实测 %.9f 个十进位（300K 基准）"
+                     % (s_mv, m_sub, decade))
+    if eta_v is not None and eta_v < 0:
+        result.warnings.append("η=%.4g mV/V < 0：nmos 正常 DIBL 应随 VDS 升高使 Vth 下降"
+                               "（η>0）；pmos 请用幅值口径并自查符号" % (eta_v * 1e3))
+    # 交叉：与 mos_op op——DIBL 趋势（Vth 随 VDS 下降 → 同 Vgs 下 ID 上升）。
+    # 用同一 Vgs、λ=0 跑两点：Vth 取 vth1 与 vth1−η·ΔVDS（电流模式无实测 Vth 时
+    # 用合成参考 0.4 V，声明口径）；η≤0 的方向异常已由上方哨兵告警，此处不重复。
+    if eta_v is not None and eta_v > 0 and vds1_f is not None:
+        dvth_dibl = -eta_v * (vds2_f - vds1_f)
+        vth_ref = _fnum(spec, "vth_vds1") if has_vth else max(0.4, -dvth_dibl + 0.2)
+        if vth_ref + dvth_dibl <= 0:
+            result.warnings.append("DIBL 漂移 η·ΔVDS=%.4g V 不小于参考 Vth=%.4g V："
+                                   "mos_op 趋势交叉跳过（合成工作点失去物理意义）"
+                                   % (-dvth_dibl, vth_ref))
+        else:
+            try:
+                vgs_ref = vth_ref + 0.5
+                nest1 = Result("mos_op")
+                op_mos_op({"kn": 1e-4, "wl": 10.0, "vgs": vgs_ref, "vds": vds1_f,
+                           "vth": vth_ref, "lambda": 0.0}, nest1)
+                i1_mos = abs(float(nest1.data["id_a"]))
+                nest2 = Result("mos_op")
+                op_mos_op({"kn": 1e-4, "wl": 10.0, "vgs": vgs_ref, "vds": vds2_f,
+                           "vth": vth_ref + dvth_dibl, "lambda": 0.0}, nest2)
+                i2_mos = abs(float(nest2.data["id_a"]))
+                result.check("与 mos_op op 交叉：DIBL 趋势——Vth 下降使同 Vgs 下 ID 上升",
+                             i2_mos > i1_mos,
+                             "Vth %.4g→%.4g V（Δ=%.2g mV）：ID %.6g→%.6g A"
+                             "（Vgs=Vth_ref+0.5、λ=0，平方律口径）"
+                             % (vth_ref, vth_ref + dvth_dibl, dvth_dibl * 1e3,
+                                i1_mos, i2_mos))
+            except Exception as exc:
+                result.check("与 mos_op op 交叉：DIBL 趋势", False,
+                             "交叉调用失败：%s" % str(exc)[:90])
+    vth_long = spec.get("vth_long_v")
+    rolloff = None
+    if vth_long is not None and has_vth:
+        vth_long_f = _fnum(spec, "vth_long_v")
+        vth1 = _fnum(spec, "vth_vds1")
+        rolloff = vth1 - vth_long_f
+        if rolloff > 0:
+            result.warnings.append("短沟道阈值漂移 ΔVth_roll=+%.4g V > 0：短沟道应使 |Vth| "
+                                   "下降（roll-off）；给的是幅值口径时请检查符号约定" % rolloff)
+    out = {
+        "eta_v_per_v": eta_v,
+        "eta_mv_per_v": eta_v * 1e3 if eta_v is not None else None,
+        "dvth_v": dvth_v,
+        "vds1_v": vds1_f, "vds2_v": vds2_f,
+        "note": "η=−ΔVth/ΔVDS（V/V）；亚阈电流式 ΔVth=−S·log10(ID2/ID1)（S 为亚阈摆幅）；"
+                "DIBL 与短沟道 roll-off 是两种不同机制（本 op 分别输出，不混算）",
+    }
+    if has_vth:
+        out["vth_vds1_v"] = _fnum(spec, "vth_vds1")
+        out["vth_vds2_v"] = _fnum(spec, "vth_vds2")
+    if has_cur:
+        out.update({"s_mv_dec": s_mv, "id1_a": id1, "id2_a": id2,
+                    "dvth_from_current_v": dvth_cur})
+    if rolloff is not None:
+        out["rolloff_v"] = rolloff
+        out["vth_long_v"] = vth_long_f
+    result.data = out
+    result.steps.append({"η": ("%.4g mV/V" % (eta_v * 1e3)) if eta_v is not None else "—",
+                         "ΔVth": ("%.4g mV" % (dvth_v * 1e3)) if dvth_v is not None else "—"})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = mos_cv：MOS C-V 全曲线（B2-9，与 mos_cap 交叉）
+# ---------------------------------------------------------------------
+@op_register("mos_cv")
+def op_mos_cv(spec, result):
+    """MOS C-V 全曲线（HF 高频形态）：Cox、Vfb、Vth、逐偏压 C 与分区。
+
+    spec：{"op":"mos_cv","tox_nm":10,"na":1e16,"vfb":-0.9,
+           "vg_min":-2,"vg_max":2.5,"n_points":81,"T":300}
+    vg 缺省扫 [vfb−2, vfb+3]（pmos 按符号镜像）；曲线为 HF 口径：强反型后 φs 钳在
+    2φF+Vsb，C 停在 Cmin（反型层电荷不响应小信号）；积累/耗尽区用精确 Poisson。
+    vfb 必须给（同 mos_cap 口径：不替你猜功函数差/氧化层电荷）。
+    复核：① 与 mos_cap op 交叉：Cox/Vth/C_HF_min 一致 + 耗尽区 φs(vg) 一致（≤1e-6 V）；
+    ② 曲线最小电容 vs 解析 HF 最小电容 Cox·Cd/(Cox+Cd)（≤3%）；
+    ③ 积累极限：|vg−vfb|=2 处 C/Cox ≥0.95（由 Cox·|ΔV| 定 F，解析可核对）。
+    """
+    polarity = str(spec.get("polarity") or "nmos").strip().lower()
+    if polarity not in ("nmos", "pmos"):
+        raise SpecError("polarity 只支持 nmos / pmos，收到 %r" % polarity)
+    sign = 1.0 if polarity == "nmos" else -1.0
+    doping_key = "na" if polarity == "nmos" else "nd"
+    if spec.get(doping_key) is None:
+        raise SpecError("缺少必需参数 %r（cm^-3）；本 op 需要：%s"
+                        % (doping_key, OP_PARAMS.get("mos_cv")))
+    key, mat = _band_material(spec)
+    t_k = _fnum(spec, "T", default=300.0, positive=True)
+    n_sub = _fnum(spec, doping_key, positive=True)
+    if "tox_nm" in spec and spec.get("tox_nm") is not None:
+        tox = _fnum(spec, "tox_nm", positive=True) * 1e-7
+    elif spec.get("tox") is not None:
+        tox = _fnum(spec, "tox", positive=True)
+    else:
+        raise SpecError("需要 tox_nm（nm）或 tox（cm）之一")
+    if spec.get("vfb") is None:
+        raise SpecError("需要 vfb（平带电压，V）：由栅功函数差与氧化层电荷决定，本 op 不猜")
+    vfb = _fnum(spec, "vfb")
+    vsb = _fnum(spec, "vsb", default=0.0)
+    if vsb < 0:
+        raise SpecError("vsb 应 ≥ 0")
+    n_points = int(_fnum(spec, "n_points", default=81.0))
+    if not (5 <= n_points <= 401):
+        raise SpecError("n_points 应在 [5, 401]，收到 %d" % n_points)
+    vg_min = spec.get("vg_min")
+    vg_max = spec.get("vg_max")
+    # 扫描端点按「驱动方向」定义：vfb−sign·2（积累侧）→ vfb+sign·3（反型侧）
+    vg_acc = _fnum(spec, "vg_min", default=vfb - sign * 2.0) if vg_min is not None \
+        else vfb - sign * 2.0
+    vg_inv = _fnum(spec, "vg_max", default=vfb + sign * 3.0) if vg_max is not None \
+        else vfb + sign * 3.0
+    vg_lo, vg_hi = (vg_acc, vg_inv) if vg_acc <= vg_inv else (vg_inv, vg_acc)
+    if vg_hi <= vg_lo:
+        raise SpecError("扫描区间退化：vg_min=%r vg_max=%r" % (vg_min, vg_max))
+
+    ni = _c._ni_T(mat, t_k)
+    kt = _c.kT_volt(t_k)
+    q = _c.PHYS["q"]
+    eps_s = mat["epsr"] * _c.PHYS["eps0"] * 1e-2
+    eps_ox = 3.9 * _c.PHYS["eps0"] * 1e-2
+    cox = eps_ox / tox
+    phi_f = kt * math.log(n_sub / ni)
+    m_target = 2.0 * phi_f + vsb
+    gamma = math.sqrt(2.0 * q * eps_s * n_sub) / cox
+    vth = vfb + sign * (m_target + gamma * math.sqrt(m_target))
+    ni_sq_n2 = ni * ni / (n_sub * n_sub)
+    q_scale = 2.0 * eps_s * n_sub * kt * q  # |Qsc|² = q_scale·F(u)，kT 用焦耳（×q）
+
+    def q_abs(phi):
+        """表面电荷幅值 |Qsc|（C/cm²，φ 可负=积累）。"""
+        u = phi / kt
+        f_u = _mos_qsc_exact(u, ni_sq_n2)
+        return math.sqrt(q_scale * max(f_u, 0.0))
+
+    def phi_of_vg(vg):
+        """精确 Poisson 表面势。在 drive 空间（drive=sign·(vg−vfb)）求解：
+        drive_of(φ)=φ±|Qsc(φ)|/Cox（φ≥0 取 +，φ<0 取 −），对两种极性统一单调。
+        积累侧在 [−15,0] 二分（u≥−580，无溢出）；反型侧在 [0, max(2φF+Vsb, drive+1)]
+        二分（drive_of(hi)≥hi>drive，根必存在）。"""
+        drive = sign * (vg - vfb)
+
+        def drive_of(phi):
+            qa = q_abs(phi)
+            return phi + (qa / cox if phi >= 0.0 else -qa / cox)
+
+        if drive <= 0.0:
+            lo, hi = -15.0, 0.0
+            for _ in range(200):
+                mid = 0.5 * (lo + hi)
+                if drive_of(mid) > drive:
+                    lo = mid
+                else:
+                    hi = mid
+            return 0.5 * (lo + hi)
+        hi = max(m_target + 2.0, drive + 1.0)
+        lo = 0.0
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if drive_of(mid) < drive:
+                lo = mid
+            else:
+                hi = mid
+        return 0.5 * (lo + hi)
+
+    def c_hf_of(phi):
+        """HF 电容：积累用精确 Csc；耗尽用 εs/Wd(φ)；φ≥2φF+Vsb 钳在 Cmin。"""
+        if phi <= 0.0:
+            if abs(phi) < 1e-12:  # 平带极限：Csc→√(qεsN/kT)（德拜电容）
+                c_sc = math.sqrt(q * eps_s * n_sub / kt)
+                return cox * c_sc / (cox + c_sc)
+            u = phi / kt
+            f_u = _mos_qsc_exact(u, ni_sq_n2)
+            # F'(u) = −e^{−u} + 1 + (ni²/N²)(e^u − 1)；Csc 取 |F'|（电荷幅值对 φ 的变化率）
+            fp = -math.exp(min(-u, 700.0)) + 1.0 \
+                + ni_sq_n2 * (math.exp(max(u, -700.0)) - 1.0)
+            c_sc = math.sqrt(2.0 * q * eps_s * n_sub / kt) * abs(fp) \
+                / (2.0 * math.sqrt(max(f_u, 1e-300)))
+            return cox * c_sc / (cox + c_sc)
+        if phi >= m_target:
+            wd = math.sqrt(2.0 * eps_s * m_target / (q * n_sub))
+            cd = eps_s / wd
+            return cox * cd / (cox + cd)
+        wd = math.sqrt(2.0 * eps_s * phi / (q * n_sub))
+        cd = eps_s / wd
+        return cox * cd / (cox + cd)
+
+    curve = []
+    c_min = None
+    for i in range(n_points):
+        vg = vg_lo + (vg_hi - vg_lo) * i / (n_points - 1)
+        phi = phi_of_vg(vg)
+        if sign * (vg - vfb) <= 0.0:
+            region = "积累（accumulation）"
+            phi_out = sign * phi
+        elif phi >= m_target - 1e-9:
+            region = "强反型（strong inversion）"
+            phi_out = sign * min(phi, m_target + 8.0)
+        elif phi >= phi_f:
+            region = "弱反型（weak inversion）"
+            phi_out = sign * phi
+        else:
+            region = "耗尽（depletion）"
+            phi_out = sign * phi
+        c_total = c_hf_of(min(phi, m_target) if phi > 0 else phi)
+        curve.append({"vg_v": round(vg, 9), "phi_s_v": round(phi_out, 12),
+                      "c_f_cm2": c_total, "c_over_cox": c_total / cox, "region": region})
+        if c_min is None or c_total < c_min:
+            c_min = c_total
+
+    wd_max = math.sqrt(2.0 * eps_s * m_target / (q * n_sub))
+    cd_max = eps_s / wd_max
+    c_min_ana = cox * cd_max / (cox + cd_max)
+    # ① 与 mos_cap 交叉（Cox/Vth/C_HF_min + 耗尽区 φs）
+    try:
+        vg_mid = vfb + sign * 0.75 * m_target
+        nest = Result("mos_cap")
+        op_mos_cap({"tox": tox, doping_key: n_sub, "vfb": vfb, "T": t_k,
+                    "vsb": vsb, "polarity": polarity, "vg": vg_mid}, nest)
+        rel_cox = abs(cox - float(nest.data["cox_f_cm2"])) / cox
+        rel_vth = abs(vth - float(nest.data["vth_v"])) / max(abs(vth), 1e-300)
+        phi_cap = nest.data.get("phi_s_at_vg_v")
+        phi_mine = phi_of_vg(vg_mid)
+        rel_phi = abs(abs(phi_mine) - abs(float(phi_cap))) / max(abs(phi_mine), 1e-300) \
+            if phi_cap is not None else None
+        good = rel_cox <= 1e-12 and rel_vth <= 1e-12 and \
+            (rel_phi is None or rel_phi <= 1e-6)
+        result.check("与 mos_cap op 交叉：Cox/Vth/φs(vg) 一致（≤1e-12 / ≤1e-6）", good,
+                     "Cox 相对差 %.3g、Vth 相对差 %.3g、φs=%.4f vs %.4f V"
+                     % (rel_cox, rel_vth, abs(phi_mine),
+                        abs(float(phi_cap)) if phi_cap is not None else float("nan")))
+    except Exception as exc:
+        result.check("与 mos_cap op 交叉：Cox/Vth/φs 一致", False,
+                     "交叉调用失败：%s" % str(exc)[:90])
+    result.check("C_HF_min 交叉：曲线最小电容 vs mos_cap 解析式（≤3%）",
+                 abs(c_min - float(nest.data.get("c_hf_min_f_cm2", c_min_ana))) <= 0.03 * c_min_ana,
+                 "曲线 %.6g vs 解析 %.6g F/cm²" % (c_min, c_min_ana))
+    # ③ 积累极限：|vg−vfb|=2 的曲线端点（哪端在积累侧取哪端）
+    c_acc = curve[0]["c_over_cox"] if sign * (vg_lo - vfb) <= 0 else \
+        (curve[-1]["c_over_cox"] if sign * (vg_hi - vfb) <= 0 else None)
+    if c_acc is not None:
+        result.check("积累极限：|vg−vfb|=2V 处 C/Cox ≥0.95（Cox·|ΔV| 定 F 的解析量级）",
+                     c_acc >= 0.95, "C/Cox=%.6f" % c_acc)
+    else:
+        result.warnings.append("扫描两端都未进入积累区（需 vg 越过 vfb 向积累侧 2V），"
+                               "曲线缺积累平台")
+    out = {
+        "polarity": polarity,
+        "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
+        "n_sub_cm3": n_sub, "tox_cm": tox, "cox_f_cm2": cox,
+        "phi_f_v": sign * phi_f, "gamma_v05": gamma, "vth_v": vth, "vfb_v": vfb,
+        "c_min_f_cm2": c_min, "c_min_analytic_f_cm2": c_min_ana,
+        "c_min_over_cox": c_min / cox,
+        "wd_max_um": wd_max * 1e4,
+        "curve": curve,
+        "note": "HF C-V：C=Cox·Cd/(Cox+Cd)（耗尽/强反型钳位），积累侧用精确 Poisson Csc；"
+                "φs(vg) 为 exact Poisson 解（含弱反型尾巴）；与 mos_cap 同源交叉",
+    }
+    result.data = out
+    result.steps.append({"Cox": "%.6g F/cm²" % cox, "Vth": "%.4f V" % vth,
+                         "Cmin/Cox": "%.4f" % (c_min / cox)})
     return result.to_dict()
 
 

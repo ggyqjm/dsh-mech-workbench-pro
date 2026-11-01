@@ -1,0 +1,2835 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "analog",
+  "name": "模拟电子技术",
+  "textbooks": [
+    {
+      "id": "kang6",
+      "title": "电子技术基础 模拟部分",
+      "author": "康华光",
+      "edition": "第6版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "circuit_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "analog.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "二极管模型",
+      "title": "二极管伏安特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "二极管模型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二极管导通后压降与电流成正比",
+          "verdict": false,
+          "why": "导通后压降近似常数 0.6-0.7V（硅），电流急剧变化而电压几乎不变"
+        }
+      ],
+      "notes": "定义：二极管伏安特性——导通后压降近似常数 0.6-0.7V（硅），电流急剧变化而电压几乎不变。易错说法「二极管导通后压降与电流成正比」不成立。"
+    },
+    {
+      "id": "analog.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "二极管模型",
+      "title": "二极管电流方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "二极管模型",
+        "page": null
+      },
+      "formulas": [
+        "i = i_sat*(exp(v/vt) - 1)"
+      ],
+      "traps": [
+        {
+          "claim": "温度升高二极管压降增大",
+          "verdict": false,
+          "why": "温度升高反向饱和电流增大，正向压降约 -2mV/K 下降，而不是增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "二极管模型",
+      "title": "二极管小信号电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "二极管模型",
+        "page": null
+      },
+      "formulas": [
+        "rd = vt/i"
+      ],
+      "traps": [
+        {
+          "claim": "小信号电阻与偏置电流成正比",
+          "verdict": false,
+          "why": "rd=VT/I，偏置电流越大 rd 越小，与电流成反比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "二极管模型",
+      "title": "二极管限幅电路分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "二极管模型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "限幅电平与二极管压降无关",
+          "verdict": false,
+          "why": "限幅电平等于参考电压加减二极管导通压降，压降不能忽略，否则电平整体偏移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "稳压管",
+      "title": "稳压管工作区",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "稳压管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "稳压管工作在正向导通区",
+          "verdict": false,
+          "why": "稳压管工作在反向击穿区，靠击穿后电压几乎不变的特性稳压"
+        }
+      ],
+      "notes": "定义：稳压管工作区——稳压管工作在反向击穿区，靠击穿后电压几乎不变的特性稳压。易错说法「稳压管工作在正向导通区」不成立。"
+    },
+    {
+      "id": "analog.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "稳压管",
+      "title": "稳压管稳压值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "稳压管",
+        "page": null
+      },
+      "formulas": [
+        "vz = rz*iz + v0"
+      ],
+      "traps": [
+        {
+          "claim": "稳压管动态电阻越大稳压越好",
+          "verdict": false,
+          "why": "动态电阻越小稳压性能越好，rz 越大负载变化引起的电压波动越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 二极管与稳压",
+      "section": "稳压管",
+      "title": "稳压管电路设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第1章 二极管与稳压",
+        "section": "稳压管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "限流电阻可以省略",
+          "verdict": false,
+          "why": "必须设置限流电阻限制击穿电流，否则稳压管过流烧毁，电阻还决定最小负载电流"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "BJT/MOS 组态",
+      "title": "三种基本组态",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "BJT/MOS 组态",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "共射组态输入输出同相",
+          "verdict": false,
+          "why": "共射输出与输入反相，共基同相，共集同相，相位关系是最易混淆的考点"
+        }
+      ],
+      "notes": "定义：三种基本组态——共射输出与输入反相，共基同相，共集同相，相位关系是最易混淆的考点。易错说法「共射组态输入输出同相」不成立。"
+    },
+    {
+      "id": "analog.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "BJT/MOS 组态",
+      "title": "共射电压增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "BJT/MOS 组态",
+        "page": null
+      },
+      "formulas": [
+        "av = -beta_amp*rl/rbe"
+      ],
+      "traps": [
+        {
+          "claim": "共射增益为负表示反相",
+          "verdict": true,
+          "why": "负号表示反相，增益大小由 rl/rbe 与 beta 决定，忽略负号会判错相位"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "BJT/MOS 组态",
+      "title": "共源电压增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "BJT/MOS 组态",
+        "page": null
+      },
+      "formulas": [
+        "av = -gm*rd"
+      ],
+      "traps": [
+        {
+          "claim": "共源增益为正表示同相",
+          "verdict": false,
+          "why": "共源同样反相，负号不能丢，MOS 组态与 BJT 相位规律一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "BJT/MOS 组态",
+      "title": "组态判别方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "BJT/MOS 组态",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "看输入输出端即可判别组态",
+          "verdict": false,
+          "why": "须按交流通路判断信号从哪个极进、哪个极出，还要看公共端，直流接法不能直接套用"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "BJT/MOS 组态",
+      "title": "共集与共基的应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "BJT/MOS 组态",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "共集电路电压增益大于 1",
+          "verdict": false,
+          "why": "共集（射极跟随）电压增益略小于 1，用于阻抗变换，共基电压增益高但电流增益小于 1"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "BJT/MOS 组态",
+      "title": "放大电路交流通路画法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "BJT/MOS 组态",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "交流通路中电源可以保留",
+          "verdict": false,
+          "why": "交流通路须将直流电源置零（短路到地），电容短路，否则分析结果完全错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "静态工作点/图解法",
+      "title": "静态工作点与失真",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "静态工作点/图解法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "截止失真由静态工作点过高引起",
+          "verdict": false,
+          "why": "截止失真是工作点过低使信号进入截止区，饱和失真才是工作点过高"
+        }
+      ],
+      "notes": "定义：静态工作点与失真——截止失真是工作点过低使信号进入截止区，饱和失真才是工作点过高。易错说法「截止失真由静态工作点过高引起」不成立。"
+    },
+    {
+      "id": "analog.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "静态工作点/图解法",
+      "title": "分压偏置基极电位",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "静态工作点/图解法",
+        "page": null
+      },
+      "formulas": [
+        "vb = vcc*r2/(r1 + r2)"
+      ],
+      "traps": [
+        {
+          "claim": "基极电位由偏置电阻分压后还与三极管有关",
+          "verdict": false,
+          "why": "近似计算忽略基极电流，若 rb 与 beta*re 可比则须考虑基极电流，误差不可忽略"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "静态工作点/图解法",
+      "title": "静态集电极电流",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "静态工作点/图解法",
+        "page": null
+      },
+      "formulas": [
+        "icq = (vb - vbe)/re"
+      ],
+      "traps": [
+        {
+          "claim": "静态电流与 beta 成正比",
+          "verdict": false,
+          "why": "射极偏置使 icq 主要由 re 与 vb 决定，几乎与 beta 无关，这正是其温度稳定性来源"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "静态工作点/图解法",
+      "title": "图解法确定工作点",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "静态工作点/图解法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "图解法不需要负载线",
+          "verdict": false,
+          "why": "图解法核心是直流负载线与特性曲线交点，负载线斜率由 rc+re 决定，漏画无法求 Q 点"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "微变等效模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "小信号模型适用于任意幅度信号",
+          "verdict": false,
+          "why": "微变等效只在大信号的一个小邻域内线性化，信号幅度过大时须回到图解法或大信号模型"
+        }
+      ],
+      "notes": "定义：微变等效模型——微变等效只在大信号的一个小邻域内线性化，信号幅度过大时须回到图解法或大信号模型。易错说法「小信号模型适用于任意幅度信号」不成立。"
+    },
+    {
+      "id": "analog.base.ch02.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "三极管输入电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [
+        "rbe = rbb + beta_amp*vt/ic"
+      ],
+      "traps": [
+        {
+          "claim": "rbe 与静态电流无关",
+          "verdict": false,
+          "why": "rbe 随静态电流增大而减小，rbb 与 beta*VT/IC 共同决定，偏置改变须重算"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "跨导公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [
+        "gm = ic/vt"
+      ],
+      "traps": [
+        {
+          "claim": "跨导与静态电流成正比",
+          "verdict": true,
+          "why": "正确，gm=IC/VT，室温下每毫安约 38.5mS，偏置越大跨导越高"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "输入电阻估算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [
+        "ri = rb*rbe/(rb + rbe)"
+      ],
+      "traps": [
+        {
+          "claim": "输入电阻只由偏置电阻决定",
+          "verdict": false,
+          "why": "输入电阻为偏置电阻与 rbe 并联（或串联按结构），忽略 rbe 会高估输入电阻"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "输出电阻估算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [
+        "ro = rc"
+      ],
+      "traps": [
+        {
+          "claim": "输出电阻与负载有关",
+          "verdict": false,
+          "why": "输出电阻由集电极电阻与 ro 决定，与外部负载无关，负载只影响增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "微变等效分析步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "先算增益再定工作点",
+          "verdict": false,
+          "why": "必须先求静态工作点得到 rbe 与 gm，再做微变等效求增益，顺序颠倒参数无从确定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "增益与输入输出电阻联算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益与输入电阻可以独立设计",
+          "verdict": false,
+          "why": "增益、输入输出电阻通过 rbe、rc 相互耦合，改动一处必须复核其余指标"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch02.s03e08",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 基本放大电路",
+      "section": "微变等效/小信号",
+      "title": "小信号模型适用范围",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:qpoint"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第2章 基本放大电路",
+        "section": "微变等效/小信号",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "温度变化不影响小信号参数",
+          "verdict": false,
+          "why": "温度改变 IC 与 VT，进而改变 gm 与 rbe，温度漂移必须计入偏置设计"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "差分对/CMRR",
+      "title": "差分放大器的基本原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "差分对/CMRR",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "差分电路只能放大差模信号",
+          "verdict": false,
+          "why": "差分电路对共模信号有抑制但非零抑制，共模增益不为零，CMRR 才衡量抑制能力"
+        }
+      ],
+      "notes": "定义：差分放大器的基本原理——差分电路对共模信号有抑制但非零抑制，共模增益不为零，CMRR 才衡量抑制能力。易错说法「差分电路只能放大差模信号」不成立。"
+    },
+    {
+      "id": "analog.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "差分对/CMRR",
+      "title": "差模增益公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "差分对/CMRR",
+        "page": null
+      },
+      "formulas": [
+        "ad = beta_amp*rc/(2*rbe)"
+      ],
+      "traps": [
+        {
+          "claim": "差模增益与射极电阻无关",
+          "verdict": true,
+          "why": "长尾电阻对差模近似短路，差模增益确实主要由 rc 与 rbe 决定，但共模增益受其控制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "差分对/CMRR",
+      "title": "共模抑制比",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "差分对/CMRR",
+        "page": null
+      },
+      "formulas": [
+        "cmrr = ad/ac"
+      ],
+      "traps": [
+        {
+          "claim": "CMRR 越大共模抑制越差",
+          "verdict": false,
+          "why": "CMRR 越大抑制能力越强，通常用 dB 表示，数值大小与抑制能力同向"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "差分对/CMRR",
+      "title": "CMRR 提升方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "差分对/CMRR",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大尾电流可提高 CMRR",
+          "verdict": false,
+          "why": "增大尾电阻或使用恒流源才能提高 CMRR，单纯增大电流会降低增益并增大功耗"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "电流源/有源负载",
+      "title": "电流源与有源负载",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "电流源/有源负载",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "有源负载会降低增益",
+          "verdict": false,
+          "why": "有源负载用高输出阻抗替代电阻，可显著提高增益，是集成运放高增益的关键"
+        }
+      ],
+      "notes": "定义：电流源与有源负载——有源负载用高输出阻抗替代电阻，可显著提高增益，是集成运放高增益的关键。易错说法「有源负载会降低增益」不成立。"
+    },
+    {
+      "id": "analog.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "电流源/有源负载",
+      "title": "电流镜复制关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "电流源/有源负载",
+        "page": null
+      },
+      "formulas": [
+        "io = iref*(w2/w1)"
+      ],
+      "traps": [
+        {
+          "claim": "电流镜输出与参考电流完全相等",
+          "verdict": false,
+          "why": "受 Early 效应与失配影响，实际有误差，须用 cascode 或 trimming 改善"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "电流源/有源负载",
+      "title": "有源负载增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "电流源/有源负载",
+        "page": null
+      },
+      "formulas": [
+        "av = gm*ro"
+      ],
+      "traps": [
+        {
+          "claim": "有源负载增益与 ro 成反比",
+          "verdict": false,
+          "why": "增益与 ro 成正比，ro 越大增益越高，这是有源负载的优势"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch03.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "电流源/有源负载",
+      "title": "电流源设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "电流源/有源负载",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电流源不需要启动电路",
+          "verdict": false,
+          "why": "自偏置电流源存在零电流简并态，必须加启动电路，否则上电可能不工作"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "波特图",
+      "title": "波特图的构成",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "波特图",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "波特图幅频与相频可以独立画",
+          "verdict": false,
+          "why": "幅频与相频由同一极点零点决定，画图时相位须与斜率对应，不能独立编造"
+        }
+      ],
+      "notes": "定义：波特图的构成——幅频与相频由同一极点零点决定，画图时相位须与斜率对应，不能独立编造。易错说法「波特图幅频与相频可以独立画」不成立。"
+    },
+    {
+      "id": "analog.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "波特图",
+      "title": "一阶极点的影响",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "波特图",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "每个极点使幅频下降 20dB/dec",
+          "verdict": true,
+          "why": "正确，单极点在高频段贡献 -20dB/dec 斜率与 -90 度相移，这是波特图基本规则"
+        }
+      ],
+      "notes": "定义：一阶极点的影响——单极点在高频段贡献 -20dB/dec 斜率与 -90 度相移，这是波特图基本规则。注意「每个极点使幅频下降 20dB/dec」是正确表述。"
+    },
+    {
+      "id": "analog.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "波特图",
+      "title": "一阶低通幅频公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "波特图",
+        "page": null
+      },
+      "formulas": [
+        "au = a0/sqrt(1 + (f/fh)**2)"
+      ],
+      "traps": [
+        {
+          "claim": "截止频率处增益下降一半",
+          "verdict": false,
+          "why": "截止频率处增益降为 0.707（-3dB），功率减半，电压不是减半"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "波特图",
+      "title": "波特图绘制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "波特图",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "波特图可以从任意频率开始画",
+          "verdict": false,
+          "why": "须先确定中频增益与各极点零点转折频率，再按斜率叠加，起点随意会整体偏移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "单管/多级频响",
+      "title": "单管高频响应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "单管/多级频响",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "单管上限频率只由耦合电容决定",
+          "verdict": false,
+          "why": "高频响应由结电容与密勒电容决定，耦合电容影响低频下限，两者作用频段不同"
+        }
+      ],
+      "notes": "定义：单管高频响应——高频响应由结电容与密勒电容决定，耦合电容影响低频下限，两者作用频段不同。易错说法「单管上限频率只由耦合电容决定」不成立。"
+    },
+    {
+      "id": "analog.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "单管/多级频响",
+      "title": "上限频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "单管/多级频响",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "fh = 1/(2*pi*r*c)"
+      ],
+      "traps": [
+        {
+          "claim": "上限频率与电容成正比",
+          "verdict": false,
+          "why": "上限频率与 RC 乘积成反比，电容越大上限频率越低"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "单管/多级频响",
+      "title": "增益带宽积",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "单管/多级频响",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "gbw = au*fh"
+      ],
+      "traps": [
+        {
+          "claim": "多级放大带宽比单级宽",
+          "verdict": false,
+          "why": "多级级联使总带宽变窄，增益带宽积在单极点系统中近似常数"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 频率响应",
+      "section": "单管/多级频响",
+      "title": "多级频响分析步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第4章 频率响应",
+        "section": "单管/多级频响",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "多级带宽等于各级带宽之和",
+          "verdict": false,
+          "why": "多级带宽由各极点综合决定，通常小于最小单级带宽，不能简单相加"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "反馈类型判别",
+      "title": "反馈类型与判别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "反馈类型判别",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "输出短路即无反馈就是电压反馈",
+          "verdict": false,
+          "why": "电压反馈判据是输出短路时反馈消失，电流反馈是输出开路时反馈消失，判据容易记反"
+        }
+      ],
+      "notes": "定义：反馈类型与判别——电压反馈判据是输出短路时反馈消失，电流反馈是输出开路时反馈消失，判据容易记反。易错说法「输出短路即无反馈就是电压反馈」不成立。"
+    },
+    {
+      "id": "analog.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "反馈类型判别",
+      "title": "负反馈基本关系式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "反馈类型判别",
+        "page": null
+      },
+      "formulas": [
+        "af = a/(1 + a*f)"
+      ],
+      "traps": [
+        {
+          "claim": "负反馈一定使增益增大",
+          "verdict": false,
+          "why": "负反馈使增益下降为 A/(1+AF)，正反馈才使增益增大，1+AF 是反馈深度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "反馈类型判别",
+      "title": "反馈类型判别步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "反馈类型判别",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "看反馈信号接入端即可定类型",
+          "verdict": false,
+          "why": "须同时判断取样方式（电压/电流）与比较方式（串联/并联），两组组合共四种，不能只看一端"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "反馈类型判别",
+      "title": "四种反馈组态分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "反馈类型判别",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "串联反馈提高输入电阻",
+          "verdict": false,
+          "why": "串联负反馈提高输入电阻，并联负反馈降低输入电阻，电压反馈降低输出电阻，电流反馈提高"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "深度负反馈 Af/Rif/Rof",
+      "title": "深度负反馈的近似",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "深度负反馈 Af/Rif/Rof",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "深度负反馈下增益由开环增益决定",
+          "verdict": false,
+          "why": "深度负反馈下 Af≈1/F，由反馈网络决定，与开环增益几乎无关"
+        }
+      ],
+      "notes": "定义：深度负反馈的近似——深度负反馈下 Af≈1/F，由反馈网络决定，与开环增益几乎无关。易错说法「深度负反馈下增益由开环增益决定」不成立。"
+    },
+    {
+      "id": "analog.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "深度负反馈 Af/Rif/Rof",
+      "title": "反馈对输入电阻的影响",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "深度负反馈 Af/Rif/Rof",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "负反馈对输入电阻无影响",
+          "verdict": false,
+          "why": "串联负反馈提高输入电阻，并联负反馈降低输入电阻，方向由比较方式决定"
+        }
+      ],
+      "notes": "定义：反馈对输入电阻的影响——串联负反馈提高输入电阻，并联负反馈降低输入电阻，方向由比较方式决定。易错说法「负反馈对输入电阻无影响」不成立。"
+    },
+    {
+      "id": "analog.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "深度负反馈 Af/Rif/Rof",
+      "title": "闭环增益与输入电阻公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "深度负反馈 Af/Rif/Rof",
+        "page": null
+      },
+      "formulas": [
+        "af = 1/f",
+        "rif = ri*(1 + a*f)"
+      ],
+      "traps": [
+        {
+          "claim": "深度负反馈增益与频率有关",
+          "verdict": false,
+          "why": "深度负反馈下增益近似 1/F，若 F 为纯电阻网络则与频率无关，带宽显著展宽"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "深度负反馈 Af/Rif/Rof",
+      "title": "深度负反馈计算步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:bjt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "深度负反馈 Af/Rif/Rof",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "负反馈总是降低输入电阻",
+          "verdict": false,
+          "why": "串联负反馈使输入电阻增大 1+AF 倍，并联负反馈才降低，公式须按组态选用"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "稳定性/相位裕度",
+      "title": "负反馈稳定性判据",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "analog:bode_stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "稳定性/相位裕度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "负反馈一定稳定",
+          "verdict": false,
+          "why": "负反馈在环路增益附加相移达到 180 度且增益大于 1 时会自激，须看相位裕度"
+        }
+      ],
+      "notes": "定义：负反馈稳定性判据——负反馈在环路增益附加相移达到 180 度且增益大于 1 时会自激，须看相位裕度。易错说法「负反馈一定稳定」不成立。"
+    },
+    {
+      "id": "analog.base.ch05.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "稳定性/相位裕度",
+      "title": "相位裕度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "analog:bode_stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "稳定性/相位裕度",
+        "page": null
+      },
+      "formulas": [
+        "pm = 180 - phi"
+      ],
+      "traps": [
+        {
+          "claim": "相位裕度越大越容易振荡",
+          "verdict": false,
+          "why": "相位裕度越大越稳定，一般要求 45-60 度以上，裕度不足才易振荡"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "稳定性/相位裕度",
+      "title": "增益裕度定义式（-180°处）",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "analog:bode_stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "稳定性/相位裕度",
+        "page": null
+      },
+      "formulas": [
+        "gm_db = -20*log(au)"
+      ],
+      "traps": [
+        {
+          "claim": "增益裕度为负表示稳定",
+          "verdict": false,
+          "why": "增益裕度为正（dB）表示稳定，负值表示环路增益在该频率仍大于 1，可能振荡"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch05.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 反馈放大电路",
+      "section": "稳定性/相位裕度",
+      "title": "稳定性补偿方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "analog:bode_stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第5章 反馈放大电路",
+        "section": "稳定性/相位裕度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大相位裕度只能降低增益",
+          "verdict": false,
+          "why": "可用米勒补偿或极点分离在保持低频增益的同时改善相位裕度，需折中带宽"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "加减/积分/微分",
+      "title": "虚短虚断的应用条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "加减/积分/微分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "虚短在开环比较器中成立",
+          "verdict": false,
+          "why": "虚短要求负反馈与线性区，比较器工作在饱和区，虚短不成立"
+        }
+      ],
+      "notes": "定义：虚短虚断的应用条件——虚短要求负反馈与线性区，比较器工作在饱和区，虚短不成立。易错说法「虚短在开环比较器中成立」不成立。"
+    },
+    {
+      "id": "analog.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "加减/积分/微分",
+      "title": "反相加法器输出",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "加减/积分/微分",
+        "page": null
+      },
+      "formulas": [
+        "vout = -(rf/r1*v1 + rf/r2*v2)"
+      ],
+      "traps": [
+        {
+          "claim": "反相加法器各路增益相同",
+          "verdict": false,
+          "why": "各路增益由各自输入电阻决定，可按权重设计，不等于统一增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "加减/积分/微分",
+      "title": "反相积分电路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "加减/积分/微分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "积分电路输出与输入成正比",
+          "verdict": false,
+          "why": "积分输出与输入的时间积分成正比，频率越高增益越低，须防直流漂移饱和"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "加减/积分/微分",
+      "title": "微分电路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "加减/积分/微分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "微分电路高频增益有限",
+          "verdict": false,
+          "why": "理想微分高频增益无限，实际须加输入电阻与反馈电容限幅，否则噪声放大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "加减/积分/微分",
+      "title": "减法电路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "加减/积分/微分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "减法电路不需要匹配电阻",
+          "verdict": false,
+          "why": "须满足电阻比例匹配才能抑制共模，否则共模误差直接进入输出"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "加减/积分/微分",
+      "title": "同相放大电路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "加减/积分/微分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "同相放大输入电阻等于 r1",
+          "verdict": false,
+          "why": "同相输入端为高阻，输入电阻极大，反馈电阻只决定增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "有源滤波",
+      "title": "有源滤波器的类型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:sallenkey"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "有源滤波",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "有源滤波器不需要电阻",
+          "verdict": false,
+          "why": "有源滤波器仍有电阻电容决定频率，运放只提供增益与低输出阻抗，替代电感实现滤波"
+        }
+      ],
+      "notes": "定义：有源滤波器的类型——有源滤波器仍有电阻电容决定频率，运放只提供增益与低输出阻抗，替代电感实现滤波。易错说法「有源滤波器不需要电阻」不成立。"
+    },
+    {
+      "id": "analog.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "有源滤波",
+      "title": "滤波器阶数与衰减",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:sallenkey"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "有源滤波",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "一阶滤波器阻带衰减 40dB/dec",
+          "verdict": false,
+          "why": "一阶滤波器阻带衰减 20dB/dec，二阶才 40dB/dec，阶数决定衰减速率"
+        }
+      ],
+      "notes": "定义：滤波器阶数与衰减——一阶滤波器阻带衰减 20dB/dec，二阶才 40dB/dec，阶数决定衰减速率。易错说法「一阶滤波器阻带衰减 40dB/dec」不成立。"
+    },
+    {
+      "id": "analog.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "有源滤波",
+      "title": "有源低通传输函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:sallenkey"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "有源滤波",
+        "page": null
+      },
+      "formulas": [
+        "au = -rf/ri/(1 + j*w*rf*c)"
+      ],
+      "traps": [
+        {
+          "claim": "有源低通截止频率与 rf 无关",
+          "verdict": false,
+          "why": "截止频率由 rf 与 c 决定，改变 rf 会同时改变增益与截止频率，二者耦合"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch06.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 运放的线性应用",
+      "section": "有源滤波",
+      "title": "滤波器设计方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:sallenkey"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第6章 运放的线性应用",
+        "section": "有源滤波",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "滤波器设计只需考虑截止频率",
+          "verdict": false,
+          "why": "还须指定通带增益、品质因数与阻带衰减，Q 决定是否出现峰值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "analog.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 运放的非线性应用",
+      "section": "比较器/施密特",
+      "title": "比较器与运放的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第7章 运放的非线性应用",
+        "section": "比较器/施密特",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "比较器与运放可以随意互换",
+          "verdict": false,
+          "why": "比较器为开环或正反馈设计，速度快但线性度差；运放用于闭环线性放大，互换会性能劣化"
+        }
+      ],
+      "notes": "定义：比较器与运放的区别——比较器为开环或正反馈设计，速度快但线性度差；运放用于闭环线性放大，互换会性能劣化。易错说法「比较器与运放可以随意互换」不成立。"
+    },
+    {
+      "id": "analog.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 运放的非线性应用",
+      "section": "比较器/施密特",
+      "title": "施密特阈值（输入为零时）",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第7章 运放的非线性应用",
+        "section": "比较器/施密特",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vth = vref*r1/(r1 + r2)"
+      ],
+      "traps": [
+        {
+          "claim": "施密特触发器只有一个阈值",
+          "verdict": false,
+          "why": "施密特有上下两个阈值，回差由正反馈电阻决定，单阈值表述遗漏回差"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 运放的非线性应用",
+      "section": "比较器/施密特",
+      "title": "回差电压公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第7章 运放的非线性应用",
+        "section": "比较器/施密特",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vh = 2*(r1/(r1 + r2))*vsat"
+      ],
+      "traps": [
+        {
+          "claim": "回差越大抗干扰越差",
+          "verdict": false,
+          "why": "回差越大抗干扰越强但灵敏度下降，回差与抗扰是同一权衡的两面"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 运放的非线性应用",
+      "section": "比较器/施密特",
+      "title": "施密特电路设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:opamp_nonideal"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第7章 运放的非线性应用",
+        "section": "比较器/施密特",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "施密特不需要正反馈",
+          "verdict": false,
+          "why": "必须引入正反馈形成回差，否则退化为单阈值比较器，易受噪声误触发"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "巴克豪森判据",
+      "title": "振荡条件与起振",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "巴克豪森判据",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "振荡只需环路增益等于 1",
+          "verdict": false,
+          "why": "起振须环路增益略大于 1，稳定后靠非线性限幅回到 1，相位条件同时满足 2πn"
+        }
+      ],
+      "notes": "定义：振荡条件与起振——起振须环路增益略大于 1，稳定后靠非线性限幅回到 1，相位条件同时满足 2πn。易错说法「振荡只需环路增益等于 1」不成立。"
+    },
+    {
+      "id": "analog.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "巴克豪森判据",
+      "title": "环路增益与振荡频率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "巴克豪森判据",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "loop_gain = a*f",
+        "f0 = 1/(2*pi*r*c)"
+      ],
+      "traps": [
+        {
+          "claim": "环路增益大于 1 必然振荡",
+          "verdict": false,
+          "why": "增益大于 1 还须相位满足正反馈条件，相位不对只会衰减或畸变"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "巴克豪森判据",
+      "title": "振荡电路起振调试",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "巴克豪森判据",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "振荡频率与电源电压有关",
+          "verdict": false,
+          "why": "频率由 RC 决定，电源电压只影响幅度与失真，不改变频率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch08.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "巴克豪森判据",
+      "title": "振荡幅度稳定设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "巴克豪森判据",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "起振后不需要稳幅措施",
+          "verdict": false,
+          "why": "须靠热敏电阻、二极管限幅或 AGC 稳幅，否则幅度持续增大直至削顶失真"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "RC/LC 振荡",
+      "title": "RC 与 LC 振荡的特点",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "RC/LC 振荡",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "LC 振荡频率稳定度低于 RC",
+          "verdict": false,
+          "why": "LC 靠谐振回路，Q 越高稳定度越好，晶体振荡稳定度最高，RC 最差"
+        }
+      ],
+      "notes": "定义：RC 与 LC 振荡的特点——LC 靠谐振回路，Q 越高稳定度越好，晶体振荡稳定度最高，RC 最差。易错说法「LC 振荡频率稳定度低于 RC」不成立。"
+    },
+    {
+      "id": "analog.base.ch08.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "RC/LC 振荡",
+      "title": "LC 振荡频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "RC/LC 振荡",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f0 = 1/(2*pi*sqrt(l*c))"
+      ],
+      "traps": [
+        {
+          "claim": "LC 振荡频率与 Q 无关",
+          "verdict": false,
+          "why": "频率由 LC 决定，但 Q 影响稳定性与起振条件，低 Q 时频率偏移明显"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch08.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "RC/LC 振荡",
+      "title": "振荡器选型方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "RC/LC 振荡",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高频场合优先选 RC 振荡",
+          "verdict": false,
+          "why": "高频多用 LC 或晶体，RC 适合低频，晶体适合高稳定度场合"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 功率放大",
+      "section": "甲/乙/甲乙/OCL",
+      "title": "功率放大器的分类",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第9章 功率放大",
+        "section": "甲/乙/甲乙/OCL",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "甲类效率最高",
+          "verdict": false,
+          "why": "甲类效率最低（理论 25%），乙类约 78.5%，甲乙类折中，丙类更高但失真大"
+        }
+      ],
+      "notes": "定义：功率放大器的分类——甲类效率最低（理论 25%），乙类约 78.5%，甲乙类折中，丙类更高但失真大。易错说法「甲类效率最高」不成立。"
+    },
+    {
+      "id": "analog.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 功率放大",
+      "section": "甲/乙/甲乙/OCL",
+      "title": "OCL 效率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第9章 功率放大",
+        "section": "甲/乙/甲乙/OCL",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "eta = pi/4*vm/vcc"
+      ],
+      "traps": [
+        {
+          "claim": "乙类效率与输出幅度无关",
+          "verdict": false,
+          "why": "效率随输出幅度变化，最大幅度时约 78.5%，小信号时效率很低"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 功率放大",
+      "section": "甲/乙/甲乙/OCL",
+      "title": "功放电路设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第9章 功率放大",
+        "section": "甲/乙/甲乙/OCL",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "功放不需要散热设计",
+          "verdict": false,
+          "why": "功放管功耗大须加散热器并校核结温，否则热击穿失效"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 直流稳压电源",
+      "section": "串联/开关/三端",
+      "title": "稳压电源的类型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:regulator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第10章 直流稳压电源",
+        "section": "串联/开关/三端",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "开关电源效率低于线性电源",
+          "verdict": false,
+          "why": "开关电源效率高（80-95%），线性电源效率低但纹波小，二者适用场景不同"
+        }
+      ],
+      "notes": "定义：稳压电源的类型——开关电源效率高（80-95%），线性电源效率低但纹波小，二者适用场景不同。易错说法「开关电源效率低于线性电源」不成立。"
+    },
+    {
+      "id": "analog.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 直流稳压电源",
+      "section": "串联/开关/三端",
+      "title": "稳压系数（ΔVo/ΔVi）",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:regulator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第10章 直流稳压电源",
+        "section": "串联/开关/三端",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "sv = dvo/dvi"
+      ],
+      "traps": [
+        {
+          "claim": "稳压系数越大稳压越好",
+          "verdict": false,
+          "why": "稳压系数越小表示输入变化对输出影响越小，与抑制能力成反比"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 直流稳压电源",
+      "section": "串联/开关/三端",
+      "title": "稳压电路设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:regulator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第10章 直流稳压电源",
+        "section": "串联/开关/三端",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "三端稳压器不需要输入输出电容",
+          "verdict": false,
+          "why": "须加输入输出滤波电容防止自激与瞬态跌落，布线不当会振荡"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "analog.base.ch03.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 差分放大与电流源",
+      "section": "CMRR 与失调实算",
+      "title": "差分放大 CMRR 与失调",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "analog:diff_amp_cmrr"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第3章 差分放大与电流源",
+        "section": "CMRR 与失调实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Adm = gm*ro",
+        "Acm = -ro/(2*ro_tail)",
+        "CMRR = 2*gm*ro_tail"
+      ],
+      "traps": [
+        {
+          "claim": "CMRR 由差模增益决定",
+          "verdict": false,
+          "why": "CMRR=Adm/Acm 的分母来自尾电流源输出阻抗 ro_tail，增大 ro_tail 才改善共模抑制，单纯提高 Adm 没用"
+        }
+      ],
+      "notes": "公式：Adm=gm·ro、Acm≈−ro/(2·ro_tail)、CMRR=|Adm/Acm|=2·gm·ro_tail，失调以 ΔVth 为主。易错说法「CMRR 由差模增益决定」不成立：共模抑制由尾电流源阻抗决定。"
+    },
+    {
+      "id": "analog.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 运放的非线性应用",
+      "section": "迟滞比较器实算",
+      "title": "施密特触发器门限与回差",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "analog:schmitt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第7章 运放的非线性应用",
+        "section": "迟滞比较器实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "VT_plus = (R1*Vom + R2*Vref)/(R1+R2)",
+        "VT_minus = (-R1*Vom + R2*Vref)/(R1+R2)",
+        "hyst = 2*R1/(R1+R2)*Vom"
+      ],
+      "traps": [
+        {
+          "claim": "迟滞比较器回差与运放饱和电压无关",
+          "verdict": false,
+          "why": "回差=2·R1/(R1+R2)·Vom，Vom 是运放输出饱和幅值，供电或负载变化会直接改回差"
+        }
+      ],
+      "notes": "公式：VT±=(R1·(±Vom)+R2·Vref)/(R1+R2)，回差 ΔV=2·R1/(R1+R2)·Vom。易错说法「回差与运放饱和电压无关」不成立：Vom 就是饱和输出幅值，换供电回差随之变。"
+    },
+    {
+      "id": "analog.base.ch08.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 正弦波振荡",
+      "section": "起振判据实算",
+      "title": "巴克豪森起振判据与文氏桥",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "analog:barkhausen"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "kang6",
+        "chapter": "第8章 正弦波振荡",
+        "section": "起振判据实算",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f0 = 1/(2*pi*R*C)",
+        "T = A/3",
+        "margin = abs(T) - 1"
+      ],
+      "traps": [
+        {
+          "claim": "振荡器只要相位满足就起振",
+          "verdict": false,
+          "why": "起振须同时满足幅度 |T| 大于 1 与相位条件，幅度不足时扰动只会衰减，稳幅后 |T| 回到 1"
+        }
+      ],
+      "notes": "公式：起振须 |T|>1 且 ∠T=2kπ；文氏桥 f0=1/(2πRC)、T=A/3。易错说法「只要相位满足就起振」不成立：幅度不足扰动衰减，起振后靠非线性稳幅回 |T|=1。"
+    }
+  ]
+}

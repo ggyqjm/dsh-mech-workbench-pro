@@ -1,0 +1,162 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "circuit_base",
+  "name": "电路基础（共享）",
+  "textbooks": [
+    {
+      "id": "qiu5",
+      "title": "电路",
+      "author": "邱关源 罗先觉",
+      "edition": "第5版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc"
+  ],
+  "entries": [
+    {
+      "id": "circuit_base.cref.voltage_current",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "参考方向",
+      "title": "电压与电流参考方向",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "unverified": false,
+        "section": "参考方向"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "参考方向就是实际方向",
+          "verdict": false,
+          "why": "参考方向人为选定，负值表示实际方向相反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit_base.cref.ohm",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "欧姆定律",
+      "title": "欧姆定律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "unverified": false,
+        "section": "欧姆定律"
+      },
+      "formulas": [
+        "u = r * i"
+      ],
+      "traps": [
+        {
+          "claim": "欧姆定律对非线性电阻也恒成立",
+          "verdict": false,
+          "why": "欧姆定律只对线性电阻成立"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit_base.cref.kcl",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "基尔霍夫定律",
+      "title": "基尔霍夫电流定律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "unverified": false,
+        "section": "基尔霍夫定律"
+      },
+      "formulas": [
+        "i1 + i2 + i3 = 0"
+      ],
+      "traps": [
+        {
+          "claim": "KCL 只对闭合回路成立",
+          "verdict": false,
+          "why": "KCL 对任一节点/闭合面成立，KVL 对回路成立"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "circuit_base.cref.kvl",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 电路模型和电路定律",
+      "section": "基尔霍夫定律",
+      "title": "基尔霍夫电压定律",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:mna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "qiu5",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "unverified": false,
+        "section": "基尔霍夫定律"
+      },
+      "formulas": [
+        "u1 + u2 + u3 = 0"
+      ],
+      "traps": [
+        {
+          "claim": "KVL 与路径有关",
+          "verdict": false,
+          "why": "集总参数电路中 KVL 与路径无关"
+        }
+      ],
+      "notes": ""
+    }
+  ]
+}

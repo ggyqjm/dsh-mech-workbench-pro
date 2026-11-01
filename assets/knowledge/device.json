@@ -1,0 +1,2737 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "device",
+  "name": "半导体器件物理",
+  "textbooks": [
+    {
+      "id": "sze3",
+      "title": "半导体器件物理",
+      "author": "施敏 伍国珏",
+      "edition": "第3版",
+      "publisher": "西安交通大学出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "semiconductor_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "device.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "Shockley I-V",
+      "title": "Shockley 方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "Shockley I-V",
+        "page": null
+      },
+      "formulas": [
+        "i = i0*(exp(v/(n*vt)) - 1)"
+      ],
+      "traps": [
+        {
+          "claim": "理想因子 n 越大越接近理想二极管",
+          "verdict": false,
+          "why": "n=1 才是理想扩散电流，n>1 表示复合电流或串联电阻影响，越偏离理想"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "Shockley I-V",
+      "title": "反向饱和电流公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "Shockley I-V",
+        "page": null
+      },
+      "formulas": [
+        "i0 = a*ni**2/nd"
+      ],
+      "traps": [
+        {
+          "claim": "反向饱和电流随温度升高而减小",
+          "verdict": false,
+          "why": "ni 随温度指数增大，反向饱和电流随温度指数上升，硅每升 10 度约翻一倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "Shockley I-V",
+      "title": "二极管 I-V 计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:diode_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "Shockley I-V",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Shockley 方程在大电流下仍精确",
+          "verdict": false,
+          "why": "大电流时串联电阻与高注入效应使实际电流低于方程预测，须修正"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "雪崩/齐纳击穿",
+      "title": "倍增因子与击穿电压",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:avalanche"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "雪崩/齐纳击穿",
+        "page": null
+      },
+      "formulas": [
+        "m = 1/(1 - v/vb)"
+      ],
+      "traps": [
+        {
+          "claim": "倍增因子随反压增大而减小",
+          "verdict": false,
+          "why": "反压接近击穿电压时倍增因子趋于无穷，电流急剧上升，方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "雪崩/齐纳击穿",
+      "title": "齐纳击穿场强",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:breakdown"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "雪崩/齐纳击穿",
+        "page": null
+      },
+      "formulas": [
+        "e = v/w"
+      ],
+      "traps": [
+        {
+          "claim": "击穿场强只由电压决定",
+          "verdict": false,
+          "why": "击穿场强由材料临界场强决定，电压与耗尽宽度共同满足 Ecrit，不能只看电压"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "雪崩/齐纳击穿",
+      "title": "击穿电压与掺杂浓度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:breakdown"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "雪崩/齐纳击穿",
+        "page": null
+      },
+      "formulas": [
+        "vb = eps*ecrit**2/(2*q*nd)"
+      ],
+      "traps": [
+        {
+          "claim": "掺杂浓度越高击穿电压越高",
+          "verdict": false,
+          "why": "掺杂越高耗尽区越窄、击穿电压越低，二者成反比关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "雪崩/齐纳击穿",
+      "title": "击穿电压设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:breakdown"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "雪崩/齐纳击穿",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "击穿电压与结面积成正比",
+          "verdict": false,
+          "why": "击穿电压由掺杂与结深决定，结面积只影响击穿电流容量，不影响电压"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "结电容",
+      "title": "结电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "结电容",
+        "page": null
+      },
+      "formulas": [
+        "cj = cj0/(1 - v/vb)**0.5"
+      ],
+      "traps": [
+        {
+          "claim": "反偏越大结电容越大",
+          "verdict": false,
+          "why": "反偏越大耗尽区越宽，结电容越小，变容管调谐正基于此"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "结电容",
+      "title": "扩散电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "结电容",
+        "page": null
+      },
+      "formulas": [
+        "cd = q*i*tau/(k*t)"
+      ],
+      "traps": [
+        {
+          "claim": "扩散电容在反偏时最大",
+          "verdict": false,
+          "why": "扩散电容与正向电流成正比，反偏时少子注入极少，扩散电容可忽略"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch01.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 PN 结",
+      "section": "结电容",
+      "title": "结电容提取",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第1章 PN 结",
+        "section": "结电容",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "由 C-V 曲线可直接读出掺杂浓度",
+          "verdict": false,
+          "why": "须用 1/C² 对反压作图求斜率，直接 C-V 只能定性判断"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "结构与电流增益",
+      "title": "BJT 结构与工作区",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:bjt_characteristics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "结构与电流增益",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "集电结正偏时晶体管处于放大区",
+          "verdict": false,
+          "why": "放大区要求发射结正偏、集电结反偏，两结都正偏为饱和区"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "结构与电流增益",
+      "title": "共射电流增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "结构与电流增益",
+        "page": null
+      },
+      "formulas": [
+        "beta_dc = ic/ib"
+      ],
+      "traps": [
+        {
+          "claim": "β 越大晶体管越好",
+          "verdict": false,
+          "why": "β 过大会导致温度稳定性差与饱和压降高，须与其他参数折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "结构与电流增益",
+      "title": "发射极注入效率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "结构与电流增益",
+        "page": null
+      },
+      "formulas": [
+        "gain_e = i_n/(i_n + i_p)"
+      ],
+      "traps": [
+        {
+          "claim": "发射区掺杂越低注入效率越高",
+          "verdict": false,
+          "why": "发射区重掺杂才能提高电子注入比例，降低基区空穴注入，掺杂方向不能反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "结构与电流增益",
+      "title": "电流增益测量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "结构与电流增益",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "β 是常数与电流无关",
+          "verdict": false,
+          "why": "小电流下复合电流占比大 β 下降，大电流下大注入效应使 β 也下降，中间存在峰值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "Gummel 图/Early 电压",
+      "title": "Gummel 图与特性参数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:bjt_characteristics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "Gummel 图/Early 电压",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Gummel 图横轴是 Vce",
+          "verdict": false,
+          "why": "Gummel 图横轴为 Vbe，纵轴为对数 Ic 与 Ib，用两曲线斜率差可分离理想因子与 β"
+        }
+      ],
+      "notes": "定义：Gummel 图与特性参数——Gummel 图横轴为 Vbe，纵轴为对数 Ic 与 Ib。易错说法「Gummel 图横轴是 Vce」不成立。"
+    },
+    {
+      "id": "device.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "Gummel 图/Early 电压",
+      "title": "集电极电流方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "Gummel 图/Early 电压",
+        "page": null
+      },
+      "formulas": [
+        "ice = isat*exp(vbe/vt)*(1 + vce/va)"
+      ],
+      "traps": [
+        {
+          "claim": "Early 电压使 Ic 与 Vce 完全无关",
+          "verdict": false,
+          "why": "Early 电压有限时 Ic 随 Vce 线性增大，输出特性有斜率，ro 有限"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "Gummel 图/Early 电压",
+      "title": "Early 电压与输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "Gummel 图/Early 电压",
+        "page": null
+      },
+      "formulas": [
+        "va = ic*ro"
+      ],
+      "traps": [
+        {
+          "claim": "Early 电压越小输出电阻越大",
+          "verdict": false,
+          "why": "Early 电压越小 ro 越小，二者成正比，Early 电压大表示输出特性平坦"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "Gummel 图/Early 电压",
+      "title": "Gummel 数提取方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:bjt_characteristics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "Gummel 图/Early 电压",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Gummel 数只能由直流测出",
+          "verdict": false,
+          "why": "还可由 HBT 的发射极尺寸效应与 β 随温度变化间接求，方法不止一种"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "Gummel 图/Early 电压",
+      "title": "Early 电压对增益的影响",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "Gummel 图/Early 电压",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大 Early 电压会降低本征增益",
+          "verdict": false,
+          "why": "本征增益 gm*ro 随 Early 电压增大而提高，二者同向变化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "输入输出特性",
+      "title": "输入特性曲线",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:bjt_characteristics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "输入输出特性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Vbe 每增加 60mV 电流增大十倍",
+          "verdict": true,
+          "why": "正确，室温下 Ic 对 Vbe 呈指数，60mV/decade 是双极型的典型斜率"
+        }
+      ],
+      "notes": "定义：输入特性曲线——室温下 Ic 对 Vbe 呈指数，60mV/decade 是双极型的典型斜率。注意「Vbe 每增加 60mV 电流增大十倍」是正确表述。"
+    },
+    {
+      "id": "device.base.ch02.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "输入输出特性",
+      "title": "基极电流公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "输入输出特性",
+        "page": null
+      },
+      "formulas": [
+        "ibe = isat/beta_b*exp(vbe/vt)"
+      ],
+      "traps": [
+        {
+          "claim": "基极电流与集电极电流无关",
+          "verdict": false,
+          "why": "二者同受 Vbe 指数控制，比值即 β，温度与电流水平都会改变该比值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "输入输出特性",
+      "title": "输出特性与饱和区",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "输入输出特性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "饱和区压降为零",
+          "verdict": false,
+          "why": "饱和区 Vce 约 0.1-0.3V，仍存在饱和压降，深度饱和时存储电荷导致关断变慢"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "输入输出特性",
+      "title": "放大区偏置设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:bjt_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "输入输出特性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "β 离散性可以忽略",
+          "verdict": false,
+          "why": "同型号 β 离散可达数倍，偏置设计须用射极电阻或分压反馈稳定工作点"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "频率特性 fT/fmax",
+      "title": "特征频率 fT 与最高振荡频率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:ft_fmax"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "频率特性 fT/fmax",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "fT 与 fmax 是同一个量",
+          "verdict": false,
+          "why": "fT 是电流增益降到 1 的频率，fmax 是功率增益降到 1 的频率，后者还受基极电阻与 Cbc 限制"
+        }
+      ],
+      "notes": "定义：特征频率 fT 与最高振荡频率——fT 是电流增益降到 1 的频率，fmax 是功率增益降到 1 的频率。易错说法「fT 与 fmax 是同一个量」不成立。"
+    },
+    {
+      "id": "device.base.ch02.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "频率特性 fT/fmax",
+      "title": "特征频率与 fmax 公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:ft_fmax"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "频率特性 fT/fmax",
+        "page": null
+      },
+      "formulas": [
+        "ft = gm/(2*pi*(cbe + cbc))",
+        "fmax = sqrt(ft/(8*pi*rb*cbc))"
+      ],
+      "traps": [
+        {
+          "claim": "增大 Cbc 可以提高 fT",
+          "verdict": false,
+          "why": "Cbc 增大会降低 fT 与 fmax，高频性能要求减小结电容与基极电阻"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch02.s04e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "频率特性 fT/fmax",
+      "title": "高频参数测量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:ft_fmax"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "频率特性 fT/fmax",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "fT 可以直接由直流 β 推算",
+          "verdict": false,
+          "why": "须扫频测电流增益曲线外推到 1 处，直流 β 与 fT 无直接换算关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "结构与阈值电压",
+      "title": "MOSFET 结构与导通条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "结构与阈值电压",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Vgs 小于阈值也能导通",
+          "verdict": false,
+          "why": "须 Vgs 大于阈值且 Vds 足够形成沟道，亚阈值只有微弱电流，不算正常导通"
+        }
+      ],
+      "notes": "定义：MOSFET 结构与导通条件——须 Vgs 大于阈值且 Vds 足够形成沟道，亚阈值只有微弱电流，不算正常导通。易错说法「Vgs 小于阈值也能导通」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "结构与阈值电压",
+      "title": "阈值电压公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "结构与阈值电压",
+        "page": null
+      },
+      "formulas": [
+        "vt = vfb + 2*phi_f + sqrt(2*eps*q*na*2*phi_f)/cox"
+      ],
+      "traps": [
+        {
+          "claim": "氧化层越薄阈值电压越高",
+          "verdict": false,
+          "why": "氧化层越薄 Cox 越大，阈值电压越低，短沟道器件还受 DIBL 影响"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "结构与阈值电压",
+      "title": "体效应系数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "结构与阈值电压",
+        "page": null
+      },
+      "formulas": [
+        "gamma_body = sqrt(2*q*eps*na)/cox"
+      ],
+      "traps": [
+        {
+          "claim": "体效应系数与衬底掺杂无关",
+          "verdict": false,
+          "why": "掺杂越高体效应系数越大，cox 越大则越小，二者都影响阈值调节"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "结构与阈值电压",
+      "title": "阈值电压测量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "结构与阈值电压",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "阈值电压可以只由 Id-Vg 线性区读数",
+          "verdict": false,
+          "why": "须用恒定电流法或外推法并结合线性区与饱和区互检，单点读数误差大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "平方律/饱和区",
+      "title": "饱和区与线性区",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "平方律/饱和区",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "饱和区电流与 Vds 无关",
+          "verdict": false,
+          "why": "理想平方律下饱和区电流只由 Vgs 决定，实际受沟道长度调制影响随 Vds 缓慢增大"
+        }
+      ],
+      "notes": "定义：饱和区与线性区——理想平方律下饱和区电流只由 Vgs 决定，实际受沟道长度调制影响随 Vds 缓慢增大。易错说法「饱和区电流与 Vds 无关」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "平方律/饱和区",
+      "title": "平方律电流公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "平方律/饱和区",
+        "page": null
+      },
+      "formulas": [
+        "id = 0.5*k*(vgs - vt)**2"
+      ],
+      "traps": [
+        {
+          "claim": "过驱动电压越大电流越小",
+          "verdict": false,
+          "why": "电流与过驱动电压平方成正比，过驱动增大电流迅速上升"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "平方律/饱和区",
+      "title": "饱和电压公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "平方律/饱和区",
+        "page": null
+      },
+      "formulas": [
+        "vdsat = vgs - vt"
+      ],
+      "traps": [
+        {
+          "claim": "饱和电压与阈值无关",
+          "verdict": false,
+          "why": "饱和电压即过驱动电压 Vgs-Vt，阈值直接决定何时进入饱和"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "平方律/饱和区",
+      "title": "工作区判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "平方律/饱和区",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "只看 Vgs 就能判断工作区",
+          "verdict": false,
+          "why": "须比较 Vds 与 Vgs-Vt：Vds 小于过驱动为线性区，大者为饱和区，缺一不可"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "平方律/饱和区",
+      "title": "小信号跨导计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "平方律/饱和区",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "gm 与偏置电流无关",
+          "verdict": false,
+          "why": "饱和区 gm=sqrt(2kId)，随偏置电流增大而增大，弱反型区 gm 与电流成正比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "亚阈值特性",
+      "title": "亚阈值导电机制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "亚阈值特性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "亚阈值区电流为零",
+          "verdict": false,
+          "why": "亚阈值存在指数型弱反型电流，是低功耗电路的工作区，也是漏电来源"
+        }
+      ],
+      "notes": "定义：亚阈值导电机制——亚阈值存在指数型弱反型电流，是低功耗电路的工作区，也是漏电来源。易错说法「亚阈值区电流为零」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "亚阈值特性",
+      "title": "亚阈值斜率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "亚阈值特性",
+        "page": null
+      },
+      "formulas": [
+        "ss = 2.3*k*t/q*(1 + cd/cox)"
+      ],
+      "traps": [
+        {
+          "claim": "亚阈值斜率可以小于 60mV/dec",
+          "verdict": false,
+          "why": "室温极限约 60mV/dec，体效应与界面态使其更大，不能更小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "亚阈值特性",
+      "title": "亚阈值区设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "亚阈值特性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "亚阈值电路速度与电压无关",
+          "verdict": false,
+          "why": "亚阈值电流小、驱动能力弱，速度随电压指数下降，须在功耗与速度间折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "沟道长度调制/ro",
+      "title": "沟道长度调制效应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "沟道长度调制/ro",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "沟道长度调制只影响阈值",
+          "verdict": false,
+          "why": "它使有效沟道长度随 Vds 缩短，饱和区电流上升，输出电阻下降"
+        }
+      ],
+      "notes": "定义：沟道长度调制效应——它使有效沟道长度随 Vds 缩短，饱和区电流上升，输出电阻下降。易错说法「沟道长度调制只影响阈值」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "沟道长度调制/ro",
+      "title": "沟道长度调制与输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "沟道长度调制/ro",
+        "page": null
+      },
+      "formulas": [
+        "idl = id*(1 + lam*vds)",
+        "ro = 1/(lam*id)"
+      ],
+      "traps": [
+        {
+          "claim": "λ 越大输出电阻越大",
+          "verdict": false,
+          "why": "λ 越大电流随 Vds 上升越快，ro≈1/(λId) 越小，短沟道器件 λ 更大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s04e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "沟道长度调制/ro",
+      "title": "输出电阻测量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "沟道长度调制/ro",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "输出电阻可由单点 Vds/Id 求得",
+          "verdict": false,
+          "why": "须在饱和区测 Id-Vds 斜率取倒数，单点比值含直流偏置不准确"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s04e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "沟道长度调制/ro",
+      "title": "输出电阻提升方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "沟道长度调制/ro",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大偏置电流可提高输出电阻",
+          "verdict": false,
+          "why": "ro 与偏置电流成反比，增大电流反而降低 ro，须用 cascode 或长沟道提高本征增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s05e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "体效应",
+      "title": "体效应的物理机制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "体效应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Vsb 增大使阈值电压降低",
+          "verdict": false,
+          "why": "Vsb 增大使耗尽区电荷增加，阈值电压升高，体效应使驱动能力下降"
+        }
+      ],
+      "notes": "定义：体效应的物理机制——Vsb 增大使耗尽区电荷增加，阈值电压升高，体效应使驱动能力下降。易错说法「Vsb 增大使阈值电压降低」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s05e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "体效应",
+      "title": "体效应阈值公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "体效应",
+        "page": null
+      },
+      "formulas": [
+        "vt = vt0 + gamma_body*(sqrt(2*phi_f - vsb) - sqrt(2*phi_f))"
+      ],
+      "traps": [
+        {
+          "claim": "体效应只对 PMOS 存在",
+          "verdict": false,
+          "why": "NMOS 与 PMOS 都有体效应，只要源衬偏置不为零就出现"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s05e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "体效应",
+      "title": "体效应抑制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mosfet"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "体效应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "体效应无法抑制",
+          "verdict": false,
+          "why": "把源与体短接可消除体效应，SOI 与深阱隔离也能减小体偏置影响"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s06e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "短沟道 DIBL/GIDL",
+      "title": "短沟道效应概述",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "短沟道 DIBL/GIDL",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "短沟道效应使阈值电压升高",
+          "verdict": false,
+          "why": "短沟道使阈值电压下降（Vt roll-off），并出现 DIBL、GIDL 与漏致势垒降低"
+        }
+      ],
+      "notes": "定义：短沟道效应概述——短沟道使阈值电压下降（Vt roll-off），并出现 DIBL、GIDL 与漏致势垒降低。易错说法「短沟道效应使阈值电压升高」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s06e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "短沟道 DIBL/GIDL",
+      "title": "DIBL 阈值漂移",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "短沟道 DIBL/GIDL",
+        "page": null
+      },
+      "formulas": [
+        "vt = vt0 - eta_dibl*vds"
+      ],
+      "traps": [
+        {
+          "claim": "DIBL 使关态漏电减小",
+          "verdict": false,
+          "why": "DIBL 降低阈值，关态漏电随 Vds 增大而指数上升，是低功耗设计的大敌"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s06e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "短沟道 DIBL/GIDL",
+      "title": "短沟道效应抑制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "短沟道 DIBL/GIDL",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增大氧化层厚度可抑制短沟道效应",
+          "verdict": false,
+          "why": "增厚氧化层会削弱栅控、加剧短沟道效应，应减小氧化层厚度并采用 halo 与 FinFET"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s07e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "MOS C-V 全曲线",
+      "title": "MOS C-V 三区特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "MOS C-V 全曲线",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "积累区电容最小",
+          "verdict": false,
+          "why": "积累区电容最大（等于 Cox），耗尽区下降，反型区在高频降到最小、低频回升到 Cox"
+        }
+      ],
+      "notes": "定义：MOS C-V 三区特性——积累区电容最大（等于 Cox），耗尽区下降，反型区在高频降到最小、低频回升到 Cox。易错说法「积累区电容最小」不成立。"
+    },
+    {
+      "id": "device.base.ch03.s07e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "MOS C-V 全曲线",
+      "title": "氧化层电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "MOS C-V 全曲线",
+        "page": null
+      },
+      "formulas": [
+        "cox = eps_ox/t_ox"
+      ],
+      "traps": [
+        {
+          "claim": "氧化层越厚单位面积电容越大",
+          "verdict": false,
+          "why": "电容与厚度成反比，薄氧化层电容大，驱动强但漏电增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s07e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "MOS C-V 全曲线",
+      "title": "最小电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "MOS C-V 全曲线",
+        "page": null
+      },
+      "formulas": [
+        "cmin = cox*cd/(cox + cd)"
+      ],
+      "traps": [
+        {
+          "claim": "高频 C-V 反型区电容等于零",
+          "verdict": false,
+          "why": "高频反型区电容趋于最小值 cmin，由耗尽电容与氧化层电容串联决定，不为零"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch03.s07e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "MOS C-V 全曲线",
+      "title": "C-V 曲线判读",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "MOS C-V 全曲线",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高频与低频 C-V 可以互换使用",
+          "verdict": false,
+          "why": "低频反映少子响应，高频反映多子响应，界面态与掺杂分析须区分频率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "肖特基二极管",
+      "title": "肖特基二极管特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "肖特基二极管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "肖特基二极管反向漏电比 PN 结小",
+          "verdict": false,
+          "why": "肖特基势垒低、反向漏电大，优势是正向压降低与开关速度快"
+        }
+      ],
+      "notes": "定义：肖特基二极管特性——肖特基势垒低、反向漏电大，优势是正向压降低与开关速度快。易错说法「肖特基二极管反向漏电比 PN 结小」不成立。"
+    },
+    {
+      "id": "device.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "肖特基二极管",
+      "title": "肖特基势垒高度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "肖特基二极管",
+        "page": null
+      },
+      "formulas": [
+        "phib = phim - chi"
+      ],
+      "traps": [
+        {
+          "claim": "势垒高度可以通过掺杂调节",
+          "verdict": false,
+          "why": "理想势垒由功函数差决定，掺杂只改变耗尽宽度与隧穿概率，不改变势垒高度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "肖特基二极管",
+      "title": "肖特基参数选择",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "肖特基二极管",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "肖特基适合高压整流",
+          "verdict": false,
+          "why": "肖特基反向漏电大、耐压有限，适合低压大电流高频整流，高压场合仍用 PN 结"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "隧穿与漏电",
+      "title": "隧穿漏电的机理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "隧穿与漏电",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "隧穿电流随氧化层厚度线性变化",
+          "verdict": false,
+          "why": "隧穿概率随厚度指数衰减，薄氧化层漏电急剧上升，是栅氧缩放的硬墙"
+        }
+      ],
+      "notes": "定义：隧穿漏电的机理——隧穿概率随厚度指数衰减，薄氧化层漏电急剧上升，是栅氧缩放的硬墙。易错说法「隧穿电流随氧化层厚度线性变化」不成立。"
+    },
+    {
+      "id": "device.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "隧穿与漏电",
+      "title": "隧穿概率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "隧穿与漏电",
+        "page": null
+      },
+      "formulas": [
+        "t_tunnel = exp(-2*kappa*t_ox)"
+      ],
+      "traps": [
+        {
+          "claim": "隧穿概率与势垒高度无关",
+          "verdict": false,
+          "why": "隧穿概率由势垒高度与宽度共同决定，kappa 含势垒高度，不能只看厚度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "隧穿与漏电",
+      "title": "漏电机理判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:mos_iv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "隧穿与漏电",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "漏电只来自栅氧隧穿",
+          "verdict": false,
+          "why": "还有结漏电、GIDL、亚阈值漏电与栅诱导漏电，须按偏置与温度分布分离"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "device.base.ch04.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "HBT 异质结双极晶体管",
+      "title": "HBT 结构与优势",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "HBT 异质结双极晶体管",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "HBT 用异质发射区是为了降低 β",
+          "verdict": false,
+          "why": "宽禁带发射区提高注入效率，可在高基区掺杂下仍保持高 β，同时降低基区电阻"
+        }
+      ],
+      "notes": "定义：HBT 结构与优势——宽禁带发射区提高注入效率，可在高基区掺杂下仍保持高 β，同时降低基区电阻。易错说法「HBT 用异质发射区是为了降低 β」不成立。"
+    },
+    {
+      "id": "device.base.ch04.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+      "section": "MESFET/HEMT",
+      "title": "MESFET 与 HEMT 结构",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "section": "MESFET/HEMT",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "HEMT 的二维电子气来自掺杂层",
+          "verdict": false,
+          "why": "HEMT 的 2DEG 由异质结能带不连续形成，调制掺杂使电子与电离杂质空间分离，迁移率高"
+        }
+      ],
+      "notes": "定义：MESFET 与 HEMT 结构——HEMT 的 2DEG 由异质结能带不连续形成，调制掺杂使电子与电离杂质空间分离，迁移率高。易错说法「HEMT 的二维电子气来自掺杂层」不成立。"
+    },
+    {
+      "id": "device.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 功率器件与安全工作区",
+      "section": "功率器件",
+      "title": "功率器件结构与耐压",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第5章 功率器件与安全工作区",
+        "section": "功率器件",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "功率器件靠增大面积提高耐压",
+          "verdict": false,
+          "why": "耐压由漂移区厚度与掺杂决定，面积只影响电流容量，纵向结构才提高耐压"
+        }
+      ],
+      "notes": "定义：功率器件结构与耐压——耐压由漂移区厚度与掺杂决定，面积只影响电流容量，纵向结构才提高耐压。易错说法「功率器件靠增大面积提高耐压」不成立。"
+    },
+    {
+      "id": "device.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 功率器件与安全工作区",
+      "section": "功率器件",
+      "title": "功率器件击穿电压公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:power_breakdown"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第5章 功率器件与安全工作区",
+        "section": "功率器件",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vb = eps*ecrit**2/(2*q*nd)"
+      ],
+      "traps": [
+        {
+          "claim": "漂移区越厚耐压越低",
+          "verdict": false,
+          "why": "漂移区越厚、掺杂越低，耐压越高，导通电阻随之增大，二者是根本折中"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 功率器件与安全工作区",
+      "section": "功率器件",
+      "title": "功率器件导通电阻",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第5章 功率器件与安全工作区",
+        "section": "功率器件",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "导通电阻与耐压无关",
+          "verdict": false,
+          "why": "导通电阻随耐压约按 2.5 次方上升，硅极限由材料临界场强决定"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 功率器件与安全工作区",
+      "section": "SOA",
+      "title": "安全工作区 SOA",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:power_breakdown"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第5章 功率器件与安全工作区",
+        "section": "SOA",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SOA 只由最大电流限制",
+          "verdict": false,
+          "why": "SOA 受最大电流、最大电压、最大功耗与二次击穿共同限制，边界随脉宽变化"
+        }
+      ],
+      "notes": "定义：安全工作区 SOA——SOA 受最大电流、最大电压、最大功耗与二次击穿共同限制，边界随脉宽变化。易错说法「SOA 只由最大电流限制」不成立。"
+    },
+    {
+      "id": "device.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 功率器件与安全工作区",
+      "section": "SOA",
+      "title": "SOA 校核方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:power_breakdown"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第5章 功率器件与安全工作区",
+        "section": "SOA",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "短脉冲可以忽略热效应",
+          "verdict": false,
+          "why": "短脉冲下热容限制瞬时温升，仍须按瞬态热阻曲线校核，不能只看稳态功耗"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 器件模型与寄生",
+      "section": "小信号模型",
+      "title": "小信号模型与偏置点",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第6章 器件模型与寄生",
+        "section": "小信号模型",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "小信号参数与偏置无关",
+          "verdict": false,
+          "why": "gm、ro 等都由偏置点决定，换偏置必须重新计算，模型不能跨偏置复用"
+        }
+      ],
+      "notes": "定义：小信号模型与偏置点——gm、ro 等都由偏置点决定，换偏置必须重新计算，模型不能跨偏置复用。易错说法「小信号参数与偏置无关」不成立。"
+    },
+    {
+      "id": "device.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 器件模型与寄生",
+      "section": "小信号模型",
+      "title": "跨导公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第6章 器件模型与寄生",
+        "section": "小信号模型",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "gm = 2*id/vov"
+      ],
+      "traps": [
+        {
+          "claim": "跨导与过驱动电压成正比",
+          "verdict": false,
+          "why": "gm=2Id/Vov，偏置固定时增大过驱动反而降低 gm，关系是倒数"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 器件模型与寄生",
+      "section": "小信号模型",
+      "title": "小信号参数提取",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:amplifier"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第6章 器件模型与寄生",
+        "section": "小信号模型",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "小信号模型只能由直流参数估算",
+          "verdict": false,
+          "why": "须用 S 参数或 gm/ro 实测提取，寄生效应在高频下不能忽略"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 器件模型与寄生",
+      "section": "寄生与高频",
+      "title": "寄生电容与寄生电阻",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第6章 器件模型与寄生",
+        "section": "寄生与高频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寄生只影响速度不影响增益",
+          "verdict": false,
+          "why": "寄生电容降低带宽与 fT，寄生电阻降低本征增益并增加噪声"
+        }
+      ],
+      "notes": "定义：寄生电容与寄生电阻——寄生电容降低带宽与 fT，寄生电阻降低本征增益并增加噪声。易错说法「寄生只影响速度不影响增益」不成立。"
+    },
+    {
+      "id": "device.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 器件模型与寄生",
+      "section": "寄生与高频",
+      "title": "寄生电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第6章 器件模型与寄生",
+        "section": "寄生与高频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "cpar = eps*a/d"
+      ],
+      "traps": [
+        {
+          "claim": "寄生电容与间距成反比",
+          "verdict": false,
+          "why": "电容与间距成反比、与面积成正比，增大间距可减小寄生但占用面积"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 器件模型与寄生",
+      "section": "寄生与高频",
+      "title": "高频寄生抑制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "semi:parasitic"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第6章 器件模型与寄生",
+        "section": "寄生与高频",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寄生无法抑制只能忽略",
+          "verdict": false,
+          "why": "可用低介电常数介质、增加间距、屏蔽与版图优化抑制，高频设计必须显式建模"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光电器件",
+      "section": "光电二极管/LED",
+      "title": "光电二极管工作模式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:optics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第7章 光电器件",
+        "section": "光电二极管/LED",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "光电二极管通常在正偏工作",
+          "verdict": false,
+          "why": "光电二极管工作在反偏或零偏，正偏会失去光电流线性并增大暗电流"
+        }
+      ],
+      "notes": "定义：光电二极管工作模式——光电二极管工作在反偏或零偏，正偏会失去光电流线性并增大暗电流。易错说法「光电二极管通常在正偏工作」不成立。"
+    },
+    {
+      "id": "device.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 光电器件",
+      "section": "光电二极管/LED",
+      "title": "响应度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:optics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第7章 光电器件",
+        "section": "光电二极管/LED",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "resp = q*eta/hv"
+      ],
+      "traps": [
+        {
+          "claim": "响应度随波长增大而无限增大",
+          "verdict": false,
+          "why": "响应度正比于量子效率与波长，但受材料吸收截止限制，超过截止波长降为零"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 温度与可靠性",
+      "section": "温度特性",
+      "title": "器件温度特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:temperature"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第8章 温度与可靠性",
+        "section": "温度特性",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "阈值电压随温度升高而增大",
+          "verdict": false,
+          "why": "阈值电压随温度升高而下降，约 -1 至 -2mV/K，漏电则随温度指数上升"
+        }
+      ],
+      "notes": "定义：器件温度特性——阈值电压随温度升高而下降，约 -1 至 -2mV/K，漏电则随温度指数上升。易错说法「阈值电压随温度升高而增大」不成立。"
+    },
+    {
+      "id": "device.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 温度与可靠性",
+      "section": "温度特性",
+      "title": "阈值温度系数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:tempco"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第8章 温度与可靠性",
+        "section": "温度特性",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "dvt_dt = -alpha_vt"
+      ],
+      "traps": [
+        {
+          "claim": "温度系数为正表示阈值随温度上升",
+          "verdict": true,
+          "why": "正温度系数按定义就是阈值随温度上升；本器件实际为负温度系数（约 -1 至 -2mV/K），因此式中的负号表示随温度下降"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "device.base.ch02.s05e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "Gummel 数与电流增益",
+      "title": "Gummel 数与电流增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:gummel"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "Gummel 数与电流增益",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "beta = G_E/G_B",
+        "G = N*W/D"
+      ],
+      "traps": [
+        {
+          "claim": "β 只由基区掺杂决定",
+          "verdict": false,
+          "why": "β=G_E/G_B，发射区浓度/宽度与两区扩散系数同在式中，只动基区不够"
+        }
+      ],
+      "notes": "定义：Gummel 数 G=N·W/D（均匀区），β=G_E/G_B，IC=qA·ni²·e^{VBE/kT}/G_B。易错说法「β 只由基区掺杂决定」不成立：β=G_E/G_B，发射区浓度与宽度同在分子，只动基区不够。"
+    },
+    {
+      "id": "device.base.ch02.s05e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 双极型晶体管",
+      "section": "厄尔利电压与输出电阻",
+      "title": "厄尔利电压与输出电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:early_voltage"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第2章 双极型晶体管",
+        "section": "厄尔利电压与输出电阻",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Ic = Ic0*(1 + Vce/va)",
+        "ro = va/IC"
+      ],
+      "traps": [
+        {
+          "claim": "厄尔利效应源于集电结漏电",
+          "verdict": false,
+          "why": "机制是集电结反偏加宽耗尽区使有效基区变窄（基区宽度调制），不是漏电"
+        }
+      ],
+      "notes": "定义：Ic=Ic0(1+Vce/VA)，输出特性上翘并外推交于 −VA；ro=VA/IC（工作点口径）。易错说法「厄尔利效应源于集电结漏电」不成立：机制是反偏集电结耗尽区加宽使有效基区变窄，即基区宽度调制。"
+    },
+    {
+      "id": "device.base.ch03.s08e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "沟道长度调制与输出电阻",
+      "title": "沟道长度调制",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:clm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "沟道长度调制与输出电阻",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Id = Id0*(1 + lam*vds)",
+        "ro = 1/(lam*Id)"
+      ],
+      "traps": [
+        {
+          "claim": "λ 与厄尔利电压无关",
+          "verdict": false,
+          "why": "λ=1/VA 是同一宽度调制机制在 MOS 与 BJT 的两种写法，ro=1/(λ·ID)=VA/IC 可互检"
+        }
+      ],
+      "notes": "定义：饱和区 Id=Id0(1+λ·VDS)，λ 描述漏耗尽区侵占沟道；ro=1/(λ·ID)。易错说法「λ 与厄尔利电压无关」不成立：λ=1/VA，同一基区宽度调制机制在 MOS 的写法，两式 ro 可互检。"
+    },
+    {
+      "id": "device.base.ch03.s08e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "DIBL 与短沟道效应",
+      "title": "DIBL 与短沟道阈值漂移",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:dibl"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "DIBL 与短沟道效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "eta = -dVth/dVds",
+        "dVth = -S*log10(Id2/Id1)"
+      ],
+      "traps": [
+        {
+          "claim": "DIBL 就是短沟道阈值 roll-off",
+          "verdict": false,
+          "why": "DIBL 是 VDS 对势垒的静电降低（随 VDS 线性），roll-off 是栅控变弱随沟长的漂移，机制与测量都不同"
+        }
+      ],
+      "notes": "定义：DIBL 系数 η=−ΔVth/ΔVDS（mV/V），亚阈电流式 ΔVth=−S·log10(ID2/ID1)。易错说法「DIBL 就是短沟道阈值 roll-off」不成立：DIBL 随 VDS 线性、roll-off 随沟长漂移。"
+    },
+    {
+      "id": "device.base.ch03.s08e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 MOSFET",
+      "section": "MOS 电容与 C-V 特性",
+      "title": "MOS 高频 C-V 特性",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_cv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "sze3",
+        "chapter": "第3章 MOSFET",
+        "section": "MOS 电容与 C-V 特性",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "Cox = eox/tox",
+        "Cmin = Cox*Cd/(Cox + Cd)"
+      ],
+      "traps": [
+        {
+          "claim": "高频 C-V 在强反型区回到 Cox",
+          "verdict": false,
+          "why": "那是低频形态；高频下反型层电荷跟不上小信号，C 钳在 Cmin"
+        }
+      ],
+      "notes": "定义：HF C-V 中 C=Cox·Cd/(Cox+Cd)，强反型钳在 Cmin，积累区 C→Cox。易错说法「高频 C-V 在强反型区回到 Cox」不成立：那是低频形态，高频反型层电荷跟不上小信号，C 停在 Cmin。"
+    }
+  ]
+}

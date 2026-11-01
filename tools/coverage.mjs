@@ -102,6 +102,13 @@ const KERNELS = {
   symbolic: 'symbolic.py',
   comm: 'comm.py',
   mcu: 'mcu.py',
+  em: 'em.py',
+  dsp: 'dsp.py',
+  analog: 'analog.py',
+  process: 'process.py',
+  digital: 'digital.py',
+  ic: 'ic.py',
+  hf: 'hf.py',
   viz_figure: 'figure.py',
 }
 
@@ -114,6 +121,29 @@ function loadMatrix() {
   } catch (error) {
     return { error: `course_matrix.json 不是合法 JSON：${error.message}` }
   }
+}
+
+/** 知识库：返回该课程的 supported id 集合、exam_types 与条目表（rf 合并 rf_ic/hf_circuit）。 */
+function loadKnowledge(courseId) {
+  const files = courseId === 'rf' ? ['rf_ic', 'hf_circuit'] : [courseId]
+  const supported = new Set()
+  const entries = []
+  const examTypes = new Set()
+  for (const name of files) {
+    const path = join(ROOT, 'assets', 'knowledge', `${name}.json`)
+    if (!existsSync(path)) continue
+    try {
+      const doc = JSON.parse(readFileSync(path, 'utf8'))
+      for (const t of doc.exam_types || []) examTypes.add(t)
+      for (const e of doc.entries || []) {
+        entries.push(e)
+        if (e.status === 'supported') supported.add(e.id)
+      }
+    } catch (error) {
+      /* 知识库坏了不阻塞 probe 实测，由 knowledge_audit 报错 */
+    }
+  }
+  return { supported, entries, examTypes: [...examTypes] }
 }
 
 /** 点号路径取值：data.v[2] / data.voltages.2 / data.checks[0].pass */
@@ -291,11 +321,40 @@ try {
     })
     const cases = probes.length
     const rate = cases ? passed / cases : 0
-    const score = Math.round((40 * rate
+    const legacyScore = Math.round((40 * rate
       + (textbook >= 3 ? 20 : 0)
       + (checks >= 2 ? 15 : 0)
       + (edges >= 2 ? 15 : 0)
       + (sentinels >= 1 ? 10 : 0)) * 10) / 10
+    // v1.3.0：知识库口径（字段改名 knowledge_probe_rate，避免与审计的
+    // knowledge_supported_rate 同名不同义；旧键 knowledge_rate 保留到 v1.5）。
+    const knowledge = loadKnowledge(course.id)
+    const knProbes = probes.filter((p) => p.kind === 'knowledge')
+    const mappingErrors = knProbes.filter((p) => !Array.isArray(p.knowledge)
+      || !p.knowledge.length)
+    for (const p of mappingErrors) {
+      failures.push(`${p.cap}：kind=knowledge 但缺少 knowledge 映射（knowledge id）`)
+    }
+    const covered = new Set()
+    for (const p of probes) {
+      for (const id of p.knowledge || []) if (knowledge.supported.has(id)) covered.add(id)
+    }
+    const knowledgeProbeRate = knowledge.supported.size
+      ? Math.round((covered.size / knowledge.supported.size) * 1000) / 1000 : null
+    const coveredExam = new Set()
+    for (const e of knowledge.entries) {
+      if (!covered.has(e.id)) continue
+      for (const a of e.exam_abilities || []) coveredExam.add(a)
+    }
+    const examCovered = knowledge.examTypes.length
+      ? coveredExam.size / knowledge.examTypes.length : 0
+    const knowledgeScore = knowledgeProbeRate === null ? null
+      : Math.round((70 * knowledgeProbeRate
+        + 20 * Math.min(1, textbook / 3)
+        + 10 * examCovered) * 10) / 10
+    const crossMapped = knProbes.length
+      ? Math.round(((knProbes.length - mappingErrors.length) / knProbes.length) * 1000) / 1000
+      : null
     const target = Number(course.target ?? 90)
     rows.push({
       id: course.id,
@@ -307,8 +366,16 @@ try {
       checks,
       edges,
       sentinels,
-      score,
-      pass: cases > 0 && score >= target,
+      score: legacyScore,
+      legacy_score: legacyScore,
+      knowledge_supported: knowledge.supported.size,
+      knowledge_covered: covered.size,
+      knowledge_cross_mapped: crossMapped,
+      knowledge_probe_rate: knowledgeProbeRate,
+      // deprecated（B4）：旧键保留一份，v1.5 移除
+      knowledge_rate: knowledgeProbeRate,
+      knowledge_score: knowledgeScore,
+      pass: cases > 0 && legacyScore >= target,
       failures,
     })
   }
@@ -318,6 +385,8 @@ try {
 
 const totalPassed = rows.reduce((acc, row) => acc + row.passed, 0)
 const zeroCoverage = totalPassed === 0
+const mappingFailures = rows.reduce((acc, row) => acc
+  + row.failures.filter((f) => f.includes('缺少 knowledge 映射')).length, 0)
 
 // Z-7：探针 op 覆盖率自检——probe 触及的 op 数 / 七内核注册的 op 总数。
 // "14 门课 100 分"只证明被探针触到的 op；覆盖率 < 0.90 说明一半以上 op 没有
@@ -327,7 +396,7 @@ function discoverKernelOps() {
     'import json, os, sys',
     "sys.path.insert(0, os.path.join(os.getcwd(), 'scripts'))",
     'out = {}',
-    'for name in ["ee", "semi", "signal", "rf", "symbolic", "comm", "mcu"]:',
+    'for name in ["ee", "semi", "signal", "rf", "symbolic", "comm", "mcu", "em", "dsp", "analog", "process", "digital", "ic", "hf"]:',
     '    out[name] = sorted(__import__(name).OPS)',
     'print(json.dumps(out))',
   ].join('\n')
@@ -376,6 +445,10 @@ if (process.argv.includes('--json')) {
     courses_pass: rows.filter((row) => row.pass).length,
     average,
     zero_coverage: zeroCoverage,
+    mapping_failures: mappingFailures,
+    deprecated_keys: {
+      knowledge_rate: 'use knowledge_probe_rate; removed in v1.5',
+    },
     op_coverage: opCoverage,
     op_coverage_ok: opCoverageOk,
     op_coverage_detail: {
@@ -385,7 +458,7 @@ if (process.argv.includes('--json')) {
     rows,
   }, null, 2) + '\n')
   process.exitCode = zeroCoverage ? 2
-    : (rows.every((row) => row.pass) && opCoverageOk ? 0 : 1)
+    : (rows.every((row) => row.pass) && opCoverageOk && !mappingFailures ? 0 : 1)
 } else {
   process.stdout.write('课程覆盖表（E3 实测·四项证据均需现场验证）\n'
     + '评分 = 40*probe通过率 + 20*(真题≥3) + 15*(复核≥2) + 15*(边界≥2) + 10*(哨兵≥1)\n'
@@ -393,13 +466,14 @@ if (process.argv.includes('--json')) {
     + '边界=真的报错/真的告警；哨兵=真跑通且 warnings 非空\n\n')
   process.stdout.write(`${'课程'.padEnd(22)}${'目标'.padEnd(5)}${'分'.padEnd(7)}`
     + `${'probe'.padEnd(9)}${'真题'.padEnd(6)}${'复核'.padEnd(6)}${'边界'.padEnd(6)}`
-    + `${'哨兵'.padEnd(6)}判定\n`)
+    + `${'哨兵'.padEnd(6)}${'探针覆盖率'.padEnd(12)}判定\n`)
   for (const row of rows) {
+    const kr = row.knowledge_probe_rate === null ? '-' : row.knowledge_probe_rate
     process.stdout.write(`${row.name.padEnd(22)}${String(row.target).padEnd(5)}`
       + `${String(row.score).padEnd(7)}${`${row.passed}/${row.cases}`.padEnd(9)}`
       + `${String(row.textbook).padEnd(6)}${String(row.checks).padEnd(6)}`
       + `${String(row.edges).padEnd(6)}${String(row.sentinels).padEnd(6)}`
-      + `${row.pass ? 'OK' : '未达标'}\n`)
+      + `${String(kr).padEnd(9)}${row.pass ? 'OK' : '未达标'}\n`)
   }
   const average = Math.round(rows.reduce((acc, row) => acc + row.score, 0) / Math.max(1, rows.length) * 10) / 10
   process.stdout.write(`\n平均 ${average}   达标 ${rows.filter((row) => row.pass).length}/${rows.length}   `
@@ -425,5 +499,5 @@ if (process.argv.includes('--json')) {
       : '\n有课未达标（exit 1）\n')
   }
   process.exitCode = zeroCoverage ? 2
-    : (failedRows.length || !opCoverageOk ? 1 : 0)
+    : (failedRows.length || !opCoverageOk || mappingFailures ? 1 : 0)
 }

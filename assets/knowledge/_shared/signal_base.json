@@ -1,0 +1,129 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "signal_base",
+  "name": "信号与系统基础（共享）",
+  "textbooks": [
+    {
+      "id": "zheng3",
+      "title": "信号与系统",
+      "author": "郑君里",
+      "edition": "第3版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc"
+  ],
+  "entries": [
+    {
+      "id": "signal_base.sig.fourier_series",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "周期信号的傅里叶级数",
+      "title": "傅里叶级数展开",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "page": null,
+        "unverified": false,
+        "section": "周期信号的傅里叶级数"
+      },
+      "formulas": [
+        "a0 + a1*cos(w0*t) + b1*sin(w0*t)"
+      ],
+      "traps": [
+        {
+          "claim": "任何周期信号都只有正弦分量",
+          "verdict": false,
+          "why": "还可能有余弦分量与直流分量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signal_base.sig.convolution",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "卷积定理",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "unverified": false,
+        "section": "卷积积分"
+      },
+      "formulas": [
+        "Y = X * H"
+      ],
+      "traps": [
+        {
+          "claim": "卷积满足交换律但不满足分配律",
+          "verdict": false,
+          "why": "卷积对加法满足分配律"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signal_base.sig.sampling",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 抽样",
+      "section": "抽样定理",
+      "title": "抽样定理",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge"
+      ],
+      "required_ops": [
+        "signal:sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 抽样",
+        "page": null,
+        "unverified": false,
+        "section": "抽样定理"
+      },
+      "formulas": [
+        "f_s >= 2 * f_max"
+      ],
+      "traps": [
+        {
+          "claim": "抽样率低于 2 倍最高频率仍可无失真恢复",
+          "verdict": false,
+          "why": "会产生频谱混叠，不能无失真恢复"
+        }
+      ],
+      "notes": ""
+    }
+  ]
+}

@@ -276,6 +276,19 @@ try {
   record('mech_analyze 静不定如实报告', false, String(error?.message ?? error))
 }
 
+// ---- 2.5) mech_analyze 概念题路由（v1.3 B3） ----
+try {
+  const value = await run('mech_analyze', {
+    workspace,
+    spec: { op: 'claim_judge', claim: '2DPSK 误码率与 2PSK 相同', course: 'comm' },
+  })
+  record('mech_analyze 概念题路由：claim_judge → verdict=false',
+    value?.data?.matched === true && value.data.verdict === false,
+    `verdict=${value?.data?.verdict} source=${value?.data?.anchor?.source}`)
+} catch (error) {
+  record('mech_analyze 概念题路由', false, String(error?.message ?? error))
+}
+
 // ---- 3) mech_diagram：轴力图（学生明确要求的能力） ----
 try {
   const value = await run('mech_diagram', {

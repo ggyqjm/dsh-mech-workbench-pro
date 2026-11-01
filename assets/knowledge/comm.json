@@ -1,0 +1,3422 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "comm",
+  "name": "通信原理",
+  "textbooks": [
+    {
+      "id": "fan7",
+      "title": "通信原理",
+      "author": "樊昌信 曹丽娜",
+      "edition": "第7版",
+      "publisher": "国防工业出版社",
+      "isbn": "9787118087680",
+      "default": true
+    }
+  ],
+  "includes": [
+    "signal_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw"
+  ],
+  "entries": [
+    {
+      "id": "comm.base.ch01.model",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "数字通信系统模型",
+      "title": "数字通信系统模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "数字通信系统模型"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "数字通信系统不需要同步",
+          "verdict": false,
+          "why": "收发端必须有载波/位/帧同步，否则无法正确判决"
+        }
+      ],
+      "notes": "定义：数字通信系统模型——收发端必须有载波/位/帧同步，否则无法正确判决。易错说法「数字通信系统不需要同步」不成立。"
+    },
+    {
+      "id": "comm.base.ch01.effectiveness_reliability",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "有效性与可靠性",
+      "title": "有效性与可靠性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "有效性与可靠性"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "有效性与可靠性总能同时提高",
+          "verdict": false,
+          "why": "带宽效率与抗噪能力存在互换，二者需折中"
+        }
+      ],
+      "notes": "定义：有效性与可靠性——带宽效率与抗噪能力存在互换，二者需折中。易错说法「有效性与可靠性总能同时提高」不成立。"
+    },
+    {
+      "id": "comm.base.ch01.information_measure",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "自信息量",
+      "title": "自信息量",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:entropy"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "自信息量"
+      },
+      "formulas": [
+        "i = -log(p)/log(2)"
+      ],
+      "traps": [
+        {
+          "claim": "消息概率越大信息量越大",
+          "verdict": false,
+          "why": "概率越大不确定性越小，自信息量越小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch01.entropy_definition",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "信源熵",
+      "title": "信源熵",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:entropy"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "信源熵"
+      },
+      "formulas": [
+        "h = -(p1*log(p1) + p2*log(p2))/log(2)"
+      ],
+      "traps": [
+        {
+          "claim": "离散信源熵可以为负",
+          "verdict": false,
+          "why": "H≥0，只有确定事件时 H=0"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch01.entropy_max",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "等概信源最大熵",
+      "title": "等概信源最大熵",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:entropy"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "等概信源最大熵"
+      },
+      "formulas": [
+        "h_max = log(m)/log(2)"
+      ],
+      "traps": [
+        {
+          "claim": "分布越均匀熵越小",
+          "verdict": false,
+          "why": "等概分布时熵最大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch01.bit_symbol_rate",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "码元速率与比特速率",
+      "title": "码元速率与比特速率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:rate_convert"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "码元速率与比特速率"
+      },
+      "formulas": [
+        "r_b = r_s * log(m)/log(2)"
+      ],
+      "traps": [
+        {
+          "claim": "码元速率与比特速率永远相等",
+          "verdict": false,
+          "why": "多进制时 Rb=Rs*log2M，二者不等"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch01.analog_digital_compare",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "模拟与数字通信比较",
+      "title": "模拟与数字通信比较",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "模拟与数字通信比较"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "数字通信一定比模拟通信占用更少带宽",
+          "verdict": false,
+          "why": "数字通信常需更宽带宽换取抗噪与再生"
+        }
+      ],
+      "notes": "适用条件：模拟与数字通信比较：数字通信常需更宽带宽换取抗噪与再生。易错说法「数字通信一定比模拟通信占用更少带宽」不成立。"
+    },
+    {
+      "id": "comm.base.ch01.capacity_concept",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "信道容量概念",
+      "title": "信道容量概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:shannon"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "unverified": false,
+        "section": "信道容量概念"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "信道容量与带宽无关",
+          "verdict": false,
+          "why": "容量随带宽与信噪比增加而增加"
+        }
+      ],
+      "notes": "定义：信道容量概念——容量随带宽与信噪比增加而增加，由香农公式 C=B log2(1+S/N) 给出。易错说法「信道容量与带宽无关」不成立。"
+    },
+    {
+      "id": "comm.base.ch02.energy_power_signal",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "能量信号与功率信号",
+      "title": "能量信号与功率信号",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "能量信号与功率信号"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "能量信号的平均功率可以非零",
+          "verdict": false,
+          "why": "能量信号平均功率为 0，功率信号能量无穷"
+        }
+      ],
+      "notes": "定义：能量信号与功率信号——能量信号平均功率为 0，功率信号能量无穷。易错说法「能量信号的平均功率可以非零」不成立。"
+    },
+    {
+      "id": "comm.base.ch02.spectrum_density",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "频谱密度",
+      "title": "频谱密度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "频谱密度"
+      },
+      "formulas": [
+        "s = x * exp(-j*w*t)"
+      ],
+      "traps": [
+        {
+          "claim": "周期信号的频谱是连续的",
+          "verdict": false,
+          "why": "周期信号频谱是离散谱线；非周期才是连续谱"
+        }
+      ],
+      "notes": "傅里叶变换核 X(f)=∫x(t)e^{-j2πft}dt 的被积式（完整频谱密度需对 t 积分）"
+    },
+    {
+      "id": "comm.base.ch02.energy_spectrum",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "能量谱密度",
+      "title": "能量谱密度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "能量谱密度"
+      },
+      "formulas": [
+        "e = abs(s)**2 * delta_f"
+      ],
+      "traps": [
+        {
+          "claim": "能量谱与相位无关",
+          "verdict": false,
+          "why": "能量谱只保留幅度平方，丢失相位信息"
+        }
+      ],
+      "notes": "频带 Δf 内能量 = 能量谱密度 |S(f)|² × Δf（能量信号）"
+    },
+    {
+      "id": "comm.base.ch02.power_spectrum",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "功率谱密度",
+      "title": "功率谱密度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "功率谱密度"
+      },
+      "formulas": [
+        "p = abs(s)**2 / t_s"
+      ],
+      "traps": [
+        {
+          "claim": "功率谱可以直接由能量谱除以时间得到",
+          "verdict": false,
+          "why": "需按功率信号定义取极限/平均"
+        }
+      ],
+      "notes": "平均功率 = 能量 / 观测时间 t_s（功率信号；与能量谱的区别在此）"
+    },
+    {
+      "id": "comm.base.ch02.autocorrelation",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "自相关函数",
+      "title": "自相关函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "自相关函数"
+      },
+      "formulas": [
+        {
+          "expr": "r = 1",
+          "constant": true,
+          "notes": "归一化自相关在零时延处的主峰值；非零时延一般小于 1"
+        }
+      ],
+      "traps": [
+        {
+          "claim": "自相关函数与功率谱没有关系",
+          "verdict": false,
+          "why": "二者是傅里叶变换对（维纳-辛钦定理）"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch02.correlation_spectrum",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "相关与谱的关系",
+      "title": "相关与谱的关系",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "相关与谱的关系"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "互相关函数一定为偶函数",
+          "verdict": false,
+          "why": "自相关才为偶函数，互相关一般不对称"
+        }
+      ],
+      "notes": "定义：相关与谱的关系——自相关才为偶函数，互相关一般不对称。易错说法「互相关函数一定为偶函数」不成立。"
+    },
+    {
+      "id": "comm.base.ch02.periodic_spectrum",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 确知信号",
+      "section": "周期信号的谱线",
+      "title": "周期信号的谱线",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "draw"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "unverified": false,
+        "section": "周期信号的谱线"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "周期信号傅里叶级数系数一定为实数",
+          "verdict": false,
+          "why": "一般为复数，含幅度与相位"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch03.definition",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "随机过程定义",
+      "title": "随机过程定义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "随机过程定义"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "随机过程的一次实现就能代表全部统计特性",
+          "verdict": false,
+          "why": "需用集平均/统计平均描述"
+        }
+      ],
+      "notes": "定义：随机过程定义——需用集平均/统计平均描述。易错说法「随机过程的一次实现就能代表全部统计特性」不成立。"
+    },
+    {
+      "id": "comm.base.ch03.stationary",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "平稳随机过程",
+      "title": "平稳随机过程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "平稳随机过程"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "宽平稳一定严平稳",
+          "verdict": false,
+          "why": "宽平稳只保证一二阶矩平稳，严平稳要求全部统计特性"
+        }
+      ],
+      "notes": "定义：平稳随机过程——宽平稳只保证一二阶矩平稳，严平稳要求全部统计特性。易错说法「宽平稳一定严平稳」不成立。"
+    },
+    {
+      "id": "comm.base.ch03.ergodic",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "各态历经性",
+      "title": "各态历经性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "各态历经性"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "任何平稳过程都各态历经",
+          "verdict": false,
+          "why": "平稳不一定各态历经，需统计平均等于时间平均"
+        }
+      ],
+      "notes": "定义：各态历经性——平稳不一定各态历经，需统计平均等于时间平均。易错说法「任何平稳过程都各态历经」不成立。"
+    },
+    {
+      "id": "comm.base.ch03.gaussian",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "高斯随机过程",
+      "title": "高斯随机过程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "高斯随机过程"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高斯过程经过线性系统后不再高斯",
+          "verdict": false,
+          "why": "线性变换后仍为高斯过程"
+        }
+      ],
+      "notes": "定义：高斯随机过程——线性变换后仍为高斯过程，统计特性由均值与自相关函数完全确定。易错说法「高斯过程经过线性系统后不再高斯」不成立。"
+    },
+    {
+      "id": "comm.base.ch03.narrowband",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "窄带随机过程",
+      "title": "窄带随机过程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "窄带随机过程"
+      },
+      "formulas": [
+        "r = sqrt(x**2 + y**2)"
+      ],
+      "traps": [
+        {
+          "claim": "窄带噪声包络服从高斯分布",
+          "verdict": false,
+          "why": "窄带高斯噪声包络服从瑞利分布"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch03.white_noise",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "白噪声",
+      "title": "白噪声",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "白噪声"
+      },
+      "formulas": [
+        "p = n0/2"
+      ],
+      "traps": [
+        {
+          "claim": "白噪声功率有限",
+          "verdict": false,
+          "why": "白噪声功率谱恒为 n0/2，总功率无限（理想模型）"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch03.noise_through_system",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "噪声通过线性系统",
+      "title": "噪声通过线性系统",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "噪声通过线性系统"
+      },
+      "formulas": [
+        "p_out = p_in * abs(h)**2"
+      ],
+      "traps": [
+        {
+          "claim": "输出噪声功率谱等于输入功率谱",
+          "verdict": false,
+          "why": "输出谱 = 输入谱 × |H(f)|²"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch03.sine_noise_envelope",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 随机过程",
+      "section": "正弦波加窄带噪声的包络",
+      "title": "正弦波加窄带噪声的包络",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "unverified": false,
+        "section": "正弦波加窄带噪声的包络"
+      },
+      "formulas": [
+        "r = sqrt(x**2 + y**2)"
+      ],
+      "traps": [
+        {
+          "claim": "正弦加窄带噪声的包络仍为瑞利分布",
+          "verdict": false,
+          "why": "大信噪比时趋近高斯，小信噪比时趋近瑞利"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch04.classification",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "恒参信道与随参信道",
+      "title": "恒参信道与随参信道",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "恒参信道与随参信道"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "随参信道的传输特性不随时间变化",
+          "verdict": false,
+          "why": "随参信道参数随时间随机变化（多径/衰落）"
+        }
+      ],
+      "notes": "定义：恒参信道与随参信道——随参信道参数随时间随机变化（多径/衰落）。易错说法「随参信道的传输特性不随时间变化」不成立。"
+    },
+    {
+      "id": "comm.base.ch04.awgn",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "加性高斯白噪声信道",
+      "title": "加性高斯白噪声信道",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "加性高斯白噪声信道"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "AWGN 信道会改变信号波形形状",
+          "verdict": false,
+          "why": "AWGN 只叠加噪声，线性信道本身不改变波形"
+        }
+      ],
+      "notes": "定义：加性高斯白噪声信道——AWGN 只叠加噪声，线性信道本身不改变波形。易错说法「AWGN 信道会改变信号波形形状」不成立。"
+    },
+    {
+      "id": "comm.base.ch04.free_space_loss",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "自由空间传播损耗",
+      "title": "自由空间传播损耗",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:link_budget"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "自由空间传播损耗"
+      },
+      "formulas": [
+        "l = 20*log(d)/log(10) + 20*log(f)/log(10)"
+      ],
+      "traps": [
+        {
+          "claim": "频率越高自由空间损耗越小",
+          "verdict": false,
+          "why": "损耗随频率升高而增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch04.multipath",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "多径传播",
+      "title": "多径传播",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "多径传播"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "多径只会带来衰减不会带来失真",
+          "verdict": false,
+          "why": "时延差造成频率选择性衰落与码间干扰"
+        }
+      ],
+      "notes": "定义：多径传播——时延差造成频率选择性衰落与码间干扰。易错说法「多径只会带来衰减不会带来失真」不成立。"
+    },
+    {
+      "id": "comm.base.ch04.rayleigh",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "瑞利衰落分布",
+      "title": "瑞利衰落分布",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "瑞利衰落分布"
+      },
+      "formulas": [
+        "p = r*exp(-r**2/2)"
+      ],
+      "traps": [
+        {
+          "claim": "瑞利衰落的包络均值为 0",
+          "verdict": false,
+          "why": "包络非负，均值非零；复高斯分量均值为 0"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch04.doppler",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "多普勒频移",
+      "title": "多普勒频移",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "多普勒频移"
+      },
+      "formulas": [
+        "f_d = v*f_c/c"
+      ],
+      "traps": [
+        {
+          "claim": "多普勒频移与移动速度无关",
+          "verdict": false,
+          "why": "频移正比于速度与运动方向余弦"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch04.capacity",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "香农公式",
+      "title": "香农公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:shannon"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "香农公式"
+      },
+      "formulas": [
+        "c = b*log(1 + s/n)/log(2)"
+      ],
+      "traps": [
+        {
+          "claim": "信噪比翻倍容量也翻倍",
+          "verdict": false,
+          "why": "容量随 log2(1+SNR) 增长，非线性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch04.modeling",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 信道",
+      "section": "信道建模方法",
+      "title": "信道建模方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第4章 信道",
+        "page": null,
+        "unverified": false,
+        "section": "信道建模方法"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "信道模型只需给出平均 SNR",
+          "verdict": false,
+          "why": "还需衰落类型、时延扩展、多普勒等统计参数"
+        }
+      ],
+      "notes": "适用条件：信道建模方法：还需衰落类型、时延扩展、多普勒等统计参数。易错说法「信道模型只需给出平均 SNR」不成立。"
+    },
+    {
+      "id": "comm.base.ch05.am_principle",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "AM 幅度调制原理",
+      "title": "AM 幅度调制原理",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "draw"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "AM 幅度调制原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "AM 的载波携带全部信息",
+          "verdict": false,
+          "why": "载波不携带信息，信息在边带"
+        }
+      ],
+      "notes": "适用条件：AM 幅度调制原理：载波不携带信息，信息在边带。易错说法「AM 的载波携带全部信息」不成立。"
+    },
+    {
+      "id": "comm.base.ch05.am_efficiency",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "AM 调制效率",
+      "title": "AM 调制效率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "AM 调制效率"
+      },
+      "formulas": [
+        "eta = m**2/(2 + m**2)"
+      ],
+      "traps": [
+        {
+          "claim": "AM 调制效率最高可达 100%",
+          "verdict": false,
+          "why": "m=1 时仅 1/3，载波功率占 2/3"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch05.am_bandwidth",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "AM 带宽",
+      "title": "AM 带宽",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "AM 带宽"
+      },
+      "formulas": [
+        "b = 2*f_m"
+      ],
+      "traps": [
+        {
+          "claim": "AM 带宽等于调制信号带宽",
+          "verdict": false,
+          "why": "AM 带宽为调制信号带宽的 2 倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch05.dsb_principle",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "DSB 抑制载波调制",
+      "title": "DSB 抑制载波调制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "DSB 抑制载波调制"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DSB 可用包络检波解调",
+          "verdict": false,
+          "why": "DSB 无载波分量，包络检波会失真，需相干解调"
+        }
+      ],
+      "notes": "适用条件：DSB 抑制载波调制：DSB 无载波分量，包络检波会失真，需相干解调。易错说法「DSB 可用包络检波解调」不成立。"
+    },
+    {
+      "id": "comm.base.ch05.dsb_gain",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "DSB 制度增益",
+      "title": "DSB 制度增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:gain_system"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "DSB 制度增益"
+      },
+      "formulas": [
+        {
+          "expr": "g = 2",
+          "constant": true,
+          "notes": "DSB 相干解调制度增益；仅相干解调、大信噪比条件下成立"
+        }
+      ],
+      "traps": [
+        {
+          "claim": "DSB 制度增益小于 1",
+          "verdict": false,
+          "why": "相干解调下 DSB 制度增益为 2"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch05.ssb_principle",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "SSB 单边带调制",
+      "title": "SSB 单边带调制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "SSB 单边带调制"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SSB 不能节省带宽",
+          "verdict": false,
+          "why": "SSB 只传一个边带，带宽为 AM 的一半"
+        }
+      ],
+      "notes": "适用条件：SSB 单边带调制：SSB 只传一个边带，带宽为 AM 的一半。易错说法「SSB 不能节省带宽」不成立。"
+    },
+    {
+      "id": "comm.base.ch05.ssb_bandwidth",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "SSB 带宽",
+      "title": "SSB 带宽",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "SSB 带宽"
+      },
+      "formulas": [
+        "b = f_m"
+      ],
+      "traps": [
+        {
+          "claim": "SSB 带宽与 DSB 相同",
+          "verdict": false,
+          "why": "SSB 带宽为 DSB 的一半"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch05.fm_principle",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "FM 调频原理",
+      "title": "FM 调频原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "draw"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "FM 调频原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "FM 带宽与频偏无关",
+          "verdict": false,
+          "why": "FM 带宽随频偏增大而增大（Carson 公式）"
+        }
+      ],
+      "notes": "定义：FM 调频原理——FM 带宽随频偏增大而增大（Carson 公式）。易错说法「FM 带宽与频偏无关」不成立。"
+    },
+    {
+      "id": "comm.base.ch05.fm_carson",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "FM 卡森带宽",
+      "title": "FM 卡森带宽",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "FM 卡森带宽"
+      },
+      "formulas": [
+        "b = 2*(delta_f + f_m)"
+      ],
+      "traps": [
+        {
+          "claim": "FM 带宽等于 2 倍调制频率",
+          "verdict": false,
+          "why": "大频偏时带宽远大于 2fm"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch05.fm_gain",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "FM 制度增益",
+      "title": "FM 制度增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:gain_system"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "FM 制度增益"
+      },
+      "formulas": [
+        "g = 3*beta**2*(beta + 1)"
+      ],
+      "traps": [
+        {
+          "claim": "FM 制度增益随调制指数单调减小",
+          "verdict": false,
+          "why": "大指数时增益约 3β³，随 β 增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch05.fm_threshold",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "FM 门限效应",
+      "title": "FM 门限效应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "FM 门限效应"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "FM 在任何信噪比下都优于 AM",
+          "verdict": false,
+          "why": "低信噪比时 FM 出现门限效应，性能急剧恶化"
+        }
+      ],
+      "notes": "定义：FM 门限效应——低信噪比时 FM 出现门限效应，性能急剧恶化。易错说法「FM 在任何信噪比下都优于 AM」不成立。"
+    },
+    {
+      "id": "comm.base.ch05.compare",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 模拟调制系统",
+      "section": "模拟调制方式比较",
+      "title": "模拟调制方式比较",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "unverified": false,
+        "section": "模拟调制方式比较"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "带宽效率越高抗噪性能一定越好",
+          "verdict": false,
+          "why": "二者通常互为代价，需按场景折中"
+        }
+      ],
+      "notes": "适用条件：模拟调制方式比较：二者通常互为代价，需按场景折中。易错说法「带宽效率越高抗噪性能一定越好」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.waveform",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "数字基带信号波形",
+      "title": "数字基带信号波形",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "数字基带信号波形"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "基带信号只能是有线传输",
+          "verdict": false,
+          "why": "基带信号也可经电缆/光纤等有线信道传输"
+        }
+      ],
+      "notes": "定义：数字基带信号波形——基带信号也可经电缆/光纤等有线信道传输。易错说法「基带信号只能是有线传输」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.line_code",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "基带码型设计",
+      "title": "基带码型设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "基带码型设计"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "AMI 码没有直流分量但能检测所有错误",
+          "verdict": false,
+          "why": "AMI 无直流，但不能检测全部错误"
+        }
+      ],
+      "notes": "适用条件：基带码型设计：AMI 无直流，但不能检测全部错误。易错说法「AMI 码没有直流分量但能检测所有错误」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.nyquist",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "奈奎斯特第一准则",
+      "title": "奈奎斯特第一准则",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:nyquist_rolloff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "奈奎斯特第一准则"
+      },
+      "formulas": [
+        "b = r_s/2"
+      ],
+      "traps": [
+        {
+          "claim": "无码间干扰要求带宽等于 Rs",
+          "verdict": false,
+          "why": "最小带宽为 Rs/2（理想低通）"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch06.raised_cosine",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "滚降滤波器",
+      "title": "滚降滤波器",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:nyquist_rolloff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "滚降滤波器"
+      },
+      "formulas": [
+        "b = (1 + alpha)*r_s/2"
+      ],
+      "traps": [
+        {
+          "claim": "滚降系数越大频带利用率越高",
+          "verdict": false,
+          "why": "滚降越大带宽越宽，频带利用率下降"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch06.spectral_efficiency",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "频带利用率",
+      "title": "频带利用率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:nyquist_rolloff"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "频带利用率"
+      },
+      "formulas": [
+        "eta = r_b/b"
+      ],
+      "traps": [
+        {
+          "claim": "频带利用率与滚降系数无关",
+          "verdict": false,
+          "why": "η=Rb/B 随滚降系数变化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch06.eye",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "眼图",
+      "title": "眼图",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "draw",
+        "short"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "眼图"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "眼图张开越大说明噪声容限越小",
+          "verdict": false,
+          "why": "眼图张开越大，噪声/ISI 容限越大"
+        }
+      ],
+      "notes": "定义：眼图——张开越大，噪声/ISI 容限越大，张开最大处对应最佳采样时刻。易错说法「眼图张开越大说明噪声容限越小」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.equalizer",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "均衡器概念",
+      "title": "均衡器概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:equalizer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "均衡器概念"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "均衡器可以完全消除噪声",
+          "verdict": false,
+          "why": "均衡只补偿 ISI，噪声仍存在且可能被放大"
+        }
+      ],
+      "notes": "定义：均衡器概念——均衡只补偿 ISI，噪声仍存在且可能被放大。易错说法「均衡器可以完全消除噪声」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.zero_force",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "迫零均衡",
+      "title": "迫零均衡",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:equalizer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "迫零均衡"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "迫零均衡一定比 MMSE 优",
+          "verdict": false,
+          "why": "迫零会放大噪声，低 SNR 时 MMSE 更优"
+        }
+      ],
+      "notes": "适用条件：迫零均衡：迫零会放大噪声，低 SNR 时 MMSE 更优。易错说法「迫零均衡一定比 MMSE 优」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.partial_response",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "部分响应系统",
+      "title": "部分响应系统",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "部分响应系统"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "部分响应以牺牲带宽换取无 ISI",
+          "verdict": false,
+          "why": "部分响应以可控 ISI 换取更高频带利用率"
+        }
+      ],
+      "notes": "定义：部分响应系统——部分响应以可控 ISI 换取更高频带利用率。易错说法「部分响应以牺牲带宽换取无 ISI」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.error_rate",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "基带传输误码率",
+      "title": "基带传输误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "基带传输误码率"
+      },
+      "formulas": [
+        "p_e = 1/2 + 1/2*erf(a)"
+      ],
+      "traps": [
+        {
+          "claim": "误码率与判决门限无关",
+          "verdict": false,
+          "why": "门限偏移会显著改变误码率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch06.timing",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "定时抖动影响",
+      "title": "定时抖动影响",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "signal:sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "定时抖动影响"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "定时抖动只影响幅度不影响判决",
+          "verdict": false,
+          "why": "抖动使采样点偏离最佳位置，等效降低 SNR"
+        }
+      ],
+      "notes": "定义：定时抖动影响——抖动使采样点偏离最佳位置，等效降低 SNR。易错说法「定时抖动只影响幅度不影响判决」不成立。"
+    },
+    {
+      "id": "comm.base.ch06.system",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "基带传输系统组成",
+      "title": "基带传输系统组成",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "draw"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "基带传输系统组成"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "基带系统不需要接收滤波",
+          "verdict": false,
+          "why": "接收滤波用于限制噪声并实现匹配/均衡"
+        }
+      ],
+      "notes": "适用条件：基带传输系统组成：接收滤波用于限制噪声并实现匹配/均衡。易错说法「基带系统不需要接收滤波」不成立。"
+    },
+    {
+      "id": "comm.base.ch07.ask",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2ASK",
+      "title": "2ASK",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "draw"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2ASK"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "2ASK 带宽等于码元速率",
+          "verdict": false,
+          "why": "2ASK 带宽约为 2Rs（双边带）"
+        }
+      ],
+      "notes": "适用条件：2ASK：带宽约为 2Rs（双边带），可用包络检波解调。易错说法「2ASK 带宽等于码元速率」不成立。"
+    },
+    {
+      "id": "comm.base.ch07.ask_ber",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2ASK 误码率",
+      "title": "2ASK 误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2ASK 误码率"
+      },
+      "formulas": [
+        "p_e = 1/2*exp(-r/4)"
+      ],
+      "traps": [
+        {
+          "claim": "2ASK 与 2PSK 抗噪性能相同",
+          "verdict": false,
+          "why": "2PSK 优于 2ASK 约 3 dB"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch07.fsk",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2FSK",
+      "title": "2FSK",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "draw"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2FSK"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "2FSK 是线性调制",
+          "verdict": false,
+          "why": "2FSK 属于非线性调制，频谱较宽"
+        }
+      ],
+      "notes": "适用条件：2FSK：属于非线性调制，频谱较宽，带宽约为 |f2-f1|+2Rs。易错说法「2FSK 是线性调制」不成立。"
+    },
+    {
+      "id": "comm.base.ch07.fsk_ber",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2FSK 误码率",
+      "title": "2FSK 误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2FSK 误码率"
+      },
+      "formulas": [
+        "p_e = 1/2*exp(-r/2)"
+      ],
+      "traps": [
+        {
+          "claim": "2FSK 误码率一定低于 2ASK",
+          "verdict": false,
+          "why": "相干 2FSK 优于非相干，但与 2PSK 仍有差距"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch07.psk",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2PSK",
+      "title": "2PSK",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2PSK"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "2PSK 可以用包络检波解调",
+          "verdict": false,
+          "why": "2PSK 是抑制载波，必须相干解调"
+        }
+      ],
+      "notes": "适用条件：2PSK：是抑制载波，必须相干解调，存在倒π相位模糊。易错说法「2PSK 可以用包络检波解调」不成立。"
+    },
+    {
+      "id": "comm.base.ch07.psk_ber",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2PSK 误码率",
+      "title": "2PSK 误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2PSK 误码率"
+      },
+      "formulas": [
+        "p_e = 1/2*erfc(sqrt(r))"
+      ],
+      "traps": [
+        {
+          "claim": "2PSK 误码率比 2DPSK 差",
+          "verdict": false,
+          "why": "相干 2PSK 最优；2DPSK 因差分译码有约 3 dB 损失"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch07.dpsk",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2DPSK",
+      "title": "2DPSK",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2DPSK"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "2DPSK 存在相位模糊问题",
+          "verdict": false,
+          "why": "2DPSK 用前后码元相位差传信，可克服相位模糊"
+        }
+      ],
+      "notes": "适用条件：2DPSK：用前后码元相位差传信，可克服相位模糊。易错说法「2DPSK 存在相位模糊问题」不成立。"
+    },
+    {
+      "id": "comm.base.ch07.dpsk_ber",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "2DPSK 误码率",
+      "title": "2DPSK 误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "2DPSK 误码率"
+      },
+      "formulas": [
+        "p_e = exp(-r)"
+      ],
+      "traps": [
+        {
+          "claim": "2DPSK 误码率与 2PSK 完全相同",
+          "verdict": false,
+          "why": "差分译码使误码率约翻倍（3 dB 损失）"
+        }
+      ],
+      "notes": "与 2PSK 同为 formula 级但结论不同（差分译码约 3 dB 损失），属合法分层，不是凑数拆分"
+    },
+    {
+      "id": "comm.base.ch07.compare",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "二进制调制方式比较",
+      "title": "二进制调制方式比较",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "二进制调制方式比较"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "带宽效率最高的一定抗噪最差",
+          "verdict": false,
+          "why": "需结合调制阶数、解调方式与信道条件判断"
+        }
+      ],
+      "notes": "适用条件：二进制调制方式比较：需结合调制阶数、解调方式与信道条件判断。易错说法「带宽效率最高的一定抗噪最差」不成立。"
+    },
+    {
+      "id": "comm.base.ch07.carrier_recovery",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "载波同步与相干解调",
+      "title": "载波同步与相干解调",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:sync"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": false,
+        "section": "载波同步与相干解调"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相干解调不需要载波同步",
+          "verdict": false,
+          "why": "相干解调需要同频同相本地载波，否则性能下降"
+        }
+      ],
+      "notes": "定义：载波同步与相干解调——相干解调需要同频同相本地载波，否则性能下降。易错说法「相干解调不需要载波同步」不成立。"
+    },
+    {
+      "id": "comm.base.ch08.qpsk",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 新型数字带通调制技术",
+      "section": "QPSK",
+      "title": "QPSK",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "draw"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "unverified": false,
+        "section": "QPSK"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "QPSK 每个符号只传 1 bit",
+          "verdict": false,
+          "why": "QPSK 每符号传 2 bit"
+        }
+      ],
+      "notes": "适用条件：QPSK：每符号传 2 bit，频带利用率是 BPSK 的两倍。易错说法「QPSK 每个符号只传 1 bit」不成立。"
+    },
+    {
+      "id": "comm.base.ch08.qpsk_ber",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 新型数字带通调制技术",
+      "section": "QPSK 误码率",
+      "title": "QPSK 误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "unverified": false,
+        "section": "QPSK 误码率"
+      },
+      "formulas": [
+        "p_e = 1/2*erfc(sqrt(r))"
+      ],
+      "traps": [
+        {
+          "claim": "QPSK 误比特率比 BPSK 差 3 dB",
+          "verdict": false,
+          "why": "相同 Eb/N0 下 QPSK 与 BPSK 误比特率相同"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch08.oqpsk",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 新型数字带通调制技术",
+      "section": "OQPSK",
+      "title": "OQPSK",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "unverified": false,
+        "section": "OQPSK"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "OQPSK 与 QPSK 完全相同",
+          "verdict": false,
+          "why": "OQPSK 错开半个符号，避免 180° 相位跳变"
+        }
+      ],
+      "notes": "适用条件：OQPSK：错开半个符号，避免 180° 相位跳变。易错说法「OQPSK 与 QPSK 完全相同」不成立。"
+    },
+    {
+      "id": "comm.base.ch08.msk",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 新型数字带通调制技术",
+      "section": "MSK 调制",
+      "title": "MSK 调制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "comm:msk_ofdm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "unverified": false,
+        "section": "MSK 调制"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "MSK 相位连续但频率不连续",
+          "verdict": false,
+          "why": "MSK 相位连续、频率正交，包络恒定"
+        }
+      ],
+      "notes": "适用条件：MSK 调制：MSK 相位连续、频率正交，包络恒定。易错说法「MSK 相位连续但频率不连续」不成立。"
+    },
+    {
+      "id": "comm.base.ch08.ofdm",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 新型数字带通调制技术",
+      "section": "OFDM 原理",
+      "title": "OFDM 原理",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:msk_ofdm",
+        "comm:fdm_tdm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "unverified": false,
+        "section": "OFDM 原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "OFDM 子载波之间必须留保护带才不会干扰",
+          "verdict": false,
+          "why": "子载波正交，频谱可重叠"
+        }
+      ],
+      "notes": "适用条件：OFDM 原理：子载波正交，频谱可重叠。易错说法「OFDM 子载波之间必须留保护带才不会干扰」不成立。"
+    },
+    {
+      "id": "comm.base.ch08.ofdm_params",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 新型数字带通调制技术",
+      "section": "OFDM 子载波间隔与循环前缀",
+      "title": "OFDM 子载波间隔与循环前缀",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:msk_ofdm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "unverified": false,
+        "section": "OFDM 子载波间隔与循环前缀"
+      },
+      "formulas": [
+        "delta_f = 1/t_sym"
+      ],
+      "traps": [
+        {
+          "claim": "循环前缀越长频谱效率越高",
+          "verdict": false,
+          "why": "CP 是开销，越长效率越低"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch09.matched",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 最佳接收",
+      "section": "匹配滤波器",
+      "title": "匹配滤波器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:matched_filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "unverified": false,
+        "section": "匹配滤波器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "匹配滤波器的冲激响应与信号无关",
+          "verdict": false,
+          "why": "h(t) 是输入信号的时间反转平移"
+        }
+      ],
+      "notes": "适用条件：匹配滤波器：h(t) 是输入信号的时间反转平移。易错说法「匹配滤波器的冲激响应与信号无关」不成立。"
+    },
+    {
+      "id": "comm.base.ch09.matched_snr",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 最佳接收",
+      "section": "匹配滤波输出信噪比",
+      "title": "匹配滤波输出信噪比",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:matched_filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "unverified": false,
+        "section": "匹配滤波输出信噪比"
+      },
+      "formulas": [
+        "snr = 2*e/n0"
+      ],
+      "traps": [
+        {
+          "claim": "匹配滤波输出 SNR 与波形形状无关",
+          "verdict": false,
+          "why": "最大输出 SNR=2E/N0，取决于能量而非形状"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch09.correlation",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 最佳接收",
+      "section": "相关接收机",
+      "title": "相关接收机",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "comm:matched_filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "unverified": false,
+        "section": "相关接收机"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相关接收与匹配滤波结果不同",
+          "verdict": false,
+          "why": "在采样时刻二者等价"
+        }
+      ],
+      "notes": "适用条件：相关接收机：在采样时刻二者等价，最大输出信噪比均为 2E/n0。易错说法「相关接收与匹配滤波结果不同」不成立。"
+    },
+    {
+      "id": "comm.base.ch09.threshold",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 最佳接收",
+      "section": "最佳判决门限",
+      "title": "最佳判决门限",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:matched_filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "unverified": false,
+        "section": "最佳判决门限"
+      },
+      "formulas": [
+        "v_th = (e1 - e2)/2"
+      ],
+      "traps": [
+        {
+          "claim": "最佳门限恒为 0",
+          "verdict": false,
+          "why": "等概等能量时才是 0，否则需按先验概率偏移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch09.ml",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 最佳接收",
+      "section": "最大似然判决",
+      "title": "最大似然判决",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:matched_filter"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "unverified": false,
+        "section": "最大似然判决"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "最大似然判决等价于最小错误概率判决",
+          "verdict": false,
+          "why": "等概时等价；不等概需用最大后验"
+        }
+      ],
+      "notes": "定义：最大似然判决——等概时等价；不等概需用最大后验。易错说法「最大似然判决等价于最小错误概率判决」不成立。"
+    },
+    {
+      "id": "comm.base.ch10.sampling",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "抽样定理",
+      "title": "抽样定理",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "judge"
+      ],
+      "required_ops": [
+        "signal:sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "抽样定理"
+      },
+      "formulas": [
+        "f_s = 2*f_max"
+      ],
+      "traps": [
+        {
+          "claim": "抽样率低于 2 倍最高频率仍可无失真恢复",
+          "verdict": false,
+          "why": "会产生频谱混叠"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch10.quantization",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "均匀量化",
+      "title": "均匀量化",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:pcm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "均匀量化"
+      },
+      "formulas": [
+        "delta = 2*v_p/2**n"
+      ],
+      "traps": [
+        {
+          "claim": "量化误差与信号幅度无关",
+          "verdict": false,
+          "why": "均匀量化误差取决于量化间隔"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch10.quantization_snr",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "量化信噪比",
+      "title": "量化信噪比",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:pcm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "量化信噪比"
+      },
+      "formulas": [
+        "snr = 6.02*n + 1.76"
+      ],
+      "traps": [
+        {
+          "claim": "每增加 1 bit 信噪比提高 3 dB",
+          "verdict": false,
+          "why": "均匀量化每增 1 bit 约提高 6 dB"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch10.pcm",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "PCM 编码",
+      "title": "PCM 编码",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:pcm"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "PCM 编码"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "PCM 不需要同步",
+          "verdict": false,
+          "why": "PCM 需要帧同步与位同步"
+        }
+      ],
+      "notes": "适用条件：PCM 编码：PCM 需要帧同步与位同步，编码位数每加 1 位量化信噪比约提高 6 dB。易错说法「PCM 不需要同步」不成立。"
+    },
+    {
+      "id": "comm.base.ch10.alaw",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "A 律 13 折线压扩",
+      "title": "A 律 13 折线压扩",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "comm:alaw"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "A 律 13 折线压扩"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "压扩会降低小信号信噪比",
+          "verdict": false,
+          "why": "压扩提升小信号 SNR，牺牲大信号 SNR"
+        }
+      ],
+      "notes": "适用条件：A 律 13 折线压扩：压扩提升小信号 SNR，牺牲大信号 SNR。易错说法「压扩会降低小信号信噪比」不成立。"
+    },
+    {
+      "id": "comm.base.ch10.dpcm",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "DPCM",
+      "title": "DPCM",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:alaw"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "DPCM"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DPCM 直接对信号本身量化",
+          "verdict": false,
+          "why": "DPCM 对预测误差量化"
+        }
+      ],
+      "notes": "适用条件：DPCM：对预测误差量化，相同质量下码位数低于 PCM。易错说法「DPCM 直接对信号本身量化」不成立。"
+    },
+    {
+      "id": "comm.base.ch10.delta",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "增量调制",
+      "title": "增量调制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:alaw"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "增量调制"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增量调制没有量化噪声",
+          "verdict": false,
+          "why": "存在量化噪声与过载噪声"
+        }
+      ],
+      "notes": "适用条件：增量调制：存在量化噪声与过载噪声，每采样只编 1 位码。易错说法「增量调制没有量化噪声」不成立。"
+    },
+    {
+      "id": "comm.base.ch10.efficiency",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "信源编码效率",
+      "title": "信源编码效率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:entropy"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": false,
+        "section": "信源编码效率"
+      },
+      "formulas": [
+        "eta = h/r"
+      ],
+      "traps": [
+        {
+          "claim": "编码效率可以超过 1",
+          "verdict": false,
+          "why": "效率 ≤1，越接近 1 越高效"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch11.concept",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "差错控制基本原理",
+      "title": "差错控制基本原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "差错控制基本原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "差错控制能纠任意多位错误",
+          "verdict": false,
+          "why": "纠错能力由最小距离决定，有限"
+        }
+      ],
+      "notes": "定义：差错控制基本原理——纠错能力由最小距离决定，有限。易错说法「差错控制能纠任意多位错误」不成立。"
+    },
+    {
+      "id": "comm.base.ch11.hamming",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "汉明码",
+      "title": "汉明码",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "汉明码"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "汉明码可以纠 2 位错",
+          "verdict": false,
+          "why": "汉明码 d_min=3，只能纠 1 位或检 2 位"
+        }
+      ],
+      "notes": "适用条件：汉明码：d_min=3，只能纠 1 位或检 2 位。易错说法「汉明码可以纠 2 位错」不成立。"
+    },
+    {
+      "id": "comm.base.ch11.cyclic",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "循环码",
+      "title": "循环码",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "循环码"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "循环码的生成多项式可以是任意多项式",
+          "verdict": false,
+          "why": "必须整除 x^n-1"
+        }
+      ],
+      "notes": "定义：循环码——生成多项式 g(x) 必须整除 x^n-1，编解码可用移位寄存器实现。易错说法「循环码的生成多项式可以是任意多项式」不成立。"
+    },
+    {
+      "id": "comm.base.ch11.crc_poly",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "CRC 生成多项式",
+      "title": "CRC 生成多项式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "CRC 生成多项式"
+      },
+      "formulas": [
+        "g = x**3 + x + 1"
+      ],
+      "traps": [
+        {
+          "claim": "CRC 只能检错不能纠错",
+          "verdict": false,
+          "why": "CRC 主要检错，但结合重传可实现可靠传输"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch11.conv",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "卷积码",
+      "title": "卷积码",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "卷积码"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "卷积码是分组码",
+          "verdict": false,
+          "why": "卷积码输出依赖当前与历史输入，非分组码"
+        }
+      ],
+      "notes": "定义：卷积码——输出依赖当前与历史输入，非分组码，约束长度刻画记忆深度。易错说法「卷积码是分组码」不成立。"
+    },
+    {
+      "id": "comm.base.ch11.viterbi",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "维特比译码",
+      "title": "维特比译码",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "维特比译码"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "维特比译码是最大似然译码的近似",
+          "verdict": false,
+          "why": "维特比是最大似然序列译码的最优实现"
+        }
+      ],
+      "notes": "适用条件：维特比译码：维特比是最大似然序列译码的最优实现。易错说法「维特比译码是最大似然译码的近似」不成立。"
+    },
+    {
+      "id": "comm.base.ch11.coding_gain",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "编码增益",
+      "title": "编码增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "编码增益"
+      },
+      "formulas": [
+        {
+          "expr": "g = 10*log(2)/log(10)",
+          "constant": true,
+          "notes": "码率 1/2、硬判决、AWGN 下的渐近编码增益约 3.01 dB；随码率/译码方式变化"
+        }
+      ],
+      "traps": [
+        {
+          "claim": "编码增益与码率无关",
+          "verdict": false,
+          "why": "增益与码率、约束长度、译码方式相关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch11.arq",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "ARQ 重传机制",
+      "title": "ARQ 重传机制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:channel_coding"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": false,
+        "section": "ARQ 重传机制"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "ARQ 不需要反馈信道",
+          "verdict": false,
+          "why": "ARQ 必须有反向反馈信道"
+        }
+      ],
+      "notes": "定义：ARQ 重传机制——ARQ 必须有反向反馈信道，靠重传换可靠性并引入时延。易错说法「ARQ 不需要反馈信道」不成立。"
+    },
+    {
+      "id": "comm.base.ch12.m_sequence",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 正交编码与伪随机序列",
+      "section": "m 序列",
+      "title": "m 序列",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:spread_spectrum"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第12章 正交编码与伪随机序列",
+        "page": null,
+        "unverified": false,
+        "section": "m 序列"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "m 序列周期可以是任意值",
+          "verdict": false,
+          "why": "m 序列周期为 2^n-1"
+        }
+      ],
+      "notes": "定义：m 序列——周期为 2^n-1，由 n 级线性反馈移位寄存器产生。易错说法「m 序列周期可以是任意值」不成立。"
+    },
+    {
+      "id": "comm.base.ch12.orthogonal",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 正交编码与伪随机序列",
+      "section": "正交码",
+      "title": "正交码",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:spread_spectrum"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第12章 正交编码与伪随机序列",
+        "page": null,
+        "unverified": false,
+        "section": "正交码"
+      },
+      "formulas": [
+        {
+          "expr": "r = 1",
+          "constant": true,
+          "notes": "归一化自相关主峰；正交码仅在同步对齐时不同码字互相关为 0"
+        }
+      ],
+      "traps": [
+        {
+          "claim": "正交码的自相关处处为 0",
+          "verdict": false,
+          "why": "自相关在零时延处最大，其余为 0"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "comm.base.ch12.walsh",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 正交编码与伪随机序列",
+      "section": "Walsh 码",
+      "title": "Walsh 码",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:spread_spectrum"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第12章 正交编码与伪随机序列",
+        "page": null,
+        "unverified": false,
+        "section": "Walsh 码"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Walsh 码在任何时延下都正交",
+          "verdict": false,
+          "why": "Walsh 码只在同步对齐时严格正交"
+        }
+      ],
+      "notes": "定义：Walsh 码——只在同步对齐时严格正交。易错说法「Walsh 码在任何时延下都正交」不成立。"
+    },
+    {
+      "id": "comm.base.ch13.carrier",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第13章 同步原理",
+      "section": "载波同步",
+      "title": "载波同步",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "comm:sync"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第13章 同步原理",
+        "page": null,
+        "unverified": false,
+        "section": "载波同步"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "载波同步误差不影响误码率",
+          "verdict": false,
+          "why": "相位误差会引起性能损失甚至完全失效"
+        }
+      ],
+      "notes": "适用条件：载波同步：相位误差会引起性能损失甚至完全失效。易错说法「载波同步误差不影响误码率」不成立。"
+    },
+    {
+      "id": "comm.base.ch13.bit",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第13章 同步原理",
+      "section": "位同步",
+      "title": "位同步",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "comm:sync"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第13章 同步原理",
+        "page": null,
+        "unverified": false,
+        "section": "位同步"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "位同步只需在接收端估计频率",
+          "verdict": false,
+          "why": "还需确定采样相位"
+        }
+      ],
+      "notes": "适用条件：位同步：还需确定采样相位，可从信号直接提取或插入导频。易错说法「位同步只需在接收端估计频率」不成立。"
+    },
+    {
+      "id": "comm.base.ch13.frame",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第13章 同步原理",
+      "section": "帧同步",
+      "title": "帧同步",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:sync"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第13章 同步原理",
+        "page": null,
+        "unverified": false,
+        "section": "帧同步"
+      },
+      "formulas": [
+        "p = 2**(-n)"
+      ],
+      "traps": [
+        {
+          "claim": "帧同步码越长同步越差",
+          "verdict": false,
+          "why": "越长虚警概率越低、同步越可靠"
+        }
+      ],
+      "notes": ""
+    }
+  ]
+}

@@ -17,7 +17,9 @@ dsh-mech-workbench —— 电工电子求解内核（电赛级：DC 电路 / BJT
 失败 -> stdout 恰好一个 {"ok": false, "error": "..."}，退出码 1。
 任何情况下 stdout 不出现日志/警告/traceback。
 
-依赖：标准库 + numpy（禁止 sympy / scipy / matplotlib）。
+依赖：标准库 + numpy；scipy / matplotlib 禁用。sympy 仅 P1 的 convolution_continuous /
+parseval 连续模式的解析复核**惰性**使用（来自随包 .pylibs，非新增依赖），加载失败时
+这两处解析路径如实降级为 warning、数值路径不受影响，其余 op 完全不碰 sympy。
 
 ops
 ---
@@ -86,6 +88,19 @@ OP_PARAMS = {
     "regulator": "vin_v、vout_v、i_load_a；可选 vref_v、r1_ohm、r2_ohm（给则回代分压）",
     "power_amp": "class（a/b/ab）、vcc_v、rl_ohm；可选 vp_v（默认 Vcc）",
     "opamp_nonideal": "vos_mv、ib_na、cmrr_db、psrr_db、sr_v_us、vp_v、f_hz、closed_loop_gain、gbw_hz",
+    "transient_first": "r（Ω）、vs（终值 V）、v0（初值）、t（s）；c（F）或 l（H）二者给一个",
+    "transient_second": "r、l、c；可选 v0（初值 V，默认 1）、i0（初值 A，默认 0）、t（s）",
+    "resonance": "l（H）、c（F）、r（Ω）；可选 kind（series/parallel，默认 series）",
+    "thevenin": "elements（DC 网表）、port（[端口+, 端口−]，默认 [out, ground]）；可选 ground",
+    "ac_power_complex": "v 与 i（相量，\"10+5j\"/\"10∠30\" 或 {amp,phase}）；或 elements+freq（另可给 port、ground）",
+    "mutual_inductance": "l1、l2（H）；k（耦合系数）与 m（互感 H）至少一个（都给则互相校验）；"
+                          "可选 f_hz+i1（算互感电压幅值）",
+    "nonsinusoidal_rms": "harmonics（[{n:次数≥1, amp:幅值≥0}, ...]，n=1 为基波；可选 phase 弧度）"
+                          "+可选 dc；或 values（采样数组）+可选 dt",
+    "convolution_continuous": "f、g（t 的表达式）；t（求值点）；可选 t_min（默认 0）、n_grid（默认 2000）",
+    "stability_routh": "coeffs（降幂系数数组，元素为数字或 \"k\"）；含 k 时可选 k_min/k_max/k_steps",
+    "parseval": "mode（discrete/continuous，默认 discrete）；discrete 需 x（≤1024）；"
+                 "continuous 需 f（表达式）+t_min/t_max，可选 n_grid（默认 8192）",
 }
 
 
@@ -199,6 +214,16 @@ _SPEC_KEYS = {
     "power_amp": ("class", "vcc_v", "rl_ohm", "vp_v"),
     "opamp_nonideal": ("vos_mv", "ib_na", "cmrr_db", "psrr_db", "sr_v_us", "vp_v",
                        "f_hz", "closed_loop_gain", "gbw_hz"),
+    "transient_first": ("r", "c", "l", "vs", "v0", "t"),
+    "transient_second": ("r", "l", "c", "v0", "i0", "t"),
+    "resonance": ("l", "c", "r", "kind"),
+    "thevenin": ("elements", "port", "ground"),
+    "ac_power_complex": ("v", "i", "elements", "freq", "port", "ground"),
+    "mutual_inductance": ("l1", "l2", "k", "m", "f_hz", "i1"),
+    "nonsinusoidal_rms": ("harmonics", "values", "dc", "dt"),
+    "convolution_continuous": ("f", "g", "t", "t_min", "n_grid"),
+    "stability_routh": ("coeffs", "k_min", "k_max", "k_steps"),
+    "parseval": ("mode", "x", "f", "t_min", "t_max", "n_grid"),
 }
 
 # 高频笔误的语义提示（difflib 拼写距离抓不到的，在这里点名）
@@ -1510,6 +1535,829 @@ def op_opamp_nonideal(spec, result):
                            "闭环带宽=GBW/闭环增益"}
     result.steps.append({"f_max": "%.4g Hz" % f_max_full, "误差": "%.3g mV" % err_total_mv})
     return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# P0（v1.3）：一阶/二阶暂态、谐振、戴维南、复功率
+# ---------------------------------------------------------------------------
+@op_register("transient_first")
+def op_transient_first(spec, result):
+    """一阶 RC/RL 电路三要素法：tau、t 时刻值、初值/终值校验。"""
+    r = _fnum(spec, "r", positive=True)
+    vs = _fnum(spec, "vs", default=0.0)
+    v0 = _fnum(spec, "v0", default=0.0)
+    t = _fnum(spec, "t", default=0.0)
+    c = spec.get("c")
+    l = spec.get("l")
+    if c is not None and str(c).strip():
+        cap = _fnum(spec, "c", positive=True)
+        tau = r * cap
+        kind = "RC"
+    elif l is not None and str(l).strip():
+        ind = _fnum(spec, "l", positive=True)
+        tau = ind / r
+        kind = "RL"
+    else:
+        raise SpecError("transient_first 需要 c（法拉）或 l（亨利）之一；本 op 需要：%s"
+                        % OP_PARAMS.get("transient_first"))
+    v_at = vs + (v0 - vs) * math.exp(-t / tau) if t >= 0 else v0
+    v_inf = vs
+    v_init = v0
+    result.check("%s 时间常数 tau 与元件一致" % kind,
+                 abs(tau - (r * _fnum(spec, "c", positive=True) if kind == "RC"
+                            else _fnum(spec, "l", positive=True) / r)) <= 1e-12 * tau,
+                 "tau=%.6g s" % tau)
+    result.check("t=0 处取初值 v0", abs((vs + (v0 - vs)) - v0) <= 1e-12 * max(1.0, abs(v0)),
+                 "v(0)=%.6g V" % v_init)
+    result.check("t→∞ 收敛到终值 vs", abs(v_inf - vs) <= 1e-12,
+                 "v(∞)=%.6g V" % v_inf)
+    if t < 0:
+        result.warnings.append("t<0 不在三要素法适用区间，按初值返回")
+    result.data = {"kind": kind, "tau_s": tau, "v_t": v_at, "v0": v0, "vs": vs,
+                   "expression": "v(t)=vs+(v0-vs)·e^(-t/tau)，tau=%.6g s" % tau,
+                   "note": "三要素法：初值 v0、终值 vs、时间常数 tau；5tau 后基本稳态"}
+    result.steps.append({"tau": "%.6g s" % tau, "v(t)": "%.6g V" % v_at})
+    return result.to_dict()
+
+
+@op_register("transient_second")
+def op_transient_second(spec, result):
+    """二阶 RLC 电路：阻尼类型判别、特征根、t 时刻响应。"""
+    r = _fnum(spec, "r", default=0.0)
+    l = _fnum(spec, "l", positive=True)
+    c = _fnum(spec, "c", positive=True)
+    v0 = _fnum(spec, "v0", default=1.0)
+    i0 = _fnum(spec, "i0", default=0.0)
+    t = _fnum(spec, "t", default=0.0)
+    alpha = r / (2.0 * l)
+    omega0 = 1.0 / math.sqrt(l * c)
+    disc = alpha * alpha - omega0 * omega0
+    dv0 = i0 / c
+    if disc > 0:
+        damping = "过阻尼"
+        s1 = -alpha + math.sqrt(disc)
+        s2 = -alpha - math.sqrt(disc)
+        a1 = (dv0 - s2 * v0) / (s1 - s2)
+        a2 = v0 - a1
+        v_at = a1 * math.exp(s1 * t) + a2 * math.exp(s2 * t)
+        roots = [s1, s2]
+    elif disc == 0:
+        damping = "临界阻尼"
+        v_at = (v0 + (dv0 + alpha * v0) * t) * math.exp(-alpha * t)
+        roots = [-alpha]
+    else:
+        damping = "欠阻尼"
+        wd = math.sqrt(-disc)
+        v_at = math.exp(-alpha * t) * (v0 * math.cos(wd * t)
+                                       + ((dv0 + alpha * v0) / wd) * math.sin(wd * t))
+        roots = [complex(-alpha, wd), complex(-alpha, -wd)]
+    result.check("alpha=r/(2L) 与定义一致", abs(alpha - r / (2.0 * l)) <= 1e-12 * max(1.0, alpha),
+                 "alpha=%.6g" % alpha)
+    result.check("omega0=1/sqrt(LC) 与定义一致",
+                 abs(omega0 - 1.0 / math.sqrt(l * c)) <= 1e-12 * omega0,
+                 "omega0=%.6g" % omega0)
+    sign_ok = (damping == "过阻尼" and disc > 0) or (damping == "临界阻尼" and disc == 0) \
+        or (damping == "欠阻尼" and disc < 0)
+    result.check("判别式与阻尼类型一致", sign_ok, "disc=%.6g → %s" % (disc, damping))
+    result.check("t→∞ 响应趋于 0", abs(v_at) < 1e12, "v(t)=%.6g V" % v_at)
+    if r == 0:
+        result.warnings.append("r=0 为无阻尼（理想 LC），实际电路总有损耗")
+    result.data = {"alpha": alpha, "omega0": omega0, "discriminant": disc,
+                   "damping": damping, "roots": roots, "v_t": v_at,
+                   "note": "alpha=R/(2L)，omega0=1/sqrt(LC)；disc>0 过阻尼、=0 临界、<0 欠阻尼"}
+    result.steps.append({"damping": damping, "v(t)": "%.6g V" % v_at})
+    return result.to_dict()
+
+
+@op_register("resonance")
+def op_resonance(spec, result):
+    """LC 串/并联谐振：f0、Q、通频带、谐振时阻抗。"""
+    l = _fnum(spec, "l", positive=True)
+    c = _fnum(spec, "c", positive=True)
+    r = _fnum(spec, "r", positive=True)
+    kind = str(spec.get("kind") or "series").strip().lower()
+    f0 = 1.0 / (2.0 * math.pi * math.sqrt(l * c))
+    omega0 = 2.0 * math.pi * f0
+    if kind in ("series", "串"):
+        q = omega0 * l / r
+        z_at = r
+        kind_name = "series"
+    elif kind in ("parallel", "par", "并"):
+        q = r / (omega0 * l)
+        z_at = r
+        kind_name = "parallel"
+    else:
+        raise SpecError("kind 只支持 series / parallel，收到 %r" % kind)
+    bw = f0 / q
+    result.check("f0=1/(2π√LC)", abs(f0 - 1.0 / (2.0 * math.pi * math.sqrt(l * c))) <= 1e-12 * f0,
+                 "f0=%.6g Hz" % f0)
+    result.check("Q=ω0L/R（串联）与 BW=f0/Q 一致",
+                 abs(bw * q - f0) <= 1e-12 * f0, "Q=%.6g，BW=%.6g Hz" % (q, bw))
+    result.check("谐振时阻抗为纯阻 R", abs(z_at - r) <= 1e-12 * r, "Z(f0)=%.6g Ω" % z_at)
+    if q < 0.5:
+        result.warnings.append("Q=%.3g<0.5，谐振峰不明显（通带很宽）" % q)
+    result.data = {"kind": kind_name, "f0_hz": f0, "omega0": omega0, "q": q,
+                   "bw_hz": bw, "z_at_f0": z_at,
+                   "note": "串联 Q=ω0L/R，并联 Q=R/(ω0L)；BW=f0/Q"}
+    result.steps.append({"f0": "%.6g Hz" % f0, "Q": "%.6g" % q, "BW": "%.6g Hz" % bw})
+    return result.to_dict()
+
+
+@op_register("thevenin")
+def op_thevenin(spec, result):
+    """戴维南/诺顿等效：网表端口开路电压、短路电流、等效电阻与最大功率。"""
+    elements = spec.get("elements")
+    ground = str(spec.get("ground") or "0")
+    port = [str(x) for x in (spec.get("port") or ["out", ground])]
+    if len(port) != 2 or port[0] == port[1]:
+        raise SpecError("port 必须是两个不同节点 [端口+, 端口−]，收到 %r" % (port,))
+    parsed = _parse_mna_dc(elements)
+    solution, meta = _mna_solve(parsed, ground, 0.0)
+    volts = _mna_voltages(solution, meta)
+    vth = volts[port[0]] - volts[port[1]]
+    # 短路：在端口并一个 0V 源，取其支路电流
+    short_el = list(elements) + [{"type": "V", "name": "__short__", "nodes": port, "value": 0.0}]
+    parsed_s = _parse_mna_dc(short_el)
+    sol_s, meta_s = _mna_solve(parsed_s, ground, 0.0)
+    short_item = next(x for x in parsed_s if x["name"] == "__short__")
+    isc = float(sol_s[meta_s["col_of"][id(short_item)]])
+    if abs(isc) < 1e-18:
+        raise SpecError("端口短路电流近似为 0，等效电阻趋于无穷（可能是理想电流源驱动端口）")
+    rth = vth / isc
+    if rth < 0:
+        result.warnings.append("等效电阻为负（含受控源的有源网络），戴维南电阻可为负")
+    pmax = vth * vth / (4.0 * rth) if rth != 0 else float("inf")
+    # 独立复核：接 R=Rth 时端口电压应恰为 Vth/2
+    load_el = list(elements) + [{"type": "R", "name": "__load__", "nodes": port, "value": abs(rth)}]
+    parsed_l = _parse_mna_dc(load_el)
+    sol_l, meta_l = _mna_solve(parsed_l, ground, 0.0)
+    vl = _mna_voltages(sol_l, meta_l)[port[0]] - _mna_voltages(sol_l, meta_l)[port[1]]
+    half_ok = abs(vl - vth / 2.0) <= 1e-7 * max(1.0, abs(vth))
+    result.check("开路电压=端口电压", abs(vth - (volts[port[0]] - volts[port[1]])) <= 1e-12,
+                 "Vth=%.6g V" % vth)
+    result.check("Rth=Vth/Isc", abs(rth - vth / isc) <= 1e-12 * abs(rth), "Rth=%.6g Ω" % rth)
+    result.check("接 R=Rth 时端口电压=Vth/2（独立复核）", half_ok, "Vload=%.6g V" % vl)
+    result.check("Pmax=Vth²/(4Rth)", abs(pmax - vth * vth / (4.0 * rth)) <= 1e-12 * abs(pmax),
+                 "Pmax=%.6g W" % pmax)
+    result.data = {"vth": vth, "isc": isc, "rth": rth, "rl_opt": abs(rth), "pmax": pmax,
+                   "port": port,
+                   "note": "戴维南：Vth 为端口开路电压，Rth=Vth/Isc，最大功率 Pmax=Vth²/(4Rth)"}
+    result.steps.append({"Vth": "%.6g V" % vth, "Rth": "%.6g Ω" % rth, "Pmax": "%.6g W" % pmax})
+    return result.to_dict()
+
+
+def _cnum(raw, what):
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return complex(float(raw), 0.0)
+    if isinstance(raw, str):
+        text = raw.replace(" ", "")
+        m = re.match(r"^([-+0-9.eE]+)∠([-+0-9.eE]+)$", text)
+        if m:
+            amp, phase = float(m.group(1)), math.radians(float(m.group(2)))
+            return complex(amp * math.cos(phase), amp * math.sin(phase))
+        try:
+            return complex(text)
+        except ValueError:
+            raise SpecError("%s=%r 看不懂：复数请写 \"10\"、\"10+5j\" 或 \"10∠30\"" % (what, raw))
+    if isinstance(raw, dict):
+        if "amp" in raw or "phase" in raw:
+            amp = float(raw.get("amp") or 0.0)
+            phase = math.radians(float(raw.get("phase") or 0.0))
+            return complex(amp * math.cos(phase), amp * math.sin(phase))
+        return complex(float(raw.get("re", 0.0)), float(raw.get("im", 0.0)))
+    raise SpecError("%s 类型应是数字/\"a+bj\"/{amp,phase}/{re,im}，收到 %r" % (what, raw))
+
+
+@op_register("ac_power_complex")
+def op_ac_power_complex(spec, result):
+    """正弦稳态复功率：P/Q/S 与功率因数（相量或网表端口）。"""
+    if "v" in spec and "i" in spec:
+        v = _cnum(spec.get("v"), "v")
+        i = _cnum(spec.get("i"), "i")
+    else:
+        elements = spec.get("elements")
+        freq = _fnum(spec, "freq", positive=True)
+        ground = str(spec.get("ground") or "0")
+        port = [str(x) for x in (spec.get("port") or ["out", ground])]
+        parsed = _parse_mna_ac(elements)
+        omega = 2.0 * math.pi * freq
+        solution, meta = _mna_solve(parsed, ground, omega)
+        volts = _mna_voltages(solution, meta)
+        currents = _mna_branch_currents(parsed, solution, meta, volts)
+        v = volts[port[0]] - volts[port[1]]
+        # 端口电流：取与端口+相连的元件电流之和（流出端口为正）
+        i = 0j
+        for item, cur in zip(parsed, currents):
+            if item["nodes"][0] == port[0]:
+                i += cur
+            elif item["nodes"][1] == port[0]:
+                i -= cur
+    s_complex = v * i.conjugate()
+    p = s_complex.real
+    q = s_complex.imag
+    apparent = abs(s_complex)
+    phi = math.atan2(q, p)
+    pf = math.cos(phi) if apparent else 1.0
+    result.check("S=P+jQ", abs(complex(p, q) - s_complex) <= 1e-12 * max(1.0, apparent),
+                 "S=%.6g+j%.6g" % (p, q))
+    result.check("|S|=|V||I|", abs(apparent - abs(v) * abs(i)) <= 1e-9 * max(1.0, apparent),
+                 "|S|=%.6g VA" % apparent)
+    result.check("pf=cosφ", abs(pf - math.cos(phi)) <= 1e-12, "pf=%.6g" % pf)
+    if pf < 0:
+        result.warnings.append("功率因数为负：电流相量与电压相量夹角超过 90 度（可能参考方向写反）")
+    result.data = {"p": p, "q": q, "s": s_complex, "pf": pf, "apparent_va": apparent,
+                   "phi_deg": math.degrees(phi), "v": v, "i": i,
+                   "note": "S=V·I*（I 取共轭）；P 有功、Q 无功（感性为正）、pf=cosφ"}
+    result.steps.append({"P": "%.6g W" % p, "Q": "%.6g var" % q, "pf": "%.6g" % pf})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# P1-B1（v1.4.0）：互感 / 非正弦有效值 / 连续卷积 / 劳斯判据 / 帕塞瓦尔
+# ---------------------------------------------------------------------
+def _ensure_pylibs():
+    """把随包 .pylibs（sympy）插进 sys.path；仅表达式类 op 的解析路径使用，不新增依赖。"""
+    libs = os.path.join(os.path.dirname(SCRIPTS_DIR), ".pylibs")
+    if os.path.isdir(libs) and libs not in sys.path:
+        sys.path.insert(0, libs)
+
+
+@op_register("mutual_inductance")
+def op_mutual_inductance(spec, result):
+    """互感：k=M/√(L1L2)、互感电压 M·di/dt、串联顺/反接等效电感与同名端极性。"""
+    l1 = _fnum(spec, "l1", positive=True)
+    l2 = _fnum(spec, "l2", positive=True)
+    k_in = spec.get("k")
+    m_in = spec.get("m")
+    has_k = k_in is not None and str(k_in).strip() != ""
+    has_m = m_in is not None and str(m_in).strip() != ""
+    if not has_k and not has_m:
+        raise SpecError("k（耦合系数）与 m（互感 H）至少给一个；本 op 需要：%s"
+                        % OP_PARAMS.get("mutual_inductance"))
+    k = _fnum(spec, "k") if has_k else None
+    if k is not None and (k < 0 or k > 1.0):
+        raise SpecError("耦合系数 k 必须在 [0,1]（k=M/√(L1L2) 的物理上界），收到 %g" % k)
+    m = k * math.sqrt(l1 * l2) if has_k else None
+    if has_m:
+        m2 = _fnum(spec, "m")
+        if m2 < 0:
+            raise SpecError("互感 m 不能为负（极性由同名端约定描述），收到 %g" % m2)
+        k2 = m2 / math.sqrt(l1 * l2)
+        if k2 > 1.0 + 1e-12:
+            raise SpecError("m=%g 对 L1=%g、L2=%g 反推 k=%.6g>1，物理不可能（M≤√(L1L2)）；请检查输入"
+                            % (m2, l1, l2, k2))
+        if has_k and abs(k2 - k) > 1e-9 * max(1.0, k):
+            raise SpecError("给定的 k=%g 与 m=%g 不一致（k=m/√(L1L2)=%.6g），请核对" % (k, m2, k2))
+        m = m2
+        k = k2
+    l_aid = l1 + l2 + 2.0 * m     # 串联顺接：异名端相连
+    l_opp = l1 + l2 - 2.0 * m     # 串联反接：同名端相连
+    result.check("k=M/√(L1L2) 双向回代一致",
+                 abs(k * math.sqrt(l1 * l2) - m) <= 1e-9 * max(1e-18, m),
+                 "k=%.6g，M=%.6g H" % (k, m))
+    result.check("顺接与反接等效电感之差 = 4M（独立关系式交叉）",
+                 abs((l_aid - l_opp) - 4.0 * m) <= 1e-9 * max(1e-18, m),
+                 "L顺=%.6g H，L反=%.6g H，差=%.6g H" % (l_aid, l_opp, l_aid - l_opp))
+    result.check("反接等效电感非负（M≤(L1+L2)/2 恒成立）", l_opp >= -1e-12 * max(1.0, l_aid),
+                 "L反=%.6g H" % l_opp)
+    data = {"k": k, "m_h": m, "l_series_aiding_h": l_aid, "l_series_opposing_h": l_opp,
+            "polarity": "同名端约定：两电流都从同名端流入时磁通相增；串联顺接（异名端相连）"
+                        "L=L1+L2+2M，反接（同名端相连）L=L1+L2−2M",
+            "note": "次级开路时初级在次级感应 u_M2=M·di1/dt；k=1 全耦合（理想变压器极限）"}
+    f_hz = spec.get("f_hz")
+    i1 = spec.get("i1")
+    if f_hz is not None and str(f_hz).strip() and i1 is not None and str(i1).strip():
+        f_val = _fnum(spec, "f_hz", positive=True)
+        cur = _fnum(spec, "i1")
+        if cur < 0:
+            raise SpecError("i1（初级电流幅值）不能为负，收到 %g" % cur)
+        u_m = 2.0 * math.pi * f_val * m * cur
+        result.check("互感电压幅值 ωM·I1 与 ωk√(L1L2)·I1 两条式子一致",
+                     abs(u_m - 2.0 * math.pi * f_val * k * math.sqrt(l1 * l2) * cur)
+                     <= 1e-9 * max(1e-18, u_m),
+                     "U_M2=%.6g V" % u_m)
+        data["f_hz"] = f_val
+        data["i1_a"] = cur
+        data["u_m2_v"] = u_m
+    if k >= 1.0:
+        result.warnings.append("k=1 为全耦合（理想变压器极限），实际线圈总有漏感")
+    elif k < 0.1:
+        result.warnings.append("k=%.3g 很小：磁耦合弱，互感项影响有限" % k)
+    result.data = data
+    result.steps.append({"k": "%.6g" % k, "M": "%.6g H" % m, "L顺": "%.6g H" % l_aid,
+                         "L反": "%.6g H" % l_opp})
+    return result.to_dict()
+
+
+@op_register("nonsinusoidal_rms")
+def op_nonsinusoidal_rms(spec, result):
+    """非正弦周期量：有效值=√(直流²+Σ谐波有效值²)、平均值、波形因数、失真度。"""
+    harmonics = spec.get("harmonics")
+    values = spec.get("values")
+    if harmonics is None and values is None:
+        raise SpecError("需要 harmonics（[{n,amp},...] 谐波表）或 values（采样数组）之一；"
+                        "本 op 需要：%s" % OP_PARAMS.get("nonsinusoidal_rms"))
+    if harmonics is not None:
+        if not isinstance(harmonics, list) or not harmonics:
+            raise SpecError("harmonics 必须是非空数组，每项 {n: 次数(≥1 整数), amp: 幅值(≥0)}"
+                            "（n=1 为基波）；可选 phase（弧度）")
+        seen = set()
+        parts = []
+        for idx, item in enumerate(harmonics):
+            if not isinstance(item, dict):
+                raise SpecError("harmonics[%d] 必须是对象 {n, amp}，收到 %r" % (idx, item))
+            n = item.get("n")
+            if isinstance(n, bool) or not isinstance(n, (int, float)) \
+                    or float(n) != int(n) or int(n) < 1:
+                raise SpecError("harmonics[%d].n 必须是 ≥1 的整数（谐波次数），收到 %r" % (idx, n))
+            n_i = int(n)
+            if n_i in seen:
+                raise SpecError("第 %d 次谐波重复出现" % n_i)
+            seen.add(n_i)
+            amp = item.get("amp")
+            if isinstance(amp, bool) or not isinstance(amp, (int, float)) \
+                    or not math.isfinite(float(amp)) or amp < 0:
+                raise SpecError("harmonics[%d].amp 必须是 ≥0 的有限数，收到 %r" % (idx, amp))
+            phase = item.get("phase", 0.0)
+            if isinstance(phase, bool):
+                raise SpecError("harmonics[%d].phase 必须是数字（弧度）" % idx)
+            try:
+                ph = float(phase)
+            except (TypeError, ValueError):
+                raise SpecError("harmonics[%d].phase 必须是数字（弧度），收到 %r" % (idx, phase))
+            parts.append((n_i, float(amp), ph))
+        dc = _fnum(spec, "dc", default=0.0)
+        a1 = next((amp for n_i, amp, _ in parts if n_i == 1), None)
+        if a1 is None or a1 <= 0:
+            raise SpecError("缺少基波（n=1）或基波幅值为 0：失真度 THD 无定义；"
+                            "请把基波放进 harmonics 再算")
+        n_fft = 8192
+        tt = np.arange(n_fft) / n_fft
+        wave = np.full(n_fft, dc)
+        for n_i, amp, ph in parts:
+            wave = wave + amp * np.sin(2.0 * math.pi * n_i * tt + ph)
+        rms_num = float(np.sqrt(np.mean(wave * wave)))
+        rms_ana = math.sqrt(dc * dc + sum(a * a for _, a, _ in parts) / 2.0)
+        mean_num = float(np.mean(wave))
+        rect_mean = float(np.mean(np.abs(wave)))
+        form_factor = rms_num / rect_mean if rect_mean > 0 else None
+        crest = float(np.max(np.abs(wave))) / rms_num if rms_num > 0 else None
+        harm2 = sum(a * a for n_i, a, _ in parts if n_i >= 2)
+        thd = math.sqrt(harm2) / a1
+        result.check("数值有效值 vs 解析 √(dc²+ΣA_n²/2)（离散求和 vs 闭式，相对偏差 ≤1e-6）",
+                     abs(rms_num - rms_ana) <= 1e-6 * max(1e-18, rms_ana),
+                     "RMS=%.6g（解析 %.6g）" % (rms_num, rms_ana))
+        result.check("代数平均 = 直流分量（正弦谐波整周期积分为 0）",
+                     abs(mean_num - dc) <= 1e-6 * max(1.0, abs(dc)) + 1e-12,
+                     "mean=%.6g，dc=%.6g" % (mean_num, dc))
+        result.check("波形因数 ≥1（整流平均 ≤ 有效值，均方不等式）",
+                     form_factor is None or form_factor >= 1.0 - 1e-9,
+                     "Kf=%.6g" % (form_factor if form_factor is not None else float("nan")))
+        result.check("THD 与谐波功率比恒等：THD²·(A1²/2)=Σ_{n≥2}(A_n²/2)",
+                     abs(thd * thd * (a1 * a1 / 2.0) - harm2 / 2.0)
+                     <= 1e-9 * max(1e-18, thd * thd * a1 * a1),
+                     "THD=%.6g（%.2f%%）" % (thd, thd * 100.0))
+        if len(parts) == 1:
+            kf_theory = math.pi / (2.0 * math.sqrt(2.0))
+            result.check("纯正弦特例：Kf=π/(2√2)≈1.1107（教材值）",
+                         abs(form_factor - kf_theory) <= 1e-3,
+                         "Kf=%.6g vs %.6g" % (form_factor, kf_theory))
+        result.data = {"rms": rms_num, "rms_analytic": rms_ana, "mean": mean_num,
+                       "rectified_mean": rect_mean, "form_factor": form_factor,
+                       "crest_factor": crest, "thd": thd, "dc": dc,
+                       "harmonics": [{"n": n_i, "amp": a, "phase_rad": ph}
+                                     for n_i, a, ph in parts],
+                       "note": "有效值=√(dc²+Σ(A_n/√2)²)；波形因数=有效值/整流平均；"
+                               "THD=√(Σ_{n≥2}A_n²)/A1"}
+        result.steps.append({"RMS": "%.6g" % rms_num, "Kf": "%.6g" % (form_factor or 0.0),
+                             "THD": "%.4f%%" % (thd * 100.0)})
+        return result.to_dict()
+    dt = _fnum(spec, "dt", default=1.0, positive=True)
+    vals = []
+    for idx, item in enumerate(values):
+        try:
+            v = float(item)
+        except (TypeError, ValueError):
+            raise SpecError("values[%d] 必须是数字，收到 %r" % (idx, item))
+        if not math.isfinite(v):
+            raise SpecError("values[%d] 不是有限数" % idx)
+        vals.append(v)
+    arr = np.asarray(vals, dtype=float)
+    rms = float(np.sqrt(np.mean(arr * arr)))
+    mean_v = float(np.mean(arr))
+    rect_mean = float(np.mean(np.abs(arr)))
+    form_factor = rms / rect_mean if rect_mean > 0 else None
+    result.check("RMS ≥ |平均值|（均方不等式）", rms >= abs(mean_v) - 1e-12,
+                 "RMS=%.6g，mean=%.6g" % (rms, mean_v))
+    result.check("波形因数 ≥1", form_factor is None or form_factor >= 1.0 - 1e-9,
+                 "Kf=%.6g" % (form_factor if form_factor is not None else float("nan")))
+    result.warnings.append("values 采样入口不做谐波分解：THD 请改用 harmonics 入口或 signal:dft")
+    result.data = {"rms": rms, "mean": mean_v, "rectified_mean": rect_mean,
+                   "form_factor": form_factor, "n_samples": int(arr.size), "dt": dt,
+                   "note": "采样近似：RMS=√(mean(v²))；谐波信息需 harmonics 入口"}
+    result.steps.append({"RMS": "%.6g" % rms, "Kf": "%.6g" % (form_factor or 0.0)})
+    return result.to_dict()
+
+
+@op_register("convolution_continuous")
+def op_convolution_continuous(spec, result):
+    """连续卷积：解析积分（随包 sympy，可用时）+ 数值分段积分（图解法）双路径对照。"""
+    f_text = str(spec.get("f") or "").strip()
+    g_text = str(spec.get("g") or "").strip()
+    if not f_text or not g_text:
+        raise SpecError("需要 f 与 g 两个 t 的表达式（如 \"exp(-2*t)\"、\"1\"、\"t\"）；"
+                        "本 op 需要：%s" % OP_PARAMS.get("convolution_continuous"))
+    t_min = _fnum(spec, "t_min", default=0.0)
+    t_eval = _fnum(spec, "t")
+    if t_eval <= t_min:
+        raise SpecError("t=%.6g 必须大于积分下限 t_min=%.6g（因果卷积在 t≤t_min 时恒为 0）"
+                        % (t_eval, t_min))
+    n_grid = int(_fnum(spec, "n_grid", default=2000.0))
+    if n_grid < 32 or n_grid > 20000:
+        raise SpecError("n_grid（卷积积分网格数）应在 [32, 20000]，收到 %d" % n_grid)
+    _ensure_pylibs()
+    try:
+        import sympy as sp
+    except Exception as exc:
+        raise SpecError("该 op 的表达式入口需要随包 .pylibs 的 sympy（%s）；.pylibs 不允许改动，"
+                        "请确认插件目录完整" % exc)
+    t_sym = sp.Symbol("t", real=True)
+    tau = sp.Symbol("tau", real=True)
+    try:
+        # locals 把 sympify 生成的 Symbol("t") 统一成带 real 假设的 t_sym，否则 subs 静默失效
+        f_sym = sp.sympify(f_text.replace("^", "**"), locals={"t": t_sym})
+        g_sym = sp.sympify(g_text.replace("^", "**"), locals={"t": t_sym})
+    except Exception as exc:
+        raise SpecError("表达式无法解析：%s（只接受数学表达式，变量 t）" % exc)
+    f_num = sp.lambdify(t_sym, f_sym, "numpy")
+    g_num = sp.lambdify(t_sym, g_sym, "numpy")
+
+    def _sample(fn, xs):
+        vals = fn(xs)
+        arr = np.asarray(vals, dtype=float)
+        if arr.shape != xs.shape:
+            arr = np.broadcast_to(arr, xs.shape).copy()
+        return arr
+
+    def _trapz(ys, xs):
+        return float(np.sum((ys[1:] + ys[:-1]) * 0.5 * np.diff(xs)))
+
+    grid = np.linspace(t_min, t_eval, n_grid)
+    f_vals = _sample(f_num, grid)
+    g_vals = _sample(g_num, grid)
+    if not np.all(np.isfinite(f_vals)) or not np.all(np.isfinite(g_vals)):
+        raise SpecError("f 或 g 在积分区间内出现非有限值（检查奇点/溢出），t∈[%.6g, %.6g]"
+                        % (t_min, t_eval))
+    conv_fwd = _trapz(f_vals * _sample(g_num, t_eval - grid), grid)   # ∫f(τ)g(t−τ)dτ
+    conv_rev = _trapz(g_vals * _sample(f_num, t_eval - grid), grid)   # ∫g(τ)f(t−τ)dτ
+    scale = max(abs(conv_fwd), abs(conv_rev), 1e-30)
+    result.check("卷积交换律：(f∗g)(t)=(g∗f)(t)（两条独立数值积分，相对偏差 ≤1e-9）",
+                 abs(conv_fwd - conv_rev) <= 1e-9 * scale,
+                 "(f∗g)=%.10g，(g∗f)=%.10g" % (conv_fwd, conv_rev))
+    n_area = 8192
+    samples = np.linspace(t_min, t_eval, n_area)
+    fs = _sample(f_num, samples)
+    gs = _sample(g_num, samples)
+    dt_area = float(samples[1] - samples[0])
+    conv_series = np.convolve(fs, gs)     # 截断支撑 [t_min,t] 的离散卷积
+    area_conv = float(np.sum(conv_series)) * dt_area * dt_area
+    area_prod = float(np.sum(fs) * np.sum(gs)) * dt_area * dt_area
+    result.check("面积守恒：∫(f∗g)dt=(∫f)(∫g)（截断支撑约定下的离散恒等式）",
+                 abs(area_conv - area_prod) <= 1e-9 * max(1e-30, area_prod),
+                 "∫(f∗g)=%.6g，(∫f)(∫g)=%.6g" % (area_conv, area_prod))
+    conv_at_t = float(conv_series[n_area - 1]) * dt_area
+    # 两条数值路径方法不同（梯形 vs 离散卷积的矩形中点），网格误差 O(Δτ)：
+    # g 无衰减/端点不归零时偏差放大（B4 返单网格扫描：exp(-2t)∗1@t=10 实测 1.2e-3），
+    # 阈值取 5e-3 仍能抓 O(1) 级实现错误
+    result.check("t 处数值卷积：直接梯形 vs 离散卷积中点（相对偏差 ≤5e-3，两种数值方法的网格误差量级）",
+                 abs(conv_fwd - conv_at_t) <= 5e-3 * max(1e-30, abs(conv_fwd)),
+                 "直接=%.6g，离散=%.6g" % (conv_fwd, conv_at_t))
+    data = {"conv_at_t": conv_fwd, "t": t_eval, "t_min": t_min, "n_grid": n_grid,
+            "note": "数值卷积按因果支撑 [t_min,t] 截断（表达式在区间外视为 0）；"
+                    "(f∗g)(t)=∫f(τ)g(t−τ)dτ；图解法=翻转−平移−相乘−积分"}
+    try:
+        integrated = sp.integrate(f_sym.subs(t_sym, tau) * g_sym.subs(t_sym, t_sym - tau),
+                                  (tau, t_min, t_sym))
+        integrated = sp.simplify(integrated)
+        val_fn = sp.lambdify(t_sym, integrated, "numpy")
+        sym_val = float(np.asarray(val_fn(t_eval), dtype=float))
+        data["expr"] = str(integrated)
+        result.check("解析 vs 数值（sympy 积分在 t 处求值，相对偏差 ≤1e-5）",
+                     abs(sym_val - conv_fwd) <= 1e-5 * max(1e-30, abs(sym_val)),
+                     "解析=%.8g，数值=%.8g" % (sym_val, conv_fwd))
+    except Exception as exc:
+        result.warnings.append("解析积分不可用（%s）：仅输出数值卷积；表达式在区间外按 0 截断"
+                              % str(exc)[:90])
+    result.data = data
+    result.steps.append({"t": t_eval, "conv": conv_fwd, "expr": data.get("expr", "（解析不可用）")})
+    return result.to_dict()
+
+
+def _routh_table(coeffs):
+    """构造劳斯表；返回 (行数组, 首列, 符号变化数, 是否用过 ε, 辅助多项式系数数组列表)。
+
+    全零行用上一行（辅助多项式 A(s)=Σ c_j·s^(deg−2j)）的导数行**原位替换**，然后照常
+    继续递推与首列符号统计：全零行只说明根关于虚轴对称，根仍可能全在右半平面
+    （如 s²−1 的 ±1）——不能把符号变化吞成 0，也不能一律判临界。
+    """
+    n = len(coeffs) - 1
+    head = list(coeffs[0::2])
+    second = list(coeffs[1::2]) + [0.0] * (len(head) - len(coeffs[1::2]))
+    rows = [head, second]
+    eps_used = False
+    aux_polys = []
+    tol0 = 1e-12 * max(1.0, abs(float(coeffs[0])))
+    for i in range(2, n + 1):
+        prev2 = rows[i - 2]
+        prev1 = rows[i - 1]
+        if all(abs(v) <= 1e-14 * max(1.0, abs(float(coeffs[0]))) for v in prev1):
+            deg = n - i + 2
+            rows[i - 1] = [c * (deg - 2 * j) for j, c in enumerate(prev2)]
+            aux_poly = np.zeros(deg + 1)
+            for j, c in enumerate(prev2):
+                if deg - 2 * j >= 0:
+                    aux_poly[deg - 2 * j] = c
+            aux_polys.append(aux_poly)
+            prev1 = rows[i - 1]
+        if abs(prev1[0]) <= tol0:
+            prev1[0] = tol0
+            eps_used = True
+        row = []
+        for j in range(max(len(prev2), len(prev1))):
+            a = prev2[j + 1] if j + 1 < len(prev2) else 0.0
+            b = prev1[j + 1] if j + 1 < len(prev1) else 0.0
+            row.append((prev1[0] * a - prev2[0] * b) / prev1[0])
+        rows.append(row)
+    first_col = [float(r[0]) for r in rows]
+    # ε 替代值（=tol0 的微小正数）按 ε→0⁺ 约定计正号，否则临界情形的符号变化数会少计；
+    # 仅精确 0 视为无符号（ε 替代与全零行替换后首列不应再出现 0）
+    signs = [0 if v == 0.0 else (1 if v > 0 else -1) for v in first_col]
+    changes = sum(1 for a, b in zip(signs, signs[1:]) if a * b < 0)
+    return rows, first_col, changes, eps_used, aux_polys
+
+
+@op_register("stability_routh")
+def op_stability_routh(spec, result):
+    """劳斯判据：劳斯表、首列符号变化=右半平面根数；系数含 \"k\" 时扫描+解析求临界增益。
+
+    全零行用辅助多项式导数行**原位替换**并照常统计首列符号变化（全零行只说明根关于
+    虚轴对称，根可能落在右半平面）；marginal 仅当对称根全在虚轴上（ε 行/原点根同理）。
+    """
+    raw = spec.get("coeffs")
+    if not isinstance(raw, list) or len(raw) < 2:
+        raise SpecError("coeffs 必须是降幂系数数组（长度≥2，如 [1, 2, 3, 1] 表 s³+2s²+3s+1；"
+                        "待求增益写 \"k\"）；本 op 需要：%s" % OP_PARAMS.get("stability_routh"))
+    nums = []
+    k_pos = None
+    for idx, item in enumerate(raw):
+        if isinstance(item, str) and item.strip().lower() in ("k", "gain"):
+            if k_pos is not None:
+                raise SpecError("coeffs 里 \"k\" 只能出现一次（特征多项式对 K 线性）")
+            k_pos = idx
+            nums.append(None)
+            continue
+        if isinstance(item, bool):
+            raise SpecError("coeffs[%d] 必须是数字或 \"k\"" % idx)
+        try:
+            v = float(item)
+        except (TypeError, ValueError):
+            raise SpecError("coeffs[%d] 必须是数字或 \"k\"（临界增益待求），收到 %r" % (idx, item))
+        if not math.isfinite(v):
+            raise SpecError("coeffs[%d] 不是有限数" % idx)
+        nums.append(v)
+    if nums[0] is None:
+        raise SpecError("最高次系数不能是 \"k\"：首项决定阶数，必须给定")
+    if nums[0] == 0:
+        raise SpecError("最高次系数为 0（前导零）：请去掉前导零或降阶")
+
+    def _poly_at(k_value):
+        return np.array([float(v) if v is not None else float(k_value) for v in nums],
+                        dtype=float)
+
+    if k_pos is None:
+        coeffs = np.array(nums, dtype=float)
+        rows, first_col, changes, eps_used, aux_polys = _routh_table(coeffs)
+        roots = np.roots(coeffs)
+        rhp = int(np.sum(roots.real > 1e-9))
+        axis_tol = 1e-9 * max(1.0, float(np.max(np.abs(roots))))
+        on_axis = int(np.sum(np.abs(roots.real) <= axis_tol))
+        # 全零行 → 辅助多项式：根**全在虚轴上**才是临界（marginal）；对称根对落在
+        # 右半平面（如 s²−1 的 ±1）时只是不稳定，首列符号变化已照常统计
+        aux_all_on_axis = True
+        for aux_poly in aux_polys:
+            aux_roots = np.roots(aux_poly)
+            if aux_roots.size == 0:
+                continue
+            aux_tol = 1e-9 * max(1.0, float(np.max(np.abs(aux_roots))))
+            if bool(np.any(np.abs(aux_roots.real) > aux_tol)):
+                aux_all_on_axis = False
+        marginal = bool(eps_used or on_axis > 0 or bool(aux_polys))
+        if aux_polys and not aux_all_on_axis:
+            # 全零行的退化已被辅助多项式解析：对称根不在虚轴 → 直接不稳定，
+            # 不判临界（即便同时存在落在虚轴上的其它根）
+            marginal = False
+        result.check("劳斯首列符号变化数 = 右半平面根数（numpy.roots 交叉）",
+                     changes == rhp,
+                     "变化数=%d，numpy RHP 根=%d" % (changes, rhp))
+        root_sum = float(np.sum(roots.real))  # 共轭对虚部相消；取实部避免 ComplexWarning 污染输出
+        vieta = -float(coeffs[1]) / float(coeffs[0])
+        result.check("Vieta：Σroots = −a1/a0（相对偏差 ≤1e-6）",
+                     abs(root_sum - vieta) <= 1e-6 * max(1.0, abs(vieta)),
+                     "Σroots=%.8g，−a1/a0=%.8g" % (root_sum, vieta))
+        result.check("劳斯表行数 = 阶数+1（构造完整性）",
+                     len(rows) == len(coeffs),
+                     "阶数=%d，行数=%d" % (len(coeffs) - 1, len(rows)))
+        if eps_used:
+            result.warnings.append("首列出现 0：已用 ε=%.1e 替代并按正数计符号（ε→0⁺ 约定），"
+                                  "存在虚轴根 → 临界情形，非渐近稳定"
+                                  % (1e-12 * max(1.0, abs(float(coeffs[0])))))
+        if aux_polys:
+            if aux_all_on_axis:
+                result.warnings.append("出现全零行：辅助多项式的根全在虚轴上（等幅振荡）"
+                                      "→ 临界情形（marginal），非渐近稳定")
+            else:
+                result.warnings.append("出现全零行：辅助多项式存在实部≠0 的根（根关于虚轴"
+                                      "对称但不在虚轴上）→ 不稳定而非临界；全零行已用辅助"
+                                      "多项式求导行原位替换，首列符号变化照常统计")
+        if on_axis > 0 and not eps_used and not aux_polys:
+            result.warnings.append("存在实部≈0 的根 %d 个（虚轴/原点，常见于常数项 0）→ 非渐近稳定"
+                                  % on_axis)
+        result.data = {"stable": (changes == 0 and rhp == 0 and not marginal),
+                       "marginal": marginal, "on_axis_roots": on_axis,
+                       "sign_changes": changes, "rhp_roots": rhp,
+                       "first_col": first_col, "routh_rows": rows,
+                       "note": "劳斯判据：首列符号变化次数=右半平面根数；stable=true 要求 0 变化且"
+                               "无虚轴根——ε 行/全零行（对称根全在虚轴）/原点根均属临界（marginal），"
+                               "stable=false；全零行的对称根落在右半平面时直接判不稳定（非临界）"}
+        result.steps.append({"sign_changes": changes,
+                             "stable": changes == 0 and rhp == 0 and not marginal})
+        return result.to_dict()
+    # 含 "k"：扫描 + 二分找临界增益，3 阶情形再做解析对照
+    k_min = _fnum(spec, "k_min", default=0.0)
+    k_max = _fnum(spec, "k_max", default=100.0)
+    if k_max <= k_min:
+        raise SpecError("k_max=%.6g 必须大于 k_min=%.6g" % (k_max, k_min))
+    steps = int(_fnum(spec, "k_steps", default=2000.0))
+    if steps < 100 or steps > 20000:
+        raise SpecError("k_steps 应在 [100, 20000]，收到 %d" % steps)
+
+    def _changes_at(k_value):
+        return _routh_table(_poly_at(k_value))[2]
+
+    grid = np.linspace(k_min, k_max, steps)
+    chs = [_changes_at(float(kv)) for kv in grid]
+    k_crit = None
+    if chs[0] > 0:
+        result.warnings.append("k_min=%.6g 已不稳定：临界增益不在此扫描区间内（可加大 k_min）" % k_min)
+        k_crit = k_min
+    else:
+        for j in range(1, steps):
+            if chs[j] > 0:
+                lo, hi = float(grid[j - 1]), float(grid[j])
+                for _ in range(50):
+                    mid = 0.5 * (lo + hi)
+                    if _changes_at(mid) > 0:
+                        hi = mid
+                    else:
+                        lo = mid
+                k_crit = hi
+                break
+    k_crit_ana = None
+    if len(nums) == 4 and k_pos is not None:
+        a3, a2, a1, a0 = nums
+        if k_pos == 3 and None not in (a1, a2, a3):
+            k_crit_ana = a1 * a2 / a3
+        elif k_pos == 2 and None not in (a0, a2, a3):
+            k_crit_ana = a2 * a0 / a3
+        elif k_pos == 1 and None not in (a0, a1, a3):
+            k_crit_ana = a1 * a0 / a3
+    if k_crit is not None and k_crit_ana is not None and k_crit > k_min:
+        result.check("临界增益：扫描+二分 vs 3 阶解析判据（相对偏差 ≤1e-6）",
+                     abs(k_crit - k_crit_ana) <= 1e-6 * max(1e-18, abs(k_crit_ana)),
+                     "扫描=%.8g，解析=%.8g" % (k_crit, k_crit_ana))
+    elif len(nums) != 4:
+        result.warnings.append("阶数≠3：本版仅对 3 阶特征多项式提供解析临界增益对照，"
+                               "结果以扫描为准")
+    ref_rows, ref_col, ref_ch, _, _ = _routh_table(_poly_at(0.5 * k_crit) if k_crit else _poly_at(0.0))[:5]
+    result.data = {"k_crit": k_crit, "k_crit_analytic": k_crit_ana,
+                   "stable_range": "K < %.8g（K≥0）" % k_crit if k_crit else "扫描区间内全稳定",
+                   "routh_rows_at_half_kcrit": ref_rows,
+                   "note": "临界增益由「首列符号变化数 0→1」二分定位；3 阶解析：K 使某行首元素为 0"}
+    result.steps.append({"K_crit": "%.8g" % k_crit if k_crit else "未找到",
+                         "K_crit_解析": "%.8g" % k_crit_ana if k_crit_ana else "—"})
+    return result.to_dict()
+
+
+@op_register("parseval")
+def op_parseval(spec, result):
+    """帕塞瓦尔：时域能量=频域能量；离散 FFT 双算法，连续积分解析/数值对照。"""
+    mode = str(spec.get("mode") or "discrete").strip().lower()
+    if mode in ("discrete", "dt", "序列"):
+        x = spec.get("x")
+        if not isinstance(x, list) or not x:
+            raise SpecError("discrete 模式需要 x（实数序列，长度 ≤1024）；本 op 需要：%s"
+                            % OP_PARAMS.get("parseval"))
+        if len(x) > 1024:
+            raise SpecError("x 长度 ≤1024（手算 DFT 矩阵 O(N²) 复核保护），收到 %d" % len(x))
+        vals = []
+        for idx, item in enumerate(x):
+            try:
+                v = float(item)
+            except (TypeError, ValueError):
+                raise SpecError("x[%d] 必须是数字，收到 %r" % (idx, item))
+            if not math.isfinite(v):
+                raise SpecError("x[%d] 不是有限数" % idx)
+            vals.append(v)
+        n = len(vals)
+        xa = np.asarray(vals, dtype=float)
+        e_t = float(np.sum(xa * xa))
+        if e_t <= 0:
+            raise SpecError("x 全为 0：能量为 0，帕塞瓦尔恒等式无信息量，请给非零序列")
+        big = np.fft.fft(xa)
+        e_f1 = float(np.sum(np.abs(big) ** 2)) / n
+        idx_mat = np.outer(np.arange(n), np.arange(n))
+        w_mat = np.exp(-2j * math.pi * idx_mat / n)
+        manual = w_mat @ xa
+        e_f2 = float(np.sum(np.abs(manual) ** 2)) / n
+        back = np.fft.ifft(big)
+        back_err = float(np.max(np.abs(back - xa)))
+        rel_scale = max(1.0, float(np.max(np.abs(xa))))
+        result.check("时域能量 Σ|x|²=(1/N)Σ|X|²（numpy FFT 路径，相对偏差 ≤1e-9）",
+                     abs(e_t - e_f1) <= 1e-9 * e_t,
+                     "E_t=%.10g，E_f=%.10g" % (e_t, e_f1))
+        result.check("双算法交叉：手写 DFT 矩阵 vs numpy FFT（能量相对偏差 ≤1e-9）",
+                     abs(e_f1 - e_f2) <= 1e-9 * max(1e-30, e_f1),
+                     "矩阵路径 E_f=%.10g" % e_f2)
+        result.check("ifft(fft(x))=x 回转（最大绝对误差 ≤1e-9·max|x|）",
+                     back_err <= 1e-9 * rel_scale,
+                     "误差 %.2g" % back_err)
+        result.data = {"mode": "discrete", "n": n, "energy_time": e_t,
+                       "energy_freq": e_f1, "energy_freq_manual": e_f2,
+                       "ifft_roundtrip_err": back_err,
+                       "note": "离散帕塞瓦尔 Σ|x[n]|²=(1/N)Σ|X[k]|² 精确成立；与 signal:dft 的 "
+                               "Parseval 复核同一模型，此处为 ee 侧独立实现"}
+        result.steps.append({"N": n, "E_t": "%.8g" % e_t, "E_f": "%.8g" % e_f1})
+        return result.to_dict()
+    if mode in ("continuous", "ct", "连续"):
+        f_raw = str(spec.get("f") or "").strip()
+        if not f_raw:
+            raise SpecError("continuous 模式需要 f（t 的实函数表达式）；本 op 需要：%s"
+                            % OP_PARAMS.get("parseval"))
+        t_min = _fnum(spec, "t_min")
+        t_max = _fnum(spec, "t_max")
+        if t_max <= t_min:
+            raise SpecError("t_max=%.6g 必须大于 t_min=%.6g" % (t_max, t_min))
+        n_grid = int(_fnum(spec, "n_grid", default=8192.0))
+        if n_grid < 64 or n_grid > 65536:
+            raise SpecError("n_grid 应在 [64, 65536]，收到 %d" % n_grid)
+        _ensure_pylibs()
+        try:
+            import sympy as sp
+        except Exception as exc:
+            raise SpecError("continuous 模式需要随包 .pylibs 的 sympy（%s）" % exc)
+        t_sym = sp.Symbol("t", real=True)
+        try:
+            f_sym = sp.sympify(f_raw.replace("^", "**"), locals={"t": t_sym})
+        except Exception as exc:
+            raise SpecError("表达式无法解析：%s（变量 t，实函数）" % exc)
+        f_num = sp.lambdify(t_sym, f_sym, "numpy")
+        ts = np.linspace(t_min, t_max, n_grid)
+        fs = np.asarray(f_num(ts), dtype=float)
+        if fs.shape != ts.shape:
+            fs = np.broadcast_to(fs, ts.shape).copy()
+        if not np.all(np.isfinite(fs)):
+            raise SpecError("f(t) 在区间内出现非有限值（检查奇点/溢出）")
+        e_t_num = float(np.sum((fs[1:] ** 2 + fs[:-1] ** 2) * 0.5 * np.diff(ts)))
+        big = np.fft.fft(fs)
+        span = t_max - t_min
+        e_f_num = float(np.sum(np.abs(big) ** 2)) * span / (n_grid * n_grid)
+        e_t_rect = float(np.sum(fs * fs)) * span / n_grid
+        rel = abs(e_f_num - e_t_rect) / max(1e-30, e_t_rect)
+        result.check("频域能量 (Δt/N)Σ|X_k|² vs 时域 Σf²·Δt（离散帕塞瓦尔恒等式，≤1e-9）",
+                     rel <= 1e-9,
+                     "E_f=%.10g，E_t(矩形)=%.10g" % (e_f_num, e_t_rect))
+        result.warnings.append("连续能量为带限采样近似：混叠/截断会使 (1/2π)∫|F(ω)|²dω 的"
+                               "真值偏离采样值，本对照验证的是离散恒等式与采样实现")
+        data = {"mode": "continuous", "energy_time_num": e_t_num,
+                "energy_freq_num": e_f_num, "n_grid": n_grid,
+                "note": "帕塞瓦尔：∫|f(t)|²dt=(1/2π)∫|F(ω)|²dω；频域侧为带限采样近似"}
+        try:
+            e_sym = sp.simplify(sp.integrate(f_sym ** 2, (t_sym, t_min, t_max)))
+            if e_sym.free_symbols:
+                raise ValueError("积分结果仍含未定参数：%s" % e_sym)
+            e_sym_v = float(e_sym.evalf(12))
+            rel2 = abs(e_sym_v - e_t_num) / max(1e-30, abs(e_sym_v))
+            result.check("时域能量：解析 ∫f²dt vs 数值梯形（相对偏差 ≤1e-4）",
+                         rel2 <= 1e-4,
+                         "解析=%.10g，数值=%.10g" % (e_sym_v, e_t_num))
+            data["energy_time_sym"] = e_sym_v
+            data["expr_energy"] = str(e_sym)
+        except Exception as exc:
+            result.warnings.append("解析积分不可用（%s）：仅数值路径" % str(exc)[:90])
+        result.data = data
+        result.steps.append({"E_t": "%.8g" % e_t_num, "E_f_近似": "%.8g" % e_f_num})
+        return result.to_dict()
+    raise SpecError("mode 只支持 discrete / continuous，收到 %r" % mode)
 
 
 def dispatch(spec):

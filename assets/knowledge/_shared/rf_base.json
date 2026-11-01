@@ -1,0 +1,129 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "rf_base",
+  "name": "射频/传输线基础（共享）",
+  "textbooks": [
+    {
+      "id": "razavi_rf2",
+      "title": "射频微电子学",
+      "author": "Behzad Razavi",
+      "edition": "第2版",
+      "publisher": "电子工业出版社",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc"
+  ],
+  "entries": [
+    {
+      "id": "rf_base.tl.equation",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 传输线理论",
+      "section": "传输线方程",
+      "title": "传输线方程",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第2章 传输线理论",
+        "page": null,
+        "unverified": false,
+        "section": "传输线方程"
+      },
+      "formulas": [
+        "z0 = sqrt(l_over_c)"
+      ],
+      "traps": [
+        {
+          "claim": "传输线特性阻抗与长度有关",
+          "verdict": false,
+          "why": "特性阻抗由分布参数决定，与长度无关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_base.tl.resonance",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 谐振电路",
+      "section": "串联谐振",
+      "title": "LC 谐振",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第3章 谐振电路",
+        "page": null,
+        "unverified": false,
+        "section": "串联谐振"
+      },
+      "formulas": [
+        "f0 = 1 / (2 * pi * sqrt(l * c))"
+      ],
+      "traps": [
+        {
+          "claim": "品质因数越高通频带越宽",
+          "verdict": false,
+          "why": "Q 越高，通频带越窄"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "rf_base.tl.matching",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 阻抗匹配",
+      "section": "L 型匹配",
+      "title": "阻抗匹配",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第4章 阻抗匹配",
+        "page": null,
+        "unverified": false,
+        "section": "L 型匹配"
+      },
+      "formulas": [
+        "z_in = z0"
+      ],
+      "traps": [
+        {
+          "claim": "匹配时负载吸收功率最大且反射系数为 1",
+          "verdict": false,
+          "why": "匹配时反射系数为 0"
+        }
+      ],
+      "notes": ""
+    }
+  ]
+}

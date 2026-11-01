@@ -1,0 +1,4202 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "mcu",
+  "name": "单片机原理与应用",
+  "textbooks": [
+    {
+      "id": "mcs51",
+      "title": "MCS-51 单片机原理及应用",
+      "author": "待确认",
+      "edition": "待确认",
+      "default": true
+    },
+    {
+      "id": "stm32f1",
+      "title": "STM32F1 参考手册 + 固件库开发指南",
+      "author": "ST",
+      "edition": "RM0008",
+      "default": false
+    }
+  ],
+  "variants": [
+    {
+      "id": "mcs51",
+      "name": "8051 系列",
+      "default": true,
+      "textbook": "mcs51"
+    },
+    {
+      "id": "stm32f1",
+      "name": "STM32F1 系列",
+      "default": false,
+      "textbook": "stm32f1"
+    },
+    {
+      "id": "stm32f4",
+      "name": "STM32F4 系列",
+      "default": false,
+      "textbook": "stm32f1"
+    },
+    {
+      "id": "esp32",
+      "name": "ESP32 系列（预留）",
+      "default": false,
+      "textbook": null,
+      "reserved": true
+    },
+    {
+      "id": "riscv",
+      "name": "RISC-V MCU（预留）",
+      "default": false,
+      "textbook": null,
+      "reserved": true
+    }
+  ],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "design"
+  ],
+  "includes": [],
+  "entries": [
+    {
+      "id": "mcu.base.1.cpu_arch",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "处理器与指令",
+      "section": "CPU 基本结构",
+      "title": "CPU 基本结构",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "处理器与指令",
+        "page": null,
+        "unverified": true,
+        "section": "CPU 基本结构"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "单片机 CPU 与通用 CPU 结构完全相同",
+          "verdict": false,
+          "why": "MCU 集成外设与存储器，哈佛/冯氏结构有别"
+        }
+      ],
+      "notes": "定义：CPU 基本结构——MCU 集成外设与存储器，哈佛/冯氏结构有别。易错说法「单片机 CPU 与通用 CPU 结构完全相同」不成立。"
+    },
+    {
+      "id": "mcu.base.1.cpu_alu",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "处理器与指令",
+      "section": "ALU 与运算器",
+      "title": "ALU 与运算器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "处理器与指令",
+        "page": null,
+        "unverified": true,
+        "section": "ALU 与运算器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "ALU 只能做算术运算",
+          "verdict": false,
+          "why": "还能做逻辑、移位、比较等操作"
+        }
+      ],
+      "notes": "定义：ALU 与运算器——还能做逻辑、移位、比较等操作，运算结果更新标志位。易错说法「ALU 只能做算术运算」不成立。"
+    },
+    {
+      "id": "mcu.base.1.cpu_isa",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "处理器与指令",
+      "section": "指令集与寻址方式",
+      "title": "指令集与寻址方式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "处理器与指令",
+        "page": null,
+        "unverified": true,
+        "section": "指令集与寻址方式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "同一条指令在不同体系机器码相同",
+          "verdict": false,
+          "why": "不同 ISA 的机器码与寻址方式不同"
+        }
+      ],
+      "notes": "定义：指令集与寻址方式——不同 ISA 的机器码与寻址方式不同。易错说法「同一条指令在不同体系机器码相同」不成立。"
+    },
+    {
+      "id": "mcu.base.2.mem_class",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "存储器与地址空间",
+      "section": "存储器分类",
+      "title": "存储器分类",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "unverified": true,
+        "section": "存储器分类"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "RAM 断电后数据不丢失",
+          "verdict": false,
+          "why": "RAM 易失，ROM/Flash 非易失"
+        }
+      ],
+      "notes": "定义：存储器分类——RAM 易失，ROM/Flash 非易失。易错说法「RAM 断电后数据不丢失」不成立。"
+    },
+    {
+      "id": "mcu.base.2.mem_flash",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "存储器与地址空间",
+      "section": "Flash 与 EEPROM",
+      "title": "Flash 与 EEPROM",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "unverified": true,
+        "section": "Flash 与 EEPROM"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Flash 可按字节任意改写",
+          "verdict": false,
+          "why": "Flash 按扇区擦除、按字编程"
+        }
+      ],
+      "notes": "定义：Flash 与 EEPROM——Flash 按扇区擦除、按字编程。易错说法「Flash 可按字节任意改写」不成立。"
+    },
+    {
+      "id": "mcu.base.2.mem_space",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "存储器与地址空间",
+      "section": "地址空间分配",
+      "title": "地址空间分配",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "unverified": true,
+        "section": "地址空间分配"
+      },
+      "formulas": [
+        "cap = 2**n * w"
+      ],
+      "traps": [
+        {
+          "claim": "地址线数量与容量无关",
+          "verdict": false,
+          "why": "容量=2^地址线数×字长"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.2.mem_stack",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "存储器与地址空间",
+      "section": "堆栈与数据区",
+      "title": "堆栈与数据区",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "unverified": true,
+        "section": "堆栈与数据区"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "堆栈只能向下生长",
+          "verdict": false,
+          "why": "不同体系堆栈方向不同，8051 向上，STM32 向下"
+        }
+      ],
+      "notes": "适用条件：堆栈与数据区：不同体系堆栈方向不同，8051 向上，STM32 向下。易错说法「堆栈只能向下生长」不成立。"
+    },
+    {
+      "id": "mcu.base.3.int_concept",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "中断系统",
+      "section": "中断基本概念",
+      "title": "中断基本概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "中断系统",
+        "page": null,
+        "unverified": true,
+        "section": "中断基本概念"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "中断服务程序可以随意嵌套",
+          "verdict": false,
+          "why": "嵌套受优先级与使能控制"
+        }
+      ],
+      "notes": "定义：中断基本概念——嵌套受优先级与使能控制，响应时需保护断点与现场。易错说法「中断服务程序可以随意嵌套」不成立。"
+    },
+    {
+      "id": "mcu.base.3.int_vector",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "中断系统",
+      "section": "中断向量",
+      "title": "中断向量",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "中断系统",
+        "page": null,
+        "unverified": true,
+        "section": "中断向量"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "中断向量地址就是中断服务程序首地址的机器字",
+          "verdict": false,
+          "why": "向量表存放的是入口地址/跳转指令"
+        }
+      ],
+      "notes": "定义：中断向量——向量表存放的是入口地址/跳转指令。易错说法「中断向量地址就是中断服务程序首地址的机器字」不成立。"
+    },
+    {
+      "id": "mcu.base.3.int_priority",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "中断系统",
+      "section": "中断优先级",
+      "title": "中断优先级",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "中断系统",
+        "page": null,
+        "unverified": true,
+        "section": "中断优先级"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "优先级高的中断一定先响应",
+          "verdict": false,
+          "why": "同时请求时按优先级，正在响应时按抢占规则"
+        }
+      ],
+      "notes": "适用条件：中断优先级：同时请求时按优先级，正在响应时按抢占规则。易错说法「优先级高的中断一定先响应」不成立。"
+    },
+    {
+      "id": "mcu.base.3.int_nesting",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "中断系统",
+      "section": "中断嵌套",
+      "title": "中断嵌套",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "中断系统",
+        "page": null,
+        "unverified": true,
+        "section": "中断嵌套"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "低优先级中断可以打断高优先级",
+          "verdict": false,
+          "why": "只有高优先级可抢占低优先级"
+        }
+      ],
+      "notes": "适用条件：中断嵌套：只有高优先级可抢占低优先级，同级不会互相打断。易错说法「低优先级中断可以打断高优先级」不成立。"
+    },
+    {
+      "id": "mcu.base.3.int_context",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "中断系统",
+      "section": "现场保护与恢复",
+      "title": "现场保护与恢复",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "中断系统",
+        "page": null,
+        "unverified": true,
+        "section": "现场保护与恢复"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "中断现场保护只需保存累加器",
+          "verdict": false,
+          "why": "还需保存状态字与用到的寄存器"
+        }
+      ],
+      "notes": "适用条件：现场保护与恢复：还需保存状态字与用到的寄存器。易错说法「中断现场保护只需保存累加器」不成立。"
+    },
+    {
+      "id": "mcu.base.3.int_latency",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "中断系统",
+      "section": "中断响应时间",
+      "title": "中断响应时间",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "中断系统",
+        "page": null,
+        "unverified": true,
+        "section": "中断响应时间"
+      },
+      "formulas": [
+        "t_resp = t_cycle * n"
+      ],
+      "traps": [
+        {
+          "claim": "中断响应时间固定为 1 个机器周期",
+          "verdict": false,
+          "why": "含当前指令完成、保护现场等开销"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.4.timer_concept",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "定时器与计数器",
+      "section": "定时器/计数器原理",
+      "title": "定时器/计数器原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "unverified": true,
+        "section": "定时器/计数器原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "定时器只能定时不能计数",
+          "verdict": false,
+          "why": "可对内部时钟定时或外部脉冲计数"
+        }
+      ],
+      "notes": "定义：定时器/计数器原理——可对内部时钟定时或外部脉冲计数。易错说法「定时器只能定时不能计数」不成立。"
+    },
+    {
+      "id": "mcu.base.4.timer_prescaler",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "定时器与计数器",
+      "section": "预分频与计数初值",
+      "title": "预分频与计数初值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "unverified": true,
+        "section": "预分频与计数初值"
+      },
+      "formulas": [
+        "t = (arr + 1)*(psc + 1)/f_clk"
+      ],
+      "traps": [
+        {
+          "claim": "预分频越大定时越短",
+          "verdict": false,
+          "why": "预分频越大计数时钟越慢，定时越长"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.4.timer_overflow",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "定时器与计数器",
+      "section": "溢出与重装",
+      "title": "溢出与重装",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "unverified": true,
+        "section": "溢出与重装"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "自动重装定时器溢出后停止",
+          "verdict": false,
+          "why": "自动重装会继续下一周期"
+        }
+      ],
+      "notes": "适用条件：溢出与重装：自动重装会继续下一周期，溢出会置标志并可申请中断。易错说法「自动重装定时器溢出后停止」不成立。"
+    },
+    {
+      "id": "mcu.base.4.timer_capture",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "定时器与计数器",
+      "section": "输入捕获与输出比较",
+      "title": "输入捕获与输出比较",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:capture_compare"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "unverified": true,
+        "section": "输入捕获与输出比较"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "输入捕获与输出比较是同一功能",
+          "verdict": false,
+          "why": "捕获测外部事件时刻，比较产生输出动作"
+        }
+      ],
+      "notes": "适用条件：输入捕获与输出比较：捕获测外部事件时刻，比较产生输出动作。易错说法「输入捕获与输出比较是同一功能」不成立。"
+    },
+    {
+      "id": "mcu.base.5.uart_frame",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "串行通信",
+      "section": "串口帧格式",
+      "title": "串口帧格式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "串行通信",
+        "page": null,
+        "unverified": true,
+        "section": "串口帧格式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "串口帧不需要起始位",
+          "verdict": false,
+          "why": "异步串口靠起始位同步"
+        }
+      ],
+      "notes": "定义：串口帧格式——异步串口靠起始位同步，帧按起始位、数据位、校验位、停止位排列。易错说法「串口帧不需要起始位」不成立。"
+    },
+    {
+      "id": "mcu.base.5.uart_baud",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "串行通信",
+      "section": "波特率计算",
+      "title": "波特率计算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "串行通信",
+        "page": null,
+        "unverified": true,
+        "section": "波特率计算"
+      },
+      "formulas": [
+        "baud = f_clk/(16*(ubrr + 1))"
+      ],
+      "traps": [
+        {
+          "claim": "波特率误差不影响通信",
+          "verdict": false,
+          "why": "累计误差过大会导致采样错位"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.5.uart_parity",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "串行通信",
+      "section": "奇偶校验",
+      "title": "奇偶校验",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "串行通信",
+        "page": null,
+        "unverified": true,
+        "section": "奇偶校验"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "奇偶校验能纠正错误",
+          "verdict": false,
+          "why": "只能检测部分奇数/偶数位错误，不能纠错"
+        }
+      ],
+      "notes": "定义：奇偶校验——只能检测部分奇数/偶数位错误，不能纠错，能发现所有单个位错。易错说法「奇偶校验能纠正错误」不成立。"
+    },
+    {
+      "id": "mcu.base.5.uart_oversampling",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "串行通信",
+      "section": "过采样与采样点",
+      "title": "过采样与采样点",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "串行通信",
+        "page": null,
+        "unverified": true,
+        "section": "过采样与采样点"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "采样点越靠前越可靠",
+          "verdict": false,
+          "why": "应在位中点采样以避开边沿抖动"
+        }
+      ],
+      "notes": "适用条件：过采样与采样点：应在位中点采样以避开边沿抖动，典型按 16 倍波特率过采样。易错说法「采样点越靠前越可靠」不成立。"
+    },
+    {
+      "id": "mcu.base.5.uart_error",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "串行通信",
+      "section": "串口错误检测",
+      "title": "串口错误检测",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "串行通信",
+        "page": null,
+        "unverified": true,
+        "section": "串口错误检测"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "帧错误和溢出错误是同一件事",
+          "verdict": false,
+          "why": "帧错误是停止位异常，溢出是接收缓冲未读"
+        }
+      ],
+      "notes": "定义：串口错误检测——帧错误是停止位异常，溢出是接收缓冲未读。易错说法「帧错误和溢出错误是同一件事」不成立。"
+    },
+    {
+      "id": "mcu.base.6.gpio_mode",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "GPIO 与 GPIO 应用",
+      "section": "GPIO 输入输出模式",
+      "title": "GPIO 输入输出模式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "unverified": true,
+        "section": "GPIO 输入输出模式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "推挽输出可以直接线与",
+          "verdict": false,
+          "why": "推挽不能线与，开漏才可线与"
+        }
+      ],
+      "notes": "定义：GPIO 输入输出模式——推挽不能线与，开漏才可线与。易错说法「推挽输出可以直接线与」不成立。"
+    },
+    {
+      "id": "mcu.base.6.gpio_led",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "GPIO 与 GPIO 应用",
+      "section": "LED 限流电阻",
+      "title": "LED 限流电阻",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "unverified": true,
+        "section": "LED 限流电阻"
+      },
+      "formulas": [
+        "r = (v_cc - v_f)/i"
+      ],
+      "traps": [
+        {
+          "claim": "限流电阻越大 LED 越亮",
+          "verdict": false,
+          "why": "电阻越大电流越小，亮度越低"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.6.gpio_pull",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "GPIO 与 GPIO 应用",
+      "section": "上拉/下拉电阻",
+      "title": "上拉/下拉电阻",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "unverified": true,
+        "section": "上拉/下拉电阻"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "上拉电阻越小越省电",
+          "verdict": false,
+          "why": "上拉越小静态电流越大，更耗电"
+        }
+      ],
+      "notes": "适用条件：上拉/下拉电阻：上拉越小静态电流越大，更耗电，过大则驱动不足、边沿变缓。易错说法「上拉电阻越小越省电」不成立。"
+    },
+    {
+      "id": "mcu.base.6.gpio_debounce",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "GPIO 与 GPIO 应用",
+      "section": "按键消抖",
+      "title": "按键消抖",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "unverified": true,
+        "section": "按键消抖"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "软件消抖需要延时越长越好",
+          "verdict": false,
+          "why": "延时过长会漏掉快速按键"
+        }
+      ],
+      "notes": "适用条件：按键消抖：延时过长会漏掉快速按键，抖动时间在毫秒级。易错说法「软件消抖需要延时越长越好」不成立。"
+    },
+    {
+      "id": "mcu.base.7.adc_concept",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "模数转换",
+      "section": "ADC 采样原理",
+      "title": "ADC 采样原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "模数转换",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 采样原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "ADC 分辨率越高转换越快",
+          "verdict": false,
+          "why": "分辨率与速度常互相制约"
+        }
+      ],
+      "notes": "定义：ADC 采样原理——分辨率与速度常互相制约，采样率需满足采样定理以免混叠。易错说法「ADC 分辨率越高转换越快」不成立。"
+    },
+    {
+      "id": "mcu.base.7.adc_lsb",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "模数转换",
+      "section": "ADC 分辨率与 LSB",
+      "title": "ADC 分辨率与 LSB",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "模数转换",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 分辨率与 LSB"
+      },
+      "formulas": [
+        "lsb = v_ref/2**n"
+      ],
+      "traps": [
+        {
+          "claim": "LSB 与参考电压无关",
+          "verdict": false,
+          "why": "LSB=Vref/2^n，随 Vref 变化"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.7.adc_sample_time",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "模数转换",
+      "section": "采样时间与源阻抗",
+      "title": "采样时间与源阻抗",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:adc_impedance"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "模数转换",
+        "page": null,
+        "unverified": true,
+        "section": "采样时间与源阻抗"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "源阻抗越大采样越准",
+          "verdict": false,
+          "why": "源阻抗大导致采样电容充不满，需延长采样时间"
+        }
+      ],
+      "notes": "适用条件：采样时间与源阻抗：源阻抗大导致采样电容充不满，需延长采样时间。易错说法「源阻抗越大采样越准」不成立。"
+    },
+    {
+      "id": "mcu.base.7.adc_error",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "模数转换",
+      "section": "ADC 量化误差",
+      "title": "ADC 量化误差",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "模数转换",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 量化误差"
+      },
+      "formulas": [
+        "e = lsb/2"
+      ],
+      "traps": [
+        {
+          "claim": "量化误差最大为 1 LSB",
+          "verdict": false,
+          "why": "理想均匀量化误差在 ±0.5 LSB 内"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.8.pwm_concept",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "PWM 与脉宽调制",
+      "section": "PWM 占空比与频率",
+      "title": "PWM 占空比与频率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "unverified": true,
+        "section": "PWM 占空比与频率"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "占空比与频率是同一个量",
+          "verdict": false,
+          "why": "占空比是导通时间比例，频率是周期倒数"
+        }
+      ],
+      "notes": "定义：PWM 占空比与频率——占空比是导通时间比例，频率是周期倒数。易错说法「占空比与频率是同一个量」不成立。"
+    },
+    {
+      "id": "mcu.base.8.pwm_formula",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "PWM 与脉宽调制",
+      "section": "PWM 频率与占空比计算",
+      "title": "PWM 频率与占空比计算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "unverified": true,
+        "section": "PWM 频率与占空比计算"
+      },
+      "formulas": [
+        "d = ccr/(arr + 1)"
+      ],
+      "traps": [
+        {
+          "claim": "改变占空比会改变频率",
+          "verdict": false,
+          "why": "在定时器周期不变时占空比不影响频率"
+        }
+      ],
+      "notes": "与 PWM 计算条目为 concept/formula 跨级分层（概念定义 vs 计算公式），属合法分层"
+    },
+    {
+      "id": "mcu.base.8.pwm_resolution",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "PWM 与脉宽调制",
+      "section": "PWM 分辨率",
+      "title": "PWM 分辨率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "unverified": true,
+        "section": "PWM 分辨率"
+      },
+      "formulas": [
+        "res = 1/(arr + 1)"
+      ],
+      "traps": [
+        {
+          "claim": "PWM 位数与频率无关",
+          "verdict": false,
+          "why": "位数越高，同频下计数上限越大"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.9.bus_concept",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "总线与通信接口",
+      "section": "总线概念",
+      "title": "总线概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:i2c_timing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "unverified": true,
+        "section": "总线概念"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "同步总线与异步总线时序相同",
+          "verdict": false,
+          "why": "I2C 同步带时钟，UART 异步靠波特率"
+        }
+      ],
+      "notes": "定义：总线概念——I2C 同步带时钟，UART 异步靠波特率。易错说法「同步总线与异步总线时序相同」不成立。"
+    },
+    {
+      "id": "mcu.base.9.bus_i2c",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "总线与通信接口",
+      "section": "I2C 时序",
+      "title": "I2C 时序",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:i2c_timing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "unverified": true,
+        "section": "I2C 时序"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "I2C 不需要上拉电阻",
+          "verdict": false,
+          "why": "开漏总线必须上拉"
+        }
+      ],
+      "notes": "适用条件：I2C 时序：开漏总线必须上拉，靠起始/停止条件划分一次传输。易错说法「I2C 不需要上拉电阻」不成立。"
+    },
+    {
+      "id": "mcu.base.9.bus_spi",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "总线与通信接口",
+      "section": "SPI 模式",
+      "title": "SPI 模式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:spi_mode"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "unverified": true,
+        "section": "SPI 模式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SPI 四种模式只在时钟极性上不同",
+          "verdict": false,
+          "why": "CPOL 与 CPHA 两种维度组合出四种模式"
+        }
+      ],
+      "notes": "定义：SPI 模式——CPOL 与 CPHA 两种维度组合出四种模式。易错说法「SPI 四种模式只在时钟极性上不同」不成立。"
+    },
+    {
+      "id": "mcu.base.9.bus_uart",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "总线与通信接口",
+      "section": "UART 与 SPI/I2C 对比",
+      "title": "UART 与 SPI/I2C 对比",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "unverified": true,
+        "section": "UART 与 SPI/I2C 对比"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "UART 是同步总线",
+          "verdict": false,
+          "why": "UART 为异步，靠起始位与波特率同步"
+        }
+      ],
+      "notes": "适用条件：UART 与 SPI/I2C 对比：UART 为异步，靠起始位与波特率同步。易错说法「UART 是同步总线」不成立。"
+    },
+    {
+      "id": "mcu.base.9.bus_address",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "总线与通信接口",
+      "section": "总线寻址与片选",
+      "title": "总线寻址与片选",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "unverified": true,
+        "section": "总线寻址与片选"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "片选信号可以省略",
+          "verdict": false,
+          "why": "多器件共享总线必须片选/地址译码"
+        }
+      ],
+      "notes": "适用条件：总线寻址与片选：多器件共享总线必须片选/地址译码，I2C 靠器件地址、SPI 靠片选线。易错说法「片选信号可以省略」不成立。"
+    },
+    {
+      "id": "mcu.base.10.wd_concept",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "看门狗",
+      "section": "看门狗原理",
+      "title": "看门狗原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:watchdog"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "看门狗",
+        "page": null,
+        "unverified": true,
+        "section": "看门狗原理"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "喂狗越频繁越安全",
+          "verdict": false,
+          "why": "喂狗时机应覆盖最坏任务周期，过频无意义"
+        }
+      ],
+      "notes": "定义：看门狗原理——喂狗时机应覆盖最坏任务周期，过频无意义，超时未喂即复位。易错说法「喂狗越频繁越安全」不成立。"
+    },
+    {
+      "id": "mcu.base.10.wd_timeout",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "看门狗",
+      "section": "看门狗超时计算",
+      "title": "看门狗超时计算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:watchdog"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "看门狗",
+        "page": null,
+        "unverified": true,
+        "section": "看门狗超时计算"
+      },
+      "formulas": [
+        "t = (timeout + 1)/f_lsi"
+      ],
+      "traps": [
+        {
+          "claim": "看门狗超时与时钟无关",
+          "verdict": false,
+          "why": "超时由计数时钟与预分频决定"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.10.wd_reset",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "看门狗",
+      "section": "复位源判定",
+      "title": "复位源判定",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:watchdog"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "看门狗",
+        "page": null,
+        "unverified": true,
+        "section": "复位源判定"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有复位源标志相同",
+          "verdict": false,
+          "why": "上电/看门狗/软件/外部复位有各自标志"
+        }
+      ],
+      "notes": "适用条件：复位源判定：上电/看门狗/软件/外部复位有各自标志。易错说法「所有复位源标志相同」不成立。"
+    },
+    {
+      "id": "mcu.base.11.lp_modes",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "低功耗与电源管理",
+      "section": "低功耗模式分类",
+      "title": "低功耗模式分类",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:lowpower"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "unverified": true,
+        "section": "低功耗模式分类"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "低功耗模式唤醒时间都相同",
+          "verdict": false,
+          "why": "越深睡眠唤醒越慢"
+        }
+      ],
+      "notes": "定义：低功耗模式分类——越深睡眠唤醒越慢，模式按关断的时钟/电源域划分。易错说法「低功耗模式唤醒时间都相同」不成立。"
+    },
+    {
+      "id": "mcu.base.11.lp_current",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "低功耗与电源管理",
+      "section": "休眠电流估算",
+      "title": "休眠电流估算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:lowpower"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "unverified": true,
+        "section": "休眠电流估算"
+      },
+      "formulas": [
+        "i = i_mcu + i_periph"
+      ],
+      "traps": [
+        {
+          "claim": "外设不关也不影响休眠电流",
+          "verdict": false,
+          "why": "未关外设会显著增大休眠电流"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.11.lp_wake",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "低功耗与电源管理",
+      "section": "唤醒源与唤醒时间",
+      "title": "唤醒源与唤醒时间",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:lowpower"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "unverified": true,
+        "section": "唤醒源与唤醒时间"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "任何中断都能从停机模式唤醒",
+          "verdict": false,
+          "why": "只有使能的唤醒源有效"
+        }
+      ],
+      "notes": "适用条件：唤醒源与唤醒时间：只有使能的唤醒源有效，进低功耗前须先配置。易错说法「任何中断都能从停机模式唤醒」不成立。"
+    },
+    {
+      "id": "mcu.base.12.reset_circuit",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "复位与时钟",
+      "section": "复位电路",
+      "title": "复位电路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "复位与时钟",
+        "page": null,
+        "unverified": true,
+        "section": "复位电路"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "复位只需拉低复位脚一个时钟",
+          "verdict": false,
+          "why": "需满足最小复位脉宽"
+        }
+      ],
+      "notes": "适用条件：复位电路：需满足最小复位脉宽，上电复位靠 RC 或监控芯片延时。易错说法「复位只需拉低复位脚一个时钟」不成立。"
+    },
+    {
+      "id": "mcu.base.12.clock_tree",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "复位与时钟",
+      "section": "时钟树概念",
+      "title": "时钟树概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "复位与时钟",
+        "page": null,
+        "unverified": true,
+        "section": "时钟树概念"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有外设时钟频率相同",
+          "verdict": false,
+          "why": "各总线/外设分频不同"
+        }
+      ],
+      "notes": "定义：时钟树概念——各总线/外设分频不同，多数外设时钟由总线时钟再分频得到。易错说法「所有外设时钟频率相同」不成立。"
+    },
+    {
+      "id": "mcu.base.12.clock_calc",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "复位与时钟",
+      "section": "时钟频率换算",
+      "title": "时钟频率换算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "复位与时钟",
+        "page": null,
+        "unverified": true,
+        "section": "时钟频率换算"
+      },
+      "formulas": [
+        "f_out = f_in/n"
+      ],
+      "traps": [
+        {
+          "claim": "分频系数越大频率越高",
+          "verdict": false,
+          "why": "分频系数越大频率越低"
+        }
+      ],
+      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+    },
+    {
+      "id": "mcu.base.13.c_bitop",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "C 语言与开发流程",
+      "section": "C 语言位操作",
+      "title": "C 语言位操作",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "C 语言与开发流程",
+        "page": null,
+        "unverified": true,
+        "section": "C 语言位操作"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "位与和位或可以互换",
+          "verdict": false,
+          "why": "置位用或、清零用与，混用会改变其他位"
+        }
+      ],
+      "notes": "适用条件：C 语言位操作：置位用或、清零用与，混用会改变其他位。易错说法「位与和位或可以互换」不成立。"
+    },
+    {
+      "id": "mcu.base.13.c_register",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "C 语言与开发流程",
+      "section": "寄存器访问",
+      "title": "寄存器访问",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "C 语言与开发流程",
+        "page": null,
+        "unverified": true,
+        "section": "寄存器访问"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寄存器可以直接整体赋值而不影响其他位",
+          "verdict": false,
+          "why": "需读-改-写保护其他位"
+        }
+      ],
+      "notes": "定义：寄存器访问——需读-改-写保护其他位。易错说法「寄存器可以直接整体赋值而不影响其他位」不成立。"
+    },
+    {
+      "id": "mcu.base.13.dev_flow",
+      "layer": "base",
+      "applies": [
+        "mcs51",
+        "stm32f1",
+        "stm32f4",
+        "esp32",
+        "riscv"
+      ],
+      "chapter": "C 语言与开发流程",
+      "section": "开发流程与烧录",
+      "title": "开发流程与烧录",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "C 语言与开发流程",
+        "page": null,
+        "unverified": true,
+        "section": "开发流程与烧录"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "编译成功就一定能运行",
+          "verdict": false,
+          "why": "还需正确配置时钟、启动文件与烧录选项"
+        }
+      ],
+      "notes": "适用条件：开发流程与烧录：还需正确配置时钟、启动文件与烧录选项。易错说法「编译成功就一定能运行」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.timer_tmod",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "TMOD 工作方式",
+      "title": "TMOD 工作方式",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "TMOD 工作方式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "TMOD 高四位与低四位可任意混用",
+          "verdict": false,
+          "why": "高四位管 T1、低四位管 T0"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.timer_mode1",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "方式 1 定时初值",
+      "title": "方式 1 定时初值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "方式 1 定时初值"
+      },
+      "formulas": [
+        "t = (65536 - th_tl)*12/f_osc"
+      ],
+      "traps": [
+        {
+          "claim": "方式 1 是 8 位定时器",
+          "verdict": false,
+          "why": "方式 1 为 16 位"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.timer_mode2",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "方式 2 自动重装",
+      "title": "方式 2 自动重装",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "方式 2 自动重装"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "方式 2 需要软件重装初值",
+          "verdict": false,
+          "why": "方式 2 硬件自动重装"
+        }
+      ],
+      "notes": "适用条件：方式 2 自动重装：方式 2 硬件自动重装。易错说法「方式 2 需要软件重装初值」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.uart_scon",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "SCON 串口控制寄存器",
+      "title": "SCON 串口控制寄存器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "SCON 串口控制寄存器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SCON 只控制波特率",
+          "verdict": false,
+          "why": "SCON 控制工作方式与收发标志"
+        }
+      ],
+      "notes": "定义：SCON 串口控制寄存器——SCON 控制工作方式与收发标志。易错说法「SCON 只控制波特率」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.uart_mode1",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "串口方式 1",
+      "title": "串口方式 1",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "串口方式 1"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "方式 1 波特率由定时器方式 1 产生",
+          "verdict": false,
+          "why": "方式 1 波特率通常由 T1 方式 2 产生"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.uart_mode2",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "串口方式 2 波特率",
+      "title": "串口方式 2 波特率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "串口方式 2 波特率"
+      },
+      "formulas": [
+        "baud = f_osc/64"
+      ],
+      "traps": [
+        {
+          "claim": "方式 2 波特率可任意设置",
+          "verdict": false,
+          "why": "方式 2 波特率固定为振荡频率分频"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.uart_mode3",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "串口方式 3",
+      "title": "串口方式 3",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "串口方式 3"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "方式 3 与方式 1 完全相同",
+          "verdict": false,
+          "why": "方式 3 为 9 位数据，方式 1 为 8 位"
+        }
+      ],
+      "notes": "定义：串口方式 3——方式 3 为 9 位数据，方式 1 为 8 位。易错说法「方式 3 与方式 1 完全相同」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.int_vectors",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "8051 中断向量表",
+      "title": "8051 中断向量表",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "8051 中断向量表"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "8051 中断向量可以任意重定位",
+          "verdict": false,
+          "why": "向量地址固定，只能放跳转"
+        }
+      ],
+      "notes": "定义：8051 中断向量表——向量地址固定，只能放跳转。易错说法「8051 中断向量可以任意重定位」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.int_priority",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "8051 两级优先级",
+      "title": "8051 两级优先级",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "8051 两级优先级"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "8051 支持多级优先级",
+          "verdict": false,
+          "why": "只有高/低两级"
+        }
+      ],
+      "notes": "适用条件：8051 两级优先级：只有高/低两级，由 IP 寄存器设定。易错说法「8051 支持多级优先级」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.int_nesting",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "8051 中断嵌套",
+      "title": "8051 中断嵌套",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "8051 中断嵌套"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "同级中断可以互相嵌套",
+          "verdict": false,
+          "why": "同级不能嵌套，需软件模拟"
+        }
+      ],
+      "notes": "适用条件：8051 中断嵌套：同级不能嵌套，需软件模拟，高优先级可打断低优先级。易错说法「同级中断可以互相嵌套」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.port_p0",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "P0 口特性",
+      "title": "P0 口特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "P0 口特性"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "P0 口内部自带强上拉",
+          "verdict": false,
+          "why": "P0 为开漏，需外接上拉"
+        }
+      ],
+      "notes": "定义：P0 口特性——P0 为开漏，需外接上拉，P1~P3 则有内部上拉。易错说法「P0 口内部自带强上拉」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.port_p1",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "P1 口特性",
+      "title": "P1 口特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "P1 口特性"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "P1 口可直接驱动大功率负载",
+          "verdict": false,
+          "why": "驱动能力有限，需缓冲/继电器"
+        }
+      ],
+      "notes": "定义：P1 口特性——驱动能力有限，需缓冲/继电器。易错说法「P1 口可直接驱动大功率负载」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.port_p3",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "P3 口第二功能",
+      "title": "P3 口第二功能",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "P3 口第二功能"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "P3 口第二功能与普通 IO 可同时使用",
+          "verdict": false,
+          "why": "第二功能使能后不能同时作普通 IO"
+        }
+      ],
+      "notes": "适用条件：P3 口第二功能：第二功能使能后不能同时作普通 IO。易错说法「P3 口第二功能与普通 IO 可同时使用」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.bit_address",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "位寻址区",
+      "title": "位寻址区",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "位寻址区"
+      },
+      "formulas": [
+        "addr = 0x20 + n/8"
+      ],
+      "traps": [
+        {
+          "claim": "所有 RAM 都支持位寻址",
+          "verdict": false,
+          "why": "只有 20H-2FH 等特定区域可位寻址"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.dptr",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "DPTR 数据指针",
+      "title": "DPTR 数据指针",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "DPTR 数据指针"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DPTR 是 8 位寄存器",
+          "verdict": false,
+          "why": "DPTR 为 16 位，可寻址 64 KB"
+        }
+      ],
+      "notes": "定义：DPTR 数据指针——DPTR 为 16 位，可寻址 64 KB。易错说法「DPTR 是 8 位寄存器」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.movx",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "MOVX 访问外部存储器",
+      "title": "MOVX 访问外部存储器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "MOVX 访问外部存储器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "MOVX 访问片内 RAM",
+          "verdict": false,
+          "why": "MOVX 访问片外数据存储器"
+        }
+      ],
+      "notes": "适用条件：MOVX 访问外部存储器：MOVX 访问片外数据存储器。易错说法「MOVX 访问片内 RAM」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.reset",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "8051 复位电路",
+      "title": "8051 复位电路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "8051 复位电路"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "8051 高电平复位",
+          "verdict": false,
+          "why": "8051 为高电平复位，STM32 为低电平复位"
+        }
+      ],
+      "notes": "适用条件：8051 复位电路：8051 为高电平复位，STM32 为低电平复位。易错说法「8051 高电平复位」不成立。"
+    },
+    {
+      "id": "mcu.variant.mcs51.machine_cycle",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "机器周期",
+      "title": "机器周期",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "机器周期"
+      },
+      "formulas": [
+        "t_machine = 12/f_osc"
+      ],
+      "traps": [
+        {
+          "claim": "机器周期等于振荡周期",
+          "verdict": false,
+          "why": "8051 一个机器周期为 12 个振荡周期"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.crystal",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "晶振频率选择",
+      "title": "晶振频率选择",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "晶振频率选择"
+      },
+      "formulas": [
+        "baud = f_osc/(12*32*(256 - th1))"
+      ],
+      "traps": [
+        {
+          "claim": "任意晶振都能得到标准波特率",
+          "verdict": false,
+          "why": "11.0592 MHz 便于得到标准波特率"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.mcs51.isa",
+      "layer": "variant",
+      "applies": [
+        "mcs51"
+      ],
+      "chapter": "mcs51 体系专题",
+      "section": "8051 指令集特点",
+      "title": "8051 指令集特点",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "mcs51",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "8051 指令集特点"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "8051 所有指令都是单周期",
+          "verdict": false,
+          "why": "有 1/2/4 周期指令"
+        }
+      ],
+      "notes": "适用条件：8051 指令集特点：有 1/2/4 周期指令。易错说法「8051 所有指令都是单周期」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.rcc_tree",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "RCC 时钟树",
+      "title": "RCC 时钟树",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "RCC 时钟树"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SYSCLK 一定等于 HSE",
+          "verdict": false,
+          "why": "SYSCLK 可来自 HSI/HSE 经 PLL"
+        }
+      ],
+      "notes": "定义：RCC 时钟树——SYSCLK 可来自 HSI/HSE 经 PLL。易错说法「SYSCLK 一定等于 HSE」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.apb_prescaler",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "AHB/APB 分频",
+      "title": "AHB/APB 分频",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "AHB/APB 分频"
+      },
+      "formulas": [
+        "f_apb = f_ahb/2**n"
+      ],
+      "traps": [
+        {
+          "claim": "APB1 与 APB2 频率相同",
+          "verdict": false,
+          "why": "F1 中 APB2 通常高于 APB1"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.gpio_modes",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "GPIO 八种模式",
+      "title": "GPIO 八种模式",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "judge"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "GPIO 八种模式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "GPIO 只有输入和输出两种模式",
+          "verdict": false,
+          "why": "还有复用、模拟等共八种"
+        }
+      ],
+      "notes": "定义：GPIO 八种模式——还有复用、模拟等共八种。易错说法「GPIO 只有输入和输出两种模式」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.gpio_remap",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "GPIO 复用与重映射",
+      "title": "GPIO 复用与重映射",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "GPIO 复用与重映射"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "复用功能不需要配置时钟",
+          "verdict": false,
+          "why": "复用外设与 GPIO 都需开时钟"
+        }
+      ],
+      "notes": "适用条件：GPIO 复用与重映射：复用外设与 GPIO 都需开时钟。易错说法「复用功能不需要配置时钟」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.nvic_group",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "NVIC 优先级分组",
+      "title": "NVIC 优先级分组",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "NVIC 优先级分组"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "抢占优先级与子优先级可随意混用",
+          "verdict": false,
+          "why": "分组决定两者位数分配"
+        }
+      ],
+      "notes": "定义：NVIC 优先级分组——分组决定两者位数分配。易错说法「抢占优先级与子优先级可随意混用」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.exti",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "EXTI 外部中断",
+      "title": "EXTI 外部中断",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:interrupt"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "EXTI 外部中断"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "EXTI 线可以任意映射到引脚",
+          "verdict": false,
+          "why": "映射受 AFIO/EXTI 配置限制"
+        }
+      ],
+      "notes": "适用条件：EXTI 外部中断：映射受 AFIO/EXTI 配置限制。易错说法「EXTI 线可以任意映射到引脚」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.tim_psc_arr",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "TIM PSC/ARR 定频",
+      "title": "TIM PSC/ARR 定频",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "TIM PSC/ARR 定频"
+      },
+      "formulas": [
+        "f = f_clk/((psc + 1)*(arr + 1))"
+      ],
+      "traps": [
+        {
+          "claim": "PSC 和 ARR 都是 16 位",
+          "verdict": false,
+          "why": "F1 高级定时器部分寄存器位数不同"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.tim_pwm",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "TIM CCR 输出 PWM",
+      "title": "TIM CCR 输出 PWM",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "TIM CCR 输出 PWM"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CCR 越大占空比越小",
+          "verdict": false,
+          "why": "有效电平配置下 CCR 越大占空比越大"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.tim_capture",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "TIM 输入捕获",
+      "title": "TIM 输入捕获",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:capture_compare"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "TIM 输入捕获"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "输入捕获不需要预分频",
+          "verdict": false,
+          "why": "需按信号频率设置 PSC 以扩展量程"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.usart_brr",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "USART BRR 波特率",
+      "title": "USART BRR 波特率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "USART BRR 波特率"
+      },
+      "formulas": [
+        "baud = f_clk/brr"
+      ],
+      "traps": [
+        {
+          "claim": "BRR 就是波特率数值",
+          "verdict": false,
+          "why": "BRR 是分频值，需按公式换算"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.usart_dma",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "USART + DMA",
+      "title": "USART + DMA",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "USART + DMA"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DMA 发送不需要中断",
+          "verdict": false,
+          "why": "需 DMA 传输完成中断或轮询标志"
+        }
+      ],
+      "notes": "适用条件：USART + DMA：需 DMA 传输完成中断或轮询标志。易错说法「DMA 发送不需要中断」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.adc_regular",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "ADC 规则组",
+      "title": "ADC 规则组",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 规则组"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "规则组与注入组同时转换互不影响",
+          "verdict": false,
+          "why": "注入组可打断规则组"
+        }
+      ],
+      "notes": "定义：ADC 规则组——注入组可打断规则组，规则通道按序依次转换。易错说法「规则组与注入组同时转换互不影响」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.adc_injected",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "ADC 注入组",
+      "title": "ADC 注入组",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 注入组"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "注入组只能转换 1 个通道",
+          "verdict": false,
+          "why": "注入组最多 4 个通道"
+        }
+      ],
+      "notes": "适用条件：ADC 注入组：注入组最多 4 个通道，有独立数据寄存器。易错说法「注入组只能转换 1 个通道」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.adc_sample_time",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "ADC 采样时间配置",
+      "title": "ADC 采样时间配置",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 采样时间配置"
+      },
+      "formulas": [
+        "t_conv = (smp + 12.5)/f_adc"
+      ],
+      "traps": [
+        {
+          "claim": "采样时间与转换时间无关",
+          "verdict": false,
+          "why": "总转换时间=采样+转换"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.systick",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "SysTick 定时",
+      "title": "SysTick 定时",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "SysTick 定时"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SysTick 只能用于 RTOS",
+          "verdict": false,
+          "why": "也可作通用延时/系统节拍"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.i2c_timing",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "I2C 时序配置",
+      "title": "I2C 时序配置",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:i2c_timing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "I2C 时序配置"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "I2C 速率由 APB 时钟决定不用配置",
+          "verdict": false,
+          "why": "需配置 CCR/TRISE 得到目标速率"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f1.spi_mode",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "SPI 模式配置",
+      "title": "SPI 模式配置",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:spi_mode"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "SPI 模式配置"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SPI 模式与从机必须匹配",
+          "verdict": true,
+          "why": "主机从机 CPOL/CPHA 必须一致"
+        }
+      ],
+      "notes": "定义：SPI 模式配置——主机从机 CPOL/CPHA 必须一致。注意「SPI 模式与从机必须匹配」是正确表述。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.flash_wait",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "Flash 等待周期",
+      "title": "Flash 等待周期",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "Flash 等待周期"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Flash 等待周期不影响性能",
+          "verdict": false,
+          "why": "等待周期增加会降低取指速度"
+        }
+      ],
+      "notes": "定义：Flash 等待周期——等待周期增加会降低取指速度。易错说法「Flash 等待周期不影响性能」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.hal_spl",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "HAL 与标准库差异",
+      "title": "HAL 与标准库差异",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "HAL 与标准库差异"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "HAL 与标准库函数可直接混用",
+          "verdict": false,
+          "why": "初始化与句柄机制不同，不可混用"
+        }
+      ],
+      "notes": "适用条件：HAL 与标准库差异：初始化与句柄机制不同，不可混用。易错说法「HAL 与标准库函数可直接混用」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f1.low_power",
+      "layer": "variant",
+      "applies": [
+        "stm32f1"
+      ],
+      "chapter": "stm32f1 体系专题",
+      "section": "F1 低功耗模式",
+      "title": "F1 低功耗模式",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:lowpower"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "F1 低功耗模式"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "停机模式唤醒后时钟配置不变",
+          "verdict": false,
+          "why": "唤醒后需重新配置时钟"
+        }
+      ],
+      "notes": "适用条件：F1 低功耗模式：唤醒后需重新配置时钟，停机唤醒后 PLL 已关、默认跑 HSI。易错说法「停机模式唤醒后时钟配置不变」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.clock_168",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "F4 时钟树与 168 MHz",
+      "title": "F4 时钟树与 168 MHz",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "F4 时钟树与 168 MHz"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "F4 与 F1 时钟树完全相同",
+          "verdict": false,
+          "why": "F4 有更高主频与更多分频节点"
+        }
+      ],
+      "notes": "定义：F4 时钟树与 168 MHz——F4 有更高主频与更多分频节点。易错说法「F4 与 F1 时钟树完全相同」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.pll_config",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "PLL 倍频参数",
+      "title": "PLL 倍频参数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "PLL 倍频参数"
+      },
+      "formulas": [
+        "f_out = f_in*m/(n*p)"
+      ],
+      "traps": [
+        {
+          "claim": "PLL 输出频率与晶振无关",
+          "verdict": false,
+          "why": "PLL 输出由晶振与 M/N/P 决定"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f4.fpu",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "FPU 浮点单元",
+      "title": "FPU 浮点单元",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:gpio_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "FPU 浮点单元"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "启用 FPU 后所有运算都更快",
+          "verdict": false,
+          "why": "仅浮点运算受益，整数运算不变"
+        }
+      ],
+      "notes": "定义：FPU 浮点单元——仅浮点运算受益，整数运算不变。易错说法「启用 FPU 后所有运算都更快」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.art",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "ART 加速器",
+      "title": "ART 加速器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "ART 加速器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "ART 加速对所有存储器都生效",
+          "verdict": false,
+          "why": "ART 针对 Flash 取指加速"
+        }
+      ],
+      "notes": "适用条件：ART 加速器：ART 针对 Flash 取指加速。易错说法「ART 加速对所有存储器都生效」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.dma_double",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "DMA 双缓冲",
+      "title": "DMA 双缓冲",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "DMA 双缓冲"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "双缓冲模式需要软件在传输完成中断里手动切换内存指针",
+          "verdict": false,
+          "why": "双缓冲由硬件自动切换：传输完成时 CT 位翻转、当前内存目标立即换到另一块缓冲，TC 中断里软件只处理刚填满的数据，无需手动改写内存地址指针"
+        }
+      ],
+      "notes": "适用条件：DMA 双缓冲：硬件自动在两块缓冲间切换（CT 位翻转），软件在 TC 中断里只处理已填满的那块。易错说法「双缓冲模式需要软件在传输完成中断里手动切换内存指针」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.adv_timer",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "高级定时器",
+      "title": "高级定时器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "mcu:pwm_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "高级定时器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高级定时器与通用定时器完全相同",
+          "verdict": false,
+          "why": "高级定时器支持死区/刹车/互补输出"
+        }
+      ],
+      "notes": "适用条件：高级定时器：支持死区/刹车/互补输出，面向电机与电源控制。易错说法「高级定时器与通用定时器完全相同」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.tim_encoder",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "编码器接口",
+      "title": "编码器接口",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "编码器接口"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "编码器模式只能测速不能测向",
+          "verdict": false,
+          "why": "可同时测速与方向"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f4.adc_12bit",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "F4 ADC 12 位",
+      "title": "F4 ADC 12 位",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "F4 ADC 12 位"
+      },
+      "formulas": [
+        "lsb = v_ref/4096"
+      ],
+      "traps": [
+        {
+          "claim": "F4 ADC 与 F1 分辨率完全相同",
+          "verdict": false,
+          "why": "F4 通常 12 位且速度更高"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f4.adc_interleaved",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "ADC 多重交替采样",
+      "title": "ADC 多重交替采样",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:adc_spec"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "ADC 多重交替采样"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "交替采样不会提高采样率",
+          "verdict": false,
+          "why": "多重交替可成倍提高等效采样率"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f4.usart_over8",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "USART 过采样 8/16",
+      "title": "USART 过采样 8/16",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "USART 过采样 8/16"
+      },
+      "formulas": [
+        "baud = f_clk/(8*brr)"
+      ],
+      "traps": [
+        {
+          "claim": "过采样 8 与 16 波特率公式相同",
+          "verdict": false,
+          "why": "8 倍过采样时 BRR 公式不同"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f4.spi_fast",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "SPI 高速配置",
+      "title": "SPI 高速配置",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:spi_mode"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "SPI 高速配置"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SPI 速率只由 APB 时钟决定",
+          "verdict": false,
+          "why": "还受分频与引脚/从机能力限制"
+        }
+      ],
+      "notes": "适用条件：SPI 高速配置：还受分频与引脚/从机能力限制。易错说法「SPI 速率只由 APB 时钟决定」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.fmc_nor",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "FMC/NOR 接口",
+      "title": "FMC/NOR 接口",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "FMC/NOR 接口"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "FMC 只能接 SRAM",
+          "verdict": false,
+          "why": "还可接 NOR/PSRAM 等"
+        }
+      ],
+      "notes": "适用条件：FMC/NOR 接口：还可接 NOR/PSRAM 等。易错说法「FMC 只能接 SRAM」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.sdio",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "SDIO 接口",
+      "title": "SDIO 接口",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "SDIO 接口"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "SDIO 只能读写 SD 卡",
+          "verdict": false,
+          "why": "还可接 SDIO 设备"
+        }
+      ],
+      "notes": "适用条件：SDIO 接口：还可接 SDIO 设备，典型如 WiFi 模块。易错说法「SDIO 只能读写 SD 卡」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.memory_map",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "F4 存储器映射",
+      "title": "F4 存储器映射",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "F4 存储器映射"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有地址空间都可缓存",
+          "verdict": false,
+          "why": "部分外设区域不可缓存/不可执行"
+        }
+      ],
+      "notes": "定义：F4 存储器映射——部分外设区域不可缓存/不可执行，地址按区域划分访问属性。易错说法「所有地址空间都可缓存」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.cache_art",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "Cache 与 ART",
+      "title": "Cache 与 ART",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "Cache 与 ART"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "Cache 命中率与代码布局无关",
+          "verdict": false,
+          "why": "循环体与数据布局显著影响命中率"
+        }
+      ],
+      "notes": "定义：Cache 与 ART——循环体与数据布局显著影响命中率。易错说法「Cache 命中率与代码布局无关」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.low_power",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "F4 低功耗",
+      "title": "F4 低功耗",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:lowpower"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "F4 低功耗"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有低功耗模式都保持 RAM 内容",
+          "verdict": false,
+          "why": "待机模式会丢失 RAM/SRAM 内容"
+        }
+      ],
+      "notes": "适用条件：F4 低功耗：待机模式会丢失 RAM/SRAM 内容。易错说法「所有低功耗模式都保持 RAM 内容」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.rtc",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "RTC 实时时钟",
+      "title": "RTC 实时时钟",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "mcu:timer_config"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "RTC 实时时钟"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "RTC 需要系统主时钟运行",
+          "verdict": false,
+          "why": "RTC 可用 LSE/LSI 独立供电运行"
+        }
+      ],
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+    },
+    {
+      "id": "mcu.variant.stm32f4.can",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "CAN 控制器",
+      "title": "CAN 控制器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:i2c_timing"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "CAN 控制器"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "CAN 与 I2C 都是主从总线",
+          "verdict": false,
+          "why": "CAN 为多主差分总线，靠仲裁"
+        }
+      ],
+      "notes": "定义：CAN 控制器——CAN 为多主差分总线，靠仲裁。易错说法「CAN 与 I2C 都是主从总线」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.usb_otg",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "USB OTG",
+      "title": "USB OTG",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:uart_baud"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "USB OTG"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "USB 全速与高速速率相同",
+          "verdict": false,
+          "why": "全速 12 Mbps，高速 480 Mbps"
+        }
+      ],
+      "notes": "适用条件：USB OTG：全速 12 Mbps，高速 480 Mbps。易错说法「USB 全速与高速速率相同」不成立。"
+    },
+    {
+      "id": "mcu.variant.stm32f4.eth_mac",
+      "layer": "variant",
+      "applies": [
+        "stm32f4"
+      ],
+      "chapter": "stm32f4 体系专题",
+      "section": "以太网 MAC",
+      "title": "以太网 MAC",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "short"
+      ],
+      "required_ops": [
+        "mcu:memory_map"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "stm32f1",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "unverified": true,
+        "section": "以太网 MAC"
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "以太网 MAC 自带 PHY",
+          "verdict": false,
+          "why": "MAC 需外接 PHY"
+        }
+      ],
+      "notes": "适用条件：以太网 MAC：MAC 需外接 PHY，二者经 MII/RMII 相连。易错说法「以太网 MAC 自带 PHY」不成立。"
+    }
+  ]
+}

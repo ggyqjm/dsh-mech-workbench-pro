@@ -41,8 +41,17 @@ if (missing.length) problems.push(`缺少工具：${missing.join(', ')}`)
 if (extra.length) problems.push(`多出未登记工具：${extra.join(', ')}`)
 if (withoutDescription.length) problems.push(`工具缺 description/parameters：${withoutDescription.join(', ')}`)
 
+// B3：mech_analyze 必须把概念题路由写进 description/spec，否则技能没加载时通道对模型不可见。
+const mechAt = source.indexOf("name: 'mech_analyze'")
+const mechWindow = mechAt >= 0 ? source.slice(mechAt, mechAt + 4000) : ''
+const conceptRouteDeclared = /claim_judge/.test(mechWindow)
+if (!conceptRouteDeclared) {
+  problems.push('mech_analyze 的 description/spec 未声明 claim_judge 概念题路由')
+}
+
 console.log(`工具总数：${unique.length}（期望 ${EXPECTED.length}）`)
 console.log(`清单：${unique.join(', ')}`)
+console.log(`mech_analyze 概念题路由：${conceptRouteDeclared ? 'claim_judge 已声明' : '缺失'}`)
 if (problems.length) {
   console.log('结论：FAIL')
   for (const problem of problems) console.log(`  - ${problem}`)

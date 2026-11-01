@@ -1,0 +1,59 @@
+{
+  "_comment": "一门课的空模板：复制到 assets/knowledge/<course>.json 后填 course/name/textbooks/exam_types。entries 里 1 条示例条目仅作字段示例；_comment 键审计时忽略。",
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "example_course",
+  "name": "示例课程",
+  "textbooks": [
+    {
+      "id": "book1",
+      "title": "示例教材",
+      "author": "待确认",
+      "edition": "第1版",
+      "publisher": "待确认",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc"
+  ],
+  "entries": [
+    {
+      "_comment": "一条最小可用条目；id 规则 <course>.<layer>.<chapter-no>.<slug>。formulas 支持字符串表达式，或 {expr, constant:true, notes} 的常数结论形式。",
+      "id": "example_course.base.1.voltage_reference",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 示例章节",
+      "section": "参考方向",
+      "title": "电压电流参考方向",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "calc"
+      ],
+      "required_ops": [
+        "planned:example:voltage_reference"
+      ],
+      "status": "missing",
+      "anchor": {
+        "textbook": "book1",
+        "chapter": "第1章",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "参考方向是真实方向",
+          "verdict": false,
+          "why": "参考方向是人为选定，结果为负表示实际方向与参考方向相反"
+        }
+      ],
+      "notes": "章节号待核（unverified）"
+    }
+  ]
+}

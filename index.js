@@ -470,13 +470,21 @@ function registerTools(ctx) {
   ctx.tools.register(defineTool({
     name: 'mech_analyze',
     description:
-      '力学数值内核：按给定模型求支座反力、轴力 N、剪力 Q、弯矩 M、扭矩 T 的分布与极值，计算截面几何性质与最大应力，并做独立校核（ΣF=0、ΣM=0、dM/dx=Q、简支端 M=0、∫σdA=N、∫yσdA=M、单位与量级合理性）。静定问题才给结果；静不定会明确拒绝而不猜测。绘图请把结果交给 mech_diagram。',
+      '力学数值内核：按给定模型求支座反力、轴力 N、剪力 Q、弯矩 M、扭矩 T 的分布与极值，计算截面几何性质与最大应力，并做独立校核（ΣF=0、ΣM=0、dM/dx=Q、简支端 M=0、∫σdA=N、∫yσdA=M、单位与量级合理性）。静定问题才给结果；静不定会明确拒绝而不猜测。绘图请把结果交给 mech_diagram。' +
+      '也承接概念题通道：spec 给 {"op":"claim_split"|"claim_judge"|"short_rubric", ...} 时路由到 concept 内核（判断题/简答题用，判定依据来自 assets/knowledge 的 traps 与公式，见 concept-reasoning 技能）。' +
+      '也承接 P0 学科内核：op 写成 "em:<op>" / "dsp:<op>" / "analog:<op>" / "process:<op>" / "digital:<op>" / "ic:<op>" / "hf:<op>" 时分别路由到 scripts/em.py / dsp.py / analog.py / process.py / digital.py / ic.py / hf.py（电磁场、DSP、模拟电路、微电子工艺、数字电路、模拟/数字 IC、高频电子线路的确定性求解与独立复核），不新增工具。',
     parameters: {
       spec: {
         type: 'json',
         required: true,
         description:
-          '模型定义：{kind:"bar|beam|shaft", length, units, supports:[{x,type}], loads:[{type,x,value,dir}|{type:"distributed",x0,x1,q0,q1,dir}|{type:"point_moment",x,value}|{type:"point_torque",x,value}], section:{shape,params,E}, stations?}；符号约定见技能 engineering-mechanics',
+          '模型定义：{kind:"bar|beam|shaft", length, units, supports:[{x,type}], loads:[{type,x,value,dir}|{type:"distributed",x0,x1,q0,q1,dir}|{type:"point_moment",x,value}|{type:"point_torque",x,value}], section:{shape,params,E}, stations?}；符号约定见技能 engineering-mechanics。' +
+          '概念题：{op:"claim_split",text:"复合陈述"} 拆原子命题；' +
+          '{op:"claim_judge",claim:"2DPSK 误码率与 2PSK 相同",course:"comm"} 查知识库 traps 判真伪；' +
+          '{op:"short_rubric",question:"…",max_score:10} 出评分要点（总分必须等于满分）。' +
+          'P0 学科内核：{op:"em:electrostatics",kind:"parallel_plate",q:1e-9,area:0.01,d:1e-3}、' +
+          '{op:"dsp:fft_butterfly",x:[1,2,3,4]}、{op:"analog:bode_stability",poles_hz:[1000,1e6,1e8],dc_gain:1e4}' +
+          '（em:/dsp:/analog:/process:/digital:/ic:/hf: 前缀分别路由到对应内核）。',
       },
       workspace: { type: 'string' },
     },
@@ -486,6 +494,54 @@ function registerTools(ctx) {
       render: (_args, value) => [{ type: 'text', text: value.summary }],
     },
     async execute(args) {
+      // v1.3 P0 学科内核：op 带 em:/dsp:/analog: 前缀时路由到对应脚本（工具数不增）
+      const nsOp = String((args.spec ?? {}).op || '').toLowerCase()
+      const nsMatch = nsOp.match(/^(em|dsp|analog|process|digital|ic|hf):([a-z0-9_]+)$/)
+      if (nsMatch) {
+        const spec = { ...(args.spec ?? {}), op: nsMatch[2] }
+        const python = await resolvePython('numpy')
+        const res = await runScript(`${nsMatch[1]}.py`, spec, { timeoutMs: 120000, python })
+        const checks = (res.checks ?? []).map(
+          (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
+        )
+        const data = res.data ?? {}
+        const kv = Object.entries(data)
+          .filter(([key]) => !['note', 'assumptions'].includes(key))
+          .map(([key, item]) => `${key}=${typeof item === 'object' ? JSON.stringify(item) : item}`)
+        const summary = [
+          `op=${nsMatch[1]}:${res.op ?? nsMatch[2]}`,
+          kv.join('　'),
+          res.warnings?.length ? `警告：${res.warnings.join('；')}` : '',
+          checks.length ? checks.join('；') : '',
+          data.note ?? '',
+          `原始结果 JSON：${JSON.stringify(res)}`,
+        ].filter(Boolean).join('\n')
+        return { ...res, data, summary }
+      }
+      // v1.2.0 概念题通道：判断题/简答题走 concept.py（工具数不增，仍在 mech_analyze 内路由）
+      const conceptOp = String((args.spec ?? {}).op || '').toLowerCase()
+      if (['claim_split', 'claim_judge', 'short_rubric'].includes(conceptOp)) {
+        const res = await runScript('concept.py', args.spec ?? {}, { timeoutMs: 60000 })
+        const d = res.data ?? {}
+        let text = ''
+        if (conceptOp === 'claim_judge') {
+          const anchor = d.anchor ?? {}
+          text = `结论：${d.verdict}；依据：${d.matched ? (d.why || '命中知识库易错点') : d.reason}`
+            + (anchor.source ? `；出处：${anchor.source}（${anchor.chapter || ''}）` : '；出处：无（库内无此命题）')
+        } else if (conceptOp === 'claim_split') {
+          text = `原子命题 ${d.count} 条：${(d.atoms ?? []).map((x, i) => `${i + 1}. ${x}`).join('；')}`
+        } else {
+          text = `评分要点（合计 ${d.total}/${d.max_score}）：`
+            + (d.rubric ?? []).map((x) => `${x.item}(${x.score})`).join('；')
+        }
+        const warnings = (res.warnings ?? []).length ? `提示：${res.warnings.join('；')}` : ''
+        const checks = (res.checks ?? []).map((c) => `${c.pass ? 'PASS' : 'FAIL'} ${c.name}`)
+        return {
+          ...res,
+          summary: [text, warnings, checks.length ? `校核：${checks.join(' | ')}` : '',
+            `原始结果 JSON：${JSON.stringify(res)}`].filter(Boolean).join('\n'),
+        }
+      }
       const result = await runScript('analyze.py', args.spec ?? {}, { timeoutMs: 120000 })
       const checks = (result.checks ?? []).map(
         (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
@@ -1037,6 +1093,10 @@ function registerTools(ctx) {
       'fsm_minimize/gate_sim/counter（状态化简/门级仿真+静态冒险/计数器与移位寄存器）、' +
       'opamp_design/noise_breakdown/cmrr_psrr/output_swing（两级运放设计/噪声分解/CMRR-PSRR/摆幅-ICMR）、' +
       'sta_multi/parasitic/power_breakdown/clock_tree（多周期 STA/寄生 RC/功耗分解/时钟树）。' +
+      'B2 补齐：conductivity（σ=nqμn+pqμp 温度标度）、diffusion_current（扩散电流+爱因斯坦关系）、' +
+      'lifetime（SRH 体+表面复合、L=√(Dτ)）、fermi_temperature（EF−Ei 随温/本征温度）、' +
+      'gummel（Gummel 数与 β）、early_voltage（两点法 VA 与 ro）、clm（沟长调制 λ 与 ro，与 early_voltage 互检）、' +
+      'dibl（DIBL 系数电压/亚阈电流两模式）、mos_cv（HF C-V 全曲线）。' +
       '每个 op 返回 checks（独立复核）与 warnings（量级/模型适用哨兵）。',
     parameters: {
       spec: {
@@ -1181,7 +1241,16 @@ function registerTools(ctx) {
       'yparams（Mason U/fmax/MSG）、mixer（变频损耗/镜像频率/IIP3 经验式）、' +
       'phasenoise（Leeson 1/f² 斜率与拐点）、stability（K/Δ/源载稳定圆）、' +
       'fresnel_multilayer（多层特征矩阵，N=1,d=0 退化自检）、waveguide_mode（TE10 场分布）、' +
-      'polarization（Stokes/轴比/旋向）、array_factor（均匀线阵方向图/副瓣/栅瓣）。' +
+      'polarization（Stokes/轴比/旋向）、array_factor（均匀线阵方向图/副瓣/栅瓣）、' +
+      'lna_nfmatch（噪声参数法 NF 与噪声/功率匹配折衷，Γopt 锚点）、'
+      +
+      'iip3（双音/级联 Friis IIP3、P1dB+9.6 关系与 rf:mixer 同约定交叉）、'
+      +
+      'vco_tuning（变容管 C(V) 调谐范围、Kvco 解析 vs 数值、槽路经 rf:resonator 交叉）、'
+      +
+      'pa_loadline（导通角余弦脉冲 I_dc/I_1 闭式 vs 数值积分、η 锚点、ee:ac_power_complex 交叉）、'
+      +
+      'onchip_inductor（片上螺旋电感 current-sheet L/Q 上限/SRF，独立模型与 microstrip 无关）。' +
       '复数阻抗写 "50+25j" 或 {"re":..,"im":..}。每个 op 返回 checks 与 warnings' +
       '（截止区/不稳定/全反射/写反哨兵）。',
     parameters: {
@@ -1296,7 +1365,12 @@ function registerTools(ctx) {
       'op=uart_baud（UBRR/误差）、timer_config（分频/比较值/实际定时）、' +
       'adc_spec（LSB/量化误差/采样保持与源阻抗）、pwm_config（频率/占空比/TOP 反解）、' +
       'i2c_timing（标准/快速模式上升时间与上下拉电阻）、spi_mode（CPOL/CPHA 与时钟约束）、' +
-      'gpio_current（限流电阻/端口总电流校验）、power_budget（分模式占空比平均电流与电池寿命）。' +
+      'gpio_current（限流电阻/端口总电流校验）、power_budget（分模式占空比平均电流与电池寿命）、' +
+      'interrupt（向量地址/响应顺序/嵌套）、watchdog（超时/喂狗周期/复位源，timer_config 交叉）、' +
+      'lowpower（低功耗模式电流/唤醒源，power_budget 与 interrupt 双交叉）、' +
+      'memory_map（区域解码/位带别名/向量表落位，interrupt 交叉）、' +
+      'capture_compare（输入捕获/输出比较/ADC 触发时序，timer_config 与 adc 交叉）、' +
+      'adc_impedance（采样建立 (n+1)ln2·RC/源阻抗上限，12 位 9τ 口径与 adc 交叉）。' +
       '每个 op 返回 checks（独立复核）与 warnings（手册极限/量级哨兵）。',
     parameters: {
       spec: {

@@ -1,0 +1,2525 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "semi_physics",
+  "name": "半导体物理",
+  "textbooks": [
+    {
+      "id": "liu7",
+      "title": "半导体物理学",
+      "author": "刘恩科 朱秉升 罗晋生",
+      "edition": "第7版",
+      "publisher": "电子工业出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "semiconductor_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "prove"
+  ],
+  "entries": [
+    {
+      "id": "semi_physics.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 晶体结构与晶向",
+      "section": "晶格/晶向/缺陷",
+      "title": "晶格结构与晶向晶面",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第1章 晶体结构与晶向",
+        "section": "晶格/晶向/缺陷",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "晶向指数与晶面指数可以混用",
+          "verdict": false,
+          "why": "晶向用 [uvw] 方括号，晶面用 (hkl) 圆括号，二者方向与法线互相对应，不能混写"
+        }
+      ],
+      "notes": "定义：晶格结构与晶向晶面——晶向用 [uvw] 方括号，晶面用 (hkl) 圆括号，二者方向与法线互相对应，不能混写。易错说法「晶向指数与晶面指数可以混用」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 晶体结构与晶向",
+      "section": "晶格/晶向/缺陷",
+      "title": "金刚石结构与原子密度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第1章 晶体结构与晶向",
+        "section": "晶格/晶向/缺陷",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "硅的金刚石结构每个原子有 6 个最近邻",
+          "verdict": false,
+          "why": "金刚石结构每个原子 4 个最近邻，配位数为 4，这是其半导体特性的结构基础"
+        }
+      ],
+      "notes": "定义：金刚石结构与原子密度——金刚石结构每个原子 4 个最近邻，配位数为 4，这是其半导体特性的结构基础。易错说法「硅的金刚石结构每个原子有 6 个最近邻」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 晶体结构与晶向",
+      "section": "晶格/晶向/缺陷",
+      "title": "晶面间距公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第1章 晶体结构与晶向",
+        "section": "晶格/晶向/缺陷",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "d = a_lat/sqrt(h**2 + k**2 + l**2)"
+      ],
+      "traps": [
+        {
+          "claim": "晶面指数越大面间距越大",
+          "verdict": false,
+          "why": "指数越大面间距越小，原子面越密排，表面能越低"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 晶体结构与晶向",
+      "section": "晶格/晶向/缺陷",
+      "title": "缺陷类型与影响",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第1章 晶体结构与晶向",
+        "section": "晶格/晶向/缺陷",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "点缺陷只影响光学性质不影响电学性质",
+          "verdict": false,
+          "why": "点缺陷可提供深能级复合中心或掺杂补偿，直接影响少子寿命与电阻率"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "能带与禁带",
+      "title": "能带的形成与禁带",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "能带与禁带",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "禁带宽度随温度升高而增大",
+          "verdict": false,
+          "why": "硅的禁带宽度随温度升高而减小，Eg 温度系数为负，与金属电阻率正系数相反"
+        }
+      ],
+      "notes": "定义：能带的形成与禁带——硅的禁带宽度随温度升高而减小，Eg 温度系数为负，与金属电阻率正系数相反。易错说法「禁带宽度随温度升高而增大」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "能带与禁带",
+      "title": "直接带隙与间接带隙",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "能带与禁带",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "间接带隙材料发光效率高",
+          "verdict": false,
+          "why": "间接带隙跃迁需声子参与，发光效率低，GaAs 等直接带隙材料才适合做 LED"
+        }
+      ],
+      "notes": "定义：直接带隙与间接带隙——间接带隙跃迁需声子参与，发光效率低，GaAs 等直接带隙材料才适合做 LED。易错说法「间接带隙材料发光效率高」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "能带与禁带",
+      "title": "有效质量与能带曲率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "能带与禁带",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "有效质量越小迁移率越低",
+          "verdict": false,
+          "why": "有效质量越小，同样电场下加速度越大，迁移率越高，二者成反比"
+        }
+      ],
+      "notes": "定义：有效质量与能带曲率——有效质量越小，同样电场下加速度越大，迁移率越高，二者成反比。易错说法「有效质量越小迁移率越低」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "能带与禁带",
+      "title": "禁带宽度与光子能量",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "能带与禁带",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "eg = h*c/lam"
+      ],
+      "traps": [
+        {
+          "claim": "禁带宽度决定吸收截止波长",
+          "verdict": true,
+          "why": "正确，只有光子能量大于 Eg 才能本征吸收，截止波长 lam=hc/Eg"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "本征/杂质",
+      "title": "本征半导体与杂质半导体",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "本征/杂质",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "掺杂不改变载流子浓度乘积",
+          "verdict": false,
+          "why": "热平衡下 n0*p0=ni² 仍成立，掺杂通过改变费米能级重新分配电子空穴，乘积不变"
+        }
+      ],
+      "notes": "定义：本征半导体与杂质半导体——热平衡下 n0*p0=ni² 仍成立，掺杂通过改变费米能级重新分配电子空穴，乘积不变。易错说法「掺杂不改变载流子浓度乘积」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "本征/杂质",
+      "title": "本征载流子浓度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "本征/杂质",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "ni = sqrt(nc*nv)*exp(-eg/(2*k*t))"
+      ],
+      "traps": [
+        {
+          "claim": "本征浓度随温度升高而下降",
+          "verdict": false,
+          "why": "本征浓度随温度升高按指数上升，硅在室温约 1e10 cm^-3，高温下接近掺杂浓度"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "本征/杂质",
+      "title": "电中性条件",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "本征/杂质",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "n0 + na = p0 + nd"
+      ],
+      "traps": [
+        {
+          "claim": "电中性条件与掺杂浓度无关",
+          "verdict": false,
+          "why": "电中性要求正负电荷总量相等，电离杂质与载流子都参与，写错正负号是最常见错误"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "本征/杂质",
+      "title": "掺杂与费米能级移动",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "本征/杂质",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "掺入施主后费米能级向价带移动",
+          "verdict": false,
+          "why": "施主提供电子使费米能级向导带靠近，受主掺杂才使费米能级向价带移动"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "费米-狄拉克/玻尔兹曼",
+      "title": "费米分布与玻尔兹曼近似",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "费米-狄拉克/玻尔兹曼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "玻尔兹曼近似在重掺杂时仍成立",
+          "verdict": false,
+          "why": "重掺杂时费米能级进入能带，简并，必须用费米分布，玻尔兹曼近似失效"
+        }
+      ],
+      "notes": "定义：费米分布与玻尔兹曼近似——重掺杂时费米能级进入能带，简并，必须用费米分布，玻尔兹曼近似失效。易错说法「玻尔兹曼近似在重掺杂时仍成立」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "费米-狄拉克/玻尔兹曼",
+      "title": "费米-狄拉克分布公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "费米-狄拉克/玻尔兹曼",
+        "page": null
+      },
+      "formulas": [
+        "f = 1/(1 + exp((e - ef)/(k*t)))"
+      ],
+      "traps": [
+        {
+          "claim": "费米能级处占据概率为零",
+          "verdict": false,
+          "why": "费米能级处占据概率恰为 1/2，这是费米能级的定义特征"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "费米-狄拉克/玻尔兹曼",
+      "title": "导带电子浓度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "费米-狄拉克/玻尔兹曼",
+        "page": null
+      },
+      "formulas": [
+        "n = nc*exp(-(ec - ef)/(k*t))"
+      ],
+      "traps": [
+        {
+          "claim": "有效状态密度与温度无关",
+          "verdict": false,
+          "why": "Nc 正比于 T^{3/2}，随温度升高而增大，不能当作常数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "费米-狄拉克/玻尔兹曼",
+      "title": "费米能级计算",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "费米-狄拉克/玻尔兹曼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "费米能级固定在禁带中央",
+          "verdict": false,
+          "why": "只有本征半导体费米能级接近禁带中央，掺杂后按掺杂浓度与有效状态密度移动"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch03.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "费米-狄拉克/玻尔兹曼",
+      "title": "非简并判据",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "费米-狄拉克/玻尔兹曼",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "掺杂浓度越高越接近非简并",
+          "verdict": false,
+          "why": "掺杂越高费米能级越靠近能带，越容易进入简并，非简并要求 Ef 距带边大于几个 kT"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "简并判据",
+      "title": "简并与非简并的区别",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "简并判据",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "简并半导体仍可用玻尔兹曼分布",
+          "verdict": false,
+          "why": "简并时费米能级进入能带，须用费米分布并对状态密度做修正，玻尔兹曼近似不成立"
+        }
+      ],
+      "notes": "定义：简并与非简并的区别——简并时费米能级进入能带，须用费米分布并对状态密度做修正，玻尔兹曼近似不成立。易错说法「简并半导体仍可用玻尔兹曼分布」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "简并判据",
+      "title": "简并化对器件的影响",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "简并判据",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "简并只影响统计不影响接触特性",
+          "verdict": false,
+          "why": "简并使隧穿概率增大，接触电阻降低，欧姆接触与重掺杂设计都依赖简并"
+        }
+      ],
+      "notes": "定义：简并化对器件的影响——简并使隧穿概率增大，接触电阻降低，欧姆接触与重掺杂设计都依赖简并。易错说法「简并只影响统计不影响接触特性」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "简并判据",
+      "title": "简并判据公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "简并判据",
+        "page": null
+      },
+      "formulas": [
+        "degen = (ef - ec)/(k*t)"
+      ],
+      "traps": [
+        {
+          "claim": "Ef 高于 Ec 超过 3kT 即简并",
+          "verdict": true,
+          "why": "正确，工程上以 Ef 距带边约 3kT 为简并分界，须按具体材料温度核对"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移/迁移率/电阻率",
+      "title": "漂移运动与迁移率",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "漂移/迁移率/电阻率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "迁移率与电场强度成正比",
+          "verdict": false,
+          "why": "低场下漂移速度与电场成正比，迁移率为常数；强场下速度饱和，迁移率不再恒定"
+        }
+      ],
+      "notes": "定义：漂移运动与迁移率——低场下漂移速度与电场成正比，迁移率为常数；强场下速度饱和，迁移率不再恒定。易错说法「迁移率与电场强度成正比」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移/迁移率/电阻率",
+      "title": "电导率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "漂移/迁移率/电阻率",
+        "page": null
+      },
+      "formulas": [
+        "sigma = q*(n*mun + p*mup)"
+      ],
+      "traps": [
+        {
+          "claim": "电导率只由多数载流子决定",
+          "verdict": false,
+          "why": "电子空穴都贡献电导率，只是少子浓度低贡献小，写公式时不能漏项"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移/迁移率/电阻率",
+      "title": "电阻率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "漂移/迁移率/电阻率",
+        "page": null
+      },
+      "formulas": [
+        "rho = 1/sigma"
+      ],
+      "traps": [
+        {
+          "claim": "电阻率随温度升高单调下降",
+          "verdict": false,
+          "why": "本征区电阻率随温度升高下降，饱和区基本不变，高温本征激发后又下降，非单调"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移/迁移率/电阻率",
+      "title": "迁移率与漂移速度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "漂移/迁移率/电阻率",
+        "page": null
+      },
+      "formulas": [
+        "vd = mu*e"
+      ],
+      "traps": [
+        {
+          "claim": "漂移速度与电场方向总相同",
+          "verdict": false,
+          "why": "电子漂移速度与电场方向相反，空穴相同，方向判断错会连累电流符号"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移/迁移率/电阻率",
+      "title": "四探针测电阻率",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "漂移/迁移率/电阻率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "四探针法可以消除接触电阻",
+          "verdict": true,
+          "why": "正确，四探针用外侧两针通电流内侧两针测电压，探针接触电阻不进入测量回路"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移/迁移率/电阻率",
+      "title": "霍尔与电导率联测",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "漂移/迁移率/电阻率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "霍尔测试不需要已知样品厚度",
+          "verdict": false,
+          "why": "霍尔系数与厚度成正比，必须输入厚度才能算载流子浓度，厚度误差直接传递"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "散射机制",
+      "title": "散射机制与迁移率关系",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "散射机制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "温度越高晶格散射越弱",
+          "verdict": false,
+          "why": "温度越高晶格振动增强，声子散射增强，迁移率下降；电离杂质散射则随温度升高减弱"
+        }
+      ],
+      "notes": "定义：散射机制与迁移率关系——温度越高晶格振动增强，声子散射增强，迁移率下降；电离杂质散射则随温度升高减弱。易错说法「温度越高晶格散射越弱」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "散射机制",
+      "title": "平均自由时间公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "散射机制",
+        "page": null
+      },
+      "formulas": [
+        "mu = q*tau_m/mstar"
+      ],
+      "traps": [
+        {
+          "claim": "平均自由时间越长迁移率越低",
+          "verdict": false,
+          "why": "平均自由时间越长，两次散射间加速越充分，迁移率越高，二者成正比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "散射机制",
+      "title": "声子散射与杂质散射",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "散射机制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "两种散射可以线性相加求总迁移率",
+          "verdict": false,
+          "why": "迁移率按 Matthiessen 规则用倒数相加，不是直接相加，量纲与物理都要求倒数和"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "散射机制",
+      "title": "迁移率温度特性分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "散射机制",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "迁移率随温度单调变化",
+          "verdict": false,
+          "why": "低温以电离杂质散射为主迁移率随温度升高而增大，高温以声子散射为主又下降，存在峰值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合/SRH",
+      "title": "非平衡载流子的产生与复合",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:recombination"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合/SRH",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "非平衡载流子注入后立即复合为零",
+          "verdict": false,
+          "why": "注入后按指数衰减，存在少子寿命，复合过程需要时间，瞬态测量正基于此"
+        }
+      ],
+      "notes": "定义：非平衡载流子的产生与复合——注入后按指数衰减，存在少子寿命，复合过程需要时间，瞬态测量正基于此。易错说法「非平衡载流子注入后立即复合为零」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合/SRH",
+      "title": "直接复合与间接复合",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:recombination"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合/SRH",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "间接复合比直接复合慢",
+          "verdict": false,
+          "why": "在硅中直接复合极慢（间接禁带需声子参与），间接复合（SRH）才是主导机制，其复合率远高于直接复合"
+        }
+      ],
+      "notes": "定义：直接复合与间接复合——在硅中直接复合极慢（间接禁带需声子参与），间接复合（SRH）才是主导机制。易错说法「间接复合比直接复合慢」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合/SRH",
+      "title": "SRH 复合率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:srh"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合/SRH",
+        "page": null
+      },
+      "formulas": [
+        "u = (n*p - ni**2)/(taup*(n + n1) + taun*(p + p1))"
+      ],
+      "traps": [
+        {
+          "claim": "SRH 复合率与复合中心浓度无关",
+          "verdict": false,
+          "why": "复合率正比于复合中心浓度与俘获截面，中心越多复合越快"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合/SRH",
+      "title": "复合寿命与俘获截面",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:srh"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合/SRH",
+        "page": null
+      },
+      "formulas": [
+        "tau_r = 1/(sigma_n*nt*vth)"
+      ],
+      "traps": [
+        {
+          "claim": "复合寿命与复合中心浓度成正比",
+          "verdict": false,
+          "why": "复合中心浓度越高寿命越短，寿命与浓度成反比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合/SRH",
+      "title": "SRH 参数提取",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:srh"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合/SRH",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寿命测试只需要一个偏置点",
+          "verdict": false,
+          "why": "须测多个注入水平并分离 taun 与 taup，单点数据无法唯一确定两个寿命参数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "少子寿命/扩散长度",
+      "title": "少子寿命与扩散长度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "少子寿命/扩散长度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扩散长度与寿命无关",
+          "verdict": false,
+          "why": "扩散长度 L=sqrt(D tau)，寿命越长扩散长度越大，二者通过扩散系数联系"
+        }
+      ],
+      "notes": "定义：少子寿命与扩散长度——扩散长度 L=sqrt(D tau)，寿命越长扩散长度越大，二者通过扩散系数联系。易错说法「扩散长度与寿命无关」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "少子寿命/扩散长度",
+      "title": "扩散长度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "少子寿命/扩散长度",
+        "page": null
+      },
+      "formulas": [
+        "ld = sqrt(d*tau)"
+      ],
+      "traps": [
+        {
+          "claim": "扩散长度随温度升高而减小",
+          "verdict": false,
+          "why": "温度升高扩散系数增大、寿命通常下降，净效果须按具体材料计算，不能一概而论"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "少子寿命/扩散长度",
+      "title": "少子寿命与复合中心浓度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "少子寿命/扩散长度",
+        "page": null
+      },
+      "formulas": [
+        "tau = 1/(sigma*nt)"
+      ],
+      "traps": [
+        {
+          "claim": "寿命与温度无关",
+          "verdict": false,
+          "why": "寿命随温度变化，俘获截面与热速度都随温度改变，高温下寿命通常下降"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "少子寿命/扩散长度",
+      "title": "爱因斯坦关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "少子寿命/扩散长度",
+        "page": null
+      },
+      "formulas": [
+        "d = mu*k*t/q"
+      ],
+      "traps": [
+        {
+          "claim": "扩散系数与迁移率成正比",
+          "verdict": true,
+          "why": "正确，爱因斯坦关系 D=mu·kT/q 表明同一散射机制下二者成正比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "少子寿命/扩散长度",
+      "title": "少子寿命测量方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "少子寿命/扩散长度",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "光电导衰减法可测多数载流子寿命",
+          "verdict": false,
+          "why": "光电导衰减主要反映少子寿命，因为少子浓度变化主导电导调制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散电流/爱因斯坦关系",
+      "title": "扩散电流的物理来源",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "扩散电流/爱因斯坦关系",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "扩散电流由电场驱动",
+          "verdict": false,
+          "why": "扩散电流由浓度梯度驱动，漂移电流才由电场驱动，两种机制可同时存在"
+        }
+      ],
+      "notes": "定义：扩散电流的物理来源——扩散电流由浓度梯度驱动，漂移电流才由电场驱动，两种机制可同时存在。易错说法「扩散电流由电场驱动」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散电流/爱因斯坦关系",
+      "title": "扩散电流密度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "扩散电流/爱因斯坦关系",
+        "page": null
+      },
+      "formulas": [
+        "jn = q*d*dn/dx"
+      ],
+      "traps": [
+        {
+          "claim": "扩散电流与浓度梯度成正比",
+          "verdict": true,
+          "why": "正确，浓度梯度越大扩散电流越大，方向由高浓度指向低浓度"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散电流/爱因斯坦关系",
+      "title": "爱因斯坦关系应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "扩散电流/爱因斯坦关系",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "爱因斯坦关系只适用于本征半导体",
+          "verdict": false,
+          "why": "热平衡下对非简并半导体普遍成立，简并时须用修正的费米能级形式"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s03e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散电流/爱因斯坦关系",
+      "title": "扩散电流方向判断",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "扩散电流/爱因斯坦关系",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电子扩散电流方向与浓度梯度相同",
+          "verdict": false,
+          "why": "电子带负电，电流方向与电子扩散方向相反，空穴则相同，符号最易错"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch05.s03e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散电流/爱因斯坦关系",
+      "title": "漂移与扩散的耦合",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "扩散电流/爱因斯坦关系",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "漂移与扩散可以分别独立求解",
+          "verdict": false,
+          "why": "二者通过连续性方程与泊松方程耦合，须联立求解自洽电势分布"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semi_physics.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 连续性方程与霍尔效应",
+      "section": "连续性方程",
+      "title": "连续性方程的物理意义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "section": "连续性方程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "连续性方程只描述扩散",
+          "verdict": false,
+          "why": "连续性方程同时含产生、复合、漂移与扩散项，是载流子守恒的完整表达"
+        }
+      ],
+      "notes": "定义：连续性方程的物理意义——连续性方程同时含产生、复合、漂移与扩散项，是载流子守恒的完整表达。易错说法「连续性方程只描述扩散」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 连续性方程与霍尔效应",
+      "section": "连续性方程",
+      "title": "连续性方程形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "section": "连续性方程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "dn_dt = g - u + diff_term"
+      ],
+      "traps": [
+        {
+          "claim": "稳态时连续性方程自动为零",
+          "verdict": false,
+          "why": "稳态只要求 ∂n/∂t=0，产生复合与输运项仍须平衡，各项不为零"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 连续性方程与霍尔效应",
+      "section": "连续性方程",
+      "title": "连续性方程求解",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:diffusion"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "section": "连续性方程",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "连续性方程可以脱离泊松方程单独求解",
+          "verdict": false,
+          "why": "电场由泊松方程决定，须与连续性方程联立，否则漂移项无法自洽"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 连续性方程与霍尔效应",
+      "section": "霍尔效应",
+      "title": "霍尔效应的物理机制",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:hall"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "section": "霍尔效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "霍尔电压与磁场方向无关",
+          "verdict": false,
+          "why": "霍尔电压正比于磁感应强度且随磁场反向而反向，符号还依赖载流子类型"
+        }
+      ],
+      "notes": "定义：霍尔效应的物理机制——霍尔电压正比于磁感应强度且随磁场反向而反向，符号还依赖载流子类型。易错说法「霍尔电压与磁场方向无关」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 连续性方程与霍尔效应",
+      "section": "霍尔效应",
+      "title": "霍尔系数公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:hall"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "section": "霍尔效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "rh = 1/(n*q)"
+      ],
+      "traps": [
+        {
+          "claim": "霍尔系数符号与载流子类型无关",
+          "verdict": false,
+          "why": "n 型为负、p 型为正，符号直接用于判断导电类型，不能丢负号"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "能带与内建电势",
+      "title": "PN 结的形成与能带",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "能带与内建电势",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "内建电场方向由 p 指向 n",
+          "verdict": false,
+          "why": "内建电场由 n 区正离子指向 p 区负离子，即由 n 指向 p，与扩散方向相反"
+        }
+      ],
+      "notes": "定义：PN 结的形成与能带——内建电场由 n 区正离子指向 p 区负离子，即由 n 指向 p，与扩散方向相反。易错说法「内建电场方向由 p 指向 n」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "能带与内建电势",
+      "title": "内建电势公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "能带与内建电势",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vbi = k*t/q*log(na*nd/ni**2)"
+      ],
+      "traps": [
+        {
+          "claim": "内建电势随温度升高而增大",
+          "verdict": false,
+          "why": "温度升高 ni 指数增大，内建电势通常下降，硅约 -2mV/K"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "能带与内建电势",
+      "title": "耗尽区宽度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "能带与内建电势",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "w = sqrt(2*eps*vbi/q*(na + nd)/(na*nd))"
+      ],
+      "traps": [
+        {
+          "claim": "反向偏压使耗尽区变窄",
+          "verdict": false,
+          "why": "反向偏压增大耗尽区变宽，正向偏压才使其变窄，电容随反压减小"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "能带与内建电势",
+      "title": "PN 结能带图绘制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "能带与内建电势",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "能带图可以不画真空参考能级",
+          "verdict": false,
+          "why": "须标出 Ec、Ev、Ef 与真空能级或至少标出能带弯曲量，否则无法核对内建电势"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "势垒电容/扩散电容",
+      "title": "势垒电容与扩散电容",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "势垒电容/扩散电容",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "两种电容只在正偏时存在",
+          "verdict": false,
+          "why": "势垒电容在正反偏都存在，扩散电容只在正偏（少子注入）时显著"
+        }
+      ],
+      "notes": "定义：势垒电容与扩散电容——势垒电容在正反偏都存在，扩散电容只在正偏（少子注入）时显著。易错说法「两种电容只在正偏时存在」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "势垒电容/扩散电容",
+      "title": "势垒电容公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "势垒电容/扩散电容",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "cj = eps*a/w"
+      ],
+      "traps": [
+        {
+          "claim": "反向偏压越大结电容越大",
+          "verdict": false,
+          "why": "反压越大耗尽区越宽，结电容越小，变容管正是利用这一特性"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch07.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN 结",
+      "section": "势垒电容/扩散电容",
+      "title": "电容测量与掺杂分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN 结",
+        "section": "势垒电容/扩散电容",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "C-V 法只能测总电容不能测掺杂",
+          "verdict": false,
+          "why": "由 1/C² 对反压斜率可提取掺杂浓度与内建电势，是标准掺杂 profiling 方法"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 金属-半导体与异质结",
+      "section": "肖特基/欧姆接触",
+      "title": "肖特基势垒与欧姆接触",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第8章 金属-半导体与异质结",
+        "section": "肖特基/欧姆接触",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "欧姆接触要求势垒高度为零",
+          "verdict": false,
+          "why": "欧姆接触靠重掺杂使势垒变薄、隧穿电流主导，势垒高度并未消失"
+        }
+      ],
+      "notes": "定义：肖特基势垒与欧姆接触——欧姆接触靠重掺杂使势垒变薄、隧穿电流主导，势垒高度并未消失。易错说法「欧姆接触要求势垒高度为零」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 金属-半导体与异质结",
+      "section": "肖特基/欧姆接触",
+      "title": "肖特基势垒高度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第8章 金属-半导体与异质结",
+        "section": "肖特基/欧姆接触",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "phib = phim - chi"
+      ],
+      "traps": [
+        {
+          "claim": "势垒高度与半导体掺杂无关",
+          "verdict": true,
+          "why": "正确，理想肖特基势垒由金属功函数与电子亲和能决定，掺杂只影响耗尽宽度"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 金属-半导体与异质结",
+      "section": "肖特基/欧姆接触",
+      "title": "欧姆接触设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第8章 金属-半导体与异质结",
+        "section": "肖特基/欧姆接触",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "轻掺杂更容易形成欧姆接触",
+          "verdict": false,
+          "why": "重掺杂使隧穿概率指数增大，接触电阻下降，轻掺杂反而形成整流接触"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 金属-半导体与异质结",
+      "section": "异质结",
+      "title": "异质结能带不连续",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第8章 金属-半导体与异质结",
+        "section": "异质结",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "异质结两侧禁带宽度相同",
+          "verdict": false,
+          "why": "异质结由不同材料构成，Eg 与电子亲和能都不同，形成带阶与二维电子气"
+        }
+      ],
+      "notes": "定义：异质结能带不连续——异质结由不同材料构成，Eg 与电子亲和能都不同，形成带阶与二维电子气。易错说法「异质结两侧禁带宽度相同」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch08.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 金属-半导体与异质结",
+      "section": "异质结",
+      "title": "异质结器件应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:heterojunction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第8章 金属-半导体与异质结",
+        "section": "异质结",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "异质结只用于光电器件",
+          "verdict": false,
+          "why": "还用于 HBT、HEMT 与高电子迁移率器件，带阶可做势垒与限制层"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "MOS 电容与阈值",
+      "title": "MOS 电容的积累耗尽反型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "MOS 电容与阈值",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "反型层在积累区形成",
+          "verdict": false,
+          "why": "反型层在强反型（表面势约 2phi_f）才形成，积累区是多子堆积，三者偏置区间不同"
+        }
+      ],
+      "notes": "定义：MOS 电容的积累耗尽反型——反型层在强反型（表面势约 2phi_f）才形成，积累区是多子堆积，三者偏置区间不同。易错说法「反型层在积累区形成」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "MOS 电容与阈值",
+      "title": "阈值电压公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "MOS 电容与阈值",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vt = vfb + 2*phi_f + sqrt(2*eps*q*na*2*phi_f)/cox"
+      ],
+      "traps": [
+        {
+          "claim": "阈值电压与氧化层厚度无关",
+          "verdict": false,
+          "why": "氧化层越厚 Cox 越小，阈值电压越高，薄氧化层可降低阈值并提高驱动"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "MOS 电容与阈值",
+      "title": "MOS C-V 曲线分析",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "MOS 电容与阈值",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "C-V 曲线高频与低频完全相同",
+          "verdict": false,
+          "why": "低频时少子能响应形成反型层，C-V 出现平台差异，高频与低频曲线可判界面质量"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch09.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "量子阱与低维",
+      "title": "量子阱与维度效应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:quantum_well"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "量子阱与低维",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "量子阱使能级连续化",
+          "verdict": false,
+          "why": "量子限制使能级离散化，阱宽越小能级间隔越大，这是量子阱激光器的基础"
+        }
+      ],
+      "notes": "定义：量子阱与维度效应——量子限制使能级离散化，阱宽越小能级间隔越大，这是量子阱激光器的基础。易错说法「量子阱使能级连续化」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch09.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "量子阱与低维",
+      "title": "低维结构的态密度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:quantum_well"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "量子阱与低维",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "二维电子气态密度随能量变化",
+          "verdict": false,
+          "why": "二维态密度为阶梯常数，一维为奇异峰，零维完全离散，维度决定态密度形状"
+        }
+      ],
+      "notes": "定义：低维结构的态密度——二维态密度为阶梯常数，一维为奇异峰，零维完全离散，维度决定态密度形状。易错说法「二维电子气态密度随能量变化」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch09.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "光吸收/光电效应",
+      "title": "本征吸收与杂质吸收",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:absorption"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "光吸收/光电效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "低于禁带宽度的光子完全不能被吸收",
+          "verdict": false,
+          "why": "还存在激子吸收、自由载流子吸收与杂质吸收，可发生在带隙内"
+        }
+      ],
+      "notes": "定义：本征吸收与杂质吸收——还存在激子吸收、自由载流子吸收与杂质吸收，可发生在带隙内。易错说法「低于禁带宽度的光子完全不能被吸收」不成立。"
+    },
+    {
+      "id": "semi_physics.base.ch09.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "光吸收/光电效应",
+      "title": "光吸收衰减公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:absorption"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "光吸收/光电效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "i_out = i0*exp(-alpha_abs*x)"
+      ],
+      "traps": [
+        {
+          "claim": "吸收系数越大光穿透越深",
+          "verdict": false,
+          "why": "吸收系数越大穿透深度越浅，1/alpha 为穿透深度，与波长强相关"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch09.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS/表面/低维/光吸收",
+      "section": "光吸收/光电效应",
+      "title": "光电效应与探测器",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:absorption"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "section": "光吸收/光电效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "光电探测器响应速度只由材料决定",
+          "verdict": false,
+          "why": "响应速度受耗尽区宽度与载流子渡越时间限制，加宽耗尽区提高量子效率但降低带宽"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "semi_physics.base.ch04.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "电导率与温度",
+      "title": "半导体电导率与温度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:conductivity"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "section": "电导率与温度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "sigma = q*(n0*mun + p0*mup)"
+      ],
+      "traps": [
+        {
+          "claim": "温度升高半导体电导率一定单调上升",
+          "verdict": false,
+          "why": "杂质主导区多子浓度近似不变，μ 随温度按幂律下降带动 σ 下降，越过本征温度后 ni 主导 σ 才回升"
+        }
+      ],
+      "notes": "定义：电导率 σ=q(n0μn+p0μp)，ρ=1/σ，n0/p0 由电中性与 ni² 定。易错说法「温度升高半导体电导率一定单调上升」不成立：杂质区多子浓度不变，μ 随 T 幂律下降带动 σ 下降，越过本征温度后 σ 才随 ni 回升。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散电流与爱因斯坦关系",
+      "title": "扩散电流与爱因斯坦关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:diffusion_current"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "扩散电流与爱因斯坦关系",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "J_n = q*D_n*grad_n",
+        "D = mu*kT/q"
+      ],
+      "traps": [
+        {
+          "claim": "扩散电流只发生在 PN 结空间电荷区",
+          "verdict": false,
+          "why": "中性区任何浓度梯度都产生扩散流，PN 结只是梯度最陡的特例"
+        }
+      ],
+      "notes": "定义：扩散电流密度 J=qD·dn/dx（电子），由浓度梯度驱动；D=μkT/q 即爱因斯坦关系。易错说法「扩散电流只发生在 PN 结空间电荷区」不成立：中性区任何浓度梯度都产生扩散流，PN 结只是梯度最陡的特例。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s05e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "寿命与扩散长度",
+      "title": "少子寿命与扩散长度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:lifetime"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "寿命与扩散长度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "L = sqrt(D*tau)",
+        "1/tau_eff = 1/tau_bulk + 2*s/w"
+      ],
+      "traps": [
+        {
+          "claim": "扩散长度只由寿命决定",
+          "verdict": false,
+          "why": "L=√(Dτ)，D 由迁移率决定，寿命与迁移率共同定 L"
+        }
+      ],
+      "notes": "适用条件：1/τeff=1/τbulk+2s/w（双面表面复合），L=√(D·τeff) 只在低注入、均匀材料下成立。易错说法「扩散长度只由寿命决定」不成立：L=√(Dτ)，D 由迁移率决定，寿命与迁移率共同定 L。"
+    },
+    {
+      "id": "semi_physics.base.ch03.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 载流子统计",
+      "section": "费米能级与本征温度",
+      "title": "费米能级与本征温度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "semi:fermi_temperature"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 载流子统计",
+        "section": "费米能级与本征温度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "EF_minus_Ei = kT*log(n0/ni)"
+      ],
+      "traps": [
+        {
+          "claim": "掺杂浓度不随温度变，费米能级也不动",
+          "verdict": false,
+          "why": "ni 随温度指数上升，EF−Ei=kT·ln(n0/ni) 随之向 Ei 回移，越过本征温度后 EF≈Ei"
+        }
+      ],
+      "notes": "定义：EF−Ei=kT·ln(n0/ni)；本征温度 T_i 满足 ni(T_i)=|净掺杂|。易错说法「掺杂浓度不随温度变，费米能级也不动」不成立：ni 随 T 指数上升，EF−Ei 向 Ei 回移，T≥T_i 后 EF≈Ei。"
+    }
+  ]
+}

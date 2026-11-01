@@ -1,0 +1,2619 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "signals",
+  "name": "信号与系统",
+  "textbooks": [
+    {
+      "id": "zheng3",
+      "title": "信号与系统",
+      "author": "郑君里",
+      "edition": "第3版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "signal_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "prove"
+  ],
+  "entries": [
+    {
+      "id": "signals.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "信号分类与运算",
+      "title": "信号分类与能量功率信号",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "信号分类与运算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "能量信号的平均功率为零但能量无穷",
+          "verdict": false,
+          "why": "能量信号能量有限、平均功率为零；功率信号功率有限、能量无穷，二者不能同时有限"
+        }
+      ],
+      "notes": "定义：信号分类与能量功率信号——能量信号能量有限、平均功率为零；功率信号功率有限、能量无穷，二者不能同时有限。易错说法「能量信号的平均功率为零但能量无穷」不成立。"
+    },
+    {
+      "id": "signals.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "信号分类与运算",
+      "title": "信号平移与尺度变换",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "信号分类与运算",
+        "page": null
+      },
+      "formulas": [
+        "xt = x*(t - t0)"
+      ],
+      "traps": [
+        {
+          "claim": "尺度变换与翻转的先后顺序不影响结果",
+          "verdict": false,
+          "why": "先翻转后尺度与先尺度后翻转结果可能不同，须按复合次序逐层替换自变量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "信号分类与运算",
+      "title": "信号翻转与波形运算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "信号分类与运算",
+        "page": null
+      },
+      "formulas": [
+        "xr = x*(-t)"
+      ],
+      "traps": [
+        {
+          "claim": "信号运算只需改横轴数值，纵轴不用管",
+          "verdict": false,
+          "why": "平移尺度只改横轴，翻转与相乘相加还会改变波形幅值与符号，须逐点核对"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "信号分类与运算",
+      "title": "信号运算的画图步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "信号分类与运算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "复合运算可以任意调换顺序",
+          "verdict": false,
+          "why": "须按括号由内向外逐层做平移、翻转、尺度，画图时标出关键点的新位置"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "系统模型与性质",
+      "title": "线性时不变系统性质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "系统模型与性质",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时不变系统就是线性系统",
+          "verdict": false,
+          "why": "线性与时不变是两条独立性质，线性指叠加齐次，时不变指参数不随时间变化"
+        }
+      ],
+      "notes": "定义：线性时不变系统性质——线性与时不变是两条独立性质，线性指叠加齐次，时不变指参数不随时间变化。易错说法「时不变系统就是线性系统」不成立。"
+    },
+    {
+      "id": "signals.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "系统模型与性质",
+      "title": "线性性质表达式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "系统模型与性质",
+        "page": null
+      },
+      "formulas": [
+        "y = a*x1 + b*x2"
+      ],
+      "traps": [
+        {
+          "claim": "线性系统对两个输入之和的响应等于各自响应的乘积",
+          "verdict": false,
+          "why": "线性要求响应之和，不是乘积，且须同时满足齐次性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 绪论",
+      "section": "系统模型与性质",
+      "title": "时不变性质表达式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第1章 绪论",
+        "section": "系统模型与性质",
+        "page": null
+      },
+      "formulas": [
+        "yt = x*(t - t0)"
+      ],
+      "traps": [
+        {
+          "claim": "时不变系统的输出波形会随激励时间移动而伸缩",
+          "verdict": false,
+          "why": "时不变只做纯延迟，波形形状不变，伸缩说明参数随时间变化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "微分方程与响应",
+      "title": "微分方程与自然响应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "微分方程与响应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "自然响应与外激励无关",
+          "verdict": false,
+          "why": "自然响应对应齐次解，形式由系统特征根决定，与激励无关，但系数受初始条件影响"
+        }
+      ],
+      "notes": "定义：微分方程与自然响应——自然响应对应齐次解，形式由系统特征根决定，与激励无关，但系数受初始条件影响。易错说法「自然响应与外激励无关」不成立。"
+    },
+    {
+      "id": "signals.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "微分方程与响应",
+      "title": "特征根与衰减常数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "微分方程与响应",
+        "page": null
+      },
+      "formulas": [
+        "tau = 1/a"
+      ],
+      "traps": [
+        {
+          "claim": "特征根越大衰减越快",
+          "verdict": false,
+          "why": "特征根为负实数时绝对值越大衰减越快，tau 是其倒数，tau 越小衰减越快"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "微分方程与响应",
+      "title": "经典法求全响应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "微分方程与响应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "经典法求得的特解就是稳态响应",
+          "verdict": false,
+          "why": "特解形式与激励相同，只有激励为阶跃或正弦等持续信号时才对应稳态"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "微分方程与响应",
+      "title": "零输入与零状态分解",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "微分方程与响应",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "零状态响应与初始状态无关",
+          "verdict": false,
+          "why": "零状态响应只由激励决定，零输入响应只由初始状态决定，全响应为二者之和"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "卷积定义与物理意义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "卷积只是数学运算，没有物理意义",
+          "verdict": false,
+          "why": "卷积表示 LTI 系统对输入的加权记忆叠加，是求零状态响应的核心工具"
+        }
+      ],
+      "notes": "定义：卷积定义与物理意义——卷积表示 LTI 系统对输入的加权记忆叠加，是求零状态响应的核心工具。易错说法「卷积只是数学运算，没有物理意义」不成立。"
+    },
+    {
+      "id": "signals.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "卷积分配律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null
+      },
+      "formulas": [
+        "y = x1*h1 + x2*h1"
+      ],
+      "traps": [
+        {
+          "claim": "卷积满足交换律但分配律不成立",
+          "verdict": false,
+          "why": "卷积同时满足交换律、分配律与结合律，可与系统级联并联化简对应"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "卷积与冲激信号",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null
+      },
+      "formulas": [
+        "y = x*delta_t"
+      ],
+      "traps": [
+        {
+          "claim": "信号与冲激函数卷积结果为零",
+          "verdict": false,
+          "why": "与 delta 卷积是复制平移，y(t)=∫x(tau)delta(t-tau)dtau=x(t)，卷积不改变波形"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "卷积微分积分性质",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null
+      },
+      "formulas": [
+        "y = dx*h"
+      ],
+      "traps": [
+        {
+          "claim": "卷积的微分等于微分的卷积",
+          "verdict": false,
+          "why": "两信号之一微分等于卷积结果微分，但积分性质要求另一信号积分为零，条件不能省"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "图解法求卷积",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "图解法不需要翻转信号",
+          "verdict": false,
+          "why": "图解法核心步骤是翻转、平移、相乘、积分，漏掉翻转是最常见错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "卷积积分上下限确定",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "卷积积分限总是负无穷到正无穷",
+          "verdict": false,
+          "why": "有始信号卷积积分限由两信号非零区间交叠决定，写错限会丢有效成分"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "冲激响应 h(t) 与阶跃响应 g(t)（g(t)=∫h）",
+      "title": "冲激响应与阶跃响应的关系",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "冲激响应 h(t) 与阶跃响应 g(t)（g(t)=∫h）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "阶跃响应等于冲激响应的导数",
+          "verdict": false,
+          "why": "阶跃响应是冲激响应的积分，冲激响应是阶跃响应的导数，方向不能记反"
+        }
+      ],
+      "notes": "定义：冲激响应与阶跃响应的关系——阶跃响应是冲激响应的积分，冲激响应是阶跃响应的导数，方向不能记反。易错说法「阶跃响应等于冲激响应的导数」不成立。"
+    },
+    {
+      "id": "signals.base.ch02.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "冲激响应 h(t) 与阶跃响应 g(t)（g(t)=∫h）",
+      "title": "阶跃响应由冲激响应积分",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "冲激响应 h(t) 与阶跃响应 g(t)（g(t)=∫h）",
+        "page": null
+      },
+      "formulas": [
+        "gt = h*dt"
+      ],
+      "traps": [
+        {
+          "claim": "阶跃响应与冲激响应无关",
+          "verdict": false,
+          "why": "对 LTI 系统 g(t)=∫h(tau)dtau，二者一一对应，是同一系统的两种描述"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "冲激响应 h(t) 与阶跃响应 g(t)（g(t)=∫h）",
+      "title": "由系统函数求冲激响应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "冲激响应 h(t) 与阶跃响应 g(t)（g(t)=∫h）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "冲激响应对应系统函数的零点",
+          "verdict": false,
+          "why": "冲激响应是系统函数的拉氏逆变换，极点位置决定其衰减与振荡形式"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch02.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "因果性判据（h(t)=0, t<0）",
+      "title": "因果系统的定义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "因果性判据（h(t)=0, t<0）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "因果系统的输出可以出现在输入之前",
+          "verdict": false,
+          "why": "因果系统输出只依赖当前与过去输入，非因果系统才会提前响应"
+        }
+      ],
+      "notes": "定义：因果系统的定义——因果系统输出只依赖当前与过去输入，非因果系统才会提前响应。易错说法「因果系统的输出可以出现在输入之前」不成立。"
+    },
+    {
+      "id": "signals.base.ch02.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "因果性判据（h(t)=0, t<0）",
+      "title": "因果指数信号的冲激响应",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "因果性判据（h(t)=0, t<0）",
+        "page": null
+      },
+      "formulas": [
+        "ht = a*exp(-a*t)"
+      ],
+      "traps": [
+        {
+          "claim": "冲激响应在 t<0 有值仍是因果系统",
+          "verdict": false,
+          "why": "因果要求 h(t)=0（t<0），在负时间有非零值即非因果，与是否稳定无关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "周期信号傅里叶级数",
+      "title": "周期信号的傅里叶级数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "周期信号傅里叶级数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "任意周期信号都能展开为傅里叶级数",
+          "verdict": false,
+          "why": "须满足狄利克雷条件（绝对可积、有限间断点与极值点），不满足时级数可能不收敛"
+        }
+      ],
+      "notes": "定义：周期信号的傅里叶级数——须满足狄利克雷条件（绝对可积、有限间断点与极值点），不满足时级数可能不收敛。易错说法「任意周期信号都能展开为傅里叶级数」不成立。"
+    },
+    {
+      "id": "signals.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "周期信号傅里叶级数",
+      "title": "三角形式系数公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "周期信号傅里叶级数",
+        "page": null
+      },
+      "formulas": [
+        "x = a0 + a1*cos(w*t) + b1*sin(w*t)"
+      ],
+      "traps": [
+        {
+          "claim": "傅里叶系数与信号周期无关",
+          "verdict": false,
+          "why": "系数积分区间为一个周期，周期改变会改变基波频率与各次谐波位置，系数值也随之变化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "周期信号傅里叶级数",
+      "title": "周期信号频谱特点",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "周期信号傅里叶级数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "周期信号的频谱是连续的",
+          "verdict": false,
+          "why": "周期信号频谱为离散谱线，间隔为基频，非周期信号频谱才连续"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "周期信号傅里叶级数",
+      "title": "指数形式展开",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "周期信号傅里叶级数",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "指数形式与三角形式的系数完全相同",
+          "verdict": false,
+          "why": "指数形式系数为复系数，幅度是三角形式幅度的一半，二者换算关系不能混"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "傅里叶变换与性质",
+      "title": "傅里叶变换定义与存在条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "傅里叶变换与性质",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "所有信号都存在傅里叶变换",
+          "verdict": false,
+          "why": "须满足绝对可积或平方可积等条件，阶跃与正弦等需借助广义函数处理"
+        }
+      ],
+      "notes": "定义：傅里叶变换定义与存在条件——须满足绝对可积或平方可积等条件，阶跃与正弦等需借助广义函数处理。易错说法「所有信号都存在傅里叶变换」不成立。"
+    },
+    {
+      "id": "signals.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "傅里叶变换与性质",
+      "title": "傅里叶变换的线性与时移性质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "傅里叶变换与性质",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时移会改变频谱幅度而不改变相位",
+          "verdict": false,
+          "why": "时移只改变相位（乘 e^{-j omega t0}），幅度谱不变，与时移相反的是频移改变幅度位置"
+        }
+      ],
+      "notes": "定义：傅里叶变换的线性与时移性质——时移只改变相位（乘 e^{-j omega t0}），幅度谱不变。易错说法「时移会改变频谱幅度而不改变相位」不成立。"
+    },
+    {
+      "id": "signals.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "傅里叶变换与性质",
+      "title": "线性性质表达式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "傅里叶变换与性质",
+        "page": null
+      },
+      "formulas": [
+        "X = X1 + X2"
+      ],
+      "traps": [
+        {
+          "claim": "傅里叶变换对乘积信号可直接相加变换",
+          "verdict": false,
+          "why": "时域相加对应频域相加，时域相乘对应频域卷积，不能把两条性质混用"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "傅里叶变换与性质",
+      "title": "时移性质表达式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "傅里叶变换与性质",
+        "page": null
+      },
+      "formulas": [
+        "X = X0*exp(-j*w*t0)"
+      ],
+      "traps": [
+        {
+          "claim": "时移不改变相位谱",
+          "verdict": false,
+          "why": "时移引入线性相位 -omega t0，幅度谱不变但相位谱改变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "傅里叶变换与性质",
+      "title": "频移与调制性质",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "傅里叶变换与性质",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "调制会使频谱幅度加倍",
+          "verdict": false,
+          "why": "调制把频谱搬移到载频两侧并各取一半幅度，不会整体加倍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "能量谱/功率谱",
+      "title": "能量信号与功率信号的频谱",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "能量谱/功率谱",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "能量谱与功率谱的定义完全相同",
+          "verdict": false,
+          "why": "能量谱针对能量信号取 |X|^2，功率谱针对功率信号按时间平均，量纲与适用对象都不同"
+        }
+      ],
+      "notes": "定义：能量信号与功率信号的频谱——能量谱针对能量信号取 |X|^2，功率谱针对功率信号按时间平均，量纲与适用对象都不同。易错说法「能量谱与功率谱的定义完全相同」不成立。"
+    },
+    {
+      "id": "signals.base.ch03.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "能量谱/功率谱",
+      "title": "能量谱密度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "能量谱/功率谱",
+        "page": null
+      },
+      "formulas": [
+        "e = abs(x)**2"
+      ],
+      "traps": [
+        {
+          "claim": "能量谱密度可以为负",
+          "verdict": false,
+          "why": "能量谱密度是幅度平方，恒为非负，负值只可能来自计算错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "能量谱/功率谱",
+      "title": "功率谱密度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "能量谱/功率谱",
+        "page": null
+      },
+      "formulas": [
+        "p = abs(x)**2/t_s"
+      ],
+      "traps": [
+        {
+          "claim": "功率谱不需要时间平均",
+          "verdict": false,
+          "why": "功率信号能量无穷，必须对时间取平均（除以观察时间）才得到有限功率谱"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "帕塞瓦尔定理（时域-频域能量相等）",
+      "title": "帕塞瓦尔定理公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "帕塞瓦尔定理（时域-频域能量相等）",
+        "page": null
+      },
+      "formulas": [
+        "e = e_w/(2*pi)"
+      ],
+      "traps": [
+        {
+          "claim": "帕塞瓦尔定理只对周期信号成立",
+          "verdict": false,
+          "why": "帕塞瓦尔对能量信号与功率信号都有对应形式，周期信号用系数模平方求和"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch03.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶变换",
+      "section": "帕塞瓦尔定理（时域-频域能量相等）",
+      "title": "用帕塞瓦尔定理算能量",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶变换",
+        "section": "帕塞瓦尔定理（时域-频域能量相等）",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "时域算能量比频域更可靠",
+          "verdict": false,
+          "why": "频域法在截断与离散化时易漏高频分量，两种方法互检才可靠"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "拉氏变换与收敛域",
+      "title": "拉普拉斯变换定义与收敛域",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "拉氏变换与收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "拉氏变换一定存在唯一收敛域",
+          "verdict": false,
+          "why": "同一表达式对应不同收敛域表示不同信号，收敛域与极点位置共同决定时域波形"
+        }
+      ],
+      "notes": "定义：拉普拉斯变换定义与收敛域——同一表达式对应不同收敛域表示不同信号，收敛域与极点位置共同决定时域波形。易错说法「拉氏变换一定存在唯一收敛域」不成立。"
+    },
+    {
+      "id": "signals.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "拉氏变换与收敛域",
+      "title": "单边与双边拉氏变换",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "拉氏变换与收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "单边拉氏变换可以处理任意初始状态",
+          "verdict": false,
+          "why": "单边变换把初始条件并入 s 域方程，双边变换不含初始条件，二者不能混用"
+        }
+      ],
+      "notes": "定义：单边与双边拉氏变换——单边变换把初始条件并入 s 域方程，双边变换不含初始条件，二者不能混用。易错说法「单边拉氏变换可以处理任意初始状态」不成立。"
+    },
+    {
+      "id": "signals.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "拉氏变换与收敛域",
+      "title": "指数信号时域表达式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "拉氏变换与收敛域",
+        "page": null
+      },
+      "formulas": [
+        "x = exp(-a*t)"
+      ],
+      "traps": [
+        {
+          "claim": "指数信号的拉氏变换在全部 s 平面收敛",
+          "verdict": false,
+          "why": "指数信号收敛域为 Re(s)>-a，不是全平面，收敛域边界就是极点"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "拉氏变换与收敛域",
+      "title": "收敛域与极点位置关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "拉氏变换与收敛域",
+        "page": null
+      },
+      "formulas": [
+        "s = sigma + j*w"
+      ],
+      "traps": [
+        {
+          "claim": "收敛域可以包含极点",
+          "verdict": false,
+          "why": "收敛域内不能含极点，极点总在收敛域边界或之外"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch04.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "拉氏变换与收敛域",
+      "title": "部分分式法求逆变换",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:ilaplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "拉氏变换与收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "部分分式展开后可以直接查表还原",
+          "verdict": false,
+          "why": "须先按极点是否重根、是否为复根分别处理，重根要补 t 的幂次项"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "系统函数/零极点",
+      "title": "系统函数与零极点概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "系统函数/零极点",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "系统函数与输入信号有关",
+          "verdict": false,
+          "why": "系统函数只由系统结构与参数决定，是零状态响应的拉氏变换与激励之比"
+        }
+      ],
+      "notes": "定义：系统函数与零极点概念——系统函数只由系统结构与参数决定，是零状态响应的拉氏变换与激励之比。易错说法「系统函数与输入信号有关」不成立。"
+    },
+    {
+      "id": "signals.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "系统函数/零极点",
+      "title": "一阶系统函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "系统函数/零极点",
+        "page": null
+      },
+      "formulas": [
+        "h = 1/(s - p)"
+      ],
+      "traps": [
+        {
+          "claim": "极点越靠近虚轴衰减越快",
+          "verdict": false,
+          "why": "极点实部越靠近虚轴衰减越慢，位于右半平面则不稳定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "系统函数/零极点",
+      "title": "零极点形式系统函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "系统函数/零极点",
+        "page": null
+      },
+      "formulas": [
+        "x = (s - z)/(s - p)"
+      ],
+      "traps": [
+        {
+          "claim": "零点决定系统稳定性",
+          "verdict": false,
+          "why": "稳定性由极点实部决定，零点只影响幅相形状，不影响是否稳定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 拉普拉斯变换与 s 域分析",
+      "section": "系统函数/零极点",
+      "title": "由零极点图判响应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "symbolic:laplace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "section": "系统函数/零极点",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "零极点图可直接读出稳态幅值",
+          "verdict": false,
+          "why": "低通高通等频率特性需令 s=j omega 后看幅频曲线，零极点图只给趋势"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 傅里叶级数展开",
+      "section": "对称性与谐波",
+      "title": "波形对称性与谐波成分",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第5章 傅里叶级数展开",
+        "section": "对称性与谐波",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "偶对称信号只含正弦项",
+          "verdict": false,
+          "why": "偶对称信号只含余弦项与直流，奇对称信号才只含正弦项"
+        }
+      ],
+      "notes": "定义：波形对称性与谐波成分——偶对称信号只含余弦项与直流，奇对称信号才只含正弦项。易错说法「偶对称信号只含正弦项」不成立。"
+    },
+    {
+      "id": "signals.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 傅里叶级数展开",
+      "section": "对称性与谐波",
+      "title": "奇偶对称的谐波规律",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第5章 傅里叶级数展开",
+        "section": "对称性与谐波",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "x = a1*cos(w*t) + a3*cos(3*w*t)"
+      ],
+      "traps": [
+        {
+          "claim": "半波对称信号含偶次谐波",
+          "verdict": false,
+          "why": "半波（奇谐）对称信号只含奇次谐波，偶次谐波为零"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "signals.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 傅里叶级数展开",
+      "section": "对称性与谐波",
+      "title": "利用对称性简化展开",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第5章 傅里叶级数展开",
+        "section": "对称性与谐波",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "对称性可以改变信号的周期",
+          "verdict": false,
+          "why": "对称性只让部分系数为零，不改变基频与周期，计算量减少但周期照旧"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "signals.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 傅里叶级数展开",
+      "section": "吉布斯现象",
+      "title": "吉布斯现象",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_series"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第5章 傅里叶级数展开",
+        "section": "吉布斯现象",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增加项数可以消除吉布斯超调",
+          "verdict": false,
+          "why": "超调幅度趋于常数约 9%，增加项数只让超调变窄，不能消除"
+        }
+      ],
+      "notes": "定义：吉布斯现象——超调幅度趋于常数约 9%，增加项数只让超调变窄，不能消除。易错说法「增加项数可以消除吉布斯超调」不成立。"
+    },
+    {
+      "id": "signals.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 离散时间系统的时域分析",
+      "section": "差分方程",
+      "title": "差分方程的一般形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第6章 离散时间系统的时域分析",
+        "section": "差分方程",
+        "page": null
+      },
+      "formulas": [
+        "y = a1*y1 + b0*x"
+      ],
+      "traps": [
+        {
+          "claim": "差分方程阶数等于输出项个数",
+          "verdict": false,
+          "why": "阶数由最高与最低输出序号之差决定，与项数个数无直接关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 离散时间系统的时域分析",
+      "section": "差分方程",
+      "title": "递推法求差分方程响应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第6章 离散时间系统的时域分析",
+        "section": "差分方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "递推法只能求零输入响应",
+          "verdict": false,
+          "why": "递推法给定初始条件后可求全响应，但长期递推会累积误差"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 离散时间系统的时域分析",
+      "section": "差分方程",
+      "title": "特征根与零输入响应",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第6章 离散时间系统的时域分析",
+        "section": "差分方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "离散系统特征根在单位圆内时零输入响应发散",
+          "verdict": false,
+          "why": "特征根模小于 1 时零输入响应衰减，大于 1 才发散"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 离散时间系统的时域分析",
+      "section": "离散卷积",
+      "title": "离散卷积与 LTI 系统",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第6章 离散时间系统的时域分析",
+        "section": "离散卷积",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "离散卷积只对无限长序列有定义",
+          "verdict": false,
+          "why": "有限长序列卷积结果长度为 L+P-1，无限长序列需按收敛条件求和"
+        }
+      ],
+      "notes": "定义：离散卷积与 LTI 系统——有限长序列卷积结果长度为 L+P-1，无限长序列需按收敛条件求和。易错说法「离散卷积只对无限长序列有定义」不成立。"
+    },
+    {
+      "id": "signals.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 离散时间系统的时域分析",
+      "section": "离散卷积",
+      "title": "离散卷积和公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第6章 离散时间系统的时域分析",
+        "section": "离散卷积",
+        "page": null
+      },
+      "formulas": [
+        "y = x1*h1 + x2*h2"
+      ],
+      "traps": [
+        {
+          "claim": "离散卷积结果长度等于两序列长度之和",
+          "verdict": false,
+          "why": "结果长度为 L+P-1，比长度之和少 1，多算一点是常见错误"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 离散时间系统的时域分析",
+      "section": "离散卷积",
+      "title": "列表法与竖式法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第6章 离散时间系统的时域分析",
+        "section": "离散卷积",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "竖式法不需要对齐序号",
+          "verdict": false,
+          "why": "竖式法按序号对齐，错位会整体偏移结果，须用边界值校验"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "z 变换与收敛域",
+      "title": "z 变换定义与收敛域",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "z 变换与收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "z 变换的收敛域总是圆外区域",
+          "verdict": false,
+          "why": "右边序列收敛域为圆外，左边序列为圆内，双边序列可能为环状，须按序列类型判断"
+        }
+      ],
+      "notes": "定义：z 变换定义与收敛域——右边序列收敛域为圆外，左边序列为圆内，双边序列可能为环状，须按序列类型判断。易错说法「z 变换的收敛域总是圆外区域」不成立。"
+    },
+    {
+      "id": "signals.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "z 变换与收敛域",
+      "title": "z 变换的幂级数形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "z 变换与收敛域",
+        "page": null
+      },
+      "formulas": [
+        "x = 1/(1 - a*z**-1)"
+      ],
+      "traps": [
+        {
+          "claim": "z 变换在 z=0 处总有定义",
+          "verdict": false,
+          "why": "z 变换在 z=0 可能发散，收敛域是否含原点决定能否用幂级数展开"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "z 变换与收敛域",
+      "title": "s 平面到 z 平面映射",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "z 变换与收敛域",
+        "page": null
+      },
+      "formulas": [
+        "z = exp(s*t)"
+      ],
+      "traps": [
+        {
+          "claim": "z 变换与拉氏变换没有关系",
+          "verdict": false,
+          "why": "z=e^{sT} 是二者桥梁，s 左半平面对应 z 单位圆内，映射关系是离散化设计基础"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "z 变换与收敛域",
+      "title": "收敛域与序列类型",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "z 变换与收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "收敛域可以唯一确定时域序列",
+          "verdict": false,
+          "why": "收敛域加表达式才能唯一确定序列，同一表达式配不同收敛域对应不同序列"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "逆 z 变换",
+      "title": "指数序列 a^n 的逆 z 变换",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:iztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "逆 z 变换",
+        "page": null
+      },
+      "formulas": [
+        "x = a**n"
+      ],
+      "traps": [
+        {
+          "claim": "幂级数法要求收敛域包含单位圆",
+          "verdict": false,
+          "why": "幂级数法只要求收敛域包含展开点零点附近，与单位圆无关，长除法适用性另判"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "逆 z 变换",
+      "title": "部分分式法求逆 z 变换",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:iztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "逆 z 变换",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "部分分式法与拉氏逆变换步骤完全相同",
+          "verdict": false,
+          "why": "z 变换须先按 z 或 z^{-1} 展开并处理收敛域，再查表得到因果或反因果序列"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "系统稳定性",
+      "title": "系统稳定性判据",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "系统稳定性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "因果系统稳定的充要条件是极点模小于 1",
+          "verdict": false,
+          "why": "该判据对因果系统成立，非因果系统须结合收敛域是否含单位圆判断"
+        }
+      ],
+      "notes": "定义：系统稳定性判据——该判据对因果系统成立，非因果系统须结合收敛域是否含单位圆判断。易错说法「因果系统稳定的充要条件是极点模小于 1」不成立。"
+    },
+    {
+      "id": "signals.base.ch07.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "系统稳定性",
+      "title": "极点模与稳定性的关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "系统稳定性",
+        "page": null
+      },
+      "formulas": [
+        "p = abs(a)"
+      ],
+      "traps": [
+        {
+          "claim": "极点在单位圆上系统临界稳定且可稳定工作",
+          "verdict": false,
+          "why": "单位圆上极点对应临界稳定，任何扰动或数值误差都可能使系统发散"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch07.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 z 变换与 z 域分析",
+      "section": "系统稳定性",
+      "title": "稳定性判别步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "section": "系统稳定性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "只看极点实部就能判稳",
+          "verdict": false,
+          "why": "离散系统看极点模是否小于 1，实部大小不能代替模，须算 |p|"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 系统的状态变量分析",
+      "section": "状态方程",
+      "title": "状态变量与状态方程",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:statespace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第8章 系统的状态变量分析",
+        "section": "状态方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "状态变量个数等于输入个数",
+          "verdict": false,
+          "why": "状态变量个数等于系统阶数，与输入输出个数无关"
+        }
+      ],
+      "notes": "定义：状态变量与状态方程——状态变量个数等于系统阶数，与输入输出个数无关。易错说法「状态变量个数等于输入个数」不成立。"
+    },
+    {
+      "id": "signals.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 系统的状态变量分析",
+      "section": "状态方程",
+      "title": "状态方程标准形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:statespace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第8章 系统的状态变量分析",
+        "section": "状态方程",
+        "page": null
+      },
+      "formulas": [
+        "xdot = a*x + b*u"
+      ],
+      "traps": [
+        {
+          "claim": "状态方程只能描述线性系统",
+          "verdict": false,
+          "why": "状态方程可描述非线性与时变系统，只是系数变为状态与时间的函数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 系统的状态变量分析",
+      "section": "状态方程",
+      "title": "由状态方程求输出",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:statespace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第8章 系统的状态变量分析",
+        "section": "状态方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "状态方程与输出方程可以独立求解",
+          "verdict": false,
+          "why": "输出方程依赖状态变量，须先解状态方程再代入输出方程，不能颠倒"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 系统的状态变量分析",
+      "section": "能控/能观",
+      "title": "能控性与能观性的含义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:statespace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第8章 系统的状态变量分析",
+        "section": "能控/能观",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "能控系统一定也能观",
+          "verdict": false,
+          "why": "能控与能观是对偶性质，一个系统可以能控不能观，二者不蕴含"
+        }
+      ],
+      "notes": "定义：能控性与能观性的含义——能控与能观是对偶性质，一个系统可以能控不能观，二者不蕴含。易错说法「能控系统一定也能观」不成立。"
+    },
+    {
+      "id": "signals.base.ch08.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 系统的状态变量分析",
+      "section": "能控/能观",
+      "title": "能控能观判别步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:statespace"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第8章 系统的状态变量分析",
+        "section": "能控/能观",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "能控性矩阵满秩即能观",
+          "verdict": false,
+          "why": "能控看 [B AB ...] 满秩，能观看 [C CA ...] 满秩，两个矩阵不同不能混用"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 抽样",
+      "section": "抽样定理与混叠",
+      "title": "抽样定理与频谱搬移",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第9章 抽样",
+        "section": "抽样定理与混叠",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "抽样后频谱是原频谱的简单复制且不重叠",
+          "verdict": false,
+          "why": "抽样频谱是以抽样频率为周期的延拓，只有满足抽样定理才不重叠"
+        }
+      ],
+      "notes": "定义：抽样定理与频谱搬移——抽样频谱是以抽样频率为周期的延拓，只有满足抽样定理才不重叠。易错说法「抽样后频谱是原频谱的简单复制且不重叠」不成立。"
+    },
+    {
+      "id": "signals.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 抽样",
+      "section": "抽样定理与混叠",
+      "title": "奈奎斯特抽样率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第9章 抽样",
+        "section": "抽样定理与混叠",
+        "page": null
+      },
+      "formulas": [
+        "fs = 2*fm"
+      ],
+      "traps": [
+        {
+          "claim": "抽样率等于信号最高频率即可无失真",
+          "verdict": false,
+          "why": "须严格大于两倍最高频率，等于时边界分量仍可能混叠，工程上留裕量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 抽样",
+      "section": "抽样定理与混叠",
+      "title": "混叠现象判别",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第9章 抽样",
+        "section": "抽样定理与混叠",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "提高采样率可以消除已发生的混叠",
+          "verdict": false,
+          "why": "混叠后高频折叠进低频，提高采样率只能防止新混叠，不能还原已混叠成分"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "signals.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 系统的信号流图与结构",
+      "section": "信号流图",
+      "title": "信号流图的基本规则",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sys_interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第10章 系统的信号流图与结构",
+        "section": "信号流图",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "信号流图中环路增益不影响传输函数",
+          "verdict": false,
+          "why": "环路增益通过梅森公式进入分母 1-ΣL，直接决定极点位置与传输特性"
+        }
+      ],
+      "notes": "定义：信号流图的基本规则——环路增益通过梅森公式进入分母 1-ΣL，直接决定极点位置与传输特性。易错说法「信号流图中环路增益不影响传输函数」不成立。"
+    },
+    {
+      "id": "signals.base.ch10.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 系统的信号流图与结构",
+      "section": "结构实现",
+      "title": "直接型结构传输函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第10章 系统的信号流图与结构",
+        "section": "结构实现",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "h = a1*z**-1 + a2*z**-2"
+      ],
+      "traps": [
+        {
+          "claim": "直接型结构与级联型结构传输函数不同",
+          "verdict": false,
+          "why": "同一传输函数可有多种等效结构，直接型与级联型实现同一 H(z)，差异在数值灵敏度"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "signals.base.ch10.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 系统的信号流图与结构",
+      "section": "结构实现",
+      "title": "级联与并联结构实现",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sys_interconnect"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第10章 系统的信号流图与结构",
+        "section": "结构实现",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "级联结构比直接型数值稳定性差",
+          "verdict": false,
+          "why": "级联把极点分散到各节，通常数值灵敏度更好，直接型高阶时系数误差影响更大"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "signals.base.ch02.convolution_continuous",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 连续时间系统的时域分析",
+      "section": "卷积积分",
+      "title": "连续时间卷积",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:convolution_continuous"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "section": "卷积积分",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "卷积积分的下限上限固定是负无穷到正无穷",
+          "verdict": false,
+          "why": "积分区间由两信号的支撑决定，因果信号支撑在 t≥0 时上限收敛到 t"
+        }
+      ],
+      "notes": "适用条件：连续卷积：求因果 LTI 系统零状态响应，翻转、平移、相乘、积分四步图解，积分区间 [0,t]；交换律与面积守恒 ∫(f*g)=(∫f)(∫g) 可作快速验算。易错说法「卷积积分的下限上限固定是负无穷到正无穷」不成立。"
+    },
+    {
+      "id": "signals.base.ch05.stability_routh",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 拉普拉斯变换",
+      "section": "系统稳定性与劳斯判据",
+      "title": "系统稳定性与劳斯判据",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:stability_routh"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第5章 拉普拉斯变换",
+        "section": "系统稳定性与劳斯判据",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "特征多项式系数全为正的系统一定稳定",
+          "verdict": false,
+          "why": "一阶二阶系统系数全正即稳定，三阶以上还需劳斯表首列不变号，系数全正只是必要条件"
+        }
+      ],
+      "notes": "适用条件：劳斯判据：判定线性系统特征多项式在右半平面的根数，首列符号变化次数即根数，全正且不变号才稳定；首列零用 ε 替代，全零行用辅助多项式求导续表。易错说法「特征多项式系数全为正的系统一定稳定」不成立。"
+    },
+    {
+      "id": "signals.base.ch03.parseval",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 傅里叶分析",
+      "section": "帕塞瓦尔定理",
+      "title": "帕塞瓦尔定理（能量守恒）",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:parseval"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "zheng3",
+        "chapter": "第3章 傅里叶分析",
+        "section": "帕塞瓦尔定理",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "帕塞瓦尔定理只对周期信号成立",
+          "verdict": false,
+          "why": "能量信号与时域采样序列都有对应形式的帕塞瓦尔等式，非周期能量信号同样满足"
+        }
+      ],
+      "notes": "定义：帕塞瓦尔定理——变换前后能量守恒：Σ|x[n]|²=(1/N)Σ|X[k]|²，连续为 ∫|f|²dt=(1/2π)∫|F|²dω；常用于交叉验证 FFT 结果。易错说法「帕塞瓦尔定理只对周期信号成立」不成立。"
+    }
+  ]
+}

@@ -1,0 +1,2692 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "dsp",
+  "name": "数字信号处理",
+  "textbooks": [
+    {
+      "id": "cheng5",
+      "title": "数字信号处理教程",
+      "author": "程佩青",
+      "edition": "第5版",
+      "publisher": "清华大学出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "signal_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "dsp.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "序列与运算",
+      "title": "序列的表示与基本运算",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "序列与运算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "序列移位后序号不变",
+          "verdict": false,
+          "why": "移位改变 x(n) 的序号对应关系，须写清是 x(n-1) 还是 x(n+1)，方向容易弄反"
+        }
+      ],
+      "notes": "定义：序列的表示与基本运算——移位改变 x(n) 的序号对应关系，须写清是 x(n-1) 还是 x(n+1)，方向容易弄反。易错说法「序列移位后序号不变」不成立。"
+    },
+    {
+      "id": "dsp.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "序列与运算",
+      "title": "典型序列公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "序列与运算",
+        "page": null
+      },
+      "formulas": [
+        "x = a**n"
+      ],
+      "traps": [
+        {
+          "claim": "单位阶跃序列在 n=0 处取零",
+          "verdict": false,
+          "why": "u(n) 在 n=0 处取 1，u(n-1) 才是 n=0 处为 0，边界约定不同结果差一拍"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "序列与运算",
+      "title": "序列周期延拓与翻转",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "序列与运算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "周期延拓不改变单周期内的值",
+          "verdict": true,
+          "why": "正确，延拓只在序号上按周期复制，单周期波形与幅度都不变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "序列与运算",
+      "title": "序列运算作图方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "序列与运算",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相加相乘可以逐点任意顺序进行",
+          "verdict": false,
+          "why": "须在同一序号轴上对齐再逐点运算，序号错位是作图题最常见失分点"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch01.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "LTI 与差分方程",
+      "title": "离散 LTI 系统性质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "LTI 与差分方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "离散系统因果等价于稳定",
+          "verdict": false,
+          "why": "因果看 h(n)=0（n<0），稳定看 h(n) 绝对可和，二者独立，可以因果不稳定"
+        }
+      ],
+      "notes": "定义：离散 LTI 系统性质——因果看 h(n)=0（n<0），稳定看 h(n) 绝对可和，二者独立，可以因果不稳定。易错说法「离散系统因果等价于稳定」不成立。"
+    },
+    {
+      "id": "dsp.base.ch01.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "LTI 与差分方程",
+      "title": "差分方程标准形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "LTI 与差分方程",
+        "page": null
+      },
+      "formulas": [
+        "y = a1*y1 + b0*x"
+      ],
+      "traps": [
+        {
+          "claim": "差分方程阶数等于输入项最高序号",
+          "verdict": false,
+          "why": "阶数由输出项序号差决定，输入项个数不影响阶数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch01.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "LTI 与差分方程",
+      "title": "递推求解与初值处理",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "LTI 与差分方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "递推法不需要初始条件",
+          "verdict": false,
+          "why": "差分方程须给出初始状态或初始条件才能唯一确定输出，否则只得到一族解"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch01.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "LTI 与差分方程",
+      "title": "系统响应的分解",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "LTI 与差分方程",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "零输入响应与零状态响应可以互换定义",
+          "verdict": false,
+          "why": "零输入只看初始状态，零状态只看激励，二者相加为全响应，定义不能互换"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "z 变换/收敛域",
+      "title": "z 变换定义与收敛域",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "z 变换/收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "收敛域可以包含极点",
+          "verdict": false,
+          "why": "收敛域内不能含极点，极点位于收敛域边界或之外，这是判稳与判序列类型的关键"
+        }
+      ],
+      "notes": "定义：z 变换定义与收敛域——收敛域内不能含极点，极点位于收敛域边界或之外，这是判稳与判序列类型的关键。易错说法「收敛域可以包含极点」不成立。"
+    },
+    {
+      "id": "dsp.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "z 变换/收敛域",
+      "title": "z 变换有理式形式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "z 变换/收敛域",
+        "page": null
+      },
+      "formulas": [
+        "x = 1/(1 - a*z**-1)"
+      ],
+      "traps": [
+        {
+          "claim": "有理式分母阶数等于序列长度",
+          "verdict": false,
+          "why": "分母阶数对应系统阶数或极点个数，与序列长度无关"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "z 变换/收敛域",
+      "title": "收敛域与极点模",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "z 变换/收敛域",
+        "page": null
+      },
+      "formulas": [
+        "r = abs(a)"
+      ],
+      "traps": [
+        {
+          "claim": "收敛域边界就是零点",
+          "verdict": false,
+          "why": "收敛域边界由极点模决定，零点位置影响幅频形状但不决定收敛域"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "z 变换/收敛域",
+      "title": "z 变换性质与初终值",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:ztransform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "z 变换/收敛域",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "初值定理可用于任意序列",
+          "verdict": false,
+          "why": "初值定理要求序列为因果，非因果序列不能直接用 z 趋于无穷求初值"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch02.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "DTFT 与频响",
+      "title": "DTFT 定义与频谱特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "DTFT 与频响",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DTFT 频谱是周期为 2π 的连续函数",
+          "verdict": true,
+          "why": "正确，离散时间信号频谱周期延拓，这是与连续信号频谱最本质的区别"
+        }
+      ],
+      "notes": "定义：DTFT 定义与频谱特性——离散时间信号频谱周期延拓，这是与连续信号频谱最本质的区别。注意「DTFT 频谱是周期为 2π 的连续函数」是正确表述。"
+    },
+    {
+      "id": "dsp.base.ch02.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "DTFT 与频响",
+      "title": "DTFT 定义式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:fourier_transform"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "DTFT 与频响",
+        "page": null
+      },
+      "formulas": [
+        "x = exp(-j*w*t)"
+      ],
+      "traps": [
+        {
+          "claim": "DTFT 频谱只在 0 到 2π 有定义",
+          "verdict": false,
+          "why": "频谱以 2π 为周期，在任意长度 2π 区间都能完整描述，通常取 -π 到 π"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch02.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "DTFT 与频响",
+      "title": "频率响应的几何意义",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "DTFT 与频响",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "频率响应对应 z 平面单位圆外",
+          "verdict": false,
+          "why": "频率响应是系统函数在单位圆 z=e^{jω} 上的取值，不在圆外"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch02.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 z 变换与 DTFT",
+      "section": "DTFT 与频响",
+      "title": "由频响求系统输出",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:sysresp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第2章 z 变换与 DTFT",
+        "section": "DTFT 与频响",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "正弦输入下输出频率会改变",
+          "verdict": false,
+          "why": "LTI 系统正弦稳态输出频率不变，只改变幅度与相位，频率改变说明系统非线性或时变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "DFT 定义与性质",
+      "title": "DFT 的定义与物理意义",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "DFT 定义与性质",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DFT 与 DTFT 完全等价",
+          "verdict": false,
+          "why": "DFT 是 DTFT 在 [0,2π) 上的 N 点等间隔采样，时域隐含周期延拓，二者不相等"
+        }
+      ],
+      "notes": "定义：DFT 的定义与物理意义——DFT 是 DTFT 在 [0,2π) 上的 N 点等间隔采样，时域隐含周期延拓，二者不相等。易错说法「DFT 与 DTFT 完全等价」不成立。"
+    },
+    {
+      "id": "dsp.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "DFT 定义与性质",
+      "title": "DFT 正变换公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "DFT 定义与性质",
+        "page": null
+      },
+      "formulas": [
+        "xk = xn*exp(-j*2*pi*k*n/n_fft)"
+      ],
+      "traps": [
+        {
+          "claim": "DFT 点数增加不改变频率分辨率定义",
+          "verdict": false,
+          "why": "N 点 DFT 的频率间隔为 fs/N，点数增加使间隔变细，分辨率还受观察时长限制"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "DFT 定义与性质",
+      "title": "共轭序列的定义式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "DFT 定义与性质",
+        "page": null
+      },
+      "formulas": [
+        "x = conj(xn)"
+      ],
+      "traps": [
+        {
+          "claim": "实序列 DFT 一定为实数",
+          "verdict": false,
+          "why": "实序列 DFT 满足共轭对称，一般为复数，只有偶对称实序列 DFT 才为实数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "DFT 定义与性质",
+      "title": "循环移位性质",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "DFT 定义与性质",
+        "page": null
+      },
+      "formulas": [
+        "x = xn*exp(-j*2*pi*k*m/n_fft)"
+      ],
+      "traps": [
+        {
+          "claim": "循环移位与线性移位结果相同",
+          "verdict": false,
+          "why": "DFT 对应循环移位，移出部分绕回另一端，与线性移位在边界处不同"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "DFT 定义与性质",
+      "title": "用 DFT 分析频谱",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "DFT 定义与性质",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "点数不足只会降低幅值不会泄露",
+          "verdict": false,
+          "why": "截断造成频谱泄露与栅栏效应，点数不足会使峰值被低估并产生虚假分量"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "基 2 FFT 蝶形/运算量",
+      "title": "基 2 FFT 的基本思想",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:dft"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "基 2 FFT 蝶形/运算量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "FFT 与 DFT 结果不等价",
+          "verdict": false,
+          "why": "FFT 是 DFT 的快速算法，数值结果相同（浮点误差内），只是运算量从 N² 降到 NlogN"
+        }
+      ],
+      "notes": "定义：基 2 FFT 的基本思想——FFT 是 DFT 的快速算法，数值结果相同（浮点误差内）。易错说法「FFT 与 DFT 结果不等价」不成立。"
+    },
+    {
+      "id": "dsp.base.ch03.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "基 2 FFT 蝶形/运算量",
+      "title": "FFT 运算量公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "dsp:fft_butterfly"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "基 2 FFT 蝶形/运算量",
+        "page": null
+      },
+      "formulas": [
+        "mult = n_fft*log(n_fft)/log(2)"
+      ],
+      "traps": [
+        {
+          "claim": "FFT 运算量随点数线性增长",
+          "verdict": false,
+          "why": "运算量与 Nlog2N 成正比，比 N² 低一个量级，点数翻倍运算量约增加一倍多"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "基 2 FFT 蝶形/运算量",
+      "title": "蝶形运算公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "dsp:fft_butterfly"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "基 2 FFT 蝶形/运算量",
+        "page": null
+      },
+      "formulas": [
+        "a = b + w*c"
+      ],
+      "traps": [
+        {
+          "claim": "蝶形运算不需要旋转因子",
+          "verdict": false,
+          "why": "蝶形核心是加减与乘旋转因子，W_N^k 的周期性是减少运算量的关键"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "基 2 FFT 蝶形/运算量",
+      "title": "按时间抽取的倒位序",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "dsp:fft_butterfly"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "基 2 FFT 蝶形/运算量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "倒位序只影响输入顺序不影响结果",
+          "verdict": true,
+          "why": "正确，DIT 输入倒位序、输出自然序，只要成对使用结果与 DFT 一致"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "基 2 FFT 蝶形/运算量",
+      "title": "按频率抽取的运算流程",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "dsp:fft_butterfly"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "基 2 FFT 蝶形/运算量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "DIF 与 DIT 蝶形结构完全相同",
+          "verdict": false,
+          "why": "DIF 先乘旋转因子后加减且输入自然序输出倒位序，与 DIT 互为转置"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s02e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "基 2 FFT 蝶形/运算量",
+      "title": "FFT 编程实现与校验",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "dsp:fft_butterfly"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "基 2 FFT 蝶形/运算量",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "自编 FFT 不需要与 DFT 对比",
+          "verdict": false,
+          "why": "必须用 DFT 逐点对比校验（相对偏差 ≤1e-9）并检查倒位序，否则错位难以发现"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "循环卷积定义与计算",
+      "title": "循环卷积定义",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "循环卷积定义与计算",
+        "page": null
+      },
+      "formulas": [
+        "y = x1*h1 + x2*h1"
+      ],
+      "traps": [
+        {
+          "claim": "循环卷积结果长度可以大于 N",
+          "verdict": false,
+          "why": "N 点循环卷积结果长度固定为 N，超出部分绕回叠加，与线性卷积长度 L+P-1 不同"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "循环卷积定义与计算",
+      "title": "循环卷积的频域计算（频域相乘）",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "循环卷积定义与计算",
+        "page": null
+      },
+      "formulas": [
+        "yk = xk*hk"
+      ],
+      "traps": [
+        {
+          "claim": "用 DFT 相乘得到的是线性卷积",
+          "verdict": false,
+          "why": "频域相乘对应时域循环卷积，要得到线性卷积必须补零到 L+P-1"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "线性卷积与循环卷积关系、补零 L+P-1",
+      "title": "补零长度与线性卷积",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:convolution"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "线性卷积与循环卷积关系、补零 L+P-1",
+        "page": null
+      },
+      "formulas": [
+        "n_out = l + p - 1"
+      ],
+      "traps": [
+        {
+          "claim": "补零到 N 即可避免混叠",
+          "verdict": false,
+          "why": "只有 N ≥ L+P-1 时循环卷积才等于线性卷积，N 偏小会尾部混叠"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch03.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 DFT 与 FFT",
+      "section": "线性卷积与循环卷积关系、补零 L+P-1",
+      "title": "用 FFT 算线性卷积",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "dsp:fft_butterfly"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 DFT 与 FFT",
+        "section": "线性卷积与循环卷积关系、补零 L+P-1",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "补零不改变卷积结果长度",
+          "verdict": false,
+          "why": "补零把循环卷积长度撑到 L+P-1，从而与线性卷积一致，结果长度仍为 L+P-1"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "直接型/级联型",
+      "title": "直接型结构的信号流图",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "直接型/级联型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "直接型结构只有一种画法",
+          "verdict": false,
+          "why": "直接型分直接 I 型与直接 II 型（转置），后者共用延迟单元，存储量减半"
+        }
+      ],
+      "notes": "定义：直接型结构的信号流图——直接型分直接 I 型与直接 II 型（转置），后者共用延迟单元，存储量减半。易错说法「直接型结构只有一种画法」不成立。"
+    },
+    {
+      "id": "dsp.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "直接型/级联型",
+      "title": "直接型传输函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "直接型/级联型",
+        "page": null
+      },
+      "formulas": [
+        "h = b0 + b1*z**-1 + b2*z**-2"
+      ],
+      "traps": [
+        {
+          "claim": "直接型系数与极点无关",
+          "verdict": false,
+          "why": "分母系数决定极点，分子系数决定零点，画结构时分子分母都不能漏"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "直接型/级联型",
+      "title": "级联型与并联型结构",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "直接型/级联型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "级联型与并联型传输函数相同但实现不同",
+          "verdict": true,
+          "why": "正确，二者都实现同一 H(z)，级联按节相乘、并联按节相加，数值特性不同"
+        }
+      ],
+      "notes": "定义：级联型与并联型结构——二者都实现同一 H(z)，级联按节相乘、并联按节相加，数值特性不同。注意「级联型与并联型传输函数相同但实现不同」是正确表述。"
+    },
+    {
+      "id": "dsp.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "直接型/级联型",
+      "title": "结构选择与量化影响",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "直接型/级联型",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高阶直接型比级联型更稳定",
+          "verdict": false,
+          "why": "高阶直接型系数对极点位置极敏感，级联把极点分散到低阶节，数值稳定性更好"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch04.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "格型结构",
+      "title": "格型结构的特点",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "格型结构",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "格型结构只能实现 FIR",
+          "verdict": false,
+          "why": "格型既可实现 FIR 也可实现全极点 IIR，其反射系数与稳定性判据直接对应"
+        }
+      ],
+      "notes": "定义：格型结构的特点——格型既可实现 FIR 也可实现全极点 IIR，其反射系数与稳定性判据直接对应。易错说法「格型结构只能实现 FIR」不成立。"
+    },
+    {
+      "id": "dsp.base.ch04.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "格型结构",
+      "title": "格型滤波器传输函数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "格型结构",
+        "page": null
+      },
+      "formulas": [
+        "h = k1 + k2*z**-1"
+      ],
+      "traps": [
+        {
+          "claim": "格型系数就是传输函数系数",
+          "verdict": false,
+          "why": "格型系数是反射系数，与直接型多项式系数需通过递推换算，不能直接相等"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch04.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "格型结构",
+      "title": "反射系数与稳定性",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "格型结构",
+        "page": null
+      },
+      "formulas": [
+        "k = a1"
+      ],
+      "traps": [
+        {
+          "claim": "反射系数模大于 1 仍稳定",
+          "verdict": false,
+          "why": "全极点格型稳定的充要条件是所有反射系数模小于 1，等于 1 为临界"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch04.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 数字滤波网络",
+      "section": "格型结构",
+      "title": "格型结构设计步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第4章 数字滤波网络",
+        "section": "格型结构",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "格型结构不需要递推",
+          "verdict": false,
+          "why": "须由直接型系数用 Levinson 递推求反射系数，反向递推还原，步骤不能省"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "冲激响应不变法",
+      "title": "冲激响应不变法的原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "冲激响应不变法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "冲激响应不变法不存在频谱混叠",
+          "verdict": false,
+          "why": "时域抽样必然使频谱周期延拓，高通与宽带信号会严重混叠，只适合带限滤波器"
+        }
+      ],
+      "notes": "定义：冲激响应不变法的原理——时域抽样必然使频谱周期延拓，高通与宽带信号会严重混叠，只适合带限滤波器。易错说法「冲激响应不变法不存在频谱混叠」不成立。"
+    },
+    {
+      "id": "dsp.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "冲激响应不变法",
+      "title": "指数信号的拉氏逆变换",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "冲激响应不变法",
+        "page": null
+      },
+      "formulas": [
+        "s = exp(a*t)"
+      ],
+      "traps": [
+        {
+          "claim": "冲激响应不变法把 s 左半平面映射到单位圆外",
+          "verdict": false,
+          "why": "映射 z=e^{sT} 把左半平面映到单位圆内，右半平面才到圆外"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "冲激响应不变法",
+      "title": "频率映射关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "冲激响应不变法",
+        "page": null
+      },
+      "formulas": [
+        "z = exp(s*t_s)"
+      ],
+      "traps": [
+        {
+          "claim": "数字频率与模拟频率成正比在整个频段成立",
+          "verdict": false,
+          "why": "映射为多对一，数字频率与模拟频率呈周期性重复，仅低频近似线性"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "冲激响应不变法",
+      "title": "冲激响应不变法设计步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "冲激响应不变法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "冲激响应不变法需要预畸变",
+          "verdict": false,
+          "why": "该方法无须预畸变，双线性变换才须预畸变，二者步骤不能混用"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "冲激响应不变法",
+      "title": "混叠与增益归一化",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "冲激响应不变法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "抽样增益不需要修正",
+          "verdict": false,
+          "why": "冲激响应乘以 T 才使数字滤波器增益与模拟一致，漏乘会造成幅值随采样率漂移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "双线性变换",
+      "title": "双线性变换的原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "双线性变换",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "双线性变换可以把整个虚轴映射到单位圆",
+          "verdict": true,
+          "why": "正确，s 平面整个左半平面单值映射到单位圆内，无混叠但有频率压缩"
+        }
+      ],
+      "notes": "定义：双线性变换的原理——s 平面整个左半平面单值映射到单位圆内，无混叠但有频率压缩。注意「双线性变换可以把整个虚轴映射到单位圆」是正确表述。"
+    },
+    {
+      "id": "dsp.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "双线性变换",
+      "title": "双线性变换的频率压缩",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "双线性变换",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "频率压缩只在高频段明显",
+          "verdict": true,
+          "why": "正确，映射 omega=2/T·tan(omega_a T/2) 在低频近似线性，接近 Nyquist 处被强烈压缩"
+        }
+      ],
+      "notes": "定义：双线性变换的频率压缩——映射 omega=2/T·tan(omega_a T/2) 在低频近似线性。注意「频率压缩只在高频段明显」是正确表述。"
+    },
+    {
+      "id": "dsp.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "双线性变换",
+      "title": "双线性变换公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "双线性变换",
+        "page": null
+      },
+      "formulas": [
+        "s = 2*(1 - z**-1)/(t_s*(1 + z**-1))"
+      ],
+      "traps": [
+        {
+          "claim": "双线性变换不需要预畸变",
+          "verdict": false,
+          "why": "频率轴被非线性压缩，截止频率须用预畸变公式校正，否则实际截止点偏移"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "双线性变换",
+      "title": "预畸变公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "双线性变换",
+        "page": null
+      },
+      "formulas": [
+        "w = 2*tan(w_a*t_s/2)/t_s"
+      ],
+      "traps": [
+        {
+          "claim": "预畸变只影响幅值不影响相位",
+          "verdict": false,
+          "why": "预畸变改变频率刻度，相位响应同样被非线性压缩，须按同一映射核对"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch05.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 IIR 数字滤波器设计",
+      "section": "双线性变换",
+      "title": "双线性变换设计步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "section": "双线性变换",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "双线性变换适合高通与宽带滤波器",
+          "verdict": true,
+          "why": "正确，无混叠是它的最大优势，代价是频率非线性，须预畸变"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "窗函数法",
+      "title": "窗函数法的基本思想",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "窗函数法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "窗函数法可以任意指定通带纹波",
+          "verdict": false,
+          "why": "窗函数法不能独立控制通带与阻带纹波，须改用频率采样或等波纹（Remez）设计"
+        }
+      ],
+      "notes": "定义：窗函数法的基本思想——窗函数法不能独立控制通带与阻带纹波，须改用频率采样或等波纹（Remez）设计。易错说法「窗函数法可以任意指定通带纹波」不成立。"
+    },
+    {
+      "id": "dsp.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "窗函数法",
+      "title": "矩形窗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "窗函数法",
+        "page": null
+      },
+      "formulas": [
+        {
+          "expr": "w = 1",
+          "constant": true,
+          "notes": "矩形窗在 0≤n≤N-1 内恒为 1，其余为 0；主瓣最窄、旁瓣最高"
+        }
+      ],
+      "traps": [
+        {
+          "claim": "矩形窗主瓣最窄且旁瓣最大",
+          "verdict": true,
+          "why": "正确，矩形窗主瓣宽 4π/N，第一旁瓣约 -13dB，是窗函数中旁瓣最高的"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "窗函数法",
+      "title": "汉明窗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "窗函数法",
+        "page": null
+      },
+      "formulas": [
+        "w = 0.54 - 0.46*cos(2*pi*n/n_win)"
+      ],
+      "traps": [
+        {
+          "claim": "汉明窗第一旁瓣约 -43dB",
+          "verdict": true,
+          "why": "正确，汉明窗用 0.54/0.46 系数，第一旁瓣约 -43dB，比汉宁窗更低"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "窗函数法",
+      "title": "汉宁窗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "窗函数法",
+        "page": null
+      },
+      "formulas": [
+        "w = 0.5 - 0.5*cos(2*pi*n/n_win)"
+      ],
+      "traps": [
+        {
+          "claim": "汉宁窗主瓣比矩形窗窄",
+          "verdict": false,
+          "why": "汉宁窗主瓣比矩形窗宽一倍，旁瓣衰减更快，是以主瓣宽度换取阻带衰减"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "窗函数法",
+      "title": "加窗对频响的影响",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "窗函数法",
+        "page": null
+      },
+      "formulas": [
+        "df = 4/n_win"
+      ],
+      "traps": [
+        {
+          "claim": "加窗只改变阻带不影响通带",
+          "verdict": false,
+          "why": "加窗使通带与阻带都出现纹波并展宽过渡带，主瓣宽度由窗型与窗长决定；矩形窗过渡带约 4/N"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "频率采样法",
+      "title": "频率采样法的原理",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "频率采样法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "频率采样法不需要过渡点",
+          "verdict": false,
+          "why": "为减小纹波须在两个采样点之间加过渡采样点，否则阻带衰减很差"
+        }
+      ],
+      "notes": "定义：频率采样法的原理——为减小纹波须在两个采样点之间加过渡采样点，否则阻带衰减很差。易错说法「频率采样法不需要过渡点」不成立。"
+    },
+    {
+      "id": "dsp.base.ch06.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "频率采样法",
+      "title": "频率采样设计公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "频率采样法",
+        "page": null
+      },
+      "formulas": [
+        "h = hd*w"
+      ],
+      "traps": [
+        {
+          "claim": "采样点数越多阻带衰减越好",
+          "verdict": false,
+          "why": "点数增加使过渡带变窄但纹波不自动改善，须加过渡点或优化"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "频率采样法",
+      "title": "频率采样法设计步骤",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "频率采样法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "频率采样法只能设计低通",
+          "verdict": false,
+          "why": "可设计任意幅度响应（高通带通带阻），只要采样点满足对称条件"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch06.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 FIR 数字滤波器设计",
+      "section": "频率采样法",
+      "title": "过渡点与纹波控制",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "section": "频率采样法",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "过渡点越多通带越平坦",
+          "verdict": false,
+          "why": "过渡点优化可压低阻带纹波，但会增加过渡带宽度，是折中关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "dsp.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 线性相位与窗函数",
+      "section": "线性相位条件/四型",
+      "title": "线性相位的条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "dsp:fir_linear_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 线性相位与窗函数",
+        "section": "线性相位条件/四型",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "线性相位要求冲激响应任意对称",
+          "verdict": false,
+          "why": "须满足 h(n)=h(N-1-n)（第一类）或反对称（第二类），对称中心决定群延迟"
+        }
+      ],
+      "notes": "定义：线性相位的条件——须满足 h(n)=h(N-1-n)（第一类）或反对称（第二类），对称中心决定群延迟。易错说法「线性相位要求冲激响应任意对称」不成立。"
+    },
+    {
+      "id": "dsp.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 线性相位与窗函数",
+      "section": "线性相位条件/四型",
+      "title": "群延迟公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "dsp:fir_linear_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 线性相位与窗函数",
+        "section": "线性相位条件/四型",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "tau = (n_len - 1)/2"
+      ],
+      "traps": [
+        {
+          "claim": "群延迟随频率变化",
+          "verdict": false,
+          "why": "线性相位滤波器群延迟为常数 (N-1)/2，与频率无关，这是线性相位的定义"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 线性相位与窗函数",
+      "section": "线性相位条件/四型",
+      "title": "四型 FIR 的适用性",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "dsp:fir_linear_phase"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 线性相位与窗函数",
+        "section": "线性相位条件/四型",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "四型 FIR 都能设计低通",
+          "verdict": false,
+          "why": "第二类（偶对称 N 偶）与第四类在 Nyquist 处为零，不能设计高通，选型必须按对称性与长度奇偶判断"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch07.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 线性相位与窗函数",
+      "section": "窗函数性能对比",
+      "title": "常见窗函数性能",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 线性相位与窗函数",
+        "section": "窗函数性能对比",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "凯塞窗旁瓣固定不可调",
+          "verdict": false,
+          "why": "凯塞窗用参数 beta 连续调节主瓣宽度与旁瓣衰减，是可调窗"
+        }
+      ],
+      "notes": "定义：常见窗函数性能——凯塞窗用参数 beta 连续调节主瓣宽度与旁瓣衰减，是可调窗。易错说法「凯塞窗旁瓣固定不可调」不成立。"
+    },
+    {
+      "id": "dsp.base.ch07.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 线性相位与窗函数",
+      "section": "窗函数性能对比",
+      "title": "阻带衰减与旁瓣电平换算",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 线性相位与窗函数",
+        "section": "窗函数性能对比",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "a = -20*log(ap)"
+      ],
+      "traps": [
+        {
+          "claim": "旁瓣衰减越大主瓣越窄",
+          "verdict": false,
+          "why": "旁瓣衰减越大主瓣越宽，过渡带变宽，二者是矛盾关系"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch07.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 线性相位与窗函数",
+      "section": "窗函数性能对比",
+      "title": "窗函数选择方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:window_analysis"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 线性相位与窗函数",
+        "section": "窗函数性能对比",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "任何窗函数都适合所有指标",
+          "verdict": false,
+          "why": "须按阻带衰减与过渡带宽度选窗，矩形窗主瓣窄但旁瓣差，Blackman 反之"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "多速率（抽取/内插）",
+      "title": "抽取与内插的基本概念",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:multirate"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "多速率（抽取/内插）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "抽取后频谱不会混叠",
+          "verdict": false,
+          "why": "抽取前须先低通抗混叠，直接抽取会把高频折叠进基带"
+        }
+      ],
+      "notes": "定义：抽取与内插的基本概念——抽取前须先低通抗混叠，直接抽取会把高频折叠进基带。易错说法「抽取后频谱不会混叠」不成立。"
+    },
+    {
+      "id": "dsp.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "多速率（抽取/内插）",
+      "title": "抽取后采样率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:multirate"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "多速率（抽取/内插）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "fs_new = fs/m"
+      ],
+      "traps": [
+        {
+          "claim": "抽取因子越大分辨率越高",
+          "verdict": false,
+          "why": "抽取降低采样率，等效频率分辨率变粗，抗混叠滤波器过渡带要求更严"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "多速率（抽取/内插）",
+      "title": "多速率系统实现",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:multirate"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "多速率（抽取/内插）",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "内插后不需要滤波",
+          "verdict": false,
+          "why": "内插补零会产生镜像频谱，必须用低通滤波器抑制镜像"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "量化误差与极限环",
+      "title": "量化误差的统计模型",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "量化误差与极限环",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "量化误差一定是均匀分布的白噪声",
+          "verdict": false,
+          "why": "均匀白噪声是建模假设，实际误差与信号相关，强信号下才近似成立"
+        }
+      ],
+      "notes": "定义：量化误差的统计模型——均匀白噪声是建模假设，实际误差与信号相关，强信号下才近似成立。易错说法「量化误差一定是均匀分布的白噪声」不成立。"
+    },
+    {
+      "id": "dsp.base.ch08.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "量化误差与极限环",
+      "title": "量化噪声功率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "量化误差与极限环",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "q = delta**2/12"
+      ],
+      "traps": [
+        {
+          "claim": "量化位数增加噪声功率不变",
+          "verdict": false,
+          "why": "每增加一位量化噪声约降 6dB，SQNR 提高约 6dB"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "量化误差与极限环",
+      "title": "极限环振荡",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:filter_design"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "量化误差与极限环",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "极限环只在零输入时出现",
+          "verdict": false,
+          "why": "零输入极限环是舍入非线性引起的自持振荡，非零输入下也可能出现"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s03e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "Welch 谱估计",
+      "title": "Welch 法的分段平均",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:psd_welch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "Welch 谱估计",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "p = abs(x)**2/n_win"
+      ],
+      "traps": [
+        {
+          "claim": "Welch 法分辨率与方差可以同时改善",
+          "verdict": false,
+          "why": "分段平均降低方差但降低频率分辨率，重叠与窗长是折中参数"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s03e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "Welch 谱估计",
+      "title": "Welch 谱估计流程",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:psd_welch"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "Welch 谱估计",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "不分段直接 FFT 方差更小",
+          "verdict": false,
+          "why": "单次周期图方差很大且不随点数下降，分段平均才能一致估计"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s04e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "LMS 自适应",
+      "title": "LMS 权值更新公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "signal:lms"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "LMS 自适应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "w_new = w + mu*e*x"
+      ],
+      "traps": [
+        {
+          "claim": "步长越大收敛越稳",
+          "verdict": false,
+          "why": "步长过大引起振荡甚至发散，须满足 0<mu<2/lambda_max，收敛速度与稳态误差矛盾"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s04e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "LMS 自适应",
+      "title": "LMS 收敛条件",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:lms"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "LMS 自适应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "步长可以任意大只要能收敛",
+          "verdict": false,
+          "why": "收敛要求步长小于 2/最大特征值，且稳态失调与步长成正比"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch08.s04e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 多速率/量化/谱估计/LMS",
+      "section": "LMS 自适应",
+      "title": "自适应滤波应用",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "signal:lms"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "section": "LMS 自适应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "自适应滤波只用于噪声抵消",
+          "verdict": false,
+          "why": "还用于信道均衡、回声消除与系统辨识，核心都是用误差更新权值"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "dsp.base.ch07.window_compare",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 FIR 数字滤波器设计",
+      "section": "窗函数法与窗的选择",
+      "title": "窗函数的性能折中",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "dsp:window_compare"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 FIR 数字滤波器设计",
+        "section": "窗函数法与窗的选择",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "旁瓣衰减越深的窗主瓣也越窄",
+          "verdict": false,
+          "why": "主瓣宽与旁瓣衰减是一对折中，衰减深的窗主瓣必然更宽，凯塞窗用参数连续调节"
+        }
+      ],
+      "notes": "适用条件：窗函数对比：矩形旁瓣约 −13.3dB，汉宁 −31.5、海明 −42.7、布莱克曼 −58.1dB 依次加深而主瓣依次加宽；凯塞窗用 β 连续调节。易错说法「旁瓣衰减越深的窗主瓣也越窄」不成立。"
+    },
+    {
+      "id": "dsp.base.ch07.frequency_sampling",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 FIR 数字滤波器设计",
+      "section": "频率采样法",
+      "title": "频率采样法设计 FIR",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "dsp:frequency_sampling"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第7章 FIR 数字滤波器设计",
+        "section": "频率采样法",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "频率采样法在采样点上也有逼近误差",
+          "verdict": false,
+          "why": "冲激响应由 H_k 直接逆变换得到，采样点处频响精确等于设计值，误差只在采样点之间"
+        }
+      ],
+      "notes": "适用条件：频率采样法：对理想频响等间隔采样得 H_k，逆变换得 h；采样点处频响精确等于设计值，误差集中在采样点之间，过渡带加优化采样可加深阻带。易错说法「频率采样法在采样点上也有逼近误差」不成立。"
+    },
+    {
+      "id": "dsp.base.ch01.quantization_error",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 离散时间信号与系统",
+      "section": "序列的量化误差",
+      "title": "量化噪声与 SQNR",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "dsp:quantization_error"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第1章 离散时间信号与系统",
+        "section": "序列的量化误差",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "量化噪声功率随信号幅度增大而增大",
+          "verdict": false,
+          "why": "均匀量化的噪声功率只由步长决定，为 q²/12，与信号电平无关"
+        }
+      ],
+      "notes": "定义：均匀量化——步长 q=2vp/2ⁿ，噪声功率恒为 q²/12 与信号电平无关；满幅正弦 SQNR=6.02n+1.76dB，每加一位约 +6dB；信号跨度不足几级时假设失真。易错说法「量化噪声功率随信号幅度增大而增大」不成立。"
+    },
+    {
+      "id": "dsp.base.ch03.circular_conv",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 离散傅里叶变换",
+      "section": "循环卷积与线性卷积",
+      "title": "循环卷积与线性卷积",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "dsp:circular_conv"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "cheng5",
+        "chapter": "第3章 离散傅里叶变换",
+        "section": "循环卷积与线性卷积",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "循环卷积的结果与线性卷积总是相同",
+          "verdict": false,
+          "why": "仅当循环长度不小于 len(x)+len(h)−1 时两者一致，长度不足时发生时域混叠"
+        }
+      ],
+      "notes": "定义：循环卷积——y[n]=Σx[m]h[(n−m) mod N]，频域即 IDFT(DFT(x)·DFT(h))；N≥len(x)+len(h)−1 时等于线性卷积，不足则混叠。易错说法「循环卷积的结果与线性卷积总是相同」不成立。"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "semiconductor_base",
+  "name": "半导体基础（共享）",
+  "textbooks": [
+    {
+      "id": "liu7",
+      "title": "半导体物理学",
+      "author": "刘恩科 朱秉升 罗晋生",
+      "edition": "第7版",
+      "publisher": "电子工业出版社",
+      "default": true
+    }
+  ],
+  "includes": [],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc"
+  ],
+  "entries": [
+    {
+      "id": "semiconductor_base.carrier.intrinsic",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 半导体中的杂质和缺陷能级",
+      "section": "本征激发",
+      "title": "本征载流子浓度",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 半导体中的杂质和缺陷能级",
+        "page": null,
+        "unverified": false,
+        "section": "本征激发"
+      },
+      "formulas": [
+        "n_i**2 = n0 * p0"
+      ],
+      "traps": [
+        {
+          "claim": "本征载流子浓度与温度无关",
+          "verdict": false,
+          "why": "n_i 随温度升高迅速增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "semiconductor_base.carrier.drift",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 半导体的导电性",
+      "section": "漂移运动",
+      "title": "漂移电流",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "planned:semi:conductivity"
+      ],
+      "status": "missing",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "unverified": false,
+        "section": "漂移运动"
+      },
+      "formulas": [
+        "j = q * n * mu * e"
+      ],
+      "traps": [
+        {
+          "claim": "迁移率与电场强度无关",
+          "verdict": false,
+          "why": "强场下迁移率随电场下降（速度饱和）"
+        }
+      ],
+      "notes": "planned：semi:conductivity（v1.4 P1）"
+    },
+    {
+      "id": "semiconductor_base.carrier.diffusion",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "扩散运动",
+      "title": "扩散电流",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "planned:semi:diffusion_current"
+      ],
+      "status": "missing",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "unverified": false,
+        "section": "扩散运动"
+      },
+      "formulas": [
+        "j = q * d * dn_dx"
+      ],
+      "traps": [
+        {
+          "claim": "扩散系数与迁移率无关",
+          "verdict": false,
+          "why": "二者由爱因斯坦关系联系"
+        }
+      ],
+      "notes": "planned：semi:diffusion_current（v1.4 P1）"
+    }
+  ]
+}

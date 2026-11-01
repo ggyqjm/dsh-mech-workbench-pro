@@ -1,0 +1,2213 @@
+{
+  "schema": "mech-workbench/knowledge/v1",
+  "course": "hf_circuit",
+  "name": "高频电子线路",
+  "textbooks": [
+    {
+      "id": "xie5",
+      "title": "电子线路 非线性部分",
+      "author": "谢嘉奎",
+      "edition": "第5版",
+      "publisher": "高等教育出版社",
+      "default": true
+    }
+  ],
+  "includes": [
+    "rf_base",
+    "circuit_base"
+  ],
+  "variants": [],
+  "exam_types": [
+    "judge",
+    "short",
+    "calc",
+    "draw",
+    "design"
+  ],
+  "entries": [
+    {
+      "id": "hf_circuit.base.ch01.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 高频元件与寄生",
+      "section": "高频电阻/电容/电感",
+      "title": "高频电阻的寄生效应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第1章 高频元件与寄生",
+        "section": "高频电阻/电容/电感",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高频电阻只有阻值一个参数",
+          "verdict": false,
+          "why": "正确表述应为高频电阻含串联电感与并联电容，频率升高后阻抗偏离标称值，须用高频模型"
+        }
+      ],
+      "notes": "定义：高频电阻的寄生效应——高频电阻含串联电感与并联电容，频率升高后阻抗偏离标称值，须用高频模型。易错说法「高频电阻只有阻值一个参数」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch01.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 高频元件与寄生",
+      "section": "高频电阻/电容/电感",
+      "title": "高频电容与电感",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第1章 高频元件与寄生",
+        "section": "高频电阻/电容/电感",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "电容和电感可以互换使用",
+          "verdict": false,
+          "why": "正确表述应为电容电感各有自谐振频率，超过后电容呈感性、电感呈容性，不能互换"
+        }
+      ],
+      "notes": "定义：高频电容与电感——电容电感各有自谐振频率，超过后电容呈感性、电感呈容性，不能互换。易错说法「电容和电感可以互换使用」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch01.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 高频元件与寄生",
+      "section": "高频电阻/电容/电感",
+      "title": "高频寄生与布局",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第1章 高频元件与寄生",
+        "section": "高频电阻/电容/电感",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寄生参数只影响幅度",
+          "verdict": false,
+          "why": "正确表述应为寄生还改变相位与谐振频率，高频设计中寄生与元件同等重要"
+        }
+      ],
+      "notes": "定义：高频寄生与布局——寄生还改变相位与谐振频率，高频设计中寄生与元件同等重要。易错说法「寄生参数只影响幅度」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch01.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 高频元件与寄生",
+      "section": "高频电阻/电容/电感",
+      "title": "容抗与感抗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第1章 高频元件与寄生",
+        "section": "高频电阻/电容/电感",
+        "page": null
+      },
+      "formulas": [
+        "xc = 1/(w*c)"
+      ],
+      "traps": [
+        {
+          "claim": "频率越高容抗越大",
+          "verdict": false,
+          "why": "正确表述应为容抗与频率成反比，频率越高容抗越小，感抗才随频率增大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch01.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 高频元件与寄生",
+      "section": "高频电阻/电容/电感",
+      "title": "高频元件选型",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第1章 高频元件与寄生",
+        "section": "高频电阻/电容/电感",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "高频元件只需看标称值",
+          "verdict": false,
+          "why": "正确表述应为须看自谐振频率、Q 值与温度系数，标称值只在低频有效"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch01.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 高频元件与寄生",
+      "section": "高频电阻/电容/电感",
+      "title": "寄生抑制方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:transmission_line"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第1章 高频元件与寄生",
+        "section": "高频电阻/电容/电感",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "寄生无法抑制",
+          "verdict": false,
+          "why": "正确表述应为可通过缩短引线、优化布局与屏蔽降低寄生，高频设计必须显式建模"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch02.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 LC 谐振回路",
+      "section": "谐振/Q/通频带",
+      "title": "串并联谐振特性",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第2章 LC 谐振回路",
+        "section": "谐振/Q/通频带",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "并联谐振时阻抗最小",
+          "verdict": false,
+          "why": "正确表述应为并联谐振时阻抗最大且呈纯阻，串联谐振才阻抗最小"
+        }
+      ],
+      "notes": "定义：串并联谐振特性——并联谐振时阻抗最大且呈纯阻，串联谐振才阻抗最小。易错说法「并联谐振时阻抗最小」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch02.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 LC 谐振回路",
+      "section": "谐振/Q/通频带",
+      "title": "谐振频率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第2章 LC 谐振回路",
+        "section": "谐振/Q/通频带",
+        "page": null
+      },
+      "formulas": [
+        "f0 = 1/(2*pi*sqrt(l*c))"
+      ],
+      "traps": [
+        {
+          "claim": "谐振频率与电感大小无关",
+          "verdict": false,
+          "why": "谐振频率由 LC 共同决定，增大电感或电容都会降低谐振频率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch02.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 LC 谐振回路",
+      "section": "谐振/Q/通频带",
+      "title": "品质因数公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第2章 LC 谐振回路",
+        "section": "谐振/Q/通频带",
+        "page": null
+      },
+      "formulas": [
+        "q = w0*l/r"
+      ],
+      "traps": [
+        {
+          "claim": "Q 值越大通频带越宽",
+          "verdict": false,
+          "why": "Q 越大带宽越窄，Q 与带宽成反比，选择性更好但通带更窄"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch02.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 LC 谐振回路",
+      "section": "谐振/Q/通频带",
+      "title": "通频带公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第2章 LC 谐振回路",
+        "section": "谐振/Q/通频带",
+        "page": null
+      },
+      "formulas": [
+        "bw = f0/q"
+      ],
+      "traps": [
+        {
+          "claim": "通频带与 Q 无关",
+          "verdict": false,
+          "why": "带宽等于中心频率除以 Q，Q 越高带宽越窄，是谐振回路核心关系"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch02.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 LC 谐振回路",
+      "section": "谐振/Q/通频带",
+      "title": "特性阻抗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第2章 LC 谐振回路",
+        "section": "谐振/Q/通频带",
+        "page": null
+      },
+      "formulas": [
+        "z0 = sqrt(l/c)"
+      ],
+      "traps": [
+        {
+          "claim": "特性阻抗与谐振频率无关",
+          "verdict": false,
+          "why": "特性阻抗由 LC 比值决定，谐振频率由 LC 乘积决定，二者独立可调"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch02.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 LC 谐振回路",
+      "section": "谐振/Q/通频带",
+      "title": "谐振回路设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第2章 LC 谐振回路",
+        "section": "谐振/Q/通频带",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "谐振回路只需要 LC",
+          "verdict": false,
+          "why": "正确表述应为还须考虑负载与管子寄生对 Q 的降低，实际 Q 由外部并联电阻决定"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch03.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 阻抗变换与抽头",
+      "section": "抽头/变压器匹配",
+      "title": "阻抗变换与抽头",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第3章 阻抗变换与抽头",
+        "section": "抽头/变压器匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "抽头会降低回路 Q",
+          "verdict": false,
+          "why": "正确表述应为抽头实现阻抗变换并减小负载对回路的加载，可提高有效 Q，不是降低"
+        }
+      ],
+      "notes": "定义：阻抗变换与抽头——抽头实现阻抗变换并减小负载对回路的加载，可提高有效 Q，不是降低。易错说法「抽头会降低回路 Q」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch03.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 阻抗变换与抽头",
+      "section": "抽头/变压器匹配",
+      "title": "抽头阻抗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第3章 阻抗变换与抽头",
+        "section": "抽头/变压器匹配",
+        "page": null
+      },
+      "formulas": [
+        "z_in = p**2*z_l"
+      ],
+      "traps": [
+        {
+          "claim": "抽头比对阻抗无影响",
+          "verdict": false,
+          "why": "接入系数 p 的平方决定阻抗变换比，p 越小变换后阻抗越小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch03.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 阻抗变换与抽头",
+      "section": "抽头/变压器匹配",
+      "title": "变压器匹配方法",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第3章 阻抗变换与抽头",
+        "section": "抽头/变压器匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "变压器匹配只适用于低频",
+          "verdict": false,
+          "why": "正确表述应为变压器与抽头广泛用于高频匹配，可同时完成阻抗变换与隔离"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch03.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 阻抗变换与抽头",
+      "section": "抽头/变压器匹配",
+      "title": "阻抗匹配设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:matching"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第3章 阻抗变换与抽头",
+        "section": "抽头/变压器匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "匹配网络不需要考虑带宽",
+          "verdict": false,
+          "why": "正确表述应为匹配网络 Q 决定带宽与元件值，窄带高 Q 对元件误差敏感"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 小信号谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "小信号谐振放大器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 小信号谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "谐振放大器带宽由管子决定",
+          "verdict": false,
+          "why": "正确表述应为带宽由谐振回路 Q 与负载共同决定，管子寄生只降低有效 Q"
+        }
+      ],
+      "notes": "定义：小信号谐振放大器——带宽由谐振回路 Q 与负载共同决定，管子寄生只降低有效 Q。易错说法「谐振放大器带宽由管子决定」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 小信号谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "谐振放大器增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 小信号谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null
+      },
+      "formulas": [
+        "av = gm*rl"
+      ],
+      "traps": [
+        {
+          "claim": "增益与 Q 无关",
+          "verdict": false,
+          "why": "谐振点增益与回路等效阻抗有关，Q 与负载影响等效阻抗，间接改变增益"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 小信号谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "带宽与选择性",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 小信号谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null
+      },
+      "formulas": [
+        "bw = f0/ql"
+      ],
+      "traps": [
+        {
+          "claim": "带宽由中心频率与 Q 决定",
+          "verdict": false,
+          "why": "正确表述应为带宽等于 f0/Q，Q 越高带宽越窄、选择性越好"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 小信号谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "广义失谐量公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 小信号谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null
+      },
+      "formulas": [
+        "att = (2*df/f0)**2"
+      ],
+      "traps": [
+        {
+          "claim": "失谐不影响增益",
+          "verdict": false,
+          "why": "正确表述应为失谐按广义失谐量平方衰减，偏离中心频率后增益迅速下降"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 小信号谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "最大稳定增益",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:stability"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 小信号谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null
+      },
+      "formulas": [
+        "msg = abs(s21/s12)"
+      ],
+      "traps": [
+        {
+          "claim": "稳定增益与反馈无关",
+          "verdict": false,
+          "why": "最大稳定增益由正向与反向传输之比决定，反馈越强稳定增益越低"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 小信号谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "谐振放大器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:resonator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 小信号谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "增益与带宽可以同时达到最大",
+          "verdict": false,
+          "why": "正确表述应为增益带宽积受限，提高增益必然收窄带宽，须按指标折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "甲/乙/丙类",
+      "title": "功放类别与导通角",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "甲/乙/丙类",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "甲类效率最高",
+          "verdict": false,
+          "why": "正确表述应为甲类效率最低约 50%（理论），丙类效率最高但失真大，须按线性度选择"
+        }
+      ],
+      "notes": "定义：功放类别与导通角——甲类效率最低约 50%（理论），丙类效率最高但失真大，须按线性度选择。易错说法「甲类效率最高」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch05.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "甲/乙/丙类",
+      "title": "导通角与谐波次数关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "甲/乙/丙类",
+        "page": null
+      },
+      "formulas": [
+        "theta = pi/n_h"
+      ],
+      "traps": [
+        {
+          "claim": "导通角与效率无关",
+          "verdict": false,
+          "why": "正确表述应为导通角越小效率越高但失真越大，导通角是效率与线性的核心参数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "甲/乙/丙类",
+      "title": "效率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "甲/乙/丙类",
+        "page": null
+      },
+      "formulas": [
+        "eta = pi/4*vm/vcc"
+      ],
+      "traps": [
+        {
+          "claim": "乙类效率固定为 78.5%",
+          "verdict": false,
+          "why": "正确表述应为 78.5% 是最大理论效率，实际随输出幅度下降，小信号时效率很低"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "甲/乙/丙类",
+      "title": "输出功率公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "甲/乙/丙类",
+        "page": null
+      },
+      "formulas": [
+        "pout = vcc**2/(2*rl)"
+      ],
+      "traps": [
+        {
+          "claim": "输出功率与负载无关",
+          "verdict": false,
+          "why": "输出功率与负载成反比且受电源电压限制，负载选择直接决定功率与效率"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "甲/乙/丙类",
+      "title": "丙类功放设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "甲/乙/丙类",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "丙类功放适合放大模拟信号",
+          "verdict": false,
+          "why": "正确表述应为丙类只适合恒包络或窄带信号，线性调制信号须用甲乙类或预失真"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "甲/乙/丙类",
+      "title": "甲乙类功放偏置",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "甲/乙/丙类",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "甲乙类偏置对效率无影响",
+          "verdict": false,
+          "why": "偏置电流越大线性度越好但效率越低，偏置是效率与失真的核心折中"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s02e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "负载线/匹配",
+      "title": "负载线与工作点",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "负载线/匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "负载线由管子参数决定",
+          "verdict": false,
+          "why": "正确表述应为负载线由电源电压与最大电流决定，匹配网络把实际负载变换到最优负载线"
+        }
+      ],
+      "notes": "定义：负载线与工作点——负载线由电源电压与最大电流决定，匹配网络把实际负载变换到最优负载线。易错说法「负载线由管子参数决定」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch05.s02e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "负载线/匹配",
+      "title": "功放匹配与滤波",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "负载线/匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "功放输出不需要滤波",
+          "verdict": false,
+          "why": "正确表述应为功放输出含丰富谐波，须用匹配网络兼做谐波滤波以满足频谱规范"
+        }
+      ],
+      "notes": "定义：功放匹配与滤波——功放输出含丰富谐波，须用匹配网络兼做谐波滤波以满足频谱规范。易错说法「功放输出不需要滤波」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch05.s02e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "负载线/匹配",
+      "title": "最优负载公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "负载线/匹配",
+        "page": null
+      },
+      "formulas": [
+        "rl_opt = vcc**2/(2*pout)"
+      ],
+      "traps": [
+        {
+          "claim": "最优负载与电源电压无关",
+          "verdict": false,
+          "why": "最优负载由电源电压与目标功率决定，电压越高最优负载越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch05.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "负载线/匹配",
+      "title": "功放匹配设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "负载线/匹配",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "匹配网络只做阻抗变换",
+          "verdict": false,
+          "why": "正确表述应为还须完成谐波抑制与带宽控制，单一阻抗变换无法满足频谱要求"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "振荡器起振条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "起振只需增益大于 1",
+          "verdict": false,
+          "why": "正确表述应为还须满足相位条件（正反馈），增益略大于 1 才能起振并最终稳幅"
+        }
+      ],
+      "notes": "定义：振荡器起振条件——还须满足相位条件（正反馈），增益略大于 1 才能起振并最终稳幅。易错说法「起振只需增益大于 1」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "LC 振荡频率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null
+      },
+      "formulas": [
+        "f0 = 1/(2*pi*sqrt(l*c))"
+      ],
+      "traps": [
+        {
+          "claim": "LC 振荡频率稳定度很高",
+          "verdict": false,
+          "why": "正确表述应为 LC 振荡受温度与器件容差影响，稳定度远低于晶体，Q 决定偏差"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "晶体振荡 Q 值",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null
+      },
+      "formulas": [
+        "q_xtal = w*l/r"
+      ],
+      "traps": [
+        {
+          "claim": "晶体 Q 值比 LC 低",
+          "verdict": false,
+          "why": "正确表述应为晶体 Q 可达 10^5 量级，远高于 LC，因此频率稳定度极高"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "电容三点式与电感三点式",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "两种三点式电路可以互换",
+          "verdict": false,
+          "why": "正确表述应为两种接法反馈系数与起振条件不同，选型须按频率与器件参数"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "晶体振荡设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "晶体可以任意频率工作",
+          "verdict": false,
+          "why": "正确表述应为晶体只在标称频率附近谐振，工作频率由晶体决定，可微调范围极小"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "振荡器调试",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "ee:osc555"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "起振后不需要稳幅",
+          "verdict": false,
+          "why": "正确表述应为须用限幅或 AGC 稳幅，否则幅度增大到非线性区造成波形失真"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch07.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 混频器",
+      "section": "变频损耗/镜像/组合频率",
+      "title": "混频与变频损耗",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第7章 混频器",
+        "section": "变频损耗/镜像/组合频率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "变频损耗为负表示有增益",
+          "verdict": false,
+          "why": "正确表述应为无源混频变频损耗为正（增益小于 1），负损耗只出现在有源混频，术语易混"
+        }
+      ],
+      "notes": "定义：混频与变频损耗——无源混频变频损耗为正（增益小于 1），负损耗只出现在有源混频，术语易混。易错说法「变频损耗为负表示有增益」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch07.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 混频器",
+      "section": "变频损耗/镜像/组合频率",
+      "title": "变频损耗公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第7章 混频器",
+        "section": "变频损耗/镜像/组合频率",
+        "page": null
+      },
+      "formulas": [
+        "cl = 1/gc"
+      ],
+      "traps": [
+        {
+          "claim": "变频损耗与转换增益成正比",
+          "verdict": false,
+          "why": "变频损耗等于转换增益的倒数，增益越大损耗越小，方向不能记反"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch07.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 混频器",
+      "section": "变频损耗/镜像/组合频率",
+      "title": "镜像与组合频率",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第7章 混频器",
+        "section": "变频损耗/镜像/组合频率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "镜像频率无法抑制",
+          "verdict": false,
+          "why": "正确表述应为可用镜像抑制混频器或前端滤波器抑制，幅度相位匹配决定抑制比"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch07.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 混频器",
+      "section": "变频损耗/镜像/组合频率",
+      "title": "混频器选型",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第7章 混频器",
+        "section": "变频损耗/镜像/组合频率",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "无源混频器增益高",
+          "verdict": false,
+          "why": "正确表述应为无源混频线性度好、功耗低但变频损耗大，有源混频增益高但线性度差"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch08.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 调幅与检波",
+      "section": "AM/检波",
+      "title": "调幅波的基本性质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第8章 调幅与检波",
+        "section": "AM/检波",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "调幅度可以大于 1",
+          "verdict": false,
+          "why": "正确表述应为 m>1 为过调制，包络重叠导致包络检波失真，正常 m≤1"
+        }
+      ],
+      "notes": "定义：调幅波的基本性质——m>1 为过调制，包络重叠导致包络检波失真，正常 m≤1。易错说法「调幅度可以大于 1」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch08.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 调幅与检波",
+      "section": "AM/检波",
+      "title": "大信号包络检波",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第8章 调幅与检波",
+        "section": "AM/检波",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "包络检波适用于所有调幅信号",
+          "verdict": false,
+          "why": "正确表述应为包络检波只适合普通 AM，抑制载波与单边带须用同步检波"
+        }
+      ],
+      "notes": "定义：大信号包络检波——包络检波只适合普通 AM，抑制载波与单边带须用同步检波。易错说法「包络检波适用于所有调幅信号」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch08.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 调幅与检波",
+      "section": "AM/检波",
+      "title": "调制度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第8章 调幅与检波",
+        "section": "AM/检波",
+        "page": null
+      },
+      "formulas": [
+        "m = am/ac"
+      ],
+      "traps": [
+        {
+          "claim": "调制度与音频频率有关",
+          "verdict": false,
+          "why": "调制度是音频幅度与载波幅度之比，与音频频率无关，频率只决定边带间隔"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch08.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 调幅与检波",
+      "section": "AM/检波",
+      "title": "检波器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第8章 调幅与检波",
+        "section": "AM/检波",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "检波器不需要考虑时间常数",
+          "verdict": false,
+          "why": "正确表述应为 RC 时间常数须兼顾检波效率与对角切割失真，过大过小都失真"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch09.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 调频与鉴频",
+      "section": "FM/鉴频",
+      "title": "调频波的性质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第9章 调频与鉴频",
+        "section": "FM/鉴频",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "调频波带宽等于两倍调制频率",
+          "verdict": false,
+          "why": "正确表述应为宽带 FM 带宽按 Carson 公式 2(β+1)fm，远大于两倍调制频率"
+        }
+      ],
+      "notes": "定义：调频波的性质——宽带 FM 带宽按 Carson 公式 2(β+1)fm，远大于两倍调制频率。易错说法「调频波带宽等于两倍调制频率」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch09.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 调频与鉴频",
+      "section": "FM/鉴频",
+      "title": "调频指数公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第9章 调频与鉴频",
+        "section": "FM/鉴频",
+        "page": null
+      },
+      "formulas": [
+        "beta_fm = delta_f/fm"
+      ],
+      "traps": [
+        {
+          "claim": "调频指数与频偏无关",
+          "verdict": false,
+          "why": "调频指数等于最大频偏除以调制频率，频偏越大指数越大"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch09.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 调频与鉴频",
+      "section": "FM/鉴频",
+      "title": "Carson 带宽公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第9章 调频与鉴频",
+        "section": "FM/鉴频",
+        "page": null
+      },
+      "formulas": [
+        "bw_carson = 2*(beta_fm + 1)*fm"
+      ],
+      "traps": [
+        {
+          "claim": "带宽与调频指数无关",
+          "verdict": false,
+          "why": "带宽随 β 增大，Carson 公式给出近似带宽，宽带 FM 频谱很宽"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch09.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 调频与鉴频",
+      "section": "FM/鉴频",
+      "title": "鉴频器设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "comm:modulation"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第9章 调频与鉴频",
+        "section": "FM/鉴频",
+        "page": null
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "鉴频器对幅度变化不敏感",
+          "verdict": false,
+          "why": "正确表述应为鉴频器易受幅度干扰，须前置限幅器，否则幅度噪声会转为输出噪声"
+        }
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hf_circuit.base.ch10.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 AGC 与 AFC",
+      "section": "AGC/AFC",
+      "title": "AGC 与 AFC 的作用",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第10章 AGC 与 AFC",
+        "section": "AGC/AFC",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "AGC 用于频率稳定",
+          "verdict": false,
+          "why": "正确表述应为 AGC 稳定幅度，AFC 稳定频率，二者作用对象不同，不能混用"
+        }
+      ],
+      "notes": "定义：AGC 与 AFC 的作用——AGC 稳定幅度，AFC 稳定频率，二者作用对象不同，不能混用。易错说法「AGC 用于频率稳定」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch10.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 AGC 与 AFC",
+      "section": "AGC/AFC",
+      "title": "AGC 控制环路",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第10章 AGC 与 AFC",
+        "section": "AGC/AFC",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "AGC 时间常数越小越好",
+          "verdict": false,
+          "why": "正确表述应为时间常数过小会跟随调制包络造成失真，过大则响应慢，须按调制速率折中"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "hf_circuit.base.ch10.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 AGC 与 AFC",
+      "section": "AGC/AFC",
+      "title": "AFC 频率跟踪",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第10章 AGC 与 AFC",
+        "section": "AGC/AFC",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "AFC 可以替代晶振",
+          "verdict": false,
+          "why": "正确表述应为 AFC 只减小频差，精度仍取决于参考，不能替代高稳定度晶振"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "hf_circuit.base.ch11.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 噪声与灵敏度",
+      "section": "噪声系数/灵敏度",
+      "title": "噪声来源与噪声系数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第11章 噪声与灵敏度",
+        "section": "噪声系数/灵敏度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "噪声系数可以小于 1",
+          "verdict": false,
+          "why": "正确表述应为噪声系数≥1，小于 1 说明计算错误，理想无噪网络为 1"
+        }
+      ],
+      "notes": "定义：噪声来源与噪声系数——噪声系数≥1，小于 1 说明计算错误，理想无噪网络为 1。易错说法「噪声系数可以小于 1」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch11.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 噪声与灵敏度",
+      "section": "噪声系数/灵敏度",
+      "title": "灵敏度与最小可测信号",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第11章 噪声与灵敏度",
+        "section": "噪声系数/灵敏度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "灵敏度只由增益决定",
+          "verdict": false,
+          "why": "正确表述应为灵敏度由噪声系数、带宽与所需信噪比共同决定，增益只影响后级贡献"
+        }
+      ],
+      "notes": "定义：灵敏度与最小可测信号——灵敏度由噪声系数、带宽与所需信噪比共同决定，增益只影响后级贡献。易错说法「灵敏度只由增益决定」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch11.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 噪声与灵敏度",
+      "section": "噪声系数/灵敏度",
+      "title": "灵敏度公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第11章 噪声与灵敏度",
+        "section": "噪声系数/灵敏度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "p_min = -174 + nf_db + 10*log(bw)"
+      ],
+      "traps": [
+        {
+          "claim": "灵敏度与带宽无关",
+          "verdict": false,
+          "why": "带宽越宽噪声越大，所需输入功率越高，带宽与灵敏度直接相关"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "hf_circuit.base.ch11.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 噪声与灵敏度",
+      "section": "噪声系数/灵敏度",
+      "title": "噪声测量与优化",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "comm:channel_model"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第11章 噪声与灵敏度",
+        "section": "噪声系数/灵敏度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "降低增益可以改善噪声",
+          "verdict": false,
+          "why": "正确表述应为前级增益不足会使后级噪声占主导，须提高前级增益并降低其噪声"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "hf_circuit.base.ch12.s01e01",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 天线与馈线",
+      "section": "天线/馈线匹配",
+      "title": "天线与馈线匹配",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第12章 天线与馈线",
+        "section": "天线/馈线匹配",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "天线可以任意长度工作",
+          "verdict": false,
+          "why": "正确表述应为天线效率与方向图随电长度变化，须按工作频率设计，失配会降低辐射效率"
+        }
+      ],
+      "notes": "定义：天线与馈线匹配——天线效率与方向图随电长度变化，须按工作频率设计，失配会降低辐射效率。易错说法「天线可以任意长度工作」不成立。"
+    },
+    {
+      "id": "hf_circuit.base.ch12.s01e02",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 天线与馈线",
+      "section": "天线/馈线匹配",
+      "title": "驻波比公式",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第12章 天线与馈线",
+        "section": "天线/馈线匹配",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "vswr = (1 + abs(gamma_r))/(1 - abs(gamma_r))"
+      ],
+      "traps": [
+        {
+          "claim": "驻波比等于反射系数",
+          "verdict": false,
+          "why": "驻波比与反射系数模相关但不等，匹配时驻波比为 1、反射系数为零"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "hf_circuit.base.ch12.s01e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第12章 天线与馈线",
+      "section": "天线/馈线匹配",
+      "title": "馈线匹配设计",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "design"
+      ],
+      "required_ops": [
+        "rf:antenna"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第12章 天线与馈线",
+        "section": "天线/馈线匹配",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "馈线匹配只影响发射",
+          "verdict": false,
+          "why": "正确表述应为收发都要求匹配，失配降低效率并可能损坏功放，须双向校核"
+        }
+      ],
+      "notes": "章号按审核通过的大纲排列；该节具体节号未逐页核对，见修复报告遗留风险"
+    },
+    {
+      "id": "hf_circuit.base.ch04.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 谐振放大器",
+      "section": "增益/带宽/选择性",
+      "title": "小信号谐振放大器增益与选择性",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "hf:lc_resonant_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第4章 谐振放大器",
+        "section": "增益/带宽/选择性",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "q = omega0*l/r_s",
+        "rp = q**2*r_s",
+        "a_v0 = gm*rp",
+        "xi = q*((f0 + df)/f0 - f0/(f0 + df))",
+        "selectivity = 1/sqrt(1 + xi**2)"
+      ],
+      "traps": [
+        {
+          "claim": "选择性近似 2QΔf/f0 在任何失谐量下都成立",
+          "verdict": false,
+          "why": "2QΔf/f0 是广义失谐 ξ=Q(ω/ω0−ω0/ω) 在 Δf≪f0 的窄偏调近似；Δf 接近 f0 时误差迅速增大，要用精确式"
+        },
+        {
+          "claim": "谐振放大器增益可以靠无限提高 Q 增大",
+          "verdict": false,
+          "why": "A_v0=gm·R_p、R_p=Q²r 随 Q 增大，但 Q 大通带变窄且稳定性变差（放大器可能自激），增益受稳定增益限制"
+        }
+      ],
+      "notes": "公式：Q=ω0L/r、R_p=Q²r=L/(Cr)（串并等效两路径）、A_v0=gm·R_p、选择性 1/√(1+ξ²)。易错说法「2QΔf/f0 处处成立」不成立：只是窄偏调近似。"
+    },
+    {
+      "id": "hf_circuit.base.ch07.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 混频器",
+      "section": "变频损耗/镜像/组合频率",
+      "title": "混频器变频增益与组合频率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "hf:mixer"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第7章 混频器",
+        "section": "变频损耗/镜像/组合频率",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f_if = abs(f_rf - f_lo)",
+        "f_img = 2*f_lo - f_rf",
+        "g_v = (2/pi)*gm*r_l"
+      ],
+      "traps": [
+        {
+          "claim": "镜像频率可以靠后级中频滤波器滤掉",
+          "verdict": false,
+          "why": "镜像与本信号分居 LO 两侧、混频后落在同一中频，中频滤波器对二者一视同仁；必须在混频之前的 RF 端抑制（镜像抑制滤波/镜像抑制混频结构）"
+        },
+        {
+          "claim": "组合频率干扰只考虑 2·f_LO−2·f_RF 一项就够",
+          "verdict": false,
+          "why": "组合频率是 |m·f_RF±n·f_LO| 的整个族，阶数高但幅度可观的项（如 2f_LO−f_RF 的谐波组）都可能落进中频带内，要按阶数表逐项排查"
+        }
+      ],
+      "notes": "公式：f_IF=|f_RF−f_LO|、f_img=2f_LO−f_RF（镜像在 LO 另一侧等距处）、双平衡开关模型 G_v=(2/π)gm·R_L。易错说法「镜像靠中频滤波滤掉」不成立：必须在 RF 端处理。"
+    },
+    {
+      "id": "hf_circuit.base.ch05.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 高频功率放大器",
+      "section": "负载线/匹配",
+      "title": "丙类功放导通角与匹配",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "hf:hf_power_amp"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第5章 高频功率放大器",
+        "section": "负载线/匹配",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "i_dc = i_max*(sin(theta) - theta*cos(theta))/pi",
+        "i1 = i_max*(theta - sin(theta)*cos(theta))/pi",
+        "eta = (vcc - v_sat)*i1/(2*vcc*i_dc)"
+      ],
+      "traps": [
+        {
+          "claim": "丙类功放的集电极电流是完整余弦波",
+          "verdict": false,
+          "why": "导通角 2θc<180° 时集电极电流是余弦顶端削出的脉冲 i=Imax(cosωt−cosθc)（只在 |ωt|<θc 内导通），基波靠 LC 回路选频还原"
+        },
+        {
+          "claim": "丙类效率高是因为导通时间长",
+          "verdict": false,
+          "why": "恰恰相反：导通时间短（导通角小）电流才集中在电压最低的区间，管耗小效率高；导通角增大效率反而向乙类/甲类下降"
+        }
+      ],
+      "notes": "公式：I_dc=(Imax/π)(sinθc−θc·cosθc)、I_1=(Imax/π)(θc−sinθc·cosθc)、η=(V1·I_1/2)/(Vcc·I_dc)。锚点：θc=90°（乙类）η=π/4、全导通（甲类）η=1/2。"
+    },
+    {
+      "id": "hf_circuit.base.ch06.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 正弦波振荡器",
+      "section": "LC/晶体振荡",
+      "title": "三点式振荡器起振判据",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "hf:oscillator"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie5",
+        "chapter": "第6章 正弦波振荡器",
+        "section": "LC/晶体振荡",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "c_eq = c1*c2/(c1 + c2)",
+        "f0 = 1/(2*pi*sqrt(l*c_eq))",
+        "t_loop = gm*rp*c1/(c1 + c2)"
+      ],
+      "traps": [
+        {
+          "claim": "环路增益 |T| 越大振荡越强、性能越好",
+          "verdict": false,
+          "why": "|T|>1 只决定能不能起振；稳幅后环路自动回到 |T|=1。|T| 过大使起振过冲、波形失真加剧，工程上取 3~5"
+        },
+        {
+          "claim": "三点式电路只要发射极接同类电抗就一定能振荡",
+          "verdict": false,
+          "why": "「射同基反」只是相位条件的构成规则，还要幅度条件 |T|≥1 与工作点配合；晶振/LC 的 Q 与 gm 不够照样不起振"
+        }
+      ],
+      "notes": "公式：C_eq=C1C2/(C1+C2)、f0=1/(2π√(LC_eq))、Colpitts 反馈系数 F=C1/(C1+C2)、|T|=gm·R_p·F。起振判据经 analog:barkhausen 交叉核对；起振后靠非线性稳幅。"
+    }
+  ]
+}

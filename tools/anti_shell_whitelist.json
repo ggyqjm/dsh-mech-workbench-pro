@@ -1,0 +1,8 @@
+{
+  "_meta": {
+    "说明": "反壳扫描的转发白名单：当 op A 的实现内部只是复用 op B 的返回值（纯转发 return B(...)）时，A 必须登记在此，并给 consistency_check 字段说明 A 自己算的派生量与对 B 的一致性检查。未登记的纯转发 op 一律判壳。",
+    "version": "1.4.0-B1",
+    "items": []
+  },
+  "备注": "B1 批次 19 个新 op（ee5/em4/comm6/dsp4）均为独立数值/判别模型，无『A 只 return B(...)』情形：em:antenna_gain 引用的是内置理论常数（半波 D=1.641、短偶极子 D=1.5）而非 dipole_radiation 的返回值，并用方向图积分 4π/∫F²dΩ 数值反推做独立交叉；ee:parseval 与 dsp:circular_conv 复用的是 numpy.fft 库原语（内核库调用，不是 op 间转发），且各配手写 DFT 矩阵/时域模运算双路径交叉。故本批白名单为空。"
+}

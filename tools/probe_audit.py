@@ -8,7 +8,20 @@
   无 op 绑定（S_NO_OP_BINDING）、op_regression 无算式（S_REGRESSION_CLASS，
   §2 P1 明文：note/source 含「op 覆盖网/回归/smoke/实测 spec」不计入）、
   断言太弱（S_ZERO_EXPECT / S_TOLERANCE_WEAK / S_NO_NUMERIC_ASSERT）、
-  跳过不报（本工具行为准则：todo/异常/无法实跑一律列出，绝不静默）。
+  跳过不报（本工具行为准则：todo/异常/无法实跑一律列出，绝不静默）；
+* 主管 2026-11-01 复验追加（对抗集 my_adv.py 找出的两处漏报）：
+  handcheck 必须含独立算式（S_HANDCHECK_NO_EXPR：须有 = 和数字；§2 P2 的
+  「<8 字符 / 含略·同上·TODO」子规则一并实现）；§2 的 expected 字典同样要
+  有至少 1 个数值锚点（bool 不算），否则 S_NO_NUMERIC_ASSERT。
+
+【主管裁决记录（2026-11-01，probe_audit 的行为边界）】
+* viz_figure preset 是可执行目标：run_payload 认识 scripts/figure.py
+  （figure.render 进程内，与 `figure.py --spec` 同入口），绑定宇宙 =
+  308 op + 21 个 preset；不开「出图证据」豁免类，个别不可判分的 preset
+  只许单条点名给理由。
+* 迁移债边界：存量 probe 冻结至迁移批（P10 后，验收=逐课 100% §2 + F_* 归零
+  + P6 全 pass）；S_SOURCE_EMPTY / S_NO_CITATION / S_NO_NUMERIC_ASSERT 属
+  实质缺陷，必须随所属课的 P 批修完，不许推给迁移批——报告按此三组分组。
 
 【双格式】
 * legacy（course_matrix.json 现行 389 条）：op / probe(spec) / expect[] /
@@ -177,7 +190,8 @@ def value_at(root, path):
 
 
 def near(actual, item):
-    """rel/abs 比对，语义与 coverage.mjs 的 near() 逐行对齐。"""
+    """rel/abs 比对，语义与 coverage.mjs 的 near() 逐行对齐（含 JS 边角：
+    rel/abs 键存在但值为 null → 容差按 0，即要求精确相等）。"""
     target = item.get("value")
     value = actual.get("value") if isinstance(actual, dict) else actual
     try:
@@ -189,10 +203,10 @@ def near(actual, item):
         return False
     if abs(value) == float("inf") or abs(target) == float("inf"):
         return False
-    if item.get("rel") is not None:
-        tol = abs(float(item["rel"]) * (abs(target) or 1.0))
-    elif item.get("abs") is not None:
-        tol = abs(float(item["abs"]))
+    if "rel" in item:
+        tol = abs(float(item["rel"] or 0) * (abs(target) or 1.0))
+    elif "abs" in item:
+        tol = abs(float(item["abs"])) if item["abs"] is not None else 0.0
     else:
         tol = 1e-9
     return abs(value - target) <= tol
@@ -203,15 +217,38 @@ def equals_ok(actual, want):
     return _norm(_js_str(actual)) == _norm(_js_str(want)) if want is not None else False
 
 
+_VIZ_PRESETS = None
+
+
+def viz_preset_names():
+    """figure 工具的 preset 名单（presets.PRESETS）——viz_figure:* 的绑定宇宙。"""
+    global _VIZ_PRESETS
+    if _VIZ_PRESETS is None:
+        import presets
+        _VIZ_PRESETS = set(presets.PRESETS)
+    return _VIZ_PRESETS
+
+
 def run_payload(entry):
     """进程内跑一条 probe，返回与 CLI stdout 同管线的 payload。
 
     期望报错的 probe 镜像内核 main() 的兜底：异常 → {"ok": False, "error": str(exc)}。
+    viz_figure:*（出图 probe）走 figure.render()——与 `python scripts/figure.py --spec`
+    同一入口（主管 2026-11-01 裁决：preset 是可执行目标，纳入 P6，不开豁免类）。
     """
     spec = entry.get("probe") if "probe" in entry else entry.get("spec") or {}
     spec = dict(spec or {})
     op_full = str(entry.get("op") or "")
     kernel_name = op_full.split(":")[0]
+    if kernel_name == "viz_figure":
+        import figure
+        from jsonsafe import apply_to
+        if not str(spec.get("preset") or "") and ":" in op_full:
+            spec["preset"] = op_full.split(":", 1)[1]
+        try:
+            return apply_to(figure.render(spec)), ""
+        except Exception as exc:   # 镜像 figure.main() 兜底
+            return {"ok": False, "error": str(exc)}, ""
     module = kernels().get(kernel_name)
     if module is None and "op" in spec:
         # §2 格式可能只有 spec.op（无 op 前缀字段）——按 spec.op 找内核
@@ -258,23 +295,32 @@ def audit_probe(entry, registry, knowledge, dup_index=None, course_id="", index=
         violations.append(("F_SOURCE_NOT_OBJECT", "source 是 %s，§2 要求对象" %
                            type(source).__name__))
 
-    # ---- S 无 op 绑定 ----
+    # ---- S 无 op 绑定（op 注册表 + viz_figure preset 绑定宇宙，主管裁决不开豁免类） ----
     op_full = str(entry.get("op") or "")
     spec = entry.get("probe") if "probe" in entry else entry.get("spec") or {}
     spec_op = str((spec or {}).get("op") or "")
-    bound = op_full in registry or (spec_op and any(spec_op in getattr(m, "OPS", {})
-                                                    for m in kernels().values()))
+    bound = op_full in registry
+    if not bound and op_full.startswith("viz_figure:"):
+        bound = op_full.split(":", 1)[1] in viz_preset_names()
+    if not bound and spec_op:
+        bound = any(spec_op in getattr(m, "OPS", {}) for m in kernels().values())
     if not op_full and not spec_op:
         violations.append(("S_NO_OP_BINDING", "op 与 spec.op 均缺失"))
     elif not bound:
         violations.append(("S_NO_OP_BINDING", "op=%r 不在注册表" % (op_full or spec_op)))
 
-    # ---- S 回归类（P1：不计入分子）——含 §6.2 点名的 op_regression 无算式 ----
+    # ---- S 回归类（P1：不计入分子）——每条至多记一次，理由合并 ----
+    regression_reasons = []
     if kind == "op_regression":
-        violations.append(("S_REGRESSION_CLASS", "kind=op_regression（§6.2 要求为 0）"))
-    if kind == "smoke" or any(word in searchable for word in REGRESSION_WORDS):
+        regression_reasons.append("kind=op_regression（§6.2 要求为 0）")
+    if kind == "smoke":
+        regression_reasons.append("kind=smoke")
+    hit_words = [w for w in REGRESSION_WORDS if w in searchable]
+    if hit_words:
+        regression_reasons.append("cap/source 含「%s」" % "、".join(hit_words[:3]))
+    if regression_reasons:
         violations.append(("S_REGRESSION_CLASS",
-                           "回归类（kind=%s 或 cap/source 含覆盖网/回归/实测 spec）——P1 不计入" % kind))
+                           "回归类：%s —— P1 不计入真题/合格分子" % "；".join(regression_reasons)))
 
     # ---- P1 source ----
     if not source_text.strip():
@@ -321,6 +367,29 @@ def audit_probe(entry, registry, knowledge, dup_index=None, course_id="", index=
         violations.append(("S_NO_NUMERIC_ASSERT", "断言全是 equals/非数值，无数值锚点"))
     if s2_expected and not isinstance(s2_expected, dict):
         violations.append(("S_ZERO_EXPECT", "expected 不是对象"))
+    # 主管 2026-11-01 必修 1：§2 的 expected 字典也要有数值锚点——
+    # 否则新写的 §2 probe 可以 {"2": "5"} 全字符串而全绿（对抗集实测漏报）
+    if isinstance(s2_expected, dict) and s2_expected:
+        numeric_s2 = [v for v in s2_expected.values()
+                      if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        if not numeric_s2:
+            violations.append(("S_NO_NUMERIC_ASSERT",
+                               "§2 expected 全为非数值（字符串/布尔），无数值锚点"))
+
+    # ---- handcheck 算式启发（主管 2026-11-01 必修 2；§2 P2 子规则一并实现） ----
+    handcheck = entry.get("handcheck")
+    if isinstance(handcheck, str) and handcheck.strip():
+        text = handcheck.strip()
+        reasons = []
+        if len(text) < 8:
+            reasons.append("少于 8 字符")
+        if any(word in text for word in ("略", "同上", "TODO")):
+            reasons.append("含「略/同上/TODO」")
+        if "=" not in text or not re.search(r"\d", text):
+            reasons.append("无算式（须含 = 和数字）")
+        if reasons:
+            violations.append(("S_HANDCHECK_NO_EXPR",
+                               "handcheck 无独立算式：%s" % "；".join(reasons)))
 
     # ---- 同义反复嫌疑：spec 与 op_examples 的默认/种子 spec 逐字相同且无引用 ----
     if spec_op and not CITATION.search(searchable):
@@ -464,6 +533,7 @@ CODE_TITLES = {
     "S_NO_OP_BINDING": "无 op 绑定", "S_KNOWLEDGE_MISSING_MAPPING": "knowledge 类缺映射",
     "S_POINT_NOT_SUPPORTED": "P3 绑定点缺失/非 supported", "S_ZERO_EXPECT": "断言为零",
     "S_TOLERANCE_WEAK": "容差超 2e-2 无理由", "S_NO_NUMERIC_ASSERT": "无数值断言",
+    "S_HANDCHECK_NO_EXPR": "handcheck 无算式",
     "S_DUPLICATE": "P5 重复（只算一次）", "S_TODO": "todo 跳过",
     "H_SPEC_COPIED": "同义反复嫌疑（spec=example）", "H_CAP_ECHOES_TITLE": "cap 复述标题嫌疑",
     "P6_FAIL": "P6 实跑失败", "P6_ERROR": "P6 实跑异常",
@@ -485,7 +555,9 @@ def print_report(result, out=sys.stdout):
 
     print("probe_audit —— §2 判据现状盘点（只读，未改任何条目）")
     print("语料：course_matrix %d 门课 / %d 条 probe；知识库 %d 条；op 注册表 %d 个"
-          % (len(per_course), len(records), result["knowledge_total"], len(result["registry"])))
+          "（另认 viz_figure preset %d 个为可执行目标）"
+          % (len(per_course), len(records), result["knowledge_total"],
+             len(result["registry"]), len(viz_preset_names())))
     print("kind 分布：%s" % json.dumps(kind_counts, ensure_ascii=False, sort_keys=True))
     print("")
     print("[P6 实跑]（coverage.mjs 同口径，进程内执行）：%s"
@@ -497,9 +569,28 @@ def print_report(result, out=sys.stdout):
     if len(bad_p6) > 20:
         print("  · 其余 %d 条略" % (len(bad_p6) - 20))
     print("")
-    print("[判据命中计数]（一条 probe 可命中多类）")
+    print("[判据命中计数]（一条 probe 可命中多类；分组 = 主管 2026-11-01 迁移裁决）")
+    substantive = ["S_NO_OP_BINDING", "S_SOURCE_EMPTY", "S_NO_CITATION", "S_REGRESSION_CLASS",
+                   "S_ZERO_EXPECT", "S_TOLERANCE_WEAK", "S_NO_NUMERIC_ASSERT",
+                   "S_HANDCHECK_NO_EXPR", "S_POINT_NOT_SUPPORTED",
+                   "S_KNOWLEDGE_MISSING_MAPPING", "S_DUPLICATE", "S_TODO", "P6_FAIL", "P6_ERROR"]
+    suspect = ["H_SPEC_COPIED", "H_CAP_ECHOES_TITLE"]
+    format_debt = [code for code in counts if code.startswith("F_")]
+    printed = set()
+    for title, codes in (
+            ("实质缺陷——随所属课 P 批修完，不许推给迁移批", substantive),
+            ("格式迁移债——存量 probe 冻结，迁移批（P10 后）统一 §2 化", format_debt),
+            ("嫌疑——人工抽样裁决", suspect)):
+        rows = [(code, counts[code]) for code in codes if code in counts]
+        if not rows:
+            continue
+        print("  〔%s〕" % title)
+        for code, count in rows:
+            print("    %-26s %-30s %d" % (code, CODE_TITLES.get(code, ""), count))
+            printed.add(code)
     for code in sorted(counts):
-        print("  %-26s %-28s %d" % (code, CODE_TITLES.get(code, ""), counts[code]))
+        if code not in printed:
+            print("    %-26s %-30s %d" % (code, CODE_TITLES.get(code, ""), counts[code]))
     print("")
     print("[逐课分布]（总数 / 命中≥1 类判据的条数）")
     for name, stat in sorted(per_course.items(), key=lambda kv: -kv[1]["bad"]):

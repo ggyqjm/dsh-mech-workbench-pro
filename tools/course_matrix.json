@@ -486,7 +486,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:circuit（实测 spec 回归，非教材题）",
@@ -560,7 +560,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:dc（实测 spec 回归，非教材题）",
@@ -634,7 +634,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:phasor（实测 spec 回归，非教材题）",
@@ -686,7 +686,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:three-phase（实测 spec 回归，非教材题）",
@@ -718,7 +718,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:transformer（实测 spec 回归，非教材题）",
@@ -746,7 +746,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:twoport（实测 spec 回归，非教材题）",
@@ -768,7 +768,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:apart（实测 spec 回归，非教材题）",
@@ -785,7 +785,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:dsolve（实测 spec 回归，非教材题）",
@@ -807,7 +807,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:equations（实测 spec 回归，非教材题）",
@@ -826,7 +826,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:expand（实测 spec 回归，非教材题）",
@@ -844,7 +844,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:factor（实测 spec 回归，非教材题）",
@@ -862,7 +862,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:linear（实测 spec 回归，非教材题）",
@@ -888,7 +888,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:matrix（实测 spec 回归，非教材题）",
@@ -914,7 +914,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:ode（实测 spec 回归，非教材题）",
@@ -936,7 +936,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:simplify（实测 spec 回归，非教材题）",
@@ -954,7 +954,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:solve（实测 spec 回归，非教材题）",
@@ -972,7 +972,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:solve_system（实测 spec 回归，非教材题）",
@@ -991,7 +991,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:together（实测 spec 回归，非教材题）",
@@ -1009,7 +1009,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "LC 谐振 f0/Q/BW（知识映射）",
@@ -1492,7 +1492,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:diff（实测 spec 回归，非教材题）",
@@ -1510,7 +1510,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:ilaplace（实测 spec 回归，非教材题）",
@@ -1526,7 +1526,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:integral（实测 spec 回归，非教材题）",
@@ -1544,7 +1544,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:integrate（实测 spec 回归，非教材题）",
@@ -1562,7 +1562,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:limit（实测 spec 回归，非教材题）",
@@ -1580,7 +1580,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:probe（实测 spec 回归，非教材题）",
@@ -1598,7 +1598,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:series（实测 spec 回归，非教材题）",
@@ -1617,7 +1617,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "抽样混叠折叠（知识映射）",
@@ -2004,7 +2004,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:fd（实测 spec 回归，非教材题）",
@@ -2035,7 +2035,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:hall_effect（实测 spec 回归，非教材题）",
@@ -2069,7 +2069,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:hetero（实测 spec 回归，非教材题）",
@@ -2103,7 +2103,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:mos（实测 spec 回归，非教材题）",
@@ -2138,7 +2138,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:optics（实测 spec 回归，非教材题）",
@@ -2166,7 +2166,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:qw（实测 spec 回归，非教材题）",
@@ -2193,7 +2193,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:recombination（实测 spec 回归，非教材题）",
@@ -2226,7 +2226,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:temperature（实测 spec 回归，非教材题）",
@@ -2257,7 +2257,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:evaluate（实测 spec 回归，非教材题）",
@@ -2276,7 +2276,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:subs（实测 spec 回归，非教材题）",
@@ -2295,7 +2295,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:table（实测 spec 回归，非教材题）",
@@ -2313,7 +2313,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "费米-狄拉克分布 F_{1/2}(0)（知识映射）",
@@ -2714,7 +2714,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:bjt_characteristics（实测 spec 回归，非教材题）",
@@ -2755,7 +2755,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:bjt_iv（实测 spec 回归，非教材题）",
@@ -2791,7 +2791,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:ft（实测 spec 回归，非教材题）",
@@ -2823,7 +2823,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:junction（实测 spec 回归，非教材题）",
@@ -2855,7 +2855,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:mos_characteristics（实测 spec 回归，非教材题）",
@@ -2899,7 +2899,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:mosfet（实测 spec 回归，非教材题）",
@@ -2934,7 +2934,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "亚阈值电流量级（知识映射）",
@@ -3410,7 +3410,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:deposition（实测 spec 回归，非教材题）",
@@ -3437,7 +3437,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:diff（实测 spec 回归，非教材题）",
@@ -3472,7 +3472,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:etching（实测 spec 回归，非教材题）",
@@ -3500,7 +3500,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:ion_implant（实测 spec 回归，非教材题）",
@@ -3530,7 +3530,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:lithography（实测 spec 回归，非教材题）",
@@ -3562,7 +3562,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:oxide（实测 spec 回归，非教材题）",
@@ -3597,7 +3597,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:polish（实测 spec 回归，非教材题）",
@@ -3626,7 +3626,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:rayleigh（实测 spec 回归，非教材题）",
@@ -3658,7 +3658,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:thermal（实测 spec 回归，非教材题）",
@@ -3687,7 +3687,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "Deal-Grove 氧化厚度（知识映射）",
@@ -4149,7 +4149,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:filter（实测 spec 回归，非教材题）",
@@ -4180,7 +4180,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:ldo（实测 spec 回归，非教材题）",
@@ -4209,7 +4209,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:opamp-nonideal（实测 spec 回归，非教材题）",
@@ -4283,7 +4283,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:pa（实测 spec 回归，非教材题）",
@@ -4315,7 +4315,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:qpoint（实测 spec 回归，非教材题）",
@@ -4355,7 +4355,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:sallenkey（实测 spec 回归，非教材题）",
@@ -4386,7 +4386,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：ee:timer555（实测 spec 回归，非教材题）",
@@ -4419,7 +4419,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:diode（实测 spec 回归，非教材题）",
@@ -4448,7 +4448,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:diode_iv（实测 spec 回归，非教材题）",
@@ -4481,7 +4481,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "电压串联负反馈 Af（知识映射）",
@@ -5075,7 +5075,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:minimize（实测 spec 回归，非教材题）",
@@ -5119,7 +5119,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:netlist（实测 spec 回归，非教材题）",
@@ -5164,7 +5164,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:shift_register（实测 spec 回归，非教材题）",
@@ -5190,7 +5190,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:state_machine（实测 spec 回归，非教材题）",
@@ -5240,7 +5240,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:boolmin（实测 spec 回归，非教材题）",
@@ -5266,7 +5266,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:pos（实测 spec 回归，非教材题）",
@@ -5290,7 +5290,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:sop（实测 spec 回归，非教材题）",
@@ -5313,7 +5313,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "逻辑化简 minterms→SOP（知识映射）",
@@ -5777,7 +5777,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:cmrr（实测 spec 回归，非教材题）",
@@ -5806,7 +5806,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:differential_pair（实测 spec 回归，非教材题）",
@@ -5836,7 +5836,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:input_referred_noise（实测 spec 回归，非教材题）",
@@ -5871,7 +5871,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:mirror（实测 spec 回归，非教材题）",
@@ -5902,7 +5902,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:noise_table（实测 spec 回归，非教材题）",
@@ -5942,7 +5942,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:pelgrom（实测 spec 回归，非教材题）",
@@ -5975,7 +5975,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:swing（实测 spec 回归，非教材题）",
@@ -6004,7 +6004,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:two_stage（实测 spec 回归，非教材题）",
@@ -6035,7 +6035,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:max（实测 spec 回归，非教材题）",
@@ -6053,7 +6053,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:min（实测 spec 回归，非教材题）",
@@ -6071,7 +6071,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:optimize（实测 spec 回归，非教材题）",
@@ -6089,7 +6089,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "电流镜复制与 λ 误差（知识映射）",
@@ -6611,7 +6611,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:interconnect（实测 spec 回归，非教材题）",
@@ -6645,7 +6645,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:le（实测 spec 回归，非教材题）",
@@ -6683,7 +6683,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:power_split（实测 spec 回归，非教材题）",
@@ -6710,7 +6710,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:pwr（实测 spec 回归，非教材题）",
@@ -6741,7 +6741,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:rc_tree（实测 spec 回归，非教材题）",
@@ -6796,7 +6796,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:sizing（实测 spec 回归，非教材题）",
@@ -6827,7 +6827,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:sta_multicycle（实测 spec 回归，非教材题）",
@@ -6868,7 +6868,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：semi:timing_analysis（实测 spec 回归，非教材题）",
@@ -6916,7 +6916,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "逻辑努力 FO4 延迟（知识映射）",
@@ -7433,7 +7433,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "S 参数互易与无源（知识映射）",
@@ -7997,7 +7997,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "平行板电容 C=εA/d（知识映射）",
@@ -9480,7 +9480,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:roots（实测 spec 回归，非教材题）",
@@ -9498,7 +9498,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "op 覆盖网：symbolic:solve_poly（实测 spec 回归，非教材题）",
@@ -9516,7 +9516,7 @@
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
-          "kind": "textbook"
+          "kind": "op_regression"
         },
         {
           "cap": "基 2 FFT 与 DFT 一致（知识映射）",

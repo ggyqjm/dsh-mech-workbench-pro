@@ -5,13 +5,14 @@
 不进 run_all 的部分：无。本文件注册为 run_all 第 31 项。
 退出码 0=反例门全过（坏 probe 全被抓、好 probe 零违规）；1=有失败。
 
-门的内容（开工单 P0 出口）：
-  * 3 条人造坏 §2 probe——空 source / 无 handcheck / kind=op_regression——必须全部
-    被标记（对应 §2 P1 / P2 / P4）；
+门的内容（开工单 P0 出口 + 主管 2026-11-01 复验追加）：
+  * 5 条人造坏 §2 probe——空 source / 无 handcheck / kind=op_regression /
+    handcheck 无算式 / expected 全字符串——必须全部被标记
+    （对应 §2 P1 / P2 / P4 + 对抗集两处漏报的修复）；
   * 1 条合法 §2 probe（手算算式 + 教材引用 + 实跑对账）必须零违规、P6 通过——
     防止"见谁灭谁"的审计器；
   * 全库现状盘点：389 条 probe 按 §2 判据的分类计数与逐课分布（如实报，不美化，
-    P1+ 批按此清单迁移）。
+    P1+ 批按此清单迁移；分组 = 实质缺陷随课修 / 格式迁移债冻结至迁移批）。
 """
 import os
 import sys
@@ -71,6 +72,17 @@ bad3 = dict(GOOD, id="bad.kind_regression", kind="op_regression")
 codes3 = {code for code, _ in audit_probe(bad3, registry, knowledge)}
 check("坏3 kind=op_regression → P4/回归类标记",
       "F_KIND_NOT_IN_WHITELIST" in codes3 and "S_REGRESSION_CLASS" in codes3, sorted(codes3))
+
+# 主管 2026-11-01 对抗集必修：handcheck 无算式 / §2 expected 全字符串
+bad4 = dict(GOOD, id="bad.handcheck_no_expr", handcheck="分压结果是 5V，没问题")
+codes4 = {code for code, _ in audit_probe(bad4, registry, knowledge)}
+check("坏4 handcheck 无算式（有数字没 =）→ S_HANDCHECK_NO_EXPR",
+      "S_HANDCHECK_NO_EXPR" in codes4, sorted(codes4))
+
+bad5 = dict(GOOD, id="bad.expected_all_strings", expected={"2": "5"})
+codes5 = {code for code, _ in audit_probe(bad5, registry, knowledge)}
+check("坏5 expected 全字符串（无数值锚点）→ S_NO_NUMERIC_ASSERT",
+      "S_NO_NUMERIC_ASSERT" in codes5, sorted(codes5))
 
 codes_good = audit_probe(dict(GOOD), registry, knowledge)
 check("好 probe → 零违规", codes_good == [], codes_good)

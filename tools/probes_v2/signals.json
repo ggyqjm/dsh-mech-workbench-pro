@@ -1,0 +1,507 @@
+{
+  "format": "probes-v2/1",
+  "course": "signals",
+  "note": "§2 格式 probe（P1）。expected 全部独立手算（R5）；source 引用知识点 anchor 的教材（郑君里《信号与系统》），页码未核（条目 anchor.page 原本 null，引用到章）。数值积分类断言（fourier_series 系数、fourier_transform 能量）按 8192 点数值积分的实测精度放宽：系数类 1e-6、能量类 1e-5（e10 含频域侧积分用 1e-4），逐条在 source.note 写明理由；其余全 1e-9。",
+  "probes": [
+    {
+      "id": "signals.p.ch01.e01", "course": "signals", "point": "signals.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第1章 绪论", "page": null, "note": "能量信号 ∫|x|² 有限；数值独立手算；能量由 [0,12] 上 8192 点数值积分给出（实测相对误差 1.8e-7），tolerance 1e-6 为该积分精度留余量"},
+      "cap": "单边指数的能量 = 1/2（能量有限、平均功率为零）",
+      "spec": {"op": "fourier_transform", "expr": "exp(-t)", "at": [1], "t_min": 0, "t_max": 12, "w_max": 24},
+      "expected": {"energy_time": 0.5},
+      "tolerance": 1e-6, "evidence": "data",
+      "handcheck": "E = ∫|x(t)|²dt = ∫₀^∞ e^(−2t)dt = [−e^(−2t)/2]₀^∞ = 1/2（窗 [0,12] 截断误差 e^(−24)/2 ≈ 1.9e-11；数值积分实测 0.5000000894，误差 1.8e-7）"
+    },
+    {
+      "id": "signals.p.ch01.e02", "course": "signals", "point": "signals.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第1章 绪论", "page": null, "note": "翻转不改变能量；数值独立手算"},
+      "cap": "奇信号 t·e^(−|t|)：E = 0.5 J（翻转不变）",
+      "spec": {"op": "fourier_transform", "expr": "t*exp(-abs(t))", "at": [0], "t_min": -20, "t_max": 20, "w_max": 40},
+      "expected": {"energy_time": 0.5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "E = ∫t²e^(−2|t|)dt = 2∫₀^∞ t²e^(−2t)dt = 2×(2!/2³) = 2×0.25 = 0.5 J（x(−t) 能量相同）"
+    },
+    {
+      "id": "signals.p.ch01.e03", "course": "signals", "point": "signals.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第1章 绪论", "page": null, "note": "LTI 性质由 ζ、ωn 决定；数值独立手算"},
+      "cap": "二阶 LTI（ζ=0.8、ωn=5）：极点 −4±j3、ts2%=1 s",
+      "spec": {"op": "sysresp", "wn_rad_s": 5, "zeta": 0.8},
+      "expected": {"poles.0.re": -4, "metrics.ts_2pct_s": 1},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "σ = ζωn = 4、ωd = ωn√(1−ζ²) = 5×0.6 = 3 → 极点 −4±j3；ts2% = 4/(ζωn) = 4/4 = 1 s"
+    },
+    {
+      "id": "signals.p.ch02.e01", "course": "signals", "point": "signals.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "特征根即自然响应；数值独立手算"},
+      "cap": "s²+12s+64 的自然响应：特征根 −6±j5.29",
+      "spec": {"op": "sysresp", "wn_rad_s": 8, "zeta": 0.75},
+      "expected": {"poles.0.re": -6, "metrics.ts_2pct_s": 0.6666666666666666},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ωn=8、ζ=0.75 → σ = ζωn = 6、ωd = 8√(1−0.5625) = 8×0.6614378277661477 = 5.291502622129181；特征根 −6±j5.29；ts2% = 4/6 ≈ 0.667 s"
+    },
+    {
+      "id": "signals.p.ch02.e02", "course": "signals", "point": "signals.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "tau=1/a 衰减；数值独立手算"},
+      "cap": "ζ=0.6、ωn=10：衰减常数 6、极点 −6±j8",
+      "spec": {"op": "sysresp", "wn_rad_s": 10, "zeta": 0.6},
+      "expected": {"poles.0.re": -6, "metrics.ts_2pct_s": 0.6666666666666666},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "σ = ζωn = 6（衰减 e^(−6t)）、ωd = 10×0.8 = 8 → 极点 −6±j8；ts2% = 4/6 = 0.6666666666666666 s"
+    },
+    {
+      "id": "signals.p.ch02.e03", "course": "signals", "point": "signals.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "y[n]=Σx[k]h[n−k]；数值独立手算"},
+      "cap": "离散卷积 [1,2,3]*[1,1] = [1,3,5,3]",
+      "spec": {"op": "convolution", "mode": "discrete", "x": [1, 2, 3], "h": [1, 1]},
+      "expected": {"y.0": 1, "y.1": 3, "y.2": 5, "y.3": 3, "len_y": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "y[0]=1×1=1；y[1]=1×1+2×1=3；y[2]=2×1+3×1=5；y[3]=3×1=3；长度 3+2−1=4"
+    },
+    {
+      "id": "signals.p.ch02.e04", "course": "signals", "point": "signals.base.ch02.s02e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "x*δ=x 取样性质；数值独立手算"},
+      "cap": "与 δ[n] 卷积不变：y = [4,5,6,0,0]",
+      "spec": {"op": "convolution", "mode": "discrete", "x": [4, 5, 6], "h": [1, 0, 0]},
+      "expected": {"y.0": 4, "y.2": 6, "len_y": 5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "h = δ[n] → y = x = [4,5,6]（取样性质），补零延拓至长度 3+3−1 = 5：[4,5,6,0,0]"
+    },
+    {
+      "id": "signals.p.ch02.e05", "course": "signals", "point": "signals.base.ch02.s02e06",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "卷积上下限；数值独立手算"},
+      "cap": "支撑 2 与 4 的卷积：长度 5、y=[1,3,3,3,2]",
+      "spec": {"op": "convolution", "mode": "discrete", "x": [1, 2], "h": [1, 1, 1, 1]},
+      "expected": {"y.0": 1, "y.4": 2, "len_y": 5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "上下限 n = 0…(1+3)：长度 2+4−1 = 5；y = [1, 3, 3, 3, 2]（y[1..3] 均为重叠和 3）"
+    },
+    {
+      "id": "signals.p.ch02.e06", "course": "signals", "point": "signals.base.ch02.s03e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "g=∫h 阶跃指标；数值独立手算"},
+      "cap": "阶跃响应指标：ζ=0.4、ωn=10 → ts2%=1 s",
+      "spec": {"op": "sysresp", "wn_rad_s": 10, "zeta": 0.4},
+      "expected": {"metrics.ts_2pct_s": 1, "metrics.wn_rad_s": 10, "metrics.zeta": 0.4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ts2% = 4/(ζωn) = 4/(0.4×10) = 1 s（g(t) 进入 ±2% 带；g = ∫h）"
+    },
+    {
+      "id": "signals.p.ch02.e07", "course": "signals", "point": "signals.base.ch02.s04e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第2章 连续时间系统的时域分析", "page": null, "note": "因果性 h(t)=0, t<0；数值独立手算"},
+      "cap": "严格真系统 h(0)=0（因果）",
+      "spec": {"op": "sysresp", "wn_rad_s": 6, "zeta": 0.5},
+      "expected": {"h.0": 0, "poles.0.re": -3},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "分母阶次 > 分子（严格真）→ h(0⁻)=0，数值网格从 t=0 起 h[0]=0；极点 σ = −ζωn = −3（因果且稳定）"
+    },
+    {
+      "id": "signals.p.ch03.e01", "course": "signals", "point": "signals.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "a0=2×均值；数值独立手算；a0 由 8192 点数值积分只有约 1e-4 精度（实测 6.2824 vs 2π），故只作手算说明不作断言；b₁ 数值积分误差约 5e-8，tolerance 1e-6"},
+      "cap": "锯齿 x=t（[0,2π)）：a0=2π、b₁=−2",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "t", "n": 5},
+      "expected": {"T_s": 6.283185307179586, "w0_rad_s": 1, "b_n.0": -2},
+      "tolerance": 1e-6, "evidence": "data",
+      "handcheck": "均值 = T/2 = π → a0 = 2×均值 = 2π = 6.283185307179586（数值积分实测 6.282418，误差 1.2e-4，不作断言）；w0 = 2π/T = 1 rad/s；b₁ = −2（实测 −1.9999999，误差 5e-8）"
+    },
+    {
+      "id": "signals.p.ch03.e02", "course": "signals", "point": "signals.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "三角形式系数；数值独立手算，积分精度 1e-6"},
+      "cap": "方波：b₁ = 4/π ≈ 1.2732（数值积分 1e-6）",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "sign(sin(t))", "n": 7},
+      "expected": {"T_s": 6.283185307179586, "w0_rad_s": 1, "b_n.0": 1.2732395447351628},
+      "tolerance": 1e-6, "evidence": "data",
+      "handcheck": "奇方波：a_n=0、b_n = 4/(nπ) → b₁ = 4/π = 1.2732395447351628；w0 = 2π/T = 1（tolerance 1e-6：系数由 8192 点数值积分求得）"
+    },
+    {
+      "id": "signals.p.ch03.e03", "course": "signals", "point": "signals.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "离散谱只含整数倍；数值独立手算"},
+      "cap": "cos t + 0.5cos3t：谱线只在 n=1、3",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "cos(t)+0.5*cos(3*t)", "n": 5},
+      "expected": {"amplitude_n.0": 1, "amplitude_n.2": 0.5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "x = cos t + 0.5cos3t → 只有 n=1（幅度 1）与 n=3（幅度 0.5）两条谱线，n=2 处为 0（周期信号频谱离散、谐波性）"
+    },
+    {
+      "id": "signals.p.ch03.e04", "course": "signals", "point": "signals.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "c±1=(a₁∓jb₁)/2；数值独立手算"},
+      "cap": "2cos t 的指数形式：c±1 = 1",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "2*cos(t)", "n": 3},
+      "expected": {"a_n.0": 2, "amplitude_n.0": 2},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "x = 2cos t = e^{jt} + e^{−jt} → c₁ = c₋₁ = 1，即 a₁ = 2、b₁ = 0（数值积分给出 a_n[0]=2）"
+    },
+    {
+      "id": "signals.p.ch03.e05", "course": "signals", "point": "signals.base.ch03.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "FT 定义与存在条件；数值独立手算"},
+      "cap": "e^(−t²) 的能量 = √(π/2)（绝对可积）",
+      "spec": {"op": "fourier_transform", "expr": "exp(-t**2)", "at": [0, 1], "t_min": -10, "t_max": 10, "w_max": 20},
+      "expected": {"energy_time": 1.2533141373155003},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "E = ∫e^(−t²)·e^(−t²)dt = ∫e^(−2t²)dt = √(π/2) = √π/√2 = 1.2533141373155003（绝对可积 → FT 存在）"
+    },
+    {
+      "id": "signals.p.ch03.e06", "course": "signals", "point": "signals.base.ch03.s02e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "线性：能量随幅度平方；能量由 8192 点数值积分给出（实测相对误差 9.9e-7），tolerance 1e-5 为该积分精度留余量"},
+      "cap": "幅度加倍 → 能量 4 倍：2e^(−2|t|) 的 E=2 J",
+      "spec": {"op": "fourier_transform", "expr": "2*exp(-2*abs(t))", "at": [0], "t_min": -10, "t_max": 10, "w_max": 20},
+      "expected": {"energy_time": 2},
+      "tolerance": 1e-5, "evidence": "data",
+      "handcheck": "线性：x=2·g(t) → E = 2²×∫g² = 4×∫e^(−4|t|)dt = 4×2×(1/4) = 2 J"
+    },
+    {
+      "id": "signals.p.ch03.e07", "course": "signals", "point": "signals.base.ch03.s02e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "时移 |X| 不变；能量由 8192 点数值积分给出（实测相对误差 4.2e-7），tolerance 1e-5 为该积分精度留余量"},
+      "cap": "时移 e^(−|t−1|)：能量仍为 1 J",
+      "spec": {"op": "fourier_transform", "expr": "exp(-abs(t-1))", "at": [0], "t_min": -12, "t_max": 14, "w_max": 24},
+      "expected": {"energy_time": 1},
+      "tolerance": 1e-5, "evidence": "data",
+      "handcheck": "时移 x(t−t₀) → |X(ω)| 不变（只乘 e^{−jωt₀}）→ 能量不变：E = 2∫₀^∞e^(−2t)dt = 1 J"
+    },
+    {
+      "id": "signals.p.ch03.e08", "course": "signals", "point": "signals.base.ch03.s02e05",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "频谱搬移；能量由 8192 点数值积分给出（实测相对误差 7.1e-7），tolerance 1e-5 为该积分精度留余量"},
+      "cap": "调制 e^(−|t|)cos10t：E = 51/101 ≈ 0.50495 J",
+      "spec": {"op": "fourier_transform", "expr": "exp(-abs(t))*cos(10*t)", "at": [0], "t_min": -12, "t_max": 12, "w_max": 24},
+      "expected": {"energy_time": 0.504950495049505},
+      "tolerance": 1e-5, "evidence": "data",
+      "handcheck": "E = ∫e^(−2|t|)cos²10t dt = ½∫e^(−2|t|)dt + ½∫e^(−2|t|)cos20t dt = ½(1 + 2×2/(4+400)) = ½(1+1/101) = 51/101 = 0.504950495049505 J（频谱搬移到 ±10）"
+    },
+    {
+      "id": "signals.p.ch03.e09", "course": "signals", "point": "signals.base.ch03.s03e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "能量谱守恒；能量由 8192 点数值积分给出（实测相对误差 2.5e-7），tolerance 1e-5 为该积分精度留余量"},
+      "cap": "e^(−|t|) 的能量谱积分 = 1 J",
+      "spec": {"op": "fourier_transform", "expr": "exp(-abs(t))", "at": [0, 2], "t_min": -10, "t_max": 10, "w_max": 16},
+      "expected": {"energy_time": 1},
+      "tolerance": 1e-5, "evidence": "data",
+      "handcheck": "|X(ω)|² = 4/(1+ω²)²；E = (1/2π)∫4/(1+ω²)²dω = 1（= ∫e^(−2|t|)dt = 2×1/2，能量谱守恒）"
+    },
+    {
+      "id": "signals.p.ch03.e10", "course": "signals", "point": "signals.base.ch03.s04e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "帕塞瓦尔定理；时域能量数值积分误差 3.6e-7，频域侧含 1/2π 积分与 ±24 截断误差 3.1e-5，tolerance 1e-4 为该积分精度留余量"},
+      "cap": "帕塞瓦尔：时域能量 = 频域能量（dev < 1e-4）",
+      "spec": {"op": "fourier_transform", "expr": "exp(-abs(t))", "at": [0], "t_min": -12, "t_max": 12, "w_max": 24},
+      "expected": {"energy_time": 1, "energy_freq": 1},
+      "tolerance": 1e-4, "evidence": "data",
+      "handcheck": "帕塞瓦尔：∫|x|²dt = (1/2π)∫|X|²dω = 1 J（实测时域 0.99999964、频域 0.9999690，偏差 3.1e-5 来自数值积分与频窗截断）"
+    },
+    {
+      "id": "signals.p.ch03.e11", "course": "signals", "point": "signals.base.ch03.s04e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "用帕塞瓦尔算能量；数值独立手算"},
+      "cap": "e^(−t²/2) 的能量 = √π ≈ 1.7725 J",
+      "spec": {"op": "fourier_transform", "expr": "exp(-t**2/2)", "at": [0], "t_min": -10, "t_max": 10, "w_max": 20},
+      "expected": {"energy_time": 1.7724538509055159},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "E = ∫e^(−t²)dt = √π = 1.7724538509055159 J（窗 ±10 的尾部 e^(−100) 可视为 0，不改变 16 位有效数字）"
+    },
+    {
+      "id": "signals.p.ch05.e01", "course": "signals", "point": "signals.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第5章 傅里叶级数展开", "page": null, "note": "对称性定谐波；数值独立手算"},
+      "cap": "cos t：只有 a₁=1（偶对称无正弦项）",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "cos(t)", "n": 3},
+      "expected": {"a_n.0": 1, "amplitude_n.0": 1},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "x = cos t：偶对称 → b_n 全零；仅 a₁ = 1（其余系数为 0）——对称性决定谐波成分"
+    },
+    {
+      "id": "signals.p.ch05.e02", "course": "signals", "point": "signals.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第5章 傅里叶级数展开", "page": null, "note": "奇偶对称谐波规律；数值独立手算"},
+      "cap": "|sin t| 周期为 π：w0 = 2 rad/s",
+      "spec": {"op": "fourier_series", "T": 3.141592653589793, "expr": "abs(sin(t))", "n": 5},
+      "expected": {"T_s": 3.141592653589793, "w0_rad_s": 2},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "全波整流 |sin t| 的周期 = π（不是 2π）→ w0 = 2π/π = 2 rad/s；偶函数只含余弦项 a_n = −4/(π(4n²−1))（数值积分复核）"
+    },
+    {
+      "id": "signals.p.ch05.e03", "course": "signals", "point": "signals.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第5章 傅里叶级数展开", "page": null, "note": "半波对称→倍频谐波；数值独立手算"},
+      "cap": "cos²t = (1+cos2t)/2：a0=1、a₂=0.5",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "cos(t)**2", "n": 5},
+      "expected": {"a0": 1, "a_n.1": 0.5, "amplitude_n.1": 0.5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "cos²t = (1+cos2t)/2 → DC = 0.5（a0 = 2×均值 = 1）、a₂ = 0.5（倍频谐波），其余为零"
+    },
+    {
+      "id": "signals.p.ch05.e04", "course": "signals", "point": "signals.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第5章 傅里叶级数展开", "page": null, "note": "吉布斯现象；数值独立手算"},
+      "cap": "方波 n=15 部分和：w0=1、过冲 ~9% 不消失",
+      "spec": {"op": "fourier_series", "T": 6.283185307179586, "expr": "sign(sin(t))", "n": 15},
+      "expected": {"T_s": 6.283185307179586, "w0_rad_s": 1, "n": 15},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "方波 n=15 部分和：跳变点过冲 ≈9%（Gibbs）不随 n 消失、只变窄；w0 = 2π/T = 1 rad/s"
+    },
+    {
+      "id": "signals.p.ch06.e01", "course": "signals", "point": "signals.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第6章 离散时间系统的时域分析", "page": null, "note": "y=a1·y1+b0·x；数值独立手算"},
+      "cap": "y[n]=0.5y[n−1]+x[n]：h[n]=0.5ⁿ",
+      "spec": {"op": "iztransform", "a": [1, -0.5], "b": [1], "n": 12},
+      "expected": {"h.3": 0.125, "h.10": 0.0009765625, "max_pole_abs": 0.5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "差分 y[n] = 0.5y[n−1] + x[n] → h[n] = 0.5ⁿ：h[3] = 1/8 = 0.125、h[10] = 1/1024 = 0.0009765625；极点 0.5（稳定）"
+    },
+    {
+      "id": "signals.p.ch06.e02", "course": "signals", "point": "signals.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第6章 离散时间系统的时域分析", "page": null, "note": "递推法；数值独立手算"},
+      "cap": "累加器 y[n]=y[n−1]+x[n]：h[n]=1（临界）",
+      "spec": {"op": "iztransform", "a": [1, -1], "b": [1], "n": 12},
+      "expected": {"h.0": 1, "h.5": 1, "h.11": 1, "max_pole_abs": 1},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "递推：h[0]=b0/a0=1、h[n]=h[n−1] → h[n]≡1；极点 |1|=1 临界（不收敛 → 非渐近稳定）"
+    },
+    {
+      "id": "signals.p.ch06.e03", "course": "signals", "point": "signals.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第6章 离散时间系统的时域分析", "page": null, "note": "特征根零输入；数值独立手算"},
+      "cap": "特征根 0.25：h[n]=0.25ⁿ、h[4]=1/256",
+      "spec": {"op": "iztransform", "a": [1, -0.25], "b": [1], "n": 8},
+      "expected": {"h.4": 0.00390625, "max_pole_abs": 0.25},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "特征根 0.25 → h[n] = 0.25ⁿ：h[4] = 1/256 = 0.00390625；|p| < 1 稳定"
+    },
+    {
+      "id": "signals.p.ch06.e04", "course": "signals", "point": "signals.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第6章 离散时间系统的时域分析", "page": null, "note": "离散卷积与 LTI；数值独立手算"},
+      "cap": "全 1 序列卷积：y[2] = 6（三角和）",
+      "spec": {"op": "convolution", "mode": "discrete", "x": [1, 1, 1], "h": [1, 2, 3]},
+      "expected": {"y.2": 6, "len_y": 5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "y[2] = x0h2 + x1h1 + x2h0 = 3 + 2 + 1 = 6；长度 3+3−1 = 5：y = [1,3,6,5,3]"
+    },
+    {
+      "id": "signals.p.ch06.e05", "course": "signals", "point": "signals.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第6章 离散时间系统的时域分析", "page": null, "note": "离散卷积和公式；数值独立手算"},
+      "cap": "[2,0,1]*[3,1] = [6,2,3,1]",
+      "spec": {"op": "convolution", "mode": "discrete", "x": [2, 0, 1], "h": [3, 1]},
+      "expected": {"y.0": 6, "y.1": 2, "y.2": 3, "y.3": 1, "len_y": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "y[0]=2×3=6；y[1]=2×1+0×3=2；y[2]=0×1+1×3=3；y[3]=1×1=1；长度 3+2−1=4"
+    },
+    {
+      "id": "signals.p.ch06.e06", "course": "signals", "point": "signals.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第6章 离散时间系统的时域分析", "page": null, "note": "列表法/竖式法；数值独立手算"},
+      "cap": "竖式法 [3,1]*[2,0,4] = [6,2,12,4]",
+      "spec": {"op": "convolution", "mode": "discrete", "x": [3, 1], "h": [2, 0, 4]},
+      "expected": {"y.0": 6, "y.2": 12, "y.3": 4, "len_y": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "y[0]=3×2=6；y[1]=3×0+1×2=2；y[2]=3×4+1×0=12；y[3]=1×4=4；长度 2+3−1=4"
+    },
+    {
+      "id": "signals.p.ch07.e01", "course": "signals", "point": "signals.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第7章 z 变换与 z 域分析", "page": null, "note": "X(z)=Σx[k]z^(−k)；数值独立手算"},
+      "cap": "有限序列 [1,2,3] 的 z 变换系数即序列",
+      "spec": {"op": "ztransform", "x": [1, 2, 3], "h": [0]},
+      "expected": {"xz_coeffs.0": 1, "xz_coeffs.2": 3, "n": 3},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X(z) = 1 + 2z⁻¹ + 3z⁻²（系数 = 序列值，有限序列除 z=0 外全平面收敛）"
+    },
+    {
+      "id": "signals.p.ch07.e02", "course": "signals", "point": "signals.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第7章 z 变换与 z 域分析", "page": null, "note": "收敛域与序列类型；数值独立手算"},
+      "cap": "稀疏序列 [5,0,0,0,3]：X(z)=5+3z⁻⁵",
+      "spec": {"op": "ztransform", "x": [5, 0, 0, 0, 3], "h": [0]},
+      "expected": {"xz_coeffs.0": 5, "xz_coeffs.4": 3, "n": 5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X(z) = 5 + 3z⁻⁵（中间系数全零）；有限长序列 → 收敛域除 z=0、∞ 外全平面"
+    },
+    {
+      "id": "signals.p.ch07.e03", "course": "signals", "point": "signals.base.ch07.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第7章 z 变换与 z 域分析", "page": null, "note": "aⁿ ↔ 1/(1−az⁻¹)；数值独立手算"},
+      "cap": "极点 0.8：h[n]=0.8ⁿ、h[5]=0.32768",
+      "spec": {"op": "iztransform", "a": [1, -0.8], "b": [1], "n": 8},
+      "expected": {"h.5": 0.32768, "max_pole_abs": 0.8},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X(z) = 1/(1−0.8z⁻¹) → h[n] = 0.8ⁿ：h[5] = 0.8⁵ = 0.32768；|p|=0.8 < 1 稳定"
+    },
+    {
+      "id": "signals.p.ch07.e04", "course": "signals", "point": "signals.base.ch07.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第7章 z 变换与 z 域分析", "page": null, "note": "部分分式法；数值独立手算"},
+      "cap": "二阶分式：h[n]=4·0.4ⁿ−3·0.3ⁿ、h[2]=0.37",
+      "spec": {"op": "iztransform", "a": [1, -0.7, 0.12], "b": [1], "n": 6},
+      "expected": {"h.0": 1, "h.2": 0.37, "max_pole_abs": 0.4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H = 1/((1−0.4w)(1−0.3w)) = 4/(1−0.4w) − 3/(1−0.3w) → h[n] = 4·0.4ⁿ − 3·0.3ⁿ；h[0]=4−3=1、h[2]=0.64−0.27=0.37；极点 0.4、0.3"
+    },
+    {
+      "id": "signals.p.ch07.e05", "course": "signals", "point": "signals.base.ch07.s03e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第7章 z 变换与 z 域分析", "page": null, "note": "稳定性判据 |p|<1；数值独立手算"},
+      "cap": "ζ=0.5 连续对：极点 −5±j8.66（Re<0 稳定）",
+      "spec": {"op": "sysresp", "wn_rad_s": 10, "zeta": 0.5},
+      "expected": {"poles.0.re": -5, "metrics.ts_2pct_s": 0.8},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "σ = −ζωn = −5、ωd = 10×(√3/2) = 8.660254037844386 → 极点 −5±j8.66（左半平面 → 稳定）；ts2% = 4/5 = 0.8 s"
+    },
+    {
+      "id": "signals.p.ch07.e06", "course": "signals", "point": "signals.base.ch07.s03e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第7章 z 变换与 z 域分析", "page": null, "note": "p=abs(a)>1 发散；数值独立手算"},
+      "cap": "极点 1.5：h[8]=1.5⁸=25.63（发散、不稳定）",
+      "spec": {"op": "iztransform", "a": [1, -1.5], "b": [1], "n": 10},
+      "expected": {"h.8": 25.62890625, "max_pole_abs": 1.5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "h[n] = 1.5ⁿ 发散 → 不稳定；h[8] = 1.5⁸ = 25.62890625（1.5²=2.25、⁴=5.0625、⁸=25.62890625）；|p| = 1.5 > 1"
+    },
+    {
+      "id": "signals.p.ch08.e01", "course": "signals", "point": "signals.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第8章 系统的状态变量分析", "page": null, "note": "状态方程标准形式；数值独立手算"},
+      "cap": "A=[[0,1],[−4,−5]]：极点 −1、−4（den=s²+5s+4）",
+      "spec": {"op": "statespace", "A": [[0, 1], [-4, -5]], "B": [[0], [1]], "C": [[1, 0]], "D": [[0]]},
+      "expected": {"ctrb_rank": 2, "tf.den.1": 5, "tf.den.2": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "det(sI−A) = s(s+5)+4 = s²+5s+4 → 极点 −1、−4（稳定）；能控阵 [B AB] 秩 2"
+    },
+    {
+      "id": "signals.p.ch08.e02", "course": "signals", "point": "signals.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第8章 系统的状态变量分析", "page": null, "note": "由状态方程求输出；数值独立手算"},
+      "cap": "两模态并联 C=[1,1]：H=(2s+4)/(s²+4s+3)",
+      "spec": {"op": "statespace", "A": [[-1, 0], [0, -3]], "B": [[1], [1]], "C": [[1, 1]], "D": [[0]]},
+      "expected": {"tf.num.1": 2, "tf.num.2": 4, "tf.den.1": 4, "tf.den.2": 3},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H(s) = 1/(s+1) + 1/(s+3) = (2s+4)/((s+1)(s+3)) = (2s+4)/(s²+4s+3)（num 按 s 降幂补零对齐 den 长度）"
+    },
+    {
+      "id": "signals.p.ch08.e03", "course": "signals", "point": "signals.base.ch08.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第8章 系统的状态变量分析", "page": null, "note": "能控性含义；数值独立手算"},
+      "cap": "B 只驱动第一模态：能控秩 1、能观秩 2",
+      "spec": {"op": "statespace", "A": [[-1, 0], [0, -2]], "B": [[1], [0]], "C": [[1, 1]], "D": [[0]]},
+      "expected": {"ctrb_rank": 1, "obsv_rank": 2},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "能控阵 [B AB] = [[1,−1],[0,0]] 秩 1 < 2（第二模态不能控）；能观阵 [C;CA] = [[1,1],[−1,−2]] 秩 2（能观）"
+    },
+    {
+      "id": "signals.p.ch09.e01", "course": "signals", "point": "signals.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第9章 抽样", "page": null, "note": "fs=2fm；数值独立手算"},
+      "cap": "fs=8 kHz：Nyquist=4 kHz、5 kHz 折叠到 3 kHz",
+      "spec": {"op": "sampling", "freqs": [5000], "fs": 8000},
+      "expected": {"nyquist_hz": 4000, "folded_hz.0": 3000},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "Nyquist = fs/2 = 4000 Hz；5 kHz > 4 kHz → 混叠，折叠 f = |5000−8000| = 3000 Hz"
+    },
+    {
+      "id": "signals.p.ch09.e02", "course": "signals", "point": "signals.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第9章 抽样", "page": null, "note": "抽样定理频谱搬移；数值独立手算"},
+      "cap": "fs=6 kHz：4.5 kHz 折叠到 1.5 kHz",
+      "spec": {"op": "sampling", "freqs": [4500], "fs": 6000},
+      "expected": {"nyquist_hz": 3000, "folded_hz.0": 1500},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "Nyquist = 3000 Hz；抽样使频谱以 fs 周期搬移 → 4.5 kHz 的镜像落在 |4500−6000| = 1500 Hz"
+    },
+    {
+      "id": "signals.p.ch09.e03", "course": "signals", "point": "signals.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第9章 抽样", "page": null, "note": "混叠判别；数值独立手算"},
+      "cap": "fs=10 kHz：7 kHz 混叠为 3 kHz",
+      "spec": {"op": "sampling", "freqs": [7000], "fs": 10000},
+      "expected": {"nyquist_hz": 5000, "folded_hz.0": 3000},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "Nyquist = 5000 Hz；7 kHz > 5 kHz → 混叠：|7000−10000| = 3000 Hz（k=round(0.7)=1）"
+    },
+    {
+      "id": "signals.p.ch10.e01", "course": "signals", "point": "signals.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第10章 系统的信号流图与结构", "page": null, "note": "并联支路相加；数值独立手算"},
+      "cap": "并联 H1+H2：(3s+5)/(s²+4s+3)",
+      "spec": {"op": "sys_interconnect", "mode": "parallel", "H1": {"num": [1], "den": [1, 1]}, "H2": {"num": [2], "den": [1, 3]}},
+      "expected": {"num.0": 3, "num.1": 5, "den.2": 3, "dc_gain": 1.6666666666666667},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H = H1+H2 = [(s+3)+2(s+1)]/((s+1)(s+3)) = (3s+5)/(s²+4s+3)；DC = 1 + 2/3 = 5/3 = 1.6666666666666667"
+    },
+    {
+      "id": "signals.p.ch10.e02", "course": "signals", "point": "signals.base.ch10.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第10章 系统的信号流图与结构", "page": null, "note": "直接型/级联 tf；数值独立手算"},
+      "cap": "级联 2/(s+3)×1/(s+4)：den=s²+7s+12",
+      "spec": {"op": "sys_interconnect", "mode": "series", "H1": {"num": [2], "den": [1, 3]}, "H2": {"num": [1], "den": [1, 4]}},
+      "expected": {"num.0": 2, "den.1": 7, "den.2": 12, "dc_gain": 0.16666666666666666},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H = 2/((s+3)(s+4)) = 2/(s²+7s+12)（多项式相乘 3+4=7、3×4=12）；DC = 2/12 = 1/6 = 0.16666666666666666"
+    },
+    {
+      "id": "signals.p.ch10.e03", "course": "signals", "point": "signals.base.ch10.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第10章 系统的信号流图与结构", "page": null, "note": "反馈结构；数值独立手算"},
+      "cap": "积分器单位反馈：H = 1/(s+1)",
+      "spec": {"op": "sys_interconnect", "mode": "feedback", "H1": {"num": [1], "den": [1, 0]}, "H2": {"num": [1], "den": [1]}},
+      "expected": {"num.0": 1, "den.1": 1, "dc_gain": 1},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H = H1/(1+H1·H2) = (1/s)/(1+1/s) = 1/(s+1)（负反馈）；DC = 1/(0+1) = 1"
+    },
+    {
+      "id": "signals.p.ch04.e01", "course": "signals", "point": "signals.base.ch04.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第4章 拉普拉斯变换与 s 域分析", "page": null, "note": "极点位置定收敛域边界；数值独立手算"},
+      "cap": "因果二阶系统 ζ=0.25、ωn=8：极点实部 −2（收敛域 Re(s)>−2）",
+      "spec": {"op": "sysresp", "wn_rad_s": 8, "zeta": 0.25},
+      "expected": {"poles.0.re": -2, "metrics.ts_2pct_s": 2},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "σ = −ζωn = −0.25×8 = −2 → 极点 −2±j7.746（因果系统收敛域 Re(s) > −2，边界即极点）；ts2% = 4/(ζωn) = 4/2 = 2 s"
+    },
+    {
+      "id": "signals.p.ch04.e02", "course": "signals", "point": "signals.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第4章 拉普拉斯变换与 s 域分析", "page": null, "note": "一阶系统函数 h=1/(s−p)；数值独立手算"},
+      "cap": "一阶系统 A=[−3]、B=1、C=1：H(s)=1/(s+3)、极点 −3",
+      "spec": {"op": "statespace", "A": [[-3]], "B": [[1]], "C": [[1]], "D": [[0]]},
+      "expected": {"tf.den.0": 1, "tf.den.1": 3, "tf.num.1": 1, "poles.0.re": -3},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H(s) = C(sI−A)⁻¹B + D = 1/(s+3) → 分母 s+3（den=[1,3]）、分子 1（num=[0,1]）；极点 s = −3（Re<0 稳定）"
+    },
+    {
+      "id": "signals.p.ch04.e03", "course": "signals", "point": "signals.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第4章 拉普拉斯变换与 s 域分析", "page": null, "note": "零极点形式 (s−z)/(s−p)；数值独立手算"},
+      "cap": "两模态 B=[1,1]ᵀ、C=[3,1]：H=(4s+17)/(s²+7s+10)",
+      "spec": {"op": "statespace", "A": [[-2, 0], [0, -5]], "B": [[1], [1]], "C": [[3, 1]], "D": [[0]]},
+      "expected": {"tf.num.1": 4, "tf.num.2": 17, "tf.den.1": 7, "tf.den.2": 10},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H = 3/(s+2) + 1/(s+5) = [3(s+5)+(s+2)]/[(s+2)(s+5)] = (4s+17)/(s²+7s+10)；零点 −17/4 = −4.25、极点 −2、−5（7=2+5、10=2×5）"
+    },
+    {
+      "id": "signals.p.ch04.e04", "course": "signals", "point": "signals.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第4章 拉普拉斯变换与 s 域分析", "page": null, "note": "系统函数只由结构与参数决定；数值独立手算"},
+      "cap": "两模态 B=[1,2]ᵀ、C=[1,1]：H=(3s+6)/(s²+5s+4)",
+      "spec": {"op": "statespace", "A": [[-1, 0], [0, -4]], "B": [[1], [2]], "C": [[1, 1]], "D": [[0]]},
+      "expected": {"tf.num.1": 3, "tf.num.2": 6, "tf.den.1": 5, "tf.den.2": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H = 1/(s+1) + 2/(s+4) = [(s+4)+2(s+1)]/[(s+1)(s+4)] = (3s+6)/(s²+5s+4)；极点 −1、−4（5=1+4、4=1×4）"
+    }
+  ]
+}

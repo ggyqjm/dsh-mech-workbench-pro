@@ -1,0 +1,648 @@
+{
+  "format": "probes-v2/1",
+  "course": "circuit",
+  "note": "§2 格式 probe（P1）。expected 全部独立手算（R5），算式见各条 handcheck；source 引用知识点 anchor 的教材（邱关源《电路》），页码未核（条目 anchor.page 原本 null，引用到章）。tolerance 全 1e-9（手算常数取 12 位以上有效数字，浮点路径差 ≤1e-13）。",
+  "probes": [
+    {
+      "id": "circuit.p.ch01.e01", "course": "circuit", "point": "circuit.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "知识点锚点 qiu5；数值为独立手算"},
+      "cap": "单回路分压：10V 均分于两只 1kΩ",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 10},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 1000}]},
+      "expected": {"voltages.1": 10, "voltages.2": 5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "v2 = 10·R2/(R1+R2) = 10·1000/2000 = 5 V；v1 = 10 V（源定）"
+    },
+    {
+      "id": "circuit.p.ch01.e02", "course": "circuit", "point": "circuit.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "关联方向下 p=ui；数值独立手算"},
+      "cap": "关联参考方向下电源发出功率 = 电阻吸收功率",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 2000}]},
+      "expected": {"power.source_w": 0.048, "power.resistor_w": 0.048},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "I = 12/3000 = 4 mA；P_source = UI = 12×0.004 = 48 mW；P_R = I²·3000 = 48 mW（守恒）"
+    },
+    {
+      "id": "circuit.p.ch01.e03", "course": "circuit", "point": "circuit.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "功率正负判断；数值独立手算"},
+      "cap": "9V 带 300+600Ω：功率核算 90 mW",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 9},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 300},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 600}]},
+      "expected": {"power.source_w": 0.09, "power.resistor_w": 0.09},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "I = 9/900 = 10 mA；P = UI = 9×0.01 = 90 mW = I²·900 = 0.09 W"
+    },
+    {
+      "id": "circuit.p.ch01.e04", "course": "circuit", "point": "circuit.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "KCL；数值独立手算"},
+      "cap": "KCL：节点两支路电流相等 4 mA",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 2000}]},
+      "expected": {"voltages.2": 8},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "节点2 KCL：(12−v2)/1k = v2/2k → 2(12−v2) = v2 → v2 = 8 V；两支路各 4 mA"
+    },
+    {
+      "id": "circuit.p.ch01.e05", "course": "circuit", "point": "circuit.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "KVL；数值独立手算"},
+      "cap": "KVL：10 V = 4 V + 6 V 回路代数和",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 10},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 2000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 3000}]},
+      "expected": {"voltages.1": 10, "voltages.2": 6},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "I = 10/5000 = 2 mA；KVL：10 = 2000×0.002 + 3000×0.002 = 4 + 6 V"
+    },
+    {
+      "id": "circuit.p.ch01.e06", "course": "circuit", "point": "circuit.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "kcl=i1+i2+i3；数值独立手算"},
+      "cap": "KCL 代数和：6 mA = 3 mA + 3 mA",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 2000},
+        {"type": "R", "name": "R3", "nodes": ["2", "0"], "value": 2000}]},
+      "expected": {"voltages.2": 6},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "R2∥R3 = 1 kΩ；v2 = 12·1k/2k = 6 V；i1 = 6 mA = i2 + i3 = 3 + 3 mA"
+    },
+    {
+      "id": "circuit.p.ch01.e07", "course": "circuit", "point": "circuit.base.ch01.s02e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第1章 电路模型和电路定律", "page": null, "note": "kvl=u1+u2+u3；数值独立手算"},
+      "cap": "KVL 代数和：15 V = 5 V + 10 V",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 15},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 500},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 1000}]},
+      "expected": {"voltages.2": 10},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "I = 15/1500 = 10 mA；u_R1 = 5 V、u_R2 = 10 V，5 + 10 = 15 V = 电源"
+    },
+    {
+      "id": "circuit.p.ch02.e01", "course": "circuit", "point": "circuit.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第2章 电阻电路的等效变换", "page": null, "note": "串并联等效；数值独立手算"},
+      "cap": "100+300 Ω 串接 20 V：50 mA、15 V",
+      "spec": {"op": "dc", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 20},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 100},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 300}]},
+      "expected": {"voltages.2": 15},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "Req = 100+300 = 400 Ω；I = 20/400 = 50 mA；u2 = 300×0.05 = 15 V"
+    },
+    {
+      "id": "circuit.p.ch02.e02", "course": "circuit", "point": "circuit.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第2章 电阻电路的等效变换", "page": null, "note": "对外等效；数值独立手算"},
+      "cap": "两只 1k 并联 ≡ 500 Ω：端口电压 4 V 不变",
+      "spec": {"op": "dc", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 1000},
+        {"type": "R", "name": "R3", "nodes": ["2", "0"], "value": 1000}]},
+      "expected": {"voltages.2": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "R2∥R3 = 500 Ω（对外等效，内部分流任意）；v2 = 12·500/1500 = 4 V"
+    },
+    {
+      "id": "circuit.p.ch02.e03", "course": "circuit", "point": "circuit.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第2章 电阻电路的等效变换", "page": null, "note": "ugain=r2/(r1+r2)；数值独立手算"},
+      "cap": "分压 1/3、分流各半：4 V / 4 mA",
+      "spec": {"op": "dc", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 1000},
+        {"type": "R", "name": "R3", "nodes": ["2", "0"], "value": 1000}]},
+      "expected": {"voltages.2": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ugain = 500/1500 = 1/3 → u2 = 4 V；i1 = 12/1500 = 8 mA，两支各分 4 mA（igain = 1/2）"
+    },
+    {
+      "id": "circuit.p.ch02.e04", "course": "circuit", "point": "circuit.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第2章 电阻电路的等效变换", "page": null, "note": "ry=r1r2/(r1+r2+r3)；数值独立手算"},
+      "cap": "对称 Δ30Ω → Y10Ω：外特性一致、抽头 15 V",
+      "spec": {"op": "dc", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 30},
+        {"type": "R", "name": "R12", "nodes": ["1", "2"], "value": 30},
+        {"type": "R", "name": "R23", "nodes": ["2", "0"], "value": 30},
+        {"type": "R", "name": "R31", "nodes": ["1", "0"], "value": 30}]},
+      "expected": {"voltages.2": 15},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "对称 Δ→Y：R_Y = R_Δ/3 = 10 Ω；从 1-0 端看 Δ：30∥60 = 20 Ω = Y 的 10+10（对外一致）；抽头 v2 = 30·30/60 = 15 V"
+    },
+    {
+      "id": "circuit.p.ch02.e05", "course": "circuit", "point": "circuit.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第2章 电阻电路的等效变换", "page": null, "note": "is=us/r；数值独立手算"},
+      "cap": "12V 串 2k ≡ 6mA 并 2k：v2 = 6 V",
+      "spec": {"op": "dc", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 2000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 2000}]},
+      "expected": {"voltages.2": 6},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "电源等效变换：is = us/r = 12/2000 = 6 mA（并 2k）；v2 = 6 mA·(2k∥2k) = 6 mA·1k = 6 V"
+    },
+    {
+      "id": "circuit.p.ch03.e01", "course": "circuit", "point": "circuit.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第3章 电阻电路的一般分析", "page": null, "note": "网孔法；数值独立手算"},
+      "cap": "双网孔：I_A=7.2 mA、I_B=2.4 mA → 4.8 V / 2.4 V",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "3"], "value": 1000},
+        {"type": "R", "name": "R3", "nodes": ["3", "0"], "value": 1000},
+        {"type": "R", "name": "R4", "nodes": ["2", "0"], "value": 1000}]},
+      "expected": {"voltages.2": 4.8, "voltages.3": 2.4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "网孔方程：2k·I_A − 1k·I_B = 12、−1k·I_A + 3k·I_B = 0 → I_A = 7.2 mA、I_B = 2.4 mA；v2 = 12 − 7.2 = 4.8 V、v3 = 1k·2.4mA = 2.4 V"
+    },
+    {
+      "id": "circuit.p.ch03.e02", "course": "circuit", "point": "circuit.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第3章 电阻电路的一般分析", "page": null, "note": "节点法；数值独立手算"},
+      "cap": "两节点方程 19v2=120：6.3158 V / 3.1579 V",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 10},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 1000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 3000},
+        {"type": "R", "name": "R3", "nodes": ["2", "3"], "value": 2000},
+        {"type": "R", "name": "R4", "nodes": ["3", "0"], "value": 2000}]},
+      "expected": {"voltages.2": 6.315789473684211, "voltages.3": 3.1578947368421053},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "节点2：(v2−10)/1k + v2/3k + (v2−v3)/2k = 0；节点3：(v3−v2)/2k + v3/2k = 0 → v3 = v2/2；代入 ×12：19v2 = 120 → v2 = 6.3158 V、v3 = 3.1579 V"
+    },
+    {
+      "id": "circuit.p.ch03.e03", "course": "circuit", "point": "circuit.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第3章 电阻电路的一般分析", "page": null, "note": "y11=g1+g2；数值独立手算"},
+      "cap": "节点导纳 y22=g1+g2=0.5 mS：v2 = 4 V",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 8},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 4000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 4000}]},
+      "expected": {"voltages.2": 4},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "y22 = g1 + g2 = 1/4k + 1/4k = 0.5 mS；i_s = 8/4k = 2 mA；v2 = i_s/y22 = 2m/0.5m = 4 V"
+    },
+    {
+      "id": "circuit.p.ch03.e04", "course": "circuit", "point": "circuit.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第3章 电阻电路的一般分析", "page": null, "note": "z11=r1+r2；数值独立手算"},
+      "cap": "单网孔 z11=4 kΩ：I=3 mA、中点 6 V",
+      "spec": {"op": "mna", "ground": "0", "elements": [
+        {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 12},
+        {"type": "R", "name": "R1", "nodes": ["1", "2"], "value": 2000},
+        {"type": "R", "name": "R2", "nodes": ["2", "0"], "value": 2000}]},
+      "expected": {"voltages.2": 6},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "z11 = R1 + R2 = 4 kΩ；I = 12/4k = 3 mA；u_R2 = 2k×3m = 6 V"
+    },
+    {
+      "id": "circuit.p.ch04.e01", "course": "circuit", "point": "circuit.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第4章 电路定理", "page": null, "note": "戴维南适用（线性含源二端）；数值独立手算"},
+      "cap": "戴维南：vth=6 V、rth=1 kΩ、pmax=9 mW",
+      "spec": {"op": "thevenin", "elements": [
+        {"type": "V", "name": "vs", "nodes": ["in", "0"], "value": 12},
+        {"type": "R", "name": "r1", "nodes": ["in", "out"], "value": 2000},
+        {"type": "R", "name": "r2", "nodes": ["out", "0"], "value": 2000}],
+        "port": ["out", "0"]},
+      "expected": {"vth": 6, "rth": 1000, "pmax": 0.009},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "vth = 12·2k/4k = 6 V；rth = 2k∥2k = 1 kΩ；pmax = vth²/(4rth) = 36/4000 = 9 mW"
+    },
+    {
+      "id": "circuit.p.ch04.e02", "course": "circuit", "point": "circuit.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第4章 电路定理", "page": null, "note": "rth=vth/isc；数值独立手算"},
+      "cap": "开路电压 5 V、等效电阻 750 Ω、短路 6.67 mA",
+      "spec": {"op": "thevenin", "elements": [
+        {"type": "V", "name": "vs", "nodes": ["in", "0"], "value": 20},
+        {"type": "R", "name": "r1", "nodes": ["in", "out"], "value": 3000},
+        {"type": "R", "name": "r2", "nodes": ["out", "0"], "value": 1000}],
+        "port": ["out", "0"]},
+      "expected": {"vth": 5, "rth": 750, "isc": 0.006666666666666667},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "vth = 20·1k/4k = 5 V；rth = 3k∥1k = 750 Ω；isc = vth/rth = 5/750 = 6.67 mA（1/150 A）"
+    },
+    {
+      "id": "circuit.p.ch04.e03", "course": "circuit", "point": "circuit.base.ch04.s02e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第4章 电路定理", "page": null, "note": "inorton=vth/rth；数值独立手算"},
+      "cap": "诺顿互换：8 V/750 Ω → 8 mA 电流源",
+      "spec": {"op": "thevenin", "elements": [
+        {"type": "V", "name": "vs", "nodes": ["in", "0"], "value": 8},
+        {"type": "R", "name": "r1", "nodes": ["in", "out"], "value": 1000},
+        {"type": "R", "name": "r2", "nodes": ["out", "0"], "value": 3000}],
+        "port": ["out", "0"]},
+      "expected": {"vth": 6, "rth": 750, "isc": 0.008},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "vth = 8·3k/4k = 6 V；rth = 1k∥3k = 750 Ω；i_norton = vth/rth = 6/750 = 8 mA"
+    },
+    {
+      "id": "circuit.p.ch04.e04", "course": "circuit", "point": "circuit.base.ch04.s03e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第4章 电路定理", "page": null, "note": "pmax=vth²/(4rth)；数值独立手算"},
+      "cap": "匹配 rth=400 Ω：pmax = 40 mW",
+      "spec": {"op": "thevenin", "elements": [
+        {"type": "V", "name": "vs", "nodes": ["in", "0"], "value": 16},
+        {"type": "R", "name": "r1", "nodes": ["in", "out"], "value": 800},
+        {"type": "R", "name": "r2", "nodes": ["out", "0"], "value": 800}],
+        "port": ["out", "0"]},
+      "expected": {"vth": 8, "rth": 400, "rl_opt": 400, "pmax": 0.04},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "vth = 16·800/1600 = 8 V；rth = 800∥800 = 400 Ω = rl_opt；pmax = 64/(4×400) = 40 mW"
+    },
+    {
+      "id": "circuit.p.ch05.e01", "course": "circuit", "point": "circuit.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第5章 含运算放大器的电阻电路", "page": null, "note": "af=−rf/r1 与 GBW 权衡；数值独立手算"},
+      "cap": "闭环增益 50：f_3dB = 20 kHz、满功率带宽 1.59 MHz",
+      "spec": {"op": "opamp_nonideal", "closed_loop_gain": 50, "gbw_hz": 1000000, "f_hz": 1000, "vos_mv": 0, "ib_na": 0, "cmrr_db": 120, "psrr_db": 120, "sr_v_us": 10, "vp_v": 1},
+      "expected": {"f_3db_hz": 20000, "f_max_full_power_hz": 1591549.4309189534},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "f_3dB = GBW/|af| = 1e6/50 = 20 kHz；f_FP = sr/(2π·vp) = 1e7/(2π×1) = 1.5915 MHz（2π⁻¹=0.15915494309189535×1e7）"
+    },
+    {
+      "id": "circuit.p.ch05.e02", "course": "circuit", "point": "circuit.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第5章 含运算放大器的电阻电路", "page": null, "note": "虚短虚断=误差源归零；数值独立手算"},
+      "cap": "理想化（误差源全零）：总误差 < 1e-9 mV、带宽=GBW",
+      "spec": {"op": "opamp_nonideal", "closed_loop_gain": 1, "gbw_hz": 1000000, "f_hz": 1000, "vos_mv": 0, "ib_na": 0, "cmrr_db": 300, "psrr_db": 300, "sr_v_us": 1000000, "vp_v": 1},
+      "expected": {"f_3db_hz": 1000000, "error_total_mv": 0},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "虚短虚断理想化：vos=0、ib=0、CMRR/PSRR→∞ → 误差项全部趋于 0（<1e-9 mV）；f_3dB = GBW/1 = 1 MHz"
+    },
+    {
+      "id": "circuit.p.ch07.e01", "course": "circuit", "point": "circuit.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "vt=vs+(v0−vs)e^(−t/τ)；数值独立手算"},
+      "cap": "τ=2 ms、t/τ=1：v(t)=10(1−e⁻¹)=6.3212 V",
+      "spec": {"op": "transient_first", "r": 2000, "c": 1e-06, "vs": 10, "v0": 0, "t": 0.002},
+      "expected": {"tau_s": 0.002, "v_t": 6.321205588285767},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "τ = RC = 2 ms；t/τ = 1 → v(t) = vs + (0−10)e⁻¹ = 10 − 3.678794411714 = 6.3212055882858 V"
+    },
+    {
+      "id": "circuit.p.ch07.e02", "course": "circuit", "point": "circuit.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "三要素法；数值独立手算"},
+      "cap": "三要素 v0=2、vs=8、τ=1 ms：v(0.5ms)=4.3608 V",
+      "spec": {"op": "transient_first", "r": 1000, "c": 1e-06, "vs": 8, "v0": 2, "t": 0.0005},
+      "expected": {"tau_s": 0.001, "v_t": 4.3608160417242},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "v(t) = vs + (v0−vs)e^(−t/τ) = 8 + (2−8)e^(−0.5) = 8 − 6×0.6065306597126334 = 4.3608160417242 V"
+    },
+    {
+      "id": "circuit.p.ch07.e03", "course": "circuit", "point": "circuit.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "初值终值；数值独立手算"},
+      "cap": "t=0 取初值 3 V、t→∞ 取终值 5 V",
+      "spec": {"op": "transient_first", "r": 1000, "c": 1e-06, "vs": 5, "v0": 3, "t": 0},
+      "expected": {"v0": 3, "vs": 5, "v_t": 3},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "t=0：e⁰=1 → v(0)=v0=3 V（初值）；t→∞：e^{−∞}=0 → v(∞)=vs=5 V（终值）"
+    },
+    {
+      "id": "circuit.p.ch07.e04", "course": "circuit", "point": "circuit.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "零输入响应；数值独立手算"},
+      "cap": "零输入（vs=0）：v(t)=10e^(−t/τ)，t=1 ms 时 1.3534 V",
+      "spec": {"op": "transient_first", "r": 500, "c": 1e-06, "vs": 0, "v0": 10, "t": 0.001},
+      "expected": {"tau_s": 0.0005, "v_t": 1.353352832366127},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "零输入：v(t) = v0·e^(−t/τ)，τ=RC=0.5 ms、t/τ=2 → v = 10·e⁻² = 10×0.1353352832366127 = 1.353352832366127 V"
+    },
+    {
+      "id": "circuit.p.ch07.e05", "course": "circuit", "point": "circuit.base.ch07.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "α=R/(2L)；数值独立手算"},
+      "cap": "α=10000 < ω0=31623 → 欠阻尼",
+      "spec": {"op": "transient_second", "r": 20, "l": 0.001, "c": 1e-06, "v0": 1, "i0": 0, "t": 1e-05},
+      "expected": {"alpha": 10000, "omega0": 31622.776601683792},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "α = R/(2L) = 20/0.002 = 10000 rad/s；ω0 = 1/√(LC) = 1/√1e-9 = 31622.776601683792 rad/s；α<ω0 → 欠阻尼"
+    },
+    {
+      "id": "circuit.p.ch07.e06", "course": "circuit", "point": "circuit.base.ch07.s02e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "ω0=1/√(lc)；数值独立手算"},
+      "cap": "LC=4e-9：ω0=15811.39 rad/s",
+      "spec": {"op": "transient_second", "r": 40, "l": 0.004, "c": 1e-06, "v0": 1, "i0": 0, "t": 1e-05},
+      "expected": {"alpha": 5000, "omega0": 15811.388300841898},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ω0 = 1/√(LC) = 1/√(4e-9) = 1/(2×3.1622776601683795e-5) = 15811.388300841898 rad/s；α = 40/0.008 = 5000"
+    },
+    {
+      "id": "circuit.p.ch07.e07", "course": "circuit", "point": "circuit.base.ch07.s02e06",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "ζ=0.5 → ωd=ω0√3/2；数值独立手算"},
+      "cap": "ζ=0.5：ω0=10⁴、α=5000、ωd=8660.3 rad/s",
+      "spec": {"op": "transient_second", "r": 10, "l": 0.001, "c": 1e-05, "v0": 1, "i0": 0, "t": 1e-05},
+      "expected": {"alpha": 5000, "omega0": 10000},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "α = 10/0.002 = 5000；ω0 = 1/√(1e-8) = 10000；ζ = α/ω0 = 0.5 → ωd = ω0√(1−ζ²) = 10⁴×(√3/2) = 8660.254037844386 rad/s（特征根虚部）"
+    },
+    {
+      "id": "circuit.p.ch08.e01", "course": "circuit", "point": "circuit.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第8章 相量法", "page": null, "note": "ω=2πf；数值独立手算"},
+      "cap": "f=1 kHz：ω=6283.19 rad/s、纯阻分压 7.5 V∠0°",
+      "spec": {"op": "phasor", "freq": 1000, "ground": "0", "elements": [
+        {"name": "V1", "nodes": ["1", "0"], "type": "V", "value": 10},
+        {"name": "R1", "nodes": ["1", "2"], "type": "R", "value": 1000},
+        {"name": "R2", "nodes": ["2", "0"], "type": "R", "value": 3000}]},
+      "expected": {"omega_rad_s": 6283.185307179586, "voltages.2.abs": 7.5},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ω = 2πf = 2π×1000 = 6283.185307179586 rad/s；纯阻网络 |v2| = 10×3/4 = 7.5 V（∠0°）"
+    },
+    {
+      "id": "circuit.p.ch08.e02", "course": "circuit", "point": "circuit.base.ch08.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第8章 相量法", "page": null, "note": "z=r+jx；数值独立手算"},
+      "cap": "R=C 阻抗相等（X_C=2 kΩ）：|v2|=10/√5=4.4721 V",
+      "spec": {"op": "phasor", "freq": 159.15494309189535, "ground": "0", "elements": [
+        {"name": "V1", "nodes": ["1", "0"], "type": "V", "value": 10},
+        {"name": "R1", "nodes": ["1", "2"], "type": "R", "value": 2000},
+        {"name": "C1", "nodes": ["2", "0"], "type": "C", "value": 1e-06}]},
+      "expected": {"voltages.2.abs": 4.47213595499958},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X_C = 1/(ωC) ≈ 1/(1000×1e-6) = 1000 Ω（取 ω≈2π×0.15915494309189535 kHz=1000 rad/s）；|v2| = V·X_C/√(R²+X_C²) = 10×1000/√(4e6+1e6) = 10000/(1000√5) = 10/√5 = 4.47213595499958 V"
+    },
+    {
+      "id": "circuit.p.ch08.e03", "course": "circuit", "point": "circuit.base.ch08.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第8章 相量法", "page": null, "note": "阻抗串并联；数值独立手算"},
+      "cap": "R-L 串联 X_L=1 kΩ：|v_L|=10/√2=7.0711 V",
+      "spec": {"op": "phasor", "freq": 159.15494309189535, "ground": "0", "elements": [
+        {"name": "V1", "nodes": ["1", "0"], "type": "V", "value": 10},
+        {"name": "R1", "nodes": ["1", "2"], "type": "R", "value": 1000},
+        {"name": "L1", "nodes": ["2", "0"], "type": "L", "value": 1}]},
+      "expected": {"voltages.2.abs": 7.071067811865476},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X_L = ωL ≈ 1000 Ω = R → |v_L| = V·X_L/√(R²+X_L²) = 10×1000/(1000√2) = 10/√2 = 7.071067811865476 V（超前 45°）"
+    },
+    {
+      "id": "circuit.p.ch09.e01", "course": "circuit", "point": "circuit.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第9章 正弦稳态电路的分析", "page": null, "note": "pf=cos(phi)；数值独立手算"},
+      "cap": "24 V、5 A 滞后 36.87°：P=96 W、Q=72 var",
+      "spec": {"op": "ac_power_complex", "v": "24", "i": "5∠-36.86989764584402"},
+      "expected": {"p": 96, "q": 72, "apparent_va": 120, "pf": 0.8},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "φ = 36.87°（i 滞后，感性）；cosφ = 0.8、sinφ = 0.6；P = UIcosφ = 24×5×0.8 = 96 W；Q = 24×5×0.6 = 72 var；S = UI = 120 VA"
+    },
+    {
+      "id": "circuit.p.ch09.e02", "course": "circuit", "point": "circuit.base.ch09.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第9章 正弦稳态电路的分析", "page": null, "note": "P/Q/S 三件套；数值独立手算"},
+      "cap": "100 V、4 A 滞后 60°：P=200 W、Q=346.4 var",
+      "spec": {"op": "ac_power_complex", "v": "100", "i": "4∠-60"},
+      "expected": {"p": 200, "q": 346.41016151377545, "apparent_va": 400},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "P = 400×cos60° = 400×0.5 = 200 W；Q = 400×sin60° = 400×0.8660254037844387 = 346.41016151377545 var；S = 400 VA"
+    },
+    {
+      "id": "circuit.p.ch09.e03", "course": "circuit", "point": "circuit.base.ch09.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第9章 正弦稳态电路的分析", "page": null, "note": "s=p+jq 复功率；数值独立手算"},
+      "cap": "复功率 S=300+j400（500 VA）：S²=P²+Q²",
+      "spec": {"op": "ac_power_complex", "v": "50", "i": "10∠-53.13010235415598"},
+      "expected": {"s.re": 300, "s.im": 400, "apparent_va": 500},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "S = V·I* = 50×10∠53.13° = 500∠53.13° = 300 + j400（cos53.13°=0.6、sin=0.8）；S² = 90000+160000 = 250000 = 500² ✓"
+    },
+    {
+      "id": "circuit.p.ch09.e04", "course": "circuit", "point": "circuit.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第9章 正弦稳态电路的分析", "page": null, "note": "节点法相量；数值独立手算"},
+      "cap": "R=C 阻抗 2 kΩ：|v2| = 20/√2 = 14.142 V",
+      "spec": {"op": "mna_ac", "freq": 159.15494309189535, "ground": "0", "elements": [
+        {"name": "V1", "nodes": ["1", "0"], "type": "V", "value": 20},
+        {"name": "R1", "nodes": ["1", "2"], "type": "R", "value": 2000},
+        {"name": "C1", "nodes": ["2", "0"], "type": "C", "value": 5e-07}]},
+      "expected": {"voltages.2.abs": 14.142135623730951},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X_C = 1/(ωC) ≈ 1/(1000×5e-7) = 2000 Ω = R → |v2| = 20×2000/(2000√2) = 20/√2 = 14.142135623730951 V"
+    },
+    {
+      "id": "circuit.p.ch09.e05", "course": "circuit", "point": "circuit.base.ch09.s01e04",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第9章 正弦稳态电路的分析", "page": null, "note": "含 L、C 网络；数值独立手算"},
+      "cap": "串联谐振点：|v2|=0（L、C 电压相消）、|v_C|=40 V",
+      "spec": {"op": "mna_ac", "freq": 159.15494309189535, "ground": "0", "elements": [
+        {"name": "V1", "nodes": ["1", "0"], "type": "V", "value": 10},
+        {"name": "R1", "nodes": ["1", "2"], "type": "R", "value": 100},
+        {"name": "L1", "nodes": ["2", "3"], "type": "L", "value": 0.4},
+        {"name": "C1", "nodes": ["3", "0"], "type": "C", "value": 2.5e-06}]},
+      "expected": {"voltages.2.abs": 0, "voltages.3.abs": 40},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "X_L = ωL ≈ 400 = X_C = 1/(ωC) → 串联谐振 Z = R = 100 Ω、I = 0.1 A；u_C = 0.1×400 = 40 V；u_L 与 u_C 反相相消 → v2 = 10 − 0.1×100 = 0 V（谐振特征）"
+    },
+    {
+      "id": "circuit.p.ch10.e01", "course": "circuit", "point": "circuit.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第10章 含耦合电感的电路", "page": null, "note": "u2=m·di1/dt；数值独立手算"},
+      "cap": "M=0.2 H：次级感应 48π ≈ 150.80 V",
+      "spec": {"op": "mutual_inductance", "l1": 0.2, "l2": 0.8, "k": 0.5, "f_hz": 60, "i1": 2},
+      "expected": {"m_h": 0.2, "u_m2_v": 150.79644737231007},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "M = k√(L1L2) = 0.5×√0.16 = 0.2 H；u_M2 = ωMi1 = 2π×60×0.2×2 = 48π = 150.79644737231007 V"
+    },
+    {
+      "id": "circuit.p.ch10.e02", "course": "circuit", "point": "circuit.base.ch10.mutual_inductance",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第10章 含有耦合电感的电路", "page": null, "note": "k 与 M；数值独立手算"},
+      "cap": "k=0.8、L=0.5 H 两绕组：M=0.4 H、u_M2=40π",
+      "spec": {"op": "mutual_inductance", "l1": 0.5, "l2": 0.5, "k": 0.8, "f_hz": 100, "i1": 0.5},
+      "expected": {"m_h": 0.4, "u_m2_v": 125.66370614359172},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "M = 0.8×√(0.5×0.5) = 0.4 H；u_M2 = 2π×100×0.4×0.5 = 40π = 125.66370614359172 V"
+    },
+    {
+      "id": "circuit.p.ch10.e03", "course": "circuit", "point": "circuit.base.ch10.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第10章 含耦合电感的电路", "page": null, "note": "全耦合 k=1 变比极限；数值独立手算"},
+      "cap": "全耦合 1 H/4 H：M=2 H、顺接 9 H、反接 1 H",
+      "spec": {"op": "transformer", "l1_h": 1, "l2_h": 4, "k": 1},
+      "expected": {"m_h": 2, "series_aiding_h": 9, "series_opposing_h": 1, "k": 1},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "M = k√(L1L2) = 1×2 = 2 H；顺接 Leq = 1+4+2×2 = 9 H；反接 = 1+4−4 = 1 H（全耦合理想变压器为 (√L1−√L2)²→0 的极限）"
+    },
+    {
+      "id": "circuit.p.ch11.e01", "course": "circuit", "point": "circuit.base.ch11.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "fc=1/(2πrc)；数值独立手算"},
+      "cap": "RC 低通 fc=1 kHz：ω_c=6283.19 rad/s",
+      "spec": {"op": "filter", "fc": 1000, "topology": "rc_lp"},
+      "expected": {"fc_hz": 1000, "w0_rad_s": 6283.185307179586},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ω_c = 2πf_c = 2π×1000 = 6283.185307179586 rad/s；f_c = 1/(2πRC)（R、C 由元件综合给出并回代复核 verification.fc_recomputed=1000）"
+    },
+    {
+      "id": "circuit.p.ch11.e02", "course": "circuit", "point": "circuit.base.ch11.s02e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "f0=1/(2π√lc)；数值独立手算"},
+      "cap": "√(LC)=1e-4：f0=1591.55 Hz、Q=10、BW=159.15 Hz",
+      "spec": {"op": "resonance", "kind": "series", "l": 0.01, "c": 1e-06, "r": 10},
+      "expected": {"f0_hz": 1591.5494309189535, "omega0": 10000, "q": 10, "bw_hz": 159.15494309189535, "z_at_f0": 10},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ω0 = 1/√(LC) = 1/√1e-8 = 10⁴ rad/s；f0 = 10⁴/(2π) = 1591.5494309189535 Hz；Q = ω0L/R = 100/10 = 10；BW = f0/Q = 159.15 Hz；谐振时 Z = R = 10 Ω"
+    },
+    {
+      "id": "circuit.p.ch11.e03", "course": "circuit", "point": "circuit.base.ch11.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "并联谐振条件；数值独立手算"},
+      "cap": "并联谐振同 f0：Q=R/(ω0L)=1000、BW=1.59 Hz",
+      "spec": {"op": "resonance", "kind": "parallel", "l": 0.01, "c": 1e-06, "r": 100000},
+      "expected": {"f0_hz": 1591.5494309189535, "q": 1000, "bw_hz": 1.5915494309189535, "z_at_f0": 100000},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "并联谐振 f0 同式 = 1591.55 Hz；Q = R/(ω0L) = 1e5/100 = 1000；BW = f0/Q = 1.5915 Hz；谐振时端口呈纯阻 R = 100 kΩ"
+    },
+    {
+      "id": "circuit.p.ch11.e04", "course": "circuit", "point": "circuit.base.ch11.s03e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "bw=f0/q；数值独立手算"},
+      "cap": "Q=20：BW = 79.58 Hz（Q 越高带越窄）",
+      "spec": {"op": "resonance", "kind": "series", "l": 0.04, "c": 2.5e-07, "r": 20},
+      "expected": {"f0_hz": 1591.5494309189535, "q": 20, "bw_hz": 79.57747154594768},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "LC = 0.04×2.5e-7 = 1e-8 → f0 = 1591.55 Hz；Q = ω0L/R = 1e4×0.04/20 = 20；BW = 1591.5494309189535/20 = 79.57747154594768 Hz"
+    },
+    {
+      "id": "circuit.p.ch11.e05", "course": "circuit", "point": "circuit.base.ch11.s04e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "高通 fc 判据；数值独立手算"},
+      "cap": "RC 高通 fc=500 Hz：ω_c=3141.59 rad/s",
+      "spec": {"op": "filter", "fc": 500, "topology": "rc_hp"},
+      "expected": {"fc_hz": 500, "w0_rad_s": 3141.592653589793},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "ω_c = 2π×500 = 3141.592653589793 rad/s；高通：f > f_c 通过（f_c = 1/(2πRC)，元件综合后回代复核）"
+    },
+    {
+      "id": "circuit.p.ch12.e01", "course": "circuit", "point": "circuit.base.ch12.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第12章 三相电路", "page": null, "note": "ul=√3·up；数值独立手算"},
+      "cap": "Y 接相电压 220 V：线电压 381.05 V、22 A、14.52 kW",
+      "spec": {"op": "three_phase", "connection": "y", "v_phase_v": 220, "z_load_ohm": 10, "pf": 1},
+      "expected": {"v_line_v": 381.051177665153, "i_line_a": 22, "p_total_w": 14520},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "V_L = √3×220 = 381.051177665153 V（√3=1.7320508075688772×220）；I_L = I_P = 220/10 = 22 A；P = 3·U_P·I_P·cosφ = 3×220×22 = 14520 W"
+    },
+    {
+      "id": "circuit.p.ch12.e02", "course": "circuit", "point": "circuit.base.ch12.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第12章 三相电路", "page": null, "note": "Δ 接 I_L=√3·I_P；数值独立手算"},
+      "cap": "Δ 接 220 V/10 Ω：相电流 22 A、线电流 38.11 A",
+      "spec": {"op": "three_phase", "connection": "d", "v_phase_v": 220, "z_load_ohm": 10, "pf": 1},
+      "expected": {"v_line_v": 220, "i_phase_a": 22, "i_line_a": 38.1051177665153},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "Δ：V_L = V_P = 220 V；I_P = 220/10 = 22 A；I_L = √3×22 = 38.1051177665153 A（线电流滞后相应相电流 30°）"
+    },
+    {
+      "id": "circuit.p.ch12.e03", "course": "circuit", "point": "circuit.base.ch12.s02e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第12章 三相电路", "page": null, "note": "p3=√3·ul·il·cosφ；数值独立手算"},
+      "cap": "Y 接 100 V/20 Ω/0.6：P=900 W、Q=1200 var、S=1500 VA",
+      "spec": {"op": "three_phase", "connection": "y", "v_phase_v": 100, "z_load_ohm": 20, "pf": 0.6},
+      "expected": {"p_total_w": 900, "q_total_var": 1200, "s_total_va": 1500, "v_line_v": 173.2050807568772},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "I_P = 100/20 = 5 A；P = 3×100×5×0.6 = 900 W；Q = 3×100×5×0.8 = 1200 var；S = 3×100×5 = 1500 VA（√(900²+1200²) = 1500 ✓）；V_L = √3×100 = 173.2050807568772 V"
+    },
+    {
+      "id": "circuit.p.ch13.e01", "course": "circuit", "point": "circuit.base.ch13.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第13章 非正弦周期电流电路", "page": null, "note": "irms=√(i0²+Σ(A_n/√2)²)；数值独立手算"},
+      "cap": "基波 10 A + 三次 2 A：rms=√52=7.2111 A、THD=0.2",
+      "spec": {"op": "nonsinusoidal_rms", "harmonics": [{"n": 1, "amp": 10}, {"n": 3, "amp": 2}], "dc": 0},
+      "expected": {"rms": 7.211102550927978, "thd": 0.2},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "rms = √((10/√2)² + (2/√2)²) = √(50+2) = √52 = 7.211102550927978 A（√52 = 2√13）；THD = 2/10 = 0.2"
+    },
+    {
+      "id": "circuit.p.ch13.e02", "course": "circuit", "point": "circuit.base.ch13.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第13章 非正弦周期电流电路", "page": null, "note": "有效值三层分解；数值独立手算"},
+      "cap": "6/2/1 A 三次谐波：rms=√20.5=4.5277 A、THD=√5/6",
+      "spec": {"op": "nonsinusoidal_rms", "harmonics": [{"n": 1, "amp": 6}, {"n": 2, "amp": 2}, {"n": 3, "amp": 1}], "dc": 0},
+      "expected": {"rms": 4.527692569068709, "thd": 0.372677996249965},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "rms = √((36+4+1)/2) = √20.5 = 4.527692569068709 A；THD = √(2²+1²)/6 = √5/6 = 2.23606797749979/6 = 0.372677996249965"
+    },
+    {
+      "id": "circuit.p.ch14.e01", "course": "circuit", "point": "circuit.base.ch14.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第14章 拉普拉斯变换与网络函数", "page": null, "note": "h=uout/uin（s=jω）；数值独立手算"},
+      "cap": "RC 低通 −3 dB 点：|H(jω₀)|=1/√2 → 7.0711 V",
+      "spec": {"op": "mna_ac", "freq": 159.15494309189535, "ground": "0", "elements": [
+        {"name": "V1", "nodes": ["1", "0"], "type": "V", "value": 10},
+        {"name": "R1", "nodes": ["1", "2"], "type": "R", "value": 1000},
+        {"name": "C1", "nodes": ["2", "0"], "type": "C", "value": 1e-06}]},
+      "expected": {"voltages.2.abs": 7.071067811865476},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "H(jω) = Z_C/(R+Z_C)，X_C = 1/(ωC) ≈ 1000 Ω = R → |H| = 1/√2 = 0.7071067811865476（−3 dB）→ |u2| = 10×0.70711 = 7.071067811865476 V"
+    },
+    {
+      "id": "circuit.p.ch15.e01", "course": "circuit", "point": "circuit.base.ch15.s01e02",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第15章 二端口网络", "page": null, "note": "z11=u1/i1；数值独立手算"},
+      "cap": "Z 参数 [100,20,40,30]：z11=100、z22=30、非互易",
+      "spec": {"op": "two_port", "form": "z", "p": [100, 20, 40, 30]},
+      "expected": {"z[0][0]": 100, "z[1][1]": 30},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "z 形式直接给出：z11 = 100 Ω、z22 = 30 Ω；z12 = 20 ≠ z21 = 40 → 非互易（reciprocal=false）；Δz = 100×30−20×40 = 2200"
+    },
+    {
+      "id": "circuit.p.ch15.e02", "course": "circuit", "point": "circuit.base.ch15.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第15章 二端口网络", "page": null, "note": "端接等效；数值独立手算"},
+      "cap": "对称互易网络接 50 Ω：Z_in = 49 Ω",
+      "spec": {"op": "two_port", "form": "z", "p": [50, 10, 10, 50], "zl_ohm": 50, "abcd2": [[1, 0], [0, 1]]},
+      "expected": {"cascade.zin_ohm": 49},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "z12 = z21 = 10 → 互易；Z_in = z11 − z12·z21/(z22+Z_L) = 50 − 10×10/(50+50) = 50 − 1 = 49 Ω（ABCD 链算：(5×50+240)/(0.1×50+5) = 490/10 = 49 ✓ 两式一致）"
+    },
+    {
+      "id": "circuit.p.ch15.e03", "course": "circuit", "point": "circuit.base.ch15.s01e03",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第15章 二端口网络", "page": null, "note": "端接 Z_L 变化；数值独立手算"},
+      "cap": "同一网络改接 200 Ω：Z_in = 49.6 Ω",
+      "spec": {"op": "two_port", "form": "z", "p": [50, 10, 10, 50], "zl_ohm": 200, "abcd2": [[1, 0], [0, 1]]},
+      "expected": {"cascade.zin_ohm": 49.6},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "Z_in = z11 − z12·z21/(z22+Z_L) = 50 − 10×10/(50+200) = 50 − 0.4 = 49.6 Ω（同网络、不同端接 → 输入阻抗随负载变；ABCD 链算 (5×200+240)/(0.1×200+5) = 1240/25 = 49.6 ✓）"
+    },
+    {
+      "id": "circuit.p.ch15.e04", "course": "circuit", "point": "circuit.base.ch15.nonsinusoidal_rms",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第15章 非正弦周期电流电路", "page": null, "note": "有效值与失真度；数值独立手算"},
+      "cap": "5/1/2 A 三次谐波：rms=√15、THD=√5/5",
+      "spec": {"op": "nonsinusoidal_rms", "harmonics": [{"n": 1, "amp": 5}, {"n": 2, "amp": 1}, {"n": 3, "amp": 2}], "dc": 0},
+      "expected": {"rms": 3.872983346207417, "thd": 0.4472135954999579},
+      "tolerance": 1e-9, "evidence": "data",
+      "handcheck": "rms = √((25+1+4)/2) = √15 = 3.872983346207417 A；THD = √(1+4)/5 = √5/5 = 0.4472135954999579"
+    }
+  ]
+}

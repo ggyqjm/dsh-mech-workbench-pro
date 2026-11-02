@@ -65,6 +65,7 @@ except Exception:
 from golden_lib import kernels  # noqa: E402  进程内运行器复用（含 15 内核加载）
 
 MATRIX_PATH = os.path.join(PLUGIN, "tools", "course_matrix.json")
+PROBES_V2_DIR = os.path.join(PLUGIN, "tools", "probes_v2")
 KNOWLEDGE_GLOB = os.path.join(PLUGIN, "assets", "knowledge", "**", "*.json")
 
 # §2 目标格式的 kind 白名单与必填字段
@@ -127,6 +128,53 @@ def load_knowledge():
                 table[entry["id"]] = {"status": entry.get("status"),
                                       "title": str(entry.get("title") or "")}
     return table
+
+
+def load_probes_v2():
+    """§2 probe 注册表：tools/probes_v2/<course>.json → [{...§2 字段...}]。
+
+    P1 起新写的 probe 全部放这里（§2 全字段 + 手算 handcheck）；存量
+    course_matrix probe 冻结至迁移批。审计与 coverage 分数互不影响。
+    """
+    out = []
+    if not os.path.isdir(PROBES_V2_DIR):
+        return out
+    for path in sorted(glob.glob(os.path.join(PROBES_V2_DIR, "*.json"))):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                doc = json.load(handle)
+        except Exception as exc:
+            print("!! probes_v2 %s 解析失败: %s" % (os.path.basename(path), exc))
+            continue
+        course = str(doc.get("course") or os.path.basename(path)[:-5])
+        for entry in doc.get("probes") or []:
+            item = dict(entry)
+            item.setdefault("course", course)
+            out.append(item)
+    return out
+
+
+def supported_by_course(knowledge_files_dir=None):
+    """每门课的 supported 知识点数（rf 合并 rf_ic + hf_circuit，coverage 同款）。"""
+    counts = {}
+    for path in sorted(glob.glob(KNOWLEDGE_GLOB, recursive=True)):
+        base = os.path.basename(path)[:-5]
+        try:
+            with open(path, encoding="utf-8") as handle:
+                doc = json.load(handle)
+        except Exception:
+            continue
+        entries = doc.get("entries") if isinstance(doc, dict) else doc
+        if not isinstance(entries, list):
+            continue
+        course = doc.get("course") if isinstance(doc, dict) else None
+        course = course or base
+        counts.setdefault(course, 0)
+        counts.setdefault(base, 0)
+        n = sum(1 for e in entries if isinstance(e, dict) and e.get("status") == "supported")
+        counts[course] += n
+        counts[base] += n
+    return counts
 
 
 def load_matrix():
@@ -345,6 +393,12 @@ def audit_probe(entry, registry, knowledge, dup_index=None, course_id="", index=
     # ---- 断言强度（P2'/§5） ----
     expect = entry.get("expect") or []
     has_edge = entry.get("expect_error") is not None or entry.get("expect_warning") is not None
+    # 符号 ops 的实质锚点：exact[i] 的 equals 断言可手推验证，视同数值锚点的姊妹规则；
+    # 纯 op 名回显（如 {"path":"op","equals":"apart"}）不算，仍记 S_NO_NUMERIC_ASSERT
+    has_exact_anchor = any(
+        isinstance(item, dict) and str(item.get("path") or "").startswith("exact")
+        and item.get("equals") is not None
+        for item in expect)
     s2_expected = entry.get("expected")
     if entry.get("todo"):
         violations.append(("S_TODO", "todo（能力未实现）——跳过不报为零容忍"))
@@ -363,8 +417,9 @@ def audit_probe(entry, registry, knowledge, dup_index=None, course_id="", index=
                            "tolerance=%s 超过 2e-2（§5 要逐条理由，note=%r）"
                            % (entry["tolerance"], (source or {}).get("note") if isinstance(source, dict) else "")))
     numeric = [item for item in expect if isinstance(item, dict) and "value" in item]
-    if expect and not numeric and not has_edge:
-        violations.append(("S_NO_NUMERIC_ASSERT", "断言全是 equals/非数值，无数值锚点"))
+    if expect and not numeric and not has_edge and not has_exact_anchor:
+        violations.append(("S_NO_NUMERIC_ASSERT",
+                           "断言全是 op 名回显/equals，无数值或 exact 符号锚点"))
     if s2_expected and not isinstance(s2_expected, dict):
         violations.append(("S_ZERO_EXPECT", "expected 不是对象"))
     # 主管 2026-11-01 必修 1：§2 的 expected 字典也要有数值锚点——
@@ -483,6 +538,7 @@ def run_p6(entry):
 def audit_all():
     registry = load_registry()
     knowledge = load_knowledge()
+    supported = supported_by_course()
     matrix = load_matrix()
     dup_index = {}
     records = []
@@ -495,18 +551,50 @@ def audit_all():
             records.append({"id": pid, "course": course.get("id"),
                             "course_name": course.get("name"), "cap": entry.get("cap"),
                             "kind": entry.get("kind"), "p6": status, "p6_detail": detail,
-                            "violations": violations})
+                            "store": "legacy", "point": None, "violations": violations})
+    # §2 probe 注册表（tools/probes_v2/）：P1 起新写的 probe
+    dup_v2 = {}
+    for entry in load_probes_v2():
+        pid = str(entry.get("id"))
+        violations = audit_probe(entry, registry, knowledge, dup_v2,
+                                 course_id=str(entry.get("course")), index=len(records))
+        status, detail = run_p6(entry)
+        records.append({"id": pid, "course": entry.get("course"),
+                        "course_name": entry.get("course"), "cap": entry.get("cap"),
+                        "kind": entry.get("kind"), "p6": status, "p6_detail": detail,
+                        "store": "v2", "point": entry.get("point"), "violations": violations})
     duplicates = []
     for key, ids in dup_index.items():
         if len(ids) > 1:
             duplicates.append(ids)
-            # P5：重复组每条都标（分子只算一次的口径在报告里声明）
             for record in records:
                 if record["id"] in ids:
                     record["violations"].append(
                         ("S_DUPLICATE", "同绑定点下 spec+expect 与 %s 重复" % ids[0]))
+    dup_groups_v2 = [ids for ids in dup_v2.values() if len(ids) > 1]
+    for ids in dup_groups_v2:
+        for record in records:
+            if record["store"] == "v2" and record["id"] in ids:
+                record["violations"].append(
+                    ("S_DUPLICATE", "同绑定点下 spec+expected 与 %s 重复" % ids[0]))
+    # 每课 §2 合规统计：合规 = 零违规 ∧ P6 pass；覆盖 = 合规 probe 绑定点去重
+    v2_stats = {}
+    for record in records:
+        if record["store"] != "v2":
+            continue
+        st = v2_stats.setdefault(record["course"], {"total": 0, "compliant": 0, "points": set(),
+                                                    "bad": []})
+        st["total"] += 1
+        if not record["violations"] and record["p6"] == "pass":
+            st["compliant"] += 1
+            if record["point"]:
+                st["points"].add(record["point"])
+        else:
+            st["bad"].append(record["id"])
+    for course, st in v2_stats.items():
+        st["supported"] = supported.get(course)
     return {"registry": registry, "knowledge_total": len(knowledge), "records": records,
-            "duplicates": duplicates}
+            "duplicates": duplicates, "v2_stats": v2_stats}
 
 
 def summarize(result):
@@ -542,25 +630,33 @@ CODE_TITLES = {
 
 def print_report(result, out=sys.stdout):
     records = result["records"]
-    counts, p6_counts = summarize(result)
+    legacy = [r for r in records if r.get("store") == "legacy"]
+    v2 = [r for r in records if r.get("store") == "v2"]
+    counts = {}
+    for record in legacy:
+        for code, _detail in record["violations"]:
+            counts[code] = counts.get(code, 0) + 1
+    p6_counts = {}
+    for record in legacy:
+        p6_counts[record["p6"]] = p6_counts.get(record["p6"], 0) + 1
     per_course = {}
-    for record in records:
+    for record in legacy:
         per_course.setdefault(record["course_name"], {"total": 0, "bad": 0})
         per_course[record["course_name"]]["total"] += 1
         if record["violations"] or record["p6"] != "pass":
             per_course[record["course_name"]]["bad"] += 1
     kind_counts = {}
-    for record in records:
+    for record in legacy:
         kind_counts[record["kind"]] = kind_counts.get(record["kind"], 0) + 1
 
     print("probe_audit —— §2 判据现状盘点（只读，未改任何条目）")
-    print("语料：course_matrix %d 门课 / %d 条 probe；知识库 %d 条；op 注册表 %d 个"
-          "（另认 viz_figure preset %d 个为可执行目标）"
-          % (len(per_course), len(records), result["knowledge_total"],
+    print("语料：course_matrix %d 条（存量，冻结至迁移批）+ probes_v2 %d 条（§2，P1+ 增量）；"
+          "知识库 %d 条；op 注册表 %d 个（另认 viz_figure preset %d 个为可执行目标）"
+          % (len(legacy), len(v2), result["knowledge_total"],
              len(result["registry"]), len(viz_preset_names())))
-    print("kind 分布：%s" % json.dumps(kind_counts, ensure_ascii=False, sort_keys=True))
+    print("kind 分布（存量）：%s" % json.dumps(kind_counts, ensure_ascii=False, sort_keys=True))
     print("")
-    print("[P6 实跑]（coverage.mjs 同口径，进程内执行）：%s"
+    print("[P6 实跑·存量]（coverage.mjs 同口径，进程内执行）：%s"
           % json.dumps(p6_counts, ensure_ascii=False, sort_keys=True))
     bad_p6 = [r for r in records if r["p6"] not in ("pass",)]
     for record in bad_p6[:20]:
@@ -602,13 +698,24 @@ def print_report(result, out=sys.stdout):
         for ids in dup_ids[:10]:
             print("  " + " = ".join(ids))
     print("")
-    clean = [r for r in records if not r["violations"] and r["p6"] == "pass"]
-    print("[结论] 按 §2 全字段口径：%d/%d 条存在迁移债或实质命中；"
-          % (len(records) - len(clean), len(records)))
-    print("       其中 P6 实跑失败 %d 条、无 op 绑定 %d 条、回归类 %d 条——"
-          % (p6_counts.get("fail", 0), counts.get("S_NO_OP_BINDING", 0),
-             counts.get("S_REGRESSION_CLASS", 0)))
-    print("       明细清单见 --json（本报告不美化，数量即现状）。")
+    print("[§2 合规 probe]（tools/probes_v2/；合规 = 零违规 ∧ P6 pass；"
+          "覆盖 = 合规 probe 绑定点去重 / 课 supported）")
+    for course, st in sorted(result["v2_stats"].items()):
+        supp = st.get("supported")
+        rate = (len(st["points"]) / supp) if supp else None
+        rate_text = (" / %d → §2 覆盖率 %.3f" % (supp, rate)) if rate is not None else ""
+        print("  %-10s 合规 %d/%d · 覆盖知识点 %d%s"
+              % (course, st["compliant"], st["total"], len(st["points"]), rate_text))
+        for pid in st["bad"][:10]:
+            print("    !! 未合规: %s" % pid)
+        if len(st["bad"]) > 10:
+            print("    · 其余 %d 条略" % (len(st["bad"]) - 10))
+    clean = [r for r in legacy if not r["violations"] and r["p6"] == "pass"]
+    print("")
+    print("[结论] 存量按 §2 全字段口径：%d/%d 条存在迁移债或实质命中；"
+          % (len(legacy) - len(clean), len(legacy)))
+    print("       §2 增量 %d 条中合规 %d 条——明细见 --json（本报告不美化，数量即现状）。"
+          % (len(v2), sum(st["compliant"] for st in result["v2_stats"].values())))
 
 
 def main():

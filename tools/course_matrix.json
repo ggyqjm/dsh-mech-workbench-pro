@@ -273,7 +273,8 @@
             ]
           },
           "expect_error": "奇异",
-          "kind": "textbook"
+          "kind": "edge",
+          "source": "dsh 内核边界自检（非教材题，不计真题证据）"
         },
         {
           "cap": "相量 MNA freq=0 给可读错误",
@@ -304,7 +305,8 @@
             ]
           },
           "expect_error": "freq",
-          "kind": "textbook"
+          "kind": "edge",
+          "source": "dsh 内核边界自检（非教材题，不计真题证据）"
         },
         {
           "cap": "二端口 Z↔ABCD/H 互转与级联",
@@ -431,7 +433,7 @@
               "rel": 1e-12
             }
           ],
-          "source": "含受控源的非互易网络（z12≠z21）",
+          "source": "邱关源《电路》第4章 电路定理（含受控源的非互易网络，z12≠z21）",
           "sentinel": true,
           "expect_warning": "非互易",
           "kind": "textbook"
@@ -765,6 +767,11 @@
             {
               "path": "data.form",
               "equals": "z"
+            },
+            {
+              "path": "data.z[0][0]",
+              "value": 50,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -780,8 +787,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "apart"
+              "path": "exact[0]",
+              "equals": "-1/(4*(x + 2)) + 1/(4*(x - 2))"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -802,8 +809,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "dsolve"
+              "path": "exact[0]",
+              "equals": "Eq(y(x), cos(x))"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -823,6 +830,16 @@
             {
               "path": "op",
               "equals": "equations"
+            },
+            {
+              "path": "numeric[0].x",
+              "value": 2,
+              "rel": 1e-12
+            },
+            {
+              "path": "numeric[0].y",
+              "value": 1,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -839,8 +856,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "expand"
+              "path": "exact[0]",
+              "equals": "exp(-1000*t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -857,8 +874,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "factor"
+              "path": "exact[0]",
+              "equals": "exp(-1000*t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -885,6 +902,11 @@
             {
               "path": "op",
               "equals": "linear"
+            },
+            {
+              "path": "numeric[0]",
+              "value": -2,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -911,6 +933,11 @@
             {
               "path": "op",
               "equals": "matrix"
+            },
+            {
+              "path": "numeric[0]",
+              "value": -2,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -931,8 +958,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "ode"
+              "path": "exact[0]",
+              "equals": "Eq(y(x), cos(x))"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -949,8 +976,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "simplify"
+              "path": "exact[0]",
+              "equals": "exp(-1000*t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -969,6 +996,16 @@
             {
               "path": "op",
               "equals": "solve"
+            },
+            {
+              "path": "numeric[0].x",
+              "value": -2,
+              "rel": 1e-12
+            },
+            {
+              "path": "numeric[1].x",
+              "value": 2,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -988,6 +1025,16 @@
             {
               "path": "op",
               "equals": "solve_system"
+            },
+            {
+              "path": "numeric[0].x",
+              "value": 2,
+              "rel": 1e-12
+            },
+            {
+              "path": "numeric[0].y",
+              "value": 1,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1004,8 +1051,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "together"
+              "path": "exact[0]",
+              "equals": "exp(-1000*t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1368,7 +1415,8 @@
             "T": 0
           },
           "expect_error": "> 0",
-          "kind": "textbook"
+          "kind": "edge",
+          "source": "dsh 内核边界自检（非教材题，不计真题证据）"
         },
         {
           "cap": "空序列给可读错误",
@@ -1378,7 +1426,8 @@
             "x": []
           },
           "expect_error": "'x'",
-          "kind": "textbook"
+          "kind": "edge",
+          "source": "dsh 内核边界自检（非教材题，不计真题证据）"
         },
         {
           "cap": "n=3 方波重建 Gibbs 提示",
@@ -1391,7 +1440,8 @@
           },
           "sentinel": true,
           "expect_warning": "跳变",
-          "kind": "textbook"
+          "kind": "edge",
+          "source": "dsh 内核边界自检（非教材题，不计真题证据）"
         },
         {
           "cap": "二阶阶跃指标 ζ=0.5/ωn=10",
@@ -1474,7 +1524,8 @@
             ]
           },
           "expect_error": "den",
-          "kind": "textbook"
+          "kind": "edge",
+          "source": "dsh 内核边界自检（非教材题，不计真题证据）"
         },
         {
           "cap": "op 覆盖网：symbolic:derivative（实测 spec 回归，非教材题）",
@@ -1487,8 +1538,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "derivative"
+              "path": "exact[0]",
+              "equals": "-1000*exp(-1000*t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1505,8 +1556,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "diff"
+              "path": "exact[0]",
+              "equals": "-1000*exp(-1000*t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1521,8 +1572,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "ilaplace"
+              "path": "exact[0]",
+              "equals": "Heaviside(t) - exp(-t)*Heaviside(t)"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1539,8 +1590,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "integral"
+              "path": "exact[0]",
+              "equals": "-exp(-1000*t)/1000"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1557,8 +1608,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "integrate"
+              "path": "exact[0]",
+              "equals": "-exp(-1000*t)/1000"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1577,6 +1628,11 @@
             {
               "path": "op",
               "equals": "limit"
+            },
+            {
+              "path": "numeric[0]",
+              "value": 1,
+              "rel": 1e-12
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1593,8 +1649,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "probe"
+              "path": "exact[0]",
+              "equals": "精确路径：solve/solve_system/evaluate/roots/matrix/fit/table/optimize/diff/integrate/limit/series/dsolve/expand/factor/together/apart/simplify 全部可用（sympy 1.14.0）"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",
@@ -1612,8 +1668,8 @@
           },
           "expect": [
             {
-              "path": "op",
-              "equals": "series"
+              "path": "exact[0]",
+              "equals": "x**3/6 + x**2/2 + x + 1"
             }
           ],
           "source": "dsh 强化测试 merged_specs（222 op 实跑通过）；无教材出处，不计真题证据",

@@ -1,0 +1,40 @@
+课程覆盖表（E3 实测·四项证据均需现场验证）
+legacy 评分 = 40*probe通过率 + 20*(真题≥3) + 15*(复核≥2) + 15*(边界≥2) + 10*(哨兵≥1)
+CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledgeScore ≥ 本期门槛（当前插件 v1.5.0，门槛 0，分阶段表在 course_matrix.knowledge_gate）
+档位灯按 knowledge_probe_rate：<0.3 红 / <0.6 黄 / ≥0.6 绿；知识覆盖=已覆盖知识点/分母（该课 supported 总数）
+
+课程                    目标   分      probe    真题    复核    边界    哨兵    知识覆盖        档位   判定
+电路分析基础                90   100    33/33    12    22    3     1     4/82        红    OK
+信号与系统                 90   100    25/25    13    12    4     1     4/78        红    OK
+半导体物理                 90   100    30/30    13    25    5     1     5/74        红    OK
+半导体器件物理               90   100    25/25    13    20    5     1     6/80        红    OK
+微电子工艺原理               90   100    30/30    15    26    5     1     6/75        红    OK
+模拟电子技术                90   100    26/26    13    22    3     1     4/83        红    OK
+数字电子技术                90   98.6   27/28    13    22    6     2     5/79        红    OK
+模拟集成电路设计              90   100    31/31    15    28    4     1     6/85        红    OK
+数字集成电路设计              90   100    27/27    14    23    5     2     5/79        红    OK
+高频电子线路                90   100    26/26    19    21    3     1     10/139      红    OK
+电磁场与电磁波               90   100    20/20    14    13    5     1     5/79        红    OK
+通信原理                  90   100    37/37    19    27    8     1     22/98       红    OK
+数字信号处理                90   100    22/22    14    16    5     1     5/79        红    OK
+单片机                   60   100    29/29    13    27    3     1     12/110      红    OK
+
+平均 99.9（legacy 口径）   达标 14/14   Python：<PY>
+探针 op 覆盖率：0.954（297/305 个 op 有探针，门槛 0.90 → OK）
+无 probe 的 op（14 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
+  - analog:bode_stability（宽限至 v1.6.0）
+  - comm:entropy（宽限至 v1.6.0）
+  - comm:gain_system（宽限至 v1.6.0）
+  - comm:nyquist_rolloff（宽限至 v1.6.0）
+  - comm:rate_convert（宽限至 v1.6.0）
+  - comm:shannon（宽限至 v1.6.0）
+  - dsp:fir_linear_phase（宽限至 v1.6.0）
+  - ee:ac_power_complex（宽限至 v1.6.0）
+  - ee:transient_first（宽限至 v1.6.0）
+  - ee:transient_second（宽限至 v1.6.0）
+  - em:magnetostatics（宽限至 v1.6.0）
+  - em:maxwell_boundary（宽限至 v1.6.0）
+  - em:poynting（宽限至 v1.6.0）
+  - mcu:interrupt（宽限至 v1.6.0）
+宽限已过期的无 probe op：0 个 → 无
+

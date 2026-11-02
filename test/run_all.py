@@ -177,6 +177,9 @@ add("golden_check.py（数值快照比对：op_default 308 + op_seed + preset，
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])
+# CR-4（2026-11-02）：coverage 接入 probes_v2 的数据源扩展自检（第 32 项）
+add("coverage_v2_cases.py（CR-4：空 v2 向后兼容 + 去重 + 分母单一事实源）",
+    [PY, os.path.join(HERE, "cases", "coverage_v2_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

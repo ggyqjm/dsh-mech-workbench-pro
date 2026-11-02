@@ -37,6 +37,10 @@ import { fileURLToPath } from 'node:url'
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)))
 const MATRIX = process.env.MECH_COVERAGE_MATRIX
   || join(ROOT, 'tools', 'course_matrix.json')
+// CR-4（数据源扩展）：§2 probe 目录。默认 tools/probes_v2/；MECH_COVERAGE_PROBES_V2
+// 只给自检用（指向空目录/临时目录），不影响正常跑法。
+const PROBES_V2_DIR = process.env.MECH_COVERAGE_PROBES_V2
+  || join(ROOT, 'tools', 'probes_v2')
 
 /** 引用标识：教材《书名》/章/例题/习题、datasheet/手册/规范、带年份的原始文献。 */
 const CITATION = /《[^》]+》|第\s*[0-9一二三四五六七八九十]+\s*章|(?:例|习题)\s*[0-9一二三四五六七八九十]|data\s*sheet|datasheet|手册|规范|specification|\b(?:19|20)\d{2}\b/i
@@ -156,6 +160,40 @@ function loadMatrix() {
     return { error: `course_matrix.json 不是合法 JSON：${error.message}` }
   }
 }
+
+/**
+ * CR-4：加载 tools/probes_v2/<course>.json（目录、格式、解析口径与 probe_audit.py
+ * 同一套：doc.course 缺省取文件名，entry.course 缺省取 doc.course，probes 数组）。
+ * 只用于知识覆盖点集与 op 覆盖并集；**不参与 legacy 评分、不改门槛/pass/exit**。
+ * 目录缺失、文件坏、条目缺 point 都只是"不贡献"——结构错误由 probe_audit 报红。
+ * 目录为空时返回空 Map，输出与接入前逐字节一致（向后兼容）。
+ */
+function loadProbesV2() {
+  const byCourse = new Map()
+  if (!existsSync(PROBES_V2_DIR)) return byCourse
+  let names = []
+  try {
+    names = readdirSync(PROBES_V2_DIR).filter((name) => name.endsWith('.json')).sort()
+  } catch (error) {
+    return byCourse
+  }
+  for (const name of names) {
+    try {
+      const doc = JSON.parse(readFileSync(join(PROBES_V2_DIR, name), 'utf8'))
+      const fallback = String(doc.course || name.replace(/\.json$/, ''))
+      for (const entry of doc.probes || []) {
+        const course = String(entry.course || fallback)
+        if (!byCourse.has(course)) byCourse.set(course, [])
+        byCourse.get(course).push(entry)
+      }
+    } catch (error) {
+      /* 坏文件不阻塞 coverage；由 probe_audit / test/cases 另行报红 */
+    }
+  }
+  return byCourse
+}
+
+const V2_BY_COURSE = loadProbesV2()
 
 /** 知识库：返回该课程的 supported id 集合、exam_types 与条目表（rf 合并 rf_ic/hf_circuit）。 */
 function loadKnowledge(courseId) {
@@ -373,6 +411,12 @@ try {
     for (const p of probes) {
       for (const id of p.knowledge || []) if (knowledge.supported.has(id)) covered.add(id)
     }
+    // CR-4：§2 probe 的 point 并入同一知识点集合（Set 去重，同点多条只算一次）；
+    // 分母（knowledge.supported）与此前完全一致。
+    for (const p of V2_BY_COURSE.get(course.id) || []) {
+      const point = p && p.point
+      if (typeof point === 'string' && knowledge.supported.has(point)) covered.add(point)
+    }
     const knowledgeProbeRate = knowledge.supported.size
       ? Math.round((covered.size / knowledge.supported.size) * 1000) / 1000 : null
     const coveredExam = new Set()
@@ -473,6 +517,23 @@ const probedOps = new Set()
 for (const course of summary.courses || []) {
   for (const probe of course.probes || []) {
     if (probe.op) probedOps.add(String(probe.op))
+  }
+}
+// CR-4：§2 probe 的 spec.op 没有 kernel 前缀，按已注册 op 反查成 kernel:op 并入同一
+// 集合（op 覆盖分子只增；同名 op 按 KERNELS 顺序取第一个，与 probe_audit 的解析同向）。
+if (kernelOps && kernelOps.size) {
+  for (const entries of V2_BY_COURSE.values()) {
+    for (const entry of entries) {
+      const op = String((entry && entry.spec && entry.spec.op) || '')
+      if (!op) continue
+      for (const full of kernelOps) {
+        const sep = full.indexOf(':')
+        if (sep >= 0 && full.slice(sep + 1) === op) {
+          probedOps.add(full)
+          break
+        }
+      }
+    }
   }
 }
 let opCoverage = null

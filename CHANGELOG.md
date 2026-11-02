@@ -3,6 +3,27 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.6.0] - 2026-11-02（进行中）
+
+**一句话**：P0 门禁与 P1 两课 §2 增量之后的 CR-4——coverage 数据源扩展，不改判定。
+
+### CR-4｜coverage 接入 probes_v2（2026-11-02）
+
+- **数据源扩展，非阈值变更**：`tools/coverage.mjs` 新增 `loadProbesV2()`（目录、格式、
+  解析口径与 `probe_audit.py` 同一套）；知识覆盖分子 = `{course_matrix.knowledge} ∪
+  {probes_v2.point}` 点集去重，同点多条只算一次；op 覆盖分子并入 §2 的 `spec.op`；
+  分母仍取 knowledge 文件的 `supported` 数。
+- **红线未动**：计分公式、门槛数值、`pass` 判定、exit code 语义、`legacyScore` 口径
+  全部保持原样；`course_matrix` 只读不写。
+- **向后兼容**：`tools/probes_v2/` 缺失或为空时，输出与接入前**逐字节一致**（自检 (a)）。
+- **自检** `test/cases/coverage_v2_cases.py` 注册 `run_all` 第 **32** 项：
+  (a) 空 v2 对拍 0 diff；(b) 注入 1 条绑定未覆盖知识点的合成 probe：半导体物理
+  **5/74 → 6/74**，`knowledge_probe_rate` **0.068 → 0.081**（= round(6/74, 3)）；
+  (c) 两条绑定同一知识点仍为 **6/74**（去重生效）；(d) 14 课 `supported` 数与
+  `probe_audit.supported_by_course()` **相等**（rf 侧合并 rf_ic + hf_circuit）。
+- `probe_audit.supported_by_course()` 修正 `course == base` 时的重复累加（此前
+  circuit/signals 的分母被计成 164/156，coverage 侧一直是 82/78；现两处同源）。
+
 ## [1.5.0] - 2026-11-01
 
 **一句话**：缺陷清账批次（v1.5 开工单 A/B/C 三类 + C5 存量 notes 同源清零 +

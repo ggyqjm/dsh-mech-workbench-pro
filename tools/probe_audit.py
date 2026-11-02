@@ -173,7 +173,10 @@ def supported_by_course(knowledge_files_dir=None):
         counts.setdefault(base, 0)
         n = sum(1 for e in entries if isinstance(e, dict) and e.get("status") == "supported")
         counts[course] += n
-        counts[base] += n
+        # CR-4（d）：course == base 时只累加一次；否则同一文件会被计两遍，
+        # coverage.mjs 的 supported 分母没有这个翻倍（单一事实源）。
+        if base != course:
+            counts[base] += n
     return counts
 
 

@@ -1,0 +1,1218 @@
+{
+  "format": "probes-v2/1",
+  "course": "process",
+  "note": "P4 微电子工艺原理 §2 增量（45 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "process-v2-001",
+      "course": "process",
+      "point": "process.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第1章 绪论与硅片制备",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "清洗与沾污控制：AD=0.5 的 Poisson 良率",
+      "spec": {
+        "op": "yield",
+        "ad": 0.5,
+        "model": "poisson"
+      },
+      "expected": {
+        "yield_poisson": 0.6065306597126334
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y = e^(−AD) = e^(−0.5) = 0.60653065971263342",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-002",
+      "course": "process",
+      "point": "process.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第1章 绪论与硅片制备",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "硅片清洗流程：AD=3 的 Murphy 良率",
+      "spec": {
+        "op": "yield",
+        "ad": 3.0,
+        "model": "murphy"
+      },
+      "expected": {
+        "yield_murphy": 0.10032273504899317
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y = [(1−e^(−AD))/AD]² = [(1−e^(−3))/3]² = 0.10032273504899317",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-003",
+      "course": "process",
+      "point": "process.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "热氧化生长机理：1000 °C 干氧 2 h 的氧化层厚度",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 1000,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "time_hr": 2,
+        "initial_nm": 0
+      },
+      "expected": {
+        "thickness_nm": 69.21227030263564
+      },
+      "tolerance": 1e-09,
+      "handcheck": "B = 0.010438758767440571 μm²/hr、A = 0.23243247337637804 μm、τ = 0 hr；x²+A·x=B(t+τ) → x = 0.069212270302635645 μm = 69.212270302635645 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-004",
+      "course": "process",
+      "point": "process.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Deal-Grove 模型：1100 °C 湿氧 1 h 的厚度",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 1100,
+        "atmosphere": "wet",
+        "orientation": "100",
+        "time_hr": 1,
+        "initial_nm": 0
+      },
+      "expected": {
+        "thickness_nm": 642.114075348388
+      },
+      "tolerance": 1e-09,
+      "handcheck": "B = 0.52942792859690346 μm²/hr、A = 0.18239351438113899 μm、τ = 0 hr；x²+A·x=B(t+τ) → x = 0.64211407534838805 μm = 642.11407534838804 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-005",
+      "course": "process",
+      "point": "process.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "线性与抛物线区判别：干氧生长 100 nm 所需时间",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 1000,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "target_nm": 100,
+        "initial_nm": 0
+      },
+      "expected": {
+        "time_hr": 3.18459771685945
+      },
+      "tolerance": 1e-09,
+      "handcheck": "x = 100 nm = 0.10000000000000001 μm；t = (x²+A·x)/B−τ = (0.10000000000000001²+0.23243247337637804×0.10000000000000001)/0.010438758767440571−0 = 3.1845977168594501 hr",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-006",
+      "course": "process",
+      "point": "process.base.ch02.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "氧化工艺参数设计：950 °C 湿氧 (111) 3 h 的厚度",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 950,
+        "atmosphere": "wet",
+        "orientation": "111",
+        "time_hr": 3,
+        "initial_nm": 0
+      },
+      "expected": {
+        "thickness_nm": 662.8676895034222
+      },
+      "tolerance": 1e-09,
+      "handcheck": "B = 0.23590226316909493 μm²/hr、A = 0.40477642818988852 μm、τ = 0 hr；x²+A·x=B(t+τ) → x = 0.66286768950342223 μm = 662.86768950342218 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-007",
+      "course": "process",
+      "point": "process.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "氧化掩蔽能力：1050 °C 干氧 4 h 的场氧厚度",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 1050,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "time_hr": 4,
+        "initial_nm": 0
+      },
+      "expected": {
+        "thickness_nm": 178.6796373695232
+      },
+      "tolerance": 1e-09,
+      "handcheck": "B = 0.015945583400612966 μm²/hr、A = 0.1782851211303226 μm、τ = 0 hr；x²+A·x=B(t+τ) → x = 0.17867963736952319 μm = 178.67963736952319 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-008",
+      "course": "process",
+      "point": "process.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "扩散的基本机制：1e20 表面浓度 60 min 的预淀积剂量",
+      "spec": {
+        "op": "diffusion",
+        "mode": "predep",
+        "cs": 1e+20,
+        "d": 1e-12,
+        "t_min": 60,
+        "cb": 1e+16
+      },
+      "expected": {
+        "q_dose_cm2": 6770275002573076.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = 2·Cs·√(Dt/π) = 2×1e20×√(1e-12×3600/π) = 6770275002573076 cm⁻²",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-009",
+      "course": "process",
+      "point": "process.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Fick 第一定律：D=5e-13、45 min 的杂质剂量",
+      "spec": {
+        "op": "diffusion",
+        "mode": "predep",
+        "cs": 5e+19,
+        "d": 5e-13,
+        "t_min": 45,
+        "cb": 1e+16
+      },
+      "expected": {
+        "q_dose_cm2": 2072964896828013.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = 2·Cs·√(Dt/π) = 2×5e19×√(5e-13×2700/π) = 2072964896828013 cm⁻²",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-010",
+      "course": "process",
+      "point": "process.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "扩散工艺计算：Cs=2e20、D=2e-12、50 min 的结深",
+      "spec": {
+        "op": "diffusion",
+        "mode": "predep",
+        "cs": 2e+20,
+        "d": 2e-12,
+        "t_min": 50,
+        "cb": 1e+16
+      },
+      "expected": {
+        "xj_um": 4.442716764774635
+      },
+      "tolerance": 1e-09,
+      "handcheck": "erfc⁻¹(cb/Cs) = erfc⁻¹(1e16/2e20) = 2.8677613403147761；xj = 2√(Dt)·2.8677613403147761 = 2×√(2e-12×3000)×2.8677613403147761 = 0.0004442716764774635 cm = 4.4427167647746346 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-011",
+      "course": "process",
+      "point": "process.base.ch03.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "erfc 浓度分布：30 min 预淀积的冶金结深",
+      "spec": {
+        "op": "diffusion",
+        "mode": "predep",
+        "cs": 1e+20,
+        "d": 2e-12,
+        "t_min": 30,
+        "cb": 1e+16
+      },
+      "expected": {
+        "xj_um": 3.3012766868544734
+      },
+      "tolerance": 1e-09,
+      "handcheck": "erfc⁻¹(cb/Cs) = erfc⁻¹(1e16/1e20) = 2.7510639057120612；xj = 2√(Dt)·2.7510639057120612 = 2×√(2e-12×1800)×2.7510639057120612 = 3.3012766868544734 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-012",
+      "course": "process",
+      "point": "process.base.ch03.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高斯浓度分布：Q=6.77e15、120 min 再分布的峰值浓度",
+      "spec": {
+        "op": "diffusion",
+        "mode": "drivein",
+        "q": 6770000000000000.0,
+        "d": 1e-13,
+        "t_min": 120,
+        "cb": 1e+16
+      },
+      "expected": {
+        "np_peak_cm3": 1.4234672645063737e+20
+      },
+      "tolerance": 1e-09,
+      "handcheck": "np = Q/√(πDt) = 6.77e15/√(π×1e-13×7200) = 1.4234672645063737e+20 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-013",
+      "course": "process",
+      "point": "process.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "离子注入基本过程：Rp=0.2 μm、ΔRp=0.06 μm 的峰值浓度",
+      "spec": {
+        "op": "implant",
+        "rp_um": 0.2,
+        "drp_um": 0.06,
+        "dose": 100000000000000.0,
+        "cb": 1e+16
+      },
+      "expected": {
+        "np_peak_cm3": 6.649038006690546e+18
+      },
+      "tolerance": 1e-09,
+      "handcheck": "np = dose/(√(2π)·ΔRp) = 1e14/(√(2π)×0.06e-4) = 6.6490380066905457e+18 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-014",
+      "course": "process",
+      "point": "process.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "离子射程与能量：剂量 2e14 的深侧结深 xj",
+      "spec": {
+        "op": "implant",
+        "rp_um": 0.2,
+        "drp_um": 0.06,
+        "dose": 200000000000000.0,
+        "cb": 1e+16
+      },
+      "expected": {
+        "xj_deep_um": 0.42756995575151063
+      },
+      "tolerance": 1e-09,
+      "handcheck": "xj = Rp+ΔRp·√(2ln(np/cb)) = 0.2+0.06×√(2ln(1.3298076013381091e+19/1e16)) = 0.42756995575151063 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-015",
+      "course": "process",
+      "point": "process.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "退火与激活：1000 °C/30 min + 900 °C/60 min 的扩散长度",
+      "spec": {
+        "op": "thermal_budget",
+        "steps": [
+          {
+            "t_c": 1273,
+            "t_min": 30
+          },
+          {
+            "t_c": 1173,
+            "t_min": 60
+          }
+        ],
+        "d0_cm2_s": 1e-14,
+        "ea_ev": 3.46
+      },
+      "expected": {
+        "diffusion_length_um": 1.2802868128893983e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D(1273 K) = 2.0041873560493836e-28、D(1173 K) = 1.3619404646037295e-29 cm²/s；ΣDt = 2.0041873560493836e-28×1800+1.3619404646037295e-29×3600 = 4.0978358081462331e-25 cm²；L = 2√(ΣDt) = 1.2802868128893983e-08 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-016",
+      "course": "process",
+      "point": "process.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "扩散系数温度关系：D0=1e-13、Ea=3.5 eV、1000 °C 的 D",
+      "spec": {
+        "op": "diffusion",
+        "mode": "drivein",
+        "q": 1000000000000000.0,
+        "d0": 1e-13,
+        "ea_ev": 3.5,
+        "t_c": 1000,
+        "t_min": 30,
+        "cb": 1e+16
+      },
+      "expected": {
+        "d_cm2_s": 1.3970493875721965e-27
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D = D0·e^(−Ea/kT) = 1e-13×e^(−3.5/(8.617333262e-5×1273.15)) = 1.3970493875721965e-27 cm²/s",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-017",
+      "course": "process",
+      "point": "process.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "退火工艺选择：900 °C/20 min 的热预算 ΣDt",
+      "spec": {
+        "op": "thermal_budget",
+        "steps": [
+          {
+            "t_c": 1173,
+            "t_min": 20
+          }
+        ],
+        "d0_cm2_s": 2e-14,
+        "ea_ev": 3.46
+      },
+      "expected": {
+        "total_dt_cm2": 3.2686571150489514e-26
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D(1173 K) = 2e-14×e^(−3.46/0.10111) = 2.7238809292074591e-29 cm²/s；ΣDt = D×20×60 = 3.2686571150489514e-26 cm²",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-018",
+      "course": "process",
+      "point": "process.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CVD 沉积速率：700 °C（973 K）、R0=50 nm/min 的速率",
+      "spec": {
+        "op": "cvd",
+        "t_c": 973,
+        "r0_nm_min": 50,
+        "ea_ev": 1.0
+      },
+      "expected": {
+        "rate_nm_min": 0.0003306296969773076
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = R0·e^(−Ea/kT) = 50×e^(−1.0/0.083842) = 0.00033062969697730761 nm/min",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-019",
+      "course": "process",
+      "point": "process.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CVD 工艺参数：顶/侧/底 120/100/90 nm 的均匀性",
+      "spec": {
+        "op": "cvd",
+        "t_c": 973,
+        "r0_nm_min": 50,
+        "ea_ev": 1.0,
+        "top_nm": 120,
+        "side_nm": 100,
+        "bottom_nm": 90
+      },
+      "expected": {
+        "uniformity": 0.14285714285714285
+      },
+      "tolerance": 1e-09,
+      "handcheck": "U = (max−min)/(max+min) = (120−90)/(120+90) = 0.14285714285714285",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-020",
+      "course": "process",
+      "point": "process.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "外延生长与自掺杂：1 μm/min 生长 10 min 的厚度",
+      "spec": {
+        "op": "epitaxy",
+        "rate_um_min": 1.0,
+        "t_min": 10
+      },
+      "expected": {
+        "thickness_um": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h = R·t = 1.0×10 = 10 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-021",
+      "course": "process",
+      "point": "process.base.ch05.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "外延过渡区：Ns=1e19、Nepi=1e15 的过渡区宽度",
+      "spec": {
+        "op": "epitaxy",
+        "rate_um_min": 1.0,
+        "t_min": 10,
+        "n_s": 1e+19,
+        "n_epi": 1000000000000000.0,
+        "d_cm2_s": 3e-15,
+        "t_diff_min": 10
+      },
+      "expected": {
+        "x_tr_um": 0.07381879084341889
+      },
+      "tolerance": 1e-09,
+      "handcheck": "erfc⁻¹(Nepi/Ns) = erfc⁻¹(1e-4) = 2.7510639057120612；x_tr = 2√(Dt)·2.7510639057120612 = 2×√(3e-15×600)×2.7510639057120612 = 0.073818790843418886 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-022",
+      "course": "process",
+      "point": "process.base.ch05.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "外延工艺控制：0.6 μm/min 生长 15 min 的厚度",
+      "spec": {
+        "op": "epitaxy",
+        "rate_um_min": 0.6,
+        "t_min": 15
+      },
+      "expected": {
+        "thickness_um": 9.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h = R·t = 0.6×15 = 9 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-023",
+      "course": "process",
+      "point": "process.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第6章 物理气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PVD 沉积速率：650 °C（923 K）、R0=60 nm/min 的速率",
+      "spec": {
+        "op": "cvd",
+        "t_c": 923,
+        "r0_nm_min": 60,
+        "ea_ev": 0.8
+      },
+      "expected": {
+        "rate_nm_min": 0.002570274309931238
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = R0·e^(−Ea/kT) = 60×e^(−0.8/0.079526) = 0.0025702743099312378 nm/min",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-024",
+      "course": "process",
+      "point": "process.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第6章 物理气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "保形性评估方法：顶/侧/底 100/80/70 nm 的保形性",
+      "spec": {
+        "op": "cvd",
+        "t_c": 923,
+        "r0_nm_min": 60,
+        "ea_ev": 0.8,
+        "top_nm": 100,
+        "side_nm": 80,
+        "bottom_nm": 70
+      },
+      "expected": {
+        "conformality": 0.7
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = min/max = 70/100 = 0.69999999999999996",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-025",
+      "course": "process",
+      "point": "process.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第6章 物理气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PVD 与 ALD 的区别：GPC=0.11 nm/cyc、500 循环的厚度",
+      "spec": {
+        "op": "ald",
+        "gpc_nm": 0.11,
+        "cycles": 500
+      },
+      "expected": {
+        "thickness_nm": 55.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = GPC×cycles = 0.11×500 = 55 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-026",
+      "course": "process",
+      "point": "process.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第6章 物理气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ALD 自限制与保形性：剂量 2、饱和剂量 1 的饱和度",
+      "spec": {
+        "op": "ald",
+        "gpc_max_nm": 0.12,
+        "dose": 2.0,
+        "sat_dose": 1.0,
+        "cycles": 400
+      },
+      "expected": {
+        "theta": 0.6666666666666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "θ = d/(d+dsat) = 2/(2+1) = 0.66666666666666663",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-027",
+      "course": "process",
+      "point": "process.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第6章 物理气相沉积",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ALD 厚度与循环数：GPC=0.1 nm/cyc、300 循环的厚度",
+      "spec": {
+        "op": "ald",
+        "gpc_nm": 0.1,
+        "cycles": 300
+      },
+      "expected": {
+        "thickness_nm": 30.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = GPC×cycles = 0.1×300 = 30 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-028",
+      "course": "process",
+      "point": "process.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "光刻分辨率极限：ArF 193 nm、NA=1.35 的分辨率",
+      "spec": {
+        "op": "litho",
+        "wavelength_nm": 193,
+        "na": 1.35,
+        "k1": 0.61,
+        "k2": 0.5
+      },
+      "expected": {
+        "resolution_nm": 87.2074074074074
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = k1·λ/NA = 0.61×193/1.35 = 87.207407407407402 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-029",
+      "course": "process",
+      "point": "process.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "分辨率公式：KrF 248 nm、NA=0.8 的分辨率",
+      "spec": {
+        "op": "litho",
+        "wavelength_nm": 248,
+        "na": 0.8,
+        "k1": 0.61,
+        "k2": 0.5
+      },
+      "expected": {
+        "resolution_nm": 189.1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = k1·λ/NA = 0.61×248/0.8 = 189.09999999999999 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-030",
+      "course": "process",
+      "point": "process.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "焦深公式：193 nm、NA=0.93 的焦深 DOF",
+      "spec": {
+        "op": "litho",
+        "wavelength_nm": 193,
+        "na": 0.93,
+        "k1": 0.61,
+        "k2": 0.5
+      },
+      "expected": {
+        "dof_nm": 111.57359232281188
+      },
+      "tolerance": 1e-09,
+      "handcheck": "DOF = k2·λ/NA² = 0.5×193/0.93² = 111.57359232281188 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-031",
+      "course": "process",
+      "point": "process.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "分辨率与焦深折中：k1=0.35、NA=1.35 的焦深",
+      "spec": {
+        "op": "litho",
+        "wavelength_nm": 193,
+        "na": 1.35,
+        "k1": 0.35,
+        "k2": 0.5
+      },
+      "expected": {
+        "dof_nm": 52.94924554183813
+      },
+      "tolerance": 1e-09,
+      "handcheck": "DOF = k2·λ/NA² = 0.5×193/1.35² = 52.949245541838131 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-032",
+      "course": "process",
+      "point": "process.base.ch07.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "套刻精度控制：σa=2 nm、σb=1.5 nm 的 RSS 合成",
+      "spec": {
+        "op": "mask",
+        "wavelength_nm": 193,
+        "na": 1.35,
+        "feature_nm": 45,
+        "sigma_a_nm": 2.0,
+        "sigma_b_nm": 1.5,
+        "overlay_layers": 3,
+        "variant": "nwell",
+        "n_metal": 1
+      },
+      "expected": {
+        "sigma_total_nm": 2.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ_total = √(σa²+σb²) = √(2²+1.5²) = 2.5 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-033",
+      "course": "process",
+      "point": "process.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第8章 等离子体刻蚀",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "各向异性与选择比：V_lat/V_vert=20/100 的各向异性",
+      "spec": {
+        "op": "etch",
+        "v_vert_nm_min": 100,
+        "v_lat_nm_min": 20,
+        "depth_nm": 200,
+        "r_film_nm_min": 100,
+        "r_mask_nm_min": 10
+      },
+      "expected": {
+        "anisotropy": 0.8
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A = 1−V_lat/V_vert = 1−20/100 = 0.80000000000000004",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-034",
+      "course": "process",
+      "point": "process.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第8章 等离子体刻蚀",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "选择比与各向异性公式：R_film/R_mask=100/10 的选择比",
+      "spec": {
+        "op": "etch",
+        "v_vert_nm_min": 100,
+        "v_lat_nm_min": 20,
+        "depth_nm": 200,
+        "r_film_nm_min": 100,
+        "r_mask_nm_min": 10
+      },
+      "expected": {
+        "selectivity": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S = R_film/R_mask = 100/10 = 10",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-035",
+      "course": "process",
+      "point": "process.base.ch08.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第8章 等离子体刻蚀",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "各向异性控制方法：V_lat/V_vert=100/200 的各向异性",
+      "spec": {
+        "op": "etch",
+        "v_vert_nm_min": 200,
+        "v_lat_nm_min": 100,
+        "depth_nm": 150,
+        "r_film_nm_min": 200,
+        "r_mask_nm_min": 20
+      },
+      "expected": {
+        "anisotropy": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A = 1−V_lat/V_vert = 1−100/200 = 0.5",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-036",
+      "course": "process",
+      "point": "process.base.ch08.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第8章 等离子体刻蚀",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "刻蚀工艺参数优化：侧壁角 80°、深 100 nm 的线宽损失",
+      "spec": {
+        "op": "etch",
+        "v_vert_nm_min": 150,
+        "v_lat_nm_min": 30,
+        "depth_nm": 100,
+        "r_film_nm_min": 150,
+        "r_mask_nm_min": 15,
+        "sidewall_deg": 80
+      },
+      "expected": {
+        "linewidth_loss_nm": 35.26539614169301
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔW = 2d·cotθ = 2×100×cot80° = 2×100×0.176327 = 35.26539614169301 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-037",
+      "course": "process",
+      "point": "process.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第9章 金属化与互连",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "方块电阻公式：100 μm 长、100 nm 宽、300 nm 厚铜线电阻",
+      "spec": {
+        "op": "metallization",
+        "length_um": 100,
+        "width_nm": 100,
+        "thickness_nm": 300,
+        "spacing_nm": 100,
+        "barrier_nm": 5,
+        "material": "cu"
+      },
+      "expected": {
+        "r_line_ohm": 63.703703703703674
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = ρL/(w_core·t) = 1.72e-8×100e-6/((100−10)e-9×300e-9) = 63.703703703703674 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-038",
+      "course": "process",
+      "point": "process.base.ch09.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第9章 金属化与互连",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电迁移机理：j=1 MA/cm²、105 °C 的相对 MTTF",
+      "spec": {
+        "op": "metallization",
+        "length_um": 100,
+        "width_nm": 100,
+        "thickness_nm": 300,
+        "spacing_nm": 100,
+        "barrier_nm": 5,
+        "material": "cu",
+        "j_ma_cm2": 1.0,
+        "t_c": 105,
+        "ea_ev": 0.85,
+        "n_exp": 2
+      },
+      "expected": {
+        "mttf_ratio": 0.039444864712879724
+      },
+      "tolerance": 1e-09,
+      "handcheck": "MTTFrel = (j_ref/j)ⁿ·e^(Ea/k)(1/T−1/T_ref) = (0.5/1)²×e^(0.85×(1/0.032596−1/0.030426)) = 0.039444864712879724",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-039",
+      "course": "process",
+      "point": "process.base.ch09.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第9章 金属化与互连",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Black 方程：j=2 MA/cm²、125 °C 的 n=2 寿命比",
+      "spec": {
+        "op": "metallization",
+        "length_um": 100,
+        "width_nm": 100,
+        "thickness_nm": 300,
+        "spacing_nm": 100,
+        "barrier_nm": 5,
+        "material": "cu",
+        "j_ma_cm2": 2.0,
+        "t_c": 125,
+        "ea_ev": 0.85,
+        "n_exp": 2
+      },
+      "expected": {
+        "mttf_ratio": 0.0475442312706763
+      },
+      "tolerance": 1e-09,
+      "handcheck": "MTTFrel = (j_ref/j)ⁿ·e^(Ea/k)(1/T−1/T_ref) = (1/2)²×e^(0.85×(1/0.034335−1/0.032596)) = 0.0475442312706763",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-040",
+      "course": "process",
+      "point": "process.base.ch09.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第9章 金属化与互连",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "抗电迁移设计：加宽/加厚后无阻挡层的互连电阻",
+      "spec": {
+        "op": "metallization",
+        "length_um": 200,
+        "width_nm": 200,
+        "thickness_nm": 400,
+        "spacing_nm": 100,
+        "barrier_nm": 0,
+        "material": "cu"
+      },
+      "expected": {
+        "r_line_ohm": 42.999999999999986
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = ρL/(w·t) = 1.72e-8×200e-6/(200e-9×400e-9) = 42.999999999999986 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-041",
+      "course": "process",
+      "point": "process.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第10章 化学机械抛光",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMP 原理与平坦化：k=100、P=2、V=1 的去除速率",
+      "spec": {
+        "op": "cmp",
+        "k_p": 100,
+        "pressure_kpa": 2,
+        "velocity_m_s": 1,
+        "time_min": 0
+      },
+      "expected": {
+        "rate_nm_min": 200.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "RR = k·P·V = 100×2×1 = 200 nm/min",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-042",
+      "course": "process",
+      "point": "process.base.ch10.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第10章 化学机械抛光",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMP 工艺参数：k=80、P=1.5、V=0.8、2 min 的去除量",
+      "spec": {
+        "op": "cmp",
+        "k_p": 80,
+        "pressure_kpa": 1.5,
+        "velocity_m_s": 0.8,
+        "time_min": 2
+      },
+      "expected": {
+        "removed_nm": 192.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "RR = k·P·V = 80×1.5×0.8 = 96 nm/min；去除量 = RR·t = 96×2 = 192 nm",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-043",
+      "course": "process",
+      "point": "process.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMOS 工艺集成流程：n 阱 14 步流程的掩模数",
+      "spec": {
+        "op": "cmos_flow",
+        "variant": "nwell"
+      },
+      "expected": {
+        "mask_count": 7
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mask_count = 7 张（nwell 14 步中 mask=True 的步数 = 7）",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-044",
+      "course": "process",
+      "point": "process.base.ch11.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "良率与缺陷密度：AD=1 的 Murphy 良率",
+      "spec": {
+        "op": "yield",
+        "ad": 1.0,
+        "model": "murphy"
+      },
+      "expected": {
+        "yield_murphy": 0.39957640089372803
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y = [(1−e^(−AD))/AD]² = [(1−e^(−1))/1]² = 0.39957640089372803",
+      "evidence": "data"
+    },
+    {
+      "id": "process-v2-045",
+      "course": "process",
+      "point": "process.base.ch11.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "关旭东《硅集成电路工艺基础》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SOI 与体硅的区别：1000 °C/100 min 的扩散长度",
+      "spec": {
+        "op": "thermal_budget",
+        "steps": [
+          {
+            "t_c": 1273,
+            "t_min": 100
+          }
+        ],
+        "d0_cm2_s": 1e-14,
+        "ea_ev": 3.46
+      },
+      "expected": {
+        "diffusion_length_um": 2.193182540172733e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D(1273 K) = 1e-14×e^(−3.46/0.109607) = 2.0041873560493836e-28 cm²/s；ΣDt = D×6000 = 1.2025124136296301e-24 cm²；L = 2√(ΣDt) = 2.193182540172733e-08 μm",
+      "evidence": "data"
+    }
+  ]
+}

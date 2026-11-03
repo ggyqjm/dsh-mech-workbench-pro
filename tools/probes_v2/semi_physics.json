@@ -1,0 +1,1203 @@
+{
+  "format": "probes-v2/1",
+  "course": "semi_physics",
+  "note": "P2 半导体物理 §2 增量（45 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "semi_physics-v2-001",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "光子能量 1.45 eV 高于 Si 禁带 1.12 eV 的本征吸收系数",
+      "spec": {
+        "op": "absorption",
+        "eg_ev": 1.12,
+        "hnu_ev": 1.45,
+        "a_coef": 10000
+      },
+      "expected": {
+        "alpha_cm1": 5744.562646538027
+      },
+      "tolerance": 1e-09,
+      "handcheck": "α = A·√(hν−Eg) = 1e4×√(1.45−1.12) = 1e4×0.574456 = 5744.5626465380274 cm⁻¹",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-002",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "GaAs 直接带隙 hν=2.0 eV 的吸收系数（A=2e4）",
+      "spec": {
+        "op": "absorption",
+        "eg_ev": 1.42,
+        "hnu_ev": 2.0,
+        "a_coef": 20000
+      },
+      "expected": {
+        "alpha_cm1": 15231.546211727818
+      },
+      "tolerance": 1e-09,
+      "handcheck": "α = A·√(hν−Eg) = 2e4×√(2.0−1.42) = 2e4×0.761577 = 15231.546211727818 cm⁻¹",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-003",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "有效质量 0.067m0、阱宽 4 nm 的基态能级（能带曲率）",
+      "spec": {
+        "op": "quantum_well",
+        "w_nm": 4,
+        "m_rel": 0.067
+      },
+      "expected": {
+        "e1_ev": 0.3507744049962086
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E1 = ħ²π²/(2m*w²) = (1.054571817e-34)²π²/(2×0.067×9.1093837015e-31×(4e-9)²)/1.602176634e-19 = 0.3507744049962086 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-004",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "hν=1.0 eV 低于 Si 禁带：本征吸收截止",
+      "spec": {
+        "op": "absorption",
+        "eg_ev": 1.12,
+        "hnu_ev": 1.0,
+        "a_coef": 10000
+      },
+      "expected": {
+        "alpha_cm1": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "hν = 1.0 eV < Eg = 1.12 eV → α = 0 cm⁻¹（本征吸收截止）",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-005",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Si 300 K 本征载流子浓度（nd=na=0）",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 0
+      },
+      "expected": {
+        "ni_cm3": 6117160445.052663
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ni = √(NcNv)·exp(−Eg/2kT) = √(2.8e19×1.04e19)×exp(−1.12/(2×0.025851999786)) = 6117160445.0526628 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-006",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Si 350 K 本征载流子浓度（Varshni 禁带温度修正）",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 350,
+        "na": 0,
+        "nd": 0
+      },
+      "expected": {
+        "ni_cm3": 214771934623.26617
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ni(350 K) = √(Nc(350)Nv(350))·exp(−Eg(350)/(2kT)) = 214771934623.26617 cm⁻³（Nc∝T^1.5、Eg 按 Varshni）",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-007",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=1e16 时电中性解出的电子浓度 n0",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 1e+16
+      },
+      "expected": {
+        "n0_cm3": 1.0000000000003742e+16
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n0 = (ND+√(ND²+4ni²))/2 = (1e16+√(1e32+4×(6117160445.0526628)²))/2 = 10000000000003742 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-008",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=1e16 时 EF−Ei 的移动量",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 1e+16
+      },
+      "expected": {
+        "ef_minus_ei_ev": 0.36986449997706006
+      },
+      "tolerance": 1e-09,
+      "handcheck": "EF−Ei = kT·ln(n0/ni) = 0.025851999786×ln(10000000000003742/6117160445.0526628) = 0.36986449997706006 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-009",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "η=−2 时玻尔兹曼近似的电子浓度",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "eta": -2.0
+      },
+      "expected": {
+        "n_boltzmann_cm3": 3.7893879306251556e+18
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n_Boltz = Nc·exp(η) = 2.8e19×exp(-2.0) = 3.7893879306251556e+18 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-010",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "η=−1.5 的费米分布尾部载流子浓度",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "eta": -1.5
+      },
+      "expected": {
+        "n_boltzmann_cm3": 6.247644484156035e+18
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n_Boltz = Nc·exp(η) = 2.8e19×exp(-1.5) = 6.2476444841560351e+18 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-011",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "η=−3 的导带电子浓度（玻尔兹曼极限）",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "eta": -3.0
+      },
+      "expected": {
+        "n_boltzmann_cm3": 1.3940379143001905e+18
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n_Boltz = Nc·exp(η) = 2.8e19×exp(-3.0) = 1.3940379143001905e+18 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-013",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "η=−0.5 时 FD 与玻尔兹曼的对照量",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "eta": -0.5
+      },
+      "expected": {
+        "n_boltzmann_cm3": 1.6982858471953736e+19
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n_Boltz = Nc·exp(η) = 2.8e19×exp(-0.5) = 1.6982858471953736e+19 cm⁻³",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-012",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "EF−EC=0.2 eV 对应的归一化费米能级 η",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "ef_minus_ec_ev": 0.2
+      },
+      "expected": {
+        "eta": 7.736345414366721
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = (EF−EC)/(kT/q) = 0.2/0.025851999786 = 7.7363454143667214",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-014",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "EF−EC=−0.1 eV 的简并判据 η",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "ef_minus_ec_ev": -0.1
+      },
+      "expected": {
+        "eta": -3.8681727071833607
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = (EF−EC)/(kT/q) = −0.1/0.025851999786 = -3.8681727071833607",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-015",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=1e16 时 EF−Ei 位置（与本征温度同源）",
+      "spec": {
+        "op": "fermi_temperature",
+        "material": "Si",
+        "nd": 1e+16,
+        "T": 300
+      },
+      "expected": {
+        "ef_minus_ei_ev": 0.36986449997706006
+      },
+      "tolerance": 1e-09,
+      "handcheck": "EF−Ei = kT·ln(n0/ni) = 0.025851999786×ln(10000000000003742/6117160445.0526628) = 0.36986449997706006 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-016",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Si 350 K 电子迁移率（声子散射幂律）",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 350,
+        "na": 0,
+        "nd": 1e+16
+      },
+      "expected": {
+        "mun_cm2_vs": 929.6565587266048
+      },
+      "tolerance": 1e-09,
+      "handcheck": "μn(350 K) = μn(300)·(350/300)^−2.42 = 1350×(1.166667)^−2.42 = 929.65655872660477 cm²/(V·s)",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-017",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=1e15 的电导率（n0μn+p0μp）",
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 1000000000000000.0
+      },
+      "expected": {
+        "sigma_s_cm": 0.21629384560097137
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ = q(n0μn+p0μp) = 1.602176634e-19×(1e15×1350+3.742e4×480) = 0.21629384560097137 S/cm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-018",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=1e15 的电阻率（σ 的倒数）",
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 1000000000000000.0
+      },
+      "expected": {
+        "rho_ohm_cm": 4.623340054921605
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ρ = 1/σ = 1/0.21629384560097137 = 4.6233400549216048 Ω·cm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-019",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "霍尔电压 1.25 mV 反解迁移率（ρ=1 Ω·cm）",
+      "spec": {
+        "op": "hall",
+        "i_a": 0.001,
+        "b_t": 0.5,
+        "d_m": 0.0001,
+        "v_h_v": 0.00125,
+        "rho_ohm_cm": 1.0,
+        "carrier": "electron"
+      },
+      "expected": {
+        "mu_cm2_vs": 250.00000000000006
+      },
+      "tolerance": 1e-09,
+      "handcheck": "RH = VH·d/(I·B) = 1.25e-3×1e-4/(1e-3×0.5) = 0.00025000000000000006 m³/C；μ = RH/ρ = 0.025000000000000005 m²/(V·s) = 250.00000000000006 cm²/(V·s)",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-020",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "杂质区 σ(350 K)/σ(300 K) 反映声子散射",
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 1e+16,
+        "t2": 350
+      },
+      "expected": {
+        "sigma_ratio_t2_over_t": 0.6886344883797672
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ比 = σ(350)/σ(300) = 1.4894740169763754/2.1629384559010969 = 0.68863448837976715（≈μn(350)/μn(300)）",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-021",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=2e15 时 σ(400 K)/σ(300 K) 的温度标度",
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 2000000000000000.0,
+        "t2": 400
+      },
+      "expected": {
+        "sigma_ratio_t2_over_t": 0.4984823870349777
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ比 = σ(400)/σ(300) = 0.2156373449040907/0.43258769118548568 = 0.49848238703497771",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-022",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Si 400 K 电子迁移率（温度特性）",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 400,
+        "na": 0,
+        "nd": 1e+16
+      },
+      "expected": {
+        "mun_cm2_vs": 672.9488044511746
+      },
+      "tolerance": 1e-09,
+      "handcheck": "μn(400 K) = 1350×(400/300)^−2.42 = 672.94880445117462 cm²/(V·s)",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-023",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ND=2e15 在 350 K 的电导率",
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 2000000000000000.0,
+        "t2": 350
+      },
+      "expected": {
+        "sigma_t2_s_cm": 0.29789480790612394
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ(350) = q(n0(350)·μn(350)+p0(350)·μp(350)) = 0.29789480790612394 S/cm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-024",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "p 型 1e16、Δn=1e13 的 SRH 有效寿命",
+      "spec": {
+        "op": "srh",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "delta_n": 10000000000000.0,
+        "tn": 1e-06,
+        "tp": 1e-06
+      },
+      "expected": {
+        "tau_eff_s": 1.0010012327461615e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "U = (pn−ni²)/(τp(n+n1)+τn(p+p1)) = 9.9899976871815168e+18 cm⁻³s⁻¹；τ_eff = Δn/U = 1e13/9.9899976871815168e+18 = 1.0010012327461615e-06 s",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-025",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Δn=1e14 的 SRH 有效寿命（直接/间接复合同式）",
+      "spec": {
+        "op": "srh",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "delta_n": 100000000000000.0,
+        "tn": 1e-06,
+        "tp": 1e-06
+      },
+      "expected": {
+        "tau_eff_s": 1.010001316467019e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ_eff = Δn/U = 1e14/9.9009771937525432e+19 = 1.010001316467019e-06 s",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-026",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SRH 复合率 U（τn=τp=2 μs）",
+      "spec": {
+        "op": "srh",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "delta_n": 10000000000000.0,
+        "tn": 2e-06,
+        "tp": 2e-06
+      },
+      "expected": {
+        "u_cm3_s": 4.994998843590758e+18
+      },
+      "tolerance": 1e-09,
+      "handcheck": "U = (pn−ni²)/(τp(n+n1)+τn(p+p1)) = 4.9949988435907584e+18 cm⁻³s⁻¹",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-027",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "p 型 1e17 的 SRH 寿命与俘获参数关系",
+      "spec": {
+        "op": "srh",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+17,
+        "delta_n": 10000000000000.0,
+        "tn": 1e-06,
+        "tp": 1e-06
+      },
+      "expected": {
+        "tau_eff_s": 1.000100604893755e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ_eff = Δn/U = 1e13/9.9989940522657157e+18 = 1.0001006048937549e-06 s",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-028",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "陷阱能级 Et=0.1 eV 时的 SRH 复合率",
+      "spec": {
+        "op": "srh",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "delta_n": 10000000000000.0,
+        "tn": 1e-06,
+        "tp": 1e-06,
+        "et_ev": 0.1
+      },
+      "expected": {
+        "u_cm3_s": 9.989717624164549e+18
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n1 = ni·e^(Et/kT) = 6117160445.0526628×e^(0.1/0.025852)；U = (pn−ni²)/(τp(n+n1)+τn(p+p1)) = 9.9897176241645486e+18 cm⁻³s⁻¹",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-029",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "τn=1 μs 的少子扩散长度（无表面复合）",
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "tn": 1e-06
+      },
+      "expected": {
+        "l_diff_cm": 0.005907639097955119
+      },
+      "tolerance": 1e-09,
+      "handcheck": "L = √(D·τ) = √(34.900199711687975×1e-6) = 0.005907639097955119 cm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-030",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "τn=10 μs 的扩散长度公式核对",
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "tn": 1e-05
+      },
+      "expected": {
+        "l_diff_cm": 0.01868159514380075
+      },
+      "tolerance": 1e-09,
+      "handcheck": "L = √(D·τ) = √(34.900199711687975×1e-5) = 0.018681595143800751 cm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-031",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "表面复合 s=100 cm/s 对有效寿命的缩短",
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "tn": 2e-06,
+        "s_surf": 100,
+        "w_cm": 0.05
+      },
+      "expected": {
+        "tau_eff_s": 1.984126984126984e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "1/τ_eff = 1/τb + 2s/w = 1/2e-6 + 2×100/0.05 = 504000 s⁻¹；τ_eff = 1.984126984126984e-06 s",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-032",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "τn=5 μs 的体寿命（寿命测量口径）",
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "tn": 5e-06
+      },
+      "expected": {
+        "tau_eff_s": 5e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "无表面复合时 τ_eff = τ_bulk = 5e-6 s（1/τ_eff=1/5e-6 → τ_eff=5e-6）",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-033",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电子浓度线性下降 5e15 cm⁻³/100 μm 的扩散电流",
+      "spec": {
+        "op": "diffusion_current",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "profile": "linear",
+        "n1": 1e+16,
+        "n2": 5000000000000000.0,
+        "dx_cm": 0.0001
+      },
+      "expected": {
+        "j_diff_a_cm2": -279.58142250000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "J = qD·(n2−n1)/dx = 1.602176634e-19×34.900199711687975×(5e15−1e16)/1e-4 = -279.58142250000003 A/cm²",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-034",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "爱因斯坦关系给出的电子扩散系数 Dn",
+      "spec": {
+        "op": "diffusion_current",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "profile": "linear",
+        "n1": 1e+16,
+        "n2": 5000000000000000.0,
+        "dx_cm": 0.0001
+      },
+      "expected": {
+        "d_cm2_s": 34.900199711687975
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D = μ·kT/q = 1350×0.025851999786 = 34.900199711687975 cm²/s",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-035",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s03e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "浓度上升方向的扩散电流符号判断",
+      "spec": {
+        "op": "diffusion_current",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "profile": "linear",
+        "n1": 5000000000000000.0,
+        "n2": 1e+16,
+        "dx_cm": 0.0001
+      },
+      "expected": {
+        "j_diff_a_cm2": 279.58142250000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "J = qD·(n2−n1)/dx = 1.602176634e-19×34.900199711687975×(1e16−5e15)/1e-4 = 279.58142250000003 A/cm²（n 增大 → J 为正）",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-036",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "空穴扩散电流（p 型，Jn=qD dn/dx 的对偶式）",
+      "spec": {
+        "op": "diffusion_current",
+        "kind": "p",
+        "material": "Si",
+        "T": 300,
+        "profile": "linear",
+        "n1": 1e+16,
+        "n2": 1000000000000000.0,
+        "dx_cm": 0.0001
+      },
+      "expected": {
+        "j_diff_a_cm2": 178.93211039999997
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Jp = −qDp·(p2−p1)/dx = −1.602176634e-19×12.408959897489057×(1e15−1e16)/1e-4 = 178.93211039999997 A/cm²",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-037",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s05e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "τn=1 μs 的扩散长度（μm 口径）",
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+16,
+        "tn": 1e-06
+      },
+      "expected": {
+        "l_diff_um": 59.07639097955119
+      },
+      "tolerance": 1e-09,
+      "handcheck": "L = √(D·τ)×1e4 μm/cm = √(34.900199711687975×1e-6)×1e4 = 59.076390979551192 μm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-038",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "霍尔系数 RH=VH·d/(I·B)（1.25 mV 实测）",
+      "spec": {
+        "op": "hall",
+        "i_a": 0.001,
+        "b_t": 0.5,
+        "d_m": 0.0001,
+        "v_h_v": 0.00125,
+        "carrier": "electron"
+      },
+      "expected": {
+        "rh_m3_per_c": 0.00025000000000000006
+      },
+      "tolerance": 1e-09,
+      "handcheck": "RH = VH·d/(I·B) = 1.25e-3×1e-4/(1e-3×0.5) = 0.00025000000000000006 m³/C",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-039",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第7章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Na=1e17/Nd=1e16 的 PN 结内建电势",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+17,
+        "nd": 1e+16
+      },
+      "expected": {
+        "vbi_v": 0.7992554292864325
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vbi = (kT/q)·ln(NaNd/ni²) = 0.025851999786×ln(1e17×1e16/(6117160445.0526628)²) = 0.79925542928643245 V",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-040",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第7章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Na=1e18/Nd=1e16 的内建电势公式核对",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+18,
+        "nd": 1e+16
+      },
+      "expected": {
+        "vbi_v": 0.8587818586187641
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vbi = 0.025851999786×ln(1e18×1e16/(6117160445.0526628)²) = 0.8587818586187641 V",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-041",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第7章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Na=1e17/Nd=1e16 的耗尽区宽度",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+17,
+        "nd": 1e+16
+      },
+      "expected": {
+        "w_cm": 3.371834398560424e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = √(2εs·Vbi/q·(Na+Nd)/(NaNd)) = √(2×1.0359399740976e-12×0.79925542928643245/1.602176634e-19×(2e17)/(1e33)) = 3.371834398560424e-05 cm",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-042",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch07.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第7章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "结面积 1e-4 cm² 的势垒电容 Cj=εA/W",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+17,
+        "nd": 1e+16,
+        "area": 0.0001
+      },
+      "expected": {
+        "cj_f": 3.0723334886787018e-12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cj = εs·A/W = 1.0359399740976e-12×1e-4/3.371834398560424e-05 = 3.0723334886787018e-12 F",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-043",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch08.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第8章 金属-半导体与异质结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "AlGaAs/GaAs 异质结 ΔEc/ΔEv 的 Anderson 规则",
+      "spec": {
+        "op": "heterojunction",
+        "chi1": 3.6,
+        "chi2": 4.07,
+        "eg1_ev": 1.42,
+        "eg2_ev": 1.9
+      },
+      "expected": {
+        "delta_ec_ev": -0.47,
+        "delta_ev_ev": 0.95
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔEc = χ1−χ2 = 3.6−4.07 = -0.47 eV；ΔEv = (Eg2−Eg1)−ΔEc = (1.9−1.42)-(-0.47) = 0.95 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-044",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "tox=20 nm 的 MOS 氧化层电容 Cox（C-V 积累区）",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 20,
+        "vfb": -0.8,
+        "na": 1e+16
+      },
+      "expected": {
+        "cox_f_cm2": 1.7265666234960004e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cox = εox/tox = 3.9×8.8541878128e-12×1e-2/(20×1e-7) = 1.7265666234960004e-07 F/cm²",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v2-045",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "阱宽 6 nm 的无限深阱基态能量",
+      "spec": {
+        "op": "quantum_well",
+        "w_nm": 6,
+        "m_rel": 0.067
+      },
+      "expected": {
+        "e1_ev": 0.15589973555387052
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E1 = ħ²π²/(2m*w²) = (1.054571817e-34)²π²/(2×0.067×9.1093837015e-31×(6e-9)²)/1.602176634e-19 = 0.15589973555387052 eV",
+      "evidence": "data"
+    }
+  ]
+}

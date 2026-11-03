@@ -1,0 +1,1369 @@
+{
+  "format": "probes-v2/1",
+  "course": "analog",
+  "note": "P5 模拟电子技术 §2 增量（50 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "analog-v2-001",
+      "course": "analog",
+      "point": "analog.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第1章 二极管与稳压",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二极管伏安特性：IS=1 pA、27 °C 下 Vd=0.6 V 的电流",
+      "spec": {
+        "op": "diode_iv",
+        "is_": 1e-12,
+        "n": 1,
+        "t_c": 27,
+        "rs": 0,
+        "v": 0.6
+      },
+      "expected": {
+        "i_list[0]": 0.011871869419193088
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I = IS(e^{Vd/(n·VT)}−1) = 1e-12×(e^{0.6/0.025851999786}−1) = 0.011871869419193088 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-002",
+      "course": "analog",
+      "point": "analog.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第1章 二极管与稳压",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二极管电流方程：IS=2 pA、n=1.5、Vd=0.5 V 的电流",
+      "spec": {
+        "op": "diode_iv",
+        "is_": 2e-12,
+        "n": 1.5,
+        "t_c": 27,
+        "rs": 0,
+        "v": 0.5
+      },
+      "expected": {
+        "i_list[0]": 7.906494238886917e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I = IS(e^{Vd/(n·VT)}−1) = 2e-12×(e^{0.5/(1.5×0.025851999786)}−1) = 7.9064942388869175e-07 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-003",
+      "course": "analog",
+      "point": "analog.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "静态工作点与失真：分压偏置 12 V 电路的静态 IC",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 30000.0,
+        "r2": 5100.0,
+        "rc": 2200.0,
+        "re": 470,
+        "beta": 150,
+        "vbe_on": 0.7,
+        "vce_sat": 0.2
+      },
+      "expected": {
+        "ic_a": 0.002078064421699009
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vth = Vcc·R2/(R1+R2) = 12×5.1/35.1 = 1.7435897435897436 V；IB = (Vth−VBE)/(Rth+(1+β)RE) = 1.3853762811326728e-05 A；IC = β·IB = 0.0020780644216990092 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-004",
+      "course": "analog",
+      "point": "analog.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "分压偏置基极电位：15 V、47k/10k 分压的 Vth",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 15,
+        "r1": 47000.0,
+        "r2": 10000.0,
+        "rc": 3300.0,
+        "re": 680,
+        "beta": 120
+      },
+      "expected": {
+        "vth_v": 2.6315789473684212
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vth = Vcc·R2/(R1+R2) = 15×10/(47+10) = 2.6315789473684212 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-005",
+      "course": "analog",
+      "point": "analog.base.ch02.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "静态集电极电流：12 V、22k/4.7k 偏置的 IC",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 22000.0,
+        "r2": 4700.0,
+        "rc": 1500.0,
+        "re": 330,
+        "beta": 100
+      },
+      "expected": {
+        "ic_a": 0.003796394080001127
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vth = 2.1123595505617976 V；IB = (2.1123595505617976−0.7)/(3872.6591760299625+101×330) = 3.7963940800011269e-05 A；IC = 100×IB = 0.0037963940800011271 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-006",
+      "course": "analog",
+      "point": "analog.base.ch02.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "图解法确定工作点：10 V 偏置电路的 VCE",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 10,
+        "r1": 20000.0,
+        "r2": 3900.0,
+        "rc": 1000.0,
+        "re": 220,
+        "beta": 80
+      },
+      "expected": {
+        "vce_v": 5.676800860491608
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VCE = Vcc−IC·RC−IE·RE = 10−0.0035356361803380843×1000−0.0035798316325923105×220 = 5.6768008604916078 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-007",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "微变等效模型：IC=2 mA 级工作点的 gm",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 30000.0,
+        "r2": 5100.0,
+        "rc": 2200.0,
+        "re": 470,
+        "beta": 150,
+        "va": 100
+      },
+      "expected": {
+        "gm_s": 0.08034294932318721
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = IC/VT = 0.0020780644216990092/0.025851999786 = 0.08034294932318721 S",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-008",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "三极管输入电阻：β=150、gm 对应的小信号 rπ",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 30000.0,
+        "r2": 5100.0,
+        "rc": 2200.0,
+        "re": 470,
+        "beta": 150,
+        "va": 100
+      },
+      "expected": {
+        "r_pi_ohm": 1866.996435450865
+      },
+      "tolerance": 1e-09,
+      "handcheck": "rπ = β/gm = 150/0.08034294932318721 = 1866.996435450865 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-009",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "跨导公式：15 V 工作点 IC 与 gm=IC/VT",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 15,
+        "r1": 47000.0,
+        "r2": 10000.0,
+        "rc": 3300.0,
+        "re": 680,
+        "beta": 120,
+        "va": 80
+      },
+      "expected": {
+        "gm_s": 0.09899448334597995
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = IC/VT = 0.002560484964999729/0.025851999786 = 0.098994483345979947 S",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-010",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输入电阻估算：β=120 时的 rπ",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 15,
+        "r1": 47000.0,
+        "r2": 10000.0,
+        "rc": 3300.0,
+        "re": 680,
+        "beta": 120,
+        "va": 80
+      },
+      "expected": {
+        "r_pi_ohm": 1212.1887598585367
+      },
+      "tolerance": 1e-09,
+      "handcheck": "rπ = β/gm = 120/0.098994483345979947 = 1212.1887598585367 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-011",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输出电阻估算：VA=100 V、IC 对应的 ro",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 30000.0,
+        "r2": 5100.0,
+        "rc": 2200.0,
+        "re": 470,
+        "beta": 150,
+        "va": 100
+      },
+      "expected": {
+        "ro_ohm": 48121.70352170352
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = VA/IC = 100/0.0020780644216990092 = 48121.703521703523 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-012",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e07",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "增益与输入输出电阻联算：gm·ro 的本征增益",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 30000.0,
+        "r2": 5100.0,
+        "rc": 2200.0,
+        "re": 470,
+        "beta": 150,
+        "va": 100
+      },
+      "expected": {
+        "intrinsic_gain": 3866.2395873896658
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Av = gm·ro = 0.08034294932318721×48121.703521703523 = 3866.2395873896658（=VA/VT）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-013",
+      "course": "analog",
+      "point": "analog.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第3章 差分放大与电流源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差分放大器的基本原理：ISS=0.2 mA 半电路的差模增益",
+      "spec": {
+        "op": "diff_amp_cmrr",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "lambda": 0.02,
+        "ro_tail": 1000000.0
+      },
+      "expected": {
+        "adm_vv": 316.2277660168379
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov = √(ISS/(knWL)) = 0.31622776601683794 V；gm = knWL·Vov = 0.00063245553203367588 S；ro = 1/(λ·ISS/2) = 499999.99999999994 Ω；Adm = gm·ro = 316.2277660168379",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-014",
+      "course": "analog",
+      "point": "analog.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第3章 差分放大与电流源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差模增益公式：ISS=0.1 mA、kn=0.2 mA/V² 的 Adm",
+      "spec": {
+        "op": "diff_amp_cmrr",
+        "iss": 0.0001,
+        "kn": 0.0002,
+        "wl": 10,
+        "lambda": 0.01,
+        "ro_tail": 500000.0
+      },
+      "expected": {
+        "adm_vv": 894.4271909999158
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov = √(1e-4/(2e-4×10)) = 0.22360679774997896 V；gm = 0.00044721359549995795 S；ro = 1999999.9999999998 Ω；Adm = 894.42719099991575",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-015",
+      "course": "analog",
+      "point": "analog.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第3章 差分放大与电流源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共模抑制比：Adm/Acm 对应的 CMRR（dB）",
+      "spec": {
+        "op": "diff_amp_cmrr",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "lambda": 0.02,
+        "ro_tail": 1000000.0
+      },
+      "expected": {
+        "cmrr_db": 62.04119982655925
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CMRR = 2·gm·ro_tail = 2×0.00063245553203367588×1e6 = 1264.9110640673518 → 62.04119982655925 dB",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-016",
+      "course": "analog",
+      "point": "analog.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "波特图的构成：fc=1 kHz Butterworth 低通的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "sk_lp",
+        "fc": 1000,
+        "q": 0.7071,
+        "c2": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 6283.185307179585
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1 = 4Q²·C2 = 4×0.7071²×1e-7 = 1.9999616399999997e-07 F；R = 1/(2πfc√(C1C2)) = 1125.406187893476 Ω；ω0 = 1/√(R1R2C1C2) = 6283.1853071795849 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-017",
+      "course": "analog",
+      "point": "analog.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "一阶极点的影响：fc=500 Hz 一阶低通的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "first_order_lp",
+        "fc": 500,
+        "c": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 3141.592653589793
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = 1/(2πfc·C) = 1/(2π×500×1e-7) = 3183.0988618379074 Ω；ω0 = 1/(RC) = 3141.5926535897929 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-018",
+      "course": "analog",
+      "point": "analog.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "一阶低通幅频公式：fc=2 kHz 的转折角频率",
+      "spec": {
+        "op": "filter",
+        "topology": "first_order_lp",
+        "fc": 2000,
+        "c": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 12566.370614359172
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ω0 = 2πfc = 2π×2000 = 12566.370614359172 rad/s（|H|=1/√(1+(ω/ω0)²)）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-019",
+      "course": "analog",
+      "point": "analog.base.ch04.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "波特图绘制方法：fc=2 kHz Butterworth 低通的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "sk_lp",
+        "fc": 2000,
+        "q": 0.7071,
+        "c2": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 12566.37061435917
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1 = 4Q²C2 = 1.9999616399999997e-07 F；R = 1/(2πfc√(C1C2)) = 562.70309394673802 Ω；ω0 = 12566.37061435917 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-020",
+      "course": "analog",
+      "point": "analog.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "单管高频响应：GBW=1 MHz、闭环增益 10 的 f3dB",
+      "spec": {
+        "op": "opamp_nonideal",
+        "gbw_hz": 1000000.0,
+        "closed_loop_gain": 10
+      },
+      "expected": {
+        "f_3db_hz": 100000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f3dB = GBW/增益 = 1e6/10 = 100000 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-021",
+      "course": "analog",
+      "point": "analog.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "上限频率公式：GBW=1 MHz、增益 100 的 f3dB",
+      "spec": {
+        "op": "opamp_nonideal",
+        "gbw_hz": 1000000.0,
+        "closed_loop_gain": 100
+      },
+      "expected": {
+        "f_3db_hz": 10000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f3dB = GBW/增益 = 1e6/100 = 10000 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-022",
+      "course": "analog",
+      "point": "analog.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "增益带宽积：GBW=2 MHz、增益 20 的 f3dB",
+      "spec": {
+        "op": "opamp_nonideal",
+        "gbw_hz": 2000000.0,
+        "closed_loop_gain": 20
+      },
+      "expected": {
+        "f_3db_hz": 100000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f3dB = GBW/增益 = 2e6/20 = 100000 Hz（GBW=增益×f3dB）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-023",
+      "course": "analog",
+      "point": "analog.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反馈类型与判别：电压串联负反馈 A=100、F=0.01 的 Af",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "series",
+        "a": 100,
+        "f": 0.01,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "af": 50.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Af = A/(1+AF) = 100/(1+100×0.01) = 50",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-024",
+      "course": "analog",
+      "point": "analog.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "负反馈基本关系式：A=200、F=0.005 的闭环增益",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "series",
+        "a": 200,
+        "f": 0.005,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "af": 100.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Af = A/(1+AF) = 200/(1+200×0.005) = 100",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-025",
+      "course": "analog",
+      "point": "analog.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反馈类型判别步骤：电流串联负反馈 A=50、F=0.02 的 Af",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "current",
+        "compare": "series",
+        "a": 50,
+        "f": 0.02,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "af": 25.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Af = A/(1+AF) = 50/(1+50×0.02) = 25",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-026",
+      "course": "analog",
+      "point": "analog.base.ch05.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "四种反馈组态分析：电压并联负反馈 A=80、F=0.01 的 Af",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "shunt",
+        "a": 80,
+        "f": 0.01,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "af": 44.44444444444444
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Af = A/(1+AF) = 80/(1+80×0.01) = 44.444444444444443",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-027",
+      "course": "analog",
+      "point": "analog.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "深度负反馈的近似：A=1000、F=0.01 的闭环增益",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "series",
+        "a": 1000,
+        "f": 0.01,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "af": 90.9090909090909
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Af = A/(1+AF) = 1000/(1+10) = 90.909090909090907（≈1/F=100）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-028",
+      "course": "analog",
+      "point": "analog.base.ch05.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反馈对输入电阻的影响：串联负反馈 Rif=Ri(1+AF)",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "series",
+        "a": 100,
+        "f": 0.01,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "rif": 20000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Rif = Ri·(1+AF) = 10000×(1+100×0.01) = 20000 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-029",
+      "course": "analog",
+      "point": "analog.base.ch05.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "深度负反馈计算步骤：A=500、F=0.01 的闭环增益",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "current",
+        "compare": "series",
+        "a": 500,
+        "f": 0.01,
+        "ri": 20000,
+        "ro": 2000
+      },
+      "expected": {
+        "af": 83.33333333333333
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Af = A/(1+AF) = 500/(1+5) = 83.333333333333329",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-030",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "微变等效分析步骤：15 V 工作点 gm·ro 的本征增益",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 15,
+        "r1": 47000.0,
+        "r2": 10000.0,
+        "rc": 3300.0,
+        "re": 680,
+        "beta": 120,
+        "va": 80
+      },
+      "expected": {
+        "intrinsic_gain": 3092.9916699117325
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Av = gm·ro = 0.098994483345979947×31244.081138359063 = 3092.9916699117325（=VA/VT）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-031",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e08",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "小信号模型适用范围：IC≈2 mA 时 gm=IC/VT",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 30000.0,
+        "r2": 5100.0,
+        "rc": 2200.0,
+        "re": 470,
+        "beta": 150,
+        "va": 100
+      },
+      "expected": {
+        "gm_s": 0.08034294932318721
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = IC/VT = 0.0020780644216990092/0.025851999786 = 0.08034294932318721 S",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-032",
+      "course": "analog",
+      "point": "analog.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "有源滤波器的类型：Sallen-Key 低通 fc=1 kHz 的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "sk_lp",
+        "fc": 1000,
+        "q": 0.7071,
+        "c2": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 6283.185307179585
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1 = 4Q²C2 = 1.9999616399999997e-07 F；R = 1125.406187893476 Ω；ω0 = 1/√(R1R2C1C2) = 6283.1853071795849 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-033",
+      "course": "analog",
+      "point": "analog.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "滤波器阶数与衰减：fc=500 Hz 二阶低通的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "sk_lp",
+        "fc": 500,
+        "q": 0.7071,
+        "c2": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 3141.5926535897925
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1 = 4Q²C2 = 1.9999616399999997e-07 F；R = 2250.8123757869521 Ω；ω0 = 3141.5926535897925 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-034",
+      "course": "analog",
+      "point": "analog.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "有源低通传输函数：Q=1、fc=2 kHz 的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "sk_lp",
+        "fc": 2000,
+        "q": 1.0,
+        "c2": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 12566.370614359172
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1 = 4Q²C2 = 3.9999999999999998e-07 F；R = 397.88735772973843 Ω；ω0 = 12566.370614359172 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-035",
+      "course": "analog",
+      "point": "analog.base.ch06.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "滤波器设计方法：fc=1.5 kHz、Q=0.707 的 ω0",
+      "spec": {
+        "op": "filter",
+        "topology": "sk_lp",
+        "fc": 1500,
+        "q": 0.7071,
+        "c2": 1e-07
+      },
+      "expected": {
+        "w0_rad_s": 9424.77796076938
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1 = 4Q²C2 = 1.9999616399999997e-07 F；R = 750.27079192898395 Ω；ω0 = 9424.7779607693792 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-036",
+      "course": "analog",
+      "point": "analog.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第7章 运放的非线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "施密特阈值（输入为零时）：R1=10k、R2=20k、Vom=12 V 的 VT+",
+      "spec": {
+        "op": "schmitt",
+        "r1": 10000.0,
+        "r2": 20000.0,
+        "vom": 12.0,
+        "vref": 0.0
+      },
+      "expected": {
+        "vt_plus_v": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VT+ = (R1·Vom+R2·Vref)/(R1+R2) = (10×12+0)/30 = 4 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-037",
+      "course": "analog",
+      "point": "analog.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第7章 运放的非线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "回差电压公式：R1=10k、R2=20k、Vom=12 V 的回差",
+      "spec": {
+        "op": "schmitt",
+        "r1": 10000.0,
+        "r2": 20000.0,
+        "vom": 12.0,
+        "vref": 0.0
+      },
+      "expected": {
+        "hysteresis_v": 8.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔV = 2R1/(R1+R2)·Vom = 2×10/30×12 = 8 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-038",
+      "course": "analog",
+      "point": "analog.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第7章 运放的非线性应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "施密特电路设计：R1=5k、R2=15k、Vom=10 V 的回差",
+      "spec": {
+        "op": "schmitt",
+        "r1": 5000.0,
+        "r2": 15000.0,
+        "vom": 10.0,
+        "vref": 0.0
+      },
+      "expected": {
+        "hysteresis_v": 5.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔV = 2R1/(R1+R2)·Vom = 2×5/20×10 = 5 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-039",
+      "course": "analog",
+      "point": "analog.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "振荡条件与起振：555 无稳态 RA=1k、RB=4.7k、C=100 µF 的频率",
+      "spec": {
+        "op": "osc555",
+        "ra": 1000,
+        "rb": 4700,
+        "c": 0.0001
+      },
+      "expected": {
+        "freq_hz": 1.3872067700855417
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = ln2·C·(RA+2RB) = 0.693147×100e-6×(1k+9.4k) = 0.72087306778234317 s；f = 1/T = 1.3872067700855417 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-040",
+      "course": "analog",
+      "point": "analog.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "环路增益与振荡频率：RA=2k、RB=3k、C=1 µF 的频率",
+      "spec": {
+        "op": "osc555",
+        "ra": 2000,
+        "rb": 3000,
+        "c": 1e-06
+      },
+      "expected": {
+        "freq_hz": 180.33688011112042
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = ln2×1e-6×(2k+6k) = 0.0055451774444795626 s；f = 180.33688011112042 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-041",
+      "course": "analog",
+      "point": "analog.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "振荡电路起振调试：RA=2k、RB=3k 的占空比",
+      "spec": {
+        "op": "osc555",
+        "ra": 2000,
+        "rb": 3000,
+        "c": 1e-06
+      },
+      "expected": {
+        "duty": 0.6249999999999999
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D = (RA+RB)/(RA+2RB) = (2k+3k)/(2k+6k) = 0.62499999999999989",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-042",
+      "course": "analog",
+      "point": "analog.base.ch08.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "振荡幅度稳定设计：RA=RB=1k 的占空比",
+      "spec": {
+        "op": "osc555",
+        "ra": 1000,
+        "rb": 1000,
+        "c": 1e-05
+      },
+      "expected": {
+        "duty": 0.6666666666666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D = (RA+RB)/(RA+2RB) = 2k/3k = 0.66666666666666663",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-043",
+      "course": "analog",
+      "point": "analog.base.ch08.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LC 振荡频率公式：文氏桥 R=1k、C=15.9 nF 的 f0",
+      "spec": {
+        "op": "barkhausen",
+        "kind": "wien",
+        "r": 1000,
+        "c": 1.59e-08,
+        "a": 3.2
+      },
+      "expected": {
+        "f0_hz": 10009.744848546878
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f0 = 1/(2πRC) = 1/(2π×1000×15.9e-9) = 10009.744848546878 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-044",
+      "course": "analog",
+      "point": "analog.base.ch08.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "振荡器选型方法：A=3.2 文氏桥的环路增益 |T|=A/3",
+      "spec": {
+        "op": "barkhausen",
+        "kind": "wien",
+        "r": 1000,
+        "c": 1.59e-08,
+        "a": 3.2
+      },
+      "expected": {
+        "t_mag": 1.0666666666666667
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|T| = A/3 = 3.2/3 = 1.0666666666666667（>1 满足起振）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-045",
+      "course": "analog",
+      "point": "analog.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第9章 功率放大",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "功率放大器的分类：乙类 Vcc=12 V、Vp=10 V 的效率",
+      "spec": {
+        "op": "power_amp",
+        "class": "b",
+        "vcc_v": 12,
+        "rl_ohm": 8,
+        "vp_v": 10
+      },
+      "expected": {
+        "efficiency_pct": 65.44984694978734
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pout = Vp²/(2RL) = 6.25 W；Pdc = 2VccVp/(πRL) = 9.5492965855137211 W；η = 65.449846949787343%",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-046",
+      "course": "analog",
+      "point": "analog.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第9章 功率放大",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "OCL 效率公式：Vcc=15 V、Vp=12 V 的乙类效率",
+      "spec": {
+        "op": "power_amp",
+        "class": "b",
+        "vcc_v": 15,
+        "rl_ohm": 8,
+        "vp_v": 12
+      },
+      "expected": {
+        "efficiency_pct": 62.83185307179586
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pout = 9 W；Pdc = 2×15×12/(π×8) = 14.323944878270581 W；η = 62.831853071795862%",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-047",
+      "course": "analog",
+      "point": "analog.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第9章 功率放大",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "功放电路设计：Vcc=9 V、Vp=8 V 的乙类效率",
+      "spec": {
+        "op": "power_amp",
+        "class": "b",
+        "vcc_v": 9,
+        "rl_ohm": 8,
+        "vp_v": 8
+      },
+      "expected": {
+        "efficiency_pct": 69.81317007977317
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pout = 64/16 = 4 W；Pdc = 2×9×8/(π×8) = 5.7295779513082321 W；η = 69.813170079773172%",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-048",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "稳压电源的类型：Vin=12 V、Vout=5 V、IL=1 A 的功耗",
+      "spec": {
+        "op": "regulator",
+        "vin_v": 12,
+        "vout_v": 5,
+        "i_load_a": 1.0
+      },
+      "expected": {
+        "pd_w": 7.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pd = (Vin−Vout)·IL = (12−5)×1 = 7 W",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-049",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "稳压系数：Vin=9 V、Vout=5 V、IL=0.5 A 的效率",
+      "spec": {
+        "op": "regulator",
+        "vin_v": 9,
+        "vout_v": 5,
+        "i_load_a": 0.5
+      },
+      "expected": {
+        "efficiency_pct": 55.55555555555556
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = Vout·IL/(Vin·IL)×100 = 5/9×100 = 55.555555555555557%",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v2-050",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "稳压电路设计：Vin=15 V、Vout=3.3 V、IL=2 A 的功耗",
+      "spec": {
+        "op": "regulator",
+        "vin_v": 15,
+        "vout_v": 3.3,
+        "i_load_a": 2.0
+      },
+      "expected": {
+        "pd_w": 23.4
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pd = (15−3.3)×2 = 23.399999999999999 W",
+      "evidence": "data"
+    }
+  ]
+}

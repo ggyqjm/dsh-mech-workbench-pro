@@ -1,0 +1,1346 @@
+{
+  "format": "probes-v2/1",
+  "course": "device",
+  "note": "P3 半导体器件物理 §2 增量（48 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "device-v2-001",
+      "course": "device",
+      "point": "device.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Shockley 方程：IS=1 pA、n=1、27 °C 下 Vd=0.6 V 的正向电流",
+      "spec": {
+        "op": "diode_iv",
+        "is_": 1e-12,
+        "n": 1,
+        "t_c": 27,
+        "rs": 0,
+        "v": 0.6
+      },
+      "expected": {
+        "i_list[0]": 0.011871869419193088
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I = IS(e^{Vd/(n·VT)}−1) = 1e-12×(e^{0.6/(1×0.025851999786)}−1) = 0.011871869419193088 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-002",
+      "course": "device",
+      "point": "device.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反偏 −0.1 V 时电流趋近反向饱和电流（IS=2 nA、n=1.2）",
+      "spec": {
+        "op": "diode_iv",
+        "is_": 2e-09,
+        "n": 1.2,
+        "t_c": 25,
+        "rs": 0,
+        "v": -0.1
+      },
+      "expected": {
+        "i_list[0]": -1.9219442159246472e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I = IS(e^{Vd/(n·VT)}−1) = 2e-9×(e^{−0.1/(1.2×0.025851999786)}−1) = -1.9219442159246472e-09 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-003",
+      "course": "device",
+      "point": "device.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二极管 I-V：IS=5 pA、n=1.5、Vd=0.5 V 的电流",
+      "spec": {
+        "op": "diode_iv",
+        "is_": 5e-12,
+        "n": 1.5,
+        "t_c": 27,
+        "rs": 0,
+        "v": 0.5
+      },
+      "expected": {
+        "i_list[0]": 1.9766235597217295e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I = IS(e^{Vd/(n·VT)}−1) = 5e-12×(e^{0.5/(1.5×0.025851999786)}−1) = 1.9766235597217295e-06 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-004",
+      "course": "device",
+      "point": "device.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "BR=60 V、反偏 30 V 的雪崩倍增因子 M（n=3）",
+      "spec": {
+        "op": "breakdown",
+        "br_v": 60,
+        "v_v": 30,
+        "n_exp": 3
+      },
+      "expected": {
+        "m_factor": 1.1428571428571428
+      },
+      "tolerance": 1e-09,
+      "handcheck": "M = 1/(1−(V/BR)^n) = 1/(1−(30/60)³) = 1/(1−0.125) = 1.1428571428571428",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-005",
+      "course": "device",
+      "point": "device.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "齐纳管 BR=4 V、反偏 3.2 V 的倍增因子（n=3，BR<4Eg 判齐纳）",
+      "spec": {
+        "op": "breakdown",
+        "br_v": 4,
+        "v_v": 3.2,
+        "n_exp": 3
+      },
+      "expected": {
+        "m_factor": 2.049180327868853
+      },
+      "tolerance": 1e-09,
+      "handcheck": "M = 1/(1−(V/BR)^n) = 1/(1−(3.2/4)³) = 1/(1−0.512) = 2.0491803278688532",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-006",
+      "course": "device",
+      "point": "device.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Na=5e17/Nd=1e16 的单边突变结击穿电压估算（NB=1e16）",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 5e+17,
+        "nd": 1e+16
+      },
+      "expected": {
+        "bv_est_v": 62.017256896003225
+      },
+      "tolerance": 1e-09,
+      "handcheck": "BV = 60×(Eg/1.1)^1.5×(NB/1e16)^(−0.75) = 60×(1.1245192307692307/1.1)^1.5×(1e16/1e16)^(−0.75) = 62.017256896003225 V",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-007",
+      "course": "device",
+      "point": "device.base.ch01.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Nd=2e15 的轻掺杂侧设计：击穿电压随掺杂下降而提高",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+18,
+        "nd": 2000000000000000.0
+      },
+      "expected": {
+        "bv_est_v": 207.36719645217153
+      },
+      "tolerance": 1e-09,
+      "handcheck": "BV = 60×(1.1245192307692307/1.1)^1.5×(2e15/1e16)^(−0.75) = 207.36719645217153 V",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-008",
+      "course": "device",
+      "point": "device.base.ch01.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Na=1e17/Nd=1e16 的突变结单位面积势垒电容 Cj=εs/W",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+17,
+        "nd": 1e+16
+      },
+      "expected": {
+        "cj_per_area_f_cm2": 3.072333488678702e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = √(2εs·Vbi/q·(Na+Nd)/(NaNd)) = 3.371834398560424e-05 cm；Cj = εs/W = 3.072333488678702e-08 F/cm²",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-009",
+      "course": "device",
+      "point": "device.base.ch01.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反偏 5 V、结面积 1e-4 cm² 的结电容提取 Cj=εs·A/W",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 1e+17,
+        "nd": 1e+16,
+        "vr": 5,
+        "area": 0.0001
+      },
+      "expected": {
+        "cj_f": 1.1405781127758164e-12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W(VR=5) = √(2εs(Vbi+5)/q·(1/Na+1/Nd)) = 9.0825868258723706e-05 cm；Cj = εs·A/W = 1.1405781127758164e-12 F",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-010",
+      "course": "device",
+      "point": "device.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "BJT 放大区：Ib=20 µA、β=120 时的集电极电流",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 120,
+        "ib_list": [
+          2e-05
+        ],
+        "vce_list": [
+          5
+        ]
+      },
+      "expected": {
+        "i_max_a": 0.0024000000000000002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib·(1+Vce/VA) = 120×20e-6×(1+0) = 0.0024000000000000002 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-011",
+      "course": "device",
+      "point": "device.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共射电流增益：β=150、Ib=30 µA、VA=100 V 的 Ic",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 150,
+        "ib_list": [
+          3e-05
+        ],
+        "vce_list": [
+          5
+        ],
+        "va": 100
+      },
+      "expected": {
+        "i_max_a": 0.004725000000000001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib·(1+Vce/VA) = 150×30e-6×(1+5/100) = 0.0047250000000000009 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-012",
+      "course": "device",
+      "point": "device.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "发射极注入效率：NE=1e19、NB=1e17 的 Gummel 电流增益 β",
+      "spec": {
+        "op": "gummel",
+        "material": "Si",
+        "T": 300,
+        "ne": 1e+19,
+        "we_um": 1.0,
+        "nb": 1e+17,
+        "wb_um": 0.5
+      },
+      "expected": {
+        "beta_max": 562.5000000000001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "β = G_E/G_B = (NE·WE/DE)/(NB·WB/DB) = (1e19×1e-4/12.408959897489057)/(1e17×0.5e-4/34.900199711687975) = 562.50000000000011",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-013",
+      "course": "device",
+      "point": "device.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电流增益测量：β=200、Ib=10 µA、Vce=10 V 的 Ic",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 200,
+        "ib_list": [
+          1e-05
+        ],
+        "vce_list": [
+          10
+        ],
+        "va": 80
+      },
+      "expected": {
+        "i_max_a": 0.0022500000000000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib·(1+Vce/VA) = 200×10e-6×(1+10/80) = 0.0022500000000000003 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-014",
+      "course": "device",
+      "point": "device.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Gummel 图上 VBE=0.7 V 的集电极电流（A=1e-4 cm²）",
+      "spec": {
+        "op": "gummel",
+        "material": "Si",
+        "T": 300,
+        "ne": 5e+18,
+        "we_um": 0.8,
+        "nb": 1e+17,
+        "wb_um": 0.4,
+        "vbe": 0.7,
+        "area_cm2": 0.0001
+      },
+      "expected": {
+        "ic_a": 0.003006495029972579
+      },
+      "tolerance": 1e-09,
+      "handcheck": "GB = NB·WB/DB = 1e17×0.4e-4/34.900199711687975；IC = q·A·ni²(e^{VBE/kT}−1)/GB = 0.0030064950299725792 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-015",
+      "course": "device",
+      "point": "device.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "集电极电流方程：β=100、Ib=50 µA 的放大区电流",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 100,
+        "ib_list": [
+          5e-05
+        ],
+        "vce_list": [
+          3
+        ]
+      },
+      "expected": {
+        "i_max_a": 0.005
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib = 100×50e-6 = 0.0050000000000000001 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-016",
+      "course": "device",
+      "point": "device.base.ch02.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "两点法提取 Early 电压与输出电阻（Vce 1→5 V）",
+      "spec": {
+        "op": "early_voltage",
+        "mode": "two_point",
+        "vce1": 1,
+        "ic1": 0.00105,
+        "vce2": 5,
+        "ic2": 0.00113,
+        "ic_a": 0.00113
+      },
+      "expected": {
+        "va_v": 51.5,
+        "ro_ohm": 45575.22123893806
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VA = (I1V2−I2V1)/(I2−I1) = (1.05e-3×5−1.13e-3×1)/(1.13e-3−1.05e-3) = 51.5 V；ro = VA/IC = 45575.221238938058 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-017",
+      "course": "device",
+      "point": "device.base.ch02.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Gummel 数提取：线性渐变基区 NE=2e19、WB=0.6 µm 的 β",
+      "spec": {
+        "op": "gummel",
+        "material": "Si",
+        "T": 300,
+        "ne": 2e+19,
+        "we_um": 1.2,
+        "nb": 2e+17,
+        "wb_um": 0.6,
+        "nb1": 5e+17
+      },
+      "expected": {
+        "beta_max": 321.4285714285715
+      },
+      "tolerance": 1e-09,
+      "handcheck": "GB = WB(NB+NB1)/(2DB) = 0.6e-4×(2e17+5e17)/(2×34.900199711687975)；GE = NE·WE/DE = 2e19×1.2e-4/12.408959897489057；β = GE/GB = 321.4285714285715",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-018",
+      "course": "device",
+      "point": "device.base.ch02.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Early 电压对增益的影响：VA=60 V、β=180 的 Ic",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 180,
+        "ib_list": [
+          1.5e-05
+        ],
+        "vce_list": [
+          8
+        ],
+        "va": 60
+      },
+      "expected": {
+        "i_max_a": 0.0030600000000000002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib·(1+Vce/VA) = 180×15e-6×(1+8/60) = 0.0030600000000000002 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-019",
+      "course": "device",
+      "point": "device.base.ch02.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "基极电流公式：Ib=25 µA、β=120 对应的 Ic",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 120,
+        "ib_list": [
+          2.5e-05
+        ],
+        "vce_list": [
+          2
+        ]
+      },
+      "expected": {
+        "i_max_a": 0.003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib = 120×25e-6 = 0.0030000000000000001 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-020",
+      "course": "device",
+      "point": "device.base.ch02.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输出特性与饱和区：Vce=0.1 V<VCE,sat 的准饱和电流",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 150,
+        "ib_list": [
+          2e-05
+        ],
+        "vce_list": [
+          0.1,
+          0.2
+        ],
+        "vce_sat": 0.2
+      },
+      "expected": {
+        "curves[0].y[0]": 0.0022500000000000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "x = Vce/VCE,sat = 0.1/0.2 = 0.5；IC = β·Ib·(2−x)x = 150×20e-6×(2−0.5)×0.5 = 0.0022500000000000003 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-021",
+      "course": "device",
+      "point": "device.base.ch02.s03e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "放大区偏置设计：β=160、Ib=18 µA、VA=90 V 的 Ic",
+      "spec": {
+        "op": "bjt_iv",
+        "beta": 160,
+        "ib_list": [
+          1.8e-05
+        ],
+        "vce_list": [
+          4
+        ],
+        "va": 90
+      },
+      "expected": {
+        "i_max_a": 0.0030080000000000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IC = β·Ib·(1+Vce/VA) = 160×18e-6×(1+4/90) = 0.0030080000000000003 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-022",
+      "course": "device",
+      "point": "device.base.ch02.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "特征频率与最高振荡频率：gm=2 mS、Cgs=1 pF、Cgd=0.2 pF",
+      "spec": {
+        "op": "ft_fmax",
+        "kind": "mos",
+        "gm_s": 0.002,
+        "cgs_f": 1e-12,
+        "cgd_f": 2e-13,
+        "rg_ohm": 100
+      },
+      "expected": {
+        "ft_hz": 265258238.48649228,
+        "fmax_hz": 726439603.9156841
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fT = gm/(2π(Cgs+Cgd)) = 2e-3/(2π×(1e-12+2e-13)) = 265258238.48649228 Hz；fmax = fT/(2√(2πfT·rg·Cgd)) = 726439603.9156841 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-023",
+      "course": "device",
+      "point": "device.base.ch02.s04e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高频参数测量：gm=5 mS、Cgs=3 pF、Cgd=0.4 pF 的 fT",
+      "spec": {
+        "op": "ft_fmax",
+        "kind": "mos",
+        "gm_s": 0.005,
+        "cgs_f": 3e-12,
+        "cgd_f": 4e-13
+      },
+      "expected": {
+        "ft_hz": 234051386.8998461
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fT = gm/(2π(Cgs+Cgd)) = 5e-3/(2π×(3e-12+4e-13)) = 234051386.89984611 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-024",
+      "course": "device",
+      "point": "device.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "MOSFET 导通条件：Vgs=2 V、Vds=0.2 V 的三极管区电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 2,
+        "vds": 0.2,
+        "vth": 1,
+        "lambda": 0
+      },
+      "expected": {
+        "id_a": 0.00017999999999999998
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = kn·WL(Vov·Vds−Vds²/2) = 1e-4×10×(1×0.2−0.02) = 0.00017999999999999998 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-025",
+      "course": "device",
+      "point": "device.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "阈值电压公式：tox=20 nm、Na=1e16 的 NMOS Vth",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 20,
+        "vfb": -0.9,
+        "na": 1e+16
+      },
+      "expected": {
+        "vth_v": 0.12673466671596728
+      },
+      "tolerance": 1e-09,
+      "handcheck": "φF = kT·ln(Na/ni) = 0.3698644999770504；γ = √(2qεsNa)/Cox = 0.33369841916342846；Vth = Vfb+2φF+γ√(2φF) = 0.12673466671596728 V",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-026",
+      "course": "device",
+      "point": "device.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "体效应系数：tox=10 nm、Na=1e17 的 γ",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 10,
+        "vfb": -0.9,
+        "na": 1e+17
+      },
+      "expected": {
+        "gamma_v05": 0.5276235280770069
+      },
+      "tolerance": 1e-09,
+      "handcheck": "γ = √(2qεsNa)/Cox = √(2×1.602176634e-19×1.0359399740976e-12×1e17)/3.4531332469920008e-07 = 0.52762352807700685",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-027",
+      "course": "device",
+      "point": "device.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "阈值电压测量：Vsb=0.5 V 时 tox=15 nm 的 Vth 漂移",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 15,
+        "vfb": -0.9,
+        "na": 2e+16,
+        "vsb": 0.5
+      },
+      "expected": {
+        "vth_v": 0.7753116436209615
+      },
+      "tolerance": 1e-09,
+      "handcheck": "φF = 0.38778374074085448；m = 2φF+Vsb = 1.2755674814817088；γ = 0.35394062259253684；Vth = Vfb+m+γ√m = 0.7753116436209615 V",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-028",
+      "course": "device",
+      "point": "device.base.ch03.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "饱和区与线性区：Vds=0.3 V<Vov 的三极管区电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 8,
+        "vgs": 1.8,
+        "vds": 0.3,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "id_a": 0.00031387200000000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = kn·WL(Vov·Vds−Vds²/2)(1+λVds) = 2e-4×8×(0.8×0.3−0.045)×(1+0.02×0.3) = 0.00031387200000000003 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-029",
+      "course": "device",
+      "point": "device.base.ch03.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "平方律电流公式：Vov=1 V、λ=0.01 的饱和电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 2,
+        "vds": 3,
+        "vth": 1,
+        "lambda": 0.01
+      },
+      "expected": {
+        "id_a": 0.000515
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = ½kn·WL·Vov²(1+λVds) = 0.5×1e-4×10×1²×(1+0.01×3) = 0.00051500000000000005 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-030",
+      "course": "device",
+      "point": "device.base.ch03.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "饱和电压公式：Vgs=1.5 V、Vth=0.8 V 的 Vov",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 0.8,
+        "lambda": 0
+      },
+      "expected": {
+        "vov_v": 0.7
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov = Vgs−Vth = 1.5−0.8 = 0.69999999999999996 V（Vds≥Vov 进饱和）",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-031",
+      "course": "device",
+      "point": "device.base.ch03.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "小信号跨导计算：kn=0.2 mA/V²、WL=10、Vov=1 V 的 gm",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 10,
+        "vgs": 2,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0
+      },
+      "expected": {
+        "gm_s": 0.002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = kn·WL·Vov = 2e-4×10×1 = 0.002 S",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-032",
+      "course": "device",
+      "point": "device.base.ch03.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "亚阈值斜率公式：m=1.3、300 K 的摆幅 S",
+      "spec": {
+        "op": "mos_iv",
+        "kn": 0.0001,
+        "wl": 10,
+        "vth": 1,
+        "lambda": 0.01,
+        "vgs_list": [
+          0.6,
+          1.2
+        ],
+        "vds": 2,
+        "m_sub": 1.3
+      },
+      "expected": {
+        "subthreshold_swing_mv_dec": 77.38435813203124
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S = m·(kT/q)·ln10 = 1.3×0.025851999786×2.302585093 = 77.384358132031238 mV/dec",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-033",
+      "course": "device",
+      "point": "device.base.ch03.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "亚阈值区设计：m=1.5 时每十倍电流的栅压摆幅",
+      "spec": {
+        "op": "mos_iv",
+        "kn": 0.0001,
+        "wl": 10,
+        "vth": 1,
+        "lambda": 0.01,
+        "vgs_list": [
+          0.7,
+          1.3
+        ],
+        "vds": 1.5,
+        "m_sub": 1.5
+      },
+      "expected": {
+        "subthreshold_swing_mv_dec": 89.28964399849758
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S = m·(kT/q)·ln10 = 1.5×0.025851999786×2.302585093 = 89.289643998497581 mV/dec",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-034",
+      "course": "device",
+      "point": "device.base.ch03.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "沟道长度调制效应：λ=0.02、Vds=2 V 的 ID 增量",
+      "spec": {
+        "op": "clm",
+        "lambda": 0.02,
+        "kn": 0.001,
+        "wl": 10,
+        "vov": 0.3,
+        "vds": 2
+      },
+      "expected": {
+        "id_a": 0.000468
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Id0 = ½kn·WL·Vov² = 0.5×1e-3×10×0.09 = 0.00044999999999999999 A；ID = Id0(1+λVds) = 0.00046799999999999999 A",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-035",
+      "course": "device",
+      "point": "device.base.ch03.s04e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "沟道长度调制与输出电阻：λ=0.02、ID=0.467 mA 的 ro",
+      "spec": {
+        "op": "clm",
+        "lambda": 0.02,
+        "id_a": 0.000467,
+        "vds": 2
+      },
+      "expected": {
+        "ro_ohm": 107066.38115631691
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = 1/(λ·ID) = 1/(0.02×4.67e-4) = 107066.38115631691 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-036",
+      "course": "device",
+      "point": "device.base.ch03.s04e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输出电阻测量：λ=0.01、Vds=3 V 的精确微分 ro_exact",
+      "spec": {
+        "op": "clm",
+        "lambda": 0.01,
+        "id_a": 0.001,
+        "vds": 3
+      },
+      "expected": {
+        "ro_exact_ohm": 103000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Id0 = ID/(1+λVds) = 1e-3/(1+0.01×3) = 0.00097087378640776695 A；ro_exact = 1/(λ·Id0) = 103000 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-037",
+      "course": "device",
+      "point": "device.base.ch03.s04e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输出电阻提升方法：λ=0.05、Vov=0.5 V 工作点的 ro",
+      "spec": {
+        "op": "clm",
+        "lambda": 0.05,
+        "kn": 0.0002,
+        "wl": 5,
+        "vov": 0.5,
+        "vds": 1.5
+      },
+      "expected": {
+        "ro_ohm": 148837.20930232556
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Id0 = ½×2e-4×5×0.25 = 0.000125 A；ID = Id0(1+0.05×1.5) = 0.000134375 A；ro = 1/(λID) = 148837.20930232556 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-038",
+      "course": "device",
+      "point": "device.base.ch03.s05e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "体效应的物理机制：tox=30 nm、Na=5e16 的体效应系数 γ",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 30,
+        "vfb": -0.8,
+        "na": 5e+16
+      },
+      "expected": {
+        "gamma_v05": 1.119258523850467
+      },
+      "tolerance": 1e-09,
+      "handcheck": "γ = √(2qεsNa)/Cox = √(2×1.602176634e-19×1.0359399740976e-12×5e16)/1.1510444156640002e-07 = 1.1192585238504671",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-039",
+      "course": "device",
+      "point": "device.base.ch03.s05e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "体效应阈值公式：Vsb=1 V、Na=1e17 的 Vth",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 10,
+        "vfb": -0.9,
+        "na": 1e+17,
+        "vsb": 1.0
+      },
+      "expected": {
+        "vth_v": 1.6781287417742603
+      },
+      "tolerance": 1e-09,
+      "handcheck": "φF = 0.42939092930938205；m = 2φF+Vsb = 1.8587818586187641；γ = 0.52762352807700685；Vth = Vfb+m+γ√m = 1.6781287417742603 V",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-040",
+      "course": "device",
+      "point": "device.base.ch03.s06e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "短沟道效应概述：VDS 0.1→1.5 V 的 DIBL 系数 η",
+      "spec": {
+        "op": "dibl",
+        "vth_vds1": 0.45,
+        "vth_vds2": 0.4,
+        "vds1": 0.1,
+        "vds2": 1.5
+      },
+      "expected": {
+        "eta_mv_per_v": 35.71428571428571
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔVth = Vth2−Vth1 = 0.40−0.45 = -0.049999999999999989 V；η = −ΔVth/ΔVDS = 0.05/1.4 = 35.714285714285708 mV/V",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-041",
+      "course": "device",
+      "point": "device.base.ch03.s06e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DIBL 阈值漂移：VDS 0.1→1.8 V 的 ΔVth",
+      "spec": {
+        "op": "dibl",
+        "vth_vds1": 0.42,
+        "vth_vds2": 0.38,
+        "vds1": 0.1,
+        "vds2": 1.8
+      },
+      "expected": {
+        "dvth_v": -0.03999999999999998
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔVth = Vth2−Vth1 = 0.38−0.42 = -0.03999999999999998 V（VDS 升 → Vth 降）",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-042",
+      "course": "device",
+      "point": "device.base.ch03.s07e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "氧化层电容公式：tox=20 nm 的 Cox",
+      "spec": {
+        "op": "mos_cap",
+        "material": "Si",
+        "T": 300,
+        "polarity": "nmos",
+        "tox_nm": 20,
+        "vfb": -0.9,
+        "na": 1e+16
+      },
+      "expected": {
+        "cox_f_cm2": 1.7265666234960004e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cox = εox/tox = 3.9×8.8541878128e-12×1e-2/(20×1e-7) = 1.7265666234960004e-07 F/cm²",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-043",
+      "course": "device",
+      "point": "device.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "肖特基二极管特性：χ=4.2/4.0 eV 的 Anderson 带阶",
+      "spec": {
+        "op": "heterojunction",
+        "chi1": 4.2,
+        "chi2": 4.0,
+        "eg1_ev": 1.12,
+        "eg2_ev": 1.42
+      },
+      "expected": {
+        "delta_ec_ev": 0.20000000000000018
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔEc = χ1−χ2 = 4.2−4.0 = 0.20000000000000018 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-044",
+      "course": "device",
+      "point": "device.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "肖特基势垒高度公式：金属功函数差给出的 ΔEc",
+      "spec": {
+        "op": "heterojunction",
+        "chi1": 4.3,
+        "chi2": 4.05,
+        "eg1_ev": 1.42,
+        "eg2_ev": 1.9
+      },
+      "expected": {
+        "delta_ec_ev": 0.25
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΔEc = χ1−χ2 = 4.3−4.05 = 0.25 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-045",
+      "course": "device",
+      "point": "device.base.ch04.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第4章 肖特基/隧穿/漏电/异质结器件",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "MESFET 与 HEMT 结构：AlGaAs/GaAs 2DEG 面密度 ns",
+      "spec": {
+        "op": "heterojunction",
+        "chi1": 4.0,
+        "chi2": 4.2,
+        "eg1_ev": 1.42,
+        "eg2_ev": 2.5,
+        "eps_r": 12.0,
+        "d_m": 2e-08,
+        "vg_v": 1.0,
+        "vth_v": 0.2
+      },
+      "expected": {
+        "ns_cm2": 2652647691867.4126
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ns = ε/(q·d)·(Vg−Vth) = (12×8.8541878128e-12)/(1.602176634e-19×20e-9)×(1−0.2) = 2652647691867.4126 cm⁻²",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-046",
+      "course": "device",
+      "point": "device.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第6章 器件模型与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "寄生电容与寄生电阻：1 mm×2 µm×0.5 µm 铝线电阻",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.001,
+        "width_m": 2e-06,
+        "thickness_m": 5e-07,
+        "rho_ohm_m": 1.68e-08,
+        "spacing_m": 1e-06,
+        "er": 4.0
+      },
+      "expected": {
+        "r_ohm": 16.800000000000004
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = ρL/(w·t) = 1.68e-8×1e-3/(2e-6×0.5e-6) = 16.800000000000004 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-047",
+      "course": "device",
+      "point": "device.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第6章 器件模型与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "寄生电容公式：0.5 mm×1 µm 平行板电容（er=3.9）",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.0005,
+        "width_m": 1e-06,
+        "thickness_m": 4e-07,
+        "spacing_m": 5e-07,
+        "er": 3.9
+      },
+      "expected": {
+        "c_f": 3.4531332469920004e-14
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = ε0·er·L·w/s = 8.8541878128e-12×3.9×5e-4×1e-6/0.5e-6 = 3.4531332469920004e-14 F",
+      "evidence": "data"
+    },
+    {
+      "id": "device-v2-048",
+      "course": "device",
+      "point": "device.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第6章 器件模型与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高频寄生抑制：2 mm 互连的 RC 延迟",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.002,
+        "width_m": 1e-06,
+        "thickness_m": 5e-07,
+        "spacing_m": 1e-06,
+        "er": 3.9
+      },
+      "expected": {
+        "rc_s": 4.64101108395725e-12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = 1.68e-8×2e-3/(1e-6×0.5e-6) = 67.200000000000017 Ω；C = 8.8541878128e-12×3.9×2e-3×1e-6/1e-6 = 6.9062664939840007e-14 F；RC = 4.6410110839572497e-12 s",
+      "evidence": "data"
+    }
+  ]
+}

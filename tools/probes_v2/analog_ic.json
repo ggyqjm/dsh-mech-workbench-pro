@@ -1,0 +1,1393 @@
+{
+  "format": "probes-v2/1",
+  "course": "analog_ic",
+  "note": "P7 模拟集成电路设计 §2 增量（51 条，一点一条；expected 由 Razavi 教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "analog_ic-v2-001",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "MOS 大信号模型：Vgs=1.8 V、Vds=2 V 的饱和电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.8,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.01
+      },
+      "expected": {
+        "id_a": 0.0003264
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = ½kn·WL·Vov²(1+λVds) = 0.5×1e-4×10×0.8²×(1+0.01×2) = 0.00032640000000000002 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-002",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "饱和区电流公式：kn=0.2 mA/V²、WL=5、Vov=1 V 的 ID",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 5,
+        "vgs": 2,
+        "vds": 2.5,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "id_a": 0.0005250000000000001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = 0.5×2e-4×5×1²×(1+0.02×2.5) = 0.00052500000000000008 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-003",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "小信号跨导：Vov=0.5 V、WL=10 的 gm",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0
+      },
+      "expected": {
+        "gm_s": 0.0005
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = kn·WL·Vov = 1e-4×10×0.5 = 0.00050000000000000001 S",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-004",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输出电阻：λ=0.05、ID 对应的 ro",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.05
+      },
+      "expected": {
+        "ro_ohm": 145454.54545454544
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = 1/(λ·ID) = 1/(0.05×0.00013750000000000001) = 145454.54545454544 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-005",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "体效应跨导：WL=8、Vov=0.6 V 的 gm",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 8,
+        "vgs": 1.6,
+        "vds": 1.5,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "gm_s": 0.0009600000000000002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = kn·WL·Vov = 2e-4×8×0.6 = 0.00096000000000000024 S",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-006",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "小信号模型建立方法：gm·ro 的本征增益",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "intrinsic_gain": 192.3076923076923
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Av = gm·ro = 0.00050000000000000001×384615.38461538457 = 192.30769230769229",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-007",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二级效应概述：Vgs=1.8 V、Vds=0.3 V 的过驱动电压",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.8,
+        "vds": 0.3,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "vov_v": 0.8
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov = Vgs−Vth = 1.8−1 = 0.80000000000000004 V（Vds<Vov → 三极管区）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-008",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "沟道长度调制修正：λ=0.01 时的饱和电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.8,
+        "vds": 3,
+        "vth": 1,
+        "lambda": 0.01
+      },
+      "expected": {
+        "id_a": 0.00032960000000000004
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = 0.5×1e-4×10×0.8²×(1+0.01×3) = 0.00032960000000000004 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-009",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二级效应建模方法：λ=0.02、Vds=3 V 的 ro",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 10,
+        "vgs": 1.8,
+        "vds": 3,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "ro_ohm": 147405.66037735846
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = 1/(λ·ID) = 1/(0.02×0.00033920000000000006) = 147405.66037735846 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-010",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch01.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第1章 MOS 器件模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "短沟道效应补偿：WL=6、λ=0.03 的本征增益",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 6,
+        "vgs": 1.2,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.03
+      },
+      "expected": {
+        "intrinsic_gain": 314.46540880503153
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Av = gm·ro = 0.00023999999999999998×1310272.5366876314 = 314.46540880503153",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-011",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第2章 单级放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共源放大器特性：WL=20、Vov=0.5 V 的饱和电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 20,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "id_a": 0.00026000000000000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = 0.5×1e-4×20×0.5²×(1+0.02×2) = 0.00026000000000000003 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-012",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第2章 单级放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共源增益公式：gm·ro 的本征增益",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 20,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "intrinsic_gain": 192.3076923076923
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Av = gm·ro = 0.001×192307.69230769228 = 192.30769230769229",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-013",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第2章 单级放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共栅输入电阻：其源端所见电阻约 1/gm",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 1.5,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "gm_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = 2e-4×10×0.5 = 0.001 S；1/gm = 1000 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-014",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第2章 单级放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共漏增益公式：源跟随器的电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 20,
+        "vgs": 1.5,
+        "vds": 1,
+        "vth": 1,
+        "lambda": 0
+      },
+      "expected": {
+        "id_a": 0.00025
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = 0.5×1e-4×20×0.5²×(1+0) = 0.00025000000000000001 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-015",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch02.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第2章 单级放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共源输出电阻：λ=0.02 的 ro",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 20,
+        "vgs": 1.5,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "ro_ohm": 192307.69230769228
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = 1/(λ·ID) = 1/(0.02×0.00026000000000000003) = 192307.69230769228 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-016",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch02.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第2章 单级放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "单级放大器设计：WL=16、Vov=0.6 V 的饱和电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 16,
+        "vgs": 1.6,
+        "vds": 2,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "id_a": 0.0002995200000000001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = 0.5×1e-4×16×0.6²×(1+0.02×2) = 0.00029952000000000011 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-017",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第3章 电流镜",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电流镜基本原理：Iref=100 µA、WLout/WLref=2 的输出电流",
+      "spec": {
+        "op": "current_mirror",
+        "i_ref": 0.0001,
+        "kn": 0.0001,
+        "wl_ref": 10,
+        "wl_out": 20,
+        "vth": 1,
+        "lambda": 0.02,
+        "vds_out": 3
+      },
+      "expected": {
+        "i_out_a": 0.00020603642567198571
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov = √(2Iref/(kn·WLref)) = 0.44721359549995793 V；Iout = Iref·2·(1+λVDSout)/(1+λVGS) = 0.00020603642567198571 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-018",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第3章 电流镜",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "cascode 电流镜输出电阻：λ=0.005 的 ro",
+      "spec": {
+        "op": "current_mirror",
+        "i_ref": 0.0001,
+        "kn": 0.0001,
+        "wl_ref": 10,
+        "wl_out": 10,
+        "vth": 1,
+        "lambda": 0.005,
+        "vds_out": 2
+      },
+      "expected": {
+        "ro_ohm": 1994526.8672821783
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = 1/(λ·Iout) = 1/(0.005×0.00010027440757041693) = 1994526.8672821783 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-019",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第3章 电流镜",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电流镜设计方法：理想镜像 Iref=50 µA、比例 3 的输出",
+      "spec": {
+        "op": "current_mirror",
+        "i_ref": 5e-05,
+        "kn": 0.0001,
+        "wl_ref": 10,
+        "wl_out": 30,
+        "vth": 1,
+        "lambda": 0,
+        "vds_out": 2
+      },
+      "expected": {
+        "i_out_a": 0.00015000000000000001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ=0 理想镜像：Iout = Iref×(WLout/WLref) = 5e-5×3 = 0.00015000000000000001 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-020",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差分对大信号特性：ISS=0.2 mA 的差模增益",
+      "spec": {
+        "op": "diff_pair",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "vth": 1,
+        "lambda": 0.02,
+        "ro_tail": 1000000.0
+      },
+      "expected": {
+        "adm_vv": 316.2277660168379
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov=√(ISS/(knWL))=0.31622776601683794 V；gm=0.00063245553203367588 S；ro=1/(λ·ISS/2)=499999.99999999994 Ω；Adm=gm·ro=316.2277660168379",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-021",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差分对跨导：Vov=0.316 V 对应的 gm",
+      "spec": {
+        "op": "diff_pair",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "gm_s": 0.0006324555320336759
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm = kn·WL·Vov = 1e-4×20×0.31622776601683794 = 0.00063245553203367588 S",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-022",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差模增益：ISS=0.1 mA、WL=10 的 Adm",
+      "spec": {
+        "op": "diff_pair",
+        "iss": 0.0001,
+        "kn": 0.0002,
+        "wl": 10,
+        "vth": 1,
+        "lambda": 0.01,
+        "ro_tail": 500000.0
+      },
+      "expected": {
+        "adm_vv": 894.4271909999158
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov=0.22360679774997896 V；gm=0.00044721359549995795 S；ro=1999999.9999999998 Ω；Adm=894.42719099991575",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-023",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "过驱动电压：ISS=0.2 mA、WL=20 的 Vov",
+      "spec": {
+        "op": "diff_pair",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "vov_v": 0.31622776601683794
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Vov = √(ISS/(kn·WL)) = √(2e-4/(1e-4×20)) = 0.31622776601683794 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-024",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差分对小信号分析：每管 ID=ISS/2 的 ro",
+      "spec": {
+        "op": "diff_pair",
+        "iss": 0.0001,
+        "kn": 0.0002,
+        "wl": 10,
+        "vth": 1,
+        "lambda": 0.02
+      },
+      "expected": {
+        "ro_ohm": 999999.9999999999
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ro = 1/(λ·ISS/2) = 1/(0.02×5e-5) = 999999.99999999988 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-025",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMRR 与共模抑制：Adm=100、gm=1 mS、ro_tail=1 MΩ 的 CMRR",
+      "spec": {
+        "op": "cmrr_psrr",
+        "adm_vv": 100,
+        "gm_s": 0.001,
+        "ro_tail_ohm": 1000000.0
+      },
+      "expected": {
+        "cmrr_db": 106.02059991327963
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CMRR = Adm×2gm·ro_tail = 100×2×1e-3×1e6 = 200000；CMRR(dB) = 106.02059991327963 dB",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-026",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMRR 公式：Adm=100、2gm·ro_tail=2000 的比值",
+      "spec": {
+        "op": "cmrr_psrr",
+        "adm_vv": 100,
+        "gm_s": 0.001,
+        "ro_tail_ohm": 1000000.0
+      },
+      "expected": {
+        "cmrr_vv": 200000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CMRR = Adm·2gm·ro_tail = 100×2×1e-3×1e6 = 200000",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-027",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输入共模范围：Vdd=1.8 V、Vdsat=0.2 V 的 ICMR 下限",
+      "spec": {
+        "op": "output_swing",
+        "vdd_v": 1.8,
+        "vdsat_v": 0.2,
+        "vth_v": 0.5
+      },
+      "expected": {
+        "icmr_low_v": 0.7
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ICMR_low = Vth+Vdsat = 0.5+0.2 = 0.69999999999999996 V；ICMR_high = 2.2999999999999998 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-028",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch04.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第4章 差分对",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMRR 提升方法：加大 ro_tail 后的 CMRR（dB）",
+      "spec": {
+        "op": "cmrr_psrr",
+        "adm_vv": 200,
+        "gm_s": 0.002,
+        "ro_tail_ohm": 2000000.0
+      },
+      "expected": {
+        "cmrr_db": 124.0823996531185
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CMRR = 200×2×2e-3×2e6 = 1600000；CMRR(dB) = 124.0823996531185 dB",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-029",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "极点零点与带宽：GBW=1 MHz、β=1 的闭环带宽",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 20000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "fc_closed_hz": 1000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fc = GBW·β = 1e6×1 = 1000000 Hz；PM = 180−atan(fc/fp1)−atan(fc/fp2) = 87.138167731683367°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-030",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "极点频率公式：次极点 2 MHz 时的相位裕度",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 2000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "pm_closed_deg": 63.435521780717124
+      },
+      "tolerance": 1e-09,
+      "handcheck": "PM = 180−atan(1e6/10)−atan(1e6/2e6) = 63.435521780717124°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-031",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "主极点估算：主极点 20 Hz、GBW=1 MHz 的闭环带宽",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 20,
+        "fp2_hz": 20000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "fc_closed_hz": 1000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A0 = GBW/fp1 = 1e6/20 = 50000；fc = GBW·β = 1000000 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-032",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "频率响应分析：GBW=2 MHz、β=0.5 的相位裕度",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 2000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 20000000.0,
+        "beta": 0.5
+      },
+      "expected": {
+        "pm_closed_deg": 87.13816773168337
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fc = 2e6×0.5 = 1000000 Hz；PM = 180−atan(fc/10)−atan(fc/2e7) = 87.138167731683367°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-033",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "带宽扩展方法：次极点 5 MHz 时的相位裕度",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 5000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "pm_closed_deg": 78.6906404837749
+      },
+      "tolerance": 1e-09,
+      "handcheck": "PM = 180−atan(1e6/10)−atan(1e6/5e6) = 78.690640483774899°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-034",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "米勒效应与补偿：次极点=GBW 时的相位裕度",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 1000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "pm_closed_deg": 45.000572957795114
+      },
+      "tolerance": 1e-09,
+      "handcheck": "PM = 180−atan(1e6/10)−atan(1e6/1e6) = 45.000572957795114°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-035",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "米勒补偿电容：次极点 2 MHz 时的过冲",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 2000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "overshoot_pct": 4.321391826037828
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ζ = (ω1+ω2)/(2√(ω1ω2(1+A0β))) = 0.70710678119538628；过冲 = e^(−πζ/√(1−ζ²))×100% = 4.3213918260378277%",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-036",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "极点分裂公式：次极点 5 MHz 的相位裕度",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 5000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "pm_closed_deg": 78.6906404837749
+      },
+      "tolerance": 1e-09,
+      "handcheck": "PM = 180−atan(fc/fp1)−atan(fc/fp2)，fc=1e6 Hz → 78.690640483774899°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-037",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "相位裕度估算：GBW=2 MHz、次极点 4 MHz 的 PM",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 2000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 4000000.0,
+        "beta": 1
+      },
+      "expected": {
+        "pm_closed_deg": 63.43523530181956
+      },
+      "tolerance": 1e-09,
+      "handcheck": "PM = 180−atan(2e6/10)−atan(2e6/4e6) = 63.43523530181956°",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-038",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s02e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "米勒补偿设计：GBW=1 MHz、β=0.5 的闭环带宽",
+      "spec": {
+        "op": "opamp",
+        "gbw_hz": 1000000.0,
+        "fp1_hz": 10,
+        "fp2_hz": 20000000.0,
+        "beta": 0.5
+      },
+      "expected": {
+        "fc_closed_hz": 500000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fc = GBW·β = 1e6×0.5 = 500000 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-039",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "摆率限制：SR=10 V/µs、CL=10 pF 的尾电流 I5",
+      "spec": {
+        "op": "opamp_design",
+        "gbw_hz": 1000000.0,
+        "pm_deg": 60,
+        "cl_f": 1e-11,
+        "sr_v_us": 10,
+        "vdd_v": 1.8
+      },
+      "expected": {
+        "i5_a": 1.9999999999999998e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cc=0.2CL=2e-12 F；I5 = SR·Cc = 10×2e-12×1e6 = 1.9999999999999998e-05 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-040",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "摆率公式：SR=5 V/µs、CL=20 pF 的 I5",
+      "spec": {
+        "op": "opamp_design",
+        "gbw_hz": 1000000.0,
+        "pm_deg": 60,
+        "cl_f": 2e-11,
+        "sr_v_us": 5,
+        "vdd_v": 1.8
+      },
+      "expected": {
+        "i5_a": 1.9999999999999998e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cc=0.2CL=3.9999999999999999e-12 F；I5 = SR·Cc = 5×3.9999999999999999e-12×1e6 = 1.9999999999999998e-05 A",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-041",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch05.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第5章 频率响应",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "摆率与带宽折中：gm1²/(2kn·I1) 反解的 W/L1",
+      "spec": {
+        "op": "opamp_design",
+        "gbw_hz": 1000000.0,
+        "pm_deg": 60,
+        "cl_f": 1e-11,
+        "sr_v_us": 10,
+        "vdd_v": 1.8
+      },
+      "expected": {
+        "wl1": 0.07895683520871484
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm1=2πCc·GBW=1.2566370614359172e-05 S；I1=I5/2=9.9999999999999991e-06 A；W/L1=gm1²/(2kn·I1)=0.07895683520871484",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-042",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声类型与来源：CS 级 10 Hz~1 MHz 的积分噪声",
+      "spec": {
+        "op": "noise",
+        "circuit": "common_source",
+        "kn": 0.0002,
+        "wl": 20,
+        "vov": 0.2,
+        "f1": 10,
+        "f2": 1000000.0
+      },
+      "expected": {
+        "vn_integrated_v_rms": 3.7156899675716744e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm=kn·WL·Vov=0.00080000000000000004 S；vn²=4kTγ/gm+Kf/(Cox·WL·f)；∫₁₀^1e6 vn²df → vn_rms=3.7156899675716744e-06 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-043",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "热噪声公式：4kTγ/gm 的热噪声谱密度",
+      "spec": {
+        "op": "noise",
+        "circuit": "common_source",
+        "kn": 0.0002,
+        "wl": 20,
+        "vov": 0.2,
+        "f1": 10,
+        "f2": 1000000.0
+      },
+      "expected": {
+        "vn_thermal_v2_hz": 1.3806489999999998e-17
+      },
+      "tolerance": 1e-09,
+      "handcheck": "vn_th² = 4kTγ/gm = 4×1.380649e-23×300×(2/3)/0.00080000000000000004 = 1.3806489999999998e-17 V²/Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-044",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声分析：差分对两只输入管的热噪声×2",
+      "spec": {
+        "op": "noise",
+        "circuit": "diff_pair",
+        "kn": 0.0002,
+        "wl": 20,
+        "vov": 0.2,
+        "f1": 10,
+        "f2": 1000000.0
+      },
+      "expected": {
+        "vn_thermal_v2_hz": 2.7612979999999997e-17
+      },
+      "tolerance": 1e-09,
+      "handcheck": "差分对 n=2：vn_th² = 2×4kTγ/gm = 2.7612979999999997e-17 V²/Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-045",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输入参考噪声：100 Hz~100 kHz 折算到输入的积分噪声",
+      "spec": {
+        "op": "input_referred_noise",
+        "circuit": "common_source",
+        "kn": 0.0001,
+        "wl": 10,
+        "vov": 0.3,
+        "f1": 100,
+        "f2": 100000.0
+      },
+      "expected": {
+        "vn_integrated_v_rms": 1.917824010699457e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "gm=0.00029999999999999997 S；vn_in²=4kTγ/gm+Kf/(Cox·WL·f)；100 Hz~100 kHz 积分 → 1.9178240106994571e-06 V_rms",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-046",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第7章 失配与版图匹配",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "失配的来源与影响：10×10 µm 差分对的输入失调 σ",
+      "spec": {
+        "op": "mismatch",
+        "a_vt": 0.005,
+        "w_um": 10,
+        "l_um": 10,
+        "kind": "pair"
+      },
+      "expected": {
+        "sigma_os_v": 0.0007071067811865476
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ_ΔVth = A_VT/√(WL) = 5e-3/√100 = 0.00050000000000000001 V；σ_os = √2·σ_ΔVth = 0.00070710678118654762 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-047",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第7章 失配与版图匹配",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Pelgrom 失配公式：20×20 µm 的 σ_ΔVth",
+      "spec": {
+        "op": "mismatch",
+        "a_vt": 0.005,
+        "w_um": 20,
+        "l_um": 20,
+        "kind": "pair"
+      },
+      "expected": {
+        "sigma_dvth_mv": 0.25
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ_ΔVth = 5e-3/√(20×20) = 0.00025000000000000001 V = 0.25 mV（面积×4 → σ 减半）",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-048",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第7章 失配与版图匹配",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "失配抑制方法：电流镜的 σ_ΔI/I",
+      "spec": {
+        "op": "mismatch",
+        "a_vt": 0.005,
+        "w_um": 10,
+        "l_um": 10,
+        "a_beta": 0.01,
+        "gm_over_i": 10,
+        "kind": "mirror"
+      },
+      "expected": {
+        "sigma_di_over_i": 0.005099019513592785
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ_ΔVth=0.00050000000000000001 V；σ_β/β=0.01/√100=0.001；σ_ΔI/I=√((gm/I·σ_Vth)²+σ_β²)=0.0050990195135927853",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-049",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第8章 带隙基准",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "带隙基准原理：VBE=0.7 V、−2 mV/°C 到 125 °C 的 VBE",
+      "spec": {
+        "op": "tempco",
+        "kind": "vbe",
+        "vbe_v": 0.7,
+        "tc_mv_c": -2.0,
+        "t1_c": 25,
+        "t2_c": 125
+      },
+      "expected": {
+        "vbe_t2_v": 0.49999999999999994
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VBE(125 °C) = 0.7 + (−2e-3)×(125−25) = 0.49999999999999994 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-050",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第8章 带隙基准",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "带隙基准电压：VBE=0.65 V、−2 mV/°C 到 85 °C 的 VBE",
+      "spec": {
+        "op": "tempco",
+        "kind": "vbe",
+        "vbe_v": 0.65,
+        "tc_mv_c": -2.0,
+        "t1_c": 25,
+        "t2_c": 85
+      },
+      "expected": {
+        "vbe_t2_v": 0.53
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VBE(85 °C) = 0.65 + (−2e-3)×(85−25) = 0.53000000000000003 V",
+      "evidence": "data"
+    },
+    {
+      "id": "analog_ic-v2-051",
+      "course": "analog_ic",
+      "point": "analog_ic.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《模拟 CMOS 集成电路设计》",
+        "chapter": "第10章 两级运放设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "两级运放设计流程：GBW=2 MHz、PM=65° 反解的 W/L1",
+      "spec": {
+        "op": "opamp_design",
+        "gbw_hz": 2000000.0,
+        "pm_deg": 65,
+        "cl_f": 8e-12,
+        "sr_v_us": 8,
+        "vdd_v": 1.8
+      },
+      "expected": {
+        "wl1": 0.3158273408348594
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cc=0.2CL=1.6e-12 F；gm1=2πCc·GBW=2.0106192982974677e-05 S；I5=SR·Cc=1.2800000000000001e-05 A；W/L1=gm1²/(2kn·I1)=0.31582734083485942",
+      "evidence": "data"
+    }
+  ]
+}

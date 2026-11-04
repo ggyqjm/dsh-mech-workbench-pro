@@ -1,0 +1,1469 @@
+{
+  "format": "probes-v2/1",
+  "course": "digital_ic",
+  "note": "P8 数字集成电路设计 §2 增量（48 条，一点一条；expected 由 Rabaey 教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "digital_ic-v2-001",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第1章 MOS 开关模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "RC 延迟公式：R=1 kΩ、C=1 pF 的 50% 延迟 t50",
+      "spec": {
+        "op": "elmore",
+        "driver": "src",
+        "resistors": [
+          {
+            "name": "R1",
+            "from": "src",
+            "to": "n1",
+            "r": 1000
+          }
+        ],
+        "caps": [
+          {
+            "node": "n1",
+            "c": 1e-12
+          }
+        ]
+      },
+      "expected": {
+        "delays.n1.t50_s": 6.931471805599453e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = R·C = 1000×1e-12 = 1.0000000000000001e-09 s；t50 = ln2·τ = 6.9314718055994532e-10 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-002",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第1章 MOS 开关模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "方块电阻与连线电阻：1 mm×2 µm×0.5 µm 铝线电阻",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.001,
+        "width_m": 2e-06,
+        "thickness_m": 5e-07,
+        "spacing_m": 1e-06,
+        "rho_ohm_m": 1.68e-08,
+        "er": 4.0
+      },
+      "expected": {
+        "r_ohm": 16.800000000000004
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = ρL/(w·t) = 1.68e-8×1e-3/(2e-6×0.5e-6) = 16.800000000000004 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-003",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第1章 MOS 开关模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "氧化层电容公式：1 mm×2 µm、间距 1 µm 的平行板电容",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.001,
+        "width_m": 2e-06,
+        "thickness_m": 5e-07,
+        "spacing_m": 1e-06,
+        "rho_ohm_m": 1.68e-08,
+        "er": 4.0
+      },
+      "expected": {
+        "c_f": 7.08335025024e-14
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = ε0·er·L·w/s = 8.8541878128e-12×4×1e-3×2e-6/1e-6 = 7.0833502502400002e-14 F",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-004",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch01.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第1章 MOS 开关模型",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "RC 模型适用范围：两段 RC 树末节点的 Elmore 延迟",
+      "spec": {
+        "op": "elmore",
+        "driver": "src",
+        "resistors": [
+          {
+            "name": "R1",
+            "from": "src",
+            "to": "n1",
+            "r": 1000
+          },
+          {
+            "name": "R2",
+            "from": "n1",
+            "to": "n2",
+            "r": 1000
+          }
+        ],
+        "caps": [
+          {
+            "node": "n1",
+            "c": 1e-12
+          },
+          {
+            "node": "n2",
+            "c": 1e-12
+          }
+        ]
+      },
+      "expected": {
+        "delays.n2.elmore_s": 3.0000000000000004e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ(n2) = R1(C1+C2)+R2·C2 = 1000×(1e-12+1e-12)+1000×1e-12 = 3.0000000000000004e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-005",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第2章 CMOS 反相器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "动态功耗：α=0.1、C=50 fF、V=1 V、f=1 GHz 的总功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 5e-14,
+        "vdd": 1.0,
+        "alpha": 0.1,
+        "i_leak": 1e-06
+      },
+      "expected": {
+        "p_total_w": 6e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn=αCV²f=5.0000000000000004e-06 W；P_static=V·Ileak=9.9999999999999995e-07 W；P_total=6.0000000000000002e-06 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-006",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第2章 CMOS 反相器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "动态功耗公式：αCV²f 的开关功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 5e-14,
+        "vdd": 1.0,
+        "alpha": 0.1,
+        "i_leak": 0.0
+      },
+      "expected": {
+        "p_dyn_w": 5e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn = α·C·V²·f = 0.1×50e-15×1²×1e9 = 5.0000000000000004e-06 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-007",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch02.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第2章 CMOS 反相器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "短路功耗公式：α=0.2、C=100 fF、V=1.2 V 的总功耗",
+      "spec": {
+        "op": "power",
+        "f": 500000000.0,
+        "c_load": 1e-13,
+        "vdd": 1.2,
+        "alpha": 0.2,
+        "i_leak": 1e-06
+      },
+      "expected": {
+        "p_total_w": 1.56e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn=0.2×100e-15×1.44×5e8=1.4400000000000001e-05 W；P_static=1.2×1e-6=1.1999999999999999e-06 W；总=1.56e-05 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-008",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch02.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第2章 CMOS 反相器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "功耗优化方法：漏电 5 µA 的静态功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 2e-14,
+        "vdd": 1.0,
+        "alpha": 0.0,
+        "i_leak": 5e-06
+      },
+      "expected": {
+        "p_static_w": 5e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_static = V·Ileak = 1.0×5e-6 = 5.0000000000000004e-06 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-009",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第3章 传输门与动态逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "传输门导通电阻：Vgs=1.5 V、Vds=0.2 V 的导通电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 0.2,
+        "vth": 0.5,
+        "lambda": 0
+      },
+      "expected": {
+        "id_a": 0.00035999999999999997
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = kn·WL(Vov·Vds−Vds²/2) = 2e-4×10×(1×0.2−0.02) = 0.00035999999999999997 A",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-010",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第3章 传输门与动态逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "传输门设计：Vds=1.5 V 饱和区电流",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 1.5,
+        "vth": 0.5,
+        "lambda": 0.02
+      },
+      "expected": {
+        "id_a": 0.00103
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ID = 0.5×2e-4×10×1²×(1+0.02×1.5) = 0.0010300000000000001 A",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-011",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch03.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第3章 传输门与动态逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "动态逻辑原理：α=0.15、C=20 fF、V=1.1 V 的动态功耗",
+      "spec": {
+        "op": "power",
+        "f": 2000000000.0,
+        "c_load": 2e-14,
+        "vdd": 1.1,
+        "alpha": 0.15,
+        "i_leak": 0.0
+      },
+      "expected": {
+        "p_dyn_w": 7.260000000000001e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn = 0.15×20e-15×1.1²×2e9 = 7.2600000000000008e-06 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-012",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch03.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第3章 传输门与动态逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电荷泄漏公式：α=0.1、C=30 fF、V=1.2 V 的单周期能量",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 3e-14,
+        "vdd": 1.2,
+        "alpha": 0.1,
+        "i_leak": 0.0
+      },
+      "expected": {
+        "edp_j_s": 4.3199999999999995e-24
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E_cycle = αCV² = 0.1×30e-15×1.44 = 4.32e-15 J；EDP = E/f = 4.3199999999999995e-24 J·s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-013",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "逻辑努力的概念：FO4 反相器的路径延时",
+      "spec": {
+        "op": "logic_effort",
+        "stages": [
+          {
+            "g": 1,
+            "p": 1,
+            "h": 4
+          }
+        ]
+      },
+      "expected": {
+        "path_delay_tau": 5.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "d = g·h+p = 1×4+1 = 5 τ（FO4 锚点 5τ）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-014",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "扇出公式：h=8 的反相器延时",
+      "spec": {
+        "op": "logic_effort",
+        "stages": [
+          {
+            "g": 1,
+            "p": 1,
+            "h": 8
+          }
+        ]
+      },
+      "expected": {
+        "path_delay_tau": 9.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "d = 1×8+1 = 9 τ",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-015",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "最优级数设计：非均匀两级的等分最优延时 d_min",
+      "spec": {
+        "op": "logic_effort",
+        "stages": [
+          {
+            "g": 1,
+            "p": 1,
+            "h": 16
+          },
+          {
+            "g": 1,
+            "p": 1,
+            "h": 1
+          }
+        ]
+      },
+      "expected": {
+        "d_min_tau": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F=16×1=16；d_min = 2×F^(1/2)+2 = 2×4+2 = 10 τ（逐级 d=19 τ）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-016",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "路径努力分配：NAND2 级 + 反相器级的路径延时",
+      "spec": {
+        "op": "logic_effort",
+        "stages": [
+          {
+            "g": 1.3333333333333333,
+            "p": 2,
+            "h": 4
+          },
+          {
+            "g": 1,
+            "p": 1,
+            "h": 4
+          }
+        ]
+      },
+      "expected": {
+        "path_delay_tau": 12.333333333333332
+      },
+      "tolerance": 1e-09,
+      "handcheck": "d = (4/3×4+2)+(1×4+1) = 12.333333333333332 τ",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-017",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "逻辑努力应用：NOR2 级 + 反相器级的路径延时",
+      "spec": {
+        "op": "logic_effort",
+        "stages": [
+          {
+            "g": 1.6666666666666667,
+            "p": 2,
+            "h": 3
+          },
+          {
+            "g": 1,
+            "p": 1,
+            "h": 5
+          }
+        ]
+      },
+      "expected": {
+        "path_delay_tau": 13.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "d = (5/3×3+2)+(1×5+1) = 13 τ",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-018",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "互连延迟模型：两段 RC 树中节点 n1 的 Elmore 延迟",
+      "spec": {
+        "op": "elmore",
+        "driver": "src",
+        "resistors": [
+          {
+            "name": "R1",
+            "from": "src",
+            "to": "n1",
+            "r": 1000
+          },
+          {
+            "name": "R2",
+            "from": "n1",
+            "to": "n2",
+            "r": 1000
+          }
+        ],
+        "caps": [
+          {
+            "node": "n1",
+            "c": 1e-12
+          },
+          {
+            "node": "n2",
+            "c": 1e-12
+          }
+        ]
+      },
+      "expected": {
+        "delays.n1.elmore_s": 2e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ(n1) = R1·(C1+C2) = 1000×(1e-12+1e-12) = 2.0000000000000001e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-019",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Elmore 延迟公式：两段 RC 树的最坏 t50",
+      "spec": {
+        "op": "elmore",
+        "driver": "src",
+        "resistors": [
+          {
+            "name": "R1",
+            "from": "src",
+            "to": "n1",
+            "r": 1000
+          },
+          {
+            "name": "R2",
+            "from": "n1",
+            "to": "n2",
+            "r": 1000
+          }
+        ],
+        "caps": [
+          {
+            "node": "n1",
+            "c": 1e-12
+          },
+          {
+            "node": "n2",
+            "c": 1e-12
+          }
+        ]
+      },
+      "expected": {
+        "t50_max_s": 2.079441541679836e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ(n2)=R1(C1+C2)+R2C2=3.0000000000000004e-09 s；t50_max=ln2·τ=2.0794415416798362e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-020",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "分布 RC 延迟：R=2 kΩ、C=0.5 pF 的 t50",
+      "spec": {
+        "op": "elmore",
+        "driver": "src",
+        "resistors": [
+          {
+            "name": "R1",
+            "from": "src",
+            "to": "n1",
+            "r": 2000
+          }
+        ],
+        "caps": [
+          {
+            "node": "n1",
+            "c": 5e-13
+          }
+        ]
+      },
+      "expected": {
+        "delays.n1.t50_s": 6.931471805599453e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = 2000×0.5e-12 = 1.0000000000000001e-09 s；t50 = ln2·τ = 6.9314718055994532e-10 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-021",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch04.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第4章 组合逻辑延迟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "互连优化方法：2 mm 互连的 RC 延迟",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.002,
+        "width_m": 1e-06,
+        "thickness_m": 5e-07,
+        "spacing_m": 1e-06,
+        "rho_ohm_m": 1.68e-08,
+        "er": 3.9
+      },
+      "expected": {
+        "rc_s": 4.64101108395725e-12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R=1.68e-8×2e-3/(1e-6×0.5e-6)=67.200000000000017 Ω；C=8.8541878128e-12×3.9×2e-3×1e-6/1e-6=6.9062664939840007e-14 F；RC=4.6410110839572497e-12 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-022",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "建立时间与保持时间：period=10 ns、路径 6.5 ns 的 setup 余量",
+      "spec": {
+        "op": "sta",
+        "period": 1e-08,
+        "t_setup": 2e-10,
+        "t_hold": 1e-10,
+        "t_clk_q": 3e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "FF1->FF2",
+            "delay": 6.5e-09
+          }
+        ]
+      },
+      "expected": {
+        "slack_setup_s": 3.0000000000000004e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "slack_setup = T−t_clk_q−t_pd−t_setup−skew = 10−0.3−6.5−0.2−0 = 3.0000000000000004e-09 s（3.0000000000000004 ns）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-023",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "建立时间余量公式：period=8 ns、路径 7 ns 的 setup slack",
+      "spec": {
+        "op": "sta",
+        "period": 8e-09,
+        "t_setup": 2e-10,
+        "t_hold": 1e-10,
+        "t_clk_q": 3e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "P1",
+            "delay": 7e-09
+          }
+        ]
+      },
+      "expected": {
+        "slack_setup_s": 5.000000000000013e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "slack_setup = 8−0.3−7−0.2 = 5.0000000000000127e-10 s（0.50000000000000122 ns）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-024",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "建立时间校核：T_required=7 ns 的最高频率",
+      "spec": {
+        "op": "sta",
+        "period": 1e-08,
+        "t_setup": 2e-10,
+        "t_hold": 1e-10,
+        "t_clk_q": 3e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "P1",
+            "delay": 6.5e-09
+          }
+        ]
+      },
+      "expected": {
+        "f_max_hz": 142857142.85714284
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T_required = t_clk_q+t_pd+t_setup+skew = 0.3+6.5+0.2 = 7 ns；f_max = 1/T = 142857142.85714284 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-025",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "保持时间校核：最快路径的 hold 余量",
+      "spec": {
+        "op": "sta",
+        "period": 1e-08,
+        "t_setup": 2e-10,
+        "t_hold": 1e-10,
+        "t_clk_q": 3e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "P1",
+            "delay": 6.5e-09
+          }
+        ]
+      },
+      "expected": {
+        "slack_hold_s": 6.7000000000000004e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "slack_hold = t_clk_q+t_pd_min−t_hold−skew = 0.3+6.5−0.1−0 = 6.7000000000000004e-09 s（6.7000000000000002 ns）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-026",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时序收敛方法：两条路径中最坏路径的 setup 余量",
+      "spec": {
+        "op": "sta",
+        "period": 1e-08,
+        "t_setup": 2e-10,
+        "t_hold": 1e-10,
+        "t_clk_q": 3e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "long",
+            "delay": 7.5e-09
+          },
+          {
+            "name": "short",
+            "delay": 5e-09
+          }
+        ]
+      },
+      "expected": {
+        "slack_setup_s": 2.0000000000000014e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "关键路径 7.5 ns：slack = 10−0.3−7.5−0.2 = 2.0000000000000014e-09 s（2.0000000000000013 ns）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-027",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "多周期路径：2 周期放松后的 setup 余量",
+      "spec": {
+        "op": "sta_multi",
+        "period_s": 1e-08,
+        "paths": [
+          {
+            "name": "MC2",
+            "delay_s": 1.5e-08,
+            "setup_s": 5e-10,
+            "skew_s": 2e-10,
+            "multicycle": 2
+          }
+        ]
+      },
+      "expected": {
+        "slack_setup_s": 4.300000000000001e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "slack = N·T−delay−setup−skew = 2×10−15−0.5−0.2 = 4.3000000000000013e-09 s（4.3000000000000016 ns）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-028",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟偏差与抖动：4 级 H-tree 的插入延迟",
+      "spec": {
+        "op": "clock_tree",
+        "levels": 4,
+        "buffer_delay_s": 5e-11,
+        "wire_delay_per_level_s": 1e-11,
+        "branch_mismatch_s": 5e-12
+      },
+      "expected": {
+        "insertion_delay_s": 2.4e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t_ins = levels×(buffer+wire) = 4×(50+10) ps = 2.4e-10 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-029",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟偏差公式：支路失配 8 ps 的最坏偏斜",
+      "spec": {
+        "op": "clock_tree",
+        "levels": 3,
+        "buffer_delay_s": 4e-11,
+        "wire_delay_per_level_s": 1e-11,
+        "branch_mismatch_s": 8e-12
+      },
+      "expected": {
+        "skew_s": 1.6e-11
+      },
+      "tolerance": 1e-09,
+      "handcheck": "skew = 2×branch_mismatch = 2×8 ps = 1.6e-11 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-030",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟树延迟公式：5 级 H-tree 的插入延迟",
+      "spec": {
+        "op": "clock_tree",
+        "levels": 5,
+        "buffer_delay_s": 3e-11,
+        "wire_delay_per_level_s": 1e-11,
+        "branch_mismatch_s": 5e-12
+      },
+      "expected": {
+        "insertion_delay_s": 1.9999999999999998e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t_ins = 5×(30+10) ps = 1.9999999999999998e-10 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-031",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch05.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第5章 时序",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟树设计：4 级 H-tree 的末端支路数",
+      "spec": {
+        "op": "clock_tree",
+        "levels": 4,
+        "buffer_delay_s": 5e-11,
+        "wire_delay_per_level_s": 1e-11,
+        "branch_mismatch_s": 5e-12
+      },
+      "expected": {
+        "branches": 16
+      },
+      "tolerance": 1e-09,
+      "handcheck": "支路数 = 2^levels = 2^4 = 16",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-032",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "功耗组成：f=100 MHz、C=1 pF 的总功耗",
+      "spec": {
+        "op": "power",
+        "f": 100000000.0,
+        "c_load": 1e-12,
+        "vdd": 1.2,
+        "alpha": 0.1,
+        "i_leak": 1e-06
+      },
+      "expected": {
+        "p_total_w": 1.56e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn=0.1×1e-12×1.44×1e8=1.4399999999999999e-05 W；P_static=1.2×1e-6=1.1999999999999999e-06 W；总=1.56e-05 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-033",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "漏电功耗公式：V=1 V、Ileak=2 µA 的静态功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 1e-15,
+        "vdd": 1.0,
+        "alpha": 0.0,
+        "i_leak": 2e-06
+      },
+      "expected": {
+        "p_static_w": 2e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_static = V·Ileak = 1.0×2e-6 = 1.9999999999999999e-06 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-034",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "功耗分析：α=0.2、C=5 pF、V=1 V 的动态功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 5e-12,
+        "vdd": 1.0,
+        "alpha": 0.2,
+        "i_leak": 0.0
+      },
+      "expected": {
+        "p_dyn_w": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn = 0.2×5e-12×1²×1e9 = 0.001 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-035",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "低功耗设计：单周期能量的 EDP",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 1e-11,
+        "vdd": 1.0,
+        "alpha": 0.1,
+        "i_leak": 0.0
+      },
+      "expected": {
+        "edp_j_s": 1e-21
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E_cycle = 0.1×10e-12×1² = 9.9999999999999998e-13 J；EDP = E/f = 9.9999999999999991e-22 J·s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-036",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "低功耗技术：V=0.8 V、α=0.05 的总功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 2e-12,
+        "vdd": 0.8,
+        "alpha": 0.05,
+        "i_leak": 1e-07
+      },
+      "expected": {
+        "p_total_w": 6.408000000000002e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn=0.05×2e-12×0.64×1e9=6.4000000000000024e-05 W；P_static=0.8×1e-7=8.0000000000000002e-08 W；总=6.4080000000000023e-05 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-037",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "多阈值与体偏置：V=0.9 V、Ileak=10 µA 的静态功耗",
+      "spec": {
+        "op": "power",
+        "f": 1000000000.0,
+        "c_load": 1e-15,
+        "vdd": 0.9,
+        "alpha": 0.0,
+        "i_leak": 1e-05
+      },
+      "expected": {
+        "p_static_w": 9e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_static = 0.9×10e-6 = 9.0000000000000002e-06 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-038",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第6章 功耗与低功耗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "体偏置阈值公式：α=0.3、C=1 pF、f=2 GHz 的动态功耗",
+      "spec": {
+        "op": "power",
+        "f": 2000000000.0,
+        "c_load": 1e-12,
+        "vdd": 1.1,
+        "alpha": 0.3,
+        "i_leak": 0.0
+      },
+      "expected": {
+        "p_dyn_w": 0.0007260000000000001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_dyn = 0.3×1e-12×1.21×2e9 = 0.00072600000000000008 W",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-039",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第7章 sizing 与优化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "尺寸优化原理：t=100 ps、CL=50 fF 反解 W/L",
+      "spec": {
+        "op": "transistor_sizing",
+        "t_target": 1e-10,
+        "c_load": 5e-14,
+        "mu_cox": 0.0002,
+        "vdd": 1.0,
+        "vth": 0.4
+      },
+      "expected": {
+        "w_l": 9.583333333333332
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W/L = 0.69×Vdd×CL×2/(µCox·Vov²·t) = 0.69×1×50e-15×2/(200e-6×0.36×100e-12) = 9.5833333333333321",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-040",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第7章 sizing 与优化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "最优尺寸公式：t=80 ps、CL=30 fF 的 W/L",
+      "spec": {
+        "op": "transistor_sizing",
+        "t_target": 8e-11,
+        "c_load": 3e-14,
+        "mu_cox": 0.0002,
+        "vdd": 1.0,
+        "vth": 0.4
+      },
+      "expected": {
+        "w_l": 7.187499999999999
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W/L = 0.69×1×30e-15×2/(200e-6×0.36×80e-12) = 7.1874999999999991",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-041",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第7章 sizing 与优化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "级数优化公式：t=50 ps、CL=20 fF 的 W/L",
+      "spec": {
+        "op": "transistor_sizing",
+        "t_target": 5e-11,
+        "c_load": 2e-14,
+        "mu_cox": 0.0002,
+        "vdd": 1.0,
+        "vth": 0.4
+      },
+      "expected": {
+        "w_l": 7.666666666666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W/L = 0.69×1×20e-15×2/(200e-6×0.36×50e-12) = 7.6666666666666661",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-042",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第7章 sizing 与优化",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "尺寸优化方法：t=120 ps、CL=60 fF 的 W/L",
+      "spec": {
+        "op": "transistor_sizing",
+        "t_target": 1.2e-10,
+        "c_load": 6e-14,
+        "mu_cox": 0.0002,
+        "vdd": 1.0,
+        "vth": 0.4
+      },
+      "expected": {
+        "w_l": 9.583333333333332
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W/L = 0.69×1×60e-15×2/(200e-6×0.36×120e-12) = 9.5833333333333321",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-043",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第9章 版图与 DRC",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "设计规则的作用：0.5 mm×1 µm 连线电阻",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.0005,
+        "width_m": 1e-06,
+        "thickness_m": 4e-07,
+        "spacing_m": 5e-07,
+        "rho_ohm_m": 1.68e-08,
+        "er": 4.0
+      },
+      "expected": {
+        "r_ohm": 21.000000000000007
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = 1.68e-8×5e-4/(1e-6×0.4e-6) = 21.000000000000007 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-044",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第9章 版图与 DRC",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "天线效应与 latch-up：同几何的耦合电容",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.0005,
+        "width_m": 1e-06,
+        "thickness_m": 4e-07,
+        "spacing_m": 5e-07,
+        "rho_ohm_m": 1.68e-08,
+        "er": 4.0
+      },
+      "expected": {
+        "c_f": 3.54167512512e-14
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = 8.8541878128e-12×4×5e-4×1e-6/0.5e-6 = 3.5416751251200001e-14 F",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-045",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第9章 版图与 DRC",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "设计规则检查方法：连线 RC 常数",
+      "spec": {
+        "op": "parasitic",
+        "length_m": 0.0005,
+        "width_m": 1e-06,
+        "thickness_m": 4e-07,
+        "spacing_m": 5e-07,
+        "rho_ohm_m": 1.68e-08,
+        "er": 4.0
+      },
+      "expected": {
+        "rc_s": 7.437517762752002e-13
+      },
+      "tolerance": 1e-09,
+      "handcheck": "RC = 21.000000000000007×3.5416751251200001e-14 = 7.4375177627520024e-13 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-046",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第10章 DFT 与可测性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "扫描链与可测性：period=5 ns、路径 4 ns 的 setup 余量",
+      "spec": {
+        "op": "sta",
+        "period": 5e-09,
+        "t_setup": 1e-10,
+        "t_hold": 5e-11,
+        "t_clk_q": 2e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "scan",
+            "delay": 4e-09
+          }
+        ]
+      },
+      "expected": {
+        "slack_setup_s": 6.999999999999998e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "slack = 5−0.2−4−0.1 = 6.9999999999999975e-10 s（0.69999999999999973 ns）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-047",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch10.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第10章 DFT 与可测性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "故障覆盖率公式：T_required=4.3 ns 的最高测试频率",
+      "spec": {
+        "op": "sta",
+        "period": 5e-09,
+        "t_setup": 1e-10,
+        "t_hold": 5e-11,
+        "t_clk_q": 2e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "scan",
+            "delay": 4e-09
+          }
+        ]
+      },
+      "expected": {
+        "f_max_hz": 232558139.5348837
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T_required = 0.2+4+0.1 = 4.3 ns；f_max = 232558139.53488371 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital_ic-v2-048",
+      "course": "digital_ic",
+      "point": "digital_ic.base.ch10.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Rabaey《数字集成电路——电路、系统与设计》",
+        "chapter": "第10章 DFT 与可测性",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "扫描测试方法：短路径的 hold 余量",
+      "spec": {
+        "op": "sta",
+        "period": 6e-09,
+        "t_setup": 1e-10,
+        "t_hold": 1e-10,
+        "t_clk_q": 3e-10,
+        "skew": 0.0,
+        "paths": [
+          {
+            "name": "short",
+            "delay": 2e-09
+          }
+        ]
+      },
+      "expected": {
+        "slack_hold_s": 2.2e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "slack_hold = 0.3+2−0.1 = 2.1999999999999998e-09 s（2.1999999999999997 ns）",
+      "evidence": "data"
+    }
+  ]
+}

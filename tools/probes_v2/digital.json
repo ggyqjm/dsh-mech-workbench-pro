@@ -1,0 +1,1745 @@
+{
+  "format": "probes-v2/1",
+  "course": "digital",
+  "note": "P6 数字电子技术 §2 增量（48 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "digital-v2-001",
+      "course": "digital",
+      "point": "digital.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第3章 门电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TTL 与非门内部结构：A=1、B=1 时与级输出为 1",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "B"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            1,
+            0
+          ],
+          "B": [
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[1]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y = A·B：A=1、B=1 → Y=1（与非门内部与级）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-002",
+      "course": "digital",
+      "point": "digital.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第3章 门电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CMOS 反相器结构：A=0 时输出为 1",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "~A"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[0]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y = ~A：A=0 → Y=1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-003",
+      "course": "digital",
+      "point": "digital.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第3章 门电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TTL 与 CMOS 电平比较：LVTTL→LVCMOS 的高电平噪声裕度",
+      "spec": {
+        "op": "level_interface",
+        "driver": "lvttl33",
+        "receiver": "lvcmos33",
+        "fanout": 1
+      },
+      "expected": {
+        "nmh_v": 0.3999999999999999
+      },
+      "tolerance": 1e-09,
+      "handcheck": "NMH = VOH−VIH = 2.4−2.0 = 0.39999999999999991 V",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-004",
+      "course": "digital",
+      "point": "digital.base.ch03.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第3章 门电路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声容限公式：5 V TTL 驱动 3.3 V LVTTL 的 NMH",
+      "spec": {
+        "op": "level_interface",
+        "driver": "ttl5v",
+        "receiver": "lvttl33",
+        "fanout": 1
+      },
+      "expected": {
+        "nmh_v": 0.3999999999999999
+      },
+      "tolerance": 1e-09,
+      "handcheck": "NMH = VOH−VIH = 2.4−2.0 = 0.39999999999999991 V；NML = VIL−VOL = 0.8−0.4 = 0.40000000000000002 V",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-005",
+      "course": "digital",
+      "point": "digital.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "编码器与译码器：3-8 译码器的输出路数",
+      "spec": {
+        "op": "encoder_decoder",
+        "mode": "decoder",
+        "in_bits": 3
+      },
+      "expected": {
+        "outputs": 8
+      },
+      "tolerance": 1e-09,
+      "handcheck": "n=3 位地址 → 2ⁿ = 2³ = 8 路 one-hot 输出",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-006",
+      "course": "digital",
+      "point": "digital.base.ch04.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "译码器输出数公式：4 位地址的译码输出数",
+      "spec": {
+        "op": "encoder_decoder",
+        "mode": "decoder",
+        "in_bits": 4
+      },
+      "expected": {
+        "outputs": 16
+      },
+      "tolerance": 1e-09,
+      "handcheck": "输出路数 = 2ⁿ = 2⁴ = 16",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-007",
+      "course": "digital",
+      "point": "digital.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "数据选择器应用：S=0 时 Y=A 选通",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "~S"
+          ],
+          [
+            "B",
+            "S"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "B": [
+            1,
+            0,
+            1,
+            0
+          ],
+          "S": [
+            0,
+            0,
+            1,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[1]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y = A·S' + B·S：S=0、A=1 → Y=1（选通 A）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-008",
+      "course": "digital",
+      "point": "digital.base.ch04.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "全加器逻辑表达式：1+1+1 时和位为 1",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "~B",
+            "~C"
+          ],
+          [
+            "~A",
+            "B",
+            "~C"
+          ],
+          [
+            "~A",
+            "~B",
+            "C"
+          ],
+          [
+            "A",
+            "B",
+            "C"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0
+          ],
+          "B": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          "C": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[5]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S = A⊕B⊕C：A=1、B=1、C=1 → S=1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-009",
+      "course": "digital",
+      "point": "digital.base.ch04.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "加法器与比较器：1+1+1 时进位为 1",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ],
+          [
+            "B",
+            "C"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0
+          ],
+          "B": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            1,
+            0
+          ],
+          "C": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[5]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cout = AB+AC+BC：A=B=C=1 → Cout=1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-010",
+      "course": "digital",
+      "point": "digital.base.ch04.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "加法器级联设计：第二位 1+1+1 的进位",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ],
+          [
+            "B",
+            "C"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            1
+          ],
+          "B": [
+            0,
+            1,
+            0
+          ],
+          "C": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[1]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Cout = AB+AC+BC：A=1、B=1、C=1 → Cout=1（级联进位）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-011",
+      "course": "digital",
+      "point": "digital.base.ch04.s03e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "数值比较器设计：A=1、B=0 时 A>B 输出为 1",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "~B"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            1,
+            0
+          ],
+          "B": [
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      },
+      "expected": {
+        "waveform[2]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y(A>B) = A·B'：A=1、B=0 → Y=1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-012",
+      "course": "digital",
+      "point": "digital.base.ch04.s04e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "冒险判别公式：AB+A'C 在 A 跳变、B=C=1 的静态-1 冒险",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "~A",
+            "C"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0
+          ],
+          "B": [
+            1,
+            1,
+            1
+          ],
+          "C": [
+            1,
+            1,
+            1
+          ]
+        },
+        "term_delays_ns": [
+          1.0,
+          2.0
+        ]
+      },
+      "expected": {
+        "waveform[1]": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "AB+A'C 两项只差 A，共识项 BC 未覆盖；A 跳变时 Y=0（窄脉冲）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-013",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "触发器类型与特性：t_su=2 ns 的 D 触发器最高频率",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-09,
+        "t_h": 1e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 4e-09,
+        "period": 1e-08,
+        "skew": 0.0
+      },
+      "expected": {
+        "f_max_hz": 111111111.11111112
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(8.9999999999999995e-09) = 111111111.11111112 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-014",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "JK 触发器方程：t_su=1.5 ns 的最高时钟频率",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 1.5e-09,
+        "t_h": 8e-10,
+        "t_ccq": 2.5e-09,
+        "t_comb": 3e-09,
+        "period": 8e-09,
+        "skew": 0.0
+      },
+      "expected": {
+        "f_max_hz": 142857142.85714287
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(6.9999999999999998e-09) = 142857142.85714287 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-015",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "触发器功能转换：t_comb=5 ns 的 fmax",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-09,
+        "t_h": 1e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 5e-09,
+        "period": 1.2e-08,
+        "skew": 0.0
+      },
+      "expected": {
+        "f_max_hz": 100000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(1e-08) = 100000000 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-016",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟触发方式：含 0.5 ns 偏斜的 fmax",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-09,
+        "t_h": 1e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 4e-09,
+        "period": 1.1e-08,
+        "skew": 5e-10
+      },
+      "expected": {
+        "f_max_hz": 105263157.89473686
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(9.499999999999999e-09) = 105263157.89473686 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-017",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "触发器时序约束：period=10 ns 的 setup 余量",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-09,
+        "t_h": 1e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 4e-09,
+        "period": 1e-08,
+        "skew": 0.0
+      },
+      "expected": {
+        "slack_setup_s": 1.0000000000000007e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "setup slack = period−(t_ccq+t_comb+t_su+skew) = 1e-08−8.9999999999999995e-09 = 1.0000000000000007e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-018",
+      "course": "digital",
+      "point": "digital.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "激励表与状态方程：t_ccq=2 ns 的 fmax",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 1e-09,
+        "t_h": 8e-10,
+        "t_ccq": 2e-09,
+        "t_comb": 3e-09,
+        "period": 7e-09,
+        "skew": 0.0
+      },
+      "expected": {
+        "f_max_hz": 166666666.66666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(6e-09) = 166666666.66666666 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-019",
+      "course": "digital",
+      "point": "digital.base.ch05.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态方程形式：t_su=3 ns 的 fmax",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 3e-09,
+        "t_h": 1.2e-09,
+        "t_ccq": 3.5e-09,
+        "t_comb": 4e-09,
+        "period": 1.2e-08,
+        "skew": 0.0
+      },
+      "expected": {
+        "f_max_hz": 95238095.23809522
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(1.0500000000000001e-08) = 95238095.238095224 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-020",
+      "course": "digital",
+      "point": "digital.base.ch05.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "激励表推输入逻辑：period=12 ns 的 setup 余量",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-09,
+        "t_h": 1e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 5e-09,
+        "period": 1.2e-08,
+        "skew": 0.0
+      },
+      "expected": {
+        "slack_setup_s": 1.9999999999999997e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "setup slack = period−(t_ccq+t_comb+t_su+skew) = 1.2e-08−1e-08 = 1.9999999999999997e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-021",
+      "course": "digital",
+      "point": "digital.base.ch05.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态方程化简：快速角 t_ccq_min=2 ns 的 hold 余量",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 1e-09,
+        "t_h": 1.5e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 2e-09,
+        "period": 8e-09,
+        "skew": 0.0,
+        "t_ccq_min": 2e-09
+      },
+      "expected": {
+        "slack_hold_s": 2.5e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "hold slack = t_ccq_min+t_comb−t_h−skew = 2.0000000000000001e-09+2.0000000000000001e-09−1.5e-09−0 = 2.5000000000000001e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-022",
+      "course": "digital",
+      "point": "digital.base.ch05.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "触发器选型方法：t_comb=6 ns 的 fmax",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-09,
+        "t_h": 1e-09,
+        "t_ccq": 3e-09,
+        "t_comb": 6e-09,
+        "period": 1.4e-08,
+        "skew": 0.0
+      },
+      "expected": {
+        "f_max_hz": 90909090.90909092
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_max = 1/(t_ccq+t_comb+t_su+skew) = 1/(1.0999999999999999e-08) = 90909090.909090921 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-023",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时序逻辑分析：序列 1,0,0,1 的末拍输出",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "initial": "S0",
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S3",
+            "1": "S2"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S3": 1
+        },
+        "mealy": false,
+        "input_sequence": [
+          1,
+          0,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "output_sequence[3]": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "状态表逐拍转移：输出序列 0001；output_sequence[3] = 1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-024",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态转移方程：序列 1,0,0,0 的第二拍输出",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "initial": "S0",
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S3",
+            "1": "S2"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S3": 1
+        },
+        "mealy": false,
+        "input_sequence": [
+          1,
+          0,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "output_sequence[2]": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "状态表逐拍转移：输出序列 0001；output_sequence[2] = 0",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-025",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时序分析步骤：序列 1,1,0,1 的第三拍输出",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "initial": "S0",
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S3",
+            "1": "S2"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S3": 1
+        },
+        "mealy": false,
+        "input_sequence": [
+          1,
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "output_sequence[3]": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "状态表逐拍转移：输出序列 0000；output_sequence[3] = 0",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-026",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态图绘制：序列 0,1,0,1 的第一拍输出",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "initial": "S0",
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S3",
+            "1": "S2"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S3": 1
+        },
+        "mealy": false,
+        "input_sequence": [
+          0,
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "output_sequence[1]": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "状态表逐拍转移：输出序列 0000；output_sequence[1] = 0",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-027",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "无效状态处理：序列 0,0,0 始终停在 S0 的输出",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "initial": "S0",
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S1",
+            "1": "S0"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S3"
+          },
+          "S3": {
+            "0": "S3",
+            "1": "S2"
+          }
+        },
+        "output_table": {
+          "S0": 0,
+          "S1": 0,
+          "S2": 1,
+          "S3": 1
+        },
+        "mealy": false,
+        "input_sequence": [
+          0,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "output_sequence[0]": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "初始 S0 输出 0；输入 0,0,0 的转移 S0→S0→S0→S0；output_sequence[0] = 0",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-028",
+      "course": "digital",
+      "point": "digital.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态机设计流程：4 状态表等价化简后的状态数",
+      "spec": {
+        "op": "fsm_minimize",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S3",
+            "1": "S2"
+          },
+          "S3": {
+            "0": "S3",
+            "1": "S0"
+          }
+        },
+        "output_table": {
+          "S0": 0,
+          "S1": 0,
+          "S2": 1,
+          "S3": 0
+        },
+        "input_sequence": [
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "state_count_after": 2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "等价划分：S0≡S1（同输出 0 且次态同为 S0/S1 类），S2、S3 各自独立 → state_count_after = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-029",
+      "course": "digital",
+      "point": "digital.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态数上限公式：两组等价状态化简后的状态数",
+      "spec": {
+        "op": "fsm_minimize",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S3"
+          },
+          "S3": {
+            "0": "S2",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S0": 0,
+          "S1": 0,
+          "S2": 0,
+          "S3": 0
+        },
+        "input_sequence": [
+          1,
+          0,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "state_count_after": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S0≡S1、S2≡S3（各自同输出且次态组内闭合）→ state_count_after = 1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-030",
+      "course": "digital",
+      "point": "digital.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态化简方法：3 状态表的等价合并结果",
+      "spec": {
+        "op": "fsm_minimize",
+        "states": [
+          "S0",
+          "S1",
+          "S2"
+        ],
+        "state_table": {
+          "S0": {
+            "0": "S1",
+            "1": "S0"
+          },
+          "S1": {
+            "0": "S1",
+            "1": "S0"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S2"
+          }
+        },
+        "output_table": {
+          "S0": 0,
+          "S1": 0,
+          "S2": 1
+        },
+        "input_sequence": [
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "state_count_after": 2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S0≡S1（同输出、次态等价）→ 合并；S2 输出不同 → 保留；state_count_after = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-031",
+      "course": "digital",
+      "point": "digital.base.ch06.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "状态编码选择：无等价状态的状态数",
+      "spec": {
+        "op": "fsm_minimize",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S1",
+            "1": "S2"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S3"
+          },
+          "S3": {
+            "0": "S3",
+            "1": "S0"
+          }
+        },
+        "output_table": {
+          "S0": 0,
+          "S1": 0,
+          "S2": 0,
+          "S3": 0
+        },
+        "input_sequence": [
+          1,
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "state_count_after": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "四状态链式次态、输出全 0 但次态分组不同 → 无等价状态，state_count_after = 1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-032",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "计数器类型与模值：模 10 计数器的第 5 个状态",
+      "spec": {
+        "op": "counter",
+        "kind": "counter",
+        "n_bits": 4,
+        "modulus": 10,
+        "direction": "up"
+      },
+      "expected": {
+        "state_sequence[5]": 5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mod 10 加计数：0,1,2,3,4,5,...（第 5 拍状态 = 5）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-033",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "计数器模值公式：模 12 计数器的第 7 个状态",
+      "spec": {
+        "op": "counter",
+        "kind": "counter",
+        "n_bits": 4,
+        "modulus": 12,
+        "direction": "up"
+      },
+      "expected": {
+        "state_sequence[7]": 7
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mod 12 加计数序列第 7 拍 = 7（0 起计）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-034",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "计数器设计方法：模 6 减计数器的第 2 个状态",
+      "spec": {
+        "op": "counter",
+        "kind": "counter",
+        "n_bits": 3,
+        "modulus": 6,
+        "direction": "down"
+      },
+      "expected": {
+        "state_sequence[2]": 4
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mod 6 减计数：0,5,4,...；第 2 拍 = 4",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-035",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "级联计数器：模 4 计数器的末状态",
+      "spec": {
+        "op": "counter",
+        "kind": "counter",
+        "n_bits": 2,
+        "modulus": 4,
+        "direction": "up"
+      },
+      "expected": {
+        "state_sequence[3]": 3
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mod 4 加计数：0,1,2,3；第 3 拍 = 3",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-036",
+      "course": "digital",
+      "point": "digital.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第8章 存储器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "RAM 与 ROM 的区别：8192×8 存储阵列的总位数",
+      "spec": {
+        "op": "memory_size",
+        "depth": 8192,
+        "width": 8
+      },
+      "expected": {
+        "total_bits": 65536
+      },
+      "tolerance": 1e-09,
+      "handcheck": "容量 = depth×width = 8192×8 = 65536 bit",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-037",
+      "course": "digital",
+      "point": "digital.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第8章 存储器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "存储器容量公式：4096×16 存储阵列的总位数",
+      "spec": {
+        "op": "memory_size",
+        "depth": 4096,
+        "width": 16
+      },
+      "expected": {
+        "total_bits": 65536
+      },
+      "tolerance": 1e-09,
+      "handcheck": "容量 = depth×width = 4096×16 = 65536 bit",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-038",
+      "course": "digital",
+      "point": "digital.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ADC 分辨率与量化误差：8 位、Vref=5 V 的 LSB",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 8,
+        "vref": 5.0
+      },
+      "expected": {
+        "lsb_v": 0.01953125
+      },
+      "tolerance": 1e-09,
+      "handcheck": "LSB = Vref/2ⁿ = 5/2⁸ = 0.01953125 V",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-039",
+      "course": "digital",
+      "point": "digital.base.ch10.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "分辨率公式：12 位、Vref=2.5 V 的 LSB",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 12,
+        "vref": 2.5
+      },
+      "expected": {
+        "lsb_v": 0.0006103515625
+      },
+      "tolerance": 1e-09,
+      "handcheck": "LSB = 2.5/2¹² = 0.0006103515625 V",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-040",
+      "course": "digital",
+      "point": "digital.base.ch10.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "量化误差与信噪比：10 位满幅正弦的 SQNR",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 10,
+        "vref": 3.3
+      },
+      "expected": {
+        "sqnr_db": 61.959999999999994
+      },
+      "tolerance": 1e-09,
+      "handcheck": "SQNR = 6.02n+1.76 = 6.02×10+1.76 = 61.959999999999994 dB",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-041",
+      "course": "digital",
+      "point": "digital.base.ch10.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DAC 精度与单调性：6 位、Vref=5 V 的 LSB",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 6,
+        "vref": 5.0
+      },
+      "expected": {
+        "lsb_v": 0.078125
+      },
+      "tolerance": 1e-09,
+      "handcheck": "LSB = 5/2⁶ = 0.078125 V（DAC 满码 = Vref−LSB）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-042",
+      "course": "digital",
+      "point": "digital.base.ch10.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "转换时间与采样率：10 位 SAR、10 MHz 时钟的转换时间",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 10,
+        "vref": 3.3,
+        "arch": "sar",
+        "f_clk": 10000000.0
+      },
+      "expected": {
+        "t_conv_s": 1e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t_conv = n/f_clk = 10/1e7 = 9.9999999999999995e-07 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-043",
+      "course": "digital",
+      "point": "digital.base.ch10.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "采样率公式：8 位 flash、10 MHz 时钟的最高转换率",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 8,
+        "vref": 2.5,
+        "arch": "flash",
+        "f_clk": 10000000.0
+      },
+      "expected": {
+        "fs_max_hz": 10000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "flash 一拍完成：t_conv = 1/f_clk = 9.9999999999999995e-08 s；fs_max = 10000000 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-044",
+      "course": "digital",
+      "point": "digital.base.ch10.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "并行比较型 ADC：3 位 flash、1 GHz 时钟的转换时间",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 3,
+        "vref": 5.0,
+        "arch": "flash",
+        "f_clk": 1000000000.0
+      },
+      "expected": {
+        "t_conv_s": 1e-09
+      },
+      "tolerance": 1e-09,
+      "handcheck": "flash 转换时间 = 1/f_clk = 1/1e9 = 1.0000000000000001e-09 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-045",
+      "course": "digital",
+      "point": "digital.base.ch10.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "逐次逼近型 ADC：12 位 SAR、20 MHz 时钟的转换时间",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 12,
+        "vref": 2.5,
+        "arch": "sar",
+        "f_clk": 20000000.0
+      },
+      "expected": {
+        "t_conv_s": 6e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "SAR 逐位比较 12 拍：t_conv = 12/2e7 = 5.9999999999999997e-07 s",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-046",
+      "course": "digital",
+      "point": "digital.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第11章 电平接口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TTL 与 CMOS 接口：5 V TTL 驱动 5 V CMOS 的 NMH",
+      "spec": {
+        "op": "level_interface",
+        "driver": "ttl5v",
+        "receiver": "cmos5v",
+        "fanout": 1
+      },
+      "expected": {
+        "nmh_v": -1.1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "NMH = VOH−VIH = 2.4−3.5 = -1.1000000000000001 V（<0，直接驱动不匹配）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-047",
+      "course": "digital",
+      "point": "digital.base.ch12.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第12章 脉冲波形的产生与整形",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "555 定时器结构与工作模式：RA=1k、RB=2k、C=1 µF 的频率",
+      "spec": {
+        "op": "osc555",
+        "ra": 1000,
+        "rb": 2000,
+        "c": 1e-06
+      },
+      "expected": {
+        "freq_hz": 288.53900817779265
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = ln2·C·(RA+2RB) = 0.693147×1e-6×(1k+4k) = 0.0034657359027997271 s；f = 288.53900817779265 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-048",
+      "course": "digital",
+      "point": "digital.base.ch12.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第12章 脉冲波形的产生与整形",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "555 单稳态与多谐振荡：RA=4.7k、RB=10k 的占空比",
+      "spec": {
+        "op": "osc555",
+        "ra": 4700,
+        "rb": 10000,
+        "c": 1e-07
+      },
+      "expected": {
+        "duty": 0.5951417004048583
+      },
+      "tolerance": 1e-09,
+      "handcheck": "D = (RA+RB)/(RA+2RB) = (4.7k+10k)/(4.7k+20k) = 0.59514170040485825",
+      "evidence": "data"
+    }
+  ]
+}

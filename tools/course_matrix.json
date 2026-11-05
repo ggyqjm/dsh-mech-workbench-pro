@@ -4819,13 +4819,19 @@
                 2
               ],
               [
-                0,
                 4,
+                5,
+                7,
+                6
+              ],
+              [
                 8,
-                12
+                9,
+                11,
+                10
               ]
             ],
-            "expression": "A'B' + A'C'",
+            "expression": "A' + B'",
             "out": "test/tmp/cov_kmap.png"
           },
           "expect": [
@@ -4840,7 +4846,7 @@
             },
             {
               "path": "series_count",
-              "value": 66,
+              "value": 70,
               "abs": null
             }
           ],

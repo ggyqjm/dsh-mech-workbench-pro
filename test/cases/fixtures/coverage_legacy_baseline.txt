@@ -10,7 +10,7 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
 半导体器件物理               90   100    25/25    13    20    5     1     6/80        红    OK
 微电子工艺原理               90   100    30/30    15    26    5     1     6/75        红    OK
 模拟电子技术                90   100    26/26    13    22    3     1     4/83        红    OK
-数字电子技术                90   98.6   27/28    13    22    6     2     5/79        红    OK
+数字电子技术                90   100    28/28    14    23    6     2     5/79        红    OK
 模拟集成电路设计              90   100    31/31    15    28    4     1     6/85        红    OK
 数字集成电路设计              90   100    27/27    14    23    5     2     5/79        红    OK
 高频电子线路                90   100    26/26    19    21    3     1     10/139      红    OK
@@ -19,7 +19,7 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
 数字信号处理                90   100    22/22    14    16    5     1     5/79        红    OK
 单片机                   60   100    29/29    13    27    3     1     12/110      红    OK
 
-平均 99.9（legacy 口径）   达标 14/14   Python：<PY>
+平均 100（legacy 口径）   达标 14/14   Python：C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe
 探针 op 覆盖率：0.954（297/305 个 op 有探针，门槛 0.90 → OK）
 无 probe 的 op（14 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
   - analog:bode_stability（宽限至 v1.6.0）
@@ -37,4 +37,3 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
   - em:poynting（宽限至 v1.6.0）
   - mcu:interrupt（宽限至 v1.6.0）
 宽限已过期的无 probe op：0 个 → 无
-

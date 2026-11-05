@@ -1,0 +1,46 @@
+{
+  "format": "probes-v2/1",
+  "course": "em",
+  "note": "v1.6 夜班 P9（T3）：em 无 probe op 清零 3 条（magnetostatics/maxwell_boundary/poynting）。",
+  "probes": [
+    {
+      "id": "em-v2-075",
+      "course": "em",
+      "point": "em.base.ch04.s02e04",
+      "kind": "exam",
+      "source": {"textbook": "谢处方《电磁场与电磁波》", "chapter": "第4章 恒定磁场（螺线管）", "page": null, "note": "T3 补 em:magnetostatics"},
+      "cap": "长螺线管 N=1000 匝/l=0.1m、I=2A：H=20000 A/m、B=0.02513 T、L=1.257 mH",
+      "spec": {"op": "magnetostatics", "kind": "solenoid", "i": 2, "n_turns": 1000, "length": 0.1, "area": 0.0001},
+      "expected": {"data.h": 20000.0, "data.b": 0.025132741228718346, "data.l": 0.0012566370614359175},
+      "tolerance": 1e-09,
+      "handcheck": "H=nI=(1000/0.1)×2=20000 A/m；B=μ0·n·I=4π×10⁻⁷×20000=0.0251327 T；L=μ0·N²·A/l=4π×10⁻⁷×10⁶×10⁻⁴/0.1=1.2566×10⁻³ H",
+      "evidence": "."
+    },
+    {
+      "id": "em-v2-076",
+      "course": "em",
+      "point": "em.base.ch06.s02e05",
+      "kind": "exam",
+      "source": {"textbook": "谢处方《电磁场与电磁波》", "chapter": "均匀平面波的反射与透射一章", "page": null, "note": "T3 补 em:maxwell_boundary"},
+      "cap": "空气(εr=1)→介质(εr=4)、θi=30°：折射角 14.48°、TE 反射系数 −0.382",
+      "spec": {"op": "maxwell_boundary", "er1": 1, "er2": 4, "theta_i": 30},
+      "expected": {"data.theta_t_deg": 14.477512185929925, "data.gamma_te": -0.3819660112501052},
+      "tolerance": 1e-09,
+      "handcheck": "Snell：sinθt=sin30°×√(1/4)=0.25 → θt=14.4775°；η1/η2=√(εr2/εr1)=2，Γ_TE=(η2cosθt−η1cosθi)/(η2cosθt+η1cosθi)=−0.38197",
+      "evidence": "."
+    },
+    {
+      "id": "em-v2-077",
+      "course": "em",
+      "point": "em.base.ch05.s03e03",
+      "kind": "exam",
+      "source": {"textbook": "谢处方《电磁场与电磁波》", "chapter": "第5章 时变电磁场（坡印廷）", "page": null, "note": "T3 补 em:poynting"},
+      "cap": "E=10、H=0.0265（同相）的平均坡印廷矢量 0.1325 W/m²，过 0.5m² 功率 0.06625 W",
+      "spec": {"op": "poynting", "e": 10, "h": 0.0265, "area_m2": 0.5},
+      "expected": {"data.s_mag": 0.1325, "data.power_w": 0.06625},
+      "tolerance": 1e-09,
+      "handcheck": "Sav=½·Re(E×H*)=½×10×0.0265=0.1325 W/m²；P=Sav·A=0.1325×0.5=0.06625 W",
+      "evidence": "."
+    }
+  ]
+}

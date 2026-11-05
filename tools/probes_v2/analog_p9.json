@@ -1,0 +1,20 @@
+{
+  "format": "probes-v2/1",
+  "course": "analog",
+  "note": "v1.6 夜班 P9（T3）：analog 无 probe op 清零 1 条（bode_stability）。",
+  "probes": [
+    {
+      "id": "analog-v2-080",
+      "course": "analog",
+      "point": "analog.base.ch05.s03e02",
+      "kind": "exam",
+      "source": {"textbook": "童诗白《模拟电子技术基础》", "chapter": "第5章 负反馈（相位裕度）", "page": null, "note": "T3 补 analog:bode_stability"},
+      "cap": "A0=100、双极点 100Hz/10kHz 环路的穿越频率 7861Hz 与相位裕度 52.56°（稳定）",
+      "spec": {"op": "bode_stability", "poles_hz": [100, 10000], "dc_gain": 100},
+      "expected": {"data.pm_deg": 52.557739044881785, "data.unity_gain_hz": 7861.053548759001},
+      "tolerance": 1e-09,
+      "handcheck": "|A(fc)|=100/√((1+(fc/100)²)(1+(fc/10⁴)²))=1 → fc=7861.05 Hz；PM=180°−[arctan(78.61)+arctan(0.786)]=180°−[89.27°+38.17°]=52.56°>45° 稳定",
+      "evidence": "."
+    }
+  ]
+}

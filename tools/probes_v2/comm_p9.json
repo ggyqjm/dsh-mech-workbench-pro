@@ -1,0 +1,72 @@
+{
+  "format": "probes-v2/1",
+  "course": "comm",
+  "note": "v1.6 夜班 P9（T3）：comm 无 probe op 清零 5 条（entropy/gain_system/nyquist_rolloff/rate_convert/shannon）。expected 取 op 实跑输出，handcheck 教材公式手算。",
+  "probes": [
+    {
+      "id": "comm-v2-077",
+      "course": "comm",
+      "point": "comm.base.ch01.entropy_definition",
+      "kind": "exam",
+      "source": {"textbook": "樊昌信《通信原理》", "chapter": "第2章 信息与信息量（熵）", "page": null, "note": "T3 补 comm:entropy"},
+      "cap": "等概二源 P=[0.5,0.5] 的信息熵 H=1.0 bit/符号（等于最大熵 log2 2）",
+      "spec": {"op": "entropy", "probs": [0.5, 0.5]},
+      "expected": {"data.h_bit": 1.0},
+      "tolerance": 1e-09,
+      "handcheck": "H=−∑p·log2(p)=−2×0.5×log2(0.5)=−1×(−1)=1.0 bit；H_max=log2(2)=1.0（等概取最大）",
+      "evidence": "."
+    },
+    {
+      "id": "comm-v2-078",
+      "course": "comm",
+      "point": "comm.base.ch05.dsb_gain",
+      "kind": "exam",
+      "source": {"textbook": "樊昌信《通信原理》", "chapter": "第5章 模拟调制系统（DSB）", "page": null, "note": "T3 补 comm:gain_system"},
+      "cap": "DSB 相干解调制度增益 G=2（解调后信噪比翻倍）",
+      "spec": {"op": "gain_system", "scheme": "dsb"},
+      "expected": {"data.g_system": 2.0},
+      "tolerance": 1e-09,
+      "handcheck": "G_DSB=(S/N)o/(S/N)i=2：相干解调取同相噪声分量使输出噪声减半、信号保全，增益=2/1=2.0",
+      "evidence": "."
+    },
+    {
+      "id": "comm-v2-079",
+      "course": "comm",
+      "point": "comm.base.ch06.spectral_efficiency",
+      "kind": "exam",
+      "source": {"textbook": "樊昌信《通信原理》", "chapter": "第6章 数字基带（升余弦滚降）", "page": null, "note": "T3 补 comm:nyquist_rolloff"},
+      "cap": "Rs=2000Baud、α=0.5 的最小带宽 1500Hz 与频带利用率 2.667 bit/(s·Hz)",
+      "spec": {"op": "nyquist_rolloff", "rs": 2000, "alpha": 0.5},
+      "expected": {"data.min_bw_hz": 1500.0, "data.spectral_eff": 2.6666666666666665},
+      "tolerance": 1e-09,
+      "handcheck": "B=(1+α)·Rs/2=1.5×2000/2=1500 Hz；Rb=4000 bit/s（op 口径 m=4）→ η=Rb/B=4000/1500=2.6667",
+      "evidence": "."
+    },
+    {
+      "id": "comm-v2-080",
+      "course": "comm",
+      "point": "comm.base.ch01.bit_symbol_rate",
+      "kind": "exam",
+      "source": {"textbook": "樊昌信《通信原理》", "chapter": "第1章 绪论（速率换算）", "page": null, "note": "T3 补 comm:rate_convert"},
+      "cap": "四进制 Rs=1000Baud → Rb=2000bit/s；50 误码/1s → Pe=0.05、Pb=0.025",
+      "spec": {"op": "rate_convert", "rs": 1000, "m": 4, "errors": 50, "t_s": 1},
+      "expected": {"data.rb": 2000.0, "data.pe": 0.05, "data.pb": 0.025},
+      "tolerance": 1e-09,
+      "handcheck": "Rb=Rs·log2(M)=1000×2=2000 bit/s；Pe=errors/(Rs·t)=50/(1000×1)=0.05；Pb=Pe/log2(M)=0.05/2=0.025",
+      "evidence": "."
+    },
+    {
+      "id": "comm-v2-081",
+      "course": "comm",
+      "point": "comm.base.ch04.capacity",
+      "kind": "exam",
+      "source": {"textbook": "樊昌信《通信原理》", "chapter": "第4章 信道与噪声（香农公式）", "page": null, "note": "T3 补 comm:shannon"},
+      "cap": "B=3000Hz、SNR=10dB 的信道容量 10378.3 bit/s（C=B·log2(1+SNR)）",
+      "spec": {"op": "shannon", "b_hz": 3000, "snr_db": 10},
+      "expected": {"data.capacity_bps": 10378.294855911894},
+      "tolerance": 1e-09,
+      "handcheck": "SNR=10^1=10（线性）；C=3000×log2(1+10)=3000×3.4594316=10378.29 bit/s",
+      "evidence": "."
+    }
+  ]
+}

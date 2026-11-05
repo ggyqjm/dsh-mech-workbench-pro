@@ -1,0 +1,20 @@
+{
+  "format": "probes-v2/1",
+  "course": "dsp",
+  "note": "v1.6 夜班 P9（T3）：dsp 无 probe op 清零 1 条（fir_linear_phase）。",
+  "probes": [
+    {
+      "id": "dsp-v2-075",
+      "course": "dsp",
+      "point": "dsp.base.ch07.s02e02",
+      "kind": "exam",
+      "source": {"textbook": "程佩青《数字信号处理教程》", "chapter": "FIR 滤波器设计一章（线性相位）", "page": null, "note": "T3 补 dsp:fir_linear_phase"},
+      "cap": "h=[1,2,3,2,1] 偶对称 5 点 → I 型线性相位 FIR，群延迟 (N−1)/2=2",
+      "spec": {"op": "fir_linear_phase", "h": [1, 2, 3, 2, 1]},
+      "expected": {"data.group_delay": 2.0},
+      "tolerance": 1e-09,
+      "handcheck": "h[n]=h[4−n] 偶对称且 N=5 奇数 → I 型；群延迟 τ=(N−1)/2=(5−1)/2=2 个采样",
+      "evidence": "."
+    }
+  ]
+}

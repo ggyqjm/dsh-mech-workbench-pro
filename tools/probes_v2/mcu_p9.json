@@ -1,0 +1,20 @@
+{
+  "format": "probes-v2/1",
+  "course": "mcu",
+  "note": "v1.6 夜班 P9（T3）：mcu 无 probe op 清零 1 条（interrupt）。",
+  "probes": [
+    {
+      "id": "mcu-v2-099",
+      "course": "mcu",
+      "point": "mcu.base.3.int_vector",
+      "kind": "exam",
+      "source": {"textbook": "刘火良《STM32库开发实战指南》", "chapter": "中断一章（向量表）", "page": null, "note": "T3 补 mcu:interrupt"},
+      "cap": "STM32F1 向量表：EXTI0（IRQ6）入口地址 0x08000040+4×6=0x08000058=134217816；优先级 1 的 TIM2 先于 2 的 EXTI0 响应",
+      "spec": {"op": "interrupt", "variant": "stm32f1", "sources": [{"name": "EXTI0", "irq": 6, "priority": 2}, {"name": "TIM2", "irq": 28, "priority": 1}]},
+      "expected": {"data.sources[0].vector_addr": 134217816},
+      "tolerance": 1e-09,
+      "handcheck": "Cortex-M3 外部中断向量=0x08000040+4×IRQn=0x08000040+4×6=0x08000058=134217816；响应序按优先级数值小者先（TIM2=1 < EXTI0=2）",
+      "evidence": "."
+    }
+  ]
+}

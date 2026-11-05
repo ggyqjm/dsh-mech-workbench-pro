@@ -1,0 +1,1411 @@
+{
+  "format": "probes-v2/1",
+  "course": "dsp",
+  "note": "§2 格式 probe（P10）。expected 全部按教材公式独立手算；DFT/FFT 用定义式矩阵手算，滤波器与窗函数用解析公式（|H(fc)|=1/√2、群延迟 (N-1)/2、中心抽头 2fc/fs、相干增益 Σw/N、ENBW）、多速率与 LMS 用定义式逐项复算。source 引用程佩青《数字信号处理教程》章名。",
+  "probes": [
+    {
+      "id": "dsp-v2-001",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "序列线性卷积 [1,2,3] 与 [2,1]：y[1]=5、输出长度 4",
+      "spec": {
+        "op": "convolution",
+        "mode": "discrete",
+        "x": [
+          1,
+          2,
+          3
+        ],
+        "h": [
+          2,
+          1
+        ]
+      },
+      "expected": {
+        "y[1]": 5.0,
+        "len_y": 4
+      },
+      "tolerance": 1e-09,
+      "handcheck": "y[1] = x[0]h[1]+x[1]h[0] = 1×1+2×2 = 5；长度 = 3+2-1 = 4",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-002",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "δ 序列选择性：x=[3,-1,2] 与 δ[n] 卷积得 y[2]=2、长度 5",
+      "spec": {
+        "op": "convolution",
+        "mode": "discrete",
+        "x": [
+          3,
+          -1,
+          2
+        ],
+        "h": [
+          1,
+          0,
+          0
+        ]
+      },
+      "expected": {
+        "y[2]": 2.0,
+        "len_y": 5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "y[2] = x[2]·h[0] = 2×1 = 2（δ 抽样）；长度 = 3+3-1 = 5",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-003",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "周期延拓序列 [1,2,3,4] 在 ω=π 处的 DTFT 模为 2",
+      "spec": {
+        "op": "ztransform",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "at": [
+          3.141592653589793
+        ]
+      },
+      "expected": {
+        "at[0].abs_X": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X(e^(jπ)) = 1-2+3-4 = -2 ⇒ |X| = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-004",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二阶 LTI（ζ=0.5、ωn=4）极点实部 -2、2% 调节时间 2 s",
+      "spec": {
+        "op": "sysresp",
+        "wn_rad_s": 4,
+        "zeta": 0.5
+      },
+      "expected": {
+        "poles[0].re": -2.0,
+        "metrics.ts_2pct_s": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "σ = ζωn = 0.5×4 = 2 ⇒ 极点实部 -2；ts2% = 4/(ζωn) = 4/2 = 2 s",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-005",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差分方程 y[n]-0.8y[n-1]=x[n] 的单位脉冲响应 h[3]=0.512",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.8
+        ],
+        "n": 8
+      },
+      "expected": {
+        "h[3]": 0.512
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[n] = 0.8ⁿ ⇒ h[3] = 0.8³ = 0.512",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-006",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "递推 y[n]=0.9y[n-1]+x[n]（零初值）的 h[5]=0.59049",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.9
+        ],
+        "n": 8
+      },
+      "expected": {
+        "h[5]": 0.59049
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[5] = 0.9⁵ = 0.59049",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-007",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ζ=0.6、ωn=3 的二阶系统峰值时刻 tp=1.308997 s",
+      "spec": {
+        "op": "sysresp",
+        "wn_rad_s": 3,
+        "zeta": 0.6
+      },
+      "expected": {
+        "metrics.tp_s": 1.308996938995747
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ωd = 3√(1-0.6²) = 2.4 ⇒ tp = π/ωd = π/2.4 = 1.308996938995747 s",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-008",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "z 变换定义式在 z=1：序列 [1,2,3] 的 X(1)=6",
+      "spec": {
+        "op": "ztransform",
+        "x": [
+          1,
+          2,
+          3
+        ],
+        "at": [
+          0.0
+        ]
+      },
+      "expected": {
+        "at[0].abs_X": 6.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X(1) = 1+2+3 = 6",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-009",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "有理式 (1+z⁻¹)/(1-0.5z⁻¹) 的幂级数系数 h[4]=0.1875",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1,
+          1
+        ],
+        "a": [
+          1,
+          -0.5
+        ],
+        "n": 6
+      },
+      "expected": {
+        "h[4]": 0.1875
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[n] = 0.5ⁿ + 0.5ⁿ⁻¹ ⇒ h[4] = 0.0625+0.125 = 0.1875",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-010",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "H(z)=1/(1-0.4z⁻¹-0.32z⁻²) 的极点模 0.8（ROC |z|>0.8）",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.4,
+          -0.32
+        ],
+        "n": 8
+      },
+      "expected": {
+        "max_pole_abs": 0.8
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A(z) = z²-0.4z-0.32 = 0 ⇒ z = 0.8、-0.4 ⇒ max|p| = 0.8",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-011",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "等比序列 h[n]=0.2ⁿ 的第三项 h[3]=0.008（初值 1）",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.2
+        ],
+        "n": 10
+      },
+      "expected": {
+        "h[3]": 0.008
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[3] = 0.2³ = 0.008",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-012",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "奇对称序列 [1,0,-1,0] 在 ω=π/2 的 DTFT 模为 2",
+      "spec": {
+        "op": "ztransform",
+        "x": [
+          1,
+          0,
+          -1,
+          0
+        ],
+        "at": [
+          1.5707963267948966
+        ]
+      },
+      "expected": {
+        "at[0].abs_X": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X(e^(jπ/2)) = 1 - e^(-jπ) = 1+1 = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-013",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DTFT 定义式：X(e^(jπ/2)) = 0.5-0.25j，模 0.55901699",
+      "spec": {
+        "op": "ztransform",
+        "x": [
+          0.5,
+          0.25
+        ],
+        "at": [
+          1.5707963267948966
+        ]
+      },
+      "expected": {
+        "at[0].abs_X": 0.55901699
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|X| = √(0.5²+0.25²) = √0.3125 = 0.5590169943749475 ⇒ 0.55901699",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-014",
+      "course": "dsp",
+      "point": "dsp.base.ch02.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第2章 z 变换与 DTFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "一阶系统 H(z)=1/(1-0.6z⁻¹) 的极点模 0.6（频响几何距离）",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.6
+        ],
+        "n": 6
+      },
+      "expected": {
+        "poles_abs[0]": 0.6
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A(z) = z-0.6 的根 |p| = 0.6",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-015",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DFT 直流分量：x=[2,1,3] 的 X[0]=6",
+      "spec": {
+        "op": "dft",
+        "x": [
+          2,
+          1,
+          3
+        ]
+      },
+      "expected": {
+        "magnitude[0]": 6.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[0] = 2+1+3 = 6",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-016",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DFT 正变换公式：x=[1,0,1,0] 的 X[2]=2（实偶序列）",
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          0,
+          1,
+          0
+        ]
+      },
+      "expected": {
+        "magnitude[2]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[2] = 1 + 1·e^(-j2π) = 1+1 = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-017",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "共轭对称性：x=[2,4,6,8] 的 X[1]=-4+4j（X[3] 为其共轭）",
+      "spec": {
+        "op": "dft",
+        "x": [
+          2,
+          4,
+          6,
+          8
+        ]
+      },
+      "expected": {
+        "X_re[1]": -4.0,
+        "X_im[1]": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[1] = 2-4j-6+8j = -4+4j",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-018",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "循环右移 1 位序列 [4,1,2,3] 的 |X[1]|=2.82842712475",
+      "spec": {
+        "op": "dft",
+        "x": [
+          4,
+          1,
+          2,
+          3
+        ]
+      },
+      "expected": {
+        "magnitude[1]": 2.82842712475
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[1] = 4-j-2+3j = 2+2j ⇒ |X[1]| = √8 = 2.8284271247461903 ⇒ 2.82842712475",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-019",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DFT 频谱分析：序列 [1,0,-1,0] 在 k=1 的谱线幅值 2",
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          0,
+          -1,
+          0
+        ]
+      },
+      "expected": {
+        "magnitude[1]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[1] = 1 + (-1)·e^(-jπ) = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-020",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "基 2 FFT 运算量：N=8 需 N/2·log2N=12 次复数乘法",
+      "spec": {
+        "op": "fft_butterfly",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "expected": {
+        "complex_mults": 12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "复数乘法 = (N/2)·log2N = 4×3 = 12",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-021",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DIT 倒位序重排后直流输出：N=8 输入 1..8 的 X[0]=36",
+      "spec": {
+        "op": "fft_butterfly",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "expected": {
+        "X[0].re": 36.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[0] = Σx[n] = 1+2+3+4+5+6+7+8 = 36",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-022",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "循环卷积（N=3）时域结果 [1,2]*[3,4]：y[1]=10、长度 3",
+      "spec": {
+        "op": "convolution",
+        "mode": "discrete",
+        "x": [
+          1,
+          2
+        ],
+        "h": [
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "y[1]": 10.0,
+        "len_y": 3
+      },
+      "tolerance": 1e-09,
+      "handcheck": "y[1] = x[0]h[1]+x[1]h[0] = 1×4+2×3 = 10；长度 = 2+2-1 = 3",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-023",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第3章 DFT 与 FFT",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "补零到 L=N+M-1=5：x=[1,2,3] 与 [1,1,1] 的线性卷积 y[2]=6",
+      "spec": {
+        "op": "convolution",
+        "mode": "discrete",
+        "x": [
+          1,
+          2,
+          3
+        ],
+        "h": [
+          1,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "y[2]": 6.0,
+        "len_y": 5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "y[2] = 1+2+3 = 6；长度 = 3+3-1 = 5",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-024",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "直接型 15 抽头 FIR 的群延迟 (N-1)/2=7 采样",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 15
+      },
+      "expected": {
+        "group_delay_samples": 7.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = (N-1)/2 = (15-1)/2 = 7 采样",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-025",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "直接型传输函数中心抽头：fc=1 kHz、fs=8 kHz 的 5 抽头 FIR h[2]=0.25",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 5,
+        "window": "boxcar"
+      },
+      "expected": {
+        "h[2]": 0.25
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[M] = (2fc/fs)·sinc(0)·1 = 2×1000/8000 = 0.25",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-026",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "级联/并联分解中 7 抽头矩形窗 FIR 的中心抽头 h[3]=0.5",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 2000,
+        "n_taps": 7,
+        "window": "boxcar"
+      },
+      "expected": {
+        "h[3]": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[M] = 2fc/fs = 2×2000/8000 = 0.5",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-027",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "量化影响下的 31 抽头 Hamming FIR 中心抽头 h[15]=0.5",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 2000,
+        "n_taps": 31,
+        "window": "hamming"
+      },
+      "expected": {
+        "h[15]": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "w[M] = 0.54-0.46cos(π) = 1 ⇒ h[M] = 0.5×1 = 0.5",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-028",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "直接型（与格型等价）9 抽头 FIR 群延迟 4 采样",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 9
+      },
+      "expected": {
+        "group_delay_samples": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = (9-1)/2 = 4 采样",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-029",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "IIR 分母归一化后首项 a[0]=1（极点稳定性判据的前置）",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "type": "butter",
+        "fs": 8000,
+        "fc": 1000,
+        "order": 2
+      },
+      "expected": {
+        "a[0]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "a[0] = 1（双线性变换分母按 z⁰ 系数归一）",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-030",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "指数信号 1/(s+0.7) 离散化后 h[4]=0.2401",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.7
+        ],
+        "n": 8
+      },
+      "expected": {
+        "h[4]": 0.2401
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[4] = 0.7⁴ = 0.2401",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-031",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "频率映射：fs=1000 Hz、fc=100 Hz 的二阶 Butterworth |H(fc)|=0.70710678",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "type": "butter",
+        "fs": 1000,
+        "fc": 100,
+        "order": 2
+      },
+      "expected": {
+        "response_check[1].abs_H": 0.70710678
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|H(fc)| = 1/√2 = 0.7071067811865476 ⇒ 0.70710678",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-032",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "双线性变换 4 阶 Butterworth 的直流增益 |H(0)|=1",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "type": "butter",
+        "fs": 8000,
+        "fc": 1000,
+        "order": 4
+      },
+      "expected": {
+        "response_check[0].abs_H": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|H(0)| = Σb/Σa = 1（直流归一化）",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-033",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "双线性公式：1 阶 Butterworth 在 fc=1 kHz（fs=8 kHz）衰减 -3 dB",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "type": "butter",
+        "fs": 8000,
+        "fc": 1000,
+        "order": 1
+      },
+      "expected": {
+        "response_check[1].abs_H": 0.70710678
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|H(fc)| = 1/√2 = 0.70710678",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-034",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "预畸变：fs=48 kHz、fc=6 kHz 的二阶 Butterworth 仍满足 |H(fc)|=0.70710678",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "type": "butter",
+        "fs": 48000,
+        "fc": 6000,
+        "order": 2
+      },
+      "expected": {
+        "response_check[1].abs_H": 0.70710678
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Ωc = 2fs·tan(πfc/fs) ⇒ |H(fc)| = 1/√2 = 0.70710678",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-035",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "双线性设计步骤：3 阶 Butterworth（fs=8 kHz、fc=500 Hz）截止点幅度 0.70710678",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "type": "butter",
+        "fs": 8000,
+        "fc": 500,
+        "order": 3
+      },
+      "expected": {
+        "response_check[1].abs_H": 0.70710678
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|H(fc)| = 1/√2 = 0.70710678",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-036",
+      "course": "dsp",
+      "point": "dsp.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "窗函数法基本思想：Hann 窗 31 抽头 FIR 中心抽头 h[15]=0.25",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 31,
+        "window": "hann"
+      },
+      "expected": {
+        "h[15]": 0.25
+      },
+      "tolerance": 1e-09,
+      "handcheck": "w[M] = 0.5-0.5cos(π) = 1 ⇒ h[M] = 0.25×1 = 0.25",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-037",
+      "course": "dsp",
+      "point": "dsp.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "矩形窗性能：ENBW=1 bin、相干增益 1（N=1024）",
+      "spec": {
+        "op": "window_analysis",
+        "window": "boxcar",
+        "n": 1024
+      },
+      "expected": {
+        "enbw_bins": 1.0,
+        "coherent_gain": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ENBW = N·Σw²/(Σw)² = 1024×1024/1024² = 1.0 bin；cg = Σw/N = 1024/1024 = 1",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-038",
+      "course": "dsp",
+      "point": "dsp.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Hamming 窗相干增益 Σw/N=0.539551（N=1024）",
+      "spec": {
+        "op": "window_analysis",
+        "window": "hamming",
+        "n": 1024
+      },
+      "expected": {
+        "coherent_gain": 0.539551
+      },
+      "tolerance": 1e-09,
+      "handcheck": "cg = 0.54 - 0.46×(1/1024) = 0.53955078125 ⇒ 0.539551",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-039",
+      "course": "dsp",
+      "point": "dsp.base.ch06.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Hann 窗相干增益 Σw/N=0.499023（N=512）",
+      "spec": {
+        "op": "window_analysis",
+        "window": "hann",
+        "n": 512
+      },
+      "expected": {
+        "coherent_gain": 0.499023
+      },
+      "tolerance": 1e-09,
+      "handcheck": "cg = 0.5 - 0.5×(1/512) = 0.4990234375 ⇒ 0.499023",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-040",
+      "course": "dsp",
+      "point": "dsp.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第6章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "频率采样等效直接型：15 抽头矩形窗（fc=1.5 kHz、fs=8 kHz）中心抽头 0.375",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1500,
+        "n_taps": 15,
+        "window": "boxcar"
+      },
+      "expected": {
+        "h[7]": 0.375
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h[M] = 2fc/fs = 2×1500/8000 = 0.375",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-041",
+      "course": "dsp",
+      "point": "dsp.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第7章 线性相位与窗函数",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "线性相位条件（h[n]=h[N-1-n]）：21 抽头 FIR 群延迟 10 采样",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 21
+      },
+      "expected": {
+        "group_delay_samples": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = (21-1)/2 = 10 采样",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-042",
+      "course": "dsp",
+      "point": "dsp.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第7章 线性相位与窗函数",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "群延迟公式：33 抽头线性相位 FIR 的 τ=16 采样",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 33
+      },
+      "expected": {
+        "group_delay_samples": 16.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = (33-1)/2 = 16 采样",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-043",
+      "course": "dsp",
+      "point": "dsp.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第7章 线性相位与窗函数",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "I 型（奇数对称）适用性：9 抽头 FIR 群延迟 4 采样",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 1000,
+        "n_taps": 9
+      },
+      "expected": {
+        "group_delay_samples": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ = (9-1)/2 = 4 采样",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-044",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "2 倍抽取：[1,3,5,7] 经抗混叠平均后 y=[2,6]、长度 2",
+      "spec": {
+        "op": "multirate",
+        "mode": "decimate",
+        "x": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "factor": 2
+      },
+      "expected": {
+        "y[0]": 2.0,
+        "len_y": 2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "y[0] = (x[0]+x[1])/2 = (1+3)/2 = 2；len = ceil(4/2) = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-045",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "抽取后采样率：L=4、fs=8 kHz 时 fs'=2000 Hz",
+      "spec": {
+        "op": "multirate",
+        "mode": "decimate",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "factor": 4,
+        "fs_hz": 8000
+      },
+      "expected": {
+        "fs_new_hz": 2000.0,
+        "y[0]": 2.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fs' = fs/L = 8000/4 = 2000 Hz；y[0] = (1+2+3+4)/4 = 2.5",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-046",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Welch 分段平均：1024 点、段长 256 的 64 Hz 正弦谱峰落在 64 Hz",
+      "spec": {
+        "op": "psd_welch",
+        "fs_hz": 1024,
+        "expr": "sin(2*pi*64*t)",
+        "n_pts": 1024,
+        "segment": 256,
+        "overlap": 0.5,
+        "window": "hann"
+      },
+      "expected": {
+        "peak_hz": 64.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "df = fs/seg = 1024/256 = 4 Hz；谱峰在 bin 16 ⇒ f = 16×4 = 64 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-047",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LMS 权值更新收敛到 Wiener 解：x≡1、d≡2 时 w*=2",
+      "spec": {
+        "op": "lms",
+        "x": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "d": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "order": 1,
+        "mu": 0.01,
+        "epochs": 50
+      },
+      "expected": {
+        "w_wiener[0]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = Σu² = 8×1 = 8，p = Σdu = 8×2 = 16 ⇒ w* = p/R = 16/8 = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "dsp-v2-048",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s04e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LMS 收敛条件：步长 μ=0.01 下 x 在 [1,2] 交替、d=2x 时 w*=2",
+      "spec": {
+        "op": "lms",
+        "x": [
+          1,
+          2,
+          1,
+          2,
+          1,
+          2,
+          1,
+          2
+        ],
+        "d": [
+          2,
+          4,
+          2,
+          4,
+          2,
+          4,
+          2,
+          4
+        ],
+        "order": 1,
+        "mu": 0.01,
+        "epochs": 50
+      },
+      "expected": {
+        "w_wiener[0]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = Σu² = 4×(1²+2²) = 20，p = Σdu = 4×(1×2+2×4) = 40 ⇒ w* = 40/20 = 2",
+      "evidence": "data"
+    }
+  ]
+}

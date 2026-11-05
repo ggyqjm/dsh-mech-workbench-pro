@@ -233,6 +233,7 @@
       "cap": "判断题：优先编码器是否不需要屏蔽低优先级（高优先级输入须屏蔽低优先级输出）",
       "spec": {"op": "claim_judge", "claim": "优先级编码器不需要屏蔽低优先级"},
       "expected": {"matched": 1, "verdict": 0},
+      "tolerance": 1e-09,
       "handcheck": "教材第4章：74LS148 用使能/选通链让高优先级屏蔽低级（I7 出现时输出 111 不管 I0-I6）；判定理由=不屏蔽会出现多输入同时有效输出错乱；锚点编码 verdict=false→0（1×0=0）",
       "evidence": "data"
     },

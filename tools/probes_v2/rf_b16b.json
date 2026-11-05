@@ -156,7 +156,7 @@
       "spec": {"op": "claim_judge", "claim": "cascode 会降低增益"},
       "expected": {"matched": 1, "verdict": 0},
       "tolerance": 1e-09,
-      "handcheck": "Razavi LNA 章：cascode Rout≈gm2ro2ro1，增益 gm1·Rout 增大；判定理由=代价是余量与噪声略增，非增益下降；锚点编码 verdict=false→0（1×0=0）",
+      "handcheck": "Razavi LNA 章：cascode Rout≈gm2ro2ro1，增益 gm1·Rout 增大；判定理由=代价是电压余量与噪声系数小幅上升，并非增益下降；锚点编码 verdict=false→0（1×0=0）",
       "evidence": "data"
     },
     {

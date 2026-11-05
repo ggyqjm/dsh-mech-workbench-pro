@@ -338,7 +338,7 @@
       "spec": {"op": "claim_judge", "claim": "非正弦激励下可以用一个相量统一计算"},
       "expected": {"matched": 1, "verdict": 0},
       "tolerance": 1e-09,
-      "handcheck": "教材第13章：f(t)=a0+∑(ak·coskωt+bk·sinkωt)，各谐波分别相量求解后时域叠加；判定理由=不同频率相量不能直接相加（同上）；锚点编码 verdict=false→0（1×0=0）",
+      "handcheck": "教材第13章：f(t)=a0+∑(ak·coskωt+bk·sinkωt)，各谐波分别相量求解后时域叠加；判定理由=不同频率相量不能直接相加（与第9章相量法同一依据）；锚点编码 verdict=false→0（1×0=0）",
       "evidence": "data"
     },
     {

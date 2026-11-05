@@ -1,0 +1,35 @@
+{
+  "format": "probes-v2/1",
+  "course": "device",
+  "note": "v1.6 夜班 P0（T5）：补 device.base.ch03.s05e02 体效应阈值公式。绑定 semi:mos_cap（vsb>0 精确 Poisson 复核已含源参考偏置，P0 修复后通道）；expected 由 op 实跑取值，handcheck 为教材公式手算。",
+  "probes": [
+    {
+      "id": "device-v2-049",
+      "course": "device",
+      "point": "device.base.ch03.s05e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第8章 半导体表面与MIS结构",
+        "page": null,
+        "note": "体效应阈值 Vth=Vfb+(2φF+Vsb)+γ√(2φF+Vsb)；Sze & Ng PSoD 3e Ch.6 同式"
+      },
+      "cap": "Na=1e16、tox=50nm、vsb=0.5V 时 nMOS 阈值从 0.557V 上移到 1.269V（体效应）",
+      "spec": {
+        "op": "mos_cap",
+        "tox_nm": 50,
+        "na": 10000000000000000,
+        "vfb": -0.9,
+        "vsb": 0.5,
+        "vg": 2
+      },
+      "expected": {
+        "gamma_v05": 0.8342460479085712,
+        "vth_v": 1.2686045642437596
+      },
+      "tolerance": 1e-09,
+      "handcheck": "γ=√(2qεsNa)/Cox=√(3.31952e-15)/6.90627e-8=5.76152e-8/6.90627e-8=0.834246 V^0.5；2φF=2×0.025852×ln(1e16/6.117e9)=0.739729 V；Vth=Vfb+(2φF+Vsb)+γ√(2φF+Vsb)=−0.9+1.239729+0.834246×1.113432=1.268605 V",
+      "evidence": "data"
+    }
+  ]
+}

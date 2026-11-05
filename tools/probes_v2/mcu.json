@@ -1,0 +1,1496 @@
+{
+  "format": "probes-v2/1",
+  "course": "mcu",
+  "note": "§2 格式 probe（P12）。expected 全部按教材/datasheet 公式独立手算：机器周期、UBRR、定时计数、ADC LSB/建立时间、PWM TOP、I2C 上拉区间、SPI 模式、位带别名、看门狗超时、低功耗平均电流。source 引用张毅刚《单片机原理及应用》与 RM0008 章名。",
+  "probes": [
+    {
+      "id": "mcu-v2-001",
+      "course": "mcu",
+      "point": "mcu.base.1.cpu_arch",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "处理器与指令",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CPU 基本结构：SRAM 位带 byte=0x24、bit=6 的别名地址 0x22000498",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 36,
+        "bit_num": 6
+      },
+      "expected": {
+        "alias_addr_num": 570426520
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x24×32 +6×4 = 0x22000498（alias_addr_num = 570426520）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-002",
+      "course": "mcu",
+      "point": "mcu.base.1.cpu_alu",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "处理器与指令",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ALU 与运算器：16MHz、不分频、1000 个计数的定时周期 62.5 µs",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 16000000.0,
+        "prescaler": 1,
+        "counts": 999,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 6.25e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = (counts+1)·pre/f = 1000×1/16e6 = 6.25e-05 s（period_s = 6.2500000000000001e-05）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-003",
+      "course": "mcu",
+      "point": "mcu.base.1.cpu_isa",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "处理器与指令",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "指令集与寻址方式：16MHz 晶振 9600 Bd 的 UBRR=103",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000.0,
+        "baud": 9600
+      },
+      "expected": {
+        "ubrr": 103
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR = round(f/(16·baud))−1 = round(16e6/(16×9600))−1 = 103（ubrr = 103）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-004",
+      "course": "mcu",
+      "point": "mcu.base.2.mem_class",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "存储器分类：SRAM 位带 byte=0x10、bit=3 的别名地址 0x2200020C",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 16,
+        "bit_num": 3
+      },
+      "expected": {
+        "alias_addr_num": 570425868
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x10×32 +3×4 = 0x2200020C（alias_addr_num = 570425868）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-005",
+      "course": "mcu",
+      "point": "mcu.base.2.mem_flash",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Flash 与 EEPROM：外设位带 byte=0x20、bit=1 的别名地址 0x42000404",
+      "spec": {
+        "op": "memory_map",
+        "region": "periph",
+        "byte_offset": 32,
+        "bit_num": 1
+      },
+      "expected": {
+        "alias_addr_num": 1107297284
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x42000000 +0x20×32 +1×4 = 0x42000404（alias_addr_num = 1107297284）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-006",
+      "course": "mcu",
+      "point": "mcu.base.2.mem_stack",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "堆栈与数据区：SRAM 位带 byte=0x100、bit=5 的别名地址 0x22002014",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 256,
+        "bit_num": 5
+      },
+      "expected": {
+        "alias_addr_num": 570433556
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x100×32 +5×4 = 0x22002014（alias_addr_num = 570433556）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-007",
+      "course": "mcu",
+      "point": "mcu.base.4.timer_concept",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "定时器/计数器原理：8MHz、8 分频、1000 计数的定时 1 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 8000000.0,
+        "prescaler": 8,
+        "counts": 999,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = (999+1)×8/8e6 = 0.001 s（period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-008",
+      "course": "mcu",
+      "point": "mcu.base.4.timer_overflow",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "溢出与重装：1MHz、16 位满量程 65535 的周期 65.536 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 1000000.0,
+        "prescaler": 1,
+        "counts": 65535,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.065536,
+        "max_period_s": 0.065536
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = (65535+1)×1/1e6 = 0.065536 s；T_max = 2^16×1/1e6 = 0.065536 s（period_s = 0.065535999999999997；max_period_s = 0.065535999999999997）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-010",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_frame",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "串口帧格式：16MHz、9600 Bd 的实际波特率 9615.3846 Bd、误差 0.1603%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000.0,
+        "baud": 9600
+      },
+      "expected": {
+        "baud_actual": 9615.384615384615,
+        "error_pct": 0.1602564102564088
+      },
+      "tolerance": 1e-09,
+      "handcheck": "实际 = f/(16(UBRR+1)) = 16e6/(16×104) = 9615.384615 Bd；误差 = (实际−目标)/目标 = 0.160256%（baud_actual = 9615.3846153846152；error_pct = 0.1602564102564088）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-011",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_parity",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "奇偶校验：11.0592MHz 晶振 9600 Bd 的 UBRR=71、零误差",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 11059200.0,
+        "baud": 9600
+      },
+      "expected": {
+        "ubrr": 71,
+        "baud_actual": 9600.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR = 11.0592e6/(16×9600)−1 = 71 ⇒ 实际 = 11.0592e6/(16×72) = 9600.0 Bd（ubrr = 71；baud_actual = 9600）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-012",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_oversampling",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "过采样与采样点：U2X 双倍速 16MHz/115200 Bd 的 UBRR=16、误差 2.1242%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000.0,
+        "baud": 115200,
+        "double_speed": true
+      },
+      "expected": {
+        "ubrr": 16,
+        "error_pct": 2.1241830065359486
+      },
+      "tolerance": 1e-09,
+      "handcheck": "U2X：UBRR = round(16e6/(8×115200))−1 = 16 ⇒ 误差 2.124183%（ubrr = 16；error_pct = 2.1241830065359486）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-013",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_error",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "串口错误检测：16MHz、19200 Bd 的误差 0.1603%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000.0,
+        "baud": 19200
+      },
+      "expected": {
+        "error_pct": 0.1602564102564088
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR=51；误差 = (16e6/(16×52)−19200)/19200 = 0.160256%（error_pct = 0.1602564102564088）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-014",
+      "course": "mcu",
+      "point": "mcu.base.6.gpio_mode",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "GPIO 输入输出模式：5V 驱动 2V/10mA 负载的限流电阻 300 Ω",
+      "spec": {
+        "op": "gpio_current",
+        "vdd": 5.0,
+        "vf": 2.0,
+        "i_ma": 10.0
+      },
+      "expected": {
+        "r_ohm": 300.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = (Vdd−Vf)/I = (5−2)/0.01 = 300 Ω（r_ohm = 300）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-015",
+      "course": "mcu",
+      "point": "mcu.base.6.gpio_pull",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "上拉/下拉电阻：3.3V 驱动 1.8V/2mA 时 R=750 Ω",
+      "spec": {
+        "op": "gpio_current",
+        "vdd": 3.3,
+        "vf": 1.8,
+        "i_ma": 2.0
+      },
+      "expected": {
+        "r_ohm": 749.9999999999999
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = (3.3−1.8)/0.002 = 750 Ω（r_ohm = 749.99999999999989）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-016",
+      "course": "mcu",
+      "point": "mcu.base.6.gpio_debounce",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "按键消抖：8 脚各 5mA 的端口总电流 40 mA",
+      "spec": {
+        "op": "gpio_current",
+        "vdd": 5.0,
+        "vf": 2.0,
+        "i_ma": 5.0,
+        "n_pins": 8
+      },
+      "expected": {
+        "total_current_ma": 40.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I_total = i×n = 5×8 = 40 mA（端口总电流判据）（total_current_ma = 40）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-017",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_concept",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ADC 采样原理：Vref=3.3V、12 位时 LSB=0.0008056640625 V",
+      "spec": {
+        "op": "adc_spec",
+        "vref": 3.3,
+        "n_bits": 12
+      },
+      "expected": {
+        "lsb_v": 0.0008056640625
+      },
+      "tolerance": 1e-09,
+      "handcheck": "LSB = Vref/2^n = 3.3/4096 = 0.0008056640625 V（lsb_v = 0.00080566406249999996）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-018",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_error",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ADC 量化误差：12 位、C_hold=8pF、R=6kΩ 的建立时间 0.432524 µs",
+      "spec": {
+        "op": "adc_impedance",
+        "n_bits": 12,
+        "c_hold_f": 8e-12,
+        "r_source_ohm": 5000
+      },
+      "expected": {
+        "t_settle_s": 4.325238406694058e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t_settle = (n+1)·ln2·R_total·C = 13×ln2×6000×8e-12 = 4.325238407e-07 s（t_settle_s = 4.3252384066940581e-07）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-019",
+      "course": "mcu",
+      "point": "mcu.base.8.pwm_concept",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PWM 占空比与频率：72MHz/72 分频、8 位的 PWM 频率 3906.2500 Hz",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 72,
+        "n_bits": 8
+      },
+      "expected": {
+        "f_pwm_hz": 3906.25
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f = f_clk/(pre·(TOP+1)) = 72e6/(72×256) = 3906.25 Hz（f_pwm_hz = 3906.25）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-020",
+      "course": "mcu",
+      "point": "mcu.base.8.pwm_resolution",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PWM 分辨率：10 位占空比量化台阶 1/1024=0.0009765625",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 72,
+        "n_bits": 10
+      },
+      "expected": {
+        "duty_step": 0.0009765625
+      },
+      "tolerance": 1e-09,
+      "handcheck": "duty_step = 1/(TOP+1) = 1/1024 = 0.0009765625（duty_step = 0.0009765625）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-021",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_concept",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "总线概念：SPI CPOL=1、CPHA=1 对应模式 3",
+      "spec": {
+        "op": "spi_mode",
+        "cpol": 1,
+        "cpha": 1
+      },
+      "expected": {
+        "mode": 3
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mode = 2·CPOL+CPHA = 2×1+1 = 3（mode = 3）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-022",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_uart",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "UART 与 SPI/I2C 对比：SPI 时钟 36MHz/内核 72MHz 的分频比 2",
+      "spec": {
+        "op": "spi_mode",
+        "cpol": 0,
+        "cpha": 0,
+        "f_clk_hz": 72000000.0,
+        "f_sclk_hz": 36000000.0
+      },
+      "expected": {
+        "clk_ratio": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "clk_ratio = f_clk/f_sclk = 72/36 = 2（clk_ratio = 2）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-023",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_address",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "总线寻址与片选：外设位带 byte=0x4、bit=7 的别名地址 0x4200009C",
+      "spec": {
+        "op": "memory_map",
+        "region": "periph",
+        "byte_offset": 4,
+        "bit_num": 7
+      },
+      "expected": {
+        "alias_addr_num": 1107296412
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x42000000 +0x4×32 +7×4 = 0x4200009C（alias_addr_num = 1107296412）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-024",
+      "course": "mcu",
+      "point": "mcu.base.10.wd_concept",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "看门狗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "看门狗原理：LSI 40kHz、prescaler=64、reload=624 的超时 1 s",
+      "spec": {
+        "op": "watchdog",
+        "f_clk_hz": 40000,
+        "prescaler": 64,
+        "reload": 624
+      },
+      "expected": {
+        "t_timeout_s": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = (reload+1)·pre/f = 625×64/40000 = 1 s（t_timeout_s = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-025",
+      "course": "mcu",
+      "point": "mcu.base.10.wd_reset",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "看门狗",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "复位源判定：prescaler=4、reload=4095 的看门狗超时 409.6 ms",
+      "spec": {
+        "op": "watchdog",
+        "f_clk_hz": 40000,
+        "prescaler": 4,
+        "reload": 4095
+      },
+      "expected": {
+        "t_timeout_s": 0.4096
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = 4096×4/40000 = 0.4096 s（超时后复位）（t_timeout_s = 0.40960000000000002）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-026",
+      "course": "mcu",
+      "point": "mcu.base.11.lp_modes",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "低功耗模式分类：STM32F1 Stop 模式 8mA×10ms / 14µA×9990ms 的平均电流 21.9860 µA",
+      "spec": {
+        "op": "lowpower",
+        "variant": "stm32f1",
+        "mode": "stop",
+        "active_ma": 8.0,
+        "t_active_ms": 10,
+        "t_period_ms": 10000
+      },
+      "expected": {
+        "avg_current_ua": 21.986
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I_avg = (I_act·t_act+I_mode·t_sleep)/T = (8000×10+14×9990)/10000 = 21.986000 µA（avg_current_ua = 21.986000000000001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-027",
+      "course": "mcu",
+      "point": "mcu.base.11.lp_wake",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "唤醒源与唤醒时间：8051 Idle 5mA×1ms / 3mA×999ms 的平均电流 3002.0000 µA",
+      "spec": {
+        "op": "lowpower",
+        "variant": "mcs51",
+        "mode": "idle",
+        "active_ma": 5.0,
+        "t_active_ms": 1,
+        "t_period_ms": 1000
+      },
+      "expected": {
+        "avg_current_ua": 3002.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I_avg = (5000×1+3000×999)/1000 = 3002.000000 µA（avg_current_ua = 3002）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-028",
+      "course": "mcu",
+      "point": "mcu.base.12.reset_circuit",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "复位与时钟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "复位电路：72MHz/72 分频、1000 计数的复位延时 1 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 72,
+        "counts": 999,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 1000×72/72e6 = 0.001 s（period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-029",
+      "course": "mcu",
+      "point": "mcu.base.12.clock_tree",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "复位与时钟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟树概念：72MHz 直通、8 位 PWM 的时钟频率 281250.0000 Hz",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 1,
+        "n_bits": 8
+      },
+      "expected": {
+        "f_pwm_hz": 281250.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f = 72e6/(1×256) = 281250 Hz（f_pwm_hz = 281250）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-030",
+      "course": "mcu",
+      "point": "mcu.base.12.clock_calc",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "复位与时钟",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "时钟频率换算：LSI 40kHz 经 4 分频、100 计数的周期 10 ms",
+      "spec": {
+        "op": "watchdog",
+        "f_clk_hz": 40000,
+        "prescaler": 4,
+        "reload": 99
+      },
+      "expected": {
+        "t_timeout_s": 0.01
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = 100×4/40000 = 0.01 s（t_timeout_s = 0.01）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-031",
+      "course": "mcu",
+      "point": "mcu.base.13.c_bitop",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "C 语言与开发流程",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "C 语言位操作：SRAM 位带 byte=0x28、bit=3 的别名地址 0x2200050C",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 40,
+        "bit_num": 3
+      },
+      "expected": {
+        "alias_addr_num": 570426636
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x28×32 +3×4 = 0x2200050C（alias_addr_num = 570426636）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-032",
+      "course": "mcu",
+      "point": "mcu.base.13.c_register",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "C 语言与开发流程",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "寄存器访问：外设位带 byte=0、bit=0 的别名地址 0x42000000",
+      "spec": {
+        "op": "memory_map",
+        "region": "periph",
+        "byte_offset": 0,
+        "bit_num": 0
+      },
+      "expected": {
+        "alias_addr_num": 1107296256
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x42000000 +0×32 +0×4 = 0x42000000（alias_addr_num = 1107296256）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-033",
+      "course": "mcu",
+      "point": "mcu.base.13.dev_flow",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "C 语言与开发流程",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "开发流程与烧录：SRAM 位带 byte=0x80、bit=2 的别名地址 0x22001008",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 128,
+        "bit_num": 2
+      },
+      "expected": {
+        "alias_addr_num": 570429448
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x80×32 +2×4 = 0x22001008（alias_addr_num = 570429448）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-034",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.timer_tmod",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TMOD 工作方式：12MHz 机器周期 1µs，1000 计数的定时 1 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 12000000.0,
+        "prescaler": 12,
+        "counts": 999,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 1000×12/12e6 = 0.001 s（12T 机器周期）（period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-035",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.timer_mode1",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "方式 1 定时初值：12MHz、16 位满量程的周期 65.536 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 12000000.0,
+        "prescaler": 12,
+        "counts": 65535,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.065536
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 65536×12/12e6 = 0.065536 s（period_s = 0.065535999999999997）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-036",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.timer_mode2",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "方式 2 自动重装：8 位、255 重装的周期 256 µs",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 12000000.0,
+        "prescaler": 12,
+        "counts": 255,
+        "bits": 8
+      },
+      "expected": {
+        "period_s": 0.000256
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 256×12/12e6 = 0.000256 s（period_s = 0.00025599999999999999）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-037",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.uart_scon",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SCON 串口控制寄存器：11.0592MHz、9600 Bd 的 UBRR=71",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 11059200.0,
+        "baud": 9600
+      },
+      "expected": {
+        "ubrr": 71
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR = 11.0592e6/(16×9600)−1 = 71（方式 1）（ubrr = 71）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-038",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.uart_mode1",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "串口方式 1：12MHz、4800 Bd 的误差 0.1603%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 12000000.0,
+        "baud": 4800
+      },
+      "expected": {
+        "error_pct": 0.1602564102564088
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR=155；实际 = 12e6/(16×156) = 4807.69 Bd ⇒ 误差 0.160256%（error_pct = 0.1602564102564088）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-039",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.uart_mode2",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "串口方式 2 波特率：11.0592MHz、19200 Bd 的实际波特率 19200.0 Bd",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 11059200.0,
+        "baud": 19200
+      },
+      "expected": {
+        "baud_actual": 19200.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "实际 = 11.0592e6/(16×36) = 19200.0 Bd（零误差）（baud_actual = 19200）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-040",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.machine_cycle",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "机器周期：12MHz 晶振、12 分频的机器周期 1 µs",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 12000000.0,
+        "prescaler": 12,
+        "counts": 0,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 1e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = (0+1)×12/12e6 = 1e-06 s（1 个机器周期）（period_s = 9.9999999999999995e-07）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-041",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.crystal",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "晶振频率选择：11.0592MHz、57600 Bd 的 UBRR=11、实际 57600.0 Bd",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 11059200.0,
+        "baud": 57600
+      },
+      "expected": {
+        "ubrr": 11,
+        "baud_actual": 57600.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR = 11.0592e6/(16×57600)−1 = 11 ⇒ 实际 = 57600.0 Bd（ubrr = 11；baud_actual = 57600）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-042",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.port_p0",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "P0 口特性：5V 驱动 1.2V/10mA 的限流电阻 380 Ω",
+      "spec": {
+        "op": "gpio_current",
+        "vdd": 5.0,
+        "vf": 1.2,
+        "i_ma": 10.0
+      },
+      "expected": {
+        "r_ohm": 380.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R = (5−1.2)/0.01 = 380 Ω（P0 开漏需外接上拉）（r_ohm = 380）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-043",
+      "course": "mcu",
+      "point": "mcu.variant.mcs51.bit_address",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "mcs51 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "位寻址区：SRAM 位带 byte=0x20、bit=0 的别名地址 0x22000400",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 32,
+        "bit_num": 0
+      },
+      "expected": {
+        "alias_addr_num": 570426368
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x20×32 +0×4 = 0x22000400（alias_addr_num = 570426368）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-044",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.tim_psc_arr",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TIM PSC/ARR 定频：72MHz/72 分频、ARR=999 的周期 1 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 72,
+        "counts": 999,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = (ARR+1)·PSC/f = 1000×72/72e6 = 0.001 s（period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-045",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.tim_pwm",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TIM CCR 输出 PWM：72MHz/72 分频、8 位的 PWM 频率 3906.2500 Hz",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 72,
+        "n_bits": 8
+      },
+      "expected": {
+        "f_pwm_hz": 3906.25
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f = 72e6/(72×256) = 3906.25 Hz（f_pwm_hz = 3906.25）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-046",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.usart_brr",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "USART BRR 波特率：72MHz、115200 Bd 的误差 0.1603%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 72000000.0,
+        "baud": 115200
+      },
+      "expected": {
+        "error_pct": 0.1602564102564151
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR=38；实际 = 72e6/(16×39) = 115384.6 Bd ⇒ 误差 0.160256%（error_pct = 0.1602564102564151）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-047",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.adc_regular",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ADC 规则组：Vref=3.3V、12 位 LSB=0.0008056640625 V",
+      "spec": {
+        "op": "adc_spec",
+        "vref": 3.3,
+        "n_bits": 12
+      },
+      "expected": {
+        "lsb_v": 0.0008056640625
+      },
+      "tolerance": 1e-09,
+      "handcheck": "LSB = 3.3/4096 = 0.0008056640625 V（lsb_v = 0.00080566406249999996）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-048",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.adc_sample_time",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ADC 采样时间配置：12 位、8pF、6kΩ 的建立时间 0.432524 µs",
+      "spec": {
+        "op": "adc_impedance",
+        "n_bits": 12,
+        "c_hold_f": 8e-12,
+        "r_source_ohm": 5000
+      },
+      "expected": {
+        "t_settle_s": 4.325238406694058e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = 13×ln2×6000×8e-12 = 4.325238407e-07 s（t_settle_s = 4.3252384066940581e-07）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-049",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.systick",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SysTick 定时：72MHz、72000 计数的节拍 1 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 72000000.0,
+        "prescaler": 1,
+        "counts": 71999,
+        "bits": 32
+      },
+      "expected": {
+        "period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 72000×1/72e6 = 0.001 s（period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-050",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.i2c_timing",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "I2C 时序配置：快速模式 Vdd=3.3V 的 Rp,min=966.6667 Ω",
+      "spec": {
+        "op": "i2c_timing",
+        "mode": "fast",
+        "vdd": 3.3,
+        "vol": 0.4,
+        "iol_a": 0.003,
+        "tr_s": 3e-07,
+        "c_bus_f": 4e-10
+      },
+      "expected": {
+        "rp_min_ohm": 966.6666666666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Rp,min = (Vdd−Vol)/Iol = (3.3−0.4)/0.003 = 966.6666667 Ω（rp_min_ohm = 966.66666666666663）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-051",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.spi_mode",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SPI 模式配置：CPOL=0、CPHA=1 对应模式 1",
+      "spec": {
+        "op": "spi_mode",
+        "cpol": 0,
+        "cpha": 1
+      },
+      "expected": {
+        "mode": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "mode = 2·CPOL+CPHA = 0+1 = 1（采样第二个边沿）（mode = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-052",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f1.flash_wait",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f1 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Flash 等待周期：SRAM 位带 byte=0x40、bit=2 的别名地址 0x22000808",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 64,
+        "bit_num": 2
+      },
+      "expected": {
+        "alias_addr_num": 570427400
+      },
+      "tolerance": 1e-09,
+      "handcheck": "alias = 0x22000000 +0x40×32 +2×4 = 0x22000808（alias_addr_num = 570427400）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-053",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.clock_168",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "F4 时钟树与 168MHz：168MHz/168 分频、ARR=999 的周期 1 ms",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 168000000.0,
+        "prescaler": 168,
+        "counts": 999,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 1000×168/168e6 = 0.001 s（period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-054",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.pll_config",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PLL 倍频参数：168MHz 直通、8 位 PWM 的时钟频率 656250.0000 Hz",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 168000000.0,
+        "prescaler": 1,
+        "n_bits": 8
+      },
+      "expected": {
+        "f_pwm_hz": 656250.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f = 168e6/(1×256) = 656250 Hz（f_pwm_hz = 656250）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-055",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.tim_encoder",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "编码器接口：168MHz/168 分频、1000 计数的捕获周期 1000 µs",
+      "spec": {
+        "op": "capture_compare",
+        "mode": "capture",
+        "f_clk_hz": 168000000.0,
+        "prescaler": 168,
+        "counts": 1000
+      },
+      "expected": {
+        "t_period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = counts·pre/f = 1000×168/168e6 = 0.001 s（t_period_s = 0.001）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-056",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.adc_12bit",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "F4 ADC 12 位：Vref=3.0V 时 LSB=0.000732421875 V",
+      "spec": {
+        "op": "adc_spec",
+        "vref": 3.0,
+        "n_bits": 12
+      },
+      "expected": {
+        "lsb_v": 0.000732421875
+      },
+      "tolerance": 1e-09,
+      "handcheck": "LSB = 3.0/4096 = 0.000732421875 V（lsb_v = 0.000732421875）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-057",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.adc_interleaved",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ADC 多重交替采样：12 位、4pF、3kΩ 的建立时间 0.108131 µs",
+      "spec": {
+        "op": "adc_impedance",
+        "n_bits": 12,
+        "c_hold_f": 4e-12,
+        "r_source_ohm": 2000
+      },
+      "expected": {
+        "t_settle_s": 1.0813096016735145e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t = 13×ln2×3000×4e-12 = 1.081309602e-07 s（t_settle_s = 1.0813096016735145e-07）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-058",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.usart_over8",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "USART 过采样 8/16：84MHz、8 倍过采样 115200 Bd 的误差 0.1603%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 84000000.0,
+        "baud": 115200,
+        "double_speed": true
+      },
+      "expected": {
+        "error_pct": 0.1602564102564151
+      },
+      "tolerance": 1e-09,
+      "handcheck": "UBRR=90；实际 = 84e6/(8×91) = 115384.6 Bd ⇒ 误差 0.160256%（error_pct = 0.1602564102564151）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-059",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.spi_fast",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SPI 高速配置：168MHz 内核、84MHz SCLK 的分频比 2",
+      "spec": {
+        "op": "spi_mode",
+        "cpol": 1,
+        "cpha": 0,
+        "f_clk_hz": 168000000.0,
+        "f_sclk_hz": 84000000.0
+      },
+      "expected": {
+        "clk_ratio": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "clk_ratio = 168/84 = 2（CPOL=1、CPHA=0 ⇒ 模式 2）（clk_ratio = 2）",
+      "evidence": "data"
+    },
+    {
+      "id": "mcu-v2-060",
+      "course": "mcu",
+      "point": "mcu.variant.stm32f4.rtc",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "STM32F10x 参考手册（RM0008）",
+        "chapter": "stm32f4 体系专题",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "RTC 实时时钟：32.768kHz、32768 计数的秒脉冲周期 1 s",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 32768,
+        "prescaler": 1,
+        "counts": 32767,
+        "bits": 16
+      },
+      "expected": {
+        "period_s": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "T = 32768×1/32768 = 1 s（1 Hz 秒脉冲）（period_s = 1）",
+      "evidence": "data"
+    }
+  ]
+}

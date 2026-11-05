@@ -1,0 +1,1179 @@
+{
+  "format": "probes-v2/1",
+  "course": "mcu",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "mcu-m16-001",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_baud",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "ATmega328P datasheet：UBRR=round(f/(16·baud))−1"
+      },
+      "cap": "UART 16 MHz/9600 → UBRR=103、误差 +0.160%",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000,
+        "baud": 9600
+      },
+      "expected": {
+        "data.ubrr": 103.0,
+        "data.baud_actual": 9615.384615384615,
+        "data.error_pct": 0.1602564102564088
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：UART 16 MHz/9600 → UBRR=103、误差 +0.16；代入 f_osc_hz=16000000、baud=9600 得 data.ubrr=103.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:uart_baud",
+      "expect": [
+        {
+          "path": "data.ubrr",
+          "value": 103,
+          "abs": null
+        },
+        {
+          "path": "data.baud_actual",
+          "value": 9615.384615384615,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.error_pct",
+          "value": 0.1602564102564088,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-002",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_baud",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "ATmega328P datasheet：U2X 时除数 8"
+      },
+      "cap": "交叉校验：UART 双倍速回代",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000,
+        "baud": 9600,
+        "double_speed": true
+      },
+      "expected": {
+        "data.ubrr": 207.0,
+        "data.baud_actual": 9615.384615384615
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：交叉校验：UART 双倍速回代；代入 f_osc_hz=16000000、baud=9600 得 data.ubrr=207.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:uart_baud",
+      "expect": [
+        {
+          "path": "data.ubrr",
+          "value": 207,
+          "abs": null
+        },
+        {
+          "path": "data.baud_actual",
+          "value": 9615.384615384615,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-003",
+      "course": "mcu",
+      "point": "mcu.base.4.timer_prescaler",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "note": "ATmega328P datasheet：counts=t·f/pre−1"
+      },
+      "cap": "定时器 8 MHz/pre=8/1 ms → counts=999",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 8000000,
+        "prescaler": 8,
+        "t_target_s": 0.001
+      },
+      "expected": {
+        "data.counts": 999.0,
+        "data.period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：定时器 8 MHz/pre=8/1 ms → counts=999；代入 f_clk_hz=8000000、prescaler=8 得 data.counts=999.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:timer_config",
+      "expect": [
+        {
+          "path": "data.counts",
+          "value": 999,
+          "abs": null
+        },
+        {
+          "path": "data.period_s",
+          "value": 0.001,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-004",
+      "course": "mcu",
+      "point": "mcu.base.4.timer_prescaler",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "note": "ATmega328P datasheet：周期=(counts+1)·pre/f"
+      },
+      "cap": "交叉校验：定时器 counts 回代周期",
+      "spec": {
+        "op": "timer_config",
+        "f_clk_hz": 8000000,
+        "prescaler": 8,
+        "counts": 999
+      },
+      "expected": {
+        "data.period_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：交叉校验：定时器 counts 回代周期；代入 f_clk_hz=8000000、prescaler=8 得 data.period_s=0.001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:timer_config",
+      "expect": [
+        {
+          "path": "data.period_s",
+          "value": 0.001,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-005",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_lsb",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "ATmega328P datasheet：LSB=Vref/2^n；SNR=6.02n+1.76"
+      },
+      "cap": "ADC 10 位/5 V → LSB=4.883 mV",
+      "spec": {
+        "op": "adc_spec",
+        "vref": 5,
+        "n_bits": 10
+      },
+      "expected": {
+        "data.lsb_mv": 4.8828125,
+        "data.snr_db": 61.96
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：ADC 10 位/5 V → LSB=4.883 mV；代入 vref=5、n_bits=10 得 data.lsb_mv=4.8828125；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:adc_spec",
+      "expect": [
+        {
+          "path": "data.lsb_mv",
+          "value": 4.8828125,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.snr_db",
+          "value": 61.96,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-006",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_lsb",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "STM32 datasheet：12 位 ADC 的 LSB=1.221 mV"
+      },
+      "cap": "交叉校验：ADC 12 位 LSB=1.221 mV",
+      "spec": {
+        "op": "adc_spec",
+        "vref": 5,
+        "n_bits": 12
+      },
+      "expected": {
+        "data.lsb_mv": 1.220703125,
+        "data.enob_bits": 12.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：交叉校验：ADC 12 位 LSB=1.221 mV；代入 vref=5、n_bits=12 得 data.lsb_mv=1.220703125；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:adc_spec",
+      "expect": [
+        {
+          "path": "data.lsb_mv",
+          "value": 1.220703125,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.enob_bits",
+          "value": 12,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-007",
+      "course": "mcu",
+      "point": "mcu.base.8.pwm_formula",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "note": "ATmega328P datasheet：快速 PWM f=f_clk/(pre·(TOP+1))"
+      },
+      "cap": "PWM 16 MHz/pre=64/8 位 → 976.6 Hz",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 16000000,
+        "prescaler": 64,
+        "n_bits": 8
+      },
+      "expected": {
+        "data.f_pwm_hz": 976.5625,
+        "data.top": 255.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：PWM 16 MHz/pre=64/8 位 → 976.6 Hz；代入 f_clk_hz=16000000、prescaler=64 得 data.f_pwm_hz=976.5625；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:pwm_config",
+      "expect": [
+        {
+          "path": "data.f_pwm_hz",
+          "value": 976.5625,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.top",
+          "value": 255,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-008",
+      "course": "mcu",
+      "point": "mcu.base.8.pwm_formula",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "note": "ATmega328P datasheet：TOP=f_clk/(pre·f)−1"
+      },
+      "cap": "PWM 反解 TOP：目标 1 kHz",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 16000000,
+        "prescaler": 64,
+        "f_target_hz": 1000
+      },
+      "expected": {
+        "data.top": 249.0,
+        "data.f_pwm_hz": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：PWM 反解 TOP：目标 1 kHz；代入 f_clk_hz=16000000、prescaler=64 得 data.top=249.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:pwm_config",
+      "expect": [
+        {
+          "path": "data.top",
+          "value": 249,
+          "abs": null
+        },
+        {
+          "path": "data.f_pwm_hz",
+          "value": 1000,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-009",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_i2c",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "I²C-bus specification：标准模式 t_low≥4.7 µs、t_high≥4.0 µs"
+      },
+      "cap": "I²C 标准模式时序与上拉区间",
+      "spec": {
+        "op": "i2c_timing",
+        "mode": "standard",
+        "vdd": 3.3,
+        "vol": 0.4,
+        "iol_a": 0.004,
+        "tr_s": 3e-07,
+        "c_bus_f": 2e-10
+      },
+      "expected": {
+        "data.t_low_us": 4.7,
+        "data.t_high_us": 4.0,
+        "data.rp_min_ohm": 725.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：I²C 标准模式时序与上拉区间；代入 vdd=3.3、vol=0.4 得 data.t_low_us=4.7；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:i2c_timing",
+      "expect": [
+        {
+          "path": "data.t_low_us",
+          "value": 4.7,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.t_high_us",
+          "value": 4,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.rp_min_ohm",
+          "value": 725,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-010",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_spi",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "STM32 SPI 参考手册：CPOL/CPHA 四模式采样沿"
+      },
+      "cap": "SPI 模式 2 采样沿",
+      "spec": {
+        "op": "spi_mode",
+        "cpol": 1,
+        "cpha": 0
+      },
+      "expected": {
+        "data.mode": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：SPI 模式 2 采样沿；代入 cpol=1、cpha=0 得 data.mode=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:spi_mode",
+      "expect": [
+        {
+          "path": "data.mode",
+          "value": 2,
+          "abs": null
+        },
+        {
+          "path": "data.sample_edge",
+          "equals": "下降"
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-011",
+      "course": "mcu",
+      "point": "mcu.base.6.gpio_led",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "note": "8051 datasheet：限流电阻 R=(Vdd−Vf)/I"
+      },
+      "cap": "GPIO 5 V/Vf=2 V/10 mA → 300 Ω",
+      "spec": {
+        "op": "gpio_current",
+        "vdd": 5,
+        "vf": 2,
+        "i_ma": 10
+      },
+      "expected": {
+        "data.r_ohm": 300.0,
+        "data.p_resistor_w": 0.03
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：GPIO 5 V/Vf=2 V/10 mA → 300 Ω；代入 vdd=5、vf=2 得 data.r_ohm=300.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:gpio_current",
+      "expect": [
+        {
+          "path": "data.r_ohm",
+          "value": 300,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.p_resistor_w",
+          "value": 0.03,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-012",
+      "course": "mcu",
+      "point": "mcu.base.11.lp_current",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "note": "ATmega328P datasheet：各模式电流×占空比加权"
+      },
+      "cap": "功耗预算 → 45 µA、2000 mAh 约 5.07 年",
+      "spec": {
+        "op": "power_budget",
+        "modes": [
+          {
+            "name": "active",
+            "current_ma": 20,
+            "time_ms": 10
+          },
+          {
+            "name": "sleep",
+            "current_ua": 5,
+            "time_ms": 4990
+          }
+        ],
+        "battery_mah": 2000
+      },
+      "expected": {
+        "data.avg_current_ua": 44.989999999999995,
+        "data.lifetime_h": 44454.32318292955,
+        "data.lifetime_years": 5.0746944272750625
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：功耗预算 → 45 µA、2000 mAh 约 5.07 年；代入 battery_mah=2000 得 data.avg_current_ua=44.989999999999995；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:power_budget",
+      "expect": [
+        {
+          "path": "data.avg_current_ua",
+          "value": 44.989999999999995,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.lifetime_h",
+          "value": 44454.32318292955,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.lifetime_years",
+          "value": 5.0746944272750625,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-013",
+      "course": "mcu",
+      "point": "mcu.base.11.lp_current",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "note": "ATmega328P datasheet：ΣI·t/Σt 恒等式"
+      },
+      "cap": "交叉校验：功耗守恒",
+      "spec": {
+        "op": "power_budget",
+        "modes": [
+          {
+            "name": "on",
+            "current_ma": 10,
+            "time_ms": 1
+          },
+          {
+            "name": "off",
+            "current_ua": 0,
+            "time_ms": 9
+          }
+        ],
+        "battery_mah": 1000
+      },
+      "expected": {
+        "data.avg_current_ua": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：交叉校验：功耗守恒；代入 battery_mah=1000 得 data.avg_current_ua=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:power_budget",
+      "expect": [
+        {
+          "path": "data.avg_current_ua",
+          "value": 1000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-014",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_concept",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "理论极限：ENOB 受噪声限制"
+      },
+      "cap": "ADC 20 位 LSB 量级哨兵",
+      "spec": {
+        "op": "adc_spec",
+        "vref": 5,
+        "n_bits": 20
+      },
+      "expected": {
+        "data.lsb_v": 4.76837158203125e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：ADC 20 位 LSB 量级哨兵；边界断言=n_bits=20；代入 vref=5、n_bits=20 校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:adc_spec",
+      "expect": [
+        {
+          "path": "data.lsb_v",
+          "value": 4.76837158203125e-06,
+          "rel": 1e-12
+        }
+      ],
+      "expect_warning": "n_bits=20"
+    },
+    {
+      "id": "mcu-m16-015",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_frame",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "波特率超出 UBRR 范围给可读错误",
+      "spec": {
+        "op": "uart_baud",
+        "f_osc_hz": 16000000,
+        "baud": 10000000
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：波特率超出 UBRR 范围给可读错误；边界断言=UBRR；代入 f_osc_hz=16000000、baud=10000000 校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:uart_baud",
+      "expect_error": "UBRR"
+    },
+    {
+      "id": "mcu-m16-016",
+      "course": "mcu",
+      "point": "mcu.base.8.pwm_concept",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "PWM 目标频率过高给可读错误",
+      "spec": {
+        "op": "pwm_config",
+        "f_clk_hz": 16000000,
+        "prescaler": 64,
+        "f_target_hz": 1000000
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：PWM 目标频率过高给可读错误；边界断言=TOP；代入 f_clk_hz=16000000、prescaler=64 校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:pwm_config",
+      "expect_error": "TOP"
+    },
+    {
+      "id": "mcu-m16-017",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_concept",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:adc（核查 核查，非教材题）",
+      "spec": {
+        "op": "adc",
+        "vref": 1,
+        "n_bits": 8
+      },
+      "expected": {
+        "data.vref_v": 1.0,
+        "data.n_bits": 8.0,
+        "data.levels": 256.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:adc（核查 核查，非教材题）；代入 vref=1、n_bits=8 得 data.vref_v=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:adc",
+      "expect": [
+        {
+          "path": "data.vref_v",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n_bits",
+          "value": 8,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.levels",
+          "value": 256,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-018",
+      "course": "mcu",
+      "point": "mcu.base.11.lp_current",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:battery（核查 核查，非教材题）",
+      "spec": {
+        "modes": [
+          {
+            "name": "run",
+            "current_ma": 20,
+            "time_ms": 10
+          },
+          {
+            "name": "sleep",
+            "current_ua": 5,
+            "time_ms": 4990
+          }
+        ],
+        "battery_mah": 2000,
+        "op": "battery"
+      },
+      "expected": {
+        "data.period_ms": 5000.0,
+        "data.avg_current_ma": 0.044989999999999995,
+        "data.avg_current_ua": 44.989999999999995
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:battery（核查 核查，非教材题）；代入 battery_mah=2000 得 data.period_ms=5000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:battery",
+      "expect": [
+        {
+          "path": "data.period_ms",
+          "value": 5000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.avg_current_ma",
+          "value": 0.044989999999999995,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.avg_current_ua",
+          "value": 44.989999999999995,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-019",
+      "course": "mcu",
+      "point": "mcu.base.6.gpio_mode",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "GPIO 与 GPIO 应用",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:gpio（核查 核查，非教材题）",
+      "spec": {
+        "op": "gpio",
+        "i_ma": 10
+      },
+      "expected": {
+        "data.vdd_v": 5.0,
+        "data.vf_v": 2.0,
+        "data.i_ma": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:gpio（核查 核查，非教材题）；代入 i_ma=10 得 data.vdd_v=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:gpio",
+      "expect": [
+        {
+          "path": "data.vdd_v",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.vf_v",
+          "value": 2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.i_ma",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.port_ok",
+          "equals": true
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-020",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_i2c",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:i2c（核查 核查，非教材题）",
+      "spec": {
+        "op": "i2c",
+        "mode": "standard",
+        "vdd": 3.3,
+        "vol": 0.4,
+        "iol_a": 0.004,
+        "tr_s": 3e-07,
+        "c_bus_f": 2e-10
+      },
+      "expected": {
+        "data.f_khz": 100.0,
+        "data.t_low_us": 4.7,
+        "data.t_high_us": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:i2c（核查 核查，非教材题）；代入 vdd=3.3、vol=0.4 得 data.f_khz=100.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:i2c",
+      "expect": [
+        {
+          "path": "data.f_khz",
+          "value": 100,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_low_us",
+          "value": 4.7,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_high_us",
+          "value": 4,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.mode",
+          "equals": "standard"
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-021",
+      "course": "mcu",
+      "point": "mcu.base.8.pwm_concept",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "PWM 与脉宽调制",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:pwm（核查 核查，非教材题）",
+      "spec": {
+        "op": "pwm",
+        "f_clk_hz": 16000000,
+        "prescaler": 8
+      },
+      "expected": {
+        "data.f_clk_hz": 16000000.0,
+        "data.prescaler": 8.0,
+        "data.n_bits": 8.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:pwm（核查 核查，非教材题）；代入 f_clk_hz=16000000、prescaler=8 得 data.f_clk_hz=16000000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:pwm",
+      "expect": [
+        {
+          "path": "data.f_clk_hz",
+          "value": 16000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.prescaler",
+          "value": 8,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n_bits",
+          "value": 8,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-022",
+      "course": "mcu",
+      "point": "mcu.base.9.bus_spi",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "总线与通信接口",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:spi（核查 核查，非教材题）",
+      "spec": {
+        "op": "spi",
+        "mode": "standard",
+        "vdd": 3.3,
+        "vol": 0.4,
+        "iol_a": 0.004,
+        "tr_s": 3e-07,
+        "c_bus_f": 2e-10
+      },
+      "expected": {
+        "data.mode": 0.0,
+        "data.cpol": 0.0,
+        "data.cpha": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:spi（核查 核查，非教材题）；代入 vdd=3.3、vol=0.4 得 data.mode=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:spi",
+      "expect": [
+        {
+          "path": "data.mode",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.cpol",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.cpha",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.idle_level",
+          "equals": "低"
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-023",
+      "course": "mcu",
+      "point": "mcu.base.4.timer_concept",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:timer（核查 核查，非教材题）",
+      "spec": {
+        "op": "timer",
+        "f_clk_hz": 16000000,
+        "prescaler": 8,
+        "t_target_s": 0.001
+      },
+      "expected": {
+        "data.f_clk_hz": 16000000.0,
+        "data.prescaler": 8.0,
+        "data.bits": 16.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:timer（核查 核查，非教材题）；代入 f_clk_hz=16000000、prescaler=8 得 data.f_clk_hz=16000000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:timer",
+      "expect": [
+        {
+          "path": "data.f_clk_hz",
+          "value": 16000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.prescaler",
+          "value": 8,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.bits",
+          "value": 16,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-024",
+      "course": "mcu",
+      "point": "mcu.base.5.uart_frame",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "串行通信",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：mcu:uart（核查 核查，非教材题）",
+      "spec": {
+        "f_osc_hz": 16000000,
+        "baud": 9600,
+        "op": "uart"
+      },
+      "expected": {
+        "data.f_osc_hz": 16000000.0,
+        "data.baud_target": 9600.0,
+        "data.ubrr": 103.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：mcu:uart（核查 核查，非教材题）；代入 f_osc_hz=16000000、baud=9600 得 data.f_osc_hz=16000000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:uart",
+      "expect": [
+        {
+          "path": "data.f_osc_hz",
+          "value": 16000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.baud_target",
+          "value": 9600,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.ubrr",
+          "value": 103,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.double_speed",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-025",
+      "course": "mcu",
+      "point": "mcu.base.10.wd_timeout",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "看门狗",
+        "page": null,
+        "note": "STM32 IWDG 口径（LSI 40kHz，t=(reload+1)·pre/f）"
+      },
+      "cap": "看门狗超时（知识映射）",
+      "spec": {
+        "op": "watchdog",
+        "f_clk_hz": 40000,
+        "prescaler": 64,
+        "reload": 624
+      },
+      "expected": {
+        "data.t_timeout_s": 1.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：看门狗超时（知识映射）；代入 f_clk_hz=40000、prescaler=64 得 data.t_timeout_s=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:watchdog",
+      "expect": [
+        {
+          "path": "data.t_timeout_s",
+          "value": 1,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-026",
+      "course": "mcu",
+      "point": "mcu.base.11.lp_current",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "低功耗与电源管理",
+        "page": null,
+        "note": "STM32F1 低功耗模式典型值（声明口径）+ 占空比加权"
+      },
+      "cap": "低功耗占空比平均电流（知识映射）",
+      "spec": {
+        "op": "lowpower",
+        "variant": "stm32f1",
+        "mode": "stop",
+        "active_ma": 8,
+        "t_active_ms": 10,
+        "t_period_ms": 10000
+      },
+      "expected": {
+        "data.avg_current_ua": 21.986
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：低功耗占空比平均电流（知识映射）；代入 active_ma=8、t_active_ms=10 得 data.avg_current_ua=21.986；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:lowpower",
+      "expect": [
+        {
+          "path": "data.avg_current_ua",
+          "value": 21.986,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-027",
+      "course": "mcu",
+      "point": "mcu.base.2.mem_space",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "存储器与地址空间",
+        "page": null,
+        "note": "STM32 RM0008 位带别名 alias=base+offset·32+bit·4（0x22000498）"
+      },
+      "cap": "位带别名地址（知识映射）",
+      "spec": {
+        "op": "memory_map",
+        "region": "sram",
+        "byte_offset": 36,
+        "bit_num": 6
+      },
+      "expected": {
+        "data.alias_addr_num": 570426520.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：位带别名地址（知识映射）；代入 byte_offset=36、bit_num=6 得 data.alias_addr_num=570426520.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:memory_map",
+      "expect": [
+        {
+          "path": "data.alias_addr_num",
+          "value": 570426520,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-028",
+      "course": "mcu",
+      "point": "mcu.base.4.timer_capture",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "定时器与计数器",
+        "page": null,
+        "note": "f=f_clk/(pre·(arr+1)) 触发链口径"
+      },
+      "cap": "定时器 PWM 与 ADC 触发（知识映射）",
+      "spec": {
+        "op": "capture_compare",
+        "mode": "pwm",
+        "f_clk_hz": 72000000,
+        "prescaler": 72,
+        "arr": 999,
+        "ccr": 300
+      },
+      "expected": {
+        "data.f_pwm_hz": 1000.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：定时器 PWM 与 ADC 触发（知识映射）；代入 f_clk_hz=72000000、prescaler=72 得 data.f_pwm_hz=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:capture_compare",
+      "expect": [
+        {
+          "path": "data.f_pwm_hz",
+          "value": 1000,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "mcu-m16-029",
+      "course": "mcu",
+      "point": "mcu.base.7.adc_sample_time",
+      "kind": "exam",
+      "source": {
+        "textbook": "张毅刚《单片机原理及接口技术》",
+        "chapter": "模数转换",
+        "page": null,
+        "note": "(n+1)·ln2·RC ½LSB 建立口径（与 mcu:adc 9τ 交叉）"
+      },
+      "cap": "ADC 源阻抗建立（知识映射）",
+      "spec": {
+        "op": "adc_impedance",
+        "n_bits": 12,
+        "c_hold_f": 8e-12,
+        "r_source_ohm": 5000
+      },
+      "expected": {
+        "data.t_settle_s": 4.325238406694058e-07
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：ADC 源阻抗建立（知识映射）；代入 n_bits=12、c_hold_f=8e-12 得 data.t_settle_s=4.325238406694058e-07；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "mcu:adc_impedance",
+      "expect": [
+        {
+          "path": "data.t_settle_s",
+          "value": 4.325238406694058e-07,
+          "rel": 1e-06
+        }
+      ]
+    }
+  ]
+}

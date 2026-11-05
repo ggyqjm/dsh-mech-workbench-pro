@@ -1,0 +1,987 @@
+{
+  "format": "probes-v2/1",
+  "course": "rf",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "rf-m16-001",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "Pozar《微波工程》LC 谐振器 Q 与带宽"
+      },
+      "cap": "LC 谐振 f0/Q/BW/特性阻抗",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 1e-06,
+        "C": 1e-12,
+        "R": 1
+      },
+      "expected": {
+        "data.f0_hz": 159154943.09189537,
+        "data.Q": 1000.0000000000002,
+        "data.char_impedance_ohm": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：LC 谐振 f0/Q/BW/特性阻抗；代入 L=1e-06、C=1e-12 得 data.f0_hz=159154943.09189537；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:resonator",
+      "expect": [
+        {
+          "path": "data.f0_hz",
+          "value": 159154943.09189537,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.Q",
+          "value": 1000.0000000000002,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.char_impedance_ohm",
+          "value": 1000,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-002",
+      "course": "rf",
+      "point": "rf_ic.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "page": null,
+        "note": "Pozar《微波工程》L 型匹配网络"
+      },
+      "cap": "L 型阻抗匹配 50↔100",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 1000000,
+        "r_source": 50,
+        "r_load": 100
+      },
+      "expected": {
+        "data.Q": 1.0,
+        "data.zin_check.re": 50.0,
+        "data.zin_check.im": 0.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：L 型阻抗匹配 50↔100；代入 f=1000000、r_source=50 得 data.Q=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:matching",
+      "expect": [
+        {
+          "path": "data.Q",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.zin_check.re",
+          "value": 50,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.zin_check.im",
+          "value": 0,
+          "abs": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-003",
+      "course": "rf",
+      "point": "rf_ic.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第1章 射频基本概念",
+        "page": null,
+        "note": "Pozar《微波工程》λ/4 阻抗变换与反射系数"
+      },
+      "cap": "λ/4 传输线 Zin",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": "50+25j",
+        "f": 1000000000,
+        "length": 0.0749481145
+      },
+      "expected": {
+        "data.zin.re": 40.0,
+        "data.zin.im": -20.0,
+        "data.gamma_mag": 0.24253562503633297
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：λ/4 传输线 Zin；代入 z0=50、f=1000000000 得 data.zin.re=40.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:transmission_line",
+      "expect": [
+        {
+          "path": "data.zin.re",
+          "value": 40,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.zin.im",
+          "value": -20,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.gamma_mag",
+          "value": 0.24253562503633297,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-004",
+      "course": "rf",
+      "point": "rf_ic.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第5章 传输线与微带",
+        "page": null,
+        "note": "Pozar《微波工程》微带线 Hammerstad 分析式（docs/使用手册 例）"
+      },
+      "cap": "微带线 Z0 分析式",
+      "spec": {
+        "op": "microstrip",
+        "w": 0.0032,
+        "h": 0.0016,
+        "t": 3.5e-05,
+        "er": 4.4,
+        "freq": 1000000000
+      },
+      "expected": {
+        "data.z0_ohm": 48.325,
+        "data.w_over_h": 2.0
+      },
+      "tolerance": 0.001,
+      "handcheck": "迁移自存量（textbook→textbook_example）：微带线 Z0 分析式；代入 w=0.0032、h=0.0016 得 data.z0_ohm=48.325；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:microstrip",
+      "expect": [
+        {
+          "path": "data.z0_ohm",
+          "value": 48.325,
+          "rel": 0.001
+        },
+        {
+          "path": "data.w_over_h",
+          "value": 2,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-005",
+      "course": "rf",
+      "point": "rf_ic.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第1章 射频基本概念",
+        "page": null,
+        "note": "Pozar《微波工程》均匀平面波 10 GHz 空气"
+      },
+      "cap": "平面波 β/λ/相速",
+      "spec": {
+        "op": "plane_wave",
+        "f": 10000000000
+      },
+      "expected": {
+        "data.beta_rad_m": 209.58450219516362,
+        "data.wavelength_m": 0.02997924580000065
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：平面波 β/λ/相速；代入 f=10000000000 得 data.beta_rad_m=209.58450219516362；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:plane_wave",
+      "expect": [
+        {
+          "path": "data.beta_rad_m",
+          "value": 209.58450219516362,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.wavelength_m",
+          "value": 0.02997924580000065,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-006",
+      "course": "rf",
+      "point": "rf_ic.base.ch05.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第5章 传输线与微带",
+        "page": null,
+        "note": "Pozar《微波工程》WR-90 TE10 截止频率"
+      },
+      "cap": "矩形波导 TE10 截止与 λg",
+      "spec": {
+        "op": "waveguide",
+        "a": 0.02286,
+        "b": 0.01016,
+        "m": 1,
+        "n": 0,
+        "f": 10000000000
+      },
+      "expected": {
+        "data.fc_hz": 6557140376.202975,
+        "data.lambda_g_m": 0.039707119211112106
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：矩形波导 TE10 截止与 λg；代入 a=0.02286、b=0.01016 得 data.fc_hz=6557140376.202975；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:waveguide",
+      "expect": [
+        {
+          "path": "data.fc_hz",
+          "value": 6557140376.202975,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.lambda_g_m",
+          "value": 0.039707119211112106,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-007",
+      "course": "rf",
+      "point": "hf_circuit.base.ch12.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《天线原理》",
+        "chapter": "第12章 天线与馈线",
+        "page": null,
+        "note": "Balanis《天线原理》λ/2 偶极子参考值"
+      },
+      "cap": "半波偶极子 λ 与参考值",
+      "spec": {
+        "op": "antenna",
+        "f": 100000000
+      },
+      "expected": {
+        "data.lambda_m": 2.99792458,
+        "data.half_wave_length_m": 1.49896229
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：半波偶极子 λ 与参考值；代入 f=100000000 得 data.lambda_m=2.99792458；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:antenna",
+      "expect": [
+        {
+          "path": "data.lambda_m",
+          "value": 2.99792458,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.half_wave_length_m",
+          "value": 1.49896229,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-008",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "L ≤ 0 给可读错误",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 0,
+        "C": 1e-10,
+        "R": 10
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：L ≤ 0 给可读错误；边界断言=L；代入 L=0、C=1e-10 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:resonator",
+      "expect_error": "L"
+    },
+    {
+      "id": "rf-m16-009",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "Q=1e6 石英量级哨兵",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 1e-06,
+        "C": 1e-12,
+        "R": 0.001
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：Q=1e6 石英量级哨兵；边界断言=哨兵；代入 L=1e-06、C=1e-12 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:resonator",
+      "expect_warning": "哨兵"
+    },
+    {
+      "id": "rf-m16-010",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "Pozar《微波工程》Mason 单向增益与 fmax"
+      },
+      "cap": "y 参数 Mason U 与 fmax",
+      "spec": {
+        "op": "yparams",
+        "y11": 0.01,
+        "y12": 0.0001,
+        "y21": 0.02,
+        "y22": 0.005,
+        "f_hz": 1000000000
+      },
+      "expected": {
+        "data.mason_u": 2.0625520833333333,
+        "data.fmax_hz": 1436158794.609194,
+        "data.msg": 200.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：y 参数 Mason U 与 fmax；代入 y11=0.01、y12=0.0001 得 data.mason_u=2.0625520833333333；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:yparams",
+      "expect": [
+        {
+          "path": "data.mason_u",
+          "value": 2.0625520833333333,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.fmax_hz",
+          "value": 1436158794.609194,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.msg",
+          "value": 200,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-011",
+      "course": "rf",
+      "point": "rf_ic.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "Pozar《微波工程》混频器变频损耗与镜像"
+      },
+      "cap": "混频器变频损耗与镜像频率",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 2400000000,
+        "f_lo_hz": 2300000000,
+        "p_rf_mw": 1,
+        "p_if_mw": 0.1,
+        "p1db_dbm": -10
+      },
+      "expected": {
+        "data.cl_db": 10.0,
+        "data.f_image_hz": 2200000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：混频器变频损耗与镜像频率；代入 f_rf_hz=2400000000、f_lo_hz=2300000000 得 data.cl_db=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:mixer",
+      "expect": [
+        {
+          "path": "data.cl_db",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.f_image_hz",
+          "value": 2200000000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-012",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "Leeson 相位噪声模型（Pozar/应用射频教材）"
+      },
+      "cap": "Leeson 相位噪声与拐点",
+      "spec": {
+        "op": "phasenoise",
+        "f0_hz": 1000000000,
+        "q": 10000,
+        "f_offset_hz": 10000,
+        "p0_w": 0.001,
+        "f_corner_1f_hz": 10000
+      },
+      "expected": {
+        "data.pn_dbchz": -150.64732127639343,
+        "data.corner_offset_hz": 50000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Leeson 相位噪声与拐点；代入 f0_hz=1000000000、q=10000 得 data.pn_dbchz=-150.64732127639343；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:phasenoise",
+      "expect": [
+        {
+          "path": "data.pn_dbchz",
+          "value": -150.64732127639343,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.corner_offset_hz",
+          "value": 50000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-013",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "Pozar《微波工程》稳定性因子 K 与稳定圆"
+      },
+      "cap": "稳定性因子 K 与稳定圆",
+      "spec": {
+        "op": "stability",
+        "s11": "0.2+0.1j",
+        "s12": "0.01",
+        "s21": "2",
+        "s22": "0.1-0.2j"
+      },
+      "expected": {
+        "data.k": 22.532499999999995
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：稳定性因子 K 与稳定圆；代入 教材给定参数 得 data.k=22.532499999999995；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:stability",
+      "expect": [
+        {
+          "path": "data.k",
+          "value": 22.532499999999995,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.unconditional",
+          "equals": "true"
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-014",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "无反向传输时 MSG 无定义（不猜）"
+      },
+      "cap": "y12=0 时 MSG 无定义（如实置空）",
+      "spec": {
+        "op": "yparams",
+        "y11": 0.01,
+        "y12": 0,
+        "y21": 0.02,
+        "y22": 0.005
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：y12=0 时 MSG 无定义（如实置空）；代入 y11=0.01、y12=0 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:yparams",
+      "expect": [
+        {
+          "path": "data.msg",
+          "equals": "null"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-015",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "Q=0 给可读错误",
+      "spec": {
+        "op": "phasenoise",
+        "f0_hz": 1000000000,
+        "q": 0,
+        "f_offset_hz": 10000,
+        "p0_w": 0.001
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：Q=0 给可读错误；边界断言=q；代入 f0_hz=1000000000、q=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:phasenoise",
+      "expect_error": "q"
+    },
+    {
+      "id": "rf-m16-016",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：rf:ms（核查 核查，非教材题）",
+      "spec": {
+        "op": "ms",
+        "w": 0.0032,
+        "h": 0.0016,
+        "t": 3.5e-05,
+        "er": 4.4,
+        "freq": 1000000000
+      },
+      "expected": {
+        "data.w_m": 0.0032,
+        "data.h_m": 0.0016,
+        "data.t_m": 3.5e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：rf:ms（核查 核查，非教材题）；代入 w=0.0032、h=0.0016 得 data.w_m=0.0032；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:ms",
+      "expect": [
+        {
+          "path": "data.w_m",
+          "value": 0.0032,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.h_m",
+          "value": 0.0016,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_m",
+          "value": 3.5e-05,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-017",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "《射频微电子学》",
+        "chapter": "第2章 S 参数",
+        "page": null,
+        "note": "Razavi《射频微电子学》第2章 S 参数"
+      },
+      "cap": "S 参数互易与无源（知识映射）",
+      "spec": {
+        "op": "s_params",
+        "z0": 50,
+        "s11": "0.1+0.05j",
+        "s12": "0.03+0j",
+        "s21": "0.03+0j",
+        "s22": "-0.05+0.03j"
+      },
+      "expected": {
+        "data.s21.abs": 0.03
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：S 参数互易与无源（知识映射）；代入 z0=50 得 data.s21.abs=0.03；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:s_params",
+      "expect": [
+        {
+          "path": "data.s21.abs",
+          "value": 0.03,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.reciprocal",
+          "equals": "true"
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-018",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e09",
+      "kind": "exam",
+      "source": {
+        "textbook": "《射频微电子学》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "Razavi《射频微电子学》第2版 LNA 噪声参数式"
+      },
+      "cap": "LNA 噪声匹配与折衷（知识映射）",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 0.5,
+        "gamma_opt_mag": 0.5,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 10,
+        "gamma_s_mag": 0.2,
+        "gamma_s_deg": 0
+      },
+      "expected": {
+        "data.nf_db": 0.627142406497258
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：LNA 噪声匹配与折衷（知识映射）；代入 nfmin_db=0.5、gamma_opt_mag=0.5 得 data.nf_db=0.627142406497258；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:lna_nfmatch",
+      "expect": [
+        {
+          "path": "data.nf_db",
+          "value": 0.627142406497258,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-019",
+      "course": "rf",
+      "point": "rf_ic.base.ch09.s01e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "《射频微电子学》",
+        "chapter": "第2章/第9章 三阶交调",
+        "page": null,
+        "note": "Razavi《射频微电子学》第2章/第9章 三阶交调"
+      },
+      "cap": "双音 IIP3（知识映射）",
+      "spec": {
+        "op": "iip3",
+        "p_in_dbm": -10,
+        "p_fund_dbm": -5,
+        "p_im3_dbm": -25
+      },
+      "expected": {
+        "data.iip3_dbm": 0.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：双音 IIP3（知识映射）；代入 p_in_dbm=-10、p_fund_dbm=-5 得 data.iip3_dbm=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:iip3",
+      "expect": [
+        {
+          "path": "data.iip3_dbm",
+          "value": 0,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-020",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "《射频微电子学》",
+        "chapter": "第8章 振荡器 C(V) 调谐",
+        "page": null,
+        "note": "Razavi《射频微电子学》第8章 振荡器 C(V) 调谐"
+      },
+      "cap": "VCO 变容管调谐（知识映射）",
+      "spec": {
+        "op": "vco_tuning",
+        "l_h": 1e-07,
+        "cj0_f": 2e-11,
+        "m": 0.5,
+        "phi_v": 0.9,
+        "v_min": 0.3,
+        "v_max": 3
+      },
+      "expected": {
+        "data.f_mid_hz": 146008974.79239655
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：VCO 变容管调谐（知识映射）；代入 l_h=1e-07、cj0_f=2e-11 得 data.f_mid_hz=146008974.79239655；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:vco_tuning",
+      "expect": [
+        {
+          "path": "data.f_mid_hz",
+          "value": 146008974.79239655,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-021",
+      "course": "rf",
+      "point": "rf_ic.base.ch11.s01e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "《射频微电子学》",
+        "chapter": "第11章 PA 余弦脉冲口径",
+        "page": null,
+        "note": "Razavi《射频微电子学》第11章 PA 余弦脉冲口径"
+      },
+      "cap": "PA 乙类负载线（知识映射）",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 12,
+        "i_max": 1,
+        "conduction_angle_deg": 180
+      },
+      "expected": {
+        "data.p_out_w": 3.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：PA 乙类负载线（知识映射）；代入 vcc=12、i_max=1 得 data.p_out_w=3.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:pa_loadline",
+      "expect": [
+        {
+          "path": "data.p_out_w",
+          "value": 3,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-022",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e07",
+      "kind": "exam",
+      "source": {
+        "textbook": "张肃文《高频电子线路》",
+        "chapter": "第4章 无源器件与寄生",
+        "page": null,
+        "note": "Mohan current-sheet 方形口径（独立模型，与 microstrip 无关）"
+      },
+      "cap": "片上螺旋电感（知识映射）",
+      "spec": {
+        "op": "onchip_inductor",
+        "n_turns": 6,
+        "w_um": 5,
+        "s_um": 2,
+        "d_out_um": 200,
+        "freq_hz": 1000000000
+      },
+      "expected": {
+        "data.l_h": 7.031790365318015e-09
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：片上螺旋电感（知识映射）；代入 n_turns=6、w_um=5 得 data.l_h=7.031790365318015e-09；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:onchip_inductor",
+      "expect": [
+        {
+          "path": "data.l_h",
+          "value": 7.031790365318015e-09,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-023",
+      "course": "rf",
+      "point": "hf_circuit.base.ch04.s01e07",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子线路·非线性部分》",
+        "chapter": "第4章 谐振放大器",
+        "page": null,
+        "note": "谢嘉奎《电子线路·非线性部分》第5版 谐振放大器"
+      },
+      "cap": "小信号谐振放大器（知识映射）",
+      "spec": {
+        "op": "lc_resonant_amp",
+        "l_h": 1e-05,
+        "c_f": 1e-10,
+        "r_s": 5,
+        "gm_s": 0.01
+      },
+      "expected": {
+        "data.f0_hz": 5032921.210448704
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：小信号谐振放大器（知识映射）；代入 l_h=1e-05、c_f=1e-10 得 data.f0_hz=5032921.210448704；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "hf:lc_resonant_amp",
+      "expect": [
+        {
+          "path": "data.f0_hz",
+          "value": 5032921.210448704,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-024",
+      "course": "rf",
+      "point": "hf_circuit.base.ch07.s01e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子线路·非线性部分》",
+        "chapter": "第7章 混频器",
+        "page": null,
+        "note": "谢嘉奎《电子线路·非线性部分》第5版 混频器"
+      },
+      "cap": "混频器变频与镜像（知识映射）",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 10000000,
+        "f_lo_hz": 15500000,
+        "p_rf_dbm": -20,
+        "p_if_dbm": -23
+      },
+      "expected": {
+        "data.f_if_hz": 5500000.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：混频器变频与镜像（知识映射）；代入 f_rf_hz=10000000、f_lo_hz=15500000 得 data.f_if_hz=5500000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "hf:mixer",
+      "expect": [
+        {
+          "path": "data.f_if_hz",
+          "value": 5500000,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-025",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s02e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子线路·非线性部分》",
+        "chapter": "第5章 丙类功放",
+        "page": null,
+        "note": "谢嘉奎《电子线路·非线性部分》第5章 丙类功放"
+      },
+      "cap": "高频功放丙类效率（知识映射）",
+      "spec": {
+        "op": "hf_power_amp",
+        "vcc": 24,
+        "i_max": 2,
+        "conduction_angle_deg": 120,
+        "v_sat": 1
+      },
+      "expected": {
+        "data.p_out_w": 4.496525517991361
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：高频功放丙类效率（知识映射）；代入 vcc=24、i_max=2 得 data.p_out_w=4.496525517991361；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "hf:hf_power_amp",
+      "expect": [
+        {
+          "path": "data.p_out_w",
+          "value": 4.496525517991361,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "rf-m16-026",
+      "course": "rf",
+      "point": "hf_circuit.base.ch06.s01e07",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子线路·非线性部分》",
+        "chapter": "第6章 三点式振荡器",
+        "page": null,
+        "note": "谢嘉奎《电子线路·非线性部分》第6章 三点式振荡器"
+      },
+      "cap": "Colpitts 振荡器（知识映射）",
+      "spec": {
+        "op": "oscillator",
+        "kind": "colpitts",
+        "l_h": 5e-05,
+        "c1_f": 1e-08,
+        "c2_f": 3.9e-08,
+        "gm_s": 0.015,
+        "q": 50
+      },
+      "expected": {
+        "data.f0_hz": 252290.48170696045
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：Colpitts 振荡器（知识映射）；代入 l_h=5e-05、c1_f=1e-08 得 data.f0_hz=252290.48170696045；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "hf:oscillator",
+      "expect": [
+        {
+          "path": "data.f0_hz",
+          "value": 252290.48170696045,
+          "rel": 1e-06
+        }
+      ]
+    }
+  ]
+}

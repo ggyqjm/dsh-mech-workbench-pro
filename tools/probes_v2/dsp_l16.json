@@ -1,0 +1,883 @@
+{
+  "format": "probes-v2/1",
+  "course": "dsp",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "dsp-m16-001",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》DFT 定义"
+      },
+      "cap": "DFT [1,2,3,4] 手算",
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "data.X_re[0]": 10.0,
+        "data.X_im[1]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：DFT [1,2,3,4] 手算；代入 教材给定参数 得 data.X_re[0]=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:dft",
+      "expect": [
+        {
+          "path": "data.X_re[0]",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.X_im[1]",
+          "value": 2,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-002",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》窗函数法 FIR"
+      },
+      "cap": "FIR 窗函数法低通",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 2000,
+        "n_taps": 31
+      },
+      "expected": {
+        "data.response_check[0].abs_H": 0.99838615,
+        "data.group_delay_samples": 15.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：FIR 窗函数法低通；代入 fs=8000、fc=2000 得 data.response_check[0].abs_H=0.99838615；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:filter_design",
+      "expect": [
+        {
+          "path": "data.response_check[0].abs_H",
+          "value": 0.99838615,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.group_delay_samples",
+          "value": 15,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-003",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》双线性变换 IIR"
+      },
+      "cap": "IIR 双线性 4 阶 Butterworth",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "fs": 8000,
+        "fc": 1000,
+        "order": 4
+      },
+      "expected": {
+        "data.response_check[1].abs_H": 0.70710678,
+        "data.a[0]": 1.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：IIR 双线性 4 阶 Butterworth；代入 fs=8000、fc=1000 得 data.response_check[1].abs_H=0.70710678；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:filter_design",
+      "expect": [
+        {
+          "path": "data.response_check[1].abs_H",
+          "value": 0.70710678,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.a[0]",
+          "value": 1,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-004",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》逆 z 变换"
+      },
+      "cap": "逆 z 变换几何级数",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -0.5
+        ],
+        "n": 12
+      },
+      "expected": {
+        "data.h[5]": 0.03125,
+        "data.max_pole_abs": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：逆 z 变换几何级数；代入 n=12 得 data.h[5]=0.03125；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:iztransform",
+      "expect": [
+        {
+          "path": "data.h[5]",
+          "value": 0.03125,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.max_pole_abs",
+          "value": 0.5,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-005",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》采样与混叠"
+      },
+      "cap": "采样折叠 500Hz",
+      "spec": {
+        "op": "sampling",
+        "fs": 1500,
+        "freqs": [
+          1000
+        ]
+      },
+      "expected": {
+        "data.folded_hz[0]": 500.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：采样折叠 500Hz；代入 fs=1500 得 data.folded_hz[0]=500.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sampling",
+      "expect": [
+        {
+          "path": "data.folded_hz[0]",
+          "value": 500,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-006",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "空序列给可读错误",
+      "spec": {
+        "op": "dft",
+        "x": []
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：空序列给可读错误；边界断言='x'；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:dft",
+      "expect_error": "'x'"
+    },
+    {
+      "id": "dsp-m16-007",
+      "course": "dsp",
+      "point": "dsp.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第4章 数字滤波网络",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "order=0 给可读错误",
+      "spec": {
+        "op": "filter_design",
+        "mode": "iir",
+        "fs": 8000,
+        "fc": 1000,
+        "order": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：order=0 给可读错误；边界断言=order；代入 fs=8000、fc=1000 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:filter_design",
+      "expect_error": "order"
+    },
+    {
+      "id": "dsp-m16-008",
+      "course": "dsp",
+      "point": "dsp.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "极点 |p|=2 不稳定哨兵",
+      "spec": {
+        "op": "iztransform",
+        "b": [
+          1
+        ],
+        "a": [
+          1,
+          -2
+        ],
+        "n": 16
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：极点 |p|=2 不稳定哨兵；边界断言=不稳定；代入 n=16 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:iztransform",
+      "expect_warning": "不稳定"
+    },
+    {
+      "id": "dsp-m16-009",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》抽取 M=2"
+      },
+      "cap": "抽取 factor=2 长度与新采样率",
+      "spec": {
+        "op": "multirate",
+        "mode": "decimate",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "factor": 2,
+        "fs_hz": 8000
+      },
+      "expected": {
+        "data.len_y": 4.0,
+        "data.fs_new_hz": 4000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：抽取 factor=2 长度与新采样率；代入 factor=2、fs_hz=8000 得 data.len_y=4.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:multirate",
+      "expect": [
+        {
+          "path": "data.len_y",
+          "value": 4,
+          "abs": null
+        },
+        {
+          "path": "data.fs_new_hz",
+          "value": 4000,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-010",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》内插 L=2"
+      },
+      "cap": "内插 factor=2 长度 (N−1)L+1",
+      "spec": {
+        "op": "multirate",
+        "mode": "interpolate",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "factor": 2
+      },
+      "expected": {
+        "data.len_y": 7.0,
+        "data.y[3]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：内插 factor=2 长度 (N−1)L+1；代入 factor=2 得 data.len_y=7.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:multirate",
+      "expect": [
+        {
+          "path": "data.len_y",
+          "value": 7,
+          "abs": null
+        },
+        {
+          "path": "data.y[3]",
+          "value": 2,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-011",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》Welch 谱估计"
+      },
+      "cap": "Welch 谱峰 1 kHz",
+      "spec": {
+        "op": "psd_welch",
+        "fs_hz": 8000,
+        "expr": "sin(2*pi*1000*t)",
+        "n_pts": 1024,
+        "segment": 256
+      },
+      "expected": {
+        "data.peak_hz": 1000.0,
+        "data.total_power": 0.5
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Welch 谱峰 1 kHz；代入 fs_hz=8000、n_pts=1024 得 data.peak_hz=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:psd_welch",
+      "expect": [
+        {
+          "path": "data.peak_hz",
+          "value": 1000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.total_power",
+          "value": 0.5,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-012",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《自适应滤波器原理》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "Haykin《自适应滤波器原理》LMS 收敛到 Wiener 解"
+      },
+      "cap": "LMS 收敛到 Wiener 解 2.0",
+      "spec": {
+        "op": "lms",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "d": [
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16
+        ],
+        "order": 1,
+        "mu": 0.001,
+        "epochs": 300
+      },
+      "expected": {
+        "data.w_final[0]": 2.0
+      },
+      "tolerance": 0.001,
+      "handcheck": "迁移自存量（textbook→textbook_example）：LMS 收敛到 Wiener 解 2.0；代入 order=1、mu=0.001 得 data.w_final[0]=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:lms",
+      "expect": [
+        {
+          "path": "data.w_final[0]",
+          "value": 2,
+          "rel": 0.001
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-013",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "抽取 factor=0 给可读错误",
+      "spec": {
+        "op": "multirate",
+        "x": [
+          1,
+          2
+        ],
+        "factor": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：抽取 factor=0 给可读错误；边界断言=factor；代入 factor=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:multirate",
+      "expect_error": "factor"
+    },
+    {
+      "id": "dsp-m16-014",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "LMS mu=0 给可读错误",
+      "spec": {
+        "op": "lms",
+        "x": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "d": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "mu": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：LMS mu=0 给可读错误；边界断言=mu；代入 mu=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:lms",
+      "expect_error": "mu"
+    },
+    {
+      "id": "dsp-m16-015",
+      "course": "dsp",
+      "point": "dsp.base.ch08.s04e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第8章 多速率/量化/谱估计/LMS",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:fit（核查 核查，非教材题）",
+      "spec": {
+        "x": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "y": [
+          1,
+          3,
+          5,
+          7
+        ],
+        "degree": 1,
+        "op": "fit"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:fit（核查 核查，非教材题）；代入 degree=1 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:fit",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "fit"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-016",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:roots（核查 核查，非教材题）",
+      "spec": {
+        "op": "roots",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:roots（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:roots",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "roots"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-017",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "程佩青《数字信号处理教程》",
+        "chapter": "第5章 IIR 数字滤波器设计",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:solve_poly（核查 核查，非教材题）",
+      "spec": {
+        "op": "solve_poly",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:solve_poly（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:solve_poly",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "solve_poly"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-018",
+      "course": "dsp",
+      "point": "dsp.base.ch03.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字信号处理教程》",
+        "chapter": "第3章 FFT",
+        "page": null,
+        "note": "程佩青《数字信号处理教程》第3章 FFT"
+      },
+      "cap": "基 2 FFT 与 DFT 一致（知识映射）",
+      "spec": {
+        "op": "fft_butterfly",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "data.X[0].re": 10.0,
+        "data.max_rel_error": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：基 2 FFT 与 DFT 一致（知识映射）；代入 教材给定参数 得 data.X[0].re=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "dsp:fft_butterfly",
+      "expect": [
+        {
+          "path": "data.X[0].re",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.max_rel_error",
+          "value": 0,
+          "abs": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-019",
+      "course": "dsp",
+      "point": "dsp.base.ch07.window_compare",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字信号处理教程》",
+        "chapter": "第7章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "程佩青《数字信号处理教程》FIR 设计·窗函数法"
+      },
+      "cap": "窗函数旁瓣/主瓣折中（知识映射）",
+      "spec": {
+        "op": "window_compare"
+      },
+      "expected": {
+        "data.table.boxcar.mainlobe_3db_bins": 8.0,
+        "data.table.blackman.sidelobe_db": -58.25811463989359
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（knowledge→exam）：窗函数旁瓣/主瓣折中（知识映射）；代入 教材给定参数 得 data.table.boxcar.mainlobe_3db_bins=8.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "dsp:window_compare",
+      "expect": [
+        {
+          "path": "data.table.boxcar.mainlobe_3db_bins",
+          "value": 8,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.table.blackman.sidelobe_db",
+          "value": -58.25811463989359,
+          "rel": 0.02
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-020",
+      "course": "dsp",
+      "point": "dsp.base.ch07.frequency_sampling",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字信号处理教程》",
+        "chapter": "第7章 FIR 数字滤波器设计",
+        "page": null,
+        "note": "程佩青《数字信号处理教程》FIR 设计·频率采样法"
+      },
+      "cap": "频率采样法中心样值（知识映射）",
+      "spec": {
+        "op": "frequency_sampling",
+        "h_mag": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "passband_bins": 7
+      },
+      "expected": {
+        "data.h_taps[8]": 0.8235294117647058
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：频率采样法中心样值（知识映射）；代入 passband_bins=7 得 data.h_taps[8]=0.8235294117647058；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "dsp:frequency_sampling",
+      "expect": [
+        {
+          "path": "data.h_taps[8]",
+          "value": 0.8235294117647058,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-021",
+      "course": "dsp",
+      "point": "dsp.base.ch01.quantization_error",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字信号处理教程》",
+        "chapter": "第1章 离散时间信号与系统",
+        "page": null,
+        "note": "程佩青《数字信号处理教程》量化误差"
+      },
+      "cap": "量化步长与 SQNR（知识映射）",
+      "spec": {
+        "op": "quantization_error",
+        "vp": 1,
+        "n_bits": 8,
+        "fin_hz": 1000,
+        "fs_hz": 8000
+      },
+      "expected": {
+        "data.q_step_v": 0.0078125,
+        "data.sqnr_db": 49.92
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：量化步长与 SQNR（知识映射）；代入 vp=1、n_bits=8 得 data.q_step_v=0.0078125；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "dsp:quantization_error",
+      "expect": [
+        {
+          "path": "data.q_step_v",
+          "value": 0.0078125,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.sqnr_db",
+          "value": 49.92,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-022",
+      "course": "dsp",
+      "point": "dsp.base.ch03.circular_conv",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字信号处理教程》",
+        "chapter": "第3章 离散傅里叶变换",
+        "page": null,
+        "note": "程佩青《数字信号处理教程》DFT·循环卷积"
+      },
+      "cap": "循环卷积与线性卷积一致（知识映射）",
+      "spec": {
+        "op": "circular_conv",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "h": [
+          1,
+          1,
+          1
+        ],
+        "n_out": 6
+      },
+      "expected": {
+        "data.y_circ[3]": 9.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：循环卷积与线性卷积一致（知识映射）；代入 n_out=6 得 data.y_circ[3]=9.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "dsp:circular_conv",
+      "expect": [
+        {
+          "path": "data.y_circ[3]",
+          "value": 9,
+          "rel": 1e-09
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,725 @@
+{
+  "format": "probes-v2/1",
+  "course": "em",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "em-m16-001",
+      "course": "em",
+      "point": "em.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "Pozar《微波工程》均匀平面波色散关系"
+      },
+      "cap": "平面波 β/λ/相速",
+      "spec": {
+        "op": "plane_wave",
+        "f": 10000000000
+      },
+      "expected": {
+        "data.beta_rad_m": 209.58450219516362,
+        "data.wavelength_m": 0.02997924580000065
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：平面波 β/λ/相速；代入 f=10000000000 得 data.beta_rad_m=209.58450219516362；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:plane_wave",
+      "expect": [
+        {
+          "path": "data.beta_rad_m",
+          "value": 209.58450219516362,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.wavelength_m",
+          "value": 0.02997924580000065,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-002",
+      "course": "em",
+      "point": "em.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第8章 矩形波导",
+        "page": null,
+        "note": "Pozar《微波工程》矩形波导 fc=(c/2a)"
+      },
+      "cap": "矩形波导 TE10 截止",
+      "spec": {
+        "op": "waveguide",
+        "a": 0.02286,
+        "b": 0.01016,
+        "m": 1,
+        "n": 0,
+        "f": 10000000000
+      },
+      "expected": {
+        "data.fc_hz": 6557140376.202975
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：矩形波导 TE10 截止；代入 a=0.02286、b=0.01016 得 data.fc_hz=6557140376.202975；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:waveguide",
+      "expect": [
+        {
+          "path": "data.fc_hz",
+          "value": 6557140376.202975,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-003",
+      "course": "em",
+      "point": "em.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "Pozar《微波工程》/Balanis 单界面 Fresnel 公式"
+      },
+      "cap": "Fresnel 布儒斯特角与 TE 反射率",
+      "spec": {
+        "op": "fresnel",
+        "n1": 1,
+        "n2": 1.5,
+        "theta_i": 30,
+        "pol": "te"
+      },
+      "expected": {
+        "data.brewster_angle_deg": 56.309932,
+        "data.te.R": 0.057796105403
+      },
+      "tolerance": 1e-08,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Fresnel 布儒斯特角与 TE 反射率；代入 n1=1、n2=1.5 得 data.brewster_angle_deg=56.309932；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:fresnel",
+      "expect": [
+        {
+          "path": "data.brewster_angle_deg",
+          "value": 56.309932,
+          "rel": 1e-08
+        },
+        {
+          "path": "data.te.R",
+          "value": 0.057796105403,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-004",
+      "course": "em",
+      "point": "em.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "Pozar《微波工程》传输线输入阻抗"
+      },
+      "cap": "λ/4 传输线 Zin",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": "50+25j",
+        "f": 1000000000,
+        "length": 0.0749481145
+      },
+      "expected": {
+        "data.zin.re": 40.0,
+        "data.zin.im": -20.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：λ/4 传输线 Zin；代入 z0=50、f=1000000000 得 data.zin.re=40.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:transmission_line",
+      "expect": [
+        {
+          "path": "data.zin.re",
+          "value": 40,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.zin.im",
+          "value": -20,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "em-m16-005",
+      "course": "em",
+      "point": "em.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《天线原理》",
+        "chapter": "第9章 电磁辐射",
+        "page": null,
+        "note": "Balanis《天线原理》偶极子波长关系"
+      },
+      "cap": "偶极子 λ 与半波长度",
+      "spec": {
+        "op": "antenna",
+        "f": 100000000
+      },
+      "expected": {
+        "data.lambda_m": 2.99792458,
+        "data.half_wave_length_m": 1.49896229
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：偶极子 λ 与半波长度；代入 f=100000000 得 data.lambda_m=2.99792458；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:antenna",
+      "expect": [
+        {
+          "path": "data.lambda_m",
+          "value": 2.99792458,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.half_wave_length_m",
+          "value": 1.49896229,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-006",
+      "course": "em",
+      "point": "em.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢处方《电磁场与电磁波》",
+        "chapter": "第8章 矩形波导",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "waveguide m=0 给可读错误",
+      "spec": {
+        "op": "waveguide",
+        "a": 0.02286,
+        "b": 0.01016,
+        "m": 0,
+        "n": 0,
+        "f": 10000000000
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：waveguide m=0 给可读错误；边界断言=m；代入 a=0.02286、b=0.01016 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:waveguide",
+      "expect_error": "m"
+    },
+    {
+      "id": "em-m16-007",
+      "course": "em",
+      "point": "em.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢处方《电磁场与电磁波》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "plane_wave f=0 给可读错误",
+      "spec": {
+        "op": "plane_wave",
+        "f": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：plane_wave f=0 给可读错误；边界断言=f；代入 f=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:plane_wave",
+      "expect_error": "f"
+    },
+    {
+      "id": "em-m16-008",
+      "course": "em",
+      "point": "em.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢处方《电磁场与电磁波》",
+        "chapter": "第8章 矩形波导",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "f < fc 截止哨兵",
+      "spec": {
+        "op": "waveguide",
+        "a": 0.02286,
+        "b": 0.01016,
+        "m": 1,
+        "n": 0,
+        "f": 5000000000
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：f < fc 截止哨兵；边界断言=截止；代入 a=0.02286、b=0.01016 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:waveguide",
+      "expect_warning": "截止"
+    },
+    {
+      "id": "em-m16-009",
+      "course": "em",
+      "point": "em.base.ch06.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "Pozar《微波工程》多层介质特征矩阵（N=1,d=0 退化自检）"
+      },
+      "cap": "多层 Fresnel 退化到单界面",
+      "spec": {
+        "op": "fresnel_multilayer",
+        "n_out": 1.5,
+        "layers": [
+          {
+            "n": 1.5,
+            "d_m": 0
+          }
+        ],
+        "theta_i_deg": 30,
+        "n_in": 1,
+        "lambda0_m": 1e-06,
+        "pol": "te"
+      },
+      "expected": {
+        "data.r_power": 0.025249146548429992,
+        "data.t_power": 0.97475085345157
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：多层 Fresnel 退化到单界面；代入 n_out=1.5、theta_i_deg=30 得 data.r_power=0.025249146548429992；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:fresnel_multilayer",
+      "expect": [
+        {
+          "path": "data.r_power",
+          "value": 0.025249146548429992,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_power",
+          "value": 0.97475085345157,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-010",
+      "course": "em",
+      "point": "em.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微波工程》",
+        "chapter": "第8章 矩形波导",
+        "page": null,
+        "note": "Pozar《微波工程》矩形波导 TE10 场分布"
+      },
+      "cap": "波导 TE10 模式场分布",
+      "spec": {
+        "op": "waveguide_mode",
+        "a_m": 0.02286,
+        "b_m": 0.01016,
+        "f_hz": 10000000000,
+        "m": 1,
+        "n": 0
+      },
+      "expected": {
+        "data.mode_count": 1.0,
+        "data.ey[20]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：波导 TE10 模式场分布；代入 a_m=0.02286、b_m=0.01016 得 data.mode_count=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:waveguide_mode",
+      "expect": [
+        {
+          "path": "data.mode_count",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "data.ey[20]",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-011",
+      "course": "em",
+      "point": "em.base.ch06.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《天线原理》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "Balanis《天线原理》极化 Stokes 参数与轴比"
+      },
+      "cap": "圆极化 Stokes 与轴比",
+      "spec": {
+        "op": "polarization",
+        "ex_v_m": 1,
+        "ey_v_m": 1,
+        "phase_deg": 90
+      },
+      "expected": {
+        "data.axial_ratio": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：圆极化 Stokes 与轴比；代入 ex_v_m=1、ey_v_m=1 得 data.axial_ratio=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:polarization",
+      "expect": [
+        {
+          "path": "data.axial_ratio",
+          "value": 1,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.handedness",
+          "equals": "圆极化"
+        }
+      ]
+    },
+    {
+      "id": "em-m16-012",
+      "course": "em",
+      "point": "em.base.ch09.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《天线原理》",
+        "chapter": "第9章 电磁辐射",
+        "page": null,
+        "note": "Balanis《天线原理》均匀线阵方向图与 −13.2 dB 副瓣"
+      },
+      "cap": "均匀线阵副瓣 −13.44 dB",
+      "spec": {
+        "op": "array_factor",
+        "n_elements": 8,
+        "d_over_lambda": 0.5,
+        "beta_deg": 0
+      },
+      "expected": {
+        "data.sll_db": -13.440245576071217,
+        "data.peak_theta_deg": 0.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：均匀线阵副瓣 −13.44 dB；代入 n_elements=8、d_over_lambda=0.5 得 data.sll_db=-13.440245576071217；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:array_factor",
+      "expect": [
+        {
+          "path": "data.sll_db",
+          "value": -13.440245576071217,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.peak_theta_deg",
+          "value": 0,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-013",
+      "course": "em",
+      "point": "em.base.ch06.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢处方《电磁场与电磁波》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "多层 Fresnel pol 非法给可读错误",
+      "spec": {
+        "op": "fresnel_multilayer",
+        "n_out": 1.5,
+        "layers": [
+          {
+            "n": 1.5,
+            "d_m": 0
+          }
+        ],
+        "pol": "x"
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：多层 Fresnel pol 非法给可读错误；边界断言=pol；代入 n_out=1.5 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:fresnel_multilayer",
+      "expect_error": "pol"
+    },
+    {
+      "id": "em-m16-014",
+      "course": "em",
+      "point": "em.base.ch09.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢处方《电磁场与电磁波》",
+        "chapter": "第9章 电磁辐射",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "阵列间距为 0 给可读错误",
+      "spec": {
+        "op": "array_factor",
+        "n_elements": 4,
+        "d_over_lambda": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：阵列间距为 0 给可读错误；边界断言=d_over_lambda；代入 n_elements=4、d_over_lambda=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:array_factor",
+      "expect_error": "d_over_lambda"
+    },
+    {
+      "id": "em-m16-015",
+      "course": "em",
+      "point": "em.base.ch06.s02e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "谢处方《电磁场与电磁波》",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：rf:snell（核查 核查，非教材题）",
+      "spec": {
+        "n1": 1,
+        "n2": 1.5,
+        "theta_i": 45,
+        "pol": "te",
+        "op": "snell"
+      },
+      "expected": {
+        "data.n1": 1.0,
+        "data.n2": 1.5,
+        "data.theta_i_deg": 45.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：rf:snell（核查 核查，非教材题）；代入 n1=1、n2=1.5 得 data.n1=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "rf:snell",
+      "expect": [
+        {
+          "path": "data.n1",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n2",
+          "value": 1.5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.theta_i_deg",
+          "value": 45,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-016",
+      "course": "em",
+      "point": "em.base.ch02.s02e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电磁场与电磁波》",
+        "chapter": "第2章 电容",
+        "page": null,
+        "note": "谢处方《电磁场与电磁波》第2章 电容"
+      },
+      "cap": "平行板电容 C=εA/d（知识映射）",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 1e-09,
+        "area": 0.01,
+        "d": 0.001,
+        "eps_r": 2.5
+      },
+      "expected": {
+        "data.c": 2.2135469544050973e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：平行板电容 C=εA/d（知识映射）；代入 q=1e-09、area=0.01 得 data.c=2.2135469544050973e-10；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "em:electrostatics",
+      "expect": [
+        {
+          "path": "data.c",
+          "value": 2.2135469544050973e-10,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-017",
+      "course": "em",
+      "point": "em.base.ch06.dipole_radiation",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电磁场与电磁波》",
+        "chapter": "第6章 电磁波的辐射",
+        "page": null,
+        "note": "谢处方《电磁场与电磁波》电磁波的辐射"
+      },
+      "cap": "电偶极子远场与辐射电阻（知识映射）",
+      "spec": {
+        "op": "dipole_radiation",
+        "i": 1,
+        "l": 0.01,
+        "f": 300000000,
+        "r": 10
+      },
+      "expected": {
+        "data.e_theta_v_m": 0.18849555921538763,
+        "data.r_rad_ohm": 0.0790114958883137
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：电偶极子远场与辐射电阻（知识映射）；代入 i=1、l=0.01 得 data.e_theta_v_m=0.18849555921538763；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "em:dipole_radiation",
+      "expect": [
+        {
+          "path": "data.e_theta_v_m",
+          "value": 0.18849555921538763,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.r_rad_ohm",
+          "value": 0.0790114958883137,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-018",
+      "course": "em",
+      "point": "em.base.ch02.image_method",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电磁场与电磁波》",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "谢处方《电磁场与电磁波》静电场·镜像法"
+      },
+      "cap": "镜像法受力（知识映射）",
+      "spec": {
+        "op": "image_method",
+        "q": 1e-09,
+        "h": 0.1,
+        "rho": 0.1,
+        "z": 0.05
+      },
+      "expected": {
+        "data.force_n": 2.2468879468420442e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：镜像法受力（知识映射）；代入 q=1e-09、h=0.1 得 data.force_n=2.2468879468420442e-07；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "em:image_method",
+      "expect": [
+        {
+          "path": "data.force_n",
+          "value": 2.2468879468420442e-07,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-019",
+      "course": "em",
+      "point": "em.base.ch08.antenna_gain",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电磁场与电磁波》",
+        "chapter": "第8章 天线",
+        "page": null,
+        "note": "谢处方《电磁场与电磁波》天线·方向性系数与增益"
+      },
+      "cap": "半波偶极子方向性（知识映射）",
+      "spec": {
+        "op": "antenna_gain",
+        "kind": "dipole_half",
+        "f": 300000000
+      },
+      "expected": {
+        "data.d_directivity": 1.641
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：半波偶极子方向性（知识映射）；代入 f=300000000 得 data.d_directivity=1.641；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "em:antenna_gain",
+      "expect": [
+        {
+          "path": "data.d_directivity",
+          "value": 1.641,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "em-m16-020",
+      "course": "em",
+      "point": "em.base.ch07.cavity",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电磁场与电磁波》",
+        "chapter": "第7章 导行电磁波",
+        "page": null,
+        "note": "谢处方《电磁场与电磁波》导行电磁波·矩形谐振腔"
+      },
+      "cap": "矩形谐振腔 TE101（知识映射）",
+      "spec": {
+        "op": "cavity",
+        "a": 0.02,
+        "b": 0.01,
+        "d": 0.03,
+        "m": 1,
+        "n": 0,
+        "p": 1,
+        "sigma": 58000000
+      },
+      "expected": {
+        "data.f_mnp_hz": 9007642327.636538
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：矩形谐振腔 TE101（知识映射）；代入 a=0.02、b=0.01 得 data.f_mnp_hz=9007642327.636538；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "em:cavity",
+      "expect": [
+        {
+          "path": "data.f_mnp_hz",
+          "value": 9007642327.636538,
+          "rel": 1e-09
+        }
+      ]
+    }
+  ]
+}

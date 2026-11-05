@@ -1,0 +1,1168 @@
+{
+  "format": "probes-v2/1",
+  "course": "semi_physics",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "semi_physics-m16-001",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第1章 晶体结构与晶向",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第 1~2 章（质量作用定律与电阻率）"
+      },
+      "cap": "Si ND=1e15 热平衡统计",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "T": 300,
+        "na": 0,
+        "nd": 1000000000000000,
+        "tn": 1e-06,
+        "tp": 1e-06
+      },
+      "expected": {
+        "data.n0_cm3": 1000000000000000.0,
+        "data.rho_ohm_cm": 4.623340054921605
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Si ND=1e15 热平衡统计；代入 T=300、na=0 得 data.n0_cm3=1000000000000000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:semiconductor",
+      "expect": [
+        {
+          "path": "data.n0_cm3",
+          "value": 1000000000000000,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.rho_ohm_cm",
+          "value": 4.623340054921605,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-002",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "Sze《半导体器件物理》MOS 电容阈值与体效应"
+      },
+      "cap": "MOS 电容 Cox/γ/Vth",
+      "spec": {
+        "op": "mos_cap",
+        "tox_nm": 50,
+        "na": 10000000000000000,
+        "vfb": -0.9,
+        "vsb": 0
+      },
+      "expected": {
+        "data.vth_v": 0.5572431668587668,
+        "data.gamma_v05": 0.8342460479085712
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：MOS 电容 Cox/γ/Vth；代入 tox_nm=50、na=10000000000000000 得 data.vth_v=0.5572431668587668；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_cap",
+      "expect": [
+        {
+          "path": "data.vth_v",
+          "value": 0.5572431668587668,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.gamma_v05",
+          "value": 0.8342460479085712,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-003",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "Sze《半导体器件物理》附录 Blakemore 表 F_{1/2}(0)=0.7651"
+      },
+      "cap": "费米-狄拉克积分 F1/2(0)=0.7651",
+      "spec": {
+        "op": "fermi_dirac",
+        "material": "Si",
+        "T": 300,
+        "eta": 0
+      },
+      "expected": {
+        "data.ratio_fd_over_boltzmann": 0.7651182958945404
+      },
+      "tolerance": 0.005,
+      "handcheck": "迁移自存量（textbook→textbook_example）：费米-狄拉克积分 F1/2(0)=0.7651；代入 T=300、eta=0 得 data.ratio_fd_over_boltzmann=0.7651182958945404；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fermi_dirac",
+      "expect": [
+        {
+          "path": "data.ratio_fd_over_boltzmann",
+          "value": 0.7651182958945404,
+          "rel": 0.005
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-004",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第 4 章霍尔效应",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第 4 章霍尔效应"
+      },
+      "cap": "霍尔效应反解载流子浓度",
+      "spec": {
+        "op": "hall",
+        "i_a": 0.001,
+        "b_t": 0.5,
+        "d_m": 0.0001,
+        "v_h_v": 0.005,
+        "rho_ohm_cm": 1,
+        "carrier": "electron"
+      },
+      "expected": {
+        "data.n_cm3": 6241509074460762.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：霍尔效应反解载流子浓度；代入 i_a=0.001、b_t=0.5 得 data.n_cm3=6241509074460762.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:hall",
+      "expect": [
+        {
+          "path": "data.n_cm3",
+          "value": 6241509074460762,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-005",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第 5 章 SRH 复合",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第 5 章 SRH 复合"
+      },
+      "cap": "SRH 复合寿命 τ_eff 与 U",
+      "spec": {
+        "op": "srh",
+        "material": "Si",
+        "T": 300,
+        "na": 10000000000000000,
+        "delta_n": 10000000000000,
+        "tn": 1e-06,
+        "tp": 1e-06
+      },
+      "expected": {
+        "data.tau_eff_s": 1.0010012327461615e-06,
+        "data.u_cm3_s": 9.989997687181517e+18
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：SRH 复合寿命 τ_eff 与 U；代入 T=300、na=10000000000000000 得 data.tau_eff_s=1.0010012327461615e-06；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:srh",
+      "expect": [
+        {
+          "path": "data.tau_eff_s",
+          "value": 1.0010012327461615e-06,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.u_cm3_s",
+          "value": 9989997687181517000,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-006",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第1章 晶体结构与晶向",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "负掺杂给可读错误",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "nd": -5
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：负掺杂给可读错误；边界断言=≥ 0；代入 nd=-5 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:semiconductor",
+      "expect_error": "≥ 0"
+    },
+    {
+      "id": "semi_physics-m16-007",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "tox=0 给可读错误",
+      "spec": {
+        "op": "mos_cap",
+        "tox_nm": 0,
+        "na": 10000000000000000,
+        "vfb": -0.9
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：tox=0 给可读错误；边界断言=tox；代入 tox_nm=0、na=10000000000000000 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_cap",
+      "expect_error": "tox"
+    },
+    {
+      "id": "semi_physics-m16-008",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第1章 晶体结构与晶向",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "ND=1e20 简并哨兵",
+      "spec": {
+        "op": "semiconductor",
+        "material": "Si",
+        "nd": 100000000000000000000
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：ND=1e20 简并哨兵；边界断言=简并；代入 nd=100000000000000000000 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:semiconductor",
+      "expect_warning": "简并"
+    },
+    {
+      "id": "semi_physics-m16-009",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第8章 金属-半导体与异质结",
+        "page": null,
+        "note": "Sze《半导体器件物理》Anderson 规则 ΔEc=χ1−χ2"
+      },
+      "cap": "异质结 Anderson 带阶与 2DEG",
+      "spec": {
+        "op": "heterojunction",
+        "chi1": 4.07,
+        "chi2": 3.87,
+        "eg1_ev": 1.42,
+        "eg2_ev": 1.8,
+        "eps_r": 12.9,
+        "d_m": 2e-08,
+        "vg_v": 1,
+        "vth_v": 0.2
+      },
+      "expected": {
+        "data.delta_ec_ev": 0.20000000000000018,
+        "data.delta_ev_ev": 0.17999999999999994
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：异质结 Anderson 带阶与 2DEG；代入 chi1=4.07、chi2=3.87 得 data.delta_ec_ev=0.20000000000000018；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:heterojunction",
+      "expect": [
+        {
+          "path": "data.delta_ec_ev",
+          "value": 0.20000000000000018,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.delta_ev_ev",
+          "value": 0.17999999999999994,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-010",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "刘恩科《半导体物理学》量子阱 E1=ħ²π²/(2m*w²)"
+      },
+      "cap": "量子阱基态 E1≈0.225 eV",
+      "spec": {
+        "op": "quantum_well",
+        "w_nm": 5,
+        "m_rel": 0.067
+      },
+      "expected": {
+        "data.e1_ev": 0.22449561919757352
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：量子阱基态 E1≈0.225 eV；代入 w_nm=5、m_rel=0.067 得 data.e1_ev=0.22449561919757352；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:quantum_well",
+      "expect": [
+        {
+          "path": "data.e1_ev",
+          "value": 0.22449561919757352,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-011",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "Sze《半导体器件物理》直接带隙 α=A√(hν−Eg)"
+      },
+      "cap": "光学吸收 α 与穿透深度",
+      "spec": {
+        "op": "absorption",
+        "eg_ev": 1.12,
+        "hnu_ev": 1.5,
+        "a_coef": 10000
+      },
+      "expected": {
+        "data.alpha_cm1": 6164.414002968975,
+        "data.penetration_depth_um": 1.6222142113076257
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：光学吸收 α 与穿透深度；代入 eg_ev=1.12、hnu_ev=1.5 得 data.alpha_cm1=6164.414002968975；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:absorption",
+      "expect": [
+        {
+          "path": "data.alpha_cm1",
+          "value": 6164.414002968975,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.penetration_depth_um",
+          "value": 1.6222142113076257,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-012",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "量子阱宽度为 0 给可读错误",
+      "spec": {
+        "op": "quantum_well",
+        "w_nm": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：量子阱宽度为 0 给可读错误；边界断言=w_nm；代入 w_nm=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:quantum_well",
+      "expect_error": "w_nm"
+    },
+    {
+      "id": "semi_physics-m16-013",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "hν<Eg 时 α=0 并告警",
+      "spec": {
+        "op": "absorption",
+        "eg_ev": 1.12,
+        "hnu_ev": 1
+      },
+      "expected": {
+        "data.alpha_cm1": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：hν<Eg 时 α=0 并告警；边界断言=透明区；代入 eg_ev=1.12、hnu_ev=1 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:absorption",
+      "expect": [
+        {
+          "path": "data.alpha_cm1",
+          "value": 0,
+          "abs": null
+        }
+      ],
+      "expect_warning": "透明区"
+    },
+    {
+      "id": "semi_physics-m16-014",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:doping（核查 核查，非教材题）",
+      "spec": {
+        "op": "doping",
+        "levels": 4
+      },
+      "expected": {
+        "data.T_k": 300.0,
+        "data.ni_cm3": 6117160445.052663,
+        "data.nc_cm3": 2.8e+19
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:doping（核查 核查，非教材题）；代入 levels=4 得 data.T_k=300.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:doping",
+      "expect": [
+        {
+          "path": "data.T_k",
+          "value": 300,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.ni_cm3",
+          "value": 6117160445.052663,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.nc_cm3",
+          "value": 28000000000000000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.material",
+          "equals": "Si（硅）"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-015",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:fd（核查 核查，非教材题）",
+      "spec": {
+        "op": "fd",
+        "levels": 4
+      },
+      "expected": {
+        "data.T_k": 300.0,
+        "data.eta": 0.0,
+        "data.nc_cm3": 2.8e+19
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:fd（核查 核查，非教材题）；代入 levels=4 得 data.T_k=300.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fd",
+      "expect": [
+        {
+          "path": "data.T_k",
+          "value": 300,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.eta",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.nc_cm3",
+          "value": 28000000000000000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.material",
+          "equals": "Si（硅）"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-016",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch06.s02e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第6章 连续性方程与霍尔效应",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:hall_effect（核查 核查，非教材题）",
+      "spec": {
+        "op": "hall_effect",
+        "i_a": 0.001,
+        "b_t": 1,
+        "d_m": 1,
+        "v_h_v": 5
+      },
+      "expected": {
+        "data.i_a": 0.001,
+        "data.b_t": 1.0,
+        "data.d_m": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:hall_effect（核查 核查，非教材题）；代入 i_a=0.001、b_t=1 得 data.i_a=0.001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:hall_effect",
+      "expect": [
+        {
+          "path": "data.i_a",
+          "value": 0.001,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.b_t",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.d_m",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.carrier",
+          "equals": "electron"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-017",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch08.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第8章 金属-半导体与异质结",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:hetero（核查 核查，非教材题）",
+      "spec": {
+        "op": "hetero",
+        "chi1": 1,
+        "chi2": 1,
+        "eg1_ev": 1.12,
+        "eg2_ev": 1.12
+      },
+      "expected": {
+        "data.chi1_ev": 1.0,
+        "data.chi2_ev": 1.0,
+        "data.eg1_ev": 1.12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:hetero（核查 核查，非教材题）；代入 chi1=1、chi2=1 得 data.chi1_ev=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:hetero",
+      "expect": [
+        {
+          "path": "data.chi1_ev",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.chi2_ev",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.eg1_ev",
+          "value": 1.12,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.junction_type",
+          "equals": "III 型"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-018",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:mos（核查 核查，非教材题）",
+      "spec": {
+        "op": "mos",
+        "tox_nm": 50,
+        "na": 10000000000000000,
+        "vfb": -0.9,
+        "vsb": 0,
+        "vg": 2
+      },
+      "expected": {
+        "data.T_k": 300.0,
+        "data.tox_nm": 49.99999999999999,
+        "data.n_sub_cm3": 1e+16
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:mos（核查 核查，非教材题）；代入 tox_nm=50、na=10000000000000000 得 data.T_k=300.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos",
+      "expect": [
+        {
+          "path": "data.T_k",
+          "value": 300,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.tox_nm",
+          "value": 49.99999999999999,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n_sub_cm3",
+          "value": 10000000000000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.polarity",
+          "equals": "nmos"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-019",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:optics（核查 核查，非教材题）",
+      "spec": {
+        "eg_ev": 1.12,
+        "hnu_ev": 1.5,
+        "op": "optics"
+      },
+      "expected": {
+        "data.eg_ev": 1.12,
+        "data.hnu_ev": 1.5,
+        "data.alpha_cm1": 6164.414002968975
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:optics（核查 核查，非教材题）；代入 eg_ev=1.12、hnu_ev=1.5 得 data.eg_ev=1.12；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:optics",
+      "expect": [
+        {
+          "path": "data.eg_ev",
+          "value": 1.12,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.hnu_ev",
+          "value": 1.5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.alpha_cm1",
+          "value": 6164.414002968975,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-020",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s02e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS/表面/低维/光吸收",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:qw（核查 核查，非教材题）",
+      "spec": {
+        "op": "qw",
+        "w_nm": 10
+      },
+      "expected": {
+        "data.m_rel": 0.067,
+        "data.w_nm": 10.0,
+        "data.e1_ev": 0.05612390479939338
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:qw（核查 核查，非教材题）；代入 w_nm=10 得 data.m_rel=0.067；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:qw",
+      "expect": [
+        {
+          "path": "data.m_rel",
+          "value": 0.067,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.w_nm",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.e1_ev",
+          "value": 0.05612390479939338,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-021",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:recombination（核查 核查，非教材题）",
+      "spec": {
+        "tn": 1e-06,
+        "tp": 1e-06,
+        "delta_n": 100000000000000,
+        "op": "recombination"
+      },
+      "expected": {
+        "data.T_k": 300.0,
+        "data.n0_cm3": 6117160445.052663,
+        "data.p0_cm3": 6117160445.052663
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:recombination（核查 核查，非教材题）；代入 tn=1e-06、tp=1e-06 得 data.T_k=300.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:recombination",
+      "expect": [
+        {
+          "path": "data.T_k",
+          "value": 300,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n0_cm3",
+          "value": 6117160445.052663,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.p0_cm3",
+          "value": 6117160445.052663,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.material",
+          "equals": "Si（硅）"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-022",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:temperature（核查 核查，非教材题）",
+      "spec": {
+        "op": "temperature",
+        "vbe_v": 5
+      },
+      "expected": {
+        "data.t1_c": 25.0,
+        "data.t2_c": 125.0,
+        "data.tc_mv_c": -2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:temperature（核查 核查，非教材题）；代入 vbe_v=5 得 data.t1_c=25.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:temperature",
+      "expect": [
+        {
+          "path": "data.t1_c",
+          "value": 25,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t2_c",
+          "value": 125,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.tc_mv_c",
+          "value": -2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.kind",
+          "equals": "vbe"
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-023",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:evaluate（核查 核查，非教材题）",
+      "spec": {
+        "op": "evaluate",
+        "expr": "x**2 + 1",
+        "subs": {
+          "x": 2
+        }
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:evaluate（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:evaluate",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "evaluate"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-024",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch02.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:subs（核查 核查，非教材题）",
+      "spec": {
+        "op": "subs",
+        "expr": "x**2 + 1",
+        "subs": {
+          "x": 3
+        }
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:subs（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:subs",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "subs"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-025",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:table（核查 核查，非教材题）",
+      "spec": {
+        "op": "table",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:table（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:table",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "table"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-026",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第3章 载流子统计"
+      },
+      "cap": "费米-狄拉克分布 F_{1/2}(0)（知识映射）",
+      "spec": {
+        "op": "fermi_dirac",
+        "T": 300,
+        "eta": 0,
+        "material": "Si"
+      },
+      "expected": {
+        "data.n_fd_cm3": 2.1423312285047132e+19
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：费米-狄拉克分布 F_{1/2}(0)（知识映射）；代入 T=300、eta=0 得 data.n_fd_cm3=2.1423312285047132e+19；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fermi_dirac",
+      "expect": [
+        {
+          "path": "data.n_fd_cm3",
+          "value": 21423312285047132000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-027",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch04.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第4章 半导体的导电性",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第4章 半导体的导电性"
+      },
+      "cap": "电导率 σ=q(nμn+pμp) 与杂质区温度标度（知识映射）",
+      "spec": {
+        "op": "conductivity",
+        "material": "Si",
+        "T": 300,
+        "nd": 1000000000000000,
+        "t2": 350
+      },
+      "expected": {
+        "data.sigma_s_cm": 0.21629384560097137
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：电导率 σ=q(nμn+pμp) 与杂质区温度标度（知识映射）；代入 T=300、nd=1000000000000000 得 data.sigma_s_cm=0.21629384560097137；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:conductivity",
+      "expect": [
+        {
+          "path": "data.sigma_s_cm",
+          "value": 0.21629384560097137,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-028",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s04e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第5章 非平衡载流子"
+      },
+      "cap": "扩散电流 qD·dn/dx 与爱因斯坦关系（知识映射）",
+      "spec": {
+        "op": "diffusion_current",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "profile": "linear",
+        "n1": 10000000000000000,
+        "n2": 1000000000000000,
+        "dx_cm": 0.0001
+      },
+      "expected": {
+        "data.j_diff_a_cm2": -503.2465605000001
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：扩散电流 qD·dn/dx 与爱因斯坦关系（知识映射）；代入 T=300、n1=10000000000000000 得 data.j_diff_a_cm2=-503.2465605000001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:diffusion_current",
+      "expect": [
+        {
+          "path": "data.j_diff_a_cm2",
+          "value": -503.2465605000001,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-029",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch05.s05e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第5章 非平衡载流子",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第5章 非平衡载流子"
+      },
+      "cap": "少子寿命与扩散长度 L=√(Dτ)（知识映射）",
+      "spec": {
+        "op": "lifetime",
+        "kind": "n",
+        "material": "Si",
+        "T": 300,
+        "na": 10000000000000000,
+        "tn": 1e-06,
+        "s_surf": 100,
+        "w_cm": 0.05
+      },
+      "expected": {
+        "data.l_diff_um": 58.958591478530664
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：少子寿命与扩散长度 L=√(Dτ)（知识映射）；代入 T=300、na=10000000000000000 得 data.l_diff_um=58.958591478530664；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:lifetime",
+      "expect": [
+        {
+          "path": "data.l_diff_um",
+          "value": 58.958591478530664,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "semi_physics-m16-030",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch03.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第3章 载流子统计",
+        "page": null,
+        "note": "刘恩科《半导体物理学》第3章 载流子统计"
+      },
+      "cap": "EF−Ei 与本征温度（知识映射）",
+      "spec": {
+        "op": "fermi_temperature",
+        "material": "Si",
+        "nd": 10000000000000000,
+        "T": 300,
+        "t2": 400
+      },
+      "expected": {
+        "data.ef_minus_ei_ev": 0.36986449997706006
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：EF−Ei 与本征温度（知识映射）；代入 nd=10000000000000000、T=300 得 data.ef_minus_ei_ev=0.36986449997706006；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fermi_temperature",
+      "expect": [
+        {
+          "path": "data.ef_minus_ei_ev",
+          "value": 0.36986449997706006,
+          "rel": 1e-06
+        }
+      ]
+    }
+  ]
+}

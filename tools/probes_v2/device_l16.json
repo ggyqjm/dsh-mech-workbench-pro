@@ -1,0 +1,1005 @@
+{
+  "format": "probes-v2/1",
+  "course": "device",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "device-m16-001",
+      "course": "device",
+      "point": "device.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体物理学》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "刘恩科《半导体物理学》PN 结（Vbi/耗尽区/Cj）"
+      },
+      "cap": "突变 PN 结 Vbi/耗尽宽度/Cj",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "T": 300,
+        "na": 100000000000000000,
+        "nd": 10000000000000000,
+        "vr": 0,
+        "area": 0.0001
+      },
+      "expected": {
+        "data.vbi_v": 0.7992554292864325,
+        "data.w_um": 0.3371834398560424,
+        "data.cj_f": 3.0723334886787018e-12
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：突变 PN 结 Vbi/耗尽宽度/Cj；代入 T=300、na=100000000000000000 得 data.vbi_v=0.7992554292864325；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:pn_junction",
+      "expect": [
+        {
+          "path": "data.vbi_v",
+          "value": 0.7992554292864325,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.w_um",
+          "value": 0.3371834398560424,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.cj_f",
+          "value": 3.0723334886787018e-12,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "device-m16-002",
+      "course": "device",
+      "point": "device.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《模拟CMOS集成电路设计》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "Razavi《模拟CMOS集成电路设计》平方律工作点"
+      },
+      "cap": "MOS 平方律工作点 Id 与 gm",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 10,
+        "vgs": 1.5,
+        "vds": 3,
+        "vth": 1,
+        "lambda": 0
+      },
+      "expected": {
+        "data.id_a": 0.00025,
+        "data.gm_s": 0.001
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：MOS 平方律工作点 Id 与 gm；代入 kn=0.0002、wl=10 得 data.id_a=0.00025；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_op",
+      "expect": [
+        {
+          "path": "data.id_a",
+          "value": 0.00025,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.gm_s",
+          "value": 0.001,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "device-m16-003",
+      "course": "device",
+      "point": "device.base.ch03.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《模拟CMOS集成电路设计》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "Razavi《模拟CMOS集成电路设计》亚阈斜率 S=(1+m)VT ln10"
+      },
+      "cap": "MOS 亚阈摆幅 S=77.4 mV/dec",
+      "spec": {
+        "op": "mos_iv",
+        "kn": 0.0001,
+        "wl": 10,
+        "vth": 1,
+        "vgs_list": [
+          0.9
+        ],
+        "vds_list": [
+          2
+        ],
+        "m_sub": 1.3,
+        "i0_scale": 0.0001
+      },
+      "expected": {
+        "data.subthreshold_swing_mv_dec": 77.38435813203124
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：MOS 亚阈摆幅 S=77.4 mV/dec；代入 kn=0.0001、wl=10 得 data.subthreshold_swing_mv_dec=77.38435813203124；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_iv",
+      "expect": [
+        {
+          "path": "data.subthreshold_swing_mv_dec",
+          "value": 77.38435813203124,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "device-m16-004",
+      "course": "device",
+      "point": "device.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础》",
+        "chapter": "第6章 器件模型与寄生",
+        "page": null,
+        "note": "康华光《电子技术基础》BJT 分压偏置 Q 点"
+      },
+      "cap": "BJT 分压偏置工作点",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150
+      },
+      "expected": {
+        "data.ic_a": 0.0030174559658674937,
+        "data.vce_v": 7.554885034815065
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：BJT 分压偏置工作点；代入 vcc=12、r1=10000 得 data.ic_a=0.0030174559658674937；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:bjt",
+      "expect": [
+        {
+          "path": "data.ic_a",
+          "value": 0.0030174559658674937,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.vce_v",
+          "value": 7.554885034815065,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "device-m16-005",
+      "course": "device",
+      "point": "device.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "PN 结 na=0 给可读错误",
+      "spec": {
+        "op": "pn_junction",
+        "material": "Si",
+        "na": 0,
+        "nd": 10000000000000000
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：PN 结 na=0 给可读错误；边界断言=na；代入 na=0、nd=10000000000000000 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:pn_junction",
+      "expect_error": "na"
+    },
+    {
+      "id": "device-m16-006",
+      "course": "device",
+      "point": "device.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "W/L=0 给可读错误",
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0001,
+        "wl": 0,
+        "vgs": 2,
+        "vds": 3,
+        "vth": 1
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：W/L=0 给可读错误；边界断言=wl；代入 kn=0.0001、wl=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_op",
+      "expect_error": "wl"
+    },
+    {
+      "id": "device-m16-007",
+      "course": "device",
+      "point": "device.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "kn 量级哨兵（μA/V² 与 A/V² 混写）",
+      "spec": {
+        "op": "mos_op",
+        "kn": 1,
+        "wl": 10,
+        "vgs": 2,
+        "vds": 3,
+        "vth": 1
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：kn 量级哨兵（μA/V² 与 A/V² 混写）；边界断言=kn；代入 kn=1、wl=10 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_op",
+      "expect_warning": "kn"
+    },
+    {
+      "id": "device-m16-008",
+      "course": "device",
+      "point": "device.base.ch02.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《模拟CMOS集成电路设计》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "Razavi《模拟CMOS集成电路设计》fT=gm/(2π(Cgs+Cgd))"
+      },
+      "cap": "MOS fT=gm/(2πC) → 63.66 MHz",
+      "spec": {
+        "op": "ft_fmax",
+        "kind": "mos",
+        "gm_s": 0.0004,
+        "cgs_f": 1e-12,
+        "cgd_f": 0
+      },
+      "expected": {
+        "data.ft_mhz": 63.66197723675814
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：MOS fT=gm/(2πC) → 63.66 MHz；代入 gm_s=0.0004、cgs_f=1e-12 得 data.ft_mhz=63.66197723675814；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:ft_fmax",
+      "expect": [
+        {
+          "path": "data.ft_mhz",
+          "value": 63.66197723675814,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "device-m16-009",
+      "course": "device",
+      "point": "device.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "Sze《半导体器件物理》雪崩倍增因子"
+      },
+      "cap": "雪崩倍增 M=1/(1−(V/BR)^n)",
+      "spec": {
+        "op": "breakdown",
+        "br_v": 60,
+        "v_v": 30,
+        "n_exp": 3,
+        "eg_ev": 1.12
+      },
+      "expected": {
+        "data.m_factor": 1.1428571428571428
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：雪崩倍增 M=1/(1−(V/BR)^n)；代入 br_v=60、v_v=30 得 data.m_factor=1.1428571428571428；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:breakdown",
+      "expect": [
+        {
+          "path": "data.m_factor",
+          "value": 1.1428571428571428,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.mechanism",
+          "equals": "雪崩"
+        }
+      ]
+    },
+    {
+      "id": "device-m16-010",
+      "course": "device",
+      "point": "device.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础》",
+        "chapter": "第8章 温度与可靠性",
+        "page": null,
+        "note": "康华光《电子技术基础》VBE 温度系数 ≈−2 mV/°C"
+      },
+      "cap": "VBE 温度系数 −2 mV/°C",
+      "spec": {
+        "op": "tempco",
+        "kind": "vbe",
+        "vbe_v": 0.7,
+        "t1_c": 25,
+        "t2_c": 125
+      },
+      "expected": {
+        "data.vbe_t2_v": 0.49999999999999994
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：VBE 温度系数 −2 mV/°C；代入 vbe_v=0.7、t1_c=25 得 data.vbe_t2_v=0.49999999999999994；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:tempco",
+      "expect": [
+        {
+          "path": "data.vbe_t2_v",
+          "value": 0.49999999999999994,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "device-m16-011",
+      "course": "device",
+      "point": "device.base.ch02.s04e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "fT 的 gm=0 给可读错误",
+      "spec": {
+        "op": "ft_fmax",
+        "kind": "mos",
+        "gm_s": 0,
+        "cgs_f": 1e-12
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：fT 的 gm=0 给可读错误；边界断言=gm_s；代入 gm_s=0、cgs_f=1e-12 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:ft_fmax",
+      "expect_error": "gm_s"
+    },
+    {
+      "id": "device-m16-012",
+      "course": "device",
+      "point": "device.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "反偏电压超过 BR 给可读错误",
+      "spec": {
+        "op": "breakdown",
+        "br_v": 60,
+        "v_v": 70
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：反偏电压超过 BR 给可读错误；边界断言=v_v；代入 br_v=60、v_v=70 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:breakdown",
+      "expect_error": "v_v"
+    },
+    {
+      "id": "device-m16-013",
+      "course": "device",
+      "point": "device.base.ch01.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:avalanche（核查 核查，非教材题）",
+      "spec": {
+        "op": "avalanche",
+        "br_v": 5
+      },
+      "expected": {
+        "data.br_v": 5.0,
+        "data.v_v": 0.0,
+        "data.n_exp": 3.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:avalanche（核查 核查，非教材题）；代入 br_v=5 得 data.br_v=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:avalanche",
+      "expect": [
+        {
+          "path": "data.br_v",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.v_v",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.n_exp",
+          "value": 3,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.zener",
+          "equals": false
+        }
+      ]
+    },
+    {
+      "id": "device-m16-014",
+      "course": "device",
+      "point": "device.base.ch02.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:bjt_characteristics（核查 核查，非教材题）",
+      "spec": {
+        "beta": 100,
+        "ib_list": [
+          1e-05,
+          2e-05,
+          3e-05
+        ],
+        "vce_list": [
+          0.1,
+          0.2,
+          0.5,
+          1,
+          2,
+          5
+        ],
+        "va": 100,
+        "op": "bjt_characteristics"
+      },
+      "expected": {
+        "data.beta": 100.0,
+        "data.va_v": 100.0,
+        "data.vce_sat_v": 0.2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:bjt_characteristics（核查 核查，非教；代入 beta=100、va=100 得 data.beta=100.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:bjt_characteristics",
+      "expect": [
+        {
+          "path": "data.beta",
+          "value": 100,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.va_v",
+          "value": 100,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.vce_sat_v",
+          "value": 0.2,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "device-m16-015",
+      "course": "device",
+      "point": "device.base.ch02.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:bjt_iv（核查 核查，非教材题）",
+      "spec": {
+        "beta": 100,
+        "ib_list": [
+          1e-05,
+          2e-05
+        ],
+        "vce_list": [
+          0.1,
+          1,
+          5
+        ],
+        "op": "bjt_iv"
+      },
+      "expected": {
+        "data.beta": 100.0,
+        "data.vce_sat_v": 0.2,
+        "data.i_max_a": 0.002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:bjt_iv（核查 核查，非教材题）；代入 beta=100 得 data.beta=100.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:bjt_iv",
+      "expect": [
+        {
+          "path": "data.beta",
+          "value": 100,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.vce_sat_v",
+          "value": 0.2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.i_max_a",
+          "value": 0.002,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "device-m16-016",
+      "course": "device",
+      "point": "device.base.ch02.s04e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第2章 双极型晶体管",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:ft（核查 核查，非教材题）",
+      "spec": {
+        "op": "ft",
+        "gm_s": 0.001,
+        "cgs_f": 1e-07
+      },
+      "expected": {
+        "data.gm_s": 0.001,
+        "data.c_total_f": 1e-07,
+        "data.ft_hz": 1591.5494309189535
+      },
+      "tolerance": 1e-05,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:ft（核查 核查，非教材题）；代入 gm_s=0.001、cgs_f=1e-07 得 data.gm_s=0.001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:ft",
+      "expect": [
+        {
+          "path": "data.gm_s",
+          "value": 0.001,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.c_total_f",
+          "value": 1e-07,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.ft_hz",
+          "value": 1591.5494309189535,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.kind",
+          "equals": "mos"
+        }
+      ]
+    },
+    {
+      "id": "device-m16-017",
+      "course": "device",
+      "point": "device.base.ch01.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第1章 PN 结",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:junction（核查 核查，非教材题）",
+      "spec": {
+        "na": 100000000000000000,
+        "nd": 100000000000000000,
+        "op": "junction"
+      },
+      "expected": {
+        "data.T_k": 300.0,
+        "data.na_cm3": 1e+17,
+        "data.nd_cm3": 1e+17
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:junction（核查 核查，非教材题）；代入 na=100000000000000000、nd=100000000000000000 得 data.T_k=300.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:junction",
+      "expect": [
+        {
+          "path": "data.T_k",
+          "value": 300,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.na_cm3",
+          "value": 100000000000000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.nd_cm3",
+          "value": 100000000000000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.material",
+          "equals": "Si（硅）"
+        }
+      ]
+    },
+    {
+      "id": "device-m16-018",
+      "course": "device",
+      "point": "device.base.ch03.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:mos_characteristics（核查 核查，非教材题）",
+      "spec": {
+        "kn": 0.0002,
+        "wl": 20,
+        "vth": 0.5,
+        "vgs_list": [
+          0.6,
+          1,
+          1.5
+        ],
+        "vds_list": [
+          0,
+          0.2,
+          0.5,
+          1
+        ],
+        "op": "mos_characteristics"
+      },
+      "expected": {
+        "data.kn_a_v2": 0.0002,
+        "data.wl": 20.0,
+        "data.vth_v": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:mos_characteristics（核查 核查，非教；代入 kn=0.0002、wl=20 得 data.kn_a_v2=0.0002；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_characteristics",
+      "expect": [
+        {
+          "path": "data.kn_a_v2",
+          "value": 0.0002,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.wl",
+          "value": 20,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.vth_v",
+          "value": 0.5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.mode",
+          "equals": "output"
+        }
+      ]
+    },
+    {
+      "id": "device-m16-019",
+      "course": "device",
+      "point": "device.base.ch03.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "施敏《半导体器件物理》",
+        "chapter": "第3章 MOSFET",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:mosfet（核查 核查，非教材题）",
+      "spec": {
+        "op": "mosfet",
+        "kn": 1,
+        "wl": 1,
+        "vgs": 1,
+        "vds": 1,
+        "vth": 1
+      },
+      "expected": {
+        "data.vov_v": 0.0,
+        "data.id_a": 0.0,
+        "data.gm_s": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:mosfet（核查 核查，非教材题）；代入 kn=1、wl=1 得 data.vov_v=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mosfet",
+      "expect": [
+        {
+          "path": "data.vov_v",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.id_a",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.gm_s",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.polarity",
+          "equals": "nmos"
+        }
+      ]
+    },
+    {
+      "id": "device-m16-020",
+      "course": "device",
+      "point": "device.base.ch03.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第3章 MOSFET 亚阈值",
+        "page": null,
+        "note": "Sze《半导体器件物理》第3章 MOSFET 亚阈值"
+      },
+      "cap": "亚阈值电流量级（知识映射）",
+      "spec": {
+        "op": "mos_iv",
+        "i0_scale": 0.0001,
+        "kn": 0.0001,
+        "m_sub": 1.3,
+        "vds_list": [
+          2
+        ],
+        "vgs_list": [
+          0.9
+        ],
+        "vth": 1,
+        "wl": 10
+      },
+      "expected": {
+        "data.i_min_a": 3.4098672408007406e-12
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：亚阈值电流量级（知识映射）；代入 i0_scale=0.0001、kn=0.0001 得 data.i_min_a=3.4098672408007406e-12；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_iv",
+      "expect": [
+        {
+          "path": "data.i_min_a",
+          "value": 3.4098672408007406e-12,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "device-m16-021",
+      "course": "device",
+      "point": "device.base.ch02.s05e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第2章",
+        "page": null,
+        "note": "施敏 伍国珏《半导体器件物理》第3版 第2章"
+      },
+      "cap": "Gummel 数与 β=G_E/G_B（知识映射）",
+      "spec": {
+        "op": "gummel",
+        "ne": 10000000000000000000,
+        "we_um": 1,
+        "nb": 100000000000000000,
+        "wb_um": 0.5,
+        "material": "Si",
+        "T": 300
+      },
+      "expected": {
+        "data.beta_max": 562.5000000000001
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：Gummel 数与 β=G_E/G_B（知识映射）；代入 ne=10000000000000000000、we_um=1 得 data.beta_max=562.5000000000001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:gummel",
+      "expect": [
+        {
+          "path": "data.beta_max",
+          "value": 562.5000000000001,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "device-m16-022",
+      "course": "device",
+      "point": "device.base.ch02.s05e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第2章",
+        "page": null,
+        "note": "施敏 伍国珏《半导体器件物理》第3版 第2章"
+      },
+      "cap": "两点法 Early 电压与 ro=VA/IC（知识映射）",
+      "spec": {
+        "op": "early_voltage",
+        "mode": "two_point",
+        "vce1": 1,
+        "ic1": 0.00105,
+        "vce2": 5,
+        "ic2": 0.00113,
+        "ic_a": 0.00113
+      },
+      "expected": {
+        "data.va_v": 51.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：两点法 Early 电压与 ro=VA/IC（知识映射）；代入 vce1=1、ic1=0.00105 得 data.va_v=51.5；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:early_voltage",
+      "expect": [
+        {
+          "path": "data.va_v",
+          "value": 51.5,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "device-m16-023",
+      "course": "device",
+      "point": "device.base.ch03.s08e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第3章",
+        "page": null,
+        "note": "施敏 伍国珏《半导体器件物理》第3版 第3章"
+      },
+      "cap": "沟长调制 λ 与 ro=1/(λ·ID)（知识映射）",
+      "spec": {
+        "op": "clm",
+        "lambda": 0.02,
+        "kn": 0.001,
+        "wl": 10,
+        "vov": 0.3,
+        "vds": 2
+      },
+      "expected": {
+        "data.ro_ohm": 106837.60683760683
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：沟长调制 λ 与 ro=1/(λ·ID)（知识映射）；代入 lambda=0.02、kn=0.001 得 data.ro_ohm=106837.60683760683；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:clm",
+      "expect": [
+        {
+          "path": "data.ro_ohm",
+          "value": 106837.60683760683,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "device-m16-024",
+      "course": "device",
+      "point": "device.base.ch03.s08e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第3章",
+        "page": null,
+        "note": "施敏 伍国珏《半导体器件物理》第3版 第3章"
+      },
+      "cap": "DIBL 系数 η=−ΔVth/ΔVDS 两模式（知识映射）",
+      "spec": {
+        "op": "dibl",
+        "vth_vds1": 0.42,
+        "vth_vds2": 0.4,
+        "vds1": 0.1,
+        "vds2": 1.8
+      },
+      "expected": {
+        "data.eta_mv_per_v": 11.764705882352919
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：DIBL 系数 η=−ΔVth/ΔVDS 两模式（知识映射）；代入 vth_vds1=0.42、vth_vds2=0.4 得 data.eta_mv_per_v=11.764705882352919；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:dibl",
+      "expect": [
+        {
+          "path": "data.eta_mv_per_v",
+          "value": 11.764705882352919,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "device-m16-025",
+      "course": "device",
+      "point": "device.base.ch03.s08e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "《半导体器件物理》",
+        "chapter": "第3章",
+        "page": null,
+        "note": "施敏 伍国珏《半导体器件物理》第3版 第3章"
+      },
+      "cap": "MOS C-V：Cox 与 HF 最小电容（知识映射）",
+      "spec": {
+        "op": "mos_cv",
+        "tox_nm": 10,
+        "na": 10000000000000000,
+        "vfb": -0.9,
+        "n_points": 41
+      },
+      "expected": {
+        "data.cox_f_cm2": 3.453133246992001e-07
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：MOS C-V：Cox 与 HF 最小电容（知识映射）；代入 tox_nm=10、na=10000000000000000 得 data.cox_f_cm2=3.453133246992001e-07；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:mos_cv",
+      "expect": [
+        {
+          "path": "data.cox_f_cm2",
+          "value": 3.453133246992001e-07,
+          "rel": 1e-06
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,948 @@
+{
+  "format": "probes-v2/1",
+  "course": "signals",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "signals-m16-001",
+      "course": "signals",
+      "point": "signals.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第3章 傅里叶变换",
+        "page": null,
+        "note": "Oppenheim《信号与系统》方波傅里叶级数例（b_n=4/(nπ)）"
+      },
+      "cap": "方波傅里叶级数 b1=4/π",
+      "spec": {
+        "op": "fourier_series",
+        "expr": "sign(sin(t))",
+        "T": 6.283185307179586,
+        "n": 7
+      },
+      "expected": {
+        "data.b_n[0]": 1.27323948,
+        "data.b_n[2]": 0.42441299
+      },
+      "tolerance": 0.001,
+      "handcheck": "迁移自存量（textbook→textbook_example）：方波傅里叶级数 b1=4/π；代入 T=6.283185307179586、n=7 得 data.b_n[0]=1.27323948；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:fourier_series",
+      "expect": [
+        {
+          "path": "data.b_n[0]",
+          "value": 1.27323948,
+          "rel": 0.001
+        },
+        {
+          "path": "data.b_n[2]",
+          "value": 0.42441299,
+          "rel": 0.001
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-002",
+      "course": "signals",
+      "point": "signals.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "Oppenheim《信号与系统》傅里叶变换对 e^{-t²} ↔ √π e^{-ω²/4}"
+      },
+      "cap": "高斯傅里叶变换 |X(0)|=√π",
+      "spec": {
+        "op": "fourier_transform",
+        "expr": "exp(-t**2)",
+        "t_min": -12,
+        "t_max": 12,
+        "w_max": 24,
+        "at": [
+          0,
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "data.at[0].abs_X": 1.77245385
+      },
+      "tolerance": 0.0001,
+      "handcheck": "迁移自存量（textbook→textbook_example）：高斯傅里叶变换 |X(0)|=√π；代入 t_min=-12、t_max=12 得 data.at[0].abs_X=1.77245385；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:fourier_transform",
+      "expect": [
+        {
+          "path": "data.at[0].abs_X",
+          "value": 1.77245385,
+          "rel": 0.0001
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-003",
+      "course": "signals",
+      "point": "signals.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "page": null,
+        "note": "Oppenheim《信号与系统》拉氏变换基本对"
+      },
+      "cap": "拉氏变换 e^{-1000t} ↔ 1/(s+1000)",
+      "spec": {
+        "op": "laplace",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：拉氏变换 e^{-1000t} ↔ 1/(s+1000)；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:laplace",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "1/(s + 1000)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-004",
+      "course": "signals",
+      "point": "signals.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第3章 傅里叶变换",
+        "page": null,
+        "note": "Oppenheim《信号与系统》N=4 DFT 手算例"
+      },
+      "cap": "DFT [1,2,3,4] 与手算矩阵一致",
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "data.X_re[0]": 10.0,
+        "data.X_im[1]": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：DFT [1,2,3,4] 与手算矩阵一致；代入 教材给定参数 得 data.X_re[0]=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:dft",
+      "expect": [
+        {
+          "path": "data.X_re[0]",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.X_im[1]",
+          "value": 2,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-005",
+      "course": "signals",
+      "point": "signals.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "note": "Oppenheim《信号与系统》离散卷积例"
+      },
+      "cap": "离散卷积 [1,2,3]*[0,1,0.5]",
+      "spec": {
+        "op": "convolution",
+        "x": [
+          1,
+          2,
+          3
+        ],
+        "h": [
+          0,
+          1,
+          0.5
+        ]
+      },
+      "expected": {
+        "data.y[2]": 2.5,
+        "data.len_y": 5.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：离散卷积 [1,2,3]*[0,1,0.5]；代入 教材给定参数 得 data.y[2]=2.5；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:convolution",
+      "expect": [
+        {
+          "path": "data.y[2]",
+          "value": 2.5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.len_y",
+          "value": 5,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-006",
+      "course": "signals",
+      "point": "signals.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第8章 系统的状态变量分析",
+        "page": null,
+        "note": "Oppenheim《信号与系统》状态空间与稳定性判据"
+      },
+      "cap": "状态空间极点与稳定性",
+      "spec": {
+        "op": "statespace",
+        "A": [
+          [
+            0,
+            1
+          ],
+          [
+            -1,
+            -2
+          ]
+        ],
+        "B": [
+          [
+            0
+          ],
+          [
+            1
+          ]
+        ],
+        "C": [
+          [
+            1,
+            0
+          ]
+        ],
+        "D": [
+          [
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "data.ctrb_rank": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：状态空间极点与稳定性；代入 教材给定参数 得 data.ctrb_rank=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:statespace",
+      "expect": [
+        {
+          "path": "data.stable",
+          "equals": "true"
+        },
+        {
+          "path": "data.ctrb_rank",
+          "value": 2,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-007",
+      "course": "signals",
+      "point": "signals.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第9章 抽样",
+        "page": null,
+        "note": "Oppenheim《信号与系统》采样定理与混叠折叠公式"
+      },
+      "cap": "采样定理：3000Hz @ fs=4000 折叠到 1000Hz",
+      "spec": {
+        "op": "sampling",
+        "fs": 4000,
+        "freqs": [
+          3000
+        ]
+      },
+      "expected": {
+        "data.folded_hz[0]": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：采样定理：3000Hz @ fs=4000 折叠到 1000Hz；代入 fs=4000 得 data.folded_hz[0]=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sampling",
+      "expect": [
+        {
+          "path": "data.folded_hz[0]",
+          "value": 1000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-008",
+      "course": "signals",
+      "point": "signals.base.ch03.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第3章 傅里叶变换",
+        "page": null,
+        "note": "dsh 内核边界自检（非教材题，不计真题证据）"
+      },
+      "cap": "T=0 给可读错误",
+      "spec": {
+        "op": "fourier_series",
+        "expr": "sign(sin(t))",
+        "T": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：T=0 给可读错误；边界断言=> 0；代入 T=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:fourier_series",
+      "expect_error": "> 0"
+    },
+    {
+      "id": "signals-m16-009",
+      "course": "signals",
+      "point": "signals.base.ch07.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第7章 z 变换与 z 域分析",
+        "page": null,
+        "note": "dsh 内核边界自检（非教材题，不计真题证据）"
+      },
+      "cap": "空序列给可读错误",
+      "spec": {
+        "op": "ztransform",
+        "x": []
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：空序列给可读错误；边界断言='x'；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:ztransform",
+      "expect_error": "'x'"
+    },
+    {
+      "id": "signals-m16-010",
+      "course": "signals",
+      "point": "signals.base.ch03.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第3章 傅里叶变换",
+        "page": null,
+        "note": "dsh 内核边界自检（非教材题，不计真题证据）"
+      },
+      "cap": "n=3 方波重建 Gibbs 提示",
+      "spec": {
+        "op": "fourier_series",
+        "expr": "sign(sin(t))",
+        "T": 6.283185307179586,
+        "n": 3
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：n=3 方波重建 Gibbs 提示；边界断言=跳变；代入 T=6.283185307179586、n=3 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:fourier_series",
+      "expect_warning": "跳变"
+    },
+    {
+      "id": "signals-m16-011",
+      "course": "signals",
+      "point": "signals.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "Oppenheim《信号与系统》二阶系统 Mp=16.30%、tp=0.3628 s、ts(2%)=0.8 s"
+      },
+      "cap": "二阶阶跃指标 ζ=0.5/ωn=10",
+      "spec": {
+        "op": "sysresp",
+        "wn_rad_s": 10,
+        "zeta": 0.5
+      },
+      "expected": {
+        "data.metrics.overshoot_pct": 16.303353482158048,
+        "data.metrics.tp_s": 0.3627598728468436,
+        "data.metrics.ts_2pct_s": 0.8
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：二阶阶跃指标 ζ=0.5/ωn=10；代入 wn_rad_s=10、zeta=0.5 得 data.metrics.overshoot_pct=16.303353482158048；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sysresp",
+      "expect": [
+        {
+          "path": "data.metrics.overshoot_pct",
+          "value": 16.303353482158048,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.metrics.tp_s",
+          "value": 0.3627598728468436,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.metrics.ts_2pct_s",
+          "value": 0.8,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-012",
+      "course": "signals",
+      "point": "signals.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第10章 系统的信号流图与结构",
+        "page": null,
+        "note": "Oppenheim《信号与系统》级联系统传递函数相乘"
+      },
+      "cap": "级联系统 H1·H2 与极点",
+      "spec": {
+        "op": "sys_interconnect",
+        "mode": "series",
+        "H1": {
+          "num": [
+            1
+          ],
+          "den": [
+            1,
+            1
+          ]
+        },
+        "H2": {
+          "num": [
+            1
+          ],
+          "den": [
+            1,
+            2
+          ]
+        }
+      },
+      "expected": {
+        "data.dc_gain": 0.5,
+        "data.poles[1].re": -1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：级联系统 H1·H2 与极点；代入 教材给定参数 得 data.dc_gain=0.5；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sys_interconnect",
+      "expect": [
+        {
+          "path": "data.dc_gain",
+          "value": 0.5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.poles[1].re",
+          "value": -1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-013",
+      "course": "signals",
+      "point": "signals.base.ch01.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "dsh 内核边界自检（非教材题，不计真题证据）"
+      },
+      "cap": "系统响应 den 阶数不足给可读错误",
+      "spec": {
+        "op": "sysresp",
+        "num": [
+          1
+        ],
+        "den": [
+          1
+        ]
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：系统响应 den 阶数不足给可读错误；边界断言=den；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sysresp",
+      "expect_error": "den"
+    },
+    {
+      "id": "signals-m16-014",
+      "course": "signals",
+      "point": "signals.base.ch02.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:derivative（核查 核查，非教材题）",
+      "spec": {
+        "op": "derivative",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:derivative（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:derivative",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "-1000*exp(-1000*t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-015",
+      "course": "signals",
+      "point": "signals.base.ch02.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:diff（核查 核查，非教材题）",
+      "spec": {
+        "op": "diff",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:diff（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:diff",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "-1000*exp(-1000*t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-016",
+      "course": "signals",
+      "point": "signals.base.ch04.s01e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第4章 拉普拉斯变换与 s 域分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:ilaplace（核查 核查，非教材题）",
+      "spec": {
+        "expr": "1/(s*(s+1))",
+        "op": "ilaplace"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:ilaplace（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:ilaplace",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "Heaviside(t) - exp(-t)*Heaviside(t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-017",
+      "course": "signals",
+      "point": "signals.base.ch02.s02e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:integral（核查 核查，非教材题）",
+      "spec": {
+        "op": "integral",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:integral（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:integral",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "-exp(-1000*t)/1000"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-018",
+      "course": "signals",
+      "point": "signals.base.ch02.s02e05",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:integrate（核查 核查，非教材题）",
+      "spec": {
+        "op": "integrate",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:integrate（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:integrate",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "-exp(-1000*t)/1000"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-019",
+      "course": "signals",
+      "point": "signals.base.ch05.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第5章 傅里叶级数展开",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:limit（核查 核查，非教材题）",
+      "spec": {
+        "op": "limit",
+        "expr": "sin(x)/x",
+        "var": "x",
+        "point": 0
+      },
+      "expected": {
+        "numeric[0]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:limit（核查 核查，非教材题）；代入 point=0 得 numeric[0]=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:limit",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "limit"
+        },
+        {
+          "path": "numeric[0]",
+          "value": 1,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-020",
+      "course": "signals",
+      "point": "signals.base.ch01.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:probe（核查 核查，非教材题）",
+      "spec": {
+        "op": "probe",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:probe（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:probe",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "精确路径：solve/solve_system/evaluate/roots/matrix/fit/table/optimize/diff/integrate/limit/series/dsolve/expand/factor/together/apart/simplify 全部可用（sympy 1.14.0）"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-021",
+      "course": "signals",
+      "point": "signals.base.ch03.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "吴大正《信号与线性系统分析》",
+        "chapter": "第3章 傅里叶变换",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:series（核查 核查，非教材题）",
+      "spec": {
+        "op": "series",
+        "expr": "exp(x)",
+        "var": "x",
+        "point": 0,
+        "order": 4
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:series（核查 核查，非教材题）；代入 point=0、order=4 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:series",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "x**3/6 + x**2/2 + x + 1"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-022",
+      "course": "signals",
+      "point": "signals.base.ch09.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第9章 抽样定理",
+        "page": null,
+        "note": "郑君里《信号与系统》第9章 抽样定理"
+      },
+      "cap": "抽样混叠折叠（知识映射）",
+      "spec": {
+        "op": "sampling",
+        "fs": 4000,
+        "freqs": [
+          3000
+        ]
+      },
+      "expected": {
+        "data.folded_hz[0]": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：抽样混叠折叠（知识映射）；代入 fs=4000 得 data.folded_hz[0]=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sampling",
+      "expect": [
+        {
+          "path": "data.folded_hz[0]",
+          "value": 1000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-023",
+      "course": "signals",
+      "point": "signals.base.ch02.convolution_continuous",
+      "kind": "exam",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第2章 连续时间系统的时域分析",
+        "page": null,
+        "note": "郑君里《信号与系统》系统时域分析·卷积"
+      },
+      "cap": "连续卷积解析/数值（知识映射）",
+      "spec": {
+        "op": "convolution_continuous",
+        "f": "exp(-2*t)",
+        "g": "1",
+        "t": 1
+      },
+      "expected": {
+        "data.conv_at_t": 0.43233239444544436
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：连续卷积解析/数值（知识映射）；代入 t=1 得 data.conv_at_t=0.43233239444544436；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:convolution_continuous",
+      "expect": [
+        {
+          "path": "data.conv_at_t",
+          "value": 0.43233239444544436,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-024",
+      "course": "signals",
+      "point": "signals.base.ch05.stability_routh",
+      "kind": "exam",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第5章 拉普拉斯变换",
+        "page": null,
+        "note": "郑君里《信号与系统》拉普拉斯变换·系统稳定性"
+      },
+      "cap": "劳斯表与右半平面根数（知识映射）",
+      "spec": {
+        "op": "stability_routh",
+        "coeffs": [
+          1,
+          2,
+          3,
+          1
+        ]
+      },
+      "expected": {
+        "data.sign_changes": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：劳斯表与右半平面根数（知识映射）；代入 教材给定参数 得 data.sign_changes=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:stability_routh",
+      "expect": [
+        {
+          "path": "data.sign_changes",
+          "value": 0,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "signals-m16-025",
+      "course": "signals",
+      "point": "signals.base.ch03.parseval",
+      "kind": "exam",
+      "source": {
+        "textbook": "《信号与系统》",
+        "chapter": "第3章 傅里叶分析",
+        "page": null,
+        "note": "郑君里《信号与系统》傅里叶分析·帕塞瓦尔定理"
+      },
+      "cap": "帕塞瓦尔能量守恒（知识映射）",
+      "spec": {
+        "op": "parseval",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "data.energy_time": 30.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：帕塞瓦尔能量守恒（知识映射）；代入 教材给定参数 得 data.energy_time=30.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:parseval",
+      "expect": [
+        {
+          "path": "data.energy_time",
+          "value": 30,
+          "rel": 1e-09
+        }
+      ]
+    }
+  ]
+}

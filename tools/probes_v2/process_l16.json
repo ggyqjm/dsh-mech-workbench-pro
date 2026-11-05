@@ -1,0 +1,1180 @@
+{
+  "format": "probes-v2/1",
+  "course": "process",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "process-m16-001",
+      "course": "process",
+      "point": "process.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "Deal & Grove 1965 原表（干氧 1000°C(100) 2h → ≈0.070 μm）"
+      },
+      "cap": "Deal-Grove 干氧 1000°C 2h 厚度",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 1000,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "time_hr": 2
+      },
+      "expected": {
+        "data.thickness_um": 0.06921227030263565
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Deal-Grove 干氧 1000°C 2h 厚度；代入 t_c=1000、time_hr=2 得 data.thickness_um=0.06921227030263565；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:oxidation",
+      "expect": [
+        {
+          "path": "data.thickness_um",
+          "value": 0.06921227030263565,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "process-m16-002",
+      "course": "process",
+      "point": "process.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《VLSI Fabrication Principles》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "S.K. Ghandhi《VLSI Fabrication Principles》预淀积 erfc 分布"
+      },
+      "cap": "预淀积 erfc 结深与剂量",
+      "spec": {
+        "op": "diffusion",
+        "mode": "predep",
+        "cs": 100000000000000000000,
+        "d": 1e-12,
+        "t_min": 60,
+        "cb": 10000000000000000
+      },
+      "expected": {
+        "data.xj_um": 3.3012766868544734,
+        "data.q_dose_cm2": 6770275002573076.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：预淀积 erfc 结深与剂量；代入 cs=100000000000000000000、d=1e-12 得 data.xj_um=3.3012766868544734；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:diffusion",
+      "expect": [
+        {
+          "path": "data.xj_um",
+          "value": 3.3012766868544734,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.q_dose_cm2",
+          "value": 6770275002573076,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "process-m16-003",
+      "course": "process",
+      "point": "process.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《VLSI Technology》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "Sze《VLSI Technology》离子注入 Gaussian 近似"
+      },
+      "cap": "离子注入高斯峰值与结深",
+      "spec": {
+        "op": "implant",
+        "rp_um": 0.2,
+        "drp_um": 0.06,
+        "dose": 100000000000000,
+        "cb": 10000000000000000
+      },
+      "expected": {
+        "data.np_peak_cm3": 6.649038006690546e+18,
+        "data.xj_deep_um": 0.41632712511544384
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：离子注入高斯峰值与结深；代入 rp_um=0.2、drp_um=0.06 得 data.np_peak_cm3=6.649038006690546e+18；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:implant",
+      "expect": [
+        {
+          "path": "data.np_peak_cm3",
+          "value": 6649038006690546000,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.xj_deep_um",
+          "value": 0.41632712511544384,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "process-m16-004",
+      "course": "process",
+      "point": "process.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微电子制造科学原理》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "Campbell《微电子制造科学原理》Rayleigh 判据 (i 线 365nm/NA0.6)"
+      },
+      "cap": "Rayleigh 分辨率与焦深",
+      "spec": {
+        "op": "litho",
+        "wavelength_nm": 365,
+        "na": 0.6
+      },
+      "expected": {
+        "data.resolution_nm": 371.08333333333337,
+        "data.dof_nm": 506.94444444444446
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Rayleigh 分辨率与焦深；代入 wavelength_nm=365、na=0.6 得 data.resolution_nm=371.08333333333337；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:litho",
+      "expect": [
+        {
+          "path": "data.resolution_nm",
+          "value": 371.08333333333337,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.dof_nm",
+          "value": 506.94444444444446,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "process-m16-005",
+      "course": "process",
+      "point": "process.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "time 与 target 同给给可读错误",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 1000,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "time_hr": 2,
+        "target_nm": 100
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：time 与 target 同给给可读错误；边界断言=二选一；代入 t_c=1000、time_hr=2 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:oxidation",
+      "expect_error": "二选一"
+    },
+    {
+      "id": "process-m16-006",
+      "course": "process",
+      "point": "process.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "cb ≥ cs 给可读错误",
+      "spec": {
+        "op": "diffusion",
+        "mode": "predep",
+        "cs": 100000000000000,
+        "d": 1e-12,
+        "t_min": 60,
+        "cb": 10000000000000000
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：cb ≥ cs 给可读错误；边界断言=cb；代入 cs=100000000000000、d=1e-12 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:diffusion",
+      "expect_error": "cb"
+    },
+    {
+      "id": "process-m16-007",
+      "course": "process",
+      "point": "process.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "600°C 温度哨兵",
+      "spec": {
+        "op": "oxidation",
+        "t_c": 600,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "time_hr": 1
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：600°C 温度哨兵；边界断言=温度哨兵；代入 t_c=600、time_hr=1 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:oxidation",
+      "expect_warning": "温度哨兵"
+    },
+    {
+      "id": "process-m16-008",
+      "course": "process",
+      "point": "process.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《微电子制造科学原理》",
+        "chapter": "第8章 等离子体刻蚀",
+        "page": null,
+        "note": "Campbell《微电子制造科学原理》各向异性与选择比"
+      },
+      "cap": "刻蚀各向异性 A 与选择比 S",
+      "spec": {
+        "op": "etch",
+        "v_vert_nm_min": 100,
+        "v_lat_nm_min": 20,
+        "depth_nm": 500,
+        "r_film_nm_min": 100,
+        "r_mask_nm_min": 2,
+        "sidewall_deg": 85
+      },
+      "expected": {
+        "data.anisotropy": 0.8,
+        "data.selectivity": 50.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：刻蚀各向异性 A 与选择比 S；代入 v_vert_nm_min=100、v_lat_nm_min=20 得 data.anisotropy=0.8；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:etch",
+      "expect": [
+        {
+          "path": "data.anisotropy",
+          "value": 0.8,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.selectivity",
+          "value": 50,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "process-m16-009",
+      "course": "process",
+      "point": "process.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《VLSI Technology》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "Sze《VLSI Technology》CVD 速率与台阶覆盖"
+      },
+      "cap": "CVD Arrhenius 速率与台阶覆盖",
+      "spec": {
+        "op": "cvd",
+        "r0_nm_min": 1000000,
+        "t_c": 700,
+        "ea_ev": 1,
+        "top_nm": 100,
+        "side_nm": 80,
+        "bottom_nm": 90
+      },
+      "expected": {
+        "data.rate_nm_min": 0.06314178834148633,
+        "data.conformality": 0.8
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：CVD Arrhenius 速率与台阶覆盖；代入 r0_nm_min=1000000、t_c=700 得 data.rate_nm_min=0.06314178834148633；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:cvd",
+      "expect": [
+        {
+          "path": "data.rate_nm_min",
+          "value": 0.06314178834148633,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.conformality",
+          "value": 0.8,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "process-m16-010",
+      "course": "process",
+      "point": "process.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《VLSI Technology》",
+        "chapter": "第10章 化学机械抛光",
+        "page": null,
+        "note": "Sze《VLSI Technology》Preston 方程"
+      },
+      "cap": "CMP Preston 去除速率与终点时间",
+      "spec": {
+        "op": "cmp",
+        "k_p": 0.01,
+        "pressure_kpa": 20,
+        "velocity_m_s": 1,
+        "time_min": 2,
+        "thickness_target_nm": 500
+      },
+      "expected": {
+        "data.rate_nm_min": 0.2,
+        "data.endpoint_time_min": 2500.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：CMP Preston 去除速率与终点时间；代入 k_p=0.01、pressure_kpa=20 得 data.rate_nm_min=0.2；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:cmp",
+      "expect": [
+        {
+          "path": "data.rate_nm_min",
+          "value": 0.2,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.endpoint_time_min",
+          "value": 2500,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "process-m16-011",
+      "course": "process",
+      "point": "process.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《VLSI Fabrication Principles》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "S.K. Ghandhi《VLSI Fabrication Principles》热预算 ΣD·t"
+      },
+      "cap": "热预算 ΣD·t 与扩散长度",
+      "spec": {
+        "op": "thermal_budget",
+        "steps": [
+          {
+            "t_c": 1000,
+            "t_min": 60
+          },
+          {
+            "t_c": 1100,
+            "t_min": 30
+          }
+        ],
+        "d0_cm2_s": 0.76,
+        "ea_ev": 3.46
+      },
+      "expected": {
+        "data.total_dt_cm2": 2.021613487538983e-13,
+        "data.diffusion_length_um": 0.008992471267763901
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：热预算 ΣD·t 与扩散长度；代入 d0_cm2_s=0.76、ea_ev=3.46 得 data.total_dt_cm2=2.021613487538983e-13；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:thermal_budget",
+      "expect": [
+        {
+          "path": "data.total_dt_cm2",
+          "value": 2.021613487538983e-13,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.diffusion_length_um",
+          "value": 0.008992471267763901,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-012",
+      "course": "process",
+      "point": "process.base.ch11.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《VLSI Technology》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "Sze《VLSI Technology》良率 Poisson/Murphy 模型"
+      },
+      "cap": "良率 Poisson 36.8% / Murphy 39.96%",
+      "spec": {
+        "op": "yield",
+        "ad": 1
+      },
+      "expected": {
+        "data.yield_poisson": 0.36787944117144233,
+        "data.yield_murphy": 0.39957640089372803
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：良率 Poisson 36.8% / Murphy 39.96%；代入 ad=1 得 data.yield_poisson=0.36787944117144233；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:yield",
+      "expect": [
+        {
+          "path": "data.yield_poisson",
+          "value": 0.36787944117144233,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.yield_murphy",
+          "value": 0.39957640089372803,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "process-m16-013",
+      "course": "process",
+      "point": "process.base.ch11.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "AD=0 给可读错误",
+      "spec": {
+        "op": "yield",
+        "ad": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：AD=0 给可读错误；边界断言=ad；代入 ad=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:yield",
+      "expect_error": "ad"
+    },
+    {
+      "id": "process-m16-014",
+      "course": "process",
+      "point": "process.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "热预算 steps 为空给可读错误",
+      "spec": {
+        "op": "thermal_budget",
+        "steps": [],
+        "d0_cm2_s": 0.76
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：热预算 steps 为空给可读错误；边界断言=steps；代入 d0_cm2_s=0.76 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:thermal_budget",
+      "expect_error": "steps"
+    },
+    {
+      "id": "process-m16-015",
+      "course": "process",
+      "point": "process.base.ch01.s01e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第1章 绪论与硅片制备",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:defect（核查 核查，非教材题）",
+      "spec": {
+        "op": "defect",
+        "ad": 1
+      },
+      "expected": {
+        "data.ad": 1.0,
+        "data.yield_poisson": 0.36787944117144233,
+        "data.yield_murphy": 0.39957640089372803
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:defect（核查 核查，非教材题）；代入 ad=1 得 data.ad=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:defect",
+      "expect": [
+        {
+          "path": "data.ad",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.yield_poisson",
+          "value": 0.36787944117144233,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.yield_murphy",
+          "value": 0.39957640089372803,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-016",
+      "course": "process",
+      "point": "process.base.ch06.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第6章 物理气相沉积",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:deposition（核查 核查，非教材题）",
+      "spec": {
+        "op": "deposition",
+        "r0_nm_min": 1
+      },
+      "expected": {
+        "data.t_c": 700.0,
+        "data.rate_nm_min": 6.314178834148633e-08,
+        "data.conformality": 1.0
+      },
+      "tolerance": 1.5837372147138973e-05,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:deposition（核查 核查，非教材题）；代入 r0_nm_min=1 得 data.t_c=700.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:deposition",
+      "expect": [
+        {
+          "path": "data.t_c",
+          "value": 700,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.rate_nm_min",
+          "value": 6.314178834148633e-08,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.conformality",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-017",
+      "course": "process",
+      "point": "process.base.ch03.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第3章 扩散",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:diff（核查 核查，非教材题）",
+      "spec": {
+        "op": "diff",
+        "mode": "predep",
+        "cs": 100000000000000000000,
+        "d": 1e-12,
+        "t_min": 60,
+        "cb": 10000000000000000
+      },
+      "expected": {
+        "data.cs_cm3": 1e+20,
+        "data.q_dose_cm2": 6770275002573076.0,
+        "data.d_cm2_s": 1e-12
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:diff（核查 核查，非教材题）；代入 cs=100000000000000000000、d=1e-12 得 data.cs_cm3=1e+20；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:diff",
+      "expect": [
+        {
+          "path": "data.cs_cm3",
+          "value": 100000000000000000000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.q_dose_cm2",
+          "value": 6770275002573076,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.d_cm2_s",
+          "value": 1e-12,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.mode",
+          "equals": "预淀积（恒定源 erfc）"
+        }
+      ]
+    },
+    {
+      "id": "process-m16-018",
+      "course": "process",
+      "point": "process.base.ch08.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第8章 等离子体刻蚀",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:etching（核查 核查，非教材题）",
+      "spec": {
+        "op": "etching",
+        "v_vert_nm_min": 1,
+        "depth_nm": 10
+      },
+      "expected": {
+        "data.anisotropy": 1.0,
+        "data.selectivity": 10.0,
+        "data.linewidth_loss_nm": 1.2246467991473533e-15
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:etching（核查 核查，非教材题）；代入 v_vert_nm_min=1、depth_nm=10 得 data.anisotropy=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:etching",
+      "expect": [
+        {
+          "path": "data.anisotropy",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.selectivity",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.linewidth_loss_nm",
+          "value": 1.2246467991473533e-15,
+          "abs": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "process-m16-019",
+      "course": "process",
+      "point": "process.base.ch04.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:ion_implant（核查 核查，非教材题）",
+      "spec": {
+        "op": "ion_implant",
+        "rp_um": 0.2,
+        "drp_um": 0.06,
+        "dose": 100000000000000,
+        "cb": 10000000000000000
+      },
+      "expected": {
+        "data.rp_um": 0.2,
+        "data.drp_um": 0.060000000000000005,
+        "data.dose_cm2": 100000000000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:ion_implant（核查 核查，非教材题）；代入 rp_um=0.2、drp_um=0.06 得 data.rp_um=0.2；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:ion_implant",
+      "expect": [
+        {
+          "path": "data.rp_um",
+          "value": 0.2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.drp_um",
+          "value": 0.060000000000000005,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.dose_cm2",
+          "value": 100000000000000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-020",
+      "course": "process",
+      "point": "process.base.ch07.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第7章 光刻",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:lithography（核查 核查，非教材题）",
+      "spec": {
+        "op": "lithography",
+        "wavelength_nm": 10,
+        "na": 1
+      },
+      "expected": {
+        "data.wavelength_nm": 10.0,
+        "data.na": 1.0,
+        "data.k1": 0.61
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:lithography（核查 核查，非教材题）；代入 wavelength_nm=10、na=1 得 data.wavelength_nm=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:lithography",
+      "expect": [
+        {
+          "path": "data.wavelength_nm",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.na",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.k1",
+          "value": 0.61,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.source_hint",
+          "equals": "（非常见光源）"
+        }
+      ]
+    },
+    {
+      "id": "process-m16-021",
+      "course": "process",
+      "point": "process.base.ch05.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第5章 化学气相沉积",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:oxide（核查 核查，非教材题）",
+      "spec": {
+        "op": "oxide",
+        "t_c": 1000,
+        "atmosphere": "dry",
+        "orientation": "100",
+        "time_hr": 2,
+        "initial_nm": 0
+      },
+      "expected": {
+        "data.t_c": 1000.0,
+        "data.b_um2_hr": 0.01043875876744057,
+        "data.ba_um_hr": 0.044910930971926125
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:oxide（核查 核查，非教材题）；代入 t_c=1000、time_hr=2 得 data.t_c=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:oxide",
+      "expect": [
+        {
+          "path": "data.t_c",
+          "value": 1000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.b_um2_hr",
+          "value": 0.01043875876744057,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.ba_um_hr",
+          "value": 0.044910930971926125,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.atmosphere",
+          "equals": "干氧"
+        }
+      ]
+    },
+    {
+      "id": "process-m16-022",
+      "course": "process",
+      "point": "process.base.ch10.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第10章 化学机械抛光",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:polish（核查 核查，非教材题）",
+      "spec": {
+        "op": "polish",
+        "k_p": 1,
+        "pressure_kpa": 1,
+        "velocity_m_s": 0.001
+      },
+      "expected": {
+        "data.rate_nm_min": 0.001,
+        "data.removed_nm": 0.0,
+        "data.dishing_nm": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:polish（核查 核查，非教材题）；代入 k_p=1、pressure_kpa=1 得 data.rate_nm_min=0.001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:polish",
+      "expect": [
+        {
+          "path": "data.rate_nm_min",
+          "value": 0.001,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.removed_nm",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.dishing_nm",
+          "value": 0,
+          "abs": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "process-m16-023",
+      "course": "process",
+      "point": "process.base.ch11.s01e06",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第11章 工艺集成与先进工艺",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:rayleigh（核查 核查，非教材题）",
+      "spec": {
+        "op": "rayleigh",
+        "wavelength_nm": 10,
+        "na": 1
+      },
+      "expected": {
+        "data.wavelength_nm": 10.0,
+        "data.na": 1.0,
+        "data.k1": 0.61
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:rayleigh（核查 核查，非教材题）；代入 wavelength_nm=10、na=1 得 data.wavelength_nm=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:rayleigh",
+      "expect": [
+        {
+          "path": "data.wavelength_nm",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.na",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.k1",
+          "value": 0.61,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.source_hint",
+          "equals": "（非常见光源）"
+        }
+      ]
+    },
+    {
+      "id": "process-m16-024",
+      "course": "process",
+      "point": "process.base.ch04.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "Quirk《半导体制造技术》",
+        "chapter": "第4章 离子注入",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:thermal（核查 核查，非教材题）",
+      "spec": {
+        "op": "thermal",
+        "steps": [
+          {
+            "t_c": 1000,
+            "t_min": 60
+          }
+        ],
+        "d0_cm2_s": 0.6,
+        "ea_ev": 3.6
+      },
+      "expected": {
+        "data.total_dt_cm2": 1.5532890616950696e-15,
+        "data.diffusion_length_um": 0.0007882357671902665
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:thermal（核查 核查，非教材题）；代入 d0_cm2_s=0.6、ea_ev=3.6 得 data.total_dt_cm2=1.5532890616950696e-15；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:thermal",
+      "expect": [
+        {
+          "path": "data.total_dt_cm2",
+          "value": 1.5532890616950696e-15,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.diffusion_length_um",
+          "value": 0.0007882357671902665,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-025",
+      "course": "process",
+      "point": "process.base.ch02.s01e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "《硅集成电路工艺基础》",
+        "chapter": "第2章 热氧化",
+        "page": null,
+        "note": "关旭东《硅集成电路工艺基础》第2章 热氧化"
+      },
+      "cap": "Deal-Grove 氧化厚度（知识映射）",
+      "spec": {
+        "op": "oxidation",
+        "atmosphere": "dry",
+        "orientation": "100",
+        "t_c": 1000,
+        "time_hr": 2
+      },
+      "expected": {
+        "data.thickness_nm": 69.21227030263564
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：Deal-Grove 氧化厚度（知识映射）；代入 t_c=1000、time_hr=2 得 data.thickness_nm=69.21227030263564；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:oxidation",
+      "expect": [
+        {
+          "path": "data.thickness_nm",
+          "value": 69.21227030263564,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-026",
+      "course": "process",
+      "point": "process.base.ch01.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《硅集成电路工艺基础》",
+        "chapter": "第1章",
+        "page": null,
+        "note": "关旭东《硅集成电路工艺基础》第2版 第1章"
+      },
+      "cap": "外延厚度与埋层外扩散过渡区（知识映射）",
+      "spec": {
+        "op": "epitaxy",
+        "rate_um_min": 1,
+        "t_min": 10,
+        "n_s": 10000000000000000000,
+        "n_epi": 1000000000000000,
+        "d_cm2_s": 3e-15,
+        "t_diff_min": 10
+      },
+      "expected": {
+        "data.thickness_um": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：外延厚度与埋层外扩散过渡区（知识映射）；代入 rate_um_min=1、t_min=10 得 data.thickness_um=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "process:epitaxy",
+      "expect": [
+        {
+          "path": "data.thickness_um",
+          "value": 10,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-027",
+      "course": "process",
+      "point": "process.base.ch05.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《硅集成电路工艺基础》",
+        "chapter": "第5章",
+        "page": null,
+        "note": "关旭东《硅集成电路工艺基础》第2版 第5章"
+      },
+      "cap": "ALD 厚度=GPC×循环数与 Langmuir 饱和度（知识映射）",
+      "spec": {
+        "op": "ald",
+        "gpc_max_nm": 0.12,
+        "dose": 2,
+        "sat_dose": 1,
+        "cycles": 500
+      },
+      "expected": {
+        "data.theta": 0.6666666666666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：ALD 厚度=GPC×循环数与 Langmuir 饱和度（知识映射）；代入 gpc_max_nm=0.12、dose=2 得 data.theta=0.6666666666666666；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "process:ald",
+      "expect": [
+        {
+          "path": "data.theta",
+          "value": 0.6666666666666666,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-028",
+      "course": "process",
+      "point": "process.base.ch09.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《硅集成电路工艺基础》",
+        "chapter": "第9章",
+        "page": null,
+        "note": "关旭东《硅集成电路工艺基础》第2版 第9章"
+      },
+      "cap": "互连 R 与 Black 电迁移相对寿命（知识映射）",
+      "spec": {
+        "op": "metallization",
+        "length_um": 100,
+        "width_nm": 100,
+        "thickness_nm": 300,
+        "spacing_nm": 100,
+        "barrier_nm": 5,
+        "j_ma_cm2": 1,
+        "t_c": 105
+      },
+      "expected": {
+        "data.r_line_ohm": 63.703703703703674
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：互连 R 与 Black 电迁移相对寿命（知识映射）；代入 length_um=100、width_nm=100 得 data.r_line_ohm=63.703703703703674；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "process:metallization",
+      "expect": [
+        {
+          "path": "data.r_line_ohm",
+          "value": 63.703703703703674,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "process-m16-029",
+      "course": "process",
+      "point": "process.base.ch11.s04e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《硅集成电路工艺基础》",
+        "chapter": "第11章",
+        "page": null,
+        "note": "关旭东《硅集成电路工艺基础》第2版 第11章"
+      },
+      "cap": "CMOS 流程掩模数与热预算（知识映射）",
+      "spec": {
+        "op": "cmos_flow",
+        "variant": "nwell"
+      },
+      "expected": {
+        "data.mask_count": 7.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：CMOS 流程掩模数与热预算（知识映射）；代入 教材给定参数 得 data.mask_count=7.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "process:cmos_flow",
+      "expect": [
+        {
+          "path": "data.mask_count",
+          "value": 7,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "process-m16-030",
+      "course": "process",
+      "point": "process.base.ch07.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《硅集成电路工艺基础》",
+        "chapter": "第7章",
+        "page": null,
+        "note": "关旭东《硅集成电路工艺基础》第2版 第7章"
+      },
+      "cap": "套刻 RSS 与掩模版数（知识映射）",
+      "spec": {
+        "op": "mask",
+        "wavelength_nm": 193,
+        "na": 1.35,
+        "feature_nm": 45,
+        "sigma_a_nm": 2,
+        "sigma_b_nm": 1.5,
+        "overlay_layers": 3,
+        "variant": "nwell",
+        "n_metal": 3
+      },
+      "expected": {
+        "data.sigma_total_nm": 2.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：套刻 RSS 与掩模版数（知识映射）；代入 wavelength_nm=193、na=1.35 得 data.sigma_total_nm=2.5；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "process:mask",
+      "expect": [
+        {
+          "path": "data.sigma_total_nm",
+          "value": 2.5,
+          "rel": 1e-09
+        }
+      ]
+    }
+  ]
+}

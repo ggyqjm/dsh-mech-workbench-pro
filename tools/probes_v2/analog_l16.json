@@ -1,0 +1,1130 @@
+{
+  "format": "probes-v2/1",
+  "course": "analog",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "analog-m16-001",
+      "course": "analog",
+      "point": "analog.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》分压偏置例"
+      },
+      "cap": "BJT 分压偏置 Q 点",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150
+      },
+      "expected": {
+        "data.ic_a": 0.0030174559658674937,
+        "data.vce_v": 7.554885034815065
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：BJT 分压偏置 Q 点；代入 vcc=12、r1=10000 得 data.ic_a=0.0030174559658674937；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:bjt",
+      "expect": [
+        {
+          "path": "data.ic_a",
+          "value": 0.0030174559658674937,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.vce_v",
+          "value": 7.554885034815065,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-002",
+      "course": "analog",
+      "point": "analog.base.ch05.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》运放稳定性/相位裕度"
+      },
+      "cap": "两极点运放相位裕度",
+      "spec": {
+        "op": "opamp",
+        "a0": 100000,
+        "gbw_hz": 1000000,
+        "fp1_hz": 10,
+        "fp2_hz": 20000000
+      },
+      "expected": {
+        "data.pm_closed_deg": 87.13816773168337
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：两极点运放相位裕度；代入 a0=100000、gbw_hz=1000000 得 data.pm_closed_deg=87.13816773168337；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:opamp",
+      "expect": [
+        {
+          "path": "data.pm_closed_deg",
+          "value": 87.13816773168337,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-003",
+      "course": "analog",
+      "point": "analog.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》Sallen-Key 有源滤波"
+      },
+      "cap": "Sallen-Key 低通 Q 与增益",
+      "spec": {
+        "op": "filter_design",
+        "mode": "active",
+        "topology": "sallen_key_lp",
+        "fc": 1000,
+        "q": 0.7071,
+        "c": 1e-08
+      },
+      "expected": {
+        "data.gain": 1.5857728751237448,
+        "data.response_check[1].abs_H": 1.1213
+      },
+      "tolerance": 0.001,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Sallen-Key 低通 Q 与增益；代入 fc=1000、q=0.7071 得 data.gain=1.5857728751237448；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:filter_design",
+      "expect": [
+        {
+          "path": "data.gain",
+          "value": 1.5857728751237448,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.response_check[1].abs_H",
+          "value": 1.1213,
+          "rel": 0.001
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-004",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》全波整流滤波"
+      },
+      "cap": "全波整流输出与纹波",
+      "spec": {
+        "op": "rectifier",
+        "type": "full",
+        "v_rms": 12,
+        "f_mains": 50,
+        "c": 0.0022,
+        "i_load": 0.5
+      },
+      "expected": {
+        "data.v_pk_out": 15.570562748477142,
+        "data.ripple_linear": 2.272727272727273
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（textbook→textbook_example）：全波整流输出与纹波；代入 v_rms=12、f_mains=50 得 data.v_pk_out=15.570562748477142；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:rectifier",
+      "expect": [
+        {
+          "path": "data.v_pk_out",
+          "value": 15.570562748477142,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.ripple_linear",
+          "value": 2.272727272727273,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-005",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》DC-DC Buck 伏秒平衡"
+      },
+      "cap": "Buck 变换器占空比",
+      "spec": {
+        "op": "buck",
+        "vin": 12,
+        "vout": 5,
+        "fs": 100000,
+        "l": 4.7e-05,
+        "c": 0.0001,
+        "r_load": 5
+      },
+      "expected": {
+        "data.duty": 0.4166666666666667
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：Buck 变换器占空比；代入 vin=12、vout=5 得 data.duty=0.4166666666666667；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:buck",
+      "expect": [
+        {
+          "path": "data.duty",
+          "value": 0.4166666666666667,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-006",
+      "course": "analog",
+      "point": "analog.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》555 定时器"
+      },
+      "cap": "555 无稳态频率与占空比",
+      "spec": {
+        "op": "osc555",
+        "ra": 1000,
+        "rb": 4700,
+        "c": 1e-05
+      },
+      "expected": {
+        "data.freq_hz": 13.872067700855418,
+        "data.duty": 0.5480769230769231
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：555 无稳态频率与占空比；代入 ra=1000、rb=4700 得 data.freq_hz=13.872067700855418；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:osc555",
+      "expect": [
+        {
+          "path": "data.freq_hz",
+          "value": 13.872067700855418,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.duty",
+          "value": 0.5480769230769231,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-007",
+      "course": "analog",
+      "point": "analog.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "bjt vcc=0 给可读错误",
+      "spec": {
+        "op": "bjt",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 0,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：bjt vcc=0 给可读错误；边界断言=vcc；代入 vcc=0、r1=10000 校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:bjt",
+      "expect_error": "vcc"
+    },
+    {
+      "id": "analog-m16-008",
+      "course": "analog",
+      "point": "analog.base.ch03.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第3章 差分放大与电流源",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "电流镜 λ 失配系统误差哨兵",
+      "spec": {
+        "op": "current_mirror",
+        "i_ref": 0.0001,
+        "kn": 0.0001,
+        "wl_ref": 10,
+        "wl_out": 100,
+        "vth": 1,
+        "lambda": 0.1,
+        "vds_out": 5
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：电流镜 λ 失配系统误差哨兵；边界断言=系统误差；代入 i_ref=0.0001、kn=0.0001 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:current_mirror",
+      "expect_warning": "系统误差"
+    },
+    {
+      "id": "analog-m16-009",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》线性稳压器功耗与效率"
+      },
+      "cap": "线性稳压器 12→5 V/0.5 A：Pd=3.5 W、η=41.7%",
+      "spec": {
+        "op": "regulator",
+        "vin_v": 12,
+        "vout_v": 5,
+        "i_load_a": 0.5,
+        "vref_v": 1.25,
+        "r1_ohm": 1000,
+        "r2_ohm": 3000
+      },
+      "expected": {
+        "data.pd_w": 3.5,
+        "data.efficiency_pct": 41.66666666666667
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：线性稳压器 12→5 V/0.5 A：Pd=3.5 W、η=41.7%；代入 vin_v=12、vout_v=5 得 data.pd_w=3.5；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:regulator",
+      "expect": [
+        {
+          "path": "data.pd_w",
+          "value": 3.5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.efficiency_pct",
+          "value": 41.66666666666667,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-010",
+      "course": "analog",
+      "point": "analog.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第9章 功率放大",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》乙类功放效率"
+      },
+      "cap": "乙类功放 η=65.45%（≤78.5%）",
+      "spec": {
+        "op": "power_amp",
+        "class": "b",
+        "vcc_v": 12,
+        "rl_ohm": 8,
+        "vp_v": 10
+      },
+      "expected": {
+        "data.pout_w": 6.25,
+        "data.efficiency_pct": 65.44984694978734
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：乙类功放 η=65.45%（≤78.5%）；代入 vcc_v=12、rl_ohm=8 得 data.pout_w=6.25；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:power_amp",
+      "expect": [
+        {
+          "path": "data.pout_w",
+          "value": 6.25,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.efficiency_pct",
+          "value": 65.44984694978734,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-011",
+      "course": "analog",
+      "point": "analog.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》运放非理想参数"
+      },
+      "cap": "运放非理想：SR 满功率带宽与误差预算",
+      "spec": {
+        "op": "opamp_nonideal",
+        "vos_mv": 5,
+        "ib_na": 10,
+        "cmrr_db": 80,
+        "psrr_db": 60,
+        "sr_v_us": 1,
+        "vp_v": 1,
+        "f_hz": 20000,
+        "closed_loop_gain": 10,
+        "gbw_hz": 1000000
+      },
+      "expected": {
+        "data.f_max_full_power_hz": 159154.94309189534,
+        "data.f_3db_hz": 100000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：运放非理想：SR 满功率带宽与误差预算；代入 vos_mv=5、ib_na=10 得 data.f_max_full_power_hz=159154.94309189534；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:opamp_nonideal",
+      "expect": [
+        {
+          "path": "data.f_max_full_power_hz",
+          "value": 159154.94309189534,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.f_3db_hz",
+          "value": 100000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-012",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "Vin≤Vout 给可读错误",
+      "spec": {
+        "op": "regulator",
+        "vin_v": 5,
+        "vout_v": 5,
+        "i_load_a": 0.1
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：Vin≤Vout 给可读错误；边界断言=Vin；代入 vin_v=5、vout_v=5 校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:regulator",
+      "expect_error": "Vin"
+    },
+    {
+      "id": "analog-m16-013",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:dcdc（核查 核查，非教材题）",
+      "spec": {
+        "vin": 12,
+        "vout": 5,
+        "fs": 100000,
+        "l": 4.7e-05,
+        "c": 0.0001,
+        "r_load": 5,
+        "op": "dcdc"
+      },
+      "expected": {
+        "data.duty": 0.4166666666666667,
+        "data.i_out_a": 1.0,
+        "data.i_in_a": 0.4166666666666667
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:dcdc（核查 核查，非教材题）；代入 vin=12、vout=5 得 data.duty=0.4166666666666667；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:dcdc",
+      "expect": [
+        {
+          "path": "data.duty",
+          "value": 0.4166666666666667,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.i_out_a",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.i_in_a",
+          "value": 0.4166666666666667,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.topology",
+          "equals": "Buck（CCM 公式）"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-014",
+      "course": "analog",
+      "point": "analog.base.ch04.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第4章 频率响应",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:filter（核查 核查，非教材题）",
+      "spec": {
+        "op": "filter",
+        "fc": 1
+      },
+      "expected": {
+        "data.fc_hz": 1.0,
+        "data.q": 0.7071,
+        "data.w0_rad_s": 6.283185307179586
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:filter（核查 核查，非教材题）；代入 fc=1 得 data.fc_hz=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:filter",
+      "expect": [
+        {
+          "path": "data.fc_hz",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.q",
+          "value": 0.7071,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.w0_rad_s",
+          "value": 6.283185307179586,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.topology",
+          "equals": "Sallen-Key 低通（unity 增益）"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-015",
+      "course": "analog",
+      "point": "analog.base.ch10.s01e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第10章 直流稳压电源",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:ldo（核查 核查，非教材题）",
+      "spec": {
+        "vin_v": 5,
+        "vout_v": 3.3,
+        "i_load_a": 0.1,
+        "op": "ldo"
+      },
+      "expected": {
+        "data.vin_v": 5.0,
+        "data.vout_v": 3.3,
+        "data.i_load_a": 0.1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:ldo（核查 核查，非教材题）；代入 vin_v=5、vout_v=3.3 得 data.vin_v=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:ldo",
+      "expect": [
+        {
+          "path": "data.vin_v",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.vout_v",
+          "value": 3.3,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.i_load_a",
+          "value": 0.1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-016",
+      "course": "analog",
+      "point": "analog.base.ch05.s03e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第5章 反馈放大电路",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:opamp-nonideal（核查 核查，非教材题）",
+      "spec": {
+        "op": "opamp-nonideal",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 12
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 2000
+          },
+          {
+            "type": "R",
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "value": 3000
+          },
+          {
+            "type": "R",
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "value": 6000
+          }
+        ]
+      },
+      "expected": {
+        "data.vos_mv": 0.0,
+        "data.ib_na": 0.0,
+        "data.cmrr_db": 100.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:opamp-nonideal（核查 核查，非教材题）；代入 教材给定参数 得 data.vos_mv=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:opamp-nonideal",
+      "expect": [
+        {
+          "path": "data.vos_mv",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.ib_na",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.cmrr_db",
+          "value": 100,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-017",
+      "course": "analog",
+      "point": "analog.base.ch09.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第9章 功率放大",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:pa（核查 核查，非教材题）",
+      "spec": {
+        "op": "pa",
+        "vcc_v": 5,
+        "rl_ohm": 1000
+      },
+      "expected": {
+        "data.vcc_v": 5.0,
+        "data.rl_ohm": 1000.0,
+        "data.vp_v": 5.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:pa（核查 核查，非教材题）；代入 vcc_v=5、rl_ohm=1000 得 data.vcc_v=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:pa",
+      "expect": [
+        {
+          "path": "data.vcc_v",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.rl_ohm",
+          "value": 1000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.vp_v",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.class",
+          "equals": "B"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-018",
+      "course": "analog",
+      "point": "analog.base.ch02.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:qpoint（核查 核查，非教材题）",
+      "spec": {
+        "op": "qpoint",
+        "kind": "npn",
+        "config": "divider",
+        "vcc": 12,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150,
+        "vbe_on": 0.7,
+        "vce_sat": 0.2
+      },
+      "expected": {
+        "data.ib_a": 2.011637310578329e-05,
+        "data.ic_a": 0.0030174559658674937,
+        "data.ie_a": 0.003037572338973277
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:qpoint（核查 核查，非教材题）；代入 vcc=12、r1=10000 得 data.ib_a=2.011637310578329e-05；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:qpoint",
+      "expect": [
+        {
+          "path": "data.ib_a",
+          "value": 2.011637310578329e-05,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.ic_a",
+          "value": 0.0030174559658674937,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.ie_a",
+          "value": 0.003037572338973277,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.region",
+          "equals": "active"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-019",
+      "course": "analog",
+      "point": "analog.base.ch06.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第6章 运放的线性应用",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:sallenkey（核查 核查，非教材题）",
+      "spec": {
+        "op": "sallenkey",
+        "fc": 1
+      },
+      "expected": {
+        "data.fc_hz": 1.0,
+        "data.q": 0.7071,
+        "data.w0_rad_s": 6.283185307179586
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:sallenkey（核查 核查，非教材题）；代入 fc=1 得 data.fc_hz=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:sallenkey",
+      "expect": [
+        {
+          "path": "data.fc_hz",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.q",
+          "value": 0.7071,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.w0_rad_s",
+          "value": 6.283185307179586,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.topology",
+          "equals": "Sallen-Key 低通（unity 增益）"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-020",
+      "course": "analog",
+      "point": "analog.base.ch08.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:timer555（核查 核查，非教材题）",
+      "spec": {
+        "op": "timer555",
+        "ra": 1,
+        "rb": 1,
+        "c": 1
+      },
+      "expected": {
+        "data.ra_ohm": 1.0,
+        "data.rb_ohm": 1.0,
+        "data.c_f": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:timer555（核查 核查，非教材题）；代入 ra=1、rb=1 得 data.ra_ohm=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:timer555",
+      "expect": [
+        {
+          "path": "data.ra_ohm",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.rb_ohm",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.c_f",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.circuit",
+          "equals": "555 astable"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-021",
+      "course": "analog",
+      "point": "analog.base.ch01.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第1章 二极管与稳压",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:diode（核查 核查，非教材题）",
+      "spec": {
+        "is_": 1e-14,
+        "v": 0.6,
+        "n": 1,
+        "op": "diode"
+      },
+      "expected": {
+        "data.is_a": 1e-14,
+        "data.n": 1.0,
+        "data.t_c": 27.0
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:diode（核查 核查，非教材题）；代入 is_=1e-14、v=0.6 得 data.is_a=1e-14；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:diode",
+      "expect": [
+        {
+          "path": "data.is_a",
+          "value": 1e-14,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.n",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_c",
+          "value": 27,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-022",
+      "course": "analog",
+      "point": "analog.base.ch01.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》",
+        "chapter": "第1章 二极管与稳压",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:diode_iv（核查 核查，非教材题）",
+      "spec": {
+        "is_": 1e-14,
+        "v_list": [
+          0,
+          0.3,
+          0.6,
+          0.7
+        ],
+        "op": "diode_iv"
+      },
+      "expected": {
+        "data.is_a": 1e-14,
+        "data.n": 1.0,
+        "data.t_c": 27.0
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:diode_iv（核查 核查，非教材题）；代入 is_=1e-14 得 data.is_a=1e-14；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:diode_iv",
+      "expect": [
+        {
+          "path": "data.is_a",
+          "value": 1e-14,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.n",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_c",
+          "value": 27,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-023",
+      "course": "analog",
+      "point": "analog.base.ch05.s02e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子技术基础 模拟部分》",
+        "chapter": "第5章 负反馈",
+        "page": null,
+        "note": "康华光《电子技术基础 模拟部分》第5章 负反馈"
+      },
+      "cap": "电压串联负反馈 Af（知识映射）",
+      "spec": {
+        "op": "feedback_type",
+        "sample": "voltage",
+        "compare": "series",
+        "a": 1000,
+        "f": 0.01,
+        "ri": 10000,
+        "ro": 1000
+      },
+      "expected": {
+        "data.af": 90.9090909090909
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：电压串联负反馈 Af（知识映射）；代入 a=1000、f=0.01 得 data.af=90.9090909090909；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "analog:feedback_type",
+      "expect": [
+        {
+          "path": "data.af",
+          "value": 90.9090909090909,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.type",
+          "equals": "电压串联"
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-024",
+      "course": "analog",
+      "point": "analog.base.ch03.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第3章 差分放大与电流源",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》差分放大 CMRR 与失调"
+      },
+      "cap": "差分 CMRR 与失调（知识映射）",
+      "spec": {
+        "op": "diff_amp_cmrr",
+        "iss": 0.0002,
+        "kn": 0.0001,
+        "wl": 20,
+        "lambda": 0.02,
+        "ro_tail": 1000000,
+        "delta_vth": 0.005
+      },
+      "expected": {
+        "data.cmrr_db": 62.04119982655925
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：差分 CMRR 与失调（知识映射）；代入 iss=0.0002、kn=0.0001 得 data.cmrr_db=62.04119982655925；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "analog:diff_amp_cmrr",
+      "expect": [
+        {
+          "path": "data.cmrr_db",
+          "value": 62.04119982655925,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-025",
+      "course": "analog",
+      "point": "analog.base.ch07.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第7章 运放的非线性应用",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》迟滞比较器"
+      },
+      "cap": "迟滞比较器门限回差（知识映射）",
+      "spec": {
+        "op": "schmitt",
+        "r1": 10000,
+        "r2": 20000,
+        "vom": 12
+      },
+      "expected": {
+        "data.hysteresis_v": 8.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：迟滞比较器门限回差（知识映射）；代入 r1=10000、r2=20000 得 data.hysteresis_v=8.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "analog:schmitt",
+      "expect": [
+        {
+          "path": "data.hysteresis_v",
+          "value": 8,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "analog-m16-026",
+      "course": "analog",
+      "point": "analog.base.ch08.s03e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第8章 正弦波振荡",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》振荡条件与文氏桥"
+      },
+      "cap": "振荡起振判据（知识映射）",
+      "spec": {
+        "op": "barkhausen",
+        "kind": "wien",
+        "r": 1000,
+        "c": 1.59e-08,
+        "a": 3.2
+      },
+      "expected": {
+        "data.f0_hz": 10009.744848546878
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：振荡起振判据（知识映射）；代入 r=1000、c=1.59e-08 得 data.f0_hz=10009.744848546878；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "analog:barkhausen",
+      "expect": [
+        {
+          "path": "data.f0_hz",
+          "value": 10009.744848546878,
+          "rel": 1e-06
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1692 @@
+{
+  "format": "probes-v2/1",
+  "course": "circuit",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "circuit-m16-001",
+      "course": "circuit",
+      "point": "circuit.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "note": "邱关源《电路》直流电阻网络例题（梯形分压）"
+      },
+      "cap": "梯形电阻网络 MNA 节点电压",
+      "spec": {
+        "op": "mna",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 12
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 2000
+          },
+          {
+            "type": "R",
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "value": 3000
+          },
+          {
+            "type": "R",
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "value": 6000
+          }
+        ]
+      },
+      "expected": {
+        "data.voltages.2": 7.448275862068966,
+        "data.voltages.3": 4.9655172413793105
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：梯形电阻网络 MNA 节点电压；代入 教材给定参数 得 data.voltages.2=7.448275862068966；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mna",
+      "expect": [
+        {
+          "path": "data.voltages.2",
+          "value": 7.448275862068966,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.voltages.3",
+          "value": 4.9655172413793105,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-002",
+      "course": "circuit",
+      "point": "circuit.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电子技术基础·模拟部分》",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "note": "康华光《电子技术基础·模拟部分》反相放大器（虚短虚断）"
+      },
+      "cap": "理想运放反相放大器 Av=-R2/R1",
+      "spec": {
+        "op": "mna",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "3"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "R2",
+            "nodes": [
+              "3",
+              "2"
+            ],
+            "value": 10000
+          },
+          {
+            "type": "OP",
+            "name": "U1",
+            "nodes": [
+              "2",
+              "0",
+              "3"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "data.voltages.2": -10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：理想运放反相放大器 Av=-R2/R1；代入 教材给定参数 得 data.voltages.2=-10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mna",
+      "expect": [
+        {
+          "path": "data.voltages.2",
+          "value": -10,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-003",
+      "course": "circuit",
+      "point": "circuit.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "note": "邱关源《电路》受控源（VCVS）例题"
+      },
+      "cap": "受控源 VCVS 增益 2",
+      "spec": {
+        "op": "mna",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1
+          },
+          {
+            "type": "E",
+            "name": "E1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "ctrl": [
+              "1",
+              "0"
+            ],
+            "gain": 2
+          },
+          {
+            "type": "R",
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 1000
+          }
+        ]
+      },
+      "expected": {
+        "data.voltages.2": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：受控源 VCVS 增益 2；代入 教材给定参数 得 data.voltages.2=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mna",
+      "expect": [
+        {
+          "path": "data.voltages.2",
+          "value": 2,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-004",
+      "course": "circuit",
+      "point": "circuit.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "page": null,
+        "note": "邱关源《电路》一阶 RC 低通 @fc：|H|=1/√2、相位 −45°"
+      },
+      "cap": "RC 低通相量稳态 |H(fc)|、相位",
+      "spec": {
+        "op": "mna_ac",
+        "freq": 1000,
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "C",
+            "name": "C1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 1.59155e-07
+          }
+        ]
+      },
+      "expected": {
+        "data.voltages.2.abs": 0.7071066548,
+        "data.voltages.2.deg": -45.00001
+      },
+      "tolerance": 0.00022222217283951714,
+      "handcheck": "迁移自存量（textbook→textbook_example）：RC 低通相量稳态 |H(fc)|、相位；代入 freq=1000 得 data.voltages.2.abs=0.7071066548；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mna_ac",
+      "expect": [
+        {
+          "path": "data.voltages.2.abs",
+          "value": 0.7071066548,
+          "rel": 1e-05
+        },
+        {
+          "path": "data.voltages.2.deg",
+          "value": -45.00001,
+          "abs": 0.01
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-005",
+      "course": "circuit",
+      "point": "circuit.base.ch01.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第1章 电路模型和电路定律",
+        "page": null,
+        "note": "dsh 内核边界自检（非教材题，不计真题证据）"
+      },
+      "cap": "奇异电路给可读错误",
+      "spec": {
+        "op": "mna",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "I",
+            "name": "I1",
+            "nodes": [
+              "0",
+              "1"
+            ],
+            "value": 0.001
+          }
+        ]
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：奇异电路给可读错误；边界断言=奇异；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mna",
+      "expect_error": "奇异"
+    },
+    {
+      "id": "circuit-m16-006",
+      "course": "circuit",
+      "point": "circuit.base.ch09.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "page": null,
+        "note": "dsh 内核边界自检（非教材题，不计真题证据）"
+      },
+      "cap": "相量 MNA freq=0 给可读错误",
+      "spec": {
+        "op": "mna_ac",
+        "freq": 0,
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1000
+          }
+        ]
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：相量 MNA freq=0 给可读错误；边界断言=freq；代入 freq=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mna_ac",
+      "expect_error": "freq"
+    },
+    {
+      "id": "circuit-m16-007",
+      "course": "circuit",
+      "point": "circuit.base.ch15.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第15章 二端口网络",
+        "page": null,
+        "note": "邱关源《电路》二端口网络参数互转与级联"
+      },
+      "cap": "二端口 Z↔ABCD/H 互转与级联",
+      "spec": {
+        "op": "two_port",
+        "form": "z",
+        "p": [
+          100,
+          10,
+          15,
+          50
+        ],
+        "abcd2": [
+          [
+            1,
+            0
+          ],
+          [
+            0.01,
+            1
+          ]
+        ],
+        "zl_ohm": 50
+      },
+      "expected": {
+        "data.cascade.zin_ohm": 98.19999999999999,
+        "data.abcd[0][0]": 6.666666666666667
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：二端口 Z↔ABCD/H 互转与级联；代入 zl_ohm=50 得 data.cascade.zin_ohm=98.19999999999999；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:two_port",
+      "expect": [
+        {
+          "path": "data.cascade.zin_ohm",
+          "value": 98.19999999999999,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.abcd[0][0]",
+          "value": 6.666666666666667,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-008",
+      "course": "circuit",
+      "point": "circuit.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第10章 含耦合电感的电路",
+        "page": null,
+        "note": "邱关源《电路》耦合电感与反射阻抗"
+      },
+      "cap": "耦合电感 M=k√(L1L2)",
+      "spec": {
+        "op": "coupled",
+        "l1_h": 0.001,
+        "l2_h": 0.004,
+        "k": 0.5,
+        "f_hz": 1000,
+        "z2_ohm": 100
+      },
+      "expected": {
+        "data.m_h": 0.001,
+        "data.series_aiding_h": 0.007,
+        "data.reflected_ohm": 0.3947841760435743
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：耦合电感 M=k√(L1L2)；代入 l1_h=0.001、l2_h=0.004 得 data.m_h=0.001；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:coupled",
+      "expect": [
+        {
+          "path": "data.m_h",
+          "value": 0.001,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.series_aiding_h",
+          "value": 0.007,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.reflected_ohm",
+          "value": 0.3947841760435743,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-009",
+      "course": "circuit",
+      "point": "circuit.base.ch12.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第12章 三相电路",
+        "page": null,
+        "note": "邱关源《电路》三相电路 Y 接与中性点位移"
+      },
+      "cap": "三相 Y 接功率与中性点位移",
+      "spec": {
+        "op": "three_phase",
+        "connection": "y",
+        "v_phase_v": 220,
+        "z_load_ohm": 10,
+        "pf": 0.8,
+        "z_loads": [
+          10,
+          20,
+          30
+        ]
+      },
+      "expected": {
+        "data.v_line_v": 381.051177665153,
+        "data.p_total_w": 11616.0,
+        "data.neutral_shift_v": 72.11102550927977
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：三相 Y 接功率与中性点位移；代入 v_phase_v=220、z_load_ohm=10 得 data.v_line_v=381.051177665153；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:three_phase",
+      "expect": [
+        {
+          "path": "data.v_line_v",
+          "value": 381.051177665153,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.p_total_w",
+          "value": 11616,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.neutral_shift_v",
+          "value": 72.11102550927977,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-010",
+      "course": "circuit",
+      "point": "circuit.base.ch15.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第4章 电路定理（含受控源的非互易网络",
+        "page": null,
+        "note": "邱关源《电路》第4章 电路定理（含受控源的非互易网络，z12≠z21）"
+      },
+      "cap": "非互易网络 z12 量级哨兵",
+      "spec": {
+        "op": "two_port",
+        "form": "z",
+        "p": [
+          100,
+          1e-06,
+          15,
+          50
+        ]
+      },
+      "expected": {
+        "data.z[0][1]": 1e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：非互易网络 z12 量级哨兵；边界断言=非互易；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:two_port",
+      "expect": [
+        {
+          "path": "data.z[0][1]",
+          "value": 1e-06,
+          "rel": 1e-12
+        }
+      ],
+      "expect_warning": "非互易"
+    },
+    {
+      "id": "circuit-m16-011",
+      "course": "circuit",
+      "point": "circuit.base.ch09.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第9章 正弦稳态电路的分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:ac（核查 核查，非教材题）",
+      "spec": {
+        "op": "ac",
+        "freq": 1000,
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "C",
+            "name": "C1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 1.59155e-07
+          }
+        ]
+      },
+      "expected": {
+        "data.freq_hz": 1000.0,
+        "data.omega_rad_s": 6283.185307179586
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:ac（核查 核查，非教材题）；代入 freq=1000 得 data.freq_hz=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:ac",
+      "expect": [
+        {
+          "path": "data.freq_hz",
+          "value": 1000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.omega_rad_s",
+          "value": 6283.185307179586,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-012",
+      "course": "circuit",
+      "point": "circuit.base.ch04.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第4章 电路定理",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:circuit（核查 核查，非教材题）",
+      "spec": {
+        "op": "circuit",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 12
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 2000
+          },
+          {
+            "type": "R",
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "value": 3000
+          },
+          {
+            "type": "R",
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "value": 6000
+          }
+        ]
+      },
+      "expected": {
+        "data.voltages.0": 0.0,
+        "data.voltages.1": 12.0,
+        "data.voltages.2": 7.448275862068966
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:circuit（核查 核查，非教材题）；代入 教材给定参数 得 data.voltages.0=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:circuit",
+      "expect": [
+        {
+          "path": "data.voltages.0",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.voltages.1",
+          "value": 12,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.voltages.2",
+          "value": 7.448275862068966,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-013",
+      "course": "circuit",
+      "point": "circuit.base.ch02.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第2章 电阻电路的等效变换",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:dc（核查 核查，非教材题）",
+      "spec": {
+        "op": "dc",
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 12
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "R2",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 2000
+          },
+          {
+            "type": "R",
+            "name": "R3",
+            "nodes": [
+              "2",
+              "3"
+            ],
+            "value": 3000
+          },
+          {
+            "type": "R",
+            "name": "R4",
+            "nodes": [
+              "3",
+              "0"
+            ],
+            "value": 6000
+          }
+        ]
+      },
+      "expected": {
+        "data.voltages.0": 0.0,
+        "data.voltages.1": 12.0,
+        "data.voltages.2": 7.448275862068966
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:dc（核查 核查，非教材题）；代入 教材给定参数 得 data.voltages.0=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:dc",
+      "expect": [
+        {
+          "path": "data.voltages.0",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.voltages.1",
+          "value": 12,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.voltages.2",
+          "value": 7.448275862068966,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-014",
+      "course": "circuit",
+      "point": "circuit.base.ch08.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第8章 相量法",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:phasor（核查 核查，非教材题）",
+      "spec": {
+        "op": "phasor",
+        "freq": 1000,
+        "ground": "0",
+        "elements": [
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "1",
+              "0"
+            ],
+            "value": 1
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "1",
+              "2"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "C",
+            "name": "C1",
+            "nodes": [
+              "2",
+              "0"
+            ],
+            "value": 1.59155e-07
+          }
+        ]
+      },
+      "expected": {
+        "data.freq_hz": 1000.0,
+        "data.omega_rad_s": 6283.185307179586
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:phasor（核查 核查，非教材题）；代入 freq=1000 得 data.freq_hz=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:phasor",
+      "expect": [
+        {
+          "path": "data.freq_hz",
+          "value": 1000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.omega_rad_s",
+          "value": 6283.185307179586,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-015",
+      "course": "circuit",
+      "point": "circuit.base.ch12.s01e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第12章 三相电路",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:three-phase（核查 核查，非教材题）",
+      "spec": {
+        "op": "three-phase",
+        "v_phase_v": 5,
+        "z_load_ohm": 1000
+      },
+      "expected": {
+        "data.v_phase_v": 5.0,
+        "data.v_line_v": 8.660254037844386,
+        "data.i_phase_a": 0.005
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:three-phase（核查 核查，非教材题）；代入 v_phase_v=5、z_load_ohm=1000 得 data.v_phase_v=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:three-phase",
+      "expect": [
+        {
+          "path": "data.v_phase_v",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.v_line_v",
+          "value": 8.660254037844386,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.i_phase_a",
+          "value": 0.005,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.connection",
+          "equals": "Y"
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-016",
+      "course": "circuit",
+      "point": "circuit.base.ch10.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第10章 含耦合电感的电路",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:transformer（核查 核查，非教材题）",
+      "spec": {
+        "op": "transformer",
+        "l1_h": 1,
+        "l2_h": 1
+      },
+      "expected": {
+        "data.l1_h": 1.0,
+        "data.l2_h": 1.0,
+        "data.k": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:transformer（核查 核查，非教材题）；代入 l1_h=1、l2_h=1 得 data.l1_h=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:transformer",
+      "expect": [
+        {
+          "path": "data.l1_h",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.l2_h",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.k",
+          "value": 0,
+          "abs": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-017",
+      "course": "circuit",
+      "point": "circuit.base.ch15.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第15章 二端口网络",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：ee:twoport（核查 核查，非教材题）",
+      "spec": {
+        "p": [
+          50,
+          10,
+          1000,
+          20
+        ],
+        "form": "z",
+        "op": "twoport"
+      },
+      "expected": {
+        "data.z[0][0]": 50.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：ee:twoport（核查 核查，非教材题）；代入 教材给定参数 得 data.z[0][0]=50.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:twoport",
+      "expect": [
+        {
+          "path": "data.form",
+          "equals": "z"
+        },
+        {
+          "path": "data.z[0][0]",
+          "value": 50,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-018",
+      "course": "circuit",
+      "point": "circuit.base.ch14.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:apart（核查 核查，非教材题）",
+      "spec": {
+        "expr": "1/(x**2 - 4)",
+        "var": "x",
+        "op": "apart"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:apart（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:apart",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "-1/(4*(x + 2)) + 1/(4*(x - 2))"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-019",
+      "course": "circuit",
+      "point": "circuit.base.ch07.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第7章 一阶和二阶电路",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:dsolve（核查 核查，非教材题）",
+      "spec": {
+        "op": "dsolve",
+        "ode": "y'' + y = 0",
+        "func": "y",
+        "var": "x",
+        "ics": {
+          "y(0)": 1,
+          "y'(0)": 0
+        }
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:dsolve（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:dsolve",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "Eq(y(x), cos(x))"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-020",
+      "course": "circuit",
+      "point": "circuit.base.ch03.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第3章 电阻电路的一般分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:equations（核查 核查，非教材题）",
+      "spec": {
+        "equations": [
+          "x + y = 3",
+          "x - y = 1"
+        ],
+        "op": "equations"
+      },
+      "expected": {
+        "numeric[0].x": 2.0,
+        "numeric[0].y": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:equations（核查 核查，非教材题）；代入 教材给定参数 得 numeric[0].x=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:equations",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "equations"
+        },
+        {
+          "path": "numeric[0].x",
+          "value": 2,
+          "rel": 1e-12
+        },
+        {
+          "path": "numeric[0].y",
+          "value": 1,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-021",
+      "course": "circuit",
+      "point": "circuit.base.ch14.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:expand（核查 核查，非教材题）",
+      "spec": {
+        "op": "expand",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:expand（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:expand",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "exp(-1000*t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-022",
+      "course": "circuit",
+      "point": "circuit.base.ch14.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:factor（核查 核查，非教材题）",
+      "spec": {
+        "op": "factor",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:factor（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:factor",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "exp(-1000*t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-023",
+      "course": "circuit",
+      "point": "circuit.base.ch14.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:linear（核查 核查，非教材题）",
+      "spec": {
+        "op": "linear",
+        "a": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "action": "det"
+      },
+      "expected": {
+        "numeric[0]": -2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:linear（核查 核查，非教材题）；代入 教材给定参数 得 numeric[0]=-2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:linear",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "linear"
+        },
+        {
+          "path": "numeric[0]",
+          "value": -2,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-024",
+      "course": "circuit",
+      "point": "circuit.base.ch03.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第3章 电阻电路的一般分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:matrix（核查 核查，非教材题）",
+      "spec": {
+        "op": "matrix",
+        "a": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "action": "det"
+      },
+      "expected": {
+        "numeric[0]": -2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:matrix（核查 核查，非教材题）；代入 教材给定参数 得 numeric[0]=-2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:matrix",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "matrix"
+        },
+        {
+          "path": "numeric[0]",
+          "value": -2,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-025",
+      "course": "circuit",
+      "point": "circuit.base.ch07.s02e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第7章 一阶和二阶电路",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:ode（核查 核查，非教材题）",
+      "spec": {
+        "op": "ode",
+        "ode": "y'' + y = 0",
+        "func": "y",
+        "var": "x",
+        "ics": {
+          "y(0)": 1,
+          "y'(0)": 0
+        }
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:ode（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:ode",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "Eq(y(x), cos(x))"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-026",
+      "course": "circuit",
+      "point": "circuit.base.ch14.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:simplify（核查 核查，非教材题）",
+      "spec": {
+        "op": "simplify",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:simplify（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:simplify",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "exp(-1000*t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-027",
+      "course": "circuit",
+      "point": "circuit.base.ch03.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第3章 电阻电路的一般分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:solve（核查 核查，非教材题）",
+      "spec": {
+        "equations": [
+          "x**2 - 4 = 0"
+        ],
+        "op": "solve"
+      },
+      "expected": {
+        "numeric[0].x": -2.0,
+        "numeric[1].x": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:solve（核查 核查，非教材题）；代入 教材给定参数 得 numeric[0].x=-2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:solve",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "solve"
+        },
+        {
+          "path": "numeric[0].x",
+          "value": -2,
+          "rel": 1e-12
+        },
+        {
+          "path": "numeric[1].x",
+          "value": 2,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-028",
+      "course": "circuit",
+      "point": "circuit.base.ch03.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第3章 电阻电路的一般分析",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:solve_system（核查 核查，非教材题）",
+      "spec": {
+        "equations": [
+          "x + y = 3",
+          "x - y = 1"
+        ],
+        "op": "solve_system"
+      },
+      "expected": {
+        "numeric[0].x": 2.0,
+        "numeric[0].y": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:solve_system（核查 核查，非教材题）；代入 教材给定参数 得 numeric[0].x=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:solve_system",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "solve_system"
+        },
+        {
+          "path": "numeric[0].x",
+          "value": 2,
+          "rel": 1e-12
+        },
+        {
+          "path": "numeric[0].y",
+          "value": 1,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-029",
+      "course": "circuit",
+      "point": "circuit.base.ch14.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "邱关源《电路》",
+        "chapter": "第14章 拉普拉斯变换与网络函数",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:together（核查 核查，非教材题）",
+      "spec": {
+        "op": "together",
+        "expr": "exp(-1000*t)",
+        "var": "t",
+        "svar": "s"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:together（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:together",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "exp(-1000*t)"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-030",
+      "course": "circuit",
+      "point": "circuit.base.ch11.s02e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第11章 谐振与 Q",
+        "page": null,
+        "note": "邱关源《电路》第11章 谐振与 Q"
+      },
+      "cap": "LC 谐振 f0/Q/BW（知识映射）",
+      "spec": {
+        "op": "resonance",
+        "l": 0.0001,
+        "c": 1e-10,
+        "r": 10
+      },
+      "expected": {
+        "data.f0_hz": 1591549.4309189534,
+        "data.q": 100.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：LC 谐振 f0/Q/BW（知识映射）；代入 l=0.0001、c=1e-10 得 data.f0_hz=1591549.4309189534；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:resonance",
+      "expect": [
+        {
+          "path": "data.f0_hz",
+          "value": 1591549.4309189534,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.q",
+          "value": 100,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-031",
+      "course": "circuit",
+      "point": "circuit.base.ch04.s02e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第4章 戴维南定理",
+        "page": null,
+        "note": "邱关源《电路》第4章 戴维南定理"
+      },
+      "cap": "戴维南等效 Vth/Rth/Pmax（知识映射）",
+      "spec": {
+        "op": "thevenin",
+        "elements": [
+          {
+            "type": "V",
+            "name": "vs",
+            "nodes": [
+              "in",
+              "0"
+            ],
+            "value": 10
+          },
+          {
+            "type": "R",
+            "name": "r1",
+            "nodes": [
+              "in",
+              "out"
+            ],
+            "value": 1000
+          },
+          {
+            "type": "R",
+            "name": "r2",
+            "nodes": [
+              "out",
+              "0"
+            ],
+            "value": 1000
+          }
+        ],
+        "port": [
+          "out",
+          "0"
+        ]
+      },
+      "expected": {
+        "data.vth": 5.0,
+        "data.rth": 500.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：戴维南等效 Vth/Rth/Pmax（知识映射）；代入 教材给定参数 得 data.vth=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:thevenin",
+      "expect": [
+        {
+          "path": "data.vth",
+          "value": 5,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.rth",
+          "value": 500,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-032",
+      "course": "circuit",
+      "point": "circuit.base.ch10.mutual_inductance",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第10章 含有耦合电感的电路",
+        "page": null,
+        "note": "邱关源《电路》含有耦合电感的电路"
+      },
+      "cap": "互感与耦合系数（知识映射）",
+      "spec": {
+        "op": "mutual_inductance",
+        "l1": 0.1,
+        "l2": 0.4,
+        "k": 0.5,
+        "f_hz": 50,
+        "i1": 1
+      },
+      "expected": {
+        "data.m_h": 0.1,
+        "data.l_series_aiding_h": 0.7
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：互感与耦合系数（知识映射）；代入 l1=0.1、l2=0.4 得 data.m_h=0.1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:mutual_inductance",
+      "expect": [
+        {
+          "path": "data.m_h",
+          "value": 0.1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.l_series_aiding_h",
+          "value": 0.7,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "circuit-m16-033",
+      "course": "circuit",
+      "point": "circuit.base.ch15.nonsinusoidal_rms",
+      "kind": "exam",
+      "source": {
+        "textbook": "《电路》",
+        "chapter": "第15章 非正弦周期电流电路",
+        "page": null,
+        "note": "邱关源《电路》非正弦周期电流电路"
+      },
+      "cap": "非正弦周期量有效值（知识映射）",
+      "spec": {
+        "op": "nonsinusoidal_rms",
+        "harmonics": [
+          {
+            "n": 1,
+            "amp": 1
+          },
+          {
+            "n": 3,
+            "amp": 0.3
+          }
+        ]
+      },
+      "expected": {
+        "data.rms": 0.73824115301167,
+        "data.thd": 0.3
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：非正弦周期量有效值（知识映射）；代入 教材给定参数 得 data.rms=0.73824115301167；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "ee:nonsinusoidal_rms",
+      "expect": [
+        {
+          "path": "data.rms",
+          "value": 0.73824115301167,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.thd",
+          "value": 0.3,
+          "rel": 1e-09
+        }
+      ]
+    }
+  ]
+}

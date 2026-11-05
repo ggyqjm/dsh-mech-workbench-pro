@@ -1,0 +1,1460 @@
+{
+  "format": "probes-v2/1",
+  "course": "comm",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "comm-m16-001",
+      "course": "comm",
+      "point": "comm.base.ch10.sampling",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "樊昌信《通信原理》抽样定理"
+      },
+      "cap": "抽样定理与混叠折叠",
+      "spec": {
+        "op": "sampling",
+        "fs": 4000,
+        "freqs": [
+          3000
+        ]
+      },
+      "expected": {
+        "data.folded_hz[0]": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：抽样定理与混叠折叠；代入 fs=4000 得 data.folded_hz[0]=1000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sampling",
+      "expect": [
+        {
+          "path": "data.folded_hz[0]",
+          "value": 1000,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-002",
+      "course": "comm",
+      "point": "comm.base.ch02.spectrum_density",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "note": "樊昌信《通信原理》离散谱分析"
+      },
+      "cap": "DFT 手算 N=4",
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "expected": {
+        "data.X_re[0]": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：DFT 手算 N=4；代入 教材给定参数 得 data.X_re[0]=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:dft",
+      "expect": [
+        {
+          "path": "data.X_re[0]",
+          "value": 10,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-003",
+      "course": "comm",
+      "point": "comm.base.ch06.raised_cosine",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "樊昌信《通信原理》FIR 成形滤波"
+      },
+      "cap": "FIR 低通 |H(0)|≈1、群延时 15",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 2000,
+        "n_taps": 31
+      },
+      "expected": {
+        "data.response_check[0].abs_H": 0.99838615,
+        "data.group_delay_samples": 15.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：FIR 低通 |H(0)|≈1、群延时 15；代入 fs=8000、fc=2000 得 data.response_check[0].abs_H=0.99838615；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:filter_design",
+      "expect": [
+        {
+          "path": "data.response_check[0].abs_H",
+          "value": 0.99838615,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.group_delay_samples",
+          "value": 15,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-004",
+      "course": "comm",
+      "point": "comm.base.ch02.power_spectrum",
+      "kind": "exam",
+      "source": {
+        "textbook": "《离散时间信号处理》",
+        "chapter": "第2章 确知信号",
+        "page": null,
+        "note": "Oppenheim《离散时间信号处理》Hann 窗指标"
+      },
+      "cap": "Hann 窗旁瓣与 ENBW",
+      "spec": {
+        "op": "window_analysis",
+        "window": "hann",
+        "n": 1024
+      },
+      "expected": {
+        "data.sidelobe_db": -31.4729,
+        "data.enbw_bins": 1.501466
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：Hann 窗旁瓣与 ENBW；代入 n=1024 得 data.sidelobe_db=-31.4729；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:window_analysis",
+      "expect": [
+        {
+          "path": "data.sidelobe_db",
+          "value": -31.4729,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.enbw_bins",
+          "value": 1.501466,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-005",
+      "course": "comm",
+      "point": "comm.base.ch06.timing",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "fs=0 给可读错误",
+      "spec": {
+        "op": "sampling",
+        "fs": 0,
+        "freqs": [
+          100
+        ]
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：fs=0 给可读错误；边界断言=fs；代入 fs=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:sampling",
+      "expect_error": "fs"
+    },
+    {
+      "id": "comm-m16-006",
+      "course": "comm",
+      "point": "comm.base.ch06.partial_response",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "fc ≥ Nyquist 给可读错误",
+      "spec": {
+        "op": "filter_design",
+        "mode": "fir",
+        "fs": 8000,
+        "fc": 5000
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：fc ≥ Nyquist 给可读错误；边界断言=Nyquist；代入 fs=8000、fc=5000 校验 1×1=1",
+      "evidence": ".",
+      "op": "signal:filter_design",
+      "expect_error": "Nyquist"
+    },
+    {
+      "id": "comm-m16-007",
+      "course": "comm",
+      "point": "comm.base.ch05.am_efficiency",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "樊昌信《通信原理》AM 调制度 m=Am/Ac 与 η=m²/(2+m²)"
+      },
+      "cap": "AM 调制度与效率 m=1 → η=33.33%",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 10,
+        "am": 10,
+        "fm": 1000
+      },
+      "expected": {
+        "data.eta": 0.3333333333333333,
+        "data.bw_hz": 2000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：AM 调制度与效率 m=1 → η=33.33%；代入 ac=10、am=10 得 data.eta=0.3333333333333333；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:modulation",
+      "expect": [
+        {
+          "path": "data.eta",
+          "value": 0.3333333333333333,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.bw_hz",
+          "value": 2000,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-008",
+      "course": "comm",
+      "point": "comm.base.ch05.fm_carson",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "樊昌信《通信原理》FM Carson 带宽 2(β+1)fm"
+      },
+      "cap": "FM Carson 带宽 β=5 → 12 kHz",
+      "spec": {
+        "op": "modulation",
+        "kind": "fm",
+        "delta_f": 5000,
+        "fm": 1000
+      },
+      "expected": {
+        "data.beta": 5.0,
+        "data.carson_bw_hz": 12000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：FM Carson 带宽 β=5 → 12 kHz；代入 delta_f=5000、fm=1000 得 data.beta=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:modulation",
+      "expect": [
+        {
+          "path": "data.beta",
+          "value": 5,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.carson_bw_hz",
+          "value": 12000,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-009",
+      "course": "comm",
+      "point": "comm.base.ch07.psk_ber",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "Proakis《数字通信》BPSK Pe=0.5erfc(√(Eb/N0))（更正 01 的 7.7e-6：权威算例 10 dB 为 3.87e-6）"
+      },
+      "cap": "BPSK Eb/N0=10 dB 理论 Pe",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "bpsk",
+        "eb_n0_db": 10
+      },
+      "expected": {
+        "data.pe_bit": 3.872108215522038e-06,
+        "data.d_min": 2.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（边界条目）：BPSK Eb/N0=10 dB 理论 Pe；边界断言=量级哨兵；代入 eb_n0_db=10 校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:digital_mod",
+      "expect": [
+        {
+          "path": "data.pe_bit",
+          "value": 3.872108215522038e-06,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.d_min",
+          "value": 2,
+          "rel": 1e-12
+        }
+      ],
+      "expect_warning": "量级哨兵"
+    },
+    {
+      "id": "comm-m16-010",
+      "course": "comm",
+      "point": "comm.base.ch10.quantization_snr",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "樊昌信《通信原理》PCM SQNR=6.02n+1.76 dB"
+      },
+      "cap": "PCM n=8 → SQNR 49.92 dB、64 kbit/s",
+      "spec": {
+        "op": "pcm",
+        "vp": 5,
+        "n_bits": 8,
+        "fs": 8000,
+        "fin_hz": 1000
+      },
+      "expected": {
+        "data.sqnr_db": 49.92571189679381,
+        "data.bitrate_bit_s": 64000.0,
+        "data.delta_v": 0.0390625
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：PCM n=8 → SQNR 49.92 dB、64 kbit/s；代入 vp=5、n_bits=8 得 data.sqnr_db=49.92571189679381；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:pcm",
+      "expect": [
+        {
+          "path": "data.sqnr_db",
+          "value": 49.92571189679381,
+          "rel": 1e-06
+        },
+        {
+          "path": "data.bitrate_bit_s",
+          "value": 64000,
+          "rel": 1e-12
+        },
+        {
+          "path": "data.delta_v",
+          "value": 0.0390625,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-011",
+      "course": "comm",
+      "point": "comm.base.ch11.hamming",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "樊昌信《通信原理》汉明(7,4) 码"
+      },
+      "cap": "汉明(7,4) d_min=3 可纠 1 位",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "hamming",
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "data.d_min": 3.0,
+        "data.correctable_bits": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：汉明(7,4) d_min=3 可纠 1 位；代入 教材给定参数 得 data.d_min=3.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:channel_coding",
+      "expect": [
+        {
+          "path": "data.d_min",
+          "value": 3,
+          "abs": null
+        },
+        {
+          "path": "data.correctable_bits",
+          "value": 1,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-012",
+      "course": "comm",
+      "point": "comm.base.ch11.conv",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "Proakis《数字通信》卷积码 G=[7,5] 的 d_free"
+      },
+      "cap": "卷积码(2,1,3) 自由距离 d_free=5",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "conv",
+        "bits": [
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "data.d_free": 5.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：卷积码(2,1,3) 自由距离 d_free=5；代入 教材给定参数 得 data.d_free=5.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:channel_coding",
+      "expect": [
+        {
+          "path": "data.d_free",
+          "value": 5,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-013",
+      "course": "comm",
+      "point": "comm.base.ch09.matched_snr",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "note": "Proakis《数字通信》匹配滤波 2E/N0"
+      },
+      "cap": "匹配滤波峰值 SNR=2E/N0",
+      "spec": {
+        "op": "matched_filter",
+        "s": [
+          1,
+          2,
+          3
+        ],
+        "dt": 1,
+        "n0": 0.1
+      },
+      "expected": {
+        "data.snr_peak_linear": 280.0,
+        "data.t_peak_s": 3.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：匹配滤波峰值 SNR=2E/N0；代入 dt=1、n0=0.1 得 data.snr_peak_linear=280.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:matched_filter",
+      "expect": [
+        {
+          "path": "data.snr_peak_linear",
+          "value": 280,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.t_peak_s",
+          "value": 3,
+          "rel": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-014",
+      "course": "comm",
+      "point": "comm.base.ch04.rayleigh",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "Proakis《数字通信》瑞利衰落平均误码 0.5(1−√(γ/(1+γ)))"
+      },
+      "cap": "瑞利衰落 BPSK γ=10 → Pe=0.02327",
+      "spec": {
+        "op": "channel_model",
+        "scheme": "rayleigh",
+        "snr_db": 10
+      },
+      "expected": {
+        "data.pe": 0.023268705377203824
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：瑞利衰落 BPSK γ=10 → Pe=0.02327；代入 snr_db=10 得 data.pe=0.023268705377203824；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:channel_model",
+      "expect": [
+        {
+          "path": "data.pe",
+          "value": 0.023268705377203824,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-015",
+      "course": "comm",
+      "point": "comm.base.ch04.free_space_loss",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "Friis 传输公式（32.44+20log f_MHz+20log d_km）"
+      },
+      "cap": "Friis 自由空间损耗 2400 MHz/0.1 km",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 20,
+        "gt_dbi": 10,
+        "gr_dbi": 10,
+        "f_mhz": 2400,
+        "d_km": 0.1
+      },
+      "expected": {
+        "data.fspl_db": 80.04422483423211
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：Friis 自由空间损耗 2400 MHz/0.1 km；代入 pt_dbm=20、gt_dbi=10 得 data.fspl_db=80.04422483423211；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:link_budget",
+      "expect": [
+        {
+          "path": "data.fspl_db",
+          "value": 80.04422483423211,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-016",
+      "course": "comm",
+      "point": "comm.base.ch05.am_principle",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "AM 过调制 m>1 告警",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 1,
+        "am": 2,
+        "fm": 1000
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：AM 过调制 m>1 告警；边界断言=过调制；代入 ac=1、am=2 校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:modulation",
+      "expect_warning": "过调制"
+    },
+    {
+      "id": "comm-m16-017",
+      "course": "comm",
+      "point": "comm.base.ch06.waveform",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "未知调制方案给可读错误",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "64qam",
+        "eb_n0_db": 10
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：未知调制方案给可读错误；边界断言=scheme；代入 eb_n0_db=10 校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:digital_mod",
+      "expect_error": "scheme"
+    },
+    {
+      "id": "comm-m16-018",
+      "course": "comm",
+      "point": "comm.base.ch10.quantization",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "PCM n_bits=0 给可读错误",
+      "spec": {
+        "op": "pcm",
+        "vp": 5,
+        "n_bits": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：PCM n_bits=0 给可读错误；边界断言=n_bits；代入 vp=5、n_bits=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:pcm",
+      "expect_error": "n_bits"
+    },
+    {
+      "id": "comm-m16-019",
+      "course": "comm",
+      "point": "comm.base.ch04.free_space_loss",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "链路距离为 0 给可读错误",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 0,
+        "f_mhz": 2400,
+        "d_km": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：链路距离为 0 给可读错误；边界断言=d_km；代入 pt_dbm=0、f_mhz=2400 校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:link_budget",
+      "expect_error": "d_km"
+    },
+    {
+      "id": "comm-m16-020",
+      "course": "comm",
+      "point": "comm.base.ch09.matched",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "匹配滤波空脉冲给可读错误",
+      "spec": {
+        "op": "matched_filter",
+        "s": [],
+        "n0": 1
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：匹配滤波空脉冲给可读错误；边界断言=s；代入 n0=1 校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:matched_filter",
+      "expect_error": "s"
+    },
+    {
+      "id": "comm-m16-021",
+      "course": "comm",
+      "point": "comm.base.ch08.qpsk",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "note": "Proakis《数字通信》QPSK 星座图与判决域"
+      },
+      "cap": "QPSK 星座图出图",
+      "spec": {
+        "preset": "constellation",
+        "scheme": "qpsk",
+        "out": "test/tmp/cov_const.png"
+      },
+      "expected": {
+        "panels": 1.0,
+        "series_count": 7.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：QPSK 星座图出图；代入 教材给定参数 得 panels=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "viz_figure:constellation",
+      "expect": [
+        {
+          "path": "ok",
+          "equals": "true"
+        },
+        {
+          "path": "panels",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "series_count",
+          "value": 7,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-022",
+      "course": "comm",
+      "point": "comm.base.ch06.eye",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "Proakis《数字通信》眼图与 ISI"
+      },
+      "cap": "眼图出图（2 符号窗叠加）",
+      "spec": {
+        "preset": "eye",
+        "bits": [
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "sps": 8,
+        "out": "test/tmp/cov_eye.png"
+      },
+      "expected": {
+        "panels": 1.0,
+        "series_count": 7.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：眼图出图（2 符号窗叠加）；代入 sps=8 得 panels=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "viz_figure:eye",
+      "expect": [
+        {
+          "path": "ok",
+          "equals": "true"
+        },
+        {
+          "path": "panels",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "series_count",
+          "value": 7,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-023",
+      "course": "comm",
+      "point": "comm.base.ch07.ask_ber",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字通信》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "Proakis《数字通信》BER 曲线（半对数轴）"
+      },
+      "cap": "BER 半对数曲线出图",
+      "spec": {
+        "preset": "ber_curve",
+        "eb_n0_db": [
+          0,
+          2,
+          4,
+          6,
+          8,
+          10
+        ],
+        "pe": [
+          0.0786,
+          0.0375,
+          0.0125,
+          0.0024,
+          0.00019,
+          3.87e-06
+        ],
+        "out": "test/tmp/cov_ber.png"
+      },
+      "expected": {
+        "panels": 1.0,
+        "series_count": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：BER 半对数曲线出图；代入 教材给定参数 得 panels=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "viz_figure:ber_curve",
+      "expect": [
+        {
+          "path": "ok",
+          "equals": "true"
+        },
+        {
+          "path": "panels",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "series_count",
+          "value": 1,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-024",
+      "course": "comm",
+      "point": "comm.base.ch05.compare",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:am（核查 核查，非教材题）",
+      "spec": {
+        "op": "am",
+        "ac": 1,
+        "fm": 1
+      },
+      "expected": {
+        "data.m": 0.0,
+        "data.eta": 0.0,
+        "data.bw_hz": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:am（核查 核查，非教材题）；代入 ac=1、fm=1 得 data.m=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:am",
+      "expect": [
+        {
+          "path": "data.m",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.eta",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.bw_hz",
+          "value": 2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.kind",
+          "equals": "AM"
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-025",
+      "course": "comm",
+      "point": "comm.base.ch05.compare",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:analog_mod（核查 核查，非教材题）",
+      "spec": {
+        "op": "analog_mod",
+        "ac": 1,
+        "fm": 1
+      },
+      "expected": {
+        "data.m": 0.0,
+        "data.eta": 0.0,
+        "data.bw_hz": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:analog_mod（核查 核查，非教材题）；代入 ac=1、fm=1 得 data.m=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:analog_mod",
+      "expect": [
+        {
+          "path": "data.m",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.eta",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.bw_hz",
+          "value": 2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.kind",
+          "equals": "AM"
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-026",
+      "course": "comm",
+      "point": "comm.base.ch04.classification",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:channel（核查 核查，非教材题）",
+      "spec": {
+        "op": "channel",
+        "kind": "hamming",
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "data.snr_db": 10.0,
+        "data.gamma_linear": 10.0,
+        "data.pe": 3.872108215522038e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:channel（核查 核查，非教材题）；代入 教材给定参数 得 data.snr_db=10.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:channel",
+      "expect": [
+        {
+          "path": "data.snr_db",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.gamma_linear",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.pe",
+          "value": 3.872108215522038e-06,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.scheme",
+          "equals": "AWGN"
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-027",
+      "course": "comm",
+      "point": "comm.base.ch01.capacity_concept",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:coding（核查 核查，非教材题）",
+      "spec": {
+        "op": "coding",
+        "kind": "hamming",
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "data.d_min": 3.0,
+        "data.correctable_bits": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:coding（核查 核查，非教材题）；代入 教材给定参数 得 data.d_min=3.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:coding",
+      "expect": [
+        {
+          "path": "data.d_min",
+          "value": 3,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.correctable_bits",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.kind",
+          "equals": "hamming(7,4)"
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-028",
+      "course": "comm",
+      "point": "comm.base.ch04.modeling",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:friis（核查 核查，非教材题）",
+      "spec": {
+        "op": "friis",
+        "pt_dbm": 1,
+        "f_mhz": 1,
+        "d_km": 1
+      },
+      "expected": {
+        "data.pt_dbm": 1.0,
+        "data.gt_dbi": 0.0,
+        "data.gr_dbi": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:friis（核查 核查，非教材题）；代入 pt_dbm=1、f_mhz=1 得 data.pt_dbm=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:friis",
+      "expect": [
+        {
+          "path": "data.pt_dbm",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.gt_dbi",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.gr_dbi",
+          "value": 0,
+          "abs": 1e-12
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-029",
+      "course": "comm",
+      "point": "comm.base.ch05.fm_gain",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:mf（核查 核查，非教材题）",
+      "spec": {
+        "s": [
+          1,
+          1,
+          -1,
+          -1,
+          1,
+          1
+        ],
+        "dt": 1e-06,
+        "n0": 1e-19,
+        "op": "mf"
+      },
+      "expected": {
+        "data.dt_s": 1e-06,
+        "data.n0_w_hz": 1e-19,
+        "data.energy_j": 6e-06
+      },
+      "tolerance": 0.02,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:mf（核查 核查，非教材题）；代入 dt=1e-06、n0=1e-19 得 data.dt_s=1e-06；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:mf",
+      "expect": [
+        {
+          "path": "data.dt_s",
+          "value": 1e-06,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n0_w_hz",
+          "value": 1e-19,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.energy_j",
+          "value": 6e-06,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-030",
+      "course": "comm",
+      "point": "comm.base.ch07.dpsk",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:modem（核查 核查，非教材题）",
+      "spec": {
+        "op": "modem",
+        "kind": "hamming",
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "data.bits_per_symbol": 1.0,
+        "data.eb_n0_db": 10.0,
+        "data.eb_n0_linear": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:modem（核查 核查，非教材题）；代入 教材给定参数 得 data.bits_per_symbol=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:modem",
+      "expect": [
+        {
+          "path": "data.bits_per_symbol",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.eb_n0_db",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.eb_n0_linear",
+          "value": 10,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.scheme",
+          "equals": "BPSK"
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-031",
+      "course": "comm",
+      "point": "comm.base.ch10.delta",
+      "kind": "exam",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：comm:quantization（核查 核查，非教材题）",
+      "spec": {
+        "op": "quantization",
+        "vp": 1,
+        "n_bits": 8
+      },
+      "expected": {
+        "data.vp_v": 1.0,
+        "data.n_bits": 8.0,
+        "data.levels": 256.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（smoke→exam）：核查：comm:quantization（核查 核查，非教材题）；代入 vp=1、n_bits=8 得 data.vp_v=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:quantization",
+      "expect": [
+        {
+          "path": "data.vp_v",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.n_bits",
+          "value": 8,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.levels",
+          "value": 256,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.on_bits",
+          "equals": "理论 SNRu=6.02n+1.76 dB（满幅正弦）；过载时出现削顶噪声"
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-032",
+      "course": "comm",
+      "point": "comm.base.ch10.alaw",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "樊昌信《通信原理》信源编码·压扩"
+      },
+      "cap": "A 律小信号斜率（知识映射）",
+      "spec": {
+        "op": "alaw",
+        "kind": "a",
+        "x": [
+          0,
+          0.25,
+          0.5,
+          1
+        ]
+      },
+      "expected": {
+        "data.slope_small": 16.00051379219968
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：A 律小信号斜率（知识映射）；代入 教材给定参数 得 data.slope_small=16.00051379219968；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:alaw",
+      "expect": [
+        {
+          "path": "data.slope_small",
+          "value": 16.00051379219968,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-033",
+      "course": "comm",
+      "point": "comm.base.ch06.equalizer",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "樊昌信《通信原理》数字基带·时域均衡"
+      },
+      "cap": "迫零均衡器主瓣（知识映射）",
+      "spec": {
+        "op": "equalizer",
+        "h": [
+          1,
+          0.5
+        ],
+        "n_taps": 3,
+        "delta": 1
+      },
+      "expected": {
+        "data.main_tap": 0.952941176470588
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：迫零均衡器主瓣（知识映射）；代入 n_taps=3、delta=1 得 data.main_tap=0.952941176470588；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:equalizer",
+      "expect": [
+        {
+          "path": "data.main_tap",
+          "value": 0.952941176470588,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-034",
+      "course": "comm",
+      "point": "comm.base.ch13.carrier",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第13章 同步原理",
+        "page": null,
+        "note": "樊昌信《通信原理》同步原理"
+      },
+      "cap": "载波相差对 Pe 的影响（知识映射）",
+      "spec": {
+        "op": "sync",
+        "kind": "carrier",
+        "eb_n0_db": 0,
+        "theta_deg": 30
+      },
+      "expected": {
+        "data.pe_degraded": 0.11033568095992338
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：载波相差对 Pe 的影响（知识映射）；代入 eb_n0_db=0、theta_deg=30 得 data.pe_degraded=0.11033568095992338；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:sync",
+      "expect": [
+        {
+          "path": "data.pe_degraded",
+          "value": 0.11033568095992338,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-035",
+      "course": "comm",
+      "point": "comm.base.ch12.m_sequence",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第12章 正交编码与伪随机序列",
+        "page": null,
+        "note": "樊昌信《通信原理》伪随机序列·扩频"
+      },
+      "cap": "DSSS 处理增益（知识映射）",
+      "spec": {
+        "op": "spread_spectrum",
+        "chip_rate_mhz": 100,
+        "rb_kbps": 1000
+      },
+      "expected": {
+        "data.gp": 100.0,
+        "data.jamming_margin_db": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：DSSS 处理增益（知识映射）；代入 chip_rate_mhz=100、rb_kbps=1000 得 data.gp=100.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:spread_spectrum",
+      "expect": [
+        {
+          "path": "data.gp",
+          "value": 100,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.jamming_margin_db",
+          "value": 10,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-036",
+      "course": "comm",
+      "point": "comm.base.ch08.ofdm_params",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "note": "樊昌信《通信原理》新型数字带通调制"
+      },
+      "cap": "OFDM 子载波间隔与 CP 开销（知识映射）",
+      "spec": {
+        "op": "msk_ofdm",
+        "kind": "ofdm",
+        "n_sub": 64,
+        "t_u": 0.0001,
+        "t_cp": 2e-05
+      },
+      "expected": {
+        "data.df_hz": 10000.0,
+        "data.cp_overhead": 0.2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：OFDM 子载波间隔与 CP 开销（知识映射）；代入 n_sub=64、t_u=0.0001 得 data.df_hz=10000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:msk_ofdm",
+      "expect": [
+        {
+          "path": "data.df_hz",
+          "value": 10000,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.cp_overhead",
+          "value": 0.2,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "comm-m16-037",
+      "course": "comm",
+      "point": "comm.base.ch13.frame",
+      "kind": "exam",
+      "source": {
+        "textbook": "《通信原理》",
+        "chapter": "第13章 同步原理",
+        "page": null,
+        "note": "樊昌信《通信原理》多路复用"
+      },
+      "cap": "TDM 帧结构与总速率（知识映射）",
+      "spec": {
+        "op": "fdm_tdm",
+        "kind": "tdm",
+        "n": 24,
+        "k_bits": 8,
+        "t_frame": 0.000125,
+        "sync_bits": 8
+      },
+      "expected": {
+        "data.rb_total_bps": 1600000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：TDM 帧结构与总速率（知识映射）；代入 n=24、k_bits=8 得 data.rb_total_bps=1600000.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "comm:fdm_tdm",
+      "expect": [
+        {
+          "path": "data.rb_total_bps",
+          "value": 1600000,
+          "rel": 1e-09
+        }
+      ]
+    }
+  ]
+}

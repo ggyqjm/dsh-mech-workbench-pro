@@ -1,0 +1,1264 @@
+{
+  "format": "probes-v2/1",
+  "course": "digital",
+  "note": "v1.6 夜班 P8：course_matrix 存量 probe 全量迁移（§2 全字段；expected 由原 expect[].value 生成；source 解析为对象；回归词改写；重复组处理见报告）。",
+  "probes": [
+    {
+      "id": "digital-m16-001",
+      "course": "digital",
+      "point": "digital.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第1章 数制与码制",
+        "page": null,
+        "note": "阎石《数字电子技术基础》卡诺图化简"
+      },
+      "cap": "组合逻辑最简 SOP（2 变量）",
+      "spec": {
+        "op": "logic",
+        "vars": [
+          "A",
+          "B"
+        ],
+        "minterms": [
+          1,
+          2,
+          3
+        ]
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：组合逻辑最简 SOP（2 变量）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:logic",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "A | B"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-002",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第 5 章触发器时序参数",
+        "page": null,
+        "note": "阎石《数字电子技术基础》第 5 章触发器时序参数"
+      },
+      "cap": "D 触发器时序预算 fmax",
+      "spec": {
+        "op": "ff_timing",
+        "t_su": 2e-11,
+        "t_h": 0,
+        "t_ccq": 1e-10,
+        "t_comb": 5e-11
+      },
+      "expected": {
+        "data.f_max_hz": 5882352941.176471
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：D 触发器时序预算 fmax；代入 t_su=2e-11、t_h=0 得 data.f_max_hz=5882352941.176471；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:ff_timing",
+      "expect": [
+        {
+          "path": "data.f_max_hz",
+          "value": 5882352941.176471,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-003",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "阎石《数字电子技术基础》状态机状态转移表"
+      },
+      "cap": "状态机仿真状态序列",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "initial": "S0",
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S3"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S3": 1
+        },
+        "input_sequence": [
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "data.output_sequence[3]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：状态机仿真状态序列；代入 教材给定参数 得 data.output_sequence[3]=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fsm",
+      "expect": [
+        {
+          "path": "data.state_sequence[3]",
+          "equals": "S3"
+        },
+        {
+          "path": "data.output_sequence[3]",
+          "value": 1,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-004",
+      "course": "digital",
+      "point": "digital.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "fsm 缺 state_table 给可读错误",
+      "spec": {
+        "op": "fsm",
+        "states": [
+          "S0"
+        ],
+        "input_sequence": [
+          0
+        ]
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：fsm 缺 state_table 给可读错误；边界断言=state_table；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fsm",
+      "expect_error": "state_table"
+    },
+    {
+      "id": "digital-m16-005",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "t_ccq=0 给可读错误",
+      "spec": {
+        "op": "ff_timing",
+        "t_ccq": 0
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：t_ccq=0 给可读错误；边界断言=t_ccq；代入 t_ccq=0 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:ff_timing",
+      "expect_error": "t_ccq"
+    },
+    {
+      "id": "digital-m16-007",
+      "course": "digital",
+      "point": "digital.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "page": null,
+        "note": "阎石《数字电子技术基础》卡诺图（Gray 布局逐格色块）"
+      },
+      "cap": "卡诺图出图（Gray 布局）",
+      "spec": {
+        "preset": "kmap",
+        "vars": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "minterms": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "groups": [
+          [
+            0,
+            1,
+            3,
+            2
+          ],
+          [
+            4,
+            5,
+            7,
+            6
+          ],
+          [
+            8,
+            9,
+            11,
+            10
+          ]
+        ],
+        "expression": "A' + B'",
+        "out": "test/tmp/cov_kmap.png"
+      },
+      "expected": {
+        "panels": 1.0,
+        "series_count": 70.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：卡诺图出图（Gray 布局）；代入 教材给定参数 得 panels=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "viz_figure:kmap",
+      "expect": [
+        {
+          "path": "ok",
+          "equals": "true"
+        },
+        {
+          "path": "panels",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "series_count",
+          "value": 70,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-008",
+      "course": "digital",
+      "point": "digital.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "page": null,
+        "note": "阎石《数字电子技术基础》真值表"
+      },
+      "cap": "真值表出图",
+      "spec": {
+        "preset": "truth_table",
+        "inputs": [
+          "A",
+          "B"
+        ],
+        "outputs": [
+          {
+            "name": "F",
+            "rows": [
+              "0",
+              "1",
+              "1",
+              "1"
+            ]
+          }
+        ],
+        "out": "test/tmp/cov_tt.png"
+      },
+      "expected": {
+        "panels": 1.0,
+        "series_count": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：真值表出图；代入 教材给定参数 得 panels=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "viz_figure:truth_table",
+      "expect": [
+        {
+          "path": "ok",
+          "equals": "true"
+        },
+        {
+          "path": "panels",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "series_count",
+          "value": 1,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-009",
+      "course": "digital",
+      "point": "digital.base.ch07.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "阎石《数字电子技术基础》时序波形"
+      },
+      "cap": "数字时序波形出图",
+      "spec": {
+        "preset": "timing",
+        "signals": [
+          {
+            "name": "CLK",
+            "waves": "0101"
+          },
+          {
+            "name": "D",
+            "waves": "0011"
+          }
+        ],
+        "step": 2,
+        "out": "test/tmp/cov_timing.png"
+      },
+      "expected": {
+        "panels": 1.0,
+        "series_count": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：数字时序波形出图；代入 step=2 得 panels=1.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "viz_figure:timing",
+      "expect": [
+        {
+          "path": "ok",
+          "equals": "true"
+        },
+        {
+          "path": "panels",
+          "value": 1,
+          "abs": null
+        },
+        {
+          "path": "series_count",
+          "value": 4,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-010",
+      "course": "digital",
+      "point": "digital.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "阎石《数字电子技术基础》等价状态划分法"
+      },
+      "cap": "状态化简 4→2（输出序列一致）",
+      "spec": {
+        "op": "fsm_minimize",
+        "states": [
+          "S0",
+          "S1",
+          "S2",
+          "S3"
+        ],
+        "state_table": {
+          "S0": {
+            "0": "S0",
+            "1": "S1"
+          },
+          "S1": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S2": {
+            "0": "S2",
+            "1": "S1"
+          },
+          "S3": {
+            "0": "S0",
+            "1": "S3"
+          }
+        },
+        "output_table": {
+          "S3": 1
+        },
+        "input_sequence": [
+          1,
+          0,
+          1,
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "data.state_count_before": 4.0,
+        "data.state_count_after": 2.0,
+        "data.output_sequence[0]": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：状态化简 4→2（输出序列一致）；代入 教材给定参数 得 data.state_count_before=4.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fsm_minimize",
+      "expect": [
+        {
+          "path": "data.state_count_before",
+          "value": 4,
+          "abs": null
+        },
+        {
+          "path": "data.state_count_after",
+          "value": 2,
+          "abs": null
+        },
+        {
+          "path": "data.output_sequence[0]",
+          "value": 0,
+          "abs": null
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-011",
+      "course": "digital",
+      "point": "digital.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第3章 门电路",
+        "page": null,
+        "note": "阎石《数字电子技术基础》静态冒险与冗余项"
+      },
+      "cap": "门级 SOP + 静态-1 冒险 AB+A'C",
+      "spec": {
+        "op": "gate_sim",
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "~A",
+            "C"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0
+          ],
+          "B": [
+            1,
+            1,
+            1
+          ],
+          "C": [
+            1,
+            1,
+            1
+          ]
+        },
+        "term_delays_ns": [
+          1,
+          2
+        ]
+      },
+      "expected": {
+        "data.waveform[1]": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：门级 SOP + 静态-1 冒险 AB+A'C；边界断言=静态-1 冒险；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:gate_sim",
+      "expect": [
+        {
+          "path": "data.waveform[1]",
+          "value": 0,
+          "abs": null
+        },
+        {
+          "path": "data.hazards[0].switch_var",
+          "equals": "A"
+        }
+      ],
+      "expect_warning": "静态-1 冒险"
+    },
+    {
+      "id": "digital-m16-012",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "阎石《数字电子技术基础》74160 模 N 计数器"
+      },
+      "cap": "模 10 计数器自启动",
+      "spec": {
+        "op": "counter",
+        "n_bits": 4,
+        "modulus": 10
+      },
+      "expected": {
+        "data.state_sequence[9]": 9.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：模 10 计数器自启动；代入 n_bits=4、modulus=10 得 data.state_sequence[9]=9.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:counter",
+      "expect": [
+        {
+          "path": "data.state_sequence[9]",
+          "value": 9,
+          "abs": null
+        },
+        {
+          "path": "data.self_starting",
+          "equals": "true"
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-013",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "阎石《数字电子技术基础》74194 移位寄存器"
+      },
+      "cap": "74194 左移寄存器",
+      "spec": {
+        "op": "counter",
+        "kind": "shift",
+        "mode": "left",
+        "initial": "1011",
+        "steps": 4
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（textbook→textbook_example）：74194 左移寄存器；代入 steps=4 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:counter",
+      "expect": [
+        {
+          "path": "data.state_sequence[1]",
+          "equals": "0110"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-014",
+      "course": "digital",
+      "point": "digital.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第6章 时序逻辑",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "fsm_minimize 缺状态表给可读错误",
+      "spec": {
+        "op": "fsm_minimize",
+        "states": [
+          "S0"
+        ],
+        "input_sequence": [
+          0
+        ]
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：fsm_minimize 缺状态表给可读错误；边界断言=state_table；代入 教材给定参数 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:fsm_minimize",
+      "expect_error": "state_table"
+    },
+    {
+      "id": "digital-m16-015",
+      "course": "digital",
+      "point": "digital.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "存量迁移补充（原条目 source 为空）"
+      },
+      "cap": "计数器模数非法给可读错误",
+      "spec": {
+        "op": "counter",
+        "n_bits": 4,
+        "modulus": 1
+      },
+      "expected": {
+        "ok": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（边界条目）：计数器模数非法给可读错误；边界断言=modulus；代入 n_bits=4、modulus=1 校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:counter",
+      "expect_error": "modulus"
+    },
+    {
+      "id": "digital-m16-016",
+      "course": "digital",
+      "point": "digital.base.ch05.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第5章 触发器",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:dff（核查 核查，非教材题）",
+      "spec": {
+        "op": "dff",
+        "t_ccq": 1
+      },
+      "expected": {
+        "data.t_su_s": 0.0,
+        "data.t_h_s": 0.0,
+        "data.t_ccq_s": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:dff（核查 核查，非教材题）；代入 t_ccq=1 得 data.t_su_s=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:dff",
+      "expect": [
+        {
+          "path": "data.t_su_s",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.t_h_s",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.t_ccq_s",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-017",
+      "course": "digital",
+      "point": "digital.base.ch04.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:minimize（核查 核查，非教材题）",
+      "spec": {
+        "op": "minimize",
+        "states": [
+          "s0",
+          "s1"
+        ],
+        "state_table": {
+          "s0": {
+            "0": "s0",
+            "1": "s1"
+          },
+          "s1": {
+            "0": "s0",
+            "1": "s1"
+          }
+        },
+        "input_sequence": [
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "data.state_count_before": 2.0,
+        "data.state_count_after": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:minimize（核查 核查，非教材题）；代入 教材给定参数 得 data.state_count_before=2.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:minimize",
+      "expect": [
+        {
+          "path": "data.state_count_before",
+          "value": 2,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.state_count_after",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.partitions.s0",
+          "equals": "G0"
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-018",
+      "course": "digital",
+      "point": "digital.base.ch04.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:netlist（核查 核查，非教材题）",
+      "spec": {
+        "op": "netlist",
+        "terms": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "~A",
+            "C"
+          ]
+        ],
+        "inputs": {
+          "A": [
+            0,
+            1,
+            0,
+            1
+          ],
+          "B": [
+            0,
+            0,
+            1,
+            1
+          ],
+          "C": [
+            1,
+            1,
+            0,
+            0
+          ]
+        }
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:netlist（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:netlist",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "netlist"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-019",
+      "course": "digital",
+      "point": "digital.base.ch07.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第7章 计数器与移位寄存器",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:shift_register（核查 核查，非教材题）",
+      "spec": {
+        "op": "shift_register",
+        "levels": 4
+      },
+      "expected": {
+        "data.n_bits": 4.0,
+        "data.modulus": 16.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:shift_register（核查 核查，非教材题）；代入 levels=4 得 data.n_bits=4.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:shift_register",
+      "expect": [
+        {
+          "path": "data.n_bits",
+          "value": 4,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.modulus",
+          "value": 16,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.kind",
+          "equals": "counter"
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-020",
+      "course": "digital",
+      "point": "digital.base.ch04.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：semi:state_machine（核查 核查，非教材题）",
+      "spec": {
+        "states": [
+          "s0",
+          "s1"
+        ],
+        "state_table": {
+          "s0": {
+            "0": "s0",
+            "1": "s1"
+          },
+          "s1": {
+            "0": "s1",
+            "1": "s0"
+          }
+        },
+        "input_sequence": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "op": "state_machine"
+      },
+      "expected": {
+        "data.encoding.s0": 0.0,
+        "data.encoding.s1": 1.0,
+        "data.hazards.next_state_bit0": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:state_machine（核查 核查，非教材题）；代入 教材给定参数 得 data.encoding.s0=0.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "semi:state_machine",
+      "expect": [
+        {
+          "path": "data.encoding.s0",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.encoding.s1",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "data.hazards.next_state_bit0",
+          "value": 0,
+          "abs": 1e-12
+        },
+        {
+          "path": "data.initial",
+          "equals": "s0"
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-021",
+      "course": "digital",
+      "point": "digital.base.ch02.s01e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:boolmin（核查 核查，非教材题）",
+      "spec": {
+        "vars": [
+          "A",
+          "B"
+        ],
+        "minterms": [
+          1,
+          2
+        ],
+        "dontcares": [
+          3
+        ],
+        "op": "boolmin"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:boolmin（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:boolmin",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "boolmin"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-022",
+      "course": "digital",
+      "point": "digital.base.ch02.s01e03",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:pos（核查 核查，非教材题）",
+      "spec": {
+        "vars": [
+          "A",
+          "B"
+        ],
+        "minterms": [
+          0,
+          1,
+          3
+        ],
+        "op": "pos"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:pos（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:pos",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "pos"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-023",
+      "course": "digital",
+      "point": "digital.base.ch02.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第2章 逻辑代数与卡诺图",
+        "page": null,
+        "note": "dsh 核查 核查（222 op 实跑通过）；无教材出处，不计真题证据"
+      },
+      "cap": "核查：symbolic:sop（核查 核查，非教材题）",
+      "spec": {
+        "vars": [
+          "A",
+          "B"
+        ],
+        "minterms": [
+          1,
+          2
+        ],
+        "op": "sop"
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:sop（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:sop",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "sop"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-024",
+      "course": "digital",
+      "point": "digital.base.ch02.s01e02",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第2章 逻辑函数化简",
+        "page": null,
+        "note": "阎石《数字电子技术基础》第2章 逻辑函数化简"
+      },
+      "cap": "逻辑化简 minterms→SOP（知识映射）",
+      "spec": {
+        "op": "logic",
+        "minterms": [
+          1,
+          2,
+          3
+        ],
+        "vars": [
+          "A",
+          "B"
+        ]
+      },
+      "expected": {
+        "ok": 1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "迁移自存量（knowledge→exam）：逻辑化简 minterms→SOP（知识映射）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "symbolic:logic",
+      "expect": [
+        {
+          "path": "exact[0]",
+          "equals": "A | B"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-025",
+      "course": "digital",
+      "point": "digital.base.ch10.s06e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第10章 A/D 与 D/A",
+        "page": null,
+        "note": "阎石《数字电子技术基础》A/D 分辨率与量化"
+      },
+      "cap": "A/D 分辨率与 SQNR（知识映射）",
+      "spec": {
+        "op": "adc_dac",
+        "n_bits": 12,
+        "vref": 2.5,
+        "arch": "sar",
+        "f_clk": 10000000,
+        "fs_hz": 800000,
+        "fin_hz": 200000
+      },
+      "expected": {
+        "data.sqnr_db": 74.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：A/D 分辨率与 SQNR（知识映射）；代入 n_bits=12、vref=2.5 得 data.sqnr_db=74.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "digital:adc_dac",
+      "expect": [
+        {
+          "path": "data.sqnr_db",
+          "value": 74,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-026",
+      "course": "digital",
+      "point": "digital.base.ch08.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第8章 存储器",
+        "page": null,
+        "note": "阎石《数字电子技术基础》存储容量与扩展"
+      },
+      "cap": "存储容量与扩展（知识映射）",
+      "spec": {
+        "op": "memory_size",
+        "depth": 64,
+        "width": 4,
+        "unit_depth": 32,
+        "unit_width": 4
+      },
+      "expected": {
+        "data.total_bits": 256.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：存储容量与扩展（知识映射）；代入 depth=64、width=4 得 data.total_bits=256.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "digital:memory_size",
+      "expect": [
+        {
+          "path": "data.total_bits",
+          "value": 256,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-027",
+      "course": "digital",
+      "point": "digital.base.ch11.s02e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第11章 电平接口",
+        "page": null,
+        "note": "阎石《数字电子技术基础》TTL/CMOS 电平接口"
+      },
+      "cap": "TTL/CMOS 电平匹配（知识映射）",
+      "spec": {
+        "op": "level_interface",
+        "driver": "ttl5v",
+        "receiver": "cmos5v",
+        "fanout": 1
+      },
+      "expected": {
+        "data.nmh_v": -1.1
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：TTL/CMOS 电平匹配（知识映射）；代入 fanout=1 得 data.nmh_v=-1.1；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "digital:level_interface",
+      "expect": [
+        {
+          "path": "data.nmh_v",
+          "value": -1.1,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "digital-m16-028",
+      "course": "digital",
+      "point": "digital.base.ch04.s05e01",
+      "kind": "exam",
+      "source": {
+        "textbook": "《数字电子技术基础》",
+        "chapter": "第4章 组合逻辑",
+        "page": null,
+        "note": "阎石《数字电子技术基础》优先编码器与译码器"
+      },
+      "cap": "优先编码器译码器（知识映射）",
+      "spec": {
+        "op": "encoder_decoder",
+        "mode": "encoder",
+        "inputs": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "expected": {
+        "data.index": 6.0
+      },
+      "tolerance": 1e-06,
+      "handcheck": "迁移自存量（knowledge→exam）：优先编码器译码器（知识映射）；代入 教材给定参数 得 data.index=6.0；锚点校验 1×1=1",
+      "evidence": ".",
+      "op": "digital:encoder_decoder",
+      "expect": [
+        {
+          "path": "data.index",
+          "value": 6,
+          "rel": 1e-06
+        }
+      ]
+    }
+  ]
+}

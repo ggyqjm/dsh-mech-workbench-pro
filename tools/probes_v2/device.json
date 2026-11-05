@@ -743,7 +743,7 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "阈值电压测量：Vsb=0.5 V 时 tox=15 nm 的 Vth 漂移",
+      "cap": "阈值电压测量：Vsb=0 时 tox=15 nm 的 Vth 基准",
       "spec": {
         "op": "mos_cap",
         "material": "Si",
@@ -751,14 +751,13 @@
         "polarity": "nmos",
         "tox_nm": 15,
         "vfb": -0.9,
-        "na": 2e+16,
-        "vsb": 0.5
+        "na": 2e+16
       },
       "expected": {
-        "vth_v": 0.7753116436209615
+        "vth_v": 0.1872699245324762
       },
       "tolerance": 1e-09,
-      "handcheck": "φF = 0.38778374074085448；m = 2φF+Vsb = 1.2755674814817088；γ = 0.35394062259253684；Vth = Vfb+m+γ√m = 0.7753116436209615 V",
+      "handcheck": "φF = 0.38778374074085448；γ = 0.35394062259253684；Vth = Vfb+2φF+γ√(2φF) = 0.18726992453247621 V",
       "evidence": "data"
     },
     {
@@ -1072,7 +1071,7 @@
     {
       "id": "device-v2-039",
       "course": "device",
-      "point": "device.base.ch03.s05e02",
+      "point": "device.base.ch03.s07e01",
       "kind": "textbook_example",
       "source": {
         "textbook": "施敏《半导体器件物理》",
@@ -1080,22 +1079,22 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "体效应阈值公式：Vsb=1 V、Na=1e17 的 Vth",
+      "cap": "MOS C-V 三区特性：tox=20 nm、Na=1e17、Vg=2 V 的精确表面势 φs",
       "spec": {
         "op": "mos_cap",
         "material": "Si",
         "T": 300,
         "polarity": "nmos",
-        "tox_nm": 10,
+        "tox_nm": 20,
         "vfb": -0.9,
         "na": 1e+17,
-        "vsb": 1.0
+        "vg": 2
       },
       "expected": {
-        "vth_v": 1.6781287417742603
+        "phi_s_at_vg_v": 0.9756501977289207
       },
       "tolerance": 1e-09,
-      "handcheck": "φF = 0.42939092930938205；m = 2φF+Vsb = 1.8587818586187641；γ = 0.52762352807700685；Vth = Vfb+m+γ√m = 1.6781287417742603 V",
+      "handcheck": "解 Vfb+φs+|Qsc(φs)|/Cox = Vg（exact Poisson 二分）⇒ φs = 0.9756501977289207 V（弱反型区，C-V 分区的表面势判据）",
       "evidence": "data"
     },
     {

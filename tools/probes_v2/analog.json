@@ -488,7 +488,8 @@
         "op": "filter",
         "topology": "first_order_lp",
         "fc": 500,
-        "c": 1e-07
+        "c": 1e-07,
+        "q": 0.5
       },
       "expected": {
         "w0_rad_s": 3141.592653589793
@@ -513,7 +514,8 @@
         "op": "filter",
         "topology": "first_order_lp",
         "fc": 2000,
-        "c": 1e-07
+        "c": 1e-07,
+        "q": 0.5
       },
       "expected": {
         "w0_rad_s": 12566.370614359172

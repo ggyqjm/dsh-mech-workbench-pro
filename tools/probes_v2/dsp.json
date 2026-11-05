@@ -729,20 +729,20 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "直接型传输函数中心抽头：fc=1 kHz、fs=8 kHz 的 5 抽头 FIR h[2]=0.25",
+      "cap": "直接型传输函数中心抽头：fc=1 kHz、fs=8 kHz 的 31 抽头 Hamming FIR h[15]=0.25",
       "spec": {
         "op": "filter_design",
         "mode": "fir",
         "fs": 8000,
         "fc": 1000,
-        "n_taps": 5,
-        "window": "boxcar"
+        "n_taps": 31,
+        "window": "hamming"
       },
       "expected": {
-        "h[2]": 0.25
+        "h[15]": 0.25
       },
       "tolerance": 1e-09,
-      "handcheck": "h[M] = (2fc/fs)·sinc(0)·1 = 2×1000/8000 = 0.25",
+      "handcheck": "h[M] = (2fc/fs)·sinc(0)·w[M] = 0.25×1 = 0.25",
       "evidence": "data"
     },
     {
@@ -756,20 +756,20 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "级联/并联分解中 7 抽头矩形窗 FIR 的中心抽头 h[3]=0.5",
+      "cap": "级联/并联分解中 31 抽头 Hamming FIR 的中心抽头 h[15]=0.5",
       "spec": {
         "op": "filter_design",
         "mode": "fir",
         "fs": 8000,
         "fc": 2000,
-        "n_taps": 7,
-        "window": "boxcar"
+        "n_taps": 31,
+        "window": "hamming"
       },
       "expected": {
-        "h[3]": 0.5
+        "h[15]": 0.5
       },
       "tolerance": 1e-09,
-      "handcheck": "h[M] = 2fc/fs = 2×2000/8000 = 0.5",
+      "handcheck": "h[M] = 2fc/fs·w[M] = 0.5×1 = 0.5",
       "evidence": "data"
     },
     {
@@ -810,19 +810,19 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "直接型（与格型等价）9 抽头 FIR 群延迟 4 采样",
+      "cap": "直接型（与格型等价）25 抽头 FIR 群延迟 12 采样",
       "spec": {
         "op": "filter_design",
         "mode": "fir",
         "fs": 8000,
         "fc": 1000,
-        "n_taps": 9
+        "n_taps": 25
       },
       "expected": {
-        "group_delay_samples": 4.0
+        "group_delay_samples": 12.0
       },
       "tolerance": 1e-09,
-      "handcheck": "τ = (9-1)/2 = 4 采样",
+      "handcheck": "τ = (25-1)/2 = 12 采样",
       "evidence": "data"
     },
     {
@@ -1128,20 +1128,20 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "频率采样等效直接型：15 抽头矩形窗（fc=1.5 kHz、fs=8 kHz）中心抽头 0.375",
+      "cap": "频率采样等效直接型：31 抽头 Hamming 窗（fc=1.5 kHz、fs=8 kHz）中心抽头 0.375",
       "spec": {
         "op": "filter_design",
         "mode": "fir",
         "fs": 8000,
         "fc": 1500,
-        "n_taps": 15,
-        "window": "boxcar"
+        "n_taps": 31,
+        "window": "hamming"
       },
       "expected": {
-        "h[7]": 0.375
+        "h[15]": 0.375
       },
       "tolerance": 1e-09,
-      "handcheck": "h[M] = 2fc/fs = 2×1500/8000 = 0.375",
+      "handcheck": "h[M] = 2fc/fs·w[M] = 2×1500/8000 = 0.375",
       "evidence": "data"
     },
     {
@@ -1207,19 +1207,19 @@
         "page": null,
         "note": "教材公式独立手算，数值锚点按公式复算"
       },
-      "cap": "I 型（奇数对称）适用性：9 抽头 FIR 群延迟 4 采样",
+      "cap": "I 型（奇数对称）适用性：33 抽头 FIR 群延迟 16 采样",
       "spec": {
         "op": "filter_design",
         "mode": "fir",
         "fs": 8000,
         "fc": 1000,
-        "n_taps": 9
+        "n_taps": 33
       },
       "expected": {
-        "group_delay_samples": 4.0
+        "group_delay_samples": 16.0
       },
       "tolerance": 1e-09,
-      "handcheck": "τ = (9-1)/2 = 4 采样",
+      "handcheck": "τ = (33-1)/2 = 16 采样",
       "evidence": "data"
     },
     {

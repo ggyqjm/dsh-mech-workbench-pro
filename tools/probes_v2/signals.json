@@ -6,12 +6,12 @@
     {
       "id": "signals.p.ch01.e01", "course": "signals", "point": "signals.base.ch01.s01e01",
       "kind": "textbook_example",
-      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第1章 绪论", "page": null, "note": "能量信号 ∫|x|² 有限；数值独立手算；能量由 [0,12] 上 8192 点数值积分给出（实测相对误差 1.8e-7），tolerance 1e-6 为该积分精度留余量"},
-      "cap": "单边指数的能量 = 1/2（能量有限、平均功率为零）",
-      "spec": {"op": "fourier_transform", "expr": "exp(-t)", "at": [1], "t_min": 0, "t_max": 12, "w_max": 24},
-      "expected": {"energy_time": 0.5},
+      "source": {"textbook": "郑君里《信号与系统》", "chapter": "第1章 绪论", "page": null, "note": "能量信号 ∫|x|² 有限；数值独立手算；高斯积分解析值 √π/2 与 [−12,12] 上 8192 点数值积分一致（实测 0.8862269254），tolerance 1e-6 为该积分精度留余量"},
+      "cap": "高斯脉冲 e^(−2t²) 的能量 = √π/2 ≈ 0.8862（能量有限、平均功率为零）",
+      "spec": {"op": "fourier_transform", "expr": "exp(-2*t**2)", "at": [1], "t_min": -12, "t_max": 12, "w_max": 80},
+      "expected": {"energy_time": 0.886226925452758},
       "tolerance": 1e-6, "evidence": "data",
-      "handcheck": "E = ∫|x(t)|²dt = ∫₀^∞ e^(−2t)dt = [−e^(−2t)/2]₀^∞ = 1/2（窗 [0,12] 截断误差 e^(−24)/2 ≈ 1.9e-11；数值积分实测 0.5000000894，误差 1.8e-7）"
+      "handcheck": "E = ∫e^(−4t²)dt = √(π/4) = √π/2 = 0.886226925452758（高斯积分；窗口 [−12,12] 外剩余能量 <1e-300）"
     },
     {
       "id": "signals.p.ch01.e02", "course": "signals", "point": "signals.base.ch01.s01e03",
@@ -158,7 +158,7 @@
       "kind": "textbook_example",
       "source": {"textbook": "郑君里《信号与系统》", "chapter": "第3章 傅里叶变换", "page": null, "note": "线性：能量随幅度平方；能量由 8192 点数值积分给出（实测相对误差 9.9e-7），tolerance 1e-5 为该积分精度留余量"},
       "cap": "幅度加倍 → 能量 4 倍：2e^(−2|t|) 的 E=2 J",
-      "spec": {"op": "fourier_transform", "expr": "2*exp(-2*abs(t))", "at": [0], "t_min": -10, "t_max": 10, "w_max": 20},
+      "spec": {"op": "fourier_transform", "expr": "2*exp(-2*abs(t))", "at": [0], "t_min": -12, "t_max": 12, "w_max": 80},
       "expected": {"energy_time": 2},
       "tolerance": 1e-5, "evidence": "data",
       "handcheck": "线性：x=2·g(t) → E = 2²×∫g² = 4×∫e^(−4|t|)dt = 4×2×(1/4) = 2 J"

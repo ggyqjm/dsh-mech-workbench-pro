@@ -496,7 +496,7 @@
       "kind": "textbook_example",
       "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "fc=1/(2πrc)；数值独立手算"},
       "cap": "RC 低通 fc=1 kHz：ω_c=6283.19 rad/s",
-      "spec": {"op": "filter", "fc": 1000, "topology": "rc_lp"},
+      "spec": {"op": "filter", "fc": 1000, "topology": "rc_lp", "q": 0.5},
       "expected": {"fc_hz": 1000, "w0_rad_s": 6283.185307179586},
       "tolerance": 1e-9, "evidence": "data",
       "handcheck": "ω_c = 2πf_c = 2π×1000 = 6283.185307179586 rad/s；f_c = 1/(2πRC)（R、C 由元件综合给出并回代复核 verification.fc_recomputed=1000）"
@@ -536,7 +536,7 @@
       "kind": "textbook_example",
       "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "高通 fc 判据；数值独立手算"},
       "cap": "RC 高通 fc=500 Hz：ω_c=3141.59 rad/s",
-      "spec": {"op": "filter", "fc": 500, "topology": "rc_hp"},
+      "spec": {"op": "filter", "fc": 500, "topology": "rc_hp", "q": 0.5},
       "expected": {"fc_hz": 500, "w0_rad_s": 3141.592653589793},
       "tolerance": 1e-9, "evidence": "data",
       "handcheck": "ω_c = 2π×500 = 3141.592653589793 rad/s；高通：f > f_c 通过（f_c = 1/(2πRC)，元件综合后回代复核）"

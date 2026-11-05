@@ -1,0 +1,1187 @@
+{
+  "format": "probes-v2/1",
+  "course": "comm",
+  "note": "§2 格式 probe（P13）。expected 全部按教材公式独立手算：误码率用 erfc/Q 式、AM/FM 用调制度与 Carson、PCM 用 Δ=2Vp/2ⁿ 与 SQNR、匹配滤波用 2E/N0、汉明/CRC/卷积码按模 2 运算、扩频按处理增益与自相关、OFDM 按 Tu 与 CP 开销。",
+  "probes": [
+    {
+      "id": "comm-v2-001",
+      "course": "comm",
+      "point": "comm.base.ch01.model",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "数字通信系统模型：AWGN 信道 SNR=10dB 时 BPSK 误码率 3.87211e-06",
+      "spec": {
+        "op": "channel_model",
+        "scheme": "awgn",
+        "snr_db": 10
+      },
+      "expected": {
+        "pe": 3.872108215522038e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√γ) = 0.5·erfc(√10) = 3.87211e-06（pe = 3.8721082155220378e-06）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-002",
+      "course": "comm",
+      "point": "comm.base.ch01.effectiveness_reliability",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "有效性与可靠性：BPSK 在 Eb/N0=8dB 的误码率 0.000190908",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "bpsk",
+        "eb_n0_db": 8
+      },
+      "expected": {
+        "pe_bit": 0.00019090777407599314
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√Eb/N0) = 0.5·erfc(√6.30957) = 0.000190908（pe_bit = 0.00019090777407599314）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-003",
+      "course": "comm",
+      "point": "comm.base.ch01.analog_digital_compare",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第1章 绪论",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "模拟与数字通信比较：8 bit PCM 的量化信噪比 49.9257 dB",
+      "spec": {
+        "op": "pcm",
+        "vp": 1,
+        "n_bits": 8
+      },
+      "expected": {
+        "sqnr_db": 49.92571189679381
+      },
+      "tolerance": 1e-09,
+      "handcheck": "SQNR = 10log10(1.5×2^16) = 49.9257 dB（≈6.02×8+1.76）（sqnr_db = 49.925711896793807）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-004",
+      "course": "comm",
+      "point": "comm.base.ch03.white_noise",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "白噪声：瑞利信道平均 SNR=10dB 的 BPSK 平均误码率 0.0232687",
+      "spec": {
+        "op": "channel_model",
+        "scheme": "rayleigh",
+        "snr_db": 10
+      },
+      "expected": {
+        "pe": 0.023268705377203824
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5(1−√(γ/(1+γ))) = 0.5(1−√(10/11)) = 0.0232687（pe = 0.023268705377203824）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-005",
+      "course": "comm",
+      "point": "comm.base.ch03.gaussian",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第3章 随机过程",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高斯随机过程：AWGN SNR=6dB 的 BPSK 误码率 0.00238829",
+      "spec": {
+        "op": "channel_model",
+        "scheme": "awgn",
+        "snr_db": 6
+      },
+      "expected": {
+        "pe": 0.0023882907809328075
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√γ) = 0.5·erfc(√3.98107) = 0.00238829（pe = 0.0023882907809328075）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-006",
+      "course": "comm",
+      "point": "comm.base.ch04.awgn",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "加性高斯白噪声信道：NF=6dB、B=1MHz、SNRmin=10dB 的灵敏度 -98.0000 dBm",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 0,
+        "gt_dbi": 0,
+        "gr_dbi": 0,
+        "f_mhz": 1000,
+        "d_km": 1,
+        "nf_db": 6,
+        "bw_hz": 1000000.0,
+        "snr_min_db": 10
+      },
+      "expected": {
+        "sensitivity_dbm": -98.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pmin = −174+NF+10logB+SNRmin = −174+6+60+10 = -98 dBm（sensitivity_dbm = -98）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-007",
+      "course": "comm",
+      "point": "comm.base.ch04.multipath",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第4章 信道",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "多径传播：瑞利衰落平均 SNR=20dB 的 BPSK 平均误码率 0.0024814",
+      "spec": {
+        "op": "channel_model",
+        "scheme": "rayleigh",
+        "snr_db": 20
+      },
+      "expected": {
+        "pe": 0.0024814048950054235
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5(1−√(100/101)) = 0.0024814（pe = 0.0024814048950054235）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-008",
+      "course": "comm",
+      "point": "comm.base.ch05.am_principle",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "AM 幅度调制原理：载波 10V、调制 8V 的调制度 m=0.8",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 10,
+        "am": 8,
+        "fm": 1000
+      },
+      "expected": {
+        "m": 0.8
+      },
+      "tolerance": 1e-09,
+      "handcheck": "m = Am/Ac = 8/10 = 0.8（m = 0.80000000000000004）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-009",
+      "course": "comm",
+      "point": "comm.base.ch05.am_bandwidth",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "AM 带宽：调制频率 1kHz 的带宽 2kHz",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 10,
+        "am": 5,
+        "fm": 1000
+      },
+      "expected": {
+        "bw_hz": 2000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "BW = 2fm = 2×1000 = 2000 Hz（bw_hz = 2000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-010",
+      "course": "comm",
+      "point": "comm.base.ch05.dsb_principle",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DSB 抑制载波调制：m=1 时边带功率占比 1/3",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 10,
+        "am": 10,
+        "fm": 500
+      },
+      "expected": {
+        "eta": 0.3333333333333333,
+        "bw_hz": 1000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = m²/(2+m²) = 1/3 = 0.3333333333333333；BW = 2×500 = 1000 Hz（eta = 0.33333333333333331；bw_hz = 1000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-011",
+      "course": "comm",
+      "point": "comm.base.ch05.ssb_bandwidth",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "SSB 单边带带宽：4 路 1kHz SSB、保护间隔 100Hz 的总带宽 4300 Hz",
+      "spec": {
+        "op": "fdm_tdm",
+        "kind": "fdm",
+        "n": 4,
+        "b_hz": 1000,
+        "guard_hz": 100,
+        "mode": "ssb"
+      },
+      "expected": {
+        "bw_total_hz": 4300.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "B = n·w+(n−1)·g = 4×1000+3×100 = 4300 Hz（每路 SSB 占 1kHz）（bw_total_hz = 4300）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-012",
+      "course": "comm",
+      "point": "comm.base.ch05.fm_principle",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "FM 调频原理：Δf=3kHz、fm=1kHz 的调频指数 β=3",
+      "spec": {
+        "op": "modulation",
+        "kind": "fm",
+        "fm": 1000,
+        "delta_f": 3000
+      },
+      "expected": {
+        "beta": 3.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "β = Δf/fm = 3000/1000 = 3（beta = 3）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-013",
+      "course": "comm",
+      "point": "comm.base.ch05.fm_threshold",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第5章 模拟调制系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "FM 门限效应：Δf=fm=1kHz 的 β=1、Carson 带宽 4 kHz",
+      "spec": {
+        "op": "modulation",
+        "kind": "fm",
+        "fm": 1000,
+        "delta_f": 1000
+      },
+      "expected": {
+        "beta": 1.0,
+        "carson_bw_hz": 4000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "β = 1；BW = 2(β+1)fm = 2×2×1000 = 4000 Hz（beta = 1；carson_bw_hz = 4000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-014",
+      "course": "comm",
+      "point": "comm.base.ch06.waveform",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "数字基带信号波形：2FSK 在 Eb/N0=10dB 的误码率 0.000782701",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "bfsk",
+        "eb_n0_db": 10
+      },
+      "expected": {
+        "pe_bit": 0.0007827011290012744
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√(Eb/(2N0))) = 0.5·erfc(√5) = 0.000782701（pe_bit = 0.00078270112900127441）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-015",
+      "course": "comm",
+      "point": "comm.base.ch06.line_code",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "基带码型设计：码序列 [1,0,1,1] 的 DFT 直流分量 X[0]=3",
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "magnitude[0]": 3.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X[0] = Σx[n] = 1+0+1+1 = 3（直流分量反映码型不平衡）（magnitude[0] = 3）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-016",
+      "course": "comm",
+      "point": "comm.base.ch06.nyquist",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "奈奎斯特第一准则：α=0.5 升余弦在 τ=0.2T 处抽样值 0.926774",
+      "spec": {
+        "op": "sync",
+        "kind": "timing",
+        "eb_n0_db": 10,
+        "tau_over_t": 0.2,
+        "alpha": 0.5
+      },
+      "expected": {
+        "sample_ratio": 0.9267741450744492
+      },
+      "tolerance": 1e-09,
+      "handcheck": "h(0.2T) = sinc(0.2)·cos(0.1π)/(1−(0.2)²) = 0.926774（sample_ratio = 0.92677414507444922）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-017",
+      "course": "comm",
+      "point": "comm.base.ch06.zero_force",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "迫零均衡：单抽头信道 h=[1] 的均衡器主抽头 =1",
+      "spec": {
+        "op": "equalizer",
+        "h": [
+          1
+        ],
+        "n_taps": 1,
+        "delta": 0
+      },
+      "expected": {
+        "main_tap": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "AᵀAw=Aᵀe₀ ⇒ w=1 ⇒ 主抽头 y[0] = 1（无 ISI）（main_tap = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-018",
+      "course": "comm",
+      "point": "comm.base.ch06.error_rate",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "基带传输误码率：AWGN SNR=4dB 的 BPSK 误码率 0.0125008",
+      "spec": {
+        "op": "channel_model",
+        "scheme": "awgn",
+        "snr_db": 4
+      },
+      "expected": {
+        "pe": 0.012500818040737556
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√2.51189) = 0.0125008（pe = 0.012500818040737556）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-019",
+      "course": "comm",
+      "point": "comm.base.ch06.timing",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "定时抖动影响：fs=8kHz 对 1kHz 信号的奈奎斯特频率 4 kHz",
+      "spec": {
+        "op": "sampling",
+        "fs": 8000,
+        "freqs": [
+          1000
+        ]
+      },
+      "expected": {
+        "nyquist_hz": 4000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Nyquist = fs/2 = 8000/2 = 4000 Hz（nyquist_hz = 4000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-020",
+      "course": "comm",
+      "point": "comm.base.ch07.ask",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "2ASK：Eb/N0=10dB 的误码率 0.000782701",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "bask",
+        "eb_n0_db": 10
+      },
+      "expected": {
+        "pe_bit": 0.0007827011290012744
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = Q(√(Eb/N0)) = Q(√10) = 0.000782701（pe_bit = 0.00078270112900127441）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-021",
+      "course": "comm",
+      "point": "comm.base.ch07.fsk",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "2FSK：Eb/N0=6dB 的误码率 0.0230071",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "bfsk",
+        "eb_n0_db": 6
+      },
+      "expected": {
+        "pe_bit": 0.023007138877866016
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√(Eb/(2N0))) = 0.5·erfc(√1.99053) = 0.0230071（pe_bit = 0.023007138877866016）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-022",
+      "course": "comm",
+      "point": "comm.base.ch07.psk",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "2PSK：Eb/N0=6dB 的误码率 0.00238829",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "bpsk",
+        "eb_n0_db": 6
+      },
+      "expected": {
+        "pe_bit": 0.0023882907809328075
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√3.98107) = 0.00238829（pe_bit = 0.0023882907809328075）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-023",
+      "course": "comm",
+      "point": "comm.base.ch07.compare",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "二进制调制方式比较：16QAM 在 Eb/N0=12dB 的比特误码率 0.000138659",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "16qam",
+        "eb_n0_db": 12
+      },
+      "expected": {
+        "pe_bit": 0.00013865868881261903
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe ≈ (3/4)·Q(√(4γ/5))，γ=15.8489 ⇒ 0.000138659（pe_bit = 0.00013865868881261903）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-024",
+      "course": "comm",
+      "point": "comm.base.ch07.carrier_recovery",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "载波同步与相干解调：Eb/N0=10dB、相差 10° 的 BPSK 误码率 5.30889e-06",
+      "spec": {
+        "op": "sync",
+        "kind": "carrier",
+        "eb_n0_db": 10,
+        "theta_deg": 10
+      },
+      "expected": {
+        "pe_degraded": 5.308890837000865e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√(2Eb/N0)·cos10°/√2) = 5.30889e-06（pe_degraded = 5.3088908370008646e-06）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-025",
+      "course": "comm",
+      "point": "comm.base.ch08.qpsk_ber",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "QPSK 误码率：Eb/N0=9dB 的比特误码率 3.36272e-05",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "qpsk",
+        "eb_n0_db": 9
+      },
+      "expected": {
+        "pe_bit": 3.362722841961749e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√7.94328) = 3.36272e-05（pe_bit = 3.3627228419617492e-05）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-026",
+      "course": "comm",
+      "point": "comm.base.ch08.oqpsk",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "OQPSK：Eb/N0=7dB 的比特误码率 0.000772675",
+      "spec": {
+        "op": "digital_mod",
+        "scheme": "qpsk",
+        "eb_n0_db": 7
+      },
+      "expected": {
+        "pe_bit": 0.0007726748153784444
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pe = 0.5·erfc(√5.01187) = 0.000772675（pe_bit = 0.00077267481537844445）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-027",
+      "course": "comm",
+      "point": "comm.base.ch08.msk",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "MSK 调制：Tb=0.1ms 的频偏 Δf=2.5 kHz、主瓣宽 15 kHz",
+      "spec": {
+        "op": "msk_ofdm",
+        "kind": "msk",
+        "tb": 0.0001
+      },
+      "expected": {
+        "df_hz": 2500.0,
+        "bw_mainlobe_hz": 15000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Δf = 1/(4Tb) = 1/(4×1e-4) = 2500 Hz；主瓣 = 1.5/Tb = 15000 Hz（df_hz = 2500；bw_mainlobe_hz = 15000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-028",
+      "course": "comm",
+      "point": "comm.base.ch08.ofdm",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第8章 新型数字带通调制技术",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "OFDM 原理：Tu=1ms、CP=0.1ms 的循环前缀开销 0.1",
+      "spec": {
+        "op": "msk_ofdm",
+        "kind": "ofdm",
+        "n_sub": 64,
+        "t_u": 0.001,
+        "t_cp": 0.0001,
+        "k_bits": 2
+      },
+      "expected": {
+        "cp_overhead": 0.1
+      },
+      "tolerance": 1e-09,
+      "handcheck": "开销 = T_cp/T_u = 0.1/1.0 = 0.1（10%）（cp_overhead = 0.10000000000000001）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-029",
+      "course": "comm",
+      "point": "comm.base.ch09.matched",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "匹配滤波器：s=[1,1,1]、dt=1 的最佳抽样时刻 3 s",
+      "spec": {
+        "op": "matched_filter",
+        "s": [
+          1,
+          1,
+          1
+        ],
+        "dt": 1,
+        "n0": 1
+      },
+      "expected": {
+        "t_peak_s": 3.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "t_peak = N·dt = 3×1 = 3 s（t_peak_s = 3）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-030",
+      "course": "comm",
+      "point": "comm.base.ch09.correlation",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "相关接收机：s=[1,2,1]、dt=1、N0=2 的峰值信噪比 6",
+      "spec": {
+        "op": "matched_filter",
+        "s": [
+          1,
+          2,
+          1
+        ],
+        "dt": 1,
+        "n0": 2
+      },
+      "expected": {
+        "energy_j": 6.0,
+        "snr_peak_linear": 6.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = Σs²·dt = (1+4+1)×1 = 6 J；SNR = 2E/N0 = 12/2 = 6（energy_j = 6；snr_peak_linear = 6）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-031",
+      "course": "comm",
+      "point": "comm.base.ch09.threshold",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "最佳判决门限：s=[1,1]、N0=0.5 的峰值信噪比 8",
+      "spec": {
+        "op": "matched_filter",
+        "s": [
+          1,
+          1
+        ],
+        "dt": 1,
+        "n0": 0.5
+      },
+      "expected": {
+        "snr_peak_linear": 8.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = (1+1)×1 = 2 J；SNR = 2×2/0.5 = 8（snr_peak_linear = 8）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-032",
+      "course": "comm",
+      "point": "comm.base.ch09.ml",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第9章 最佳接收",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "最大似然判决：s=[1,0,1]、N0=1 的峰值信噪比 4",
+      "spec": {
+        "op": "matched_filter",
+        "s": [
+          1,
+          0,
+          1
+        ],
+        "dt": 1,
+        "n0": 1
+      },
+      "expected": {
+        "snr_peak_linear": 4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = (1+0+1)×1 = 2 J；SNR = 2×2/1 = 4（snr_peak_linear = 4）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-033",
+      "course": "comm",
+      "point": "comm.base.ch10.quantization",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "均匀量化：Vp=1V、4 bit 的量化台阶 0.125 V",
+      "spec": {
+        "op": "pcm",
+        "vp": 1,
+        "n_bits": 4
+      },
+      "expected": {
+        "delta_v": 0.125
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Δ = 2Vp/2^n = 2/16 = 0.125 V（delta_v = 0.125）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-034",
+      "course": "comm",
+      "point": "comm.base.ch10.pcm",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PCM 编码：8 bit、8kHz 抽样的码率 64 kbit/s",
+      "spec": {
+        "op": "pcm",
+        "vp": 1,
+        "n_bits": 8,
+        "fs": 8000
+      },
+      "expected": {
+        "bitrate_bit_s": 64000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Rb = n·fs = 8×8000 = 64000 bit/s（bitrate_bit_s = 64000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-035",
+      "course": "comm",
+      "point": "comm.base.ch10.dpcm",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "DPCM：A 律（A=87.56）对 x=0.5 的压缩输出 0.873336",
+      "spec": {
+        "op": "alaw",
+        "kind": "a",
+        "x": [
+          0.5
+        ]
+      },
+      "expected": {
+        "f_x[0]": 0.8733358722867322
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F(x) = (1+ln(Ax))/(1+lnA) = (1+ln43.78)/5.472 = 0.873336（f_x[0] = 0.87333587228673215）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-036",
+      "course": "comm",
+      "point": "comm.base.ch10.efficiency",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "信源编码效率：A 律压扩 + 8 bit PCM 的小信号 SQNR 74.0027 dB",
+      "spec": {
+        "op": "alaw",
+        "kind": "a",
+        "x": [
+          0.25
+        ],
+        "n_bits": 8
+      },
+      "expected": {
+        "sqnr_small_db": 74.00267857003668
+      },
+      "tolerance": 1e-09,
+      "handcheck": "SQNR = 6.02×8+1.76+20log10(87.56/5.472) = 74.0027 dB（sqnr_small_db = 74.002678570036679）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-037",
+      "course": "comm",
+      "point": "comm.base.ch11.concept",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "差错控制基本原理：汉明(7,4) 最小码距 3（可纠 1 位）",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "hamming",
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "d_min": 3
+      },
+      "tolerance": 1e-09,
+      "handcheck": "d_min = 3 ⇒ 纠错能力 t = ⌊(d−1)/2⌋ = 1（d_min = 3）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-038",
+      "course": "comm",
+      "point": "comm.base.ch11.cyclic",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "循环码：数据 1101、生成式 1011 的 CRC 余数末位 1",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "crc",
+        "bits": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "poly": "1011"
+      },
+      "expected": {
+        "remainder[2]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "1101000 ÷ 1011（模 2）= 余数 001 ⇒ 末位 1（remainder[2] = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-039",
+      "course": "comm",
+      "point": "comm.base.ch11.crc_poly",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "CRC 生成多项式：1101 ÷ 1101 的余数首位 0",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "crc",
+        "bits": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "poly": "1101"
+      },
+      "expected": {
+        "remainder[0]": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "1101000 ÷ 1101（模 2）= 余数 000（remainder[0] = 0）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-040",
+      "course": "comm",
+      "point": "comm.base.ch11.viterbi",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "卷积码：输入 101 经 (2,1,3) G=[111,101] 编码首位 1",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "conv",
+        "bits": [
+          1,
+          0,
+          1
+        ]
+      },
+      "expected": {
+        "encoded[0]": 1.0,
+        "d_free": 5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "输出 111000（rate=1/2、d_free=5） ⇒ encoded[0] = 1（encoded[0] = 1；d_free = 5）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-041",
+      "course": "comm",
+      "point": "comm.base.ch11.coding_gain",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "编码增益：输入 11 的 (2,1,3) 卷积码第二位 1",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "conv",
+        "bits": [
+          1,
+          1
+        ]
+      },
+      "expected": {
+        "encoded[1]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "输出 1101 ⇒ encoded[1] = 1（encoded[1] = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-042",
+      "course": "comm",
+      "point": "comm.base.ch11.arq",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ARQ 重传机制：数据 1001 的 CRC 余数中间位 1",
+      "spec": {
+        "op": "channel_coding",
+        "kind": "crc",
+        "bits": [
+          1,
+          0,
+          0,
+          1
+        ],
+        "poly": "1011"
+      },
+      "expected": {
+        "remainder[1]": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "1001000 ÷ 1011 = 余数 110 ⇒ 中间位 1（remainder[1] = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-043",
+      "course": "comm",
+      "point": "comm.base.ch12.orthogonal",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第12章 正交编码与伪随机序列",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "正交码：码片率 10MHz、比特率 1kbps 的处理增益 10000",
+      "spec": {
+        "op": "spread_spectrum",
+        "chip_rate_mhz": 10,
+        "rb_kbps": 1
+      },
+      "expected": {
+        "gp": 10000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Gp = Rc/Rb = 10e6/1e3 = 10000（40 dB）（gp = 10000）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-044",
+      "course": "comm",
+      "point": "comm.base.ch12.walsh",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第12章 正交编码与伪随机序列",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Walsh 码：码 [1,-1,1,-1] 在偏移 1 处的自相关 −4",
+      "spec": {
+        "op": "spread_spectrum",
+        "chip_rate_mhz": 4,
+        "rb_kbps": 1,
+        "code": [
+          1,
+          -1,
+          1,
+          -1
+        ],
+        "offset": 1
+      },
+      "expected": {
+        "despread": -4.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "r[1] = Σ c[k]·c[k−1]（循环移位）= −1−1−1−1 = -4（despread = -4）",
+      "evidence": "data"
+    },
+    {
+      "id": "comm-v2-045",
+      "course": "comm",
+      "point": "comm.base.ch13.bit",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "樊昌信《通信原理》",
+        "chapter": "第13章 同步原理",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "位同步：Eb/N0=10dB、无相差（θ=0）的 BPSK 误码率 3.87211e-06",
+      "spec": {
+        "op": "sync",
+        "kind": "carrier",
+        "eb_n0_db": 10,
+        "theta_deg": 0
+      },
+      "expected": {
+        "pe_degraded": 3.872108215522038e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "θ=0 ⇒ Pe = 0.5·erfc(√10) = 3.87211e-06（理想基准）（pe_degraded = 3.8721082155220378e-06）",
+      "evidence": "data"
+    }
+  ]
+}

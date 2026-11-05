@@ -1,0 +1,2221 @@
+{
+  "format": "probes-v2/1",
+  "course": "rf",
+  "note": "§2 格式 probe（P11）。expected 全部按教材公式独立手算：谐振/匹配/传输线/微带/电感/VCO/功放/振荡器/混频/噪声/调制与链路预算；点号同时绑 rf_ic 与 hf_circuit 两套知识库（coverage 对 rf 课程合并 rf_ic + hf_circuit 计数）。",
+  "probes": [
+    {
+      "id": "rf-v2-001",
+      "course": "rf",
+      "point": "rf_ic.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第1章 射频基本概念",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "射频与低频差异：1 GHz 自由空间波长 0.299792458 m",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 0
+      },
+      "expected": {
+        "wavelength_m": 0.29979245800000653
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ = 2π/β = c/f = 299792458/1e9 = 0.299792458 m（wavelength_m = 0.29979245800000653）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-002",
+      "course": "rf",
+      "point": "rf_ic.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第1章 射频基本概念",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "波长与频率：2.4 GHz 传输线 λ0=0.124913524 m",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 50,
+        "f": 2400000000.0,
+        "er": 1,
+        "length": 0
+      },
+      "expected": {
+        "lambda0_m": 0.12491352416666666
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ0 = c/f = 299792458/2.4e9 = 0.12491352416666666 m（lambda0_m = 0.12491352416666666）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-003",
+      "course": "rf",
+      "point": "rf_ic.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第1章 射频基本概念",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "趋肤效应与寄生：1 MHz 铜导体损耗角正切 tanδ=1.042e12",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 58000000.0
+      },
+      "expected": {
+        "loss_tangent": 1042556007902.2959
+      },
+      "tolerance": 1e-09,
+      "handcheck": "tanδ = σ/(ωε0) = 5.8e7/(2π×1e6×8.8541878128e-12) = 1.0423e12（loss_tangent = 1042556007902.2959）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-004",
+      "course": "rf",
+      "point": "rf_ic.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第1章 射频基本概念",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "趋肤深度公式：1 MHz 铜导体 δ=66.1 µm",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 58000000.0
+      },
+      "expected": {
+        "skin_depth_m": 6.608549308284966e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "δ = 1/α = 1/√(πfμ0σ) = 1/√(π×1e6×1.25663706212e-6×5.8e7) = 6.61e-5 m（skin_depth_m = 6.6085493082849658e-05）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-005",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "S 参数与阻抗参数：|S11|=0.2 时输入驻波比 1.5",
+      "spec": {
+        "op": "s_params",
+        "s11": 0.2,
+        "s12": 0.1,
+        "s21": 0.1,
+        "s22": 0.2
+      },
+      "expected": {
+        "match_point.vswr_in": 1.4999999999999998
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VSWR = (1+|S11|)/(1-|S11|) = (1+0.2)/(1-0.2) = 1.5（match_point.vswr_in = 1.4999999999999998）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-006",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "S11 定义式：S11=-0.1+0.2j 的模 0.2236067977",
+      "spec": {
+        "op": "s_params",
+        "s11": {
+          "re": -0.1,
+          "im": 0.2
+        },
+        "s12": 0.05,
+        "s21": 0.05,
+        "s22": 0
+      },
+      "expected": {
+        "s11.abs": 0.2236067977
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|S11| = √(0.1²+0.2²) = √0.05 = 0.2236067977（s11.abs = 0.2236067977）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-007",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "ABCD 与 S 参数互换：A=1、B=10Ω、C=0、D=1 时 S21=0.9090909091",
+      "spec": {
+        "op": "s_params",
+        "a": 1,
+        "b": 10,
+        "c": 0,
+        "d": 1
+      },
+      "expected": {
+        "s21.abs": 0.9090909091
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S21 = 2/(A+B/Z0+C·Z0+D) = 2/2.2 = 0.9090909091（s21.abs = 0.90909090910000001）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-008",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "匹配点反射系数：S11=0 时输入驻波比 1.0",
+      "spec": {
+        "op": "s_params",
+        "s11": 0,
+        "s12": 0.2,
+        "s21": 0.2,
+        "s22": 0
+      },
+      "expected": {
+        "match_point.vswr_in": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VSWR = (1+0)/(1-0) = 1.0（匹配点）（match_point.vswr_in = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-009",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "互易与无源约束：S12=S21=0.2 的互易网络 |S12|=0.2",
+      "spec": {
+        "op": "s_params",
+        "s11": 0.1,
+        "s12": 0.2,
+        "s21": 0.2,
+        "s22": 0.1
+      },
+      "expected": {
+        "s12.abs": 0.2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "互易 S12=S21=0.2 ⇒ |S12| = 0.2（s12.abs = 0.20000000000000001）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-010",
+      "course": "rf",
+      "point": "rf_ic.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第2章 S 参数与二端口",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "互易条件公式：MSG=|y21/y12|=10（y21=0.02、y12=0.002）",
+      "spec": {
+        "op": "yparams",
+        "y11": 0.01,
+        "y12": 0.002,
+        "y21": 0.02,
+        "y22": 0.01
+      },
+      "expected": {
+        "msg": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "MSG = |y21/y12| = 0.02/0.002 = 10（msg = 10）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-011",
+      "course": "rf",
+      "point": "rf_ic.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "史密斯圆图与阻抗：ZL=100Ω 对 50Ω 的 |Γ|=1/3",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 100,
+        "f": 1000000000.0,
+        "length": 0
+      },
+      "expected": {
+        "gamma_mag": 0.3333333333333333
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γ = (ZL-Z0)/(ZL+Z0) = (100-50)/(150) = 0.3333333333333333（gamma_mag = 0.33333333333333331）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-012",
+      "course": "rf",
+      "point": "rf_ic.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反射系数圆图关系：短路终端 |Γ|=1",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 0,
+        "f": 1000000000.0,
+        "length": 0
+      },
+      "expected": {
+        "gamma_mag": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|Γ| = |(0-50)/(0+50)| = 1（短路全反射）（gamma_mag = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-013",
+      "course": "rf",
+      "point": "rf_ic.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第3章 史密斯圆图与匹配",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "L 型匹配 Q 值：50Ω↔100Ω 时 Q=√(R_high/R_low-1)=1",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 1000000000.0,
+        "r_source": 50,
+        "r_load": 100
+      },
+      "expected": {
+        "Q": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = √(R_high/R_low-1) = √(100/50-1) = 1（Q = 1）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-014",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "片上电感与 Q 值：4 匝 200µm 方形电感 1 GHz 的 Q≈4.2885",
+      "spec": {
+        "op": "onchip_inductor",
+        "n_turns": 4,
+        "w_um": 5,
+        "s_um": 2,
+        "d_out_um": 200,
+        "freq_hz": 1000000000.0
+      },
+      "expected": {
+        "q_est": 4.288546837912596
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = ωL/R = 2π×1e9×4.18044 nH / R_dc = 4.2885（DC 上限口径）（q_est = 4.2885468379125964）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-015",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电感 Q 值公式：6 匝 300µm 方形电感 L=13.9048 nH",
+      "spec": {
+        "op": "onchip_inductor",
+        "n_turns": 6,
+        "w_um": 5,
+        "s_um": 2,
+        "d_out_um": 300,
+        "freq_hz": 2000000000.0
+      },
+      "expected": {
+        "l_nh": 13.904821671289254
+      },
+      "tolerance": 1e-09,
+      "handcheck": "L = (μ0n²d_avg·0.9/2)(ln(2.07/ρ)+0.18ρ) = 13.9048 nH（l_nh = 13.904821671289254）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-016",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "变容管公式：Cj0=20pF、m=0.5、φ=0.9V、V=0.3V 时 C=17.3205 pF",
+      "spec": {
+        "op": "vco_tuning",
+        "l_h": 1e-07,
+        "cj0_f": 2e-11,
+        "m": 0.5,
+        "phi_v": 0.9,
+        "v_min": 0.3,
+        "v_max": 3.0
+      },
+      "expected": {
+        "c_max_f": 1.7320508075688775e-11
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C(V) = Cj0(1+V/φ)^(-m) = 20pF×(1+0.3/0.9)^(-0.5) = 17.3205 pF（c_max_f = 1.7320508075688775e-11）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-017",
+      "course": "rf",
+      "point": "rf_ic.base.ch04.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第4章 片上无源",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "片上无源设计：L=0.2µH、Cj0=10pF、V=0.5V 的谐振频率 124.0155 MHz",
+      "spec": {
+        "op": "vco_tuning",
+        "l_h": 2e-07,
+        "cj0_f": 1e-11,
+        "m": 0.4,
+        "phi_v": 0.8,
+        "v_min": 0.5,
+        "v_max": 2.5
+      },
+      "expected": {
+        "f_min_hz": 124015453.82357773
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f = 1/(2π√(LC)) = 1/(2π√(2e-7×8.23491e-12)) = 124.0155 MHz（f_min_hz = 124015453.82357773）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-018",
+      "course": "rf",
+      "point": "rf_ic.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第5章 传输线与微带",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "微带线与传输线：0.5mm 线宽 / 0.254mm 介质 λg=164.0839 mm",
+      "spec": {
+        "op": "microstrip",
+        "w": 0.0005,
+        "h": 0.000254,
+        "er": 4.4,
+        "freq": 1000000000.0
+      },
+      "expected": {
+        "lambda_g_m": 0.16408388489445194
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λg = c/(f√εe) = 299792458/(1e9×√3.338178) = 0.164084 m（lambda_g_m = 0.16408388489445194）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-019",
+      "course": "rf",
+      "point": "rf_ic.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第5章 传输线与微带",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "特性阻抗与介质：1mm/0.5mm、er=2.2 的 εe=1.826779",
+      "spec": {
+        "op": "microstrip",
+        "w": 0.001,
+        "h": 0.0005,
+        "er": 2.2,
+        "freq": 5000000000.0
+      },
+      "expected": {
+        "eps_eff": 1.8267786838055364
+      },
+      "tolerance": 1e-09,
+      "handcheck": "εe = (er+1)/2+(er-1)/2·1/√(1+12h/w) = 1.826779（eps_eff = 1.8267786838055364）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-020",
+      "course": "rf",
+      "point": "rf_ic.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第5章 传输线与微带",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "微带特性阻抗：0.2mm 线宽 / 0.254mm 介质 Z0=79.3595 Ω",
+      "spec": {
+        "op": "microstrip",
+        "w": 0.0002,
+        "h": 0.000254,
+        "er": 4.4,
+        "freq": 2000000000.0
+      },
+      "expected": {
+        "z0_ohm": 79.35947938309657
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Z0 = 120π/[√εe·(w/h+1.393+0.667ln(w/h+1.444))] = 79.3595 Ω（z0_ohm = 79.35947938309657）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-021",
+      "course": "rf",
+      "point": "rf_ic.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声系数与噪声温度：NFmin=1dB、Γs≠Γopt 时 NF=1.1135 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 1.0,
+        "gamma_opt_mag": 0.5,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 10,
+        "gamma_s_mag": 0.2,
+        "gamma_s_deg": 0
+      },
+      "expected": {
+        "nf_db": 1.1134947985908707
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F = Fmin+(4Rn/Z0)|Γs-Γopt|²/((1-|Γs|²)|1+Γopt|²) = 1.292259 ⇒ NF = 10logF = 1.1135 dB（nf_db = 1.1134947985908707）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-022",
+      "course": "rf",
+      "point": "rf_ic.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声系数定义：Γs=Γopt 时 F=Fmin ⇒ NF=2 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 2.0,
+        "gamma_opt_mag": 0.4,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 5,
+        "gamma_s_mag": 0.4,
+        "gamma_s_deg": 0
+      },
+      "expected": {
+        "nf_db": 2.0000000000000004
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γs=Γopt ⇒ |Γs-Γopt|²=0 ⇒ F=Fmin=10^(2/10)=1.585 ⇒ NF = 2 dB（nf_db = 2.0000000000000004）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-023",
+      "course": "rf",
+      "point": "rf_ic.base.ch06.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声系数 dB 换算：NFmin=3dB、Γs=0.1∠30° 时 NF=3.0398 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 3.0,
+        "gamma_opt_mag": 0.3,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 8,
+        "gamma_s_mag": 0.1,
+        "gamma_s_deg": 30
+      },
+      "expected": {
+        "nf_db": 3.039814325990023
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F = Fmin+(4×8/50)|Γs-Γopt|²/((1-0.01)|1+0.3|²) ⇒ NF = 3.0398 dB（nf_db = 3.0398143259900232）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-024",
+      "course": "rf",
+      "point": "rf_ic.base.ch06.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第6章 噪声",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "灵敏度公式：NF=6dB、B=1MHz、SNRmin=10dB 时灵敏度 -98 dBm",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 0,
+        "gt_dbi": 0,
+        "gr_dbi": 0,
+        "f_mhz": 1000,
+        "d_km": 1,
+        "nf_db": 6,
+        "bw_hz": 1000000.0,
+        "snr_min_db": 10
+      },
+      "expected": {
+        "sensitivity_dbm": -98.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pmin = -174+NF+10logB+SNRmin = -174+6+60+10 = -98 dBm（sensitivity_dbm = -98）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-025",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LNA 结构与指标：NFmin=1dB、Γs=0.3 的 NF=1.0536 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 1.0,
+        "gamma_opt_mag": 0.5,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 10,
+        "gamma_s_mag": 0.3,
+        "gamma_s_deg": 0
+      },
+      "expected": {
+        "nf_db": 1.0535831777277676
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F = 10^(1/10)+(4×10/50)×0.16/((1-0.09)×2.25) ⇒ NF = 1.0536 dB（nf_db = 1.0535831777277676）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-026",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LNA 噪声与增益折中：功率匹配点相对 NFmin 的代价 ΔNF=1.3880 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 1.0,
+        "gamma_opt_mag": 0.5,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 10,
+        "gamma_s_mag": 0.5,
+        "gamma_s_deg": 180,
+        "gamma_in_mag": 0.5,
+        "gamma_in_deg": 180
+      },
+      "expected": {
+        "delta_nf_db": 1.3879843387109019
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γs=conj(Γin)=0.5∠-180° ⇒ ΔNF = NF_pm-NFmin = 1.3880 dB（delta_nf_db = 1.3879843387109019）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-027",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LNA 增益公式：y21=0.02S、y12=0.002S 时 MSG=10",
+      "spec": {
+        "op": "yparams",
+        "y11": 0.01,
+        "y12": 0.002,
+        "y21": 0.02,
+        "y22": 0.01
+      },
+      "expected": {
+        "msg": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "MSG = |y21/y12| = 0.02/0.002 = 10（最大稳定增益）（msg = 10）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-028",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "最小噪声系数近似式：Γs=Γopt 时 NF=NFmin=0.8 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 0.8,
+        "gamma_opt_mag": 0.45,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 6,
+        "gamma_s_mag": 0.45,
+        "gamma_s_deg": 0
+      },
+      "expected": {
+        "nf_db": 0.8000000000000002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γs=Γopt ⇒ NF = NFmin = 0.8 dB（噪声匹配点）（nf_db = 0.80000000000000016）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-029",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "源极退化输入阻抗匹配：50Ω↔200Ω 的 L 网络 Q=√3",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 2400000000.0,
+        "r_source": 50,
+        "r_load": 200
+      },
+      "expected": {
+        "Q": 1.7320508075688772
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = √(R_high/R_low-1) = √(200/50-1) = √3 = 1.7320508075688772（Q = 1.7320508075688772）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-030",
+      "course": "rf",
+      "point": "rf_ic.base.ch07.s01e08",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第7章 LNA",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LNA 稳定性校核：S11=0.5、S12=0.1、S21=2、S22=0.3 的 K=1.656250",
+      "spec": {
+        "op": "stability",
+        "s11": 0.5,
+        "s12": 0.1,
+        "s21": 2.0,
+        "s22": 0.3
+      },
+      "expected": {
+        "k": 1.6562499999999998
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Δ = S11S22-S12S21 = 0.15-0.2 = -0.05；K = (1-0.25-0.09+0.0025)/(2×0.2) = 1.656250（k = 1.6562499999999998）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-031",
+      "course": "rf",
+      "point": "rf_ic.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第8章 混频器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "混频器基本原理：RF=2.4GHz、LO=2.3GHz 的中频 100 MHz",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 2400000000.0,
+        "f_lo_hz": 2300000000.0
+      },
+      "expected": {
+        "f_if_hz": 100000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_IF = |f_RF-f_LO| = |2.4-2.3| GHz = 100 MHz（f_if_hz = 100000000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-032",
+      "course": "rf",
+      "point": "rf_ic.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第8章 混频器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "转换增益公式：P_RF=1mW、P_IF=0.5012mW 的变频损耗 3 dB",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 1000000000.0,
+        "f_lo_hz": 900000000.0,
+        "p_rf_mw": 1.0,
+        "p_if_mw": 0.5011872336272722
+      },
+      "expected": {
+        "cl_db": 3.0000000000000004
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CL = 10log10(P_RF/P_IF) = 10log10(1/0.5011872) = 3.0000 dB（cl_db = 3.0000000000000004）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-033",
+      "course": "rf",
+      "point": "rf_ic.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第8章 混频器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "中频频率关系：RF=5.8GHz、LO=5.5GHz 的中频 300 MHz",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 5800000000.0,
+        "f_lo_hz": 5500000000.0
+      },
+      "expected": {
+        "f_if_hz": 300000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_IF = |5.8-5.5| GHz = 300 MHz（f_if_hz = 300000000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-034",
+      "course": "rf",
+      "point": "rf_ic.base.ch08.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第8章 混频器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "镜像抑制方法：RF=2.4GHz、LO=2.3GHz 的镜像频率 2.2 GHz",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 2400000000.0,
+        "f_lo_hz": 2300000000.0
+      },
+      "expected": {
+        "f_image_hz": 2200000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_img = 2f_LO-f_RF = 2×2.3-2.4 = 2.2 GHz（f_image_hz = 2200000000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-035",
+      "course": "rf",
+      "point": "rf_ic.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第9章 线性度",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "IIP3 与 1dB 压缩：P_in=-10dBm、ΔP=40dB 时 IIP3=10 dBm",
+      "spec": {
+        "op": "iip3",
+        "p_in_dbm": -10,
+        "p_fund_dbm": -5,
+        "p_im3_dbm": -45
+      },
+      "expected": {
+        "iip3_dbm": 10.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IIP3 = P_in+ΔP/2 = -10+40/2 = 10 dBm（iip3_dbm = 10）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-036",
+      "course": "rf",
+      "point": "rf_ic.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第9章 线性度",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "IIP3 与 P1dB 公式：P1dB=-20dBm 时 IIP3=-10.4 dBm",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 1000000000.0,
+        "f_lo_hz": 900000000.0,
+        "p1db_dbm": -20
+      },
+      "expected": {
+        "iip3_dbm": -10.4
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IIP3 ≈ P1dB+9.6 dB = -20+9.6 = -10.4 dBm（iip3_dbm = -10.4）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-037",
+      "course": "rf",
+      "point": "rf_ic.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第9章 线性度",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "三阶互调与阻塞：双音 ΔP=30dB、P_in=0dBm 的 IIP3=15 dBm",
+      "spec": {
+        "op": "iip3",
+        "p_in_dbm": 0,
+        "p_fund_dbm": 0,
+        "p_im3_dbm": -30
+      },
+      "expected": {
+        "iip3_dbm": 15.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "IIP3 = 0+30/2 = 15 dBm（iip3_dbm = 15）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-038",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "VCO 与相位噪声：f0=2GHz、Q=20、Δf=1MHz、P0=1mW 的 L(Δf)=-133.83 dBc/Hz",
+      "spec": {
+        "op": "phasenoise",
+        "f0_hz": 2000000000.0,
+        "q": 20,
+        "f_offset_hz": 1000000.0,
+        "p0_w": 0.001
+      },
+      "expected": {
+        "pn_dbchz": -133.82621779543638
+      },
+      "tolerance": 1e-09,
+      "handcheck": "L = 10log[(2FkT/P0)(1+(f0/(2QΔf))²)] = -133.83 dBc/Hz（pn_dbchz = -133.82621779543638）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-039",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "振荡频率公式：L=0.1µH、C(V_mid)=11.8818 pF 的 f=146.0090 MHz",
+      "spec": {
+        "op": "vco_tuning",
+        "l_h": 1e-07,
+        "cj0_f": 2e-11,
+        "m": 0.5,
+        "phi_v": 0.9,
+        "v_min": 0.3,
+        "v_max": 3.0
+      },
+      "expected": {
+        "f_mid_hz": 146008974.79239655
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f = 1/(2π√(LC)) = 1/(2π√(1e-7×1.18818e-11)) = 146.0090 MHz（f_mid_hz = 146008974.79239655）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-040",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "谐振器相位噪声拐点：f0=2GHz、Q=20 的 Δf_corner=50 MHz",
+      "spec": {
+        "op": "phasenoise",
+        "f0_hz": 2000000000.0,
+        "q": 20,
+        "f_offset_hz": 1000000.0,
+        "p0_w": 0.001
+      },
+      "expected": {
+        "corner_offset_hz": 50000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Δf_corner = f0/(2Q) = 2e9/(2×20) = 50e6 Hz（corner_offset_hz = 50000000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-041",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "VCO 设计方法：V=0.3→3.0V 的调谐比 1.3427",
+      "spec": {
+        "op": "vco_tuning",
+        "l_h": 1e-07,
+        "cj0_f": 2e-11,
+        "m": 0.5,
+        "phi_v": 0.9,
+        "v_min": 0.3,
+        "v_max": 3.0
+      },
+      "expected": {
+        "tuning_ratio": 1.342674807141325
+      },
+      "tolerance": 1e-09,
+      "handcheck": "调谐比 = f(V_max)/f(V_min) = √(C_max/C_min) = 1.3427（tuning_ratio = 1.342674807141325）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-042",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第10章 VCO/PLL",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PLL 稳定性校核：S11=0.4、S12=0.2、S21=1.5、S22=0.2 的 K=1.414000",
+      "spec": {
+        "op": "stability",
+        "s11": 0.4,
+        "s12": 0.2,
+        "s21": 1.5,
+        "s22": 0.2
+      },
+      "expected": {
+        "k": 1.4139999999999997
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Δ = 0.08-0.3 = -0.22；K = (1-0.16-0.04+0.0484)/(2×0.3) = 1.414000（k = 1.4139999999999997）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-043",
+      "course": "rf",
+      "point": "rf_ic.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第11章 功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PA 类别与效率：甲类（360°）Vcc=12V、Imax=1A 的效率 0.5",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 12,
+        "i_max": 1.0,
+        "conduction_angle_deg": 360
+      },
+      "expected": {
+        "eta": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "甲类 η = P_out/P_dc = 1/2 = 0.5（360° 全导通）（eta = 0.5）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-044",
+      "course": "rf",
+      "point": "rf_ic.base.ch11.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第11章 功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "PA 效率公式：乙类（180°）η=π/4=0.785398",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 12,
+        "i_max": 1.0,
+        "conduction_angle_deg": 180
+      },
+      "expected": {
+        "eta": 0.7853981633974484
+      },
+      "tolerance": 1e-09,
+      "handcheck": "乙类 η = I_1/(2I_dc) = π/4 = 0.7853981633974483（eta = 0.78539816339744839）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-045",
+      "course": "rf",
+      "point": "rf_ic.base.ch11.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第11章 功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "负载线设计：Vcc=12V、Imax=1A、θc=120° 的 R_opt=61.3807 Ω",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 12,
+        "i_max": 1.0,
+        "conduction_angle_deg": 120
+      },
+      "expected": {
+        "r_opt_ohm": 61.380725828348396
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R_opt = V1²/(2P_out) = 12²/(2×1.173007) = 61.3807 Ω（r_opt_ohm = 61.380725828348396）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-046",
+      "course": "rf",
+      "point": "rf_ic.base.ch12.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第12章 收发机架构",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "收发机架构对比：P_RF=0dBm、P_IF=-7dBm 的变频损耗 7 dB",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 2400000000.0,
+        "f_lo_hz": 2300000000.0,
+        "p_rf_mw": 1.0,
+        "p_if_mw": 0.1995
+      },
+      "expected": {
+        "cl_db": 7.0005709997723296
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CL = 10log10(P_RF/P_IF) = 10log10(1/0.1995) = 7.0006 dB（cl_db = 7.0005709997723296）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-047",
+      "course": "rf",
+      "point": "rf_ic.base.ch12.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第12章 收发机架构",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "镜像频率公式：RF=900MHz、LO=800MHz 的镜像 700 MHz",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 900000000.0,
+        "f_lo_hz": 800000000.0
+      },
+      "expected": {
+        "f_image_hz": 700000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_img = 2f_LO-f_RF = 2×800-900 = 700 MHz（f_image_hz = 700000000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-048",
+      "course": "rf",
+      "point": "rf_ic.base.ch12.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "Razavi《射频微电子》",
+        "chapter": "第12章 收发机架构",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "中频选择公式：RF=900MHz、LO=800MHz 的中频 100 MHz",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 900000000.0,
+        "f_lo_hz": 800000000.0
+      },
+      "expected": {
+        "f_if_hz": 100000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_IF = |900-800| MHz = 100 MHz（f_if_hz = 100000000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-049",
+      "course": "rf",
+      "point": "hf_circuit.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第1章 高频元件与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高频电阻的寄生效应：10 MHz 铜导体趋肤深度 20.8981 µm",
+      "spec": {
+        "op": "plane_wave",
+        "f": 10000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 58000000.0
+      },
+      "expected": {
+        "skin_depth_m": 2.0898067843800943e-05
+      },
+      "tolerance": 1e-09,
+      "handcheck": "δ = 1/√(πfμ0σ) = 1/√(π×10e6×1.25663706212e-6×5.8e7) = 2.08981e-05 m（skin_depth_m = 2.0898067843800943e-05）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-050",
+      "course": "rf",
+      "point": "hf_circuit.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第1章 高频元件与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高频电容与电感：L=0.1µH、C=100pF 的特性阻抗 31.6228 Ω",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 1e-07,
+        "C": 1e-10,
+        "R": 0.1
+      },
+      "expected": {
+        "char_impedance_ohm": 31.622776601683793
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Zc = √(L/C) = √(1e-7/1e-10) = 31.622776601683793 Ω（char_impedance_ohm = 31.622776601683793）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-051",
+      "course": "rf",
+      "point": "hf_circuit.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第1章 高频元件与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高频寄生与布局：1 GHz 下 λ/8 = 37.5mm 传输线的电长度 45°",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 50,
+        "f": 1000000000.0,
+        "length": 0.03747405725
+      },
+      "expected": {
+        "electrical_length_deg": 45.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "θ = βl = (2π/λ0)×λ0/8 = π/4 = 45°（electrical_length_deg = 45）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-052",
+      "course": "rf",
+      "point": "hf_circuit.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第1章 高频元件与寄生",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "容抗与感抗公式：50Ω↔200Ω L 网络的串联臂电抗 X_s=86.6025 Ω",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 1000000000.0,
+        "r_source": 50,
+        "r_load": 200
+      },
+      "expected": {
+        "series.x_ohm": 86.60254037844386
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X_s = Q·R_low = √(200/50-1)×50 = 86.60254037844386 Ω（series.x_ohm = 86.602540378443862）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-053",
+      "course": "rf",
+      "point": "hf_circuit.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第2章 LC 谐振回路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "串并联谐振特性：L=2µH、C=100pF 的串联谐振 f0=11.2540 MHz",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 2e-06,
+        "C": 1e-10,
+        "R": 0.5
+      },
+      "expected": {
+        "f0_hz": 11253953.951963827
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f0 = 1/(2π√(LC)) = 1/(2π√(2e-6×100e-12)) = 11.2540 MHz（f0_hz = 11253953.951963827）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-054",
+      "course": "rf",
+      "point": "hf_circuit.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第2章 LC 谐振回路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "谐振频率公式：L=1µH、C=250pF 的 f0=10.0658 MHz",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 1e-06,
+        "C": 2.5e-10,
+        "R": 1.0
+      },
+      "expected": {
+        "f0_hz": 10065842.420897407
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f0 = 1/(2π√(1e-6×250e-12)) = 10.0658 MHz（f0_hz = 10065842.420897407）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-055",
+      "course": "rf",
+      "point": "hf_circuit.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第2章 LC 谐振回路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "品质因数公式：L=2µH、C=100pF、R_s=2Ω 的串联 Q=70.7107",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 2e-06,
+        "C": 1e-10,
+        "R": 2.0
+      },
+      "expected": {
+        "Q": 70.71067811865476
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = ω0L/R = 2π×1.1254e+07×2e-6/2 = 70.7107（Q = 70.710678118654755）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-056",
+      "course": "rf",
+      "point": "hf_circuit.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第2章 LC 谐振回路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "通频带公式：Q=70.7107 时 BW=f0/Q=159.1549 kHz",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 2e-06,
+        "C": 1e-10,
+        "R": 2.0
+      },
+      "expected": {
+        "bw_hz": 159154.94309189534
+      },
+      "tolerance": 1e-09,
+      "handcheck": "BW = f0/Q = 1.1254e+07/70.7107 = 159.1549 kHz（bw_hz = 159154.94309189534）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-057",
+      "course": "rf",
+      "point": "hf_circuit.base.ch02.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第2章 LC 谐振回路",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "特性阻抗公式：L=2µH、C=100pF 的 Zc=√(L/C)=141.4214 Ω",
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 2e-06,
+        "C": 1e-10,
+        "R": 2.0
+      },
+      "expected": {
+        "char_impedance_ohm": 141.4213562373095
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Zc = √(L/C) = √(2e-6/100e-12) = 141.4213562373095 Ω（char_impedance_ohm = 141.42135623730951）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-058",
+      "course": "rf",
+      "point": "hf_circuit.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第3章 阻抗变换与抽头",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "阻抗变换与抽头：50Ω↔450Ω 的 L 网络 Q=√8=2.8284",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 10000000.0,
+        "r_source": 50,
+        "r_load": 450
+      },
+      "expected": {
+        "Q": 2.8284271247461903
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = √(450/50-1) = √8 = 2.8284271247461903（Q = 2.8284271247461903）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-059",
+      "course": "rf",
+      "point": "hf_circuit.base.ch03.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第3章 阻抗变换与抽头",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "阻抗匹配设计：50Ω↔450Ω、f=10MHz 的串联臂 L=2.2508 µH",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 10000000.0,
+        "r_source": 50,
+        "r_load": 450
+      },
+      "expected": {
+        "series.value": 2.2507907903927653e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "X_s = Q·R_low = √8×50 = 141.4214 Ω ⇒ L = X_s/(2πf) = 2.2508 µH（series.value = 2.2507907903927653e-06）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-060",
+      "course": "rf",
+      "point": "hf_circuit.base.ch04.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第4章 小信号谐振放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "小信号谐振放大器：gm=10mS、R_p=20.0000 kΩ 的谐振增益 A_v0=200.0000",
+      "spec": {
+        "op": "lc_resonant_amp",
+        "l_h": 1e-05,
+        "c_f": 1e-10,
+        "r_s": 5.0,
+        "gm_s": 0.01,
+        "detune_hz": 100000.0
+      },
+      "expected": {
+        "a_v0": 200.00000000000003
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A_v0 = gm·R_p = 0.01×20000 = 200.0000（R_p=Q²r=L/(Cr)）（a_v0 = 200.00000000000003）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-061",
+      "course": "rf",
+      "point": "hf_circuit.base.ch04.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第4章 小信号谐振放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "谐振放大器增益：A_v0=200.0000 对应电压增益 46.0206 dB",
+      "spec": {
+        "op": "lc_resonant_amp",
+        "l_h": 1e-05,
+        "c_f": 1e-10,
+        "r_s": 5.0,
+        "gm_s": 0.01,
+        "detune_hz": 100000.0
+      },
+      "expected": {
+        "gain_db": 46.020599913279625
+      },
+      "tolerance": 1e-09,
+      "handcheck": "G = 20log10(A_v0) = 20log10(200) = 46.0206 dB（gain_db = 46.020599913279625）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-062",
+      "course": "rf",
+      "point": "hf_circuit.base.ch04.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第4章 小信号谐振放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "带宽与选择性：Q=63.2456 时 BW=f0/Q=79.5775 kHz",
+      "spec": {
+        "op": "lc_resonant_amp",
+        "l_h": 1e-05,
+        "c_f": 1e-10,
+        "r_s": 5.0,
+        "gm_s": 0.01,
+        "detune_hz": 100000.0
+      },
+      "expected": {
+        "bw_hz": 79577.47154594766
+      },
+      "tolerance": 1e-09,
+      "handcheck": "BW = f0/Q = 5.03292e+06/63.2456 = 79.5775 kHz（bw_hz = 79577.471545947657）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-063",
+      "course": "rf",
+      "point": "hf_circuit.base.ch04.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第4章 小信号谐振放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "最大稳定增益：y21=0.02S、y12=0.001S 的 MSG=20",
+      "spec": {
+        "op": "yparams",
+        "y11": 0.01,
+        "y12": 0.001,
+        "y21": 0.02,
+        "y22": 0.01,
+        "f_hz": 100000000.0
+      },
+      "expected": {
+        "msg": 20.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "MSG = |y21/y12| = 0.02/0.001 = 20（msg = 20）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-064",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第5章 高频功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "功放类别与导通角：360° 全导通的效率 0.5（甲类）",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 18,
+        "i_max": 1.5,
+        "conduction_angle_deg": 360
+      },
+      "expected": {
+        "eta": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "甲类 η = 0.5（360° 余弦脉冲退化为连续波）（eta = 0.5）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-065",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第5章 高频功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "导通角与谐波次数关系：180° 时直流分量 I_dc=0.4775 A",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 18,
+        "i_max": 1.5,
+        "conduction_angle_deg": 180
+      },
+      "expected": {
+        "i_dc_a": 0.47746482927568595
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I_dc = (Imax/π)(sinθc-θc·cosθc) = (1.5/π)(1-0) = 0.477464829275686 A（i_dc_a = 0.47746482927568595）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-066",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第5章 高频功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "效率公式：乙类（180°）效率 π/4=0.785398",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 18,
+        "i_max": 1.5,
+        "conduction_angle_deg": 180
+      },
+      "expected": {
+        "eta": 0.7853981633974484
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = I_1/(2I_dc) = π/4 = 0.7853981633974483（乙类理论值）（eta = 0.78539816339744839）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-067",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第5章 高频功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "输出功率公式：θc=120°、Vcc=18V、Imax=1.5A 的 P_out=2.6393 W",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 18,
+        "i_max": 1.5,
+        "conduction_angle_deg": 120
+      },
+      "expected": {
+        "p_out_w": 2.639264977951451
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_out = I_1·Vcc/2 = 0.293252×18/2 = 2.6393 W（p_out_w = 2.6392649779514512）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-068",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第5章 高频功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "丙类功放设计：Vcc=24V、Imax=2A、θc=120°、Vsat=1V 的 η=0.8594",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 24,
+        "i_max": 2.0,
+        "conduction_angle_deg": 120,
+        "v_sat": 1.0
+      },
+      "expected": {
+        "eta": 0.8594451562288288
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = P_out/P_dc = 0.8594（V1=23V、余弦脉冲）（eta = 0.85944515622882878）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-069",
+      "course": "rf",
+      "point": "hf_circuit.base.ch05.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第5章 高频功率放大器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "甲乙类偏置：θc=200° 的 η=0.7440（介于甲类与乙类之间）",
+      "spec": {
+        "op": "pa_loadline",
+        "vcc": 18,
+        "i_max": 1.5,
+        "conduction_angle_deg": 200
+      },
+      "expected": {
+        "eta": 0.743989284742528
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = P_out/P_dc = 0.7440（200° 导通角）（eta = 0.74398928474252801）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-070",
+      "course": "rf",
+      "point": "hf_circuit.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第6章 正弦波振荡器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "振荡器起振条件：gm=15mS、Q=50 的环路增益 |T|=12.1315",
+      "spec": {
+        "op": "oscillator",
+        "kind": "colpitts",
+        "l_h": 5e-05,
+        "c1_f": 1e-08,
+        "c2_f": 3.9e-08,
+        "gm_s": 0.015,
+        "q": 50
+      },
+      "expected": {
+        "loop_gain": 12.13153965154924
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|T| = gm·R_p·F = 0.015×3962.97×0.204082 = 12.1315（≥1 起振）（loop_gain = 12.13153965154924）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-071",
+      "course": "rf",
+      "point": "hf_circuit.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第6章 正弦波振荡器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "LC 振荡频率：C_eq=7.9592nF、L=50µH 的 f0=252.2905 kHz",
+      "spec": {
+        "op": "oscillator",
+        "kind": "colpitts",
+        "l_h": 5e-05,
+        "c1_f": 1e-08,
+        "c2_f": 3.9e-08,
+        "gm_s": 0.015,
+        "q": 50
+      },
+      "expected": {
+        "f0_hz": 252290.48170696045
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C_eq = C1C2/(C1+C2) = 7.959e-9 F；f0 = 1/(2π√(LC_eq)) = 252.2905 kHz（f0_hz = 252290.48170696045）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-072",
+      "course": "rf",
+      "point": "hf_circuit.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第6章 正弦波振荡器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "晶体振荡 Q 值：fs=8MHz、Cm=10fF、C0=3pF、CL=10pF 的负载谐振 8.003076 MHz",
+      "spec": {
+        "op": "oscillator",
+        "kind": "crystal",
+        "fs_hz": 8000000.0,
+        "cm_f": 1e-14,
+        "c0_f": 3e-12,
+        "c_load_f": 1e-11
+      },
+      "expected": {
+        "f_load_hz": 8003076.331588421
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_L = fs√(1+Cm/(C0+CL)) = 8MHz×√(1+1e-14/1.3e-11) = 8.003076 MHz（f_load_hz = 8003076.331588421）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-073",
+      "course": "rf",
+      "point": "hf_circuit.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第7章 混频器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "混频与变频损耗：RF=10MHz、LO=15.5MHz 的中频 5.5 MHz",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 10000000.0,
+        "f_lo_hz": 15500000.0
+      },
+      "expected": {
+        "f_if_hz": 5500000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_IF = |10-15.5| MHz = 5.5 MHz（f_if_hz = 5500000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-074",
+      "course": "rf",
+      "point": "hf_circuit.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第7章 混频器",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "变频损耗公式：P_RF=-10dBm、P_IF=-23dBm 的变频损耗 13 dB",
+      "spec": {
+        "op": "mixer",
+        "f_rf_hz": 10000000.0,
+        "f_lo_hz": 15500000.0,
+        "p_rf_mw": 1.0,
+        "p_if_mw": 0.0501187233627272
+      },
+      "expected": {
+        "cl_db": 13.000000000000004
+      },
+      "tolerance": 1e-09,
+      "handcheck": "CL = 10log10(P_RF/P_IF) = 10log10(1/0.0501187) = 13.0000 dB（cl_db = 13.000000000000004）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-075",
+      "course": "rf",
+      "point": "hf_circuit.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第8章 调幅与检波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "调幅波的基本性质：载波 10V、调制 5V 时调制度 m=0.5",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 10,
+        "am": 5,
+        "fm": 1000
+      },
+      "expected": {
+        "m": 0.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "m = Am/Ac = 5/10 = 0.5（未过调制）（m = 0.5）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-076",
+      "course": "rf",
+      "point": "hf_circuit.base.ch08.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第8章 调幅与检波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "调制度公式：Am=8V、Ac=10V 的 m=0.8、边带功率占比 0.2424",
+      "spec": {
+        "op": "modulation",
+        "kind": "am",
+        "ac": 10,
+        "am": 8,
+        "fm": 1000
+      },
+      "expected": {
+        "eta": 0.24242424242424246
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η = m²/(2+m²) = 0.64/2.64 = 0.2424（eta = 0.24242424242424246）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-077",
+      "course": "rf",
+      "point": "hf_circuit.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第9章 调频与鉴频",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "调频指数公式：Δf=5kHz、fm=1kHz 的 β=5",
+      "spec": {
+        "op": "modulation",
+        "kind": "fm",
+        "fm": 1000,
+        "delta_f": 5000
+      },
+      "expected": {
+        "beta": 5.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "β = Δf/fm = 5000/1000 = 5（beta = 5）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-078",
+      "course": "rf",
+      "point": "hf_circuit.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第9章 调频与鉴频",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "Carson 带宽公式：β=5、fm=1kHz 的 BW=12 kHz",
+      "spec": {
+        "op": "modulation",
+        "kind": "fm",
+        "fm": 1000,
+        "delta_f": 5000
+      },
+      "expected": {
+        "carson_bw_hz": 12000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "BW = 2(β+1)fm = 2×6×1000 = 12000 Hz（carson_bw_hz = 12000）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-079",
+      "course": "rf",
+      "point": "hf_circuit.base.ch10.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第10章 AGC 与 AFC",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "AGC 与 AFC 的作用：Pt=0dBm、f=1GHz、d=1km、NF=3dB、B=1MHz 的链路余量 8.56 dB",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 0,
+        "gt_dbi": 0,
+        "gr_dbi": 0,
+        "f_mhz": 1000,
+        "d_km": 1,
+        "nf_db": 3,
+        "bw_hz": 1000000.0,
+        "snr_min_db": 10
+      },
+      "expected": {
+        "margin_db": 8.560000000000002
+      },
+      "tolerance": 1e-09,
+      "handcheck": "FSPL = 32.44+20log1000 = 92.44 dB ⇒ P_r = -92.44 dBm；Pmin = -174+3+60+10 = -101 dBm ⇒ 余量 = -92.44-(-101) = 8.56 dB（margin_db = 8.5600000000000023）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-080",
+      "course": "rf",
+      "point": "hf_circuit.base.ch10.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第10章 AGC 与 AFC",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "AGC 控制环路：Pt=30dBm、Gt=Gr=10dBi、f=2GHz、d=10km 的接收功率 -68.4606 dBm",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 30,
+        "gt_dbi": 10,
+        "gr_dbi": 10,
+        "f_mhz": 2000,
+        "d_km": 10,
+        "nf_db": 5,
+        "bw_hz": 1000000.0,
+        "snr_min_db": 10
+      },
+      "expected": {
+        "pr_dbm": -68.46059991327962
+      },
+      "tolerance": 1e-09,
+      "handcheck": "P_r = 30+10+10-FSPL = -68.4606 dBm（pr_dbm = -68.460599913279623）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-081",
+      "course": "rf",
+      "point": "hf_circuit.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第11章 噪声与灵敏度",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "噪声来源与噪声系数：NFmin=4dB、Γs=0.2 的 NF=4.0351 dB",
+      "spec": {
+        "op": "lna_nfmatch",
+        "nfmin_db": 4.0,
+        "gamma_opt_mag": 0.4,
+        "gamma_opt_deg": 0,
+        "rn_ohm": 12,
+        "gamma_s_mag": 0.2,
+        "gamma_s_deg": 0
+      },
+      "expected": {
+        "nf_db": 4.0351422798150764
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F = 10^(4/10)+(4×12/50)×0.04/(0.96×1.96) ⇒ NF = 4.0351 dB（nf_db = 4.0351422798150764）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-082",
+      "course": "rf",
+      "point": "hf_circuit.base.ch11.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第11章 噪声与灵敏度",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "灵敏度公式：NF=8dB、B=200kHz、SNRmin=12dB 的灵敏度 -100.9897 dBm",
+      "spec": {
+        "op": "link_budget",
+        "pt_dbm": 0,
+        "gt_dbi": 0,
+        "gr_dbi": 0,
+        "f_mhz": 1000,
+        "d_km": 1,
+        "nf_db": 8,
+        "bw_hz": 200000.0,
+        "snr_min_db": 12
+      },
+      "expected": {
+        "sensitivity_dbm": -100.98970004336019
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Pmin = -174+8+10log(200k)+12 = -100.9897 dBm（sensitivity_dbm = -100.98970004336019）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-083",
+      "course": "rf",
+      "point": "hf_circuit.base.ch12.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第12章 天线与馈线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "天线与馈线匹配：ZL=75Ω 对 50Ω 的驻波比 1.5",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 75,
+        "f": 900000000.0,
+        "length": 0
+      },
+      "expected": {
+        "vswr": 1.5
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γ = (75-50)/(75+50) = 25/125 = 0.2 ⇒ VSWR = (1+0.2)/(1-0.2) = 1.5（vswr = 1.5）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v2-084",
+      "course": "rf",
+      "point": "hf_circuit.base.ch12.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "谢嘉奎《电子线路·非线性部分》",
+        "chapter": "第12章 天线与馈线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "驻波比公式：ZL=100Ω 对 50Ω 的 VSWR=2.0",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 100,
+        "f": 900000000.0,
+        "length": 0
+      },
+      "expected": {
+        "vswr": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γ = (100-50)/(100+50) = 1/3 = 0.333333 ⇒ VSWR = (1+1/3)/(1-1/3) = 2.0（vswr = 2）",
+      "evidence": "data"
+    }
+  ]
+}

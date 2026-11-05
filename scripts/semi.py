@@ -599,16 +599,22 @@ def op_pn_junction(spec, result):
 # ---------------------------------------------------------------------
 # op = mos_cap：MOS 电容（M2-3）
 # ---------------------------------------------------------------------
-def _mos_qsc_exact(u, ni_sq_n2):
+def _mos_qsc_exact(u, ni_sq_n2, u_b=0.0):
     """ exact Poisson 归一化耗尽+反型电荷函数 F(u)（无量纲）。
 
-    |Qsc| = sqrt(2·q·εs·N_sub·(kT/q)·F(u))，u = φs/(kT/q)。
-    F(u) = (e^−u + u − 1) + (ni²/N²)(e^u − u − 1)。
-    出处：Sze & Ng PSoD 3e Ch.3（MOS 表面空间电荷精确解）；刘恩科《半导体物理学》第 8 章。
+    |Qsc| = sqrt(2·q·εs·N_sub·(kT/q)·F(u))，u = φs/(kT/q)（φs 相对衬底体内）。
+    u_b = Vsb/(kT/q)：源-衬底反偏（0=平衡）。反型层电子与源同准费米能级（沟道连源），
+    电子密度按源参考 n=(ni²/N)·e^{(ψ−Vsb)/kT}，故反型项乘 e^{−u_b}：
+      F(u) = (e^−u + u − 1) + (ni²/N²)·(e^{u−u_b} − 1 − u·e^{−u_b})。
+    体中性（u=0 处电荷为 0）与 u_b=0 退化为平衡式 (e^−u + u − 1) + (ni²/N²)(e^u − u − 1)。
+    出处：Sze & Ng PSoD 3e Ch.3（MOS 表面空间电荷精确解，含衬底偏置准费米约定）；
+    刘恩科《半导体物理学》第 8 章。
     """
     em = math.exp(-u) if u < 700 else 0.0
-    ep = math.exp(u) if u < 700 else float("inf")
-    return (em + u - 1.0) + ni_sq_n2 * (ep - u - 1.0)
+    eb = math.exp(-u_b) if u_b < 700 else 0.0
+    eu = u - u_b
+    ep = math.exp(eu) if eu < 700 else float("inf")
+    return (em + u - 1.0) + ni_sq_n2 * (ep - 1.0 - u * eb)
 
 
 @op_register("mos_cap", "mos")
@@ -679,10 +685,11 @@ def op_mos_cap(spec, result):
                  "Vth=%.6g vs %.6g V" % (vth, vth2))
     # 复核 2：exact Poisson 阈值自洽（含弱反型尾巴的精确解 vs 耗尽近似阈值定义）
     ni_sq_n2 = (ni * ni) / (n_sub * n_sub)
+    u_b = vsb / kt   # 源-衬底反偏的归一化体势；反型电子按源参考（沟道连源）
 
     def vg_exact(phi_s):
         u = phi_s / kt
-        f_u = _mos_qsc_exact(u, ni_sq_n2)
+        f_u = _mos_qsc_exact(u, ni_sq_n2, u_b)
         qsc = math.sqrt(2.0 * q * eps_s * n_sub * kt * max(f_u, 0.0))
         return vfb + sign * (phi_s + qsc / cox)
 
@@ -4819,11 +4826,12 @@ def op_mos_cv(spec, result):
     vth = vfb + sign * (m_target + gamma * math.sqrt(m_target))
     ni_sq_n2 = ni * ni / (n_sub * n_sub)
     q_scale = 2.0 * eps_s * n_sub * kt * q  # |Qsc|² = q_scale·F(u)，kT 用焦耳（×q）
+    u_b = vsb / kt   # 源-衬底反偏归一化体势；反型电子按源参考（与 mos_cap 同口径）
 
     def q_abs(phi):
         """表面电荷幅值 |Qsc|（C/cm²，φ 可负=积累）。"""
         u = phi / kt
-        f_u = _mos_qsc_exact(u, ni_sq_n2)
+        f_u = _mos_qsc_exact(u, ni_sq_n2, u_b)
         return math.sqrt(q_scale * max(f_u, 0.0))
 
     def phi_of_vg(vg):
@@ -4863,10 +4871,12 @@ def op_mos_cv(spec, result):
                 c_sc = math.sqrt(q * eps_s * n_sub / kt)
                 return cox * c_sc / (cox + c_sc)
             u = phi / kt
-            f_u = _mos_qsc_exact(u, ni_sq_n2)
-            # F'(u) = −e^{−u} + 1 + (ni²/N²)(e^u − 1)；Csc 取 |F'|（电荷幅值对 φ 的变化率）
+            f_u = _mos_qsc_exact(u, ni_sq_n2, u_b)
+            # F'(u) = −e^{−u} + 1 + (ni²/N²)(e^{u−u_b} − e^{−u_b})；Csc 取 |F'|
+            # （电荷幅值对 φ 的变化率；u_b=0 退化为平衡式）
             fp = -math.exp(min(-u, 700.0)) + 1.0 \
-                + ni_sq_n2 * (math.exp(max(u, -700.0)) - 1.0)
+                + ni_sq_n2 * (math.exp(max(u - u_b, -700.0))
+                              - (math.exp(-u_b) if u_b < 700.0 else 0.0))
             c_sc = math.sqrt(2.0 * q * eps_s * n_sub / kt) * abs(fp) \
                 / (2.0 * math.sqrt(max(f_u, 1e-300)))
             return cox * c_sc / (cox + c_sc)

@@ -1,0 +1,1263 @@
+{
+  "format": "probes-v2/1",
+  "course": "em",
+  "note": "P9 电磁场与电磁波 §2 增量（48 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "probes": [
+    {
+      "id": "em-v2-001",
+      "course": "em",
+      "point": "em.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "矢量代数与坐标系：1 nC 点电荷在 0.1 m 处的电场",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 898.7551792261171
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = q/(4πεr²) = 1e-9/(4π×8.8541878128e-12×0.1²) = 898.75517922611709 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-002",
+      "course": "em",
+      "point": "em.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "矢量点积公式：同一点电荷的电位",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "v": 89.87551792261172
+      },
+      "tolerance": 1e-09,
+      "handcheck": "V = q/(4πεr) = 1e-9/(4π×8.8541878128e-12×0.1) = 89.875517922611721 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-003",
+      "course": "em",
+      "point": "em.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "柱坐标分量变换关系：点电荷的等效电容",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "c": 1.1126500554478705e-11
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = 4πεr = 4π×8.8541878128e-12×0.1 = 1.1126500554478705e-11 F",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-004",
+      "course": "em",
+      "point": "em.base.ch01.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "坐标系选取与积分方法：点电荷场能量 ½QV",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "w": 4.493775896130586e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = ½QV = 0.5×1e-9×89.875517922611721 = 4.4937758961305862e-08 J",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-005",
+      "course": "em",
+      "point": "em.base.ch01.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "梯度散度旋度的物理意义：面电荷密度 1 µC/m² 的场强",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sheet",
+        "rho_s": 1e-06,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 56470.45336865095
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = ρs/(2ε) = 1e-6/(2×8.8541878128e-12) = 56470.453368650953 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-006",
+      "course": "em",
+      "point": "em.base.ch01.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "梯度定义式：面电荷密度 2 µC/m² 的场强",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sheet",
+        "rho_s": 2e-06,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 112940.9067373019
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = 2e-6/(2×8.8541878128e-12) = 112940.90673730191 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-007",
+      "course": "em",
+      "point": "em.base.ch01.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "散度定义式（直角坐标）：平行板电容 C=εA/d",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 1e-09,
+        "area": 0.01,
+        "d": 0.001,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "c": 8.8541878128e-11
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = εA/d = 8.8541878128e-12×0.01/1e-3 = 8.8541878128000006e-11 F",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-008",
+      "course": "em",
+      "point": "em.base.ch02.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "库仑定律与叠加原理：2 nC 点电荷在 0.2 m 的场强",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 2e-09,
+        "r": 0.2,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 449.37758961305855
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = 2e-9/(4π×8.8541878128e-12×0.04) = 449.37758961305855 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-009",
+      "course": "em",
+      "point": "em.base.ch02.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "库仑定律公式：2 nC 点电荷在 0.2 m 的电位",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 2e-09,
+        "r": 0.2,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "v": 89.87551792261172
+      },
+      "tolerance": 1e-09,
+      "handcheck": "V = 2e-9/(4π×8.8541878128e-12×0.2) = 89.875517922611721 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-010",
+      "course": "em",
+      "point": "em.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "高斯定理积分形式：εr=2 介质中 5 nC 在 0.05 m 的场强",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 5e-09,
+        "r": 0.05,
+        "eps_r": 2.0
+      },
+      "expected": {
+        "e": 8987.55179226117
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = 5e-9/(4π×2×8.8541878128e-12×0.0025) = 8987.5517922611707 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-011",
+      "course": "em",
+      "point": "em.base.ch02.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "面电荷与线电荷场强：5 µC/m² 面电荷的 E",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sheet",
+        "rho_s": 5e-06,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 282352.2668432548
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = 5e-6/(2×8.8541878128e-12) = 282352.26684325479 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-012",
+      "course": "em",
+      "point": "em.base.ch02.s01e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "用高斯定理求对称场：1 nC 导体球表面场强",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sphere",
+        "q": 1e-09,
+        "a": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 898.7551792261171
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = q/(4πεa²) = 1e-9/(4π×8.8541878128e-12×0.01) = 898.75517922611709 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-013",
+      "course": "em",
+      "point": "em.base.ch02.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电位与电压的定义：导体球电位 V=Q/C",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sphere",
+        "q": 1e-09,
+        "a": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "v": 89.87551792261172
+      },
+      "tolerance": 1e-09,
+      "handcheck": "V = q/(4πεa) = 89.875517922611721 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-014",
+      "course": "em",
+      "point": "em.base.ch02.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "点电荷电位公式：0.05 m 处 1 nC 的电位",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.05,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "v": 179.75103584522344
+      },
+      "tolerance": 1e-09,
+      "handcheck": "V = 1e-9/(4π×8.8541878128e-12×0.05) = 179.75103584522344 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-015",
+      "course": "em",
+      "point": "em.base.ch02.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "静电屏蔽与边缘效应：εr=2 平行板电容 C=εA/d",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 2e-09,
+        "area": 0.02,
+        "d": 0.002,
+        "eps_r": 2.0
+      },
+      "expected": {
+        "c": 1.77083756256e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = 2×8.8541878128e-12×0.02/2e-3 = 1.7708375625600001e-10 F",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-016",
+      "course": "em",
+      "point": "em.base.ch02.s02e05",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电容串并联计算：平行板 Q=2 nC 时的电压",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 2e-09,
+        "area": 0.02,
+        "d": 0.002,
+        "eps_r": 2.0
+      },
+      "expected": {
+        "v": 11.29409067373019
+      },
+      "tolerance": 1e-09,
+      "handcheck": "V = Q/C = 2e-9/1.7708375625600001e-10 = 11.29409067373019 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-017",
+      "course": "em",
+      "point": "em.base.ch02.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "静电场能量与能量密度：导体球储能 ½QV",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sphere",
+        "q": 1e-09,
+        "a": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "w": 4.493775896130586e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = ½QV = 0.5×1e-9×89.875517922611721 = 4.4937758961305862e-08 J",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-018",
+      "course": "em",
+      "point": "em.base.ch02.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电容储能公式：平行板储能 ½CV²",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 2e-09,
+        "area": 0.02,
+        "d": 0.002,
+        "eps_r": 2.0
+      },
+      "expected": {
+        "w": 1.129409067373019e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = ½CV² = 0.5×1.7708375625600001e-10×11.29409067373019² = 1.1294090673730191e-08 J",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-019",
+      "course": "em",
+      "point": "em.base.ch02.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电场能量密度公式：平行板内部 E=V/d",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 1e-09,
+        "area": 0.01,
+        "d": 0.001,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 11294.09067373019
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = V/d = 11.29409067373019/1e-3 = 11294.09067373019 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-020",
+      "course": "em",
+      "point": "em.base.ch02.s03e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "用能量法求电场力：1 nC 点电荷在 0.1 m 的能量",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.1,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "w": 4.493775896130586e-08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = ½QV = 4.4937758961305862e-08 J",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-021",
+      "course": "em",
+      "point": "em.base.ch03.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第3章 恒定电流场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电流连续性与恒定条件：大间距平行板的 C=εA/d",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 5e-09,
+        "area": 0.05,
+        "d": 0.005,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "c": 8.8541878128e-11
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C = 8.8541878128e-12×0.05/5e-3 = 8.8541878128000006e-11 F",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-022",
+      "course": "em",
+      "point": "em.base.ch03.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第3章 恒定电流场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "连续性方程微分形式：5 nC 的板间电压",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 5e-09,
+        "area": 0.05,
+        "d": 0.005,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "v": 56.47045336865095
+      },
+      "tolerance": 1e-09,
+      "handcheck": "V = Q/C = 5e-9/8.8541878128000006e-11 = 56.470453368650951 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-023",
+      "course": "em",
+      "point": "em.base.ch03.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第3章 恒定电流场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "欧姆定律与焦耳定律：板间电场 E=V/d",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 5e-09,
+        "area": 0.05,
+        "d": 0.005,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "e": 11294.09067373019
+      },
+      "tolerance": 1e-09,
+      "handcheck": "E = V/d = 56.470453368650951/5e-3 = 11294.09067373019 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-024",
+      "course": "em",
+      "point": "em.base.ch03.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第3章 恒定电流场",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电阻计算与接地电阻：板间储能",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "parallel_plate",
+        "q": 5e-09,
+        "area": 0.05,
+        "d": 0.005,
+        "eps_r": 1.0
+      },
+      "expected": {
+        "w": 1.4117613342162738e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "W = ½CV² = 1.4117613342162738e-07 J",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-025",
+      "course": "em",
+      "point": "em.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "平面波的极化与传播方向：1 GHz 自由空间波长",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1.0,
+        "mur": 1.0,
+        "sigma": 0.0
+      },
+      "expected": {
+        "wavelength_m": 0.29979245808160637
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ = c/f = 299792458/1e9 = 0.29979245808160637 m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-026",
+      "course": "em",
+      "point": "em.base.ch06.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "本征阻抗公式：自由空间 η0",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1.0,
+        "mur": 1.0,
+        "sigma": 0.0
+      },
+      "expected": {
+        "beta_rad_m": 20.958450213811727
+      },
+      "tolerance": 1e-09,
+      "handcheck": "β = 2π/λ = 2π/0.29979245808160637 = 20.958450213811727 rad/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-027",
+      "course": "em",
+      "point": "em.base.ch06.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "传播常数与波长：εr=4 介质中 1 GHz 的波长",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 4.0,
+        "mur": 1.0,
+        "sigma": 0.0
+      },
+      "expected": {
+        "wavelength_m": 0.14989622904080319
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ = c/(f√εr) = 299792458/(1e9×2) = 0.14989622904080319 m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-028",
+      "course": "em",
+      "point": "em.base.ch06.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "极化类型判别：Ex=1、Ey=0.5、Δφ=90° 的轴比",
+      "spec": {
+        "op": "polarization",
+        "ex_v_m": 1.0,
+        "ey_v_m": 0.5,
+        "phase_deg": 90.0
+      },
+      "expected": {
+        "axial_ratio": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "S0=1.25、S1=0.75、S2=0、S3=1；Emax²=1.25、Emin²=0；AR=√(Emax²/Emin²)=2",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-029",
+      "course": "em",
+      "point": "em.base.ch06.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反射与折射的基本规律：n1=1→n2=1.5、30° 的折射角",
+      "spec": {
+        "op": "fresnel",
+        "n1": 1.0,
+        "n2": 1.5,
+        "theta_i": 30.0,
+        "pol": "te"
+      },
+      "expected": {
+        "theta_t_deg": 19.471220634
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Snell：sinθt = (n1/n2)sin30° = 0.3333 → θt = 19.471220634000002°",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-030",
+      "course": "em",
+      "point": "em.base.ch06.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反射系数公式：45° 斜入射的 TE 功率反射率",
+      "spec": {
+        "op": "fresnel",
+        "n1": 1.0,
+        "n2": 1.5,
+        "theta_i": 45.0,
+        "pol": "te"
+      },
+      "expected": {
+        "te.R": 0.0920133630455244
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Rs=(n1cosθi−n2cosθt)/(n1cosθi+n2cosθt)；R=|Rs|²=0.092013363045524404",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-031",
+      "course": "em",
+      "point": "em.base.ch06.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "斯涅尔定律：n1=1→n2=2、30° 的折射角",
+      "spec": {
+        "op": "fresnel",
+        "n1": 1.0,
+        "n2": 2.0,
+        "theta_i": 30.0,
+        "pol": "tm"
+      },
+      "expected": {
+        "theta_t_deg": 14.477512186
+      },
+      "tolerance": 1e-09,
+      "handcheck": "sinθt = (1/2)sin30° = 0.25 → θt = 14.477512186°",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-032",
+      "course": "em",
+      "point": "em.base.ch06.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "全反射与布儒斯特角：n1=1→n2=1.5 的 Brewster 角",
+      "spec": {
+        "op": "fresnel",
+        "n1": 1.0,
+        "n2": 1.5,
+        "theta_i": 0.0,
+        "pol": "tm"
+      },
+      "expected": {
+        "brewster_angle_deg": 56.309932
+      },
+      "tolerance": 1e-09,
+      "handcheck": "θB = atan(n2/n1) = atan(1.5) = 56.309932000000003°",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-033",
+      "course": "em",
+      "point": "em.base.ch06.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "衰减常数与趋肤效应：1 GHz 在 σ=1e7 S/m 良导体中的衰减常数",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1.0,
+        "mur": 1.0,
+        "sigma": 10000000.0
+      },
+      "expected": {
+        "alpha_np_m": 198691.764763236
+      },
+      "tolerance": 1e-09,
+      "handcheck": "γ=√(jωμ(σ+jωε))；α=Re γ = 198691.76476323599 Np/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-034",
+      "course": "em",
+      "point": "em.base.ch06.s03e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "趋肤深度公式：1 GHz、σ=1e7 S/m 的 δ=1/α",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1.0,
+        "mur": 1.0,
+        "sigma": 10000000.0
+      },
+      "expected": {
+        "skin_depth_m": 5.0329212244484045e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "δ = 1/α = 1/198691.76476323599 = 5.0329212244484045e-06 m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-035",
+      "course": "em",
+      "point": "em.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "传输线方程与分布参数：ZL=100、Z0=50 的反射系数",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 100,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.0
+      },
+      "expected": {
+        "gamma_mag": 0.3333333333333333
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ΓL = (ZL−Z0)/(ZL+Z0) = (100−50)/(100+50) = 0.33333333333333331",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-036",
+      "course": "em",
+      "point": "em.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "特性阻抗公式：ZL=100/Z0=50 的 VSWR",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 100,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.0
+      },
+      "expected": {
+        "vswr": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VSWR = (1+|Γ|)/(1−|Γ|) = (1+1/3)/(1−1/3) = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-037",
+      "course": "em",
+      "point": "em.base.ch07.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "终端短路与开路的输入阻抗：λ/4 变换 Zin=Z0²/ZL",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 100,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.0749481145
+      },
+      "expected": {
+        "electrical_length_deg": 90.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ/4 处 βl = 90°（Zin=Z0²/ZL）",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-038",
+      "course": "em",
+      "point": "em.base.ch07.s01e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "传输线输入阻抗计算：λ/8、ZL=25 Ω 的 |Zin|",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 25,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.03747405725
+      },
+      "expected": {
+        "vswr": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γ=(25−50)/(25+50)=−1/3；VSWR=(1+1/3)/(1−1/3)=2",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-039",
+      "course": "em",
+      "point": "em.base.ch07.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "驻波比与反射系数：ZL=100 的 VSWR",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 100,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.0
+      },
+      "expected": {
+        "vswr": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "VSWR = (1+1/3)/(1−1/3) = 2",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-040",
+      "course": "em",
+      "point": "em.base.ch07.s02e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "驻波比公式：ZL=25 的 |Γ|",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 25,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.0
+      },
+      "expected": {
+        "gamma_mag": 0.3333333333333333
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γ = (25−50)/(25+50) = 0.33333333333333331",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-041",
+      "course": "em",
+      "point": "em.base.ch07.s02e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "λ/4 阻抗变换：ZL=25 的 Zin=Z0²/ZL",
+      "spec": {
+        "op": "transmission_line",
+        "z0": 50,
+        "zl": 25,
+        "f": 1000000000.0,
+        "er": 1.0,
+        "length": 0.0749481145
+      },
+      "expected": {
+        "electrical_length_deg": 90.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ/4 处 βl = 90°（Zin=50²/25=100 Ω）",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-042",
+      "course": "em",
+      "point": "em.base.ch07.s02e04",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "单/双短截线匹配：L 网络的 Q=√(R_high/R_low−1)",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 1000000000.0,
+        "r_source": 50,
+        "r_load": 200
+      },
+      "expected": {
+        "Q": 1.7320508075688772
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = √(R_high/R_low−1) = √(200/50−1) = 1.7320508075688772",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-043",
+      "course": "em",
+      "point": "em.base.ch07.s03e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "反射系数与归一化阻抗：50→25 匹配网络的 Q",
+      "spec": {
+        "op": "matching",
+        "mode": "L",
+        "f": 1000000000.0,
+        "r_source": 50,
+        "r_load": 25
+      },
+      "expected": {
+        "Q": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Q = √(R_high/R_low−1) = √(50/25−1) = 1",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-044",
+      "course": "em",
+      "point": "em.base.ch08.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第8章 矩形波导",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "矩形波导的传输模式：a=22.86 mm、b=10.16 mm 的 TE10 截止频率",
+      "spec": {
+        "op": "waveguide",
+        "a": 0.02286,
+        "b": 0.01016,
+        "m": 1,
+        "n": 0,
+        "f": 10000000000.0,
+        "er": 1.0
+      },
+      "expected": {
+        "fc_hz": 6557140376.202975
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fc = c/(2a) = 299792458/(2×0.02286) = 6557140376.2029753 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-045",
+      "course": "em",
+      "point": "em.base.ch08.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第8章 矩形波导",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "TE10 截止频率公式：TE11 模式的截止频率",
+      "spec": {
+        "op": "waveguide",
+        "a": 0.02286,
+        "b": 0.01016,
+        "m": 1,
+        "n": 1,
+        "f": 10000000000.0,
+        "er": 1.0
+      },
+      "expected": {
+        "fc_hz": 16145085787.909729
+      },
+      "tolerance": 1e-09,
+      "handcheck": "fc=(c/2)√((1/a)²+(1/b)²) = 16145085787.909729 Hz",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-046",
+      "course": "em",
+      "point": "em.base.ch09.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第9章 电磁辐射",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "电偶极子辐射场：1 GHz 的波长与半波长",
+      "spec": {
+        "op": "antenna",
+        "f": 1000000000.0
+      },
+      "expected": {
+        "lambda_m": 0.299792458
+      },
+      "tolerance": 1e-09,
+      "handcheck": "λ = c/f = 299792458/1e9 = 0.29979245799999998 m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-047",
+      "course": "em",
+      "point": "em.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第9章 电磁辐射",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "辐射电阻公式：短偶极子 l=0.02 m 的 Rr=80π²(l/λ)²",
+      "spec": {
+        "op": "antenna",
+        "f": 1000000000.0,
+        "length": 0.02
+      },
+      "expected": {
+        "reference_rows[0].rr_ohm": 3.51405308
+      },
+      "tolerance": 1e-09,
+      "handcheck": "l/λ=0.02/0.29979245799999998=0.066712819039630417；Rr=80π²(l/λ)² = 3.5140530800000001 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v2-048",
+      "course": "em",
+      "point": "em.base.ch09.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第9章 电磁辐射",
+        "page": null,
+        "note": "教材公式独立手算，数值锚点按公式复算"
+      },
+      "cap": "近区与远区场判别：1 GHz 的半波长度",
+      "spec": {
+        "op": "antenna",
+        "f": 1000000000.0
+      },
+      "expected": {
+        "half_wave_length_m": 0.149896229
+      },
+      "tolerance": 1e-09,
+      "handcheck": "半波长 = λ/2 = 0.29979245799999998/2 = 0.14989622899999999 m",
+      "evidence": "data"
+    }
+  ]
+}

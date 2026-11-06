@@ -28,8 +28,7 @@
         ]
       },
       "expected": {
-        "ok": 1,
-        "exact": "A | B"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（textbook→textbook_example）：组合逻辑最简 SOP（2 变量）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -37,13 +36,16 @@
       "op": "symbolic:logic",
       "expect": [
         {
-          "path": "exact[0]",
+          "path": "exact.0",
           "equals": "A | B"
         },
         {
-          "path": "ok",
-          "value": 1,
-          "rel": 1e-09
+          "path": "checks.0.pass",
+          "equals": true
+        },
+        {
+          "path": "checks.1.pass",
+          "equals": true
         }
       ]
     },
@@ -975,8 +977,7 @@
         "op": "boolmin"
       },
       "expected": {
-        "ok": 1,
-        "exact": "A | B"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:boolmin（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -984,13 +985,16 @@
       "op": "symbolic:boolmin",
       "expect": [
         {
-          "path": "op",
-          "equals": "boolmin"
+          "path": "exact.0",
+          "equals": "A | B"
         },
         {
-          "path": "ok",
-          "value": 1,
-          "rel": 1e-09
+          "path": "checks.0.pass",
+          "equals": true
+        },
+        {
+          "path": "checks.1.pass",
+          "equals": true
         }
       ]
     },
@@ -1019,8 +1023,7 @@
         "op": "pos"
       },
       "expected": {
-        "ok": 1,
-        "exact": "B | ~A"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:pos（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1028,13 +1031,16 @@
       "op": "symbolic:pos",
       "expect": [
         {
-          "path": "op",
-          "equals": "pos"
+          "path": "exact.0",
+          "equals": "B | ~A"
         },
         {
-          "path": "ok",
-          "value": 1,
-          "rel": 1e-09
+          "path": "checks.0.pass",
+          "equals": true
+        },
+        {
+          "path": "checks.1.pass",
+          "equals": true
         }
       ]
     },
@@ -1062,8 +1068,7 @@
         "op": "sop"
       },
       "expected": {
-        "ok": 1,
-        "exact": "(A & ~B) | (B & ~A)"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:sop（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1071,13 +1076,16 @@
       "op": "symbolic:sop",
       "expect": [
         {
-          "path": "op",
-          "equals": "sop"
+          "path": "exact.0",
+          "equals": "(A & ~B) | (B & ~A)"
         },
         {
-          "path": "ok",
-          "value": 1,
-          "rel": 1e-09
+          "path": "checks.0.pass",
+          "equals": true
+        },
+        {
+          "path": "checks.1.pass",
+          "equals": true
         }
       ]
     },
@@ -1106,8 +1114,7 @@
         ]
       },
       "expected": {
-        "ok": 1,
-        "exact": "A | B"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（knowledge→exam）：逻辑化简 minterms→SOP（知识映射）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1115,13 +1122,16 @@
       "op": "symbolic:logic",
       "expect": [
         {
-          "path": "exact[0]",
+          "path": "exact.0",
           "equals": "A | B"
         },
         {
-          "path": "ok",
-          "value": 1,
-          "rel": 1e-09
+          "path": "checks.0.pass",
+          "equals": true
+        },
+        {
+          "path": "checks.1.pass",
+          "equals": true
         }
       ]
     },

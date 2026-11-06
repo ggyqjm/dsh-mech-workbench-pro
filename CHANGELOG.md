@@ -3,9 +3,25 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
-## [1.6.0] - 2026-11-02（进行中）
+## [1.6.0] - 2026-11-06
 
-**一句话**：P0 门禁与 P1 两课 §2 增量之后的 CR-4——coverage 数据源扩展，不改判定。
+**一句话**：从"能算对"到"可审计"——probe 审计与 golden 数值快照两套门禁落地，14 门课 §2
+probe 覆盖 1220/1220（389 条 legacy 存量清零），补 e2e 端到端 8 例，并把 8 条「锚点不可判定」
+的 probe 改成可判定形式（p6 1500/29 → 1508/21）。
+
+### 门禁｜P0（2026-10-31 ~ 11-01）
+
+- `tools/probe_audit.py`：§2 全字段审计（必填字段 / kind 白名单 / 绑定点 / 断言强度 / 容差 /
+  重复 / 引用证据）+ 反例门（3 条人造坏 probe 必须全被标记、1 条合法 §2 probe 零违规）。
+  退出码恒 0——现状盘点是报告，门禁行为由 `test/cases/probe_cases.py` 承担。
+- `tools/golden_check.py` + `test/golden/ops_308.json`：308 op 数值快照基准（+ op_seed 227 +
+  preset 10 = 545 条），行尾统一 LF，`run_all` 第 30 项。
+
+### 覆盖｜P1–P13（2026-11-01 ~ 11-02）
+
+- 14 门课逐门补 §2 probe，最终 **1220/1220**；`course_matrix.json` 的 389 条 legacy 存量全量
+  迁移到 §2（0 残留）；11 个「无 probe op」清零（T3 达成）。
+- 另清理 13 条 op 内部红 check（参数调到自检全绿）、修 `mos_cap` vsb>0 的 Poisson 源参考偏置。
 
 ### CR-4｜coverage 接入 probes_v2（2026-11-02）
 
@@ -16,13 +32,36 @@
 - **红线未动**：计分公式、门槛数值、`pass` 判定、exit code 语义、`legacyScore` 口径
   全部保持原样；`course_matrix` 只读不写。
 - **向后兼容**：`tools/probes_v2/` 缺失或为空时，输出与接入前**逐字节一致**（自检 (a)）。
-- **自检** `test/cases/coverage_v2_cases.py` 注册 `run_all` 第 **32** 项：
+- **自检** `test/cases/coverage_v2_cases.py` 注册 `run_all` 第 **33** 项（CR-4 落地时为第 32 项，
+  E 批插入 `e2e_cases.py` 后顺延）：
   (a) 空 v2 对拍 0 diff；(b) 注入 1 条绑定未覆盖知识点的合成 probe：半导体物理
   **5/74 → 6/74**，`knowledge_probe_rate` **0.068 → 0.081**（= round(6/74, 3)）；
   (c) 两条绑定同一知识点仍为 **6/74**（去重生效）；(d) 14 课 `supported` 数与
   `probe_audit.supported_by_course()` **相等**（rf 侧合并 rf_ic + hf_circuit）。
 - `probe_audit.supported_by_course()` 修正 `course == base` 时的重复累加（此前
   circuit/signals 的分母被计成 164/156，coverage 侧一直是 82/78；现两处同源）。
+
+### 四项必修｜E / C / V / A（2026-11-06）
+
+- **E｜e2e 端到端 8 例**（`test/e2e_cases.py`）：计算 / 证明 / 设计 / 判断 / 简答 / 画图 /
+  综合×2，覆盖 `ee.three_phase`、`symbolic.simplify`、`signal.filter_design`、
+  `concept.claim_judge`、`concept.short_rubric`、`analog.bode_stability`、
+  `semi.mos_op→mos_cv`、`rf.resonator→sysresp`；`run_all` 由 32 项变 **33 项**。
+- **C｜coverage.mjs 救活**：`course_matrix.json` 已空 → coverage 输出 0 行、exit 2、run_all SKIP。
+  改为从 `assets/knowledge/*.json` 扫课（14 门全列，target 默认 90、mcu 60），`concept` 纳入
+  内核表，内核加载改用自定义模块名（避免 `scripts/signal.py` 遮蔽 stdlib `signal`）→
+  14 行课程表、逐课 probe 100%、exit 0。
+- **V｜14 条 verdict=true 判断题重审**（见 `V-14条复核表.md`）：12 条成立、2 条要改——
+  `analog_ic-v2-077`「增大过驱动可以增大摆幅」**原判真、实为假**（摆幅=VDD−Vov）改 `verdict=0`；
+  `analog_ic-v2-056` 去掉"完全"这一过强表述、保留 `verdict=1`。`probe_audit.py` 新增
+  `W_HEDGE_TRUE_VERDICT`：handcheck 含对冲词且 `verdict=1` → 强制人工复核。
+- **A｜断言强度**：42 条 `{ok:1}` 补真实数值/字符串锚点（字符串用 `evidence="."`、列表元素用
+  `waveform.0`、嵌套字段用 `delta_y.re`）；46 条 `{ok:0}` 补 `error_contains` 文案断言。
+  全库 `only-ok:1` 归零。
+- **复核追加**：8 条 p6「锚点不可判定」改为可判定——数字型入 `expected["numeric.0"]`（5 / 10），
+  符号型改断 `expect[].equals` 于 `exact.0` 并补内核自查 `checks.*.pass`，
+  环境型改断 `steps.0.精确路径` → p6 1500/29 变 **1508/21**；`probe_audit-final.json` 重出（去掉
+  UTF-8 BOM，此前 `json.load` 直接抛 `Unexpected UTF-8 BOM`）。
 
 ## [1.5.0] - 2026-11-01
 

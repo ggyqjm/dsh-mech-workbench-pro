@@ -47,9 +47,16 @@ def render_one(item_id, run_oracle=True, debug=False):
     lines = [line for line in stdout.strip().splitlines() if line.strip()]
     result = json.loads(lines[0]) if len(lines) == 1 else {"ok": False, "error": stdout[:200]}
     row = {"id": item_id, "ok": bool(result.get("ok")),
-           "error": result.get("error"), "png": spec["out"]}
+           "error": result.get("error"), "png": spec["out"],
+           "checks": result.get("checks"), "kind": result.get("kind"),
+           "width": result.get("width"), "height": result.get("height")}
+    template_checks = any(key in spec for key in ("struct", "curve", "waveform"))
     if result.get("ok") and run_oracle:
-        if not os.path.isfile(spec["out"]):
+        if template_checks:
+            # 剖面/曲线/时序不参与网表预言机，由模板断言自检
+            row["oracle"] = {"ok": bool(result.get("ok")), "mode": "self-check",
+                             "checks": result.get("checks")}
+        elif not os.path.isfile(spec["out"]):
             row["oracle"] = {"ok": False, "error": "png 未生成"}
         else:
             oracle_stdout, _ = _run([sys.executable, ORACLE, "--svg",

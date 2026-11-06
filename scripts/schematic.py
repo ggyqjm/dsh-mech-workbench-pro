@@ -936,7 +936,16 @@ def main(argv):
                                     ensure_ascii=False))
         return 1
     try:
-        if _needs_v2(spec):
+        if isinstance(spec.get("struct"), dict):
+            import schematic_struct
+            result = schematic_struct.render_struct(spec)
+        elif isinstance(spec.get("curve"), dict):
+            import schematic_curve
+            result = schematic_curve.render_curve(spec)
+        elif isinstance(spec.get("waveform"), dict):
+            import schematic_wave
+            result = schematic_wave.render_wave(spec)
+        elif _needs_v2(spec):
             import schematic_v2
             result = schematic_v2.render(spec)
         else:

@@ -40,18 +40,44 @@ def check(name, ok, note=""):
     print("%-4s %-58s %s" % ("PASS" if ok else "FAIL", name, str(note)[:110]))
 
 
+MECH_NO_PIPE = os.environ.get("MECH_NO_PIPE") not in (None, "", "0")
+
+
+def _run_cli(argv):
+    """跑子进程并返回 (stdout, stderr)。
+
+    MECH_NO_PIPE=1：本机 shell 沙箱禁 CreatePipe（capture_output 会 WinError 5），
+    改走临时文件重定向再读回——两条路径的 stdout 语义完全一致。
+    """
+    if MECH_NO_PIPE:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            stdout_path = os.path.join(tmp, "stdout.txt")
+            stderr_path = os.path.join(tmp, "stderr.txt")
+            with open(stdout_path, "w", encoding="utf-8") as fo, \
+                    open(stderr_path, "w", encoding="utf-8") as fe:
+                proc = subprocess.run(argv, stdout=fo, stderr=fe)
+            with open(stdout_path, "r", encoding="utf-8", errors="replace") as handle:
+                stdout = handle.read()
+            with open(stderr_path, "r", encoding="utf-8", errors="replace") as handle:
+                stderr = handle.read()
+            return stdout, stderr
+    proc = subprocess.run(argv, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    return proc.stdout or "", proc.stderr or ""
+
+
 def run_spec(spec):
     """调内核，stdout 必须是单个 JSON。"""
     payload = json.dumps(spec, ensure_ascii=False)
-    proc = subprocess.run([sys.executable, SCRIPT, "--spec-json", payload],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
-    lines = [line for line in (proc.stdout or "").strip().splitlines() if line.strip()]
+    stdout, stderr = _run_cli([sys.executable, SCRIPT, "--spec-json", payload])
+    lines = [line for line in (stdout or "").strip().splitlines() if line.strip()]
     if len(lines) != 1:
-        return {"ok": False, "error": "stdout 不是单个 JSON（%d 行）" % len(lines)}, proc.stderr or ""
+        return {"ok": False, "error": "stdout 不是单个 JSON（%d 行）" % len(lines)}, stderr or ""
     try:
-        return json.loads(lines[0]), proc.stderr or ""
+        return json.loads(lines[0]), stderr or ""
     except Exception as exc:
-        return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}, proc.stderr or ""
+        return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}, stderr or ""
 
 
 def run_ok(name, spec, verify=None):
@@ -217,9 +243,8 @@ mna_spec = {"op": "mna", "ground": "0",
             "elements": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
                          {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000},
                          {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": 2000}]}
-proc = subprocess.run([sys.executable, EE, "--spec-json", json.dumps(mna_spec)],
-                      capture_output=True, text=True, encoding="utf-8", errors="replace")
-ee_result = json.loads([line for line in (proc.stdout or "").strip().splitlines()
+stdout, stderr = _run_cli([sys.executable, EE, "--spec-json", json.dumps(mna_spec)])
+ee_result = json.loads([line for line in (stdout or "").strip().splitlines()
                         if line.strip()][0])
 v_n2 = ee_result["data"]["voltages"]["n2"]
 i_r1 = [item for item in ee_result["data"]["elements"] if item["name"] == "R1"][0]["current"]

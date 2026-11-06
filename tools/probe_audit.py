@@ -449,6 +449,18 @@ def audit_probe(entry, registry, knowledge, dup_index=None, course_id="", index=
             violations.append(("S_HANDCHECK_NO_EXPR",
                                "handcheck 无独立算式：%s" % "；".join(reasons)))
 
+    # ---- 对冲词 + verdict=true 强制告警（v1.6 V 批：方向相反/基本/大致/约） ----
+    # 第三次同类缺陷：handcheck 自己承认方向相反却用「KB 口径」把 verdict 圆成 true。
+    # 凡 handcheck 含对冲词且 expected.verdict=1（真）→ 强制告警交人工复核。
+    HEDGE_WORDS = ("方向相反", "基本", "大致", "约")
+    if isinstance(handcheck, str) and handcheck.strip() \
+            and any(w in handcheck for w in HEDGE_WORDS):
+        s2_exp = entry.get("expected")
+        if isinstance(s2_exp, dict) and s2_exp.get("verdict") == 1:
+            violations.append(("W_HEDGE_TRUE_VERDICT",
+                               "handcheck 含对冲词（%s）但 verdict=true → 强制人工复核"
+                               % "、".join(w for w in HEDGE_WORDS if w in handcheck)))
+
     # ---- 同义反复嫌疑：spec 与 op_examples 的默认/种子 spec 逐字相同且无引用 ----
     if spec_op and not CITATION.search(searchable):
         kernel_name = op_full.split(":")[0] or None
@@ -627,6 +639,7 @@ CODE_TITLES = {
     "S_HANDCHECK_NO_EXPR": "handcheck 无算式",
     "S_DUPLICATE": "P5 重复（只算一次）", "S_TODO": "todo 跳过",
     "H_SPEC_COPIED": "同义反复嫌疑（spec=example）", "H_CAP_ECHOES_TITLE": "cap 复述标题嫌疑",
+    "W_HEDGE_TRUE_VERDICT": "对冲词+verdict=true 强制人工复核",
     "P6_FAIL": "P6 实跑失败", "P6_ERROR": "P6 实跑异常",
 }
 

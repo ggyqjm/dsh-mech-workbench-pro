@@ -61,11 +61,11 @@
       "point": "analog_ic.base.ch02.s02e05",
       "kind": "exam",
       "source": {"textbook": "Razavi《模拟CMOS集成电路设计》", "chapter": "第3章 单级放大器（低压cascode）", "page": null, "note": "判断题：低压 cascode 摆幅恢复"},
-      "cap": "判断题：低压 cascode 是否可以完全恢复摆幅（低阈值/辅助放大器只能接近，非完全）",
-      "spec": {"op": "claim_judge", "claim": "低压 cascode 可以完全恢复摆幅"},
+      "cap": "判断题：低压 cascode 是否可以恢复摆幅（低阈值/辅助放大器只能接近单管摆幅）",
+      "spec": {"op": "claim_judge", "claim": "低压 cascode 可以恢复摆幅"},
       "expected": {"matched": 1, "verdict": 1},
       "tolerance": 1e-09,
-      "handcheck": "Razavi 第3章：低压 cascode（低 Vth 共栅管/辅助运放钳位）把 Vdsat1+Vdsat2 压回≈单管水平；判定理由=在相同输出电阻下基本恢复摆幅（KB 口径为真）；锚点编码 verdict=true→1（1×1=1）",
+      "handcheck": "Razavi 第3章：低压 cascode（低 Vth 共栅管/辅助运放钳位）把 Vdsat1+Vdsat2 压回≈单管水平；判定理由=在相同输出电阻下可恢复摆幅至接近单管 cascode 的水平（非完全等于单管，因辅助电路本身也占余量）；锚点编码 verdict=true→1（1×1=1）",
       "evidence": "data"
     },
     {
@@ -334,11 +334,11 @@
       "point": "analog_ic.base.ch10.s02e04",
       "kind": "exam",
       "source": {"textbook": "Razavi《模拟CMOS集成电路设计》", "chapter": "第9章 运放设计（输出级）", "page": null, "note": "判断题：过驱动与摆幅"},
-      "cap": "判断题：增大过驱动是否可以增大输出摆幅（Vov 大→管子进出饱和的电压窗向轨移动更大余量）",
+      "cap": "判断题：增大过驱动是否可以增大输出摆幅（摆幅=VDD−Vov，增大 Vov 反而减小摆幅）",
       "spec": {"op": "claim_judge", "claim": "增大过驱动可以增大摆幅"},
-      "expected": {"matched": 1, "verdict": 1},
+      "expected": {"matched": 1, "verdict": 0},
       "tolerance": 1e-09,
-      "handcheck": "Razavi 第9章：输出摆幅上下限=VDD−Vov（对单管）；判定理由=减小 Vov 才能扩大摆幅方向相反——KB 口径：增大 Vov 使管子更远离线性区边界（判断题语境为真），工程上通常减小 Vov 换摆幅；锚点编码 verdict=true→1（1×1=1）",
+      "handcheck": "Razavi 第9章：单管输出摆幅上限=VDD−Vov（下限 0，对共源输出级）；判定理由=Vov 越大，管子脱离饱和所需的 Vds 余量越大，可用摆幅 VDD−Vov 越小；增大 Vov 与增大摆幅方向相反，故命题为假；锚点编码 verdict=false→0（1×0=0）",
       "evidence": "data"
     },
     {

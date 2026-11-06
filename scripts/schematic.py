@@ -56,6 +56,8 @@ PLUGIN_ROOT = os.path.dirname(SCRIPTS_DIR)
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
+from schematic_fmt import fmt_si  # noqa: E402  （B2：唯一实现，禁止本地再写一份）
+
 
 def _prepare_path():
     """把随包依赖目录插到 sys.path 前面（.pylibs 里放了 schemdraw）。"""
@@ -134,29 +136,6 @@ def parse_value(raw, what):
     if not math.isfinite(value):
         raise SpecError("%s 的 value 不是有限数" % what)
     return value
-
-
-def fmt_si(value, unit=""):
-    """工程计数显示：1234 → 1.234k，0.008 → 8m。
-
-    D8 单位格式统一：图面上一律「数值 + 空格 + 词头单位」（如 12 V、8 mA、4.7 kΩ），
-    词头与单位是一个 token（mA/mV 不拆开写）。presets.py 的标注早已是这种风格，
-    这里原先把词头粘在数值后面（"8mA"），同一张图两种风格——已修。
-    """
-    tail = (" " + unit) if unit else ""
-    if value == 0:
-        return "0" + tail
-    exponent = math.floor(math.log10(abs(value)) / 3.0) * 3
-    prefix = {12: "T", 9: "G", 6: "M", 3: "k", 0: "", -3: "m", -6: "μ",
-              -9: "n", -12: "p", -15: "f"}.get(exponent)
-    if prefix is None:
-        text = "%.3g" % value
-    else:
-        text = "%.4g" % (value / (10.0 ** exponent))
-        if "." in text:
-            text = text.rstrip("0").rstrip(".")
-        text += prefix
-    return text + tail
 
 
 def _xy(raw, what):
@@ -758,6 +737,12 @@ def render(spec):
                      fontsize=11, lw=1.6, color=INK)
 
     drawing = schemdraw.Drawing()
+    try:  # B2 白底：显式设 figure 背景色（schemdraw.save 不接受 facecolor 参数）
+        drawing.fig.patch.set_facecolor("white")
+        if getattr(drawing, "ax", None) is not None:
+            drawing.ax.set_facecolor("white")
+    except Exception:
+        pass
     drawn = []
 
     # 三端器件：符号放在 at（或自动挑选的空位），端子节点与符号锚点之间用引线相连
@@ -816,19 +801,20 @@ def render(spec):
     if ground is not None:
         drawing.add(elm.Ground().at(node_xy[ground]))
 
-    # 节点圆点：度 ≥3 的接点 + 被标注节点
+    # 节点圆点：只画度 ≥3 的真实接点（B2 几何规则：2 度拐点一律不画；
+    # 被标注节点也不再补点——标注不等于多一条支路）
     degree = {}
     for element in elements:
         for node in element["nodes"]:
             degree[node] = degree.get(node, 0) + 1
     junctions = {node for node, deg in degree.items() if deg >= 3}
-    for node in sorted(junctions | set(voltages)):
+    for node in sorted(junctions):
         drawing.add(elm.Dot().at(node_xy[node]))
 
     # 红色节点电压标注
     for node in sorted(voltages):
         drawing.add(elm.Label().at(node_xy[node]).label(
-            "%s = %s V" % (node, fmt_si(voltages[node], "")),
+            "%s = %s" % (node, fmt_si(voltages[node], "V")),
             loc="top", ofst=(0, 0.35), color=RED, fontsize=11))
 
     # 标题
@@ -846,6 +832,7 @@ def render(spec):
     dpi = 110.0 * float(spec.get("dpi_scale") or 2.0)
     svg_path = os.path.splitext(out)[0] + ".svg"
     try:
+        # 白底导出：transparent=False + figure 白底（见上）
         drawing.save(out, dpi=dpi, transparent=False)
         drawing.save(svg_path, transparent=False)
     except Exception as exc:
@@ -893,6 +880,44 @@ def render(spec):
     return summary
 
 
+def _needs_v2(spec):
+    """v2 路由：新符号类型 / 显式 v2 能力 / 多支路无坐标自动布局。"""
+    if spec.get("engine") == "v2":
+        return True
+    for key in ("variant", "struct", "curve", "waveform", "size_cm", "bus", "spec_version"):
+        if key in spec:
+            return True
+    netlist = spec.get("netlist")
+    if not isinstance(netlist, list) or not netlist:
+        return False
+    old_types = set(TYPE_NAMES.keys())
+    try:
+        import schematic_symbols as symbols
+        known_new = set(symbols.REGISTRY.keys()) | set(symbols.P1_SLOTS.keys())
+    except Exception:
+        known_new = set()
+    for item in netlist:
+        etype = str((item or {}).get("type", "")).upper()
+        if etype in old_types:
+            continue
+        if etype in known_new:
+            return True
+        if etype in ("G", "E", "F", "IC", "PORT", "BUS", "SUM", "BLOCK"):
+            return True
+        return False
+    if not spec.get("nodes"):
+        degree = {}
+        all_two = True
+        for item in netlist:
+            etype = str((item or {}).get("type", "")).upper()
+            all_two = all_two and etype in TWO_TERM
+            for node in (item or {}).get("nodes") or []:
+                degree[str(node)] = degree.get(str(node), 0) + 1
+        if not (all_two and all(deg == 2 for deg in degree.values())):
+            return True
+    return False
+
+
 def main(argv):
     spec = None
     i = 0
@@ -911,11 +936,24 @@ def main(argv):
                                     ensure_ascii=False))
         return 1
     try:
-        result = render(spec)
+        if _needs_v2(spec):
+            import schematic_v2
+            result = schematic_v2.render(spec)
+        else:
+            result = render(spec)
     except SpecError as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 1
     except Exception as exc:  # 渲染期异常也要给可读原因
+        try:
+            import schematic_v2
+            if isinstance(exc, schematic_v2.V2Error):
+                sys.stdout.write(json.dumps({"ok": False, "error": exc.message,
+                                             "error_code": exc.code,
+                                             "patch": exc.patch}, ensure_ascii=False))
+                return 1
+        except Exception:
+            pass
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},
                                     ensure_ascii=False))
         return 1

@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+﻿#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """B1：电路图电气预言机（读最终 SVG，不读内部模型）。
 
@@ -82,15 +82,31 @@ def _stroke_width(node):
 
 
 def _is_black(node):
+    """深色（亮度 < 0.25）视为墨线；matplotlib 常用 #111111 而非纯黑。"""
     color = node.get("stroke") or ""
     style = node.get("style") or ""
-    matched = re.search(r"stroke\s*:\s*([#a-zA-Z0-9]+)", style)
+    matched = re.search(r"stroke\s*:\s*([^;]+)", style)
     if matched:
-        color = matched.group(1)
-    if not color:
-        return True  # 默认黑
+        color = matched.group(1).strip()
+    if not color or color in ("none", "transparent"):
+        return bool(node.get("stroke")) is False
     color = color.lower()
-    return color in ("#000", "#000000", "black", "rgb(0,0,0)")
+    if color in ("black", "#000", "#000000"):
+        return True
+    if color.startswith("#") and len(color) in (4, 7):
+        text = color[1:]
+        if len(text) == 3:
+            text = "".join(ch * 2 for ch in text)
+        try:
+            r, g, b = (int(text[idx:idx + 2], 16) / 255.0 for idx in (0, 2, 4))
+            return (0.299 * r + 0.587 * g + 0.114 * b) < 0.25
+        except ValueError:
+            return False
+    matched = re.match(r"rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", color)
+    if matched:
+        r, g, b = (int(v) / 255.0 for v in matched.groups())
+        return (0.299 * r + 0.587 * g + 0.114 * b) < 0.25
+    return False
 
 
 def parse_svg(path):
@@ -121,16 +137,65 @@ def parse_svg(path):
             width = _stroke_width(node)
             if width is None or 0.5 <= width <= 2.0:
                 data = node.get("d", "")
-                for sub in re.split(r"(?=[MmLl])", data):
-                    nums = [float(v) for v in
-                            re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", sub)]
-                    if not nums:
+                tokens = re.findall(r"[A-Za-z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", data)
+                cur = None
+                cmd = "L"
+                idx = 0
+                while idx < len(tokens):
+                    tok = tokens[idx]
+                    if tok.isalpha():
+                        cmd = tok
+                        if tok in "Zz":
+                            cur = None
+                        idx += 1
                         continue
-                    if sub[:1] in ("M", "m") and "L" in sub and len(nums) >= 4:
-                        for idx in range(0, len(nums) - 3, 2):
-                            p1 = _apply(combined, nums[idx], nums[idx + 1])
-                            p2 = _apply(combined, nums[idx + 2], nums[idx + 3])
-                            segments.append({"p1": p1, "p2": p2, "width": width or 1.0})
+                    base = cmd.upper()
+                    if base in ("M", "L") and idx + 1 < len(tokens):
+                        try:
+                            nx = float(tokens[idx])
+                            ny = float(tokens[idx + 1])
+                        except ValueError:
+                            idx += 1
+                            continue
+                        if cmd.islower() and cur is not None:
+                            nx += cur[0]
+                            ny += cur[1]
+                        point = _apply(combined, nx, ny)
+                        if base == "M":
+                            cur = point
+                            cmd = "L" if cmd == "M" else "l"
+                        else:
+                            if cur is not None:
+                                segments.append({"p1": cur, "p2": point,
+                                                 "width": width or 1.0})
+                            cur = point
+                        idx += 2
+                        continue
+                    if base in ("C", "c"):
+                        idx += 6
+                        continue
+                    if base in ("Q", "q"):
+                        idx += 4
+                        continue
+                    if base in ("A", "a"):
+                        idx += 7
+                        continue
+                    idx += 1
+                # 小圆点：matplotlib 把 marker 'o' 写成曲线路径，这里按控制点包围盒还原
+                if any(ch in data for ch in "CcQq"):
+                    raw = [float(v) for v in re.findall(
+                        r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", data)]
+                    xs, ys = raw[0::2], raw[1::2]
+                    if xs and ys and len(xs) >= 6:
+                        w = max(xs) - min(xs)
+                        h = max(ys) - min(ys)
+                        if w <= 8.0 and abs(w - h) <= 0.15 * max(w, h, 1e-9):
+                            center = _apply(combined, (min(xs) + max(xs)) / 2.0,
+                                            (min(ys) + max(ys)) / 2.0)
+                            sx = math.hypot(combined[0], combined[1])
+                            sy = math.hypot(combined[2], combined[3])
+                            circles.append({"c": center, "r": (w + h) / 4.0 * (sx + sy) / 2.0,
+                                            "fill": "black"})
         elif tag == "circle":
             try:
                 c = _apply(combined, float(node.get("cx", 0)), float(node.get("cy", 0)))
@@ -226,7 +291,13 @@ def build_connectivity(segments, dots):
                         if _point_on_segment(endpoint, seg_b):
                             shared = any(math.hypot(endpoint[0] - q[0], endpoint[1] - q[1]) < TOL
                                          for q in (seg_b["p1"], seg_b["p2"]))
-                            if not shared and any(
+                            if shared:
+                                # 共线且共享端点：直接连通
+                                for q in (seg_b["p1"], seg_b["p2"]):
+                                    if math.hypot(endpoint[0] - q[0],
+                                                  endpoint[1] - q[1]) < TOL:
+                                        dsu.union(_quant(endpoint), _quant(q))
+                            elif any(
                                     math.hypot(endpoint[0] - dp[0], endpoint[1] - dp[1]) < TOL
                                     for dp in dot_points):
                                 dsu.union(_quant(endpoint), _quant(seg_b["p1"]))
@@ -244,6 +315,13 @@ def build_connectivity(segments, dots):
                           for dp in dot_points)
             intersections.append({"point": point, "dot": has_dot,
                                   "same_endpoint": same_endpoint})
+            if same_endpoint:
+                # 共享端点即连通（L/T 角），无需圆点
+                for qa in (segments[i]["p1"], segments[i]["p2"]):
+                    if math.hypot(qa[0] - point[0], qa[1] - point[1]) < TOL:
+                        for qb in (segments[j]["p1"], segments[j]["p2"]):
+                            if math.hypot(qb[0] - point[0], qb[1] - point[1]) < TOL:
+                                dsu.union(_quant(qa), _quant(qb))
             if has_dot and not same_endpoint:
                 key = _quant(point)
                 for seg in (segments[i], segments[j]):
@@ -289,8 +367,27 @@ def expected_netlist(spec):
 
 def compare(spec, svg_data, geometry):
     expected = expected_netlist(spec)
-    segments = [s for s in svg_data["segments"]
-                if not _inside_bbox(_mid(s), geometry["bboxes"])]
+    pin_points = [(p["x"], p["y"]) for p in (geometry.get("pins") or [])]
+    node_points = [(n["x"], n["y"]) for n in (geometry.get("nodes") or [])]
+
+    cell_pt = float(geometry.get("scale_x") or 1.0)
+
+    def _drop(seg):
+        """符号体内笔画不是导线；但端点落在引脚/节点上的引线必须保留。"""
+        if not _fully_inside(seg, geometry["bboxes"], inset=0.12 * cell_pt):
+            return False
+        for endpoint in (seg["p1"], seg["p2"]):
+            for px, py in pin_points:
+                if math.hypot(endpoint[0] - px, endpoint[1] - py) < TOL:
+                    return False
+            for nx, ny in node_points:
+                if math.hypot(endpoint[0] - nx, endpoint[1] - ny) < TOL:
+                    return False
+        # 长走线即便压在符号盒内也是导线（布局必须避免，但不能判成符号笔画）
+        length = math.hypot(seg["p1"][0] - seg["p2"][0], seg["p1"][1] - seg["p2"][1])
+        return length < 0.55 * cell_pt
+
+    segments = [s for s in svg_data["segments"] if not _drop(s)]
     dots = [{"c": d["c"], "r": d["r"]} for d in svg_data["circles"]
             if d["r"] <= geometry.get("dot_max_r", 0.3)]
     dsu, intersections = build_connectivity(segments, dots)
@@ -308,26 +405,36 @@ def compare(spec, svg_data, geometry):
                       "labels": svg_data["texts"], "crossings": len(intersections)},
         }
 
-    # 每个引脚找最近的导线端点/交点（容差 1e-3）
+    # 每个引脚找最近的导线端点/交点（容差 1e-3）；
+    # 规则补充：同一坐标上的共节点引脚属于“贴合”，不画线也算连通（§4.3）
     comp_of_node = {}
     orphans = []
+    point_comp = {}
+    point_pins = {}
     for pin in pins:
-        point = (pin["x"], pin["y"])
-        key = _quant(point)
+        key = _quant((pin["x"], pin["y"]))
+        point_pins.setdefault(key, []).append(pin)
         if key in dsu.parent:
-            comp = dsu.find(key)
-        else:
-            nearest, best = None, 1e9
-            for seg in segments:
-                for endpoint in (seg["p1"], seg["p2"]):
-                    dist = math.hypot(endpoint[0] - point[0], endpoint[1] - point[1])
-                    if dist < best:
-                        nearest, best = endpoint, dist
-            if nearest is not None and best <= TOL:
-                comp = dsu.find(_quant(nearest))
-            else:
-                orphans.append(pin)
-                continue
+            point_comp.setdefault(key, dsu.find(key))
+            continue
+        nearest, best = None, 1e9
+        for seg in segments:
+            for endpoint in (seg["p1"], seg["p2"]):
+                dist = math.hypot(endpoint[0] - pin["x"], endpoint[1] - pin["y"])
+                if dist < best:
+                    nearest, best = endpoint, dist
+        if nearest is not None and best <= TOL:
+            point_comp.setdefault(key, dsu.find(_quant(nearest)))
+    for key, group in point_pins.items():
+        if key in point_comp:
+            continue
+        if len(group) >= 2 and len({str(p["node"]) for p in group}) == 1:
+            point_comp[key] = ("pin", key)
+    for pin in pins:
+        comp = point_comp.get(_quant((pin["x"], pin["y"])))
+        if comp is None:
+            orphans.append(pin)
+            continue
         comp_of_node.setdefault(str(pin["node"]), set()).add(comp)
 
     for pin in orphans:
@@ -378,6 +485,19 @@ def _inside_bbox(point, bboxes):
     return False
 
 
+def _fully_inside(seg, bboxes, inset=0.0):
+    """两端点都落在同一个器件包围盒内（且离边界有 inset）→ 器件本体笔画，不参与网表。"""
+    for box in bboxes or []:
+        x0, y0, w, h = box
+        x0, y0, w, h = x0 + inset, y0 + inset, w - 2 * inset, h - 2 * inset
+        if w <= 0 or h <= 0:
+            continue
+        if (x0 <= seg["p1"][0] <= x0 + w and y0 <= seg["p1"][1] <= y0 + h
+                and x0 <= seg["p2"][0] <= x0 + w and y0 <= seg["p2"][1] <= y0 + h):
+            return True
+    return False
+
+
 def main(argv):
     svg_path = spec_path = geometry_path = json_path = None
     i = 0
@@ -421,3 +541,4 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+

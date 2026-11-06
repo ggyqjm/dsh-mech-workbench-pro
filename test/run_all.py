@@ -142,6 +142,8 @@ add("rf_cases.py（M3 高频/电磁：resonator/matching/tline/plane_wave/wavegu
     [PY, os.path.join(HERE, "cases", "rf_cases.py")])
 add("e2e_comm_midterm.py（B4 端到端：通信期中两道题，comm op 求解并断言数值）",
     [PY, os.path.join(HERE, "e2e_comm_midterm.py")])
+add("e2e_cases.py（v1.6 E 批：8 例端到端 计算/证明/设计/判断/简答/画图/综合×2）",
+    [PY, os.path.join(HERE, "e2e_cases.py")])
 if PY_NOMPL:
     add("schematic_cases.py（无 matplotlib 解释器 → 如实拒绝）",
         [PY_NOMPL, os.path.join(HERE, "cases", "schematic_cases.py"), "--expect-no-mpl"])

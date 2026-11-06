@@ -213,7 +213,8 @@
         "f": 10000000000
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "m"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：waveguide m=0 给可读错误；边界断言=m；代入 a=0.02286、b=0.01016 校验 1×1=1",
@@ -238,7 +239,8 @@
         "f": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "f"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：plane_wave f=0 给可读错误；边界断言=f；代入 f=0 校验 1×1=1",
@@ -267,11 +269,11 @@
         "f": 5000000000
       },
       "expected": {
-        "ok": 1
+        "fc_hz": 6557140376.202975
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：f < fc 截止哨兵；边界断言=截止；代入 a=0.02286、b=0.01016 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "rf:waveguide",
       "expect_warning": "截止"
     },
@@ -463,7 +465,8 @@
         "pol": "x"
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "pol"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：多层 Fresnel pol 非法给可读错误；边界断言=pol；代入 n_out=1.5 校验 1×1=1",
@@ -489,7 +492,8 @@
         "d_over_lambda": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "d_over_lambda"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：阵列间距为 0 给可读错误；边界断言=d_over_lambda；代入 n_elements=4、d_over_lambda=0 校验 1×1=1",

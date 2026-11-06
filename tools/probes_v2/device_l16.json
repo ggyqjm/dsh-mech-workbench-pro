@@ -197,7 +197,8 @@
         "nd": 10000000000000000
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "na"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：PN 结 na=0 给可读错误；边界断言=na；代入 na=0、nd=10000000000000000 校验 1×1=1",
@@ -226,7 +227,8 @@
         "vth": 1
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "wl"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：W/L=0 给可读错误；边界断言=wl；代入 kn=0.0001、wl=0 校验 1×1=1",
@@ -255,11 +257,11 @@
         "vth": 1
       },
       "expected": {
-        "ok": 1
+        "kn_a_v2": 1.0
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：kn 量级哨兵（μA/V² 与 A/V² 混写）；边界断言=kn；代入 kn=1、wl=10 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "semi:mos_op",
       "expect_warning": "kn"
     },
@@ -388,7 +390,8 @@
         "cgs_f": 1e-12
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "gm_s"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：fT 的 gm=0 给可读错误；边界断言=gm_s；代入 gm_s=0、cgs_f=1e-12 校验 1×1=1",
@@ -414,7 +417,8 @@
         "v_v": 70
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "v_v"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：反偏电压超过 BR 给可读错误；边界断言=v_v；代入 br_v=60、v_v=70 校验 1×1=1",

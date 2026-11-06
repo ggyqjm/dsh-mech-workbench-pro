@@ -177,7 +177,8 @@
         "target_nm": 100
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "二选一"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：time 与 target 同给给可读错误；边界断言=二选一；代入 t_c=1000、time_hr=2 校验 1×1=1",
@@ -206,7 +207,8 @@
         "cb": 10000000000000000
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "cb"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：cb ≥ cs 给可读错误；边界断言=cb；代入 cs=100000000000000、d=1e-12 校验 1×1=1",
@@ -234,11 +236,11 @@
         "time_hr": 1
       },
       "expected": {
-        "ok": 1
+        "t_c": 600.0
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：600°C 温度哨兵；边界断言=温度哨兵；代入 t_c=600、time_hr=1 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "semi:oxidation",
       "expect_warning": "温度哨兵"
     },
@@ -469,7 +471,8 @@
         "ad": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "ad"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：AD=0 给可读错误；边界断言=ad；代入 ad=0 校验 1×1=1",
@@ -495,7 +498,8 @@
         "d0_cm2_s": 0.76
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "steps"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：热预算 steps 为空给可读错误；边界断言=steps；代入 d0_cm2_s=0.76 校验 1×1=1",

@@ -315,7 +315,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "奇异"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：奇异电路给可读错误；边界断言=奇异；代入 教材给定参数 校验 1×1=1",
@@ -361,7 +362,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "freq"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：相量 MNA freq=0 给可读错误；边界断言=freq；代入 freq=0 校验 1×1=1",
@@ -1024,7 +1026,8 @@
         "op": "apart"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "-1/(4*(x + 2)) + 1/(4*(x - 2))"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:apart（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1065,7 +1068,8 @@
         }
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "Eq(y(x), cos(x))"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:dsolve（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1146,7 +1150,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "exp(-1000*t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:expand（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1183,7 +1188,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "exp(-1000*t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:factor（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1314,7 +1320,8 @@
         }
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "Eq(y(x), cos(x))"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:ode（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1351,7 +1358,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "exp(-1000*t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:simplify（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1475,7 +1483,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "exp(-1000*t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:together（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",

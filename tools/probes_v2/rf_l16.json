@@ -317,7 +317,8 @@
         "R": 10
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "L"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：L ≤ 0 给可读错误；边界断言=L；代入 L=0、C=1e-10 校验 1×1=1",
@@ -345,11 +346,11 @@
         "R": 0.001
       },
       "expected": {
-        "ok": 1
+        "L_h": 1e-06
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：Q=1e6 石英量级哨兵；边界断言=哨兵；代入 L=1e-06、C=1e-12 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "rf:resonator",
       "expect_warning": "哨兵"
     },
@@ -540,11 +541,11 @@
         "y22": 0.005
       },
       "expected": {
-        "ok": 1
+        "delta_y.re": 5e-05
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（textbook→textbook_example）：y12=0 时 MSG 无定义（如实置空）；代入 y11=0.01、y12=0 得 ok=1；锚点校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "rf:yparams",
       "expect": [
         {
@@ -578,7 +579,8 @@
         "p0_w": 0.001
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "q"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：Q=0 给可读错误；边界断言=q；代入 f0_hz=1000000000、q=0 校验 1×1=1",

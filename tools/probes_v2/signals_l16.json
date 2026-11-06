@@ -100,7 +100,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "1/(s + 1000)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（textbook→textbook_example）：拉氏变换 e^{-1000t} ↔ 1/(s+1000)；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -321,7 +322,8 @@
         "T": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "> 0"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：T=0 给可读错误；边界断言=> 0；代入 T=0 校验 1×1=1",
@@ -346,7 +348,8 @@
         "x": []
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "'x'"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：空序列给可读错误；边界断言='x'；代入 教材给定参数 校验 1×1=1",
@@ -373,11 +376,11 @@
         "n": 3
       },
       "expected": {
-        "ok": 1
+        "T_s": 6.283185307179586
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：n=3 方波重建 Gibbs 提示；边界断言=跳变；代入 T=6.283185307179586、n=3 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "signal:fourier_series",
       "expect_warning": "跳变"
     },
@@ -502,7 +505,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "den"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：系统响应 den 阶数不足给可读错误；边界断言=den；代入 教材给定参数 校验 1×1=1",
@@ -529,7 +533,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "-1000*exp(-1000*t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:derivative（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -566,7 +571,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "-1000*exp(-1000*t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:diff（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -601,7 +607,8 @@
         "op": "ilaplace"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "Heaviside(t) - exp(-t)*Heaviside(t)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:ilaplace（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -638,7 +645,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "-exp(-1000*t)/1000"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:integral（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -675,7 +683,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "-exp(-1000*t)/1000"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:integrate（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -749,7 +758,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "精确路径：solve/solve_system/evaluate/roots/matrix/fit/table/optimize/diff/integrate/limit/series/dsolve/expand/factor/together/apart/simplify 全部可用（sympy 1.14.0）"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:probe（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -787,7 +797,8 @@
         "order": 4
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "x**3/6 + x**2/2 + x + 1"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:series（核查 核查，非教材题）；代入 point=0、order=4 得 ok=1；锚点校验 1×1=1",

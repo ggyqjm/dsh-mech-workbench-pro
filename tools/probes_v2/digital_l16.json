@@ -28,7 +28,8 @@
         ]
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "A | B"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（textbook→textbook_example）：组合逻辑最简 SOP（2 变量）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -174,7 +175,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "state_table"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：fsm 缺 state_table 给可读错误；边界断言=state_table；代入 教材给定参数 校验 1×1=1",
@@ -199,7 +201,8 @@
         "t_ccq": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "t_ccq"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：t_ccq=0 给可读错误；边界断言=t_ccq；代入 t_ccq=0 校验 1×1=1",
@@ -596,11 +599,11 @@
         "steps": 4
       },
       "expected": {
-        "ok": 1
+        "steps": 4
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（textbook→textbook_example）：74194 左移寄存器；代入 steps=4 得 ok=1；锚点校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "semi:counter",
       "expect": [
         {
@@ -636,7 +639,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "state_table"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：fsm_minimize 缺状态表给可读错误；边界断言=state_table；代入 教材给定参数 校验 1×1=1",
@@ -662,7 +666,8 @@
         "modulus": 1
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "modulus"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：计数器模数非法给可读错误；边界断言=modulus；代入 n_bits=4、modulus=1 校验 1×1=1",
@@ -818,11 +823,11 @@
         }
       },
       "expected": {
-        "ok": 1
+        "waveform.0": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：semi:netlist（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "semi:netlist",
       "expect": [
         {
@@ -970,7 +975,8 @@
         "op": "boolmin"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "A | B"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:boolmin（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1013,7 +1019,8 @@
         "op": "pos"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "B | ~A"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:pos（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1055,7 +1062,8 @@
         "op": "sop"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "(A & ~B) | (B & ~A)"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:sop（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1098,7 +1106,8 @@
         ]
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "A | B"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（knowledge→exam）：逻辑化简 minterms→SOP（知识映射）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",

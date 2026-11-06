@@ -171,7 +171,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "fs"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：fs=0 给可读错误；边界断言=fs；代入 fs=0 校验 1×1=1",
@@ -198,7 +199,8 @@
         "fc": 5000
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "Nyquist"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：fc ≥ Nyquist 给可读错误；边界断言=Nyquist；代入 fs=8000、fc=5000 校验 1×1=1",
@@ -579,11 +581,11 @@
         "fm": 1000
       },
       "expected": {
-        "ok": 1
+        "m": 2.0
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：AM 过调制 m>1 告警；边界断言=过调制；代入 ac=1、am=2 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "comm:modulation",
       "expect_warning": "过调制"
     },
@@ -605,7 +607,8 @@
         "eb_n0_db": 10
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "scheme"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：未知调制方案给可读错误；边界断言=scheme；代入 eb_n0_db=10 校验 1×1=1",
@@ -631,7 +634,8 @@
         "n_bits": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "n_bits"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：PCM n_bits=0 给可读错误；边界断言=n_bits；代入 vp=5、n_bits=0 校验 1×1=1",
@@ -658,7 +662,8 @@
         "d_km": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "d_km"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：链路距离为 0 给可读错误；边界断言=d_km；代入 pt_dbm=0、f_mhz=2400 校验 1×1=1",
@@ -684,7 +689,8 @@
         "n0": 1
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "s"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：匹配滤波空脉冲给可读错误；边界断言=s；代入 n0=1 校验 1×1=1",

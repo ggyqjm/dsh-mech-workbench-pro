@@ -584,7 +584,8 @@
         "baud": 10000000
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "UBRR"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：波特率超出 UBRR 范围给可读错误；边界断言=UBRR；代入 f_osc_hz=16000000、baud=10000000 校验 1×1=1",
@@ -611,7 +612,8 @@
         "f_target_hz": 1000000
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "TOP"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：PWM 目标频率过高给可读错误；边界断言=TOP；代入 f_clk_hz=16000000、prescaler=64 校验 1×1=1",

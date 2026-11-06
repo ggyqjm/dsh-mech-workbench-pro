@@ -226,7 +226,8 @@
         "vth": 1
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "wl"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：W/L=0 给可读错误；边界断言=wl；代入 kn=0.0001、wl=0 校验 1×1=1",
@@ -257,11 +258,11 @@
         "vds_out": 5
       },
       "expected": {
-        "ok": 1
+        "i_ref_a": 0.0001
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：电流镜 λ 失配系统误差哨兵；边界断言=系统误差；代入 i_ref=0.0001、kn=0.0001 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "semi:current_mirror",
       "expect_warning": "系统误差"
     },
@@ -460,7 +461,8 @@
         "vdd_v": 3.3
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "pm_deg"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：PM≤45° 给可读错误；边界断言=pm_deg；代入 gbw_hz=1000000、pm_deg=30 校验 1×1=1",
@@ -485,7 +487,8 @@
         "devices": []
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "devices"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：噪声器件表为空给可读错误；边界断言=devices；代入 教材给定参数 校验 1×1=1",
@@ -947,7 +950,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "x = 10, value = 1.1354838653147360985e-4343"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:max（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -984,7 +988,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "x = 10, value = 1.1354838653147360985e-4343"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:min（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1021,7 +1026,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "exact": "x = 10, value = 1.1354838653147360985e-4343"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:optimize（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",

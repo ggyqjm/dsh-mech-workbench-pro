@@ -250,7 +250,8 @@
         "vth": 1.2
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "vdd"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：vth ≥ vdd 给可读错误；边界断言=vdd；代入 t_target=5e-11、c_load=1e-14 校验 1×1=1",
@@ -468,7 +469,8 @@
         ]
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "伪路径"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：全部伪路径给可读错误；边界断言=伪路径；代入 period_s=7e-09 校验 1×1=1",
@@ -496,7 +498,8 @@
         "spacing_m": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "spacing_m"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：线间距为 0 给可读错误；边界断言=spacing_m；代入 length_m=0.001、width_m=1e-06 校验 1×1=1",

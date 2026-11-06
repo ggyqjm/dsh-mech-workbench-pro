@@ -220,7 +220,8 @@
         "x": []
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "'x'"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：空序列给可读错误；边界断言='x'；代入 教材给定参数 校验 1×1=1",
@@ -248,7 +249,8 @@
         "order": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "order"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：order=0 给可读错误；边界断言=order；代入 fs=8000、fc=1000 校验 1×1=1",
@@ -280,11 +282,11 @@
         "n": 16
       },
       "expected": {
-        "ok": 1
+        "n": 16
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：极点 |p|=2 不稳定哨兵；边界断言=不稳定；代入 n=16 校验 1×1=1",
-      "evidence": ".",
+      "evidence": "data",
       "op": "signal:iztransform",
       "expect_warning": "不稳定"
     },
@@ -495,7 +497,8 @@
         "factor": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "factor"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：抽取 factor=0 给可读错误；边界断言=factor；代入 factor=0 校验 1×1=1",
@@ -540,7 +543,8 @@
         "mu": 0
       },
       "expected": {
-        "ok": 0
+        "ok": 0,
+        "error_contains": "mu"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（边界条目）：LMS mu=0 给可读错误；边界断言=mu；代入 mu=0 校验 1×1=1",
@@ -577,7 +581,8 @@
         "op": "fit"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "latex": "\\left[ 2.0, \\  1.0\\right]"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:fit（核查 核查，非教材题）；代入 degree=1 得 ok=1；锚点校验 1×1=1",
@@ -614,7 +619,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "latex": "\\left[ \\right]"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:roots（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -651,7 +657,8 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1
+        "ok": 1,
+        "latex": "\\left[ \\right]"
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:solve_poly（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",

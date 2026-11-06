@@ -20,7 +20,9 @@
     "em:magnetostatics": "1.6.0",
     "em:maxwell_boundary": "1.6.0",
     "em:poynting": "1.6.0",
-    "mcu:interrupt": "1.6.0"
+    "mcu:interrupt": "1.6.0",
+    "concept:claim_split": "1.6.0",
+    "concept:short_rubric": "1.6.0"
   },
   "courses": [
     {

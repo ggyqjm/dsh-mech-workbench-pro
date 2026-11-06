@@ -17,11 +17,11 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
 电磁场与电磁波               90   0      0/0      0     0     0     0     0/79        红    未达标
 通信原理                  90   0      0/0      0     0     0     0     0/98        红    未达标
 数字信号处理                90   0      0/0      0     0     0     0     0/79        红    未达标
-单片机                   60   0      0/0      0     0     0     0     0/110       红    未达标
+单片机原理与应用              60   0      0/0      0     0     0     0     0/110       红    未达标
 
 平均 0（legacy 口径）   达标 0/14   Python：C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe
-探针 op 覆盖率：0（0/305 个 op 有探针，门槛 0.90 → 不达标）
-无 probe 的 op（305 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
+探针 op 覆盖率：0（0/308 个 op 有探针，门槛 0.90 → 不达标）
+无 probe 的 op（308 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
   - analog:barkhausen（无宽限——立即红）
   - analog:bode_stability（宽限至 v1.6.0）
   - analog:diff_amp_cmrr（无宽限——立即红）
@@ -53,17 +53,17 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
   - comm:shannon（宽限至 v1.6.0）
   - comm:spread_spectrum（无宽限——立即红）
   - comm:sync（无宽限——立即红）
+  - concept:claim_judge（无宽限——立即红）
+  - concept:claim_split（宽限至 v1.6.0）
+  - concept:short_rubric（宽限至 v1.6.0）
   - digital:adc_dac（无宽限——立即红）
   - digital:encoder_decoder（无宽限——立即红）
   - digital:level_interface（无宽限——立即红）
   - digital:memory_size（无宽限——立即红）
   - dsp:circular_conv（无宽限——立即红）
   - dsp:fft_butterfly（无宽限——立即红）
-  - dsp:fir_linear_phase（宽限至 v1.6.0）
-  - dsp:frequency_sampling（无宽限——立即红）
-  - dsp:quantization_error（无宽限——立即红）
-  · 其余 265 条略
-宽限已过期的无 probe op：291 个 → 红（exit 1）
+  · 其余 268 条略
+宽限已过期的无 probe op：292 个 → 红（exit 1）
 未达标：
   - 电路分析基础（0）circuit
   - 信号与系统（0）signals
@@ -78,6 +78,6 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
   - 电磁场与电磁波（0）em
   - 通信原理（0）comm
   - 数字信号处理（0）dsp
-  - 单片机（0）mcu
+  - 单片机原理与应用（0）mcu
 
 零覆盖：没有任何 probe 跑通（exit 2）

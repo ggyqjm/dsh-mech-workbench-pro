@@ -147,6 +147,7 @@ const KERNELS = {
   digital: 'digital.py',
   ic: 'ic.py',
   hf: 'hf.py',
+  concept: 'concept.py',
   viz_figure: 'figure.py',
 }
 
@@ -194,6 +195,114 @@ function loadProbesV2() {
 }
 
 const V2_BY_COURSE = loadProbesV2()
+
+// =============================================================================
+// C 批（数据源切换）：课程列表 / probe / 五项证据全部改读 §2（assets/knowledge + probes_v2）。
+// legacyScore 公式、target、双门槛、exit 语义保持不变。
+// =============================================================================
+
+/** 内核 op → kernel 反查表（v2 的 spec.op 没有 kernel 前缀，需要定位内核脚本）。 */
+const KERNEL_OPS = discoverKernelOps()
+const OP_TO_KERNEL = new Map()
+if (KERNEL_OPS) {
+  for (const full of KERNEL_OPS) {
+    const sep = full.indexOf(':')
+    const opName = full.slice(sep + 1)
+    // 首次匹配优先（与 probe_audit 同向：同名 op 取先注册的内核）。
+    if (!OP_TO_KERNEL.has(opName)) OP_TO_KERNEL.set(opName, full.slice(0, sep))
+  }
+}
+
+/** 课程列表改从 assets/knowledge/*.json 扫（rf_ic + hf_circuit 合并为 rf；_template/_schema/_base 不算）。 */
+const COURSE_ORDER = ['circuit', 'signals', 'semi_physics', 'device', 'process', 'analog',
+  'digital', 'analog_ic', 'digital_ic', 'rf', 'em', 'comm', 'dsp', 'mcu']
+function loadCoursesFromKnowledge() {
+  const raw = new Map()
+  let names = []
+  try {
+    names = readdirSync(join(ROOT, 'assets', 'knowledge'))
+      .filter((n) => n.endsWith('.json')
+        && !n.endsWith('_template.json')
+        && !n.endsWith('_schema.json')
+        && !n.endsWith('_base.json'))
+      .sort()
+  } catch (error) {
+    return []
+  }
+  for (const name of names) {
+    try {
+      const doc = JSON.parse(readFileSync(join(ROOT, 'assets', 'knowledge', name), 'utf8'))
+      const id = String(doc.course || name.replace(/\.json$/, ''))
+      raw.set(id, { id, name: String(doc.name || id) })
+    } catch (error) { /* 坏文件不阻塞，由 knowledge_audit 报红 */ }
+  }
+  const courses = []
+  const rfName = (raw.get('hf_circuit') || raw.get('rf_ic') || { name: '高频电子线路' }).name
+  for (const id of COURSE_ORDER) {
+    if (id === 'rf') {
+      courses.push({ id: 'rf', name: rfName, target: 90 })
+    } else {
+      const c = raw.get(id)
+      if (c) courses.push({ id, name: c.name, target: id === 'mcu' ? 60 : 90 })
+    }
+  }
+  return courses
+}
+const COURSES = loadCoursesFromKnowledge()
+
+/** v2 source（对象或字符串）归一为可被 CITATION 检测的文本。 */
+function sourceToText(source) {
+  if (!source) return ''
+  if (typeof source === 'string') return source
+  const s = source
+  return [s.textbook, s.chapter, s.section, s.problem, s.datasheet, s.note, s.source]
+    .filter(Boolean).join(' ')
+}
+
+/**
+ * 将 §2 probe 归一化为 legacy runProbe 口径：
+ *   - op：v2.op（带 kernel:）或由 spec.op 经 OP_TO_KERNEL 反查；
+ *   - expect：expected 字典里除 ok / error_contains 外的数值键 → {path, value, rel}；
+ *     ok 键也作为数值断言（true→1 / false→0），与 probe_audit.run_p6 同向；
+ *   - expect_error：expected.error_contains 优先，否则 legacy expect_error 字段；
+ *   - sentinel：expected 恰为 {"ok":1} 的"只验不崩"探针（会产出 warnings）。
+ */
+function normalizeV2Entry(v2) {
+  const expected = v2.expected || {}
+  const evidence = v2.evidence || '.'
+  const expect = []
+  let expectError = v2.expect_error
+  const expectWarning = v2.expect_warning
+  for (const [key, want] of Object.entries(expected)) {
+    if (key === 'error_contains') { expectError = String(want); continue }
+    const path = `${evidence}.${key}`
+    if (typeof want === 'string') {
+      expect.push({ path, equals: want })
+    } else {
+      expect.push({ path, value: want, rel: v2.tolerance ?? 0.01 })
+    }
+  }
+  const opRaw = String(v2.op || (v2.spec && v2.spec.op) || '')
+  let op
+  if (opRaw.includes(':')) op = opRaw
+  else {
+    const kernel = OP_TO_KERNEL.get(opRaw)
+    op = kernel ? `${kernel}:${opRaw}` : opRaw
+  }
+  const sentinel = Object.keys(expected).length === 1 && expected.ok === 1
+  return {
+    op,
+    probe: v2.spec || {},
+    expect,
+    expect_error: expectError,
+    expect_warning: expectWarning,
+    source: sourceToText(v2.source),
+    sentinel,
+    cap: v2.cap || v2.id || '',
+    kind: v2.kind || '',
+    knowledge: v2.point ? [v2.point] : [],
+  }
+}
 
 /** 知识库：返回该课程的 supported id 集合、exam_types 与条目表（rf 合并 rf_ic/hf_circuit）。 */
 function loadKnowledge(courseId) {
@@ -367,8 +476,8 @@ if (summary.error) {
 const workDir = mkdtempSync(join(tmpdir(), 'mech-coverage-'))
 const rows = []
 try {
-  for (const course of summary.courses || []) {
-    const probes = course.probes || []
+  for (const course of COURSES) {
+    const probes = (V2_BY_COURSE.get(course.id) || []).map(normalizeV2Entry)
     let passed = 0
     let textbook = 0
     let checks = 0
@@ -485,12 +594,20 @@ const mappingFailures = rows.reduce((acc, row) => acc
 // "14 门课 100 分"只证明被探针触到的 op；覆盖率 < 0.90 说明一半以上 op 没有
 // 任何实测探针，仪表本身就要红。op 清单由现场 import 内核得出（不是硬编码 222）。
 function discoverKernelOps() {
+  // 用 importlib + 自定义模块名加载，避免 scripts/signal.py 遮蔽 stdlib signal
+  // （否则 numpy 内部 import signal 拿到半初始化的本仓 signal.py → 循环导入）。
   const snippet = [
-    'import json, os, sys',
-    "sys.path.insert(0, os.path.join(os.getcwd(), 'scripts'))",
+    'import json, os, importlib.util',
+    "scripts = os.path.join(os.getcwd(), 'scripts')",
     'out = {}',
-    'for name in ["ee", "semi", "signal", "rf", "symbolic", "comm", "mcu", "em", "dsp", "analog", "process", "digital", "ic", "hf"]:',
-    '    out[name] = sorted(__import__(name).OPS)',
+    'for name in ["ee", "semi", "signal", "rf", "symbolic", "comm", "mcu", "concept", "em", "dsp", "analog", "process", "digital", "ic", "hf"]:',
+    '    try:',
+    '        spec = importlib.util.spec_from_file_location(f"mech_{name}_kernel", os.path.join(scripts, f"{name}.py"))',
+    '        mod = importlib.util.module_from_spec(spec)',
+    '        spec.loader.exec_module(mod)',
+    '        out[name] = sorted(getattr(mod, "OPS", []))',
+    '    except Exception as exc:',
+    '        out[name] = []',
     'print(json.dumps(out))',
   ].join('\n')
   const done = spawnSync(PYTHON, ['-X', 'utf8', '-c', snippet], {
@@ -512,28 +629,16 @@ function discoverKernelOps() {
   }
 }
 
-const kernelOps = discoverKernelOps()
+const kernelOps = KERNEL_OPS
 const probedOps = new Set()
-for (const course of summary.courses || []) {
-  for (const probe of course.probes || []) {
-    if (probe.op) probedOps.add(String(probe.op))
-  }
-}
-// CR-4：§2 probe 的 spec.op 没有 kernel 前缀，按已注册 op 反查成 kernel:op 并入同一
-// 集合（op 覆盖分子只增；同名 op 按 KERNELS 顺序取第一个，与 probe_audit 的解析同向）。
-if (kernelOps && kernelOps.size) {
-  for (const entries of V2_BY_COURSE.values()) {
-    for (const entry of entries) {
-      const op = String((entry && entry.spec && entry.spec.op) || '')
-      if (!op) continue
-      for (const full of kernelOps) {
-        const sep = full.indexOf(':')
-        if (sep >= 0 && full.slice(sep + 1) === op) {
-          probedOps.add(full)
-          break
-        }
-      }
-    }
+// C 批：probe 全部来自 §2，spec.op 经 OP_TO_KERNEL 反查为 kernel:op 计入覆盖。
+for (const entries of V2_BY_COURSE.values()) {
+  for (const entry of entries) {
+    const op = String((entry && entry.spec && entry.spec.op) || '')
+    if (!op) continue
+    const full = entry.op && String(entry.op).includes(':') ? String(entry.op)
+      : (OP_TO_KERNEL.get(op) ? `${OP_TO_KERNEL.get(op)}:${op}` : '')
+    if (full) probedOps.add(full)
   }
 }
 let opCoverage = null

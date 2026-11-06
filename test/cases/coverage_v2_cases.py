@@ -114,7 +114,41 @@ if not NODE:
     sys.exit(2)
 
 doc = json.load(open(MATRIX, encoding="utf-8"))
-name_to_id = {c.get("name"): c.get("id") for c in doc.get("courses") or []}
+
+
+def build_name_to_id():
+    """从 assets/knowledge/*.json 建 name→id（coverage.mjs 同款口径）。
+
+    course_matrix.courses 已清空（C 批），coverage.mjs 改从 knowledge 扫课，
+    本夹具同步改数据源，判据（每课 supported 与 probe_audit 一致）不动。
+    rf_ic + hf_circuit 合并为 rf（name 取 hf_circuit 的 name）。
+    """
+    knowledge_dir = os.path.join(PLUGIN, "assets", "knowledge")
+    mapping = {}
+    rf_name = None
+    for fname in sorted(os.listdir(knowledge_dir)):
+        if not fname.endswith(".json") or fname.startswith("_") or "_base" in fname:
+            continue
+        try:
+            kdoc = json.load(open(os.path.join(knowledge_dir, fname), encoding="utf-8"))
+        except Exception:
+            continue
+        if not isinstance(kdoc, dict):
+            continue
+        cid = str(kdoc.get("course") or fname[:-5])
+        cname = str(kdoc.get("name") or cid)
+        if cid in ("rf_ic", "hf_circuit"):
+            # coverage.mjs 优先取 hf_circuit 的 name 作为 rf 的显示名
+            if cid == "hf_circuit" or rf_name is None:
+                rf_name = cname
+            continue
+        mapping[cname] = cid
+    if rf_name:
+        mapping[rf_name] = "rf"
+    return mapping
+
+
+name_to_id = build_name_to_id()
 work_root = tempfile.mkdtemp(prefix="cr4-coverage-")
 empty_v2 = os.path.join(work_root, "v2-empty")
 os.makedirs(empty_v2, exist_ok=True)

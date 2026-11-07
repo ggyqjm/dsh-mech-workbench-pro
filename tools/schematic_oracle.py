@@ -29,7 +29,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-TOL = 1e-3
+TOL = 1.0  # pt：SVG 坐标精度 ~0.01pt + pin/线端点匹配需覆盖半个线宽
 
 
 # ---------------------------------------------------------------------------

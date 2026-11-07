@@ -1066,6 +1066,19 @@ def _aspect_widen(drawing):
     gaps = []
     for idx in range(len(xs) - 1):
         gaps.append((xs[idx + 1] - xs[idx], xs[idx]))
+    # 只选器件间空隙 ≥ 1 格的插入点（不打断本体刚体跨度）
+    body_spans = []
+    for dev in drawing["devices"]:
+        r = dev["body_rect"]
+        body_spans.append((r[0], r[2]))
+    for blk in drawing["blocks"]:
+        r = blk["rect"]
+        body_spans.append((r[0], r[2]))
+
+    def in_body(x):
+        return any(x >= lo - 0.15 and x <= hi + 0.15 for lo, hi in body_spans)
+
+    gaps = [(w, x) for w, x in gaps if w >= 1.0 or not in_body(x)]
     gaps.sort(reverse=True)
     add = {}
     gi = 0

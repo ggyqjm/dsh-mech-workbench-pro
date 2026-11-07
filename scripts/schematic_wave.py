@@ -115,7 +115,7 @@ def render_wave(spec):
         os.makedirs(out_dir, exist_ok=True)
     svg_path = os.path.splitext(out)[0] + ".svg"
     fig.tight_layout()
-    fig.savefig(out, dpi=180, facecolor="white")
+    fig.savefig(out, dpi=600, facecolor="white")
     fig.savefig(svg_path, facecolor="white")
     plt.close(fig)
     from PIL import Image

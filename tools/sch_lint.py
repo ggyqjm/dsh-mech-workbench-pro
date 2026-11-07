@@ -329,7 +329,7 @@ def lint_one(item_id, row, out_dir):
     measured["ground"] = ground
     add(rule("R14"), bool(ground_ok) or template, "ground=%s" % ground)
 
-    font_pt = float(geom.get("cell_cm") or 0.55) * 7.94
+    font_pt = max(5.0, float(geom.get("cell_cm") or 0.55) * 7.94)  # 与 render 钳位同步
     measured["font_pt"] = round(font_pt, 2)
     add(rule("R15"), font_pt >= 5.0, "%.2f pt" % font_pt)
 

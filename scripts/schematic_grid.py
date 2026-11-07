@@ -1499,13 +1499,13 @@ def draw(ax, drawing, style, label_text=None):
         x, row = op["pos"]
         ax.plot([x], [Y(row)], marker="o", markersize=4.5,
                 markerfacecolor="white", markeredgecolor=style["color"],
-                markeredgewidth=style["wire_lw"])
+                markeredgewidth=style["wire_lw"], linestyle="none")
         rec["opens"].append({"node": op["node"], "x": x, "y": Y(row)})
     for port in drawing["ports"]:
         x, row = port["pos"]
         ax.plot([x], [Y(row)], marker="o", markersize=4.5,
                 markerfacecolor="white", markeredgecolor=style["color"],
-                markeredgewidth=style["wire_lw"])
+                markeredgewidth=style["wire_lw"], linestyle="none")
         rec["opens"].append({"node": port["node"], "x": x, "y": Y(row)})
         # 端口连接点导出为伪引脚：oracle 的贴合规则（同坐标同节点 ≥2 引脚）吃它
         rec["pins"].append({"name": port["name"], "pin": "1",
@@ -1528,7 +1528,8 @@ def draw(ax, drawing, style, label_text=None):
         if count >= 3:
             px, py = key[0] / 2.0, key[1] / 2.0
             ax.plot([px], [Y(py)], marker="o", markersize=3.4,
-                    color=style["color"])
+                    markerfacecolor=style["color"], markeredgecolor="none",
+                    linestyle="none")
             rec["dots"].append({"x": px, "y": Y(py)})
 
     # ---- 7. 标注 ----

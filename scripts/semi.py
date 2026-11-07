@@ -533,6 +533,11 @@ def op_pn_junction(spec, result):
         raise SpecError("vr 是反向电压，应 ≥ 0（正偏不在本 op 范围；需要正偏 Iv 特性请说明需求）")
     vbi = kt * math.log(na * nd / (ni * ni))
     vbi_split = kt * math.log(nd / ni) + kt * math.log(na / ni)
+    # 教材口径对照：国内教材（童诗白/康华光）固定用 ni=1.5e10 cm^-3（300 K），
+    # 本内核的 ni 是由 Nc/Nv/Eg 算出的物理值（300 K 约 6~7e9），两者 Vbi 差约 0.05 V。
+    # 不静默取一个：两条都给出，并显式提示差异，避免用户拿教材答案对不上时无从判断。
+    ni_textbook = 1.5e10 * (T / 300.0) ** 1.5
+    vbi_textbook = kt * math.log(na * nd / (ni_textbook * ni_textbook))
     result.check("Vbi 两条路径（ln(NaNd/ni²) vs 两侧 EF 差分解相加）",
                  abs(vbi - vbi_split) <= 1e-12 * max(1.0, vbi),
                  "Vbi=%.6g V vs %.6g V" % (vbi, vbi_split))
@@ -574,10 +579,17 @@ def op_pn_junction(spec, result):
                                "请检查掺杂（cm^-3）与电压单位" % w)
     if not (0.05 <= vbi <= 3.0):
         result.warnings.append("量级哨兵：Vbi=%.3g V 超出常见窗 [0.05, 3] V，请检查 ni 口径与掺杂" % vbi)
+    if abs(vbi - vbi_textbook) > 0.02:
+        result.warnings.append(
+            "ni 口径：本内核 ni=%.4g cm^-3（由 Nc/Nv/Eg 算出，物理值）；"
+            "教材（童诗白/康华光）固定取 ni=1.5e10 → 同掺杂下 Vbi=%.4g V，"
+            "两者差 %.3g V。照教材核对答案时请用 vbi_textbook_v，或按教材口径复核。"
+            % (ni, vbi_textbook, vbi - vbi_textbook))
     result.data = {
         "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+        "ni_cm3": ni, "ni_textbook_cm3": ni_textbook,
         "na_cm3": na, "nd_cm3": nd, "vr_v": vr,
-        "vbi_v": vbi, "w_cm": w, "w_um": w * 1e4,
+        "vbi_v": vbi, "vbi_textbook_v": vbi_textbook, "w_cm": w, "w_um": w * 1e4,
         "xn_cm": xn, "xp_cm": xp,
         "cj_per_area_f_cm2": eps / w,
         "cj_f": (eps * area / w) if area is not None else None,

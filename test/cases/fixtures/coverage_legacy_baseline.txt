@@ -1,6 +1,6 @@
 课程覆盖表（E3 实测·四项证据均需现场验证）
 legacy 评分 = 40*probe通过率 + 20*(真题≥3) + 15*(复核≥2) + 15*(边界≥2) + 10*(哨兵≥1)
-CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledgeScore ≥ 本期门槛（当前插件 v1.5.0，门槛 0，分阶段表在 course_matrix.knowledge_gate）
+CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledgeScore ≥ 本期门槛（当前插件 <VER>，分阶段表在 course_matrix.knowledge_gate）
 档位灯按 knowledge_probe_rate：<0.3 红 / <0.6 黄 / ≥0.6 绿；知识覆盖=已覆盖知识点/分母（该课 supported 总数）
 
 课程                    目标   分      probe    真题    复核    边界    哨兵    知识覆盖        档位   判定
@@ -19,7 +19,7 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
 数字信号处理                90   0      0/0      0     0     0     0     0/79        红    未达标
 单片机原理与应用              60   0      0/0      0     0     0     0     0/110       红    未达标
 
-平均 0（legacy 口径）   达标 0/14   Python：C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe
+平均 0（legacy 口径）   达标 0/14   Python：<PY>
 探针 op 覆盖率：0（0/308 个 op 有探针，门槛 0.90 → 不达标）
 无 probe 的 op（308 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
   - analog:barkhausen（无宽限——立即红）
@@ -63,21 +63,35 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
   - dsp:circular_conv（无宽限——立即红）
   - dsp:fft_butterfly（无宽限——立即红）
   · 其余 268 条略
-宽限已过期的无 probe op：292 个 → 红（exit 1）
+宽限已过期的无 probe op：308 个 → 红（exit 1）
 未达标：
   - 电路分析基础（0）circuit
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 信号与系统（0）signals
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 半导体物理（0）semi_physics
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 半导体器件物理（0）device
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 微电子工艺原理（0）process
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 模拟电子技术（0）analog
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 数字电子技术（0）digital
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 模拟集成电路设计（0）analog_ic
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 数字集成电路设计（0）digital_ic
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 高频电子线路（0）rf
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 电磁场与电磁波（0）em
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 通信原理（0）comm
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 数字信号处理（0）dsp
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
   - 单片机原理与应用（0）mcu
+      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
 
 零覆盖：没有任何 probe 跑通（exit 2）

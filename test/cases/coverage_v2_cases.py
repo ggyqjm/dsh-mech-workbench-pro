@@ -53,9 +53,15 @@ def check(name, cond, note=""):
 
 
 def normalize(text):
-    """去掉 BOM/CRLF，并把解释器绝对路径归一（跨机器可比）；忽略末尾换行差异。"""
+    """去掉 BOM/CRLF，并把解释器绝对路径/插件版本归一（跨机器、跨版本可比）；忽略末尾换行差异。
+
+    版本号与 knowledge_gate 是**表头**，不是测量值：每次 bump 版本都会让这行变，
+    若把它算进"逐字节一致"，冻结基线就变成"每次发版必须记得重建"，迟早漏。
+    测量值（各课分子/分母/rate、op 覆盖、宽限计数）一律不归一，照旧可比。
+    """
     text = text.replace("\ufeff", "").replace("\r\n", "\n")
     text = re.sub(r"Python：[^\n]*", "Python：<PY>", text)
+    text = re.sub(r"（当前插件 v[^，）]*(?:，门槛 \d+)?", "（当前插件 <VER>", text)
     return text.rstrip("\n")
 
 

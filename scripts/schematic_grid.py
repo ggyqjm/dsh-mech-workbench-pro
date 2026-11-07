@@ -202,6 +202,7 @@ class _State:
         self.col_rank = {}
         self._node_claims = {}
         self.pinned_nodes = set()  # 块端子钉死的节点：坐标不随候选搬移
+        self.forbidden_body_rows = set()  # 桥式轨行：水平本体不得压轨
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
         self.supply_row = ROW_RAIL
@@ -358,7 +359,8 @@ class _State:
             while not self._column_free(col):
                 col += 1
             pa, pb = (col, ROW_RAIL), (col, ROW_GND)
-            self._register(e, pa, pb, a_node, b_node, thick)
+            self._register(e, pa, pb, a_node, b_node, thick,
+                           rail_row_a=ROW_RAIL, rail_row_b=ROW_GND)
             return
 
         # 求非轨端坐标
@@ -515,6 +517,12 @@ class _State:
         for pin, node in zip(pins, (a_node, b_node)):
             if not self._pos_free(pin, node):
                 return False
+        # 桥式轨行保护：本体矩形触及轨行带（±0.15 格）即拒——压轨会堵死落轨引线
+        if self.forbidden_body_rows:
+            y0, y1 = rect[1], rect[1] + rect[3]
+            for r in self.forbidden_body_rows:
+                if y0 - 0.15 < r < y1 + 0.15:
+                    return False
         return self.board.rect_free(rect, name)
 
     def _align_candidates(self, pa, pb, a_node, b_node, e, thick):
@@ -558,6 +566,12 @@ class _State:
             d = 1 if pb[1] >= pa[1] else -1
             push(pa, (pa[0], pb[1] + d))
             push(pa, (pa[0], pb[1] + 2 * d))
+        # 自节点延伸臂（钉死端子的下落/横出：RE 落 VEE、反馈网络等）
+        for d in (1, -1, 2, -2):
+            push(pa, (pa[0], pa[1] + d))
+            push(pa, (pa[0] + d, pa[1]))
+            push(pb, (pb[0], pb[1] + d))
+            push(pb, (pb[0] + d, pb[1]))
         # 犬腿：本体在 a 的行/列上，引线拐弯到 b
         for bend in ((pb[0], pa[1]), (pa[0], pb[1])):
             b2 = bend
@@ -1057,6 +1071,7 @@ def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
     st.classify()
     st.supply_row = None
     st.gnd_row = None
+    st.forbidden_body_rows = {ROW_RAIL, ROW_GND}  # 桥式轨行（=ROW_T/ROW_D）
     diodes = [e for e in st.two_term if e["type"].startswith("D")]
     src = next((e for e in st.two_term if e["type"] in ("V", "VAC", "I")), None)
     if src is None:

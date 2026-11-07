@@ -202,7 +202,8 @@ class _State:
         self.col_rank = {}
         self._node_claims = {}
         self.pinned_nodes = set()  # 块端子钉死的节点：坐标不随候选搬移
-        self.forbidden_body_rows = set()  # 桥式轨行：水平本体不得压轨
+        self.forbidden_body_rows = {ROW_RAIL, ROW_GND}  # 轨行：水平本体禁入
+        self._flip_blocks = {}     # 块名 → E/C 端子上下翻转（高侧管）
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
         self.supply_row = ROW_RAIL
@@ -280,9 +281,16 @@ class _State:
             if t in ("Q", "M", "J"):
                 c_node, b_node, s_node = e["nodes"][0], e["nodes"][1], e["nodes"][2]
                 rect = (bx, ROW_C, bx + 2, ROW_E)
-                terminals = {"B": (bx, ROW_B), "C": (bx + 1, ROW_C),
-                             "E": (bx + 1, ROW_E)}
+                # 高侧管（E 接电源轨/高位）：E 端子翻到顶、C 到底，glyph 用 my 翻转
+                e_up = s_node == self.supply or self.role.get(s_node) == "hi"
+                if e_up:
+                    terminals = {"B": (bx, ROW_B), "E": (bx + 1, ROW_C),
+                                 "C": (bx + 1, ROW_E)}
+                else:
+                    terminals = {"B": (bx, ROW_B), "C": (bx + 1, ROW_C),
+                                 "E": (bx + 1, ROW_E)}
                 node_map = {"B": b_node, "C": c_node, "E": s_node}
+                self._flip_blocks[e["name"]] = e_up
                 next_col = bx + 4
             elif t in ("U", "OPAMP"):
                 ns = e["nodes"]
@@ -308,7 +316,9 @@ class _State:
                 if node is None:
                     continue
                 if node in self.nodes_pos:
-                    # 节点已有归属（如桥式轨节点/共享节点）：端子用走线接过去
+                    # 节点已有归属（桥式轨/共享节点）：坐标不搬，
+                    # 但端子点仍按本网占用（多点节点；轨抽头/连线判定都吃它）
+                    self.board.claim_point(tpos, node, "term")
                     continue
                 self.nodes_pos[node] = tpos
                 self.pinned_nodes.add(node)
@@ -327,7 +337,8 @@ class _State:
             self.blocks.append({"name": e["name"], "kind": kind, "type": t,
                                 "rect": rect, "terminals": terminals,
                                 "node_map": node_map, "nodes": e["nodes"],
-                                "params": dict(e["params"]), "element": e})
+                                "params": dict(e["params"]), "element": e,
+                                "flip": self._flip_blocks.get(e["name"], False)})
 
     # ---- 2 端器件 ----
     def place_two_term(self):
@@ -517,11 +528,13 @@ class _State:
         for pin, node in zip(pins, (a_node, b_node)):
             if not self._pos_free(pin, node):
                 return False
-        # 桥式轨行保护：本体矩形触及轨行带（±0.15 格）即拒——压轨会堵死落轨引线
-        if self.forbidden_body_rows:
-            y0, y1 = rect[1], rect[1] + rect[3]
+        # 轨行保护：水平本体（长边平行轨）压在轨行带上即拒——
+        # 轨段会被整个含进本体导致 oracle 丢段/引线被围；
+        # 垂直本体跨轨合法（轨段从本体端部穿出，不被完全包含）
+        if self.forbidden_body_rows and (rect[2] - rect[0]) > (rect[3] - rect[1]):
+            cy = (rect[1] + rect[3]) / 2.0
             for r in self.forbidden_body_rows:
-                if y0 - 0.15 < r < y1 + 0.15:
+                if abs(cy - r) < 0.3:
                     return False
         return self.board.rect_free(rect, name)
 
@@ -541,19 +554,21 @@ class _State:
         aligned = pa[0] == pb[0] or pa[1] == pb[1]
         if aligned:
             push(pa, pb)
-        # 水平轴：行取两节点行及 ±1（吸附 + 让道 + 运放反馈跨顶）
-        rows = [pa[1], pb[1], pa[1] - 1, pa[1] + 1, pb[1] - 1, pb[1] + 1]
+        # 水平轴：行取两节点行及 ±1/±2（吸附 + 让道 + 运放反馈跨顶）
+        rows = [pa[1], pb[1], pa[1] - 1, pa[1] + 1, pb[1] - 1, pb[1] + 1,
+                pa[1] - 2, pa[1] + 2, pb[1] - 2, pb[1] + 2]
         seen_row = set()
         for row in rows:
-            if row in seen_row:
+            if row in seen_row or row < -2:
                 continue
             seen_row.add(row)
             push((pa[0], row), (pb[0], row))
-        # 垂直轴：列取两节点列及 ±1
-        cols = [pa[0], pb[0], pa[0] - 1, pa[0] + 1, pb[0] - 1, pb[0] + 1]
+        # 垂直轴：列取两节点列及 ±1/±2
+        cols = [pa[0], pb[0], pa[0] - 1, pa[0] + 1, pb[0] - 1, pb[0] + 1,
+                pa[0] - 2, pa[0] + 2, pb[0] - 2, pb[0] + 2]
         seen_col = set()
         for col in cols:
-            if col in seen_col:
+            if col in seen_col or col < -2:
                 continue
             seen_col.add(col)
             push((col, pa[1]), (col, pb[1]))
@@ -766,12 +781,20 @@ class _State:
                 a = (p1[0] + ux * s, p1[1] + uy * s)
                 b = (p1[0] + ux * (s + 1), p1[1] + uy * (s + 1))
                 if not self.board.claim_edge(a, b, net, "wire"):
-                    raise EmbedError("走线占用冲突：net=%s %s→%s"
-                                     % (net, a, b))
+                    held = self.board.edge.get(frozenset((_k(a), _k(b))))
+                    raise EmbedError("走线占用冲突：net=%s %s→%s held=%s"
+                                     % (net, a, b, held))
         self.wires.append((pts, net, owner))
 
     # ---- 组装 ----
     def finish(self):
+        # 轨节点代表坐标：geom nodes 需要包含网表全部节点（oracle/R07 的 node_key）
+        if self.ground is not None and self.ground not in self.nodes_pos \
+                and self.gnd_taps:
+            self.nodes_pos[self.ground] = self.gnd_taps[0]
+        if self.supply is not None and self.supply not in self.nodes_pos \
+                and self.supply_taps:
+            self.nodes_pos[self.supply] = self.supply_taps[0]
         return {
             "nodes": {k: _norm_point(v) for k, v in self.nodes_pos.items()},
             "devices": self.devices,
@@ -860,6 +883,8 @@ def _route(board, start, goal, net):
     dq = deque([start])
     found = False
     guard = 0
+    import os as _os
+    _dbg = _os.environ.get("SCH_ROUTE_DEBUG") or ""
     while dq and guard < 200000:
         guard += 1
         cur = dq.popleft()
@@ -869,7 +894,13 @@ def _route(board, start, goal, net):
         for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
             nxt = (cur[0] + dx, cur[1] + dy)
             nk = _k(nxt)
-            if nk in prev or not passable(nxt):
+            if nk in prev:
+                continue
+            if not passable(nxt):
+                if _dbg:
+                    held = board.owner(nxt)
+                    print("ROUTE[%s] rej (%.1f,%.1f) inner=%s owner=%s"
+                          % (_dbg, nxt[0], nxt[1], board.inner.get(_k(nxt)), held))
                 continue
             held = board.edge.get(frozenset((_k(cur), nk)))
             if held is not None and not _net_ok(held[0], net):
@@ -976,13 +1007,15 @@ def _aspect_widen(drawing):
     drawing["nodes"] = {n: rp(p) for n, p in drawing["nodes"].items()}
     for dev in drawing["devices"]:
         if dev["orient"] in ("h", "180"):
+            # 本体刚体平移（按 A 端位移），轴 B 端独立位移——导线拉伸，本体不变形
+            dx = shift(dev["axis"][0][0]) - dev["axis"][0][0]
             r = dev["body_rect"]
-            dev["body_rect"] = (shift(r[0]), r[1], shift(r[2]), r[3])
+            dev["body_rect"] = (r[0] + dx, r[1], r[2] + dx, r[3])
         else:
             r = dev["body_rect"]
             dx = shift(dev["axis"][0][0]) - dev["axis"][0][0]
             dev["body_rect"] = (r[0] + dx, r[1], r[2] + dx, r[3])
-        dev["pins"] = [rp(p) for p in dev["pins"]]
+        dev["pins"] = [(p[0] + dx, p[1]) for p in dev["pins"]]
         dev["axis"] = (rp(dev["axis"][0]), rp(dev["axis"][1]))
         dev["body_center"] = ((dev["body_rect"][0] + dev["body_rect"][2]) / 2.0,
                               (dev["body_rect"][1] + dev["body_rect"][3]) / 2.0)
@@ -1109,19 +1142,24 @@ def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
         st._register(e, pa, pb, a_node, b_node, _body_thick(e["kind"]))
         placed_diodes.add(e["name"])
 
-    # 轨节点代表点 + 轨行（引线垂直落轨，轨道横线由 draw 按抽头画）
+    # 轨节点代表点 + 轨行（引线垂直落轨，轨道横线由 draw 按抽头画）；
+    # 轨节点钉死：候选不得搬移（搬走会让落轨引线与节点坐标脱钩）
     st.nodes_pos[bridge["rp"]] = (COL_JL, ROW_T)
     st.nodes_pos[bridge["rm"]] = (COL_JL, ROW_D)
+    st.pinned_nodes.update((bridge["rp"], bridge["rm"]))
     st.rail_rows = {bridge["rp"]: ROW_T, bridge["rm"]: ROW_D}
 
     # 交流源：左列，上端接 j1；下端第二引线走外侧绕行（教科书画法）
     st._register(src, (0, ROW_M + 1), (0, ROW_D), j1, j0, _body_thick(src["kind"]))
     # 源的第二引线：从引脚 (0, ROW_D) 出发的两段折线（绕行外侧，
-    # 在 (0, ROW_D+0.5) 与地符号 T 接）
-    st.manual_leads[(src["name"], 1)] = [
-        [(0.0, ROW_D), (0.0, ROW_D + 0.5)],
-        [(0.0, ROW_D + 0.5), (5.0, ROW_D + 0.5), (5.0, ROW_M), (COL_JR, ROW_M)],
-    ]
+    # 在 (0, ROW_D+0.5) 与地符号 T 接）。布置期即登记（占住走廊），
+    # route_all 凭 manual_leads 跳过重画。
+    wrap_a = [(0.0, ROW_D), (0.0, ROW_D + 0.5)]
+    wrap_b = [(0.0, ROW_D + 0.5), (5.0, ROW_D + 0.5), (5.0, ROW_M),
+              (COL_JR, ROW_M)]
+    st.manual_leads[(src["name"], 1)] = [wrap_a, wrap_b]
+    st._add_run(wrap_a, j0, src["name"])
+    st._add_run(wrap_b, j0, src["name"])
 
     # 跨在两轨之间的负载（C∥RL）在桥右侧成列
     col = COL_JR + 2
@@ -1147,11 +1185,14 @@ def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
     st.assign_opens()
     st.route_all()
     drawing = st.finish()
-    # 桥式两轨：draw() 按抽头画横轨（抽头 = 轨行上一切已占用格点）
+    # 桥式两轨：draw() 按抽头画横轨（抽头 = 轨行上**本轨网络**的占用点，
+    # 别网穿过轨行的点不算——否则轨被拖长、端子落在线中段）
     row_t, row_d = ROW_T, ROW_D
-    taps_t = sorted({k[0] / 2.0 for k in st.board.point if k[1] == row_t * 2}
+    taps_t = sorted({k[0] / 2.0 for k, v in st.board.point.items()
+                     if k[1] == row_t * 2 and _net_ok(v[0], bridge["rp"])}
                     | {st.nodes_pos[bridge["rp"]][0]})
-    taps_d = sorted({k[0] / 2.0 for k in st.board.point if k[1] == row_d * 2}
+    taps_d = sorted({k[0] / 2.0 for k, v in st.board.point.items()
+                     if k[1] == row_d * 2 and _net_ok(v[0], bridge["rm"])}
                     | {st.nodes_pos[bridge["rm"]][0]})
     drawing["bridge"] = {"rp": bridge["rp"], "rm": bridge["rm"],
                          "row_t": row_t, "row_d": row_d,
@@ -1282,7 +1323,8 @@ def draw(ax, drawing, style, label_text=None):
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         t = blk["type"]
         if t in ("Q", "M", "J"):
-            sym.draw(ax, blk["kind"], cx, Y(cy), orient="h",
+            sym.draw(ax, blk["kind"], cx, Y(cy),
+                     orient="my" if blk.get("flip") else "h",
                      params=blk["params"], style=style)
             # 位号放字形四角之一（避开 C/E 垂直引线与 B 水平线）
             glyph_rows = (cx - 0.55, cy - 0.55, cx + 0.55, cy + 0.55)
@@ -1324,11 +1366,13 @@ def draw(ax, drawing, style, label_text=None):
             rec["label_owners"].append(blk["name"])
             rec["text_items"].append((pos, str(blk["name"])))
         else:
-            # 边框块：边框 + 内部字形（按块尺寸缩放）+ 名字
+            # 边框块：边框 + 内部字形（仅非盒子类门形状）+ 名字；
+            # IC/Block/DFF 等 painter 本身画盒子，叠画会出现双框错位
             ax.plot([x0, x1, x1, x0, x0], [Y(y0), Y(y0), Y(y1), Y(y1), Y(y0)],
                     color=style["color"], lw=style["wire_lw"])
-            scale = min(x1 - x0, y1 - y0) / 1.2
-            if blk["kind"] in sym.REGISTRY:
+            if blk["kind"] in ("AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR",
+                               "BUFFER", "TRI", "SCHMITT"):
+                scale = min(x1 - x0, y1 - y0) / 1.2
                 try:
                     sym.draw(ax, blk["kind"], cx, Y(cy), orient="h",
                              params=blk["params"], style=style, scale=scale)
@@ -1343,6 +1387,10 @@ def draw(ax, drawing, style, label_text=None):
         for tname, tpos in blk["terminals"].items():
             rec["block_pins"].append({"owner": blk["name"], "term": tname,
                                       "x": tpos[0], "y": Y(tpos[1])})
+            # 端子导出为伪引脚：R20 的落点判定、R07 的引脚-连线判定都吃这张表
+            rec["pins"].append({"name": blk["name"], "pin": tname,
+                                "node": blk["node_map"].get(tname, ""),
+                                "x": tpos[0], "y": Y(tpos[1])})
 
     # ---- 5. 开路端子 / 端口 ----
     for op in drawing["opens"]:

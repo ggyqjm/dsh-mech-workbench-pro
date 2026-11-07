@@ -107,7 +107,8 @@ def parse_netlist(spec):
         if not name:
             raise V2Error("netlist[%d] 缺少 name" % idx)
         if name in names:
-            raise V2Error("元件重名：%s（name 必须唯一）" % name, code="duplicate_name")
+            raise V2Error("元件名重复：%s（name 必须唯一，标注与复核都靠它对号）" % name,
+                          code="duplicate_name")
         names.add(name)
         etype = item.get("type")
         if not etype:
@@ -129,7 +130,74 @@ def parse_netlist(spec):
             "pins": pins, "value": value, "params": dict(item.get("params") or {}),
             "item": item,
         })
+    check_topology(elements, spec)
     return elements
+
+
+def check_topology(elements, spec):
+    """防呆铁律（与 v1 同口径，B16 重构后曾丢失）：网表必须连通、不许有未声明的开路端。
+
+    画得再漂亮，网表是断的就是废图——宁可可读报错，也不出半成品。
+    v1 的 `plan_layout` 里有同一套判定；v2 走的是 parse_netlist → grid.embed，
+    因此在这里补回，两条路径行为一致。
+    """
+    all_nodes = node_set(elements)
+    if len(all_nodes) < 2:
+        return
+    # 允许显式声明的端口/地元件自成节点，不参与连通性判定
+    port_nodes = set()
+    for element in elements:
+        if element["type"] in ("PORT", "GROUND"):
+            port_nodes.update(element["nodes"])
+
+    # 1) 连通性：并查集
+    parent = {node: node for node in all_nodes}
+
+    def find(node):
+        while parent[node] != node:
+            parent[node] = parent[parent[node]]
+            node = parent[node]
+        return node
+
+    for element in elements:
+        nodes = [node for node in element["nodes"]]
+        for node in nodes[1:]:
+            ra, rb = find(nodes[0]), find(node)
+            if ra != rb:
+                parent[ra] = rb
+    islands = {}
+    for node in all_nodes:
+        if node in port_nodes:
+            continue
+        islands.setdefault(find(node), []).append(node)
+    if len(islands) > 1:
+        groups = ["{%s}" % "、".join(nodes) for nodes in islands.values()]
+        raise V2Error(
+            "网表不连通（%d 个孤岛）：%s —— 孤岛之间没有任何元件相连，"
+            "多半是节点名写错（同一个点写了两个名字）。请把两端改成同一个节点名。"
+            % (len(islands), " ".join(groups)),
+            code="disconnected")
+
+    # 2) 悬空：度=1 的非地节点（地是参考点，度 1 合法）
+    ground = spec.get("ground")
+    if ground is not None and str(ground) not in all_nodes:
+        # ground 写错由下游统一报"ground=… 不在网表节点里"，这里不抢跑
+        # （否则会先报成"悬空"，掩盖真正的原因）。
+        return
+    degree = {}
+    for element in elements:
+        for node in element["nodes"]:
+            degree[node] = degree.get(node, 0) + 1
+    dangling = [node for node in all_nodes
+                if degree.get(node, 0) == 1 and node != ground and node not in port_nodes]
+    if dangling:
+        if spec.get("open_ports"):
+            return
+        raise V2Error(
+            "节点 %s 只连了一个元件（悬空/开路）。请补上负载或连线；"
+            "若它确实是开路端口（如放大器输出空接），给 spec 加 \"open_ports\": true 放行。"
+            % "、".join(repr(node) for node in dangling),
+            code="floating_node", patch={"open_ports": True})
 
 
 def _parse_value(raw, what):

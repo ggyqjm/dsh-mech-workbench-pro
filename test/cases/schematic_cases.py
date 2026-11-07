@@ -309,13 +309,24 @@ run_err("非法值字符串给可读错误（m/M 词头提示）",
          "netlist": [{"type": "R", "name": "R1", "nodes": ["a", "0"], "value": "1千欧"}]},
         "看不懂")
 
-run_err("非单环且没给 nodes → 可读拒绝并指路（不硬画不重叠）",
-        {"out": out_path("e7.png"), "ground": "0",
-         "netlist": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
-                     {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000},
-                     {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": 2000},
-                     {"type": "R", "name": "R3", "nodes": ["n2", "0"], "value": 2000}]},
-        "nodes 显式坐标")
+# 非单环（R2∥R3 并联在 n2-0 之间）：v1 布局器只会拒绝并指路，v2 引擎能做多支路
+# 自动布局。两种结果都允许，但**不允许悄悄画出重叠图**：拒答必须可读且给出下一步；
+# 出图必须 lint 全绿、PNG 真的落盘。判据随引擎能力演进，底线不变。
+_v7_spec = {"out": out_path("e7.png"), "ground": "0",
+            "netlist": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
+                        {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000},
+                        {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": 2000},
+                        {"type": "R", "name": "R3", "nodes": ["n2", "0"], "value": 2000}]}
+_v7, _ = run_spec(_v7_spec)
+_v7_error = str(_v7.get("error") or "")
+_v7_lint = ((_v7.get("data") or {}).get("layout_lint") or {})
+_v7_refused = (_v7.get("ok") is False and "nodes 显式坐标" in _v7_error)
+_v7_drawn = (_v7.get("ok") is True and bool(_v7_lint.get("ok"))
+             and os.path.isfile(_v7_spec["out"]))
+check("非单环（并联支路）→ 可读拒答指路，或出图且 lint 全绿（不硬画不重叠）",
+      _v7_refused or _v7_drawn,
+      ("拒答：" + _v7_error[:90]) if _v7.get("ok") is False
+      else ("出图：lint ok=%s findings=%s" % (_v7_lint.get("ok"), _v7_lint.get("findings"))))
 
 run_err("nodes 显式坐标缺节点 → 可读错误（列出缺谁）",
         {"out": out_path("e8.png"), "ground": "0", "nodes": {"0": [0, 0]},

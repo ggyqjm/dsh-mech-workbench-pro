@@ -270,10 +270,15 @@ GOLDEN["L2"] = {
     "bus": {"name": "D[3:0]", "width": 4},
 }
 GOLDEN["L3"] = {
+    # D 触发器 + 反馈：qn 未使用，作为显式端口画出（qn 悬空是教科书常态，
+    # 但不声明就成了"只连一个元件的节点"，防呆规则会拒答）。
     "netlist": [GATE("DFF", "U1", d=1, clk=2, q=3, qn=4),
-                GATE("NOT", "U2", **{"in": 3, "out": 1}), PORT("CLK", 2)],
+                GATE("NOT", "U2", **{"in": 3, "out": 1}), PORT("CLK", 2), PORT("QN", 4)],
 }
 GOLDEN["L4"] = {
+    # 四位计数器：q0..q3 是开路输出（图上就该是悬空引脚），
+    # 因此显式声明 open_ports——否则防呆规则会按"悬空节点"拒答。
+    "open_ports": True,
     "netlist": [GATE("COUNTER", "U1", clk=1, clr=2, q0=3, q1=4, q2=5, q3=6),
                 PORT("CLK", 1), PORT("CLR", 2)],
 }

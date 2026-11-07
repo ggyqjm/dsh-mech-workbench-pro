@@ -182,6 +182,10 @@ add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
 # CR-4（2026-11-02）：coverage 接入 probes_v2 的数据源扩展自检（第 32 项）
 add("coverage_v2_cases.py（CR-4：空 v2 向后兼容 + 去重 + 分母单一事实源）",
     [PY, os.path.join(HERE, "cases", "coverage_v2_cases.py")])
+# 环境门（2026-11-07）：.pylibs 只许纯 Python。踩过 numpy(cp313) 遮蔽随包 3.12 运行时，
+# 导致 resolvePython 静默改派到别的插件 venv——功能看着正常，venv 一没就全挂。
+add("pylibs_purity_cases.py（环境门：.pylibs 只许纯 Python，numpy 必须来自解释器）",
+    [PY, os.path.join(HERE, "cases", "pylibs_purity_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

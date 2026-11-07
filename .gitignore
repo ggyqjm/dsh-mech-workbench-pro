@@ -27,3 +27,8 @@ secrets/
 .DS_Store
 Thumbs.db
 desktop.ini
+# B19 电路图 TikZ 后端的随附二进制与 TeX 包缓存：
+# 体积大（tectonic ~50MB / tex-cache ~12MB 且会持续增长），且是"按需下载"物，
+# 不入库。取法见 tools/bin/README.md；缺失时 tikz 后端按可读错误拒答，不影响默认路径。
+tools/bin/tectonic/
+tools/tex-cache/

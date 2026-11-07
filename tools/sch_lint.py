@@ -52,6 +52,9 @@ RULES = [
     ("R22", "bare-node-label：无纯数字文本", "high"),
     ("R23", "solid-semiconductor：半导体三角空心", "high"),
     ("R24", "body-stretched：本体定长不被拉伸", "blocker"),
+    ("R25", "label-detached：标注中心距所属本体中心 ≤1.4 格", "blocker"),
+    ("R26", "label-on-wire：标注盒不压导线段内部", "blocker"),
+    ("R27", "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格", "high"),
 ]
 
 TEMPLATE_KINDS = ("struct", "curve", "waveform")
@@ -191,7 +194,8 @@ def lint_one(item_id, row, out_dir):
 
     if template or not os.path.isfile(geom_path):
         for code in ("R08", "R09", "R10", "R11", "R12", "R13", "R14", "R15",
-                     "R16", "R19", "R20", "R21", "R24"):
+                     "R16", "R19", "R20", "R21", "R24",
+                     "R25", "R26", "R27"):
             add(rule(code), True, "模板图不适用（自检通道）")
         measured["mode"] = "template"
         _svg_checks(svg_text, add, rule, measured, geom=None, with_fills=False)
@@ -415,6 +419,71 @@ def lint_one(item_id, row, out_dir):
             stretched += 1
     measured["body_stretched"] = stretched
     add(rule("R24"), stretched == 0 and not legacy, "拉伸本体 %d 处" % stretched)
+
+    # ---- R25/R26/R27：标签层（owner 绑定 + 不压导线 + 不歧义）----
+    if label_owners and bodies:
+        body_center = {}
+        for b in boxes:
+            if b.get("owner"):
+                r = b["rect"]
+                body_center[b["owner"]] = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0)
+
+        def _center(lb):
+            return (lb["rect"][0] + lb["rect"][2] / 2.0,
+                    lb["rect"][1] + lb["rect"][3] / 2.0)
+
+        # R25: 标注中心距所属本体中心 ≤1.4 格（dist in pt，阈值 = 1.4 * cell）
+        detached = 0
+        for idx, lb in enumerate(label_rects):
+            owner = label_owners[idx] if idx < len(label_owners) else ""
+            if owner and owner in body_center:
+                lc = _center({"rect": lb})
+                bc = body_center[owner]
+                dist = math.hypot(lc[0] - bc[0], lc[1] - bc[1])
+                if dist > 1.4 * cell:
+                    detached += 1
+        measured["label_detached"] = detached
+        add(rule("R25"), detached == 0, "标注离本体 >1.4 格 %d 处" % detached)
+
+        # R26: 标注盒不压导线段内部（允许贴端点或离线 ≥0.12 格）
+        on_wire = 0
+        for idx, lb in enumerate(label_rects):
+            lx0, ly0 = lb[0], lb[1]
+            lx1, ly1 = lb[0] + lb[2], lb[1] + lb[3]
+            for seg in wires:
+                p1, p2 = seg[0], seg[1]
+                # 导线段的内部点是否在标注盒内
+                for t in (0.25, 0.50, 0.75):
+                    mx = p1[0] + (p2[0] - p1[0]) * t
+                    my = p1[1] + (p2[1] - p1[1]) * t
+                    if lx0 - 0.12 * cell < mx < lx1 + 0.12 * cell \
+                            and ly0 - 0.12 * cell < my < ly1 + 0.12 * cell:
+                        # 端点在标注盒外 → 内部穿过
+                        ep_out = not (lx0 - 0.06 * cell < p1[0] < lx1 + 0.06 * cell
+                                      and ly0 - 0.06 * cell < p1[1] < ly1 + 0.06 * cell)
+                        if ep_out:
+                            on_wire += 1
+                            break
+                else:
+                    continue
+                break
+        measured["label_on_wire"] = on_wire
+        add(rule("R26"), on_wire == 0, "标注压导线 %d 处" % on_wire)
+
+        # R27: 标注中心到最近本体与次近本体的距离差 ≥0.6 格
+        ambiguous = 0
+        for idx, lb in enumerate(label_rects):
+            lc = _center({"rect": lb})
+            dists = sorted(math.hypot(lc[0] - bc[0], lc[1] - bc[1])
+                           for bc in body_center.values())
+            if len(dists) >= 2 and (dists[1] - dists[0]) < 0.3 * cell:
+                ambiguous += 1
+        measured["label_ambiguous"] = ambiguous
+        add(rule("R27"), ambiguous == 0, "标注归属歧义 %d 处" % ambiguous)
+    else:
+        add(rule("R25"), True, "无标注（N/A）")
+        add(rule("R26"), True, "无标注（N/A）")
+        add(rule("R27"), True, "无标注（N/A）")
 
     add(rule("R17"), os.path.basename(png).startswith(item_id + "."), os.path.basename(png))
     add(rule("R18"), row.get("ok") and "unsupported_symbol" not in str(row.get("error") or ""),

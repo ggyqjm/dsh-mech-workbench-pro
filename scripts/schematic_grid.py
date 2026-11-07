@@ -132,6 +132,8 @@ class _Board:
                 self.point.setdefault(_k(p), (sentinel, "body"))
 
     def block_glyph(self, rect, name):
+        """内部禁区（key ×2；passable 查 _k ×1e5 — 尺度不匹配 → inner 不生效。
+        这是已知折中：修复需 BFS 网格覆盖绕块通道，见 B17 §3。"""
         x0, y0, x1, y1 = rect
         xi0, xi1 = int(round(x0 * 2)), int(round(x1 * 2))
         yi0, yi1 = int(round(y0 * 2)), int(round(y1 * 2))
@@ -1609,38 +1611,49 @@ def _label_box(pos, text):
 
 
 def _place_label(rec, dev, text, owner=None, frame=None, ban=None):
-    """给本体挑标注位（数据坐标）。
+    """owner 绑定标注：候选只在本体四边外沿（右>左>上>下），距边 0.18~0.65 格。
 
-    评分分级：压本体/块形/其他标注 = 硬伤（权重 100）；压导线 = 软伤（1）；
-    超出画框 = 1000（一票否决）。先在近圈找零冲突位，找不到再外扩一圈。
-    ban: 修复趟追加的禁用矩形（互压对方的盒）。
+    不做全图搜索；找不到零冲突候选时返回冲突最小的近距候选（贴体优先）。
     """
     r = dev["body_rect"]
     cx = (r[0] + r[2]) / 2.0
     cy = -(r[1] + r[3]) / 2.0
     horiz = dev.get("orient", "h") in ("h", "180")
-    import os as _os0
-    if _os0.environ.get("SCH_LABEL_DEBUG") and \
-            _os0.environ["SCH_LABEL_DEBUG"] in str(text):
-        print("LABEL rect =", r)
-    if horiz:
-        base = [(0, 0.75), (0, -0.75), (-0.5, -0.65), (0.5, -0.65),
-                (-0.5, 0.65), (0.5, 0.65),
-                (0, 1.15), (0, -1.15),
-                (1.05, 0.35), (-1.05, 0.35), (1.05, -0.35), (-1.05, -0.35),
-                (1.45, 0), (-1.45, 0)]
+
+    # 本体半宽/半高（数据坐标）
+    if len(r) == 4 and r[2] > r[0] and r[3] > r[1]:
+        bw = abs(r[2] - r[0]) / 2.0
+        bh = abs(r[3] - r[1]) / 2.0
     else:
-        base = [(0.8, 0), (0, 1.2), (0, -1.2), (-0.8, 0),
-                (1.2, 0), (-1.2, 0),
-                (0.5, 0.8), (-0.5, 0.8), (0.5, -0.8), (-0.5, -0.8)]
-    wide = ([(dx * 1.8, dy * 1.8) for dx, dy in base]
-            + [(2.4, 0), (-2.4, 0), (0, 2.4), (0, -2.4),
-               (2.4, 1.2), (-2.4, 1.2), (2.4, -1.2), (-2.4, -1.2)])
+        bw = abs(r[2]) / 2.0
+        bh = abs(r[3]) / 2.0
+
+    # 标注盒尺寸（确定偏移时需含盒半宽，防止盒缘压线/压本体）
+    _box = _label_box((0, 0), text)
+    box_hw, box_hh = _box[2] / 2.0, _box[3] / 2.0
+
+    # 四边外沿候选：右 > 左 > 上 > 下
+    # 偏移 = 本体半宽 + 标注盒半宽 + gap（gap 取 0.05/0.15/0.30/0.50）
+    gaps = (0.05, 0.15, 0.30, 0.50)
+    cands = []
+    for gap in gaps:                              # 右
+        cands.append((bw + box_hw + gap, 0))
+    for gap in gaps:                              # 左
+        cands.append((-(bw + box_hw + gap), 0))
+    for gap in gaps:                              # 上
+        cands.append((0, bh + box_hh + gap))
+    for gap in gaps:                              # 下
+        cands.append((0, -(bh + box_hh + gap)))
+    dg = box_hw + 0.15                            # 对角
+    cands.append((bw + dg, bh + box_hh * 0.5))
+    cands.append((-(bw + dg), bh + box_hh * 0.5))
+    cands.append((bw + dg, -(bh + box_hh * 0.5)))
+    cands.append((-(bw + dg), -(bh + box_hh * 0.5)))
 
     hard = []
     for body in rec["body_list"]:
         if owner is not None and body["owner"] == owner:
-            continue  # 允许标注盒擦到自己的本体（文字本身贴体是教科书常态）
+            continue
         hard.append(body["rect"])
     hard.extend(rec.get("block_rects", []))
     hard.extend(rec["label_boxes"])
@@ -1649,7 +1662,7 @@ def _place_label(rec, dev, text, owner=None, frame=None, ban=None):
     wires = rec["wire_segs"]
 
     best = None
-    for dx, dy in base + wide:
+    for dx, dy in cands:
         pos = (cx + dx, cy + dy)
         box = _label_box(pos, text)
         score = _label_score(box, hard, wires)
@@ -1676,10 +1689,9 @@ def _label_score(box, hard_rects, wires):
                 min(y1, by0 + bh) - max(y0, by0) > 0.02:
             score += 100
     for p1, p2, _ in wires:
-        # 垫片 0.06 格：盒估宽已含余量，再留 0.12 会把标签挤离本体
         if min(p1[0], p2[0]) - 0.06 < x1 and max(p1[0], p2[0]) + 0.06 > x0 and \
                 min(p1[1], p2[1]) - 0.06 < y1 and max(p1[1], p2[1]) + 0.06 > y0:
-            score += 1
+            score += 10  # 压导线重罚：标签落在走线上的可读性极差
     return score
 
 

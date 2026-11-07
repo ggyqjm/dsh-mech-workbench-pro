@@ -169,6 +169,7 @@ def embed(elements, spec):
                            bridge=bridge)
 
     st = _State(elements, spec, ground, supply, degree, nodes)
+    globals()["_last_state"] = st  # 诊断探针用
     st.classify()
     st.rank_columns()
     st.place_blocks()
@@ -200,6 +201,7 @@ class _State:
         self.wires = []          # (points, net, owner)
         self.col_rank = {}
         self._node_claims = {}
+        self.pinned_nodes = set()  # 块端子钉死的节点：坐标不随候选搬移
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
         self.supply_row = ROW_RAIL
@@ -308,6 +310,7 @@ class _State:
                     # 节点已有归属（如桥式轨节点/共享节点）：端子用走线接过去
                     continue
                 self.nodes_pos[node] = tpos
+                self.pinned_nodes.add(node)
                 self.board.claim_point(tpos, node, "term")
             # 碰撞矩形按实际画迹注册（不是抽象块域），内部禁区不含端子
             if t in ("Q", "M", "J"):
@@ -375,13 +378,20 @@ class _State:
             pa = self._ensure_node(a_node, e)
             pb = self._ensure_node(b_node, e, partner=pa)
 
-        # 轴候选按优先级逐一尝试：本体矩形撞了就换道（改网格，不是挪本体）
+        # 轴候选按优先级逐一尝试：本体矩形撞了就换道（改网格，不是挪本体）。
+        # 块端子钉死的节点坐标不随候选移动——引脚由 BFS 引线接到节点。
+        rail_nodes = {self.supply, self.ground}
+        pinned = set(self.pinned_nodes)
         last_err = None
         for pa2, pb2, bend in self._align_candidates(pa, pb, a_node, b_node,
                                                      e, thick):
             try:
-                self.nodes_pos[a_node], self.nodes_pos[b_node] = pa2, pb2
                 for node, final in ((a_node, pa2), (b_node, pb2)):
+                    if node in rail_nodes:
+                        continue  # 轨节点是虚拟行，不落坐标
+                    if node in pinned:
+                        continue  # 块端子节点钉死在端子坐标
+                    self.nodes_pos[node] = final
                     old = self._node_claims.get(node)
                     if old is not None and not _eq(old, final):
                         key_old = _k(old)
@@ -389,7 +399,9 @@ class _State:
                             del self.board.point[key_old]
                     self.board.claim_point(final, node, "node")
                     self._node_claims[node] = final
-                self._register(e, pa2, pb2, a_node, b_node, thick, bend=bend)
+                self._register(e, pa2, pb2, a_node, b_node, thick, bend=bend,
+                               rail_row_a=ROW_RAIL if a_rail else None,
+                               rail_row_b=ROW_GND if b_rail else None)
                 break
             except EmbedError as exc:
                 last_err = exc
@@ -480,7 +492,7 @@ class _State:
         return None
 
     def _axis_ok(self, pa, pb, bend, a_node, b_node, e, thick):
-        """轴候选校验：端点可用 + 本体矩形不撞已有符号。"""
+        """轴候选校验：端点可用 + 本体矩形不撞已有符号 + 引脚不落外网点。"""
         name = e["name"]
         if not self._pos_free(pa, a_node) or not self._pos_free(pb, b_node):
             return False
@@ -491,6 +503,18 @@ class _State:
         rect = self._rect_for(pa, pb, thick)
         if rect is None:
             return False
+        # 引脚（本体短边中点）不得落在其他网络的点上
+        if pa[1] == pb[1]:
+            sign = 1.0 if pb[0] >= pa[0] else -1.0
+            mid = (pa[0] + pb[0]) / 2.0
+            pins = ((mid - sign * 0.5, pa[1]), (mid + sign * 0.5, pa[1]))
+        else:
+            sign = 1.0 if pb[1] >= pa[1] else -1.0
+            mid = (pa[1] + pb[1]) / 2.0
+            pins = ((pa[0], mid - sign * 0.5), (pa[0], mid + sign * 0.5))
+        for pin, node in zip(pins, (a_node, b_node)):
+            if not self._pos_free(pin, node):
+                return False
         return self.board.rect_free(rect, name)
 
     def _align_candidates(self, pa, pb, a_node, b_node, e, thick):
@@ -557,7 +581,21 @@ class _State:
                 return True
         return False
 
-    def _register(self, e, pa, pb, a_node, b_node, thick, bend=None):
+    def _reserve_rail_corridor(self, pin, node, rrow):
+        """轨引线走廊预留：轨侧引脚到轨行的竖直半格边，登记为本轨网占用。"""
+        if rrow is None or abs(pin[1] - rrow) < EPS:
+            return
+        y0, y1 = sorted((pin[1], rrow))
+        steps = int(round((y1 - y0) * 2))
+        for s in range(steps):
+            a = (pin[0], y0 + s * 0.5)
+            b = (pin[0], y0 + (s + 1) * 0.5)
+            self.board.edge[frozenset((_k(a), _k(b)))] = (node, "wire")
+            self.board.point.setdefault(_k(a), (node, "wire"))
+            self.board.point.setdefault(_k(b), (node, "wire"))
+
+    def _register(self, e, pa, pb, a_node, b_node, thick, bend=None,
+                  rail_row_a=None, rail_row_b=None):
         name = e["name"]
         if bend is not None:
             # 犬腿：本体在 pa 的行上，轴向 pa→bend
@@ -597,6 +635,9 @@ class _State:
         self.board.block_body(rect, orient_axis, (a_node, b_node))
         for pin in (pin_a, pin_b):
             self.board.claim_point(pin, (a_node, b_node), "pin")
+        # 轨引线走廊预留：轨侧引脚→轨行的竖直半格边提前占住
+        self._reserve_rail_corridor(pin_a, a_node, rail_row_a)
+        self._reserve_rail_corridor(pin_b, b_node, rail_row_b)
         self.devices.append({
             "name": name, "kind": e["kind"], "type": e["type"],
             "orient": orient, "a_node": a_node, "b_node": b_node,
@@ -607,9 +648,11 @@ class _State:
             "params": dict(e.get("params") or {}),
             "element": e, "value": e.get("value"),
         })
-        # 节点坐标回写（bend 时 pb 由引线 BFS 连接）
-        self.nodes_pos.setdefault(a_node, pa)
-        self.nodes_pos.setdefault(b_node, pb)
+        # 节点坐标回写（轨节点/块端子钉死节点除外；bend 时 pb 由引线 BFS 连接）
+        for node, pos in ((a_node, pa), (b_node, pb)):
+            if node in (self.supply, self.ground) or node in self.pinned_nodes:
+                continue
+            self.nodes_pos.setdefault(node, pos)
 
     # ---- 悬空端 / 端口 ----
     def assign_opens(self):
@@ -680,6 +723,13 @@ class _State:
                 if node is None:
                     continue
                 target = self.nodes_pos[node]
+                # 轨节点与器件同规则：引线垂直落到轨行（避免长绕行围死端子）
+                if node in self.rail_rows:
+                    target = (tpos[0], self.rail_rows[node])
+                elif node == self.ground and self.gnd_row is not None:
+                    target = (tpos[0], self.gnd_row)
+                elif node == self.supply and self.supply_row is not None:
+                    target = (tpos[0], self.supply_row)
                 if _eq(tpos, target):
                     continue
                 path = _route(self.board, tpos, target, node)
@@ -1003,6 +1053,7 @@ def _detect_bridge(elements, supply, ground):
 def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
     """桥式核心显式嵌入 + 其余元件交给通用流程（预置轨节点坐标）。"""
     st = _State(elements, spec, ground, supply, degree, nodes)
+    globals()["_last_state"] = st  # 诊断探针用
     st.classify()
     st.supply_row = None
     st.gnd_row = None
@@ -1069,15 +1120,15 @@ def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
         st._register(e, pa, pb, a_node, b_node, _body_thick(e["kind"]))
         col += 1
 
-    # 剩余 2 端元件与后级块（如 G22 的 IC 链）：交回通用逻辑，列从桥右侧起步
+    # 后级块先放（钉住 out/gnd 等端子节点），再放剩余 2 端元件
     st.block_col_floor = col + 1
+    st.place_blocks()
     rest = [e for e in st.two_term
             if e["name"] not in placed_diodes and e is not src
             and e not in loads]
     for e in sorted(rest, key=lambda x: (min(st.col_rank.get(n, 9)
                                              for n in x["nodes"]), x["name"])):
         st._place_one(e)
-    st.place_blocks()
     st.assign_opens()
     st.route_all()
     drawing = st.finish()

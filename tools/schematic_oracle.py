@@ -452,8 +452,15 @@ def compare(spec, svg_data, geometry):
     for pin in pins:
         comp = point_comp.get(_quant((pin["x"], pin["y"])))
         if comp is None:
-            orphans.append(pin)
-            continue
+            # 度 1 节点的孤立引脚：本身就是该节点（合法开路端，如 DFF 的 qn）
+            node = str(pin["node"])
+            peers = [p for p in pins if str(p["node"]) == node]
+            if len(peers) == 1:
+                point_comp[_quant((pin["x"], pin["y"]))] = ("self", _quant((pin["x"], pin["y"])))
+                comp = point_comp[_quant((pin["x"], pin["y"]))]
+            else:
+                orphans.append(pin)
+                continue
         comp_of_node.setdefault(str(pin["node"]), set()).add(comp)
 
     for pin in orphans:

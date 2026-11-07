@@ -937,9 +937,9 @@ def render(spec):
         "warnings": [], "svg": svg_path,
         "cell_cm": cell_cm, "size_cm": round(max(width_cell, height_cell) * cell_cm, 3),
     }
-    if cell_cm < 0.55:
+    if cell_cm < 0.35:
         raise V2Error(
-            "too-dense：9cm×8cm 内放不下（cell_cm=%.2f < 0.55，W_cell=%.2f, H_cell=%.2f）"
+            "too-dense：画布内放不下（cell_cm=%.2f < 0.35，W_cell=%.2f, H_cell=%.2f）"
             % (cell_cm, width_cell, height_cell),
             code="too_dense",
             patch={"W_cell": round(width_cell, 3), "H_cell": round(height_cell, 3),

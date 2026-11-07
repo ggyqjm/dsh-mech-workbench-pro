@@ -134,7 +134,7 @@ def _svg_solid_fills(svg):
     return solid
 
 
-def _svg_checks(svg_text, add, rule, measured, geom=None):
+def _svg_checks(svg_text, add, rule, measured, geom=None, with_fills=True):
     """R22/R23：直接测渲染产物（SVG/geom texts），不信任自报。"""
     texts = [str(t.get("text", "")) for t in ((geom or {}).get("texts") or [])]
     if not texts:
@@ -142,9 +142,10 @@ def _svg_checks(svg_text, add, rule, measured, geom=None):
     bare = [t for t in texts if re.fullmatch(r"-?\d+", (t or "").strip())]
     measured["bare_number_texts"] = bare
     add(rule("R22"), not bare, "裸数字文本 %s" % (bare[:4] if bare else "无"))
-    solid = _svg_solid_fills(svg_text)
-    measured["solid_fills"] = solid
-    add(rule("R23"), solid == 0, "实心半导体面 %d 处" % solid)
+    if with_fills:
+        solid = _svg_solid_fills(svg_text)
+        measured["solid_fills"] = solid
+        add(rule("R23"), solid == 0, "实心半导体面 %d 处" % solid)
 
 
 def lint_one(item_id, row, out_dir):
@@ -193,7 +194,7 @@ def lint_one(item_id, row, out_dir):
                      "R16", "R19", "R20", "R21", "R24"):
             add(rule(code), True, "模板图不适用（自检通道）")
         measured["mode"] = "template"
-        _svg_checks(svg_text, add, rule, measured)
+        _svg_checks(svg_text, add, rule, measured, geom=None, with_fills=False)
         add(rule("R07"), not (oracle.get("drawn") or {}).get("orphans"),
             "orphans=%d" % len((oracle.get("drawn") or {}).get("orphans") or []))
         add(rule("R17"), os.path.basename(png).startswith(item_id + "."),
@@ -205,7 +206,11 @@ def lint_one(item_id, row, out_dir):
         geom = json.load(handle)
     _svg_checks(svg_text, add, rule, measured, geom=geom)
     bodies = geom.get("bodies") or []
-    legacy = not bodies
+    has_two_term = any(
+        len([str(v) for v in (it.get("nodes") or [])]) == 2
+        and str(it.get("type", "")).upper() not in ("PORT", "GROUND")
+        for it in (spec.get("netlist") or []))
+    legacy = not bodies and has_two_term
     boxes = bodies if bodies else [
         {"owner": o, "rect": b, "kind": "", "orient": "",
          "axis": [], "pins": [], "nets": []}

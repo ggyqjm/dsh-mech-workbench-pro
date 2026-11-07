@@ -159,7 +159,7 @@ def render_struct(spec):
     template = TEMPLATES[kind]
     params = struct.get("params") or {}
 
-    fig, ax = plt.subplots(figsize=(4.2, 3.2))
+    fig, ax = plt.subplots(figsize=(7.2, 3.4))
     ax.set_xlim(0.6, 7.6)
     ax.set_ylim(0.02, 4.9)
     ax.set_aspect("equal")

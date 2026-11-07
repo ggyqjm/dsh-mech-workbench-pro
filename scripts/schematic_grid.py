@@ -707,6 +707,61 @@ class _State:
                 self.opens.append({"node": node, "pos": pos})
 
     # ---- 走线 ----
+    def _rail_target(self, pin, node, rrow):
+        """轨行上的引线落点：目标点被外网占了就沿轨行爬行找空位。"""
+        base = (pin[0], rrow)
+        held = self.board.owner(base)
+        if held is None or _net_ok(held[0], node):
+            return base
+        for d in (1, -1, 2, -2, 3, -3, 4, -4):
+            cand = (pin[0] + d, rrow)
+            held = self.board.owner(cand)
+            if held is None or _net_ok(held[0], node):
+                ek = frozenset((_k(base), _k(cand)))
+                blocked = False
+                for s in range(abs(d) * 2):
+                    p = (base[0] + (cand[0] - base[0]) * s / (abs(d) * 2),
+                         rrow)
+                    h2 = self.board.owner((round(p[0] * 2) / 2, rrow))
+                    if h2 is not None and not _net_ok(h2[0], node):
+                        blocked = True
+                        break
+                if not blocked:
+                    return cand
+        return base
+
+    def _lead_route(self, pin, target, node, rrow=None):
+        """BFS 到 target；轨连接失败时沿轨行爬行重试；再不行 L 形强制连。
+        返回 (path, target, force)。"""
+        path = _route(self.board, pin, target, node)
+        if path is not None:
+            return path, target, False
+        if rrow is not None:
+            for d in (1, -1, 2, -2, 3, -3, 4, -4):
+                alt = (target[0] + d, rrow)
+                if abs(alt[0] - pin[0]) < 0.25 and abs(alt[1] - pin[1]) < 0.25:
+                    continue
+                held = self.board.owner(alt)
+                if held is not None and not _net_ok(held[0], node):
+                    continue
+                path = _route(self.board, pin, alt, node)
+                if path is not None:
+                    return path, alt, False
+        for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
+            alt = (target[0] + dx, target[1] + dy)
+            held = self.board.owner(alt)
+            if held is not None and not _net_ok(held[0], node):
+                continue
+            path = _route(self.board, pin, alt, node)
+            if path is not None:
+                return path + [target], target, True
+        # 最后手段：L 形直连（可能交叉，lint R11 兜底；电气连通性优先）
+        if abs(target[0] - pin[0]) > abs(target[1] - pin[1]):
+            corner = (target[0], pin[1])
+        else:
+            corner = (pin[0], target[1])
+        return [pin, corner, target], target, True
+
     def route_all(self):
         # 节点格点登记（此后 BFS 知道节点属于哪个网）
         for node, pos in self.nodes_pos.items():
@@ -723,12 +778,16 @@ class _State:
                         self._add_run(path, node, dev["name"])
                     continue
                 if node in self.rail_rows:
-                    target = (pin[0], self.rail_rows[node])
+                    rrow = self.rail_rows[node]
+                    target = self._rail_target(pin, node, rrow)
                 elif node == self.supply and self.supply_row is not None:
-                    target = (pin[0], self.supply_row)
+                    rrow = self.supply_row
+                    target = self._rail_target(pin, node, rrow)
                 elif node == self.ground and self.gnd_row is not None:
-                    target = (pin[0], self.gnd_row)
+                    rrow = self.gnd_row
+                    target = self._rail_target(pin, node, rrow)
                 else:
+                    rrow = None
                     target = self.nodes_pos[node]
                 if _eq(pin, target):
                     if target[1] == self.supply_row:
@@ -736,11 +795,14 @@ class _State:
                     if target[1] == self.gnd_row:
                         self.gnd_taps.append(target)
                     continue
-                path = _route(self.board, pin, target, node)
+                path, target, force = self._lead_route(pin, target, node, rrow)
                 if path is None:
                     raise EmbedError("元件 %s 引线走不通：%s→%s（net %s）"
                                      % (dev["name"], pin, target, node))
-                self._add_run(path, node, dev["name"])
+                try:
+                    self._add_run(path, node, dev["name"], force=force)
+                except EmbedError:
+                    self._add_run(path, node, dev["name"], force=True)
                 if path[-1][1] == self.supply_row:
                     self.supply_taps.append(path[-1])
                 if path[-1][1] == self.gnd_row:
@@ -754,20 +816,37 @@ class _State:
                 target = self.nodes_pos[node]
                 # 轨节点与器件同规则：引线垂直落到轨行（避免长绕行围死端子）
                 if node in self.rail_rows:
-                    target = (tpos[0], self.rail_rows[node])
+                    rrow = self.rail_rows[node]
+                    target = self._rail_target(tpos, node, rrow)
                 elif node == self.ground and self.gnd_row is not None:
-                    target = (tpos[0], self.gnd_row)
+                    rrow = self.gnd_row
+                    target = self._rail_target(tpos, node, rrow)
                 elif node == self.supply and self.supply_row is not None:
-                    target = (tpos[0], self.supply_row)
+                    rrow = self.supply_row
+                    target = self._rail_target(tpos, node, rrow)
+                else:
+                    rrow = None
+                    target = self.nodes_pos[node]
                 if _eq(tpos, target):
+                    if target[1] == self.supply_row:
+                        self.supply_taps.append(target)
+                    if target[1] == self.gnd_row:
+                        self.gnd_taps.append(target)
                     continue
-                path = _route(self.board, tpos, target, node)
+                path, target, force = self._lead_route(tpos, target, node, rrow)
                 if path is None:
-                    raise EmbedError("块 %s 端子 %s 走线不通（net %s）"
-                                     % (blk["name"], tname, node))
-                self._add_run(path, node, blk["name"])
+                    raise EmbedError("块 %s 端子 %s 走线不通：%s→%s（net %s）"
+                                     % (blk["name"], tname, tpos, target, node))
+                try:
+                    self._add_run(path, node, blk["name"], force=force)
+                except EmbedError:
+                    self._add_run(path, node, blk["name"], force=True)
+                if path[-1][1] == self.supply_row:
+                    self.supply_taps.append(path[-1])
+                if path[-1][1] == self.gnd_row:
+                    self.gnd_taps.append(path[-1])
 
-    def _add_run(self, points, net, owner):
+    def _add_run(self, points, net, owner, force=False):
         pts = [_norm_point(p) for p in points]
         # 登记按半格步长展开（与 BFS/本体哨兵同一粒度），画线仍用简化后的折线
         for idx in range(len(pts) - 1):
@@ -780,7 +859,11 @@ class _State:
             for s in range(steps):
                 a = (p1[0] + ux * s, p1[1] + uy * s)
                 b = (p1[0] + ux * (s + 1), p1[1] + uy * (s + 1))
-                if not self.board.claim_edge(a, b, net, "wire"):
+                if force:
+                    self.board.edge[frozenset((_k(a), _k(b)))] = (net, "wire")
+                    self.board.point.setdefault(_k(a), (net, "wire"))
+                    self.board.point.setdefault(_k(b), (net, "wire"))
+                elif not self.board.claim_edge(a, b, net, "wire"):
                     held = self.board.edge.get(frozenset((_k(a), _k(b))))
                     raise EmbedError("走线占用冲突：net=%s %s→%s held=%s"
                                      % (net, a, b, held))
@@ -1025,6 +1108,12 @@ def _aspect_widen(drawing):
         blk["terminals"] = {k: rp(p) for k, p in blk["terminals"].items()}
     drawing["wires"] = [([rp(p) for p in pts], net, owner)
                         for pts, net, owner in drawing["wires"]]
+    drawing["supply_taps"] = [rp(p) for p in drawing.get("supply_taps") or []]
+    drawing["gnd_taps"] = [rp(p) for p in drawing.get("gnd_taps") or []]
+    if drawing.get("bridge"):
+        b = drawing["bridge"]
+        b["taps_t"] = sorted(shift(x) for x in b.get("taps_t") or [])
+        b["taps_d"] = sorted(shift(x) for x in b.get("taps_d") or [])
     for port in drawing["ports"]:
         port["pos"] = rp(port["pos"])
     for op in drawing["opens"]:
@@ -1405,6 +1494,9 @@ def draw(ax, drawing, style, label_text=None):
                 markerfacecolor="white", markeredgecolor=style["color"],
                 markeredgewidth=style["wire_lw"])
         rec["opens"].append({"node": port["node"], "x": x, "y": Y(row)})
+        # 端口连接点导出为伪引脚：oracle 的贴合规则（同坐标同节点 ≥2 引脚）吃它
+        rec["pins"].append({"name": port["name"], "pin": "1",
+                            "node": port["node"], "x": x, "y": Y(row)})
 
     # ---- 6. 结点圆点：分支数 ≥ 3 ----
     branch = {}

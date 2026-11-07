@@ -54,7 +54,7 @@ def render_wave(spec):
         if name not in ("CLK", "D", "Q"):
             raise WaveError("未知信号 %r（支持 CLK/D/Q）" % name)
 
-    fig, ax = plt.subplots(figsize=(7.0, 3.0))
+    fig, ax = plt.subplots(figsize=(7.6, 3.2))
     amp = 0.55
     rows = {name: float(len(signals) - 1 - idx) for idx, name in enumerate(signals)}
 

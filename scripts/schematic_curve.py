@@ -165,11 +165,11 @@ def render_curve(spec):
         raise CurveError("未知曲线 %r（支持 bode/bjt_output/mos_io）" % kind)
 
     if kind in ("mos_io",):
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.4, 3.0))
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.6))
         checks = _mos(ax1, ax2, params)
         fig.tight_layout()
     else:
-        fig, ax = plt.subplots(figsize=(4.6, 3.2))
+        fig, ax = plt.subplots(figsize=(7.2, 3.4))
         checks = _bode(ax, params) if kind == "bode" else _bjt(ax, params)
         fig.tight_layout()
 

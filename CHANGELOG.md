@@ -3,6 +3,52 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.6.1] - 2026-11-08
+
+**一句话**：修掉三处"算得对但说不清 / 门禁形同虚设 / 每次发版都要手动重建"的问题——
+半导体内建电势给出教材口径对照，覆盖率冻结基线不再冻结版本表头，`.pylibs` 加纯度门；
+补齐两条宽限已过期的 probe（308/308 op 全覆盖），全量门禁 34/34。
+
+> 本 tag 只含非画图质量项。电路图重做（`schematic_v2` / `schematic_grid` / TikZ 后端）
+> 仍在 `feat/schematic-v2` 分支推进，B19-3 未通过验收，**不在本 tag 内**。
+
+### 修复
+
+- `semi:pn_junction` 的 `vbi` 一直按 Nc/Nv/Eg 算出的物理本征载流子浓度（≈6.12e9 /cm³），
+  与教材惯用的 ni=1.5e10（室温近似）差 **0.046 V**（Na=1e17/Nd=1e16 时 0.7993 V vs 0.7529 V）。
+  现在同时给两个口径：`vbi_v`（物理）与 `vbi_textbook_v`（教材），并附
+  `ni_cm3` / `ni_textbook_cm3`；差 >0.02 V 时出一条 warning 点名两个口径，**不替换对错**、
+  不静默改数值。golden 快照随之重生成（8 个字段变化），`golden_check` 545/545 0 diff。
+- `coverage_v2_cases` 的"空 probes_v2 与冻结基线逐字节一致"把**版本表头**也冻结了，
+  bump 到 1.6.0（knowledge_gate 0→30）后必然红，且要求每次发版手动重建基线。
+  基线改为随版本归一（`（当前插件 vX，门槛 N` → `<VER>`），测量值（分子/分母/rate/宽限计数）
+  一律不归一——判据不放松，只是不再把"表头"当"测量值"。
+- `test/cases/fixtures/coverage_legacy_baseline.txt` 按 1.6.0 口径重建
+  （308 个宽限过期 op、每课 knowledgeScore 门槛行）。
+
+### 新增
+
+- `test/cases/pylibs_purity_cases.py`（run_all 第 34 项）：4 条判据——
+  `.pylibs` 不许有 `numpy` 目录、`numpy` 必须解析到 `.pylibs` 之外、`numpy` 必须真能 import、
+  二进制扩展只许出现在 `BINARY_ALLOW={"pymupdf"}`。**双向验证过**：正常 4/4 绿，
+  人为造一个 `.pylibs/numpy` 立刻 2 项红。
+  这条门拦的是一个真实事故：`.pylibs/numpy` 若是 cp313 轮子，会让随包 3.12 运行时
+  `import numpy` 永久失败，被 `resolvePython()` 静默改派到别的解释器——症状是"某些机器上
+  表现不一样"，很难归因。
+- `tools/probes_v2/circuit_v161.json`：`concept:claim_split`、`concept:short_rubric` 两条
+  probe（宽限期在 v1.6.0 已到期，coverage 因此 exit 1）。
+
+### 门禁终值（1.6.1）
+
+| 门 | 结果 |
+|---|---|
+| `test/run_all.py` | **34 项 · 通过 34 · 跳过 0 · 失败 0** |
+| `tools/golden_check.py` | 545 条（308+227+10）0 diff、非法哈希 0 |
+| `node test/selftest.mjs` | 34/34 |
+| `test/cases/probe_cases.py` | 7/7，§2 合规 1510/1531 |
+| `tools/coverage.mjs` | 14/14 课达标、op 覆盖 **308/308**、**exit 0** |
+| 全量 op 冒烟（example_spec 回放） | 266/266，7.5 s |
+
 ## [1.6.0] - 2026-11-06
 
 **一句话**：从"能算对"到"可审计"——probe 审计与 golden 数值快照两套门禁落地，14 门课 §2

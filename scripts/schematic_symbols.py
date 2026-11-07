@@ -71,6 +71,21 @@ def _dot(ax, x, y, color):
     ax.plot([x], [y], marker="o", markersize=3.2, color=color)
 
 
+def _arrow_head(ax, p_from, p_to, color, lw, size=0.16, fill=False, at=0.6):
+    """沿 p_from→p_to 方向、在 at 比例处画箭头（尖端朝 p_to）。"""
+    dx, dy = p_to[0] - p_from[0], p_to[1] - p_from[1]
+    length = math.hypot(dx, dy)
+    if length < 1e-9:
+        return
+    ux, uy = dx / length, dy / length
+    nx, ny = -uy, ux
+    bx, by = p_from[0] + dx * at, p_from[1] + dy * at
+    tip = (bx + ux * size, by + uy * size)
+    b1 = (bx + nx * size * 0.55, by + ny * size * 0.55)
+    b2 = (bx - nx * size * 0.55, by - ny * size * 0.55)
+    _poly(ax, [tip, b1, b2], color, lw, fill=fill)
+
+
 # ---------------------------------------------------------------------------
 # 符号数据（局部坐标）
 # ---------------------------------------------------------------------------
@@ -91,8 +106,11 @@ class UnsupportedSymbol(Exception):
         self.hint = hint
 
 
-def _two_term(kind, painter):
-    return Symbol(kind, [("1", -0.5, 0.0), ("2", 0.5, 0.0)], (-0.5, -0.5, 0.5, 0.5), painter)
+def _two_term(kind, painter, thick=0.35):
+    """2 端符号：引脚 = 本体短边中点 (±0.5, 0)；bbox 随本体厚度变化。"""
+    half = thick / 2.0
+    return Symbol(kind, [("1", -0.5, 0.0), ("2", 0.5, 0.0)],
+                  (-0.5, -half, 0.5, half), painter)
 
 
 def _block_pins(names_in, names_out):
@@ -107,77 +125,85 @@ def _block_pins(names_in, names_out):
 
 
 # --- 无源 ---------------------------------------------------------------
+# B16 包络约定：2 端符号本体画满 [-0.5, 0.5]（引脚即本体短边中点），
+# 厚度按符号种类注册（bbox 随 thick 变化），半导体一律空心。
 def paint_resistor(ax, style, params=None):
-    _poly(ax, [(-0.18, -0.33), (0.18, -0.33), (0.18, 0.33), (-0.18, 0.33),
-               (-0.18, -0.33)], style["color"], style["lw"])
+    _poly(ax, [(-0.5, -0.175), (0.5, -0.175), (0.5, 0.175), (-0.5, 0.175),
+               (-0.5, -0.175)], style["color"], style["lw"])
 
 
 def paint_resistor_pot(ax, style, params=None):
     paint_resistor(ax, style)
-    _line(ax, 0.0, 0.62, -0.12, 0.20, style["color"], style["lw"])
-    arrow = [(-0.12, 0.20), (-0.16, 0.30), (-0.04, 0.26)]
-    _poly(ax, arrow, style["color"], style["lw"], fill=True)
+    _line(ax, -0.05, 0.28, -0.12, 0.10, style["color"], style["lw"])
+    arrow = [(-0.12, 0.10), (-0.18, 0.19), (-0.05, 0.17)]
+    _poly(ax, arrow, style["color"], style["lw"], fill=False)
 
 
 def paint_resistor_var(ax, style, params=None):
     paint_resistor(ax, style)
-    _line(ax, -0.30, 0.62, 0.30, 0.20, style["color"], style["lw"])
-    _line(ax, 0.22, 0.16, 0.30, 0.20, style["color"], style["lw"])
-    _line(ax, 0.30, 0.20, 0.30, 0.28, style["color"], style["lw"])
+    _line(ax, -0.30, 0.26, 0.30, 0.06, style["color"], style["lw"])
+    _line(ax, 0.22, 0.05, 0.30, 0.06, style["color"], style["lw"])
+    _line(ax, 0.30, 0.06, 0.30, 0.13, style["color"], style["lw"])
 
 
 def paint_capacitor(ax, style, params=None):
-    _line(ax, -0.06, -0.35, -0.06, 0.35, style["color"], style["lw"])
-    _line(ax, 0.06, -0.35, 0.06, 0.35, style["color"], style["lw"])
+    _line(ax, -0.05, -0.175, -0.05, 0.175, style["color"], style["lw"])
+    _line(ax, 0.05, -0.175, 0.05, 0.175, style["color"], style["lw"])
+    _line(ax, -0.5, 0.0, -0.05, 0.0, style["color"], style["lw"])
+    _line(ax, 0.05, 0.0, 0.5, 0.0, style["color"], style["lw"])
 
 
 def paint_capacitor_pol(ax, style, params=None):
-    _line(ax, -0.06, -0.35, -0.06, 0.35, style["color"], style["lw"])
-    _arc(ax, 0.16, 0.0, 0.22, 0.42, 100, 260, style["color"], style["lw"])
-    _text(ax, -0.20, 0.30, "+", style["color"], style["glyph_fs"] * 0.8)
+    paint_capacitor(ax, style)
+    _arc(ax, 0.05, 0.0, 0.16, 0.19, 90, 270, style["color"], style["lw"])
+    _text(ax, -0.22, 0.13, "+", style["color"], style["glyph_fs"] * 0.8)
 
 
 def paint_capacitor_var(ax, style, params=None):
     paint_capacitor(ax, style)
-    _line(ax, -0.30, 0.60, 0.25, 0.15, style["color"], style["lw"])
-    arrow = [(0.25, 0.15), (0.16, 0.24), (0.30, 0.26)]
-    _poly(ax, arrow, style["color"], style["lw"], fill=True)
+    _line(ax, -0.28, 0.26, 0.22, 0.08, style["color"], style["lw"])
+    arrow = [(0.22, 0.08), (0.14, 0.15), (0.24, 0.16)]
+    _poly(ax, arrow, style["color"], style["lw"], fill=False)
 
 
 def paint_inductor(ax, style, params=None):
     for idx in range(4):
-        cx = -0.30 + 0.20 * idx
-        _arc(ax, cx, 0.0, 0.10, 0.14, 0, 180, style["color"], style["lw"], samples=12)
+        cx = -0.375 + 0.25 * idx
+        _arc(ax, cx, 0.0, 0.125, 0.125, 0, 180, style["color"], style["lw"], samples=12)
+    _line(ax, -0.5, 0.0, -0.5, 0.0, style["color"], style["lw"])
 
 
 def paint_inductor_core(ax, style, params=None):
     paint_inductor(ax, style)
-    _line(ax, -0.14, 0.22, 0.34, 0.22, style["color"], style["lw"])
-    _line(ax, -0.14, 0.30, 0.34, 0.30, style["color"], style["lw"])
+    _line(ax, -0.30, 0.18, 0.30, 0.18, style["color"], style["lw"])
+    _line(ax, -0.30, 0.26, 0.30, 0.26, style["color"], style["lw"])
 
 
 def paint_diode(ax, style, params=None, zener=False, led=False, schottky=False, photo=False):
-    _poly(ax, [(-0.20, 0.30), (-0.20, -0.30), (0.20, 0.0), (-0.20, 0.30)],
-          style["color"], style["lw"], fill=True)
-    _line(ax, 0.20, -0.32, 0.20, 0.32, style["color"], style["lw"])
+    # 空心三角 + 竖杠（国标）；引脚 1 = 阳极（三角底边侧）
+    _line(ax, -0.5, 0.0, -0.25, 0.0, style["color"], style["lw"])
+    _poly(ax, [(-0.25, 0.175), (-0.25, -0.175), (0.10, 0.0), (-0.25, 0.175)],
+          style["color"], style["lw"], fill=False)
+    _line(ax, 0.20, -0.175, 0.20, 0.175, style["color"], style["lw"])
+    _line(ax, 0.20, 0.0, 0.5, 0.0, style["color"], style["lw"])
     if zener:
-        _line(ax, 0.20, 0.32, 0.10, 0.40, style["color"], style["lw"])
-        _line(ax, 0.20, -0.32, 0.30, -0.40, style["color"], style["lw"])
+        _line(ax, 0.20, 0.175, 0.10, 0.26, style["color"], style["lw"])
+        _line(ax, 0.20, -0.175, 0.30, -0.26, style["color"], style["lw"])
     if schottky:
-        _line(ax, 0.20, 0.32, 0.20, 0.24, style["color"], style["lw"])
-        _line(ax, 0.20, 0.24, 0.12, 0.24, style["color"], style["lw"])
-        _line(ax, 0.20, -0.32, 0.20, -0.24, style["color"], style["lw"])
-        _line(ax, 0.20, -0.24, 0.28, -0.24, style["color"], style["lw"])
+        _line(ax, 0.20, 0.175, 0.20, 0.10, style["color"], style["lw"])
+        _line(ax, 0.20, 0.10, 0.12, 0.10, style["color"], style["lw"])
+        _line(ax, 0.20, -0.175, 0.20, -0.10, style["color"], style["lw"])
+        _line(ax, 0.20, -0.10, 0.28, -0.10, style["color"], style["lw"])
     if led:
         for dx in (0.0, 0.12):
-            _line(ax, 0.14 + dx, 0.30, 0.30 + dx, 0.48, style["color"], style["lw"])
-            _line(ax, 0.30 + dx, 0.48, 0.24 + dx, 0.48, style["color"], style["lw"])
-            _line(ax, 0.30 + dx, 0.48, 0.30 + dx, 0.42, style["color"], style["lw"])
+            _line(ax, 0.02 + dx, 0.16, 0.16 + dx, 0.30, style["color"], style["lw"])
+            _line(ax, 0.16 + dx, 0.30, 0.10 + dx, 0.30, style["color"], style["lw"])
+            _line(ax, 0.16 + dx, 0.30, 0.16 + dx, 0.24, style["color"], style["lw"])
     if photo:
         for dx in (0.0, 0.12):
-            _line(ax, -0.28 + dx, 0.52, -0.10 + dx, 0.30, style["color"], style["lw"])
-            _line(ax, -0.10 + dx, 0.30, -0.16 + dx, 0.30, style["color"], style["lw"])
-            _line(ax, -0.10 + dx, 0.30, -0.10 + dx, 0.36, style["color"], style["lw"])
+            _line(ax, -0.36 + dx, 0.30, -0.20 + dx, 0.14, style["color"], style["lw"])
+            _line(ax, -0.20 + dx, 0.14, -0.26 + dx, 0.14, style["color"], style["lw"])
+            _line(ax, -0.20 + dx, 0.14, -0.20 + dx, 0.20, style["color"], style["lw"])
 
 
 def paint_diode_zener(ax, style, params=None):
@@ -197,12 +223,63 @@ def paint_diode_photo(ax, style, params=None):
 
 
 def paint_source_v(ax, style, params=None):
-    _circle(ax, 0, 0, 0.30, style["color"], style["lw"])
-    _text(ax, 0, 0.0, "+", style["color"], style["glyph_fs"])
-    _text(ax, -0.16, 0.20, "+", style["color"], style["glyph_fs"] * 0.7)
-    _text(ax, 0.16, -0.20, "−", style["color"], style["glyph_fs"] * 0.7)
+    _circle(ax, 0, 0, 0.5, style["color"], style["lw"])
+    _line(ax, -0.5, 0.0, -0.5, 0.0, style["color"], style["lw"])
+    # 极性符号用线段画（随 orient 旋转后仍清晰）：+ 在 pin1 侧，− 在 pin2 侧
+    _line(ax, -0.38, 0.0, -0.22, 0.0, style["color"], style["lw"])
+    _line(ax, -0.30, -0.08, -0.30, 0.08, style["color"], style["lw"])
+    _line(ax, 0.22, 0.0, 0.38, 0.0, style["color"], style["lw"])
 
 
+def paint_source_vac(ax, style, params=None):
+    _circle(ax, 0, 0, 0.5, style["color"], style["lw"])
+    pts = [(0.28 * (t / 16.0) - 0.14, 0.18 * math.sin(2 * math.pi * t / 16.0))
+           for t in range(17)]
+    _poly(ax, pts, style["color"], style["lw"])
+
+
+def paint_source_i(ax, style, params=None):
+    _circle(ax, 0, 0, 0.5, style["color"], style["lw"])
+    _line(ax, 0, -0.22, 0, 0.22, style["color"], style["lw"])
+    _poly(ax, [(0, 0.28), (-0.10, 0.12), (0.10, 0.12)], style["color"],
+          style["lw"], fill=False)
+
+
+def paint_switch(ax, style, params=None):
+    _line(ax, -0.5, 0, -0.18, 0, style["color"], style["lw"])
+    _line(ax, -0.18, 0, 0.34, 0.26, style["color"], style["lw"])
+    _line(ax, 0.34, 0, 0.5, 0, style["color"], style["lw"])
+    _dot(ax, -0.18, 0, style["color"])
+    _dot(ax, 0.34, 0, style["color"])
+
+
+def paint_switch_push(ax, style, params=None):
+    paint_switch(ax, style)
+    _line(ax, -0.08, 0.40, 0.12, 0.40, style["color"], style["lw"])
+    _line(ax, 0.02, 0.40, 0.02, 0.22, style["color"], style["lw"])
+
+
+def paint_switch_changeover(ax, style, params=None):
+    _line(ax, -0.5, 0, -0.20, 0, style["color"], style["lw"])
+    _line(ax, -0.20, 0, 0.30, 0.24, style["color"], style["lw"])
+    _line(ax, 0.30, 0.22, 0.50, 0.22, style["color"], style["lw"])
+    _line(ax, 0.30, -0.22, 0.50, -0.22, style["color"], style["lw"])
+    _dot(ax, -0.20, 0, style["color"])
+    _dot(ax, 0.30, 0.22, style["color"])
+
+
+def paint_fuse(ax, style, params=None):
+    _poly(ax, [(-0.25, -0.14), (0.25, -0.14), (0.25, 0.14), (-0.25, 0.14),
+               (-0.25, -0.14)], style["color"], style["lw"])
+    _line(ax, -0.5, 0, 0.5, 0, style["color"], style["lw"])
+
+
+def paint_lamp(ax, style, params=None):
+    _circle(ax, 0, 0, 0.35, style["color"], style["lw"])
+    _line(ax, -0.22, -0.22, 0.22, 0.22, style["color"], style["lw"])
+    _line(ax, -0.22, 0.22, 0.22, -0.22, style["color"], style["lw"])
+    _line(ax, -0.5, 0, -0.35, 0, style["color"], style["lw"])
+    _line(ax, 0.35, 0, 0.5, 0, style["color"], style["lw"])
 def paint_source_vac(ax, style, params=None):
     _circle(ax, 0, 0, 0.30, style["color"], style["lw"])
     pts = [(0.16 * (t / 16.0) - 0.08, 0.12 * math.sin(2 * math.pi * t / 16.0))
@@ -305,20 +382,25 @@ def paint_bus(ax, style, params=None):
 
 
 # --- 三端器件 -----------------------------------------------------------
+# B16 块约定：三端符号占 2×2 块，端子落在块边界中点：
+#   B/G = (-1, 0)，C/D = (0, +1)（上），E/S = (0, -1)（下）；bbox = (-1,-1,1,1)
 def paint_bjt(ax, style, params=None, pnp=False):
-    _circle(ax, 0.04, 0.0, 0.46, style["color"], style["lw"])
-    _line(ax, -0.16, -0.30, -0.16, 0.30, style["color"], style["lw"] * 1.4)
-    _line(ax, -0.5, 0.0, -0.16, 0.0, style["color"], style["lw"])
-    _line(ax, -0.16, 0.14, 0.30, 0.38, style["color"], style["lw"])
-    _line(ax, -0.16, -0.14, 0.30, -0.38, style["color"], style["lw"])
-    tip_x, tip_y = (0.22, -0.31) if not pnp else (0.22, -0.31)
+    # 圆内：基极 bar + 斜引线；圆外：C/E 垂直引到块边界端子（零斜线出块）
+    _circle(ax, 0.15, 0.0, 0.42, style["color"], style["lw"])
+    _line(ax, -0.25, -0.30, -0.25, 0.30, style["color"], style["lw"] * 1.4)
+    _line(ax, -1.0, 0.0, -0.25, 0.0, style["color"], style["lw"])
+    _line(ax, -0.25, 0.18, 0.0, 0.42, style["color"], style["lw"])    # C 斜段
+    _line(ax, 0.0, 0.42, 0.0, 1.0, style["color"], style["lw"])       # C 垂直出块
+    _line(ax, -0.25, -0.18, 0.0, -0.42, style["color"], style["lw"])  # E 斜段
+    _line(ax, 0.0, -0.42, 0.0, -1.0, style["color"], style["lw"])     # E 垂直出块
     if pnp:
-        # PNP：发射极箭头指向基极（朝内）
-        _poly(ax, [(0.10, -0.26), (0.20, -0.32), (0.14, -0.20)],
-              style["color"], style["lw"], fill=True)
+        # PNP：箭头在发射极垂直段上指向基极（朝内/朝上）
+        _arrow_head(ax, (0.0, -0.95), (0.0, -0.42), style["color"],
+                    style["lw"], size=0.16, fill=False, at=0.35)
     else:
-        _poly(ax, [(0.26, -0.35), (0.14, -0.30), (0.20, -0.22)],
-              style["color"], style["lw"], fill=True)
+        # NPN：箭头在发射极垂直段上指向发射极端子（朝外/朝下）
+        _arrow_head(ax, (0.0, -0.42), (0.0, -0.95), style["color"],
+                    style["lw"], size=0.16, fill=False, at=0.3)
 
 
 def paint_bjt_pnp(ax, style, params=None):
@@ -326,22 +408,22 @@ def paint_bjt_pnp(ax, style, params=None):
 
 
 def paint_mos(ax, style, params=None, pmos=False):
-    _line(ax, -0.20, -0.40, -0.20, 0.40, style["color"], style["lw"] * 1.2)
-    _line(ax, -0.10, -0.40, -0.10, -0.14, style["color"], style["lw"] * 1.4)
-    _line(ax, -0.10, -0.06, -0.10, 0.06, style["color"], style["lw"] * 1.4)
-    _line(ax, -0.10, 0.14, -0.10, 0.40, style["color"], style["lw"] * 1.4)
-    _line(ax, -0.10, 0.27, 0.34, 0.27, style["color"], style["lw"])
-    _line(ax, 0.34, 0.27, 0.34, 0.50, style["color"], style["lw"])
-    _line(ax, -0.10, -0.27, 0.34, -0.27, style["color"], style["lw"])
-    _line(ax, 0.34, -0.27, 0.34, -0.50, style["color"], style["lw"])
-    _line(ax, -0.10, 0.0, 0.34, 0.0, style["color"], style["lw"])
-    _line(ax, 0.34, 0.0, 0.34, -0.27, style["color"], style["lw"])
-    _poly(ax, [(0.20, 0.0), (0.28, 0.08), (0.28, -0.08)],
-          style["color"], style["lw"], fill=True)
+    _line(ax, -1.0, 0.0, -0.45, 0.0, style["color"], style["lw"])          # 栅极
+    _line(ax, -0.45, -0.42, -0.45, 0.42, style["color"], style["lw"] * 1.2)
+    _line(ax, -0.20, -0.42, -0.20, -0.14, style["color"], style["lw"] * 1.4)
+    _line(ax, -0.20, -0.08, -0.20, 0.08, style["color"], style["lw"] * 1.4)
+    _line(ax, -0.20, 0.14, -0.20, 0.42, style["color"], style["lw"] * 1.4)
+    _line(ax, 0.0, 1.0, 0.0, 0.28, style["color"], style["lw"])            # D → 上
+    _line(ax, -0.20, 0.28, 0.0, 0.28, style["color"], style["lw"])
+    _line(ax, 0.0, -1.0, 0.0, -0.28, style["color"], style["lw"])          # S → 下
+    _line(ax, -0.20, -0.28, 0.0, -0.28, style["color"], style["lw"])
+    _line(ax, 0.0, 0.28, 0.0, -0.28, style["color"], style["lw"])          # 体
     if pmos:
-        _poly(ax, [(-0.10, 0.0), (-0.02, 0.07), (-0.02, -0.07)],
-              style["color"], style["lw"], fill=True)
-    _line(ax, -0.50, 0.0, -0.20, 0.0, style["color"], style["lw"])
+        _arrow_head(ax, (-0.20, 0.0), (0.0, 0.0), style["color"],
+                    style["lw"], size=0.15, fill=False, at=0.2)
+    else:
+        _arrow_head(ax, (0.0, 0.0), (-0.20, 0.0), style["color"],
+                    style["lw"], size=0.15, fill=False, at=0.2)
 
 
 def paint_mos_pmos(ax, style, params=None):
@@ -349,17 +431,17 @@ def paint_mos_pmos(ax, style, params=None):
 
 
 def paint_jfet(ax, style, params=None, pjfet=False):
-    _line(ax, 0.0, -0.42, 0.0, 0.42, style["color"], style["lw"] * 1.6)
-    _line(ax, -0.5, 0.0, 0.0, 0.0, style["color"], style["lw"])
-    _poly(ax, [(0.0, 0.0), (-0.16, 0.07), (-0.16, -0.07)],
-          style["color"], style["lw"], fill=True)
-    _line(ax, 0.0, 0.30, 0.34, 0.30, style["color"], style["lw"])
-    _line(ax, 0.34, 0.30, 0.34, 0.50, style["color"], style["lw"])
-    _line(ax, 0.0, -0.30, 0.34, -0.30, style["color"], style["lw"])
-    _line(ax, 0.34, -0.30, 0.34, -0.50, style["color"], style["lw"])
+    _line(ax, 0.0, -0.42, 0.0, 0.42, style["color"], style["lw"] * 1.6)    # 沟道
+    _line(ax, -0.5, -0.30, -0.5, 0.30, style["color"], style["lw"])        # 栅极
+    _line(ax, -1.0, 0.0, -0.5, 0.0, style["color"], style["lw"])
+    _line(ax, 0.0, 0.42, 0.0, 1.0, style["color"], style["lw"])            # D → 上
+    _line(ax, 0.0, -0.42, 0.0, -1.0, style["color"], style["lw"])          # S → 下
     if pjfet:
-        _poly(ax, [(0.0, 0.0), (0.14, 0.07), (0.14, -0.07)],
-              style["color"], style["lw"], fill=True)
+        _arrow_head(ax, (0.0, 0.0), (-0.5, 0.0), style["color"],
+                    style["lw"], size=0.15, fill=False, at=0.3)
+    else:
+        _arrow_head(ax, (0.0, 0.0), (-0.5, 0.0), style["color"],
+                    style["lw"], size=0.15, fill=False, at=0.3)
 
 
 def paint_jfet_pjfet(ax, style, params=None):
@@ -368,10 +450,12 @@ def paint_jfet_pjfet(ax, style, params=None):
 
 # --- 运放 / 受控源 ------------------------------------------------------
 def paint_opamp(ax, style, params=None):
-    _poly(ax, [(-0.55, 0.55), (-0.55, -0.55), (0.55, 0.0), (-0.55, 0.55)],
+    # 块约定：in1=(-1,+1) 左上、in2=(-1,-1) 左下、out=(+1,0)
+    _poly(ax, [(-1.0, 1.0), (-1.0, -1.0), (0.85, 0.0), (-1.0, 1.0)],
           style["color"], style["lw"])
-    _text(ax, -0.36, 0.20, "−", style["color"], style["glyph_fs"])
-    _text(ax, -0.36, -0.20, "+", style["color"], style["glyph_fs"])
+    _line(ax, 0.85, 0.0, 1.0, 0.0, style["color"], style["lw"])
+    _text(ax, -0.55, 0.40, "−", style["color"], style["glyph_fs"])
+    _text(ax, -0.55, -0.40, "+", style["color"], style["glyph_fs"])
 
 
 def paint_dependent(ax, style, params=None, symbol="G"):
@@ -545,35 +629,36 @@ def _register_unsupported(kind):
 
 
 # 模拟 40 类 = 27 个已实现 + 13 个 P1 插槽（总数见文件末断言）
-for kind, painter in [
-    ("R", paint_resistor), ("R_pot", paint_resistor_pot),
-    ("C", paint_capacitor), ("C_pol", paint_capacitor_pol),
-    ("L", paint_inductor), ("L_core", paint_inductor_core),
-    ("D", paint_diode), ("D_zener", paint_diode_zener), ("D_led", paint_diode_led),
-    ("D_schottky", paint_diode_schottky),
-    ("V", paint_source_v), ("VAC", paint_source_vac), ("I", paint_source_i),
-    ("SW", paint_switch), ("SW_push", paint_switch_push)]:
-    _register(kind, _two_term(kind, painter))
+for kind, painter, thick in [
+    ("R", paint_resistor, 0.35), ("R_pot", paint_resistor_pot, 0.62),
+    ("C", paint_capacitor, 0.35), ("C_pol", paint_capacitor_pol, 0.45),
+    ("L", paint_inductor, 0.25), ("L_core", paint_inductor_core, 0.52),
+    ("D", paint_diode, 0.35), ("D_zener", paint_diode_zener, 0.52),
+    ("D_led", paint_diode_led, 0.62), ("D_schottky", paint_diode_schottky, 0.35),
+    ("V", paint_source_v, 1.0), ("VAC", paint_source_vac, 1.0),
+    ("I", paint_source_i, 1.0),
+    ("SW", paint_switch, 0.55), ("SW_push", paint_switch_push, 0.85)]:
+    _register(kind, _two_term(kind, painter, thick))
 _register("ground", Symbol("ground", [("1", 0, 0.5)], (-0.5, -0.5, 0.5, 0.5), paint_ground))
 _register("port", Symbol("port", [("1", 0.3, 0.0)], (-0.5, -0.5, 0.5, 0.5), paint_port))
 
-# 三端（6）
-_register("Q_npn", Symbol("Q_npn", [("B", -0.5, 0), ("C", 0.30, 0.38), ("E", 0.30, -0.38)],
-                          (-0.5, -0.5, 0.5, 0.5), paint_bjt))
-_register("Q_pnp", Symbol("Q_pnp", [("B", -0.5, 0), ("C", 0.30, 0.38), ("E", 0.30, -0.38)],
-                          (-0.5, -0.5, 0.5, 0.5), paint_bjt_pnp))
-_register("M_nmos", Symbol("M_nmos", [("G", -0.5, 0), ("D", 0.34, 0.5), ("S", 0.34, -0.5)],
-                           (-0.5, -0.5, 0.5, 0.5), paint_mos))
-_register("M_pmos", Symbol("M_pmos", [("G", -0.5, 0), ("D", 0.34, 0.5), ("S", 0.34, -0.5)],
-                           (-0.5, -0.5, 0.5, 0.5), paint_mos_pmos))
-_register("J_njfet", Symbol("J_njfet", [("G", -0.5, 0), ("D", 0.34, 0.5), ("S", 0.34, -0.5)],
-                            (-0.5, -0.5, 0.5, 0.5), paint_jfet))
-_register("J_pjfet", Symbol("J_pjfet", [("G", -0.5, 0), ("D", 0.34, 0.5), ("S", 0.34, -0.5)],
-                            (-0.5, -0.5, 0.5, 0.5), paint_jfet_pjfet))
+# 三端（6）：B16 块约定，端子 = 块边界中点，bbox = (-1,-1,1,1)
+_register("Q_npn", Symbol("Q_npn", [("B", -1.0, 0), ("C", 0.0, 1.0), ("E", 0.0, -1.0)],
+                          (-1.0, -1.0, 1.0, 1.0), paint_bjt))
+_register("Q_pnp", Symbol("Q_pnp", [("B", -1.0, 0), ("C", 0.0, 1.0), ("E", 0.0, -1.0)],
+                          (-1.0, -1.0, 1.0, 1.0), paint_bjt_pnp))
+_register("M_nmos", Symbol("M_nmos", [("G", -1.0, 0), ("D", 0.0, 1.0), ("S", 0.0, -1.0)],
+                           (-1.0, -1.0, 1.0, 1.0), paint_mos))
+_register("M_pmos", Symbol("M_pmos", [("G", -1.0, 0), ("D", 0.0, 1.0), ("S", 0.0, -1.0)],
+                           (-1.0, -1.0, 1.0, 1.0), paint_mos_pmos))
+_register("J_njfet", Symbol("J_njfet", [("G", -1.0, 0), ("D", 0.0, 1.0), ("S", 0.0, -1.0)],
+                            (-1.0, -1.0, 1.0, 1.0), paint_jfet))
+_register("J_pjfet", Symbol("J_pjfet", [("G", -1.0, 0), ("D", 0.0, 1.0), ("S", 0.0, -1.0)],
+                            (-1.0, -1.0, 1.0, 1.0), paint_jfet_pjfet))
 
 # 运放/受控源（4）
-_register("U", Symbol("U", [("in1", -0.7, 0.25), ("in2", -0.7, -0.25), ("out", 0.7, 0.0)],
-                      (-0.55, -0.55, 0.55, 0.55), paint_opamp))
+_register("U", Symbol("U", [("in1", -1.0, 1.0), ("in2", -1.0, -1.0), ("out", 1.0, 0.0)],
+                      (-1.0, -1.0, 1.0, 1.0), paint_opamp))
 _register("G", Symbol("G", [("out1", 0, 0.5), ("out2", 0, -0.5),
                             ("ctrl1", -0.5, 0), ("ctrl2", 0.5, 0)],
                        (-0.42, -0.5, 0.42, 0.5), paint_dependent))
@@ -706,8 +791,8 @@ def bbox(kind, params=None):
     return symbol.bbox
 
 
-def draw(ax, kind, x, y, orient="h", params=None, style=None):
-    """在 (x,y) 画符号，返回绝对引脚 [(name, x, y)]。"""
+def draw(ax, kind, x, y, orient="h", params=None, style=None, scale=1.0):
+    """在 (x,y) 画符号，返回绝对引脚 [(name, x, y)]；scale 缩放局部坐标。"""
     symbol = get(kind)
     if not symbol.supported:
         raise UnsupportedSymbol(kind, symbol.hint)
@@ -717,31 +802,35 @@ def draw(ax, kind, x, y, orient="h", params=None, style=None):
     def painter_xform(ax_, style_, params_):
         # 用变换后的画布：直接改 painter 内部的局部坐标为绝对坐标
         class _Ax:
-            def __init__(self, base, ox, oy, orient_):
+            def __init__(self, base, ox, oy, orient_, scale_):
                 self.base = base
                 self.ox = ox
                 self.oy = oy
                 self.orient = orient_
+                self.scale = scale_
 
             def plot(self, xs, ys, **kwargs):
-                pts = [_tr(self.orient, px, py) for px, py in zip(xs, ys)]
+                pts = [_tr(self.orient, px * self.scale, py * self.scale)
+                       for px, py in zip(xs, ys)]
                 self.base.plot([self.ox + p[0] for p in pts],
                                [self.oy + p[1] for p in pts], **kwargs)
 
             def fill(self, xs, ys, **kwargs):
-                pts = [_tr(self.orient, px, py) for px, py in zip(xs, ys)]
+                pts = [_tr(self.orient, px * self.scale, py * self.scale)
+                       for px, py in zip(xs, ys)]
                 self.base.fill([self.ox + p[0] for p in pts],
                                [self.oy + p[1] for p in pts], **kwargs)
 
             def text(self, tx, ty, text, **kwargs):
-                px, py = _tr(self.orient, tx, ty)
+                px, py = _tr(self.orient, tx * self.scale, ty * self.scale)
                 rot = kwargs.pop("rotation", 0)
                 if self.orient in ("v", "90", "N", "270", "S"):
                     rot += 90
                 self.base.text(self.ox + px, self.oy + py, text, rotation=rot,
                                **kwargs)
 
-        symbol.painter(_Ax(ax, x, y, orient), style, params)
+        symbol.painter(_Ax(ax, x, y, orient, scale), style, params)
 
     painter_xform(ax, style, params)
-    return [(name, x + dx, y + dy) for name, dx, dy in pins(kind, params, orient)]
+    return [(name, x + dx * scale, y + dy * scale)
+            for name, dx, dy in pins(kind, params, orient)]

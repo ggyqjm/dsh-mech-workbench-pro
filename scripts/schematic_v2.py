@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python
+#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """v1.7 电路图引擎 v2：自动放置 L1 + 正交布线 L2 + 标注 L4 + 尺寸导出。
 
@@ -725,54 +725,70 @@ def _nudge_symbols(placements, coords, rail_levels=()):
     return placements
 
 
+# ---------------------------------------------------------------------------
+# 渲染（B16：全部几何由 schematic_grid 单一真相源决定；
+# place_elements/_nudge_symbols/_route 已废除——本体由边决定、引脚由本体决定、
+# 导线端点等于引脚，不存在第二次挪动）
+# ---------------------------------------------------------------------------
 def render(spec):
+    import schematic_grid as grid
+
     elements = parse_netlist(spec)
-    if spec.get("nodes"):
-        layout = {"coords": {str(k): [float(v[0]), float(v[1])] for k, v in
-                             spec["nodes"].items()},
-                  "ground": _ground_node(spec, elements, node_set(elements)),
-                  "supply": _supply_node(spec, elements, node_set(elements),
-                                         _ground_node(spec, elements, node_set(elements))),
-                  "degree": degrees(elements), "dangling": []}
-    else:
-        layout = auto_layout(spec, elements)
-    coords = layout["coords"]
-    ground = layout["ground"]
-    supply = layout.get("supply")
-    use_top_rail = layout.get("use_top_rail")
-    rail_y = layout.get("rail_y", 6.0)
-    jacks = layout.get("jacks") or {}
-    ties = layout.get("ties") or []
-    placements = place_elements(elements, layout, spec)
-    rails = [0.0]
-    if use_top_rail and supply:
-        rails.append(rail_y)
-    placements = _nudge_symbols(placements, coords, rails)
+    try:
+        drawing = grid.embed(elements, spec)
+    except grid.EmbedError as exc:
+        raise V2Error(exc.message, code=exc.code, patch=exc.patch)
 
-    warnings = []
-    degree = layout["degree"]
-    for node in layout.get("dangling") or []:
-        warnings.append("open_ports=true：这些节点是开路端（只连一个元件）：%s"
-                        % "、".join(layout["dangling"]))
+    # 画布范围（格；行号向下增大，数据坐标 y = -row）
+    def _Y(row):
+        return -float(row)
 
-    # 画布范围
-    xs = [xy[0] for xy in coords.values()] + [p["at"][0] for p in placements if p["at"]]
-    ys = [xy[1] for xy in coords.values()] + [p["at"][1] for p in placements if p["at"]]
-    min_x, max_x = min(xs) - 1.6, max(xs) + 1.6
-    min_y, max_y = min(ys) - 1.2, max(ys) + 1.6
+    xs, ys_data = [], []
+    for pos in drawing["nodes"]:
+        pass
+    for pos in drawing["nodes"].values():
+        xs.append(pos[0])
+        ys_data.append(_Y(pos[1]))
+    for dev in drawing["devices"]:
+        r = dev["body_rect"]
+        xs.extend((r[0], r[2]))
+        ys_data.extend((_Y(r[1]), _Y(r[3])))
+    for blk in drawing["blocks"]:
+        r = blk["rect"]
+        xs.extend((r[0], r[2]))
+        ys_data.extend((_Y(r[1]), _Y(r[3])))
+    for pts, _net, _owner in drawing["wires"]:
+        for p in pts:
+            xs.append(p[0])
+            ys_data.append(_Y(p[1]))
+    for item in drawing["ports"] + drawing["opens"]:
+        xs.append(item["pos"][0])
+        ys_data.append(_Y(item["pos"][1]))
+    if not xs:
+        raise V2Error("空网表抄写错误：无几何", code="bad_spec")
+    min_x, max_x = min(xs) - 1.0, max(xs) + 1.0
+    min_y, max_y = min(ys_data) - 1.1, max(ys_data) + 0.85
     width_cell = max_x - min_x
     height_cell = max_y - min_y
 
-    # §4.6 物理尺寸：先定物理宽度，再定格子，最后定字号
+    # §4.6 物理尺寸：cell 由 8cm 高度上限驱动；宽度不足 9cm 时对称扩白边补足
     target_w = float(spec.get("size_cm") or 9.0)
-    target_w = min(10.0, max(8.0, target_w))
-    cell_cm = min(1.0, target_w / max(width_cell, 1e-6), 8.0 / max(height_cell, 1e-6))
+    target_w = min(10.0, max(9.0, target_w))
+    cell_cm = min(1.0, 8.0 / max(height_cell, 1e-6))
     cell_cm = max(cell_cm, 1e-3)
-    font_pt = min(9.0, max(5.0, 0.28 * cell_cm * 28.35))
+    if width_cell * cell_cm < target_w - 0.05:
+        pad = (target_w / cell_cm - width_cell) / 2.0
+        min_x -= pad
+        max_x += pad
+        width_cell = max_x - min_x
+    if width_cell * cell_cm > target_w + 0.3:
+        cell_cm = (target_w + 0.3) / width_cell  # R16：宽 ≤ 目标 +0.3 cm
+    font_pt = min(9.0, max(5.0, 0.0 + 0.28 * cell_cm * 28.35))
 
     fig_w = width_cell * cell_cm / 2.54
     fig_h = height_cell * cell_cm / 2.54
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    matplotlib.rcParams["svg.fonttype"] = "none"  # SVG 保留 <text>（lint R22 可测）
     fig.patch.set_facecolor("white")
     ax.set_facecolor("white")
     ax.set_xlim(min_x, max_x)
@@ -783,251 +799,44 @@ def render(spec):
 
     line_pt = min(1.2, max(0.7, 0.012 * cell_cm * 28.35))
     style = {"color": INK, "lw": line_pt, "wire_lw": max(0.7, line_pt * 0.8),
-             "glyph_fs": max(5.5, font_pt * 0.75)}
-    drawn_pins = []
-    bboxes = []
-    bbox_owners = []
-    symbol_drawn = []
+             "glyph_fs": max(5.5, font_pt * 0.75),
+             "label_fs": max(5.5, font_pt * 0.78)}
 
-    # 符号
-    for placement in placements:
-        element = placement["element"]
-        kind = placement["kind"]
-        if element["type"] == "PORT":
-            continue
-        if kind == "ground":
-            continue
-        at = placement["at"]
-        params = placement.get("params") or {}
-        orient = placement.get("orient", "h")
-        try:
-            pins = sym.draw(ax, kind, at[0], at[1], orient=orient, params=params,
-                            style=style)
-        except sym.UnsupportedSymbol as exc:
-            raise V2Error("unsupported_symbol: %s（%s）" % (exc.kind, exc.hint),
-                          code="unsupported_symbol", patch={"hint": exc.hint})
-        box = sym.bbox(kind, params=params)
-        placement["bbox"] = [at[0] + box[0] - 0.06, at[1] + box[1] - 0.06,
-                             box[2] - box[0] + 0.12, box[3] - box[1] + 0.12]
-        bboxes.append(placement["bbox"])
-        bbox_owners.append(element["name"])
-        symbol_drawn.append((element, at, pins))
-        placement["drawn_pins"] = pins
-        for pin_name, px, py in pins:
-            drawn_pins.append({"name": element["name"], "pin": pin_name, "x": px, "y": py,
-                               "node": _pin_node(element, pin_name)})
+    VALUE_UNITS = {"R": "Ω", "C": "F", "L": "H", "V": "V", "VAC": "V", "I": "A"}
 
-    # 连线（引脚 → 节点；轨节点吸附到轨上）
-    wires = []
-    wire_owner = []
-    routed_nodes = {}
+    def label_text(dev):
+        text = dev["name"]
+        value = dev.get("value")
+        if value is not None and dev["type"] in VALUE_UNITS:
+            text = "%s\n%s" % (text, fmt.fmt_si(value, VALUE_UNITS[dev["type"]]))
+        return text
 
-    def node_target(node, px, py=None):
-        if use_top_rail and node == supply:
-            return (px, rail_y)
-        if node == ground:
-            return (px, 0.0)
-        points = [(coords[node][0], coords[node][1])] + list(jacks.get(node, []))
-        if py is None:
-            return points[0]
-        return min(points, key=lambda p: abs(p[0] - px) + abs(p[1] - py))
-
-    for placement in placements:
-        element = placement["element"]
-        if element["type"] == "PORT":
-            continue
-        pins = placement.get("drawn_pins") or []
-        nodes = element["nodes"]
-        # 引脚和节点配对：2 端按 nodes 顺序；三端按 B/C/E 或 G/D/S；U 按 in1/in2/out
-        pairs = []
-        if len(nodes) == 2:
-            names = [name for name, _, _ in pins[:2]]
-            ends = placement.get("ends")
-            if ends and len(pins) >= 2:
-                d00 = math.hypot(pins[0][1] - ends[0][0], pins[0][2] - ends[0][1])
-                d01 = math.hypot(pins[0][1] - ends[1][0], pins[0][2] - ends[1][1])
-                if d00 <= d01:
-                    pairs = [(names[0], nodes[0]), (names[1], nodes[1])]
-                else:
-                    pairs = [(names[0], nodes[1]), (names[1], nodes[0])]
-            else:
-                pairs = list(zip(names[:2], nodes[:2]))
-        elif element["type"] in ("Q", "M", "J"):
-            pin_names = [p[0] for p in pins]
-            head = ("B", "C", "E") if "B" in pin_names else ("G", "D", "S")
-            for name, node in ((head[0], nodes[1]), (head[1], nodes[0]), (head[2], nodes[2])):
-                if name in pin_names:
-                    pairs.append((name, node))
-        elif element["type"] in ("U", "OPAMP"):
-            pairs = [("in1", nodes[0]), ("in2", nodes[1]), ("out", nodes[2])]
-        elif element["type"] in DIGITAL or element["type"] in ("BLOCK", "SUM", "IC", "G", "E", "F"):
-            for name, node in element["pins"].items():
-                pairs.append((name, node))
-        for pin_name, node in pairs:
-            pin = next((p for p in pins if p[0] == pin_name), None)
-            if pin is None:
-                continue
-            routed_nodes[(element["name"], pin_name)] = node
-            target = node_target(node, pin[1], pin[2])
-            own = placement.get("bbox")
-            obstacles = [box for box in bboxes if box is not own]
-            if own:
-                # 自身盒子向内缩一圈：引脚在边界上不算命中，穿体走线仍被判罚
-                inset = 0.12 * (layout.get("col_w", 1.8) / 1.8)
-                shrunk = [own[0] + inset, own[1] + inset,
-                          own[2] - 2 * inset, own[3] - 2 * inset]
-                if shrunk[2] > 0 and shrunk[3] > 0:
-                    obstacles.append(shrunk)
-            dxp = pin[1] - placement["at"][0]
-            dyp = pin[2] - placement["at"][1]
-            first_dir = None
-            span = math.hypot(target[0] - pin[1], target[1] - pin[2])
-            if span >= 1.0 and (abs(dxp) > 0.05 or abs(dyp) > 0.05):
-                if abs(dxp) >= abs(dyp):
-                    first_dir = (1.0 if dxp > 0 else -1.0, 0.0)
-                else:
-                    first_dir = (0.0, 1.0 if dyp > 0 else -1.0)
-            before = len(wires)
-            _route(ax, (pin[1], pin[2]), target, obstacles, wires, style,
-                   first_dir=first_dir)
-            wire_owner.extend([element["name"]] * (len(wires) - before))
-
-    # 折线回接（二极管接法 / 共用基极跨线）
-    for line in ties:
-        for idx in range(len(line) - 1):
-            p1, p2 = line[idx], line[idx + 1]
-            if p1 == p2:
-                continue
-            ax.plot([p1[0], p2[0]], [p1[1], p2[1]], color=INK, lw=WIRE_LW,
-                    solid_capstyle="round")
-            wires.append((p1, p2))
-            wire_owner.append(None)
-
-    # 电源/地横轨：按接线点切成多段，保证每条支线与轨“共享端点”而非压在轨内部
-    def _rail_points(y):
-        xs = set()
-        for seg in wires:
-            for point in seg:
-                if abs(point[1] - y) < 1e-6:
-                    xs.add(round(point[0], 6))
-        for pin in drawn_pins:
-            if abs(pin["y"] - y) < 1e-6:
-                xs.add(round(pin["x"], 6))
-        return sorted(xs)
-
-    def _draw_rail(y):
-        ordered = _rail_points(y)
-        if len(ordered) < 2:
-            return ordered
-        for idx in range(len(ordered) - 1):
-            ax.plot([ordered[idx], ordered[idx + 1]], [y, y], color=INK,
-                    lw=WIRE_LW * 1.2, solid_capstyle="butt")
-            wires.append(((ordered[idx], y), (ordered[idx + 1], y)))
-            wire_owner.append(None)
-        return ordered
-
-    top_xs = _draw_rail(rail_y) if use_top_rail and supply else []
-    gnd_xs = _draw_rail(0.0) if degree.get(ground, 0) >= 2 else []
-
-    # 节点圆点（度 >=3）
-    for node, deg in degree.items():
-        if deg >= 3 and node not in (supply,) and node not in (ground,) and node in coords:
-            ax.plot([coords[node][0]], [coords[node][1]], marker="o", markersize=3.2,
-                    color=INK)
-    # 电源名 / 地符号
-    if top_xs:
-        ax.text(top_xs[0] + 0.35, rail_y + 0.3, str(supply),
-                fontsize=max(6, font_pt * 0.8), color=INK, ha="left", va="bottom")
-    if gnd_xs:
-        sym.draw(ax, "ground", gnd_xs[0], -0.5,
-                 orient="h", style=style)
-
-    # 标注
-    labels = []
-    for placement in placements:
-        element = placement["element"]
-        if element["type"] in ("PORT", "GROUND"):
-            continue
-        at = placement["at"]
-        if at is None:
-            continue
-        text = element["name"]
-        value = element["value"]
-        if value is not None and element["type"] in ("R", "C", "L", "V", "VAC", "I",
-                                                    "D", "D_ZENER", "D_LED", "D_Schottky",
-                                                    "SW", "fuse"):
-            text = "%s\n%s" % (text, fmt.fmt_si(value, {"R": "Ω", "C": "F", "L": "H",
-                                                       "V": "V", "VAC": "V", "I": "A"}
-                                               .get(element["type"], "")))
-        offset, box = _label_offset(at, bboxes, labels, font_pt, text)
-        ax.text(at[0] + offset[0], at[1] + offset[1], text,
-                fontsize=max(5.5, font_pt * 0.78), color=INK, ha="center", va="center",
-                family="sans-serif")
-        labels.append(box)
-
-    # 端口名
-    for placement in placements:
-        element = placement["element"]
-        if element["type"] != "PORT":
-            continue
-        node = element["nodes"][0]
-        xy = coords[node]
-        offset, box = _label_offset(xy, bboxes, labels, font_pt, element["name"])
-        ax.text(xy[0] + offset[0], xy[1] + offset[1], element["name"],
-                fontsize=max(5.5, font_pt * 0.8), color=INK, ha="center", va="center")
-        labels.append(box)
-
-    # 标注（电压/电流）
-    annotate = spec.get("annotate") or {}
-    voltages = dict(annotate.get("voltages") or {})
-    ee = spec.get("ee_result") or {}
-    if ee.get("data", {}).get("voltages"):
-        for node, value in ee["data"]["voltages"].items():
-            voltages.setdefault(str(node), value)
-    for node, value in voltages.items():
-        if str(node) in coords:
-            xy = coords[str(node)]
-            ax.text(xy[0], xy[1] + 0.45, "%s = %s" % (node, fmt.fmt_si(value, "V")),
-                    fontsize=max(5.5, font_pt * 0.72), color=RED, ha="center", va="bottom")
-    currents = dict(annotate.get("currents") or {})
-    for element in elements:
-        current = currents.get(element["name"])
-        if current is None:
-            continue
-        placement = next((p for p in placements if p["element"] is element), None)
-        if not placement or not placement.get("at"):
-            continue
-        at = placement["at"]
-        ax.annotate("", xy=(at[0] + 0.45, at[1] - 0.65), xytext=(at[0] - 0.45, at[1] - 0.65),
-                    arrowprops=dict(arrowstyle="-|>", color=RED, lw=1.0))
-        ax.text(at[0], at[1] - 0.95, fmt.fmt_current(current), fontsize=max(5.5, font_pt * 0.7),
-                color=RED, ha="center", va="top")
+    rec = grid.draw(ax, drawing, style, label_text=label_text)
 
     title = spec.get("title")
     if title:
-        ax.text((min_x + max_x) / 2.0, max_y - 0.15, str(title),
+        ax.text((min_x + max_x) / 2.0, max_y - 0.12, str(title),
                 fontsize=max(7, font_pt * 1.1), color=INK, ha="center", va="top")
 
     out = spec.get("out")
     if not out:
         raise V2Error("out 必填（.png；同名 .svg 自动生成）", code="missing_out")
-    if not out.lower().endswith(".png"):
+    if not str(out).lower().endswith(".png"):
         raise V2Error("out 必须是 .png（同名 .svg 会自动一并生成）", code="bad_out")
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    parent = os.path.dirname(os.path.abspath(out))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
     dpi = 600.0 if spec.get("dpi") in (None, "600", 600) else float(spec["dpi"])
     fig.savefig(out, dpi=dpi, facecolor="white")
-    svg_path = os.path.splitext(out)[0] + ".svg"
+    svg_path = out[:-4] + ".svg"
     fig.savefig(svg_path, facecolor="white")
-    x_lim = ax.get_xlim()
-    y_lim = ax.get_ylim()
     plt.close(fig)
     from PIL import Image
     with Image.open(out) as image:
         width_px, height_px = image.size
 
-    # 几何 sidecar（oracle 吃这个，不读内部模型）；坐标统一用 SVG pt（viewBox 空间）
-    # 注意：set_aspect("equal") 会改坐标轴盒子的实际位置/尺寸，
-    # 不能用 (fig_w*72)/(xlim 跨度) 换算，必须走 transData 得到真实落点
+    # 几何 sidecar（oracle 吃 pins/nodes/wires/bboxes；lint 吃 bodies/texts/blocks）
+    # 坐标统一用 SVG pt（viewBox 空间），必须走 transData 得到真实落点
     fig_h_pt = fig_h * 72.0
     base_dpi = float(fig.dpi)
 
@@ -1038,60 +847,94 @@ def render(spec):
     scale_x = _to_pt(1.0, 0.0)[0] - _to_pt(0.0, 0.0)[0]
     scale_y = _to_pt(0.0, 0.0)[1] - _to_pt(0.0, 1.0)[1]
     geom_pins = []
-    for pin in drawn_pins:
-        px, py = _to_pt(pin["x"], pin["y"])
-        geom_pins.append({"name": pin["name"], "pin": pin["pin"],
-                          "node": routed_nodes.get((pin["name"], pin["pin"]), pin["node"]),
+    for p in rec["pins"]:
+        px, py = _to_pt(p["x"], p["y"])
+        geom_pins.append({"name": p["name"], "pin": p["pin"], "node": p["node"],
                           "x": px, "y": py})
-    geom_boxes = []
-    for box in bboxes:
-        bx, by = _to_pt(box[0], box[1] + box[3])
-        geom_boxes.append([bx, by, box[2] * scale_x, box[3] * scale_y])
+    geom_bodies = []
+    for body in rec["body_list"]:
+        rx, ry, rw, rh = body["rect"]
+        bx, by = _to_pt(rx, ry + rh)
+        axis_pt = [_to_pt(*body["axis"][0]), _to_pt(*body["axis"][1])]
+        pins_pt = [_to_pt(*p) for p in body["pins"]]
+        geom_bodies.append({
+            "owner": body["owner"], "kind": body["kind"], "orient": body["orient"],
+            "rect": [bx, by, rw * scale_x, rh * scale_y],
+            "axis": axis_pt, "pins": pins_pt, "nets": list(body["nets"])})
+    geom_bboxes = [[b["rect"][0], b["rect"][1], b["rect"][2], b["rect"][3]]
+                   for b in geom_bodies]
+    bbox_owners = [b["owner"] for b in geom_bodies]
     geom_nodes = []
-    for node, xy in coords.items():
-        nx, ny = _to_pt(xy[0], xy[1])
+    for node, xy in drawing["nodes"].items():
+        nx, ny = _to_pt(xy[0], _Y(xy[1]))
         geom_nodes.append({"node": str(node), "x": nx, "y": ny})
     geom_wires = []
-    for idx, (a, b) in enumerate(wires):
-        p1 = _to_pt(a[0], a[1])
-        p2 = _to_pt(b[0], b[1])
-        owner = wire_owner[idx] if idx < len(wire_owner) else None
-        geom_wires.append([p1, p2, owner])
+    for p1, p2, owner in rec["wire_segs"]:
+        q1 = _to_pt(*p1)
+        q2 = _to_pt(*p2)
+        geom_wires.append([q1, q2, owner])
     geom_labels = []
-    for box in labels:
+    for idx, box in enumerate(rec["label_boxes"]):
         lx, ly = _to_pt(box[0] + box[2] / 2.0, box[1] + box[3] / 2.0)
-        geom_labels.append([lx - box[2] * scale_x / 2.0, ly - box[3] * scale_y / 2.0,
-                            box[2] * scale_x, box[3] * scale_y])
-    geom_path = os.path.splitext(out)[0] + ".geom.json"
-    with open(geom_path, "w", encoding="utf-8") as handle:
-        json.dump({"pins": geom_pins, "bboxes": geom_boxes, "nodes": geom_nodes,
-                   "wires": geom_wires, "labels": geom_labels,
-                   "bbox_owners": bbox_owners,
-                   "dot_max_r": max(2.2, 0.12 * scale_x),
-                   "cell_cm": cell_cm, "width": fig_w * 72.0, "height": fig_h_pt,
-                   "scale_x": scale_x, "scale_y": scale_y,
-                   "origin": [x_lim[0], y_lim[1]]}, handle, ensure_ascii=False, indent=2)
+        owner = rec["label_owners"][idx] if idx < len(rec["label_owners"]) else ""
+        geom_labels.append({"rect": [lx - box[2] * scale_x / 2.0,
+                                     ly - box[3] * scale_y / 2.0,
+                                     box[2] * scale_x, box[3] * scale_y],
+                            "owner": owner})
+    geom_texts = []
+    for pos, text in rec["text_items"]:
+        tx, ty = _to_pt(*pos)
+        geom_texts.append({"text": str(text), "x": tx, "y": ty})
+    geom_blocks = []
+    for blk in rec["block_pins"]:
+        px, py = _to_pt(blk["x"], blk["y"])
+        geom_blocks.append({"owner": blk["owner"], "term": blk["term"],
+                            "x": px, "y": py})
+    geom_block_rects = []
+    for rect in rec["block_rects"]:
+        rx, ry, rw, rh = rect
+        bx, by = _to_pt(rx, ry + rh)
+        geom_block_rects.append([bx, by, rw * scale_x, rh * scale_y])
+    base_stem = out[:-4]
+    geom_path = base_stem + ".geom.json"
+    from pathlib import Path
+    payload = {"pins": geom_pins, "bboxes": geom_bboxes,
+               "bbox_owners": bbox_owners,
+               "bodies": geom_bodies,
+               "nodes": geom_nodes,
+               "wires": geom_wires,
+               "labels": geom_labels,
+         "texts": geom_texts,
+         "blocks": geom_blocks,
+         "block_rects": geom_block_rects,
+               "dot_max_r": max(2.2, 0.12 * scale_x),
+               "cell_cm": cell_cm, "width": fig_w * 72.0,
+               "height": fig_h_pt,
+               "scale_x": scale_x, "scale_y": scale_y,
+               "origin": [ax.get_xlim()[0], ax.get_ylim()[1]]}
+    Path(geom_path).write_text(json.dumps(payload, ensure_ascii=False, indent=2),
+                               encoding="utf-8")
 
     if spec.get("debug_layout"):
-        dump_path = os.path.splitext(out)[0] + ".layout.json"
-        with open(dump_path, "w", encoding="utf-8") as handle:
-            json.dump({"coords": coords,
-                       "placements": [{"name": p["element"]["name"], "kind": p["kind"],
-                                       "at": p.get("at"), "orient": p.get("orient"),
-                                       "nodes": p["nodes"], "ends": p.get("ends")}
-                                      for p in placements],
-                       "routed_nodes": {"%s/%s" % k: v for k, v in routed_nodes.items()},
-                       "wires": [[list(seg[0]), list(seg[1])] for seg in wires],
-                       "bboxes": bboxes}, handle, ensure_ascii=False, indent=2)
+        dump_path = base_stem + ".layout.json"
+        Path(dump_path).write_text(json.dumps(
+            {"nodes": drawing["nodes"],
+             "devices": [{k: v for k, v in d.items() if k != "element"}
+                         for d in drawing["devices"]],
+             "blocks": [{k: v for k, v in b.items() if k != "element"}
+                        for b in drawing["blocks"]],
+             "wires": drawing["wires"]},
+            ensure_ascii=False, indent=2, default=list), encoding="utf-8")
 
+    layout_view = {str(node): [_Y(p[1]), p[0]] for node, p in drawing["nodes"].items()}
     summary = {
         "ok": True, "width": width_px, "height": height_px,
-        "data": {"layout": {k: v for k, v in coords.items()},
-                 "elements": len(elements), "wires": len(wires),
-                 "warnings": warnings,
+        "data": {"layout": layout_view,
+                 "elements": len(elements), "wires": len(rec["wire_segs"]),
+                 "warnings": [],
                  "layout_lint": {"ok": True, "findings": []},
                  "geometry": geom_path},
-        "warnings": warnings, "svg": svg_path,
+        "warnings": [], "svg": svg_path,
         "cell_cm": cell_cm, "size_cm": round(max(width_cell, height_cell) * cell_cm, 3),
     }
     if cell_cm < 0.55:
@@ -1102,133 +945,3 @@ def render(spec):
             patch={"W_cell": round(width_cell, 3), "H_cell": round(height_cell, 3),
                    "cell_cm": round(cell_cm, 3)})
     return summary
-
-
-def _route(ax, start, end, bboxes, wires, style, first_dir=None):
-    """两引脚之间正交走线：先沿 first_dir 离开符号体，再走 L/Z；不穿过符号包围盒。"""
-    x1, y1 = start
-    x2, y2 = end
-    if first_dir:
-        span = math.hypot(x2 - x1, y2 - y1)
-        step = min(0.45, span * 0.4)
-        if step >= 0.05:
-            x1 += first_dir[0] * step
-            y1 += first_dir[1] * step
-            ax.plot([start[0], x1], [start[1], y1], color=style["color"],
-                    lw=style["wire_lw"], solid_capstyle="round")
-            wires.append(((start[0], start[1]), (x1, y1)))
-    if abs(x1 - x2) < 1e-6 or abs(y1 - y2) < 1e-6:
-        segments = [((x1, y1), (x2, y2))]
-        if any(_segment_hits_box(seg, bboxes) for seg in segments):
-            if abs(y1 - y2) < 1e-6:
-                mids = {round((y1 + y2) / 2.0, 6)}
-                for bx, by, bw, bh in bboxes:
-                    if min(x1, x2) <= bx + bw and max(x1, x2) >= bx:
-                        mids.add(round(by - 0.45, 6))
-                        mids.add(round(by + bh + 0.45, 6))
-                best = None
-                for ym in mids:
-                    cand = [((x1, y1), (x1, ym)), ((x1, ym), (x2, ym)),
-                            ((x2, ym), (x2, y2))]
-                    hits = sum(_segment_hits_box(seg, bboxes) for seg in cand)
-                    if best is None or hits < best[0]:
-                        best = (hits, cand)
-                segments = best[1]
-            else:
-                mids = {round((x1 + x2) / 2.0, 6)}
-                for bx, by, bw, bh in bboxes:
-                    if min(y1, y2) <= by + bh and max(y1, y2) >= by:
-                        mids.add(round(bx - 0.45, 6))
-                        mids.add(round(bx + bw + 0.45, 6))
-                best = None
-                for xm in mids:
-                    cand = [((x1, y1), (xm, y1)), ((xm, y1), (xm, y2)),
-                            ((xm, y2), (x2, y2))]
-                    hits = sum(_segment_hits_box(seg, bboxes) for seg in cand)
-                    if best is None or hits < best[0]:
-                        best = (hits, cand)
-                segments = best[1]
-    else:
-        candidates = [
-            [((x1, y1), (x2, y1)), ((x2, y1), (x2, y2))],
-            [((x1, y1), (x1, y2)), ((x1, y2), (x2, y2))],
-        ]
-        xmids = {round((x1 + x2) / 2.0, 6)}
-        ymids = {round((y1 + y2) / 2.0, 6)}
-        for bx, by, bw, bh in bboxes:
-            if min(y1, y2) - 0.1 <= by + bh and max(y1, y2) + 0.1 >= by:
-                xmids.add(round(bx - 0.5, 6))
-                xmids.add(round(bx + bw + 0.5, 6))
-            if min(x1, x2) - 0.1 <= bx + bw and max(x1, x2) + 0.1 >= bx:
-                ymids.add(round(by - 0.5, 6))
-                ymids.add(round(by + bh + 0.5, 6))
-        for xm in xmids:
-            if abs(xm - x1) < 0.2 or abs(xm - x2) < 0.2:
-                continue
-            candidates.append([((x1, y1), (xm, y1)), ((xm, y1), (xm, y2)),
-                               ((xm, y2), (x2, y2))])
-        for ym in ymids:
-            if abs(ym - y1) < 0.2 or abs(ym - y2) < 0.2:
-                continue
-            candidates.append([((x1, y1), (x1, ym)), ((x1, ym), (x2, ym)),
-                               ((x2, ym), (x2, y2))])
-
-        def _cost(candidate):
-            hits = sum(_segment_hits_box(seg, bboxes) for seg in candidate)
-            bends = len(candidate) - 1
-            length = sum(abs(seg[0][0] - seg[1][0]) + abs(seg[0][1] - seg[1][1])
-                         for seg in candidate)
-            return (hits, bends, round(length, 6))
-
-        segments = min(candidates, key=_cost)
-    for seg in segments:
-        if seg[0] == seg[1]:
-            continue
-        ax.plot([seg[0][0], seg[1][0]], [seg[0][1], seg[1][1]], color=style["color"],
-                lw=style["wire_lw"], solid_capstyle="round")
-        wires.append(seg)
-
-
-def _segment_hits_box(seg, bboxes):
-    (x1, y1), (x2, y2) = seg
-    for bx, by, bw, bh in bboxes:
-        if x1 == x2:
-            if bx <= x1 <= bx + bw and min(y1, y2) <= by + bh and max(y1, y2) >= by:
-                return 1
-        else:
-            if by <= y1 <= by + bh and min(x1, x2) <= bx + bw and max(x1, x2) >= bx:
-                return 1
-    return 0
-
-
-def _label_offset(at, bboxes, labels, font_pt, text=""):
-    lines = str(text).split("\n") or [""]
-    width = max(0.9, 0.17 * max(len(line) for line in lines))
-    height = 0.22 * len(lines) + 0.14
-    candidates = ((0, 0.8), (0, -0.8), (0.85, 0.0), (-0.85, 0.0), (0, 1.1), (0, -1.1),
-                  (0.95, 0.6), (-0.95, 0.6), (0.95, -0.6), (-0.95, -0.6), (1.35, 0.0),
-                  (-1.35, 0.0))
-    fallback = None
-    for candidate in candidates:
-        x = at[0] + candidate[0]
-        y = at[1] + candidate[1]
-        box = [x - width / 2.0, y - height / 2.0, width, height]
-        if fallback is None:
-            fallback = (candidate, box)
-        hit = False
-        for bx, by, bw, bh in bboxes:
-            if (min(box[0] + box[2], bx + bw) - max(box[0], bx) > 0.02
-                    and min(box[1] + box[3], by + bh) - max(box[1], by) > 0.02):
-                hit = True
-                break
-        if not hit:
-            for other in labels:
-                if (min(box[0] + box[2], other[0] + other[2]) - max(box[0], other[0]) > 0.02
-                        and min(box[1] + box[3], other[1] + other[3])
-                        - max(box[1], other[1]) > 0.02):
-                    hit = True
-                    break
-        if not hit:
-            return candidate, box
-    return fallback
-

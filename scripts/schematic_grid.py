@@ -169,7 +169,6 @@ def embed(elements, spec):
                            bridge=bridge)
 
     st = _State(elements, spec, ground, supply, degree, nodes)
-    globals()["_last_state"] = st  # 诊断探针用
     st.classify()
     st.rank_columns()
     st.place_blocks()
@@ -966,8 +965,6 @@ def _route(board, start, goal, net):
     dq = deque([start])
     found = False
     guard = 0
-    import os as _os
-    _dbg = _os.environ.get("SCH_ROUTE_DEBUG") or ""
     while dq and guard < 200000:
         guard += 1
         cur = dq.popleft()
@@ -977,13 +974,7 @@ def _route(board, start, goal, net):
         for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
             nxt = (cur[0] + dx, cur[1] + dy)
             nk = _k(nxt)
-            if nk in prev:
-                continue
-            if not passable(nxt):
-                if _dbg:
-                    held = board.owner(nxt)
-                    print("ROUTE[%s] rej (%.1f,%.1f) inner=%s owner=%s"
-                          % (_dbg, nxt[0], nxt[1], board.inner.get(_k(nxt)), held))
+            if nk in prev or not passable(nxt):
                 continue
             held = board.edge.get(frozenset((_k(cur), nk)))
             if held is not None and not _net_ok(held[0], net):
@@ -1202,7 +1193,6 @@ def _detect_bridge(elements, supply, ground):
 def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
     """桥式核心显式嵌入 + 其余元件交给通用流程（预置轨节点坐标）。"""
     st = _State(elements, spec, ground, supply, degree, nodes)
-    globals()["_last_state"] = st  # 诊断探针用
     st.classify()
     st.supply_row = None
     st.gnd_row = None

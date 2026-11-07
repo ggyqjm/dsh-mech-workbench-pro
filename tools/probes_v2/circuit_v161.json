@@ -1,0 +1,76 @@
+{
+  "format": "probes-v2/1",
+  "course": "circuit",
+  "note": "v1.6.1：清零两条宽限已过期（probe_due ≤ v1.6.0）的无 probe op —— concept:claim_split / concept:short_rubric。二者是答题协议的前置工具（判断题拆句、简答题评分要点），挂在电路课程的真实命题点上。",
+  "probes": [
+    {
+      "id": "circuit-v2-101",
+      "course": "circuit",
+      "point": "circuit.base.ch01.s01e03",
+      "kind": "derivation",
+      "source": {
+        "textbook": "邱关源《电路》（第5版）",
+        "chapter": "第1章 电路模型和电路定律（理想电源的等效与约束）",
+        "page": null,
+        "note": "claim_split：判断复合陈述前必须先拆成原子命题，否则 claim_judge 只能整句命中/整句不命中"
+      },
+      "cap": "复合陈述「理想电压源与理想电流源不能等效互换，并且理想电压源不能短路。」按「，并且」切成 2 个原子命题，句末「。」被剥离；拆出的原子命题里不得残留 并且/而且/同时",
+      "spec": {
+        "op": "claim_split",
+        "text": "理想电压源与理想电流源不能等效互换，并且理想电压源不能短路。"
+      },
+      "expected": {
+        "ok": 1,
+        "data.count": 2,
+        "data.source_count": 1
+      },
+      "expect": [
+        {"path": "data.count", "value": 2, "rel": 0},
+        {"path": "data.source_count", "value": 1, "rel": 0},
+        {"path": "data.atoms.0", "equals": "理想电压源与理想电流源不能等效互换"},
+        {"path": "data.atoms.1", "equals": "理想电压源不能短路"},
+        {"path": "checks.0.pass", "equals": true},
+        {"path": "checks.1.pass", "equals": true}
+      ],
+      "tolerance": 1e-09,
+      "handcheck": "分隔符表按顺序包含「，并且」，切一次得两段：「理想电压源与理想电流源不能等效互换」/「理想电压源不能短路。」；末尾 strip(“ ，,。;；”) 去掉句号 → count=2，source_count=1（单句输入）。第二条 check 要求原子命题不含 并且/而且/同时，拆后确实都不含 → pass",
+      "evidence": "."
+    },
+    {
+      "id": "circuit-v2-102",
+      "course": "circuit",
+      "point": "circuit.base.ch01.s01e03",
+      "kind": "derivation",
+      "source": {
+        "textbook": "童诗白《模拟电子技术基础》（第5版）",
+        "chapter": "第2章 基本放大电路（静态工作点与波形失真）",
+        "page": null,
+        "note": "short_rubric：简答题评分要点，总分必须等于满分，否则红 check"
+      },
+      "cap": "满分 8 分不带 points 时按固定权重 [0.20,0.30,0.35,0.15] 生成四条要点：1.6 + 2.4 + 2.8 + 1.2 = 8.0（末条用差额兜底，保证 sum 精确等于 max_score）",
+      "spec": {
+        "op": "short_rubric",
+        "question": "说明共射放大器静态工作点偏低与偏高时输出波形的失真形态",
+        "max_score": 8
+      },
+      "expected": {
+        "ok": 1,
+        "data.total": 8.0,
+        "data.max_score": 8.0
+      },
+      "expect": [
+        {"path": "data.total", "value": 8.0, "rel": 1e-09},
+        {"path": "data.max_score", "value": 8.0, "rel": 1e-09},
+        {"path": "data.rubric.0.score", "equals": 1.6},
+        {"path": "data.rubric.1.score", "equals": 2.4},
+        {"path": "data.rubric.2.score", "equals": 2.8},
+        {"path": "data.rubric.3.score", "equals": 1.2},
+        {"path": "checks.0.pass", "equals": true},
+        {"path": "checks.1.pass", "equals": true}
+      ],
+      "tolerance": 1e-09,
+      "handcheck": "8×0.20=1.6；8×0.30=2.4；8×0.35=2.8；末条=8−6.4=1.2；合计 8.0 = max_score（第一条 check 判 sum 相等，第二条判每条 >0）。答案内容侧：Q 点偏低 → 截止失真（削顶/顶部失真），偏高 → 饱和失真（削底），与要点「定性判断/适用条件」对应",
+      "evidence": "."
+    }
+  ]
+}

@@ -117,6 +117,7 @@ def parse_svg(path):
     texts = 0
 
     def walk(node, matrix):
+        nonlocal texts
         tag = node.tag.split("}")[-1]
         local = _parse_transform(node.get("transform"))
         a1, b1, c1, d1, e1, f1 = matrix
@@ -372,9 +373,27 @@ def compare(spec, svg_data, geometry):
 
     cell_pt = float(geometry.get("scale_x") or 1.0)
 
+    # B16 口径：有 bodies 时用"本体轮廓 + 块字形矩形"外扩 0.03 格作剔除集；
+    # glyph 笔画（电阻框、二极管三角、BJT 圆弧）必须整体剔除，
+    # 否则它们与引线的交叉会被 build_connectivity 当成连通（假短路）。
+    if geometry.get("bodies"):
+        pad = 0.03 * cell_pt
+        drop_rects = []
+        for b in geometry.get("bodies") or []:
+            r = b["rect"] if isinstance(b, dict) else b
+            drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,
+                               r[3] + 2 * pad])
+        for r in geometry.get("block_rects") or []:
+            drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,
+                               r[3] + 2 * pad])
+        drop_inset = 0.0
+    else:
+        drop_rects = geometry["bboxes"]
+        drop_inset = 0.12 * cell_pt  # 旧口径：1×1 符号盒
+
     def _drop(seg):
         """符号体内笔画不是导线；但端点落在引脚/节点上的引线必须保留。"""
-        if not _fully_inside(seg, geometry["bboxes"], inset=0.12 * cell_pt):
+        if not _fully_inside(seg, drop_rects, inset=drop_inset):
             return False
         for endpoint in (seg["p1"], seg["p2"]):
             for px, py in pin_points:

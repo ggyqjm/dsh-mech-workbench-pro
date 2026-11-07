@@ -1,13 +1,22 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""18 条 lint（B8）：对 42 张金标准逐条测量，blocker/high 必须为 0。
+"""电路图 lint（B16）：18 条旧规（口径修正）+ 6 条新规，对金标准逐张测量。
 
-用法：python tools/sch_lint.py [G1 G2 ...] / --all
-输出：test/out/schematic/v2-progress/lint-report.json
+用法：python tools/sch_lint.py [G1 G2 ...] / --all / --fixtures
+输出：<目录>/lint-report.json；--fixtures 对 B15 旧输出目录（FIXTURES_DIR 常量）跑。
+
+B16 口径修正（任务书 §3）：R08/R09/R11/R13 改用 geom["bodies"] 的本体轮廓
+（orient 感知、定长 1 格）；R07 改为真判据：引脚须落在导线段的端点或内部
+（容差 1e-6 pt），且该导线连通分量包含引脚所属节点。
+新增 6 条（任务书 §5）：R19 body-off-segment / R20 dangling-wire /
+R21 pin-side-mismatch（均 blocker）；R22 bare-node-label /
+R23 solid-semiconductor（均 high）；R24 body-stretched（blocker）。
+回归约定：拿旧引擎 G1/G12 输出做 fixtures，新 lint 必须判红；判不红 = lint 错。
 """
 import json
 import math
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "test", "cases"))
 import schematic_specs as specs  # noqa: E402
 
 OUT_DIR = os.path.join(ROOT, "test", "out", "schematic", "v2-progress")
+FIXTURES_DIR = os.path.join(ROOT, "test", "out", "schematic", "v2-progress-b15")
 RULES = [
     ("R01", "输出文件完整（PNG+SVG）", "blocker"),
     ("R02", "PNG 可回读且宽 ≥1500 px", "medium"),
@@ -24,18 +34,24 @@ RULES = [
     ("R04", "SVG viewBox 合法", "medium"),
     ("R05", "网表连通（预言机 ok）", "blocker"),
     ("R06", "无开路节点", "blocker"),
-    ("R07", "引脚全部落在走线上", "blocker"),
-    ("R08", "符号包围盒不压节点坐标", "high"),
-    ("R09", "符号包围盒互不重叠", "high"),
+    ("R07", "引脚落在走线上且同网连通", "blocker"),
+    ("R08", "本体轮廓不压节点坐标", "high"),
+    ("R09", "本体轮廓互不重叠", "high"),
     ("R10", "走线全部正交", "high"),
-    ("R11", "走线不穿符号体", "high"),
+    ("R11", "走线不穿本体内部", "high"),
     ("R12", "标注盒互不重叠", "high"),
-    ("R13", "标注不压符号体", "medium"),
+    ("R13", "标注不压本体轮廓", "medium"),
     ("R14", "地符号/地轨存在", "medium"),
     ("R15", "字号 ≥ 6 pt", "high"),
-    ("R16", "画布 ≤ 9 cm（G17 允许 10）", "high"),
+    ("R16", "画布 9±0.3 cm 宽、高 ≤8.35", "high"),
     ("R17", "命名与图号一致", "low"),
     ("R18", "无 unsupported_symbol", "blocker"),
+    ("R19", "body-off-segment：本体中心在自身轴线上", "blocker"),
+    ("R20", "dangling-wire：导线端点全部有落点", "blocker"),
+    ("R21", "pin-side-mismatch：引脚=本体短边中点", "blocker"),
+    ("R22", "bare-node-label：无纯数字文本", "high"),
+    ("R23", "solid-semiconductor：半导体三角空心", "high"),
+    ("R24", "body-stretched：本体定长不被拉伸", "blocker"),
 ]
 
 TEMPLATE_KINDS = ("struct", "curve", "waveform")
@@ -57,10 +73,84 @@ def _seg_in_rect(seg, rect):
     return False
 
 
-def lint_one(item_id, row):
-    png = row.get("png")
-    svg = os.path.splitext(png)[0] + ".svg"
-    geom_path = os.path.splitext(png)[0] + ".geom.json"
+def _point_on_seg(px, py, seg, tol=1e-6):
+    (x1, y1), (x2, y2) = seg
+    cross = (x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)
+    if abs(cross) > tol:
+        return False
+    dot = (px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)
+    if dot < -tol:
+        return False
+    return dot <= (x2 - x1) ** 2 + (y2 - y1) ** 2 + tol
+
+
+def _qk(x, y):
+    return (int(round(x * 1e5)), int(round(y * 1e5)))
+
+
+class _DSU(object):
+    def __init__(self):
+        self.parent = {}
+
+    def find(self, a):
+        self.parent.setdefault(a, a)
+        while self.parent[a] != a:
+            self.parent[a] = self.parent[self.parent[a]]
+            a = self.parent[a]
+        return a
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[ra] = rb
+
+
+def _svg_texts(svg):
+    return [t.strip() for t in re.findall(r">([^<>]*)</text>", svg or "")]
+
+
+def _svg_solid_fills(svg):
+    """实心填充面：剔除 <defs>（marker 圆点定义）后，fill 为深色且非白底的 path。"""
+    if not svg:
+        return 0
+    body = re.sub(r"<defs>.*?</defs>", "", svg, flags=re.S)
+    body = re.sub(r"<use[^>]*>", "", body)
+    solid = 0
+    for m in re.finditer(r"<path[^>]*>", body):
+        tag = m.group(0)
+        if "d=" not in tag:
+            continue
+        fill = re.search(r"fill:\s*([^;\"']+)", tag)
+        if not fill:
+            fill = re.search(r'fill="([^"]*)"', tag)
+        if not fill:
+            continue
+        f = fill.group(1).strip().lower()
+        if f in ("none", "#ffffff", "white"):
+            continue
+        if "#c62828" in f:
+            continue
+        solid += 1
+    return solid
+
+
+def _svg_checks(svg_text, add, rule, measured, geom=None):
+    """R22/R23：直接测渲染产物（SVG/geom texts），不信任自报。"""
+    texts = [str(t.get("text", "")) for t in ((geom or {}).get("texts") or [])]
+    if not texts:
+        texts = _svg_texts(svg_text)
+    bare = [t for t in texts if re.fullmatch(r"-?\d+", (t or "").strip())]
+    measured["bare_number_texts"] = bare
+    add(rule("R22"), not bare, "裸数字文本 %s" % (bare[:4] if bare else "无"))
+    solid = _svg_solid_fills(svg_text)
+    measured["solid_fills"] = solid
+    add(rule("R23"), solid == 0, "实心半导体面 %d 处" % solid)
+
+
+def lint_one(item_id, row, out_dir):
+    png = os.path.join(out_dir, item_id + ".png")
+    svg = os.path.join(out_dir, item_id + ".svg")
+    geom_path = os.path.join(out_dir, item_id + ".geom.json")
     findings = []
     measured = {}
 
@@ -97,13 +187,15 @@ def lint_one(item_id, row):
     mismatches = oracle.get("mismatch") or []
     opens = [m for m in mismatches if m.get("kind") == "open"]
     add(rule("R06"), not opens, "%d 个开路" % len(opens))
-    add(rule("R07"), not (oracle.get("drawn") or {}).get("orphans"),
-        "orphans=%d" % len((oracle.get("drawn") or {}).get("orphans") or []))
 
     if template or not os.path.isfile(geom_path):
-        for code in ("R08", "R09", "R10", "R11", "R12", "R13", "R14", "R15", "R16"):
+        for code in ("R08", "R09", "R10", "R11", "R12", "R13", "R14", "R15",
+                     "R16", "R19", "R20", "R21", "R24"):
             add(rule(code), True, "模板图不适用（自检通道）")
         measured["mode"] = "template"
+        _svg_checks(svg_text, add, rule, measured)
+        add(rule("R07"), not (oracle.get("drawn") or {}).get("orphans"),
+            "orphans=%d" % len((oracle.get("drawn") or {}).get("orphans") or []))
         add(rule("R17"), os.path.basename(png).startswith(item_id + "."),
             os.path.basename(png))
         add(rule("R18"), bool(row.get("checks")), "模板断言 %d 条" % len(row.get("checks") or []))
@@ -111,31 +203,73 @@ def lint_one(item_id, row):
 
     with open(geom_path, "r", encoding="utf-8") as handle:
         geom = json.load(handle)
-    boxes = geom.get("bboxes") or []
+    _svg_checks(svg_text, add, rule, measured, geom=geom)
+    bodies = geom.get("bodies") or []
+    legacy = not bodies
+    boxes = bodies if bodies else [
+        {"owner": o, "rect": b, "kind": "", "orient": "",
+         "axis": [], "pins": [], "nets": []}
+        for o, b in zip(geom.get("bbox_owners") or [], geom.get("bboxes") or [])]
     owners = geom.get("bbox_owners") or []
     nodes = geom.get("nodes") or []
     wires = geom.get("wires") or []
     labels = geom.get("labels") or []
     cell = float(geom.get("scale_x") or 1.0)
 
+    # ---- R07：引脚落在导线上且与节点同连通分量 ----
+    dsu = _DSU()
+    seg_keys = []
+    for seg in wires:
+        k1, k2 = _qk(*seg[0]), _qk(*seg[1])
+        dsu.union(k1, k2)
+        seg_keys.append((seg, k1, k2))
+    node_key = {}
+    for node in nodes:
+        node_key[str(node.get("node"))] = _qk(node["x"], node["y"])
+        dsu.find(node_key[str(node.get("node"))])
+    pin_off = 0
+    for pin in geom.get("pins") or []:
+        nk = node_key.get(str(pin.get("node")))
+        pk = _qk(pin["x"], pin["y"])
+        if nk is not None and pk == nk:
+            continue  # 引脚即节点坐标（跨度 1 的元件）：天然连通
+        on = False
+        connected = False
+        for seg, k1, k2 in seg_keys:
+            if _point_on_seg(pin["x"], pin["y"], (seg[0], seg[1]), tol=1e-6):
+                on = True
+                if nk is None or dsu.find(k1) == dsu.find(nk) \
+                        or dsu.find(k2) == dsu.find(nk) \
+                        or dsu.find(pk) == dsu.find(nk):
+                    connected = True
+                    break
+        if not (on and connected):
+            pin_off += 1
+    measured["pin_off_wire"] = pin_off
+    add(rule("R07"), pin_off == 0 and not (oracle.get("drawn") or {}).get("orphans"),
+        "离线/异网引脚 %d" % pin_off)
+
+    # ---- R08：节点坐标不落在本体内部 ----
     inside = 0
     for node in nodes:
-        for box in boxes:
-            if (box[0] <= node["x"] <= box[0] + box[2]
-                    and box[1] <= node["y"] <= box[1] + box[3]):
+        for b in boxes:
+            x0, y0, w, h = b["rect"]
+            if x0 + 0.02 * cell < node["x"] < x0 + w - 0.02 * cell \
+                    and y0 + 0.02 * cell < node["y"] < y0 + h - 0.02 * cell:
                 inside += 1
                 break
-    measured["symbol_over_node"] = inside
+    measured["body_over_node"] = inside
     add(rule("R08"), inside == 0, "%d 处" % inside)
 
+    # ---- R09：本体互不重叠 ----
     overlaps = 0
-    for idx in range(len(boxes)):
-        for jdx in range(idx + 1, len(boxes)):
-            if owners and owners[idx] == owners[jdx]:
+    for i in range(len(boxes)):
+        for jdx in range(i + 1, len(boxes)):
+            if boxes[i].get("owner") == boxes[jdx].get("owner"):
                 continue
-            if _rect_overlap(boxes[idx], boxes[jdx], pad=0.04):
+            if _rect_overlap(boxes[i]["rect"], boxes[jdx]["rect"], pad=-0.01 * cell):
                 overlaps += 1
-    measured["symbol_overlap"] = overlaps
+    measured["body_overlap"] = overlaps
     add(rule("R09"), overlaps == 0, "%d 对" % overlaps)
 
     skew = 0
@@ -147,36 +281,41 @@ def lint_one(item_id, row):
     add(rule("R10"), skew == 0, "%d 条斜线" % skew)
 
     crossing = 0
-    inset = 0.12 * cell
+    inset = 0.05 * cell
     for seg in wires:
-        owner = seg[2] if len(seg) > 2 else None
-        for idx, box in enumerate(boxes):
-            if owner is not None and idx < len(owners) and owners[idx] == owner:
-                continue
-            shrink = [box[0] + inset, box[1] + inset, box[2] - 2 * inset, box[3] - 2 * inset]
+        for b in boxes:
+            x0, y0, w, h = b["rect"]
+            shrink = [x0 + inset, y0 + inset, w - 2 * inset, h - 2 * inset]
             if shrink[2] <= 0 or shrink[3] <= 0:
                 continue
             if _seg_in_rect((seg[0], seg[1]), shrink):
                 crossing += 1
                 break
-    measured["wire_through_symbol"] = crossing
+    measured["wire_through_body"] = crossing
     add(rule("R11"), crossing == 0, "%d 条" % crossing)
 
+    # ---- R12：标注互不重叠 ----
+    label_rects = [lb["rect"] if isinstance(lb, dict) else lb for lb in labels]
+    label_owners = [lb.get("owner", "") if isinstance(lb, dict) else ""
+                    for lb in labels]
     label_hits = 0
-    for idx in range(len(labels)):
-        for jdx in range(idx + 1, len(labels)):
-            if _rect_overlap(labels[idx], labels[jdx], pad=0.0):
+    for idx in range(len(label_rects)):
+        for jdx in range(idx + 1, len(label_rects)):
+            if _rect_overlap(label_rects[idx], label_rects[jdx], pad=0.0):
                 label_hits += 1
     measured["label_overlap"] = label_hits
     add(rule("R12"), label_hits == 0, "%d 对" % label_hits)
 
+    # ---- R13：标注不压**他人**本体（擦到自己所属符号不算）----
     label_symbol = 0
-    for box in labels:
-        for sym_box in boxes:
-            if _rect_overlap(box, sym_box, pad=0.0):
+    for idx, box in enumerate(label_rects):
+        for b in boxes:
+            if label_owners[idx] and b.get("owner") == label_owners[idx]:
+                continue
+            if _rect_overlap(box, b["rect"], pad=0.0):
                 label_symbol += 1
                 break
-    measured["label_over_symbol"] = label_symbol
+    measured["label_over_body"] = label_symbol
     add(rule("R13"), label_symbol == 0, "%d 处" % label_symbol)
 
     ground = (oracle.get("netlist") or {}).get("ground")
@@ -189,12 +328,88 @@ def lint_one(item_id, row):
     measured["font_pt"] = round(font_pt, 2)
     add(rule("R15"), font_pt >= 5.0, "%.2f pt" % font_pt)
 
-    target_w = min(10.0, max(8.0, float(spec.get("size_cm") or 9.0)))
+    target_w = min(10.0, max(9.0, float(spec.get("size_cm") or 9.0)))
     width_cm = (geom.get("width") or 0) / 72.0 * 2.54
     height_cm = (geom.get("height") or 0) / 72.0 * 2.54
     measured["size_cm"] = [round(width_cm, 2), round(height_cm, 2)]
-    add(rule("R16"), width_cm <= target_w + 0.35 and height_cm <= 8.35,
-        "%.2f×%.2f cm（限 %.1f×8）" % (width_cm, height_cm, target_w))
+    add(rule("R16"), target_w - 0.3 <= width_cm <= target_w + 0.35
+        and height_cm <= 8.35,
+        "%.2f×%.2f cm（目标 %.1f 宽）" % (width_cm, height_cm, target_w))
+
+    # ---- R19：本体中心在轴线上 + 引脚共线 ----
+    off_seg = 0
+    for b in bodies:
+        axis = b.get("axis") or []
+        cx = b["rect"][0] + b["rect"][2] / 2.0
+        cy = b["rect"][1] + b["rect"][3] / 2.0
+        if len(axis) != 2:
+            off_seg += 1
+            continue
+        if not _point_on_seg(cx, cy, (axis[0], axis[1]), tol=0.02 * cell):
+            off_seg += 1
+            continue
+        for pin in b.get("pins") or []:
+            if not _point_on_seg(pin[0], pin[1], (axis[0], axis[1]), tol=0.02 * cell):
+                off_seg += 1
+                break
+    measured["body_off_segment"] = off_seg
+    add(rule("R19"), off_seg == 0, "%d 处" % off_seg)
+
+    # ---- R20：导线端点必须有落点（引脚/节点/另一导线端点或 T 接）----
+    dangling = 0
+    endpoint_count = {}
+    for seg in wires:
+        for p in (seg[0], seg[1]):
+            k = _qk(*p)
+            endpoint_count[k] = endpoint_count.get(k, 0) + 1
+    pin_set = {_qk(p["x"], p["y"]) for p in geom.get("pins") or []}
+    node_set = {_qk(n["x"], n["y"]) for n in nodes}
+    for seg in wires:
+        for p in (seg[0], seg[1]):
+            k = _qk(*p)
+            if k in pin_set or k in node_set:
+                continue
+            if endpoint_count.get(k, 0) >= 2:
+                continue
+            hit = False
+            for other in wires:
+                if other is seg:
+                    continue
+                if _point_on_seg(p[0], p[1], (other[0], other[1]), tol=0.02 * cell):
+                    hit = True
+                    break
+            if not hit:
+                dangling += 1
+    measured["dangling_wire"] = dangling
+    add(rule("R20"), dangling == 0, "%d 处" % dangling)
+
+    # ---- R21：引脚 = 本体短边中点（±1e-3 pt）----
+    pin_bad = 0
+    for b in bodies:
+        x0, y0, w, h = b["rect"]
+        if b.get("orient") in ("h", "180"):
+            mids = [(x0, y0 + h / 2.0), (x0 + w, y0 + h / 2.0)]
+        else:
+            mids = [(x0 + w / 2.0, y0), (x0 + w / 2.0, y0 + h)]
+        pins = b.get("pins") or []
+        if not pins:
+            pin_bad += 1
+            continue
+        for pin in pins:
+            if not any(abs(pin[0] - mx) <= 1e-3 and abs(pin[1] - my) <= 1e-3
+                       for mx, my in mids):
+                pin_bad += 1
+                break
+    measured["pin_side_mismatch"] = pin_bad
+    add(rule("R21"), pin_bad == 0 and not legacy, "引脚不在本体短边中点 %d 处" % pin_bad)
+
+    # ---- R24：本体定长（长边 ≤ 1.35 格）----
+    stretched = 0
+    for b in bodies:
+        if max(b["rect"][2], b["rect"][3]) > 1.35 * cell + 1e-6:
+            stretched += 1
+    measured["body_stretched"] = stretched
+    add(rule("R24"), stretched == 0 and not legacy, "拉伸本体 %d 处" % stretched)
 
     add(rule("R17"), os.path.basename(png).startswith(item_id + "."), os.path.basename(png))
     add(rule("R18"), row.get("ok") and "unsupported_symbol" not in str(row.get("error") or ""),
@@ -203,10 +418,15 @@ def lint_one(item_id, row):
 
 
 def main(argv):
+    out_dir = OUT_DIR
+    if "--fixtures" in argv:
+        out_dir = FIXTURES_DIR  # B15 旧引擎输出目录（模块常量）
+        argv = [a for a in argv if a != "--fixtures"]
     ids = [arg for arg in argv if not arg.startswith("--")]
     if "--all" in argv or not ids:
         ids = specs.all_ids()
-    with open(os.path.join(OUT_DIR, "render-report.json"), "r", encoding="utf-8") as handle:
+    with open(os.path.join(out_dir, "render-report.json"), "r",
+              encoding="utf-8") as handle:
         rows = {row["id"]: row for row in json.load(handle)}
     results = []
     totals = {severity: 0 for _, _, severity in RULES}
@@ -214,7 +434,9 @@ def main(argv):
         row = rows.get(item_id)
         if row is None:
             continue
-        findings, measured = lint_one(item_id, row)
+        if not re.fullmatch(r"[A-Za-z]\w{0,7}", item_id):
+            continue  # 图号白名单：防路径拼接注入
+        findings, measured = lint_one(item_id, row, out_dir)
         bad = [f for f in findings if not f["ok"]]
         for f in bad:
             totals[f["severity"]] = totals.get(f["severity"], 0) + 1

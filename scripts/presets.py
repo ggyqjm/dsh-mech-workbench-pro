@@ -214,23 +214,25 @@ def _preset_stepped(panel, kind):
         })
 
     # 间断跳变：只在分段之间真的不连续时标一次，且用引线引到图上（引线不会穿过文字）
-    extras = {}
-    jump_index = 0
+    jump_annos = []
     for previous, current in zip(segments, segments[1:]):
         before, after = _f(previous.get("value")), _f(current.get("value"))
         if abs(after - before) < 1e-12:
             continue
         x = _f(current.get("x0"))
         target = max(before, after, key=abs)
-        text = "%s → %s" % (fmt(before), fmt(after))
+        bare = "%s → %s" % (fmt(before), fmt(after))
+        text = bare
         if unit:
             text = "%s %s" % (text, unit)
-        series.append({
+        anno = {
             "kind": "annotate", "xy": [x, target], "text": text,
             "xytext": _callout_offset(panel, target, 28.0),
             "size": 8.5, "color": COL_MARK,
-        })
-        jump_index += 1
+        }
+        series.append(anno)
+        jump_annos.append({"x": x, "value": target, "anno": anno, "bare": bare,
+                           "previous": previous, "current": current})
 
     # 显式极值标记（marks）：值只在图上标一次，不再另起一行汇总
     for mark in panel.get("marks") or []:
@@ -244,6 +246,20 @@ def _preset_stepped(panel, kind):
         series.append({
             "kind": "scatter", "x": [x], "y": [value], "size": 34, "color": COL_MARK,
         })
+        # B22-D1 同锚去重：同一 (x, value) 上若已有跳变标注，把跳变信息并进极值标注、
+        # 只画一条（原来两条共用 _callout_offset 同位输出，下面那条永不显示）。
+        twin = None
+        for jump in jump_annos:
+            if (abs(jump["x"] - x) <= 1e-9 * max(1.0, abs(x))
+                    and abs(jump["value"] - value) <= 1e-9 * max(1.0, abs(value))):
+                twin = jump
+                break
+        if twin is not None:
+            prev_label = twin["previous"].get("label")
+            cur_label = twin["current"].get("label")
+            via = "%s→%s：" % (prev_label, cur_label) if (prev_label and cur_label) else ""
+            twin["anno"]["text"] = "%s（%s%s）" % (text, via, twin["bare"])
+            continue
         series.append({
             "kind": "annotate", "xy": [x, value], "text": text,
             "xytext": _callout_offset(panel, value, 28.0),
@@ -314,17 +330,26 @@ def _preset_curve(panel, kind):
     if kind == "moment":
         raw_items = [(_f(p.get("x")), _f(p.get("value"))) for p in points_in]
         raw_extremum = max(raw_items, key=lambda item: abs(item[1]))
+    extremum_anno = None
     if extremum not in (points[0], points[-1]) and abs(extremum[1]) > 1e-12:
         label = fmt(extremum[1]) + ((" " + unit) if unit else "")
         series.append({"kind": "scatter", "x": [extremum[0]], "y": [extremum[1]],
                        "size": 34, "color": COL_MARK})
-        series.append({"kind": "annotate", "xy": [extremum[0], extremum[1]], "text": label,
-                       "xytext": _callout_offset(panel, extremum[1], 28.0),
-                       "size": 9.5, "color": COL_MARK})
+        extremum_anno = {"kind": "annotate", "xy": [extremum[0], extremum[1]], "text": label,
+                         "xytext": _callout_offset(panel, extremum[1], 28.0),
+                         "size": 9.5, "color": COL_MARK}
+        series.append(extremum_anno)
 
     for mark in panel.get("marks") or []:
         value, x = _f(mark.get("value")), _f(mark.get("x"))
         text = mark.get("text") or (fmt(value) + ((" " + unit) if unit else ""))
+        # B22-D1 同锚去重：mark 与极值同锚时，极值标注直接采用 mark 文本（保留极值语义），
+        # 不再另画一份 scatter+annotate（原来两条同位输出，实测 ratio=0.97）。
+        if (extremum_anno is not None
+                and abs(extremum[0] - x) <= 1e-9 * max(1.0, abs(x))
+                and abs(extremum[1] - value) <= 1e-9 * max(1.0, abs(value))):
+            extremum_anno["text"] = text
+            continue
         series.append({"kind": "scatter", "x": [x], "y": [value], "size": 30, "color": COL_MARK})
         series.append({"kind": "annotate", "xy": [x, value], "text": text,
                        "xytext": _callout_offset(panel, value, 28.0), "size": 9, "color": COL_MARK})

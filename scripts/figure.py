@@ -986,6 +986,27 @@ def resolve_math_options(spec, matplotlib):
 # --------------------------------------------------------------------------
 # matplotlib 后端
 # --------------------------------------------------------------------------
+def _place_subtitle(fig, text):
+    """副标题位置由标题渲染包围盒算出：标题下沿再往下 6pt（实测间隙落在 1~8pt），不写死 y。
+
+    B22-D2：原来 `fig.text(0.5, 0.945, ...)` 写死，标题字号一大就与副标题零间隙贴死
+    （viz:function 实测压字 ratio=0.23）。本函数在布局定稿后、savefig 前调用，
+    suptitle 位置已稳定，直接量它的包围盒。无标题时回落历史位置 0.945。
+    """
+    gap_pt = 6.0
+    y_frac = 0.945
+    suptitle = getattr(fig, "_suptitle", None)
+    if suptitle is not None and (suptitle.get_text() or "").strip():
+        try:
+            fig.canvas.draw()
+            box = suptitle.get_window_extent(fig.canvas.get_renderer())
+            y_frac = (box.y0 - gap_pt * fig.dpi / 72.0) / max(float(fig.bbox.height), 1.0)
+            y_frac = min(max(y_frac, 0.75), 0.96)
+        except Exception:                                   # noqa: BLE001
+            pass
+    fig.text(0.5, y_frac, text, ha="center", va="top", fontsize=10, color="#555555")
+
+
 def render_matplotlib(spec, out, width, height, scale):
     import matplotlib
     matplotlib.use("Agg")
@@ -1021,9 +1042,8 @@ def render_matplotlib(spec, out, width, height, scale):
     except Exception:
         constrained = False
     if spec.get("title"):
-        fig.suptitle(str(spec["title"]), fontsize=15 * math.sqrt(scale), fontweight="bold")
-    if spec.get("subtitle"):
-        fig.text(0.5, 0.945, str(spec["subtitle"]), ha="center", fontsize=10, color="#555555")
+        title_size = float(spec.get("title_size") or 15.0) * math.sqrt(scale)
+        fig.suptitle(str(spec["title"]), fontsize=title_size, fontweight="bold")
 
     unsupported = []
     used = []
@@ -1402,6 +1422,9 @@ def render_matplotlib(spec, out, width, height, scale):
     else:
         # 老版本 matplotlib 没有约束布局时才退回 tight_layout
         fig.tight_layout(rect=(0, bottom_pad, 1, 0.94 if spec.get("title") else 1))
+    if spec.get("subtitle"):
+        # B22-D2：布局定稿后由标题包围盒算出副标题位置（见 _place_subtitle 注释）
+        _place_subtitle(fig, str(spec["subtitle"]))
     # savefig 是真正"把字画上去"的地方，缺字形（豆腐块）只在这里以 warnings 模块报出。
     # 必须主动抓：否则调用方看到的 warnings 是空的，图上的方框无人知晓。
     with warnings_mod.catch_warnings(record=True) as caught:

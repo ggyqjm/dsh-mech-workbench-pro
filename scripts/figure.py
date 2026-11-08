@@ -2251,6 +2251,15 @@ def render(spec):
         summary["presets"] = presets_used
     if info.get("unsupported"):
         summary["unsupported"] = info["unsupported"]
+    # B22-D4：label 含 ^{...}/_{...} 却没包 $...$ → 图例会原样显示花括号。
+    # 引擎只告警、不自动包（自动包会把真含花括号的文本也改了）。
+    for ax in axes:
+        for series in ax.get("series") or []:
+            label = series.get("label")
+            if isinstance(label, str) and ("^{" in label or "_{" in label) and "$" not in label:
+                warnings.append(
+                    "label %r 含 ^{/_{ 却没包 $...$，图例会原样显示花括号；公式请写成 $...$"
+                    % label)
     warnings = list(warnings) + list(preset_warnings) + list(info.get("warnings") or [])
     if info["backend"] == "pillow":
         ignored = [key for key in ("latex", "math_fontset", "font_family", "font_fallback")

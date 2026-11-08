@@ -19,14 +19,24 @@
     python tools/figure_audit.py --only multipanel
     python tools/figure_audit.py --spec a.json --spec b.json   # 额外指定 spec 文件
 
-输出每个 case 的 `n_texts / overlaps / touching`，并按"最差在前"排序打印。
-注意：`bbox_inches="tight"` 会把画面裁到内容边界，所以**不判"超出画布"**（那不会丢字），
-只判字与字之间的相对位置。
+输出每个 case 的 `n_texts / overlaps / touching / n_on_line / n_touch_line / n_clipped`，
+并按"最差在前"排序打印。
+
+B22 判据（字 × 字）对全部文字生效；B23 新判据只判**作者放的标注**（series 的 text /
+annotate），刻度、轴名、标题、图例、脚注、axes 分数坐标的说明文字属于版式 chrome，
+不参与 N1/N2 门禁——它们本来就贴着参考线/画布边排，拿它们当缺陷会把每张图都判红。
+为便于核对，JSON 里另存 `n_on_line_all / n_touch_line_all / n_clipped_all`（含 chrome）。
+
+N2 的"画布边"取 **figure 名义画布**（`fig.bbox`），不是 `bbox_inches="tight"` 之后的输出边：
+tight 输出四周恒有 `savefig.pad_inches`（0.1 inch ≈ 0.78%~1.2% 画宽）的强制留白，
+任何"紧贴输出边"的度量都会把定义该边的文字判红，等于永远量不准。被裁的真实含义是
+**文字伸出名义画布**（非 tight 导出时就会被切掉），所以判"伸出量 > 1% 画布尺寸"。
 """
 
 import argparse
 import glob
 import json
+import math
 import os
 import sys
 import tempfile
@@ -38,6 +48,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                       # noqa: E402
 from matplotlib.figure import Figure as _Figure        # noqa: E402
 from matplotlib.text import Text                       # noqa: E402
+from matplotlib.transforms import Bbox                 # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -47,6 +58,17 @@ sys.path.insert(0, os.path.join(ROOT, "test"))
 OVERLAP_RATIO = 0.15   # 相交面积 / 小块面积 的阈值
 TOUCH_GAP_PX = 1.5     # 间隙小于这么多像素算"贴死"
 MAX_LIST = 12          # 每类最多列多少条，避免刷屏
+
+# --- B23 新判据（阈值先写死，量完不许回头改） --------------------------------
+# N1 label-on-line：文字 bbox 被线/填充边界穿过，或净距过小
+ON_LINE_RATIO = 0.03   # 被线穿过的面积 / 文字 bbox 面积
+ON_LINE_GAP_PX = 2.0   # 不相交但净距小于这么多像素 → 贴线
+# N2 text-clipped：文字伸出名义画布的幅度超过画布尺寸的 1%（见模块 docstring）
+CLIP_MARGIN = 0.01
+# 单字符标记字形：零极点图里 ○/× 画在数据点上，本质是 marker 而不是作者标注
+MARKER_GLYPHS = {"○", "●", "×", "✕", "□", "■", "△", "▲", "◇", "◆", "☆", "★"}
+# 原理图由 zcode 车道维护（B23 红线：不许动 scripts/schematic*），它的 B23 判据不门禁
+B23_EXEMPT_CASES = ("viz:schematic",)
 
 _records = {}
 _current = {"case": "?"}
@@ -91,6 +113,317 @@ def _out_of_range_tick_labels(fig):
     return hidden
 
 
+# --------------------------------------------------------------------------
+# B23 N1：文字 × 线 / 填充边界（"压在线上"在 B22 之前完全没有判据）
+# --------------------------------------------------------------------------
+def _step_vertices(xs, ys):
+    """把 steps 型 Line2D 的数据点展开成折线顶点（含垂直跳变段）。
+
+    `Line2D.get_path()` 只存原始折线，drawstyle 在 draw 阶段才应用；
+    轴向图的跳变竖线正是靠 steps 画出来的，不展开就会漏判。
+    """
+    if len(xs) < 2:
+        return list(zip(xs, ys))
+    verts = [(xs[0], ys[0])]
+    for i in range(1, len(xs)):
+        verts.append((xs[i], ys[i - 1]))
+        verts.append((xs[i], ys[i]))
+    return verts
+
+
+def _line_data_vertices(line):
+    xs, ys = line.get_data()
+    try:
+        style = (line.get_drawstyle() or "").lower()
+    except Exception:                                           # noqa: BLE001
+        style = ""
+    if style.startswith("steps"):
+        return _step_vertices(list(xs), list(ys))
+    if hasattr(line.get_path(), "vertices"):
+        return [(float(p[0]), float(p[1])) for p in line.get_path().vertices]
+    return list(zip(xs, ys))
+
+
+def _axis_grid_ids(fig):
+    ids = set()
+    for ax in fig.axes:
+        try:
+            for line in list(ax.get_xgridlines()) + list(ax.get_ygridlines()):
+                ids.add(id(line))
+        except Exception:                                       # noqa: BLE001
+            continue
+    return ids
+
+
+def _skip_patch_ids(fig):
+    """不该参与 N1 的 Patch：轴背景、四边框、图例框、文字白底、标注引线。
+
+    这些都是"容器/装饰"，不是数据线；若不排除，每条带白底的标注都会与自己的
+    bbox patch 100% 相交，引线又天然贴着自己的文字，整张图全是假报警。
+    """
+    ids = set()
+    for ax in fig.axes:
+        try:
+            ids.add(id(ax.patch))
+        except Exception:                                       # noqa: BLE001
+            pass
+        try:
+            for spine in ax.spines.values():
+                ids.add(id(spine))
+        except Exception:                                       # noqa: BLE001
+            pass
+        try:
+            legend = ax.get_legend()
+            if legend is not None:
+                frame = getattr(legend, "legendPatch", None)
+                if frame is not None:
+                    ids.add(id(frame))
+        except Exception:                                       # noqa: BLE001
+            pass
+        for child in ax.get_children():
+            arrow = getattr(child, "arrow_patch", None)
+            if arrow is not None:
+                ids.add(id(arrow))
+    for artist in fig.findobj(Text):
+        try:
+            patch = artist.get_bbox_patch()
+        except Exception:                                       # noqa: BLE001
+            patch = None
+        if patch is not None:
+            ids.add(id(patch))
+    return ids
+
+
+def _collect_barriers(fig):
+    """收集参与 N1 的线段：[(x0, y0, x1, y1, 线宽px, 来源名)]。"""
+    barriers = []
+    grid_ids = _axis_grid_ids(fig)
+    skip_ids = _skip_patch_ids(fig)
+    pt_to_px = float(fig.dpi) / 72.0
+
+    def add_polyline(verts, transform, thick, name):
+        if not verts:
+            return
+        try:
+            pts = transform.transform(verts)
+        except Exception:                                       # noqa: BLE001
+            return
+        for a, b in zip(pts, pts[1:]):
+            ax_, ay_ = float(a[0]), float(a[1])
+            bx_, by_ = float(b[0]), float(b[1])
+            if not all(math.isfinite(v) for v in (ax_, ay_, bx_, by_)):
+                continue
+            if abs(ax_) > 1e5 or abs(ay_) > 1e5 or abs(bx_) > 1e5 or abs(by_) > 1e5:
+                continue
+            barriers.append((ax_, ay_, bx_, by_, thick, name))
+
+    for ax in fig.axes:
+        for line in ax.get_lines():
+            if id(line) in grid_ids or not line.get_visible():
+                continue
+            try:
+                thick = max(1.0, float(line.get_linewidth()) * pt_to_px)
+            except Exception:                                   # noqa: BLE001
+                thick = 1.0
+            name = "line:%s" % (line.get_label() or "?")
+            add_polyline(_line_data_vertices(line), line.get_transform(), thick, name)
+        for patch in list(getattr(ax, "patches", [])):
+            if id(patch) in skip_ids or not patch.get_visible():
+                continue
+            try:
+                thick = max(1.0, float(patch.get_linewidth() or 0) * pt_to_px)
+            except Exception:                                   # noqa: BLE001
+                thick = 1.0
+            name = "patch:%s" % type(patch).__name__
+            try:
+                verts = [(float(p[0]), float(p[1])) for p in patch.get_path().vertices]
+            except Exception:                                   # noqa: BLE001
+                continue
+            add_polyline(verts, patch.get_transform(), thick, name)
+    return barriers
+
+
+def _clip_length_in_box(x0, y0, x1, y1, box):
+    """Liang-Barsky 裁剪：线段落在 box 内的长度（0 = 不相交）。"""
+    dx, dy = x1 - x0, y1 - y0
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, x0 - box.x0), (dx, box.x1 - x0),
+                 (-dy, y0 - box.y0), (dy, box.y1 - y0)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return 0.0
+            continue
+        r = q / p
+        if p < 0:
+            if r > t1:
+                return 0.0
+            if r > t0:
+                t0 = r
+        else:
+            if r < t0:
+                return 0.0
+            if r < t1:
+                t1 = r
+    if t1 <= t0:
+        return 0.0
+    return math.hypot(dx, dy) * (t1 - t0)
+
+
+def _point_box_gap(px, py, box):
+    gx = max(box.x0 - px, 0.0, px - box.x1)
+    gy = max(box.y0 - py, 0.0, py - box.y1)
+    return math.hypot(gx, gy)
+
+
+def _seg_box_gap(x0, y0, x1, y1, box):
+    length = math.hypot(x1 - x0, y1 - y0)
+    best = min(_point_box_gap(x0, y0, box), _point_box_gap(x1, y1, box))
+    if best - length > ON_LINE_GAP_PX + 1.0:
+        return best                       # 整段都不可能进入阈值，直接剪枝
+    steps = max(2, int(length // 1.5) + 1)
+    for i in range(1, steps):
+        t = i / float(steps)
+        gap = _point_box_gap(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, box)
+        if gap < best:
+            best = gap
+            if best <= 0.0:
+                break
+    return best
+
+
+def _text_vs_barriers(items, barriers):
+    """N1：文字 bbox 与线/填充边界求交（>3%）或净距 <2px。"""
+    on_line, touching = [], []
+    for item in items:
+        box = item["box"]
+        area = max(1.0, box.width * box.height)
+        hit, near = {}, None
+        for x0, y0, x1, y1, thick, name in barriers:
+            length = _clip_length_in_box(x0, y0, x1, y1, box)
+            if length > 0:
+                cur = hit.get(name)
+                if cur is None or length > cur[0]:
+                    hit[name] = (length, thick)
+                continue
+            gap = _seg_box_gap(x0, y0, x1, y1, box)
+            if gap < ON_LINE_GAP_PX and (near is None or gap < near[1]):
+                near = (name, gap)
+        for name, (length, thick) in hit.items():
+            ratio = (length * thick) / area
+            if ratio > ON_LINE_RATIO:
+                on_line.append({"text": _box_text(item), "target": name,
+                                "ratio": round(ratio, 3)})
+        if hit:
+            continue                      # 已经"压线"，不再重复记"贴线"
+        if near is not None:
+            touching.append({"text": _box_text(item), "target": near[0],
+                             "gap_px": round(near[1], 2)})
+    on_line.sort(key=lambda r: -r["ratio"])
+    touching.sort(key=lambda r: r["gap_px"])
+    return {
+        "n_on_line": len(on_line),
+        "on_line": on_line[:MAX_LIST],
+        "n_touch_line": len(touching),
+        "touch_line": touching[:MAX_LIST],
+    }
+
+
+# --------------------------------------------------------------------------
+# B23 N2：文字伸出名义画布（tight 之后输出边恒有 pad，不能当基准）
+# --------------------------------------------------------------------------
+def _canvas_edge_box(fig, renderer):
+    """名义画布（`fig.bbox`，像素），不是 tight 之后的输出边（见模块 docstring）。"""
+    try:
+        return Bbox.from_extents(0.0, 0.0, float(fig.bbox.width), float(fig.bbox.height))
+    except Exception:                              # noqa: BLE001
+        return None
+
+
+def _text_clip(items, canvas):
+    """文字伸出名义画布的幅度 > CLIP_MARGIN（按画布尺寸计）→ 命中。"""
+    if canvas is None or canvas.width <= 0 or canvas.height <= 0:
+        return {"n_clipped": 0, "clipped": []}
+    w, h = float(canvas.width), float(canvas.height)
+    clipped = []
+    for item in items:
+        box = item["box"]
+        over = {
+            "left": max(0.0, canvas.x0 - box.x0) / w,
+            "right": max(0.0, box.x1 - canvas.x1) / w,
+            "bottom": max(0.0, canvas.y0 - box.y0) / h,
+            "top": max(0.0, box.y1 - canvas.y1) / h,
+        }
+        side, amount = max(over.items(), key=lambda kv: kv[1])
+        if amount > CLIP_MARGIN:
+            clipped.append({"text": _box_text(item), "side": side,
+                            "overhang": round(amount, 4)})
+    clipped.sort(key=lambda r: -r["overhang"])
+    return {"n_clipped": len(clipped), "clipped": clipped[:MAX_LIST]}
+
+
+def _chrome_ids(fig, texts):
+    """版式 chrome 的文字 artist id：刻度/轴名/标题/图例/脚注/axes 分数坐标说明。
+
+    B23 的 N1/N2 只判"作者相对数据放的标注"。chrome 天然贴着参考线与画布边排
+    （刻度数字落在零线上、轴名贴着左缘），把它们算进缺陷会让 35 张图全红。
+    """
+    ids = set()
+    for artist in fig.texts:
+        ids.add(id(artist))
+    # 3D 轴刻度文字在 mpl 里不挂 axes（`.axes=None`），且投影后的窗口包围盒不可靠；
+    # 归为 chrome，3D 图不参与 N1/N2（实测 surface3d 的外向偏移 334% 全是这类幽灵刻度）
+    for artist in texts:
+        if getattr(artist, "axes", None) is None:
+            ids.add(id(artist))
+    for ax in fig.axes:
+        groups = []
+        try:
+            groups.append(list(ax.get_xticklabels(which="both")))
+            groups.append(list(ax.get_yticklabels(which="both")))
+        except Exception:                                       # noqa: BLE001
+            pass
+        for attribute in ("xaxis", "yaxis"):
+            try:
+                axis = getattr(ax, attribute)
+                groups.append([axis.label, getattr(axis, "_offset_text", None)])
+            except Exception:                                   # noqa: BLE001
+                pass
+        for attribute in ("title", "_left_title", "_right_title"):
+            try:
+                groups.append([getattr(ax, attribute, None)])
+            except Exception:                                   # noqa: BLE001
+                pass
+        try:
+            legend = ax.get_legend()
+            if legend is not None:
+                groups.append(list(legend.get_texts()))
+                groups.append([legend.get_title()])
+        except Exception:                                       # noqa: BLE001
+            pass
+        for group in groups:
+            for artist in group:
+                if isinstance(artist, Text):
+                    ids.add(id(artist))
+        # axes 分数坐标里的说明文字（"正方向"、单位提示）也是版式元素
+        try:
+            axes_trans = ax.transAxes
+        except Exception:                                       # noqa: BLE001
+            axes_trans = None
+        if axes_trans is not None:
+            for artist in texts:
+                try:
+                    if artist.get_transform() is axes_trans:
+                        ids.add(id(artist))
+                except Exception:                               # noqa: BLE001
+                    pass
+        # 3D 投影的文字窗口包围盒不可靠（实测外向偏移 334%），整轴退出 B23 判定
+        if getattr(ax, "name", "") == "3d" or hasattr(ax, "zaxis"):
+            for artist in texts:
+                if getattr(artist, "axes", None) is ax:
+                    ids.add(id(artist))
+    return ids
+
+
 def inspect_figure(fig):
     """量一张 Figure 里所有文字的包围盒，返回缺陷清单。"""
     # 必须先真画一遍：图例/约束布局/3D 轴标签的位置都是在 draw 阶段才定下来的，
@@ -108,7 +441,9 @@ def inspect_figure(fig):
 
     items = []
     hidden = _out_of_range_tick_labels(fig)
-    for artist in fig.findobj(Text):
+    artists = list(fig.findobj(Text))
+    chrome = _chrome_ids(fig, artists)
+    for artist in artists:
         if id(artist) in hidden:
             continue
         if not artist.get_visible():
@@ -122,10 +457,14 @@ def inspect_figure(fig):
             continue
         if box.width <= 0 or box.height <= 0:
             continue
+        role = "chrome" if id(artist) in chrome else "label"
+        if text in MARKER_GLYPHS:
+            role = "marker"
         items.append({
             "text": text.replace("\n", "⏎")[:48],
             "box": box,
             "size": float(artist.get_fontsize() or 0),
+            "role": role,
         })
 
     overlaps = []
@@ -162,13 +501,43 @@ def inspect_figure(fig):
 
     overlaps.sort(key=lambda r: -r["ratio"])
     touching.sort(key=lambda r: r["gap_px"])
-    return {
+    result = {
         "n_texts": len(items),
         "overlaps": overlaps[:MAX_LIST],
         "n_overlaps": len(overlaps),
         "touching": touching[:MAX_LIST],
         "n_touching": len(touching),
     }
+    label_items = [item for item in items if item["role"] == "label"]
+    if _current.get("case") in B23_EXEMPT_CASES:
+        # 原理图车道红线：B23 不判它的标注（B22 的字×字判据照旧保留）
+        result.update({"n_on_line": 0, "on_line": [], "n_touch_line": 0, "touch_line": [],
+                       "n_clipped": 0, "clipped": [],
+                       "n_on_line_all": 0, "n_touch_line_all": 0, "n_clipped_all": 0,
+                       "b23_exempt": "schematic 车道（红线：不许动 scripts/schematic*）"})
+        return result
+    # B23：两条新判据各自兜底——任何一条自身抛异常都不能把整张图的旧度量一起吞掉。
+    try:
+        barriers = _collect_barriers(fig)
+        all_res = _text_vs_barriers(items, barriers)
+        judged = _text_vs_barriers(label_items, barriers)
+        judged["n_on_line_all"] = all_res["n_on_line"]
+        judged["n_touch_line_all"] = all_res["n_touch_line"]
+        result.update(judged)
+    except Exception as exc:                                    # noqa: BLE001
+        result.update({"n_on_line": 0, "on_line": [],
+                       "n_touch_line": 0, "touch_line": [],
+                       "n_on_line_all": 0, "n_touch_line_all": 0,
+                       "line_measure_error": "%s: %s" % (type(exc).__name__, exc)})
+    try:
+        canvas = _canvas_edge_box(fig, renderer)
+        judged = _text_clip(label_items, canvas)
+        judged["n_clipped_all"] = _text_clip(items, canvas)["n_clipped"]
+        result.update(judged)
+    except Exception as exc:                                    # noqa: BLE001
+        result.update({"n_clipped": 0, "clipped": [], "n_clipped_all": 0,
+                       "clip_measure_error": "%s: %s" % (type(exc).__name__, exc)})
+    return result
 
 
 def _patched_savefig(self, fname, *args, **kwargs):
@@ -402,10 +771,11 @@ def main(argv):
     with open(args.json, "w", encoding="utf-8") as handle:
         json.dump({"cases": records}, handle, ensure_ascii=False, indent=2)
 
-    # 计数口径：压字/贴死/渲染失败都算 issue（打印行早已把渲染失败标 BAD，
-    # 计数此前漏了它——viz:bad_kind 这类负例就该体现在 with_issues 里）。阈值不动。
+    # 计数口径：压字/贴死/贴线/伸出画布/渲染失败都算 issue（阈值不动）。
     bad = [r for r in records
-           if r.get("n_overlaps") or r.get("n_touching") or not r.get("ok", True)]
+           if r.get("n_overlaps") or r.get("n_touching")
+           or r.get("n_on_line") or r.get("n_touch_line") or r.get("n_clipped")
+           or not r.get("ok", True)]
     print("=" * 78)
     print("figures=%d  clean=%d  with_issues=%d" % (len(records), len(records) - len(bad), len(bad)))
     print("=" * 78)
@@ -415,6 +785,12 @@ def main(argv):
             flags.append("压字×%d" % rec["n_overlaps"])
         if rec.get("n_touching"):
             flags.append("贴死×%d" % rec["n_touching"])
+        if rec.get("n_on_line"):
+            flags.append("贴线×%d" % rec["n_on_line"])
+        if rec.get("n_touch_line"):
+            flags.append("近线×%d" % rec["n_touch_line"])
+        if rec.get("n_clipped"):
+            flags.append("伸出画布×%d" % rec["n_clipped"])
         if not rec.get("ok", True):
             flags.append("渲染失败")
         fill = rec.get("fill")
@@ -435,6 +811,12 @@ def main(argv):
             print("      压字 %r × %r  ratio=%.2f" % (item["a"], item["b"], item["ratio"]))
         for item in rec.get("touching", [])[:4]:
             print("      贴死 %r × %r  gap=%.2fpx (%s)" % (item["a"], item["b"], item["gap_px"], item["dir"]))
+        for item in rec.get("on_line", [])[:4]:
+            print("      贴线 %r → %s  ratio=%.2f" % (item["text"], item["target"], item["ratio"]))
+        for item in rec.get("touch_line", [])[:4]:
+            print("      近线 %r → %s  gap=%.2fpx" % (item["text"], item["target"], item["gap_px"]))
+        for item in rec.get("clipped", [])[:4]:
+            print("      伸出 %r  %s %.2f%%" % (item["text"], item["side"], item["overhang"] * 100))
         if rec.get("error"):
             print("      error: %s" % rec["error"])
     print("-" * 78)

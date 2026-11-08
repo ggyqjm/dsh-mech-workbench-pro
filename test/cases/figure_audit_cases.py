@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
-"""figure_audit_cases.py — B22 出图外观回归门 + 变异门。
+"""figure_audit_cases.py — B22/B23 出图外观回归门 + 变异门。
 
 默认模式：
   1) 子进程跑 tools/figure_audit.py --json，35 个 case 除 viz:bad_kind 外必须全 OK
      （bad_kind 是设计的负例：未知系列类型，必须继续渲染失败）；
   2) 构图门：preset:truth_table span_h>=0.55；preset:kmap / preset:smith 重心与边距；
-  3) 进程内补体检不覆盖的三项：
+  3) B23 三条新判据：N1 标注不压线/不贴线、N2 不伸出画布且 axial/beam 边距≥0.02、
+     N3 smith 画布收紧；
+  4) 进程内补体检不覆盖的三项：
      - D2 副标题与标题间隙 1~8pt（title_size 12/16/22 × 副标题单/双行，六组合）
      - preset:smith 渲染文本含 Re / Im 轴名
      - D4 渲染 label 裸 ^{/_{ 未包 $...$ 时引擎给 warning；包好的不给
@@ -14,6 +16,8 @@
   MUT-F1  在 diagram_axial 系列层注入一条与跳变标注同锚的 annotate → 体检报压字
   MUT-F2  副标题 y 改回写死 0.945（猴补丁复刻修复前行为）→ 体检报压字/贴死
   MUT-F3  truth_table ylim 压成 [0.4, 0.6] → 体检报纵向只占中间一条（span_h<0.40）
+  MUT-F4  把一条标注强行挪到阶梯线的数据点上 → 体检报 n_on_line
+  MUT-F5  把一条标注用超大点偏移推到画布外 → 体检报 n_clipped
 """
 
 import copy
@@ -92,6 +96,38 @@ def check_audit_subprocess():
                ("cx=%.3f margin_l=%.3f margin_r=%.3f"
                 % (r.get("cx") or 0, r.get("margin_l") or 0,
                    r.get("margin_r") or 0)) if r else "缺 case")
+
+    # ---- B23-N1：全量 case 的作者标注不得压线/贴线 --------------------------
+    on_line = [(r.get("case"), r.get("n_on_line"), r.get("n_touch_line"))
+               for r in records if (r.get("n_on_line") or r.get("n_touch_line"))]
+    record("B23-N1 全量 35 case 标注不压线/不贴线（n_on_line=0 n_touch_line=0）",
+           not on_line, "命中: %s" % (on_line or "无"))
+
+    # ---- B23-N2：全量不得伸出画布；axial/beam 左右边距 ≥0.02 ---------------
+    clipped = [(r.get("case"), r.get("n_clipped"))
+               for r in records if r.get("n_clipped")]
+    margin_bad = []
+    for name in ("diagram:diagram_axial", "diagram:diagram_beam_qm"):
+        r = _find_case(records, name)
+        if (r is None or (r.get("margin_l") or 0) < 0.02
+                or (r.get("margin_r") or 0) < 0.02):
+            margin_bad.append("%s(ml=%s mr=%s)"
+                              % (name, (r or {}).get("margin_l"),
+                                 (r or {}).get("margin_r")))
+    record("B23-N2 全量 case 不伸出画布（n_clipped=0）且 axial/beam 左右边距 ≥0.02",
+           not clipped and not margin_bad,
+           "clipped=%s 边距不足=%s" % (clipped or "无", margin_bad or "无"))
+
+    # ---- B23-N3：smith 画布收紧 -------------------------------------------
+    smith = _find_case(records, "preset:smith")
+    ok_smith = (smith is not None
+                and (smith.get("span_w") or 0) >= 0.78
+                and (smith.get("span_h") or 0) >= 0.78
+                and abs((smith.get("cx") or 0) - 0.5) <= 0.05)
+    record("B23-N3 preset:smith span_w/span_h ≥0.78 且 |cx-0.5|≤0.05", ok_smith,
+           ("span_w=%.3f span_h=%.3f cx=%.3f"
+            % (smith.get("span_w") or 0, smith.get("span_h") or 0,
+               smith.get("cx") or 0)) if smith else "缺 case")
 
 
 def check_inprocess():
@@ -264,6 +300,49 @@ def run_mutations():
     span_h = rec.get("span_h") or 1.0
     mut["fired"] = span_h < 0.40
     mut["detail"] = "span_h=%.3f" % span_h
+    muts.append(mut)
+
+    # ---- MUT-F4：把一条标注强行挪到阶梯线的数据点上 → 报 n_on_line --------
+    mut = {"name": "MUT-F4 标注强行压在阶梯线上",
+           "expect": "体检报贴线（n_on_line>=1 且涉及注入标注）",
+           "fired": False, "detail": ""}
+    spec = json.load(open(os.path.join(ROOT, "test", "cases",
+                                       "diagram_axial.json"),
+                          "r", encoding="utf-8"))
+    figure_audit._translate_kinds(spec)  # kind=axial → preset=axial，引擎才展开
+    full = figure.normalize_spec(spec)[0]
+    # xytext=[0,0] + ha/va=center：文字中心与数据点 (0.6, 20) 重合，正好压在 y=20 的水平段上
+    full["axes"][0]["series"].append({
+        "kind": "annotate", "text": "MUT-F4 压线标注",
+        "xy": [0.6, 20.0], "xytext": [0.0, 0.0],
+        "ha": "center", "va": "center", "size": 9, "arrow": False, "box": False})
+    rec = figure_audit.run_one("MUT-F4", full, out_dir)
+    hits = [o for o in (rec.get("on_line") or [])
+            if "MUT-F4" in str(o.get("text", ""))]
+    mut["fired"] = rec.get("n_on_line", 0) >= 1 and bool(hits)
+    mut["detail"] = "n_on_line=%d on_line=%s" % (
+        rec.get("n_on_line", 0), hits[:3] or (rec.get("on_line") or [])[:3])
+    muts.append(mut)
+
+    # ---- MUT-F5：用超大点偏移把标注推到画布外 → 报 n_clipped --------------
+    mut = {"name": "MUT-F5 标注被推到画布外",
+           "expect": "体检报伸出画布（n_clipped>=1 且涉及注入标注）",
+           "fired": False, "detail": ""}
+    spec = json.load(open(os.path.join(ROOT, "test", "cases",
+                                       "diagram_axial.json"),
+                          "r", encoding="utf-8"))
+    figure_audit._translate_kinds(spec)
+    full = figure.normalize_spec(spec)[0]
+    full["axes"][0]["series"].append({
+        "kind": "annotate", "text": "MUT-F5 画布外标注",
+        "xy": [0.6, 20.0], "xytext": [900.0, 0.0],
+        "ha": "left", "va": "center", "size": 9, "arrow": False, "box": False})
+    rec = figure_audit.run_one("MUT-F5", full, out_dir)
+    hits = [c for c in (rec.get("clipped") or [])
+            if "MUT-F5" in str(c.get("text", ""))]
+    mut["fired"] = rec.get("n_clipped", 0) >= 1 and bool(hits)
+    mut["detail"] = "n_clipped=%d clipped=%s" % (
+        rec.get("n_clipped", 0), hits[:3] or (rec.get("clipped") or [])[:3])
     muts.append(mut)
 
     print("变异门（每条必须红在对应判据）：")

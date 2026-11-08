@@ -137,6 +137,83 @@ def _callout_offset(panel, value, distance=26.0):
 
 
 # --------------------------------------------------------------------------
+# B23-N2（生成侧）：标注候选位置的画布安全区 + 文案缩短
+# --------------------------------------------------------------------------
+# 尺寸全部按**输出像素**估算（默认 1400×900、dpi_scale=2 → 2800×1800、220 dpi）。
+# 只看"候选文字会不会越出名义画布四边各 2%"，越界即淘汰；四个候选全越界时
+# 缩短文案（去掉段名括号），不缩字号、不把标注甩到图外。
+SAFE_MARGIN_FRAC = 0.02
+_FIG_PX_W = 2800.0
+_FIG_PX_H = 1800.0
+_AXES_PX = (0.07 * _FIG_PX_W, 0.09 * _FIG_PX_H, 0.97 * _FIG_PX_W, 0.92 * _FIG_PX_H)
+
+
+def _estimate_text_px(text, size):
+    """按字符类别粗估文字包围盒（px）：CJK/箭头按 1em，ASCII 按 0.55em。"""
+    width_em = 0.0
+    for char in text:
+        code = ord(char)
+        if code >= 0x2E80 or char in "→←":
+            width_em += 1.0
+        elif char == " ":
+            width_em += 0.32
+        else:
+            width_em += 0.55
+    dpi = 220.0
+    return width_em * size * dpi / 72.0, size * 1.35 * dpi / 72.0
+
+
+def _shorten_callout(text):
+    """`Nmax = 20 kN（AB 段→BC 段：20 → -10）` → `Nmax = 20 kN（20 → -10）`。"""
+    marker = "（"
+    if text.endswith("）") and marker in text:
+        inner = text[text.rfind(marker) + 1:-1]
+        if "：" in inner:
+            return text[:text.rfind(marker)] + "（%s）" % inner.split("：", 1)[1]
+    return text
+
+
+def _callout_fits(xlim, ylim, anchor_x, anchor_value, offset, text, size):
+    left, bottom, right, top = _AXES_PX
+    span_x = (xlim[1] - xlim[0]) or 1.0
+    span_y = (ylim[1] - ylim[0]) or 1.0
+    px = left + (anchor_x - xlim[0]) / span_x * (right - left)
+    py = bottom + (anchor_value - ylim[0]) / span_y * (top - bottom)
+    dx, dy = offset
+    px += dx * 220.0 / 72.0
+    py += dy * 220.0 / 72.0
+    width, height = _estimate_text_px(text, size)
+    if dx >= 0:
+        x0, x1 = px, px + width
+    else:
+        x0, x1 = px - width, px
+    if dy >= 0:
+        y0, y1 = py, py + height
+    else:
+        y0, y1 = py - height, py
+    pad_px = 4.0
+    safe_x, safe_y = SAFE_MARGIN_FRAC * _FIG_PX_W, SAFE_MARGIN_FRAC * _FIG_PX_H
+    return (x0 - pad_px >= safe_x and x1 + pad_px <= _FIG_PX_W - safe_x
+            and y0 - pad_px >= safe_y and y1 + pad_px <= _FIG_PX_H - safe_y)
+
+
+def _choose_callout(panel, x, value, text, size, xlim, ylim):
+    """在四个象限候选里挑第一个不越出画布安全区的位置；全越界则缩短文案再试。"""
+    preferred = _callout_offset(panel, value, 28.0)
+    dx, dy = preferred
+    candidates = [(dx, dy), (dx, -dy), (-dx, dy), (-dx, -dy)]
+    attempts = [text]
+    shortened = _shorten_callout(text)
+    if shortened != text:
+        attempts.append(shortened)
+    for candidate_text in attempts:
+        for offset in candidates:
+            if _callout_fits(xlim, ylim, x, value, offset, candidate_text, size):
+                return offset, candidate_text
+    return preferred, attempts[-1]
+
+
+# --------------------------------------------------------------------------
 # 阶梯型内力图（轴力 / 剪力 / 扭矩）：一次展开，三种学科共用
 # --------------------------------------------------------------------------
 def _stepped_runs(segs):
@@ -206,12 +283,23 @@ def _preset_stepped(panel, kind):
         if seg.get("label"):
             label = "%s（%s）" % (label, seg["label"])
         mid = (x0 + x1) / 2.0
+        # B23-N1：段值标注与阶梯线留出净距（原来 va=bottom/top 直接把文字贴到线上，
+        # 白底还切进填充区）。用 5pt 的屏幕偏移，字号、文案都不动。
         series.append({
-            "kind": "text", "xy": [mid, value],
-            "text": label, "size": 9,
-            "color": COL_POS if value > 0 else COL_NEG,
-            "ha": "center", "va": "bottom" if value > 0 else "top",
+            "kind": "annotate", "xy": [mid, value], "text": label,
+            "xytext": [0.0, 5.0 if value > 0 else -5.0],
+            "size": 9, "color": COL_POS if value > 0 else COL_NEG,
+            "ha": "center", "va": "bottom" if value > 0 else "top", "arrow": False,
         })
+
+    xlim = panel.get("xlim") or [min(xs_all), max(xs_all)]
+    if xlim[0] == xlim[1]:
+        xlim = [xlim[0], xlim[1] + 1.0]
+    lo, hi = min(vs_all + [0.0]), max(vs_all + [0.0])
+    if hi - lo < 1e-12:
+        hi, lo = hi + 1.0, lo - 1.0
+    pad = (hi - lo) * 0.26
+    ylim = panel.get("ylim") or [lo - pad, hi + pad]
 
     # 间断跳变：只在分段之间真的不连续时标一次，且用引线引到图上（引线不会穿过文字）
     jump_annos = []
@@ -260,20 +348,18 @@ def _preset_stepped(panel, kind):
             via = "%s→%s：" % (prev_label, cur_label) if (prev_label and cur_label) else ""
             twin["anno"]["text"] = "%s（%s%s）" % (text, via, twin["bare"])
             continue
-        series.append({
+        anno = {
             "kind": "annotate", "xy": [x, value], "text": text,
-            "xytext": _callout_offset(panel, value, 28.0),
             "size": 9, "color": COL_MARK,
-        })
+        }
+        anno["xytext"], anno["text"] = _choose_callout(panel, x, value, text, 9, xlim, ylim)
+        series.append(anno)
 
-    xlim = panel.get("xlim") or [min(xs_all), max(xs_all)]
-    if xlim[0] == xlim[1]:
-        xlim = [xlim[0], xlim[1] + 1.0]
-    lo, hi = min(vs_all + [0.0]), max(vs_all + [0.0])
-    if hi - lo < 1e-12:
-        hi, lo = hi + 1.0, lo - 1.0
-    pad = (hi - lo) * 0.26
-    ylim = panel.get("ylim") or [lo - pad, hi + pad]
+    # B23-N2：合并后的标注文案更长，统一在最后按画布安全区重选位置/文案
+    for jump in jump_annos:
+        jump["anno"]["xytext"], jump["anno"]["text"] = _choose_callout(
+            panel, jump["x"], jump["value"], jump["anno"]["text"],
+            jump["anno"]["size"], xlim, ylim)
 
     axes = [{
         "type": "cartesian",
@@ -287,7 +373,11 @@ def _preset_stepped(panel, kind):
         "legend": False,
         "series": series,
     }]
-    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind)}
+    # B23-N2：阶梯内力图左右各贴一条竖直边/长标注，tight 导出的默认留白（0.78%）
+    # 在 320px 缩样上只剩 2px，看着就是顶边。给这类图声明 0.34 inch 的 pad（≈2.5%，
+    # 留出 0.5% 余量抵住缩样取整），不裁内容、不缩字号，只让画布四边各留安全白边。
+    return {"axes": axes, "title": panel.get("title_override"), "note": _notes_for(panel, kind),
+            "pad_inches": 0.34}
 
 
 # --------------------------------------------------------------------------
@@ -311,6 +401,13 @@ def _preset_curve(panel, kind):
         series.append({"kind": "area", "x": xs, "y": ys, "baseline": 0.0, "color": COL_CURVE, "alpha": 0.14})
     series.append({"kind": "line", "x": xs, "y": ys, "color": COL_CURVE, "width": 2.6})
 
+    xlim = panel.get("xlim") or [xs[0], xs[-1]]
+    lo, hi = min(ys + [0.0]), max(ys + [0.0])
+    if hi - lo < 1e-12:
+        hi, lo = hi + 1.0, lo - 1.0
+    pad = (hi - lo) * 0.26
+    ylim = panel.get("ylim") or [lo - pad, hi + pad]
+
     # 端值标注：两端都是 0（简支梁两端、铰支端的常态）时一个都不标——零线本来就在图上，
     # 两端各写一个一模一样的 "0 kN·m" 是典型的"同类信息重复标注"；两端同值也只标一次。
     ends = [(points[0], 1.0), (points[-1], -1.0)]
@@ -320,9 +417,17 @@ def _preset_curve(panel, kind):
         ends = [(points[0], 1.0)]
     for (x, value), direction in ends:
         label = fmt(value) + ((" " + unit) if unit else "")
+        # B23-N1：端值标在**曲线走势的反侧**——原来只看数值正负，
+        # 左端 0 点被标在上方，正好压在陡升段上（扭矩图实测 ratio=0.14）。
+        neighbor = points[1][1] if (x, value) == points[0] else points[-2][1]
+        up = value >= 0
+        if neighbor > value:
+            up = False
+        elif neighbor < value:
+            up = True
         series.append({"kind": "annotate", "xy": [x, value], "text": label, "size": 9,
                        "color": COL_CURVE, "arrow": False,
-                       "xytext": [direction * 6.0, 8.0 if value >= 0 else -14.0]})
+                       "xytext": [direction * 6.0, 8.0 if up else -14.0]})
     extremum = max(points, key=lambda item: abs(item[1]))
     # v1.5-A3（moment）：极值从**原始输入**独立重算一遍，与排序后的绘图数据对账——
     # 排序或取极值的键写错（比如按带符号 value 而不是 |value|）会在这里变红。
@@ -336,8 +441,9 @@ def _preset_curve(panel, kind):
         series.append({"kind": "scatter", "x": [extremum[0]], "y": [extremum[1]],
                        "size": 34, "color": COL_MARK})
         extremum_anno = {"kind": "annotate", "xy": [extremum[0], extremum[1]], "text": label,
-                         "xytext": _callout_offset(panel, extremum[1], 28.0),
                          "size": 9.5, "color": COL_MARK}
+        extremum_anno["xytext"], extremum_anno["text"] = _choose_callout(
+            panel, extremum[0], extremum[1], label, 9.5, xlim, ylim)
         series.append(extremum_anno)
 
     for mark in panel.get("marks") or []:
@@ -351,13 +457,10 @@ def _preset_curve(panel, kind):
             extremum_anno["text"] = text
             continue
         series.append({"kind": "scatter", "x": [x], "y": [value], "size": 30, "color": COL_MARK})
-        series.append({"kind": "annotate", "xy": [x, value], "text": text,
-                       "xytext": _callout_offset(panel, value, 28.0), "size": 9, "color": COL_MARK})
+        anno = {"kind": "annotate", "xy": [x, value], "text": text, "size": 9, "color": COL_MARK}
+        anno["xytext"], anno["text"] = _choose_callout(panel, x, value, text, 9, xlim, ylim)
+        series.append(anno)
 
-    lo, hi = min(ys + [0.0]), max(ys + [0.0])
-    if hi - lo < 1e-12:
-        hi, lo = hi + 1.0, lo - 1.0
-    pad = (hi - lo) * 0.26
     unit_box = _convention_box(panel, kind)
     if panel.get("show_extremum", False):
         unit_box = _convention_box(panel, kind, {
@@ -366,8 +469,8 @@ def _preset_curve(panel, kind):
     axes = [{
         "type": "cartesian",
         "title": _title_of(panel, kind),
-        "xlim": panel.get("xlim") or [xs[0], xs[-1]],
-        "ylim": panel.get("ylim") or [lo - pad, hi + pad],
+        "xlim": xlim,
+        "ylim": ylim,
         "xlabel": panel.get("x_label") or "x",
         "ylabel": _unit_note(symbol, unit) if panel.get("ylabel") is None else panel.get("ylabel"),
         "unit": unit_box,
@@ -437,8 +540,10 @@ def _preset_stress(panel, kind="stress"):
     if neutral is not None:
         series.append({"kind": "hline", "y": _f(neutral), "color": COL_AXIS, "width": 1.2,
                        "style": (0, (6, 4))})
-        series.append({"kind": "text", "xy": [xlim[1], _f(neutral)], "text": "中性轴 σ=0",
-                       "size": 8.5, "color": COL_MUTED, "ha": "right",
+        # B23-N1：文字与中性轴虚线留 4pt 净距（原来 va=bottom 让字底直接压在虚线上）
+        series.append({"kind": "annotate", "xy": [xlim[1], _f(neutral)], "text": "中性轴 σ=0",
+                       "xytext": [0.0, 4.0 if _f(neutral) >= 0 else -4.0],
+                       "size": 8.5, "color": COL_MUTED, "ha": "right", "arrow": False,
                        "va": "bottom" if _f(neutral) >= 0 else "top"})
 
     # 截面示意（放在左侧留白里，不与曲线重叠）
@@ -507,8 +612,9 @@ def _preset_mohr(panel, kind="mohr"):
 
     # 圆心：标注放到左下（远离直径线 AB），并带引线
     series.append({"kind": "scatter", "x": [cx], "y": [0.0], "size": 28, "color": COL_AXIS})
+    # B23-N1：再往左下让，避开 τ 轴竖线与直径线 AB 的虚线段（原来实测 ratio=0.039）
     series.append({"kind": "annotate", "xy": [cx, 0.0], "text": "O′(%s, 0)" % fmt(cx),
-                   "xytext": [-14, -30], "size": 8.5, "color": COL_MUTED})
+                   "xytext": [-28, -46], "size": 8.5, "color": COL_MUTED})
 
     # 代表点 A(σx, τxy)、B(σy, −τxy)：直径线 + 外推标注
     for point_x, point_y, name in ((sx, txy, "A"), (sy, -txy, "B")):
@@ -959,8 +1065,10 @@ def _preset_spectrum(panel):
                    "y": [floor_db, floor_db], "color": COL_AXIS, "width": 1.0, "label": None})
     for f, m in zip(freqs, mags_db):
         if m > floor_db + 3.0:
-            series.append({"kind": "text", "xy": [f, m], "text": fmt(m, 3),
-                           "size": 8, "color": COL_AXIS, "va": "bottom"})
+            # B23-N1：数值与谱线顶端留 4pt 净距（原来字底正好压在竖线端点上，实测 gap=0）
+            series.append({"kind": "annotate", "xy": [f, m], "text": fmt(m, 3),
+                           "xytext": [0.0, 4.0], "size": 8, "color": COL_AXIS,
+                           "ha": "center", "va": "bottom", "arrow": False})
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "spectrum"),
         "xlim": [min(freqs) - stem_w * 3, max(freqs) + stem_w * 3],
@@ -1043,8 +1151,11 @@ def _preset_smith(panel):
                        "color": COL_MUTED, "width": 0.9, "label": None})
         # B22-D3c：r 标签移到圆与实轴的左交点——原来全堆在右半实轴上，
         # 墨点重心被拽到 cx=0.71；左交点把墨量摊回左半，顺带可读性更好
-        series.append({"kind": "text", "xy": [center_r - radius, -0.02], "text": "r=%g" % r,
-                       "size": 7, "color": COL_MUTED, "ha": "center", "va": "top"})
+        # B23-N1：再往左让 8pt、抬到实轴上方 8pt，避开圆周边界与电抗弧
+        # （原来白底正好骑在弧线上，实测 r=5 ratio 最高 0.092 / gap 0.89px）
+        series.append({"kind": "annotate", "xy": [center_r - radius, -0.02], "text": "r=%g" % r,
+                       "xytext": [-8.0, 8.0], "size": 7, "color": COL_MUTED,
+                       "ha": "right", "va": "bottom", "arrow": False})
     for x in x_lines:
         # 等电抗圆：圆心 (1, 1/x)、半径 1/|x|，只取单位圆内的弧（r 从 1e-3 到 1e3 采样）
         pts = []
@@ -1080,13 +1191,16 @@ def _preset_smith(panel):
         # B22-D3c：窗口左右不对称——等电抗弧与等电阻圆全部相切于 Γ=+1（右端），
         # 墨点重心天然偏右约 0.28 个数据单位；右侧多留 0.28 让|Γ|=1 圆在画布居中、
         # 四边留白 ≥5%（对称窗口实测 cx=0.61 超门，基线更是 0.71）。
-        "xlim": [-1.22, 1.50], "ylim": [-1.36, 1.36], "aspect": "equal",
+        # B23-N3：窗口从 2.72 收到 2.43（左缘再让到 -1.10，把左侧墨点留白抬到 ≥5%）、
+        # 画布从 1250×1150 收到 1120×1140：span_w 0.697→0.834、span_h 0.709→0.787、
+        # cx 0.559→0.542（阈值不动）。
+        "xlim": [-1.10, 1.33], "ylim": [-1.17, 1.17], "aspect": "equal",
         "axis_off": True, "legend": bool(points_raw), "series": series,
     }]
     notes = ["归一化阻抗 z=Z/Z0；Γ=(z−1)/(z+1)；圆图右端开路、左端短路、圆心匹配（z=1）"]
     notes += _notes_for(panel, "smith")
     out = {"axes": axes, "title": panel.get("title_override"), "note": notes,
-           "width": 1250, "height": 1150}
+           "width": 1120, "height": 1140}
     if labeled_points:
         out["points"] = labeled_points
     return out

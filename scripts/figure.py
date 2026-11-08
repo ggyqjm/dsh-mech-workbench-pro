@@ -1437,8 +1437,15 @@ def render_matplotlib(spec, out, width, height, scale):
     # 必须主动抓：否则调用方看到的 warnings 是空的，图上的方框无人知晓。
     with warnings_mod.catch_warnings(record=True) as caught:
         warnings_mod.simplefilter("always")
-        fig.savefig(out, dpi=dpi * scale, facecolor="white",
-                    transparent=bool(spec.get("transparent")), bbox_inches="tight")
+        # B23-N2：`bbox_inches="tight"` 的默认 pad_inches=0.1 inch 只留 ~0.78% 画宽，
+        # 阶梯内力图这类"左右各有一条竖直柱子/长标注"的图看着就像顶边。允许 spec 声明
+        # 更大的 pad（预设给 0.30 inch ≈ 2.3%），不动字号、不动内容，只给画布留白。
+        save_kwargs = dict(dpi=dpi * scale, facecolor="white",
+                           transparent=bool(spec.get("transparent")), bbox_inches="tight")
+        pad_inches = spec.get("pad_inches")
+        if pad_inches:
+            save_kwargs["pad_inches"] = float(pad_inches)
+        fig.savefig(out, **save_kwargs)
     plt.close(fig)
     return {"backend": "matplotlib", "unsupported": unsupported, "kinds": sorted(set(used)),
             "panels": len(panels),
@@ -2077,6 +2084,7 @@ def normalize_spec(spec):
     checks = []
     axes = []
     built_title = None
+    built_pad = None
     try:
         if top_preset:
             built = preset_registry.expand(spec)
@@ -2084,6 +2092,7 @@ def normalize_spec(spec):
             notes += built.get("note") or []
             checks += built.get("checks") or []
             built_title = built.get("title")
+            built_pad = built.get("pad_inches")
             axes = list(built["axes"])
         else:
             multi = len(panels) > 1
@@ -2099,6 +2108,10 @@ def normalize_spec(spec):
                     used.append(built["preset"])
                     notes += built.get("note") or []
                     checks += built.get("checks") or []
+                    # B23-N2：多子图（如梁的 Q/M 双图）里只要任一子图声明了 pad_inches，
+                    # 整幅图就按它留白——否则 tight 导出的 0.78% 默认留白会让左右边距仍只有 0.6%。
+                    if built.get("pad_inches"):
+                        built_pad = built["pad_inches"]
                     # panel 级 main_title 原先也被静默丢掉：expand 把它放在 built["title"] 里，
                     # 而这里只 extend 了 axes，标题就没了。显式给的名字要覆盖预设默认轴标题。
                     if built.get("title"):
@@ -2123,6 +2136,9 @@ def normalize_spec(spec):
         for key in ("width", "height"):
             if key not in spec and built.get(key):
                 merged[key] = built[key]
+    # B23-N2：调用方显式给的 pad_inches 永远优先；否则用预设（含多子图里的任一子图）声明值。
+    if built_pad and "pad_inches" not in spec:
+        merged["pad_inches"] = built_pad
 
     # 多子图预设（bode 双面板等）：显式 title 会同时落在整幅图标题和第一个子图的轴标题里，
     # 画面上重复且互相压字（单子图的分支在下面另外处理）。这里先把轴标题里与主标题重复的

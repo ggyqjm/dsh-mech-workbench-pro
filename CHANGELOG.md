@@ -3,6 +3,53 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.6.2] - 2026-11-08
+
+**一句话**：修掉一个会让学生拿到错答案的真 bug（`symbolic:max` 恒等返回最小值），
+把 `op_examples.json` 里三条病态示例换成良态，21 条 P6 §2 审计红线清零，
+并关闭微带 53.9707 Ω 锚点（缺的是 h，不是 er）。
+
+> 本 tag 只含非画图质量项。电路图重做仍在 `feat/schematic-v2` 分支推进，**不在本 tag 内**。
+
+### 修复
+
+- **`symbolic:max` 恒等返回最小值**（真 bug）：`op_optimize` 的 `mode` 只认 `spec["mode"]`，
+  缺省回落 `min`，而 `symbolic:max` 的 spec 没有 `mode` 键 → 与 `symbolic:min` 走同一分支。
+  实测修复前 `max sin(x)` 与 `min sin(x)` 都返回 `{x:4.71239, value:-1.0}`（那是极小值）、
+  `max x**2` 返回 `{x:0, value:0}`；修复后 `max sin(x)` → `{x:1.5708, value:1.0}`、
+  `max x**2` → `{x:-10, value:100}`、`max -x**2` → `{x:0, value:0}`。
+  修法：`mode = spec["mode"] or spec["op"] or "min"`。
+- **极值扫描溢出改为大声失败**：区间内密集采样出现 ±inf 时抛 `SpecError`
+  （"有 N/20001 个点溢出 float64（±inf），无法给出可信的数值极值；请缩小 range"），
+  不再静默返回端点 0。`except SpecError: raise` 必须排在 `except Exception` 之前。
+- **示例 spec 病态**：`op_examples.json` 的 `max`/`min`/`optimize` 用 `exp(-1000*t)`，
+  在默认区间 [-10,10] 上溢出/下溢 → 改为 `sin(x)` 与 `x**2`。`golden` 因此有 24 个字段级
+  预期变更（全部落在 `symbolic:max/min/optimize`），已随本次发布重生成，`golden_check` 0 diff。
+
+### 数据质量（P6 §2 审计）
+
+- 21 条 probe 的 `expected` 字典里塞了 `exact`/`latex` **字符串**，`float()` 抛 TypeError
+  → 被记为"不是数值" → 整条 fail。14 条纯符号只删冗余键（真锚点本来就在
+  `expect[{path:"exact[0]"}]` 里）；7 条把"示例快照"换成真题 spec 并重算**可手推**的锚点
+  （`max`/`min`/`optimize`/`fit`/`roots`/`solve_poly`/`table`）。
+- 现状：`probe_audit` → `counts={}`、`records=1531`、`duplicates=0`、**p6 1531/1531 全 pass**；
+  `probe_cases` 7/7。备注：这批记录的 `handcheck` 原文是"迁移自存量…锚点校验 1×1=1"，
+  它们是示例快照而非 probe；本轮把 7 条改成了可手推的真题。
+
+### 文档
+
+- **微带 53.9707 Ω 锚点关闭**：缺的是 **h**，不是 er。Hammerstad 厚度修正依赖 `t/h`，
+  `w/h=1.5` 固定时 h 越小 → `t/h` 越大 → Z0 越低。取 `w=0.381 mm`、`h=0.254 mm`（10 mil）、
+  `er=4.5`、`t=35 µm` → **53.9791 Ω**，与 53.9707 差 0.016%（相当于 h 差 1 µm，
+  `dZ0/dh ≈ 8.7 Ω/mm`）。原记录只写 `w/h=1.5`，按 h=1 mm 归一才得 55.9989。
+  `REPORT.md` 的"未解决"条目据此关闭。
+
+### 门禁（本环境实测）
+
+- `golden_check` → 545/545、**0 diff**、非法哈希 0
+- `probe_cases` → 7/7、§2 增量 1531 条合规 1531 条
+- `selftest.mjs` → 34/34
+
 ## [1.6.1] - 2026-11-08
 
 **一句话**：修掉三处"算得对但说不清 / 门禁形同虚设 / 每次发版都要手动重建"的问题——

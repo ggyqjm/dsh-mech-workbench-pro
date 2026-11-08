@@ -1,0 +1,7 @@
+NOTE: rev=401bb0c 不是 HEAD 且报告无 verify 区——数字复现跳过
+RED: 文件覆盖：报告提到但 401bb0c 里没有 `test/out/schematic-tikz/tikz_cases_report.json`
+RED: 文件覆盖：报告提到但 401bb0c 里没有 `test/out/schematic-tikz/tikz_mutations_report.json`
+RED: 改动属实：报告写“变更清单 scripts/schematic_grid.py”，但 401bb0c 的改动清单里没有它
+RED: 改动属实：报告写“变更清单 test/cases/tikz_cases.py”，但 401bb0c 的改动清单里没有它
+RED: 改动属实：报告写“变更清单 tools/tikz_emit.py”，但 401bb0c 的改动清单里没有它
+== REPORT-COMMIT GATE: FAIL（5 项）==

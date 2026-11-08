@@ -1,0 +1,41 @@
+\documentclass[border=2pt]{standalone}
+\usepackage[european]{circuitikz}
+\begin{document}
+\scalebox{0.8000}{%%
+\begin{circuitikz}[x=1cm,y=1cm]
+  \ctikzset{bipoles/length=1cm}
+  \draw (0.1750, -3.1750) -- (0.1750, -2.6750) -- (1.6750, -2.6750);
+  \draw (0.1750, -4.1750) -- (0.1750, -6.3750);
+  \draw (0.1750, -6.3750) -- (6.6750, -6.3750) -- (6.6750, -2.6750);
+  \draw (4.1750, -0.1750) -- (7.1750, -0.1750);
+  \draw (4.1750, -5.1750) -- (7.1750, -5.1750);
+  \draw (7.1750, -0.1750) -- (9.1750, -0.1750);
+  \draw (7.1750, -5.1750) -- (9.1750, -5.1750);
+  \draw (7.1750, -0.1750) -- (7.1750, -2.1750);
+  \draw (7.1750, -3.1750) -- (7.1750, -5.1750);
+  \draw (9.1750, -0.1750) -- (9.1750, -2.1750);
+  \draw (9.1750, -3.1750) -- (9.1750, -5.1750);
+  \draw (0.1750, -6.3750) -- (0.1750, -6.8750);
+  \draw (1.6750, -2.6750) to[D] (4.1750, -0.1750);
+  \node[anchor=center] at (2.5361, -1.0361) {$D_{1}$};
+  \draw (6.6750, -2.6750) to[D] (4.1750, -0.1750);
+  \node[anchor=center] at (5.8139, -1.0361) {$D_{2}$};
+  \draw (4.1750, -5.1750) to[D] (6.6750, -2.6750);
+  \node[anchor=center] at (5.8139, -4.3139) {$D_{3}$};
+  \draw (4.1750, -5.1750) to[D] (1.6750, -2.6750);
+  \node[anchor=center] at (2.5361, -4.3139) {$D_{4}$};
+  \draw (0.1750, -3.1750) to[sV, l=$V_{AC}$, a=$12\,\mathrm{V}$] (0.1750, -4.1750);
+  \draw (7.1750, -3.1750) to[C] (7.1750, -2.1750);
+  \node[anchor=center] at (7.6500, -1.6750) {$C$};
+  \node[anchor=center] at (7.8500, -3.6750) {$1\,\mathrm{mF}$};
+  \draw (9.1750, -3.1750) to[R, l=$R_{L}$, a=$1\,\mathrm{k\Omega}$] (9.1750, -2.1750);
+  \draw (0.1750, -6.8750) node[ground]{};
+  \filldraw (0.1750, -6.3750) circle[radius=1.6pt];
+  \filldraw (1.6750, -2.6750) circle[radius=1.6pt];
+  \filldraw (4.1750, -0.1750) circle[radius=1.6pt];
+  \filldraw (4.1750, -5.1750) circle[radius=1.6pt];
+  \filldraw (6.6750, -2.6750) circle[radius=1.6pt];
+  \filldraw (7.1750, -0.1750) circle[radius=1.6pt];
+  \filldraw (7.1750, -5.1750) circle[radius=1.6pt];
+\end{circuitikz}}
+\end{document}

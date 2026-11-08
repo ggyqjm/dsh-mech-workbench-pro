@@ -105,6 +105,14 @@ def _fmt_si_label(value, etype):
     return "$%s\\,\\mathrm{%s%s}$" % (num, prefix, unit)
 
 
+def _si_tex(s):
+    """spec 参数串 → tex 片段（"10u" → "10\\mu "，其余原样）。"""
+    s = str(s).strip()
+    if s.endswith("u"):
+        return "%s\\mu " % s[:-1]
+    return s
+
+
 def _tex_escape(s):
     """位号 → TeX 下标（R1→R_{1}，RC→R_{C}，VCC→V_{CC} 除外）。"""
     m = re.match(r"^([A-Za-z]+)(\d+)$", s)
@@ -575,6 +583,44 @@ def emit_tikz(drawing, spec=None, label_boxes_prev=None, legacy=None):
         }
         return cands
 
+    def _three_term_label(name, bc, rect, ctrl, value2):
+        """三端器件位号盒（B19-5 §2A2）：候选面按朝向四选一。
+
+        复用 _tier3_candidates 的候选几何 + ctx.score 的同一套评分
+        （同一障碍集合、同一权重、同一 0.12 保守边距），不另立一套。
+        朝向由控制极（B/G/in1）相对符号中心的位置决定：
+        引脚在左→左>上>下>右；在右→右>上>下>左；竖直→右>左>上>下。
+        评分按 (硬伤, -分, 朝向优先级) 取最小；同分时朝向优先级破平。
+        位号先定（写回 ctx），数值再避开位号选位。返回 [(box, text)]。
+        """
+        pseudo = {"body_center": bc, "body_rect": rect}
+        if ctrl is not None and ctrl[0] < bc[0] - EPS:
+            orient = "left"
+        elif ctrl is not None and ctrl[0] > bc[0] + EPS:
+            orient = "right"
+        else:
+            orient = "vert"
+        order = {"left": ("left", "above", "below", "right"),
+                 "right": ("right", "above", "below", "left"),
+                 "vert": ("right", "left", "above", "below")}[orient]
+        texts = [_tex_escape(name)] + ([value2] if value2 else [])
+        entries = []
+        for idx, text in enumerate(texts):
+            cands = _tier3_candidates(pseudo, text)
+            best = None
+            for rank, fname in enumerate(order):
+                box = cands[fname]
+                sc, hard = ctx.score([box],
+                                     owner=name if idx == 0 else None)
+                cand = (hard, -sc, rank)
+                if best is None or cand < best:
+                    best = cand
+            box = cands[order[best[2]]]
+            entries.append((box, text))
+            # 立即写回上下文：数值标签必须避开已定的位号（同 devices tier-3）
+            ctx.replace(name, list(entries))
+        return entries
+
     # ---- 2 端元件（标签引擎：斜置水平 \node / 侧别评分 / tier-3 兜底）----
     for dev in devices:
         kind = dev["kind"]
@@ -599,6 +645,21 @@ def emit_tikz(drawing, spec=None, label_boxes_prev=None, legacy=None):
                         lines.append("  \\draw %s -- (%s.%s);"
                                      % (PT(pins[idx]), dev_id,
                                         _TERM_ANCHOR.get(tname, tname)))
+                # ---- B19-5 §2A2：三端器件位号（此前只有内部节点名）----
+                if legacy.get(name) != "nodes":
+                    prm = dev.get("params") or {}
+                    value2 = None
+                    if prm.get("W") and prm.get("L"):
+                        value2 = "$W/L=%s/%s$" % (_si_tex(prm["W"]),
+                                                  _si_tex(prm["L"]))
+                    entries = _three_term_label(name, bc, dev["body_rect"],
+                                                pins[0] if pins else None,
+                                                value2)
+                    for box, text in entries:
+                        lines.append(
+                            "  \\node[anchor=center] at (%.4f, %.4f) {%s};"
+                            % ((box[0] + box[2]) / 2.0,
+                               (box[1] + box[3]) / 2.0, text))
                 continue
             lines.append("  %% UNSUPPORTED: %s type=%s" % (name, etype))
             continue
@@ -739,6 +800,28 @@ def emit_tikz(drawing, spec=None, label_boxes_prev=None, legacy=None):
                 anchor = term_anchor.get(tname, tname)
                 lines.append("  \\draw %s -- (%s.%s);"
                              % (PT(tpos), bname, anchor))
+            # ---- B19-5 §2A2：三端器件位号必须发射——(Q1) 只是 circuitikz
+            # 内部节点名，纸上看不见。候选面按朝向四选一，复用
+            # _tier3_candidates + ctx.score（同一障碍集合/同一权重）。----
+            if legacy.get(blk["name"]) != "nodes":
+                ctrl = None
+                for key in ("B", "G", "in1"):
+                    if key in terminals:
+                        ctrl = terminals[key]
+                        break
+                value2 = None
+                if btype == "M":
+                    params_m = blk.get("params") or {}
+                    if params_m.get("W") and params_m.get("L"):
+                        value2 = "$W/L=%s/%s$" % (_si_tex(params_m["W"]),
+                                                  _si_tex(params_m["L"]))
+                entries = _three_term_label(blk["name"], bc, rect, ctrl,
+                                            value2)
+                for box, text in entries:
+                    lines.append(
+                        "  \\node[anchor=center] at (%.4f, %.4f) {%s};"
+                        % ((box[0] + box[2]) / 2.0,
+                           (box[1] + box[3]) / 2.0, text))
             continue
 
         gate_type = _GATE_MAP.get(btype)
@@ -797,10 +880,25 @@ def emit_tikz(drawing, spec=None, label_boxes_prev=None, legacy=None):
         pname = port.get("name", "")
         lines.append("  \\draw %s node[ocirc]{};" % PT((x, row)))
         if pname and pname[0].isalpha():
+            # ---- B19-5 §3：名字只印 spec 给的（白名单在 _tex_escape；
+            # 自动生成的节点名永远进不来）。摆位不再固定 anchor=east——
+            # 输出端口在右缘时会把名字压到耦合电容走线上（G1/G17 实测），
+            # 改用同一套候选面评分（_tier3_candidates + ctx.score）选面。----
             lab = _tex_escape(pname)
-            lp = to_tikz(x - 0.45, row)
-            lines.append("  \\node[anchor=east] at (%.4f, %.4f) {%s};"
-                         % (lp[0], lp[1], lab))
+            pseudo_p = {"body_center": (x, row),
+                        "body_rect": (x, row, x, row)}
+            best_p = None
+            for fname_p, box_p in sorted(_tier3_candidates(pseudo_p, lab)
+                                         .items()):
+                sc_p, hard_p = ctx.score([box_p], owner=pname)
+                cand_p = (hard_p, -sc_p, fname_p)
+                if best_p is None or cand_p < best_p:
+                    best_p = cand_p
+            box_p = _tier3_candidates(pseudo_p, lab)[best_p[2]]
+            ctx.place([box_p], lab, pname)
+            lines.append("  \\node[anchor=center] at (%.4f, %.4f) {%s};"
+                         % ((box_p[0] + box_p[2]) / 2.0,
+                            (box_p[1] + box_p[3]) / 2.0, lab))
 
     lines.append("\\end{circuitikz}}")
     lines.append("\\end{document}")

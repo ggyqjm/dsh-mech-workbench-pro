@@ -47,7 +47,8 @@ import schematic_v2 as v2            # noqa: E402
 import schematic_grid as grid        # noqa: E402
 import schematic_specs as specs      # noqa: E402
 import schematic_oracle as oracle    # noqa: E402
-from tikz_emit import emit_tikz      # noqa: E402
+from tikz_emit import (_tex_escape, _strip_tex,  # noqa: E402
+                       emit_tikz)
 
 _NUM = r"(-?\d+\.?\d*)"
 _PT = r"\(" + _NUM + r",\s*" + _NUM + r"\)"
@@ -803,6 +804,20 @@ def run_case(item_id, verbose=True):
     rep["label_lint"] = findings_e
     rep["label_count"] = len(labels_e)
 
+    # 门 E-2（B19-5 §2A3）：位号逐元件核。尺子从"数标签条数"换成
+    # "drawing 里每个元件（含三端块）的名字必须以可见标签出现在发射的
+    # .tex 数学模式里，且渲染进 text-SVG"——数总数会把三端件漏成自洽
+    # （18×2=36，三个三极管一个不查）。
+    expected_names = ([d["name"] for d in drawing.get("devices", [])]
+                      + [b["name"] for b in drawing.get("blocks", [])])
+    des_vis = {_norm_text(_strip_tex(_tex_escape(n))) for n in expected_names}
+    emitted_vis = {_norm_text(_strip_tex(t))
+                   for t in re.findall(r"\$[^$]+\$", tex)}
+    svg_vis = {_norm_text(lb["text"]) for lb in labels_e}
+    rep["des_expected"] = len(expected_names)
+    rep["des_missing"] = sorted(des_vis - emitted_vis)
+    rep["des_missing_svg"] = sorted(des_vis - svg_vis)
+
     rep["png"] = info["png"]
     rep["png_w"] = info["png_w"]
 
@@ -826,6 +841,13 @@ def run_case(item_id, verbose=True):
             "; ".join("%s(%s)" % (f["lint"], f["text"] if "text" in f
                                   else f["detail"][:24])
                       for f in findings_e[:4])))
+    if rep["des_missing"]:
+        reds.append("E2 位号缺失 ×%d: %s" % (len(rep["des_missing"]),
+                                             ", ".join(rep["des_missing"])))
+    if rep["des_missing_svg"]:
+        reds.append("E2 渲染缺位号 ×%d: %s"
+                    % (len(rep["des_missing_svg"]),
+                       ", ".join(rep["des_missing_svg"])))
     if not rep["oracle"]["ok"]:
         reds.append("oracle %s" % "; ".join(
             "%s:%s" % (m["kind"], m["detail"][:60])
@@ -845,6 +867,12 @@ def run_case(item_id, verbose=True):
                                 if not findings_e else
                                 "红 %s" % [(f["lint"], f["detail"][:40])
                                            for f in findings_e[:4]]))
+        print("  E2 位号: 期望 %d 个，%s"
+              % (rep["des_expected"],
+                 "绿（逐个核过）" if not (rep["des_missing"]
+                                         or rep["des_missing_svg"])
+                 else "红 缺 %s / 渲染缺 %s" % (rep["des_missing"],
+                                               rep["des_missing_svg"])))
         print("  oracle: %s" % (
             "绿" if rep["oracle"]["ok"] else
             "红 %s" % [(m["kind"], m["detail"][:50])
@@ -854,36 +882,49 @@ def run_case(item_id, verbose=True):
 
 
 def run_mutations(verbose=True):
-    """B19-4 §3C 先红后绿证明：注入三个变异（各自单独跑），lint 必须报红。
+    """先红后绿证明：注入变异（各自单独跑），必须各自报红。
 
     MUT-V1  G12 D1 恢复 l=（斜置）       → label-rotated 必报
     MUT-V2  G12 C  强制默认侧（cur 排布）→ label-on-dot 必报
     MUT-V3  G17 R21 强制默认画向         → label-label-overlap 必报
+    MUT-V4  G1  Q1 位号不发射（B19-5）   → E2 位号缺失必报
     """
     specs_muts = [
         ("MUT-V1", "G12", {"D1": "l"}, "label-rotated"),
         ("MUT-V2", "G12", {"C": "cur"}, "label-on-dot"),
         ("MUT-V3", "G17", {"R21": "cur"}, "label-label-overlap"),
+        ("MUT-V4", "G1", {"Q1": "nodes"}, "des-missing"),
     ]
     out = {}
     for mname, item_id, legacy, expect in specs_muts:
         spec, elements, drawing = build_drawing(item_id, pitch=2.0,
                                                 bridge_style="diamond")
         tex = emit_tikz(drawing, spec, legacy=legacy)
+        # E2 位号核（B19-5 §2A3）：与 run_case 同一把尺——.tex 数学标签
+        # 逐元件核对，不数总数。
+        expected_names = ([d["name"] for d in drawing.get("devices", [])]
+                          + [b["name"] for b in drawing.get("blocks", [])])
+        des_vis = {_norm_text(_strip_tex(_tex_escape(n)))
+                   for n in expected_names}
+        emitted_vis = {_norm_text(_strip_tex(t))
+                       for t in re.findall(r"\$[^$]+\$", tex)}
+        des_missing = sorted(des_vis - emitted_vis)
         stem = item_id + "_" + mname.replace("-", "_")
         info = compile_tikz(tex, stem, float(spec.get("size_cm") or 9.0),
                             final=False)
         findings, labels_n, _dots = lint_labels(info["pass1_text_svg"],
                                                 1.0, 1.0)
         kinds = sorted({f["lint"] for f in findings})
-        ok = expect in kinds
-        out[mname] = {"expect": expect, "fired": kinds, "ok": ok,
+        ok = (expect in kinds) or (expect == "des-missing"
+                                   and bool(des_missing))
+        out[mname] = {"expect": expect, "fired": kinds,
+                      "des_missing": des_missing, "ok": ok,
                       "n_findings": len(findings), "n_labels": labels_n}
         if verbose:
-            print("  %s (%s %s): 预期 %s → 实报 %s  %s" % (
+            print("  %s (%s %s): 预期 %s → 实报 %s 缺位号 %s  %s" % (
                 mname, item_id,
                 ",".join("%s=%s" % kv for kv in legacy.items()),
-                expect, kinds, "✅" if ok else "❌"))
+                expect, kinds, des_missing, "✅" if ok else "❌"))
             for f in findings[:3]:
                 print("      - %s: %s" % (f["lint"], f["detail"][:56]))
     return out

@@ -1,0 +1,2 @@
+golden 比对：基准 545 条（op_default 308 + op_seed 227 + preset 10）/ 语料 545 条
+0 diff —— 全部记录面与基准一致（sha256 齐全，非法哈希 0 条）

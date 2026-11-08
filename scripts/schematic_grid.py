@@ -753,6 +753,15 @@ class _State:
                 continue
             if self.degree.get(node, 0) == 1:
                 self.opens.append({"node": node, "pos": pos})
+        # spec["port_names"]（B19-5 §3）：不进 netlist 的端口名。给已定位
+        # 节点补 Vin/Vout 标注，但不作为 PORT 元件参与源列排序——布局
+        # 零扰动（探针实测 netlist 加 PORT 会把 G17 列距重排成红）。
+        for node, pname in (self.spec.get("port_names") or {}).items():
+            pos = self.nodes_pos.get(str(node))
+            if pos is None:
+                raise EmbedError("port_names 的节点 %s 无坐标" % node)
+            self.ports.append({"name": str(pname), "node": str(node),
+                               "pos": pos, "ground": False})
 
     # ---- 走线 ----
     def _rail_target(self, pin, node, rrow):

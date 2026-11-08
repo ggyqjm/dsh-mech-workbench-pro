@@ -402,7 +402,10 @@ def main(argv):
     with open(args.json, "w", encoding="utf-8") as handle:
         json.dump({"cases": records}, handle, ensure_ascii=False, indent=2)
 
-    bad = [r for r in records if r.get("n_overlaps") or r.get("n_touching")]
+    # 计数口径：压字/贴死/渲染失败都算 issue（打印行早已把渲染失败标 BAD，
+    # 计数此前漏了它——viz:bad_kind 这类负例就该体现在 with_issues 里）。阈值不动。
+    bad = [r for r in records
+           if r.get("n_overlaps") or r.get("n_touching") or not r.get("ok", True)]
     print("=" * 78)
     print("figures=%d  clean=%d  with_issues=%d" % (len(records), len(records) - len(bad), len(bad)))
     print("=" * 78)

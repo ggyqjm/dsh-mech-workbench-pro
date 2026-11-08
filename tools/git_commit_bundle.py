@@ -111,12 +111,13 @@ with Repo(str(REPO)) as repo:
     tree = repo.object_store[commit_obj.tree]
 
     def lookup(t, parts):
-        for name, sub in t.as_dict().items():
-            if name.decode() == parts[0]:
-                if len(parts) == 1:
-                    return sub
-                return lookup(repo.object_store[sub], parts[1:])
-        return None
+        key = parts[0].encode()
+        if key not in t:
+            return None
+        _mode, sha = t[key]
+        if len(parts) == 1:
+            return sha
+        return lookup(repo.object_store[sha], parts[1:])
 
     for path in ("test/cases/tikz_cases.py", "REPORT-B19.md",
                  "tools/git_commit_bundle.py",

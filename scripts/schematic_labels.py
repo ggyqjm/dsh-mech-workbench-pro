@@ -1,0 +1,738 @@
+# -*- coding: utf-8 -*-
+"""B20 唯一标签决策层：mpl 与 tikz 共用同一套标签放置，两个后端只渲染。
+
+病史（为什么必须单层）：D2（引线/本体两套几何）→ B16（器件边单一真相源
+做了一半，标注层没跟上）→ B19-4（tikz 自带 l=/a= 语义）→ 本模块把最后
+一个分叉点焊死。mpl 原有的 _place_label/_label_score 与 tikz 的
+_tier3_candidates/ctx.score 全部废弃，评分唯一实现在这里
+（B19-5 验收过的 ctx.score 口径：1.0×导线距 + 2.0×结点距 + 1.5×已置
+标签距，0.12 保守边距；硬伤 = 压点 <0.10 / 压线 <0.06 / 盒相交）。
+
+坐标系：引擎坐标（行号向下，与 schematic_grid.embed 一致）。两个后端
+各自做唯一一次刚性翻转渲染（mpl Y(row)、tikz to_tikz），翻转不进入
+决策。Label.pos = 文本中心（引擎坐标）——与字宽测量无关，两后端在同一
+数据坐标画同一中心，parity 才可能 <0.02 格。
+
+构造约束（§4D：R25/R26/R27 靠构造为 0，阈值一个字不改）：
+  R25  标注中心距所属两端件本体中心 ≤1.4 格（硬伤约束）
+  R26  评分的 0.12 保守边距 + 压线硬伤（<0.06）覆盖 lint 的 0.12 内部点判据
+  R27  最近/次近两端件本体中心距差 <0.6 格 → 硬伤（与 lint 同口径：
+       body 集合 = 两端件；块在 block_rects，不参与）
+  R13  候选盒不得与其它本体/块矩形相交（硬伤）
+  frame 几何包络 +0.35 格之外 → 硬伤（防画布裁切；tikz standalone 虽
+       不裁切，两后端计划必须一致）
+
+faults（仅测试注入用，MUT-V1..V4 的机制）：{owner: code}
+  "nodes"       该 owner 的位号不发射（gate E-2 位号缺失红的靶子）
+  "rot45"       该 owner 的位号带 rotate=45（label-rotated 的靶子）
+  "face:right"  强制候选面（label-on-dot / label-label-overlap 的靶子）
+两后端把 faults 原样传入 place_labels，渲染 rotate 字段；不许自造注入。
+"""
+import math
+import os
+import re
+
+_DEBUG_PICK = os.environ.get("B20_DEBUG_PICK")   # 临时：pick 轨迹（调试用）
+
+EPS = 1e-6
+GAP = 0.15            # 候选面内缘距本体边（B19-4 口径）
+_FS_CM = 0.35         # 10pt 文本全高（cm）
+_CHAR_W = 0.15        # 平均字宽（cm）——按 10pt 渲染实测校准（'10 µF'≈0.75）
+_WIDE_W = 0.30        # Ω/μ 等宽字符（\mathrm{k}\Omega 渲染偏宽，取 B19-4 原值）
+R25_MAX = 1.4         # 标注中心-所属本体中心 上限（格）
+R27_MARGIN = 0.6      # 最近/次近本体中心距差下限（格）
+FRAME_PAD = 0.35      # 几何包络外保留带
+
+_UNIT_TEX = {"R": "\\Omega", "C": "F", "L": "H",
+             "V": "V", "VAC": "V", "I": "A"}
+_VALUE_TYPES = set(_UNIT_TEX)
+_PORTS_SUB = ("in", "out", "ref", "bias")   # 端口语义名 → V_{mathrm} 下标式
+
+
+# ---------------------------------------------------------------------------
+# 文本格式化（唯一实现；两个后端画同一字符串）
+# ---------------------------------------------------------------------------
+def des_tex(name):
+    """位号 → TeX（R1→R_{1}，RC→R_{C}，VCC/Q1 同规则；B19-5 口径原样搬入）。"""
+    s = str(name)
+    m = re.match(r"^([A-Za-z]+)(\d+)$", s)
+    if m:
+        return "$%s_{%s}$" % (m.group(1), m.group(2))
+    m2 = re.match(r"^([A-Za-z]+)$", s)
+    if m2:
+        prefix = m2.group(1)
+        if prefix in ("GND",):
+            return "$\\mathrm{GND}$"
+        if prefix in ("VCC", "VDD", "VEE", "VSS", "Vin", "Vout", "VREF"):
+            return "$%s$" % prefix
+        if len(prefix) >= 2 and prefix[0] in "RCLVIDQM":
+            return "$%s_{%s}$" % (prefix[0], prefix[1:])
+        return "$%s$" % prefix
+    return "$%s$" % s
+
+
+def val_tex(value, etype):
+    r"""值+单位 → TeX（SI 词头进 \mathrm；希腊字母放 \mathrm 外，两个
+    渲染器同文：LaTeX 与 mpl mathtext 都把 \Omega/\mu 渲染为正体）。"""
+    if value is None:
+        return None
+    unit = _UNIT_TEX.get(str(etype), "")
+    av = abs(value)
+    if av >= 1e6:
+        prefix, scale = "M", 1e6
+    elif av >= 1e3:
+        prefix, scale = "k", 1e3
+    elif av >= 1:
+        prefix, scale = "", 1.0
+    elif av >= 1e-3:
+        prefix, scale = "m", 1e-3
+    elif av >= 1e-6:
+        prefix, scale = "\\mu ", 1e-6
+    elif av >= 1e-9:
+        prefix, scale = "n", 1e-9
+    else:
+        prefix, scale = "", 1.0
+    scaled = value / scale
+    num = "%d" % int(scaled) if scaled == int(scaled) else "%g" % scaled
+    if unit.endswith("\\Omega"):
+        unit_tex = "\\mathrm{%s%s}\\Omega" % (prefix, unit[:-len("\\Omega")])
+    elif unit:
+        unit_tex = "\\mathrm{%s%s}" % (prefix, unit)
+    else:
+        unit_tex = prefix
+    body = "%s\\,%s" % (num, unit_tex) if unit_tex else num
+    return "$%s$" % body
+
+
+def port_tex(name):
+    r"""端口名 → TeX。Vin/Vout 语义名 → $V_{\mathrm{in}}$ 下标式（§4B）；
+    raw TeX（$ 开头）原样透传；其余（D0/CLK/Xi/Y）→ 正体。"""
+    s = str(name)
+    if s.startswith("$"):
+        return s
+    m = re.fullmatch(r"[Vv](%s)" % "|".join(_PORTS_SUB), s)
+    if m:
+        return "$V_{\\mathrm{%s}}$" % m.group(1)
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", s):
+        return "$\\mathrm{%s}$" % s
+    return None
+
+
+def vis_text(tex):
+    """TeX 标签 → 可见串（parity/owner 匹配、rebased-diff 用）。"""
+    s = (tex or "").replace("$", "")
+    s = s.replace("\\mathrm{", "").replace("}", "")
+    s = s.replace("\\Omega", "Ω").replace("\\mu ", "μ").replace("\\,", "")
+    s = s.replace("_{", "").replace("}", "")
+    return s
+
+
+def label_width(text):
+    """估标签盒宽（cm）——共享字宽模型，两后端同一估计。
+
+    系数按 tikz 10pt 实测校准（B20 探针：'C₁'≈0.39、'10 µF'≈0.755、
+    'V_in'≈0.35cm）；估宽≈真宽，硬伤判定才等于真实碰撞判定。
+    """
+    vis = vis_text(text)
+    w = 0.08
+    for ch in vis:
+        w += _WIDE_W if ch in "Ωμ" else _CHAR_W
+    return w
+
+
+# ---------------------------------------------------------------------------
+# 障碍上下文（B19-5 ctx.score 唯一实现搬入；坐标 = 引擎坐标）
+# ---------------------------------------------------------------------------
+def rail_runs(drawing):
+    """轨与地挂线（自 tikz_emit._rail_runs 平移搬入；引擎坐标）。"""
+    runs = []
+    hook = None
+    dia = drawing.get("diamond")
+    br = drawing.get("bridge")
+    if dia:
+        hook = tuple(drawing.get("ground_hook") or (0.0, 4.5, 0.0, 5.0))
+        return runs, hook
+    if br:
+        row_t, row_d = br["row_t"], br["row_d"]
+        for row, key, net in ((row_t, "taps_t", br["rp"]),
+                              (row_d, "taps_d", br["rm"])):
+            xs = sorted(set(br.get(key) or []))
+            for idx in range(len(xs) - 1):
+                runs.append(([(xs[idx], row), (xs[idx + 1], row)],
+                             net, "rail"))
+        if drawing.get("ground") and drawing["ground"] == br.get("j0"):
+            hook = (0.0, row_d + 0.5, 0.0, row_d + 1.0)
+        return runs, hook
+    srow = drawing.get("supply_row")
+    if drawing.get("supply") and srow is not None:
+        xs = sorted({p[0] for p in drawing.get("supply_taps") or []})
+        for idx in range(len(xs) - 1):
+            runs.append(([(xs[idx], srow), (xs[idx + 1], srow)],
+                         drawing["supply"], "rail"))
+    grow = drawing.get("gnd_row")
+    if drawing.get("gnd_taps") and grow is not None:
+        xs = sorted({p[0] for p in drawing["gnd_taps"]})
+        for idx in range(len(xs) - 1):
+            runs.append(([(xs[idx], grow), (xs[idx + 1], grow)],
+                         drawing["ground"], "rail"))
+        if drawing.get("ground"):
+            hook = (xs[0], grow, xs[0], grow + 0.5)
+    return runs, hook
+
+
+def wire_segments(drawing):
+    """全部导线段（wires + 轨 + 地挂线；引擎坐标，去重）。"""
+    wires = _dedupe_wires(drawing.get("wires", []))
+    runs, hook = rail_runs(drawing)
+    all_runs = list(wires) + list(runs)
+    if hook:
+        x_t, y_t, x_s, y_s = hook
+        all_runs.append(([(x_t, y_t), (x_s, y_s)], drawing.get("ground"), "gnd"))
+    segs = []
+    for pts, _net, _owner in all_runs:
+        for idx in range(len(pts) - 1):
+            segs.append((tuple(pts[idx]), tuple(pts[idx + 1])))
+    return segs
+
+
+def junction_dots(drawing, segs=None):
+    """分支数 ≥3 的结点圆点（引擎坐标）。"""
+    segs = wire_segments(drawing) if segs is None else segs
+    # 端点统计须与渲染口径一致：run 端点 + 元件引脚 + 块端子
+    end_count = {}
+    for pts, _net, _owner in _dedupe_wires(drawing.get("wires", [])):
+        if len(pts) < 2:
+            continue
+        for p in (pts[0], pts[-1]):
+            k = (round(p[0], 3), round(p[1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    runs, hook = rail_runs(drawing)
+    for pts, _net, _owner in runs:
+        if len(pts) < 2:
+            continue
+        for p in (pts[0], pts[-1]):
+            k = (round(p[0], 3), round(p[1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    if hook:
+        k = (round(hook[0], 3), round(hook[1], 3))
+        end_count[k] = end_count.get(k, 0) + 1
+        k = (round(hook[2], 3), round(hook[3], 3))
+        end_count[k] = end_count.get(k, 0) + 1
+    for dev in drawing.get("devices", []):
+        for pin in dev["pins"]:
+            k = (round(pin[0], 3), round(pin[1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    for blk in drawing.get("blocks", []):
+        for tpos in blk.get("terminals", {}).values():
+            k = (round(tpos[0], 3), round(tpos[1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    return [k for k, cnt in sorted(end_count.items()) if cnt >= 3]
+
+
+def _dedupe_wires(wires):
+    seen = set()
+    out = []
+    for pts, net, owner in wires or []:
+        key = (tuple((round(p[0], 3), round(p[1], 3)) for p in pts),
+               str(net))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append((pts, net, owner))
+    return out
+
+
+def _box_pt_dist(pt, box):
+    x, y = pt
+    dx = max(box[0] - x, 0.0, x - box[2])
+    dy = max(box[1] - y, 0.0, y - box[3])
+    return (dx * dx + dy * dy) ** 0.5
+
+
+def _box_seg_dist(box, p1, p2):
+    best = 1e9
+    pts = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]),
+           (box[0], box[3]), ((box[0] + box[2]) / 2.0,
+                              (box[1] + box[3]) / 2.0)]
+    for px, py in pts:
+        ax, ay = p1
+        bx, by = p2
+        abx, aby = bx - ax, by - ay
+        L2 = abx * abx + aby * aby
+        if L2 < 1e-12:
+            d = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
+        else:
+            t = max(0.0, min(1.0, ((px - ax) * abx + (py - ay) * aby) / L2))
+            d = ((px - ax - t * abx) ** 2 + (py - ay - t * aby) ** 2) ** 0.5
+        best = min(best, d)
+    return best
+
+
+def _boxes_overlap(b1, b2):
+    return (b1[0] < b2[2] and b2[0] < b1[2]
+            and b1[1] < b2[3] and b2[1] < b1[3])
+
+
+def _box_box_dist(b1, b2):
+    dx = max(b2[0] - b1[2], b1[0] - b2[2], 0.0)
+    dy = max(b2[1] - b1[3], b1[1] - b2[3], 0.0)
+    return (dx * dx + dy * dy) ** 0.5
+
+
+class _LabelCtx(object):
+    """避让上下文：导线段 / 结点圆 / 已放置标签盒（引擎坐标）。"""
+
+    def __init__(self, segs, dots):
+        self.segs = segs
+        self.dots = dots
+        self.placed = []      # (box, text, owner)
+
+    def score(self, boxes, owner=None):
+        """B19-5 口径：1.0×导线距 + 2.0×结点距 + 1.5×已置标签距（越大越好）。"""
+        s = 0.0
+        hard = False
+        others = [(b, t, d) for b, t, d in self.placed if d != owner]
+
+        def pad(b):
+            return [b[0] - 0.12, b[1] - 0.12, b[2] + 0.12, b[3] + 0.12]
+
+        for box in boxes:
+            pb = pad(box)
+            d1 = min((_box_seg_dist(pb, p1, p2) for p1, p2 in self.segs),
+                     default=9.9)
+            d2 = min((_box_pt_dist(dp, pb) for dp in self.dots), default=9.9)
+            d3 = min((_box_box_dist(pb, pad(b)) for b, _t, _d in others),
+                     default=9.9)
+            s += 1.0 * min(d1, 1.5) + 2.0 * min(d2, 1.5) + 1.5 * min(d3, 1.5)
+            if d2 < 0.10 or d1 < 0.06 or any(_boxes_overlap(pb, pad(b))
+                                             for b, _t, _d in others):
+                hard = True
+        return s, hard
+
+    def place(self, box, text, owner):
+        self.placed.append((box, text, owner))
+
+
+# ---------------------------------------------------------------------------
+# 候选面（引擎坐标；above = -y，below = +y）
+# ---------------------------------------------------------------------------
+_FACE_ORDER_BASE = ("right", "left", "above", "below",
+                    "above-right", "above-left", "below-right", "below-left")
+# 两端件按本体取向给面优先级（教科书惯例：水平本体上/下标注，竖直本体
+# 右/左标注）——避免宽值标签伸进走线方向的邻居区
+_VERT_ORDER = ("right", "left", "above", "below",
+               "above-right", "above-left", "below-right", "below-left")
+_HORZ_ORDER = ("above", "below", "right", "left",
+               "above-right", "above-left", "below-right", "below-left")
+_ORIENT_ORDER = {
+    "left": ("left", "above", "below", "right"),
+    "right": ("right", "above", "below", "left"),
+    "vert": ("right", "left", "above", "below"),
+}
+_VAL_W = 1.0     # 值标签估宽系数（校准后不再放大——放大反而制造假硬伤）
+
+
+def _face_boxes(bc, rect, text, wide=False):
+    """8 候选盒（引擎坐标；内缘 = 本体边 + GAP）。rect=(x0,y0,x1,y1)。"""
+    xr, xl, yt, yb = rect[2], rect[0], rect[1], rect[3]
+    w = label_width(text) * (_VAL_W if wide else 1.0)
+    h = _FS_CM
+    return {
+        "right": [xr + GAP, bc[1] - h / 2.0, xr + GAP + w, bc[1] + h / 2.0],
+        "left": [xl - GAP - w, bc[1] - h / 2.0, xl - GAP, bc[1] + h / 2.0],
+        "above": [bc[0] - w / 2.0, yt - GAP - h, bc[0] + w / 2.0, yt - GAP],
+        "below": [bc[0] - w / 2.0, yb + GAP, bc[0] + w / 2.0, yb + GAP + h],
+        "above-right": [xr + GAP, yt - GAP - h, xr + GAP + w, yt - GAP],
+        "above-left": [xl - GAP - w, yt - GAP - h, xl - GAP, yt - GAP],
+        "below-right": [xr + GAP, yb + GAP, xr + GAP + w, yb + GAP + h],
+        "below-left": [xl - GAP - w, yb + GAP, xl - GAP, yb + GAP + h],
+    }
+
+
+def _est_box(cx, cy, text):
+    w = label_width(text)
+    h = _FS_CM
+    return [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
+
+
+# ---------------------------------------------------------------------------
+# place_labels：唯一决策入口
+# ---------------------------------------------------------------------------
+def place_labels(drawing, spec=None, faults=None):
+    """输入 embed() 的共享坐标层，输出唯一的标签决定。
+
+    返回 [Label]：{"owner", "kind": "des"|"val"|"port", "text"(TeX),
+    "vis", "pos"(文本中心, 引擎坐标), "anchor"(面名), "box"(估计盒),
+    "rotate"(度, 仅 faults 注入)}
+    """
+    spec = spec or {}
+    faults = dict(faults or {})
+    devices = drawing.get("devices", [])
+    blocks = drawing.get("blocks", [])
+    ports = drawing.get("ports", [])
+
+    segs = wire_segments(drawing)
+    dots = junction_dots(drawing, segs)
+    ctx = _LabelCtx(segs, dots)
+    # R13/R25/R27 的 lint 同口径集合：body = 两端件本体；三端字形
+    # （±0.55）作为软障碍（lint 不查块矩形，但压圆难看）
+    own_rect_of = {d["name"]: _rect_xy(d["body_rect"]) for d in devices}
+    two_term_centers = [_rect_center(d["body_rect"]) for d in devices]
+    glyph_obstacles = [_glyph_rect(b) for b in blocks
+                       if b.get("type") in ("Q", "M", "J")]
+    frame = _frame(drawing, devices, blocks, segs)
+
+    labels = []
+
+    def lint_state(box, owner):
+        """与 tools/sch_lint.py 同判据的构造侧镜像（引擎单位，cell=1）。
+
+        返回 (r26, r25, r12, r13, r27)。逐条对应：
+          R26  段内部点（t∈{.25,.5,.75}）落入盒外扩 0.12 且段端点 p1 在
+               盒外扩 0.06 之外（lint 只查 p1——历史怪癖，原样镜像）
+          R25  标注中心距所属两端件本体中心 >1.4
+          R12  与已置标签盒相交（pad 0）
+          R13  与**他人**两端件本体相交（pad 0；擦到自己的本体不算）
+          R27  最近/次近两端件本体中心距差 <0.6
+        """
+        r26 = False
+        for p1, p2 in segs:
+            for t in (0.25, 0.50, 0.75):
+                mx = p1[0] + (p2[0] - p1[0]) * t
+                my = p1[1] + (p2[1] - p1[1]) * t
+                if box[0] - 0.12 < mx < box[2] + 0.12 \
+                        and box[1] - 0.12 < my < box[3] + 0.12:
+                    ep_out = not (box[0] - 0.06 < p1[0] < box[2] + 0.06
+                                  and box[1] - 0.06 < p1[1] < box[3] + 0.06)
+                    if ep_out:
+                        r26 = True
+                        break
+            else:
+                continue
+            break
+        # R12 镜像 + 0.45 格间隙余量：tikz 门 E 的标签盒是字形组 bbox 带
+        # 字号填充（extract_text_labels 的 0.35fs/0.85fs 边距），按 G17 的
+        # cell_cm 折算需 ≥0.23 格、G1 需 ≥0.16——取 0.45 覆盖两者
+        # （lint 本身 pad=0——这里更严，合法）
+        r12 = any(_boxes_overlap(box, [b[0] - 0.225, b[1] - 0.225,
+                                       b[2] + 0.225, b[3] + 0.225])
+                  for b, _t, _d in ctx.placed)
+        # tikz 门 E 的 label-on-dot（mpl lint 没有——两套门都要构造满足）；
+        # 门阈值按 cell_cm 折算 G1≈0.15 格，取 0.25 覆盖碎片盒膨胀
+        if any(_box_pt_dist(dp, box) < 0.25 for dp in dots):
+            r26 = True     # on-dot 与压线同级（门 E blocker），并入 r26 桶
+        r13 = False
+        for d in devices:
+            r = _rect_xy(d["body_rect"])
+            if r == own_rect_of.get(owner):
+                continue
+            if _boxes_overlap(box, r):
+                r13 = True
+                break
+        c = ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0)
+        r25 = False
+        own_c = _owner_center(owner, devices)
+        if own_c is not None and \
+                math.hypot(c[0] - own_c[0], c[1] - own_c[1]) > R25_MAX:
+            r25 = True
+        r27 = False
+        if two_term_centers:
+            ds = sorted(math.hypot(c[0] - bx, c[1] - by)
+                        for bx, by in two_term_centers)
+            if ds[1] - ds[0] < R27_MARGIN - 1e-9:
+                r27 = True
+        return r26, r25, r12, r13, r27
+
+    def acceptable(box, owner, own_block=None):
+        """lint 全净 + 不出画布 + 不压三端字形（pick 的净面判据）。"""
+        r26, r25, r12, r13, r27 = lint_state(box, owner)
+        frame_v = frame is not None and (box[0] < frame[0]
+                                         or box[1] < frame[1]
+                                         or box[2] > frame[2]
+                                         or box[3] > frame[3])
+        glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
+                    if own_block is None or g != own_block)
+        return not (r26 or r25 or r12 or r13 or r27 or frame_v or glyph)
+
+    def pick(owner, bc, rect, text, order, exclude_faces=(), wide=False,
+             own_block=None):
+        """按面优先级选首个"lint 全净"候选；全不净才按 lint 严重度择少。
+
+        兜底字典序 = (R26, R25, R12, R13, 出画布, 压三端字形, R27,
+        -分, 优先级)——blocker 让位优先，压三端字形（视觉硬伤）优先于
+        R27 边际（high，密集布局里不可免，最后让位）。
+        """
+        cands = _face_boxes(bc, rect, text, wide=wide)
+        forced = faults.get(owner)
+        if isinstance(forced, str) and forced.startswith("face:") \
+                and forced[5:] in cands:
+            return cands[forced[5:]], forced[5:]     # 测试注入：强制候选面
+        best = None
+        for rank, face in enumerate(order):
+            if face in exclude_faces:
+                continue
+            box = cands[face]
+            if acceptable(box, owner, own_block):
+                return box, face
+            r26, r25, r12, r13, r27 = lint_state(box, owner)
+            frame_v = frame is not None and (box[0] < frame[0]
+                                             or box[1] < frame[1]
+                                             or box[2] > frame[2]
+                                             or box[3] > frame[3])
+            glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
+                        if own_block is None or g != own_block)
+            sc, _hard = ctx.score([box], owner=None)
+            cand = (int(r26), int(r25), int(r12), int(r13), int(frame_v),
+                    int(glyph), int(r27), -sc, rank)
+            if best is None or cand < best[0]:
+                best = (cand, box, face)
+        if _DEBUG_PICK:
+            print("    [pick %s/%s] FALLBACK -> %s" % (owner, text, best[2]))
+        _cand, box, face = best
+        return box, face
+
+    def emit(owner, kind, text, box, face, rotate=0.0):
+        entry = {"owner": owner, "kind": kind, "text": text,
+                 "vis": vis_text(text),
+                 "pos": ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0),
+                 "anchor": face, "box": list(box)}
+        if rotate:
+            entry["rotate"] = rotate
+        labels.append(entry)
+        ctx.place(box, text, owner)
+
+    # ---- 1. 两端件（位号先定，数值避开位号）----
+    for dev in devices:
+        name = dev["name"]
+        rect = _rect_xy(dev["body_rect"])
+        bc = _rect_center(dev["body_rect"])
+        pins = dev["pins"]
+        diagonal = (len(pins) >= 2 and abs(pins[0][0] - pins[1][0]) > EPS
+                    and abs(pins[0][1] - pins[1][1]) > EPS)
+        des = des_tex(name)
+        val = val_tex(dev.get("value"), dev.get("type"))
+        suppress = faults.get(name) == "nodes"
+        rotate = 45.0 if faults.get(name) == "rot45" else 0.0
+        if diagonal:
+            # 斜置（菱形臂）：法向外侧定偏移（B19-4 常量 0.55/1.05），
+            # 外法线取"远离菱形中心"侧；构造硬伤时回退评分选面
+            t1, t2 = (pins[0][0], pins[0][1]), (pins[1][0], pins[1][1])
+            mid = ((t1[0] + t2[0]) / 2.0, (t1[1] + t2[1]) / 2.0)
+            dvec = (t2[0] - t1[0], t2[1] - t1[1])
+            dl = (dvec[0] ** 2 + dvec[1] ** 2) ** 0.5 or 1.0
+            nx, ny = -dvec[1] / dl, dvec[0] / dl
+            dc = _diamond_center(devices)
+            if dc is not None:
+                to_c = (mid[0] - dc[0], mid[1] - dc[1])
+                if nx * to_c[0] + ny * to_c[1] < 0:
+                    nx, ny = -nx, -ny
+            if not suppress:
+                dbox = _est_box(mid[0] + nx * 0.55, mid[1] + ny * 0.55, des)
+                _sc, hard = ctx.score([dbox], owner=name)
+                if hard or not acceptable(dbox, name):
+                    dbox, face = pick(name, bc, rect, des, _FACE_ORDER_BASE)
+                else:
+                    face = "diag"
+                emit(name, "des", des, dbox, face, rotate=rotate)
+                if val:
+                    vbox = _est_box(mid[0] + nx * 1.05, mid[1] + ny * 1.05,
+                                    val)
+                    _sc, hard = ctx.score([vbox], owner=None)
+                    if hard or not acceptable(vbox, name):
+                        vbox, face = pick(name, bc, rect, val,
+                                          _FACE_ORDER_BASE, wide=True)
+                    else:
+                        face = "diag"
+                    emit(name, "val", val, vbox, face)
+            continue
+        if not suppress:
+            order = _VERT_ORDER if not diagonal and \
+                abs(pins[0][0] - pins[1][0]) <= EPS else _HORZ_ORDER
+            box, face = pick(name, bc, rect, des, order)
+            emit(name, "des", des, box, face, rotate=rotate)
+        if val and not suppress:
+            box, face = pick(name, bc, rect, val, order,
+                             exclude_faces=(face,), wide=True)
+            emit(name, "val", val, box, face)
+
+    # ---- 2. 块（Q/M/J/U/门/IC/Block/Sum——同一个 4 面评分）----
+    for blk in blocks:
+        name = str(blk["name"])
+        rect = _rect_xy(blk["rect"])
+        btype = blk.get("type")
+        bc = _rect_center(blk["rect"])
+        face_rect = rect
+        if btype in ("Q", "M"):
+            pair = [blk.get("terminals", {}).get(k)
+                    for k in (("C", "E") if btype == "Q" else ("D", "S"))]
+            pair = [p for p in pair if p]
+            if pair:
+                bc = (sum(p[0] for p in pair) / len(pair),
+                      sum(p[1] for p in pair) / len(pair))
+            # 位号选面以字形矩形为基准（mpl 的三端字形 ±0.55 格，比块
+            # 包络外凸——包络是 B..C/E 跨距，含大量空白引线区）
+            face_rect = _glyph_rect(blk)
+        ctrl = None
+        for key in ("B", "G", "in1"):
+            if key in blk.get("terminals", {}):
+                ctrl = blk["terminals"][key]
+                break
+        if ctrl is not None and abs(ctrl[0] - bc[0]) > EPS:
+            order = _ORIENT_ORDER["left" if ctrl[0] < bc[0] else "right"]
+        else:
+            order = _ORIENT_ORDER["vert"]
+        if faults.get(name) == "nodes":
+            continue
+        own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") else None
+        box, face = pick(name, bc, face_rect, des_tex(name), order,
+                         own_block=own_glyph)
+        rotate = 45.0 if faults.get(name) == "rot45" else 0.0
+        emit(name, "des", des_tex(name), box, face, rotate=rotate)
+
+    # ---- 3. 端口名（spec 给了才印；自动名永远不印）----
+    for port in ports:
+        pname = str(port.get("name", "") or "")
+        if not pname or not pname[0].isalpha():
+            continue
+        text = port_tex(pname)
+        if text is None:
+            continue
+        x, row = port["pos"]
+        box, face = pick(pname, (x, row), (x, row, x, row), text,
+                         _FACE_ORDER_BASE)
+        emit(pname, "port", text, box, face)
+
+    return labels
+
+
+# ---------------------------------------------------------------------------
+# 工具
+# ---------------------------------------------------------------------------
+def _rect_xy(r):
+    """(x0,y0,x1,y1) 归一（引擎坐标；embed 的 rect 可能给的是对角点序）。"""
+    return (min(r[0], r[2]), min(r[1], r[3]),
+            max(r[0], r[2]), max(r[1], r[3]))
+
+
+def _rect_center(r):
+    r = _rect_xy(r)
+    return ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)
+
+
+def _glyph_rect(blk):
+    """三端块的字形矩形（引擎坐标）：符号中心（C/E 或 D/S 中点）±0.55。
+
+    与 mpl 旧布置代码的 glyph_rows 提示一致；块包络（B..C/E 跨距）
+    含大量引线空白，不能当字形外沿用。
+    """
+    bc = _rect_center(blk["rect"])
+    tset = blk.get("terminals", {})
+    pair = [tset.get(k) for k in ("C", "E", "D", "S") if tset.get(k)]
+    if pair:
+        bc = (sum(p[0] for p in pair) / len(pair),
+              sum(p[1] for p in pair) / len(pair))
+    return (bc[0] - 0.55, bc[1] - 0.55, bc[0] + 0.55, bc[1] + 0.55)
+
+
+def _owner_center(owner, devices):
+    for d in devices:
+        if d["name"] == owner:
+            return _rect_center(d["body_rect"])
+    return None
+
+
+def _diamond_center(devices):
+    """斜置臂中点平均（B19-4 口径；引擎坐标）。"""
+    mids = []
+    for dev in devices:
+        pp = dev.get("pins") or []
+        if len(pp) >= 2:
+            dx = pp[1][0] - pp[0][0]
+            dy = pp[1][1] - pp[0][1]
+            if abs(dx) > EPS and abs(dy) > EPS:
+                mids.append(((pp[0][0] + pp[1][0]) / 2.0,
+                             (pp[0][1] + pp[1][1]) / 2.0))
+    if not mids:
+        return None
+    return (sum(m[0] for m in mids) / len(mids),
+            sum(m[1] for m in mids) / len(mids))
+
+
+def _frame(drawing, devices, blocks, segs):
+    """几何包络 + FRAME_PAD（标注不出内容区；两后端同一约束）。"""
+    xs, ys = [], []
+    for p1, p2 in segs:
+        xs.extend((p1[0], p2[0]))
+        ys.extend((p1[1], p2[1]))
+    for d in devices:
+        r = _rect_xy(d["body_rect"])
+        xs.extend((r[0], r[2]))
+        ys.extend((r[1], r[3]))
+    for b in blocks:
+        r = _rect_xy(b["rect"])
+        xs.extend((r[0], r[2]))
+        ys.extend((r[1], r[3]))
+    for port in drawing.get("ports", []):
+        xs.append(port["pos"][0])
+        ys.append(port["pos"][1])
+    for op in drawing.get("opens", []):
+        xs.append(op["pos"][0])
+        ys.append(op["pos"][1])
+    if not xs:
+        return None
+    return (min(xs) - FRAME_PAD, min(ys) - FRAME_PAD,
+            max(xs) + FRAME_PAD, max(ys) + FRAME_PAD)
+
+
+def engine_to_tikz_frame(drawing):
+    """引擎→tikz 刚性平移 (x0, y0)：x_t = x - x0；y_t = -(y - y0)。
+
+    唯一出口——emit_tikz 与 parity 的 tex 解析共用，杜绝两套换算。
+    """
+    xs, ys = [], []
+    for pts, _net, _owner in wire_segments_segments(drawing):
+        for p in pts:
+            xs.append(p[0])
+            ys.append(p[1])
+    for dev in drawing.get("devices", []):
+        for pin in dev["pins"]:
+            xs.append(pin[0])
+            ys.append(pin[1])
+        r = _rect_xy(dev["body_rect"])
+        xs.extend((r[0], r[2]))
+        ys.extend((r[1], r[3]))
+    for blk in drawing.get("blocks", []):
+        r = _rect_xy(blk["rect"])
+        xs.extend((r[0], r[2]))
+        ys.extend((r[1], r[3]))
+        for tpos in blk.get("terminals", {}).values():
+            xs.append(tpos[0])
+            ys.append(tpos[1])
+    for pos in drawing.get("nodes", {}).values():
+        xs.append(pos[0])
+        ys.append(pos[1])
+    for op in drawing.get("opens", []):
+        xs.append(op["pos"][0])
+        ys.append(op["pos"][1])
+    for port in drawing.get("ports", []):
+        xs.append(port["pos"][0])
+        ys.append(port["pos"][1])
+    _runs, hook = rail_runs(drawing)
+    if hook:
+        xs.extend((hook[0], hook[2]))
+        ys.extend((hook[1], hook[3]))
+    if not xs:
+        return (0.0, 0.0)
+    return (min(xs), min(ys))
+
+
+def wire_segments_segments(drawing):
+    """(pts, net, owner) runs 列表（wire_segments 的原始形态）。"""
+    wires = _dedupe_wires(drawing.get("wires", []))
+    runs, hook = rail_runs(drawing)
+    all_runs = list(wires) + list(runs)
+    if hook:
+        x_t, y_t, x_s, y_s = hook
+        all_runs.append(([(x_t, y_t), (x_s, y_s)], drawing.get("ground"),
+                         "gnd"))
+    return all_runs

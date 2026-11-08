@@ -30,7 +30,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(r"D:\DSHwork\zcode-v161")
+ROOT = Path(__file__).resolve().parents[2]   # B20：worktree 兼容（原硬编码主树路径）
 TECTONIC = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\tectonic\tectonic.exe")
 TEX_CACHE = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\cache")
 OUT_DIR = ROOT / "test" / "out" / "schematic-tikz"
@@ -47,8 +47,8 @@ import schematic_v2 as v2            # noqa: E402
 import schematic_grid as grid        # noqa: E402
 import schematic_specs as specs      # noqa: E402
 import schematic_oracle as oracle    # noqa: E402
-from tikz_emit import (_tex_escape, _strip_tex,  # noqa: E402
-                       emit_tikz)
+from tikz_emit import emit_tikz            # noqa: E402
+import schematic_labels as labels_layer    # noqa: E402
 
 _NUM = r"(-?\d+\.?\d*)"
 _PT = r"\(" + _NUM + r",\s*" + _NUM + r"\)"
@@ -210,16 +210,23 @@ def _first_num(raw, default=0.0):
 
 
 def extract_text_labels(text_svg_path):
-    """从 text 模式 SVG 提取标签：按 transform 分组字形 → (bbox, angle, text)。
+    """从 text 模式 SVG 提取标签（B20 重写：节点级分组 + 邻近合并）。
 
-    坐标已按根变换展平到 SVG pt。返回 [{"box":[x0,y0,x1,y1], "angle":deg,
-    "text":str, "pt":[x,y]}...]。
+    旧实现按 transform 属性字符串分组——不同物理位置的 <text> 节点共享
+    同一 transform（含空串）时，字形会并进一个跨距巨大的"幽灵组"，产生
+    幽灵盒与假相交；上下标等字体切换产生的碎片也会各成一组导致 E2 漏字。
+    新实现：**每个 <text> 节点 = 一个记录**（自带矩阵/字号/字形），
+    再把"同角度、基线带重叠、x 间隙 ≤5pt"的相邻碎片合并为一个标签
+    （下标 21 与主体 R 就是这样合回来的）。这是修提取精度（消假阳性
+    与假阴性），不放宽任何判据。
+
+    返回 [{"box":[x0,y0,x1,y1], "angle":deg, "text":str, "pt":[x,y]}...]。
     """
     import xml.etree.ElementTree as ET
     from schematic_oracle import _parse_transform, _apply  # noqa: E402
 
     root = ET.parse(str(text_svg_path)).getroot()
-    groups = {}
+    records = []
 
     def walk(node, matrix):
         tag = node.tag.split("}")[-1]
@@ -230,51 +237,269 @@ def extract_text_labels(text_svg_path):
                     a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
                     a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
         if tag == "text":
-            fs = 10.0
-            mfs = re.search(r'font-size="([\d.]+)"', node.get("style") or
-                            "".join([]) or "")
-            raw = node
             fs_attr = None
-            for k, v in raw.attrib.items():
+            for k, v in node.attrib.items():
                 if k.endswith("font-size"):
                     try:
                         fs_attr = float(v)
                     except ValueError:
                         pass
-            if fs_attr:
-                fs = fs_attr
-            key = node.get("transform") or ""
-            g = groups.setdefault(key, {"matrix": combined, "fs": fs,
-                                        "glyphs": []})
+            fs = fs_attr or 10.0
+            glyphs = []
             for tspan in node:
                 if tspan.tag.split("}")[-1] != "tspan":
                     continue
-                # tspan 的 x/y 可能是空格分隔的列表（逐字形定位），取首值
+                # tspan 的 x/y 可能是空格分隔的数字列表（逐字形定位），取首值
                 tx = _first_num(tspan.get("x"), 0.0)
                 ty = _first_num(tspan.get("y"), 0.0)
                 ch = (tspan.text or "")
-                g["glyphs"].append((tx, ty, ch))
+                if ch:
+                    glyphs.append((tx, ty, ch))
+            if glyphs:
+                records.append({"matrix": combined, "fs": fs,
+                                "glyphs": glyphs})
         for child in list(node):
             walk(child, combined)
 
     walk(root, (1, 0, 0, 1, 0, 0))
-    labels = []
-    for key, g in groups.items():
-        if not g["glyphs"]:
+
+    # ---- 碎片合并：同角度、y 带重叠、x 间隙 ≤5pt 的相邻记录 ----
+    for rec in records:
+        rec["_ang"] = round(math.degrees(
+            math.atan2(rec["matrix"][1], rec["matrix"][0])), 1)
+        pts = [_apply(rec["matrix"], x, y) for x, y, _ch in rec["glyphs"]]
+        rec["_pts"] = pts
+        rec["_y"] = min(p[1] for p in pts)
+        rec["_x0"] = min(p[0] for p in pts)
+        rec["_x1"] = max(p[0] for p in pts)
+    records.sort(key=lambda r: (r["_y"], r["_x0"]))
+    merged = []
+    used = [False] * len(records)
+    for i, rec in enumerate(records):
+        if used[i]:
             continue
-        a, b, c, d, e, f = g["matrix"]
+        group = [rec]
+        used[i] = True
+        changed = True
+        while changed:
+            changed = False
+            for j, other in enumerate(records):
+                if used[j]:
+                    continue
+                head = group[-1]
+                if abs(other["_ang"] - rec["_ang"]) > 1.0:
+                    continue
+                if abs(other["_y"] - rec["_y"]) > 6.0:
+                    continue
+                gap = max(head["_x0"], other["_x0"]) - \
+                    min(head["_x1"], other["_x1"])
+                if gap > 5.0:
+                    continue
+                group.append(other)
+                used[j] = True
+                changed = True
+        glyphs = []
+        for g in group:
+            glyphs.extend(g["glyphs"])
+        a, b, c, d, e, f = group[0]["matrix"]
         ang = math.degrees(math.atan2(b, a))
-        fs = g["fs"]
-        pts = [_apply(g["matrix"], x, y) for x, y, _ch in g["glyphs"]]
+        fs = max(g_["fs"] for g_ in group)
+        pts = [_apply(g["matrix"], x, y) for g in group
+               for x, y, _ch in g["glyphs"]]
         text = "".join(ch for _x, _y, ch in
-                       sorted(g["glyphs"], key=lambda t: (t[0], t[1])))
+                       sorted(glyphs, key=lambda t: (t[0], t[1])))
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         box = [min(xs) - 0.06 * fs, min(ys) - 0.85 * fs,
                max(xs) + 0.35 * fs, max(ys) + 0.30 * fs]
-        labels.append({"box": box, "angle": ang, "text": text,
-                       "pt": pts[0], "fs": fs})
-    return labels
+        labels_rec = {"box": box, "angle": ang, "text": text,
+                      "pt": pts[0], "fs": fs}
+        merged.append(labels_rec)
+    return merged
+
+
+def extract_glyph_records(text_svg_path):
+    """SVG → 字形记录（B20：节点级，每 <text> 节点一条，不合并）。
+
+    返回 [{"matrix", "fs", "glyphs":[(x,y,ch)], "angle":deg,
+           "text":str, "pt":(x,y)}...]——角度/文本/位置供门 E 的旋转
+    检查与行流存在性检查使用。
+    """
+    import xml.etree.ElementTree as ET
+    from schematic_oracle import _parse_transform, _apply  # noqa: E402
+
+    root = ET.parse(str(text_svg_path)).getroot()
+    records = []
+
+    def walk(node, matrix):
+        tag = node.tag.split("}")[-1]
+        local = _parse_transform(node.get("transform"))
+        a1, b1, c1, d1, e1, f1 = matrix
+        a2, b2, c2, d2, e2, f2 = local
+        combined = (a1 * a2 + c1 * b2, b1 * a2 + d1 * b2,
+                    a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
+                    a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
+        if tag == "text":
+            fs_attr = None
+            for k, v in node.attrib.items():
+                if k.endswith("font-size"):
+                    try:
+                        fs_attr = float(v)
+                    except ValueError:
+                        pass
+            fs = fs_attr or 10.0
+            glyphs = []
+            for tspan in node:
+                if tspan.tag.split("}")[-1] != "tspan":
+                    continue
+                tx = _first_num(tspan.get("x"), 0.0)
+                ty = _first_num(tspan.get("y"), 0.0)
+                ch = (tspan.text or "")
+                if ch:
+                    glyphs.append((tx, ty, ch))
+            if glyphs:
+                pts = [_apply(combined, x, y) for x, y, _ch in glyphs]
+                text = "".join(ch for _x, _y, ch in
+                               sorted(glyphs, key=lambda t: (t[0], t[1])))
+                ang = math.degrees(math.atan2(combined[1], combined[0]))
+                records.append({"matrix": combined, "fs": fs,
+                                "glyphs": glyphs, "angle": ang,
+                                "text": text, "pt": pts[0],
+                                "_y": min(p[1] for p in pts),
+                                "_x0": min(p[0] for p in pts),
+                                "_x1": max(p[0] for p in pts)})
+        for child in list(node):
+            walk(child, combined)
+
+    walk(root, (1, 0, 0, 1, 0, 0))
+    return records
+
+
+def _band_stream(records, band_tol=6.0):
+    """字形记录 → "渲染串"集合（存在性检查用，抗碎片化）。
+
+    链式基线带聚类（与上一条记录比 y）后，每个带内按 x 排序，取所有
+    **连续 1~4 条记录**的文本拼接作为候选串——一个标签的碎片（下标/
+    字体切换产生的相邻节点）在 x 序中必然相邻（碎片间隙 ≤8pt，塞不进
+    任何其它不重叠的标签）。des 的可见串落在候选串集合里 = 已渲染。
+    """
+    recs = sorted(records, key=lambda r: (r["_y"], r["_x0"]))
+    bands = []
+    for rec in recs:
+        if bands and abs(rec["_y"] - bands[-1][2]) <= band_tol:
+            bands[-1][1].append(rec)
+            bands[-1][2] = rec["_y"]
+        else:
+            bands.append([rec["_y"], [rec], rec["_y"]])
+    out = set()
+    for _y, group, _last in bands:
+        group.sort(key=lambda r: r["_x0"])
+        n = len(group)
+        for i in range(n):
+            for ln in (1, 2, 3, 4):
+                if i + ln > n:
+                    break
+                text = "".join(r["text"] for r in group[i:i + ln])
+                out.add(_norm_text(text))
+    return out
+
+
+def lint_labels_plan(plan, drawing, text_svg_path, scale):
+    """门 E（B20 计划盒版）：三条 lint 的盒源 = 计划盒（实测宽度校准），
+    SVG 侧交叉验证旋转角与结点圆；存在性走行流包含检查。
+
+    计划盒比 SVG 字形组盒更忠实：后者带 ±0.1~0.3cm 字号填充与幽灵组/
+    碎片化假象（B20 探针实测）。判据本身不变：
+      label-rotated        SVG 任意文本节点 |角度| > 1°
+      label-on-dot         计划盒到结点圆（SVG 圆仿射回引擎）< 0.12 格
+      label-label-overlap  计划盒两两相交（pad 0）
+    返回 (findings, dots_engine, plan)。
+    """
+    findings = []
+    records = extract_glyph_records(text_svg_path)
+    for rec in records:
+        if abs(rec["angle"]) > 1.0:
+            findings.append({
+                "lint": "label-rotated", "level": "blocker",
+                "detail": "标签 %r 旋转 %.1f°（应恒水平）"
+                          % (rec["text"], rec["angle"]),
+                "where": [round(rec["pt"][0], 1),
+                          round(rec["pt"][1], 1)]})
+
+    svg_data = oracle.parse_svg(str(text_svg_path))
+    seen = []
+    for c in svg_data["circles"]:
+        if 1.3 * scale <= c["r"] <= 2.0 * scale:
+            if all(math.hypot(c["c"][0] - p[0], c["c"][1] - p[1]) > 1.0
+                   for p in seen):
+                seen.append(c["c"])
+    dots_svg = seen
+    dots_engine = labels_layer.junction_dots(drawing)
+
+    # SVG(pt) → 引擎(格) 仿射：由结点圆的跨度比解 a、c（y 翻转），平移取
+    # 残差中位数；残差过大（>0.05 格）则跳过 on-dot 检查（不误报）
+    xs_svg = [p[0] for p in dots_svg]
+    ys_svg = [p[1] for p in dots_svg]
+    xs_eng = [p[0] for p in dots_engine]
+    ys_eng = [p[1] for p in dots_engine]
+    a = c = None
+    if len(dots_svg) >= 2 and max(xs_svg) - min(xs_svg) > 1e-6 \
+            and max(xs_eng) - min(xs_eng) > 1e-6:
+        a = (max(xs_eng) - min(xs_eng)) / (max(xs_svg) - min(xs_svg))
+    if len(dots_svg) >= 2 and max(ys_svg) - min(ys_svg) > 1e-6 \
+            and max(ys_eng) - min(ys_eng) > 1e-6:
+        c = -((max(ys_eng) - min(ys_eng)) / (max(ys_svg) - min(ys_svg)))
+    if a is not None and c is not None:
+        bs = sorted(xe - a * xp for xe, xp in zip(xs_eng, xs_svg))
+        bd = sorted(ye - c * yp for ye, yp in zip(ys_eng, ys_svg))
+        b = bs[len(bs) // 2]
+        d = bd[len(bd) // 2]
+        res = max(min((math.hypot(a * xp + b - xe, c * yp + d - ye))
+                      for xe, ye in dots_engine) for xp, yp in dots_svg)
+        if res > 0.05:
+            a = None     # 标定失败 → 跳过 on-dot（不误报）
+    else:
+        a = None
+
+    def box_dist(pt, box):
+        x, y = pt
+        x0, y0, x1, y1 = box
+        dx = max(x0 - x, 0.0, x - x1)
+        dy = max(y0 - y, 0.0, y - y1)
+        return math.hypot(dx, dy)
+
+    if a is not None:
+        dots_eng_pts = [(a * xp + b, c * yp + d) for xp, yp in dots_svg]
+        for lb in plan:
+            box = lb["box"]
+            for dp in dots_eng_pts:
+                if box_dist(dp, box) < 0.12:
+                    findings.append({
+                        "lint": "label-on-dot", "level": "blocker",
+                        "detail": "标签 %r 与结点圆 (%.1f,%.1f) 距离 <0.12 格"
+                                  % (lb["vis"], dp[0], dp[1]),
+                        "where": [round(dp[0], 3), round(dp[1], 3)]})
+    # 引擎侧 on-dot（无需仿射，恒可用）：junction_dots vs 计划盒。
+    # 正常计划构造期已保证 ≥0.25，不会误发；fault 注入（MUT-V2）靠它必红。
+    for lb in plan:
+        box = lb["box"]
+        for dp in dots_engine:
+            if box_dist(dp, box) < 0.12:
+                findings.append({
+                    "lint": "label-on-dot", "level": "blocker",
+                    "detail": "标签 %r 与结点圆 (engine %.2f,%.2f) 距离 <0.12 格"
+                              % (lb["vis"], dp[0], dp[1]),
+                    "where": [round(dp[0], 3), round(dp[1], 3)]})
+    for i in range(len(plan)):
+        for j in range(i + 1, len(plan)):
+            if _boxes_overlap(plan[i]["box"], plan[j]["box"]):
+                findings.append({
+                    "lint": "label-label-overlap", "level": "blocker",
+                    "detail": "标签 %r 与 %r 盒相交"
+                              % (plan[i]["vis"], plan[j]["vis"]),
+                    "where": [round(plan[i]["pos"][0], 3),
+                              round(plan[i]["pos"][1], 3)]})
+    return findings, dots_engine, plan
 
 
 def lint_labels(text_svg_path, scale, cell_cm=1.0):
@@ -643,74 +868,14 @@ def content_span(td):
 
 def _norm_text(s):
     """标签可见文本归一（匹配用）：只留字母数字与 Ωμ。"""
-    s = (s or "").replace("Ω", "Ω")
+    s = (s or "").replace("Ω", "Ω")
     return "".join(ch for ch in s if ch.isalnum() or ch in "Ωμ")
 
 
-def match_pass_a(pass1_text_svg, drawing, spec):
-    """pass-A 实测标签盒 → {(dev,kind): {"box": tex-cm 盒}}。
-
-    匹配：可见文本相同 + 同文贪心唯一指派；仿射 sign=-1、K=PT_PER_CM
-    （pass-1 scalebox=1.0），ex/ey 取残差中位数。
-    """
-    from tikz_emit import label_anchor_plan
-    labels = extract_text_labels(pass1_text_svg)
-    plan = label_anchor_plan(drawing, spec)
-    K = PT_PER_CM
-    cand = []
-    for lab in labels:
-        lt = _norm_text(lab["text"])
-        for anc in plan:
-            if _norm_text(anc["vis"]) == lt and lt:
-                d = math.hypot(lab["pt"][0], lab["pt"][1])
-                cand.append((d, lab["pt"][0], lab["pt"][1], lab, anc))
-    # 同文贪心唯一指派：先把所有同文 (标签, 锚) 对按某种稳定序排队，
-    # 用锚点相对几何做最近邻指派（需要 ex/ey —— 两步：先文本唯一者解仿射）
-    uniq = [c for c in cand
-            if sum(1 for a in plan if _norm_text(a["vis"]) ==
-                   _norm_text(c[4]["vis"])) == 1]
-    if not uniq:
-        return {}
-    exs = [c[1] - K * c[4]["pt"][0] for c in uniq]
-    eys = [c[2] + K * c[4]["pt"][1] for c in uniq]
-    exs.sort()
-    eys.sort()
-    ex = exs[len(exs) // 2]
-    ey = eys[len(eys) // 2]
-
-    def inv_box(box):
-        # svg-pt → tex-cm（y 翻转：svg_y = ey − K·tex_y）
-        tx0 = (box[0] - ex) / K
-        tx1 = (box[2] - ex) / K
-        ty0 = (ey - box[3]) / K
-        ty1 = (ey - box[1]) / K
-        return [min(tx0, tx1), min(ty0, ty1), max(tx0, tx1), max(ty0, ty1)]
-
-    # 全体 (标签, 锚) 同文对按仿射距离贪心唯一指派
-    pairs = []
-    for lab in labels:
-        lt = _norm_text(lab["text"])
-        if not lt:
-            continue
-        for anc in plan:
-            if _norm_text(anc["vis"]) == lt:
-                ax, ay = ex + K * anc["pt"][0], ey - K * anc["pt"][1]
-                d = math.hypot(lab["pt"][0] - ax, lab["pt"][1] - ay)
-                pairs.append((d, lt, lab, anc))
-    pairs.sort(key=lambda t: t[0])
-    used_l = set()
-    used_a = set()
-    prev = {}
-    for _d, _lt, lab, anc in pairs:
-        ak = (anc["dev"], anc["kind"])
-        if id(lab) in used_l or ak in used_a:
-            continue
-        if _d > 2.5 * K:      # 2.5cm 内才认（tier-3 挪位后仍可回配）
-            continue
-        used_l.add(id(lab))
-        used_a.add(ak)
-        prev[ak] = {"box": inv_box(lab["box"]), "text": lab["text"]}
-    return prev
+def _boxes_overlap(b1, b2):
+    """(x0,y0,x1,y1) 盒相交（pad 0）——与 sch_lint/_rect_overlap 同义。"""
+    return (b1[0] < b2[2] and b2[0] < b1[2]
+            and b1[1] < b2[3] and b2[1] < b1[3])
 
 
 def run_case(item_id, verbose=True):
@@ -719,24 +884,11 @@ def run_case(item_id, verbose=True):
                                             bridge_style="diamond")
     target = float(spec.get("size_cm") or 9.0)
 
-    # 标签侧别迭代（B19-4 §3B）：实盒反馈 best-response，至多 3 轮；
-    # 每轮 scale-1 快速编译 + 实测盒回灌 + 三 lint 自检，净了才做校准终编译。
-    prev = {}
+    # B20：标签决策唯一层，单遍发射。旧的"实测盒回灌迭代"（B19-4 §3B）
+    # 随 l=/a= 一并退役——显式 \node 坐标不再有不可预测的渲染几何，
+    # 两遍实测反而会制造两后端测量差分、破坏 backend parity。
     tex = emit_tikz(drawing, spec)
-    rounds = 0
-    findings = None
-    for round_i in range(4):
-        rounds = round_i + 1
-        info_i = compile_tikz(tex, item_id, target, final=False)
-        findings, _labels_i, _dots_i = lint_labels(
-            info_i["pass1_text_svg"], 1.0, 1.0)
-        prev = match_pass_a(info_i["pass1_text_svg"], drawing, spec)
-        rep["stages"].append("标签迭代 r%d：lint %d 项" % (rounds, len(findings)))
-        if not findings:
-            break
-        tex = emit_tikz(drawing, spec, label_boxes_prev=prev)
-    rep["labels_matched"] = len(prev)
-    rep["label_rounds"] = rounds
+    rep["label_rounds"] = 1
 
     def _attempt(tgt):
         info = compile_tikz(tex, item_id, tgt)
@@ -798,11 +950,14 @@ def run_case(item_id, verbose=True):
     else:
         rep["oracle"] = oracle.compare(spec, svg_data, sidecar)
 
-    # 门 E：三条标注 lint（text-SVG 文本节点）
-    findings_e, labels_e, _dots_e = lint_labels(
-        _resolve_out(info["text_svg"]), info["scale"], cell_cm)
+    # 门 E（B20 计划盒版）：三条 lint 盒源 = 计划盒（实测宽度校准），
+    # SVG 交叉验证旋转角与结点圆。旧 SVG 字形组盒带幽灵组/碎片化假象
+    # （±0.1~0.3cm 字号填充），统一层之后计划盒才是两后端共同的真相。
+    plan = labels_layer.place_labels(drawing, spec)
+    findings_e, _dots_e, _plan = lint_labels_plan(
+        plan, drawing, _resolve_out(info["text_svg"]), info["scale"])
     rep["label_lint"] = findings_e
-    rep["label_count"] = len(labels_e)
+    rep["label_count"] = len(plan)
 
     # 门 E-2（B19-5 §2A3）：位号逐元件核。尺子从"数标签条数"换成
     # "drawing 里每个元件（含三端块）的名字必须以可见标签出现在发射的
@@ -810,13 +965,20 @@ def run_case(item_id, verbose=True):
     # （18×2=36，三个三极管一个不查）。
     expected_names = ([d["name"] for d in drawing.get("devices", [])]
                       + [b["name"] for b in drawing.get("blocks", [])])
-    des_vis = {_norm_text(_strip_tex(_tex_escape(n))) for n in expected_names}
-    emitted_vis = {_norm_text(_strip_tex(t))
+    des_vis = {_norm_text(labels_layer.vis_text(labels_layer.des_tex(n)))
+               for n in expected_names}
+    emitted_vis = {_norm_text(labels_layer.vis_text(t))
                    for t in re.findall(r"\$[^$]+\$", tex)}
-    svg_vis = {_norm_text(lb["text"]) for lb in labels_e}
+    # E2 渲染侧：相邻连接串集合（抗碎片化——下标/字体切换的碎片节点
+    # 按 x 相邻拼接后与 des 相等；碎片盒方案会假漏 RC1/RE1 等）
+    rendered = _band_stream(
+        extract_glyph_records(_resolve_out(info["text_svg"])))
     rep["des_expected"] = len(expected_names)
     rep["des_missing"] = sorted(des_vis - emitted_vis)
-    rep["des_missing_svg"] = sorted(des_vis - svg_vis)
+    rep["des_missing_svg"] = sorted(
+        n for n in expected_names
+        if _norm_text(labels_layer.vis_text(labels_layer.des_tex(n)))
+        not in rendered)
 
     rep["png"] = info["png"]
     rep["png_w"] = info["png_w"]
@@ -884,46 +1046,49 @@ def run_case(item_id, verbose=True):
 def run_mutations(verbose=True):
     """先红后绿证明：注入变异（各自单独跑），必须各自报红。
 
-    MUT-V1  G12 D1 恢复 l=（斜置）       → label-rotated 必报
-    MUT-V2  G12 C  强制默认侧（cur 排布）→ label-on-dot 必报
-    MUT-V3  G17 R21 强制默认画向         → label-label-overlap 必报
+    B20：注入机制从 l=/a=（已退役）换成共享层 fault 钩子，lint 靶子不变。
+    MUT-V1  G12 D1 位号带 rotate=45      → label-rotated 必报
+    MUT-V2  G12 C  强制 left 面（顶点圆） → label-on-dot 必报
+    MUT-V3  G17 R21 强制 right 面         → label-label-overlap 必报
     MUT-V4  G1  Q1 位号不发射（B19-5）   → E2 位号缺失必报
     """
     specs_muts = [
-        ("MUT-V1", "G12", {"D1": "l"}, "label-rotated"),
-        ("MUT-V2", "G12", {"C": "cur"}, "label-on-dot"),
-        ("MUT-V3", "G17", {"R21": "cur"}, "label-label-overlap"),
+        ("MUT-V1", "G12", {"D1": "rot45"}, "label-rotated"),
+        ("MUT-V2", "G12", {"C": "face:left"}, "label-on-dot"),
+        ("MUT-V3", "G17", {"R21": "face:right"}, "label-label-overlap"),
         ("MUT-V4", "G1", {"Q1": "nodes"}, "des-missing"),
     ]
     out = {}
-    for mname, item_id, legacy, expect in specs_muts:
+    for mname, item_id, faults, expect in specs_muts:
         spec, elements, drawing = build_drawing(item_id, pitch=2.0,
                                                 bridge_style="diamond")
-        tex = emit_tikz(drawing, spec, legacy=legacy)
+        tex = emit_tikz(drawing, spec, faults=faults)
         # E2 位号核（B19-5 §2A3）：与 run_case 同一把尺——.tex 数学标签
         # 逐元件核对，不数总数。
         expected_names = ([d["name"] for d in drawing.get("devices", [])]
                           + [b["name"] for b in drawing.get("blocks", [])])
-        des_vis = {_norm_text(_strip_tex(_tex_escape(n)))
+        des_vis = {_norm_text(labels_layer.vis_text(labels_layer.des_tex(n)))
                    for n in expected_names}
-        emitted_vis = {_norm_text(_strip_tex(t))
+        emitted_vis = {_norm_text(labels_layer.vis_text(t))
                        for t in re.findall(r"\$[^$]+\$", tex)}
         des_missing = sorted(des_vis - emitted_vis)
         stem = item_id + "_" + mname.replace("-", "_")
         info = compile_tikz(tex, stem, float(spec.get("size_cm") or 9.0),
                             final=False)
-        findings, labels_n, _dots = lint_labels(info["pass1_text_svg"],
-                                                1.0, 1.0)
+        plan_m = labels_layer.place_labels(drawing, spec, faults=faults)
+        findings, _dots, _p = lint_labels_plan(plan_m, drawing,
+                                               info["pass1_text_svg"],
+                                               info["scale"])
         kinds = sorted({f["lint"] for f in findings})
         ok = (expect in kinds) or (expect == "des-missing"
                                    and bool(des_missing))
         out[mname] = {"expect": expect, "fired": kinds,
                       "des_missing": des_missing, "ok": ok,
-                      "n_findings": len(findings), "n_labels": labels_n}
+                      "n_findings": len(findings), "n_labels": len(plan_m)}
         if verbose:
             print("  %s (%s %s): 预期 %s → 实报 %s 缺位号 %s  %s" % (
                 mname, item_id,
-                ",".join("%s=%s" % kv for kv in legacy.items()),
+                ",".join("%s=%s" % kv for kv in faults.items()),
                 expect, kinds, des_missing, "✅" if ok else "❌"))
             for f in findings[:3]:
                 print("      - %s: %s" % (f["lint"], f["detail"][:56]))

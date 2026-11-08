@@ -798,14 +798,15 @@ def _nudge_symbols(placements, coords, rail_levels=()):
 # place_elements/_nudge_symbols/_route 已废除——本体由边决定、引脚由本体决定、
 # 导线端点等于引脚，不存在第二次挪动）
 # ---------------------------------------------------------------------------
-def render(spec):
+def render(spec, drawing=None):
     import schematic_grid as grid
 
     elements = parse_netlist(spec)
-    try:
-        drawing = grid.embed(elements, spec)
-    except grid.EmbedError as exc:
-        raise V2Error(exc.message, code=exc.code, patch=exc.patch)
+    if drawing is None:
+        try:
+            drawing = grid.embed(elements, spec)
+        except grid.EmbedError as exc:
+            raise V2Error(exc.message, code=exc.code, patch=exc.patch)
 
     # 画布范围（格；行号向下增大，数据坐标 y = -row）
     def _Y(row):
@@ -872,14 +873,12 @@ def render(spec):
 
     VALUE_UNITS = {"R": "Ω", "C": "F", "L": "H", "V": "V", "VAC": "V", "I": "A"}
 
-    def label_text(dev):
-        text = dev["name"]
-        value = dev.get("value")
-        if value is not None and dev["type"] in VALUE_UNITS:
-            text = "%s\n%s" % (text, fmt.fmt_si(value, VALUE_UNITS[dev["type"]]))
-        return text
+    # B20：标签决策唯一层——位号/数值/端口名全部由 place_labels 决定，
+    # 后端只渲染（旧的 label_text 合体串与 grid 内就地放置已废除）。
+    import schematic_labels
+    plan = schematic_labels.place_labels(drawing, spec)
 
-    rec = grid.draw(ax, drawing, style, label_text=label_text)
+    rec = grid.draw(ax, drawing, style, labels=plan)
 
     title = spec.get("title")
     if title:
@@ -1004,6 +1003,8 @@ def render(spec):
                  "geometry": geom_path},
         "warnings": [], "svg": svg_path,
         "cell_cm": cell_cm, "size_cm": round(max(width_cell, height_cell) * cell_cm, 3),
+        # B20：后端实际渲染的标签记录（parity 门的对账源）
+        "labels_drawn": rec.get("labels_drawn", []),
     }
     if cell_cm < 0.35:
         raise V2Error(

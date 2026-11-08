@@ -32,8 +32,15 @@ def _tr(orient, x, y):
         return (x, -y)
     if orient in ("mx", "v_flip"):
         return (-x, y)
-    raise ValueError("未知 orient=%r（允许 0/90/180/270/my/mx 或 h/v/h_flip/v_flip）"
-                     % (orient,))
+    if isinstance(orient, str) and orient.startswith("a"):
+        # B20：任意角旋转（"a45.0" = 数据坐标（y 向上）逆时针 45°）——
+        # 菱形桥臂（pitch-2 diamond）的 d45 器件按引脚方向渲染用
+        import math as _math
+        deg = _math.radians(float(orient[1:]))
+        cos, sin = _math.cos(deg), _math.sin(deg)
+        return (x * cos - y * sin, x * sin + y * cos)
+    raise ValueError("未知 orient=%r（允许 0/90/180/270/my/mx/h/v/"
+                     "h_flip/v_flip/a<deg>）" % (orient,))
 
 
 def _poly(ax, pts, color, lw, fill=False):

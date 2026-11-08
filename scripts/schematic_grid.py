@@ -1503,14 +1503,16 @@ def _verify_diamond(drawing, d):
 
 # ---------------------------------------------------------------------------
 # 渲染：从真相源表直接画（不存在第二次几何决策）
+# 标签决策在 scripts/schematic_labels.py（B20 唯一层）——本文件旧有的
+# 就地放置与打分助手已随其调用点一并删除。
 # ---------------------------------------------------------------------------
-SUPPLY_LABEL_OK = {"VCC", "VDD", "V+", "VPP", "VEE", "V_B", "VBIAS", "VBAT", "VOUT"}
 
 
-def draw(ax, drawing, style, label_text=None):
+def draw(ax, drawing, style, labels=None):
     """把真相源表画到 ax 上。返回几何记录（数据坐标；行号已翻转为 y=-row）。
 
-    label_text: callable(dev) -> str|None，生成位号+值标注（v2 传入 fmt）。
+    labels: schematic_labels.place_labels() 的结果（B20 唯一决策层）。
+    本函数只渲染——不做任何标签位置决策（旧就地放置系已删除）。
     """
     import schematic_symbols as sym
 
@@ -1519,7 +1521,7 @@ def draw(ax, drawing, style, label_text=None):
 
     rec = {"pins": [], "body_list": [], "blocks": [], "wire_segs": [],
            "label_boxes": [], "label_owners": [], "dots": [], "opens": [], "text_items": [],
-           "block_pins": [], "block_rects": []}
+           "block_pins": [], "block_rects": [], "labels_drawn": []}
     all_runs = []   # (pts_rows, net, owner) 用于圆点统计
 
     def plot_run(pts, net, owner, lw=None):
@@ -1536,7 +1538,6 @@ def draw(ax, drawing, style, label_text=None):
         plot_run(pts, net, owner)
 
     # ---- 2. 轨 ----
-    supply_label = None
     if drawing.get("bridge"):
         b = drawing["bridge"]
         for row, key in ((b["row_t"], "taps_t"), (b["row_d"], "taps_d")):
@@ -1563,12 +1564,6 @@ def draw(ax, drawing, style, label_text=None):
             for idx in range(len(xs) - 1):
                 plot_run([(xs[idx], srow), (xs[idx + 1], srow)],
                          drawing["supply"], "rail", lw=style["wire_lw"] * 1.25)
-            for dev in drawing["devices"]:
-                if dev["type"] in ("V", "VAC", "I") and drawing["supply"] in (
-                        dev["a_node"], dev["b_node"]):
-                    nm = str(dev["name"])
-                    if nm.upper() in SUPPLY_LABEL_OK:
-                        supply_label = nm
         grow = drawing.get("gnd_row")
         if drawing.get("gnd_taps") and grow is not None:
             xs = sorted({p[0] for p in drawing["gnd_taps"]})
@@ -1582,21 +1577,26 @@ def draw(ax, drawing, style, label_text=None):
                                 "node": drawing["ground"],
                                 "x": gx, "y": Y(grow + 0.5)})
 
-    if supply_label:
-        srow = drawing.get("supply_row")
-        xs = sorted({p[0] for p in drawing.get("supply_taps") or []})
-        if xs:
-            ax.text(xs[0] + 0.1, Y(srow) + 0.28, supply_label,
-                    fontsize=style.get("label_fs", 8), color=style["color"],
-                    ha="left", va="bottom")
-            rec["text_items"].append(((xs[0] + 0.1, Y(srow) + 0.28), supply_label))
-
     # ---- 3. 器件本体 ----
     for dev in drawing["devices"]:
         cx, cy = dev["body_center"]
         r = dev["body_rect"]
-        glyph_pins = sym.draw(ax, dev["kind"], cx, Y(cy), orient=dev["orient"],
-                              params=dev["params"], style=style)
+        orient = dev["orient"]
+        scale = 1.0
+        if orient == "d45":
+            # 菱形桥臂（pitch-2 diamond）：引脚是臂端顶点（跨距 >1 格），
+            # mpl 画笔定长 1 格——按引脚方向旋转 + 按跨距拉伸，glyph 引脚
+            # 恰落顶点（draw() 的 glyph/model 引脚一致性断言会复核）。
+            # 与 circuitikz 的 to[] 拉伸行为对齐（parity 的前提）。
+            p1, p2 = dev["pins"][0], dev["pins"][1]
+            dx = p2[0] - p1[0]
+            dy = -(p2[1] - p1[1])          # 数据坐标 y 向上
+            span = math.hypot(dx, dy) or 1.0
+            orient = "a%.1f" % math.degrees(math.atan2(dy, dx))
+            scale = span
+        glyph_pins = sym.draw(ax, dev["kind"], cx, Y(cy), orient=orient,
+                              params=dev["params"], style=style,
+                              scale=scale)
         model_pins = [(dev["pins"][0][0], Y(dev["pins"][0][1])),
                       (dev["pins"][1][0], Y(dev["pins"][1][1]))]
         for idx, ((nm, gx, gy), (mx, my)) in enumerate(zip(glyph_pins, model_pins)):
@@ -1624,48 +1624,17 @@ def draw(ax, drawing, style, label_text=None):
             sym.draw(ax, blk["kind"], cx, Y(cy),
                      orient="my" if blk.get("flip") else "h",
                      params=blk["params"], style=style)
-            # 位号放字形四角之一（避开 C/E 垂直引线与 B 水平线）
-            glyph_rows = (cx - 0.55, cy - 0.55, cx + 0.55, cy + 0.55)
+            # 位号由共享决策层（place_labels）统一决定，这里只画字形与包络
             rec["block_rects"].append((cx - 0.5, Y(cy) - 0.5, 1.0, 1.0))
-            name = str(blk["name"])
-            box = None
-            for dx, dy in ((1.0, -0.8), (-1.0, -0.8), (1.0, 0.8), (-1.0, 0.8)):
-                cand = (cx + dx, Y(cy) + dy)
-                cand_box = _label_box(cand, name)
-                blocked = [r for r in rec["block_rects"]] \
-                    + [b["rect"] for b in rec["body_list"]] \
-                    + [lb for lb in rec["label_boxes"]]
-                if _label_score(cand_box, blocked, rec["wire_segs"]) == 0:
-                    pos, box = cand, cand_box
-                    break
-            if box is None:
-                pos, box = _place_label(rec, {"body_rect": glyph_rows,
-                                              "orient": "h"},
-                                        name, owner=blk["name"])
-            ax.text(pos[0], pos[1], name,
-                    fontsize=style.get("label_fs", 8), color=style["color"],
-                    ha="center", va="center")
-            rec["label_boxes"].append(box)
-            rec["label_owners"].append(blk["name"])
-            rec["text_items"].append((pos, name))
         elif t in ("U", "OPAMP"):
             sym.draw(ax, "U", cx, Y(cy), orient="h", params=blk["params"],
                      style=style)
             rec["block_rects"].append((x0 + 0.05, Y(y1) + 0.1,
                                        x1 - x0 - 0.1, y1 - y0 - 0.2))
-            pos, box = _place_label(rec, {"body_rect": (x0 + 0.1, y0 + 0.1,
-                                                        x1 - 0.1, y1 - 0.1),
-                                          "orient": "h"},
-                                    str(blk["name"]), owner=blk["name"])
-            ax.text(pos[0], pos[1], str(blk["name"]),
-                    fontsize=style.get("label_fs", 8), color=style["color"],
-                    ha="center", va="center")
-            rec["label_boxes"].append(box)
-            rec["label_owners"].append(blk["name"])
-            rec["text_items"].append((pos, str(blk["name"])))
         else:
-            # 边框块：边框 + 内部字形（仅非盒子类门形状）+ 名字；
-            # IC/Block/DFF 等 painter 本身画盒子，叠画会出现双框错位
+            # 边框块：边框 + 内部字形（仅非盒子类门形状）；
+            # IC/Block/DFF 等 painter 本身画盒子，叠画会出现双框错位。
+            # 名字标签同样由共享决策层决定（旧"固定写框下方"已删）。
             ax.plot([x0, x1, x1, x0, x0], [Y(y0), Y(y0), Y(y1), Y(y1), Y(y0)],
                     color=style["color"], lw=style["wire_lw"])
             if blk["kind"] in ("AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR",
@@ -1676,11 +1645,6 @@ def draw(ax, drawing, style, label_text=None):
                              params=blk["params"], style=style, scale=scale)
                 except sym.UnsupportedSymbol:
                     pass
-            ax.text(cx, Y(cy) - (y1 - y0) / 2.0 - 0.22, str(blk["name"]),
-                    fontsize=style.get("label_fs", 8), color=style["color"],
-                    ha="center", va="top")
-            rec["text_items"].append(((cx, Y(cy) - (y1 - y0) / 2.0 - 0.22),
-                                      str(blk["name"])))
             rec["block_rects"].append((x0, Y(y1), x1 - x0, y1 - y0))
         for tname, tpos in blk["terminals"].items():
             rec["block_pins"].append({"owner": blk["name"], "term": tname,
@@ -1728,193 +1692,21 @@ def draw(ax, drawing, style, label_text=None):
                     linestyle="none")
             rec["dots"].append({"x": px, "y": Y(py)})
 
-    # ---- 7. 标注 ----
-    if label_text is not None:
-        # 画框：几何包络 + 0.35 格余量（最终画布还会再放宽，标注不出内容区）
-        xs_all, ys_all = [], []
-        for body in rec["body_list"]:
-            xs_all += (body["rect"][0], body["rect"][0] + body["rect"][2])
-            ys_all += (body["rect"][1], body["rect"][1] + body["rect"][3])
-        for p1, p2, _ in rec["wire_segs"]:
-            xs_all += (p1[0], p2[0])
-            ys_all += (p1[1], p2[1])
-        for rect in rec.get("block_rects", []):
-            xs_all += (rect[0], rect[0] + rect[2])
-            ys_all += (rect[1], rect[1] + rect[3])
-        frame = None
-        if xs_all:
-            frame = (min(xs_all) - 0.35, min(ys_all) - 0.35,
-                     max(xs_all) + 0.35, max(ys_all) + 0.35)
-        placed = []  # {"owner","text","dev","pos","box","obj"}——修复趟的数据源
-        for dev in drawing["devices"]:
-            text = label_text(dev)
-            if not text:
-                continue
-            pos, box = _place_label(rec, dev, text, owner=dev["name"],
-                                    frame=frame)
-            obj = ax.text(pos[0], pos[1], text, fontsize=style.get("label_fs", 8),
-                          color=style["color"], ha="center", va="center",
-                          family="sans-serif")
-            rec["label_boxes"].append(box)
-            rec["label_owners"].append(dev["name"])
-            rec["text_items"].append((pos, text))
-            placed.append({"owner": dev["name"], "text": text, "dev": dev,
-                           "pos": pos, "box": box, "obj": obj,
-                           "ridx": len(rec["label_boxes"]) - 1})
-        for port in drawing["ports"]:
-            if not port.get("ground"):
-                x, row = port["pos"]
-                pos, box = _place_label(rec, {"body_rect": (x, row, x, row),
-                                              "orient": "h"}, port["name"])
-                obj = ax.text(pos[0], pos[1], port["name"],
-                              fontsize=style.get("label_fs", 8),
-                              color=style["color"], ha="center", va="center")
-                rec["label_boxes"].append(box)
-                rec["label_owners"].append(port["name"])
-                rec["text_items"].append((pos, port["name"]))
-                placed.append({"owner": port["name"], "text": port["name"],
-                               "dev": {"body_rect": (x, row, x, row),
-                                       "orient": "h"},
-                               "pos": pos, "box": box, "obj": obj,
-                               "ridx": len(rec["label_boxes"]) - 1})
-        # ---- 修复趟：标注互压时重摆较早的一方（有界迭代）----
-        for _ in range(24):
-            bad = None
-            for i in range(len(placed)):
-                for jdx in range(i + 1, len(placed)):
-                    if _rect_overlap(placed[i]["box"], placed[jdx]["box"], 0.0):
-                        bad = (i, jdx)
-                        break
-                if bad:
-                    break
-            if not bad:
-                break
-            i, jdx = bad
-            pos2, box2 = _place_label(rec, placed[i]["dev"], placed[i]["text"],
-                                      owner=placed[i]["owner"], frame=frame,
-                                      ban=[placed[jdx]["box"]])
-            placed[i]["obj"].set_position(pos2)
-            placed[i]["pos"], placed[i]["box"] = pos2, box2
-            rid = placed[i]["ridx"]
-            rec["label_boxes"][rid] = box2
-            rec["text_items"][rid] = (pos2, placed[i]["text"])
+    # ---- 7. 标注（B20：唯一决策层 place_labels 的结果，这里只渲染）----
+    for lb in (labels or []):
+        pos = lb["pos"]
+        ax.text(pos[0], Y(pos[1]), lb["text"],
+                fontsize=style.get("label_fs", 8), color=style["color"],
+                ha="center", va="center", family="sans-serif",
+                rotation=lb.get("rotate", 0.0))
+        box = lb["box"]          # 引擎 (x0,y0,x1,y1)
+        rec["label_boxes"].append((box[0], -box[3],
+                                   box[2] - box[0], box[3] - box[1]))
+        rec["label_owners"].append(lb["owner"])
+        rec["text_items"].append((pos, lb["text"]))
+        rec["labels_drawn"].append({"owner": lb["owner"], "kind": lb["kind"],
+                                    "text": lb["text"], "vis": lb["vis"],
+                                    "pos": [pos[0], pos[1]],
+                                    "anchor": lb["anchor"],
+                                    "rotate": lb.get("rotate", 0.0)})
     return rec
-
-
-# ---- 标注定位 ----
-def _rect_overlap(a, b, pad=0.0):
-    return (min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]) > pad
-            and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > pad)
-
-
-def _label_box(pos, text):
-    lines = str(text).split("\n")
-    w = 0.17 * max(len(s) for s in lines) + 0.10
-    h = 0.22 * len(lines) + 0.08
-    return (pos[0] - w / 2.0, pos[1] - h / 2.0, w, h)
-
-
-def _place_label(rec, dev, text, owner=None, frame=None, ban=None):
-    """owner 绑定标注：候选只在本体四边外沿（右>左>上>下），距边 0.18~0.65 格。
-
-    不做全图搜索；找不到零冲突候选时返回冲突最小的近距候选（贴体优先）。
-    """
-    r = dev["body_rect"]
-    cx = (r[0] + r[2]) / 2.0
-    cy = -(r[1] + r[3]) / 2.0
-    horiz = dev.get("orient", "h") in ("h", "180")
-
-    # 本体半宽/半高（数据坐标）
-    if len(r) == 4 and r[2] > r[0] and r[3] > r[1]:
-        bw = abs(r[2] - r[0]) / 2.0
-        bh = abs(r[3] - r[1]) / 2.0
-    else:
-        bw = abs(r[2]) / 2.0
-        bh = abs(r[3]) / 2.0
-
-    # 标注盒尺寸（确定偏移时需含盒半宽，防止盒缘压线/压本体）
-    _box = _label_box((0, 0), text)
-    box_hw, box_hh = _box[2] / 2.0, _box[3] / 2.0
-
-    # 四边外沿候选：右 > 左 > 上 > 下
-    # 偏移 = 本体半宽 + 标注盒半宽 + gap（gap 取 0.05/0.15/0.30/0.50）
-    gaps = (0.05, 0.15, 0.30, 0.50)
-    cands = []
-    for gap in gaps:                              # 右
-        cands.append((bw + box_hw + gap, 0))
-    for gap in gaps:                              # 左
-        cands.append((-(bw + box_hw + gap), 0))
-    for gap in gaps:                              # 上
-        cands.append((0, bh + box_hh + gap))
-    for gap in gaps:                              # 下
-        cands.append((0, -(bh + box_hh + gap)))
-    dg = box_hw + 0.15                            # 对角
-    cands.append((bw + dg, bh + box_hh * 0.5))
-    cands.append((-(bw + dg), bh + box_hh * 0.5))
-    cands.append((bw + dg, -(bh + box_hh * 0.5)))
-    cands.append((-(bw + dg), -(bh + box_hh * 0.5)))
-
-    hard = []
-    for body in rec["body_list"]:
-        if owner is not None and body["owner"] == owner:
-            continue
-        hard.append(body["rect"])
-    hard.extend(rec.get("block_rects", []))
-    hard.extend(rec["label_boxes"])
-    if ban:
-        hard.extend(ban)
-    wires = rec["wire_segs"]
-
-    best = None
-    for dx, dy in cands:
-        pos = (cx + dx, cy + dy)
-        box = _label_box(pos, text)
-        score = _label_score(box, hard, wires)
-        if frame is not None and (box[0] < frame[0] or box[1] < frame[1]
-                                  or box[0] + box[2] > frame[2]
-                                  or box[1] + box[3] > frame[3]):
-            score += 1000
-        if score == 0:
-            return pos, box
-        if best is None or score < best[0]:
-            best = (score, pos, box)
-    if best:
-        return best[1], best[2]
-    return (cx, cy), _label_box((cx, cy), text)
-
-
-def _label_score(box, hard_rects, wires):
-    x0, y0, w, h = box
-    x1, y1 = x0 + w, y0 + h
-    score = 0
-    for rect in hard_rects:
-        bx0, by0, bw, bh = rect
-        if min(x1, bx0 + bw) - max(x0, bx0) > 0.02 and \
-                min(y1, by0 + bh) - max(y0, by0) > 0.02:
-            score += 100
-    for p1, p2, _ in wires:
-        if min(p1[0], p2[0]) - 0.06 < x1 and max(p1[0], p2[0]) + 0.06 > x0 and \
-                min(p1[1], p2[1]) - 0.06 < y1 and max(p1[1], p2[1]) + 0.06 > y0:
-            score += 10  # 压导线重罚：标签落在走线上的可读性极差
-    return score
-
-
-def _label_hit(box, obstacles, wires, labels):
-    """返回冲突度：0 = 无冲突。"""
-    x0, y0, w, h = box
-    x1, y1 = x0 + w, y0 + h
-    score = 0
-    for _, rect in obstacles:
-        bx0, by0, bw, bh = rect
-        if min(x1, bx0 + bw) - max(x0, bx0) > 0.02 and \
-                min(y1, by0 + bh) - max(y0, by0) > 0.02:
-            score += 2
-    for p1, p2, _ in wires:
-        if min(p1[0], p2[0]) - 0.12 < x1 and max(p1[0], p2[0]) + 0.12 > x0 and \
-           min(p1[1], p2[1]) - 0.12 < y1 and max(p1[1], p2[1]) + 0.12 > y0:
-            score += 1
-    for lx, ly, lw_, lh_ in labels:
-        if min(x1, lx + lw_) - max(x0, lx) > 0.02 and \
-                min(y1, ly + lh_) - max(y0, ly) > 0.02:
-            score += 2
-    return score

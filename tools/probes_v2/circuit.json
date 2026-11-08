@@ -643,6 +643,40 @@
       "expected": {"rms": 3.872983346207417, "thd": 0.4472135954999579},
       "tolerance": 1e-9, "evidence": "data",
       "handcheck": "rms = √((25+1+4)/2) = √15 = 3.872983346207417 A；THD = √(1+4)/5 = √5/5 = 0.4472135954999579"
+    },
+    {
+      "id": "circuit.p.ch07.tran01",
+      "course": "circuit",
+      "point": "circuit.base.ch07.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第7章 一阶和二阶电路", "page": null, "note": "知识点锚点 ch07 三要素法；数值为独立手算"},
+      "cap": "RC 一阶阶跃：t=5τ 时 v=5(1−e⁻⁵)=4.966310265 V（op=tran 梯形法）",
+      "spec": {"op": "tran", "tstop": 5e-3, "dt_max": 1e-5, "reltol": 1e-6,
+        "elements": [
+          {"type": "V", "name": "V1", "nodes": ["in", "0"], "value": 5},
+          {"type": "R", "name": "R1", "nodes": ["in", "out"], "value": 1000},
+          {"type": "C", "name": "C1", "nodes": ["out", "0"], "value": 1e-6, "v0": 0}
+        ], "probe": ["out"]},
+      "expected": {"out": 4.966310265004572},
+      "tolerance": 1e-3, "evidence": "data.final",
+      "handcheck": "τ=RC=1ms，t=5ms 时 v=5(1−e⁻⁵)=5×0.993262053=4.966310265 V"
+    },
+    {
+      "id": "circuit.p.ch11.ac01",
+      "course": "circuit",
+      "point": "circuit.base.ch11.s01e01",
+      "kind": "textbook_example",
+      "source": {"textbook": "邱关源《电路》", "chapter": "第11章 电路的频率响应", "page": null, "note": "知识点锚点 ch11 网络函数；数值为独立手算"},
+      "cap": "RC 低通 -3dB 截止频率 fc=1/(2πRC)=159.1549 Hz（op=ac_sweep 复数 MNA 扫频）",
+      "spec": {"op": "ac_sweep", "f_start": 1, "f_stop": 1e5, "points": 21,
+        "elements": [
+          {"type": "V", "name": "V1", "nodes": ["in", "0"], "value": 1},
+          {"type": "R", "name": "R1", "nodes": ["in", "out"], "value": 1000},
+          {"type": "C", "name": "C1", "nodes": ["out", "0"], "value": 1e-6}
+        ], "input": {"source": "V1", "amp": 1}, "output": "out"},
+      "expected": {"fc_hz": 159.15494309189535},
+      "tolerance": 1e-3, "evidence": "data",
+      "handcheck": "fc = 1/(2πRC) = 1/(2π×1000×1e-6) = 159.15494309189535 Hz"
     }
   ]
 }

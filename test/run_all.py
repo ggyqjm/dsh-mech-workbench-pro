@@ -119,6 +119,10 @@ add("ee_cases.py（电工预设：bode/kmap/truth_table 与 sympy 互检）",
     [PY, os.path.join(HERE, "ee_cases.py")])
 add("ee_analyze_cases.py（电工内核：mna/bjt/filter/rectifier/buck/osc555）",
     [PY, os.path.join(HERE, "ee_analyze_cases.py")])
+add("tran_cases.py（B2 时域：RC τ / RLC f_d / 整流稳态 / 555 行为模型）",
+    [PY, os.path.join(HERE, "cases", "tran_cases.py")])
+add("ac_cases.py（B3 扫频：一阶/二阶/共射 + tran 交叉验证）",
+    [PY, os.path.join(HERE, "cases", "ac_cases.py")])
 add("figure_cases.py（当前解释器的默认后端）", [PY, os.path.join(HERE, "figure_cases.py")])
 add("figure_cases.py（强制 Pillow 后端）",
     [PY, os.path.join(HERE, "figure_cases.py"), "--force-backend", "pillow",

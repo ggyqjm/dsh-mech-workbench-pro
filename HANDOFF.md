@@ -500,10 +500,12 @@ plugin_manager action=install_bundle target=C:\...\default-workspace\mech-workbe
 |---|---|---|
 | `mna` | `{elements:[{type:"R"\|"V"\|"I",name,nodes:[a,b],value}],ground:"0"}`（0 V 的 V 源视作导线） | 三条：求解残差 ‖Ax−b‖、逐节点 KCL（∑I=0）、功率平衡（源发出 = 电阻消耗） |
 | `bjt` | `{kind:"npn\|pnp",config:"divider\|fixed\|emitter",vcc,r1,r2,rc,re,beta,vbe_on?,vce_sat?}` | 三条：基极回路 KVL、输出回路 KVL（VCC = IC·RC + VCE + IE·RE）、IE = IC + IB；工作区判定（截止/放大/饱和），饱和时改用饱和模型重算并验证 IC < β·IB |
-| `filter` | `{topology:"sk_lp\|sk_hp\|first_order_lp\|first_order_hp",fc,q,c?}` | 用一般公式重算 ω0 / Q（与设计捷径是两条路径），偏差 ≤0.1%；输出 num/den 可直接喂 `preset=bode` |
-| `rectifier` | `{type:"full\|half",v_rms,f_mains,c,i_load,v_diode?}` | 纹波双模型互检：恒流线性近似（保守上界）vs 指数放电（电阻负载真实曲线），相差 >15% 告警 |
+| `tran` | `{elements,probe,sources?,tstop,dt_max,tstart?,reltol?,init?}` | 梯形法 + 自适应步长（整步 vs 两半步 Richardson）+ Newton + 事件检测；RC τ、RLC f_d 与解析解对照，整流末端两周期包络差 ≤1e-4·Vmax |
+| `ac_sweep` | `{elements,output,input:{source,amp},f_start,f_stop,points,mode?}` | DC 工作点 → 线性化（D→gd、Q→gm/rπ）→ 复数 MNA；-3dB 用相位定义（不是幅值峰/几何平均），f0 用相位 −90°/0°/+90° 交点；一阶斜率 −20 dB/dec ±0.5 |
+| `filter` | `{topology:"sk_lp\|sk_hp\|first_order_lp\|first_order_hp",fc,q,c2?,series?,tolerance_pct?,gbw?,a0?,gain?,sr?,vpk?}` | 用一般公式重算 ω0 / Q（与设计捷径是两条路径），偏差 ≤0.1%；E 系列两元件联合遍历取整（E24²=576 组），报告实际 fc 与偏差；运放 A(s)=A0·ωp/(s+ωp) 给 actual_fc/相位裕度，SR 给 f_max；输出 num/den 可直接喂 `preset=bode` |
+| `rectifier` | `{type:"full\|half",v_rms,f_mains,c,i_load,v_diode?,diode_model?,von?,rd?,is?,n?}` | 默认跑 tran 到稳态（≥20 周期），用梯形积分求 v_avg（不是 (max+min)/2）；二极管 `ideal\|piecewise\|shockley`（默认 piecewise(von,rd)）；旧线性/指数模型移入 `compare` 并量化偏差，给 `recommended` |
 | `buck` | `{vin,vout,fs,l,c,r_load}` | 伏秒平衡重算 D、功率平衡 I_in = D·I_out、CCM/DCM 判定（I_out vs ΔI_L/2） |
-| `osc555` | `{ra,rb,c}` | 精确 ln2 式 vs 教科书 1.44 近似互检（≤1%） |
+| `osc555` | `{ra,rb,c,vcc?,v_sat?,v_ol?,v_oh?,vth_tol?,i_thresh?,t_pd?}` | 解含 v_sat 的指数方程（t_low=RB·C·ln((v_high−v_sat)/(v_low−v_sat)））；`f_max≈1/(2·t_pd)`；用同一个 tran 内核搭 555 行为模型实测频率复核 ≤5%（不再用 1.44 vs ln2 恒等式自证） |
 
 实测锚点（可直接回归）：`mna` R1=1k/R2=2k/V=5V → V2=3.3333 V，残差 4.34e-19、KCL 与功率平衡全过；
 `bjt` divider(12 V/10k/2.2k/1k/470/β=150) → IC=3.0175 mA、VCE=7.5549 V、active；
@@ -603,11 +605,21 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
 
 ## 已知边界
 
-- `ee.py` 只做 **DC / 稳态**，不做暂态、非线性、温度与容差；二极管等要用技能的假设-验证流程
-  配合 `solve_math` 手工做。
-- `filter` 输出的是理想 Sallen-Key 元件值，**未做 E24 取整与运放 GBW 折减**。
-- `rectifier` 双模型差异 >15% 会写进 warnings（不静默），但仍以指数放电模型为主结论。
-- `osc555` 的精确式与 1.44 近似互检只保证公式自洽；阈值固定按 1/3、2/3 VCC 假设。
+- `ee.py` 已有 **`op=tran`（时域步进）** 与 **`op=ac_sweep`（扫频）**，四条旧边界（
+  "只做 DC/稳态、无扫频、filter 理想值、rectifier/555 公式自证）已消除；仍不做
+  温度扫描、器件容差蒙特卡洛与变压器/磁饱和模型。
+- `tran` 的精度受 `reltol` 与 `dt_max` 控制：默认 `reltol=1e-6`，高 Q 谐振建议
+  `dt_max ≤ T/50`；不收敛时返回 `ok=false` + `code=not_converged` + `residual`/`last_t`，
+  不返回半截波形。
+- `filter` 的 E24 联合遍历让"实际 fc 误差 ≤ 各自就近取整"；其 `chosen_dev_pct` 是
+  **单件相对理想值的偏差**（可能很大，如 C1 50%），联合误差要看 `verified.fc_dev_pct`。
+  `sk_hp`/`first_order` 的 "Q 重算与要求一致" 检查在旧版就是红的（统一增益 SK 高通
+  数学上 Q≤0.5），本版未动它，也未改容差换绿。
+- `rectifier` 默认 piecewise(von=0.7, rd=0.02) 二极管；`rd` 与 `ck` 决定 Vpk 与 Vavg，
+  `compare` 里给出旧线性/指数模型相对 tran 积分的偏差，`recommended` 指向更接近的模型。
+- `osc555` 的 f 由含 v_sat 的指数方程给出；`v_sat` 对频率的压低量与 vcc 有关
+  （vcc=5 V 约 2.1%，vcc=3 V 约 3.6%）；`f_max≈1/(2·t_pd)` 只作可达上限提示。
+  复核用 tran 行为模型（≤5%），已删除 1.44/ln2 恒等式假门。
 - **部署链路以 `pnpm-lock.yaml` 实测为准**：本机 profile 写的是 npm 包 `^0.3.1`
   （lockfile pin 0.3.1 + integrity），不是 `file:` 依赖；所以本地的 0.3.2 修复在
   DSH 重装 profile 后会**回退**成 npm 版。要长期生效需用 `plugin_manager` 从

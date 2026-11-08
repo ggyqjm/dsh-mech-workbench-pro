@@ -190,6 +190,12 @@ add("coverage_v2_cases.py（CR-4：空 v2 向后兼容 + 去重 + 分母单一�
 # 导致 resolvePython 静默改派到别的插件 venv——功能看着正常，venv 一没就全挂。
 add("pylibs_purity_cases.py（环境门：.pylibs 只许纯 Python，numpy 必须来自解释器）",
     [PY, os.path.join(HERE, "cases", "pylibs_purity_cases.py")])
+# B22 出图外观门（2026-11-08）：体检 35 case 须 34 OK + viz:bad_kind 负例保持失败，
+# 另含 D1~D4 构图/标注判据；变异门三条必须各自红在对应判据。
+add("figure_audit_cases.py（B22 出图外观回归门：34/1 + 构图门 + D2/D4 进程内判据）",
+    [PY, os.path.join(HERE, "cases", "figure_audit_cases.py")])
+add("figure_audit_cases.py --mutations（B22 变异门：MUT-F1/F2/F3 必须全红在对应判据）",
+    [PY, os.path.join(HERE, "cases", "figure_audit_cases.py"), "--mutations"])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

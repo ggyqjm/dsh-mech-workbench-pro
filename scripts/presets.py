@@ -214,23 +214,25 @@ def _preset_stepped(panel, kind):
         })
 
     # 间断跳变：只在分段之间真的不连续时标一次，且用引线引到图上（引线不会穿过文字）
-    extras = {}
-    jump_index = 0
+    jump_annos = []
     for previous, current in zip(segments, segments[1:]):
         before, after = _f(previous.get("value")), _f(current.get("value"))
         if abs(after - before) < 1e-12:
             continue
         x = _f(current.get("x0"))
         target = max(before, after, key=abs)
-        text = "%s → %s" % (fmt(before), fmt(after))
+        bare = "%s → %s" % (fmt(before), fmt(after))
+        text = bare
         if unit:
             text = "%s %s" % (text, unit)
-        series.append({
+        anno = {
             "kind": "annotate", "xy": [x, target], "text": text,
             "xytext": _callout_offset(panel, target, 28.0),
             "size": 8.5, "color": COL_MARK,
-        })
-        jump_index += 1
+        }
+        series.append(anno)
+        jump_annos.append({"x": x, "value": target, "anno": anno, "bare": bare,
+                           "previous": previous, "current": current})
 
     # 显式极值标记（marks）：值只在图上标一次，不再另起一行汇总
     for mark in panel.get("marks") or []:
@@ -244,6 +246,20 @@ def _preset_stepped(panel, kind):
         series.append({
             "kind": "scatter", "x": [x], "y": [value], "size": 34, "color": COL_MARK,
         })
+        # B22-D1 同锚去重：同一 (x, value) 上若已有跳变标注，把跳变信息并进极值标注、
+        # 只画一条（原来两条共用 _callout_offset 同位输出，下面那条永不显示）。
+        twin = None
+        for jump in jump_annos:
+            if (abs(jump["x"] - x) <= 1e-9 * max(1.0, abs(x))
+                    and abs(jump["value"] - value) <= 1e-9 * max(1.0, abs(value))):
+                twin = jump
+                break
+        if twin is not None:
+            prev_label = twin["previous"].get("label")
+            cur_label = twin["current"].get("label")
+            via = "%s→%s：" % (prev_label, cur_label) if (prev_label and cur_label) else ""
+            twin["anno"]["text"] = "%s（%s%s）" % (text, via, twin["bare"])
+            continue
         series.append({
             "kind": "annotate", "xy": [x, value], "text": text,
             "xytext": _callout_offset(panel, value, 28.0),
@@ -314,17 +330,26 @@ def _preset_curve(panel, kind):
     if kind == "moment":
         raw_items = [(_f(p.get("x")), _f(p.get("value"))) for p in points_in]
         raw_extremum = max(raw_items, key=lambda item: abs(item[1]))
+    extremum_anno = None
     if extremum not in (points[0], points[-1]) and abs(extremum[1]) > 1e-12:
         label = fmt(extremum[1]) + ((" " + unit) if unit else "")
         series.append({"kind": "scatter", "x": [extremum[0]], "y": [extremum[1]],
                        "size": 34, "color": COL_MARK})
-        series.append({"kind": "annotate", "xy": [extremum[0], extremum[1]], "text": label,
-                       "xytext": _callout_offset(panel, extremum[1], 28.0),
-                       "size": 9.5, "color": COL_MARK})
+        extremum_anno = {"kind": "annotate", "xy": [extremum[0], extremum[1]], "text": label,
+                         "xytext": _callout_offset(panel, extremum[1], 28.0),
+                         "size": 9.5, "color": COL_MARK}
+        series.append(extremum_anno)
 
     for mark in panel.get("marks") or []:
         value, x = _f(mark.get("value")), _f(mark.get("x"))
         text = mark.get("text") or (fmt(value) + ((" " + unit) if unit else ""))
+        # B22-D1 同锚去重：mark 与极值同锚时，极值标注直接采用 mark 文本（保留极值语义），
+        # 不再另画一份 scatter+annotate（原来两条同位输出，实测 ratio=0.97）。
+        if (extremum_anno is not None
+                and abs(extremum[0] - x) <= 1e-9 * max(1.0, abs(x))
+                and abs(extremum[1] - value) <= 1e-9 * max(1.0, abs(value))):
+            extremum_anno["text"] = text
+            continue
         series.append({"kind": "scatter", "x": [x], "y": [value], "size": 30, "color": COL_MARK})
         series.append({"kind": "annotate", "xy": [x, value], "text": text,
                        "xytext": _callout_offset(panel, value, 28.0), "size": 9, "color": COL_MARK})
@@ -711,11 +736,21 @@ def _preset_truth_table(panel):
     notes = ["行序 = 二进制计数（%s 为最高位）；X = 无关项" % inputs[0]]
     notes.append("化简请配 solve_math op=logic（真值表全遍历等价复核）")
     notes += _notes_for(panel, "truth_table")
+    # B22-D3a 尺寸意图：表格正文填满"声明的数据窗口"的 88% 高、92% 宽并居中（axes 分数）。
+    # 窗口跨度被压扁时表格同步变小——绑定是规格的一部分，不是渲染巧合；
+    # 基线时 row_scale=1.4 的表只占画布纵向 18%（体检门 ≥55%）。
+    xlim = panel.get("xlim") or [0.0, 1.0]
+    ylim = panel.get("ylim") or [0.0, 1.0]
+    span_x = max(float(xlim[1]) - float(xlim[0]), 1e-9)
+    span_y = max(float(ylim[1]) - float(ylim[0]), 1e-9)
+    fill_w = 0.92 * min(1.0, span_x)
+    fill_h = 0.88 * min(1.0, span_y)
+    table_bbox = [0.5 - fill_w / 2.0, 0.5 - fill_h / 2.0, fill_w, fill_h]
     series = [{"kind": "table", "columns": columns, "rows": all_rows,
-               "size": float(panel.get("size") or 10.0), "row_scale": 1.4}]
+               "size": float(panel.get("size") or 10.0), "bbox": table_bbox}]
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "truth_table"),
-        "xlim": [0, 1], "ylim": [0, 1], "legend": False, "series": series,
+        "xlim": xlim, "ylim": ylim, "legend": False, "series": series,
     }]
     return {"axes": axes, "title": panel.get("title_override"), "note": notes}
 
@@ -767,9 +802,9 @@ def _preset_kmap(panel):
                    "text": col_label, "size": 11, "color": COL_AXIS, "ha": "center"})
     for r in range(rows_count):
         code = "".join(str(bit) for bit in [(gray_row[r] >> (row_bits - 1 - k)) & 1 for k in range(row_bits)])
-        series.append({"kind": "text", "xy": [-0.35, -(r + 0.5) * cell_h],
+        series.append({"kind": "text", "xy": [-0.30, -(r + 0.5) * cell_h],
                        "text": code, "size": 10, "color": COL_AXIS, "ha": "center"})
-    series.append({"kind": "text", "xy": [-0.8, -(rows_count * cell_h) / 2],
+    series.append({"kind": "text", "xy": [-0.58, -(rows_count * cell_h) / 2],
                    "text": row_label, "size": 11, "color": COL_AXIS, "ha": "center"})
 
     # 分组：每组 = 一组 cell 编号，同色半透明覆盖（覆盖在格子上形成"块"的观感）。
@@ -862,17 +897,21 @@ def _preset_kmap(panel):
     if panel.get("expression"):
         box["化简式"] = str(panel["expression"])
     extra = {"说明": notes_groups}
+    # B22-D3b 尺寸意图：方形图表配方形画布；数据窗口对称于网格中心（墨点重心=格子，
+    # 窗口对称于格子，重心才落在画布中线上——基线窗口左伸 1.2 右伸 0.2，cx=0.76）。
+    grid_cx = cols_count * cell_w / 2.0
+    half_x = cols_count * cell_w / 2.0 + 1.0
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "kmap"),
-        "xlim": [-1.2, cols_count * cell_w + 0.2],
-        "ylim": [-(rows_count * cell_h) - 0.2, 1.1],
+        "xlim": [grid_cx - half_x, grid_cx + half_x],
+        "ylim": [-(rows_count * cell_h) - 0.5, 1.2],
         "aspect": "equal", "axis_off": True, "legend": False, "series": series,
     }]
     notes = [item for item in (box.get("变量"), box.get("化简式")) if item]
     notes.append(notes_groups)
     notes += _notes_for(panel, "kmap")
     return {"axes": axes, "title": panel.get("title_override"), "note": notes,
-            "checks": group_checks}
+            "checks": group_checks, "width": 1250, "height": 1150}
 
 
 # --------------------------------------------------------------------------
@@ -987,13 +1026,25 @@ def _preset_smith(panel):
     # |Γ|=1 边界（r=0 的等电阻圆：圆心 0 半径 1）
     series.append({"kind": "circle", "center": [0.0, 0.0], "r": 1.0,
                    "color": COL_AXIS, "width": 1.4, "label": None})
+    # B22-D3c：补实轴/虚轴与 Re/Im 轴名（经典 Smith 圆图样式；基线完全没有轴名）。
+    # 轴名收在窗口内（ha=right 尾端对齐 1.08），否则会顶破 tight 裁剪的右缘（margin_r<5%）。
+    series.append({"kind": "line", "x": [-1.02, 1.06], "y": [0.0, 0.0],
+                   "color": COL_AXIS, "width": 0.8, "label": None})
+    series.append({"kind": "line", "x": [0.0, 0.0], "y": [-1.02, 1.02],
+                   "color": COL_AXIS, "width": 0.8, "label": None})
+    series.append({"kind": "text", "xy": [1.08, 0.05], "text": "Re", "size": 10,
+                   "color": COL_AXIS, "ha": "right", "va": "bottom"})
+    series.append({"kind": "text", "xy": [0.0, 1.10], "text": "Im", "size": 10,
+                   "color": COL_AXIS, "ha": "center", "va": "bottom"})
     for r in r_lines:
         center_r = r / (1.0 + r)
         radius = 1.0 / (1.0 + r)
         series.append({"kind": "circle", "center": [center_r, 0.0], "r": radius,
                        "color": COL_MUTED, "width": 0.9, "label": None})
-        series.append({"kind": "text", "xy": [center_r, 0.0], "text": "r=%g" % r,
-                       "size": 7, "color": COL_MUTED, "va": "bottom"})
+        # B22-D3c：r 标签移到圆与实轴的左交点——原来全堆在右半实轴上，
+        # 墨点重心被拽到 cx=0.71；左交点把墨量摊回左半，顺带可读性更好
+        series.append({"kind": "text", "xy": [center_r - radius, -0.02], "text": "r=%g" % r,
+                       "size": 7, "color": COL_MUTED, "ha": "center", "va": "top"})
     for x in x_lines:
         # 等电抗圆：圆心 (1, 1/x)、半径 1/|x|，只取单位圆内的弧（r 从 1e-3 到 1e3 采样）
         pts = []
@@ -1026,12 +1077,16 @@ def _preset_smith(panel):
                            "size": 9, "color": COL_MARK})
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "smith"),
-        "xlim": [-1.08, 1.08], "ylim": [-1.08, 1.08], "aspect": "equal",
+        # B22-D3c：窗口左右不对称——等电抗弧与等电阻圆全部相切于 Γ=+1（右端），
+        # 墨点重心天然偏右约 0.28 个数据单位；右侧多留 0.28 让|Γ|=1 圆在画布居中、
+        # 四边留白 ≥5%（对称窗口实测 cx=0.61 超门，基线更是 0.71）。
+        "xlim": [-1.22, 1.50], "ylim": [-1.36, 1.36], "aspect": "equal",
         "axis_off": True, "legend": bool(points_raw), "series": series,
     }]
     notes = ["归一化阻抗 z=Z/Z0；Γ=(z−1)/(z+1)；圆图右端开路、左端短路、圆心匹配（z=1）"]
     notes += _notes_for(panel, "smith")
-    out = {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    out = {"axes": axes, "title": panel.get("title_override"), "note": notes,
+           "width": 1250, "height": 1150}
     if labeled_points:
         out["points"] = labeled_points
     return out

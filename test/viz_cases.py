@@ -42,7 +42,7 @@ def cases():
             "xlabel": "x", "ylabel": "f(x)", "legend": True,
             "series": [
                 {"kind": "function", "expr": "x**2*sin(x)", "xrange": [-6, 6], "label": "x²sin x"},
-                {"kind": "function", "expr": "exp(-x**2/8)*3", "xrange": [-6, 6], "label": "3e^{-x²/8}",
+                {"kind": "function", "expr": "exp(-x**2/8)*3", "xrange": [-6, 6], "label": "$3e^{-x^2/8}$",
                  "color": "#e0603c"},
                 {"kind": "hline", "y": 0, "style": "-", "color": "#888888"},
             ],

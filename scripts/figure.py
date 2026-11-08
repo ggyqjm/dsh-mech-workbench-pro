@@ -986,6 +986,27 @@ def resolve_math_options(spec, matplotlib):
 # --------------------------------------------------------------------------
 # matplotlib 后端
 # --------------------------------------------------------------------------
+def _place_subtitle(fig, text):
+    """副标题位置由标题渲染包围盒算出：标题下沿再往下 6pt（实测间隙落在 1~8pt），不写死 y。
+
+    B22-D2：原来 `fig.text(0.5, 0.945, ...)` 写死，标题字号一大就与副标题零间隙贴死
+    （viz:function 实测压字 ratio=0.23）。本函数在布局定稿后、savefig 前调用，
+    suptitle 位置已稳定，直接量它的包围盒。无标题时回落历史位置 0.945。
+    """
+    gap_pt = 6.0
+    y_frac = 0.945
+    suptitle = getattr(fig, "_suptitle", None)
+    if suptitle is not None and (suptitle.get_text() or "").strip():
+        try:
+            fig.canvas.draw()
+            box = suptitle.get_window_extent(fig.canvas.get_renderer())
+            y_frac = (box.y0 - gap_pt * fig.dpi / 72.0) / max(float(fig.bbox.height), 1.0)
+            y_frac = min(max(y_frac, 0.75), 0.96)
+        except Exception:                                   # noqa: BLE001
+            pass
+    fig.text(0.5, y_frac, text, ha="center", va="top", fontsize=10, color="#555555")
+
+
 def render_matplotlib(spec, out, width, height, scale):
     import matplotlib
     matplotlib.use("Agg")
@@ -1021,9 +1042,8 @@ def render_matplotlib(spec, out, width, height, scale):
     except Exception:
         constrained = False
     if spec.get("title"):
-        fig.suptitle(str(spec["title"]), fontsize=15 * math.sqrt(scale), fontweight="bold")
-    if spec.get("subtitle"):
-        fig.text(0.5, 0.945, str(spec["subtitle"]), ha="center", fontsize=10, color="#555555")
+        title_size = float(spec.get("title_size") or 15.0) * math.sqrt(scale)
+        fig.suptitle(str(spec["title"]), fontsize=title_size, fontweight="bold")
 
     unsupported = []
     used = []
@@ -1320,11 +1340,19 @@ def render_matplotlib(spec, out, width, height, scale):
                 rows = [[("" if v is None else str(v)) for v in row] for row in (series.get("rows") or [])]
                 if not columns and not rows:
                     raise SpecError("table 需要 columns[] 或 rows[[..],..]")
-                table = ax.table(cellText=rows or None, colLabels=columns or None,
-                                 loc="center", cellLoc="center")
+                # B22-D3a：可选 bbox=[l,b,w,h]（axes 分数）把表格拉伸到明确的尺寸意图；
+                # 给了 bbox 就不再 scale（scale 会把已经按 bbox 定稿的单元格再度撑爆）
+                bbox = series.get("bbox")
+                if bbox:
+                    table = ax.table(cellText=rows or None, colLabels=columns or None,
+                                     cellLoc="center", bbox=[float(v) for v in bbox])
+                else:
+                    table = ax.table(cellText=rows or None, colLabels=columns or None,
+                                     loc="center", cellLoc="center")
                 table.auto_set_font_size(False)
                 table.set_fontsize(float(series.get("size", 9.0)))
-                table.scale(1.0, float(series.get("row_scale", 1.5)))
+                if not bbox:
+                    table.scale(1.0, float(series.get("row_scale", 1.5)))
                 ax.axis("off")
             elif skind == "graph":
                 nodes, edges, auto = graph_layout(series)
@@ -1402,6 +1430,9 @@ def render_matplotlib(spec, out, width, height, scale):
     else:
         # 老版本 matplotlib 没有约束布局时才退回 tight_layout
         fig.tight_layout(rect=(0, bottom_pad, 1, 0.94 if spec.get("title") else 1))
+    if spec.get("subtitle"):
+        # B22-D2：布局定稿后由标题包围盒算出副标题位置（见 _place_subtitle 注释）
+        _place_subtitle(fig, str(spec["subtitle"]))
     # savefig 是真正"把字画上去"的地方，缺字形（豆腐块）只在这里以 warnings 模块报出。
     # 必须主动抓：否则调用方看到的 warnings 是空的，图上的方框无人知晓。
     with warnings_mod.catch_warnings(record=True) as caught:
@@ -2086,6 +2117,12 @@ def normalize_spec(spec):
     merged = {key: value for key, value in spec.items() if key not in consumed}
     merged.pop("panels", None)
     merged["axes"] = axes
+    # B22-D3：单张预设图允许声明画布尺寸意图（方形图表配方形画布，正文才吃得满）；
+    # 调用方在 spec 里显式给的 width/height 永远优先。
+    if top_preset:
+        for key in ("width", "height"):
+            if key not in spec and built.get(key):
+                merged[key] = built[key]
 
     # 多子图预设（bode 双面板等）：显式 title 会同时落在整幅图标题和第一个子图的轴标题里，
     # 画面上重复且互相压字（单子图的分支在下面另外处理）。这里先把轴标题里与主标题重复的
@@ -2214,6 +2251,15 @@ def render(spec):
         summary["presets"] = presets_used
     if info.get("unsupported"):
         summary["unsupported"] = info["unsupported"]
+    # B22-D4：label 含 ^{...}/_{...} 却没包 $...$ → 图例会原样显示花括号。
+    # 引擎只告警、不自动包（自动包会把真含花括号的文本也改了）。
+    for ax in axes:
+        for series in ax.get("series") or []:
+            label = series.get("label")
+            if isinstance(label, str) and ("^{" in label or "_{" in label) and "$" not in label:
+                warnings.append(
+                    "label %r 含 ^{/_{ 却没包 $...$，图例会原样显示花括号；公式请写成 $...$"
+                    % label)
     warnings = list(warnings) + list(preset_warnings) + list(info.get("warnings") or [])
     if info["backend"] == "pillow":
         ignored = [key for key in ("latex", "math_fontset", "font_family", "font_fallback")

@@ -26784,15 +26784,15 @@
        "xlim": {
         "len": 2,
         "head": [
-         -1.2,
-         4.2
+         -1.0,
+         5.0
         ]
        },
        "ylim": {
         "len": 2,
         "head": [
-         -2.2,
-         1.1
+         -2.5,
+         1.2
         ]
        }
       }
@@ -26801,13 +26801,15 @@
     "checks": {
      "kmap 第 1 组 [0,1,3] 分组合法": 0
     },
+    "height": 1150,
     "note": {
      "len": 2,
      "head": []
     },
-    "title": null
+    "title": null,
+    "width": 1250
    },
-   "sha256": "2403bf198c6863da93c8b2a893dc80e82c61b2f3d8eed3a05acf086e95de09fd"
+   "sha256": "28f8dfb21cd54a596c1a5999e92d0e51f2452c66fcb52d5133735fa79a6929e1"
   },
   {
    "id": "figure:kmap@a1_wraparound_ok",
@@ -27014,15 +27016,15 @@
        "xlim": {
         "len": 2,
         "head": [
-         -1.2,
-         4.2
+         -1.0,
+         5.0
         ]
        },
        "ylim": {
         "len": 2,
         "head": [
-         -4.2,
-         1.1
+         -4.5,
+         1.2
         ]
        }
       }
@@ -27031,13 +27033,15 @@
     "checks": {
      "kmap 第 1 组 [0,2,8,10] 分组合法": 1
     },
+    "height": 1150,
     "note": {
      "len": 2,
      "head": []
     },
-    "title": null
+    "title": null,
+    "width": 1250
    },
-   "sha256": "be3f532a3017dd232342e0ab54e357cd2a5e4ec5e3b83b787c30820330bafed9"
+   "sha256": "2639ff8cecbd449a97a8f8c4bdfe939d99de46cd231eaa851b545ac1e5af31f2"
   },
   {
    "id": "figure:kmap@a1_zero_cell",
@@ -27252,15 +27256,15 @@
        "xlim": {
         "len": 2,
         "head": [
-         -1.2,
-         4.2
+         -1.0,
+         5.0
         ]
        },
        "ylim": {
         "len": 2,
         "head": [
-         -4.2,
-         1.1
+         -4.5,
+         1.2
         ]
        }
       }
@@ -27270,13 +27274,15 @@
      "kmap 第 1 组 [0,1,3,2] 分组合法": 1,
      "kmap 第 2 组 [0,4,8,12] 分组合法": 0
     },
+    "height": 1150,
     "note": {
      "len": 2,
      "head": []
     },
-    "title": null
+    "title": null,
+    "width": 1250
    },
-   "sha256": "45bd5fa46c93cf3bad1488b61e0b2bae8d5de20baaee808eb4966e6e0743d85a"
+   "sha256": "252ee0354aa405ae6108fd5220ea7437c6ab6fa85a42a61df6e86ea101375988"
   },
   {
    "id": "figure:mohr@a3",

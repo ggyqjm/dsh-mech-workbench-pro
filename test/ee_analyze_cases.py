@@ -148,12 +148,15 @@ v = run({"op": "osc555", "ra": 1000.0, "rb": 4700.0, "c": 10e-6})
 freq = data_of(v, "freq_hz", 0)
 duty = data_of(v, "duty", 0)
 f_expect = 1.0 / (math.log(2) * 10e-6 * (1000 + 9400))
-record("osc555：f = 1/(ln2·C·(RA+2RB)) = %.3fHz" % f_expect,
-       v.get("ok") and checks_ok(v) and abs(freq - f_expect) < 1e-6,
-       "f=%.3f Hz" % freq)
+# 真实频率含 v_sat=0.1 的放电修正，与教材 ln2 式相差 ≤3%（v_sat 项已生效）
+record("osc555：真实频率与教材 ln2 式相差 ≤3%（v_sat=0.1）",
+       v.get("ok") and checks_ok(v) and abs(freq - f_expect) / f_expect <= 0.03,
+       "f=%.3f Hz（理想 %.3f Hz，%.2f%%）"
+       % (freq, f_expect, (freq - f_expect) / f_expect * 100))
 duty_expect = (1000 + 4700) / (1000 + 2 * 4700)
-record("osc555：占空比 = (RA+RB)/(RA+2RB) = %.4f" % duty_expect,
-       abs(duty - duty_expect) < 1e-9, "%.4f" % duty)
+record("osc555：v_sat 拉长放电 → 占空比低于理想值且仍 >50%",
+       0.5 < duty < duty_expect,
+       "duty=%.4f（理想 %.4f）" % (duty, duty_expect))
 
 # ---- 错误路径：MNA 悬空节点（只有电流源的浮地）----
 v = run({"op": "mna", "ground": "0",
@@ -197,6 +200,67 @@ v = run({"op": "bjt", "kind": "npn", "config": "divider", "vcc": 12, "r1": 10000
 ok = (v.get("ok") and (v.get("data") or {}).get("vt_v") is not None
       and abs((v.get("data") or {}).get("vt_v") - vt_expected) <= 1e-9 * vt_expected)
 record("bjt t_c 默认 27°C：VT=kT/q 与 CODATA 同源", ok, str((v.get("data") or {}).get("vt_v")))
+
+# ---- filter 追加 1：E24 两元件联合遍历（必须报出实际 fc 与偏差）----
+v = run({"op": "filter", "topology": "sk_lp", "fc": 1000.0, "q": 0.7071,
+         "c2": 1e-7, "series": "E24"})
+d = v.get("data") or {}
+quant = d.get("quantization") or {}
+ver_q = d.get("verified") or {}
+dev_joint = quant.get("fc_dev_pct")
+dev_near = quant.get("nearest_fc_dev_pct")
+record("filter：E24 联合遍历 |Δfc| ≤ 各自就近取整（且报出实际 fc）",
+       v.get("ok") and checks_ok(v) and dev_joint is not None and dev_near is not None
+       and dev_joint <= dev_near + 1e-9
+       and abs(ver_q.get("fc_hz", 0) - 1000.0) / 1000.0 <= 0.01,
+       "联合 %.4f%% vs 就近 %.4f%%，实际 fc=%.6g Hz（%.4f%%）"
+       % (dev_joint or 0, dev_near or 0, ver_q.get("fc_hz", 0), ver_q.get("fc_dev_pct", 0)))
+
+# ---- filter 追加 2：运放 GBW=1MHz / A0=1e5 / G=10 → 闭环带宽 100kHz ±2% ----
+v = run({"op": "filter", "topology": "sk_lp", "fc": 1000.0, "q": 0.7071, "c2": 1e-7,
+         "series": "E24", "gbw": 1e6, "a0": 1e5, "gain": 10})
+opamp = (v.get("data") or {}).get("opamp") or {}
+actual_fc = opamp.get("actual_fc_hz")
+record("filter：GBW=1MHz/G=10 → 闭环带宽 100kHz ±2%",
+       v.get("ok") and checks_ok(v) and actual_fc is not None
+       and abs(actual_fc - 100000.0) <= 0.02 * 100000.0,
+       "actual_fc=%.6g Hz（偏差 %.3f%%）"
+       % (actual_fc or 0, ((actual_fc or 0) - 100000.0) / 100000.0 * 100))
+
+# ---- filter 追加 3：SR=0.5 V/µs, Vpk=1 V → f_max ≈ 79.6 kHz ±1% ----
+v = run({"op": "filter", "topology": "sk_lp", "fc": 1000.0, "q": 0.7071, "c2": 1e-7,
+         "series": "E24", "sr": 0.5, "vpk": 1.0})
+f_max = ((v.get("data") or {}).get("opamp") or {}).get("f_max_hz")
+f_max_expect = 0.5e6 / (2.0 * math.pi)
+record("filter：SR=0.5V/µs, Vpk=1V → f_max ≈ 79.6kHz ±1%",
+       v.get("ok") and checks_ok(v) and f_max is not None
+       and abs(f_max - f_max_expect) <= 0.01 * f_max_expect,
+       "f_max=%.7g Hz（解析 %.7g Hz）" % (f_max or 0, f_max_expect))
+
+# ---- rectifier 追加：半波 tran 稳态（自洽 + 导通角 + 积分均值）----
+v = run({"op": "rectifier", "type": "half", "v_rms": 12.0, "f_mains": 50.0,
+         "c": 2200e-6, "i_load": 0.5})
+d = v.get("data") or {}
+vmax, vmin, vavg = d.get("v_max"), d.get("v_min"), d.get("v_avg")
+ss_err = d.get("steady_state_err")
+record("rectifier：半波 tran 稳态（包络差 + 导通角 + 均值落在 [vmin,vmax]）",
+       v.get("ok") and checks_ok(v) and ss_err is not None and vmax and vmin
+       and ss_err <= 1e-4 * max(abs(vmax), abs(vmin))
+       and 0.0 < d.get("conduction_angle_deg", 0) < 180.0
+       and vmin < vavg < vmax,
+       "Δ=%.3g V，导通角 %.1f°，Vavg=%.4g V"
+       % (ss_err or 0, d.get("conduction_angle_deg", 0), vavg or 0))
+
+# ---- osc555 追加：vcc=3V 供电时 v_sat=0.1 让 f 相对理想下降 ≥3% ----
+v = run({"op": "osc555", "ra": 1000.0, "rb": 10000.0, "c": 10e-9, "vcc": 3.0,
+         "v_sat": 0.1, "t_pd": 20e-6})
+d = v.get("data") or {}
+dev = d.get("deviation_pct")
+f_max = d.get("f_max_hz")
+record("osc555：v_sat=0.1 时 f 相对理想下降 ≥3%，f_max=1/(2·t_pd)",
+       v.get("ok") and checks_ok(v) and dev is not None and dev <= -3.0
+       and f_max is not None and abs(f_max - 1.0 / (2.0 * 20e-6)) <= 1e-6,
+       "deviation=%.3f%%，f_max=%.6g Hz" % (dev or 0, f_max or 0))
 
 # ---- 汇总 ----
 passed = sum(1 for _, ok, _ in RESULTS if ok)

@@ -25,15 +25,23 @@ ops
 ---
 * mna      改进节点法（MNA）解线性电阻网络（R / 独立V / 独立I；0V 的 V 源=导线）。
            参考 SPICE 家族的标准 MNA 实现（lcapy / ahkab / PySpice 同源思路）。
+* mna_ac   复数 MNA 单频点交流解（与 mna 共用同一个 _assemble 装配器）。
+* tran     时域步进：梯形法 + 自适应步长（Richardson 整步/两半步）+ Newton 迭代 +
+           源断点与被监测量符号变化的事件检测；不收敛如实返回 not_converged。
+* ac_sweep 扫频：DC 工作点 → 元件线性化（D→gd、Q→gm/rπ）→ 复数 MNA → f 数组，
+           用相位定义提取 -3dB / f0 / Q，输出波特图与 op_point。
 * bjt      BJT 静态工作点（分压/固定/发射极偏置）+ 工作区判定（放大/饱和/截止），
            饱和自动改用饱和模型重算，内置基极/集电极两条独立电流路径互检。
 * filter   有源滤波器设计（Sallen-Key 一二阶 LP/HP、一阶 RC）：
            给 fc/Q/电容 → 元件值；用**一般公式重算** ω0/Q 做独立复核，
+           E 系列两元件联合遍历取整、运放 GBW/A0/SR 折减；
            并输出可直接喂给 viz_figure preset=bode 的 num/den。
-* rectifier 整流+电容滤波（半波/全波桥式）：Vpk/Vdc/纹波（线性近似 + 指数放电两条路）、PIV。
+* rectifier 整流+电容滤波（半波/全波桥式）：默认跑 tran 到稳态，用梯形积分求 Vdc；
+           二极管 ideal / piecewise(Von,rd) / shockley，旧线性与指数模型移入 compare。
 * buck     Buck 变换器 CCM 稳态（占空比/电感电流纹波/输出纹波/CCM-DCM 边界），
            复核 = 电感伏秒平衡与功率平衡两条独立路径。
-* osc555   555 无稳态多谐振荡器（频率/占空比）：精确 ln2 公式 vs 教科书 1.44 近似互检。
+* osc555   555 无稳态多谐振荡器：解含 v_sat 的指数方程（t_high/t_low 分开算），
+           f_max≈1/(2·t_pd)；复核用 tran 行为模型实测频率（≤5%），不再拿 1.44 恒等式自证。
 
 铁律（同 symbolic.py / analyze.py）
 -----------------------------------
@@ -78,10 +86,13 @@ OP_PARAMS = {
     "mna_ac": "freq（Hz）、elements（R/L/C/V/I/E/F/G/H/OP；V/I 的 value 支持复数"
               " \"10+5j\" 或 {\"amp\":10,\"phase\":30}）、ground",
     "bjt": "vcc、beta、rc、re，以及按 config 选 r1+r2 / rb / vb；可选 va（Early 电压）、t_c（°C）",
-    "filter": "topology、fc、q、c2（或 c）",
-    "rectifier": "v_rms、f_mains、c、i_load、v_diode、type",
+    "filter": "topology、fc、q、c2（或 c）；可选 series(E6/E12/E24/E48/E96，默认 E24)、"
+              "tolerance_pct（元件容差，%）；运放非理想可选 gbw(Hz)/a0(默认 1e5)/gain(闭环增益 G)"
+              "/sr(V/µs)/vpk(V)",
+    "rectifier": "v_rms、f_mains、c、i_load、v_diode、type；可选 diode_model(ideal|piecewise|shockley)"
+                 "/von(默认 v_diode)/rd(默认 0.02)/is/n",
     "buck": "vin、vout、fs、l、c、r_load",
-    "osc555": "ra、rb、c",
+    "osc555": "ra、rb、c；可选 vcc(默认 5)/v_sat(默认 0.1)/v_ol/v_oh/vth_tol/i_thresh/t_pd",
     "two_port": "form（z/y/abcd/h）、p（四个参数，按 form 顺序）；可选 abcd2（2×2 级联矩阵）、zl_ohm",
     "coupled": "l1_h、l2_h、k（默认 0）；可选 f_hz、z2_ohm（给则算反射阻抗）",
     "three_phase": "connection（y/delta）、v_phase_v、z_load_ohm；可选 pf（默认 1）、z_loads（三相阻抗）",
@@ -101,6 +112,14 @@ OP_PARAMS = {
     "stability_routh": "coeffs（降幂系数数组，元素为数字或 \"k\"）；含 k 时可选 k_min/k_max/k_steps",
     "parseval": "mode（discrete/continuous，默认 discrete）；discrete 需 x（≤1024）；"
                  "continuous 需 f（表达式）+t_min/t_max，可选 n_grid（默认 8192）",
+    "tran": "tstop（s）、elements/netlist（R/L/C/V/I/E/F/G/H/OP/D/Q/CMP/SR/SW 网表）、"
+             "sources（[{name,wave:dc/sin/pulse/pwl/exp,...}] 或 {源名:{type,...}}，按名覆盖 V/I）；"
+             "可选 tstart/dt_max/dt_min/method(trap|be)/init(ic|dc)/reltol/atol/"
+             "probe|probe_nodes/probe_branches/ground/max_steps",
+    "ac_sweep": "elements/netlist（与 tran 同网表）、f_start/f_stop（Hz）、"
+                "output（观测节点；也可 probe:{node}）、"
+                "input（{source|name,amp,phase}，默认唯一 V 源）；"
+                "可选 points（默认 101）/sweep|scale(log|dec|oct|lin)/meas/probe/ground",
 }
 
 
@@ -203,10 +222,12 @@ _SPEC_KEYS = {
     "mna_ac": ("freq", "elements", "ground"),
     "bjt": ("kind", "config", "vcc", "beta", "vbe_on", "vce_sat", "va", "t_c",
             "rc", "re", "r1", "r2", "rb", "vb"),
-    "filter": ("topology", "fc", "q", "c2", "c"),
-    "rectifier": ("type", "v_rms", "f_mains", "c", "i_load", "v_diode"),
+    "filter": ("topology", "fc", "q", "c2", "c", "series", "tolerance_pct",
+               "gbw", "a0", "gain", "sr", "vpk"),
+    "rectifier": ("type", "v_rms", "f_mains", "c", "i_load", "v_diode",
+                  "diode_model", "von", "rd", "is", "n"),
     "buck": ("vin", "vout", "fs", "l", "c", "r_load"),
-    "osc555": ("ra", "rb", "c"),
+    "osc555": ("ra", "rb", "c", "vcc", "v_sat", "v_ol", "v_oh", "vth_tol", "i_thresh", "t_pd"),
     "two_port": ("form", "p", "abcd2", "zl_ohm"),
     "coupled": ("l1_h", "l2_h", "k", "f_hz", "z2_ohm"),
     "three_phase": ("connection", "v_phase_v", "z_load_ohm", "pf", "z_loads"),
@@ -224,6 +245,11 @@ _SPEC_KEYS = {
     "convolution_continuous": ("f", "g", "t", "t_min", "n_grid"),
     "stability_routh": ("coeffs", "k_min", "k_max", "k_steps"),
     "parseval": ("mode", "x", "f", "t_min", "t_max", "n_grid"),
+    "tran": ("tstop", "tstart", "elements", "netlist", "sources", "dt_max", "dt_min",
+             "method", "init", "reltol", "atol", "adaptive", "probe", "probe_nodes",
+             "probe_branches", "ground", "max_steps"),
+    "ac_sweep": ("elements", "netlist", "f_start", "f_stop", "points", "sweep", "scale",
+                 "input", "output", "probe", "probe_nodes", "meas", "ground", "reltol"),
 }
 
 # 高频笔误的语义提示（difflib 拼写距离抓不到的，在这里点名）
@@ -470,17 +496,43 @@ def _parse_mna_ac(elements):
     return parsed
 
 
-def _mna_solve(parsed, ground, omega=0.0):
-    """通用 MNA 组装与求解（DC：omega=0，全实数；AC：omega>0，复数相量）。
+def _assemble(parsed, ground, omega=0.0, extra_admittances=None, extra_currents=None,
+              extra_branches=None, extra_vccs=None, source_values=None,
+              skip_dynamic=False):
+    """统一 MNA 装配器：DC（omega=0，实数）/ AC（omega>0，复数相量）/ 时域伴随模型共用。
+
+    全工程只有这一套 MNA。扩展参数只做"加 stamp"，不复制第二套装配逻辑：
+      extra_admittances [(na, nb, y)]            附加导纳（时域 C/L 伴随模型、压控开关等）
+      extra_currents   [(na, nb, i)]             附加电流源（时域 L 初值、诺顿等效）
+      extra_branches   [{"nodes":[a,b], "rhs":v, "ctrl":[(node, g), ...]}]
+                                                  附加约束分支：v_a − v_b − Σ g·v_node = rhs
+                                                  （时域 C 初值作电压源、CMP/SR 输出等）
+      extra_vccs       [{"nodes":[a,b], "ctrl":[c1,c2], "gain":g, "const":i}]
+                                                  附加热控电流源：i(a→b)=g·(v_c1−v_c2)+i
+      source_values    {源名: 数值}               覆盖 V/I 源的取值（时域波形用）
+      skip_dynamic     True 时 L/C 不进入导纳 stamp（由调用方用伴随模型替代）
 
     返回 (solution, meta)；meta 带 A/b（供 ‖Ax−b‖ 残差复核）、节点索引、附加未知量列号。
-    附加未知量：V/E/H 的支路电流、OP 的输出电流（F/G 的控制量已是未知量，不新增）。
+    附加未知量：V/E/H 的支路电流、OP 的输出电流、extra_branches 的支路电流
+    （F/G 的控制量已是未知量，不新增）。
     """
+    extra_admittances = list(extra_admittances or [])
+    extra_currents = list(extra_currents or [])
+    extra_branches = list(extra_branches or [])
+    extra_vccs = list(extra_vccs or [])
+    src = source_values or {}
+
     complex_mode = omega > 0
     dtype = complex if complex_mode else float
     node_names = _require_nodes(parsed, ground)
     index_of = _node_index(node_names, ground)
     n_volt = sum(1 for node in node_names if index_of[node] is not None)
+
+    def _idx(name, what):
+        name = str(name)
+        if name not in index_of:
+            raise SpecError("%s 引用了网表里不存在的节点 %r" % (what, name))
+        return index_of[name]
 
     extras = []
     for item in parsed:
@@ -488,18 +540,58 @@ def _mna_solve(parsed, ground, omega=0.0):
             extras.append(("branch", item))
         elif item["type"] == "OP":
             extras.append(("opout", item))
+    for idx, br in enumerate(extra_branches):
+        eb = {"type": "XB",
+              "name": str(br.get("name") or ("XB%d" % idx)),
+              "nodes": [str(node) for node in br["nodes"]],
+              "rhs": br.get("rhs", 0.0),
+              "ctrl": [(str(node), float(g)) for node, g in (br.get("ctrl") or [])]}
+        extras.append(("xbranch", eb))
     size = n_volt + len(extras)
     col_of = {id(item): n_volt + idx for idx, (_kind, item) in enumerate(extras)}
 
     A = np.zeros((size, size), dtype=dtype)
     b = np.zeros(size, dtype=dtype)
 
-    # 1) 附加行：V/E/H 电压约束 + KCL 侧电流 stamp；OP 虚短 + 输出电流
+    def stamp_y(na, nb, y):
+        """导纳 y 在节点 na/nb 之间的标准 stamp（地节点索引 None 自动跳过）。"""
+        if na is not None:
+            A[na, na] += y
+            if nb is not None:
+                A[na, nb] -= y
+        if nb is not None:
+            A[nb, nb] += y
+            if na is not None:
+                A[nb, na] -= y
+
+    def stamp_i(na, nb, i):
+        """电流 i 从 na 流向 nb（离开 na、注入 nb）。"""
+        if na is not None:
+            b[na] -= i
+        if nb is not None:
+            b[nb] += i
+
+    def stamp_vccs(na, nb, ca, cb, gain, const=0.0):
+        """电流 i(a→b) = gain·(v_ca − v_cb) + const。"""
+        for node_idx, sign in ((na, 1.0), (nb, -1.0)):
+            if node_idx is None:
+                continue
+            if ca is not None:
+                A[node_idx, ca] += sign * gain
+            if cb is not None:
+                A[node_idx, cb] -= sign * gain
+        if const:
+            if na is not None:
+                b[na] -= const
+            if nb is not None:
+                b[nb] += const
+
+    # 1) 附加行：V/E/H/xbranch 电压约束 + KCL 侧电流 stamp；OP 虚短 + 输出电流
     for kind, item in extras:
         row = col_of[id(item)]
-        na = index_of[item["nodes"][0]]
-        nb = index_of[item["nodes"][1]]
-        if kind == "branch":
+        na = _idx(item["nodes"][0], "%s 的 nodes[0]" % item.get("name"))
+        nb = _idx(item["nodes"][1], "%s 的 nodes[1]" % item.get("name"))
+        if kind in ("branch", "xbranch"):
             # 支路电流 i 从 nodes[0] 流向 nodes[1]；KCL 侧：node0 失去 i、node1 得到 i
             if na is not None:
                 A[row, na] += 1.0
@@ -507,10 +599,18 @@ def _mna_solve(parsed, ground, omega=0.0):
             if nb is not None:
                 A[row, nb] -= 1.0
                 A[nb, row] -= 1.0
-            if item["type"] == "V":
-                b[row] += item["value"]
+            if kind == "xbranch":
+                b[row] += item["rhs"]
+                for node, g in item["ctrl"]:
+                    ci = _idx(node, "%s 的 ctrl" % item["name"])
+                    if ci is not None:
+                        A[row, ci] -= g
+            elif item["type"] == "V":
+                b[row] += src.get(item["name"], item["value"]) if complex_mode \
+                    else float(np.real(src.get(item["name"], item["value"])))
             elif item["type"] == "E":
-                ca, cb = index_of[item["ctrl"][0]], index_of[item["ctrl"][1]]
+                ca, cb = _idx(item["ctrl"][0], "%s 的 ctrl" % item["name"]), \
+                    _idx(item["ctrl"][1], "%s 的 ctrl" % item["name"])
                 if ca is not None:
                     A[row, ca] -= item["gain"]
                 if cb is not None:
@@ -534,6 +634,8 @@ def _mna_solve(parsed, ground, omega=0.0):
         na = index_of[item["nodes"][0]]
         nb = index_of[item["nodes"][1]]
         etype = item["type"]
+        if skip_dynamic and etype in ("L", "C"):
+            continue
         if etype == "R":
             y = 1.0 / item["value"]
         elif etype == "L":
@@ -548,14 +650,7 @@ def _mna_solve(parsed, ground, omega=0.0):
             y = 1j * omega * item["value"]
         else:
             continue
-        if na is not None:
-            A[na, na] += y
-            if nb is not None:
-                A[na, nb] -= y
-        if nb is not None:
-            A[nb, nb] += y
-            if na is not None:
-                A[nb, na] -= y
+        stamp_y(na, nb, y)
 
     for item in parsed:
         na = index_of[item["nodes"][0]]
@@ -563,10 +658,8 @@ def _mna_solve(parsed, ground, omega=0.0):
         etype = item["type"]
         if etype == "I":
             # 电流 i 从 nodes[0] 流向 nodes[1]（离开 0、注入 1）
-            if na is not None:
-                b[na] -= item["value"]
-            if nb is not None:
-                b[nb] += item["value"]
+            val = src.get(item["name"], item["value"])
+            stamp_i(na, nb, val if complex_mode else float(np.real(val)))
         elif etype == "F":
             # i_F = gain·i_V1，离开 nodes[0]、注入 nodes[1]（i_V1 是未知量 → 线性项进 A）
             v_item = next(x for x in parsed if x["type"] == "V" and x["name"] == item["vsource"])
@@ -577,14 +670,19 @@ def _mna_solve(parsed, ground, omega=0.0):
                 A[nb, col] -= item["gain"]
         elif etype == "G":
             # i_G = gain·(v_c+ − v_c−)，离开 nodes[0]、注入 nodes[1]
-            ca, cb = index_of[item["ctrl"][0]], index_of[item["ctrl"][1]]
-            for node_idx, sign in ((na, 1.0), (nb, -1.0)):
-                if node_idx is None:
-                    continue
-                if ca is not None:
-                    A[node_idx, ca] += sign * item["gain"]
-                if cb is not None:
-                    A[node_idx, cb] -= sign * item["gain"]
+            ca = index_of[item["ctrl"][0]]
+            cb = index_of[item["ctrl"][1]]
+            stamp_vccs(na, nb, ca, cb, item["gain"])
+
+    # 3) 时域/扩展 stamp（同一套矩阵，不另起内核）
+    for na_name, nb_name, y in extra_admittances:
+        stamp_y(_idx(na_name, "extra_admittances"), _idx(nb_name, "extra_admittances"), y)
+    for na_name, nb_name, i in extra_currents:
+        stamp_i(_idx(na_name, "extra_currents"), _idx(nb_name, "extra_currents"), i)
+    for item in extra_vccs:
+        stamp_vccs(_idx(item["nodes"][0], "extra_vccs"), _idx(item["nodes"][1], "extra_vccs"),
+                   _idx(item["ctrl"][0], "extra_vccs"), _idx(item["ctrl"][1], "extra_vccs"),
+                   item["gain"], item.get("const", 0.0))
 
     try:
         solution = np.linalg.solve(A, b)
@@ -594,8 +692,13 @@ def _mna_solve(parsed, ground, omega=0.0):
                         "或地节点选在了孤岛上" % exc)
     meta = {"A": A, "b": b, "node_names": node_names, "index_of": index_of,
             "n_volt": n_volt, "col_of": col_of, "extras": extras,
-            "complex_mode": complex_mode}
+            "complex_mode": complex_mode, "omega": omega}
     return solution, meta
+
+
+def _mna_solve(parsed, ground, omega=0.0):
+    """兼容入口：mna / mna_ac 及其它既有调用一律走统一装配器（没有第二套 MNA）。"""
+    return _assemble(parsed, ground, omega=omega)
 
 
 def _mna_voltages(solution, meta):
@@ -843,6 +946,1468 @@ def op_mna_ac(spec, result):
     return result.to_dict()
 
 
+# ---------------------------------------------------------------------
+# op = tran：任意网表时域步进（梯形法/后向欧拉 + 自适应步长 + Newton + 事件检测）
+#
+# 底座复用 _assemble：C/L 的伴随模型、二极管/BJT/比较器/触发器/开关全部以
+# extra_admittances / extra_currents / extra_branches / extra_vccs 的形式
+# stamp 进同一套 MNA 矩阵，不存在第二套时域内核。
+# ---------------------------------------------------------------------
+_VT_ROOM = _c.PHYS["k"] / _c.PHYS["q"] * 300.15
+_TINY_G = 1e-12
+_LARGE_G = 1e9
+
+_TRAN_TYPES = ("R", "L", "C", "V", "I", "E", "F", "G", "H", "OP",
+               "D", "Q", "CMP", "SR", "SW")
+_TRAN_ELEMENT_KEYS = {
+    "R": ("type", "name", "nodes", "value"),
+    "C": ("type", "name", "nodes", "value", "v0"),
+    "L": ("type", "name", "nodes", "value", "ic"),
+    "V": ("type", "name", "nodes", "value"),
+    "I": ("type", "name", "nodes", "value"),
+    "E": ("type", "name", "nodes", "ctrl", "gain"),
+    "G": ("type", "name", "nodes", "ctrl", "gain"),
+    "F": ("type", "name", "nodes", "vsource", "gain"),
+    "H": ("type", "name", "nodes", "vsource", "gain"),
+    "OP": ("type", "name", "nodes"),
+    "D": ("type", "name", "nodes", "model", "von", "rd", "is", "n"),
+    "Q": ("type", "name", "nodes", "kind", "beta", "vbe_on", "ic_ref", "va", "n"),
+    "CMP": ("type", "name", "nodes", "vlow", "vhigh", "k"),
+    "SR": ("type", "name", "nodes", "state", "vhigh", "vlow", "vth"),
+    "SW": ("type", "name", "nodes", "ron", "roff", "vth", "k"),
+}
+
+
+class TranNotConverged(SpecError):
+    """时域 Newton 在 max_iter 内未收敛（带残差与最后时刻，便于定位）。"""
+
+    def __init__(self, message, residual=None, last_t=None):
+        SpecError.__init__(self, message)
+        self.residual = residual
+        self.last_t = last_t
+        self.code = "not_converged"
+
+
+def _tran_param(el, k, name, key, default=None, positive=False):
+    raw = el.get(key, default)
+    if raw is None:
+        raise SpecError("elements[%d]（%s）缺少参数 %r" % (k, name, key))
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        raise SpecError("elements[%d]（%s）参数 %r 必须是数字，收到 %r" % (k, name, key, raw))
+    if not math.isfinite(val):
+        raise SpecError("elements[%d]（%s）参数 %r 必须是有限数" % (k, name, key))
+    if positive and val <= 0:
+        raise SpecError("elements[%d]（%s）参数 %r 必须 > 0，收到 %r" % (k, name, key, val))
+    return val
+
+
+def _parse_tran(elements):
+    """tran 网表解析：R/L/C/V/I/E/F/G/H/OP + D/Q/CMP/SR/SW（节点数与元件键白名单前置）。"""
+    if not isinstance(elements, list) or not elements:
+        raise SpecError("缺少必需参数 'elements'（tran 网表；每个含 type/name/nodes/value）")
+    parsed = []
+    for k, el in enumerate(elements):
+        if not isinstance(el, dict):
+            raise SpecError("elements[%d] 必须是对象" % k)
+        etype = str(el.get("type") or "").strip().upper()
+        if etype not in _TRAN_TYPES:
+            raise SpecError("elements[%d] 类型 %r 不支持（tran 支持：%s）"
+                            % (k, el.get("type"), "/".join(_TRAN_TYPES)))
+        name0 = str(el.get("name") or ("%s%d" % (etype, k)))
+        allowed = _TRAN_ELEMENT_KEYS[etype]
+        unknown = [str(key) for key in el if str(key) not in allowed]
+        if unknown:
+            raise SpecError("elements[%d]（%s）未知键 %r（可用：%s）"
+                            % (k, name0, unknown[0], "、".join(allowed)))
+        nterm = 4 if etype == "SR" else (3 if etype in ("OP", "Q", "CMP", "SW") else 2)
+        if "nodes" not in el:
+            raise SpecError("elements[%d]（%s）缺少 nodes（应为 %d 个节点）" % (k, name0, nterm))
+        nodes = [str(node) for node in (el.get("nodes") or [])]
+        if len(nodes) != nterm:
+            raise SpecError("elements[%d]（%s）需要 %d 个节点，收到 %d 个"
+                            % (k, name0, nterm, len(nodes)))
+        if nterm == 2 and nodes[0] == nodes[1]:
+            raise SpecError("elements[%d]（%s）的两端不能是同一个节点" % (k, name0))
+        item = {"type": etype, "name": name0, "nodes": nodes}
+        if etype in ("R", "C", "L"):
+            item["value"] = _tran_param(el, k, name0, "value", positive=True)
+            if etype == "C":
+                item["v0"] = _tran_param(el, k, name0, "v0", 0.0)
+            elif etype == "L":
+                item["ic"] = _tran_param(el, k, name0, "ic", 0.0)
+        elif etype in ("V", "I"):
+            item["value"] = _tran_param(el, k, name0, "value", 0.0)
+        elif etype in ("E", "G"):
+            item["ctrl"], item["gain"] = _mna_ctrl_keys(el, k, name0)
+        elif etype in ("F", "H"):
+            item["vsource"] = str(el.get("vsource") or "")
+            item["gain"] = _tran_param(el, k, name0, "gain")
+            if not item["vsource"]:
+                raise SpecError("elements[%d]（%s）需要 vsource（控制电流所在的 V 源名）"
+                                % (k, name0))
+        elif etype == "OP":
+            if el.get("gain") is not None:
+                raise SpecError("elements[%d]（%s）是理想运放，不接受 gain（有限增益请用 E）"
+                                % (k, name0))
+        elif etype == "D":
+            model = str(el.get("model") or "piecewise").strip().lower()
+            if model not in ("piecewise", "shockley"):
+                raise SpecError("elements[%d]（%s）model 只支持 piecewise / shockley，收到 %r"
+                                % (k, name0, model))
+            item["model"] = model
+            if model == "piecewise":
+                item["von"] = _tran_param(el, k, name0, "von", 0.7)
+                item["rd"] = _tran_param(el, k, name0, "rd", 0.1, positive=True)
+            else:
+                item["is"] = _tran_param(el, k, name0, "is", 1e-14, positive=True)
+                item["n"] = _tran_param(el, k, name0, "n", 1.0, positive=True)
+        elif etype == "Q":
+            kind = str(el.get("kind") or "npn").strip().lower()
+            if kind not in ("npn", "pnp"):
+                raise SpecError("elements[%d]（%s）kind 只支持 npn / pnp，收到 %r"
+                                % (k, name0, kind))
+            item["kind"] = kind
+            item["beta"] = _tran_param(el, k, name0, "beta", 100.0, positive=True)
+            item["vbe_on"] = _tran_param(el, k, name0, "vbe_on", 0.7)
+            item["ic_ref"] = _tran_param(el, k, name0, "ic_ref", 1e-3, positive=True)
+            item["n"] = _tran_param(el, k, name0, "n", 1.0, positive=True)
+            va_raw = el.get("va")
+            item["va"] = None if va_raw is None else _tran_param(el, k, name0, "va", positive=True)
+        elif etype == "CMP":
+            item["vlow"] = _tran_param(el, k, name0, "vlow", 0.0)
+            item["vhigh"] = _tran_param(el, k, name0, "vhigh", 5.0)
+            item["k"] = _tran_param(el, k, name0, "k", 50.0, positive=True)
+        elif etype == "SR":
+            st = _tran_param(el, k, name0, "state", 0.0)
+            if st not in (0.0, 1.0):
+                raise SpecError("elements[%d]（%s）state 只能是 0 或 1" % (k, name0))
+            item["state"] = float(st)
+            item["vhigh"] = _tran_param(el, k, name0, "vhigh", 5.0)
+            item["vlow"] = _tran_param(el, k, name0, "vlow", 0.0)
+            item["vth"] = _tran_param(el, k, name0, "vth", (item["vhigh"] + item["vlow"]) / 2.0)
+        elif etype == "SW":
+            item["ron"] = _tran_param(el, k, name0, "ron", 0.1, positive=True)
+            item["roff"] = _tran_param(el, k, name0, "roff", 1e9, positive=True)
+            item["vth"] = _tran_param(el, k, name0, "vth", 2.5)
+            item["k"] = _tran_param(el, k, name0, "k", 50.0, positive=True)
+        parsed.append(item)
+    _check_vsource_refs(parsed)
+    return parsed
+
+
+def _src_param(src, k, name, key, default=None, positive=False):
+    raw = src.get(key, default)
+    if raw is None:
+        raise SpecError("sources[%d]（%s）缺少参数 %r" % (k, name, key))
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        raise SpecError("sources[%d]（%s）参数 %r 必须是数字，收到 %r" % (k, name, key, raw))
+    if not math.isfinite(val):
+        raise SpecError("sources[%d]（%s）参数 %r 必须是有限数" % (k, name, key))
+    if positive and val <= 0:
+        raise SpecError("sources[%d]（%s）参数 %r 必须 > 0，收到 %r" % (k, name, key, val))
+    return val
+
+
+def _parse_tran_sources(raw, parsed):
+    """sources：dc / sin / pulse / pwl / exp 波形，按 name 覆盖网表里 V/I 源的取值。
+
+    同时接受数组 [{name, wave, ...}] 与任务书的对象形式 {"V1": {"type": "pulse", ...}}。
+    """
+    if raw is None:
+        return {}
+    if isinstance(raw, dict):
+        conv = []
+        for name, src in raw.items():
+            if not isinstance(src, dict):
+                raise SpecError("sources[%r] 必须是对象（波形参数）" % name)
+            item = dict(src)
+            item.setdefault("name", name)
+            conv.append(item)
+        raw = conv
+    if not isinstance(raw, list):
+        raise SpecError("sources 应是数组（每项 {name, wave, ...}）或对象 {源名: {...}}")
+    names = {item["name"] for item in parsed if item["type"] in ("V", "I")}
+    out = {}
+    for k, src in enumerate(raw):
+        if not isinstance(src, dict):
+            raise SpecError("sources[%d] 必须是对象" % k)
+        name = str(src.get("name") or "")
+        if not name:
+            raise SpecError("sources[%d] 缺少 name（要指向网表里的 V/I 源）" % k)
+        if name not in names:
+            raise SpecError("sources[%d] 引用的源 %r 不在网表的 V/I 源里（现有：%s）"
+                            % (k, name, "、".join(sorted(names)) or "（没有）"))
+        if name in out:
+            raise SpecError("sources 里 %r 重复定义" % name)
+        kind = str(src.get("wave") or src.get("type") or "dc").strip().lower()
+        if kind == "dc":
+            val = src.get("v", src.get("value", 0.0))
+            out[name] = {"wave": "dc", "v": _src_param(src, k, name, "v", val)}
+        elif kind == "sin":
+            out[name] = {
+                "wave": "sin",
+                "amp": _src_param(src, k, name, "amp"),
+                "freq": _src_param(src, k, name, "freq", positive=True),
+                "phase": _src_param(src, k, name, "phase", 0.0),
+                "offset": _src_param(src, k, name, "offset", 0.0),
+                "delay": _src_param(src, k, name, "delay", 0.0),
+            }
+        elif kind == "pulse":
+            out[name] = {
+                "wave": "pulse",
+                "v1": _src_param(src, k, name, "v1", 0.0),
+                "v2": _src_param(src, k, name, "v2", 5.0),
+                "delay": _src_param(src, k, name, "delay", 0.0),
+                "rise": _src_param(src, k, name, "rise", 0.0),
+                "fall": _src_param(src, k, name, "fall", 0.0),
+                "width": _src_param(src, k, name, "width", positive=True),
+                "period": _src_param(src, k, name, "period", 0.0),
+            }
+        elif kind == "pwl":
+            pts_raw = src.get("points")
+            if not isinstance(pts_raw, list) or len(pts_raw) < 2:
+                raise SpecError("sources[%d]（%s）pwl 需要 points（≥2 个 [t,v]）" % (k, name))
+            pts = []
+            last = None
+            for j, pair in enumerate(pts_raw):
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    raise SpecError("sources[%d]（%s）points[%d] 应是 [t,v]" % (k, name, j))
+                tt = _src_param({"v": pair[0]}, k, name, "v")
+                vv = _src_param({"v": pair[1]}, k, name, "v")
+                if last is not None and tt <= last:
+                    raise SpecError("sources[%d]（%s）pwl 的 points 时间必须严格递增"
+                                    % (k, name))
+                pts.append([tt, vv])
+                last = tt
+            out[name] = {"wave": "pwl", "points": pts}
+        elif kind == "exp":
+            td2_raw = src.get("td2")
+            wave = {
+                "wave": "exp",
+                "v1": _src_param(src, k, name, "v1", 0.0),
+                "v2": _src_param(src, k, name, "v2", 5.0),
+                "td1": _src_param(src, k, name, "td1", 0.0),
+                "tau1": _src_param(src, k, name, "tau1", positive=True),
+                "td2": None if td2_raw is None else _src_param(src, k, name, "td2"),
+                "tau2": _src_param(src, k, name, "tau2", src.get("tau1")),
+            }
+            if wave["td2"] is not None and wave["td2"] <= wave["td1"]:
+                raise SpecError("sources[%d]（%s）td2 必须大于 td1" % (k, name))
+            out[name] = wave
+        else:
+            raise SpecError("sources[%d]（%s）wave 只支持 dc/sin/pulse/pwl/exp，收到 %r"
+                            % (k, name, kind))
+    return out
+
+
+def _tran_wave_value(wave, t):
+    """波形在 t 时刻的瞬时值（V 或 A）。"""
+    kind = wave["wave"]
+    if kind == "dc":
+        return wave["v"]
+    if kind == "sin":
+        return wave["offset"] + wave["amp"] * math.sin(
+            2.0 * math.pi * wave["freq"] * (t - wave["delay"]) + math.radians(wave["phase"]))
+    if kind == "pulse":
+        v1, v2 = wave["v1"], wave["v2"]
+        delay, rise, fall = wave["delay"], wave["rise"], wave["fall"]
+        width, period = wave["width"], wave["period"]
+        if t < delay:
+            return v1
+        if period <= 0:
+            tau = t - delay
+            if rise > 0 and tau < rise:
+                return v1 + (v2 - v1) * tau / rise
+            tau2 = tau - (rise if rise > 0 else 0.0)
+            if tau2 < width:
+                return v2
+            tau3 = tau2 - width
+            if fall > 0 and tau3 < fall:
+                return v2 + (v1 - v2) * tau3 / fall
+            return v1
+        tau = (t - delay) % period
+        if rise > 0 and tau < rise:
+            return v1 + (v2 - v1) * tau / rise
+        tau2 = tau - rise
+        if tau2 < width:
+            return v2
+        tau3 = tau2 - width
+        if fall > 0 and tau3 < fall:
+            return v2 + (v1 - v2) * tau3 / fall
+        return v1
+    if kind == "pwl":
+        points = wave["points"]
+        if t <= points[0][0]:
+            return points[0][1]
+        if t >= points[-1][0]:
+            return points[-1][1]
+        lo, hi = 0, len(points) - 1
+        while lo + 1 < hi:
+            mid = (lo + hi) // 2
+            if points[mid][0] <= t:
+                lo = mid
+            else:
+                hi = mid
+        t0, v0 = points[lo]
+        t1, v1 = points[hi]
+        return v0 + (v1 - v0) * (t - t0) / (t1 - t0)
+    if kind == "exp":
+        v1, v2 = wave["v1"], wave["v2"]
+        td1, tau1, td2, tau2 = wave["td1"], wave["tau1"], wave["td2"], wave["tau2"]
+        if t < td1:
+            return v1
+        if td2 is not None and t < td2:
+            return v2 + (v1 - v2) * math.exp(-(t - td1) / tau1)
+        base = td1 if td2 is None else td2
+        tau = tau1 if td2 is None else tau2
+        return v1 + (v2 - v1) * math.exp(-(t - base) / tau)
+    raise SpecError("未知波形 %r" % kind)
+
+
+def _tran_breakpoints(waves, tstop):
+    """源波形的不连续/拐点（自适应步长必须踩在这些点上，否则边缘会被跨过）。"""
+    pts = {tstop}
+    for wave in waves.values():
+        kind = wave["wave"]
+        if kind == "pulse":
+            delay = wave["delay"]
+            rise = wave["rise"]
+            width = wave["width"]
+            fall = wave["fall"]
+            period = wave["period"]
+            if period <= 0:
+                for tt in (delay, delay + rise, delay + rise + width,
+                           delay + rise + width + fall):
+                    if 0.0 < tt < tstop:
+                        pts.add(tt)
+            else:
+                n = 0
+                while n <= 20000:
+                    base = delay + n * period
+                    if base > tstop:
+                        break
+                    for tt in (base, base + rise, base + rise + width,
+                               base + rise + width + fall):
+                        if 0.0 < tt < tstop:
+                            pts.add(tt)
+                    n += 1
+        elif kind == "pwl":
+            for tt, _v in wave["points"]:
+                if 0.0 < tt < tstop:
+                    pts.add(tt)
+        elif kind == "exp":
+            for tt in (wave["td1"], wave["td2"]):
+                if tt is not None and 0.0 < tt < tstop:
+                    pts.add(tt)
+        elif kind == "sin" and wave["freq"] > 0:
+            quarter = 1.0 / (4.0 * wave["freq"])
+            n = 1
+            while quarter * n < tstop and n <= 4000:
+                pts.add(quarter * n)
+                n += 1
+    return sorted(pts)
+
+
+def _tran_source_values(parsed, waves, t):
+    out = {}
+    for item in parsed:
+        if item["type"] in ("V", "I"):
+            wave = waves.get(item["name"])
+            out[item["name"]] = _tran_wave_value(wave, t) if wave else item["value"]
+    return out
+
+
+def _diode_eval(item, vd):
+    """二极管：piecewise（Von, rd）或 shockley（Is, nVT）；返回 (电流 a→b, 电导)。"""
+    if item["model"] == "shockley":
+        vt = _VT_ROOM * item["n"]
+        x = vd / vt
+        if x > 40.0:
+            x = 40.0
+        ex = math.exp(x)
+        return item["is"] * (ex - 1.0), max(item["is"] * ex / vt, _TINY_G)
+    if vd > item["von"]:
+        return (vd - item["von"]) / item["rd"], 1.0 / item["rd"]
+    return 0.0, _TINY_G
+
+
+def _bjt_eval(item, vbe):
+    """简化 Ebers-Moll：BE 指数二极管；返回 (基极电流, 电导)。"""
+    vt = _VT_ROOM * item["n"]
+    is_be = (item["ic_ref"] / item["beta"]) / math.exp(item["vbe_on"] / vt)
+    x = vbe / vt
+    if x > 40.0:
+        x = 40.0
+    ex = math.exp(x)
+    return is_be * (ex - 1.0), max(is_be * ex / vt, _TINY_G)
+
+
+def _cmp_eval(item, vp, vn):
+    """连续 tanh 比较器：返回 (输出电平, 对 vp−vn 的导数)。"""
+    u = item["k"] * (vp - vn)
+    if u > 40.0:
+        th = 1.0
+    elif u < -40.0:
+        th = -1.0
+    else:
+        th = math.tanh(u)
+    f = item["vlow"] + (item["vhigh"] - item["vlow"]) * 0.5 * (1.0 + th)
+    d = 0.5 * (item["vhigh"] - item["vlow"]) * item["k"] * (1.0 - th * th)
+    return f, d
+
+
+def _sw_eval(item, vc):
+    """压控开关：ron/roff 是电阻，导通/断开电导 = 1/ron、1/roff；返回 (g, dg/dvc)。"""
+    g_on = 1.0 / item["ron"]
+    g_off = 1.0 / item["roff"]
+    u = item["k"] * (vc - item["vth"])
+    if u > 40.0:
+        th = 1.0
+    elif u < -40.0:
+        th = -1.0
+    else:
+        th = math.tanh(u)
+    g = g_off + (g_on - g_off) * 0.5 * (1.0 + th)
+    dg = (g_on - g_off) * 0.5 * item["k"] * (1.0 - th * th)
+    return g, dg
+
+
+def _tran_stamp_pack(parsed, state, h, method, volts, init_mode, ground):
+    """把 C/L 伴随模型与非线性器件在当前迭代点 stamp 成统一装配器的扩展参数。"""
+    extra_a, extra_i, extra_b, extra_v = [], [], [], []
+
+    def add_branch(label, nodes, rhs, ctrl=None):
+        extra_b.append({"name": "_" + label, "nodes": list(nodes), "rhs": rhs,
+                        "ctrl": list(ctrl or [])})
+
+    for item in parsed:
+        et = item["type"]
+        name = item["name"]
+        nodes = item["nodes"]
+        na, nb = str(nodes[0]), str(nodes[1])
+        va = volts.get(na, 0.0)
+        vb = volts.get(nb, 0.0)
+        vab = va - vb
+        if et == "C":
+            cap = item["value"]
+            if h is None:
+                if init_mode == "ic":
+                    add_branch("C_init:" + name, [na, nb], item.get("v0", 0.0))
+            elif method == "be":
+                g = cap / h
+                extra_a.append((na, nb, g))
+                extra_i.append((na, nb, -g * state["v_prev"].get(name, 0.0)))
+            else:
+                g = 2.0 * cap / h
+                vp = state["v_prev"].get(name, 0.0)
+                ip = state["i_prev"].get(name, 0.0)
+                extra_a.append((na, nb, g))
+                extra_i.append((na, nb, -g * vp - ip))
+        elif et == "L":
+            ind = item["value"]
+            if h is None:
+                if init_mode == "ic":
+                    extra_i.append((na, nb, item.get("ic", 0.0)))
+                else:
+                    add_branch("L_dc:" + name, [na, nb], 0.0)
+            elif method == "be":
+                g = h / ind
+                extra_a.append((na, nb, g))
+                extra_i.append((na, nb, state["i_prev"].get(name, 0.0)))
+            else:
+                g = h / (2.0 * ind)
+                vp = state["v_prev"].get(name, 0.0)
+                ip = state["i_prev"].get(name, 0.0)
+                extra_a.append((na, nb, g))
+                extra_i.append((na, nb, ip + g * vp))
+        elif et == "D":
+            cur, g = _diode_eval(item, vab)
+            extra_a.append((na, nb, g))
+            extra_i.append((na, nb, cur - g * vab))
+        elif et == "Q":
+            beta = item["beta"]
+            c_n, b_n, e_n = str(nodes[0]), str(nodes[1]), str(nodes[2])
+            if item["kind"] == "pnp":
+                vd = volts.get(e_n, 0.0) - volts.get(b_n, 0.0)
+                ib, gd = _bjt_eval(item, vd)
+                extra_a.append((e_n, b_n, gd))
+                extra_i.append((e_n, b_n, ib - gd * vd))
+                extra_v.append({"nodes": [e_n, c_n], "ctrl": [e_n, b_n],
+                                "gain": beta * gd, "const": beta * (ib - gd * vd)})
+                if item.get("va"):
+                    extra_a.append((e_n, c_n, beta * item["ic_ref"] / item["va"]))
+            else:
+                vd = volts.get(b_n, 0.0) - volts.get(e_n, 0.0)
+                ib, gd = _bjt_eval(item, vd)
+                extra_a.append((b_n, e_n, gd))
+                extra_i.append((b_n, e_n, ib - gd * vd))
+                extra_v.append({"nodes": [c_n, e_n], "ctrl": [b_n, e_n],
+                                "gain": beta * gd, "const": beta * (ib - gd * vd)})
+                if item.get("va"):
+                    extra_a.append((c_n, e_n, beta * item["ic_ref"] / item["va"]))
+        elif et == "CMP":
+            out_n, p_n, n_n = str(nodes[0]), str(nodes[1]), str(nodes[2])
+            vp = volts.get(p_n, 0.0)
+            vn = volts.get(n_n, 0.0)
+            f0, d = _cmp_eval(item, vp, vn)
+            add_branch("CMP:" + name, [out_n, ground], f0 - d * vp + d * vn,
+                       [(p_n, d), (n_n, -d)])
+        elif et == "SR":
+            q_n, qb_n = str(nodes[0]), str(nodes[1])
+            st = 1.0 if state["sr"].get(name, 0.0) else 0.0
+            qv = item["vhigh"] if st else item["vlow"]
+            qbv = item["vlow"] if st else item["vhigh"]
+            add_branch("SRq:" + name, [q_n, ground], qv)
+            add_branch("SRqb:" + name, [qb_n, ground], qbv)
+        elif et == "SW":
+            a_n, b_n, c_n = str(nodes[0]), str(nodes[1]), str(nodes[2])
+            vc = volts.get(c_n, 0.0) - volts.get(ground, 0.0)
+            g, dg = _sw_eval(item, vc)
+            extra_a.append((a_n, b_n, g))
+            hcoef = dg * vab
+            if hcoef != 0.0:
+                extra_v.append({"nodes": [a_n, b_n], "ctrl": [c_n, ground],
+                                "gain": hcoef, "const": -hcoef * vc})
+    return extra_a, extra_i, extra_b, extra_v
+
+
+def _tran_monitors(parsed, volts, ground):
+    """事件监测量：二极管导通/开关阈值/比较器过零/触发器阈值。"""
+    mons = []
+    for item in parsed:
+        et = item["type"]
+        nodes = item["nodes"]
+        if et == "D" and item["model"] == "piecewise":
+            mons.append((item["name"] + ":D",
+                         volts[nodes[0]] - volts[nodes[1]] - item["von"]))
+        elif et == "SW":
+            mons.append((item["name"] + ":SW",
+                         volts[nodes[2]] - volts[ground] - item["vth"]))
+        elif et == "CMP":
+            mons.append((item["name"] + ":CMP", volts[nodes[1]] - volts[nodes[2]]))
+        elif et == "SR":
+            mons.append((item["name"] + ":S", volts[nodes[2]] - item["vth"]))
+            mons.append((item["name"] + ":R", volts[nodes[3]] - item["vth"]))
+    return mons
+
+
+def _tran_branch_currents(parsed, solution, meta, volts, state, h, method, init_mode,
+                          ground, source_values, col_by_name):
+    """每条支路电流（与节点解一致）：R/L/C 反推、非线性器件用模型复核、源/附加支路取解。"""
+    out = {}
+    i_of_v = {}
+    for item in parsed:
+        if item["type"] == "V":
+            i_of_v[item["name"]] = float(solution[meta["col_of"][id(item)]])
+    for item in parsed:
+        et = item["type"]
+        name = item["name"]
+        nodes = item["nodes"]
+        va = volts.get(str(nodes[0]), 0.0)
+        vb = volts.get(str(nodes[1]), 0.0)
+        vab = va - vb
+        if et == "R":
+            cur = vab / item["value"]
+        elif et == "C":
+            if h is None:
+                cur = float(solution[col_by_name["_C_init:" + name]]) if init_mode == "ic" else 0.0
+            elif method == "be":
+                cur = item["value"] / h * (vab - state["v_prev"].get(name, vab))
+            else:
+                g = 2.0 * item["value"] / h
+                cur = g * (vab - state["v_prev"].get(name, vab)) - state["i_prev"].get(name, 0.0)
+        elif et == "L":
+            if h is None:
+                cur = item.get("ic", 0.0) if init_mode == "ic" \
+                    else float(solution[col_by_name["_L_dc:" + name]])
+            elif method == "be":
+                cur = state["i_prev"].get(name, 0.0) + (h / item["value"]) * vab
+            else:
+                g = h / (2.0 * item["value"])
+                cur = state["i_prev"].get(name, 0.0) + g * (vab + state["v_prev"].get(name, 0.0))
+        elif et in ("V", "E", "H", "OP"):
+            cur = float(solution[meta["col_of"][id(item)]])
+        elif et == "I":
+            cur = float(source_values.get(name, item["value"]))
+        elif et == "F":
+            cur = item["gain"] * i_of_v[item["vsource"]]
+        elif et == "G":
+            cur = item["gain"] * (volts[str(item["ctrl"][0])] - volts[str(item["ctrl"][1])])
+        elif et == "D":
+            cur = _diode_eval(item, vab)[0]
+        elif et == "Q":
+            b_n, e_n = str(nodes[1]), str(nodes[2])
+            vbe = volts.get(b_n, 0.0) - volts.get(e_n, 0.0)
+            if item["kind"] == "pnp":
+                vbe = -vbe
+            cur = item["beta"] * _bjt_eval(item, vbe)[0]
+        elif et == "CMP":
+            out[name] = float(solution[col_by_name["_CMP:" + name]])
+            continue
+        elif et == "SR":
+            out[name] = float(solution[col_by_name["_SRq:" + name]])
+            out[name + ":qb"] = float(solution[col_by_name["_SRqb:" + name]])
+            continue
+        elif et == "SW":
+            vc = volts.get(str(nodes[2]), 0.0) - volts.get(ground, 0.0)
+            cur = _sw_eval(item, vc)[0] * vab
+        else:  # pragma: no cover
+            cur = 0.0
+        out[name] = float(cur)
+    return out
+
+
+def _tran_commit(parsed, ground, state, h, method, init_mode, sol, meta, cand, src_values):
+    """接受当前迭代点：更新 C/L 状态、节点解，并反推支路电流（供输出与复核）。"""
+    node_names = meta["node_names"]
+    index_of = meta["index_of"]
+    volts = {nd: 0.0 if index_of[nd] is None else float(sol[index_of[nd]]) for nd in node_names}
+    col_by_name = {it["name"]: meta["col_of"][id(it)] for _kind, it in meta["extras"]}
+    new_state = {"v_prev": dict(state["v_prev"]), "i_prev": dict(state["i_prev"]),
+                 "sr": dict(state["sr"]), "x": cand}
+    for item in parsed:
+        et = item["type"]
+        name = item["name"]
+        nodes = item["nodes"]
+        vab = volts.get(str(nodes[0]), 0.0) - volts.get(str(nodes[1]), 0.0)
+        if et == "C":
+            if h is None:
+                new_state["v_prev"][name] = vab
+                new_state["i_prev"][name] = float(sol[col_by_name["_C_init:" + name]]) \
+                    if init_mode == "ic" else 0.0
+            else:
+                vp = state["v_prev"].get(name, vab)
+                ip = state["i_prev"].get(name, 0.0)
+                if method == "be":
+                    g = item["value"] / h
+                    new_state["i_prev"][name] = g * (vab - vp)
+                else:
+                    g = 2.0 * item["value"] / h
+                    new_state["i_prev"][name] = g * (vab - vp) - ip
+                new_state["v_prev"][name] = vab
+        elif et == "L":
+            if h is None:
+                new_state["v_prev"][name] = vab
+                new_state["i_prev"][name] = item.get("ic", 0.0) if init_mode == "ic" \
+                    else float(sol[col_by_name["_L_dc:" + name]])
+            else:
+                vp = state["v_prev"].get(name, 0.0)
+                ip = state["i_prev"].get(name, 0.0)
+                if method == "be":
+                    g = h / item["value"]
+                    new_state["i_prev"][name] = ip + g * vab
+                else:
+                    g = h / (2.0 * item["value"])
+                    new_state["i_prev"][name] = ip + g * (vab + vp)
+                new_state["v_prev"][name] = vab
+    currents = _tran_branch_currents(parsed, sol, meta, volts, state, h, method, init_mode,
+                                     ground, src_values, col_by_name)
+    return {"state": new_state, "volts": volts, "solution": sol, "meta": meta,
+            "currents": currents}
+
+
+def _tran_solve_at(parsed, ground, state, t, h, method, src_values, init_mode, max_iter=80):
+    """在 t 时刻用步长 h（h=None 表示初始条件点）求解；线性电路一次装配，非线性走 Newton。"""
+    node_names = _require_nodes(parsed, ground)
+    index_of = _node_index(node_names, ground)
+    n_volt = sum(1 for nd in node_names if index_of[nd] is not None)
+    nonlinear = any(it["type"] in ("D", "Q", "CMP", "SW") for it in parsed)
+    x = state.get("x")
+    x = np.zeros(n_volt) if x is None else np.array(x, dtype=float)
+    if x.size != n_volt:
+        x = np.zeros(n_volt)
+
+    def volts_of(vec):
+        out = {nd: 0.0 for nd in node_names}
+        for nd in node_names:
+            k = index_of[nd]
+            if k is not None:
+                out[nd] = float(vec[k])
+        return out
+
+    def node_vec(sol):
+        return np.array([float(sol[index_of[nd]]) for nd in node_names
+                         if index_of[nd] is not None], dtype=float)
+
+    if not nonlinear:
+        pack = _tran_stamp_pack(parsed, state, h, method, volts_of(x), init_mode, ground)
+        sol, meta = _assemble(parsed, ground, omega=0.0,
+                              extra_admittances=pack[0], extra_currents=pack[1],
+                              extra_branches=pack[2], extra_vccs=pack[3],
+                              source_values=src_values, skip_dynamic=True)
+        return _tran_commit(parsed, ground, state, h, method, init_mode, sol, meta,
+                            node_vec(sol), src_values)
+
+    last_delta = None
+    for _it in range(max_iter):
+        pack = _tran_stamp_pack(parsed, state, h, method, volts_of(x), init_mode, ground)
+        sol, meta = _assemble(parsed, ground, omega=0.0,
+                              extra_admittances=pack[0], extra_currents=pack[1],
+                              extra_branches=pack[2], extra_vccs=pack[3],
+                              source_values=src_values, skip_dynamic=True)
+        cand = node_vec(sol)
+        if n_volt:
+            delta = float(np.max(np.abs(cand - x)))
+            scale = max(1.0, float(np.max(np.abs(cand))))
+        else:
+            delta = 0.0
+            scale = 1.0
+        last_delta = delta
+        if delta <= 1e-9 * scale + 1e-12:
+            return _tran_commit(parsed, ground, state, h, method, init_mode, sol, meta,
+                                cand, src_values)
+        step = cand - x
+        big = float(np.max(np.abs(step))) if n_volt else 0.0
+        if big > 2.0:  # 限制单次 Newton 电压跳变，避免开关/二极管在陡沿振荡
+            x = x + step * (2.0 / big)
+        else:
+            x = cand
+    raise TranNotConverged(
+        "tran 在 t=%.6g s 的 Newton 迭代 %d 次仍未收敛（末次节点电压改变 %.3g V）"
+        % (t, max_iter, last_delta or 0.0), residual=last_delta, last_t=t)
+
+
+def _tran_run(parsed, ground, tstop, dt_max, dt_min, method, init_mode, reltol, atol,
+              sources, probe_nodes, max_steps, tstart=0.0):
+    """主步进循环：整步 vs 两个半步（Richardson 误差估计）+ 断点钳制 + 事件切分。"""
+    node_names = _require_nodes(parsed, ground)
+    index_of = _node_index(node_names, ground)
+    n_volt = sum(1 for nd in node_names if index_of[nd] is not None)
+    state = {"v_prev": {}, "i_prev": {},
+             "sr": {it["name"]: float(it.get("state", 0.0)) for it in parsed if it["type"] == "SR"},
+             "x": np.zeros(n_volt)}
+    src0 = _tran_source_values(parsed, sources, 0.0)
+    info0 = _tran_solve_at(parsed, ground, state, 0.0, None, method, src0, init_mode)
+    state = info0["state"]
+
+    tol_t = 1e-14 * max(1.0, tstop)
+    # tstart>0 时仍从 0 积分（保证状态正确），但只记录 t>=tstart 的点
+    record0 = tstart <= 0.0
+    times = [0.0] if record0 else []
+    node_hist = {nd: ([float(info0["volts"][nd])] if record0 else [])
+                 for nd in probe_nodes}
+    branch_hist = {name: ([float(cur)] if record0 else [])
+                   for name, cur in info0["currents"].items()}
+    monitors_prev = _tran_monitors(parsed, info0["volts"], ground)
+    events = []
+    breakpoints = _tran_breakpoints(sources, tstop)
+
+    h = min(dt_max, tstop)
+    t = 0.0
+    steps = 0
+    rejected = 0
+    forced = 0
+    splits = 0
+    dt_min_used = h
+    last_info = info0
+    tol_t = 1e-14 * max(1.0, tstop)
+
+    while t < tstop - tol_t:
+        steps += 1
+        if steps > max_steps:
+            raise SpecError("tran 超过 max_steps=%d 仍未到 tstop=%.6g（dt_min=%.3g、已到 t=%.6g）；"
+                            "请放宽 dt_min 或增大 max_steps" % (max_steps, tstop, dt_min, t))
+        remaining = tstop - t
+        h_try = min(h, dt_max, remaining)
+        for bp in breakpoints:
+            if t + tol_t < bp and bp <= t + h_try:
+                h_try = bp - t
+                break
+        if h_try <= 0.0:
+            break
+        if h_try < dt_min:
+            h_try = min(dt_min, remaining)
+        dt_min_used = min(dt_min_used, h_try)
+
+        src_mid = _tran_source_values(parsed, sources, t + 0.5 * h_try)
+        src_end = _tran_source_values(parsed, sources, t + h_try)
+        coarse = _tran_solve_at(parsed, ground, state, t, h_try, method, src_end, init_mode)
+        half1 = _tran_solve_at(parsed, ground, state, t, 0.5 * h_try, method, src_mid, init_mode)
+        half2 = _tran_solve_at(parsed, ground, half1["state"], t + 0.5 * h_try,
+                               0.5 * h_try, method, src_end, init_mode)
+
+        err = 0.0
+        if n_volt:
+            xc = coarse["state"]["x"]
+            xf = half2["state"]["x"]
+            denom = reltol * np.maximum(np.abs(xc), np.abs(xf)) + atol
+            err = float(np.max(np.abs(xc - xf) / denom))
+        if err > 1.0 and h_try > dt_min and remaining > dt_min and rejected < 40:
+            rejected += 1
+            factor = max(0.2, min(1.0, 0.9 * (1.0 / max(err, 1e-12)) ** (1.0 / 3.0)))
+            h = max(dt_min, h_try * factor)
+            continue
+        if err > 1.0 and h_try <= dt_min:
+            forced += 1
+
+        monitors_new = _tran_monitors(parsed, half2["volts"], ground)
+        hit = None
+        for (mname, q0), (_m2, q1) in zip(monitors_prev, monitors_new):
+            if q0 * q1 < 0.0 and abs(q0 - q1) > 1e-18:
+                frac = q0 / (q0 - q1)
+                if 0.02 < frac < 0.98 and (hit is None or frac < hit[0]):
+                    hit = (frac, mname)
+        if hit is not None and splits < 6 and h_try > dt_min:
+            splits += 1
+            h = max(dt_min, h_try * hit[0])
+            continue
+
+        t_new = t + h_try
+        if abs(t_new - tstop) <= tol_t:
+            t_new = tstop
+        t = t_new
+        state = half2["state"]
+        for item in parsed:
+            if item["type"] == "SR":
+                vs = half2["volts"][item["nodes"][2]]
+                vr = half2["volts"][item["nodes"][3]]
+                old = state["sr"].get(item["name"], 0.0)
+                if vr > item["vth"]:
+                    state["sr"][item["name"]] = 0.0
+                elif vs > item["vth"]:
+                    state["sr"][item["name"]] = 1.0
+                newv = state["sr"][item["name"]]
+                if newv != old:
+                    events.append({"t": float(t), "kind": item["name"], "from": int(old),
+                                   "to": int(newv)})
+        if t >= tstart - tol_t:
+            times.append(float(t))
+            for nd in probe_nodes:
+                node_hist[nd].append(float(half2["volts"][nd]))
+            for name, cur in half2["currents"].items():
+                branch_hist.setdefault(name, []).append(float(cur))
+        monitors_prev = monitors_new
+        last_info = half2
+        splits = 0
+        if err <= 1e-12:
+            factor = 2.0
+        elif err < 1.0:
+            factor = 0.9 * (1.0 / err) ** (1.0 / 3.0)
+        else:
+            factor = 1.0
+        h = min(dt_max, max(dt_min, h_try * min(2.0, max(0.3, factor))))
+
+    return {"times": times, "node_hist": node_hist, "branch_hist": branch_hist,
+            "events": events, "probe_nodes": probe_nodes,
+            "steps": steps, "rejected": rejected, "forced": forced,
+            "dt_min_used": dt_min_used, "last_info": last_info}
+
+
+@op_register("tran")
+def op_tran(spec, result):
+    """任意网表瞬态分析：梯形法 + 自适应步长 + Newton + 事件检测（`.tran`）。
+
+    spec：{"op":"tran","tstop":1e-3,"elements":[...],
+           "sources":[{"name":"V1","wave":"pulse","v1":0,"v2":5,"delay":0,"rise":1e-9,
+                       "fall":1e-9,"width":5e-4,"period":1e-3}],
+           "dt_max":1e-5,"method":"trap","init":"ic","probe":["out"]}
+    elements 支持 R/L/C/V/I/E/F/G/H/OP 与 D（piecewise/shockley）、Q（简化 Ebers-Moll）、
+    CMP（连续 tanh 比较器）、SR（置位/复位锁存）、SW（压控开关）。
+    复核（相互独立）：末点 MNA 残差 ‖Ax−b‖、采样数组等长、时间单调且到达 tstop、
+    自适应未因步长触底而强制接受；C/L 的电流由伴随模型反推（与节点解同源）。
+    """
+    tstop = _fnum(spec, "tstop", positive=True, op="tran")
+    elements_raw = spec.get("elements")
+    if elements_raw is None:
+        elements_raw = spec.get("netlist")
+    parsed = _parse_tran(elements_raw)
+    ground = str(spec.get("ground") or "0")
+    tstart = _fnum(spec, "tstart", 0.0, op="tran")
+    if tstart < 0.0 or tstart >= tstop:
+        raise SpecError("tstart 应在 [0, tstop) 内，收到 %.6g（tstop=%.6g）" % (tstart, tstop))
+    sources = _parse_tran_sources(spec.get("sources"), parsed)
+    dt_max = _fnum(spec, "dt_max", tstop / 200.0, positive=True, op="tran")
+    dt_min = _fnum(spec, "dt_min", max(tstop * 1e-9, 1e-15), positive=True, op="tran")
+    if dt_min > dt_max:
+        raise SpecError("dt_min=%.6g 不能大于 dt_max=%.6g" % (dt_min, dt_max))
+    method = str(spec.get("method") or "trap").strip().lower()
+    if method in ("be", "backward-euler", "backward_euler", "后向欧拉"):
+        method = "be"
+    elif method in ("trap", "trapezoidal", "梯形"):
+        method = "trap"
+    else:
+        raise SpecError("method 只支持 trap（梯形）/ be（后向欧拉），收到 %r"
+                        % spec.get("method"))
+    init_mode = str(spec.get("init") or "ic").strip().lower()
+    if init_mode not in ("ic", "dc", "0"):
+        raise SpecError("init 只支持 ic（用 C.v0 / L.ic 初值）/ dc（直流工作点），收到 %r"
+                        % spec.get("init"))
+    init_mode = "ic" if init_mode in ("ic", "0") else "dc"
+    reltol = _fnum(spec, "reltol", 1e-4, positive=True, op="tran")
+    atol = _fnum(spec, "atol", 1e-9, positive=True, op="tran")
+    max_steps = int(_fnum(spec, "max_steps", 400000.0, positive=True, op="tran"))
+    node_names = _require_nodes(parsed, ground)
+    index_of = _node_index(node_names, ground)
+    probe = spec.get("probe")
+    if probe is None:
+        probe = spec.get("probe_nodes")
+    if probe is None:
+        probe_nodes = [nd for nd in node_names if index_of[nd] is not None]
+    else:
+        if not isinstance(probe, list) or not probe:
+            raise SpecError("probe/probe_nodes 应为节点名数组（如 [\"out\"]）")
+        probe_nodes = [str(nd) for nd in probe]
+        bad = [nd for nd in probe_nodes if nd not in node_names]
+        if bad:
+            raise SpecError("probe 里的节点 %r 不在网表（现有：%s）"
+                            % (bad[0], "、".join(node_names)))
+
+    probe_branches = spec.get("probe_branches")
+    if probe_branches is not None:
+        if not isinstance(probe_branches, list) or not probe_branches:
+            raise SpecError("probe_branches 应为支路名数组（如 [\"i_R1\"]）")
+
+    try:
+        run = _tran_run(parsed, ground, tstop, dt_max, dt_min, method, init_mode, reltol,
+                        atol, sources, probe_nodes, max_steps, tstart)
+    except TranNotConverged as exc:
+        return {"ok": False, "op": "tran", "code": exc.code, "error": str(exc),
+                "residual": exc.residual, "last_t": exc.last_t}
+
+    if probe_branches is not None:
+        # 支路名既接受 "R1" 也接受 "i_R1"（与输出键一致），只保留被点名的支路
+        keep = []
+        for raw in probe_branches:
+            nm = str(raw)
+            nm = nm[2:] if nm.startswith("i_") else nm
+            if nm not in run["branch_hist"]:
+                raise SpecError("probe_branches 里的 %r 不是可记录的支路（现有：%s）"
+                                % (raw, "、".join(sorted(run["branch_hist"])) or "（没有）"))
+            keep.append(nm)
+        run["branch_hist"] = {nm: run["branch_hist"][nm] for nm in keep}
+
+    times = run["times"]
+    n_pts = len(times)
+    lengths_ok = all(len(v) == n_pts for v in run["node_hist"].values()) and \
+        all(len(v) == n_pts for v in run["branch_hist"].values())
+    result.check("采样数组等长（t / nodes / branches）", lengths_ok,
+                 "%d 点、%d 个节点、%d 条支路"
+                 % (n_pts, len(run["node_hist"]), len(run["branch_hist"])))
+    mono = all(times[i + 1] > times[i] for i in range(n_pts - 1))
+    reach = abs(times[-1] - tstop) <= 1e-9 * max(1.0, tstop)
+    result.check("时间单调递增且末点到达 tstop", mono and reach,
+                 "末点 t=%.9g / tstop=%.9g" % (times[-1], tstop))
+    meta = run["last_info"]["meta"]
+    sol = run["last_info"]["solution"]
+    residual = float(np.max(np.abs(meta["A"] @ sol - meta["b"])))
+    b_scale = float(np.max(np.abs(meta["b"]))) if meta["b"].size else 0.0
+    result.check("末点 MNA 残差 ‖Ax−b‖ ≤ 1e-6·max(1,‖b‖)",
+                 residual <= 1e-6 * max(1.0, b_scale), "残差 %.3g" % residual)
+    result.check("自适应步长未因触底而强制接受", run["forced"] == 0,
+                 "强制接受 %d 步；实测最小步长 %.3g s" % (run["forced"], run["dt_min_used"]))
+    if run["forced"]:
+        result.warnings.append("有 %d 步因 dt_min 触底被强制接受：局部误差可能超标，"
+                               "请减小 dt_min 或收紧 reltol" % run["forced"])
+
+    data = {
+        "t": [float(v) for v in times],
+        "nodes": {nd: [float(v) for v in vals] for nd, vals in run["node_hist"].items()},
+        "branches": {name: [float(v) for v in vals]
+                     for name, vals in run["branch_hist"].items()},
+        "final": {nd: (float(vals[-1]) if vals else None)
+                  for nd, vals in run["node_hist"].items()},
+        "events": run["events"],
+        "tstop": tstop,
+        "tstart": tstart,
+        "method": method,
+        "init": init_mode,
+        "points": n_pts,
+        "meta": {"steps": run["steps"], "method": method, "max_step": dt_max,
+                 "rejected": run["rejected"], "dt_min_used": run["dt_min_used"],
+                 "events": len(run["events"])},
+        "step_info": {"accepted": run["steps"], "rejected": run["rejected"],
+                      "forced": run["forced"], "dt_min_used": run["dt_min_used"],
+                      "dt_max": dt_max},
+    }
+    result.data = data
+    result.steps.append({"tstop": "%.6g s" % tstop, "method": method,
+                         "采样点": n_pts, "接受/拒绝": "%d/%d"
+                         % (run["steps"], run["rejected"]),
+                         "最小步长": "%.3g s" % run["dt_min_used"]})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+# op = ac_sweep：DC 工作点 → 小信号线性化 → 复数 MNA 扫频（`.ac`）
+#
+# 与 tran 共用同一个 _assemble 复数装配器；这里的线性化只是把非线性器件的
+# 工作点导数作为 extra_admittances / extra_vccs 加进同一套矩阵。
+# ---------------------------------------------------------------------
+_AC_SWEEP_MODES = ("log", "dec", "oct", "lin")
+
+
+def _ac_dummy_state(parsed):
+    return {"v_prev": {}, "i_prev": {},
+            "sr": {it["name"]: float(it.get("state", 0.0))
+                   for it in parsed if it["type"] == "SR"},
+            "x": np.zeros(0)}
+
+
+def _ac_operating_point(parsed, ground):
+    """DC 工作点：C 开路、L 短路；非线性器件用与 tran 相同的 piecewise/Ebers-Moll。"""
+    src = {item["name"]: item["value"] for item in parsed
+           if item["type"] in ("V", "I")}
+    info = _tran_solve_at(parsed, ground, _ac_dummy_state(parsed), 0.0, None,
+                          "trap", src, "dc")
+    return info["volts"]
+
+
+def _ac_linearize(parsed, volts, ground):
+    """在工作点把 D/Q/CMP/SW 线性化；返回 (附加导纳, 附加VCCS, 附加约束分支)。"""
+    ex_a, ex_v, ex_b = [], [], []
+    for item in parsed:
+        et = item["type"]
+        nodes = item["nodes"]
+        if et == "D":
+            na, nb = str(nodes[0]), str(nodes[1])
+            vd = volts.get(na, 0.0) - volts.get(nb, 0.0)
+            ex_a.append((na, nb, _diode_eval(item, vd)[1]))
+        elif et == "Q":
+            beta = item["beta"]
+            c_n, b_n, e_n = str(nodes[0]), str(nodes[1]), str(nodes[2])
+            if item["kind"] == "pnp":
+                vd = volts.get(e_n, 0.0) - volts.get(b_n, 0.0)
+                ib, gd = _bjt_eval(item, vd)
+                ex_a.append((e_n, b_n, gd))
+                ex_v.append({"nodes": [e_n, c_n], "ctrl": [e_n, b_n],
+                             "gain": beta * gd, "const": 0.0})
+                icq = beta * ib
+                if item.get("va") and icq > 0:
+                    ex_a.append((e_n, c_n, icq / item["va"]))
+            else:
+                vd = volts.get(b_n, 0.0) - volts.get(e_n, 0.0)
+                ib, gd = _bjt_eval(item, vd)
+                ex_a.append((b_n, e_n, gd))
+                ex_v.append({"nodes": [c_n, e_n], "ctrl": [b_n, e_n],
+                             "gain": beta * gd, "const": 0.0})
+                icq = beta * ib
+                if item.get("va") and icq > 0:
+                    ex_a.append((c_n, e_n, icq / item["va"]))
+        elif et == "SW":
+            a_n, b_n, c_n = str(nodes[0]), str(nodes[1]), str(nodes[2])
+            vc = volts.get(c_n, 0.0) - volts.get(ground, 0.0)
+            g, dg = _sw_eval(item, vc)
+            vab = volts.get(a_n, 0.0) - volts.get(b_n, 0.0)
+            ex_a.append((a_n, b_n, g))
+            if dg * vab:
+                ex_v.append({"nodes": [a_n, b_n], "ctrl": [c_n, ground],
+                             "gain": dg * vab, "const": 0.0})
+        elif et == "CMP":
+            out_n, p_n, n_n = str(nodes[0]), str(nodes[1]), str(nodes[2])
+            _f0, d = _cmp_eval(item, volts.get(p_n, 0.0), volts.get(n_n, 0.0))
+            ex_b.append({"nodes": [out_n, ground], "rhs": 0.0,
+                         "ctrl": [(p_n, d), (n_n, -d)]})
+        elif et == "SR":
+            ex_b.append({"nodes": [str(nodes[0]), ground], "rhs": 0.0, "ctrl": []})
+            ex_b.append({"nodes": [str(nodes[1]), ground], "rhs": 0.0, "ctrl": []})
+    return ex_a, ex_v, ex_b
+
+
+def _ac_dc_limit(parsed, ground, ex_a, ex_v, ex_b, ac_src, out_node):
+    """AC 的 ω→0 极限独立复核：C 开路、L 短路，用实数 MNA 再算一次 DC 增益。"""
+    lstub = []
+    for item in parsed:
+        if item["type"] == "L":
+            lstub.append({"nodes": [str(item["nodes"][0]), str(item["nodes"][1])],
+                          "rhs": 0.0, "ctrl": [], "name": "_AC_L_%s" % item["name"]})
+    sol, meta = _assemble(parsed, ground, omega=0.0, extra_admittances=ex_a,
+                          extra_branches=list(ex_b) + lstub, extra_vccs=ex_v,
+                          source_values=ac_src, skip_dynamic=True)
+    return float(sol[meta["index_of"][out_node]])
+
+
+def _ac_refine_crossing(ev, f_lo, f_hi, g_lo, g_hi, target, iters=60):
+    """在对数频率上二分到 -3dB 交点（每次重解复数 MNA，不靠插值猜）。"""
+    for _ in range(iters):
+        f_mid = math.sqrt(f_lo * f_hi)
+        g_mid = ev(f_mid)
+        if (g_lo - target) * (g_mid - target) <= 0.0:
+            f_hi, g_hi = f_mid, g_mid
+        else:
+            f_lo, g_lo = f_mid, g_mid
+    return math.sqrt(f_lo * f_hi)
+
+
+def _unwrap_near(ph, ref):
+    """把相位 ph 展开到离 ref 最近的等价角（±2π），供跨频点连续比较。"""
+    while ph - ref > math.pi:
+        ph -= 2.0 * math.pi
+    while ph - ref < -math.pi:
+        ph += 2.0 * math.pi
+    return ph
+
+
+def _ac_phase_cross(eval_phasor, f_lo, f_hi, ph_lo, ph_hi, target, iters=45):
+    """对数频率上二分相位交点。
+
+    二阶系统的自然频率由相位定义（低通在 ω0 相角恰为 −90°、带通为 0°、高通为 +90°），
+    与幅度峰值 f_peak = f0·sqrt(1−1/(2Q²)) 不是同一个点：用峰值当 f0 会系统性偏低。
+    """
+    for _ in range(iters):
+        f_mid = math.sqrt(f_lo * f_hi)
+        ph_mid = _unwrap_near(cmath.phase(eval_phasor(f_mid)),
+                              0.5 * (ph_lo + ph_hi))
+        if (ph_lo - target) * (ph_mid - target) <= 0.0:
+            f_hi, ph_hi = f_mid, ph_mid
+        else:
+            f_lo, ph_lo = f_mid, ph_mid
+    return math.sqrt(f_lo * f_hi)
+
+
+def _ac_refine_peak(ev, f_lo, f_hi, iters=35):
+    """对数频率上的黄金分割，找谐振峰 f0 与峰值增益。"""
+    a = math.log(f_lo)
+    b = math.log(f_hi)
+    gr = (math.sqrt(5.0) - 1.0) / 2.0
+    c = b - gr * (b - a)
+    d = a + gr * (b - a)
+    gc = ev(math.exp(c))
+    gd = ev(math.exp(d))
+    for _ in range(iters):
+        if gc > gd:
+            b, d, gd = d, c, gc
+            c = b - gr * (b - a)
+            gc = ev(math.exp(c))
+        else:
+            a, c, gc = c, d, gd
+            d = a + gr * (b - a)
+            gd = ev(math.exp(d))
+    f0 = math.exp((a + b) / 2.0)
+    return f0, ev(f0)
+
+
+@op_register("ac_sweep")
+def op_ac_sweep(spec, result):
+    """交流扫频：DC 工作点 → 小信号线性化 → 复数 MNA → 幅频/相频 + -3dB/f0/Q。
+
+    spec：{"op":"ac_sweep","elements":[...],"f_start":1,"f_stop":1e6,"points":101,
+           "sweep":"log","input":{"source":"V1","amp":1},"output":"out",
+           "probe":["out"],"ground":"0"}
+    elements 与 op=tran 相同（R/L/C/V/I/E/F/G/H/OP/D/Q/CMP/SR/SW）。
+    复核（相互独立）：每个频点的复 MNA 残差；ω→0 的实数 DC 极限与最低频点增益对照。
+    """
+    # 任务书参数名（netlist / scale / probe:{node} / input:{type,name,amp} / meas）
+    # 与既有名（elements / sweep / output / input:{source,amp}）同时接受，不互相覆盖。
+    elements_raw = spec.get("elements")
+    if elements_raw is None:
+        elements_raw = spec.get("netlist")
+    parsed = _parse_tran(elements_raw)
+    ground = str(spec.get("ground") or "0")
+    f_start = _fnum(spec, "f_start", positive=True, op="ac_sweep")
+    f_stop = _fnum(spec, "f_stop", positive=True, op="ac_sweep")
+    if f_start >= f_stop:
+        raise SpecError("f_start 必须小于 f_stop（收到 %.6g / %.6g）" % (f_start, f_stop))
+    points = int(_fnum(spec, "points", 101.0, positive=True, op="ac_sweep"))
+    if not 5 <= points <= 5000:
+        raise SpecError("points 应在 [5, 5000]，收到 %d" % points)
+    mode = str(spec.get("sweep") or spec.get("scale") or "log").strip().lower()
+    if mode in ("logarithmic", "对数"):
+        mode = "log"
+    elif mode in ("linear", "线性"):
+        mode = "lin"
+    if mode not in _AC_SWEEP_MODES:
+        raise SpecError("sweep/scale 只支持 log / dec / oct / lin，收到 %r"
+                        % (spec.get("sweep", spec.get("scale"))))
+
+    out_node = str(spec.get("output") or "")
+    if not out_node:
+        probe = spec.get("probe")
+        if isinstance(probe, dict):
+            out_node = str(probe.get("node") or "")
+        elif isinstance(probe, str):
+            out_node = probe
+        elif isinstance(probe, list) and probe:
+            out_node = str(probe[0])
+    if not out_node:
+        probe_nodes = spec.get("probe_nodes")
+        if isinstance(probe_nodes, list) and probe_nodes:
+            out_node = str(probe_nodes[0])
+    if not out_node:
+        raise SpecError("缺少必需参数 'output'（要观测的节点名；也可用 probe:{node}）")
+    node_names = _require_nodes(parsed, ground)
+    if out_node not in node_names:
+        raise SpecError("output 节点 %r 不在网表（现有：%s）" % (out_node, "、".join(node_names)))
+
+    inp = spec.get("input")
+    if inp is None:
+        inp = {}
+    if isinstance(inp, str):
+        inp = {"source": inp}
+    if not isinstance(inp, dict):
+        raise SpecError("input 应为对象 {source, amp} 或源名")
+    src_name = str(inp.get("source") or inp.get("name") or "")
+    src_kind = str(inp.get("type") or "").strip().lower()
+    v_sources = [it["name"] for it in parsed if it["type"] == "V"]
+    i_sources = [it["name"] for it in parsed if it["type"] == "I"]
+    if src_kind and src_kind not in ("v", "vsource", "isource", "i"):
+        raise SpecError("input.type 只支持 vsource / isource，收到 %r" % inp.get("type"))
+    if src_kind in ("vsource", "v") and src_name and src_name not in v_sources:
+        raise SpecError("input.type=vsource 但 %r 不是网表里的 V 源（现有：%s）"
+                        % (src_name, "、".join(v_sources) or "（没有）"))
+    if src_kind in ("isource", "i") and src_name and src_name not in i_sources:
+        raise SpecError("input.type=isource 但 %r 不是网表里的 I 源（现有：%s）"
+                        % (src_name, "、".join(i_sources) or "（没有）"))
+    if not src_name:
+        if len(v_sources) == 1:
+            src_name = v_sources[0]
+        elif len(i_sources) == 1:
+            src_name = i_sources[0]
+        else:
+            raise SpecError("input.source 未指定，且网表里 V 源数量不是 1（现有：%s）"
+                            % ("、".join(v_sources + i_sources) or "（没有）"))
+    if src_name not in v_sources and src_name not in i_sources:
+        raise SpecError("input.source=%r 不是网表里的 V/I 源（现有：%s）"
+                        % (src_name, "、".join(v_sources + i_sources) or "（没有）"))
+    amp = _fnum(inp, "amp", 1.0, op="ac_sweep")
+    phase = math.radians(_fnum(inp, "phase", 0.0, op="ac_sweep"))
+    ac_amp = complex(amp * math.cos(phase), amp * math.sin(phase))
+
+    meas_req = spec.get("meas")
+    if meas_req is None:
+        meas_req = ["f_3db", "gain_db", "f0", "q", "phase_margin"]
+    if not isinstance(meas_req, list) or not meas_req:
+        raise SpecError("meas 应为数组（如 [\"f_3db\",\"gain_db\",\"f0\",\"q\",\"phase_margin\"]）")
+    meas_req = [str(m).strip().lower() for m in meas_req]
+    _MEAS_KEYS = ("f_3db", "gain_db", "f0", "q", "phase_margin", "slope_db_dec")
+    bad = [m for m in meas_req if m not in _MEAS_KEYS]
+    if bad:
+        raise SpecError("meas 里的 %r 不支持（可用：%s）" % (bad[0], "、".join(_MEAS_KEYS)))
+
+    if mode == "log":
+        freqs = np.logspace(math.log10(f_start), math.log10(f_stop), points)
+    elif mode == "lin":
+        freqs = np.linspace(f_start, f_stop, points)
+    else:
+        span = math.log10(f_stop / f_start) if mode == "dec" \
+            else math.log2(f_stop / f_start)
+        n = int(math.ceil(span * points)) + 1
+        if n < 5:
+            n = 5
+        if n > 5000:
+            raise SpecError("按 %s 模式生成的频点 %d 超过 5000，请减少 points 或收窄范围"
+                            % (mode, n))
+        freqs = np.logspace(math.log10(f_start), math.log10(f_stop), n) if mode == "dec" \
+            else np.logspace(math.log2(f_start), math.log2(f_stop), n, base=2.0)
+    freq_list = [float(f) for f in freqs]
+
+    op_volts = _ac_operating_point(parsed, ground)
+    ex_a, ex_v, ex_b = _ac_linearize(parsed, op_volts, ground)
+    ac_src = {item["name"]: 0j for item in parsed if item["type"] in ("V", "I")}
+    ac_src[src_name] = ac_amp
+
+    def eval_gain(f):
+        sol, _meta = _assemble(parsed, ground, omega=2.0 * math.pi * f,
+                               extra_admittances=ex_a, extra_branches=ex_b,
+                               extra_vccs=ex_v, source_values=ac_src)
+        return float(abs(sol[_meta["index_of"][out_node]]) / abs(ac_amp))
+
+    def eval_phasor(f):
+        sol, _meta = _assemble(parsed, ground, omega=2.0 * math.pi * f,
+                               extra_admittances=ex_a, extra_branches=ex_b,
+                               extra_vccs=ex_v, source_values=ac_src)
+        return complex(sol[_meta["index_of"][out_node]])
+
+    gains = []
+    phasors = []
+    for f in freq_list:
+        ph = eval_phasor(f)
+        phasors.append(ph)
+        gains.append(abs(ph) / abs(ac_amp))
+
+    f_ref = max(f_start * 1e-6, 1e-15)
+    g_dc = eval_gain(f_ref)
+    g_dc_real = abs(_ac_dc_limit(parsed, ground, ex_a, ex_v, ex_b, ac_src, out_node)) \
+        / abs(ac_amp)
+    ref_gain = max(g_dc, max(gains))
+
+    # -3dB 最低频交点（低通/高通的一阶 fc）
+    target = ref_gain / math.sqrt(2.0)
+    fc = None
+    ev = eval_gain
+    prev_f = f_ref
+    prev_g = g_dc
+    for f, g in zip(freq_list, gains):
+        if abs(prev_g - target) <= 1e-15:
+            fc = prev_f
+            break
+        if (prev_g - target) * (g - target) < 0.0:
+            fc = _ac_refine_crossing(ev, prev_f, f, prev_g, g, target)
+            break
+        prev_f, prev_g = f, g
+
+    # 谐振峰 f0 / Q
+    # f0 用相位定义（低通在 ω0 相角 −90°、带通 0°、高通 +90°），而不是幅度峰：
+    # 二阶低通的幅度峰在 f0·sqrt(1−1/(2Q²))，直接当 f0 会系统性偏低（Q=3.16 时低 2.5%）。
+    # Q 由同一 f0 处的幅度给出：低通/高通 Q=|H(f0)|/|H(0 or ∞)|，带通 Q=f0/带宽。
+    i_peak = int(np.argmax(gains))
+    peak_flat = max(g_dc, gains[0], gains[-1], 1e-30)
+    has_peak = 0 < i_peak < len(gains) - 1 and gains[i_peak] > peak_flat * 1.02
+    f0 = None
+    q = None
+    f_peak = None
+    if has_peak:
+        f_peak, g_peak = _ac_refine_peak(ev, freq_list[i_peak - 1], freq_list[i_peak + 1])
+
+        ph_unwrapped = [cmath.phase(phasors[0])]
+        for ph in phasors[1:]:
+            ph_unwrapped.append(_unwrap_near(cmath.phase(ph), ph_unwrapped[-1]))
+        direction = 1.0 if ph_unwrapped[-1] > ph_unwrapped[0] else -1.0
+        target_ph = ph_unwrapped[0] + direction * (math.pi / 2.0)
+        ph_lo = ph_unwrapped[0]
+        for k in range(1, len(freq_list)):
+            ph_hi = ph_unwrapped[k]
+            if ph_hi != ph_lo and (ph_lo - target_ph) * (ph_hi - target_ph) <= 0.0:
+                f0 = _ac_phase_cross(eval_phasor, freq_list[k - 1], freq_list[k],
+                                     ph_lo, ph_hi, target_ph)
+                break
+            ph_lo = ph_hi
+
+        if f0 is None:
+            # 相位没扫到交点（扫频区间过窄）：退化为峰值，Q 用峰值/平台增益
+            f0 = f_peak
+            q = g_peak / max(g_dc, gains[-1], 1e-30)
+        else:
+            g_at_f0 = eval_gain(f0)
+            is_band = ph_unwrapped[0] > 0.1 and ph_unwrapped[-1] < -0.1
+            if is_band:
+                # 带通：Q = f0 / 半功率带宽
+                level = g_peak / math.sqrt(2.0)
+                f_hi = None
+                lo_f, lo_g = f_peak, g_peak
+                for f, g in zip(freq_list[i_peak:], gains[i_peak:]):
+                    if f <= f_peak:
+                        continue
+                    if g <= level:
+                        f_hi = _ac_refine_crossing(ev, lo_f, f, lo_g, g, level)
+                        break
+                    lo_f, lo_g = f, g
+                f_lo = None
+                hi_f, hi_g = f_peak, g_peak
+                for j in range(i_peak, -1, -1):
+                    f, g = freq_list[j], gains[j]
+                    if f >= f_peak:
+                        continue
+                    if g <= level:
+                        f_lo = _ac_refine_crossing(ev, f, hi_f, g, hi_g, level)
+                        break
+                    hi_f, hi_g = f, g
+                if f_lo is not None and f_hi is not None and f_hi > f_lo:
+                    q = f0 / (f_hi - f_lo)
+                else:
+                    q = g_at_f0 / max(g_dc, gains[-1], 1e-30)
+            else:
+                ref = g_dc if g_dc >= gains[-1] else gains[-1]
+                q = g_at_f0 / max(ref, 1e-30)
+
+    # 复核：任取中频点重算复 MNA 残差
+    f_mid = freq_list[len(freq_list) // 2]
+    sol_mid, meta_mid = _assemble(parsed, ground, omega=2.0 * math.pi * f_mid,
+                                  extra_admittances=ex_a, extra_branches=ex_b,
+                                  extra_vccs=ex_v, source_values=ac_src)
+    residual = float(np.max(np.abs(meta_mid["A"] @ sol_mid - meta_mid["b"])))
+    b_scale = float(np.max(np.abs(meta_mid["b"]))) if meta_mid["b"].size else 0.0
+    result.check("复 MNA 残差 ‖Ax−b‖ ≤ 1e-8·max(1,‖b‖)",
+                 residual <= 1e-8 * max(1.0, b_scale),
+                 "f=%.6g Hz，残差 %.3g" % (f_mid, residual))
+    # logspace 的端点经 log10/10^ 往返会带 ~1e-13 的相对舍入，用相对容差而不是 ==
+    result.check("扫频端点与点数一致",
+                 abs(freq_list[0] - f_start) <= 1e-12 * f_start
+                 and abs(freq_list[-1] - f_stop) <= 1e-12 * f_stop,
+                 "%d 点，%.9g → %.9g Hz" % (len(freq_list), freq_list[0], freq_list[-1]))
+    if g_dc_real > 1e-9:
+        dc_ok = abs(g_dc - g_dc_real) <= 1e-6 * max(1.0, g_dc_real) + 1e-12
+        result.check("ω→0 交流极限 = 实数 DC 增益（两条独立装配路径）", dc_ok,
+                     "交流 I/O=%.9g，实数 DC=%.9g" % (g_dc, g_dc_real))
+    else:
+        # 隔直电容 / 高通结构在 ω→0 的真实增益就是 0，拿 f_start·1e-6 的有限频点
+        # 去和"恰好为 0"的 DC 值比没有物理意义；这里只声明，不伪造一个通过的对照。
+        result.warnings.append("低频增益为 0（存在隔直电容或高通结构），"
+                               "ω→0 极限对照按物理定义跳过；低频行为由 tran 交叉验证覆盖")
+    if fc is None:
+        result.warnings.append("扫频范围内没有 -3dB 交点（参考增益 %.6g）："
+                               "请把 f_start/f_stop 覆盖到转折频率" % ref_gain)
+
+    # 滚降斜率：一阶电路在 10·fc → 100·fc 的十倍频程上应恰好 ±20 dB/dec。
+    # 只对结构上确实是"一个储能元件、且没有受控源/有源器件"的无源一阶网络做硬校验：
+    # 放大器里的单个耦合电容不是一阶滚降（中频是平的），斜率检查在那里没有意义。
+    n_react = sum(1 for it in parsed if it["type"] in ("C", "L"))
+    n_active = sum(1 for it in parsed
+                   if it["type"] in ("E", "F", "G", "H", "OP", "Q", "D", "CMP", "SR", "SW"))
+    slope = None
+    f_a = fc * 10.0 if fc is not None else None
+    f_b = fc * 100.0 if fc is not None else None
+    if fc is not None and f_b <= f_stop * (1.0 + 1e-12):
+        ga, gb = eval_gain(f_a), eval_gain(f_b)
+        if ga > 0 and gb > 0:
+            slope = 20.0 * math.log10(gb / ga) / math.log10(f_b / f_a)
+    if n_react == 1 and n_active == 0 and slope is not None:
+        want_slope = -20.0 if g_dc >= gains[-1] else 20.0
+        result.check("一阶电路滚降斜率 %.0f dB/dec ±0.5" % want_slope,
+                     abs(slope - want_slope) <= 0.5,
+                     "%.3f dB/dec（%.6g → %.6g Hz）" % (slope, f_a, f_b))
+
+    # 工作点：DC 解 + 非线性器件在解处的 gm / gd / rπ（扫频的线性化就来自这里）
+    op_point = {str(nd): float(v) for nd, v in op_volts.items()}
+    for item in parsed:
+        et, name = item["type"], item["name"]
+        nodes = item["nodes"]
+        if et == "Q":
+            b_n, e_n = str(nodes[1]), str(nodes[2])
+            vbe = op_point.get(b_n, 0.0) - op_point.get(e_n, 0.0)
+            if item["kind"] == "pnp":
+                vbe = -vbe
+            ib, gd = _bjt_eval(item, vbe)
+            op_point["Q:" + name] = {
+                "vbe": float(vbe), "ib": float(ib), "ic": float(item["beta"] * ib),
+                "gm": float(item["beta"] * gd),
+                "rpi": None if gd <= 0 else float(1.0 / gd)}
+        elif et == "D":
+            vd = op_point.get(str(nodes[0]), 0.0) - op_point.get(str(nodes[1]), 0.0)
+            cur, gd = _diode_eval(item, vd)
+            op_point["D:" + name] = {"vd": float(vd), "id": float(cur), "gd": float(gd)}
+
+    meas = {
+        "f_3db": None if fc is None else float(fc),
+        "gain_db": float(20.0 * math.log10(ref_gain)) if ref_gain > 0 else None,
+        "f0": None if f0 is None else float(f0),
+        "q": None if q is None else float(q),
+        # 相位裕度只在闭环/反馈结构里有定义（见 op=filter 的 verified.phase_margin_deg）
+        "phase_margin_deg": None,
+        "slope_db_dec": None if slope is None else float(slope),
+    }
+
+    data = {
+        "f": freq_list,
+        "gain": [float(g) for g in gains],
+        "gain_db": [float(20.0 * math.log10(g)) if g > 0 else -999.0 for g in gains],
+        "mag_db": [float(20.0 * math.log10(g)) if g > 0 else -999.0 for g in gains],
+        "phase_deg": [float(math.degrees(cmath.phase(ph))) for ph in phasors],
+        "dc_gain": float(g_dc),
+        "dc_gain_real": float(g_dc_real),
+        "fc_hz": None if fc is None else float(fc),
+        "f0_hz": None if f0 is None else float(f0),
+        "f_peak_hz": None if f_peak is None else float(f_peak),
+        "q": None if q is None else float(q),
+        "meas": meas,
+        "op_point": op_point,
+        "output": out_node,
+        "input": src_name,
+        "points": len(freq_list),
+        "sweep": mode,
+    }
+    result.data = data
+    result.steps.append({"扫频": "%.6g → %.6g Hz（%s，%d 点）"
+                              % (f_start, f_stop, mode, len(freq_list)),
+                         "DC 增益": "%.6g" % g_dc,
+                         "fc": "—" if fc is None else "%.6g Hz" % fc,
+                         "f0/Q": "—" if f0 is None else "%.6g Hz / %.4g" % (f0, q)})
+    return result.to_dict()
+
+
 
 # ---------------------------------------------------------------------
 # op = bjt：BJT 静态工作点 + 工作区判定
@@ -1010,6 +2575,74 @@ def _sk_hp_unity(c1, c2, r1, r2):
     return [a, 0.0, 0.0], [a, b, 1.0], w0, q
 
 
+_E_SERIES = {
+    "E6": (1.0, 1.5, 2.2, 3.3, 4.7, 6.8),
+    "E12": (1.0, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2),
+    "E24": (1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0,
+            3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1),
+    "E48": (1.00, 1.05, 1.10, 1.15, 1.21, 1.27, 1.33, 1.40, 1.47, 1.54, 1.62, 1.69,
+            1.78, 1.87, 1.96, 2.05, 2.15, 2.26, 2.37, 2.49, 2.61, 2.74, 2.87, 3.01,
+            3.16, 3.32, 3.48, 3.65, 3.83, 4.02, 4.22, 4.42, 4.64, 4.87, 5.11, 5.36,
+            5.62, 5.90, 6.19, 6.49, 6.81, 7.15, 7.50, 7.87, 8.25, 8.66, 9.09, 9.53),
+    "E96": (1.00, 1.02, 1.05, 1.07, 1.10, 1.13, 1.15, 1.18, 1.21, 1.24, 1.27, 1.30,
+            1.33, 1.37, 1.40, 1.43, 1.47, 1.50, 1.54, 1.58, 1.62, 1.65, 1.69, 1.74,
+            1.78, 1.82, 1.87, 1.91, 1.96, 2.00, 2.05, 2.10, 2.15, 2.21, 2.26, 2.32,
+            2.37, 2.43, 2.49, 2.55, 2.61, 2.67, 2.74, 2.80, 2.87, 2.94, 3.01, 3.09,
+            3.16, 3.24, 3.32, 3.40, 3.48, 3.57, 3.65, 3.74, 3.83, 3.92, 4.02, 4.12,
+            4.22, 4.32, 4.42, 4.53, 4.64, 4.75, 4.87, 4.99, 5.11, 5.23, 5.36, 5.49,
+            5.62, 5.76, 5.90, 6.04, 6.19, 6.34, 6.49, 6.65, 6.81, 6.98, 7.15, 7.32,
+            7.50, 7.68, 7.87, 8.06, 8.25, 8.45, 8.66, 8.87, 9.09, 9.31, 9.53, 9.76),
+}
+
+
+def _e_candidates(value, series, tol_pct=None):
+    """E 系列里落在 value 附近（0.2×~5×）的候选值；给了 tolerance_pct 就只留容差内。"""
+    base = _E_SERIES[series]
+    v = float(value)
+    out = []
+    k0 = int(math.floor(math.log10(v)))
+    for k in range(k0 - 2, k0 + 3):
+        for m in base:
+            cand = m * (10.0 ** k)
+            if not (0.2 * v <= cand <= 5.0 * v):
+                continue
+            if tol_pct is not None and abs(cand / v - 1.0) * 100.0 > tol_pct + 1e-9:
+                continue
+            out.append(round(cand, 15))
+    return sorted(set(out))
+
+
+def _quantize_two(a_ideal, b_ideal, series, fc_target, q_lock, tol_pct):
+    """两元件联合遍历：在 E 系列组合里找使 |Δfc/fc| 最小的一对。
+
+    禁止"各自就近取整"：那会让两个元件的误差同向叠加（双倍误差）。这里把 a×b
+    的实际乘积代回 fc 表达式逐个评估，取全局最优。
+    """
+    a_c = _e_candidates(a_ideal, series, tol_pct)
+    b_c = _e_candidates(b_ideal, series, tol_pct)
+    if not a_c or not b_c:  # 容差过紧时退化为不限容差，避免无解
+        a_c = _e_candidates(a_ideal, series, None)
+        b_c = _e_candidates(b_ideal, series, None)
+    scale = 2.0 * q_lock
+    best = None
+    tried = 0
+    for a in a_c:
+        for b in b_c:
+            tried += 1
+            fc = 1.0 / (2.0 * math.pi * scale * a * b)
+            err = abs(fc - fc_target) / fc_target
+            if best is None or err < best[0]:
+                best = (err, a, b, fc)
+    nearest_a = min(a_c, key=lambda x: abs(x / a_ideal - 1.0))
+    nearest_b = min(b_c, key=lambda x: abs(x / b_ideal - 1.0))
+    fc_near = 1.0 / (2.0 * math.pi * scale * nearest_a * nearest_b)
+    return {"a": best[1], "b": best[2], "fc_hz": best[3], "fc_dev_pct": best[0] * 100.0,
+            "nearest_a": nearest_a, "nearest_b": nearest_b,
+            "nearest_fc_hz": fc_near,
+            "nearest_fc_dev_pct": abs(fc_near - fc_target) / fc_target * 100.0,
+            "combinations": tried}
+
+
 @op_register("filter", "sallenkey")
 def op_filter(spec, result):
     """有源滤波器设计（Butterworth 可达）。
@@ -1080,12 +2713,116 @@ def op_filter(spec, result):
     rel_q = abs(q_chk - q) / q
     result.check("Q 重算与要求一致（≤0.1%）", rel_q <= 1e-3,
                  "重算 Q=%.6g（要求 %.6g）" % (q_chk, q))
+
+    # ---- 系列化取整：两元件联合遍历（不是各自就近） ----
+    series = str(spec.get("series") or "E24").strip().upper()
+    if series not in _E_SERIES:
+        raise SpecError("series 只支持 %s，收到 %r" % ("/".join(_E_SERIES), spec.get("series")))
+    tol_pct = None
+    if spec.get("tolerance_pct") is not None:
+        tol_pct = _fnum(spec, "tolerance_pct", op="filter")
+        if tol_pct < 0:
+            raise SpecError("tolerance_pct 必须 ≥ 0")
+
+    if topology == "sk_lp":
+        pair_kind = "sk_lp"
+        a_ideal, b_ideal, q_lock = parts["R1"], parts["C2"], q
+    elif topology == "sk_hp":
+        pair_kind = "sk_hp"
+        a_ideal, b_ideal, q_lock = parts["R1"], parts["C1"], q
+    else:
+        pair_kind = "first"
+        a_ideal, b_ideal, q_lock = parts["R"], parts["C"], 0.5
+
+    quant = _quantize_two(a_ideal, b_ideal, series, fc, q_lock, tol_pct)
+    a_q, b_q = quant["a"], quant["b"]
+    if pair_kind == "sk_lp":
+        chosen = {"R1": a_q, "R2": a_q, "C1": 4.0 * q * q * b_q, "C2": b_q}
+        _num2, _den2, w0_v, q_v = _sk_lp_unity(a_q, a_q, chosen["C1"], b_q)
+    elif pair_kind == "sk_hp":
+        chosen = {"R1": a_q, "R2": 4.0 * q * q * a_q, "C1": b_q, "C2": b_q}
+        _num2, _den2, w0_v, q_v = _sk_hp_unity(b_q, b_q, a_q, chosen["R2"])
+    else:
+        chosen = {"R": a_q, "C": b_q}
+        w0_v, q_v = 1.0 / (a_q * b_q), 0.5
+    fc_v = w0_v / (2.0 * math.pi)
+
+    # 每个取整元件的相对偏差（对照各自理想值）
+    ideal_map = {k: v for k, v in parts.items()}
+    chosen_dev = {k: (chosen[k] / ideal_map[k] - 1.0) * 100.0
+                  for k in chosen if k in ideal_map}
+    out_of_tol = [k for k, d in chosen_dev.items()
+                  if tol_pct is not None and abs(d) > tol_pct + 1e-9]
+
+    verified = {
+        "fc_hz": fc_v,
+        "q": q_v,
+        "gain": 1.0,
+        "fc_dev_pct": (fc_v - fc) / fc * 100.0,
+        "q_dev_pct": (q_v - q) / q * 100.0,
+        "gain_dev_pct": 0.0,
+    }
+
     data = dict(data)
     data["verification"] = {"fc_recomputed": fc_chk, "q_recomputed": q_chk}
+    data["series"] = series
+    data["tolerance_pct"] = tol_pct
+    data["ideal"] = ideal_map
+    data["chosen"] = chosen
+    data["chosen_dev_pct"] = chosen_dev
+    data["quantization"] = quant
+    data["verified"] = verified
+
+    result.check("联合取整的 |Δfc| ≤ 各自就近取整的 |Δfc|（不是各自就近）",
+                 quant["fc_dev_pct"] <= quant["nearest_fc_dev_pct"] + 1e-9,
+                 "联合 %.4f%%（%d 组合）vs 各自就近 %.4f%%"
+                 % (quant["fc_dev_pct"], quant["combinations"], quant["nearest_fc_dev_pct"]))
+    if out_of_tol:
+        result.warnings.append("取整后 %s 超出 tolerance_pct=%.3g%%（联合遍历用误差抵消换 fc 精度）"
+                               % ("、".join(out_of_tol), tol_pct))
+
+    # ---- 运放非理想：A(s)=A0·ωp/(s+ωp)，ωp=GBW/A0；SR 限 f_max ----
+    opamp = {}
+    if spec.get("gbw") is not None:
+        gbw = _fnum(spec, "gbw", positive=True, op="filter")
+        a0 = 1e5 if spec.get("a0") is None else _fnum(spec, "a0", positive=True, op="filter")
+        gain_cl = 1.0 if spec.get("gain") is None else _fnum(spec, "gain", positive=True, op="filter")
+        wp = 2.0 * math.pi * gbw / a0
+        actual_gain = gain_cl * a0 / (a0 + gain_cl)
+        # 闭环极点 ωp(1+A0/G) → f_3dB = GBW(1/G + 1/A0)
+        actual_fc = gbw * (1.0 / gain_cl + 1.0 / a0)
+        w_c = wp * math.sqrt(max((a0 / gain_cl) ** 2 - 1.0, 0.0))
+        phase_margin = 180.0 - math.degrees(math.atan(w_c / wp))
+        opamp.update({"gbw_hz": gbw, "a0": a0, "gain": gain_cl,
+                      "wp_hz": wp / (2.0 * math.pi), "actual_fc_hz": actual_fc,
+                      "actual_gain": actual_gain, "phase_margin_deg": phase_margin})
+        verified.update({"actual_fc_hz": actual_fc, "actual_gain": actual_gain,
+                         "phase_margin_deg": phase_margin})
+        result.check("运放闭环带宽 = GBW/G（A0 修正后 ≤2%）",
+                     abs(actual_fc - gbw / gain_cl) / (gbw / gain_cl) <= 0.02,
+                     "actual_fc=%.6g Hz（GBW/G=%.6g）" % (actual_fc, gbw / gain_cl))
+
+    if spec.get("sr") is not None:
+        sr_v_us = _fnum(spec, "sr", positive=True, op="filter")  # V/µs
+        vpk = 1.0 if spec.get("vpk") is None else _fnum(spec, "vpk", positive=True, op="filter")
+        f_max = sr_v_us * 1e6 / (2.0 * math.pi * vpk)
+        opamp.update({"sr_v_us": sr_v_us, "vpk": vpk, "f_max_hz": f_max})
+        f_use = opamp.get("actual_fc_hz", fc_v)
+        opamp["sr_limited"] = bool(f_use > f_max)
+        verified["f_max_hz"] = f_max
+        if f_use > f_max:
+            result.warnings.append("SR 限幅：需要的 %.6g Hz > f_max=%.6g Hz（SR=%.3g V/µs, Vpk=%.3g V）"
+                                   % (f_use, f_max, sr_v_us, vpk))
+    if opamp:
+        data["opamp"] = opamp
+    data["verified"] = verified
+
     data["bode_hint"] = 'viz_figure spec={"preset":"bode","num":%s,"den":%s} 直接出频响图' % (
         json.dumps(_clean_obj(data["num_desc"])), json.dumps(_clean_obj(data["den_desc"])))
     result.data = data
     result.steps.append({"设计公式": "ω0=1/√(R1R2C1C2)，1/(ω0Q) 按拓扑取 C2(R1+R2) 或 R2C2+R1(C1+C2)"})
+    result.steps.append({"系列化": "E 系列两元件联合遍历（%s），联合 |Δfc| %.4f%%"
+                        % (series, quant["fc_dev_pct"])})
     return result.to_dict()
 
 
@@ -1097,9 +2834,10 @@ def op_rectifier(spec, result):
     """整流 + 电容滤波（半波 / 全波桥式）。
 
     spec：{"op":"rectifier","type":"full"|"half","v_rms":12,"f_mains":50,
-           "c":2200e-6,"i_load":0.5,"v_diode":0.7}
-    输出：V_pk、V_dc（两种算法：线性纹波近似 + 指数放电精确式）、纹波 ΔV、PIV。
-    复核：线性近似 vs 指数放电是两条不同模型，都在容差内互相印证。
+           "c":2200e-6,"i_load":0.5,"v_diode":0.7,
+           "diode_model":"ideal|piecewise|shockley","von":0.7,"rd":0.02,"is":1e-12,"n":1}
+    默认用 B2 的时域步进跑到稳态（≥20 个工频周期，且 |v(t+T)−v(t)| < 1e-4·Vmax），
+    真实均值/有效值由积分给出。旧的两条解析近似保留为旧键，另放进 compare 并给 recommended。
     """
     rtype = str(spec.get("type") or "full").strip().lower()
     if rtype not in ("full", "half"):
@@ -1111,29 +2849,194 @@ def op_rectifier(spec, result):
     v_diode = _fnum(spec, "v_diode", default=0.7)
     if v_rms <= 0 or f_mains <= 0 or cap <= 0 or i_load < 0:
         raise SpecError("v_rms/f_mains/c 必须为正，i_load ≥ 0")
+
+    model = str(spec.get("diode_model") or "piecewise").strip().lower()
+    if model not in ("ideal", "piecewise", "shockley"):
+        raise SpecError("diode_model 只支持 ideal / piecewise / shockley，收到 %r"
+                        % spec.get("diode_model"))
+    if model == "ideal":
+        von, rd, is_val, n_val = 0.0, 1e-4, 1e-12, 1.0
+    elif model == "piecewise":
+        von = v_diode if spec.get("von") is None else _fnum(spec, "von", op="rectifier")
+        rd = 0.02 if spec.get("rd") is None else _fnum(spec, "rd", positive=True, op="rectifier")
+        is_val, n_val = 1e-12, 1.0
+    else:
+        von, rd = v_diode, 0.02
+        is_val = 1e-12 if spec.get("is") is None else _fnum(spec, "is", positive=True, op="rectifier")
+        n_val = 1.0 if spec.get("n") is None else _fnum(spec, "n", positive=True, op="rectifier")
+
     diode_drops = 2.0 if rtype == "full" else 1.0
     f_ripple = f_mains * (2.0 if rtype == "full" else 1.0)
-    v_pk = v_rms * math.sqrt(2.0) - diode_drops * v_diode
+    T = 1.0 / f_ripple
+    v_pk_in = v_rms * math.sqrt(2.0)
+    v_pk = v_pk_in - diode_drops * von
     if v_pk <= 0:
         raise SpecError("V_rms 太低：扣除二极管压降后峰值 ≤ 0（V_pk=%.3g）" % v_pk)
+
+    # ---- 旧键（解析近似），语义保持不变 ----
     delta_linear = i_load / (f_ripple * cap)
-    t_discharge = 1.0 / f_ripple
     tau = cap * (v_pk / i_load) if i_load > 0 else float("inf")
-    delta_exp = v_pk * (1.0 - math.exp(-t_discharge / tau)) if i_load > 0 else 0.0
+    delta_exp = v_pk * (1.0 - math.exp(-T / tau)) if i_load > 0 else 0.0
     v_dc_linear = v_pk - delta_linear / 2.0
     v_dc_exp = (v_pk + (v_pk - delta_exp)) / 2.0
-    piv = v_rms * math.sqrt(2.0) + (v_diode if rtype == "full" else 0.0)  # 桥式 PIV=V_pk_in+Vd；半波 PIV=V_pk_in
-    rel = abs(delta_linear - delta_exp) / max(1.0, delta_exp)
-    # 恒流线性近似是保守上界（电阻负载的实际放电电流随电压下降，指数式纹波更小）
-    result.check("纹波双模型互洽（指数式 ≤ 线性式 ≤ 指数式×1.15）",
-                 delta_exp <= delta_linear <= delta_exp * 1.15 + 1e-12,
-                 "线性 %.4g V vs 指数 %.4g V（恒流假设偏保守，工程上取线性式更安全）" % (delta_linear, delta_exp))
+    piv = v_pk_in + (v_diode if rtype == "full" else 0.0)
+
+    # ---- 时域稳态（B2 的 tran 内核，不另起炉灶） ----
+    cycles = 20
+    if i_load > 0:
+        cycles = max(20, int(math.ceil(10.0 * tau / T)))  # 10τ 后残余 < 5e-5
+    cycles = min(cycles, 80)
+    if cycles == 80 and i_load > 0 and tau / T * 10.0 > 80:
+        result.warnings.append("时间常数 %.3g s 相对工频周期过长，稳态上限取 80 周期" % tau)
+    tstop = cycles * T
+    # 二极管导通角很短，输出采样必须足够密（400 点/周期）才能把脉冲电流积分到 0.5%；
+    # 自适应步长会在事件附近自动加密。
+    dt_max = T / 400.0
+
+    diode_base = {"type": "D", "name": "D1", "model": model,
+                  "von": von, "rd": rd, "is": is_val, "n": n_val}
+    if rtype == "half":
+        elements = [
+            {"type": "V", "name": "VS", "nodes": ["in", "0"], "value": v_pk_in},
+            dict(diode_base, nodes=["in", "out"]),
+            {"type": "C", "name": "CF", "nodes": ["out", "0"], "value": cap},
+            {"type": "I", "name": "IL", "nodes": ["out", "0"], "value": i_load},
+        ]
+        probe = ["out", "in"]
+    else:
+        elements = [
+            {"type": "V", "name": "VS", "nodes": ["a", "b"], "value": v_pk_in},
+            dict(diode_base, name="D1", nodes=["a", "p"]),
+            dict(diode_base, name="D2", nodes=["b", "p"]),
+            dict(diode_base, name="D3", nodes=["0", "a"]),
+            dict(diode_base, name="D4", nodes=["0", "b"]),
+            {"type": "C", "name": "CF", "nodes": ["p", "0"], "value": cap},
+            {"type": "I", "name": "IL", "nodes": ["p", "0"], "value": i_load},
+        ]
+        probe = ["p", "a", "b"]
+        # 全波桥式的正输出节点名是 p；下面统一用 "p" 取值
+    parsed = _parse_tran(elements)
+    sources = _parse_tran_sources(
+        [{"name": "VS", "wave": "sin", "amp": v_pk_in, "freq": f_mains,
+          "phase": 0.0, "offset": 0.0, "delay": 0.0}], parsed)
+    out_name = "out" if rtype == "half" else "p"
+    try:
+        run = _tran_run(parsed, "0", tstop, dt_max, dt_max / 1000.0, "trap", "dc",
+                        1e-3, 1e-6, sources, probe, 300000, 0.0)
+    except TranNotConverged as exc:
+        return {"ok": False, "op": "rectifier", "code": exc.code, "error": str(exc),
+                "residual": exc.residual, "last_t": exc.last_t}
+
+    ts = np.asarray(run["times"], dtype=float)
+    vo = np.asarray(run["node_hist"][out_name], dtype=float)
+
+    def _trapz(y, t):
+        acc = 0.0
+        for i in range(1, len(t)):
+            acc += 0.5 * (y[i] + y[i - 1]) * (t[i] - t[i - 1])
+        return acc
+
+    # 最后一个纹波周期
+    m_cycle = ts >= tstop - T - 1e-15
+    t_c = ts[m_cycle]
+    v_c = vo[m_cycle]
+    if len(t_c) < 4:
+        return {"ok": False, "op": "rectifier", "code": "not_converged",
+                "error": "稳态周期内采样点不足（%d 点），请减小 dt_max" % len(t_c)}
+    t_span = float(t_c[-1] - t_c[0])
+
+    v_max = float(np.max(v_c))
+    v_min = float(np.min(v_c))
+    ripple = v_max - v_min
+    v_avg = _trapz(v_c, t_c) / t_span
+    v_rms_out = math.sqrt(max(_trapz(v_c * v_c, t_c) / t_span, 0.0))
+
+    # 二极管电流：用同一 piecewise/shockley 模型对记录到的节点电压复算（不另设路径）
+    d_items = {it["name"]: it for it in parsed if it["type"] == "D"}
+    if rtype == "half":
+        v_in = np.asarray(run["node_hist"]["in"], dtype=float)[m_cycle]
+        i_d = np.array([max(_diode_eval(d_items["D1"], a - b)[0], 0.0)
+                        for a, b in zip(v_in, v_c)])
+    else:
+        v_a = np.asarray(run["node_hist"]["a"], dtype=float)[m_cycle]
+        v_b = np.asarray(run["node_hist"]["b"], dtype=float)[m_cycle]
+        i_d = np.array([max(_diode_eval(d_items["D1"], a - p)[0],
+                            _diode_eval(d_items["D2"], b - p)[0], 0.0)
+                        for a, b, p in zip(v_a, v_b, v_c)])
+    i_peak_diode = float(np.max(i_d)) if i_d.size else 0.0
+
+    # 导通时间用 i_d=0 的线性插值交点，避免采样稀疏时把 t_charge 估短半个步长
+    t_charge = 0.0
+    for i in range(1, len(t_c)):
+        a, b = float(i_d[i - 1]), float(i_d[i])
+        dt = t_c[i] - t_c[i - 1]
+        if a > 0.0 and b > 0.0:
+            t_charge += dt
+        elif a > 0.0 >= b:
+            t_charge += dt * a / (a - b)
+        elif a <= 0.0 < b:
+            t_charge += dt * (-a) / (b - a)
+    conduction_angle = 360.0 * t_charge / T
+
+    # 稳态自洽：|v(t+T) − v(t)| < 1e-4·Vmax
+    # 直接用"末两个纹波周期的包络"量，而不是把上一周期插值到本周期的时间点：
+    # 两周期采样网格不重合，线性插值在二极管导通的尖角处会引入 ~1e-3 V 的伪差，
+    # 那会把"没有收敛"和"插值误差"混为一谈。v_max/v_min 是事件检测落在拐点上的采样，
+    # 对单调漂移的包络，末两周期极值差就是 |v(t+T)−v(t)| 的最大值。
+    m_prev = (ts >= tstop - 2.0 * T) & (ts <= tstop - T + 1e-15)
+    if np.count_nonzero(m_prev) >= 4:
+        vmax_prev = float(np.max(vo[m_prev]))
+        vmin_prev = float(np.min(vo[m_prev]))
+        ss_err = max(abs(v_max - vmax_prev), abs(v_min - vmin_prev))
+    else:
+        ss_err = float("inf")
+    v_scale = max(abs(v_max), abs(v_min), 1e-12)
+    result.check("时域稳态自洽 |v(t+T)−v(t)| ≤ 1e-4·Vmax（末两周期包络差）",
+                 ss_err <= 1e-4 * v_scale,
+                 "Δv_max/Δv_min ≤ %.3g V（阈值 %.3g V，%d 周期）"
+                 % (ss_err, 1e-4 * v_scale, cycles))
+    result.check("至少跑满 20 个工频周期", cycles >= 20, "%d 个纹波周期（%.4g s）" % (cycles, tstop))
+
+    # 电荷平衡：整流注入电荷 = 负载取走电荷（两条独立路径：时域积分的 i_d vs 恒流负载）
+    if i_load > 0:
+        q_in = _trapz(i_d, t_c) / t_span * T
+        q_out = i_load * T
+        q_ok = abs(q_in - q_out) <= 5e-3 * max(abs(q_in), abs(q_out), 1e-12)
+        result.check("电荷平衡 ∮i_d dt = I_load·T（≤0.5%）", q_ok,
+                     "注入 %.6g C vs 负载 %.6g C（偏差 %.3f%%）"
+                     % (q_in, q_out, (q_in - q_out) / q_out * 100.0))
+        t_dis = max(T - t_charge, 0.0)
+        v_min_pred = v_max - i_load * t_dis / cap
+        dv_ok = abs(v_min - v_min_pred) <= 0.02 * max(ripple, 1e-12)
+        result.check("最低点 = 峰值 − I_load·(T−t_charge)/C（≤2% 纹波）", dv_ok,
+                     "实测 %.6g V vs 放电预测 %.6g V" % (v_min, v_min_pred))
+
     result.check("PIV 复核（桥式 PIV=V_pk_in；半波同）",
                  piv > v_pk, "PIV=%.3g V > V_pk(输出)=%.3g V" % (piv, v_pk))
+
+    lin_pct = (v_dc_linear - v_avg) / v_avg * 100.0
+    exp_pct = (v_dc_exp - v_avg) / v_avg * 100.0
+    candidates = [("linear", v_dc_linear, abs(lin_pct)), ("exp", v_dc_exp, abs(exp_pct))]
+    recommended = min(candidates, key=lambda x: x[2])[0]
+    reason = ("时域积分直接求解含 piecewise 二极管的真实波形；线性式 v=Vpk−ΔV/2 假设恒流放电"
+              "（本模型负载正是恒流，故更接近），指数式 v=(Vmax+Vmin)/2 对指数波形不是真实均值。"
+              "本例线性式偏差 %.2f%%、指数式偏差 %.2f%%，推荐 %s。"
+              % (lin_pct, exp_pct, recommended))
+
     result.data = {
         "type": rtype, "v_pk_out": v_pk, "v_dc_linear": v_dc_linear, "v_dc_exp": v_dc_exp,
         "ripple_linear": delta_linear, "ripple_exp": delta_exp,
         "piv": piv, "f_ripple_hz": f_ripple,
+        "v_max": v_max, "v_min": v_min, "v_avg": v_avg, "v_rms_out": v_rms_out,
+        "ripple": ripple, "conduction_angle_deg": conduction_angle,
+        "i_peak_diode": i_peak_diode, "t_charge": t_charge,
+        "diode_model": model, "von": von, "rd": rd,
+        "cycles": cycles, "tstop": tstop, "points": int(len(ts)),
+        "steady_state_err": ss_err,
+        "compare": {"linear_v": v_dc_linear, "exp_v": v_dc_exp, "tran_v": v_avg,
+                    "linear_vs_tran_pct": lin_pct, "exp_vs_tran_pct": exp_pct,
+                    "linear_vs_tran_abs": abs(lin_pct), "exp_vs_tran_abs": abs(exp_pct)},
+        "recommended": recommended, "reason": reason,
         "note": "ΔV 线性式 = I/(f·C)（工程近似）；指数式 = Vpk(1−e^{−T/(Rload·C)})（更接近真实）；两者相差应 < 15%",
         "regulator_hint": "作为线性稳压（如 7805/LM317）前置时，保证最低输入 V_dc − ΔV > 稳压器压差 + 输出",
     }
@@ -1196,32 +3099,108 @@ def op_buck(spec, result):
 # ---------------------------------------------------------------------
 @op_register("osc555", "timer555")
 def op_osc555(spec, result):
-    """555 无稳态：RA/RB/C → 频率与占空比。
+    """555 无稳态：RA/RB/C → 频率与占空比（解含 v_sat 的指数方程）。
 
-    spec：{"op":"osc555","ra":1000,"rb":4700,"c":100e-6}
-    复核：精确公式 T = ln2·C·(RA+2RB)（T_high=ln2·(RA+RB)C，T_low=ln2·RB·C）
-    与教科书近似 f ≈ 1.44/((RA+2RB)·C) 互检（近似式误差应 < 1%）。
+    spec：{"op":"osc555","ra":1000,"rb":4700,"c":100e-6,
+           "vcc":5,"v_sat":0.1,"v_ol":0,"v_oh":vcc,"vth_tol":0,"i_thresh":0,"t_pd":None}
+    两条独立路径：
+      ① 解析：t_high=(RA+RB)C·ln((vcc−v_low)/(vcc−v_high))，
+              t_low=RB·C·ln((v_high−v_sat)/(v_low−v_sat))；
+      ② 时域：用 B2 的 tran 搭 555 行为模型（CMP×2 + SR + SW + RA/RB/C），
+              由电容电压过阈值的上升沿间隔量出频率，与解析式对照 ≤5%。
+    教科书 1.44/((RA+2RB)C) 只是 1/ln2 的另一种写法（恒等式），不再作为互检。
     """
     ra = _fnum(spec, "ra")
     rb = _fnum(spec, "rb")
     cap = _fnum(spec, "c")
     if ra <= 0 or rb <= 0 or cap <= 0:
         raise SpecError("ra/rb/c 必须都为正")
-    t_high = math.log(2.0) * (ra + rb) * cap
-    t_low = math.log(2.0) * rb * cap
+    vcc = 5.0 if spec.get("vcc") is None else _fnum(spec, "vcc", positive=True, op="osc555")
+    v_sat = 0.1 if spec.get("v_sat") is None else _fnum(spec, "v_sat", op="osc555")
+    v_oh = vcc if spec.get("v_oh") is None else _fnum(spec, "v_oh", op="osc555")
+    v_ol = 0.0 if spec.get("v_ol") is None else _fnum(spec, "v_ol", op="osc555")
+    vth_tol = 0.0 if spec.get("vth_tol") is None else _fnum(spec, "vth_tol", op="osc555")
+    i_thresh = 0.0 if spec.get("i_thresh") is None else _fnum(spec, "i_thresh", op="osc555")
+    t_pd = None if spec.get("t_pd") is None else _fnum(spec, "t_pd", positive=True, op="osc555")
+    if abs(vth_tol) >= 0.5:
+        raise SpecError("vth_tol 应 |vth_tol| < 0.5（阈值 1/3·vcc 与 2/3·vcc 的偏移比例）")
+    if vcc <= 0 or v_sat >= vcc:
+        raise SpecError("要求 vcc > 0 且 v_sat < vcc（收到 vcc=%.3g, v_sat=%.3g）" % (vcc, v_sat))
+
+    v_high = (2.0 / 3.0) * vcc * (1.0 + vth_tol)
+    v_low = (1.0 / 3.0) * vcc * (1.0 - vth_tol)
+    if not (v_sat < v_low < v_high < vcc):
+        raise SpecError("阈值不自洽：v_sat=%.3g, v_low=%.3g, v_high=%.3g, vcc=%.3g"
+                        % (v_sat, v_low, v_high, vcc))
+
+    # ① 含 v_sat 的指数方程（充/放电都是 RC 指数，不是恒等式近似）
+    t_high = (ra + rb) * cap * math.log((vcc - v_low) / (vcc - v_high))
+    t_low = rb * cap * math.log((v_high - v_sat) / (v_low - v_sat))
     period = t_high + t_low
     freq = 1.0 / period
     duty = t_high / period
-    freq_approx = 1.44 / ((ra + 2.0 * rb) * cap)
-    rel = abs(freq_approx - freq) / freq
-    if rel > 0.01:
-        raise SpecError("555 互检失败：精确 f=%.6g Hz vs 近似 f=%.6g Hz（差 %.2f%%），实现有误" % (freq, freq_approx, rel * 100))
-    result.check("教科书近似 1.44/((RA+2RB)C) 与精确 ln2 式互洽（≤1%）", True,
-                 "近似差 %.3f%%" % (rel * 100))
+    # 理想值：v_sat=0、阈值无偏移时的 ln2 式
+    ideal_period = math.log(2.0) * (ra + 2.0 * rb) * cap
+    ideal_freq = 1.0 / ideal_period
+    deviation_pct = (freq - ideal_freq) / ideal_freq * 100.0
+    f_max = None if t_pd is None else 1.0 / (2.0 * t_pd)
+    if f_max is not None and freq > f_max:
+        result.warnings.append("解析频率 %.6g Hz 超过 t_pd=%.3g s 允许的 f_max=%.6g Hz"
+                               % (freq, t_pd, f_max))
+
+    # ② 时域行为模型复核（同一个 tran 内核）
+    T_guess = period
+    tstop = 4.0 * T_guess
+    dt_max = max(T_guess / 200.0, 1e-10)
+    elements = [
+        {"type": "V", "name": "VCC", "nodes": ["vcc", "0"], "value": vcc},
+        {"type": "V", "name": "VH", "nodes": ["vh", "0"], "value": v_high},
+        {"type": "V", "name": "VL", "nodes": ["vl", "0"], "value": v_low},
+        {"type": "V", "name": "VS", "nodes": ["vsat", "0"], "value": v_sat},
+        {"type": "R", "name": "RA", "nodes": ["vcc", "dis"], "value": ra},
+        {"type": "R", "name": "RB", "nodes": ["dis", "cap"], "value": rb},
+        {"type": "C", "name": "C1", "nodes": ["cap", "0"], "value": cap, "v0": v_low},
+        {"type": "CMP", "name": "CMPU", "nodes": ["uo", "cap", "vh"],
+         "k": 30.0, "vhigh": v_oh, "vlow": v_ol},
+        {"type": "CMP", "name": "CMPL", "nodes": ["lo", "vl", "cap"],
+         "k": 30.0, "vhigh": v_oh, "vlow": v_ol},
+        {"type": "SR", "name": "FF", "nodes": ["q", "qb", "uo", "lo"],
+         "state": 0, "vhigh": v_oh, "vlow": v_ol, "vth": (v_oh + v_ol) / 2.0},
+        {"type": "SW", "name": "SW1", "nodes": ["dis", "vsat", "q"],
+         "ron": 0.1, "roff": 1e9, "vth": (v_oh + v_ol) / 2.0, "k": 30.0},
+    ]
+    parsed = _parse_tran(elements)
+    try:
+        run = _tran_run(parsed, "0", tstop, dt_max, dt_max / 1000.0, "trap", "ic",
+                        1e-5, 1e-6, {}, ["cap", "q"], 200000, 0.0)
+    except TranNotConverged as exc:
+        return {"ok": False, "op": "osc555", "code": exc.code, "error": str(exc),
+                "residual": exc.residual, "last_t": exc.last_t}
+    ts = run["times"]
+    vc = run["node_hist"]["cap"]
+    rises = []
+    for i in range(1, len(ts)):
+        a, b = vc[i - 1], vc[i]
+        if a < v_high <= b:
+            rises.append(ts[i - 1] + (ts[i] - ts[i - 1]) * (v_high - a) / (b - a))
+    if len(rises) >= 2:
+        tran_freq = 1.0 / (rises[-1] - rises[-2])
+        tran_err = abs(tran_freq - freq) / freq * 100.0
+    else:
+        tran_freq, tran_err = float("nan"), float("inf")
+    result.check("时域行为模型复核频率（≤5%）", tran_err <= 5.0,
+                 "tran %.6g Hz vs 解析 %.6g Hz（差 %.2f%%，%d 个上升沿）"
+                 % (tran_freq, freq, tran_err, len(rises)))
+
     result.data = {
         "circuit": "555 astable", "ra_ohm": ra, "rb_ohm": rb, "c_f": cap,
+        "vcc": vcc, "v_sat": v_sat, "v_ol": v_ol, "v_oh": v_oh,
+        "vth_tol": vth_tol, "i_thresh": i_thresh, "t_pd": t_pd,
+        "v_high": v_high, "v_low": v_low,
         "t_high_s": t_high, "t_low_s": t_low, "period_s": period,
         "freq_hz": freq, "duty": duty,
+        "ideal_freq_hz": ideal_freq, "deviation_pct": deviation_pct,
+        "f_max_hz": f_max, "tran_freq_hz": tran_freq, "tran_vs_formula_pct": tran_err,
         "note": "占空比始终 > 50%（充电经 RA+RB，放电只经 RB）；"
                 "要 <50%% 占空比需在输出上加二极管旁路充电回路（RA 用二极管并联）",
     }
@@ -2379,13 +4358,13 @@ def main(argv):
     try:
         spec = _load_spec(argv)
     except SpecError as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "code": getattr(exc, "code", "spec_error"), "error": str(exc)}
     except Exception as exc:
         return {"ok": False, "error": "读 spec 失败：%s" % exc}
     try:
         return dispatch(spec)
     except SpecError as exc:
-        return {"ok": False, "error": str(exc)}
+        return {"ok": False, "code": getattr(exc, "code", "spec_error"), "error": str(exc)}
     except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
         return {"ok": False, "error": "出现除零：当前参数组合使某个分母为 0（含 0/-0.0），请检查参数"}
     except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:

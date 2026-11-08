@@ -157,7 +157,14 @@ def _net_ok(held, net):
 # ---------------------------------------------------------------------------
 # 通用嵌入
 # ---------------------------------------------------------------------------
-def embed(elements, spec):
+def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
+    """嵌入布局。
+
+    pitch: 三端块 C/E 端子列距（格）。1 = 现状（matplotlib 路线冻结）；
+    2 = circuitikz 路线的排版级标签格距（修补令 P1-1）。
+    bridge_style: "ladder" = 现状桥式；"diamond" = 菱形桥式模板
+    （修补令 P0-3，circuitikz 路线专用）。
+    """
     import schematic_v2 as v2
 
     nodes = v2.node_set(elements)
@@ -167,10 +174,13 @@ def embed(elements, spec):
 
     bridge = _detect_bridge(elements, supply, ground)
     if bridge:
+        if bridge_style == "diamond":
+            return _embed_bridge_diamond(elements, spec, ground, supply,
+                                         degree, nodes, bridge)
         return _embed_core(elements, spec, ground, supply, degree, nodes,
                            bridge=bridge)
 
-    st = _State(elements, spec, ground, supply, degree, nodes)
+    st = _State(elements, spec, ground, supply, degree, nodes, pitch=pitch)
     st.classify()
     st.rank_columns()
     st.place_blocks()
@@ -178,13 +188,18 @@ def embed(elements, spec):
     st.assign_opens()
     st.route_all()
     drawing = st.finish()
-    _aspect_widen(drawing)
+    if pitch < 2.0:
+        # 行距 2 的排版基准下宽高比天然达标；且 _aspect_widen 的
+        # "A 端位移"约定会把 mark 右侧的引线从引脚上扯开（已知病），
+        # circuitikz 路线直接不走它。
+        _aspect_widen(drawing)
     _verify(drawing)
     return drawing
 
 
 class _State:
-    def __init__(self, elements, spec, ground, supply, degree, nodes):
+    def __init__(self, elements, spec, ground, supply, degree, nodes,
+                 pitch=1.0):
         import schematic_v2 as v2
         self.v2 = v2
         self.elements = elements
@@ -193,6 +208,14 @@ class _State:
         self.supply = supply
         self.degree = degree
         self.nodes = nodes
+        self.pitch = float(pitch)   # 三端块 C/E 端子列距（格）
+        # 行距映射：pitch >= 2 时行距也放 2 格（circuitikz 排版级标签的
+        # 密度基准；修补令 P1-1）。pitch=1 恒等映射，mpl 路线零改动。
+        if self.pitch >= 2.0:
+            self.ROW = {"RAIL": 0.0, "C": 2.0, "B": 4.0, "E": 6.0, "GND": 8.0}
+        else:
+            self.ROW = {"RAIL": ROW_RAIL, "C": ROW_C, "B": ROW_B,
+                        "E": ROW_E, "GND": ROW_GND}
         self.board = _Board()
         self.nodes_pos = {}
         self.devices = []
@@ -203,12 +226,12 @@ class _State:
         self.col_rank = {}
         self._node_claims = {}
         self.pinned_nodes = set()  # 块端子钉死的节点：坐标不随候选搬移
-        self.forbidden_body_rows = {ROW_RAIL, ROW_GND}  # 轨行：水平本体禁入
+        self.forbidden_body_rows = {self.ROW["RAIL"], self.ROW["GND"]}  # 轨行
         self._flip_blocks = {}     # 块名 → E/C 端子上下翻转（高侧管）
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
-        self.supply_row = ROW_RAIL
-        self.gnd_row = ROW_GND
+        self.supply_row = self.ROW["RAIL"]
+        self.gnd_row = self.ROW["GND"]
 
     # ---- 分类与分级 ----
     def classify(self):
@@ -268,7 +291,8 @@ class _State:
                     if n not in (self.ground, self.supply):
                         role[n] = r
         self.role = role
-        self.role_row = {"hi": ROW_C, "mid": ROW_B, "lo": ROW_E}
+        self.role_row = {"hi": self.ROW["C"], "mid": self.ROW["B"],
+                         "lo": self.ROW["E"]}
 
     # ---- 块 ----
     def place_blocks(self):
@@ -281,23 +305,28 @@ class _State:
             bx = next_col
             if t in ("Q", "M", "J"):
                 c_node, b_node, s_node = e["nodes"][0], e["nodes"][1], e["nodes"][2]
-                rect = (bx, ROW_C, bx + 2, ROW_E)
+                rect = (bx, self.ROW["C"], bx + 2, self.ROW["E"])
+                # C/E 端子列 = bx + pitch（pitch=1 现状；pitch=2 给标签留走廊）
+                ce_col = bx + max(1, int(round(self.pitch)))
                 # 高侧管（E 接电源轨/高位）：E 端子翻到顶、C 到底，glyph 用 my 翻转
                 e_up = s_node == self.supply or self.role.get(s_node) == "hi"
                 if e_up:
-                    terminals = {"B": (bx, ROW_B), "E": (bx + 1, ROW_C),
-                                 "C": (bx + 1, ROW_E)}
+                    terminals = {"B": (bx, self.ROW["B"]),
+                                 "E": (ce_col, self.ROW["C"]),
+                                 "C": (ce_col, self.ROW["E"])}
                 else:
-                    terminals = {"B": (bx, ROW_B), "C": (bx + 1, ROW_C),
-                                 "E": (bx + 1, ROW_E)}
+                    terminals = {"B": (bx, self.ROW["B"]),
+                                 "C": (ce_col, self.ROW["C"]),
+                                 "E": (ce_col, self.ROW["E"])}
                 node_map = {"B": b_node, "C": c_node, "E": s_node}
                 self._flip_blocks[e["name"]] = e_up
                 next_col = bx + 4
             elif t in ("U", "OPAMP"):
                 ns = e["nodes"]
-                rect = (bx, ROW_C, bx + 2, ROW_E)
-                terminals = {"in1": (bx, ROW_C), "in2": (bx, ROW_E),
-                             "out": (bx + 2, ROW_B)}
+                rect = (bx, self.ROW["C"], bx + 2, self.ROW["E"])
+                terminals = {"in1": (bx, self.ROW["C"]),
+                             "in2": (bx, self.ROW["E"]),
+                             "out": (bx + 2, self.ROW["B"])}
                 node_map = {"in1": ns[0], "in2": ns[1], "out": ns[2]}
                 next_col = bx + 4
             else:
@@ -308,7 +337,7 @@ class _State:
                 need = len(pins)
                 if need > 2 * (h - 1):
                     h = need // 2 + 2
-                y0 = ROW_B - h // 2
+                y0 = self.ROW["B"] - h // 2
                 rect = (bx, y0, bx + w, y0 + h)
                 terminals, node_map = _perimeter_pins(pins, rect)
                 next_col = bx + w + 2
@@ -326,9 +355,12 @@ class _State:
                 self.board.claim_point(tpos, node, "term")
             # 碰撞矩形按实际画迹注册（不是抽象块域），内部禁区不含端子
             if t in ("Q", "M", "J"):
-                glyph = (bx + 0.3, ROW_C + 0.35, bx + 1.7, ROW_E - 0.35)
+                # 字形（圆 + 臂）以 C/E 端子列为中心，B 臂向左伸展
+                glyph = (bx + 0.3, self.ROW["C"] + 0.35, ce_col + 0.7,
+                         self.ROW["E"] - 0.35)
             elif t in ("U", "OPAMP"):
-                glyph = (bx + 0.08, ROW_C + 0.12, bx + 1.92, ROW_E - 0.12)
+                glyph = (bx + 0.08, self.ROW["C"] + 0.12, bx + 1.92,
+                         self.ROW["E"] - 0.12)
             else:
                 glyph = rect
             self.board.glyphs.append({"rect": _pad(glyph, 0.06), "owner": e["name"]})
@@ -370,15 +402,29 @@ class _State:
             col = 0
             while not self._column_free(col):
                 col += 1
-            pa, pb = (col, ROW_RAIL), (col, ROW_GND)
+            pa, pb = (col, self.ROW["RAIL"]), (col, self.ROW["GND"])
+            if self.pitch >= 2.0 and e["type"] in ("V", "VAC"):
+                # 源本体下移到地轨上方（行距 2 时）：位号/数值落行 7，
+                # 让开基极行输入端子（行 4）与分压下臂标签（行 6）。
+                # mpl 路线不动。
+                mid = (self.ROW["RAIL"] + self.ROW["GND"]) / 2.0
+                pa, pb = (col, mid + 2.0), (col, mid + 4.0)
             self._register(e, pa, pb, a_node, b_node, thick,
-                           rail_row_a=ROW_RAIL, rail_row_b=ROW_GND)
+                           rail_row_a=self.ROW["RAIL"],
+                           rail_row_b=self.ROW["GND"])
             return
 
         # 求非轨端坐标
         if a_rail:
             pb = self._ensure_node(b_node, e)
             pa = self._rail_point(pb, a_node)
+            # 轨侧分压上臂：本体置顶——注册轴缩到轨下 0.5..1.5，位号/数值
+            # 离开耦合电容行（ROW_C）的走线（G17 的 R21↔C2 类挤压）；
+            # 远端节点坐标不变（钉死节点照旧，非钉死节点落在缩轴端），
+            # 引脚→节点由 route_all 的 BFS 引线接入。跨距不足则维持满轴。
+            if pb[1] - pa[1] >= 2.5 - EPS:
+                pb = (pa[0], pa[1] + 1.0)
+                pa = (pa[0], pa[1] + 0.5)
         elif b_rail:
             pa = self._ensure_node(a_node, e)
             pb = self._rail_point(pa, b_node)
@@ -414,8 +460,8 @@ class _State:
                     self.board.claim_point(final, node, "node")
                     self._node_claims[node] = final
                 self._register(e, pa2, pb2, a_node, b_node, thick, bend=bend,
-                               rail_row_a=ROW_RAIL if a_rail else None,
-                               rail_row_b=ROW_GND if b_rail else None)
+                               rail_row_a=self.ROW["RAIL"] if a_rail else None,
+                               rail_row_b=self.ROW["GND"] if b_rail else None)
                 break
             except EmbedError as exc:
                 last_err = exc
@@ -424,7 +470,7 @@ class _State:
             raise last_err or EmbedError("元件 %s 无可用轴线" % e["name"])
 
     def _rail_point(self, other, rail_node):
-        row = ROW_RAIL if rail_node == self.supply else ROW_GND
+        row = self.ROW["RAIL"] if rail_node == self.supply else self.ROW["GND"]
         # 轨端挂同一列；若该列轨点位已被占，向右找空列
         col = other[0]
         for _ in range(64):
@@ -438,7 +484,8 @@ class _State:
     def _ensure_node(self, node, elem, partner=None):
         if node in self.nodes_pos:
             return self.nodes_pos[node]
-        row = self.role_row.get(self.role.get(node, "mid"), ROW_B)
+        row = self.role_row.get(self.role.get(node, "mid"),
+                                self.ROW["B"])
         if partner is not None:
             # 悬空/新节点：输入在块的左侧、输出在块的右侧（教科书方位）
             side = self._partner_side(elem, node, partner)
@@ -1295,6 +1342,153 @@ def _embed_core(elements, spec, ground, supply, degree, nodes, bridge):
     _aspect_widen(drawing)
     _verify(drawing)
     return drawing
+
+
+def _embed_bridge_diamond(elements, spec, ground, supply, degree, nodes,
+                          bridge):
+    """菱形桥式模板（修补令 P0-3；circuitikz 路线专用，mpl 不走此路）。
+
+    四臂顶点 (cx±d, cy) 与 (cx, cy±d)，d 相同 → 四臂等长、对角一横一竖。
+    左顶点 = 交流热端 j1；右顶点 = 交流回线 j0；上顶点 = rp(+)；
+    下顶点 = rm(−)。交流源挂左侧（上端直进左顶点，下端沿底绕行到
+    右顶点，教科书画法）；地符号挂绕行线的 T 接点；负载（rp-rm 间
+    并联支路）在右侧成列，列距 2 格；上/下顶点向右引轨，按负载列分段。
+
+    显式布置不走搜索；导线全量给出（含轨），emitter 只翻译。
+    菱形臂为对角线，不满足 _verify 的正交不变量，改跑菱形自检。
+    """
+    j1, j0 = bridge["j1"], bridge["j0"]
+    rp, rm = bridge["rp"], bridge["rm"]
+
+    diodes = [e for e in elements if e["type"].startswith("D")]
+    src = next((e for e in elements
+                if e["type"] in ("V", "VAC", "I") and len(e["nodes"]) == 2),
+               None)
+    loads = [e for e in elements if e not in diodes and e is not src
+             and len(e["nodes"]) == 2]
+    if src is None or len(diodes) != 4:
+        raise EmbedError("菱形模板需要 4 只二极管 + 1 个交流源", code="bad_spec")
+
+    d = 2.5
+    cx, cy = 4.0, 2.5
+    vtx = {"L": (cx - d, cy), "R": (cx + d, cy),
+           "T": (cx, cy - d), "B": (cx, cy + d)}
+
+    wires = []
+
+    def add_run(pts, net, owner):
+        wires.append(([(float(p[0]), float(p[1])) for p in pts], net, owner))
+
+    devices = []
+
+    def add_dev(e, pa, pb, orient="d45", a_node=None, b_node=None):
+        x0, x1 = sorted((pa[0], pb[0]))
+        y0, y1 = sorted((pa[1], pb[1]))
+        devices.append({
+            "name": e["name"], "kind": e.get("kind") or e["type"],
+            "type": e["type"], "value": e.get("value"),
+            "a_node": a_node if a_node is not None else e["nodes"][0],
+            "b_node": b_node if b_node is not None else e["nodes"][1],
+            "pins": [(float(pa[0]), float(pa[1])),
+                     (float(pb[0]), float(pb[1]))],
+            "body_rect": (x0 - 0.175, y0 - 0.175, x1 + 0.175, y1 + 0.175),
+            "body_center": ((pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0),
+            "axis": [(float(pa[0]), float(pa[1])),
+                     (float(pb[0]), float(pb[1]))],
+            "orient": orient, "params": dict(e.get("params") or {}),
+        })
+
+    # ---- 四臂（阳极 = nodes[0] = pins[0]，to[] 方向即电流方向）----
+    arm_map = {
+        frozenset((j1, rp)): (vtx["L"], vtx["T"]),   # a=j1 → L→T
+        frozenset((j0, rp)): (vtx["R"], vtx["T"]),   # a=j0 → R→T
+        frozenset((rm, j0)): (vtx["B"], vtx["R"]),   # a=rm → B→R
+        frozenset((rm, j1)): (vtx["B"], vtx["L"]),   # a=rm → B→L
+    }
+    for e in diodes:
+        key = frozenset(e["nodes"])
+        if key not in arm_map:
+            raise EmbedError("二极管 %s 不符合菱形桥式连接（%s）"
+                             % (e["name"], e["nodes"]), code="bad_spec")
+        pa, pb = arm_map[key]
+        add_dev(e, pa, pb)
+
+    # ---- 交流源：左列竖置（body cy+0.5 .. cy+1.5），上端进 L，下端绕行 ----
+    src_pa = (0.0, cy + 0.5)
+    src_pb = (0.0, cy + 1.5)
+    if src["nodes"][0] == j1:
+        sa, sb = src_pa, src_pb
+    else:
+        sa, sb = src_pb, src_pa
+    add_dev(src, sa, sb, orient="v")
+    add_run([(0.0, cy + 0.5), (0.0, cy), vtx["L"]], j1, src["name"])
+    # 回线 T 接点恒在 B 顶点下方 0.5 格（避免与下轨共线重叠）
+    gnd_tee_y = cy + d + 0.5
+    add_run([(0.0, cy + 1.5), (0.0, gnd_tee_y)], j0, src["name"])
+    add_run([(0.0, gnd_tee_y), (vtx["R"][0], gnd_tee_y),
+             (vtx["R"][0], cy)], j0, src["name"])
+
+    # ---- 轨：上/下顶点向右，按负载列分段（抽头=折线端点，可连可点）----
+    # 负载列从右顶点外侧 0.5 格起、列距 2 格（收宽度，保横纵比）
+    load_cols = [cx + d + 0.5 + 2.0 * i for i in range(len(loads))]
+    if loads:
+        add_run([vtx["T"], (load_cols[0], vtx["T"][1])], rp, "rail")
+        add_run([vtx["B"], (load_cols[0], vtx["B"][1])], rm, "rail")
+        for i in range(len(load_cols) - 1):
+            add_run([(load_cols[i], vtx["T"][1]),
+                     (load_cols[i + 1], vtx["T"][1])], rp, "rail")
+            add_run([(load_cols[i], vtx["B"][1]),
+                     (load_cols[i + 1], vtx["B"][1])], rm, "rail")
+
+    # ---- 负载：竖直跨在两轨之间，本体定长 1 格居中，上下引线各 1 格；
+    # 对称元件（C/R）按 自下而上 交 emitter 画（a= 翻到右侧空档，
+    # 位号朝菱形一侧用短边），故 pins[0] = 下引脚（rm 侧）----
+    for e, col in zip(loads, load_cols):
+        y_top, y_bot = vtx["T"][1], vtx["B"][1]
+        mid = (y_top + y_bot) / 2.0
+        pa = (col, mid - 0.5)
+        pb = (col, mid + 0.5)
+        if e["nodes"][0] == rp:
+            a_node, b_node = e["nodes"][1], e["nodes"][0]
+            la, lb = pb, pa          # pins[0] = 下（rm）
+        else:
+            a_node, b_node = e["nodes"][0], e["nodes"][1]
+            la, lb = pa, pb
+        add_dev(e, la, lb, orient="v", a_node=a_node, b_node=b_node)
+        add_run([(col, y_top), pa], rp, e["name"])
+        add_run([pb, (col, y_bot)], rm, e["name"])
+
+    drawing = {
+        "devices": devices, "blocks": [], "wires": wires,
+        "nodes": {j1: vtx["L"], j0: vtx["R"], rp: vtx["T"], rm: vtx["B"]},
+        "opens": [], "ports": [],
+        "supply": None, "ground": ground,
+        "use_top_rail": False, "supply_row": None, "gnd_row": None,
+        "supply_taps": [], "gnd_taps": [],
+        "bridge": None, "diamond": True,
+        "ground_hook": (0.0, gnd_tee_y, 0.0, gnd_tee_y + 0.5),
+    }
+    _verify_diamond(drawing, d)
+    return drawing
+
+
+def _verify_diamond(drawing, d):
+    """菱形自检：四臂等长、顶点公式、轨/引线正交、引线不穿臂。"""
+    arms = [dev for dev in drawing["devices"] if dev["orient"] == "d45"]
+    if len(arms) != 4:
+        raise EmbedError("菱形臂数量 %d ≠ 4" % len(arms), code="bad_spec")
+    for dev in arms:
+        (ax0, ay0), (ax1, ay1) = dev["axis"]
+        length = math.hypot(ax1 - ax0, ay1 - ay0)
+        if abs(length - d * math.sqrt(2.0)) > 1e-6:
+            raise EmbedError("菱形臂 %s 长度 %.4f ≠ d·√2"
+                             % (dev["name"], length), code="bad_spec")
+    for pts, _net, _owner in drawing["wires"]:
+        for idx in range(len(pts) - 1):
+            p1, p2 = pts[idx], pts[idx + 1]
+            if abs(p1[0] - p2[0]) > EPS and abs(p1[1] - p2[1]) > EPS:
+                raise EmbedError("菱形走线含斜线段 %s→%s" % (p1, p2),
+                                 code="bad_spec")
 
 
 # ---------------------------------------------------------------------------

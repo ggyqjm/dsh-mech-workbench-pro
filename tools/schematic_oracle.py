@@ -127,7 +127,7 @@ def parse_svg(path):
                     a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
         if tag == "line" and _is_black(node):
             width = _stroke_width(node)
-            if width is None or 0.5 <= width <= 2.0:
+            if width is None or 0.2 <= width <= 2.0:
                 try:
                     p1 = _apply(combined, float(node.get("x1", 0)), float(node.get("y1", 0)))
                     p2 = _apply(combined, float(node.get("x2", 0)), float(node.get("y2", 0)))
@@ -136,10 +136,11 @@ def parse_svg(path):
                     pass
         elif tag == "path" and _is_black(node):
             width = _stroke_width(node)
-            if width is None or 0.5 <= width <= 2.0:
+            if width is None or 0.2 <= width <= 2.0:
                 data = node.get("d", "")
                 tokens = re.findall(r"[A-Za-z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", data)
-                cur = None
+                cur = None       # 变换后（设备空间）当前点
+                cur_raw = None   # 用户空间当前点（H/V/相对命令的基准）
                 cmd = "L"
                 idx = 0
                 while idx < len(tokens):
@@ -147,7 +148,7 @@ def parse_svg(path):
                     if tok.isalpha():
                         cmd = tok
                         if tok in "Zz":
-                            cur = None
+                            cur = cur_raw = None
                         idx += 1
                         continue
                     base = cmd.upper()
@@ -158,18 +159,18 @@ def parse_svg(path):
                         except ValueError:
                             idx += 1
                             continue
-                        if cmd.islower() and cur is not None:
-                            nx += cur[0]
-                            ny += cur[1]
+                        if cmd.islower() and cur_raw is not None:
+                            nx += cur_raw[0]
+                            ny += cur_raw[1]
                         point = _apply(combined, nx, ny)
                         if base == "M":
-                            cur = point
+                            cur, cur_raw = point, (nx, ny)
                             cmd = "L" if cmd == "M" else "l"
                         else:
                             if cur is not None:
                                 segments.append({"p1": cur, "p2": point,
                                                  "width": width or 1.0})
-                            cur = point
+                            cur, cur_raw = point, (nx, ny)
                         idx += 2
                         continue
                     if base in ("C", "c"):
@@ -180,6 +181,40 @@ def parse_svg(path):
                         continue
                     if base in ("A", "a"):
                         idx += 7
+                        continue
+                    if base in ("H", "h"):
+                        # 水平 lineto（pymupdf SVG 对轴对齐线用 H/V 简写）
+                        while idx < len(tokens) and not tokens[idx].isalpha():
+                            try:
+                                nx = float(tokens[idx])
+                            except ValueError:
+                                idx += 1
+                                continue
+                            idx += 1
+                            if cmd.islower() and cur_raw is not None:
+                                nx += cur_raw[0]
+                            if cur_raw is not None:
+                                point = _apply(combined, nx, cur_raw[1])
+                                segments.append({"p1": cur, "p2": point,
+                                                 "width": width or 1.0})
+                                cur, cur_raw = point, (nx, cur_raw[1])
+                        continue
+                    if base in ("V", "v"):
+                        # 垂直 lineto
+                        while idx < len(tokens) and not tokens[idx].isalpha():
+                            try:
+                                ny = float(tokens[idx])
+                            except ValueError:
+                                idx += 1
+                                continue
+                            idx += 1
+                            if cmd.islower() and cur_raw is not None:
+                                ny += cur_raw[1]
+                            if cur_raw is not None:
+                                point = _apply(combined, cur_raw[0], ny)
+                                segments.append({"p1": cur, "p2": point,
+                                                 "width": width or 1.0})
+                                cur, cur_raw = point, (cur_raw[0], ny)
                         continue
                     idx += 1
                 # 小圆点：matplotlib 把 marker 'o' 写成曲线路径，这里按控制点包围盒还原

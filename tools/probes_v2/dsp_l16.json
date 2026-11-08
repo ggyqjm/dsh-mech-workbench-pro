@@ -565,6 +565,7 @@
       },
       "cap": "核查：symbolic:fit（核查 核查，非教材题）",
       "spec": {
+        "op": "fit",
         "x": [
           0,
           1,
@@ -577,15 +578,15 @@
           5,
           7
         ],
-        "degree": 1,
-        "op": "fit"
+        "degree": 1
       },
       "expected": {
         "ok": 1,
-        "latex": "\\left[ 2.0, \\  1.0\\right]"
+        "numeric.0.0": 2.0,
+        "numeric.0.1": 1.0
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:fit（核查 核查，非教材题）；代入 degree=1 得 ok=1；锚点校验 1×1=1",
+      "handcheck": "四点 (0,1)(1,3)(2,5)(3,7) 共线于 y=2x+1 → 斜率 2、截距 1、R²=1",
       "evidence": ".",
       "op": "symbolic:fit",
       "expect": [
@@ -596,6 +597,16 @@
         {
           "path": "ok",
           "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.0",
+          "value": 2.0,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.1",
+          "value": 1.0,
           "rel": 1e-09
         }
       ]
@@ -614,16 +625,16 @@
       "cap": "核查：symbolic:roots（核查 核查，非教材题）",
       "spec": {
         "op": "roots",
-        "expr": "exp(-1000*t)",
-        "var": "t",
-        "svar": "s"
+        "expr": "x**2 - 5*x + 6",
+        "var": "x"
       },
       "expected": {
         "ok": 1,
-        "latex": "\\left[ \\right]"
+        "numeric.0.0": 2.0,
+        "numeric.0.1": 3.0
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:roots（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "handcheck": "x**2-5x+6=(x-2)(x-3)=0 → 根 2、3（判别式 25-24=1>0）",
       "evidence": ".",
       "op": "symbolic:roots",
       "expect": [
@@ -634,6 +645,24 @@
         {
           "path": "ok",
           "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "exact.0.0",
+          "equals": "2"
+        },
+        {
+          "path": "exact.0.1",
+          "equals": "3"
+        },
+        {
+          "path": "numeric.0.0",
+          "value": 2.0,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.1",
+          "value": 3.0,
           "rel": 1e-09
         }
       ]
@@ -652,16 +681,16 @@
       "cap": "核查：symbolic:solve_poly（核查 核查，非教材题）",
       "spec": {
         "op": "solve_poly",
-        "expr": "exp(-1000*t)",
-        "var": "t",
-        "svar": "s"
+        "expr": "x**2 - 5*x + 6",
+        "var": "x"
       },
       "expected": {
         "ok": 1,
-        "latex": "\\left[ \\right]"
+        "numeric.0.0": 2.0,
+        "numeric.0.1": 3.0
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:solve_poly（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "handcheck": "x**2-5x+6=(x-2)(x-3)=0 → 解 x=2、3；代入 4-10+6=0 成立",
       "evidence": ".",
       "op": "symbolic:solve_poly",
       "expect": [
@@ -672,6 +701,24 @@
         {
           "path": "ok",
           "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "exact.0.0",
+          "equals": "2"
+        },
+        {
+          "path": "exact.0.1",
+          "equals": "3"
+        },
+        {
+          "path": "numeric.0.0",
+          "value": 2.0,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.1",
+          "value": 3.0,
           "rel": 1e-09
         }
       ]

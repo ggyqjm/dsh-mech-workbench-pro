@@ -736,11 +736,21 @@ def _preset_truth_table(panel):
     notes = ["行序 = 二进制计数（%s 为最高位）；X = 无关项" % inputs[0]]
     notes.append("化简请配 solve_math op=logic（真值表全遍历等价复核）")
     notes += _notes_for(panel, "truth_table")
+    # B22-D3a 尺寸意图：表格正文填满"声明的数据窗口"的 88% 高、92% 宽并居中（axes 分数）。
+    # 窗口跨度被压扁时表格同步变小——绑定是规格的一部分，不是渲染巧合；
+    # 基线时 row_scale=1.4 的表只占画布纵向 18%（体检门 ≥55%）。
+    xlim = panel.get("xlim") or [0.0, 1.0]
+    ylim = panel.get("ylim") or [0.0, 1.0]
+    span_x = max(float(xlim[1]) - float(xlim[0]), 1e-9)
+    span_y = max(float(ylim[1]) - float(ylim[0]), 1e-9)
+    fill_w = 0.92 * min(1.0, span_x)
+    fill_h = 0.88 * min(1.0, span_y)
+    table_bbox = [0.5 - fill_w / 2.0, 0.5 - fill_h / 2.0, fill_w, fill_h]
     series = [{"kind": "table", "columns": columns, "rows": all_rows,
-               "size": float(panel.get("size") or 10.0), "row_scale": 1.4}]
+               "size": float(panel.get("size") or 10.0), "bbox": table_bbox}]
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "truth_table"),
-        "xlim": [0, 1], "ylim": [0, 1], "legend": False, "series": series,
+        "xlim": xlim, "ylim": ylim, "legend": False, "series": series,
     }]
     return {"axes": axes, "title": panel.get("title_override"), "note": notes}
 
@@ -792,9 +802,9 @@ def _preset_kmap(panel):
                    "text": col_label, "size": 11, "color": COL_AXIS, "ha": "center"})
     for r in range(rows_count):
         code = "".join(str(bit) for bit in [(gray_row[r] >> (row_bits - 1 - k)) & 1 for k in range(row_bits)])
-        series.append({"kind": "text", "xy": [-0.35, -(r + 0.5) * cell_h],
+        series.append({"kind": "text", "xy": [-0.30, -(r + 0.5) * cell_h],
                        "text": code, "size": 10, "color": COL_AXIS, "ha": "center"})
-    series.append({"kind": "text", "xy": [-0.8, -(rows_count * cell_h) / 2],
+    series.append({"kind": "text", "xy": [-0.58, -(rows_count * cell_h) / 2],
                    "text": row_label, "size": 11, "color": COL_AXIS, "ha": "center"})
 
     # 分组：每组 = 一组 cell 编号，同色半透明覆盖（覆盖在格子上形成"块"的观感）。
@@ -887,17 +897,21 @@ def _preset_kmap(panel):
     if panel.get("expression"):
         box["化简式"] = str(panel["expression"])
     extra = {"说明": notes_groups}
+    # B22-D3b 尺寸意图：方形图表配方形画布；数据窗口对称于网格中心（墨点重心=格子，
+    # 窗口对称于格子，重心才落在画布中线上——基线窗口左伸 1.2 右伸 0.2，cx=0.76）。
+    grid_cx = cols_count * cell_w / 2.0
+    half_x = cols_count * cell_w / 2.0 + 1.0
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "kmap"),
-        "xlim": [-1.2, cols_count * cell_w + 0.2],
-        "ylim": [-(rows_count * cell_h) - 0.2, 1.1],
+        "xlim": [grid_cx - half_x, grid_cx + half_x],
+        "ylim": [-(rows_count * cell_h) - 0.5, 1.2],
         "aspect": "equal", "axis_off": True, "legend": False, "series": series,
     }]
     notes = [item for item in (box.get("变量"), box.get("化简式")) if item]
     notes.append(notes_groups)
     notes += _notes_for(panel, "kmap")
     return {"axes": axes, "title": panel.get("title_override"), "note": notes,
-            "checks": group_checks}
+            "checks": group_checks, "width": 1250, "height": 1150}
 
 
 # --------------------------------------------------------------------------
@@ -1012,13 +1026,25 @@ def _preset_smith(panel):
     # |Γ|=1 边界（r=0 的等电阻圆：圆心 0 半径 1）
     series.append({"kind": "circle", "center": [0.0, 0.0], "r": 1.0,
                    "color": COL_AXIS, "width": 1.4, "label": None})
+    # B22-D3c：补实轴/虚轴与 Re/Im 轴名（经典 Smith 圆图样式；基线完全没有轴名）。
+    # 轴名收在窗口内（ha=right 尾端对齐 1.08），否则会顶破 tight 裁剪的右缘（margin_r<5%）。
+    series.append({"kind": "line", "x": [-1.02, 1.06], "y": [0.0, 0.0],
+                   "color": COL_AXIS, "width": 0.8, "label": None})
+    series.append({"kind": "line", "x": [0.0, 0.0], "y": [-1.02, 1.02],
+                   "color": COL_AXIS, "width": 0.8, "label": None})
+    series.append({"kind": "text", "xy": [1.08, 0.05], "text": "Re", "size": 10,
+                   "color": COL_AXIS, "ha": "right", "va": "bottom"})
+    series.append({"kind": "text", "xy": [0.0, 1.10], "text": "Im", "size": 10,
+                   "color": COL_AXIS, "ha": "center", "va": "bottom"})
     for r in r_lines:
         center_r = r / (1.0 + r)
         radius = 1.0 / (1.0 + r)
         series.append({"kind": "circle", "center": [center_r, 0.0], "r": radius,
                        "color": COL_MUTED, "width": 0.9, "label": None})
-        series.append({"kind": "text", "xy": [center_r, 0.0], "text": "r=%g" % r,
-                       "size": 7, "color": COL_MUTED, "va": "bottom"})
+        # B22-D3c：r 标签移到圆与实轴的左交点——原来全堆在右半实轴上，
+        # 墨点重心被拽到 cx=0.71；左交点把墨量摊回左半，顺带可读性更好
+        series.append({"kind": "text", "xy": [center_r - radius, -0.02], "text": "r=%g" % r,
+                       "size": 7, "color": COL_MUTED, "ha": "center", "va": "top"})
     for x in x_lines:
         # 等电抗圆：圆心 (1, 1/x)、半径 1/|x|，只取单位圆内的弧（r 从 1e-3 到 1e3 采样）
         pts = []
@@ -1051,12 +1077,16 @@ def _preset_smith(panel):
                            "size": 9, "color": COL_MARK})
     axes = [{
         "type": "cartesian", "title": _title_of(panel, "smith"),
-        "xlim": [-1.08, 1.08], "ylim": [-1.08, 1.08], "aspect": "equal",
+        # B22-D3c：窗口左右不对称——等电抗弧与等电阻圆全部相切于 Γ=+1（右端），
+        # 墨点重心天然偏右约 0.28 个数据单位；右侧多留 0.28 让|Γ|=1 圆在画布居中、
+        # 四边留白 ≥5%（对称窗口实测 cx=0.61 超门，基线更是 0.71）。
+        "xlim": [-1.22, 1.50], "ylim": [-1.36, 1.36], "aspect": "equal",
         "axis_off": True, "legend": bool(points_raw), "series": series,
     }]
     notes = ["归一化阻抗 z=Z/Z0；Γ=(z−1)/(z+1)；圆图右端开路、左端短路、圆心匹配（z=1）"]
     notes += _notes_for(panel, "smith")
-    out = {"axes": axes, "title": panel.get("title_override"), "note": notes}
+    out = {"axes": axes, "title": panel.get("title_override"), "note": notes,
+           "width": 1250, "height": 1150}
     if labeled_points:
         out["points"] = labeled_points
     return out

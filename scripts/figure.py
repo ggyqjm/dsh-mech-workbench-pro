@@ -1340,11 +1340,19 @@ def render_matplotlib(spec, out, width, height, scale):
                 rows = [[("" if v is None else str(v)) for v in row] for row in (series.get("rows") or [])]
                 if not columns and not rows:
                     raise SpecError("table 需要 columns[] 或 rows[[..],..]")
-                table = ax.table(cellText=rows or None, colLabels=columns or None,
-                                 loc="center", cellLoc="center")
+                # B22-D3a：可选 bbox=[l,b,w,h]（axes 分数）把表格拉伸到明确的尺寸意图；
+                # 给了 bbox 就不再 scale（scale 会把已经按 bbox 定稿的单元格再度撑爆）
+                bbox = series.get("bbox")
+                if bbox:
+                    table = ax.table(cellText=rows or None, colLabels=columns or None,
+                                     cellLoc="center", bbox=[float(v) for v in bbox])
+                else:
+                    table = ax.table(cellText=rows or None, colLabels=columns or None,
+                                     loc="center", cellLoc="center")
                 table.auto_set_font_size(False)
                 table.set_fontsize(float(series.get("size", 9.0)))
-                table.scale(1.0, float(series.get("row_scale", 1.5)))
+                if not bbox:
+                    table.scale(1.0, float(series.get("row_scale", 1.5)))
                 ax.axis("off")
             elif skind == "graph":
                 nodes, edges, auto = graph_layout(series)
@@ -2109,6 +2117,12 @@ def normalize_spec(spec):
     merged = {key: value for key, value in spec.items() if key not in consumed}
     merged.pop("panels", None)
     merged["axes"] = axes
+    # B22-D3：单张预设图允许声明画布尺寸意图（方形图表配方形画布，正文才吃得满）；
+    # 调用方在 spec 里显式给的 width/height 永远优先。
+    if top_preset:
+        for key in ("width", "height"):
+            if key not in spec and built.get(key):
+                merged[key] = built[key]
 
     # 多子图预设（bode 双面板等）：显式 title 会同时落在整幅图标题和第一个子图的轴标题里，
     # 画面上重复且互相压字（单子图的分支在下面另外处理）。这里先把轴标题里与主标题重复的

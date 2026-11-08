@@ -12822,15 +12822,14 @@
    "kind": "op_default",
    "op": "max",
    "spec": {
-    "expr": "exp(-1000*t)",
     "op": "max",
-    "svar": "s",
-    "var": "t"
+    "expr": "sin(x)",
+    "var": "x"
    },
    "out": {
     "checks": {
-     "与密集扫描对比（区间内 20001 点）": 1,
-     "区间内无驻点（极值由端点决定）": 1
+     "二阶条件（f''<0）": 1,
+     "与密集扫描对比（区间内 20001 点）": 1
     },
     "exact": {
      "len": 1,
@@ -12844,8 +12843,8 @@
      "len": 1,
      "head": [
       {
-       "value": 0.0,
-       "x": 10.0
+       "value": 1.0,
+       "x": 1.5708
       }
      ]
     },
@@ -12855,26 +12854,25 @@
      "head": []
     },
     "warnings": {
-     "len": 1,
+     "len": 0,
      "head": []
     }
    },
-   "sha256": "b1a2be281a1bd27b7f1c729b6672f18d3f2ff8a41ae51cab2089755a806dec43"
+   "sha256": "0ed5d661d2ab2b4a86746847446083ffc4e4347b18392918008e82c9df3e0839"
   },
   {
    "id": "symbolic:min",
    "kind": "op_default",
    "op": "min",
    "spec": {
-    "expr": "exp(-1000*t)",
     "op": "min",
-    "svar": "s",
-    "var": "t"
+    "expr": "sin(x)",
+    "var": "x"
    },
    "out": {
     "checks": {
-     "与密集扫描对比（区间内 20001 点）": 1,
-     "区间内无驻点（极值由端点决定）": 1
+     "二阶条件（f''>0）": 1,
+     "与密集扫描对比（区间内 20001 点）": 1
     },
     "exact": {
      "len": 1,
@@ -12888,8 +12886,8 @@
      "len": 1,
      "head": [
       {
-       "value": 0.0,
-       "x": 10.0
+       "value": -1.0,
+       "x": 4.71239
       }
      ]
     },
@@ -12899,11 +12897,11 @@
      "head": []
     },
     "warnings": {
-     "len": 1,
+     "len": 0,
      "head": []
     }
    },
-   "sha256": "b1a2be281a1bd27b7f1c729b6672f18d3f2ff8a41ae51cab2089755a806dec43"
+   "sha256": "e9be10c793f2255c22726d6a14eb9760186b028fdff86f51b9a48fd94bebca86"
   },
   {
    "id": "symbolic:ode",
@@ -12956,15 +12954,15 @@
    "kind": "op_default",
    "op": "optimize",
    "spec": {
-    "expr": "exp(-1000*t)",
     "op": "optimize",
-    "svar": "s",
-    "var": "t"
+    "mode": "min",
+    "expr": "x**2",
+    "var": "x"
    },
    "out": {
     "checks": {
-     "与密集扫描对比（区间内 20001 点）": 1,
-     "区间内无驻点（极值由端点决定）": 1
+     "二阶条件（f''>0）": 1,
+     "与密集扫描对比（区间内 20001 点）": 1
     },
     "exact": {
      "len": 1,
@@ -12979,7 +12977,7 @@
      "head": [
       {
        "value": 0.0,
-       "x": 10.0
+       "x": 0.0
       }
      ]
     },
@@ -12989,11 +12987,11 @@
      "head": []
     },
     "warnings": {
-     "len": 1,
+     "len": 0,
      "head": []
     }
    },
-   "sha256": "b1a2be281a1bd27b7f1c729b6672f18d3f2ff8a41ae51cab2089755a806dec43"
+   "sha256": "ffef32e8742a3d90eebe5d1230cb37b12cb0bdc9a93d62c71c9fad93f945d7fc"
   },
   {
    "id": "symbolic:pos",

@@ -1792,7 +1792,12 @@ def _roots_from_coeffs(numbers, result):
 def op_optimize(spec, result):
     raw = _single_expr(spec)
     var_name = str(spec.get("var") or "x")
-    mode = str(spec.get("mode") or "min").lower()
+    # P0 修复（2026-11-08）：max/min 共用本函数，`mode` 缺省一律 "min" 会让
+    # op:"max" 返回**最小值**——问"区间最大值"的人拿到最小值，答案卡数字直接错。
+    # 缺省时按 op 名取方向；只有 op 是 optimize（本身无方向语义）才回落到 min。
+    mode = str(spec.get("mode") or spec.get("op") or "min").lower()
+    if mode not in ("max", "min"):
+        mode = "min"
     window = spec.get("range") or [-10.0, 10.0]
     low, high = float(window[0]), float(window[1])
     if sympy is None:
@@ -1892,12 +1897,22 @@ def op_optimize(spec, result):
         args = [probe[item] for item in parameters]
         grid = np.linspace(low, high, 20001)
         samples = np.asarray(function(grid, *args), dtype=float)
+        overflow = int((~np.isfinite(samples)).sum())
+        if overflow:
+            # 病态输入：区间内溢出（如 exp(-1000t) 在 [-10,10] 上 e^10000 > float64）。
+            # 以前这里静默返回另一个端点的 0，等于给一个**错的**极值——宁可不给。
+            raise SpecError(
+                "目标函数在 [%g, %g] 内有 %d/%d 个点溢出 float64（±inf），"
+                "无法给出可信的数值极值；请缩小 range 或改用在区间内有限的表达式"
+                % (low, high, overflow, samples.size))
         scan_best = float(np.min(samples) if mode == "min" else np.max(samples))
         analytic = float(np.asarray(function(np.array([best_number]), *args), dtype=float)[0])
         deviation = abs(analytic - scan_best) / max(1.0, abs(scan_best))
         result.check("与密集扫描对比（区间内 20001 点）", deviation <= 1e-4,
                      "扫描最优 %.10g vs 候选点 %.10g，相对偏差 %.3g" % (scan_best, analytic, deviation))
-    except SpecError as exc:
+    except SpecError:
+        raise
+    except Exception as exc:   # 只有"数值化不了"才降级成 check，溢出必须大声失败
         result.check("与密集扫描对比", False, "无法数值化：%s" % exc)
     if not inside:
         # 没有驻点：极值只能由端点决定，这里补一条说明，别让判据空着

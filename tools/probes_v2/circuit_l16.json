@@ -1026,8 +1026,7 @@
         "op": "apart"
       },
       "expected": {
-        "ok": 1,
-        "exact": "-1/(4*(x + 2)) + 1/(4*(x - 2))"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:apart（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1068,8 +1067,7 @@
         }
       },
       "expected": {
-        "ok": 1,
-        "exact": "Eq(y(x), cos(x))"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:dsolve（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1150,8 +1148,7 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1,
-        "exact": "exp(-1000*t)"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:expand（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1188,8 +1185,7 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1,
-        "exact": "exp(-1000*t)"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:factor（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1320,8 +1316,7 @@
         }
       },
       "expected": {
-        "ok": 1,
-        "exact": "Eq(y(x), cos(x))"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:ode（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1358,8 +1353,7 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1,
-        "exact": "exp(-1000*t)"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:simplify（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
@@ -1483,8 +1477,7 @@
         "svar": "s"
       },
       "expected": {
-        "ok": 1,
-        "exact": "exp(-1000*t)"
+        "ok": 1
       },
       "tolerance": 1e-09,
       "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:together（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",

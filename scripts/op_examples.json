@@ -6043,18 +6043,16 @@
     },
     "max": {
       "spec": {
-        "expr": "exp(-1000*t)",
         "op": "max",
-        "svar": "s",
-        "var": "t"
+        "expr": "sin(x)",
+        "var": "x"
       }
     },
     "min": {
       "spec": {
-        "expr": "exp(-1000*t)",
         "op": "min",
-        "svar": "s",
-        "var": "t"
+        "expr": "sin(x)",
+        "var": "x"
       }
     },
     "ode": {
@@ -6071,10 +6069,10 @@
     },
     "optimize": {
       "spec": {
-        "expr": "exp(-1000*t)",
         "op": "optimize",
-        "svar": "s",
-        "var": "t"
+        "mode": "min",
+        "expr": "x**2",
+        "var": "x"
       }
     },
     "pos": {

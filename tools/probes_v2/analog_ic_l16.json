@@ -945,16 +945,15 @@
       "cap": "核查：symbolic:max（核查 核查，非教材题）",
       "spec": {
         "op": "max",
-        "expr": "exp(-1000*t)",
-        "var": "t",
-        "svar": "s"
+        "expr": "sin(x)",
+        "var": "x"
       },
       "expected": {
         "ok": 1,
-        "exact": "x = 10, value = 1.1354838653147360985e-4343"
+        "numeric.0.value": 1.0
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:max（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "handcheck": "sin(x) 在 [-10,10]：x=π/2≈1.5708 处取 1，x=3π/2 处取 -1 → 最大值 = 1",
       "evidence": ".",
       "op": "symbolic:max",
       "expect": [
@@ -965,6 +964,11 @@
         {
           "path": "ok",
           "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.value",
+          "value": 1.0,
           "rel": 1e-09
         }
       ]
@@ -983,16 +987,15 @@
       "cap": "核查：symbolic:min（核查 核查，非教材题）",
       "spec": {
         "op": "min",
-        "expr": "exp(-1000*t)",
-        "var": "t",
-        "svar": "s"
+        "expr": "sin(x)",
+        "var": "x"
       },
       "expected": {
         "ok": 1,
-        "exact": "x = 10, value = 1.1354838653147360985e-4343"
+        "numeric.0.value": -1.0
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:min（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "handcheck": "sin(x) 在 [-10,10]：x=3π/2≈4.7124 处取 -1，x=π/2 处取 1 → 最小值 = -1",
       "evidence": ".",
       "op": "symbolic:min",
       "expect": [
@@ -1003,6 +1006,11 @@
         {
           "path": "ok",
           "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.value",
+          "value": -1.0,
           "rel": 1e-09
         }
       ]
@@ -1021,16 +1029,16 @@
       "cap": "核查：symbolic:optimize（核查 核查，非教材题）",
       "spec": {
         "op": "optimize",
-        "expr": "exp(-1000*t)",
-        "var": "t",
-        "svar": "s"
+        "mode": "min",
+        "expr": "x**2",
+        "var": "x"
       },
       "expected": {
         "ok": 1,
-        "exact": "x = 10, value = 1.1354838653147360985e-4343"
+        "numeric.0.value": 0.0
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：symbolic:optimize（核查 核查，非教材题）；代入 教材给定参数 得 ok=1；锚点校验 1×1=1",
+      "handcheck": "x**2 在 [-10,10]：唯一驻点 x=0，f''=2>0 → 极小值 0（端点 100）",
       "evidence": ".",
       "op": "symbolic:optimize",
       "expect": [
@@ -1041,6 +1049,11 @@
         {
           "path": "ok",
           "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.x",
+          "value": 0.0,
           "rel": 1e-09
         }
       ]

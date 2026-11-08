@@ -27,3 +27,5 @@ secrets/
 .DS_Store
 Thumbs.db
 desktop.ini
+# run_all 并发锁（B22 期发现并发会互踩 test/out）
+test/.run_all.lock

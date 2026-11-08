@@ -35,6 +35,48 @@ VISION_DUMMY_ENV = {name: DUMMY_KEY for name in (
 HAVE_BASE = "import numpy, PIL"
 NO_MATPLOTLIB = "import importlib.util as u; assert u.find_spec('matplotlib') is None"
 
+# 并发保护：多个 run_all 同跑会互相写 test/out 与 test/tmp，表现为随机的
+# "文件过小（0 字节）"「UnidentifiedImageError」「后端是 None」——看起来像产品缺陷，
+# 实际是测试脚手架互踩（B22 期间实测：并发必红、单跑必绿）。
+LOCK_PATH = os.path.join(HERE, ".run_all.lock")
+LOCK_STALE_SECONDS = 6 * 3600
+
+
+def _acquire_run_lock():
+    """独占锁；已有活跃实例时直接退出，并说清为什么。"""
+    import atexit
+    import json
+    import time
+
+    if os.environ.get("MECH_RUN_ALL_ALLOW_CONCURRENT") == "1":
+        return None
+    for _ in range(2):
+        try:
+            handle = os.open(LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                age = time.time() - os.path.getmtime(LOCK_PATH)
+                with open(LOCK_PATH, encoding="utf-8") as fh:
+                    owner = json.loads(fh.read() or "{}")
+            except Exception:
+                age, owner = LOCK_STALE_SECONDS + 1, {}
+            if age < LOCK_STALE_SECONDS:
+                print("已有 run_all 实例在跑（pid=%s，%.0f 秒前开始）。" % (owner.get("pid", "?"), age))
+                print("并发跑会互相覆盖 test/out 与 test/tmp，制造随机假失败。")
+                print("请等它结束；确认它已死可删除 %s 后重试；"
+                      "确实要并发请设 MECH_RUN_ALL_ALLOW_CONCURRENT=1。" % LOCK_PATH)
+                raise SystemExit(3)
+            os.remove(LOCK_PATH)     # 陈旧锁（>6 小时）自动回收
+            continue
+        os.write(handle, json.dumps({"pid": os.getpid(), "cwd": PLUGIN}).encode())
+        os.close(handle)
+        atexit.register(lambda path=LOCK_PATH: os.remove(path) if os.path.exists(path) else None)
+        return handle
+    raise SystemExit(3)
+
+
+_acquire_run_lock()
+
 
 def _probe(python, code):
     """用一个解释器跑一行探测代码；成功返回 True。"""

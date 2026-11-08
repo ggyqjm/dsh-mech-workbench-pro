@@ -1391,6 +1391,12 @@ def _embed_bridge_diamond(elements, spec, ground, supply, degree, nodes,
     devices = []
 
     def add_dev(e, pa, pb, orient="d45", a_node=None, b_node=None):
+        # 竖直器件的 orient 按 pa→pb 方向推导，与通用路径 _register 同一约定：
+        # 行号向下增大，轴向朝下 → "270"、朝上 → "v"。此前写死 "v"，轴向
+        # 朝下时 glyph 引脚 1 落在 pins[1] 端，被 draw() 的 glyph/模型引脚
+        # 一致性断言拦下——G12 parity 卡点（VAC nodes[0]==j1）的根因。
+        if orient == "v" and pa[1] != pb[1]:
+            orient = "270" if pb[1] > pa[1] else "v"
         x0, x1 = sorted((pa[0], pb[0]))
         y0, y1 = sorted((pa[1], pb[1]))
         devices.append({

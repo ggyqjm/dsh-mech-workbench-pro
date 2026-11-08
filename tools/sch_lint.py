@@ -471,12 +471,14 @@ def lint_one(item_id, row, out_dir):
         add(rule("R26"), on_wire == 0, "标注压导线 %d 处" % on_wire)
 
         # R27: 标注中心到最近本体与次近本体的距离差 ≥0.6 格
+        # （B20：恢复 0.6——B17 提交 f07d16a 把代码写成 0.3，与本文档串/
+        #   规则表自相矛盾；按文档串与 B20 任务书 §4D 收紧回 0.6，非放宽）
         ambiguous = 0
         for idx, lb in enumerate(label_rects):
             lc = _center({"rect": lb})
             dists = sorted(math.hypot(lc[0] - bc[0], lc[1] - bc[1])
                            for bc in body_center.values())
-            if len(dists) >= 2 and (dists[1] - dists[0]) < 0.3 * cell:
+            if len(dists) >= 2 and (dists[1] - dists[0]) < 0.6 * cell:
                 ambiguous += 1
         measured["label_ambiguous"] = ambiguous
         add(rule("R27"), ambiguous == 0, "标注归属歧义 %d 处" % ambiguous)

@@ -156,6 +156,130 @@ def _dedupe_wires(wires):
     return out
 
 
+# ---------------------------------------------------------------------------
+# 标签引擎（B19-4 §3A/§3B）：侧别必须由避让评分决定，不许写死
+# ---------------------------------------------------------------------------
+EPS = 1e-6
+_SYM_TYPES = {"R", "C", "L", "V", "VAC", "FUSE", "LAMP", "SW",
+              "R_pot", "R_var", "C_var", "L_core"}
+_FS_CM = 0.35          # 10pt 文本全高（cm）
+_CHAR_W = 0.20         # CM 斜体 10pt 平均字宽（cm）
+_WIDE_W = 0.30         # Ω/μ 等宽字符
+
+
+def _strip_tex(s):
+    """TeX 标签 → 可见字符串（估宽/匹配用）。"""
+    s = (s or "").replace("$", "")
+    s = s.replace("\\mathrm{", "").replace("}", "")
+    s = s.replace("\\Omega", "Ω").replace("\\mu ", "μ").replace("\\,", "")
+    s = s.replace("_{", "").replace("}", "")
+    return s
+
+
+def _label_width(text):
+    vis = _strip_tex(text)
+    w = 0.10
+    for ch in vis:
+        w += _WIDE_W if ch in "Ωμ" else _CHAR_W
+    return w
+
+
+def _est_box(cx, cy, text):
+    """估标签盒（cm，中心定位）。"""
+    w = _label_width(text)
+    h = _FS_CM
+    return [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
+
+
+def _box_pt_dist(pt, box):
+    """点到盒的距离（盒内为 0）。"""
+    x, y = pt
+    dx = max(box[0] - x, 0.0, x - box[2])
+    dy = max(box[1] - y, 0.0, y - box[3])
+    return (dx * dx + dy * dy) ** 0.5
+
+
+def _box_seg_dist(box, p1, p2):
+    """盒到线段的最近距离（粗粒度：盒角点+中心到线段距离的最小值）。"""
+    best = 1e9
+    pts = [(box[0], box[1]), (box[2], box[1]), (box[2], box[3]),
+           (box[0], box[3]), ((box[0] + box[2]) / 2.0,
+                              (box[1] + box[3]) / 2.0)]
+    for px, py in pts:
+        ax, ay = p1
+        bx, by = p2
+        abx, aby = bx - ax, by - ay
+        L2 = abx * abx + aby * aby
+        if L2 < 1e-12:
+            d = ((px - ax) ** 2 + (py - ay) ** 2) ** 0.5
+        else:
+            t = max(0.0, min(1.0, ((px - ax) * abx + (py - ay) * aby) / L2))
+            d = ((px - ax - t * abx) ** 2 + (py - ay - t * aby) ** 2) ** 0.5
+        best = min(best, d)
+    return best
+
+
+def _boxes_overlap(b1, b2):
+    return (b1[0] < b2[2] and b2[0] < b1[2]
+            and b1[1] < b2[3] and b2[1] < b1[3])
+
+
+def _box_box_dist(b1, b2):
+    """两盒边缘间距（相交为 0）。"""
+    dx = max(b2[0] - b1[2], b1[0] - b2[2], 0.0)
+    dy = max(b2[1] - b1[3], b1[1] - b2[3], 0.0)
+    return (dx * dx + dy * dy) ** 0.5
+
+
+class _LabelCtx(object):
+    """避让上下文：导线段 / 结点圆 / 已放置标签盒（tikz cm 坐标）。
+
+    placed 条目 = (box, text, dev)；评分可跳过 owner 自己的条目
+    （全配置 best-response：上一轮实测盒先播种，各器件逐个替换）。
+    """
+
+    def __init__(self, segs, dots):
+        self.segs = segs
+        self.dots = dots
+        self.placed = []      # (box, text, dev)
+
+    def score(self, boxes, owner=None):
+        """score = 1.0*导线距 + 2.0*结点距 + 1.5*已置标签距（越大越好）。
+
+        评分用加 0.12cm 边距的盒（保守）：贴边/近贴即判硬伤，
+        促使拥挤区进 tier-3 精确摆位。
+        """
+        s = 0.0
+        hard = False
+        others = [(b, t, d) for b, t, d in self.placed if d != owner]
+
+        def pad(b):
+            return [b[0] - 0.12, b[1] - 0.12, b[2] + 0.12, b[3] + 0.12]
+
+        for box in boxes:
+            pb = pad(box)
+            d1 = min((_box_seg_dist(pb, p1, p2) for p1, p2 in self.segs),
+                     default=9.9)
+            d2 = min((_box_pt_dist(dp, pb) for dp in self.dots), default=9.9)
+            d3 = min((_box_box_dist(pb, pad(b)) for b, _t, _d in others),
+                     default=9.9)
+            s += 1.0 * min(d1, 1.5) + 2.0 * min(d2, 1.5) + 1.5 * min(d3, 1.5)
+            if d2 < 0.10 or d1 < 0.06 or any(_boxes_overlap(pb, pad(b))
+                                             for b, _t, _d in others):
+                hard = True
+        return s, hard
+
+    def place(self, boxes, text, dev):
+        for box in boxes:
+            self.placed.append((box, text, dev))
+
+    def replace(self, dev, entries):
+        """该器件的旧占位（含上一轮播种）整体替换为新盒。"""
+        self.placed = [(b, t, d) for b, t, d in self.placed if d != dev]
+        for box, text in entries:
+            self.placed.append((box, text, dev))
+
+
 def _rail_runs(drawing):
     """轨与地挂线（P0-1）：与 mpl draw() 同口径，从 taps 重建。
 
@@ -199,8 +323,13 @@ def _rail_runs(drawing):
     return runs, hook
 
 
-def emit_tikz(drawing, spec=None):
-    """从 embed() 的 drawing dict 生成 TikZ 源码。"""
+def emit_tikz(drawing, spec=None, label_boxes_prev=None, legacy=None):
+    """从 embed() 的 drawing dict 生成 TikZ 源码。
+
+    label_boxes_prev: {(dev, "l"|"a"): {"box":[x0,y0,x1,y1], ...}} —— 上一遍
+    编译实测的标签盒（tex cm 坐标），供侧别评分用真实盒子（B19-4 §3B）。
+    legacy: {dev: "l"|"cur"|"flip"} 变异注入（先红后绿证明用）。
+    """
     spec = spec or {}
     devices = drawing.get("devices", [])
     blocks = drawing.get("blocks", [])
@@ -209,6 +338,8 @@ def emit_tikz(drawing, spec=None):
     opens = drawing.get("opens", [])
     ports = drawing.get("ports", [])
     ground = drawing.get("ground")
+    label_boxes_prev = label_boxes_prev or {}
+    legacy = legacy or {}
 
     rail_runs, ground_hook = _rail_runs(drawing)
     all_runs = list(wires) + list(rail_runs)
@@ -287,7 +418,164 @@ def emit_tikz(drawing, spec=None):
         coords = " -- ".join(PT(p) for p in pts)
         lines.append("  \\draw %s;" % coords)
 
-    # ---- 2 端元件（to[] 语法；P1-2：位号 l=、数值 a=）----
+    # ---- 结点圆点位置（≥3 支）——标签引擎与发射共用 ----
+    end_count = {}
+    for pts, _net, _owner in all_runs:
+        if len(pts) < 2:
+            continue
+        for p in (pts[0], pts[-1]):
+            k = (round(p[0], 3), round(p[1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    for dev in devices:
+        for pin in dev["pins"]:
+            k = (round(pin[0], 3), round(pin[1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    for blk in blocks:
+        for tpos in blk.get("terminals", {}).items():
+            k = (round(tpos[1][0], 3), round(tpos[1][1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
+    dot_pts = [k for k, cnt in sorted(end_count.items()) if cnt >= 3]
+
+    # ---- 标签避让上下文（B19-4 §3B；tikz cm 坐标）----
+    ctx_segs = []
+    for pts, _net, _owner in all_runs:
+        for idx in range(len(pts) - 1):
+            ctx_segs.append((to_tikz(pts[idx][0], pts[idx][1]),
+                             to_tikz(pts[idx + 1][0], pts[idx + 1][1])))
+    ctx = _LabelCtx(ctx_segs, [to_tikz(dx, dy) for dx, dy in dot_pts])
+    # 全配置 best-response 播种：上一轮实测盒全部进上下文
+    for (dev_name, kind_i), info_b in (label_boxes_prev or {}).items():
+        ctx.placed.append((list(info_b["box"]),
+                           _strip_tex(info_b.get("text") or ""), dev_name))
+
+    # 菱形中心 = 斜置臂中点平均（外法线取向用）
+    diag_mids = []
+    for dev in devices:
+        pp = dev["pins"]
+        if len(pp) >= 2:
+            dx = pp[1][0] - pp[0][0]
+            dy = pp[1][1] - pp[0][1]
+            if abs(dx) > EPS and abs(dy) > EPS:
+                m = to_tikz((pp[0][0] + pp[1][0]) / 2.0,
+                            (pp[0][1] + pp[1][1]) / 2.0)
+                diag_mids.append(m)
+    diamond_center = None
+    if diag_mids:
+        diamond_center = (sum(m[0] for m in diag_mids) / len(diag_mids),
+                          sum(m[1] for m in diag_mids) / len(diag_mids))
+
+    def _measured_box(dev_name, kind):
+        return label_boxes_prev.get((dev_name, kind))
+
+    def _arrangement_boxes(dev, p1, p2, label, val, rev):
+        """给定画向（rev=反向发射）下 l/a 标签盒（tikz cm）。
+
+        优先用实测盒（cur 排布直接用；rev 排布按本体轴镜像），
+        无实测时用模型估计（内缘 = 本体边 + 0.15）。
+        """
+        bc = to_tikz(dev["body_center"][0], dev["body_center"][1])
+        r = dev["body_rect"]
+        vertical = abs(p1[0] - p2[0]) <= EPS
+        # 画向由 q1/q2 顺序决定（rev 调用方已换序）；rev 仅用于实测盒镜像
+        downward = vertical and p1[1] < p2[1]      # engine y 向下
+        rightward = (not vertical) and p1[0] < p2[0]
+        edge_r = to_tikz(r[2], 0)[0]
+        edge_l = to_tikz(r[0], 0)[0]
+        edge_t = to_tikz(0, r[1])[1]     # 本体上缘（tikz y 大者）
+        edge_b = to_tikz(0, r[3])[1]     # 本体下缘（tikz y 小者）
+        boxes = []
+        for kind, text in (("l", label), ("a", val)):
+            if not text:
+                boxes.append(None)
+                continue
+            meas = _measured_box(dev["name"], kind)
+            if meas and not rev:
+                boxes.append(list(meas["box"]))
+                continue
+            if meas and rev:
+                # rev 预测 = 实测盒按"最近本体边"镜像（circuitikz 锚定边，
+                # 中心镜像会差 ~4pt 而漏过贴边碰撞）
+                b = list(meas["box"])
+                bw = b[2] - b[0]
+                bh = b[3] - b[1]
+                if vertical:
+                    was_right = (b[0] + b[2]) / 2.0 > bc[0]
+                    if was_right:
+                        b = [edge_l - 0.15 - bw, b[1], edge_l - 0.15, b[3]]
+                    else:
+                        b = [edge_r + 0.15, b[1], edge_r + 0.15 + bw, b[3]]
+                else:
+                    was_above = (b[1] + b[3]) / 2.0 > bc[1]
+                    if was_above:
+                        b = [b[0], edge_b - 0.15 - bh, b[2], edge_b - 0.15]
+                    else:
+                        b = [b[0], edge_t + 0.15, b[2], edge_t + 0.15 + bh]
+                boxes.append(b)
+                continue
+            # 模型估计：内缘 = 本体边 + 0.15，标签盒朝外侧延伸
+            w = _label_width(text)
+            h = _FS_CM
+            if vertical:
+                # downward：l 右 / a 左；upward：l 左 / a 右
+                if downward:
+                    boxes.append([edge_r + 0.15, bc[1] - h / 2.0,
+                                  edge_r + 0.15 + w, bc[1] + h / 2.0]
+                                 if kind == "l" else
+                                 [edge_l - 0.15 - w, bc[1] - h / 2.0,
+                                  edge_l - 0.15, bc[1] + h / 2.0])
+                else:
+                    boxes.append([edge_l - 0.15 - w, bc[1] - h / 2.0,
+                                  edge_l - 0.15, bc[1] + h / 2.0]
+                                 if kind == "l" else
+                                 [edge_r + 0.15, bc[1] - h / 2.0,
+                                  edge_r + 0.15 + w, bc[1] + h / 2.0])
+            else:
+                # rightward：l 上 / a 下；leftward：l 下 / a 上
+                if rightward:
+                    boxes.append([bc[0] - w / 2.0, edge_t + 0.15,
+                                  bc[0] + w / 2.0, edge_t + 0.15 + h]
+                                 if kind == "l" else
+                                 [bc[0] - w / 2.0, edge_b - 0.15 - h,
+                                  bc[0] + w / 2.0, edge_b - 0.15])
+                else:
+                    boxes.append([bc[0] - w / 2.0, edge_b - 0.15 - h,
+                                  bc[0] + w / 2.0, edge_b - 0.15]
+                                 if kind == "l" else
+                                 [bc[0] - w / 2.0, edge_t + 0.15,
+                                  bc[0] + w / 2.0, edge_t + 0.15 + h])
+        return [b for b in boxes if b]
+
+    def _tier3_candidates(dev, text):
+        """8 候选位置（4 侧 + 4 角，内缘 = 本体边 + 0.15）。"""
+        bc = to_tikz(dev["body_center"][0], dev["body_center"][1])
+        r = dev["body_rect"]
+        xr = to_tikz(r[2], 0)[0]
+        xl = to_tikz(r[0], 0)[0]
+        yt = to_tikz(0, r[1])[1]
+        yb = to_tikz(0, r[3])[1]
+        w = _label_width(text)
+        h = _FS_CM
+        cands = {
+            "right": [xr + 0.15, bc[1] - h / 2.0, xr + 0.15 + w,
+                      bc[1] + h / 2.0],
+            "left": [xl - 0.15 - w, bc[1] - h / 2.0, xl - 0.15,
+                     bc[1] + h / 2.0],
+            "above": [bc[0] - w / 2.0, yt + 0.15, bc[0] + w / 2.0,
+                      yt + 0.15 + h],
+            "below": [bc[0] - w / 2.0, yb - 0.15 - h, bc[0] + w / 2.0,
+                      yb - 0.15],
+            "above-right": [xr + 0.15, yt + 0.15, xr + 0.15 + w,
+                            yt + 0.15 + h],
+            "above-left": [xl - 0.15 - w, yt + 0.15, xl - 0.15,
+                           yt + 0.15 + h],
+            "below-right": [xr + 0.15, yb - 0.15 - h, xr + 0.15 + w,
+                            yb - 0.15],
+            "below-left": [xl - 0.15 - w, yb - 0.15 - h, xl - 0.15,
+                           yb - 0.15],
+        }
+        return cands
+
+    # ---- 2 端元件（标签引擎：斜置水平 \node / 侧别评分 / tier-3 兜底）----
     for dev in devices:
         kind = dev["kind"]
         name = dev["name"]
@@ -297,36 +585,116 @@ def emit_tikz(drawing, spec=None):
         if len(pins) < 2:
             continue
         p1, p2 = pins[0], pins[1]
-        # 电压源符号竖直对称：自下而上画（engine y 向下：从大 y 到小 y），
-        # l= 翻到外侧、a= 翻到右侧，避免位号压到右侧电路
-        # （G1/G17 的 VCC ↔ 输入端子）。
-        if etype in ("V", "VAC") and p1[0] == p2[0] and p1[1] < p2[1]:
-            p1, p2 = p2, p1
         to_type = _TO_MAP.get(etype)
-        if to_type:
-            label = _tex_escape(name)
-            val = _fmt_si_label(value, etype)
+        if not to_type:
+            node_type = _NODE_MAP.get(kind)
+            if node_type:
+                bc = dev["body_center"]
+                dev_id = name.replace(".", "_")
+                lines.append("  \\node[%s] (%s) at %s {};"
+                             % (node_type, dev_id, PT(bc)))
+                term_names = _TERM_PINS.get(kind, ("1", "2", "3"))
+                for idx, tname in enumerate(term_names):
+                    if idx < len(pins):
+                        lines.append("  \\draw %s -- (%s.%s);"
+                                     % (PT(pins[idx]), dev_id,
+                                        _TERM_ANCHOR.get(tname, tname)))
+                continue
+            lines.append("  %% UNSUPPORTED: %s type=%s" % (name, etype))
+            continue
+
+        label = _tex_escape(name)
+        val = _fmt_si_label(value, etype)
+        diagonal = (abs(p1[0] - p2[0]) > EPS and abs(p1[1] - p2[1]) > EPS)
+        mode = legacy.get(name)
+
+        if diagonal and mode != "l":
+            # ---- B19-4 §3A：斜置元件禁用 l=/a=，水平 \node 外侧 ----
+            t1, t2 = to_tikz(p1[0], p1[1]), to_tikz(p2[0], p2[1])
+            mid = ((t1[0] + t2[0]) / 2.0, (t1[1] + t2[1]) / 2.0)
+            dvec = (t2[0] - t1[0], t2[1] - t1[1])
+            dl = (dvec[0] ** 2 + dvec[1] ** 2) ** 0.5 or 1.0
+            nx, ny = -dvec[1] / dl, dvec[0] / dl
+            if diamond_center:
+                to_c = (mid[0] - diamond_center[0], mid[1] - diamond_center[1])
+                if nx * to_c[0] + ny * to_c[1] < 0:
+                    nx, ny = -nx, -ny
+            d_box = _est_box(mid[0] + nx * 0.55, mid[1] + ny * 0.55, label)
+            v_box = None
             if val:
-                lines.append("  \\draw %s to[%s, l=%s, a=%s] %s;"
-                             % (PT(p1), to_type, label, val, PT(p2)))
-            else:
-                lines.append("  \\draw %s to[%s, l=%s] %s;"
-                             % (PT(p1), to_type, label, PT(p2)))
+                v_box = _est_box(mid[0] + nx * 1.05, mid[1] + ny * 1.05, val)
+            entries = [(d_box, label)]
+            if v_box:
+                entries.append((v_box, val))
+            ctx.replace(name, entries)
+            lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
+            dpt = (mid[0] + nx * 0.55, mid[1] + ny * 0.55)
+            lines.append("  \\node[anchor=center] at (%.4f, %.4f) {%s};"
+                         % (dpt[0], dpt[1], label))
+            if val:
+                vpt = (mid[0] + nx * 1.05, mid[1] + ny * 1.05)
+                lines.append("  \\node[anchor=center] at (%.4f, %.4f) {%s};"
+                             % (vpt[0], vpt[1], val))
             continue
-        node_type = _NODE_MAP.get(kind)
-        if node_type:
-            bc = dev["body_center"]
-            dev_id = name.replace(".", "_")
-            lines.append("  \\node[%s] (%s) at %s {};"
-                         % (node_type, dev_id, PT(bc)))
-            term_names = _TERM_PINS.get(kind, ("1", "2", "3"))
-            for idx, tname in enumerate(term_names):
-                if idx < len(pins):
-                    lines.append("  \\draw %s -- (%s.%s);"
-                                 % (PT(pins[idx]), dev_id,
-                                    _TERM_ANCHOR.get(tname, tname)))
+
+        # ---- 正交元件：候选编排（对称可反画向；侧别评分定）----
+        symmetric = etype in _SYM_TYPES
+        arrangements = [("cur", p1, p2)]
+        if symmetric:
+            arrangements.append(("rev", p2, p1))
+        if mode == "cur":
+            arrangements = [("cur", p1, p2)]
+        elif mode == "flip":
+            arrangements = [("rev", p2, p1)]
+
+        scored = []
+        for arr, q1, q2 in arrangements:
+            boxes = _arrangement_boxes(dev, q1, q2, label, val,
+                                       rev=(arr == "rev"))
+            sc, hard = ctx.score(boxes, owner=name)
+            scored.append((hard, -sc, arr, q1, q2, boxes))
+        scored.sort()
+        hard, _negsc, arr, q1, q2, boxes = scored[0]
+
+        if hard and mode is None:
+            # ---- tier-3：l=/a= 两个编排都有硬伤 → 裸 to[] + \node ----
+            # 顺序放置：位号先定（替换进上下文），数值再避开位号选位
+            lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
+            entries = []
+            for kind_i, text in (("l", label), ("a", val)):
+                if not text:
+                    continue
+                cands = _tier3_candidates(dev, text)
+                best = None
+                # 第一个标签跳过自己的旧播种（避免与陈位自撞）；
+                # 第二个标签（数值）不跳过——必须看见已定的位号
+                skip_owner = (kind_i == "l")
+                for cname, box in sorted(cands.items()):
+                    sc, h2 = ctx.score([box],
+                                       owner=name if skip_owner else None)
+                    cand = (h2, -sc, cname)
+                    if best is None or cand < best:
+                        best = cand
+                _h2, _nsc, cname = best
+                box = cands[cname]
+                cxm = (box[0] + box[2]) / 2.0
+                cym = (box[1] + box[3]) / 2.0
+                entries.append((box, text))
+                # 立即替换进上下文：下一个标签（数值）必须避开位号
+                ctx.replace(name, list(entries))
+                lines.append("  \\node[anchor=center] at (%.4f, %.4f) {%s};"
+                             % (cxm, cym, text))
             continue
-        lines.append("  %% UNSUPPORTED: %s type=%s" % (name, etype))
+
+        # ---- 常规发射：按选中画向 to[l=..., a=...] ----
+        texts = [label] + ([val] if val else [])
+        ctx.replace(name, list(zip(boxes, texts)))
+        if val:
+            lines.append("  \\draw %s to[%s, l=%s, a=%s] %s;"
+                         % (PT(q1), to_type, label, val, PT(q2)))
+        else:
+            lines.append("  \\draw %s to[%s, l=%s] %s;"
+                         % (PT(q1), to_type, label, PT(q2)))
 
     # ---- 块（IC/门/Sum/Q/U）----
     for blk in blocks:
@@ -444,3 +812,117 @@ def emit_from_geom_json(geom_path, spec=None):
     with open(geom_path, "r", encoding="utf-8") as f:
         geom = json.load(f)
     return emit_tikz(geom, spec)
+
+
+def label_anchor_plan(drawing, spec=None):
+    """当前排布（cur）下每个 l/a 标签的预期锚点与可见文本。
+
+    tikz_cases 用它把 pass-A 实测盒匹配到 (dev, kind)。
+    返回 [{"dev":名, "kind":"l"|"a", "text":TeX, "vis":可见串,
+           "pt":(x,y) tex-cm}]。
+    """
+    spec = spec or {}
+    devices = drawing.get("devices", [])
+    blocks = drawing.get("blocks", [])
+    wires = _dedupe_wires(drawing.get("wires", []))
+    nodes_pos = drawing.get("nodes", {})
+    opens = drawing.get("opens", [])
+    ports = drawing.get("ports", [])
+    ground = drawing.get("ground")
+
+    rail_runs, ground_hook = _rail_runs(drawing)
+    all_runs = list(wires) + list(rail_runs)
+    if ground_hook:
+        x_t, y_t, x_s, y_s = ground_hook
+        all_runs.append(([(x_t, y_t), (x_s, y_s)], ground, "gnd"))
+
+    xs_all, ys_all = [], []
+    for pts, _net, _owner in all_runs:
+        for p in pts:
+            xs_all.append(p[0])
+            ys_all.append(p[1])
+    for dev in devices:
+        for pin in dev["pins"]:
+            xs_all.append(pin[0])
+            ys_all.append(pin[1])
+        r = dev["body_rect"]
+        xs_all.extend((r[0], r[2]))
+        ys_all.extend((r[1], r[3]))
+    for blk in blocks:
+        r = blk["rect"]
+        xs_all.extend((r[0], r[2]))
+        ys_all.extend((r[1], r[3]))
+    for pos in nodes_pos.values():
+        xs_all.append(pos[0])
+        ys_all.append(pos[1])
+    for op in opens:
+        xs_all.append(op["pos"][0])
+        ys_all.append(op["pos"][1])
+    for port in ports:
+        xs_all.append(port["pos"][0])
+        ys_all.append(port["pos"][1])
+    if ground_hook:
+        xs_all.extend((ground_hook[0], ground_hook[2]))
+        ys_all.extend((ground_hook[1], ground_hook[3]))
+    if not xs_all:
+        return []
+    x0, y0 = min(xs_all), min(ys_all)
+
+    def to_tikz(x, y):
+        return (x - x0, (y - y0) * -1.0)
+
+    out = []
+    for dev in devices:
+        pp = dev["pins"]
+        if len(pp) < 2 or dev["type"] not in _TO_MAP:
+            continue
+        p1, p2 = pp[0], pp[1]
+        if abs(p1[0] - p2[0]) > EPS and abs(p1[1] - p2[1]) > EPS:
+            continue  # 斜置：标签走 \node（外侧），不参与 l=/a= 匹配
+        label = _tex_escape(dev["name"])
+        val = _fmt_si_label(dev.get("value"), dev["type"])
+        bc = to_tikz(dev["body_center"][0], dev["body_center"][1])
+        r = dev["body_rect"]
+        vertical = abs(p1[0] - p2[0]) <= EPS
+        w_l = _label_width(label)
+        w_a = _label_width(val) if val else 0
+        h = _FS_CM
+        edge_r = to_tikz(r[2], 0)[0]
+        edge_l = to_tikz(r[0], 0)[0]
+        edge_t = to_tikz(0, r[1])[1]
+        edge_b = to_tikz(0, r[3])[1]
+        if vertical:
+            if p1[1] < p2[1]:   # 向下画：l 右 / a 左
+                out.append({"dev": dev["name"], "kind": "l", "text": label,
+                            "vis": _strip_tex(label),
+                            "pt": (edge_r + 0.15 + w_l / 2.0, bc[1])})
+                if val:
+                    out.append({"dev": dev["name"], "kind": "a", "text": val,
+                                "vis": _strip_tex(val),
+                                "pt": (edge_l - 0.15 - w_a / 2.0, bc[1])})
+            else:
+                out.append({"dev": dev["name"], "kind": "l", "text": label,
+                            "vis": _strip_tex(label),
+                            "pt": (edge_l - 0.15 - w_l / 2.0, bc[1])})
+                if val:
+                    out.append({"dev": dev["name"], "kind": "a", "text": val,
+                                "vis": _strip_tex(val),
+                                "pt": (edge_r + 0.15 + w_a / 2.0, bc[1])})
+        else:
+            if p1[0] < p2[0]:   # 向右画：l 上 / a 下
+                out.append({"dev": dev["name"], "kind": "l", "text": label,
+                            "vis": _strip_tex(label),
+                            "pt": (bc[0], edge_t + 0.15 + h / 2.0)})
+                if val:
+                    out.append({"dev": dev["name"], "kind": "a", "text": val,
+                                "vis": _strip_tex(val),
+                                "pt": (bc[0], edge_b - 0.15 - h / 2.0)})
+            else:
+                out.append({"dev": dev["name"], "kind": "l", "text": label,
+                            "vis": _strip_tex(label),
+                            "pt": (bc[0], edge_b - 0.15 - h / 2.0)})
+                if val:
+                    out.append({"dev": dev["name"], "kind": "a", "text": val,
+                                "vis": _strip_tex(val),
+                                "pt": (bc[0], edge_t + 0.15 + h / 2.0)})
+    return out

@@ -14,22 +14,23 @@ from dulwich.repo import Repo
 from dulwich.walk import Walker
 
 REPO = Path(r"D:\DSHwork\zcode-v161")
-BUNDLE_IN_REPO = REPO / "test" / "out" / "zcode-v161-b19-3.bundle"
+BUNDLE_IN_REPO = REPO / "test" / "out" / "zcode-v161-b19-4.bundle"
 
-MSG = ("B19-3: circuitikz 验收修补（修补令 6 项全修）\n\n"
-       "- tikz_emit 重写：to_tikz 单出口（P0-2）、轨/地挂线全量（P0-1）、\n"
-       "  引脚-器件映射去重（跨器件真导线不再被吞）、V/VAC 自下而上画（P1-2）\n"
-       "- schematic_grid：embed(pitch, bridge_style)、Q 块 C/E 列距（P1-1）、\n"
-       "  self.ROW 行距映射、_embed_bridge_diamond 菱形模板（P0-3）、\n"
-       "  分压上臂置顶/源下移（标签让位）、pitch>=2 跳过 aspect_widen\n"
-       "- schematic_oracle：parse_svg 补 H/h/V/v（cur_raw）+ 线宽下限 0.2pt\n"
-       "  （circuitikz 0.3985pt 线此前全被过滤器丢弃）\n"
-       "- 新增 test/cases/tikz_cases.py：SVG oracle 门 + 三条硬断言 + 门 D +\n"
-       "  too-dense 出口；tikz_batch.py 改为薄壳\n"
-       "- 产物：G1/G12/G17 全绿（8.07x9.00 / 9.00x5.33 / 9.95x5.63cm），\n"
-       "  红基线快照 test/out/schematic-tikz-baseline-red/\n"
-       "- 回归：golden 545 条 0 diff；schematic_cases 24 项 0 失败；R05 遗留 5 张\n"
-       "- REPORT-B19.md：逐条证据版")
+MSG = ("B19-4: 标注放置算法 + 三条标注 lint（修补令 A/B/C/D 全修）\n\n"
+       "- A 斜置元件禁用 l=/a=：水平 \\node 于中点+外法线×0.55/1.05 格\n"
+       "- B 侧别计算：对称元件画向二选一按避让评分（实盒两遍编译、\n"
+       "  边缘镜像 rev 预测、0.12cm 保守边距、tier-3 八候选兜底、\n"
+       "  全配置 best-response 播种迭代）；l_=/a_= 翻面语法经探针证伪弃用\n"
+       "- C 三条标注 lint（label-rotated/label-on-dot/label-label-overlap，\n"
+       "  解析 text-SVG 文本节点）：G1/G12/G17 全 0 finding；\n"
+       "  变异 V1/V2/V3 各自单独跑各自变红（--mutations exit 0）\n"
+       "- D mpl R25/R26/R27 存量 = 对照基线（blocker=23 high=30 未动，\n"
+       "  golden 545 条 0 diff 为证），未标成已修\n"
+       "- V4：G12 双回流线净距 0.5 → 1.2 格\n"
+       "- 产物：G1/G12/G17 全门绿（7.90x9.00 / 9.00x5.88 / 9.95x5.58cm）\n"
+       "- 回归：golden 545 条 0 diff；schematic_cases 24 项 0 失败；\n"
+       "  lint 42 张同分布；tikz_cases 3/3 PASS + --mutations PASS\n"
+       "- REPORT-B19-4.md：先红后绿证据链 + mpl-vs-tikz 标注对照表")
 
 os.environ.setdefault("EMAIL", "zcode@dsh.local")
 os.environ.setdefault("GIT_AUTHOR_NAME", "zcode")
@@ -47,8 +48,8 @@ with Repo(str(REPO)) as repo:
     porcelain.add(str(REPO), [
         "tools/tikz_emit.py", "tools/tikz_batch.py",
         "tools/schematic_oracle.py", "scripts/schematic_grid.py",
-        "tools/git_commit_bundle.py",
-        "test/cases/tikz_cases.py", "REPORT-B19.md",
+        "tools/git_commit_bundle.py", "test/make_crops_b19_4.py",
+        "test/cases/tikz_cases.py", "REPORT-B19.md", "REPORT-B19-4.md",
         "test/out/schematic-tikz/G1/G1.png", "test/out/schematic-tikz/G1/G1.tex",
         "test/out/schematic-tikz/G1/G1.pdf", "test/out/schematic-tikz/G1/G1.svg",
         "test/out/schematic-tikz/G12/G12.png", "test/out/schematic-tikz/G12/G12.tex",
@@ -56,6 +57,7 @@ with Repo(str(REPO)) as repo:
         "test/out/schematic-tikz/G17/G17.png", "test/out/schematic-tikz/G17/G17.tex",
         "test/out/schematic-tikz/G17/G17.pdf", "test/out/schematic-tikz/G17/G17.svg",
         "test/out/schematic-tikz/tikz_cases_report.json",
+        "test/out/schematic-tikz/tikz_mutations_report.json",
     ])
     commit_sha = porcelain.commit(str(REPO), message=MSG)
     print("commit:", commit_sha.decode() if isinstance(commit_sha, bytes)

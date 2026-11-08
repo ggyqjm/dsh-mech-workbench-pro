@@ -1422,8 +1422,9 @@ def _embed_bridge_diamond(elements, spec, ground, supply, degree, nodes,
         sa, sb = src_pb, src_pa
     add_dev(src, sa, sb, orient="v")
     add_run([(0.0, cy + 0.5), (0.0, cy), vtx["L"]], j1, src["name"])
-    # 回线 T 接点恒在 B 顶点下方 0.5 格（避免与下轨共线重叠）
-    gnd_tee_y = cy + d + 0.5
+    # 回线 T 接点在 B 顶点（下轨）下方 ≥1.2 格（B19-4 V4：与负载回流
+    # 净距拉开，消除"双线"错觉）
+    gnd_tee_y = cy + d + 1.2
     add_run([(0.0, cy + 1.5), (0.0, gnd_tee_y)], j0, src["name"])
     add_run([(0.0, gnd_tee_y), (vtx["R"][0], gnd_tee_y),
              (vtx["R"][0], cy)], j0, src["name"])

@@ -489,6 +489,18 @@ def paint_dependent_f(ax, style, params=None):
     paint_dependent(ax, style, symbol="F")
 
 
+def paint_source_controlled(ax, style, params=None):
+    # B21-3：2 端受控源（VCCS）——菱形 + 电流箭头（任务书 H7：受控源
+    # 是菱形，独立源才是圆圈+箭头）。与 to[cI]（tikz 侧）同形。
+    _poly(ax, [(0.0, 0.42), (0.42, 0.0), (0.0, -0.42), (-0.42, 0.0),
+               (0.0, 0.42)], style["color"], style["lw"])
+    _poly(ax, [(0.0, 0.20), (0.0, -0.20)], style["color"], style["lw"])
+    _poly(ax, [(0.0, -0.24), (-0.07, -0.12), (0.07, -0.12)],
+          style["color"], style["lw"], fill=True)
+    _line(ax, -0.50, 0.0, -0.42, 0.0, style["color"], style["lw"])
+    _line(ax, 0.42, 0.0, 0.50, 0.0, style["color"], style["lw"])
+
+
 def paint_dependent_h(ax, style, params=None):
     paint_dependent(ax, style, symbol="H")
 
@@ -666,9 +678,9 @@ _register("J_pjfet", Symbol("J_pjfet", [("G", -1.0, 0), ("D", 0.0, 1.0), ("S", 0
 # 运放/受控源（4）
 _register("U", Symbol("U", [("in1", -1.0, 1.0), ("in2", -1.0, -1.0), ("out", 1.0, 0.0)],
                       (-1.0, -1.0, 1.0, 1.0), paint_opamp))
-_register("G", Symbol("G", [("out1", 0, 0.5), ("out2", 0, -0.5),
-                            ("ctrl1", -0.5, 0), ("ctrl2", 0.5, 0)],
-                       (-0.42, -0.5, 0.42, 0.5), paint_dependent))
+# B21-3：G 改两端件（菱形+箭头，2 节点 VCCS 走 to[]/to[cI] 通道；
+# 4 节点受控源块形保留在 E/F）。bbox 覆盖菱形（±0.42）供 lint/标签用。
+_register("G", _two_term("G", paint_source_controlled, 0.84))
 _register("E", Symbol("E", [("out1", 0, 0.5), ("out2", 0, -0.5),
                             ("ctrl1", -0.5, 0), ("ctrl2", 0.5, 0)],
                        (-0.42, -0.5, 0.42, 0.5), paint_dependent_e))

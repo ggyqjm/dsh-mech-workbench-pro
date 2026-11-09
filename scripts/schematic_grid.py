@@ -359,8 +359,18 @@ class _State:
                 # B21-3：侧别感知容量——_perimeter_pins 的等分槽位公式要求
                 # 左右每侧至少 n+1 行、上下每侧至少 n+1 列才两两不同；
                 # 旧守卫 need > 2*(h-1) 低估（L5 的 MUX d2/d3 坍缩实测）。
+                # B21-5：少脚块（TRI/Block/Sum 类，左右脚合计 <= 4）拉高到
+                # 至少 7 行——横向块图（L2 双 TRI、F1 三环反馈）宽高比才能
+                # 压到门 D 短边 >= 5cm（长边 9cm → 容许纵横比 <= 1.8）。
+                # 多脚块（MUX 等）和 IC 维持原高，避免 L5 单块图变窄。
                 groups = _pin_groups(pins)
-                h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
+                n_lr = len(groups["left"]) + len(groups["right"])
+                if t == "IC":
+                    h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
+                elif n_lr <= 4:
+                    h = max(h, len(groups["left"]) + 2, len(groups["right"]) + 2, 7)
+                else:
+                    h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
                 w = max(w, len(groups["top"]) + 1, len(groups["bottom"]) + 1)
                 y0 = self.ROW["B"] - h // 2
                 rect = (bx, y0, bx + w, y0 + h)
@@ -614,7 +624,46 @@ class _State:
             for r in self.forbidden_body_rows:
                 if abs(cy - r) < 0.3:
                     return False
+        # C3 列距（pitch>=2）：竖直薄器件（宽<=0.6）的列中心须与已有
+        # 块中心/竖直薄器件中心 >= 2 格。IC 脚直落的器件（cv/out→地）
+        # 靠 _align_candidates 的 ±1 候选找合法列，BFS 从脚横出接器件。
+        if (self.pitch >= 2.0 and thick <= 0.6
+                and pa[0] == pb[0]
+                and not self._vertical_column_ok(pa[0], name)):
+            return False
         return self.board.rect_free(rect, name)
+
+    def _vertical_column_ok(self, col, owner, cy=None):
+        """C3：竖直薄器件列 col 须满足列距约束。
+
+        与 assert_pitch 同口径：
+        - 同列（|col-c| <= 0.25）：允许（同组堆叠，竖向间距另查）；
+        - 异列但 0.25 < |col-c| < 2.0：拒（两组太近）。
+        块列中心：Q/M/J 用 C/E 端子中点，其余用矩形中心。
+        """
+        cols = []
+        for blk in self.blocks:
+            tset = blk.get("terminals", {})
+            pair = [tset.get(k) for k in ("C", "E", "D", "S") if tset.get(k)]
+            if blk.get("type") in ("Q", "M", "J") and len(pair) >= 2:
+                cx = sum(t[0] for t in pair) / len(pair)
+            else:
+                r = blk["rect"]
+                cx = (r[0] + r[2]) / 2.0
+            cols.append(cx)
+        for body in self.board.bodies:
+            if body.get("owner") == owner:
+                continue
+            r = body["rect"]
+            w = r[2] - r[0]
+            h = r[3] - r[1]
+            if h >= w * 0.9 and w <= 0.6:
+                cols.append((r[0] + r[2]) / 2.0)
+        for c in cols:
+            gap = abs(col - c)
+            if 0.25 < gap < 2.0 - 1e-9:
+                return False
+        return True
 
     def _align_candidates(self, pa, pb, a_node, b_node, e, thick):
         """轴线候选（有序）：行/列扫描（吸附与让道）→ 加长 → 犬腿。"""
@@ -641,9 +690,15 @@ class _State:
                 continue
             seen_row.add(row)
             push((pa[0], row), (pb[0], row))
-        # 垂直轴：列取两节点列及 ±1/±2
-        cols = [pa[0], pb[0], pa[0] - 1, pa[0] + 1, pb[0] - 1, pb[0] + 1,
-                pa[0] - 2, pa[0] + 2, pb[0] - 2, pb[0] + 2]
+        # 垂直轴：列取两节点列及 ±1/±2/±3/±4。
+        # C3 列距由 _axis_ok 中的 _vertical_column_ok 在 pitch>=2 时强制；
+        # 保留 ±1..±4 候选，让 IC 脚直落器件（cv/out→地）和运放输入电容
+        # 能绕过相邻块/器件找到 >= 2 列距的合法列。
+        cols = [pa[0], pb[0],
+                pa[0] - 1, pa[0] + 1, pb[0] - 1, pb[0] + 1,
+                pa[0] - 2, pa[0] + 2, pb[0] - 2, pb[0] + 2,
+                pa[0] - 3, pa[0] + 3, pb[0] - 3, pb[0] + 3,
+                pa[0] - 4, pa[0] + 4, pb[0] - 4, pb[0] + 4]
         seen_col = set()
         for col in cols:
             if col in seen_col or col < -2:

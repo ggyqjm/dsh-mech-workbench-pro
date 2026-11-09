@@ -37,7 +37,8 @@ OUT_DIR = ROOT / "test" / "out" / "schematic-tikz"
 PT_PER_CM = 72.0 / 2.54          # 28.3465
 CELL_FLOOR = 0.55                # too-dense 阈值（cm/格，2 格列距下）
 TOO_DENSE_ESCAPE = {"G17"}       # 允许单独 size_cm=10 的白名单
-CASES = ["G1", "G12", "G17"]
+# B21-5：从 3 张扩到 9 张，必含 G22/G25（IC 类）与 L2/L5（块类）。
+CASES = ["G1", "G12", "G14", "G17", "G22", "G25", "L2", "L5", "F1"]
 
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tools"))
@@ -794,7 +795,7 @@ def build_sidecar(drawing, td, svg_data, scale):
         return [min(p1[0], p2[0]), min(p1[1], p2[1]),
                 abs(p2[0] - p1[0]), abs(p2[1] - p1[1])]
 
-    pins, bodies, block_rects = [], [], []
+    pins, bodies, block_rects, block_types = [], [], [], []
     dev_pin_pts = []
     for dev in drawing.get("devices", []):
         for idx, pin in enumerate(dev["pins"]):
@@ -866,6 +867,7 @@ def build_sidecar(drawing, td, svg_data, scale):
         r = blk["rect"]
         block_rects.append(rect((r[0] - ox, oy - r[3],
                                  r[2] - ox, oy - r[1])))
+        block_types.append(blk.get("type"))
         nmap = blk.get("node_map", {})
         for tname, tpos in blk.get("terminals", {}).items():
             sp = M(E(tpos))
@@ -896,6 +898,7 @@ def build_sidecar(drawing, td, svg_data, scale):
         bodies = [{"rect": r} for r in block_rects]
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,
+        "block_types": block_types,
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
     }, "res=%.2fpt sign=%+g" % (res, sign)
@@ -976,8 +979,13 @@ def _boxes_overlap(b1, b2):
 
 def run_case(item_id, verbose=True):
     rep = {"case": item_id, "stages": [], "ok": False}
+    # B21-5：菱形桥式模板（_embed_bridge_diamond）只处理两端件负载，
+    # 会丢弃 IC/U 等多端块（G22 的 7805 因此消失）。仅 G12 无块、可安全
+    # 走菱形；其余含桥式的图（G22）走 ladder（_embed_core 会 place_blocks）。
+    # 与 tikz_symbol_cases.build 同口径。
+    bs = "diamond" if item_id == "G12" else None
     spec, elements, drawing = build_drawing(item_id, pitch=2.0,
-                                            bridge_style="diamond")
+                                            bridge_style=bs)
     target = float(spec.get("size_cm") or 9.0)
 
     # B20：标签决策唯一层，单遍发射。旧的"实测盒回灌迭代"（B19-4 §3B）

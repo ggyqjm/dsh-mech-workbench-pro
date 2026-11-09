@@ -364,23 +364,37 @@ def emit_tikz(drawing, spec=None, faults=None):
                                     _rect_anchor(tpos, rect)))
             continue
         if btype == "IC":
-            npins = max(len(terminals), 1)
-            # B21-4：dipchip 只提供 pin 1..num pins 的锚点；_BLOCK_ANCHOR 里
-            # 有 pin 9（555 的 cv）这类超出端子数的编号，num pins 必须覆盖
-            # 最大被引用编号，否则 TeX 报 "Unknown function `pin'"。
-            for _tname in terminals:
-                _a = _BLOCK_ANCHOR.get(_tname, _tname)
-                if _a.startswith("pin ") and _a[4:].isdigit():
-                    npins = max(npins, int(_a[4:]))
-            lines.append("  \\node[dipchip, num pins=%d, hide numbers] (%s) "
-                         "at %s {};" % (npins, bname, PT(bc)))
+            # B21-5：弃用 dipchip。dipchip 的 pin 锚点按编号固定在左右两侧，
+            # 而 embed() 按网表拓扑把端子排在块边——锚点在左、端子在右的就被
+            # 拉成斜线穿本体（G25 555 的 trg/out 正是此病）。改自绘矩形：
+            # 端子已在块边上，导线直接触边，无需引线（零斜线的根本保证）。
+            model = blk.get("params", {}).get("type") or btype
+            lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
+                         "minimum height=%.2fcm, inner sep=0pt] (%s) at %s {%s};"
+                         % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                            bname, PT(bc), _tex_escape(str(model))))
+            bcx, bcy = bc
+            rx0, ry0, rx1, ry1 = rect
             for tname, tpos in terminals.items():
-                anchor = _BLOCK_ANCHOR.get(tname, tname)
-                lines.append("  \\draw %s -- (%s.%s);"
-                             % (PT(tpos), bname, anchor))
-                # B21-3：脚名必须印（G25 555：TRG/THR/DIS/OUT/VCC/GND...）
-                lines.append("  \\node[font=\\tiny] at (%s.%s) {%s};"
-                             % (bname, anchor, tname.upper()))
+                # 脚名放在块内贴边处：沿中心→端子方向向内推 0.22cm，并按
+                # 端子所在边对齐锚点，保证文字完全落在块内、不压边框。
+                dx, dy = tpos[0] - bcx, tpos[1] - bcy
+                dl = math.hypot(dx, dy) or 1.0
+                off = 0.22
+                lx = tpos[0] - dx / dl * off
+                ly = tpos[1] - dy / dl * off
+                # 按端子落在矩形哪条边定锚点（与 _rect_anchor 同口径）：
+                # 文字从锚点向块内延伸，保证不出框。
+                if abs(tpos[0] - rx0) <= EPS:
+                    anchor = "west"        # 左边：文字向右（内）
+                elif abs(tpos[0] - rx1) <= EPS:
+                    anchor = "east"        # 右边：文字向左（内）
+                elif abs(tpos[1] - ry0) <= EPS:
+                    anchor = "north"       # 下边(y0→tex 顶)：文字向下（内）
+                else:
+                    anchor = "south"       # 上边(y1→tex 底)：文字向上（内）
+                lines.append("  \\node[font=\\tiny, anchor=%s] at %s {%s};"
+                             % (anchor, PT((lx, ly)), tname.upper()))
             continue
         # Block 与其余：矩形 + 增益名写在块内（任务书 §2.3）
         lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "

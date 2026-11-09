@@ -164,10 +164,15 @@ def run():
     orth, bad = wires_orthogonal(t)
     check("F1 全部走线正交（H5）", orth, str(bad))
 
-    # ---- G22：IC dipchip 3 脚 + 脚名 ----
+    # ---- G22：IC 自绘矩形 + 型号 7805 + 脚名（B21-5：弃用 dipchip，消灭跨侧斜线）----
     t = texs["G22"][0]
-    check("G22 dipchip num pins=3", "num pins=3" in t)
+    check("G22 IC 矩形含型号 7805", "rectangle" in t and "{7805}" in t)
     check("G22 脚名 IN/OUT/GND 印出", all(s in t for s in ("{IN}", "{OUT}", "{GND}")))
+
+    # ---- G25：IC 自绘矩形 + 型号 555 + 脚名（B21-5 验证：跨侧斜线已消灭）----
+    t = texs["G25"][0]
+    check("G25 IC 矩形含型号 555", "rectangle" in t and "{555}" in t)
+    check("G25 脚名印出", all(s in t for s in ("{TRG}", "{OUT}", "{VCC}", "{GND}")))
 
     # ---- 全局：被测图的发射走线全部正交（H5）----
     for cid in ("G13", "G14", "G18", "L1", "L2", "L3", "L4", "L5", "G22", "G25"):
@@ -175,14 +180,15 @@ def run():
         check("%s 走线正交（H5）" % cid, orth, str(bad))
 
     # ---- 编译 + PDF 文本断言 ----
-    for cid in ("G14", "G22", "L1", "L2", "L3", "L4", "L5", "F1"):
+    for cid in ("G14", "G22", "G25", "L1", "L2", "L3", "L4", "L5", "F1"):
         tex = texs[cid][0]
         ok, pdf, err = compile_tex(cid, tex)
         check("%s tectonic 编译" % cid, ok, err)
         if ok:
             txt = pdf_text(pdf)
             expect = {"L1": "&", "L2": "∇", "L3": ">", "L4": "CTR",
-                      "L5": "MUX", "F1": "Σ", "G22": "GND", "G14": ""}[cid]
+                      "L5": "MUX", "F1": "Σ", "G22": "GND", "G25": "555",
+                      "G14": ""}[cid]
             if expect:
                 check("%s PDF 文本层含 %r" % (cid, expect), expect in txt)
 

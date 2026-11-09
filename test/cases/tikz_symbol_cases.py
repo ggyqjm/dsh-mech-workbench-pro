@@ -1,0 +1,197 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""B21-3 单测：特殊类型逐个渲染并断言图元集合（任务书 §B21-3）。
+
+每个用例：真实 GOLDEN spec → embed → emit_tikz →
+  A. tex 结构断言（宏/内部符号/端子锚点/引线正交）
+  B. tectonic 编译成功（circuitikz 接受全部宏）
+  C. PDF 文本层断言（内部符号可读：& ∇ D CTR MUX Σ > 脚名）
+
+断言的是"画的是什么"（H7 符号正确 + MUX 不坍缩 + Sum sign 一致），
+编译成功同时证明 circuitikz 接受新宏（cI/dipchip/矩形门）。
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "test" / "cases"))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import schematic_grid as grid  # noqa: E402
+import schematic_specs as specs  # noqa: E402
+import schematic_v2 as v2  # noqa: E402
+from tikz_emit import emit_tikz  # noqa: E402
+
+TECTONIC = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\tectonic\tectonic.exe")
+TEX_CACHE = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\cache")
+OUT = ROOT / "test" / "out" / "b21" / "symbols"
+
+CHECKS = 0
+FAILURES = []
+
+
+def check(name, ok, note=""):
+    global CHECKS
+    CHECKS += 1
+    print("%-4s %-52s %s" % ("PASS" if ok else "FAIL", name, str(note)[:90]))
+    if not ok:
+        FAILURES.append(name)
+
+
+def build(cid):
+    spec = dict(specs.GOLDEN[cid])
+    elements = v2.parse_netlist(spec)
+    kw = {"pitch": 2.0}
+    if cid == "G12":
+        kw["bridge_style"] = "diamond"
+    return spec, elements, grid.embed(elements, spec, **kw)
+
+
+def compile_tex(cid, tex):
+    d = OUT / cid
+    d.mkdir(parents=True, exist_ok=True)
+    tex_path = d / (cid + ".tex")
+    tex_path.write_text(tex, encoding="utf-8")
+    env = dict(os.environ, TECTONIC_CACHE_DIR=str(TEX_CACHE))
+    out_log = d / "tectonic.out"
+    err_log = d / "tectonic.err"
+    with open(out_log, "w", encoding="utf-8") as fo, \
+            open(err_log, "w", encoding="utf-8") as fe:
+        subprocess.run([str(TECTONIC), "-X", "compile", "--outdir", str(d),
+                        str(tex_path)], stdout=fo, stderr=fe, env=env)
+    pdf = d / (cid + ".pdf")
+    return pdf.exists(), pdf, err_log.read_text(encoding="utf-8",
+                                                errors="replace")[-300:]
+
+
+def pdf_text(pdf):
+    import pymupdf
+    with pymupdf.open(str(pdf)) as doc:
+        return "\n".join(page.get_text() for page in doc)
+
+
+def wires_orthogonal(tex):
+    """所有 \\draw ... -- ...; 折线的每段必须水平或竖直（H5）。"""
+    for m in re.finditer(r"\\draw\s+((?:\([\-\d.]+,\s*[\-\d.]+\)|\s|--)+);",
+                         tex):
+        pts = re.findall(r"\(([\-\d.]+),\s*([\-\d.]+)\)", m.group(1))
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            if abs(float(x1) - float(x2)) > 1e-6 \
+                    and abs(float(y1) - float(y2)) > 1e-6:
+                return False, (x1, y1, x2, y2)
+    return True, None
+
+
+def run():
+    OUT.mkdir(parents=True, exist_ok=True)
+    texs = {}
+
+    # ---- 先 emit 全部，存 tex ----
+    for cid in ("G2", "G13", "G14", "G16", "G18", "G22", "G25",
+                "L1", "L2", "L3", "L4", "L5", "F1"):
+        try:
+            spec, elements, drawing = build(cid)
+            texs[cid] = (emit_tikz(drawing, spec), drawing, elements, spec)
+        except Exception as exc:
+            import traceback
+            traceback.print_exc()
+            print("!!! emit 崩溃 cid=%s: %s %s" % (cid, type(exc).__name__, exc))
+            raise
+
+    # ---- G14：受控源 to[cI]（菱形，H7）且不再有空端子矩形 ----
+    t = texs["G14"][0]
+    check("G14 to[cI] 菱形受控源", "to[cI" in t, "受控源 H7")
+    check("G14 无空端子 G 矩形", "type=G" not in t and "(G1) at" not in t
+          or "rectangle" not in t.split("(G1)")[0][-60:] if "(G1) at" in t else True,
+          "G 不再是块矩形")
+
+    # ---- G13：独立电流源 to[I]（圆圈+箭头，禁菱形）----
+    check("G13 to[I] 独立电流源", "to[I" in texs["G13"][0]
+          and "to[cI" not in texs["G13"][0])
+
+    # ---- G18：pnp 极性（QP → \\node[pnp]）----
+    t = texs["G18"][0]
+    check("G18 QP 发 \\node[pnp]", "\\node[pnp] (QP)" in t)
+    check("G18 QN 发 \\node[npn]", "\\node[npn] (QN)" in t)
+
+    # ---- G2/G16：nmos/njfet ----
+    check("G2 M1 发 \\node[nmos]", "\\node[nmos] (M1)" in texs["G2"][0])
+    check("G16 J1 发 \\node[njfet]", "\\node[njfet] (J1)" in texs["G16"][0])
+
+    # ---- L1：NAND 矩形+&+输出小圆；无 ieeestd ----
+    t = texs["L1"][0]
+    check("L1 无 ieeestd", "ieeestd" not in t)
+    check("L1 NAND 矩形含 &", "\\&" in t)
+    check("L1 输出小圆", "node[circle, draw" in t)
+    check("L1 门引线正交锚点", "(G1.west)" in t and "(G1.east)" in t)
+
+    # ---- L2：TRI 矩形+∇+三条端子引线（使能端必须画出来；实际锚点随
+    # embed 几何——本基线 en 在西边）----
+    t = texs["L2"][0]
+    check("L2 TRI 内部 ∇", "\\nabla" in t)
+    check("L2 TRI 三条端子引线齐（in/out/en 都画出）",
+          t.count("(G1.") >= 3 and t.count("(G2.") >= 3)
+
+    # ---- L3：DFF 矩形+D+时钟 >；NOT 矩形+1+小圆 ----
+    t = texs["L3"][0]
+    check("L3 DFF 内部 D", "{D};" in t)
+    check("L3 DFF 时钟 >", "$>$" in t)
+    check("L3 NOT 矩形+1+小圆", "{1}" in t and "node[circle, draw" in t)
+
+    # ---- L4：COUNTER 矩形+CTR ----
+    check("L4 COUNTER 内部 CTR", "{CTR}" in texs["L4"][0])
+
+    # ---- L5：MUX 矩形+MUX+端子不坍缩（=spec 端口数）----
+    tex_l5, drawing_l5, _, _ = texs["L5"]
+    check("L5 MUX 内部 MUX", "{MUX}" in tex_l5)
+    blk = next(b for b in drawing_l5["blocks"] if b["name"] == "U1")
+    terms = blk["terminals"]
+    distinct = len({(round(p[0], 3), round(p[1], 3)) for p in terms.values()})
+    check("L5 端子两两不同（不坍缩）", distinct == len(terms),
+          "%d/%d" % (distinct, len(terms)))
+    data_n = sum(1 for k in terms if k.startswith("d"))
+    check("L5 数据端 = spec 端口数 4", data_n == 4, "d 端 %d 个" % data_n)
+
+    # ---- F1：Sum 圆 + Σ + sign 一致 + 引线正交 ----
+    t = texs["F1"][0]
+    check("F1 Sum 圆 + Σ", "\\node[circle, draw" in t and "\\Sigma" in t)
+    check("F1 sign +- 进图（+/−）", "{$+$}" in t and "{$-$}" in t)
+    orth, bad = wires_orthogonal(t)
+    check("F1 全部走线正交（H5）", orth, str(bad))
+
+    # ---- G22：IC dipchip 3 脚 + 脚名 ----
+    t = texs["G22"][0]
+    check("G22 dipchip num pins=3", "num pins=3" in t)
+    check("G22 脚名 IN/OUT/GND 印出", all(s in t for s in ("{IN}", "{OUT}", "{GND}")))
+
+    # ---- 全局：被测图的发射走线全部正交（H5）----
+    for cid in ("G13", "G14", "G18", "L1", "L2", "L3", "L4", "L5", "G22", "G25"):
+        orth, bad = wires_orthogonal(texs[cid][0])
+        check("%s 走线正交（H5）" % cid, orth, str(bad))
+
+    # ---- 编译 + PDF 文本断言 ----
+    for cid in ("G14", "G22", "L1", "L2", "L3", "L4", "L5", "F1"):
+        tex = texs[cid][0]
+        ok, pdf, err = compile_tex(cid, tex)
+        check("%s tectonic 编译" % cid, ok, err)
+        if ok:
+            txt = pdf_text(pdf)
+            expect = {"L1": "&", "L2": "∇", "L3": ">", "L4": "CTR",
+                      "L5": "MUX", "F1": "Σ", "G22": "GND", "G14": ""}[cid]
+            if expect:
+                check("%s PDF 文本层含 %r" % (cid, expect), expect in txt)
+
+    print("\n%d 项检查，%d 项失败" % (CHECKS, len(FAILURES)))
+    if FAILURES:
+        print("失败：", FAILURES)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run())

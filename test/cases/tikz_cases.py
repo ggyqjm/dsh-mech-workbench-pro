@@ -375,13 +375,18 @@ def extract_glyph_records(text_svg_path):
     return records
 
 
-def _band_stream(records, band_tol=6.0):
+def _band_stream(records, band_tol=2.0):
     """字形记录 → "渲染串"集合（存在性检查用，抗碎片化）。
 
     链式基线带聚类（与上一条记录比 y）后，每个带内按 x 排序，取所有
     **连续 1~4 条记录**的文本拼接作为候选串——一个标签的碎片（下标/
     字体切换产生的相邻节点）在 x 序中必然相邻（碎片间隙 ≤8pt，塞不进
     任何其它不重叠的标签）。des 的可见串落在候选串集合里 = 已渲染。
+
+    B21-3：band_tol 6.0→2.0——l=/a= 排版下同一基线带会挤进多个标签
+    （RC 下标、其他元件的 l= 值），6pt 容差把它们链进同一带后按 x
+    交错，连续拼接不再包含 "C2"（G17 实测）；基号+下标的基线差实测
+    恒 ~0.9pt，2.0pt 容差同带保碎片、异带防交错。
     """
     recs = sorted(records, key=lambda r: (r["_y"], r["_x0"]))
     bands = []
@@ -971,8 +976,9 @@ def run_case(item_id, verbose=True):
                    for t in re.findall(r"\$[^$]+\$", tex)}
     # E2 渲染侧：相邻连接串集合（抗碎片化——下标/字体切换的碎片节点
     # 按 x 相邻拼接后与 des 相等；碎片盒方案会假漏 RC1/RE1 等）
+    # B21-3：band_tol=2.0（l=/a= 排版同带多标签防交错，理由见 _band_stream）
     rendered = _band_stream(
-        extract_glyph_records(_resolve_out(info["text_svg"])))
+        extract_glyph_records(_resolve_out(info["text_svg"])), band_tol=2.0)
     rep["des_expected"] = len(expected_names)
     rep["des_missing"] = sorted(des_vis - emitted_vis)
     rep["des_missing_svg"] = sorted(

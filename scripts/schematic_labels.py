@@ -76,6 +76,11 @@ def val_tex(value, etype):
     渲染器同文：LaTeX 与 mpl mathtext 都把 \Omega/\mu 渲染为正体）。"""
     if value is None:
         return None
+    if isinstance(value, str):
+        # B21-3：G/E/F 等无量纲类型的值保持原始 SI 串（如 '38.5m'）——
+        # 原样直立排版，不猜单位（数值来自 spec，如实呈现）。
+        s = value.strip()
+        return "$\\mathrm{%s}$" % s if s else None
     unit = _UNIT_TEX.get(str(etype), "")
     av = abs(value)
     if av >= 1e6:

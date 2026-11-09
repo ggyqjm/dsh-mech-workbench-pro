@@ -242,8 +242,12 @@ class _State:
             t = e["type"]
             if t in ("PORT", "GROUND"):
                 continue
-            if t in ("Q", "M", "J", "U", "OPAMP") or t in v2.DIGITAL \
-                    or t in ("IC", "BLOCK", "SUM", "G", "E", "F"):
+            if t == "G" and len(e["nodes"]) == 2:
+                # B21-3：2 节点受控源走两端件通道（to[cI] 菱形+箭头，任务书
+                # H7）；4 节点的 G/E/F 仍是块。
+                self.two_term.append(e)
+            elif t in ("Q", "M", "J", "U", "OPAMP") or t in v2.DIGITAL \
+                    or t in ("IC", "BLOCK", "SUM", "E", "F"):
                 self.blocks_elems.append(e)
             elif len(e["nodes"]) == 2:
                 self.two_term.append(e)
@@ -334,9 +338,12 @@ class _State:
                 w = max(2, int(round(float(params.get("width", 2)))))
                 h = max(2, int(round(float(params.get("height", 2)))))
                 pins = e["pins"] or {}
-                need = len(pins)
-                if need > 2 * (h - 1):
-                    h = need // 2 + 2
+                # B21-3：侧别感知容量——_perimeter_pins 的等分槽位公式要求
+                # 左右每侧至少 n+1 行、上下每侧至少 n+1 列才两两不同；
+                # 旧守卫 need > 2*(h-1) 低估（L5 的 MUX d2/d3 坍缩实测）。
+                groups = _pin_groups(pins)
+                h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
+                w = max(w, len(groups["top"]) + 1, len(groups["bottom"]) + 1)
                 y0 = self.ROW["B"] - h // 2
                 rect = (bx, y0, bx + w, y0 + h)
                 terminals, node_map = _perimeter_pins(pins, rect)
@@ -967,8 +974,8 @@ def _body_thick(kind):
     return box[3] - box[1]
 
 
-def _perimeter_pins(pins, rect):
-    x0, y0, x1, y1 = rect
+def _pin_groups(pins):
+    """端子名 → 左/右/上/下 分组（_perimeter_pins 与 place_blocks 共用）。"""
     groups = {"left": [], "right": [], "top": [], "bottom": []}
     for key in pins:
         k = key.lower()
@@ -981,6 +988,12 @@ def _perimeter_pins(pins, rect):
             groups["top"].append(key)
         else:
             groups["bottom"].append(key)
+    return groups
+
+
+def _perimeter_pins(pins, rect):
+    x0, y0, x1, y1 = rect
+    groups = _pin_groups(pins)
     terminals = {}
     for side, keys in groups.items():
         n = len(keys)

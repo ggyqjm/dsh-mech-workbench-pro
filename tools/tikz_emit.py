@@ -9,19 +9,26 @@ B20 标注层统一：标签决策全部来自 scripts/schematic_labels.place_la
 解析共用）。旧自带的候选面评分/三端专用分支/l=/a= 语义/端口独立评分/
 两遍实测回灌已全部删除——B19-4 的病史（tikz 自带一套标签语义）到此为止。
 
-渲染语义保留：
+渲染语义（B21-3 改）：
   - wires/rails/ground hook：drawing 真相源（轨复用共享 rail_runs）
   - 结点圆点：共享 junction_dots（同一口径）
-  - 块：Q/M/J/U → circuitikz 三端形状；门 → ieeestd（TRI 无 circuitikz
-    形状，回退矩形块）；Block/Sum/IC → 空盒（名字由计划外置发射）
+  - 块：Q/M/J/U → circuitikz 三端形状（极性取 kind）；门 → 矩形+运算符
+    （任务书禁 IEEE 形状，取反类输出小圆）；TRI/DFF/COUNTER/MUX → 矩形
+    + 内部符号；Sum → 圆 + Σ + 按(sign) 的 ±；Block → 矩形 + 增益名内写；
+    IC → dipchip + 脚名（tiny）
   - 端口：ocirc 标记（名字属于计划）
+  - 标签：正交两端件改 l=（位号）/a=（数值）交给 TeX 排版（任务书 §附）；
+    斜置件与三端/块/端口仍由计划外置 \node（circuitikz 无对应机制）
 
 faults（仅测试注入）：透传给 place_labels（nodes/rot45/face:*）。
 """
 import json
+import math
 import re
 
 import schematic_labels as labels_layer
+
+EPS = 1e-6
 
 # ---------------------------------------------------------------------------
 # 元件类型 → circuitikz 映射表（渲染语义）
@@ -33,6 +40,7 @@ _TO_MAP = {
     "D": "D", "D_zener": "zD", "D_schottky": "sD", "D_led": "leD",
     "V": "V", "VAC": "sV",
     "I": "I",
+    "G": "cI",
     "SW": "switch", "SW_push": "switch",
     "FUSE": "fuse", "LAMP": "lamp",
     "BRIDGE": "bridge",
@@ -76,6 +84,29 @@ _BLOCK_ANCHOR = {
 # 矩形块 + 地理锚点（in→west / out→east / en→south）。
 _TRI_ANCHOR = {"in": "west", "out": "east", "en": "south"}
 
+# B21-3：门 → 矩形 + 内部运算符（任务书 §2.3：IEEE 形状一律不用）；
+# 取反类（NAND/NOR/XNOR/NOT）在 out 端子上画输出小圆。
+_GATE_OP_TEX = {
+    "AND": "\\&", "NAND": "\\&",
+    "OR": "$\\geq 1$", "NOR": "$\\geq 1$",
+    "XOR": "$=1$", "XNOR": "$=1$",
+    "NOT": "$1$", "BUFFER": "$1$",
+}
+_GATE_BUBBLE = {"NAND", "NOR", "XNOR", "NOT"}
+
+
+def _rect_anchor(tpos, rect):
+    """端子 → 矩形节点的地理锚点（端子恒在块边上，引线沿边正交，H5）。"""
+    x0, y0, x1, y1 = rect
+    px, py = tpos
+    if abs(px - x0) <= EPS:
+        return "west"
+    if abs(px - x1) <= EPS:
+        return "east"
+    if abs(py - y0) <= EPS:
+        return "south"
+    return "north"
+
 
 def _dedupe_wires(wires):
     """重复折线去重（桥式 drawing 里同一引线可能登记两次）。"""
@@ -89,6 +120,11 @@ def _dedupe_wires(wires):
         seen.add(key)
         out.append((pts, net, owner))
     return out
+
+
+def _tex_escape(s):
+    """块名进 TeX 前的保守转义：只留字母数字（块名本就是 [A-Za-z]\\w 级）。"""
+    return re.sub(r"[^A-Za-z0-9]", "", str(s))
 
 
 # ---------------------------------------------------------------------------
@@ -148,7 +184,9 @@ def emit_tikz(drawing, spec=None, faults=None):
         coords = " -- ".join(PT(p) for p in pts)
         lines.append("  \\draw %s;" % coords)
 
-    # ---- 2 端元件（裸 to[]——标签由共享计划统一外置发射）----
+    # ---- 2 端元件（B21-3：正交件标签走 l=/a= 交给 TeX 排版——任务书 §附；
+    # 斜置件 circuitikz 会把 l= 沿斜线摆，禁用 → 仍由计划外置水平 \node）----
+    labeled_via_to = set()
     for dev in devices:
         kind = dev["kind"]
         name = dev["name"]
@@ -174,7 +212,22 @@ def emit_tikz(drawing, spec=None, faults=None):
                 continue
             lines.append("  %% UNSUPPORTED: %s type=%s" % (name, etype))
             continue
-        lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
+        orthogonal = (abs(p1[0] - p2[0]) <= EPS
+                      or abs(p1[1] - p2[1]) <= EPS)
+        if orthogonal:
+            parts = [to_type]
+            for lb in plan:
+                if lb["owner"] != name:
+                    continue
+                if lb["kind"] == "des":
+                    parts.append("l={%s}" % lb["text"])
+                elif lb["kind"] == "val":
+                    parts.append("a={%s}" % lb["text"])
+            labeled_via_to.add(name)
+            lines.append("  \\draw %s to[%s] %s;"
+                         % (PT(p1), ", ".join(parts), PT(p2)))
+        else:
+            lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
 
     # ---- 块（Q/U/门/IC/Block/Sum——只画形状，名字由计划发射）----
     for blk in blocks:
@@ -186,8 +239,11 @@ def emit_tikz(drawing, spec=None, faults=None):
         bc = ((rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0)
         node_type = None
         term_anchor = {}
+        kind_name = blk.get("kind") or ""
         if btype == "Q":
-            polarity = blk.get("params", {}).get("polarity", "npn")
+            # B21-3：极性取 kind（QP 的 kind=Q_pnp，params 是空的——旧读法漏掉）
+            polarity = (blk.get("params", {}).get("polarity")
+                        or kind_name.partition("_")[2] or "npn")
             node_type = "pnp" if polarity == "pnp" else "npn"
             term_anchor = {"B": "B", "C": "C", "E": "E"}
             ce = [terminals.get("C"), terminals.get("E")]
@@ -196,7 +252,8 @@ def emit_tikz(drawing, spec=None, faults=None):
                 bc = ((sum(t[0] for t in ce) / len(ce)),
                       (sum(t[1] for t in ce) / len(ce)))
         elif btype == "M":
-            polarity = blk.get("params", {}).get("polarity", "nmos")
+            polarity = (blk.get("params", {}).get("polarity")
+                        or kind_name.partition("_")[2] or "nmos")
             node_type = "pmos" if polarity == "pmos" else "nmos"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
             ds = [terminals.get("D"), terminals.get("S")]
@@ -205,7 +262,9 @@ def emit_tikz(drawing, spec=None, faults=None):
                 bc = ((sum(t[0] for t in ds) / len(ds)),
                       (sum(t[1] for t in ds) / len(ds)))
         elif btype == "J":
-            node_type = "njfet"
+            polarity = (blk.get("params", {}).get("polarity")
+                        or kind_name.partition("_")[2] or "njfet")
+            node_type = "pjfet" if polarity == "pjfet" else "njfet"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
         elif btype in ("U", "OPAMP"):
             node_type = "op amp"
@@ -220,38 +279,97 @@ def emit_tikz(drawing, spec=None, faults=None):
                              % (PT(tpos), bname, anchor))
             continue
 
-        gate_type = _GATE_MAP.get(btype)
-        if gate_type:
-            lines.append("  \\node[%s] (%s) at %s {};"
-                         % (gate_type, bname, PT(bc)))
+        # ---- B21-3：门/时序/运算块——任务书 §2.3 形状（禁 IEEE 形状）。
+        # 端子恒落在块矩形边上 → 引线沿边正交（H5），锚点按地理方位推。----
+        def _emit_rect_leads():
+            for tname, tpos in terminals.items():
+                lines.append("  \\draw %s -- (%s.%s);"
+                             % (PT(tpos), bname,
+                                _rect_anchor(tpos, rect)))
+
+        gate_op = _GATE_OP_TEX.get(btype)
+        if gate_op:
+            lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
+                         "minimum height=%.2fcm] (%s) at %s {%s};"
+                         % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                            bname, PT(bc), gate_op))
+            if btype in _GATE_BUBBLE and terminals.get("out"):
+                # 输出小圆画在 out 端子上（贴块边，导线终点即圆心）
+                lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
+                             "minimum size=4pt]{};" % PT(terminals["out"]))
+            _emit_rect_leads()
+            continue
+        if btype in ("TRI", "DFF", "COUNTER", "MUX"):
+            inner = {"TRI": "$\\nabla$", "DFF": "D",
+                     "COUNTER": "CTR", "MUX": "MUX"}[btype]
+            lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
+                         "minimum height=%.2fcm] (%s) at %s {%s};"
+                         % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                            bname, PT(bc), inner))
+            if btype == "DFF" and terminals.get("clk"):
+                ck = terminals["clk"]
+                lines.append("  \\node at %s {$>$};"
+                             % PT((ck[0] + 0.28, ck[1])))
+            _emit_rect_leads()
+            continue
+        if btype == "SUM":
+            r = 0.6
+            bcx, bcy = bc
+            lines.append("  \\node[circle, draw, minimum size=%.2fcm] (%s) "
+                         "at %s {$\\Sigma$};" % (2 * r, bname, PT(bc)))
+            sign = (blk.get("params", {}).get("sign") or "")
+            for idx, tname in enumerate(sorted(
+                    k for k in terminals if k.startswith("in"))):
+                ch = sign[idx] if idx < len(sign) else ""
+                if not ch:
+                    continue
+                tpos = terminals[tname]
+                dx, dy = tpos[0] - bcx, tpos[1] - bcy
+                dl = math.hypot(dx, dy) or 1.0
+                lines.append("  \\node at %s {%s};"
+                             % (PT((bcx + dx / dl * (r - 0.15),
+                                    bcy + dy / dl * (r - 0.15))),
+                                "$+$" if ch == "+" else "$-$"))
+            for tname, tpos in terminals.items():
+                on_left = abs(tpos[0] - rect[0]) <= EPS
+                on_right = abs(tpos[0] - rect[2]) <= EPS
+                if (on_left or on_right) \
+                        and abs(tpos[1] - bcy) <= r + EPS:
+                    # 圆边水平可达：直接水平接到圆上该高度的点（H5）
+                    # 目标点必须过 to_tikz 换算（引擎/tikz 系不能混用）
+                    tt = to_tikz(bcx - r if on_left else bcx + r, tpos[1])
+                    lines.append("  \\draw %s -- (%.4f, %.4f);"
+                                 % (PT(tpos), tt[0], tt[1]))
+                elif on_left or on_right:
+                    # 端子偏离圆心高度：沿块边竖直走到 bcy 再水平进圆
+                    side = "west" if on_left else "east"
+                    lines.append("  \\draw %s -- %s -- (%s.%s);"
+                                 % (PT(tpos), PT((tpos[0], bcy)),
+                                    bname, side))
+                else:
+                    lines.append("  \\draw %s -- (%s.%s);"
+                                 % (PT(tpos), bname,
+                                    _rect_anchor(tpos, rect)))
+            continue
+        if btype == "IC":
+            npins = max(len(terminals), 1)
+            lines.append("  \\node[dipchip, num pins=%d, hide numbers] (%s) "
+                         "at %s {};" % (npins, bname, PT(bc)))
             for tname, tpos in terminals.items():
                 anchor = _BLOCK_ANCHOR.get(tname, tname)
                 lines.append("  \\draw %s -- (%s.%s);"
                              % (PT(tpos), bname, anchor))
+                # B21-3：脚名必须印（G25 555：TRG/THR/DIS/OUT/VCC/GND...）
+                lines.append("  \\node[font=\\tiny] at (%s.%s) {%s};"
+                             % (bname, anchor, tname.upper()))
             continue
-        if btype == "TRI":
-            # ieeestd 无 tri 形状（探针实测）——矩形块 + 地理锚点
-            lines.append("  \\node[rectangle, draw] (%s) at %s {};"
-                         % (bname, PT(bc)))
-            for tname, tpos in terminals.items():
-                anchor = _TRI_ANCHOR.get(tname, "center")
-                lines.append("  \\draw %s -- (%s.%s);"
-                             % (PT(tpos), bname, anchor))
-            continue
-        if btype == "IC":
-            params = blk.get("params", {})
-            npins = max(len(terminals), 4)
-            lines.append("  \\node[dipchip, num pins=%d, hide numbers] (%s) "
-                         "at %s {};" % (npins, bname, PT(bc)))
-        else:
-            # Block/Sum/其余：空矩形（名字标签由计划外置）
-            lines.append("  \\node[rectangle, draw, minimum width=1cm, "
-                         "minimum height=0.7cm] (%s) at %s {};"
-                         % (bname, PT(bc)))
-        for tname, tpos in terminals.items():
-            anchor = _BLOCK_ANCHOR.get(tname, tname)
-            lines.append("  \\draw %s -- (%s.%s);"
-                         % (PT(tpos), bname, anchor))
+        # Block 与其余：矩形 + 增益名写在块内（任务书 §2.3）
+        lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
+                     "minimum height=%.2fcm] (%s) at %s {%s};"
+                     % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                        bname, PT(bc), _tex_escape(blk["name"])))
+        _emit_rect_leads()
+        continue
 
     # ---- 地符号（挂线已入 runs；单次翻转）----
     if ground_hook and ground:
@@ -268,8 +386,11 @@ def emit_tikz(drawing, spec=None, faults=None):
     for port in ports:
         lines.append("  \\draw %s node[ocirc]{};" % PT(port["pos"]))
 
-    # ---- 标签（共享计划逐条发射；行尾自描述元数据供 parity 门解析）----
+    # ---- 标签（共享计划逐条发射；正交两端件的 des/val 已由 to[] 的
+    # l=/a= 承载，不重复；行尾自描述元数据供 parity 门解析）----
     for lb in plan:
+        if lb["kind"] in ("des", "val") and lb["owner"] in labeled_via_to:
+            continue
         t = to_tikz(lb["pos"][0], lb["pos"][1])
         rot = ", rotate=%.1f" % lb["rotate"] if lb.get("rotate") else ""
         meta = "%% B20L owner=%s kind=%s anchor=%s" % (lb["owner"],

@@ -592,12 +592,18 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
 
 ## 后续路线（按价值排序）
 
-1. **暂态与相量**：一阶 RC/RL 三要素自动化（从 netlist 判拓扑 → 换路前后等效电阻 → τ → 闭式），
-   二阶 RLC 判型；正弦稳态 MNA 用复数阻抗（numpy 复数矩阵已可解）。可参考 lcapy / ahkab。
-2. **`preset=schematic`**：用 `figure.py` 图元层画电路（参考 schemdraw 的元件符号与网格布线），
-   把"识别 → 求解 → 画等效电路"闭环。
+1. ~~**暂态与相量**~~ **已完成（v1.7-dev）**：`ee.py` 现有 `op=tran`（梯形法+自适应步长+Newton，
+   任意网表）与 `op=ac_sweep`（DC 工作点线性化 → 复数 MNA → 扫频 + `-3dB/f0/Q` 提取）；
+   一阶/二阶解析闭式（`transient_first/second`）保留作交叉校验。判据见
+   `test/cases/tran_cases.py`（6 项）与 `test/cases/ac_cases.py`（5 项），含 tran↔ac ≤2% 互证。
+2. **`viz_schematic`（网表 → 原理图）**：已从"单环矩形布局"换成 **v2 网格引擎**
+   （`scripts/schematic_grid.py` + `scripts/schematic_v2.py`，器件边单一真相源、半格 BFS 布线），
+   并在其上加了 **TikZ/circuitikz 后端**（`tools/tikz_emit.py` → tectonic → PDF → PyMuPDF PNG/SVG）。
+   v1.7 目标是 34 张网表图全部走 tikz、8 张特殊图（曲线/波形/剖面）另走专用渲染器。
+   标注决策层在 `scripts/schematic_labels.py`（mpl 与 tikz 共用，两后端只渲染不决策）。
 3. **非线性元件自动化**：`op=diode`——枚举导通组合 → 线性 MNA → 回代验证方向/电压；
-   技能里已有手工假设-验证流程，自动化只是枚举。
+   技能里已有手工假设-验证流程，自动化只是枚举。（`rectifier` 已改走 tran 稳态积分，
+   不再用双近似互证。）
 4. **数电时序**：触发器状态机表 → 时序图（`step` 系列）；555 单稳态。
 5. **更多学科预设**：热力学 p-V、流体管路、控制系统根轨迹/奈奎斯特。
 6. **回馈上游**：向 `insideyou-0501/dsh-mech-workbench` 提 PR（先 rebase main，
@@ -620,7 +626,12 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
 - `osc555` 的 f 由含 v_sat 的指数方程给出；`v_sat` 对频率的压低量与 vcc 有关
   （vcc=5 V 约 2.1%，vcc=3 V 约 3.6%）；`f_max≈1/(2·t_pd)` 只作可达上限提示。
   复核用 tran 行为模型（≤5%），已删除 1.44/ln2 恒等式假门。
-- **部署链路以 `pnpm-lock.yaml` 实测为准**：本机 profile 写的是 npm 包 `^0.3.1`
-  （lockfile pin 0.3.1 + integrity），不是 `file:` 依赖；所以本地的 0.3.2 修复在
-  DSH 重装 profile 后会**回退**成 npm 版。要长期生效需用 `plugin_manager` 从
-  `C:\Users\GGY10\.dsh\bundles-src\dsh-mech-workbench` 本地安装（该工具只在创造模式会话出现）。
+- **部署链路（2026-11-08 实测为准）**：profile 里 `dsh-mech-workbench` 是
+  **`link:C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench`**，而 `bundles-src` 自己是 git 仓库
+  → 部署 = `git -C <bundles-src> fetch <release> "refs/tags/vX.Y.Z:refs/tags/vX.Y.Z" --force`
+  → `git -C <bundles-src> reset --hard vX.Y.Z` → 重启 DSH。
+  **必须用完整 refspec**：直接 `fetch <tag>` 只写 FETCH_HEAD，本地无该 tag 时
+  `reset --hard vX.Y.Z` 会报 "Use '--' to separate paths" 而**静默不动**。
+  回滚 = `reset --hard <旧 tag>`。当前线：`master`=v1.6.2（`fc3a93d`）、`v1.7-dev`=集成主干、
+  电路图 `feat/schematic-v2`、EE `ee-boundaries-v161`；交付副本 `D:\DSHwork\zcode-v170`
+  **只许用 `git archive` 导出**（`build-delivery.py`），不许手拷文件进去。

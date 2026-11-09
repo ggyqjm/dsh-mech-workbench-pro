@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "note": "W1 端到端冒烟题库。expect 数值为手算基准，不许从工具回抄。★ 当前三条为种子题：反力/弯矩/应力由解析解独立手算，但剪力符号是按 presets.py 的预设脚注约定（『使微段顺时针转动为正』）对齐的——真实十题的手算基准须由协调员独立给出，尤其是剪力/轴力正方向。expect.tol 为相对容差。image 相对 test/ 目录，可缺省（读题/核对记 SKIP）。十道真题由协调员补题面与手算数字后挂入。",
+  "problems": [
+    {
+      "id": "seed-beam-midpoint",
+      "subject": "材料力学·弯曲",
+      "image": "cases/q1_beam.png",
+      "transcription": "简支梁 L = 4 m，集中力 P = 10 kN 作用于跨中，截面 b = 0.1 m、h = 0.2 m，求支座反力、最大弯矩与最大正应力。",
+      "spec": {
+        "kind": "beam",
+        "length": 4,
+        "supports": [{ "x": 0, "type": "pin" }, { "x": 4, "type": "roller" }],
+        "loads": [{ "type": "point_force", "x": 2, "value": -10, "dir": "transverse" }],
+        "section": { "shape": "rect", "params": { "b": 0.1, "h": 0.2 } }
+      },
+      "expect": {
+        "determinate": true,
+        "reactions": [{ "x": 0, "Ry": 5 }, { "x": 4, "Ry": 5 }],
+        "extrema": { "Q.max": 5, "Q.min": -5, "M.max": 10, "M.max_x": 2, "M.min": 0 },
+        "stresses": { "sigma_max": 15 },
+        "tol": 1e-6,
+        "checks_all_pass": true
+      },
+      "diagrams": ["Q", "M"],
+      "card": {
+        "title": "简支梁跨中集中力",
+        "answers": [
+          { "label": "Mmax", "path": "extrema.M.max", "unit": "kN·m", "expect": 10 },
+          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 15 }
+        ],
+        "steps": ["对称性求反力 RA=RB=5 kN", "分段写 Q/M 方程", "跨中 Mmax=PL/4=10 kN·m", "σmax=M/W=15 MPa"]
+      }
+    },
+    {
+      "id": "seed-cantilever-tip",
+      "subject": "材料力学·弯曲（悬臂）",
+      "transcription": "悬臂梁 L = 4 m，自由端受集中力 P = 10 kN 向下，截面 b = 0.1 m、h = 0.2 m，求固端反力、最大弯矩与最大正应力。",
+      "spec": {
+        "kind": "beam",
+        "length": 4,
+        "supports": [{ "x": 0, "type": "fixed" }],
+        "loads": [{ "type": "point_force", "x": 4, "value": -10, "dir": "transverse" }],
+        "section": { "shape": "rect", "params": { "b": 0.1, "h": 0.2 } }
+      },
+      "expect": {
+        "determinate": true,
+        "reactions": [{ "x": 0, "Ry": 10, "Mz": 40 }],
+        "extrema": { "Q.max": 10, "Q.min": 10, "M.max": 0, "M.min": -40, "M.abs_max": 40, "M.abs_max_x": 0 },
+        "stresses": { "sigma_max": 60 },
+        "tol": 1e-6,
+        "checks_all_pass": true
+      },
+      "diagrams": ["Q", "M"],
+      "card": {
+        "title": "悬臂梁端部集中力",
+        "answers": [
+          { "label": "|M|max", "path": "extrema.M.abs_max", "unit": "kN·m", "expect": 40 },
+          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 60 }
+        ],
+        "steps": ["ΣFy: Ry=10 kN，ΣM: Mz=PL=40 kN·m", "Q=10 kN 常值，M 线性 -40→0", "σmax=|M|/W=60 MPa"]
+      }
+    },
+    {
+      "id": "seed-bar-axial",
+      "subject": "材料力学·轴向拉压",
+      "transcription": "轴向拉压杆 L = 2 m，左端固定，x = 1 m 处受轴向力 20 kN（向右），右端 x = 2 m 处受轴向力 10 kN（向左），截面 50 mm × 50 mm，求轴力图与最大正应力。",
+      "spec": {
+        "kind": "bar",
+        "length": 2,
+        "supports": [{ "x": 0, "type": "fixed" }],
+        "loads": [
+          { "type": "point_force", "x": 1, "value": 20, "dir": "axial" },
+          { "type": "point_force", "x": 2, "value": -10, "dir": "axial" }
+        ],
+        "section": { "shape": "rect", "params": { "b": 0.05, "h": 0.05 } }
+      },
+      "expect": {
+        "determinate": true,
+        "reactions": [{ "x": 0, "Rx": -10 }],
+        "extrema": { "N.max": 10, "N.min": -10 },
+        "stresses": { "sigma_max": 4 },
+        "tol": 1e-6,
+        "checks_all_pass": true
+      },
+      "diagrams": ["N"],
+      "card": {
+        "title": "轴向拉压杆双集中力",
+        "answers": [
+          { "label": "Nmax", "path": "extrema.N.max", "unit": "kN", "expect": 10 },
+          { "label": "Nmin", "path": "extrema.N.min", "unit": "kN", "expect": -10 },
+          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 4 }
+        ],
+        "steps": ["ΣFx: Rx=-10 kN", "AB 段 N=+10 kN（拉），BC 段 N=-10 kN（压）", "σmax=|N|/A=4 MPa"]
+      }
+    }
+  ]
+}

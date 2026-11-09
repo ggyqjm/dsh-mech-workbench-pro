@@ -238,6 +238,13 @@ add("figure_audit_cases.py（B22 出图外观回归门：34/1 + 构图门 + D2/D
     [PY, os.path.join(HERE, "cases", "figure_audit_cases.py")])
 add("figure_audit_cases.py --mutations（B22 变异门：MUT-F1/F2/F3 必须全红在对应判据）",
     [PY, os.path.join(HERE, "cases", "figure_audit_cases.py"), "--mutations"])
+# W1 端到端冒烟（2026-11-09）：真题链路 读题→核对→求解→出图→题解卡 一道走到底，
+# 数值对 w1_manifest.json 里的手算基准，产物留 test/out/w1/ 供人工目检。
+if NODE:
+    add("w1_smoke.mjs（W1 端到端：读题→核对→求解→出图→题解卡，数值对手算）",
+        [NODE, os.path.join(HERE, "w1_smoke.mjs")])
+else:
+    add("w1_smoke.mjs（W1 端到端冒烟）", skip="PATH 上没有 node")
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

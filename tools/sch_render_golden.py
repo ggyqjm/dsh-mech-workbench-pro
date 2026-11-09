@@ -14,6 +14,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "test", "cases"))
 
 import schematic_specs as specs  # noqa: E402
+import sch_stamp  # noqa: E402  B21-2：几何新鲜度戳
 
 OUT_DIR = os.path.join(ROOT, "test", "out", "schematic", "v2-progress")
 CLI = os.path.join(ROOT, "scripts", "schematic.py")
@@ -85,7 +86,9 @@ def main(argv):
             item_id, row["ok"], oracle_ok if row["ok"] else "-",
             row.get("error") or ""))
     with open(os.path.join(OUT_DIR, "render-report.json"), "w", encoding="utf-8") as handle:
-        json.dump(rows, handle, ensure_ascii=False, indent=2)
+        # B21-2：几何新鲜度戳——sch_lint 启动时校验，过期不打分（tools/sch_stamp.py）
+        payload = {"stamp": sch_stamp.build(ROOT), "rows": rows}
+        json.dump(payload, handle, ensure_ascii=False, indent=2)
     render_ok = sum(1 for row in rows if row["ok"])
     oracle_ok = sum(1 for row in rows if (row.get("oracle") or {}).get("ok"))
     print("渲染 %d/%d，预言机 %d/%d" % (render_ok, len(rows), oracle_ok, len(rows)))

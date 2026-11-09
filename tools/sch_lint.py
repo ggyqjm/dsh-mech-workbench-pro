@@ -19,6 +19,8 @@ import os
 import re
 import sys
 
+import sch_stamp  # noqa: E402  B21-2：几何新鲜度校验
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "test", "cases"))
@@ -29,33 +31,37 @@ OUT_DIR = os.path.join(ROOT, "test", "out", "schematic", "v2-progress")
 FIXTURES_DIR = os.path.join(ROOT, "test", "out", "schematic", "v2-progress-b15")
 RULES = [
     ("R01", "输出文件完整（PNG+SVG）", "blocker"),
-    ("R02", "PNG 可回读且宽 ≥1500 px", "medium"),
-    ("R03", "白底（SVG 背景为白）", "high"),
-    ("R04", "SVG viewBox 合法", "medium"),
-    ("R05", "网表连通（预言机 ok）", "blocker"),
-    ("R06", "无开路节点", "blocker"),
-    ("R07", "引脚落在走线上且同网连通", "blocker"),
+    ("R02", "PNG 可回读且宽 ≥1500 px", "blocker"),   # B21-2：H6 尺寸
+    ("R03", "白底（SVG 背景为白）", "blocker"),       # B21-2：H6 白底
+    ("R04", "SVG viewBox 合法", "blocker"),          # B21-2：H1 重建依赖产物合法
+    ("R05", "网表连通（预言机 ok）", "blocker"),       # H1
+    ("R06", "无开路节点", "blocker"),                 # H1
+    ("R07", "引脚落在走线上且同网连通", "blocker"),   # H1
     ("R08", "本体轮廓不压节点坐标", "high"),
     ("R09", "本体轮廓互不重叠", "high"),
-    ("R10", "走线全部正交", "high"),
+    ("R10", "走线全部正交", "blocker"),               # B21-2：H5 无斜线
     ("R11", "走线不穿本体内部", "high"),
-    ("R12", "标注盒互不重叠", "high"),
-    ("R13", "标注不压本体轮廓", "medium"),
+    ("R12", "标注盒互不重叠", "high"),                # H3 精判在 sch_readable（0.5 面积比）
+    ("R13", "标注不压本体轮廓", "info"),              # B21-2：软门——文字×图元允许
     ("R14", "地符号/地轨存在", "medium"),
-    ("R15", "字号 ≥ 6 pt", "high"),
-    ("R16", "画布 9±0.3 cm 宽、高 ≤8.35", "high"),
-    ("R17", "命名与图号一致", "low"),
-    ("R18", "无 unsupported_symbol", "blocker"),
-    ("R19", "body-off-segment：本体中心在自身轴线上", "blocker"),
-    ("R20", "dangling-wire：导线端点全部有落点", "blocker"),
-    ("R21", "pin-side-mismatch：引脚=本体短边中点", "blocker"),
+    ("R15", "字号 ≥ 6 pt", "info"),                  # B21-2：字号硬门改 5pt（导出参数夹取），旧 6pt 阈值降 info
+    ("R16", "画布 9±0.3 cm 宽、高 ≤8.35", "info"),   # B21-2：旧尺寸口径与新口径（长边 8–10cm）不一致 → info
+    ("R17", "命名与图号一致", "info"),
+    ("R18", "无 unsupported_symbol", "blocker"),      # H7
+    ("R19", "body-off-segment：本体中心在自身轴线上", "blocker"),   # H1
+    ("R20", "dangling-wire：导线端点全部有落点", "blocker"),        # H1
+    ("R21", "pin-side-mismatch：引脚=本体短边中点", "blocker"),     # H1
     ("R22", "bare-node-label：无纯数字文本", "high"),
-    ("R23", "solid-semiconductor：半导体三角空心", "high"),
-    ("R24", "body-stretched：本体定长不被拉伸", "blocker"),
-    ("R25", "label-detached：标注中心距所属本体中心 ≤1.4 格", "blocker"),
-    ("R26", "label-on-wire：标注盒不压导线段内部", "blocker"),
-    ("R27", "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格", "high"),
+    ("R23", "solid-semiconductor：半导体三角空心", "info"),         # B21-2：实心/空心不改变极性语义，属风格
+    ("R24", "body-stretched：本体定长不被拉伸", "blocker"),         # H7
+    ("R25", "label-detached：标注中心距所属本体中心 ≤1.4 格", "info"),
+    ("R26", "label-on-wire：标注盒不压导线段内部", "info"),
+    ("R27", "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格", "info"),
 ]
+# B21-2 严重度重映射说明（任务书 §3，逐条依据见 REPORT-B21.md）：
+#   blocker = H1–H7 对应判据（R01/R02/R03/R04/R05/R06/R07/R10/R18/R19/R20/R21/R24）；
+#   info    = R25/R26/R27（任务书点名降级）+ R13/R15/R16/R17/R23（软门/构图/风格）；
+#   high    = 影响可读但不属 H1–H7 精确定义的 R08/R09/R11/R12/R14/R22（重判理由见报告）。
 
 TEMPLATE_KINDS = ("struct", "curve", "waveform")
 
@@ -503,7 +509,23 @@ def main(argv):
         ids = specs.all_ids()
     with open(os.path.join(out_dir, "render-report.json"), "r",
               encoding="utf-8") as handle:
-        rows = {row["id"]: row for row in json.load(handle)}
+        payload = json.load(handle)
+    # B21-2：几何新鲜度校验——过期不许静默打分（exit 2）。
+    # --fixtures 读的是冻结的 B15 历史输出，不校验。
+    if out_dir == OUT_DIR:
+        if isinstance(payload, dict) and "rows" in payload:
+            stamp = payload.get("stamp")
+            rows = {row["id"]: row for row in payload["rows"]}
+        else:
+            stamp = None
+            rows = {row["id"]: row for row in payload}
+        if sch_stamp.is_stale(ROOT, stamp):
+            print("几何已过期（HEAD 或 scripts/tools 代码晚于渲染）——"
+                  "请先运行 tools/sch_render_golden.py --all 再 lint",
+                  file=sys.stderr)
+            return 2
+    else:
+        rows = {row["id"]: row for row in payload}
     results = []
     totals = {severity: 0 for _, _, severity in RULES}
     for item_id in ids:
@@ -520,9 +542,10 @@ def main(argv):
                         "measured": measured, "fail": len(bad)})
     with open(os.path.join(OUT_DIR, "lint-report.json"), "w", encoding="utf-8") as handle:
         json.dump({"results": results, "totals": totals}, handle, ensure_ascii=False, indent=2)
-    print("lint %d 张：blocker=%d high=%d medium=%d low=%d" % (
+    print("lint %d 张：blocker=%d high=%d medium=%d low=%d info=%d" % (
         len(results), totals.get("blocker", 0), totals.get("high", 0),
-        totals.get("medium", 0), totals.get("low", 0)))
+        totals.get("medium", 0), totals.get("low", 0),
+        totals.get("info", 0)))
     for entry in results:
         if not entry["ok"]:
             failed = [f for f in entry["findings"] if not f["ok"]]

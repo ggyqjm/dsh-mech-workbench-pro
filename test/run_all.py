@@ -186,6 +186,10 @@ add("coverage_v2_cases.py（CR-4：空 v2 向后兼容 + 去重 + 分母单一�
 # 导致 resolvePython 静默改派到别的插件 venv——功能看着正常，venv 一没就全挂。
 add("pylibs_purity_cases.py（环境门：.pylibs 只许纯 Python，numpy 必须来自解释器）",
     [PY, os.path.join(HERE, "cases", "pylibs_purity_cases.py")])
+# B21-4 门 A（追加在末尾）：oracle 变异测试 MUT-W21 a/b——"42/42"必须由真查
+# 连通的尺子量出，不许是放软的尺子。两条变异都必须让 oracle 由绿变红。
+add("tikz_oracle_mutation_cases.py（门 A：MUT-W21 a/b 双红）",
+    [PY, os.path.join(HERE, "cases", "tikz_oracle_mutation_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

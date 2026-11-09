@@ -64,6 +64,7 @@ class _Board:
         self.bodies = []    # {"rect","owner"}
         self.glyphs = []    # 块等近似包络
         self.inner = {}     # 块内部点 -> 块名（任何走线不得穿）
+        self.outline = {}   # 块描边周界点 -> 块名（B21-4：回线不得贴块框跑）
 
     def claim_point(self, p, net, tag):
         k = _k(p)
@@ -140,6 +141,23 @@ class _Board:
         for xi in range(xi0, xi1 + 1):
             for yi in range(yi0, yi1 + 1):
                 self.inner[(xi, yi)] = name
+
+    def block_outline(self, rect, name):
+        """块描边周界（0.5 步长）→ 走线禁区（B21-4）。
+
+        回线若沿块矩形边跑，会与渲染出的块框笔画重合/共享端点，被 oracle
+        当成同一网络（F3 分量 5<6 的来源）。端子点由调用方 pop 出禁区
+        （端子必须仍可作为引线终点/起点）。
+        """
+        x0, y0, x1, y1 = rect
+        nx = int(round((x1 - x0) * 2))
+        ny = int(round((y1 - y0) * 2))
+        for idx in range(nx + 1):
+            self.outline[_k((x0 + idx * 0.5, y0))] = name
+            self.outline[_k((x0 + idx * 0.5, y1))] = name
+        for idx in range(ny + 1):
+            self.outline[_k((x0, y0 + idx * 0.5))] = name
+            self.outline[_k((x1, y0 + idx * 0.5))] = name
 
 
 def _net_ok(held, net):
@@ -374,6 +392,11 @@ class _State:
             # 内部禁区：边框块取内缩 0.5 格（端子在周边，BFS 须能贴边走）
             inner = glyph if t in ("Q", "M", "J") else _pad(rect, -0.5)
             self.board.block_glyph(inner, e["name"])
+            # 描边周界也是禁区（B21-4 走线走廊）：回线不得贴块框跑，
+            # 否则与块框笔画重合被 oracle 当同一网络；端子点豁免。
+            self.board.block_outline(rect, e["name"])
+            for tpos in terminals.values():
+                self.board.outline.pop(_k(tpos), None)
             self.blocks.append({"name": e["name"], "kind": kind, "type": t,
                                 "rect": rect, "terminals": terminals,
                                 "node_map": node_map, "nodes": e["nodes"],
@@ -748,8 +771,10 @@ class _State:
             pos = self.nodes_pos.get(node)
             if pos is None:
                 raise EmbedError("端口 %s 的节点 %s 无坐标" % (e["name"], node))
+            if t == "PORT":
+                pos = self._port_off_terminal(e["name"], node, pos)
             self.ports.append({"name": e["name"], "node": node, "pos": pos,
-                               "ground": t == "GROUND"})
+                               "ground": t == "GROUND", "pin": t == "PORT"})
         for node in self.nodes:
             if node in (self.supply, self.ground) or node in self.nodes_pos:
                 continue
@@ -768,7 +793,45 @@ class _State:
             if pos is None:
                 raise EmbedError("port_names 的节点 %s 无坐标" % node)
             self.ports.append({"name": str(pname), "node": str(node),
-                               "pos": pos, "ground": False})
+                               "pos": pos, "ground": False, "pin": False})
+
+    def _port_off_terminal(self, name, node, pos):
+        """B21-4：端口落在块端子上 = 零长连接（route_all 的 _eq 直接 continue，
+        不产生 segment → oracle 数分量时缺一个网 → 判短接，L2/L5）。
+
+        沿"块中心 → 端子"的主轴方向外推 1 格，并补一条真引线。
+        """
+        for blk in self.blocks:
+            for tpos in blk["terminals"].values():
+                if not _eq(pos, tpos):
+                    continue
+                rect = blk["rect"]
+                # 端子必在矩形周界上：按所在边取外法向（= 块中心→端子的主轴
+                # 方向的正交投影；比"取主轴"稳，L5 的左侧端子列不会被推到
+                # 相邻端子上）
+                if abs(pos[0] - rect[0]) < EPS:
+                    off = (-1.0, 0.0)
+                elif abs(pos[0] - rect[2]) < EPS:
+                    off = (1.0, 0.0)
+                elif abs(pos[1] - rect[1]) < EPS:
+                    off = (0.0, -1.0)
+                elif abs(pos[1] - rect[3]) < EPS:
+                    off = (0.0, 1.0)
+                else:
+                    cx = (rect[0] + rect[2]) / 2.0
+                    cy = (rect[1] + rect[3]) / 2.0
+                    dx, dy = pos[0] - cx, pos[1] - cy
+                    if abs(dx) >= abs(dy):
+                        off = (1.0 if dx > 0 else -1.0, 0.0)
+                    else:
+                        off = (0.0, 1.0 if dy > 0 else -1.0)
+                ppos = (pos[0] + off[0], pos[1] + off[1])
+                try:
+                    self._add_run([pos, ppos], node, name)
+                except EmbedError:
+                    self._add_run([pos, ppos], node, name, force=True)
+                return ppos
+        return pos
 
     # ---- 走线 ----
     def _rail_target(self, pin, node, rrow):
@@ -1025,7 +1088,7 @@ def _route(board, start, goal, net):
     start, goal = _norm_point(start), _norm_point(goal)
 
     def passable(p):
-        if board.inner.get(_k(p)):
+        if board.inner.get(_k(p)) or board.outline.get(_k(p)):
             return False
         held = board.owner(p)
         return held is None or _net_ok(held[0], net)
@@ -1162,6 +1225,18 @@ def _aspect_widen(drawing):
     def rp(p):
         return (shift(p[0]), p[1])
 
+    # B21-4/G9：本体按 A 端位移平移（pins 随之），而 wires 端点按 shift()
+    # 逐点位移；插入列落在 A、B 端之间时 B 端引线端点会比引脚多移 1 格 →
+    # 引脚悬空（mpl 路线实测 pin2 3.5 vs 导线端点 4.5）。
+    # pins 已被 dx 正确平移，错的只有 wires 端点：命中引脚时吸附到新引脚坐标。
+    pre_pins = []
+    for dev in drawing["devices"]:
+        for idx, p in enumerate(dev["pins"]):
+            pre_pins.append({
+                "name": dev["name"], "idx": idx,
+                "pos": (round(p[0], 6), round(p[1], 6)),
+                "node": dev["a_node"] if idx == 0 else dev["b_node"]})
+
     drawing["nodes"] = {n: rp(p) for n, p in drawing["nodes"].items()}
     for dev in drawing["devices"]:
         if dev["orient"] in ("h", "180"):
@@ -1181,7 +1256,33 @@ def _aspect_widen(drawing):
         r = blk["rect"]
         blk["rect"] = (shift(r[0]), r[1], shift(r[2]), r[3])
         blk["terminals"] = {k: rp(p) for k, p in blk["terminals"].items()}
-    drawing["wires"] = [([rp(p) for p in pts], net, owner)
+    post_pins = {}
+    for dev in drawing["devices"]:
+        for idx, p in enumerate(dev["pins"]):
+            post_pins[(dev["name"], idx)] = (p[0], p[1])
+
+    def wp(p, net):
+        """引线端点：命中 pre-widen 引脚 → 取该引脚的新坐标，否则 rp。"""
+        key = (round(p[0], 6), round(p[1], 6))
+        hits = [entry for entry in pre_pins if entry["pos"] == key]
+        if not hits:
+            return rp(p)
+        same = [entry for entry in hits if entry["node"] == net]
+        cand = same if same else hits
+        targets = [post_pins[(entry["name"], entry["idx"])] for entry in cand]
+        if len({(round(t[0], 6), round(t[1], 6)) for t in targets}) > 1:
+            raise EmbedError(
+                "引线端点 %s 命中多个引脚且新坐标不一致（net=%s）：%s"
+                % (key, net, [entry["name"] for entry in cand]))
+        return targets[0]
+
+    def _shift_wire(pts, net, owner):
+        if len(pts) <= 1:
+            return ([rp(p) for p in pts], net, owner)
+        return ([wp(pts[0], net)] + [rp(p) for p in pts[1:-1]]
+                + [wp(pts[-1], net)], net, owner)
+
+    drawing["wires"] = [_shift_wire(pts, net, owner)
                         for pts, net, owner in drawing["wires"]]
     drawing["supply_taps"] = [rp(p) for p in drawing.get("supply_taps") or []]
     drawing["gnd_taps"] = [rp(p) for p in drawing.get("gnd_taps") or []]
@@ -1218,6 +1319,19 @@ def _verify(drawing):
             p1, p2 = pts[idx], pts[idx + 1]
             if abs(p1[0] - p2[0]) > EPS and abs(p1[1] - p2[1]) > EPS:
                 raise EmbedError("走线含斜线段：%s→%s" % (p1, p2))
+    # B21-4 防复发不变量：PORT 的落点不得与任何块端子重合
+    # （零长连接时代 route_all 直接 continue，不产生 segment → oracle 判短接）
+    term_pts = {}
+    for blk in drawing["blocks"]:
+        for tpos in blk["terminals"].values():
+            term_pts[_k(tpos)] = (blk["name"], tpos)
+    for port in drawing["ports"]:
+        if not port.get("pin"):
+            continue
+        hit = term_pts.get(_k(port["pos"]))
+        if hit is not None:
+            raise EmbedError("端口 %s @%s 落在块端子 %s@%s 上（零长连接禁令）"
+                             % (port["name"], port["pos"], hit[0], hit[1]))
 
 
 # ---------------------------------------------------------------------------

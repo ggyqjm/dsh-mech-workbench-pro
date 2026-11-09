@@ -31,6 +31,7 @@ faults（仅测试注入用，MUT-V1..V4 的机制）：{owner: code}
 import math
 import os
 import re
+import sys
 
 _DEBUG_PICK = os.environ.get("B20_DEBUG_PICK")   # 临时：pick 轨迹（调试用）
 
@@ -388,6 +389,7 @@ def place_labels(drawing, spec=None, faults=None):
     frame = _frame(drawing, devices, blocks, segs)
 
     labels = []
+    repick_info = []      # 与 labels 平行：重选冲突标签所需的 pick 参数
 
     def lint_state(box, owner):
         """与 tools/sch_lint.py 同判据的构造侧镜像（引擎单位，cell=1）。
@@ -496,7 +498,7 @@ def place_labels(drawing, spec=None, faults=None):
         _cand, box, face = best
         return box, face
 
-    def emit(owner, kind, text, box, face, rotate=0.0):
+    def emit(owner, kind, text, box, face, rotate=0.0, repick=None):
         entry = {"owner": owner, "kind": kind, "text": text,
                  "vis": vis_text(text),
                  "pos": ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0),
@@ -504,6 +506,7 @@ def place_labels(drawing, spec=None, faults=None):
         if rotate:
             entry["rotate"] = rotate
         labels.append(entry)
+        repick_info.append(repick)
         ctx.place(box, text, owner)
 
     # ---- 1. 两端件（位号先定，数值避开位号）----
@@ -538,7 +541,9 @@ def place_labels(drawing, spec=None, faults=None):
                     dbox, face = pick(name, bc, rect, des, _FACE_ORDER_BASE)
                 else:
                     face = "diag"
-                emit(name, "des", des, dbox, face, rotate=rotate)
+                emit(name, "des", des, dbox, face, rotate=rotate,
+                     repick={"owner": name, "bc": bc, "rect": rect,
+                             "text": des, "order": _FACE_ORDER_BASE})
                 if val:
                     vbox = _est_box(mid[0] + nx * 1.05, mid[1] + ny * 1.05,
                                     val)
@@ -548,17 +553,24 @@ def place_labels(drawing, spec=None, faults=None):
                                           _FACE_ORDER_BASE, wide=True)
                     else:
                         face = "diag"
-                    emit(name, "val", val, vbox, face)
+                    emit(name, "val", val, vbox, face,
+                         repick={"owner": name, "bc": bc, "rect": rect,
+                                 "text": val, "order": _FACE_ORDER_BASE,
+                                 "wide": True})
             continue
         if not suppress:
             order = _VERT_ORDER if not diagonal and \
                 abs(pins[0][0] - pins[1][0]) <= EPS else _HORZ_ORDER
             box, face = pick(name, bc, rect, des, order)
-            emit(name, "des", des, box, face, rotate=rotate)
+            emit(name, "des", des, box, face, rotate=rotate,
+                 repick={"owner": name, "bc": bc, "rect": rect,
+                         "text": des, "order": order})
         if val and not suppress:
             box, face = pick(name, bc, rect, val, order,
                              exclude_faces=(face,), wide=True)
-            emit(name, "val", val, box, face)
+            emit(name, "val", val, box, face,
+                 repick={"owner": name, "bc": bc, "rect": rect,
+                         "text": val, "order": order, "wide": True})
 
     # ---- 2. 块（Q/M/J/U/门/IC/Block/Sum——同一个 4 面评分）----
     for blk in blocks:
@@ -592,7 +604,10 @@ def place_labels(drawing, spec=None, faults=None):
         box, face = pick(name, bc, face_rect, des_tex(name), order,
                          own_block=own_glyph)
         rotate = 45.0 if faults.get(name) == "rot45" else 0.0
-        emit(name, "des", des_tex(name), box, face, rotate=rotate)
+        emit(name, "des", des_tex(name), box, face, rotate=rotate,
+             repick={"owner": name, "bc": bc, "rect": face_rect,
+                     "text": des_tex(name), "order": order,
+                     "own_block": own_glyph})
 
     # ---- 3. 端口名（spec 给了才印；自动名永远不印）----
     for port in ports:
@@ -605,7 +620,83 @@ def place_labels(drawing, spec=None, faults=None):
         x, row = port["pos"]
         box, face = pick(pname, (x, row), (x, row, x, row), text,
                          _FACE_ORDER_BASE)
-        emit(pname, "port", text, box, face)
+        emit(pname, "port", text, box, face,
+             repick={"owner": pname, "bc": (x, row),
+                     "rect": (x, row, x, row), "text": text,
+                     "order": _FACE_ORDER_BASE})
+
+    # ---- 4. B21-4 标签盒相交的有界消解 ----
+    # 贪心顺序放置下，后放的标签若所有候选面都不净，兜底按
+    # (R26,R25,R12,...) 择少，可能选中与他人标签盒相交的面（G17 实测
+    # '47kΩ'×'3.3kΩ'：B21-4 导线端点吸附引脚（wp）后，先前借用的导线
+    # 缺口变压线面，兜底择少落到相交面）。只对确实相交的标签做有界重选：
+    # 摘除自己的旧盒 → 排除当前面重选 → 新盒与任何其他标签盒都不相交
+    # 才接受；否则回滚、换试对侧；双侧都无净面则保持现状（lint 如实报
+    # 红）。没有盒相交的布局逐字节不变。
+    def _try_repick(idx):
+        info = repick_info[idx]
+        if not info:
+            return False
+        lb = labels[idx]
+        old_box = tuple(lb["box"])
+        # ctx.placed 里存的 box 是 pick/_est_box 返回的原始 list（或 tuple），
+        # 按值逐元素匹配后 pop，不能依赖类型相等的 list.remove
+        target = None
+        for k, (b, t, d) in enumerate(ctx.placed):
+            if (d == lb["owner"] and t == lb["text"] and len(b) == 4
+                    and all(abs(float(b[m]) - old_box[m]) < 1e-9
+                            for m in range(4))):
+                target = k
+                break
+        if target is None:
+            if os.environ.get("SCH_LABELS_DEBUG"):
+                sys.stderr.write("DBG repick %s: remove miss %r\n"
+                                 % (lb["owner"], (old_box, lb["text"],
+                                                  lb["owner"])))
+            return False
+        ctx.placed.pop(target)
+        box, face = pick(info["owner"], info["bc"], info["rect"],
+                         info["text"], info["order"],
+                         exclude_faces=(lb["anchor"],),
+                         wide=info.get("wide", False),
+                         own_block=info.get("own_block"))
+        new_box = tuple(box)
+        if any(_boxes_overlap(new_box, tuple(o["box"]))
+               for k, o in enumerate(labels) if k != idx):
+            if os.environ.get("SCH_LABELS_DEBUG"):
+                sys.stderr.write("DBG repick %s: picked %s clash, rollback\n"
+                                 % (lb["owner"], face))
+            ctx.place(old_box, lb["text"], lb["owner"])     # 回滚
+            return False
+        if os.environ.get("SCH_LABELS_DEBUG"):
+            sys.stderr.write("DBG repick %s: %s -> %s OK\n"
+                             % (lb["owner"], lb["anchor"], face))
+        lb["box"] = list(box)
+        lb["anchor"] = face
+        lb["pos"] = ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0)
+        ctx.place(box, lb["text"], lb["owner"])
+        return True
+
+    for _round in range(3):
+        pair = None
+        for i in range(len(labels)):
+            for j in range(i + 1, len(labels)):
+                if _boxes_overlap(tuple(labels[i]["box"]),
+                                  tuple(labels[j]["box"])):
+                    pair = (i, j)
+                    break
+            if pair:
+                break
+        if pair is None:
+            break
+        if os.environ.get("SCH_LABELS_DEBUG"):
+            sys.stderr.write("DBG round %d pair=%s/%s\n"
+                             % (_round, labels[pair[0]]["owner"],
+                                labels[pair[1]]["owner"]))
+        if not (_try_repick(pair[1]) or _try_repick(pair[0])):
+            if os.environ.get("SCH_LABELS_DEBUG"):
+                sys.stderr.write("DBG round %d: both repick failed\n" % _round)
+            break
 
     return labels
 

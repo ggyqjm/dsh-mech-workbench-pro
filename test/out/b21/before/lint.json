@@ -105,7 +105,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "4 处"
         },
@@ -175,7 +175,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 9 处"
         },
@@ -325,7 +325,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "3 处"
         },
@@ -395,7 +395,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 11 处"
         },
@@ -545,7 +545,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "3 处"
         },
@@ -615,7 +615,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 9 处"
         },
@@ -765,7 +765,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -835,7 +835,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 5 处"
         },
@@ -1055,7 +1055,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 2 处"
         },
@@ -1275,7 +1275,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 2 处"
         },
@@ -1425,7 +1425,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "4 处"
         },
@@ -1495,7 +1495,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 15 处"
         },
@@ -1715,7 +1715,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 1 处"
         },
@@ -1865,7 +1865,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -1935,7 +1935,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 1 处"
         },
@@ -2155,7 +2155,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 1 处"
         },
@@ -2305,7 +2305,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "3 处"
         },
@@ -2375,7 +2375,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 5 处"
         },
@@ -2595,7 +2595,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 3 处"
         },
@@ -2696,7 +2696,7 @@
         {
           "code": "R23",
           "name": "solid-semiconductor：半导体三角空心",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "实心半导体面 1 处"
         },
@@ -2745,7 +2745,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -2815,7 +2815,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 4 处"
         },
@@ -3035,7 +3035,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 2 处"
         },
@@ -3255,7 +3255,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 3 处"
         },
@@ -3405,7 +3405,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -3475,7 +3475,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 10 处"
         },
@@ -3625,7 +3625,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "6 处"
         },
@@ -3695,7 +3695,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 21 处"
         },
@@ -3845,7 +3845,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -3908,14 +3908,14 @@
         {
           "code": "R26",
           "name": "label-on-wire：标注盒不压导线段内部",
-          "severity": "blocker",
+          "severity": "info",
           "ok": false,
           "note": "标注压导线 1 处"
         },
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 7 处"
         },
@@ -4128,14 +4128,14 @@
         {
           "code": "R26",
           "name": "label-on-wire：标注盒不压导线段内部",
-          "severity": "blocker",
+          "severity": "info",
           "ok": false,
           "note": "标注压导线 2 处"
         },
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 3 处"
         },
@@ -4285,7 +4285,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "2 处"
         },
@@ -4355,7 +4355,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 6 处"
         },
@@ -4505,7 +4505,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -4575,7 +4575,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 3 处"
         },
@@ -4795,7 +4795,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 3 处"
         },
@@ -4945,7 +4945,7 @@
         {
           "code": "R13",
           "name": "标注不压本体轮廓",
-          "severity": "medium",
+          "severity": "info",
           "ok": false,
           "note": "1 处"
         },
@@ -5015,7 +5015,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 4 处"
         },
@@ -5235,7 +5235,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 4 处"
         },
@@ -5455,7 +5455,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 2 处"
         },
@@ -5675,7 +5675,7 @@
         {
           "code": "R27",
           "name": "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格",
-          "severity": "high",
+          "severity": "info",
           "ok": false,
           "note": "标注归属歧义 1 处"
         },
@@ -7446,7 +7446,7 @@
         {
           "code": "R02",
           "name": "PNG 可回读且宽 ≥1500 px",
-          "severity": "medium",
+          "severity": "blocker",
           "ok": false,
           "note": "2196x498 px"
         },
@@ -9002,9 +9002,9 @@
     }
   ],
   "totals": {
-    "blocker": 10,
-    "medium": 15,
-    "high": 44,
-    "low": 0
+    "blocker": 9,
+    "high": 17,
+    "info": 43,
+    "medium": 0
   }
 }

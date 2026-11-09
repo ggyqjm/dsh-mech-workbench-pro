@@ -119,6 +119,11 @@ def parse_svg(path):
     def walk(node, matrix):
         nonlocal texts
         tag = node.tag.split("}")[-1]
+        if tag == "defs":
+            # B21-4：<defs> 里的字形/标记路径不是画面墨迹（Cairo SVG 会把
+            # 字体轮廓放在 defs 且无 transform），若计入会凭空多出连通分量，
+            # 把"分量数 < 节点数"的短接判据稀释成永久绿。
+            return
         local = _parse_transform(node.get("transform"))
         a1, b1, c1, d1, e1, f1 = matrix
         a2, b2, c2, d2, e2, f2 = local
@@ -372,6 +377,7 @@ def build_connectivity(segments, dots):
 def expected_netlist(spec):
     nodes = []
     edges = []
+    pin_refs = {}
     for item in spec.get("netlist") or []:
         name = str(item.get("name"))
         item_nodes = []
@@ -392,13 +398,30 @@ def expected_netlist(spec):
                 nodes.append(node)
         if item_nodes:
             edges.append([name, item_nodes[0], item_nodes[-1]])
+        # B21-4：逐引脚登记，用于"需要导线连接的节点"计数。端口也是一个引脚
+        # （PORT 元件只有 nodes，没有 pins），否则端口网会被误算成开路端。
+        pin_map = item.get("pins")
+        if isinstance(pin_map, dict):
+            for pname, pnode in pin_map.items():
+                pin_refs.setdefault(str(pnode), set()).add(
+                    "%s:%s" % (name, pname))
+        if str(item.get("type", "")).lower() == "port" and item_nodes:
+            # B21-4 修正：spec 里 PORT 的 type 是 "Port"（schematic_specs.PORT），
+            # 原来比对 "PORT" 永远不匹配 → 端口网从未进 pin_refs，wire_nodes
+            # 把"端口+1 个器件引脚"的网当成开路端漏计。
+            pin_refs.setdefault(item_nodes[0], set()).add("PORT:%s" % name)
     ground = spec.get("ground")
     if ground not in nodes:
         for node in nodes:
             if str(node).lower() in ("0", "gnd", "ground", "地"):
                 ground = node
                 break
-    return {"nodes": nodes, "edges": edges, "ground": ground}
+    # 只有 ≥2 个引脚的节点才必须画成一条走线分量；度 1 节点是合法开路端
+    # （open_ports 语义，oracle 的引脚级规则也把单引脚节点当 self 分量）。
+    wire_nodes = len([n for n, refs in pin_refs.items() if len(refs) >= 2])
+    return {"nodes": nodes, "edges": edges, "ground": ground,
+            "pin_refs": {n: sorted(r) for n, r in pin_refs.items()},
+            "wire_nodes": wire_nodes}
 
 
 def compare(spec, svg_data, geometry):
@@ -484,6 +507,26 @@ def compare(spec, svg_data, geometry):
             continue
         if len(group) >= 2 and len({str(p["node"]) for p in group}) == 1:
             point_comp[key] = ("pin", key)
+    # B21-4 零长连接禁令（与 schematic_grid._verify 的端口外推不变量同语义）：
+    # PORT 引脚必须经真实导线与其他引脚相连，端口引脚与任何其他引脚同点
+    # （含"贴合"情形）都是零长连接病态 → short。没有这条，端口挪回块端子的
+    # MUT-W21-b 变异在引脚级完全不可见（贴合规则给了伪分量）。
+    port_names = {str(it.get("name"))
+                  for it in (spec.get("netlist") or [])
+                  if str(it.get("type", "")).lower() == "port"}
+    for key, group in point_pins.items():
+        if len(group) < 2:
+            continue
+        hit = [p for p in group if str(p["name"]) in port_names]
+        if hit:
+            others = [p for p in group if str(p["name"]) not in port_names]
+            other = others[0] if others else group[1]
+            mismatch.append({"kind": "short",
+                             "detail": "端口 %s 与 %s 的引脚 %s 同点零长连接"
+                                       "（端口必须经真实导线连接）"
+                                       % (hit[0]["name"], other["name"],
+                                          other["pin"]),
+                             "where": [hit[0]["x"], hit[0]["y"]]})
     for pin in pins:
         comp = point_comp.get(_quant((pin["x"], pin["y"])))
         if comp is None:
@@ -510,11 +553,13 @@ def compare(spec, svg_data, geometry):
                                        % (node, len(comps)),
                              "where": None})
     all_comps = {comp for comps in comp_of_node.values() for comp in comps}
-    expected_components = len(expected["nodes"])
+    # B21-4：分母改为"必须画成走线的节点数"（≥2 引脚），度 1 开路端不计。
+    # 否则 L4 这类 4 个开路输出的图会被"分量 2 < 节点 6"误判成短接。
+    expected_components = expected.get("wire_nodes", len(expected["nodes"]))
     drawn_components = len({dsu.find(_quant(s["p1"])) for s in segments})
     if drawn_components < expected_components and not mismatch:
         mismatch.append({"kind": "short",
-                         "detail": "走线连通分量 %d < 网表节点数 %d（疑似短接）"
+                         "detail": "走线连通分量 %d < 需连线节点数 %d（疑似短接）"
                                    % (drawn_components, expected_components),
                          "where": None})
     if expected["ground"] is not None:

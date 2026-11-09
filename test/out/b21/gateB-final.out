@@ -1,0 +1,70 @@
+PASS G1 最低集合（Q1 + ≥2 Port）                                    owners 含 Q1=True；port 命中 ['Vin', 'Vout']/['Vin', 'Vout']
+PASS G1 parity_labels=3 excluded=16 assertions=10             assertions≥N; 非 parity 16 条
+PASS G12 parity_labels=4 excluded=6 assertions=13             assertions≥N; 非 parity 6 条
+PASS G17 parity_labels=5 excluded=36 assertions=16            assertions≥N; 非 parity 36 条
+PASS L2 parity_labels=6 excluded=0 assertions=19              assertions≥N; 非 parity 0 条
+PASS F1 parity_labels=5 excluded=0 assertions=16              assertions≥N; 非 parity 0 条
+非 parity 标签清单（58 条）：
+  G1 VCC/des '$VCC$'（to[] l=/a=）
+  G1 VCC/val '$12\\,\\mathrm{V}$'（to[] l=/a=）
+  G1 C1/des '$C_{1}$'（to[] l=/a=）
+  G1 C1/val '$10\\,\\mathrm{\\mu F}$'（to[] l=/a=）
+  G1 C2/des '$C_{2}$'（to[] l=/a=）
+  G1 C1/val '$10\\,\\mathrm{\\mu F}$'（to[] l=/a=）
+  G1 R1/des '$R_{1}$'（to[] l=/a=）
+  G1 R1/val '$47\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G1 RC/des '$R_{C}$'（to[] l=/a=）
+  G1 RC/val '$3.3\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G1 R2/des '$R_{2}$'（to[] l=/a=）
+  G1 R2/val '$10\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G1 RE/des '$R_{E}$'（to[] l=/a=）
+  G1 RE/val '$1\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G1 RL/des '$R_{L}$'（to[] l=/a=）
+  G1 R2/val '$10\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G12 VAC/des '$V_{AC}$'（to[] l=/a=）
+  G12 VAC/val '$12\\,\\mathrm{V}$'（to[] l=/a=）
+  G12 C/des '$C$'（to[] l=/a=）
+  G12 C/val '$1\\,\\mathrm{mF}$'（to[] l=/a=）
+  G12 RL/des '$R_{L}$'（to[] l=/a=）
+  G12 RL/val '$1\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 VCC/des '$VCC$'（to[] l=/a=）
+  G17 VCC/val '$12\\,\\mathrm{V}$'（to[] l=/a=）
+  G17 C1/des '$C_{1}$'（to[] l=/a=）
+  G17 C1/val '$10\\,\\mathrm{\\mu F}$'（to[] l=/a=）
+  G17 C2/des '$C_{2}$'（to[] l=/a=）
+  G17 C1/val '$10\\,\\mathrm{\\mu F}$'（to[] l=/a=）
+  G17 C3/des '$C_{3}$'（to[] l=/a=）
+  G17 C1/val '$10\\,\\mathrm{\\mu F}$'（to[] l=/a=）
+  G17 C4/des '$C_{4}$'（to[] l=/a=）
+  G17 C1/val '$10\\,\\mathrm{\\mu F}$'（to[] l=/a=）
+  G17 R11/des '$R_{11}$'（to[] l=/a=）
+  G17 R11/val '$47\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 R21/des '$R_{21}$'（to[] l=/a=）
+  G17 R11/val '$47\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 R31/des '$R_{31}$'（to[] l=/a=）
+  G17 R11/val '$47\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RC1/des '$RC_{1}$'（to[] l=/a=）
+  G17 RC1/val '$3.3\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RC2/des '$RC_{2}$'（to[] l=/a=）
+  G17 RC1/val '$3.3\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RC3/des '$RC_{3}$'（to[] l=/a=）
+  G17 RC1/val '$3.3\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 R12/des '$R_{12}$'（to[] l=/a=）
+  G17 R12/val '$10\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 R22/des '$R_{22}$'（to[] l=/a=）
+  G17 R12/val '$10\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 R32/des '$R_{32}$'（to[] l=/a=）
+  G17 R12/val '$10\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RE1/des '$RE_{1}$'（to[] l=/a=）
+  G17 RE1/val '$1\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RE2/des '$RE_{2}$'（to[] l=/a=）
+  G17 RE1/val '$1\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RE3/des '$RE_{3}$'（to[] l=/a=）
+  G17 RE1/val '$1\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+  G17 RL/des '$R_{L}$'（to[] l=/a=）
+  G17 R12/val '$10\\,\\mathrm{k}\\Omega$'（to[] l=/a=）
+These labels' readability is handled by sch_readable in B21-5
+PASS MUT-V5 注入（tikz Q1.des 挪 1 格）→ 门红                         G1+MUT-V5: ('Q1', 'des', 'Q1') 中心距 1.000 ≥ 0.02 格
+
+7 项检查，0 项失败；有效图 5/5；MUT-V5 红（预期）；非 parity 58 条
+== BACKEND PARITY（受限口径）: 5/5 有效图绿 + MUT-V5 红 ==

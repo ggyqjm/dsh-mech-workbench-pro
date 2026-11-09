@@ -283,9 +283,21 @@ def emit_tikz(drawing, spec=None, faults=None):
         # 端子恒落在块矩形边上 → 引线沿边正交（H5），锚点按地理方位推。----
         def _emit_rect_leads():
             for tname, tpos in terminals.items():
+                anchor = _rect_anchor(tpos, rect)
+                if (abs(tpos[0] - rect[0]) <= EPS
+                        or abs(tpos[0] - rect[2]) <= EPS
+                        or abs(tpos[1] - rect[1]) <= EPS
+                        or abs(tpos[1] - rect[3]) <= EPS):
+                    # B21-4：端子已贴块边——导线/开路标记直接触及本体墨迹，
+                    # 真引线 (tpos)--(anchor) 会沿块边把同侧端子并成同一
+                    # 墨迹分量（多个端子共享 west/east 锚点 → 端点合并 →
+                    # L1/L4/L5 假短接）。改发 \path（无墨迹）：锚点关系仍
+                    # 登记在 tex 里，符号测试的锚点断言口径不变。
+                    lines.append("  \\path %s -- (%s.%s);"
+                                 % (PT(tpos), bname, anchor))
+                    continue
                 lines.append("  \\draw %s -- (%s.%s);"
-                             % (PT(tpos), bname,
-                                _rect_anchor(tpos, rect)))
+                             % (PT(tpos), bname, anchor))
 
         gate_op = _GATE_OP_TEX.get(btype)
         if gate_op:
@@ -353,6 +365,13 @@ def emit_tikz(drawing, spec=None, faults=None):
             continue
         if btype == "IC":
             npins = max(len(terminals), 1)
+            # B21-4：dipchip 只提供 pin 1..num pins 的锚点；_BLOCK_ANCHOR 里
+            # 有 pin 9（555 的 cv）这类超出端子数的编号，num pins 必须覆盖
+            # 最大被引用编号，否则 TeX 报 "Unknown function `pin'"。
+            for _tname in terminals:
+                _a = _BLOCK_ANCHOR.get(_tname, _tname)
+                if _a.startswith("pin ") and _a[4:].isdigit():
+                    npins = max(npins, int(_a[4:]))
             lines.append("  \\node[dipchip, num pins=%d, hide numbers] (%s) "
                          "at %s {};" % (npins, bname, PT(bc)))
             for tname, tpos in terminals.items():

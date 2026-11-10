@@ -923,6 +923,9 @@ function registerTools(ctx) {
       '{voltages:{节点:V},currents:{元件:A}}），节点电压与支路电流会用**红色**自动标注在对应节点/元件旁。' +
       '布局：单环回路（分压/串联回路）自动走矩形教科书画法；多支路电路给 nodes 显式坐标' +
       '（mech_read_problem 读手绘电路图后按原图布局转网表+坐标，即可重绘成教材级标准图）。' +
+      'backend 参数（v1.7 新增）："auto"（缺省，TikZ 工具链可用且网表可表达时走 circuitikz 出版级矢量渲染，' +
+      '否则自动退回 matplotlib 并在 backend_fallback 里给原因）、"mpl"（强制 matplotlib）、' +
+      '"circuitikz"（强制 TikZ，工具链不可用直接报错不降级；不支持红色 MNA 标注）。' +
       '防呆铁律与全工具一致：悬空节点/网表不连通/未知元件/重名/值非法给可读中文错误，绝不静默；' +
       '字体链与 viz_figure 同源，画风一致。',
     parameters: {
@@ -974,13 +977,22 @@ function registerTools(ctx) {
         (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
       )
       const data = result.data ?? {}
+      // Z1-B：降级必须大声——backend_fallback 出现时给一行显眼提示
+      const fallback = result.backend_fallback ?? null
+      const backendLine = fallback
+        ? `图已出（${fallback.actual} 后端）：注意：TikZ 通道不可用（${fallback.reason}），` +
+          `当前为简化版渲染，标注可能重叠${(fallback.missing ?? []).length ? `；缺件：${fallback.missing.join('、')}` : ''}`
+        : `后端 ${result.backend}${result.page_cm ? `（页面 ${result.page_cm.w}x${result.page_cm.h} cm）` : ''}`
       const summary = [
         `已出图：${result.out}（${result.width}x${result.height} px，${result.bytes} 字节；SVG：${result.svg}）`,
+        backendLine,
         `布局 ${data.layout ?? '?'}；元件 ${data.elements ?? 0} 个（${(result.kinds ?? []).join('、')}）；` +
           `地节点 ${data.ground ?? '（无）'}`,
         data.annotated_voltages || data.annotated_currents
           ? `MNA 红色标注：节点电压 ${data.annotated_voltages} 处、元件电流 ${data.annotated_currents} 处`
-          : '未做 MNA 标注（要联动就把 ee_analyze 返回原样传给 ee_result）',
+          : (fallback
+              ? '未做 MNA 标注（TikZ 通道与 mpl 网格通道均不支持红色标注；需要标注请用单环小图 + backend:"mpl"）'
+              : '未做 MNA 标注（要联动就把 ee_analyze 返回原样传给 ee_result）'),
         checks.length ? `验算：${checks.join('；')}` : '',
         result.warnings?.length ? `提示：${result.warnings.join('；')}` : '',
       ].filter(Boolean).join('\n')
@@ -989,6 +1001,9 @@ function registerTools(ctx) {
         path: result.out,
         svg: result.svg,
         backend: result.backend,
+        backend_fallback: fallback ?? undefined,
+        page_cm: result.page_cm ?? undefined,
+        cell_cm: result.cell_cm ?? undefined,
         width: result.width,
         height: result.height,
         bytes: result.bytes,

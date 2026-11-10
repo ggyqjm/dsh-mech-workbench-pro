@@ -1,0 +1,7 @@
+  MUT-V1 (G12 D1=l): 预期 label-rotated → 实报 ['label-rotated']  ✅
+      - label-rotated: 标签 'D1' 旋转 -45.0°（应恒水平）
+  MUT-V2 (G12 C=cur): 预期 label-on-dot → 实报 ['label-on-dot']  ✅
+      - label-on-dot: 标签 'C' 与结点圆 (218.1,74.7) 距离 <0.12 格
+  MUT-V3 (G17 R21=cur): 预期 label-label-overlap → 实报 ['label-label-overlap']  ✅
+      - label-label-overlap: 标签 'C2' 与 '47kΩ' 盒相交
+== MUTATIONS: PASS ==

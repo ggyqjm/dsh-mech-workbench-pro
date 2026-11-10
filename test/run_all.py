@@ -245,6 +245,22 @@ if NODE:
         [NODE, os.path.join(HERE, "w1_smoke.mjs")])
 else:
     add("w1_smoke.mjs（W1 端到端冒烟）", skip="PATH 上没有 node")
+# B21-4 门 A（追加在末尾）：oracle 变异测试 MUT-W21 a/b——"42/42"必须由真查
+# 连通的尺子量出，不许是放软的尺子。两条变异都必须让 oracle 由绿变红。
+add("tikz_oracle_mutation_cases.py（门 A：MUT-W21 a/b 双红）",
+    [PY, os.path.join(HERE, "cases", "tikz_oracle_mutation_cases.py")])
+# Z1-D（v1.7）：viz_schematic backend 三值路由——circuitikz 产品化（D1-D6）
+add("schematic_backend_cases.py（Z1-D：backend 三值 / auto 降级 / 错误码 / bundles-only / 源码洁净）",
+    [PY, os.path.join(HERE, "cases", "schematic_backend_cases.py")])
+# Z1.5（v1.7）：circuitikz 通道脏测试（14 条 + 状态泄漏）
+add("schematic_dirty_cases.py（Z1.5-A：脏输入 0 崩溃 / 0 废图 / 0 静默猜 + 泄漏）",
+    [PY, os.path.join(HERE, "cases", "schematic_dirty_cases.py")])
+# Z1.5-B（v1.7）：三道教材真题（oracle/geom/size 全门）
+add("schematic_real_problems.py（Z1.5-B：分压偏置/桥式整流/两级共射）",
+    [PY, os.path.join(HERE, "cases", "schematic_real_problems.py")])
+# Z1.5-C（v1.7）：做题通道端到端（ee 分析 + 出图 + 题解卡带图往返）
+add("e2e_schematic_problem.py（Z1.5-C：读题/分析/出图/出卡 四环节）",
+    [PY, os.path.join(HERE, "e2e_schematic_problem.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

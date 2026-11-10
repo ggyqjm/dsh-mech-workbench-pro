@@ -1,0 +1,650 @@
+﻿#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""B1：电路图电气预言机（读最终 SVG，不读内部模型）。
+
+用法：
+    python tools/schematic_oracle.py --svg out.svg --spec spec.json [--geometry out.geom.json]
+                                     [--json report.json]
+
+返回（stdout 单个 JSON）：
+  {"ok": bool,
+   "netlist": {"nodes": [...], "edges": [[name, n1, n2], ...], "ground": "0"},
+   "drawn": {"nodes": [...], "edges": [...], "dots": [...]},
+   "mismatch": [{"kind": "open|short|floating|pole-mismatch", "detail": "...", "where": [x,y]}],
+   "stats": {"segments": N, "dots": N, "labels": N, "crossings": N}}
+
+核心判据（§6.3）：
+  两条线只有「共享端点」或「交点上画了实心圆」才连通；
+  中间十字相交且交点无圆 → 不连通。写错这条等于没写。
+
+几何来源：
+  - v2 渲染会落盘 ``<out>.geom.json``：{pins:[{name,pin,node,x,y}], bboxes:[...], dots:[...],
+    cell_cm, width, height}，x/y 是最终 SVG 坐标（px）。有它时按引脚精确比对（容差 1e-6）。
+  - 没有 sidecar（旧 v1 图）时退化为结构统计：给出线段/圆点/连通分量，不声明 ok=true。
+"""
+import json
+import math
+import os
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+TOL = 1.0  # pt：SVG 坐标精度 ~0.01pt + pin/线端点匹配需覆盖半个线宽
+
+
+# ---------------------------------------------------------------------------
+# SVG 解析（含 transform 展平）
+# ---------------------------------------------------------------------------
+def _parse_transform(text):
+    """transform 字符串 → 3x3 仿射矩阵（a,b,c,d,e,f）。"""
+    matrix = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+    def mul(m1, m2):
+        a1, b1, c1, d1, e1, f1 = m1
+        a2, b2, c2, d2, e2, f2 = m2
+        return (a1 * a2 + c1 * b2, b1 * a2 + d1 * b2,
+                a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
+                a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
+
+    for name, args in re.findall(r"(\w+)\s*\(([^)]*)\)", text or ""):
+        nums = [float(v) for v in re.split(r"[,\s]+", args.strip()) if v]
+        if name == "matrix" and len(nums) == 6:
+            matrix = mul(matrix, tuple(nums))
+        elif name == "translate" and nums:
+            matrix = mul(matrix, (1, 0, 0, 1, nums[0], nums[1] if len(nums) > 1 else 0))
+        elif name == "scale" and nums:
+            matrix = mul(matrix, (nums[0], 0, 0, nums[1] if len(nums) > 1 else nums[0], 0, 0))
+        elif name == "rotate" and nums:
+            ang = math.radians(nums[0])
+            cx, cy = (nums[1], nums[2]) if len(nums) >= 3 else (0.0, 0.0)
+            rad = mul(matrix, (1, 0, 0, 1, cx, cy))
+            rad = mul(rad, (math.cos(ang), math.sin(ang), -math.sin(ang), math.cos(ang), 0, 0))
+            rad = mul(rad, (1, 0, 0, 1, -cx, -cy))
+            matrix = rad
+    return matrix
+
+
+def _apply(matrix, x, y):
+    a, b, c, d, e, f = matrix
+    return (a * x + c * y + e, b * x + d * y + f)
+
+
+def _stroke_width(node):
+    for key in ("stroke-width", "stroke-width".replace("-", "_")):
+        if node.get(key):
+            try:
+                return float(node.get(key))
+            except ValueError:
+                return None
+    style = node.get("style") or ""
+    matched = re.search(r"stroke-width\s*:\s*([0-9.]+)", style)
+    return float(matched.group(1)) if matched else None
+
+
+def _is_black(node):
+    """深色（亮度 < 0.25）视为墨线；matplotlib 常用 #111111 而非纯黑。"""
+    color = node.get("stroke") or ""
+    style = node.get("style") or ""
+    matched = re.search(r"stroke\s*:\s*([^;]+)", style)
+    if matched:
+        color = matched.group(1).strip()
+    if not color or color in ("none", "transparent"):
+        return bool(node.get("stroke")) is False
+    color = color.lower()
+    if color in ("black", "#000", "#000000"):
+        return True
+    if color.startswith("#") and len(color) in (4, 7):
+        text = color[1:]
+        if len(text) == 3:
+            text = "".join(ch * 2 for ch in text)
+        try:
+            r, g, b = (int(text[idx:idx + 2], 16) / 255.0 for idx in (0, 2, 4))
+            return (0.299 * r + 0.587 * g + 0.114 * b) < 0.25
+        except ValueError:
+            return False
+    matched = re.match(r"rgb\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", color)
+    if matched:
+        r, g, b = (int(v) / 255.0 for v in matched.groups())
+        return (0.299 * r + 0.587 * g + 0.114 * b) < 0.25
+    return False
+
+
+def parse_svg(path):
+    """返回 {"segments": [{p1,p2,width}], "circles": [{c,r}], "texts": N}。"""
+    root = ET.parse(path).getroot()
+    segments = []
+    circles = []
+    texts = 0
+
+    def walk(node, matrix):
+        nonlocal texts
+        tag = node.tag.split("}")[-1]
+        if tag == "defs":
+            # B21-4：<defs> 里的字形/标记路径不是画面墨迹（Cairo SVG 会把
+            # 字体轮廓放在 defs 且无 transform），若计入会凭空多出连通分量，
+            # 把"分量数 < 节点数"的短接判据稀释成永久绿。
+            return
+        local = _parse_transform(node.get("transform"))
+        a1, b1, c1, d1, e1, f1 = matrix
+        a2, b2, c2, d2, e2, f2 = local
+        combined = (a1 * a2 + c1 * b2, b1 * a2 + d1 * b2,
+                    a1 * c2 + c1 * d2, b1 * c2 + d1 * d2,
+                    a1 * e2 + c1 * f2 + e1, b1 * e2 + d1 * f2 + f1)
+        if tag == "line" and _is_black(node):
+            width = _stroke_width(node)
+            if width is None or 0.2 <= width <= 2.0:
+                try:
+                    p1 = _apply(combined, float(node.get("x1", 0)), float(node.get("y1", 0)))
+                    p2 = _apply(combined, float(node.get("x2", 0)), float(node.get("y2", 0)))
+                    segments.append({"p1": p1, "p2": p2, "width": width or 1.0})
+                except ValueError:
+                    pass
+        elif tag == "path" and _is_black(node):
+            width = _stroke_width(node)
+            if width is None or 0.2 <= width <= 2.0:
+                data = node.get("d", "")
+                tokens = re.findall(r"[A-Za-z]|[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", data)
+                cur = None       # 变换后（设备空间）当前点
+                cur_raw = None   # 用户空间当前点（H/V/相对命令的基准）
+                cmd = "L"
+                idx = 0
+                while idx < len(tokens):
+                    tok = tokens[idx]
+                    if tok.isalpha():
+                        cmd = tok
+                        if tok in "Zz":
+                            cur = cur_raw = None
+                        idx += 1
+                        continue
+                    base = cmd.upper()
+                    if base in ("M", "L") and idx + 1 < len(tokens):
+                        try:
+                            nx = float(tokens[idx])
+                            ny = float(tokens[idx + 1])
+                        except ValueError:
+                            idx += 1
+                            continue
+                        if cmd.islower() and cur_raw is not None:
+                            nx += cur_raw[0]
+                            ny += cur_raw[1]
+                        point = _apply(combined, nx, ny)
+                        if base == "M":
+                            cur, cur_raw = point, (nx, ny)
+                            cmd = "L" if cmd == "M" else "l"
+                        else:
+                            if cur is not None:
+                                segments.append({"p1": cur, "p2": point,
+                                                 "width": width or 1.0})
+                            cur, cur_raw = point, (nx, ny)
+                        idx += 2
+                        continue
+                    if base in ("C", "c"):
+                        idx += 6
+                        continue
+                    if base in ("Q", "q"):
+                        idx += 4
+                        continue
+                    if base in ("A", "a"):
+                        idx += 7
+                        continue
+                    if base in ("H", "h"):
+                        # 水平 lineto（pymupdf SVG 对轴对齐线用 H/V 简写）
+                        while idx < len(tokens) and not tokens[idx].isalpha():
+                            try:
+                                nx = float(tokens[idx])
+                            except ValueError:
+                                idx += 1
+                                continue
+                            idx += 1
+                            if cmd.islower() and cur_raw is not None:
+                                nx += cur_raw[0]
+                            if cur_raw is not None:
+                                point = _apply(combined, nx, cur_raw[1])
+                                segments.append({"p1": cur, "p2": point,
+                                                 "width": width or 1.0})
+                                cur, cur_raw = point, (nx, cur_raw[1])
+                        continue
+                    if base in ("V", "v"):
+                        # 垂直 lineto
+                        while idx < len(tokens) and not tokens[idx].isalpha():
+                            try:
+                                ny = float(tokens[idx])
+                            except ValueError:
+                                idx += 1
+                                continue
+                            idx += 1
+                            if cmd.islower() and cur_raw is not None:
+                                ny += cur_raw[1]
+                            if cur_raw is not None:
+                                point = _apply(combined, cur_raw[0], ny)
+                                segments.append({"p1": cur, "p2": point,
+                                                 "width": width or 1.0})
+                                cur, cur_raw = point, (cur_raw[0], ny)
+                        continue
+                    idx += 1
+                # 小圆点：matplotlib 把 marker 'o' 写成曲线路径，这里按控制点包围盒还原
+                if any(ch in data for ch in "CcQq"):
+                    raw = [float(v) for v in re.findall(
+                        r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", data)]
+                    xs, ys = raw[0::2], raw[1::2]
+                    if xs and ys and len(xs) >= 6:
+                        w = max(xs) - min(xs)
+                        h = max(ys) - min(ys)
+                        if w <= 8.0 and abs(w - h) <= 0.15 * max(w, h, 1e-9):
+                            center = _apply(combined, (min(xs) + max(xs)) / 2.0,
+                                            (min(ys) + max(ys)) / 2.0)
+                            sx = math.hypot(combined[0], combined[1])
+                            sy = math.hypot(combined[2], combined[3])
+                            circles.append({"c": center, "r": (w + h) / 4.0 * (sx + sy) / 2.0,
+                                            "fill": "black"})
+        elif tag == "circle":
+            try:
+                c = _apply(combined, float(node.get("cx", 0)), float(node.get("cy", 0)))
+                # 半径按缩放取平均
+                sx = math.hypot(combined[0], combined[1])
+                sy = math.hypot(combined[2], combined[3])
+                r = float(node.get("r", 0)) * (sx + sy) / 2.0
+                circles.append({"c": c, "r": r, "fill": node.get("fill")})
+            except ValueError:
+                pass
+        elif tag == "text":
+            texts += 1
+        for child in list(node):
+            walk(child, combined)
+
+    walk(root, (1, 0, 0, 1, 0, 0))
+    return {"segments": segments, "circles": circles, "texts": texts}
+
+
+# ---------------------------------------------------------------------------
+# 连通性（§6.3）
+# ---------------------------------------------------------------------------
+class DSU:
+    def __init__(self):
+        self.parent = {}
+
+    def find(self, x):
+        self.parent.setdefault(x, x)
+        while self.parent[x] != x:
+            self.parent[x] = self.parent[self.parent[x]]
+            x = self.parent[x]
+        return x
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.parent[rb] = ra
+        return ra
+
+
+def _quant(point):
+    return (round(point[0], 3), round(point[1], 3))
+
+
+def _orientation(a, b, c):
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+
+def _seg_intersection(s1, s2):
+    """返回交点；共线/平行返回 None。"""
+    p1, p2 = s1["p1"], s1["p2"]
+    p3, p4 = s2["p1"], s2["p2"]
+    d1 = _orientation(p3, p4, p1)
+    d2 = _orientation(p3, p4, p2)
+    d3 = _orientation(p1, p2, p3)
+    d4 = _orientation(p1, p2, p4)
+    if ((d1 > 0) != (d2 > 0)) and ((d3 > 0) != (d4 > 0)):
+        t = d3 / (d3 - d4) if (d3 - d4) != 0 else 0
+        return (p3[0] + t * (p4[0] - p3[0]), p3[1] + t * (p4[1] - p3[1]))
+    if abs(d1) < 1e-12 and abs(d2) < 1e-12:
+        return None  # 共线：交给共享端点规则
+    # 端点落在对方线段上（T 形）
+    for point, seg in ((p1, s2), (p2, s2), (p3, s1), (p4, s1)):
+        if _point_on_segment(point, seg):
+            return point
+    return None
+
+
+def _point_on_segment(point, seg):
+    a, b = seg["p1"], seg["p2"]
+    cross = abs((b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]))
+    if cross > 1e-6:
+        return False
+    dot = (point[0] - a[0]) * (b[0] - a[0]) + (point[1] - a[1]) * (b[1] - a[1])
+    length_sq = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2
+    return -TOL <= dot <= length_sq + TOL
+
+
+def build_connectivity(segments, dots):
+    """返回 (DSU, 交点列表)。连通规则：共享端点，或交点处有实心圆。"""
+    dsu = DSU()
+    for seg in segments:
+        dsu.union(_quant(seg["p1"]), _quant(seg["p2"]))
+    dot_points = [_quant(d["c"]) for d in dots]
+    intersections = []
+    for i in range(len(segments)):
+        for j in range(i + 1, len(segments)):
+            point = _seg_intersection(segments[i], segments[j])
+            if point is None:
+                # 共线重叠/端点落在共线线段中间：只有交点画圆才算连通
+                for seg_a, seg_b in ((segments[i], segments[j]), (segments[j], segments[i])):
+                    for endpoint in (seg_a["p1"], seg_a["p2"]):
+                        if _point_on_segment(endpoint, seg_b):
+                            shared = any(math.hypot(endpoint[0] - q[0], endpoint[1] - q[1]) < TOL
+                                         for q in (seg_b["p1"], seg_b["p2"]))
+                            if shared:
+                                # 共线且共享端点：直接连通
+                                for q in (seg_b["p1"], seg_b["p2"]):
+                                    if math.hypot(endpoint[0] - q[0],
+                                                  endpoint[1] - q[1]) < TOL:
+                                        dsu.union(_quant(endpoint), _quant(q))
+                            elif any(
+                                    math.hypot(endpoint[0] - dp[0], endpoint[1] - dp[1]) < TOL
+                                    for dp in dot_points):
+                                dsu.union(_quant(endpoint), _quant(seg_b["p1"]))
+                                dsu.union(_quant(endpoint), _quant(seg_b["p2"]))
+                continue
+            same_endpoint = (math.hypot(segments[i]["p1"][0] - point[0],
+                                        segments[i]["p1"][1] - point[1]) < TOL or
+                             math.hypot(segments[i]["p2"][0] - point[0],
+                                        segments[i]["p2"][1] - point[1]) < TOL) and \
+                            (math.hypot(segments[j]["p1"][0] - point[0],
+                                        segments[j]["p1"][1] - point[1]) < TOL or
+                             math.hypot(segments[j]["p2"][0] - point[0],
+                                        segments[j]["p2"][1] - point[1]) < TOL)
+            has_dot = any(math.hypot(point[0] - dp[0], point[1] - dp[1]) < TOL
+                          for dp in dot_points)
+            intersections.append({"point": point, "dot": has_dot,
+                                  "same_endpoint": same_endpoint})
+            if same_endpoint:
+                # 共享端点即连通（L/T 角），无需圆点
+                for qa in (segments[i]["p1"], segments[i]["p2"]):
+                    if math.hypot(qa[0] - point[0], qa[1] - point[1]) < TOL:
+                        for qb in (segments[j]["p1"], segments[j]["p2"]):
+                            if math.hypot(qb[0] - point[0], qb[1] - point[1]) < TOL:
+                                dsu.union(_quant(qa), _quant(qb))
+            if has_dot and not same_endpoint:
+                key = _quant(point)
+                for seg in (segments[i], segments[j]):
+                    dsu.union(key, _quant(seg["p1"]))
+                    dsu.union(key, _quant(seg["p2"]))
+    return dsu, intersections
+
+
+# ---------------------------------------------------------------------------
+# 与网表比对
+# ---------------------------------------------------------------------------
+def expected_netlist(spec):
+    nodes = []
+    edges = []
+    pin_refs = {}
+    for item in spec.get("netlist") or []:
+        name = str(item.get("name"))
+        item_nodes = []
+        if item.get("nodes"):
+            item_nodes = [str(v) for v in item["nodes"]]
+        elif item.get("pins"):
+            # 输出端优先：out / y / q / c / d，再 input
+            pins = item["pins"]
+            for key in ("out", "y", "c", "d", "p"):
+                if key in pins:
+                    item_nodes.append(str(pins[key]))
+                    break
+            for key in sorted(pins.keys()):
+                if key not in ("out", "y", "c", "d", "p"):
+                    item_nodes.append(str(pins[key]))
+        for node in item_nodes:
+            if node not in nodes:
+                nodes.append(node)
+        if item_nodes:
+            edges.append([name, item_nodes[0], item_nodes[-1]])
+        # B21-4：逐引脚登记，用于"需要导线连接的节点"计数。端口也是一个引脚
+        # （PORT 元件只有 nodes，没有 pins），否则端口网会被误算成开路端。
+        pin_map = item.get("pins")
+        if isinstance(pin_map, dict):
+            for pname, pnode in pin_map.items():
+                pin_refs.setdefault(str(pnode), set()).add(
+                    "%s:%s" % (name, pname))
+        if str(item.get("type", "")).lower() == "port" and item_nodes:
+            # B21-4 修正：spec 里 PORT 的 type 是 "Port"（schematic_specs.PORT），
+            # 原来比对 "PORT" 永远不匹配 → 端口网从未进 pin_refs，wire_nodes
+            # 把"端口+1 个器件引脚"的网当成开路端漏计。
+            pin_refs.setdefault(item_nodes[0], set()).add("PORT:%s" % name)
+    ground = spec.get("ground")
+    if ground not in nodes:
+        for node in nodes:
+            if str(node).lower() in ("0", "gnd", "ground", "地"):
+                ground = node
+                break
+    # 只有 ≥2 个引脚的节点才必须画成一条走线分量；度 1 节点是合法开路端
+    # （open_ports 语义，oracle 的引脚级规则也把单引脚节点当 self 分量）。
+    wire_nodes = len([n for n, refs in pin_refs.items() if len(refs) >= 2])
+    return {"nodes": nodes, "edges": edges, "ground": ground,
+            "pin_refs": {n: sorted(r) for n, r in pin_refs.items()},
+            "wire_nodes": wire_nodes}
+
+
+def compare(spec, svg_data, geometry):
+    expected = expected_netlist(spec)
+    pin_points = [(p["x"], p["y"]) for p in (geometry.get("pins") or [])]
+    node_points = [(n["x"], n["y"]) for n in (geometry.get("nodes") or [])]
+
+    cell_pt = float(geometry.get("scale_x") or 1.0)
+
+    # B16 口径：有 bodies 时用"本体轮廓 + 块字形矩形"外扩 0.03 格作剔除集；
+    # glyph 笔画（电阻框、二极管三角、BJT 圆弧）必须整体剔除，
+    # 否则它们与引线的交叉会被 build_connectivity 当成连通（假短路）。
+    if geometry.get("bodies"):
+        pad = 0.03 * cell_pt
+        drop_rects = []
+        for b in geometry.get("bodies") or []:
+            r = b["rect"] if isinstance(b, dict) else b
+            drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,
+                               r[3] + 2 * pad])
+        for r in geometry.get("block_rects") or []:
+            drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,
+                               r[3] + 2 * pad])
+        drop_inset = 0.0
+    else:
+        drop_rects = geometry["bboxes"]
+        drop_inset = 0.12 * cell_pt  # 旧口径：1×1 符号盒
+
+    def _drop(seg):
+        """符号体内笔画不是导线；但端点落在引脚/节点上的引线必须保留。"""
+        if not _fully_inside(seg, drop_rects, inset=drop_inset):
+            return False
+        for endpoint in (seg["p1"], seg["p2"]):
+            for px, py in pin_points:
+                if math.hypot(endpoint[0] - px, endpoint[1] - py) < TOL:
+                    return False
+            for nx, ny in node_points:
+                if math.hypot(endpoint[0] - nx, endpoint[1] - ny) < TOL:
+                    return False
+        # 长走线即便压在符号盒内也是导线（布局必须避免，但不能判成符号笔画）
+        length = math.hypot(seg["p1"][0] - seg["p2"][0], seg["p1"][1] - seg["p2"][1])
+        return length < 0.55 * cell_pt
+
+    segments = [s for s in svg_data["segments"] if not _drop(s)]
+    dots = [{"c": d["c"], "r": d["r"]} for d in svg_data["circles"]
+            if d["r"] <= geometry.get("dot_max_r", 0.3)]
+    dsu, intersections = build_connectivity(segments, dots)
+
+    pins = geometry.get("pins") or []
+    mismatch = []
+    if not pins:
+        return {
+            "ok": False,
+            "netlist": expected,
+            "drawn": {"nodes": [], "edges": [], "dots": [d["c"] for d in dots]},
+            "mismatch": [{"kind": "open", "detail": "没有 geometry sidecar，无法做引脚级比对",
+                          "where": None}],
+            "stats": {"segments": len(segments), "dots": len(dots),
+                      "labels": svg_data["texts"], "crossings": len(intersections)},
+        }
+
+    # 每个引脚找最近的导线端点/交点（容差 1e-3）；
+    # 规则补充：同一坐标上的共节点引脚属于“贴合”，不画线也算连通（§4.3）
+    comp_of_node = {}
+    orphans = []
+    point_comp = {}
+    point_pins = {}
+    for pin in pins:
+        key = _quant((pin["x"], pin["y"]))
+        point_pins.setdefault(key, []).append(pin)
+        if key in dsu.parent:
+            point_comp.setdefault(key, dsu.find(key))
+            continue
+        nearest, best = None, 1e9
+        for seg in segments:
+            for endpoint in (seg["p1"], seg["p2"]):
+                dist = math.hypot(endpoint[0] - pin["x"], endpoint[1] - pin["y"])
+                if dist < best:
+                    nearest, best = endpoint, dist
+        if nearest is not None and best <= TOL:
+            point_comp.setdefault(key, dsu.find(_quant(nearest)))
+    for key, group in point_pins.items():
+        if key in point_comp:
+            continue
+        if len(group) >= 2 and len({str(p["node"]) for p in group}) == 1:
+            point_comp[key] = ("pin", key)
+    # B21-4 零长连接禁令（与 schematic_grid._verify 的端口外推不变量同语义）：
+    # PORT 引脚必须经真实导线与其他引脚相连，端口引脚与任何其他引脚同点
+    # （含"贴合"情形）都是零长连接病态 → short。没有这条，端口挪回块端子的
+    # MUT-W21-b 变异在引脚级完全不可见（贴合规则给了伪分量）。
+    port_names = {str(it.get("name"))
+                  for it in (spec.get("netlist") or [])
+                  if str(it.get("type", "")).lower() == "port"}
+    for key, group in point_pins.items():
+        if len(group) < 2:
+            continue
+        hit = [p for p in group if str(p["name"]) in port_names]
+        if hit:
+            others = [p for p in group if str(p["name"]) not in port_names]
+            other = others[0] if others else group[1]
+            mismatch.append({"kind": "short",
+                             "detail": "端口 %s 与 %s 的引脚 %s 同点零长连接"
+                                       "（端口必须经真实导线连接）"
+                                       % (hit[0]["name"], other["name"],
+                                          other["pin"]),
+                             "where": [hit[0]["x"], hit[0]["y"]]})
+    for pin in pins:
+        comp = point_comp.get(_quant((pin["x"], pin["y"])))
+        if comp is None:
+            # 度 1 节点的孤立引脚：本身就是该节点（合法开路端，如 DFF 的 qn）
+            node = str(pin["node"])
+            peers = [p for p in pins if str(p["node"]) == node]
+            if len(peers) == 1:
+                point_comp[_quant((pin["x"], pin["y"]))] = ("self", _quant((pin["x"], pin["y"])))
+                comp = point_comp[_quant((pin["x"], pin["y"]))]
+            else:
+                orphans.append(pin)
+                continue
+        comp_of_node.setdefault(str(pin["node"]), set()).add(comp)
+
+    for pin in orphans:
+        mismatch.append({"kind": "floating",
+                         "detail": "%s 的引脚 %s 悬空（最近导线端点 > %.3g px）"
+                                   % (pin["name"], pin["pin"], TOL),
+                         "where": [pin["x"], pin["y"]]})
+    for node, comps in comp_of_node.items():
+        if len(comps) > 1:
+            mismatch.append({"kind": "open",
+                             "detail": "节点 %s 的引脚分布在 %d 个互不连通的走线分量里"
+                                       % (node, len(comps)),
+                             "where": None})
+    all_comps = {comp for comps in comp_of_node.values() for comp in comps}
+    # B21-4：分母改为"必须画成走线的节点数"（≥2 引脚），度 1 开路端不计。
+    # 否则 L4 这类 4 个开路输出的图会被"分量 2 < 节点 6"误判成短接。
+    expected_components = expected.get("wire_nodes", len(expected["nodes"]))
+    drawn_components = len({dsu.find(_quant(s["p1"])) for s in segments})
+    if drawn_components < expected_components and not mismatch:
+        mismatch.append({"kind": "short",
+                         "detail": "走线连通分量 %d < 需连线节点数 %d（疑似短接）"
+                                   % (drawn_components, expected_components),
+                         "where": None})
+    if expected["ground"] is not None:
+        ground_comps = comp_of_node.get(str(expected["ground"]), set())
+        if len(ground_comps) > 1:
+            mismatch.append({"kind": "open", "detail": "地节点不唯一/不连通", "where": None})
+
+    return {
+        "ok": not mismatch,
+        "netlist": expected,
+        "drawn": {"nodes": sorted(comp_of_node.keys()),
+                  "edges": [[pin["name"], pin["node"]] for pin in pins],
+                  "dots": [d["c"] for d in dots]},
+        "mismatch": mismatch,
+        "stats": {"segments": len(segments), "dots": len(dots),
+                  "labels": svg_data["texts"], "crossings": len(intersections)},
+    }
+
+
+def _mid(seg):
+    return ((seg["p1"][0] + seg["p2"][0]) / 2.0, (seg["p1"][1] + seg["p2"][1]) / 2.0)
+
+
+def _inside_bbox(point, bboxes):
+    for box in bboxes or []:
+        if (box[0] <= point[0] <= box[0] + box[2]
+                and box[1] <= point[1] <= box[1] + box[3]):
+            return True
+    return False
+
+
+def _fully_inside(seg, bboxes, inset=0.0):
+    """两端点都落在同一个器件包围盒内（且离边界有 inset）→ 器件本体笔画，不参与网表。"""
+    for box in bboxes or []:
+        x0, y0, w, h = box
+        x0, y0, w, h = x0 + inset, y0 + inset, w - 2 * inset, h - 2 * inset
+        if w <= 0 or h <= 0:
+            continue
+        if (x0 <= seg["p1"][0] <= x0 + w and y0 <= seg["p1"][1] <= y0 + h
+                and x0 <= seg["p2"][0] <= x0 + w and y0 <= seg["p2"][1] <= y0 + h):
+            return True
+    return False
+
+
+def main(argv):
+    svg_path = spec_path = geometry_path = json_path = None
+    i = 0
+    while i < len(argv):
+        token = argv[i]
+        if token == "--svg" and i + 1 < len(argv):
+            svg_path = argv[i + 1]
+            i += 2
+        elif token == "--spec" and i + 1 < len(argv):
+            spec_path = argv[i + 1]
+            i += 2
+        elif token == "--geometry" and i + 1 < len(argv):
+            geometry_path = argv[i + 1]
+            i += 2
+        elif token == "--json" and i + 1 < len(argv):
+            json_path = argv[i + 1]
+            i += 2
+        else:
+            i += 1
+    if not svg_path or not spec_path:
+        raise SystemExit("用法：--svg out.svg --spec spec.json [--geometry out.geom.json]")
+    with open(spec_path, "r", encoding="utf-8") as handle:
+        spec = json.load(handle)
+    if geometry_path is None:
+        guess = os.path.splitext(svg_path)[0] + ".geom.json"
+        geometry_path = guess if os.path.isfile(guess) else None
+    geometry = None
+    if geometry_path and os.path.isfile(geometry_path):
+        with open(geometry_path, "r", encoding="utf-8") as handle:
+            geometry = json.load(handle)
+    geometry = geometry or {"pins": [], "bboxes": [], "dot_max_r": 0.3}
+    svg_data = parse_svg(svg_path)
+    report = compare(spec, svg_data, geometry)
+    text = json.dumps(report, ensure_ascii=False, indent=2)
+    if json_path:
+        with open(json_path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    sys.stdout.write(text)
+    return 0 if report["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+

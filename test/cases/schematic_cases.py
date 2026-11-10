@@ -40,18 +40,44 @@ def check(name, ok, note=""):
     print("%-4s %-58s %s" % ("PASS" if ok else "FAIL", name, str(note)[:110]))
 
 
+MECH_NO_PIPE = os.environ.get("MECH_NO_PIPE") not in (None, "", "0")
+
+
+def _run_cli(argv):
+    """跑子进程并返回 (stdout, stderr)。
+
+    MECH_NO_PIPE=1：本机 shell 沙箱禁 CreatePipe（capture_output 会 WinError 5），
+    改走临时文件重定向再读回——两条路径的 stdout 语义完全一致。
+    """
+    if MECH_NO_PIPE:
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            stdout_path = os.path.join(tmp, "stdout.txt")
+            stderr_path = os.path.join(tmp, "stderr.txt")
+            with open(stdout_path, "w", encoding="utf-8") as fo, \
+                    open(stderr_path, "w", encoding="utf-8") as fe:
+                proc = subprocess.run(argv, stdout=fo, stderr=fe)
+            with open(stdout_path, "r", encoding="utf-8", errors="replace") as handle:
+                stdout = handle.read()
+            with open(stderr_path, "r", encoding="utf-8", errors="replace") as handle:
+                stderr = handle.read()
+            return stdout, stderr
+    proc = subprocess.run(argv, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+    return proc.stdout or "", proc.stderr or ""
+
+
 def run_spec(spec):
     """调内核，stdout 必须是单个 JSON。"""
     payload = json.dumps(spec, ensure_ascii=False)
-    proc = subprocess.run([sys.executable, SCRIPT, "--spec-json", payload],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
-    lines = [line for line in (proc.stdout or "").strip().splitlines() if line.strip()]
+    stdout, stderr = _run_cli([sys.executable, SCRIPT, "--spec-json", payload])
+    lines = [line for line in (stdout or "").strip().splitlines() if line.strip()]
     if len(lines) != 1:
-        return {"ok": False, "error": "stdout 不是单个 JSON（%d 行）" % len(lines)}, proc.stderr or ""
+        return {"ok": False, "error": "stdout 不是单个 JSON（%d 行）" % len(lines)}, stderr or ""
     try:
-        return json.loads(lines[0]), proc.stderr or ""
+        return json.loads(lines[0]), stderr or ""
     except Exception as exc:
-        return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}, proc.stderr or ""
+        return {"ok": False, "error": "stdout 不是合法 JSON（%s）" % exc}, stderr or ""
 
 
 def run_ok(name, spec, verify=None):
@@ -137,7 +163,7 @@ value = run_ok("分压器：单环矩形布局 + 红色标注（PNG+SVG 落盘�
 # 2) RC 低通 / RL 串联 / 半波整流（单环自动布局，覆盖 C / L / D / VAC）
 # ---------------------------------------------------------------------------
 run_ok("RC 低通：V+R+C 单环自动布局（C 覆盖）",
-       {"out": out_path("rc_lowpass.png"), "ground": "0",
+       {"out": out_path("rc_lowpass.png"), "ground": "0", "backend": "mpl",
         "netlist": [{"type": "V", "name": "Vin", "nodes": ["in", "0"], "value": "5V"},
                     {"type": "R", "name": "R1", "nodes": ["in", "out"], "value": "1k"},
                     {"type": "C", "name": "C1", "nodes": ["out", "0"], "value": "100n"}]},
@@ -145,7 +171,7 @@ run_ok("RC 低通：V+R+C 单环自动布局（C 覆盖）",
                   "kinds=%s" % v["kinds"]))
 
 run_ok("RL 串联：V+L+R 单环自动布局（L 覆盖）",
-       {"out": out_path("rl_series.png"), "ground": "0",
+       {"out": out_path("rl_series.png"), "ground": "0", "backend": "mpl",
         "netlist": [{"type": "V", "name": "Vin", "nodes": ["in", "0"], "value": 5},
                     {"type": "L", "name": "L1", "nodes": ["in", "out"], "value": "10m"},
                     {"type": "R", "name": "RL", "nodes": ["out", "0"], "value": 50}]},
@@ -153,7 +179,7 @@ run_ok("RL 串联：V+L+R 单环自动布局（L 覆盖）",
                   "kinds=%s" % v["kinds"]))
 
 run_ok("半波整流：VAC+D+RL 单环自动布局（D/VAC 覆盖，D 阳极→阴极）",
-       {"out": out_path("rectifier.png"), "ground": "0",
+       {"out": out_path("rectifier.png"), "ground": "0", "backend": "mpl",
         "netlist": [{"type": "VAC", "name": "Vac", "nodes": ["a", "0"], "value": "12V"},
                     {"type": "D", "name": "D1", "nodes": ["a", "b"]},
                     {"type": "R", "name": "RL", "nodes": ["b", "0"], "value": "100"}]},
@@ -217,9 +243,8 @@ mna_spec = {"op": "mna", "ground": "0",
             "elements": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
                          {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000},
                          {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": 2000}]}
-proc = subprocess.run([sys.executable, EE, "--spec-json", json.dumps(mna_spec)],
-                      capture_output=True, text=True, encoding="utf-8", errors="replace")
-ee_result = json.loads([line for line in (proc.stdout or "").strip().splitlines()
+stdout, stderr = _run_cli([sys.executable, EE, "--spec-json", json.dumps(mna_spec)])
+ee_result = json.loads([line for line in (stdout or "").strip().splitlines()
                         if line.strip()][0])
 v_n2 = ee_result["data"]["voltages"]["n2"]
 i_r1 = [item for item in ee_result["data"]["elements"] if item["name"] == "R1"][0]["current"]
@@ -284,13 +309,24 @@ run_err("非法值字符串给可读错误（m/M 词头提示）",
          "netlist": [{"type": "R", "name": "R1", "nodes": ["a", "0"], "value": "1千欧"}]},
         "看不懂")
 
-run_err("非单环且没给 nodes → 可读拒绝并指路（不硬画不重叠）",
-        {"out": out_path("e7.png"), "ground": "0",
-         "netlist": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
-                     {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000},
-                     {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": 2000},
-                     {"type": "R", "name": "R3", "nodes": ["n2", "0"], "value": 2000}]},
-        "nodes 显式坐标")
+# 非单环（R2∥R3 并联在 n2-0 之间）：v1 布局器只会拒绝并指路，v2 引擎能做多支路
+# 自动布局。两种结果都允许，但**不允许悄悄画出重叠图**：拒答必须可读且给出下一步；
+# 出图必须 lint 全绿、PNG 真的落盘。判据随引擎能力演进，底线不变。
+_v7_spec = {"out": out_path("e7.png"), "ground": "0",
+            "netlist": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
+                        {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000},
+                        {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": 2000},
+                        {"type": "R", "name": "R3", "nodes": ["n2", "0"], "value": 2000}]}
+_v7, _ = run_spec(_v7_spec)
+_v7_error = str(_v7.get("error") or "")
+_v7_lint = ((_v7.get("data") or {}).get("layout_lint") or {})
+_v7_refused = (_v7.get("ok") is False and "nodes 显式坐标" in _v7_error)
+_v7_drawn = (_v7.get("ok") is True and bool(_v7_lint.get("ok"))
+             and os.path.isfile(_v7_spec["out"]))
+check("非单环（并联支路）→ 可读拒答指路，或出图且 lint 全绿（不硬画不重叠）",
+      _v7_refused or _v7_drawn,
+      ("拒答：" + _v7_error[:90]) if _v7.get("ok") is False
+      else ("出图：lint ok=%s findings=%s" % (_v7_lint.get("ok"), _v7_lint.get("findings"))))
 
 run_err("nodes 显式坐标缺节点 → 可读错误（列出缺谁）",
         {"out": out_path("e8.png"), "ground": "0", "nodes": {"0": [0, 0]},
@@ -320,8 +356,8 @@ check("open_ports=true：悬空放行且写警告（如实不静默）",
       value.get("ok") is True and any("开路端" in item for item in value.get("warnings", [])),
       str(value.get("warnings"))[:110])
 
-# 量级哨兵：电压 5000 V → 警告
-value, _ = run_spec({"out": out_path("sentinel.png"), "ground": "0",
+# 量级哨兵：电压 5000 V → 警告（v1 schemdraw 通道专属：量级哨兵在 v1 解析层）
+value, _ = run_spec({"out": out_path("sentinel.png"), "ground": "0", "backend": "mpl",
                      "netlist": [{"type": "V", "name": "HV", "nodes": ["a", "0"], "value": 5000},
                                  {"type": "R", "name": "R1", "nodes": ["a", "0"], "value": 1000}]})
 check("电压 5000 V 触发量级哨兵（m/M 词头混写防护）",

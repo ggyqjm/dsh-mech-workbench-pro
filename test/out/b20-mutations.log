@@ -1,0 +1,10 @@
+  MUT-V1 (G12 D1=rot45): 预期 label-rotated → 实报 ['label-rotated'] 缺位号 []  ✅
+      - label-rotated: 标签 'D1' 旋转 -45.0°（应恒水平）
+  MUT-V2 (G12 C=face:left): 预期 label-on-dot → 实报 ['label-on-dot'] 缺位号 []  ✅
+      - label-on-dot: 标签 'C' 与结点圆 (195.1,74.7) 距离 <0.12 格
+  MUT-V3 (G17 R21=face:right): 预期 label-label-overlap → 实报 ['label-label-overlap'] 缺位号 []  ✅
+      - label-label-overlap: 标签 '10µF' 与 'R21' 盒相交
+      - label-label-overlap: 标签 '10µF' 与 '47kΩ' 盒相交
+      - label-label-overlap: 标签 'R21' 与 '47kΩ' 盒相交
+  MUT-V4 (G1 Q1=nodes): 预期 des-missing → 实报 [] 缺位号 ['Q1']  ✅
+== MUTATIONS: PASS ==

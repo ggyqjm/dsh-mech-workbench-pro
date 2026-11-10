@@ -1,0 +1,462 @@
+{
+ "problems": [],
+ "mut_v5_red": true,
+ "ids": [
+  "G1",
+  "G12",
+  "G17",
+  "L2",
+  "F1"
+ ],
+ "stats": [
+  {
+   "diagram": "G1",
+   "parity_labels": 3,
+   "excluded": 16,
+   "to_carried": 8,
+   "assertions": 10,
+   "problems": []
+  },
+  {
+   "diagram": "G12",
+   "parity_labels": 4,
+   "excluded": 6,
+   "to_carried": 3,
+   "assertions": 13,
+   "problems": []
+  },
+  {
+   "diagram": "G17",
+   "parity_labels": 5,
+   "excluded": 36,
+   "to_carried": 18,
+   "assertions": 16,
+   "problems": []
+  },
+  {
+   "diagram": "L2",
+   "parity_labels": 6,
+   "excluded": 0,
+   "to_carried": 0,
+   "assertions": 19,
+   "problems": []
+  },
+  {
+   "diagram": "F1",
+   "parity_labels": 5,
+   "excluded": 0,
+   "to_carried": 0,
+   "assertions": 16,
+   "problems": []
+  }
+ ],
+ "non_parity": [
+  {
+   "diagram": "G1",
+   "owner": "VCC",
+   "kind": "des",
+   "text": "$VCC$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "VCC",
+   "kind": "val",
+   "text": "$12\\,\\mathrm{V}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "C1",
+   "kind": "des",
+   "text": "$C_{1}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "C1",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{\\mu F}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "C2",
+   "kind": "des",
+   "text": "$C_{2}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "C1",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{\\mu F}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "R1",
+   "kind": "des",
+   "text": "$R_{1}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "R1",
+   "kind": "val",
+   "text": "$47\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "RC",
+   "kind": "des",
+   "text": "$R_{C}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "RC",
+   "kind": "val",
+   "text": "$3.3\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "R2",
+   "kind": "des",
+   "text": "$R_{2}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "R2",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "RE",
+   "kind": "des",
+   "text": "$R_{E}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "RE",
+   "kind": "val",
+   "text": "$1\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "RL",
+   "kind": "des",
+   "text": "$R_{L}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G1",
+   "owner": "R2",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G12",
+   "owner": "VAC",
+   "kind": "des",
+   "text": "$V_{AC}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G12",
+   "owner": "VAC",
+   "kind": "val",
+   "text": "$12\\,\\mathrm{V}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G12",
+   "owner": "C",
+   "kind": "des",
+   "text": "$C$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G12",
+   "owner": "C",
+   "kind": "val",
+   "text": "$1\\,\\mathrm{mF}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G12",
+   "owner": "RL",
+   "kind": "des",
+   "text": "$R_{L}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G12",
+   "owner": "RL",
+   "kind": "val",
+   "text": "$1\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "VCC",
+   "kind": "des",
+   "text": "$VCC$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "VCC",
+   "kind": "val",
+   "text": "$12\\,\\mathrm{V}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C1",
+   "kind": "des",
+   "text": "$C_{1}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C1",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{\\mu F}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C2",
+   "kind": "des",
+   "text": "$C_{2}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C1",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{\\mu F}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C3",
+   "kind": "des",
+   "text": "$C_{3}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C1",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{\\mu F}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C4",
+   "kind": "des",
+   "text": "$C_{4}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "C1",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{\\mu F}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R11",
+   "kind": "des",
+   "text": "$R_{11}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R11",
+   "kind": "val",
+   "text": "$47\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R21",
+   "kind": "des",
+   "text": "$R_{21}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R11",
+   "kind": "val",
+   "text": "$47\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R31",
+   "kind": "des",
+   "text": "$R_{31}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R11",
+   "kind": "val",
+   "text": "$47\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RC1",
+   "kind": "des",
+   "text": "$RC_{1}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RC1",
+   "kind": "val",
+   "text": "$3.3\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RC2",
+   "kind": "des",
+   "text": "$RC_{2}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RC1",
+   "kind": "val",
+   "text": "$3.3\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RC3",
+   "kind": "des",
+   "text": "$RC_{3}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RC1",
+   "kind": "val",
+   "text": "$3.3\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R12",
+   "kind": "des",
+   "text": "$R_{12}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R12",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R22",
+   "kind": "des",
+   "text": "$R_{22}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R12",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R32",
+   "kind": "des",
+   "text": "$R_{32}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R12",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RE1",
+   "kind": "des",
+   "text": "$RE_{1}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RE1",
+   "kind": "val",
+   "text": "$1\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RE2",
+   "kind": "des",
+   "text": "$RE_{2}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RE1",
+   "kind": "val",
+   "text": "$1\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RE3",
+   "kind": "des",
+   "text": "$RE_{3}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RE1",
+   "kind": "val",
+   "text": "$1\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "RL",
+   "kind": "des",
+   "text": "$R_{L}$",
+   "where": "to[] l=/a="
+  },
+  {
+   "diagram": "G17",
+   "owner": "R12",
+   "kind": "val",
+   "text": "$10\\,\\mathrm{k}\\Omega$",
+   "where": "to[] l=/a="
+  }
+ ],
+ "policy": "These labels' readability is handled by sch_readable in B21-5"
+}

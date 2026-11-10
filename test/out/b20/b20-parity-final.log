@@ -1,0 +1,9 @@
+﻿PASS G1 parity（19 标签）                                         
+PASS G12 parity（10 标签）                                        
+PASS G17 parity（41 标签）                                        
+PASS L2 parity（6 标签）                                          
+PASS F1 parity（5 标签）                                          
+PASS MUT-V5 注入（tikz R1.des 挪 1 格）→ 门红                         G1+MUT-V5: ('R1', 'des', 'R1') 中心距 1.000 ≥ 0.02 格
+
+6 项检查，0 项失败；MUT-V5 红（预期）
+== BACKEND PARITY: 5/5 绿 + MUT-V5 红 ==

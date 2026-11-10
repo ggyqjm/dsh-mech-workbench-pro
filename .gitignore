@@ -2,6 +2,9 @@
 __pycache__/
 *.py[cod]
 *$py.class
+# pymupdf 的二进制扩展是 .pylibs 里唯一被 *.py[cod] 误伤的必需物
+# （tex_probe/tikz 工具链依赖），显式白名单入库（_mupdf.pyd 12.4MB）。
+!.pylibs/**/*.pyd
 
 # 测试与调试产物（test/cases 等源码与用例保留，仅排除输出）
 test/out/

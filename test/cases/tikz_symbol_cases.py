@@ -27,8 +27,10 @@ import schematic_specs as specs  # noqa: E402
 import schematic_v2 as v2  # noqa: E402
 from tikz_emit import emit_tikz  # noqa: E402
 
-TECTONIC = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\tectonic\tectonic.exe")
-TEX_CACHE = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\cache")
+TECTONIC = Path(os.environ.get("MECH_TECTONIC")
+                or ROOT / "tools" / "bin" / "tectonic" / "tectonic.exe")
+TEX_CACHE = Path(os.environ.get("MECH_TEX_CACHE")
+                 or ROOT / "tools" / "tex-cache")
 OUT = ROOT / "test" / "out" / "b21" / "symbols"
 
 CHECKS = 0

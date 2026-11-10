@@ -66,32 +66,32 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
 宽限已过期的无 probe op：310 个 → 红（exit 1）
 未达标：
   - 电路分析基础（0）circuit
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 信号与系统（0）signals
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 半导体物理（0）semi_physics
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 半导体器件物理（0）device
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 微电子工艺原理（0）process
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 模拟电子技术（0）analog
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 数字电子技术（0）digital
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 模拟集成电路设计（0）analog_ic
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 数字集成电路设计（0）digital_ic
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 高频电子线路（0）rf
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 电磁场与电磁波（0）em
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 通信原理（0）comm
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 数字信号处理（0）dsp
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
   - 单片机原理与应用（0）mcu
-      · knowledgeScore 0 < 本期门槛 30（CR-2 分阶段，course_matrix.knowledge_gate）
+      · knowledgeScore 0 < 本期门槛 45（CR-2 分阶段，course_matrix.knowledge_gate）
 
 零覆盖：没有任何 probe 跑通（exit 2）

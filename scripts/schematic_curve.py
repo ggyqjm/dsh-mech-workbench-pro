@@ -62,10 +62,10 @@ def _bode(ax, params):
     for f, name in ((f_l, "f_L"), (f_h, "f_H")):
         ax.axvline(f, color="#888888", lw=0.8, ls=":")
         ax.text(f, 3, name, rotation=90, va="bottom", ha="right", fontsize=7, color=INK)
-    ax.set_xlabel("f (Hz)", fontsize=8)
-    ax.set_ylabel("|A| (dB)", fontsize=8)
-    ax.set_title("波特图（幅频）", fontsize=9, color=INK)
-    ax.tick_params(labelsize=7)
+    ax.set_xlabel("f/Hz", fontsize=7)
+    ax.set_ylabel("|A|/dB", fontsize=7)
+    ax.set_title("波特图（幅频）", fontsize=8, color=INK)
+    ax.tick_params(labelsize=6)
     ax.grid(alpha=0.25)
     slope = (mags[0] - gain)  # 低频段应为 0
     mid_l = 20 * math.log10(f_l * 3.0)
@@ -89,10 +89,10 @@ def _bjt(ax, params):
         ax.plot(vces, [ic * 1e3 for ic in ics], color=INK, lw=1.2)
         ax.text(vces[-1] + 0.05, ics[-1] * 1e3, "Ib=%d μA" % round(ib * 1e6),
                 fontsize=6.5, va="center", color=INK)
-    ax.set_xlabel("V_CE (V)", fontsize=8)
-    ax.set_ylabel("I_C (mA)", fontsize=8)
-    ax.set_title("BJT 输出特性族（V_A = %g V, β = %g）" % (v_a, beta), fontsize=9, color=INK)
-    ax.tick_params(labelsize=7)
+    ax.set_xlabel("V_CE/V", fontsize=7)
+    ax.set_ylabel("I_C/mA", fontsize=7)
+    ax.set_title("BJT 输出特性族（V_A = %g V, β = %g）" % (v_a, beta), fontsize=8, color=INK)
+    ax.tick_params(labelsize=6)
     ax.grid(alpha=0.25)
     ax.set_xlim(0, 6.2)
     slope = (beta * base[-1] / v_a) * 1e3
@@ -118,10 +118,10 @@ def _mos(ax_m, ax_t, params):
         ax_m.plot(vdss, [val * 1e3 for val in values], color=INK, lw=1.2)
         ax_m.text(vdss[-1] + 0.05, values[-1] * 1e3, "Vgs=%.1f V" % vgs,
                   fontsize=6.5, va="center")
-    ax_m.set_xlabel("V_DS (V)", fontsize=8)
-    ax_m.set_ylabel("I_D (mA)", fontsize=8)
-    ax_m.set_title("MOS 输出特性", fontsize=9, color=INK)
-    ax_m.tick_params(labelsize=7)
+    ax_m.set_xlabel("V_DS/V", fontsize=7)
+    ax_m.set_ylabel("I_D/mA", fontsize=7)
+    ax_m.set_title("MOS 输出特性", fontsize=8, color=INK)
+    ax_m.tick_params(labelsize=6)
     ax_m.grid(alpha=0.25)
     ax_m.set_xlim(0, 7.2)
 
@@ -130,10 +130,10 @@ def _mos(ax_m, ax_t, params):
     ax_t.plot(vgss, [val * 1e3 for val in ids], color=INK, lw=1.4)
     ax_t.axvline(vth, color="#888888", ls=":", lw=0.8)
     ax_t.text(vth, 0.2, "Vth=%.1f V" % vth, rotation=90, fontsize=7)
-    ax_t.set_xlabel("V_GS (V)", fontsize=8)
-    ax_t.set_ylabel("I_D (mA)", fontsize=8)
-    ax_t.set_title("MOS 转移特性", fontsize=9, color=INK)
-    ax_t.tick_params(labelsize=7)
+    ax_t.set_xlabel("V_GS/V", fontsize=7)
+    ax_t.set_ylabel("I_D/mA", fontsize=7)
+    ax_t.set_title("MOS 转移特性", fontsize=8, color=INK)
+    ax_t.tick_params(labelsize=6)
     ax_t.grid(alpha=0.25)
     sat = k * 1.0 ** 2
     return [("饱和电流 I_D=k·Vov²", abs(sat - k) < 1e-12, "%g mA @ Vov=1 V" % (sat * 1e3)),
@@ -165,11 +165,11 @@ def render_curve(spec):
         raise CurveError("未知曲线 %r（支持 bode/bjt_output/mos_io）" % kind)
 
     if kind in ("mos_io",):
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(8.6, 3.6))
+        fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(3.7, 3.9))
         checks = _mos(ax1, ax2, params)
         fig.tight_layout()
     else:
-        fig, ax = plt.subplots(figsize=(7.2, 3.4))
+        fig, ax = plt.subplots(figsize=(3.9, 2.8))
         checks = _bode(ax, params) if kind == "bode" else _bjt(ax, params)
         fig.tight_layout()
 

@@ -54,7 +54,7 @@ def render_wave(spec):
         if name not in ("CLK", "D", "Q"):
             raise WaveError("未知信号 %r（支持 CLK/D/Q）" % name)
 
-    fig, ax = plt.subplots(figsize=(7.6, 3.2))
+    fig, ax = plt.subplots(figsize=(3.9, 2.8))
     amp = 0.55
     rows = {name: float(len(signals) - 1 - idx) for idx, name in enumerate(signals)}
 
@@ -91,16 +91,16 @@ def render_wave(spec):
 
     for name in signals:
         ax.text(-0.3, rows[name] + amp / 2.0, name, ha="right", va="center",
-                fontsize=9, color=INK)
+                fontsize=8, color=INK)
     ax.set_xlim(-0.8, periods + 0.35)
     ax.set_ylim(-0.55, len(signals) * 1.0 + 0.15)
-    ax.set_xlabel("t / T", fontsize=8)
+    ax.set_xlabel("t/T", fontsize=7)
     ax.set_yticks([])
     for spine in ("top", "right", "left"):
         ax.spines[spine].set_visible(False)
-    ax.tick_params(axis="x", labelsize=7)
+    ax.tick_params(axis="x", labelsize=6)
     ax.grid(axis="x", alpha=0.25)
-    ax.set_title("数字时序：CLK / D / Q（%d 个周期）" % periods, fontsize=9, color=INK)
+    ax.set_title("数字时序：CLK / D / Q（%d 个周期）" % periods, fontsize=8, color=INK)
 
     checks = [
         ("周期数", periods == int(wave.get("clk_periods") or 4), "%d 个" % periods),

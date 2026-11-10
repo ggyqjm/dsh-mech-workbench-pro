@@ -261,6 +261,14 @@ add("schematic_real_problems.py（Z1.5-B：分压偏置/桥式整流/两级共�
 # Z1.5-C（v1.7）：做题通道端到端（ee 分析 + 出图 + 题解卡带图往返）
 add("e2e_schematic_problem.py（Z1.5-C：读题/分析/出图/出卡 四环节）",
     [PY, os.path.join(HERE, "e2e_schematic_problem.py")])
+# Z4（v1.7）：8 张特殊图视觉门——依赖 B22/B23 车道的 tools/figure_audit.py，
+# 该文件随 v1.7-dev 合并后才存在；条件注册 = 合并序依赖，不是跳过。
+if os.path.isfile(os.path.join(PLUGIN, "tools", "figure_audit.py")):
+    add("special_figure_cases.py（Z4：C1-C3/L6/S1-S4 五条判据 + 变异 5 必红）",
+        [PY, os.path.join(HERE, "cases", "special_figure_cases.py")])
+else:
+    add("special_figure_cases.py（Z4：等 figure_audit 合并后激活）",
+        skip="tools/figure_audit.py 不在本分支（B22/B23 车道文件，随 v1.7-dev 合并生效）")
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

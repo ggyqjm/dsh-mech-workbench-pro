@@ -138,7 +138,10 @@ def _rules_for(cid, rec):
     """五条判据 → dict(ok, notes)。"""
     audit = rec.get("audit") or {}
     r1 = audit.get("n_overlaps", 99) == 0
-    r2 = (audit.get("n_clipped", 99) == 0) and ("clip_measure_error" not in audit)
+    # R2 用 n_clipped_all（含 chrome 的全文字口径）——8 张特殊图的轴名/刻度也算
+    # 画面文字，伸出名义画布同样会被切；n_clipped 只量"标注角色"会漏掉 chrome。
+    n_clip = audit.get("n_clipped_all", audit.get("n_clipped", 99))
+    r2 = (n_clip == 0) and ("clip_measure_error" not in audit)
     labels = rec.get("axes_labels") or []
     joined = " | ".join(" ".join(pair) for pair in labels)
     if cid.startswith("C"):
@@ -155,7 +158,7 @@ def _rules_for(cid, rec):
     r5 = bool(long_e <= 10.05 and short_e >= 4.95)
     return {
         "R1_no_overlap": {"ok": r1, "n": audit.get("n_overlaps")},
-        "R2_no_clip": {"ok": r2, "n": audit.get("n_clipped")},
+        "R2_no_clip": {"ok": r2, "n": n_clip},
         "R3_axis_unit": {"ok": r3, "note": r3_note},
         "R4_legend_free": {"ok": r4, "ratios": rec.get("legend_overlap")},
         "R5_size": {"ok": r5, "canvas_cm": [w, h]},

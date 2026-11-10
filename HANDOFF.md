@@ -609,6 +609,28 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
 6. **回馈上游**：向 `insideyou-0501/dsh-mech-workbench` 提 PR（先 rebase main，
    连同 `test/` 新增用例一起提交）。
 
+## 电路图后端与 tectonic 依赖（v1.7.0 实况）
+
+- `viz_schematic` 的 spec 有 `backend` 参数：`auto`（缺省，TikZ 工具链可用且网表可
+  表达→circuitikz；否则退 matplotlib 并给 `backend_fallback`{requested,actual,reason,
+  missing}，返回文案带"TikZ 通道不可用…"提示行）/ `mpl` / `circuitikz`（强制，
+  不可用直接报错不降级，错误码 tex_engine_missing / tex_cache_missing / tex_compile_failed）。
+- 返回体 `backend` 如实区分 circuitikz / mpl-grid / schemdraw-matplotlib；tikz 路径给
+  `page_cm`。红色 MNA 标注是 schemdraw 通道专属；非 ASCII 位号、v1 专属布局键
+  （nodes/wires/at/via）、无值元件在 tikz 通道都读报错（annotate_unsupported /
+  cjk_unsupported / v1_layout_unsupported / bad_value）。
+- **tectonic 随包**：`tools/bin/tectonic/tectonic.exe`（0.17.0，sha256=99ffcfdb…）+
+  `tools/tex-cache/bundles/`；`formats/` gitignore（本地重建）。编译强制
+  TECTONIC_CACHE_DIR + `-C` 离线优先。修复器 `tools/fetch_tectonic.py`（--engine/--cache），
+  体检 `tools/tex_probe.py --toolchain`（0=全绿 / 2=引擎 / 3=缓存或编译）。
+- **8 张特殊图（C1–C3/L6/S1–S4）不经过 tikz**，走 matplotlib 专用渲染器。
+- 部署环境注意：个别安全软件按路径封锁 D:\DSHwork 树内 tectonic 写盘（同字节 exe
+  换路径即可）；部署副本在 C:\Users\GGY10\.dsh\bundles-src 不受影响。
+- 已知边界（诚实清单）：circuitikz 通道暂不支持红色 MNA 标注与 CJK 位号；
+  `schematic_tikz.py` 的 auto 路由对 v1 布局键读报错指路 mpl；tikz 产物对联图人眼
+  复核发现的 G8（位号远置+引线穿运放本体）/G14（值标签压菱形）等缺陷记录在
+  `34张结论表.md`，统一派修，未顺手改。
+
 ## 已知边界
 
 - `ee.py` 已有 **`op=tran`（时域步进）** 与 **`op=ac_sweep`（扫频）**，四条旧边界（

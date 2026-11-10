@@ -3,6 +3,63 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+# Changelog
+
+本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
+版本号遵循语义化版本（SemVer）。
+
+## [1.7.0] - 2026-11-11
+
+**一句话**：电路图 `viz_schematic` 正式接入 circuitikz 出版级渲染（B19–B21 三轮打磨的
+成果第一次真正到达学生），tectonic 引擎与 TeX 包缓存随包（+72MB，A 方案），脏测试、
+三道教材真题与做题通道端到端全绿；同轮并入 EE 四边界消除（v1.6.1 线）与出图外观
+体检（B22/B23 线）。
+
+### 新增
+
+- **电路图新增 circuitikz 后端**：`viz_schematic` 的 spec 加 `backend` 参数——
+  `"auto"`（缺省：TikZ 工具链可用且网表可表达时走 circuitikz，否则自动退回
+  matplotlib 并在 `backend_fallback`{requested,actual,reason,missing} 里给原因，
+  返回文案带"TikZ 通道不可用……简化版渲染"提示行）、`"mpl"`（强制 matplotlib，
+  现行为）、`"circuitikz"`（强制 TikZ，工具链不可用直接报错不降级，错误码
+  `tex_engine_missing`/`tex_cache_missing`/`tex_compile_failed`）。返回体如实区分
+  `backend`="circuitikz"/"mpl-grid"/"schemdraw-matplotlib"（不再一律写 schemdraw），
+  tikz 路径给 `page_cm`；v2 路由此前缺 `out/bytes/backend` 的契约洞一并补齐。
+  能力边界（都读报错不静默）：红色 MNA 标注（annotate/ee_result）是 schemdraw 通道
+  专属（`annotate_unsupported`）；非 ASCII 元件名/端口名在 XeTeX 会静默丢字
+  （`cjk_unsupported`，离线缓存无 CJK 字体包实测）；v1 专属布局键
+  （spec.nodes/wires、元件级 at/via）不支持（`v1_layout_unsupported`）；无值元件
+  拒答（`bad_value`）；自动认地出声；窄条图闭式加白边保短边 ≥5cm。
+- **随包 tectonic 与 TeX 缓存**：`tools/bin/tectonic/tectonic.exe`（0.17.0，
+  sha256=99ffcfdb…，≈50MB）+ `tools/tex-cache/bundles/`（≈22MB）随包入库
+  （合计 +72MB，用户已批准）；`tools/tex-cache/formats/` 永久 gitignore（机器相关、
+  `-C` 缺 format 时本地重建）。编译强制 `TECTONIC_CACHE_DIR` + 先 `-C`
+  （only-cached）离线，缺包才退一次联网并标 `fetched=true`。损坏/缺失修复：
+  `tools/fetch_tectonic.py`（白名单域下载 + sha256 校验 + 落盘；`--cache` 联网灌缓存）。
+  体检一条命令：`tools/tex_probe.py --toolchain`（引擎/缓存/离线编译三段，退出码 0/2/3）。
+- **34 张网表图几何门**（B21-5 签字的 A4）：斜线 / 标签压框线 / 穿本体 / 叠字 /
+  块内叠字五条机判吃最终 SVG 墨迹，34×5 全 0；四条变异（数字斜线/框上标签/
+  锚点式斜线/块内叠字）必红自证。oracle 门 34/34（B21-4），标注 lint 门 E。
+- **做题通道端到端**（Z1.5）：`test/e2e_schematic_problem.py` 一条命令跑完
+  读题→ee 分析→出图→题解卡四环节（卡片经 `lib/cards.js` 真本体 save→get 往返、
+  `figures` 字段带图），数值与图同源自检；三道教材真题
+  （分压偏置共射/桥式整流+滤波/两级共射）全门绿。
+- **v1.6.1/v1.6.2 内容随本版一并发布**：pn 双口径修复、覆盖率基线归一（本版重建为
+  310 op 并集口径）、`symbolic:max` 恒等返回最小值的真 bug 修复、EE 内核四边界
+  消除（tran/ac_sweep/rectifier tran 积分/osc555 精确式）。
+
+### 明确边界（重要）
+
+- **8 张特殊图（C1–C3 曲线、L6 时序波形、S1–S4 器件剖面）不经过 tikz**，
+  继续走 matplotlib 专用渲染器（`schematic_curve/schematic_wave/schematic_struct`）。
+- mpl 侧存量的 R05 五张红、R13/R12 历史观感问题推 v1.7.1（tikz 成默认后 mpl 只是
+  fallback 与 8 张特殊图通道）。
+- 本机部署环境注意：部分安全软件会按**路径**封锁 `D:\DSHwork` 树内 tectonic 的
+  写盘（同字节 exe 换路径即可用）；部署副本在 `C:\Users\GGY10\.dsh\bundles-src`
+  不受影响。`tools/tex_probe.py --toolchain` 三段体检可现场定位。
+
+## [1.6.2] - 2026-11-08
+
 ## [1.6.2] - 2026-11-08
 
 **一句话**：修掉一个会让学生拿到错答案的真 bug（`symbolic:max` 恒等返回最小值），

@@ -151,6 +151,21 @@ def _seg_crosses_rect(seg, rect):
     return False
 
 
+def check_wire_through_body_2t(segments, sidecar):
+    """Z5（warning 级）：导线段穿过两终端器件符号区（引脚 bbox 外扩 0.5 格）。
+
+    口径 = _seg_crosses_rect（两端在区外、内部穿越）——器件自己的引线有一端
+    落在符号区边上，不会被误报；无连接点的穿越线（G25 的 VCC 立线穿 R2）才计。
+    只计数上报（warning），不参与 ok。
+    """
+    out = []
+    for rect in _device_glyph_rects(sidecar):
+        for seg in segments:
+            if _seg_crosses_rect(seg, rect):
+                out.append((list(seg["p1"]), list(seg["p2"]), [round(v, 1) for v in rect]))
+    return out
+
+
 def check_wire_through_body(segments, sidecar):
     """只查透明矩形块本体（IC/逻辑块/系统块，\\node[rectangle,draw] 无填充）。
     晶体管/运放/求和圆的 block_rect 含引脚延伸区，不是可见本体，不查；
@@ -351,9 +366,11 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     wbody = check_wire_through_body(wires, sidecar)
     lborder = check_label_on_border(labels, sidecar)
     ll_over, bt_over = check_label_overlap(labels, sidecar)
+    wbody_2t = check_wire_through_body_2t(wires, sidecar)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
+            "wire_body_2t_warning": len(wbody_2t),
             "label_border": [b[0] for b in lborder],
             "label_overlap": ll_over,
             "block_text_overlap": bt_over,
@@ -466,6 +483,22 @@ def run_mutations():
     res["MUT-GEOM-b"] = {"ok": len(r.get("label_border", [])) > 0,
                          "label_border": r.get("label_border")}
     return res
+
+
+def run_mutation_2t():
+    """MUT-Z5：合成"器件符号区 + 一条无连接点穿越线"，wire-through-body-2t 必计数。"""
+    sidecar = {"pins": [{"name": "R1", "x": 100.0, "y": 100.0},
+                        {"name": "R1", "x": 100.0, "y": 180.0}],
+               "scale_x": 50.0}
+    through = {"p1": (40.0, 140.0), "p2": (160.0, 140.0)}   # 横穿 R1 符号区中部
+    hits = check_wire_through_body_2t([through], sidecar)
+    own_lead = {"p1": (100.0, 60.0), "p2": (100.0, 100.0)}  # 自己的引线（端点在区上）
+    hits_own = check_wire_through_body_2t([own_lead], sidecar)
+    ok = len(hits) >= 1 and len(hits_own) == 0
+    print("MUT-Z5 wire-through-body-2t：穿越计数=%d（≥1 必须），自身引线误报=%d（必须 0）→ %s"
+          % (len(hits), len(hits_own), "PASS" if ok else "FAIL"))
+    return ok
+
 
 
 if __name__ == "__main__":

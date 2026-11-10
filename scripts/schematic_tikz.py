@@ -63,6 +63,34 @@ def render(spec):
 
     elements = v2.parse_netlist(spec)          # 网表防呆（可读 V2Error）
 
+    # 脏测试 #13 口径：离线 TeX 缓存无 CJK 字体包（bundles 实测无 fontspec/xeCJK），
+    # 非 ASCII 位号会被 XeTeX 静默丢字（实测位号整行消失）——绝不静默，读报错并指路 mpl
+    _cjk = [str(e["name"]) for e in elements
+            if any(ord(ch) > 127 for ch in str(e["name"]))]
+    _cjk += [str(v) for v in (spec.get("port_names") or {}).values()
+             if any(ord(ch) > 127 for ch in str(v))]
+    if _cjk:
+        raise V2Error(
+            "circuitikz 通道暂不支持非 ASCII 元件名/端口名（%s）——离线 TeX 缓存无 CJK "
+            "字体包，XeTeX 会静默丢字；请用 backend=\"mpl\"（其字体链能显中文）"
+            % "、".join(_cjk[:4]),
+            code="cjk_unsupported", patch={"names": _cjk})
+
+    # v1 专属布局键（spec.nodes/wires、元件级 at/via）只在 schemdraw 通道生效；
+    # circuitikz 通道用网格自排布局，带上这些键就读报错——绝不静默换布局
+    v1_keys = []
+    if spec.get("nodes") is not None:
+        v1_keys.append("nodes")
+    if spec.get("wires") is not None:
+        v1_keys.append("wires")
+    if any(e.get("at") is not None or e.get("via") is not None for e in elements):
+        v1_keys.append("at/via")
+    if v1_keys:
+        raise V2Error(
+            "circuitikz 通道用网格自排布局，不支持 v1 专属布局键（%s）——"
+            "要沿用显式坐标/走线请用 backend=\"mpl\"" % "、".join(v1_keys),
+            code="v1_layout_unsupported", patch={"keys": v1_keys})
+
     # ---- 尺寸政策 ----
     raw_size = spec.get("size_cm")
     if raw_size is not None:
@@ -87,6 +115,14 @@ def render(spec):
     except grid.EmbedError as exc:
         raise V2Error(exc.message, code=exc.code, patch=getattr(exc, "patch", None))
 
+    warnings = []
+    # 脏测试 #5 口径：自动认地必须出声（不许静默）
+    ground = drawing.get("ground")
+    if ground is not None and not spec.get("ground") \
+            and str(ground).strip().lower() not in ("0", "gnd", "ground", "地", "vss"):
+        warnings.append("未显式给 ground：自动认了 %r（电源负端/最低电位）；"
+                        "如需指定请给 spec.ground" % ground)
+
     tex = emit_tikz(drawing, spec)
     unsupported = sorted({
         line.split("type=")[-1].strip()
@@ -110,22 +146,34 @@ def render(spec):
         xs.append(item["pos"][0])
     span_x = (max(xs) - min(xs)) if xs else 1.0
 
-    def _gate_pass1(w_cm, _h_cm, _scale):
-        cell_cm = w_cm / max(span_x + 0.4, 1e-6)
-        if cell_cm < CELL_FLOOR_CM:
-            raise V2Error(
-                "too-dense：cell_cm=%.3f 低于 %.2f（画布装不下可读标签；"
-                "W=%.2fcm / 跨度 %.1f 格）——减少元件或给 size_cm=10"
-                % (cell_cm, CELL_FLOOR_CM, w_cm, span_x),
-                code="too_dense", patch={"cell_cm": round(cell_cm, 3)})
+    # 教材出版通道：值必填（脏测试 #7 口径——不猜值、不出无值符号）
+    missing_values = [e["name"] for e in elements
+                      if str(e["type"]).upper() in ("R", "C", "L", "V", "VAC", "I")
+                      and e.get("value") is None]
+    if missing_values:
+        raise V2Error(
+            "这些元件缺 value（circuitikz 通道是教材出版通道：不出无值符号，更不猜值）：%s"
+            "——给数值或改用 backend=\"mpl\"" % "、".join(missing_values),
+            code="bad_value", patch={"missing": missing_values})
 
     svg_path = str(out)[:-4] + ".svg"
-    info = compile_tex(tex, "schematic", target,
-                       out_png=str(out), out_svg=svg_path,
-                       gate_pass1=_gate_pass1)
+    # 先编进 staging（不落最终位）——too_dense 拒答必须"不出图"（脏测试 #10 口径）
+    from tikz_toolchain import _place_artifact
+    info = compile_tex(tex, "schematic", target)
+    # 可读性下限在**校准后的最终页宽**上判（脏测试 #10 口径；pass-1 是
+    # scale=1 尺度，判不了校准后的密度——tikz_cases 同样在 final 后判）
     cell_cm = info["page_cm"]["w"] / max(span_x + 0.4, 1e-6)
+    if cell_cm < CELL_FLOOR_CM:
+        raise V2Error(
+            "too-dense：cell_cm=%.3f 低于 %.2f（%.2fcm 宽装不下 %.1f 格跨度的可读标签）"
+            "——减少元件或给 size_cm=10"
+            % (cell_cm, CELL_FLOOR_CM, info["page_cm"]["w"], span_x),
+            code="too_dense", patch={"cell_cm": round(cell_cm, 3)})
+    _place_artifact(info["png"], str(out), ".png")
+    _place_artifact(info["svg"], svg_path, ".svg")
+    import shutil as _shutil
+    _shutil.rmtree(os.path.dirname(info["tex"]), ignore_errors=True)  # staging 清干净
 
-    warnings = []
     if spec.get("title"):
         warnings.append("circuitikz 通道暂不渲染 title（要标题请用 mpl 通道）")
     if info.get("fetched"):
@@ -148,6 +196,7 @@ def render(spec):
         "kinds": sorted({str(e["type"]) for e in elements}),
         "page_cm": info["page_cm"],
         "cell_cm": round(cell_cm, 3), "size_cm": target,
+        "scale": info["scale"],
         "fetched": bool(info.get("fetched")),
         "data": {
             "layout": "grid",

@@ -31,8 +31,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]   # B20：worktree 兼容（原硬编码主树路径）
-TECTONIC = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\tectonic\tectonic.exe")
-TEX_CACHE = Path(r"D:\DSHwork\mech-iteration-v1.2\tex-spike\cache")
+# Z1.5：引擎/缓存路径支持 $MECH_TECTONIC / $MECH_TEX_CACHE 覆盖（默认保持原路径）。
+# 只是发现路径的机器适配，判据/阈值/容差一字未动。
+TECTONIC = Path(os.environ.get("MECH_TECTONIC")
+                or r"D:\DSHwork\mech-iteration-v1.2\tex-spike\tectonic\tectonic.exe")
+TEX_CACHE = Path(os.environ.get("MECH_TEX_CACHE")
+                 or r"D:\DSHwork\mech-iteration-v1.2\tex-spike\cache")
 OUT_DIR = ROOT / "test" / "out" / "schematic-tikz"
 PT_PER_CM = 72.0 / 2.54          # 28.3465
 CELL_FLOOR = 0.55                # too-dense 阈值（cm/格，2 格列距下）

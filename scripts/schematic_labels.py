@@ -457,7 +457,9 @@ def place_labels(drawing, spec=None, faults=None):
                 math.hypot(c[0] - own_c[0], c[1] - own_c[1]) > R25_MAX:
             r25 = True
         r27 = False
-        if two_term_centers:
+        if len(two_term_centers) >= 2:
+            # Z1.5 边界修复：R27 是"最近/次近两端件中心距差"，少于 2 个
+            # 其他两端件时条件不存在（脏测试 #2 单元件图在此 IndexError）
             ds = sorted(math.hypot(c[0] - bx, c[1] - by)
                         for bx, by in two_term_centers)
             if ds[1] - ds[0] < R27_MARGIN - 1e-9:

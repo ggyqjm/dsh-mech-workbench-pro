@@ -120,6 +120,18 @@ def parse_netlist(spec):
             nodes = list(pins.values())
         if len(nodes) < 2 and _etype(item) not in ("PORT", "GROUND"):
             raise V2Error("元件 %s 的 nodes 至少 2 个，收到 %r" % (name, nodes))
+        # Z1.5 脏测试边界修复（v1 一直有、v2 漏了的两条防呆）：
+        if len(nodes) == 2 and nodes[0] == nodes[1]:
+            raise V2Error("元件 %s 的两个节点相同（自环 %s-%s，画不出来）——"
+                          "请检查节点名拼写" % (name, nodes[0], nodes[1]),
+                          code="self_loop")
+        if kind in ("Q_npn", "Q_pnp", "M_nmos", "M_pmos", "J_njfet", "J_pjfet", "U") \
+                and len(nodes) != 3:
+            raise V2Error(
+                "三端器件 %s（%s）需要 3 个节点，收到 %d 个 %r——"
+                "Q=[集电极,基极,发射极]、M=[漏极,栅极,源极]、U=[in1,in2,out]"
+                % (name, kind, len(nodes), nodes),
+                code="missing_pin")
         value = item.get("value")
         if value is not None and _etype(item) in ("R", "C", "L", "V", "VAC", "I"):
             value = float(_parse_value(value, name))

@@ -240,11 +240,15 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
 
     fetched = False
 
-    def _compile(scale):
-        """一个编译回合：写 tex → tectonic -C（失败退一次联网）。"""
+    def _compile(scale, border_pt=2.0):
+        """一个编译回合：写 tex → tectonic -C（失败退一次联网）。
+
+        border_pt：standalone 白边（窄条图加白边用；>2pt 时替换 documentclass）。"""
         nonlocal fetched
-        _write_text_file(workdir, stem, ".tex",
-                         tex.replace(SCALE_PLACEHOLDER, "\\scalebox{%.4f}" % scale))
+        content = tex.replace(SCALE_PLACEHOLDER, "\\scalebox{%.4f}" % scale)
+        if abs(border_pt - 2.0) > 1e-6:
+            content = content.replace("border=2pt", "border=%.2fpt" % border_pt)
+        _write_text_file(workdir, stem, ".tex", content)
         ok, log = _run_engine(engine["path"], cache["path"], stem + ".tex",
                               workdir, only_cached=True)
         if not ok and not fetched:
@@ -270,22 +274,47 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     doc.close()
     if gate_pass1 is not None:
         gate_pass1(w1, h1, 1.0)
-    # ---- 校准：长边 → target_cm（≥10 留 0.05 余量防 4 位小数刀刃越界）----
+    # ---- 校准：长边 → target_cm（≥10 留 0.05 余量防 4 位小数刀刃越界）；
+    # 缩放后短边 <5cm 的窄条图按闭式解加白边（门 D 短边下限；教材图不出窄条）。
+    # 推导：终像 (short0+2B)/(long0+2B)*T ≥ 5.05 → B ≥ (5.05*long0 - short0*T)/(2(T-5.05))
     cal_target = target_cm if target_cm < 10.0 - 1e-9 else target_cm - 0.05
-    scale = cal_target / max(w1, h1, 1e-6)
-    if abs(max(w1, h1) - cal_target) > CAL_TOL_CM:
-        _compile(scale)
+    CM_PER_PT = 1.0 / 28.4528
+    P1_cm = 2.0 * CM_PER_PT                      # pass-1 自带的 border=2pt
+    w0 = max(w1 - 2 * P1_cm, 1e-6)
+    h0 = max(h1 - 2 * P1_cm, 1e-6)
+    long0, short0 = max(w0, h0), min(w0, h0)
+    scale = cal_target / long0
+    border_pt = 2.0
+    pad_cm = 0.0
+    if short0 * scale < 4.999:
+        denom = 2.0 * (cal_target - 5.05)
+        if denom > 1e-6:
+            pad_cm = max(0.0, (5.05 * long0 - short0 * cal_target) / denom)
+        if pad_cm <= 0:
+            pad_cm = (5.05 - short0 * scale) / 2.0 / scale
+        border_pt = 2.0 + pad_cm * 28.4528
+        scale = cal_target / (long0 + 2 * pad_cm)
+    if abs(long0 - cal_target) > CAL_TOL_CM or pad_cm > 0:
+        _compile(scale, border_pt)
+    # 细化 ≤3 轮：scalebox 只有 4 位小数 + 白边实测反馈
+    tries = 0
+    while tries < 3:
         doc = pymupdf.open(pdf_path)
-        long_e = max(doc[0].rect.width, doc[0].rect.height) / PT_PER_CM
+        wf = doc[0].rect.width / PT_PER_CM
+        hf = doc[0].rect.height / PT_PER_CM
         doc.close()
-        tries = 0
-        while abs(long_e - cal_target) > CAL_TOL_CM and tries < CALIBRATION_ROUNDS:
-            scale = scale * cal_target / long_e
-            _compile(scale)
-            doc = pymupdf.open(pdf_path)
-            long_e = max(doc[0].rect.width, doc[0].rect.height) / PT_PER_CM
-            doc.close()
-            tries += 1
+        long_f, short_f = max(wf, hf), min(wf, hf)
+        if abs(long_f - cal_target) <= CAL_TOL_CM and short_f >= 4.999:
+            break
+        if short_f < 4.999:
+            more_cm = (5.05 - short_f) / 2.0 / max(scale, 1e-6)
+            pad_cm += more_cm
+            border_pt += more_cm * 28.4528
+            scale = cal_target / (long0 + 2 * pad_cm)
+        else:
+            scale = scale * cal_target / long_f
+        _compile(scale, border_pt)
+        tries += 1
     # ---- 导出 + 落盘（路径校验收口在 _export_png_svg/_place_artifact）----
     w_cm, h_cm, png_path, svg_path, png_w, png_h = _export_png_svg(
         pymupdf, pdf_path, workdir, stem)

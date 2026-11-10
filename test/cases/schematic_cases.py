@@ -163,7 +163,7 @@ value = run_ok("分压器：单环矩形布局 + 红色标注（PNG+SVG 落盘�
 # 2) RC 低通 / RL 串联 / 半波整流（单环自动布局，覆盖 C / L / D / VAC）
 # ---------------------------------------------------------------------------
 run_ok("RC 低通：V+R+C 单环自动布局（C 覆盖）",
-       {"out": out_path("rc_lowpass.png"), "ground": "0",
+       {"out": out_path("rc_lowpass.png"), "ground": "0", "backend": "mpl",
         "netlist": [{"type": "V", "name": "Vin", "nodes": ["in", "0"], "value": "5V"},
                     {"type": "R", "name": "R1", "nodes": ["in", "out"], "value": "1k"},
                     {"type": "C", "name": "C1", "nodes": ["out", "0"], "value": "100n"}]},
@@ -171,7 +171,7 @@ run_ok("RC 低通：V+R+C 单环自动布局（C 覆盖）",
                   "kinds=%s" % v["kinds"]))
 
 run_ok("RL 串联：V+L+R 单环自动布局（L 覆盖）",
-       {"out": out_path("rl_series.png"), "ground": "0",
+       {"out": out_path("rl_series.png"), "ground": "0", "backend": "mpl",
         "netlist": [{"type": "V", "name": "Vin", "nodes": ["in", "0"], "value": 5},
                     {"type": "L", "name": "L1", "nodes": ["in", "out"], "value": "10m"},
                     {"type": "R", "name": "RL", "nodes": ["out", "0"], "value": 50}]},
@@ -179,7 +179,7 @@ run_ok("RL 串联：V+L+R 单环自动布局（L 覆盖）",
                   "kinds=%s" % v["kinds"]))
 
 run_ok("半波整流：VAC+D+RL 单环自动布局（D/VAC 覆盖，D 阳极→阴极）",
-       {"out": out_path("rectifier.png"), "ground": "0",
+       {"out": out_path("rectifier.png"), "ground": "0", "backend": "mpl",
         "netlist": [{"type": "VAC", "name": "Vac", "nodes": ["a", "0"], "value": "12V"},
                     {"type": "D", "name": "D1", "nodes": ["a", "b"]},
                     {"type": "R", "name": "RL", "nodes": ["b", "0"], "value": "100"}]},
@@ -356,8 +356,8 @@ check("open_ports=true：悬空放行且写警告（如实不静默）",
       value.get("ok") is True and any("开路端" in item for item in value.get("warnings", [])),
       str(value.get("warnings"))[:110])
 
-# 量级哨兵：电压 5000 V → 警告
-value, _ = run_spec({"out": out_path("sentinel.png"), "ground": "0",
+# 量级哨兵：电压 5000 V → 警告（v1 schemdraw 通道专属：量级哨兵在 v1 解析层）
+value, _ = run_spec({"out": out_path("sentinel.png"), "ground": "0", "backend": "mpl",
                      "netlist": [{"type": "V", "name": "HV", "nodes": ["a", "0"], "value": 5000},
                                  {"type": "R", "name": "R1", "nodes": ["a", "0"], "value": 1000}]})
 check("电压 5000 V 触发量级哨兵（m/M 词头混写防护）",

@@ -16,6 +16,7 @@ spec：
    "nodes":{"n1":[0,0],...},        // 可选：显式节点坐标（格，1 格 ≈ 一个元件长度）
    "wires":[{"from":[x,y],"to":[x,y]}],  // 可选：附加导线（地轨/母线；与节点坐标同单位）
    "open_ports":false,              // true 时允许悬空节点（默认按防呆规则拒绝）
+   "backend":"auto",                // auto（缺省，tikz 可用且可表达才走）| mpl | circuitikz
    "out":"path.png", "title"?, "font_family"?}
 
 网表约定（与 ee_analyze op=mna 对齐的部分保持一致）：
@@ -67,6 +68,10 @@ def _prepare_path():
     for path in candidates:
         if path and os.path.isdir(path) and path not in sys.path:
             sys.path.insert(0, path)
+    # Z1-B：circuitikz 通道要 import tools/ 下的 tikz_emit / tikz_toolchain
+    tools_dir = os.path.join(PLUGIN_ROOT, "tools")
+    if os.path.isdir(tools_dir) and tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
 
 
 _prepare_path()
@@ -918,6 +923,106 @@ def _needs_v2(spec):
     return False
 
 
+# ---------------------------------------------------------------------------
+# Z1-B：backend 路由（auto 默认 / mpl 现行为 / circuitikz 强制 TikZ 不降级）
+# ---------------------------------------------------------------------------
+def _requested_backend(spec):
+    backend = str(spec.get("backend") or "auto").strip().lower()
+    if backend not in ("auto", "mpl", "circuitikz"):
+        raise SpecError("backend 只能是 auto / mpl / circuitikz，收到 %r" % backend)
+    return backend
+
+
+def _normalize_mpl_summary(result, spec):
+    """v2 路由返回体补齐契约字段——此前缺 backend/out/bytes/kinds，
+    index.js 拿到的是 undefined（Z1-B 一并修复，不许"一律写 schemdraw"）。"""
+    result.setdefault("backend", "mpl-grid")
+    result["out"] = spec["out"]
+    try:
+        result["bytes"] = os.path.getsize(spec["out"])
+    except OSError:
+        result["bytes"] = None
+    netlist = spec.get("netlist") or []
+    result.setdefault("kinds", sorted({str((item or {}).get("type", "")).upper()
+                                       for item in netlist if isinstance(item, dict)}))
+    return result
+
+
+def _render_mpl(spec):
+    """mpl 通道：v2 网格引擎优先（_needs_v2 决定），单环小图走 schemdraw v1。"""
+    if _needs_v2(spec):
+        import schematic_v2
+        return _normalize_mpl_summary(schematic_v2.render(spec), spec)
+    return render(spec)
+
+
+def _render_tikz_with_fallback(spec):
+    """auto 路由：工具链可用且 spec 可表达 → circuitikz；否则 mpl + 大声降级。
+
+    返回 (result, fallback)；fallback 仅降级时非 None，字段
+    {requested, actual, reason, missing}（任务书 Z1-B 约定，只这四个）。
+    auto 的铁律：不许把 mpl 本来能出的图搞没——任何一步走不通都退 mpl，
+    并把原因写进 backend_fallback 与 warnings（结果里必须可见）。
+    """
+    import schematic_tikz
+    from tikz_toolchain import toolchain_status, ToolchainError
+
+    status = toolchain_status()
+    if not status["engine"]["path"]:
+        fallback = {"requested": "auto", "reason": "tex_engine_missing",
+                    "missing": ["tectonic"]}
+        result = _render_mpl(spec)
+        result.setdefault("warnings", []).append(
+            "TikZ 通道不可用（tex_engine_missing），本次由 %s 渲染" % result.get("backend"))
+        if fallback["missing"]:
+            result.setdefault("warnings", []).append(
+                "TikZ 缺件：%s——可用 tools/fetch_tectonic.py 修复" % "、".join(fallback["missing"]))
+        return result, fallback
+    if not status["cache"]["has_bundles"]:
+        fallback = {"requested": "auto", "reason": "tex_cache_missing",
+                    "missing": ["tex-cache/bundles"]}
+        result = _render_mpl(spec)
+        result.setdefault("warnings", []).append(
+            "TikZ 通道不可用（tex_cache_missing），本次由 %s 渲染" % result.get("backend"))
+        if fallback["missing"]:
+            result.setdefault("warnings", []).append(
+                "TikZ 缺件：%s——可用 tools/fetch_tectonic.py 修复" % "、".join(fallback["missing"]))
+        return result, fallback
+    fallback = None
+    detail = ""
+    try:
+        return schematic_tikz.render(spec), None
+    except Exception as exc:  # 表达性问题 / 编译失败 → 退 mpl（不是吞错）
+        is_v2 = False
+        try:
+            import schematic_v2
+            is_v2 = isinstance(exc, schematic_v2.V2Error)
+        except Exception:
+            pass
+        if is_v2:
+            patch = getattr(exc, "patch", None) or {}
+            fallback = {"requested": "auto",
+                        "reason": getattr(exc, "code", None) or "kind_unsupported",
+                        "missing": list(patch.get("unsupported") or [])}
+        elif isinstance(exc, ToolchainError):
+            fallback = {"requested": "auto", "reason": exc.code,
+                        "missing": list(exc.missing)}
+            detail = exc.detail or ""
+        else:
+            raise
+    result = _render_mpl(spec)
+    warnings = result.setdefault("warnings", [])
+    warnings.append("TikZ 通道不可用（%s），本次由 %s 渲染"
+                    % (fallback["reason"], result.get("backend")))
+    if detail:
+        warnings.append("TikZ 编译失败详情（尾 3 行）：%s"
+                        % " | ".join(detail.splitlines()[-3:]))
+    if fallback.get("missing"):
+        warnings.append("TikZ 缺件：%s——可用 tools/fetch_tectonic.py 修复"
+                        % "、".join(fallback["missing"]))
+    return result, fallback
+
+
 def main(argv):
     spec = None
     i = 0
@@ -936,20 +1041,34 @@ def main(argv):
                                     ensure_ascii=False))
         return 1
     try:
-        if isinstance(spec.get("struct"), dict):
-            import schematic_struct
-            result = schematic_struct.render_struct(spec)
-        elif isinstance(spec.get("curve"), dict):
-            import schematic_curve
-            result = schematic_curve.render_curve(spec)
-        elif isinstance(spec.get("waveform"), dict):
-            import schematic_wave
-            result = schematic_wave.render_wave(spec)
-        elif _needs_v2(spec):
-            import schematic_v2
-            result = schematic_v2.render(spec)
-        else:
-            result = render(spec)
+        backend = _requested_backend(spec)
+        special = (isinstance(spec.get("struct"), dict)
+                   or isinstance(spec.get("curve"), dict)
+                   or isinstance(spec.get("waveform"), dict))
+        if special:
+            # 专用渲染器不受 backend 影响（任务书 Z1-B）；请求过就明说
+            if isinstance(spec.get("struct"), dict):
+                import schematic_struct
+                result = schematic_struct.render_struct(spec)
+            elif isinstance(spec.get("curve"), dict):
+                import schematic_curve
+                result = schematic_curve.render_curve(spec)
+            else:
+                import schematic_wave
+                result = schematic_wave.render_wave(spec)
+            if backend != "auto":
+                result.setdefault("warnings", []).append(
+                    "struct/curve/waveform 走专用渲染器，backend=%r 被忽略" % backend)
+        elif backend == "circuitikz":
+            import schematic_tikz
+            result = schematic_tikz.render(spec)  # 强制 TikZ：不降级，错误原样上抛
+        elif backend == "mpl":
+            result = _render_mpl(spec)
+        else:  # auto
+            result, fallback = _render_tikz_with_fallback(spec)
+            if fallback:
+                fallback["actual"] = result.get("backend")
+                result["backend_fallback"] = fallback
     except SpecError as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 1
@@ -960,6 +1079,18 @@ def main(argv):
                 sys.stdout.write(json.dumps({"ok": False, "error": exc.message,
                                              "error_code": exc.code,
                                              "patch": exc.patch}, ensure_ascii=False))
+                return 1
+        except Exception:
+            pass
+        try:  # Z1-B：工具链错误带机器可读码（tex_engine_missing 等）
+            from tikz_toolchain import ToolchainError
+            if isinstance(exc, ToolchainError):
+                payload = {"ok": False, "error": exc.message, "error_code": exc.code}
+                if exc.detail:
+                    payload["error_detail"] = exc.detail
+                if exc.missing:
+                    payload["missing"] = exc.missing
+                sys.stdout.write(json.dumps(payload, ensure_ascii=False))
                 return 1
         except Exception:
             pass

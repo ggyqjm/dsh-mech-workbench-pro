@@ -190,6 +190,9 @@ add("pylibs_purity_cases.py（环境门：.pylibs 只许纯 Python，numpy 必�
 # 连通的尺子量出，不许是放软的尺子。两条变异都必须让 oracle 由绿变红。
 add("tikz_oracle_mutation_cases.py（门 A：MUT-W21 a/b 双红）",
     [PY, os.path.join(HERE, "cases", "tikz_oracle_mutation_cases.py")])
+# Z1-D（v1.7）：viz_schematic backend 三值路由——circuitikz 产品化（D1-D6）
+add("schematic_backend_cases.py（Z1-D：backend 三值 / auto 降级 / 错误码 / bundles-only / 源码洁净）",
+    [PY, os.path.join(HERE, "cases", "schematic_backend_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

@@ -210,6 +210,19 @@ def _first_num(raw, default=0.0):
         return default
 
 
+def _num_list(raw):
+    """SVG 属性可能是空格分隔的数字列表，全部转 float（非法项跳过）。"""
+    if raw is None:
+        return []
+    out = []
+    for tok in str(raw).replace(",", " ").split():
+        try:
+            out.append(float(tok))
+        except ValueError:
+            pass
+    return out
+
+
 def extract_text_labels(text_svg_path):
     """从 text 模式 SVG 提取标签（B20 重写：节点级分组 + 邻近合并）。
 
@@ -250,11 +263,21 @@ def extract_text_labels(text_svg_path):
             for tspan in node:
                 if tspan.tag.split("}")[-1] != "tspan":
                     continue
-                # tspan 的 x/y 可能是空格分隔的数字列表（逐字形定位），取首值
-                tx = _first_num(tspan.get("x"), 0.0)
-                ty = _first_num(tspan.get("y"), 0.0)
+                # B21-5 修补：tspan 的 x/y 是空格分隔的**逐字形**坐标列表
+                # （如 x="-52.37 -47.39 -42.41 -37.43" 对应 "7805"）。
+                # 旧实现只取首值，导致标签盒宽度只剩 1 个字符宽——"IN" 盒
+                # 仅 2px、压字/叠字全抓不到（G22 假绿根源）。
+                # 现按字符一一配对；数量不符时退回首值（老行为）。
+                xs = _num_list(tspan.get("x"))
+                ys = _num_list(tspan.get("y"))
                 ch = (tspan.text or "")
-                if ch:
+                if ch and len(xs) == len(ch):
+                    yy = ys[0] if ys else 0.0
+                    for k, c in enumerate(ch):
+                        glyphs.append((xs[k], ys[k] if k < len(ys) else yy, c))
+                elif ch:
+                    tx = xs[0] if xs else 0.0
+                    ty = ys[0] if ys else 0.0
                     glyphs.append((tx, ty, ch))
             if glyphs:
                 records.append({"matrix": combined, "fs": fs,
@@ -309,12 +332,43 @@ def extract_text_labels(text_svg_path):
                for x, y, _ch in g["glyphs"]]
         text = "".join(ch for _x, _y, ch in
                        sorted(glyphs, key=lambda t: (t[0], t[1])))
-        xs = [p[0] for p in pts]
-        ys = [p[1] for p in pts]
-        box = [min(xs) - 0.06 * fs, min(ys) - 0.85 * fs,
-               max(xs) + 0.35 * fs, max(ys) + 0.30 * fs]
+        # B21-5 修补：按**行**（原始 <text>）算墨迹盒再取并集，而不是用
+        # 整条标签的最大字号一刀切。旧口径右缘 +0.36fs 会把 R₁₁ 的下标
+        # 右缘多算 1.3px，把旁边 3.3kΩ 判成叠字（G17 假阳性）。行元数据
+        # runs 同时供"同基线 + x 交叠"的叠字检测使用（G22 的 IN/7805/OUT
+        # 三个独立文本被合并成一条，仅靠合并盒无法识别）。
+        runs = []
+        for g in group:
+            gx = [p[0] for p in g["_pts"]]
+            gy = [p[1] for p in g["_pts"]]
+            if not gx:
+                continue
+            # x1 补一个字宽——单字形行（如 C₂ 的 "C"）否则宽度为 0，与压上
+            # 来的邻行无法判交叠。多字形行用相邻字形间距的中位数（真实字宽，
+            # 10pt≈3.65px），单字形行退 0.25fs（标点字宽偏小，0.36fs 会误报）。
+            gs = sorted(gx)
+            if len(gs) >= 2:
+                deltas = [b - a for a, b in zip(gs, gs[1:]) if b - a > 0.1]
+                adv = sorted(deltas)[len(deltas) // 2] if deltas else 0.25 * g["fs"]
+            else:
+                adv = 0.25 * g["fs"]
+            runs.append({"fs": g["fs"], "x0": min(gx),
+                         "x1": max(gx) + adv,
+                         "y": min(gy), "text": "".join(
+                             ch for _x, _y, ch in
+                             sorted(g["glyphs"], key=lambda t: (t[0], t[1])))})
+        if runs:
+            box = [min(r["x0"] - 0.06 * r["fs"] for r in runs),
+                   min(r["y"] - 0.72 * r["fs"] for r in runs),
+                   max(r["x1"] for r in runs),
+                   max(r["y"] + 0.22 * r["fs"] for r in runs)]
+        else:
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            box = [min(xs) - 0.06 * fs, min(ys) - 0.72 * fs,
+                   max(xs) + 0.36 * fs, max(ys) + 0.22 * fs]
         labels_rec = {"box": box, "angle": ang, "text": text,
-                      "pt": pts[0], "fs": fs}
+                      "pt": pts[0], "fs": fs, "runs": runs}
         merged.append(labels_rec)
     return merged
 

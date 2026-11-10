@@ -340,6 +340,11 @@ _ORIENT_ORDER = {
     "right": ("right", "above", "below", "left"),
     "vert": ("right", "left", "above", "below"),
 }
+# IC 位号优先放块正上方：左右面正中是引脚引出线，位号居中骑上去会被
+# 导线横穿（G22 的 IC₁ 正是此病）；而 above-right 又会让位号探出画面右
+# 边界、把整图撑宽（G22 因此 1.97:1 超宽）。正上方两者都避开。
+_IC_ORDER = ("above", "above-right", "below-right", "below",
+             "above-left", "below-left", "right", "left")
 _VAL_W = 1.0     # 值标签估宽系数（校准后不再放大——放大反而制造假硬伤）
 
 
@@ -391,6 +396,10 @@ def place_labels(drawing, spec=None, faults=None):
     two_term_centers = [_rect_center(d["body_rect"]) for d in devices]
     glyph_obstacles = [_glyph_rect(b) for b in blocks
                        if b.get("type") in ("Q", "M", "J")]
+    # B21-5 修补：矩形块（IC/BLOCK）本体也是标签硬障碍。桌面标签骑在块
+    # 边框上会读成乱码（G25 的 10μF 一度压在 IC 下边框）。
+    block_rects = [_rect_xy(b["rect"]) for b in blocks
+                   if b.get("type") in ("IC", "BLOCK")]
     frame = _frame(drawing, devices, blocks, segs)
 
     labels = []
@@ -455,6 +464,25 @@ def place_labels(drawing, spec=None, faults=None):
                 r27 = True
         return r26, r25, r12, r13, r27
 
+    def hard_free(box, owner, own_block=None):
+        """硬伤判定（不含 R27 边际软伤）：压线/出画布/压器件/压块框。
+
+        R27 只约束"两个两端件的间距太密"，属密集布局里不可免的软伤
+        （见 pick 兜底字典序把它排在最后），不该阻断"位号让面给数值"。
+        注意不能叫 hard：本函数内菱形分支有局部变量 hard=bool。
+        """
+        r26, r25, r12, r13, _r27 = lint_state(box, owner)
+        frame_v = frame is not None and (box[0] < frame[0]
+                                         or box[1] < frame[1]
+                                         or box[2] > frame[2]
+                                         or box[3] > frame[3])
+        glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
+                    if own_block is None or g != own_block)
+        on_block = any(_boxes_overlap(box, [r[0] - 0.06, r[1] - 0.06,
+                                            r[2] + 0.06, r[3] + 0.06])
+                       for r in block_rects)
+        return not (r26 or r25 or r12 or r13 or frame_v or glyph or on_block)
+
     def acceptable(box, owner, own_block=None):
         """lint 全净 + 不出画布 + 不压三端字形（pick 的净面判据）。"""
         r26, r25, r12, r13, r27 = lint_state(box, owner)
@@ -464,7 +492,11 @@ def place_labels(drawing, spec=None, faults=None):
                                          or box[3] > frame[3])
         glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
                     if own_block is None or g != own_block)
-        return not (r26 or r25 or r12 or r13 or r27 or frame_v or glyph)
+        on_block = any(_boxes_overlap(box, [r[0] - 0.06, r[1] - 0.06,
+                                            r[2] + 0.06, r[3] + 0.06])
+                       for r in block_rects)
+        return not (r26 or r25 or r12 or r13 or r27 or frame_v or glyph
+                    or on_block)
 
     def pick(owner, bc, rect, text, order, exclude_faces=(), wide=False,
              own_block=None):
@@ -493,9 +525,17 @@ def place_labels(drawing, spec=None, faults=None):
                                              or box[3] > frame[3])
             glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
                         if own_block is None or g != own_block)
+            on_block = any(_boxes_overlap(box, [r[0] - 0.06, r[1] - 0.06,
+                                                r[2] + 0.06, r[3] + 0.06])
+                           for r in block_rects)
             sc, _hard = ctx.score([box], owner=None)
-            cand = (int(r26), int(r25), int(r12), int(r13), int(frame_v),
-                    int(glyph), int(r27), -sc, rank)
+            # on_block 排最前：压块边框是几何门的 blocker（label-on-border），
+            # 宁可让标签退到有导线穿过的净区（既有形态），也不能骑框线。
+            cand = (int(on_block), int(r26), int(r25), int(r12), int(r13),
+                    int(frame_v), int(glyph), int(r27), -sc, rank)
+            if _DEBUG_PICK:
+                print("      cand %-12s %s box=%s" %
+                      (face, cand[:-2], [round(v, 2) for v in box]))
             if best is None or cand < best[0]:
                 best = (cand, box, face)
         if _DEBUG_PICK:
@@ -567,6 +607,17 @@ def place_labels(drawing, spec=None, faults=None):
             order = _VERT_ORDER if not diagonal and \
                 abs(pins[0][0] - pins[1][0]) <= EPS else _HORZ_ORDER
             box, face = pick(name, bc, rect, des, order)
+            if val:
+                # 数值比位号宽，净面更紧。若"避开位号面"后数值已无净面
+                # 可选（G3 的 2kΩ 只剩 left，而 R_E 恰好占了 left），位号
+                # 让位：位号重选到另一个净面，把原面让给数值。
+                vboxes = _face_boxes(bc, rect, val, wide=True)
+                if not any(acceptable(vboxes[f], name)
+                           for f in order if f != face):
+                    b2, f2 = pick(name, bc, rect, des, order,
+                                  exclude_faces=(face,))
+                    if f2 != face and hard_free(b2, name):
+                        box, face = b2, f2
             emit(name, "des", des, box, face, rotate=rotate,
                  repick={"owner": name, "bc": bc, "rect": rect,
                          "text": des, "order": order})
@@ -599,7 +650,9 @@ def place_labels(drawing, spec=None, faults=None):
             if key in blk.get("terminals", {}):
                 ctrl = blk["terminals"][key]
                 break
-        if ctrl is not None and abs(ctrl[0] - bc[0]) > EPS:
+        if btype == "IC":
+            order = _IC_ORDER
+        elif ctrl is not None and abs(ctrl[0] - bc[0]) > EPS:
             order = _ORIENT_ORDER["left" if ctrl[0] < bc[0] else "right"]
         else:
             order = _ORIENT_ORDER["vert"]

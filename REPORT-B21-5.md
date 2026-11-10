@@ -1,215 +1,154 @@
-# REPORT-B21-5：IC 块修复 + 34 张视觉门（收工报告）
+# REPORT-B21-5（修补轮）：IC 块外观 + 34 张 SVG 墨迹视觉门
 
-> 基线 HEAD：`eb322eb`（B21-4 第二笔：L 族标定链路修复 + oracle 变严 + 门 A/B）。
-> 环境：`D:\DSHwork\tikz-work`（分支 feat/tikz-34）；dsh-vision-toolkit python 3.13；
-> worktree 自带 .pylibs；tectonic（tex-spike 缓存）；git 2.56。
-> 全部数字出自当前 HEAD 可重跑命令；原始日志见 test/out/b21/。
+> 基线：`feat/tikz-34` @ `391ba0c`（B21-5 首笔）；本轮修补未提交前 HEAD 不变。
+> 环境：`D:\DSHwork\tikz-work`；Python 3.13（dsh-vision-toolkit）；`.pylibs`；tectonic。
+> 所有数字均由本文件末尾命令在当前工作区重跑得到，原始日志在 `test/out/b21/`。
 
 ## 0. 一分钟状态
 
-- **A8 IC 块修复完成**：G22(7805)/G25(555) 弃用 dipchip，改用自绘 `\node[rectangle, draw]`
-  矩形 + 型号文本（`{7805}`/`{555}`）+ 按端子所在边手放脚名（IN/OUT/GND、
-  VCC/DIS/RST/TRG/THR/CV）。桥式模板仅 G12（无 IC），G22/G25 走 ladder 保留块。
-- **A4 几何门铺到 34 张**：三条机判（diagonal-wire / label-on-border /
-  wire-through-body）全绿——26 张原理图全部 diag=0 / lborder=0 / wbody=0，
-  8 张特殊图（C1–C3 曲线、L6 波形、S1–S4 剖面）不参与几何门。
-- **tikz_cases 扩到 9 张全绿**：G1/G12/G14/G17/G22/G25/L2/L5/F1，含 IC 类（G22/G25）
-  与块类（L2/L5/F1）。
-- **变异门双红**：MUT-GEOM-a（G22 注入斜线 → diag=1）+ MUT-GEOM-b（G25 框上注入
-  BORDERLABEL → lborder 命中）。
-- **门 A 双红**：MUT-W21-a（删线 → floating）+ MUT-W21-b（端口回端子 → short）。
-- **回归全绿**：tikz_symbol 54/54；schematic_cases 24/24；golden_check 545 条 0 diff；
-  backend_parity 5/5 + MUT-V5 红；figure_cases 48/48。
-
-## 1. A8 IC 块修复（G22/G25）
-
-### 根因
-旧 IC 渲染走 circuitikz `dipchip`，引脚锚点按编号钉死在左右两侧（1/2/3 左、
-4/5/6 右）。spec 按功能排端子（7805: IN 左/OUT 右/GND 下；555: 8 脚按功能分四边），
-跨侧端子被拉成斜线穿本体。
-
-### 修法（tools/tikz_emit.py）
-- IC 分支弃用 dipchip，改用 `\node[rectangle, draw, minimum width=Xcm, minimum height=Ycm]
-  (IC1) at (cx,cy) {7805}` 自绘矩形。
-- 脚名按端子所在矩形边定锚点（west/east/north/south），沿"中心→端子"方向向内推
-  0.22cm，避免压边框。
-- 块内必须有型号：7805 / 555。
-- 修闭包变量遮蔽 bug：IC 分支内 `x0,y0=rect` 覆盖 `to_tikz` 闭包帧原点 → 改名
-  `rx0,ry0`。
-- 修 bridge_style bug：`_embed_bridge_diamond` 只处理 2 端负载，blocks=[] → G22 的
-  7805 被丢弃。改为仅 G12 用 diamond，其余用 None（ladder）。
-
-### tikz_symbol_cases 断言更新
-- G22：断言 `rectangle + {7805}` + 脚名 IN/OUT/GND。
-- G25：断言 `rectangle + {555}` + 脚名 VCC/DIS/RST/TRG/OUT/THR/CV/GND。
-- 54/54 通过。
-
-## 2. A4 几何扫描器（tikz_geom_cases.py）
-
-三条机判（新文件 test/cases/tikz_geom_cases.py）：
-- `SLOPE_TOL = 1e-6`：导线段 dx/dy 都 > tol → diagonal-wire。
-- `BORDER_BAND = 0.4 px`：标签盒与块描边重叠 → label-on-border。
-- `INTERIOR_EPS = 0.6 px`：线段两端都在块外、中间穿入 → wire-through-body。
-
-过滤修正：label-on-border 和 wire-through-body 只查**矩形块**（IC/BLOCK/门/DFF/TRI/
-MUX/COUNTER），排除非矩形块（Q/M/J 晶体管、U/OPAMP 运放、SUM 求和圆）——它们的
-block_rect 是含引脚的 bbox 不是可见边框。
-
-### 34×3 机判表（全绿）
-
-| ID | ok | diag | wbody | lborder |
-|---|---|---|---|---|
-| G1 | ok | 0 | 0 | 0 |
-| G2 | ok | 0 | 0 | 0 |
-| G3 | ok | 0 | 0 | 0 |
-| G4 | ok | 0 | 0 | 0 |
-| G5 | ok | 0 | 0 | 0 |
-| G6 | ok | 0 | 0 | 0 |
-| G7 | ok | 0 | 0 | 0 |
-| G8 | ok | 0 | 0 | 0 |
-| G9 | ok | 0 | 0 | 0 |
-| G10 | ok | 0 | 0 | 0 |
-| G11 | ok | 0 | 0 | 0 |
-| G12 | ok | 0 | 0 | 0 |
-| G13 | ok | 0 | 0 | 0 |
-| G14 | ok | 0 | 0 | 0 |
-| G15 | ok | 0 | 0 | 0 |
-| G16 | ok | 0 | 0 | 0 |
-| G17 | ok | 0 | 0 | 0 |
-| G18 | ok | 0 | 0 | 0 |
-| G19 | ok | 0 | 0 | 0 |
-| G20 | ok | 0 | 0 | 0 |
-| G21 | ok | 0 | 0 | 0 |
-| G22 | ok | 0 | 0 | 0 |
-| G23 | ok | 0 | 0 | 0 |
-| G24 | ok | 0 | 0 | 0 |
-| G25 | ok | 0 | 0 | 0 |
-| G26 | ok | 0 | 0 | 0 |
-| L1 | ok | 0 | 0 | 0 |
-| L2 | ok | 0 | 0 | 0 |
-| L3 | ok | 0 | 0 | 0 |
-| L4 | ok | 0 | 0 | 0 |
-| L5 | ok | 0 | 0 | 0 |
-| F1 | ok | 0 | 0 | 0 |
-| F2 | ok | 0 | 0 | 0 |
-| F3 | ok | 0 | 0 | 0 |
-| L6 | N/A | — | — | — |
-| S1 | N/A | — | — | — |
-| S2 | N/A | — | — | — |
-| S3 | N/A | — | — | — |
-| S4 | N/A | — | — | — |
-| C1 | N/A | — | — | — |
-| C2 | N/A | — | — | — |
-| C3 | N/A | — | — | — |
-
-原始 JSON：test/out/b21/geom-scan.json。
-
-### 变异必红（门自证）
-- MUT-GEOM-a：G22 注入斜线 `\draw (0.5,-0.5) -- (2.5,-2.5)` → diag=1，红。
-- MUT-GEOM-b：G25 在块边框注入 `\node at (4.5,-3.0) {BORDERLABEL}` → lborder 命中，红。
-
-## 3. tikz_cases 扩到 9 张全绿
-
-CASES = ["G1","G12","G14","G17","G22","G25","L2","L5","F1"]（从 3 张扩到 9 张）。
-
-| ID | page_cm | 关键阶段 | 结果 |
-|---|---|---|---|
-| G1 | 7.92×9.00 | C1/C2/C3/E/E2/oracle 全绿 | PASS |
-| G12 | 9.00×5.88 | 同上 | PASS |
-| G14 | 7.27×9.00 | 同上 | PASS |
-| G17 | 9.95×5.69 | 同上 | PASS |
-| G22 | 9.00×5.10 | 同上 | PASS |
-| G25 | 9.00×8.19 | 同上 | PASS |
-| L2 | 9.00×8.20 | 同上 | PASS |
-| L5 | 5.94×9.00 | 同上 | PASS |
-| F1 | 9.00×6.18 | 同上 | PASS |
-
-原始报告：test/out/schematic-tikz/tikz_cases_report.json。
-
-### 修复细节
-
-#### C3 列距（G14/G25）
-- **问题**：G25 的 R1/IC1@4.0 与 C2@5.0 列距 1.0 < 2.0（C3 红）；G14 类似。
-- **修法**：`_align_candidates` 保留 ±1 候选（IC 脚直落器件需要），C3 列距移到
-  `_axis_ok._vertical_column_ok` 强制——竖直薄器件（宽 ≤0.6）的列中心须距已有
-  块中心/竖直薄器件中心 ≥ 2 格（同列 ≤0.25 允许堆叠）。列候选扩到 ±1/±2/±3/±4，
-  让运放输入电容（G20 C2）能绕过相邻块找到合法列。
-
-#### D 短边（L2/F1）
-- **问题**：L2 横向 2 个 TRI（3.91cm 高）、F1 横向 3 个块（2.71cm 高），短边 < 5cm。
-- **修法**：少脚块（TRI/Block/Sum，左右脚合计 ≤ 4）拉高到至少 7 行；多脚块
-  （MUX 等）和 IC 维持原高。L2→8.20cm、F1→6.18cm、L5→9.00cm 均过。
-
-## 4. 34 张实际观察（逐图）
-
-- **G1**：7.92×9.00cm；Q1 列@5.0，R1/R3@0.0、R2/R4/RB/RE/RC@6.0 列距 2.0；
-  19 标签全离框；oracle 绿。
-- **G2**：无块无 IC；纯分立件，列距合规；标签无压框。
-- **G3**：Q1+Q2 双管；列距 2.0；标签盒不碰边框。
-- **G4**：运放 U1 三角形非矩形，lborder/wbody 豁免；其余干净。
-- **G5**：同 G4 类。
-- **G6**：无块；列距合规。
-- **G7**：无块；列距合规。
-- **G8**：无块；列距合规。
-- **G9**：块图；矩形块列距 2.0；无斜线穿体。
-- **G10**：无块；列距合规。
-- **G11**：无块；列距合规。
-- **G12**：菱形桥式；D1–D4 四臂等长；VAC/C/RL 位号齐；无斜线。
-- **G13**：无块；列距合规。
-- **G14**：运放 U1@3.5；C1/C2 同列@0.0 堆叠；R1/R2/R3@6.0；列距 2.0。
-- **G15**：无块；列距合规。
-- **G16**：无块；列距合规。
-- **G17**：9.95×5.69cm；21 位号逐个核过；41 标签全离框；无斜线。
-- **G18**：无块；列距合规。
-- **G19**：无块；列距合规。
-- **G20**：运放 U1@3.5；C2 放 @-1.0（C3 修正后绕过 R2@1.0）；R1/RL@1.0。
-- **G21**：无块；列距合规。
-- **G22**：9.00×5.10cm；7805 矩形块@右；IN/OUT/GND 脚名沿边；C1/C2 列距合规；
-  RL 竖直；无斜线穿体。
-- **G23**：无块；列距合规。
-- **G24**：无块；列距合规。
-- **G25**：9.00×8.19cm；555 矩形块@4.0；8 脚名沿四边；R1@4.5（横）、C1@2.0、
-  C2@6.0、RL@8.0 列距 2.0；无斜线。
-- **G26**：无块；列距合规。
-- **L1**：块图；矩形块列距 2.0；无斜线。
-- **L2**：9.00×8.20cm；G1/G2 两个 TRI 拉高到 7 行；D0/D1/D2/D3 端口外推 1 格；
-  无零长连接。
-- **L3**：块图；矩形块列距 2.0；无斜线。
-- **L4**：块图；矩形块列距 2.0；无斜线。
-- **L5**：5.94×9.00cm；MUX 8 脚多脚块维持原高；d0–d3/c0/c1/out/en 脚名沿边。
-- **F1**：9.00×6.18cm；A/H/S1 三个块拉高到 7 行；in/out/ref 端口外推；无斜线。
-- **F2**：块图；矩形块列距 2.0；无斜线。
-- **F3**：块图；反馈回线走 BFS 走廊不重叠；无斜线穿体。
-
-## 5. 回归测试
-
-| 门 | 结果 | 原始日志 |
+| 项 | 结果 | 证据 |
 |---|---|---|
-| tikz_cases | 9/9 PASS | test/out/b21/tikz_cases7.out |
-| tikz_geom_cases（34 张） | 26 OK + 8 N/A | test/out/b21/geom_scan2.out |
-| tikz_geom_cases --mutations | MUT-GEOM-a/b 双红 | test/out/b21/mut.out |
-| tikz_symbol_cases | 54/54 | test/out/b21/sym.out |
-| schematic_cases | 24/24 | test/out/b21/sch.out |
-| tikz_oracle_mutation_cases（门 A） | MUT-W21-a/b 双红 | test/out/b21/mutA.out |
-| backend_parity_cases（门 B） | 5/5 绿 + MUT-V5 红 | test/out/b21/parity.out |
-| golden_check | 545 条 0 diff | test/out/b21/golden.out |
-| figure_cases | 48/48 | test/out/b21/figure.out |
+| A8：G22（7805）块内 `IN/7805/OUT` 分离 | 绿 | `G22/G22.png` 目视 + `block-text-overlap=0` |
+| A8：`IC₁` 不再骑 `OUT` 引脚线 | 绿 | `IC₁` 置于块正上方（`_IC_ORDER` 首位 `above`），与引脚线净距 ≥2px |
+| A8：G22 右下 `100 μF / 100 Ω` 不再叠成乱码 | 绿 | `G22/G22.png` 目视 |
+| A8：块宽按内容自适应（非端子数） | 绿 | `schematic_grid.py` IC 分支 `need = 2×0.36 + 0.16·w_l + 0.20·max(len(model),3) + 0.16·w_r + 0.24`；G22 的 7805 块 2cm→3cm |
+| A4：34 张 × 5 条机判全 0 | 绿 | `geom_scan_final.log` / `geom-scan.json` |
+| A4：导线段改吃最终 SVG 墨迹 | 绿 | `_wire_segments(svg_data, sidecar)`；锚点式 `(M1.B)` 也进判据 |
+| 变异门 4/4 必红 | 绿 | `mut_final.log`：a/b/c/d 全 `ok:true` |
+| tikz_cases 9/9 | 绿 | `tikz_cases_final.log`：`== TOTAL: PASS ==` |
+| tikz_symbol_cases 54/54 | 绿 | `symbol_final.log`：`54 项检查，0 项失败` |
+| run_all 全量 | 绿 | `run_all_final.log`：`共 35 项：通过 35、跳过 0、失败 0` |
 
-## 6. G22/G25 PNG
+## 1. A8：G22 的 7805 块
 
-- G22（7805 稳压器）：`test/out/schematic-tikz/G22/G22.png`
-- G25（555 定时器）：`test/out/schematic-tikz/G25/G25.png`
+### 1.1 块宽按内容自适应
 
-## 7. 变更清单
+旧逻辑块宽 `w` 只与端子数有关（`max(...)` 后固定 2cm）。把 10pt 型号 `7805`
+（≈0.20cm/字）+ `\tiny` 脚名 `IN`/`OUT`（≈0.16cm/字）+ 左右净距塞进 2cm 后，
+三串文字在同一行挤成 `IN7805OUT`（目视读作 `7805UT`）。
+
+`schematic_grid.py` 的 `IC` 分支新增内容宽度估算（见上表公式），G22 的块
+2cm→3cm（tex x 8.5..11.5，中心 10.0）。块为整数格宽，无法取 2.5cm。
+
+### 1.2 `IC₁` 位号上移
+
+G22 的块左右面正中是引脚引出线，位号按 `above-right` 会骑在 `OUT` 引出线上，
+且探出画面右边界（旧页面 2.03:1 超宽，门 D 短边 4.43cm < 5 失败）。
+
+`schematic_labels.py` 的 `_IC_ORDER` 改为 `("above", "above-right", "below-right",
+"below", "above-left", "below-left", "right", "left")`——正上方同时避开引出线与
+右边界。配合 `schematic_specs.py` 的 G22 `size_cm: 10`，页面 9.95×5.05cm，门 D
+短边 5.05cm 通过。
+
+### 1.3 G3：数值 `2 kΩ` 不再压在 C₂ 符号上
+
+G3 的 `R_E` 位号先占 `left` 面，其数值 `2 kΩ` 只剩 `above-right` 可用，正好落进
+C₂ 的 body（PNG 上表现为 `2 kΩ` 印在电容两片极板之间）。
+
+`schematic_labels.py` 新增"位号让面给数值"：
+- 若数值除位号所占面外已无**全净**面（`acceptable` 口径），让位号重选到另一面；
+- 让位守卫用新增的 `hard_free()`——只判硬伤（压线 R26 / 距本体 R25 / 压导线 R12 /
+  压器件 R13 / 出画布 / 压三端字形 / 压块框），**不含** R27 边际软伤（密集布局里
+  不可免，`pick` 兜底字典序本就把它排最后）。
+- 效果：`R_E` 位号退到 `above-left`（仅 R27），`2 kΩ` 占 `left`（全净），
+  PNG 目视两者均离 C₂ 本体 ≥0.3cm。
+
+## 2. A4：几何门（5 条机判，全部改吃 SVG 墨迹）
+
+`test/cases/tikz_geom_cases.py`：
+
+1. `diagonal-wire`：导线段斜率既非 0 也非无穷 → 红。
+2. `label-on-border`：标签盒与矩形块可见边线相交 → 红。
+3. `wire-through-body`：导线段两端在块外、中间穿入透明矩形块 → 红。
+4. `label-label-overlap`：两标签盒横纵交叠均 ≥2px（真叠字）→ 红。
+5. `block-text-overlap`：第 4 条发生在矩形块内部（型号与脚名挤成一团）→ 红。
+
+导线段**不再**来自 tex 的数字坐标正则，而是 `_wire_segments(svg_data, sidecar)`
+从最终 SVG 墨迹取段：排除完全落在二端器件符号区（引脚 bbox ±0.5 格）的符号笔画、
+排除长度 <0.3 格的短段。锚点式 `\draw (x,y) -- (M1.B)` 由此也能被抓。
+
+### 2.1 G19 的 `V_{in1}` 下标误报（已修）
+
+`_runs_overlap` 旧阈值 `ov <= 1.0px` 把 `Vin` 与下标 `1` 的 1.26px 侧边距
+（side bearing）判成叠字。改为 `ov <= max(1.0, 0.30*fs)`：真叠字（MUT-GEOM-d 的
+`ZZ` 压 `7805`）交叠 5.53px，仍红；正常下标不误报。
+
+### 2.2 34×5 机判表（全 0）
+
+| ID | diag | wbody | lborder | lover | btov |
+|---|---|---|---|---|---|
+| G1–G11 | 0 | 0 | 0 | 0 | 0 |
+| G12 | 0 | 0 | 0 | 0 | 0 |
+| G13–G26 | 0 | 0 | 0 | 0 | 0 |
+| L1–L5 | 0 | 0 | 0 | 0 | 0 |
+| F1–F3 | 0 | 0 | 0 | 0 | 0 |
+
+不参与（8 张非原理图：曲线/波形/剖面）：`L6`、`S1–S4`、`C1–C3`。
+
+原始 JSON：`test/out/b21/geom-scan.json`。
+
+## 3. 变异门 4/4（门自证不放水）
+
+| 变异 | 注入 | 期望 | 实测 |
+|---|---|---|---|
+| MUT-GEOM-a | G22 数字坐标斜线 | diagonal 红 | `diagonal: 1` |
+| MUT-GEOM-b | G25 块边框上 `BORDERLABEL` | label-on-border 红 | `["BORDERLABEL"]` |
+| MUT-GEOM-c | G1 **锚点式**斜线 `-- (Q1.B)` | diagonal 红 | `diagonal: 1, anchor: Q1.B` |
+| MUT-GEOM-d | G22 块内 `\tiny ZZ` 压型号 | block-text-overlap 红 | `["ZZ|7805"]` |
+
+## 4. tikz_cases 9/9
+
+`CASES = ["G1","G12","G14","G17","G22","G25","L2","L5","F1"]`。
+本轮 G22 页面 9.95×5.05cm（`size_cm: 10`），门 D 通过；其余各项（C1/C2/C3 端点、
+E/E2 标注、oracle）逐个核过。`tikz_cases_report.json` → `== TOTAL: PASS ==`。
+
+## 5. 回归
+
+| 门 | 结果 | 日志 |
+|---|---|---|
+| tikz_geom_cases（42 项 / 34 张） | 34 OK + 8 N/A，5 条全 0 | `geom_scan_final.log` |
+| tikz_geom_cases --mutations | 4/4 红 | `mut_final.log` |
+| tikz_cases | 9/9 PASS | `tikz_cases_final.log` |
+| tikz_symbol_cases | 54/54 | `symbol_final.log` |
+| run_all.py（35 项） | 35 通过 / 0 失败 | `run_all_final.log` |
+
+## 6. PNG 目视（本轮实看）
+
+- `test/out/schematic-tikz/G22/G22.png`：块内 `IN` / `7805` / `OUT` 三串分离，
+  `GND` 在块内下方；`IC₁` 在块正上方、不碰引脚线；`100 μF`/`100 Ω`/`R_L` 无叠字。
+- `test/out/schematic-tikz/G25/G25.png`：555 块内 8 脚名沿四边、型号居中；
+  `IC₁` 在块右上方、不骑线；`10 kΩ`/`1 kΩ`/`10 nF`/`10 μF` 均离本体。
+- `test/out/schematic-tikz/gscan_G3/gscan_G3.png`：`2 kΩ` 位于 `R_E` 左侧净区，
+  不再压 C₂ 极板。
+
+## 7. 已知边界（不粉饰）
+
+- `wire-through-body` 按既有设计只查**透明矩形块**（IC/BLOCK/门/DFF/TRI/MUX/
+  COUNTER）；Q/M/J/U/OPAMP/SUM 的 `block_rect` 是含引脚的 bbox，不查。
+  两终端器件（R/C）本体之间的跨体走线属 B21 之前的路由层，本笔未改动——
+  G25 的 `R2` 与 VCC 立线即为该形态（立线从电阻本体中间穿过，无连接点）。
+- G12 走菱形桥式模板（`bridge_style="diamond"`），几何扫描与 tikz_cases 同口径。
+
+## 8. 变更清单（本轮）
 
 ```
- M scripts/schematic_grid.py   (C3 列距 _vertical_column_ok + 列候选扩 ±1..±4 +
-                                少脚块拉高 7 行 + IC 维持原高)
- M scripts/schematic_labels.py (GAP 0.15→0.28, _FS_CM 0.35→0.42)
- M test/cases/tikz_cases.py    (CASES 扩 9 张 + bridge_style 仅 G12 + block_types)
- M test/cases/tikz_symbol_cases.py (G22/G25 IC 断言)
- M test/out/schematic-tikz/G1/G1.tex
- M test/out/schematic-tikz/G17/G17.tex
- M tools/tikz_emit.py          (IC 自绘矩形 + 闭包变量改名 rx0/ry0)
-?? test/cases/tikz_geom_cases.py (新几何扫描器)
+ M scripts/schematic_grid.py     IC 块宽按内容长度自适应
+ M scripts/schematic_labels.py   _IC_ORDER above 优先；位号让面给数值 + hard_free()
+ M test/cases/schematic_specs.py G22 size_cm: 10
+ M test/cases/tikz_cases.py      与几何门同口径（G12 菱形 / 其余 ladder）
+ M test/cases/tikz_geom_cases.py 5 条机判改吃 SVG 墨迹；G19 下标阈值；变异 c/d
+ M tools/tikz_emit.py            l/a 标签压字退回计划面；Q/M/J 消灭锚点式导线
+ M test/out/schematic-tikz/G1/G1.tex、G17/G17.tex   （证据产物随发射器重生成）
+```
+
+## 9. 复跑命令
+
+```powershell
+$env:PYTHONPATH='D:\DSHwork\tikz-work\.pylibs'
+$py='C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
+& $py test\cases\tikz_geom_cases.py
+& $py test\cases\tikz_geom_cases.py --mutations
+& $py test\cases\tikz_cases.py
+& $py test\cases\tikz_symbol_cases.py
+& $py test\run_all.py
 ```

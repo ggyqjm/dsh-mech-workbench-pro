@@ -367,6 +367,16 @@ class _State:
                 n_lr = len(groups["left"]) + len(groups["right"])
                 if t == "IC":
                     h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
+                    # B21-5 修补：块宽按**内容长度**自适应，而不是按脚数。
+                    # 固定 2cm 装不下 10pt 型号（≈0.20cm/字）+ \tiny 脚名
+                    # （≈0.16cm/字）+ 两侧净距 → G22 的 IN/7805/OUT 叠成
+                    # "7805UT"。宽 = 2×内距 + 左脚名 + 型号 + 右脚名 + 2×净距。
+                    model = str(params.get("type") or "").strip()
+                    w_l = max([len(str(k)) for k in groups["left"]] or [0])
+                    w_r = max([len(str(k)) for k in groups["right"]] or [0])
+                    need = (2 * 0.36 + 0.16 * w_l +
+                            0.20 * max(len(model), 3) + 0.16 * w_r + 0.24)
+                    w = max(w, int(math.ceil(need)))
                 elif n_lr <= 4:
                     h = max(h, len(groups["left"]) + 2, len(groups["right"]) + 2, 7)
                 else:
@@ -390,8 +400,10 @@ class _State:
                 self.board.claim_point(tpos, node, "term")
             # 碰撞矩形按实际画迹注册（不是抽象块域），内部禁区不含端子
             if t in ("Q", "M", "J"):
-                # 字形（圆 + 臂）以 C/E 端子列为中心，B 臂向左伸展
-                glyph = (bx + 0.3, self.ROW["C"] + 0.35, ce_col + 0.7,
+                # B21-5 修补：字形中心 = C/E 中点列 ce_col（符号画在 ce_col），
+                # B 臂向左伸展到 bx。glyph 以 ce_col 为中心，左右各 0.7 格
+                # 覆盖圆体 + 引脚臂。
+                glyph = (ce_col - 0.7, self.ROW["C"] + 0.35, ce_col + 0.7,
                          self.ROW["E"] - 0.35)
             elif t in ("U", "OPAMP"):
                 glyph = (bx + 0.08, self.ROW["C"] + 0.12, bx + 1.92,

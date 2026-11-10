@@ -127,6 +127,63 @@ def _tex_escape(s):
     return re.sub(r"[^A-Za-z0-9]", "", str(s))
 
 
+def _la_label_boxes(devices, plan):
+    """估 circuitikz l=/a= 会把标签落在哪（engine 坐标盒）。
+
+    l= 侧 = 路径方向逆时针 90°（实测：右行在上、左行在下、下行在右、
+    上行在左——G22 的 C1/C2/VAC 与 circuitikz 一致），默认偏离本体
+    0.42 格；a= 在对侧。只估已进计划的 des/val。
+    """
+    boxes = {}
+    for dev in devices:
+        pins = dev.get("pins") or []
+        if len(pins) < 2:
+            continue
+        p1, p2 = pins[0], pins[1]
+        if abs(p1[0] - p2[0]) > EPS and abs(p1[1] - p2[1]) > EPS:
+            continue            # 斜置件不走 l=/a=，不参与
+        dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+        ln = math.hypot(dx, dy) or 1.0
+        lx, ly = dy / ln, -dx / ln
+        bc = dev.get("body_center") or ((p1[0] + p2[0]) / 2.0,
+                                        (p1[1] + p2[1]) / 2.0)
+        for lb in plan:
+            if lb["owner"] != dev["name"] or lb["kind"] not in ("des", "val"):
+                continue
+            b = lb["box"]
+            w, h = b[2] - b[0], b[3] - b[1]
+            sg = 1.0 if lb["kind"] == "des" else -1.0
+            cx, cy = bc[0] + sg * lx * 0.42, bc[1] + sg * ly * 0.42
+            boxes[(dev["name"], lb["kind"])] = [cx - w / 2.0, cy - h / 2.0,
+                                                cx + w / 2.0, cy + h / 2.0]
+    return boxes
+
+
+def _la_collisions(devices, plan):
+    """l=/a= 会互相压字的器件名集合（G22 的 C₂ 与 R_L 的 100Ω 就是 1 格
+    叠放的两只水平件，l/a 各自向内 → 撞在间隙里）。只有这些件退回计划
+    \\node；其余照旧交给 TeX，避免把本来干净的 l/a 版式改坏。"""
+    boxes = _la_label_boxes(devices, plan)
+    keys = list(boxes)
+    out = set()
+    # pad 放宽到 0.6 格：计划盒宽对全大写标签（VCC）低估约 0.2 格，且
+    # circuitikz 的 l/a 间距比 0.42 略大，需要余量才能兜住 G15 的
+    # V_CC 与 "-6V" 这类"看着分开、实际贴上"的相邻件。
+    pad = 0.70
+    for i in range(len(keys)):
+        for j in range(i + 1, len(keys)):
+            n1, n2 = keys[i][0], keys[j][0]
+            if n1 == n2:
+                continue
+            a, b = boxes[keys[i]], boxes[keys[j]]
+            if (a[2] + pad < b[0] or b[2] + pad < a[0]
+                    or a[3] + pad < b[1] or b[3] + pad < a[1]):
+                continue
+            out.add(n1)
+            out.add(n2)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # 主入口
 # ---------------------------------------------------------------------------
@@ -187,6 +244,7 @@ def emit_tikz(drawing, spec=None, faults=None):
     # ---- 2 端元件（B21-3：正交件标签走 l=/a= 交给 TeX 排版——任务书 §附；
     # 斜置件 circuitikz 会把 l= 沿斜线摆，禁用 → 仍由计划外置水平 \node）----
     labeled_via_to = set()
+    la_collisions = _la_collisions(devices, plan)
     for dev in devices:
         kind = dev["kind"]
         name = dev["name"]
@@ -214,7 +272,10 @@ def emit_tikz(drawing, spec=None, faults=None):
             continue
         orthogonal = (abs(p1[0] - p2[0]) <= EPS
                       or abs(p1[1] - p2[1]) <= EPS)
-        if orthogonal:
+        # B21-5 修补：l=/a= 默认保留（TeX 排版），但若两只件的 l/a 标签会
+        # 互相压字，则这些件退回计划 \node —— G22 的 C₂（l= 下方）与 R_L
+        # 的 100Ω（a= 上方）就是 1 格叠放，硬塞进同一间隙叠成 "10?2Ω"。
+        if orthogonal and name not in la_collisions:
             parts = [to_type]
             for lb in plan:
                 if lb["owner"] != name:
@@ -256,16 +317,23 @@ def emit_tikz(drawing, spec=None, faults=None):
                         or kind_name.partition("_")[2] or "nmos")
             node_type = "pmos" if polarity == "pmos" else "nmos"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
-            ds = [terminals.get("D"), terminals.get("S")]
-            ds = [t for t in ds if t]
-            if ds:
-                bc = ((sum(t[0] for t in ds) / len(ds)),
-                      (sum(t[1] for t in ds) / len(ds)))
+            # B21-5 修补：栅极侧用 C/E 端子（grid 对 M 也建 B/C/E），
+            # 使符号中心落在 C/E 列 → C/E 引线竖直、B 引线水平，消灭斜线。
+            ce = [terminals.get("C"), terminals.get("E")]
+            ce = [t for t in ce if t]
+            if ce:
+                bc = ((sum(t[0] for t in ce) / len(ce)),
+                      (sum(t[1] for t in ce) / len(ce)))
         elif btype == "J":
             polarity = (blk.get("params", {}).get("polarity")
                         or kind_name.partition("_")[2] or "njfet")
             node_type = "pjfet" if polarity == "pjfet" else "njfet"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
+            ce = [terminals.get("C"), terminals.get("E")]
+            ce = [t for t in ce if t]
+            if ce:
+                bc = ((sum(t[0] for t in ce) / len(ce)),
+                      (sum(t[1] for t in ce) / len(ce)))
         elif btype in ("U", "OPAMP"):
             node_type = "op amp"
             term_anchor = {"in1": "-", "in2": "+", "out": "out"}
@@ -273,10 +341,22 @@ def emit_tikz(drawing, spec=None, faults=None):
         if node_type:
             lines.append("  \\node[%s] (%s) at %s {};"
                          % (node_type, bname, PT(bc)))
+            # B21-5 修补：消灭锚点式导线（\draw (x,y) -- (M1.B)），
+            # 全发数字坐标。circuitikz 晶体管/运放的脚锚点实测在节点中心
+            # （offset≈0），故引线终点 = 符号中心 bc。
+            # 对会形成斜线的端子（如运放 in1/in2 不在中心行），走 L 形正交
+            # 路由：先沿端子行/列走到 bc 的行/列，再入中心。
             for tname, tpos in terminals.items():
-                anchor = term_anchor.get(tname, tname)
-                lines.append("  \\draw %s -- (%s.%s);"
-                             % (PT(tpos), bname, anchor))
+                dx = tpos[0] - bc[0]
+                dy = tpos[1] - bc[1]
+                if abs(dx) < 1e-6 or abs(dy) < 1e-6:
+                    # 已正交：直连
+                    lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(bc)))
+                else:
+                    # L 形：先水平后竖直（优先沿端子行走到中心列）
+                    mid = (bc[0], tpos[1])
+                    lines.append("  \\draw %s -- %s -- %s;"
+                                 % (PT(tpos), PT(mid), PT(bc)))
             continue
 
         # ---- B21-3：门/时序/运算块——任务书 §2.3 形状（禁 IEEE 形状）。

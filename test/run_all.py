@@ -278,6 +278,10 @@ add("readback_portname_cases.py（v1.7.1-C：port_names 键值写反指路文案
 # 必须同时全绿（sidecar 生产/消费修复 + 引线/字形/布局缺陷修复的验收门）。
 add("sch_render_golden.py --gate（v1.7.2-T2：渲染 42/42 + oracle 42/42）",
     [PY, os.path.join(PLUGIN, "tools", "sch_render_golden.py"), "--all", "--gate"])
+# v1.7.2 T2 门 A'：MUT-O1/O2 变异自证——删引线必须开路类红+点名器件，
+# 并点必须 short 红且点名两节点（预言机有牙，不许是放软的尺子）。
+add("oracle_mutation_o1o2_cases.py（v1.7.2-T2 门 A'：MUT-O1/O2 双红）",
+    [PY, os.path.join(HERE, "cases", "oracle_mutation_o1o2_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

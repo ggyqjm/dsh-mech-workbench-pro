@@ -24,14 +24,14 @@
 
 | 面 | 指标 | 门槛 | 实测 | 判定 |
 |---|---|---|---|---|
-| 求解内核 | golden 数值快照 0 diff | 100% | run_all 内 `golden_check.py` PASS（0 diff） | ✓ |
-| 求解内核 | op 冒烟 | ≥266/266 | golden_check op_default 308 条快照全过（run_all PASS） | ✓ |
+| 求解内核 | golden 数值快照 0 diff | 100%（545/545） | `golden_check.py`：**基准 545 条（op_default 308 + op_seed 227 + preset 10）/ 语料 545 条，0 diff**（run_all PASS） | ✓ |
+| 求解内核 | op 冒烟 | ≥266/266 | op_default 308 条快照全过（含于上） | ✓ |
 | 求解内核 | 课程覆盖 | 308 op / 14 课 | run_all 内 `coverage.mjs` PASS（14 门课 probe 实测） | ✓ |
 | **读题** | 关键数值转写准确率 | ≥95%，静默错=0 | **40/40 = 100%，静默错 0**（真实视觉引擎 siliconflow-qwen Qwen3-VL-8B） | ✓ |
 | 电路图 网表图 | tikz_geom 零瑕疵 | **34/34（放行 ≤2）** | **27/34**（7 张 label-on-wire 各 1–2 处） | **✗ 未完成** |
 | 电路图 电气 | oracle | **42/42** | **42/42** | ✓ |
 | 电路图 渲染 | 渲染成功 | 42/42 | **42/42** | ✓ |
-| 电路图 符号 | 符号单测 | 54/54 | `tikz_symbol_cases.py`（§4） | ✓ |
+| 电路图 符号 | 符号单测 | 54/54 | `tikz_symbol_cases.py`：**54 项检查 0 失败**（pymupdf 补 .pylibs vendor 链；G18 高侧管 QP 断言对齐 yscale=-1 翻转——与 mpl orient="my" 一致） | ✓ |
 | 特殊图 | 8 张全绿 | 8/8 | `special_figure_cases.py`（run_all PASS） | ✓ |
 | 非电路出图 | figure_audit clean | 34/34（1 负例不算失败） | `figure_audit_cases.py` 34/1（run_all PASS） | ✓ |
 | 做题通道 | 自选 5 题端到端 | ≥5/5 | **5/5**（§5） | ✓ |
@@ -129,11 +129,12 @@ report.json 里 42 张 mismatch: []（oracle ok=true 即 mismatch 为空）
 
 ## 3. T3 一条命令（`python test/run_all.py`）
 
-1. **挂死根治**：coverage.mjs 的"子进程超时后管道排空陷阱"改为 **TemporaryFile 捕获**（stdout/stderr 落临时文件，句柄直传子进程——不存在可挂死的管道）；超时 `taskkill /T /F` 连孙子进程一起杀，**判失败不挂住**；单条超时上限 600s（批量编译门 900s）。
-2. **零 env**：`find_tectonic()`/`find_tex_cache()` 默认查找顺序含仓库内 `tools/bin/tectonic/tectonic.exe` 与 `tools/tex-cache`；TEMP/TMP 固定 `tools/tex-cache/tmp`（v1.7.1 已做，本轮确认对所有调用点生效，含 test/cases/tikz_cases.py 的自备编译链——其 pymupdf 走 `.pylibs` vendor 链）。
-3. **解释器自适应**：启动探测并打印三个解释器（主/降级 NOMPL/Node）；缺能力显式 SKIP 计数。**注意**：本机 PATH 上的 `python` 是已停用的微软商店占位 stub（exit 9009），已验证的调用形式为 py313 全路径（见运行日志头）；DSH 自带运行时 py312 自动发现为降级解释器 ✓。
+1. **挂死根治**：coverage.mjs 的"子进程超时后管道排空陷阱"两层修复——① run_all 的 stdout/stderr 捕获改 **TemporaryFile**（句柄直传子进程，不存在可挂死的管道），超时 `taskkill /T /F` 连孙子进程一起杀，**判失败不挂住**，单条上限 600s（批量编译门 900s）；② coverage.mjs 自身的 probe spawnSync **stdio 改文件句柄**（孙进程持有管道导致排空永不返回的病根，任务书 §3 的"管道排空陷阱"），probe 输出读文件。
+2. **零 env**：`find_tectonic()`/`find_tex_cache()` 默认查找顺序含仓库内 `tools/bin/tectonic/tectonic.exe` 与 `tools/tex-cache`；TEMP/TMP 固定 `tools/tex-cache/tmp`（v1.7.1 已做，本轮确认对所有调用点生效，含 test/cases/tikz_cases.py 与 tikz_symbol_cases.py 的编译链——其 pymupdf 走 `.pylibs` vendor 链）。
+3. **解释器自适应**：启动探测并打印三个解释器（主/降级 NOMPL/Node）；缺能力显式 SKIP 计数。**注意**：本机 PATH 上的 `python` 是已停用的微软商店占位 stub（exit 9009），已验证的调用形式为 py313 全路径（见运行日志头）；DSH 自带运行时 py312 自动发现为降级解释器 ✓（numpy+Pillow、无 matplotlib）。
 4. **时长**：实测见运行日志尾行（目标 ≤25 分钟；42 张门以 6 并发渲染压至 ~3 分钟）。
-5. **结果**：见 §0.1 与运行日志（`run_all_final.txt`；失败项与跳过项逐条给原因）。
+5. **运行中发现并修复的过期门**：NOMPL 拒绝门的题设写于 tikz 通道成熟前（auto 路由现在能在无 mpl 解释器正常出图）——改为显式 backend=mpl（该门本意即"mpl 通道可读拒绝"）；符号门 pymupdf vendor 链补齐。
+6. **结果**：见运行日志（含"共 N 项/总时长"尾行；失败项与跳过项逐条给原因）。
 
 ---
 

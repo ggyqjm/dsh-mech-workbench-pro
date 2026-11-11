@@ -3,6 +3,31 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.2] - 2026-11-12
+
+**一句话**：把"各面 95%"变成可复算的数字——电气回归网 sidecar 生产/消费打通（oracle 8/42→42/42）+ 修复预言机失明的六类真缺陷（贯穿线假绿/引线横穿符号/高侧管翻转丢失/地节点角色错/引脚碰撞/窄条图校准发散）+ 读题实测落地（5 张自造题图 × 40 个关键量，真实视觉引擎 100%、静默错 0，GT 先 commit 防自证）+ run_all 文件捕获根治 coverage 挂死 + T5 自选 5 题全过程 5/5。
+
+### Added
+- `tools/tikz_sidecar.py`：circuitikz 通道的几何 sidecar（tex 解析 + 仿射标定 + 字形盒实测），标定失败大声报错；`schematic_tikz.render` 落盘 sidecar
+- `test/cases/readback_img/`：5 张自造题图（4 印刷 + 1 手写）+ 5 份 GT + 字面量生成器；`test/cases/read_accuracy_cases.py` 自动计分（规范化比对 + 混淆误读检测 + 静默错判定）
+- `test/cases/oracle_mutation_o1o2_cases.py`：MUT-O1（删引线→floating 点名器件）/MUT-O2（并点→short 点名两节点）双红自证
+- `tools/sch_render_golden.py --gate`：渲染 42/42 + oracle 42/42 一条命令门（6 并发）
+- `test/t5_self_problems.py`：自选 5 题（材力 2/电路 2/信号 1）全过程 + 手算对账表
+- `test/cases/make_zoom3x.py`：稠密图 3× 放大图生成
+
+### Fixed
+- oracle（tools/schematic_oracle.py）：有精确 bodies 盒时"盒内即笔画"——circuitikz `to[]` 贯穿线不再把器件两网在走线空间焊死（v1.7.1 对稠密图是假绿）；同分量跨网 short 判据点名两节点
+- tikz_emit：晶体管引线改锚点式/数值停点（B21-5"全到中心"的横穿符号缺陷）；MOS/JFET 的 D/S 停在沟道端（±0.5573cm）；高侧管 `yscale=-1` 翻转（grid flip 标志此前只落到 mpl 通道）
+- schematic_grid：二端元件角色分配跳过电源/地节点（V 源反向遍历曾把地标 "hi"，G13 地线纵穿符号）；引脚点按具体引脚网登记 + 先校验后提交（G19 两网引脚同点碰撞）
+- tikz_toolchain：窄条图加白边闭式解修正（pad 不随 scalebox 缩放——F3 校准发散/墨迹坍缩的根因）
+- test/run_all.py：stdout/stderr 走 TemporaryFile 捕获（coverage.mjs"孙进程持有管道排空陷阱"根治）+ taskkill /T + 单条超时上限
+- tools/coverage.mjs：probe 子进程 stdio 改文件句柄（同上，管道口径废）
+- test/cases/schematic_cases.py：NOMPL 拒绝门显式 backend=mpl（circuitikz 通道成熟后 auto 路由能在无 mpl 解释器出图，旧题设失效）
+- test/cases/tikz_symbol_cases.py / tikz_cases.py：pymupdf 走 .pylibs vendor 链（解释器自适应）；高侧管翻转断言对齐
+
+### Known issues
+- T4 稠密图零瑕疵 27/34（门槛 ≥32/34 未达）：G7/G15/G17/G18/G19/G20/G26/F3 各 1–3 处 label-on-wire；杠杆① size_cm=10 已用、杠杆③ 缩短文案收益不稳定已回退、杠杆②（候选面集合）未动——详见 REPORT-v1.7.2.md §4 与 test/out/b172-accepted.json。
+
 ## [1.7.1] - 2026-11-11
 
 **一句话**：v1.7.0 验收留下的四件事一次收干净——tikz 通道补三条标签 lint（`label-on-dot`/`label-on-wire`/`label-detached`）+ 各自变异、把 matplotlib 从 circuitikz 通道摘掉（D7 用例验证无 matplotlib 的随包 3.12 能真出图）、readback 斜拍闭环门（G1/G12/G17 手机斜拍→渲→对比 sha）+ 两个摩擦修复（`port_names` 报错指路、G1 docstring 示例）、发布卫生（CHANGELOG 去重、`tools/sch_baseline.py` 去硬编码绝对路径、B5 绝对路径检查脚本扩 pattern）。

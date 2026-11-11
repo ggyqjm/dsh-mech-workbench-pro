@@ -392,7 +392,7 @@ function runProbe(courseId, index, entry, workDir) {
     '--spec', specPath], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 180000,
+    timeout: 120000,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
     stdio: ['ignore', capFd, capFd],
   })
@@ -627,7 +627,7 @@ function discoverKernelOps() {
   const done = spawnSync(PYTHON, ['-X', 'utf8', '-c', snippet], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 180000,
+    timeout: 120000,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
     stdio: ['ignore', opsFd, opsFd],
   })

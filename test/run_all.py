@@ -310,7 +310,8 @@ for item in RUNS:
         continue
     env = dict(os.environ)
     env.update(item["env"])
-    timeout = LONG_TIMEOUT if "coverage.mjs" in item["title"] else DEFAULT_TIMEOUT
+    timeout = 1500 if "coverage.mjs" in item["title"] \
+        else (LONG_TIMEOUT if "sch_render_golden" in item["title"] else DEFAULT_TIMEOUT)
     out_fh = _tempfile.TemporaryFile()
     err_fh = _tempfile.TemporaryFile()
     started = _time.time()

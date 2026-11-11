@@ -3,10 +3,25 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
-# Changelog
+## [1.7.1] - 2026-11-11
 
-本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
-版本号遵循语义化版本（SemVer）。
+**一句话**：v1.7.0 验收留下的四件事一次收干净——tikz 通道补三条标签 lint（`label-on-dot`/`label-on-wire`/`label-detached`）+ 各自变异、把 matplotlib 从 circuitikz 通道摘掉（D7 用例验证无 matplotlib 的随包 3.12 能真出图）、readback 斜拍闭环门（G1/G12/G17 手机斜拍→渲→对比 sha）+ 两个摩擦修复（`port_names` 报错指路、G1 docstring 示例）、发布卫生（CHANGELOG 去重、`tools/sch_baseline.py` 去硬编码绝对路径、B5 绝对路径检查脚本扩 pattern）。
+
+### 必修（四件全交，无"可砍"）
+
+- **A tikz 通道补三条标签 lint**（`test/cases/tikz_geom_cases.py`）：
+  `label-on-dot`（文本 bbox 与 junction 圆相交 >12%）、
+  `label-on-wire`（导线穿过文本 bbox 内缩 15% 的内部矩形）、
+  `label-detached`（标签距本体 >1.5 格）；
+  每条配 MUT-L1/L2/L3 变异，34 张里被红线病的修标签位置（候选硬淘汰 + 缩短文案，不许改判据）。
+- **B 摘 matplotlib 硬依赖**（`scripts/schematic.py`、`index.js`、`test/cases/schematic_backend_cases.py` D7）：
+  mpl 分支延迟 import；`index.js` 按 backend 选解释器（`circuitikz`→base、`mpl`→matplotlib、`auto`→先 base）；
+  随包 3.12（无 matplotlib）真能出一张 circuitikz 的 G1。
+- **C 读题闭环门**（`test/cases/readback_cases.py`）：
+  G1/G12/G17 三张做"手机斜拍→渲→对比 page_cm + PNG sha256"；
+  两个摩擦：`port_names` 报错指路、G1 docstring 完整示例。
+- **D 发布卫生**：CHANGELOG 去重、`tools/sch_baseline.py` PROBE_DIR 改相对路径 + 缺失可读错误、
+  B5 绝对路径检查脚本 pattern 扩成 `mech-iteration|v17-probe|DSHwork`。
 
 ## [1.7.0] - 2026-11-11
 
@@ -57,8 +72,6 @@
 - 本机部署环境注意：部分安全软件会按**路径**封锁 `D:\DSHwork` 树内 tectonic 的
   写盘（同字节 exe 换路径即可用）；部署副本在 `C:\Users\GGY10\.dsh\bundles-src`
   不受影响。`tools/tex_probe.py --toolchain` 三段体检可现场定位。
-
-## [1.6.2] - 2026-11-08
 
 ## [1.6.2] - 2026-11-08
 

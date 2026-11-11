@@ -36,3 +36,5 @@ test/.run_all.lock
 # 只有 formats/ 永久不入库——它与本机 TeX 环境绑定、可由 tectonic 离线重建（-C 编译
 # 缺 format 时自动本地重建）。
 tools/tex-cache/formats/
+# B5 发布卫生：运行时生成的环境快照，带本机绝对路径，入库会被 B5 grep 命中
+tools/sch_env-report.json

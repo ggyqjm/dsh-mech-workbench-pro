@@ -13,8 +13,8 @@ from dulwich.pack import write_pack_objects
 from dulwich.repo import Repo
 from dulwich.walk import Walker
 
-REPO = Path(r"D:\DSHwork\zcode-v161")
-BUNDLE_IN_REPO = REPO / "test" / "out" / "zcode-v161-b19-4.bundle"
+REPO = Path(__file__).resolve().parent.parent  # tools/ 的上一级 = 仓库根
+BUNDLE_IN_REPO = REPO / "test" / "out" / "git-commit-bundle.bundle"
 
 MSG = ("B19-4: 标注放置算法 + 三条标注 lint（修补令 A/B/C/D 全修）\n\n"
        "- A 斜置元件禁用 l=/a=：水平 \\node 于中点+外法线×0.55/1.05 格\n"

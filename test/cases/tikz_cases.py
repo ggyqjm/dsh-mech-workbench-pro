@@ -79,7 +79,13 @@ def compile_tikz(tex_src, stem, target_cm, final=True):
     """
     outdir = _resolve_out(OUT_DIR / stem)
     outdir.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, TECTONIC_CACHE_DIR=str(TEX_CACHE))
+    # v1.7.1：TEMP/TMP 固定到 repo 下 tex-cache/tmp——AppData\Local\Temp 在部分
+    # 机器被安全策略拦截（os error 5），tectonic 写临时文件失败导致"无 PDF"且
+    # msg 为空（schematic_real_problems 偶发红的根因；产品链 _run_engine 同修）。
+    _REPO_TMP = str(TEX_CACHE.parent / "tmp")
+    os.makedirs(_REPO_TMP, exist_ok=True)
+    env = dict(os.environ, TECTONIC_CACHE_DIR=str(TEX_CACHE),
+               TEMP=_REPO_TMP, TMP=_REPO_TMP)
 
     def _run(scale):
         tex = tex_src.replace("\\scalebox{1.0000}", "\\scalebox{%.4f}" % scale)

@@ -241,10 +241,9 @@ def emit_tikz(drawing, spec=None, faults=None):
         coords = " -- ".join(PT(p) for p in pts)
         lines.append("  \\draw %s;" % coords)
 
-    # ---- 2 端元件（B21-3：正交件标签走 l=/a= 交给 TeX 排版——任务书 §附；
-    # 斜置件 circuitikz 会把 l= 沿斜线摆，禁用 → 仍由计划外置水平 \node）----
+    # ---- 2 端元件（v1.7.1 A-fix：l=/a= 全量停用，标签统一走计划
+    # \node——见下方器件循环注释；B21-5 的 la_collisions 机制随之退役）----
     labeled_via_to = set()
-    la_collisions = _la_collisions(devices, plan)
     for dev in devices:
         kind = dev["kind"]
         name = dev["name"]
@@ -272,23 +271,15 @@ def emit_tikz(drawing, spec=None, faults=None):
             continue
         orthogonal = (abs(p1[0] - p2[0]) <= EPS
                       or abs(p1[1] - p2[1]) <= EPS)
-        # B21-5 修补：l=/a= 默认保留（TeX 排版），但若两只件的 l/a 标签会
-        # 互相压字，则这些件退回计划 \node —— G22 的 C₂（l= 下方）与 R_L
-        # 的 100Ω（a= 上方）就是 1 格叠放，硬塞进同一间隙叠成 "10?2Ω"。
-        if orthogonal and name not in la_collisions:
-            parts = [to_type]
-            for lb in plan:
-                if lb["owner"] != name:
-                    continue
-                if lb["kind"] == "des":
-                    parts.append("l={%s}" % lb["text"])
-                elif lb["kind"] == "val":
-                    parts.append("a={%s}" % lb["text"])
-            labeled_via_to.add(name)
-            lines.append("  \\draw %s to[%s] %s;"
-                         % (PT(p1), ", ".join(parts), PT(p2)))
-        else:
-            lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
+        # v1.7.1 A-fix（退回单③）：l=/a= 全量停用。circuitikz 的 l/a 默认
+        # 锚点只认"垂直件右/水平件上"这类固定方位，引擎计划的面/盒在渲染
+        # 里被完全无视——G18 的 RL 计划在 above-right 净面，TeX 却按默认
+        # 位摆到中腰右侧的母线上（G19 的 R1a/R1b/R3b/RL/10kΩ 同病）。标签
+        # 全量改走计划 \node（B21-5 已有通路），计划盒=渲染盒，构造侧
+        # lint 才对渲染结果有约束力。B21-3 的"交给 TeX 排版"初衷由
+        # place_labels 的面序/让位机制承担。
+        _ = orthogonal
+        lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
 
     # ---- 块（Q/U/门/IC/Block/Sum——只画形状，名字由计划发射）----
     for blk in blocks:

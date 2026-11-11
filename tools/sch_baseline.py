@@ -24,7 +24,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SCRIPT = os.path.join(ROOT, "scripts", "schematic.py")
 OUT_DIR = os.path.join(ROOT, "test", "out", "schematic", "v1-baseline")
-PROBE_DIR = os.path.join(os.path.dirname(ROOT), "mech-iteration-v1.2", "v17-probe")
+# 仓库内相对路径：请把 probe spec json 放在这里，或手动设置 MECH_PROBE_DIR 环境变量
+# （部署后不应硬编码任何开发机的绝对目录）
+PROBE_DIR = os.environ.get("MECH_PROBE_DIR") or os.path.join(ROOT, "test", "probe")
 sys.path.insert(0, os.path.join(ROOT, "test", "cases"))
 
 import schematic_specs as specs  # noqa: E402
@@ -131,6 +133,12 @@ def measure(item_id, spec, record):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
+    # PROBE_DIR 缺失时给可读错误，不静默空跑（B5 发布卫生）
+    if not os.path.isdir(PROBE_DIR):
+        print("[sch_baseline] 警告：PROBE_DIR = %s 不存在；§1 两图（divider/ce）将跳过。"
+              "如需生成它们的基线，请把 probe spec json 放到该目录，"
+              "或设置 MECH_PROBE_DIR 环境变量指向实际路径。" % PROBE_DIR,
+              file=sys.stderr)
     rows = []
     # §1 两图
     for name in ("divider", "ce"):

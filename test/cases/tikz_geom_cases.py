@@ -67,7 +67,7 @@ def _seg_inside_rect(seg, rect, pad=0.0):
 
 
 def _device_glyph_rects(sidecar):
-    """二端器件的符号区（引脚 bbox 外扩 0.5 格）。
+    """二端/多端器件的符号区（引脚 bbox 外扩 0.5 格）。
 
     engine 给的 body_rect 对二极管只是个薄核（宽 0.35cm），盖不住
     circuitikz 画的三角填充（斜边）；受控源菱形同理。按"两脚 bbox 外扩
@@ -92,7 +92,7 @@ def _device_glyph_rects(sidecar):
     return out
 
 
-def _wire_segments(svg_data, sidecar):
+def _wire_segments(svg_data, sidecar, mode="diag"):
     r"""B21-5 修补：斜线判据改吃最终 SVG 墨迹。
 
     旧口径只解析 tex 的数字坐标 \draw，锚点式导线（\draw (x,y) -- (M1.B)）
@@ -102,18 +102,34 @@ def _wire_segments(svg_data, sidecar):
         （二极管三角、受控源菱形的斜边是符号笔画，不是走线）；
       - 排除长度 < 0.3 格（cell = scale_x px）的短段（接地符号等小笔画）。
     与 tex 怎么写无关，锚点式斜线照样被抓。
+
+    v1.7.1 A 拆双模式（退回单③）：
+      mode="diag"（默认，喂 check_diagonal / wire-through-body）——原版
+        口径原样保留（上轮 34/34 已验收）；
+      mode="ink"（喂 label-on-wire）——符号笔画排除加段长上限 0.6 格：
+        符号笔画天然短（R 锯齿斜段/BJT 圆弧离散段 <0.6 格），而"节点→
+        引脚"延伸走线跨格（G1 基极线 2 格）——旧口径"整段落矩形即排除"
+        无长度上限，基极走线被 BJT 字形区吞掉，Q₁ 压线假绿。
     """
     rects = _body_rects(sidecar) + _device_glyph_rects(sidecar)
     cell = sidecar.get("scale_x") or 1.0
     pad = 0.03 * cell
     min_len = 0.3 * cell
+    max_stroke = 0.6 * cell
     out = []
     for seg in svg_data["segments"]:
         dx = seg["p2"][0] - seg["p1"][0]
         dy = seg["p2"][1] - seg["p1"][1]
-        if math.hypot(dx, dy) < min_len:
+        seg_len = math.hypot(dx, dy)
+        if seg_len < min_len:
             continue
-        if any(_seg_inside_rect(seg, r, pad=pad) for r in rects):
+        # ink 模式再排除斜墨迹：引擎网格只出轴向走线（菱形桥臂斜线由
+        # mode="diag" 口径管），SVG 里的斜段只能是符号笔画——open 端子
+        # 斜杠、运放三角斜边（G8/G9/G19/G20/G24/G26 的 '−' 骑斜杠假红）。
+        if mode == "ink" and abs(dx) > 1e-3 and abs(dy) > 1e-3:
+            continue
+        inside = any(_seg_inside_rect(seg, r, pad=pad) for r in rects)
+        if inside and (mode == "diag" or seg_len < max_stroke):
             continue
         out.append(seg)
     return out
@@ -333,6 +349,154 @@ def check_label_overlap(labels, sidecar):
     return ll, bt
 
 
+# ---------------------------------------------------------------------------
+# v1.7.1 A：三条标签新 lint（复用 B21-5 吃最终 SVG 墨迹的口径）
+# ---------------------------------------------------------------------------
+
+def _circle_rect_area(cx, cy, r, x0, y0, x1, y1):
+    """圆 (cx,cy,r) 与轴对齐矩形 [x0,y0]×[x1,y1] 的相交面积（近似，够用）。"""
+    # 圆心到矩形的 x/y 投影
+    nx = max(x0, min(cx, x1))
+    ny = max(y0, min(cy, y1))
+    dx, dy = cx - nx, cy - ny
+    d2 = dx * dx + dy * dy
+    if d2 >= r * r:
+        return 0.0  # 圆与矩形不相交
+    d = math.sqrt(d2)
+    if d < 1e-9:
+        # 圆心在矩形内部：圆完全被矩形覆盖的面积 ≈ πr² * rect_in_circle_fraction
+        # 简化：当圆心在矩形内时，相交面积 = min(πr², 矩形面积)
+        rect_area = (x1 - x0) * (y1 - y0)
+        return min(math.pi * r * r, rect_area)
+    # 圆心在矩形外，但圆穿过矩形边界：面积 = 圆扇形 - 三角形
+    # 两段弧的角度
+    theta1 = math.atan2(dy, dx)  # 从圆心指向矩形内最近点的方向
+    # 两个点：圆心到矩形的两个相交点
+    # 简化近似：用圆心到矩形边界的最小/最大方向角
+    clip_x = max(x0, min(cx + r, x1))
+    clip_y = max(y0, min(cy + r, y1))
+    # 相交弦的角度范围
+    dx_r = clip_x - cx
+    dy_r = clip_y - cy
+    if dx_r != 0 or dy_r != 0:
+        # 取圆心到矩形最近边的方向 + 到对角边的方向作为角度边界
+        angle_low = math.atan2(max(y0 - cy, -(cy + r - cy + 1e-6)),
+                               max(x0 - cx, -(cx + r - cx + 1e-6)))
+        angle_high = math.atan2(min(y1 - cy, cy + r - cy - 1e-6),
+                                min(x1 - cx, cx + r - cx - 1e-6))
+        # 确保 angle_high > angle_low
+        while angle_high <= angle_low:
+            angle_high += 2 * math.pi
+        theta_diff = angle_high - angle_low
+    else:
+        # 退化成半圆
+        theta_diff = math.pi
+    area_sector = 0.5 * r * r * theta_diff
+    # 弦到圆心的距离 = d（就是原来的圆心到矩形最近点的距离）
+    # 三角形面积 = 0.5 * 弦长 * d = 0.5 * 2 * sqrt(r² - d²) * d
+    area_tri = d * max(0, math.sqrt(max(0, r * r - d2)))
+    return area_sector - area_tri
+
+
+def check_label_on_dot(labels, svg_data, sidecar):
+    """blocker：文本 bbox 与 junction 圆（含半径）相交面积 / 文本面积 > 12%。
+
+    junction 圆口径：SVG circle r 是 pt 单位（≈ PostScript point），
+    直接用 pt 量级阈值 + fill=black 过滤，**不乘 scale_x**。
+    真实 junction 圆 r 在 0.8~2.5 pt 之间，fill=black；
+    元件符号里的大圆（接地、变压器等）fill 通常是 none 或不同颜色。
+    """
+    dots = [c for c in (svg_data.get("circles") or [])
+            if 0.8 <= c["r"] <= 2.5
+            and c.get("fill", "") in ("black", "#000000", "none")]
+    # 精确过滤：更严格的 fill 检查（排除 stroke-only 大圆）
+    dots = [c for c in dots if c.get("fill", "") in ("black", "#000000")]
+    bad = []
+    for lb in labels:
+        box = lb["box"]  # [x0, y0, x1, y1]
+        area = (box[2] - box[0]) * (box[3] - box[1])
+        if area <= 0:
+            continue
+        for dot in dots:
+            inter = _circle_rect_area(dot["c"][0], dot["c"][1], dot["r"],
+                                      box[0], box[1], box[2], box[3])
+            if inter / area > 0.12:
+                bad.append((lb.get("text"), box,
+                            [round(dot["c"][0], 1), round(dot["c"][1], 1),
+                             round(dot["r"], 2), round(inter / area * 100, 1)]))
+                break
+    return bad
+
+
+def check_label_on_wire(labels, wires, shrink=0.15):
+    """high：导线段穿过文本 bbox 内缩 shrink 的内部矩形（穿入才算）。
+
+    shrink=0.15：四边各缩 bbox 宽/高的 15%，这样"线贴字边、字压线但线没
+    穿过字心"不会被抓——内部矩形才是真正的文字墨迹核心区。
+    """
+    bad = []
+    for lb in labels:
+        box = lb["box"]
+        bw = box[2] - box[0]
+        bh = box[3] - box[1]
+        if bw <= 0 or bh <= 0:
+            continue
+        sw = bw * shrink
+        sh = bh * shrink
+        inner = (box[0] + sw, box[1] + sh, bw - 2 * sw, bh - 2 * sh)
+        if inner[2] <= 0 or inner[3] <= 0:
+            continue
+        for seg in wires:
+            if _seg_crosses_rect(seg, inner):
+                bad.append((lb.get("text"), box,
+                            list(seg["p1"]) + list(seg["p2"])))
+                break
+    return bad
+
+
+def _anchor_candidates(sidecar):
+    """label-detached 判定的本体锚点集合。
+
+    三源：pins（网表节点端子）+ body_rects（两端件本体矩形）+ block_rects
+    （IC/Block 矩形）——IC/BLOCK 的 label 飘远判定必须包含块中心，否则
+    U/IC 这类 label 会被误判（远离 pins 但紧贴 block 其实是正常放置）。
+    """
+    cell = sidecar.get("scale_x") or 1.0
+    pts = []
+    for p in sidecar.get("pins") or []:
+        pts.append((round(p["x"], 1), round(p["y"], 1)))
+    for r in _body_rects(sidecar):
+        pts.append((round(r[0] + r[2] / 2.0, 1),
+                    round(r[1] + r[3] / 2.0, 1)))
+    # IC/BLOCK 矩形中心也算锚点（修复 U/IC 等块 label 的假飘远）
+    for r in sidecar.get("block_rects") or []:
+        pts.append((round(r[0] + r[2] / 2.0, 1),
+                    round(r[1] + r[3] / 2.0, 1)))
+    return pts, cell
+
+
+def check_label_detached(labels, sidecar, grid=1.5):
+    """high：标签中心距最近本体锚点 > grid 格。
+
+    grid=1.5：一个元件位的格子尺度（pitch=2 时 1 格 = 2 格 pitch 的一半，
+    1.5 格约等于一个元件的尺寸）；超过这个距离就不属于"这个元件的 label"。
+    """
+    anchors, cell = _anchor_candidates(sidecar)
+    if not anchors or cell <= 0:
+        return []
+    thresh = grid * cell
+    bad = []
+    for lb in labels:
+        box = lb["box"]
+        cx = (box[0] + box[2]) / 2.0
+        cy = (box[1] + box[3]) / 2.0
+        min_d = min(math.hypot(cx - a[0], cy - a[1]) for a in anchors)
+        if min_d > thresh:
+            bad.append((lb.get("text"), box,
+                        round(min_d / cell, 2)))  # 报告格数
+    return bad
+
+
 def _tex_to_svg(td, svg_data, K):
     """解 tex→SVG 仿射（复用 tikz_cases 标定），返回 M(tex_pt)->svg_pt。"""
     svg_dots = [c["c"] for c in svg_data["circles"]
@@ -345,11 +509,41 @@ def _tex_to_svg(td, svg_data, K):
     return lambda p: (ex + K * p[0], ey + sign * K * p[1])
 
 
+def _pdf_labels(pdf_path):
+    """PDF → 标签真实字形外框（v1.7.1 A：退回单③方案甲口径）。
+
+    pymupdf get_text("dict") 的 line bbox 是 TeX 排出来的**实际字形外框**
+    （含下标伸出、字宽差异），修正两条旧口径的盲区：
+      1. extract_text_labels 的估算框（0.25fs 字宽）对宽字形（Q 的字腹）
+         偏窄，Q₁ 骑线时 bbox 不相交 → 假绿；
+      2. 引擎估算框根本看不见 TeX 排出的字。
+    坐标系：PDF pt（y 向下），与 svg_data/svg 段同源同向。
+    行级 bbox 天然合并 Q 与下标 1（同一 line）。
+    """
+    import pymupdf
+    doc = pymupdf.open(str(pdf_path))
+    raw = []
+    for blk in doc[0].get_text("dict")["blocks"]:
+        if blk.get("type") != 0:
+            continue
+        for line in blk["lines"]:
+            text = "".join(s["text"] for s in line["spans"])
+            if not text.strip():
+                continue
+            bbox = list(line["bbox"])
+            ang = math.degrees(math.atan2(line["dir"][1], line["dir"][0]))
+            raw.append({"box": bbox, "angle": ang, "text": text,
+                        "pt": (bbox[0], bbox[3])})
+    doc.close()
+    return raw
+
+
 def scan_tex(drawing, spec, tex, tag="gscan"):
     """对给定 drawing+tex 做几何扫描（供变异测试注入篡改后的 tex）。
 
     B21-5 修补：导线段来自最终 SVG 墨迹（_wire_segments），不再来自 tex 的
     数字坐标解析——锚点式导线（(M1.B) 等）也能被抓。
+    v1.7.1 A：新增三条标签 lint（label-on-dot / label-on-wire / label-detached）。
     """
     target = float(spec.get("size_cm") or 9.0)
     info = tc.compile_tikz(tex, tag, target)
@@ -360,21 +554,39 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     if sidecar is None:
         return {"ok": False, "error": note,
                 "diagonal": [], "label_border": [], "wire_body": 0}
-    wires = _wire_segments(svg_data, sidecar)
+    wires = _wire_segments(svg_data, sidecar, mode="diag")
+    wires_ink = _wire_segments(svg_data, sidecar, mode="ink")
     labels = tc.extract_text_labels(tc._resolve_out(info["text_svg"]))
     diag = check_diagonal(wires)
     wbody = check_wire_through_body(wires, sidecar)
     lborder = check_label_on_border(labels, sidecar)
     ll_over, bt_over = check_label_overlap(labels, sidecar)
     wbody_2t = check_wire_through_body_2t(wires, sidecar)
-    return {"ok": not (diag or wbody or lborder or ll_over or bt_over),
+    # v1.7.1 A：三条新 lint——口径全部回到**最终墨迹**（退回单③方案甲）：
+    #   标签框 = PDF 真实字形外框（pymupdf get_text("dict")，TeX 排出来的
+    #   字，含下标/字宽）；导线段/结点圆 = SVG 墨迹。v1.7.1 第一版曾把
+    #   wire/detached 换成引擎坐标（_check_on_wire_eng/_check_detached_eng）
+    #   来躲 11 张假红——那等于主检查看不见真实墨迹，被验收退回。
+    #   label-on-wire 用 wires_ink（符号笔画排除加 0.6 格段长上限——
+    #   "节点→引脚"延伸走线不再被字形区吞掉）；diagonal/wbody 保持原版
+    #   段集（wires），已验收口径不动。
+    pdf_labels = _pdf_labels(tc._resolve_out(info["pdf"]))
+    ldot = check_label_on_dot(pdf_labels, svg_data, sidecar)
+    lwire = check_label_on_wire(pdf_labels, wires_ink)
+    ldetach = check_label_detached(pdf_labels, sidecar)
+    return {"ok": not (diag or wbody or lborder or ll_over or bt_over
+                       or ldot or lwire or ldetach),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
             "label_border": [b[0] for b in lborder],
             "label_overlap": ll_over,
             "block_text_overlap": bt_over,
-            "n_wire_segs": len(wires), "n_labels": len(labels)}
+            # v1.7.1 A 新字段
+            "label_on_dot": [b[0] for b in ldot],
+            "label_on_wire": [b[0] for b in lwire],
+            "label_detached": [b[0] for b in ldetach],
+            "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
 
 def scan_one(item_id):
@@ -409,13 +621,17 @@ def scan_all(out_path=None):
         if rows[cid].get("na"):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:
-            print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d" %
+            print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d  "
+                  "dot=%d wire=%d detach=%d" %
                   (cid, "OK" if rows[cid].get("ok") else "XX",
                    len(rows[cid].get("diagonal", [])),
                    rows[cid].get("wire_body", "?"),
                    len(rows[cid].get("label_border", [])),
                    len(rows[cid].get("label_overlap", [])),
-                   len(rows[cid].get("block_text_overlap", []))))
+                   len(rows[cid].get("block_text_overlap", [])),
+                   len(rows[cid].get("label_on_dot", [])),
+                   len(rows[cid].get("label_on_wire", [])),
+                   len(rows[cid].get("label_detached", []))))
     if out_path:
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(rows, fh, ensure_ascii=False, indent=2)
@@ -482,6 +698,51 @@ def run_mutations():
     r = scan_tex(drawing, spec, mutated, "mut_lborder")
     res["MUT-GEOM-b"] = {"ok": len(r.get("label_border", [])) > 0,
                          "label_border": r.get("label_border")}
+    # ---- v1.7.1 A：三条新 lint 变异（合成式注入，不依赖 drawing 坐标）----
+    # 变异注入的额外 \draw/\node 不在引擎 drawing 里，scan_tex 已改用引擎坐标，
+    # 所以这里直接走**完整 SVG 检查**（compile → parse → check），绕过 scan_tex。
+    # MUT-L1：label 压 junction 圆心 → label_on_dot 必须红
+    spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    inj_l1 = ("\n  \\draw[fill] (6.0000, -6.0000) circle (0.05);\n"
+              "  \\node[font=\\tiny] at (6.0000, -6.0000) {D};\n")
+    mutated = tex.replace("\\end{circuitikz}", inj_l1 + "\\end{circuitikz}")
+    _tgt = float(spec.get("size_cm") or 9.0)
+    _info = tc.compile_tikz(mutated, "mut_ldot", _tgt)
+    _sd = oracle.parse_svg(tc._resolve_out(_info["svg"]))
+    with open(tc._resolve_out(_info["tex"]), encoding="utf-8") as _fh:
+        _td = tc.parse_tex(_fh.read())
+    _sc, _ = tc.build_sidecar(drawing, _td, _sd, _info["scale"])
+    _lbls = tc.extract_text_labels(tc._resolve_out(_info["text_svg"]))
+    _wrs = _wire_segments(_sd, _sc)
+    res["MUT-L1"] = {"ok": len(check_label_on_dot(_lbls, _sd, _sc)) > 0,
+                     "label_on_dot": check_label_on_dot(_lbls, _sd, _sc)}
+    # MUT-L2：label 压导线正中 → label_on_wire 必须红
+    tex = tc.emit_tikz(drawing, spec)
+    inj_l2 = ("\n  \\draw (6.0000, -8.0000) -- (10.0000, -8.0000);\n"
+              "  \\node[font=\\small] at (8.0000, -8.0000) {WIRE};\n")
+    mutated = tex.replace("\\end{circuitikz}", inj_l2 + "\\end{circuitikz}")
+    _info2 = tc.compile_tikz(mutated, "mut_lwire", _tgt)
+    _sd2 = oracle.parse_svg(tc._resolve_out(_info2["svg"]))
+    with open(tc._resolve_out(_info2["tex"]), encoding="utf-8") as _fh2:
+        _td2 = tc.parse_tex(_fh2.read())
+    _sc2, _ = tc.build_sidecar(drawing, _td2, _sd2, _info2["scale"])
+    _lbls2 = tc.extract_text_labels(tc._resolve_out(_info2["text_svg"]))
+    _wrs2 = _wire_segments(_sd2, _sc2)
+    res["MUT-L2"] = {"ok": len(check_label_on_wire(_lbls2, _wrs2)) > 0,
+                     "label_on_wire": check_label_on_wire(_lbls2, _wrs2)}
+    # MUT-L3：label 甩到 3 格外 → label_detached 必须红
+    tex = tc.emit_tikz(drawing, spec)
+    inj_l3 = "\n  \\node[font=\\small] at (20.0000, -20.0000) {FAR};\n"
+    mutated = tex.replace("\\end{circuitikz}", inj_l3 + "\\end{circuitikz}")
+    _info3 = tc.compile_tikz(mutated, "mut_ldetach", _tgt)
+    _sd3 = oracle.parse_svg(tc._resolve_out(_info3["svg"]))
+    with open(tc._resolve_out(_info3["tex"]), encoding="utf-8") as _fh3:
+        _td3 = tc.parse_tex(_fh3.read())
+    _sc3, _ = tc.build_sidecar(drawing, _td3, _sd3, _info3["scale"])
+    _lbls3 = tc.extract_text_labels(tc._resolve_out(_info3["text_svg"]))
+    res["MUT-L3"] = {"ok": len(check_label_detached(_lbls3, _sc3)) > 0,
+                     "label_detached": check_label_detached(_lbls3, _sc3)}
     return res
 
 

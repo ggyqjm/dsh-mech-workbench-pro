@@ -76,19 +76,40 @@ def _prepare_path():
 
 _prepare_path()
 
-try:
-    import matplotlib  # noqa: E402
-except Exception as exc:  # pragma: no cover - 只在降级解释器发生
-    sys.stdout.write(json.dumps({
-        "ok": False,
-        "error": "viz_schematic 需要 matplotlib 渲染后端，该解释器没有 matplotlib（%s）。"
-                 "电路图没有 Pillow 降级路径（符号绘制无法降级成像素画），请用带 matplotlib 的解释器"
-                 % exc,
-    }, ensure_ascii=False))
-    sys.exit(1)
+# v1.7.1 B：matplotlib 延迟 import——schematic.py 是 viz_schematic（mpl backend）
+# 专用命令行，但模块本身可能被别的模块 import（比如 schematic_v2 之前走
+# 这里 parse_value）。让它能被 import 不炸，真正需要 mpl 时再 import。
+_MPL_HAS = None
+_MPL_ERR = None
+
+
+def _ensure_mpl():
+    """mpl backend 真需要 matplotlib 时才 import；circuitikz 通道不会走到这里。"""
+    global _MPL_HAS, _MPL_ERR
+    if _MPL_HAS is True:
+        return True
+    if _MPL_HAS is False:
+        return False
+    try:
+        import matplotlib  # noqa: F401
+        _MPL_HAS = True
+        return True
+    except Exception as exc:  # pragma: no cover - 只在降级解释器发生
+        _MPL_HAS = False
+        _MPL_ERR = exc
+        return False
+
+
+def _mpl_must(backend_hint="auto"):
+    """调用点：mpl backend 渲染必须有 matplotlib。"""
+    if not _ensure_mpl():
+        raise SpecError(
+            "viz_schematic 需要 matplotlib 渲染后端，该解释器没有 matplotlib（%s）。"
+            "电路图没有 Pillow 降级路径（符号绘制无法降级成像素画），"
+            "请用带 matplotlib 的解释器（backend=%s 时触发）"
+            % (_MPL_ERR, backend_hint))
 
 import figure as _fig  # noqa: E402  字体链/配色与 viz_figure 同源（复用，不另立一套）
-
 import schemdraw  # noqa: E402
 import schemdraw.elements as elm  # noqa: E402
 
@@ -728,8 +749,11 @@ def render(spec):
                                 element_offsets, voltages, currents, result)
 
     # ---- 画布与风格（复用 viz_figure 字体链）----
+    # v1.7.1 B：mpl 只在这里用——延迟 import，让 circuitikz 通道（3.12 无 mpl）能 import 此模块
+    _mpl_must("mpl-grid")  # noqa: F821 —— 模块级定义在上面
+    import matplotlib  # noqa: E402
     matplotlib.use("Agg")
-    from matplotlib import rcParams
+    from matplotlib import rcParams  # noqa: E402
     _fontset, family, usetex, font_notes = _fig.resolve_math_options(spec, matplotlib)
     rcParams["font.family"] = family
     rcParams["font.sans-serif"] = family

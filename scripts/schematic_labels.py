@@ -299,13 +299,44 @@ class _LabelCtx(object):
         self.placed = []      # (box, text, owner)
 
     def score(self, boxes, owner=None):
-        """B19-5 口径：1.0×导线距 + 2.0×结点距 + 1.5×已置标签距（越大越好）。"""
+        """B19-5 口径：1.0×导线距 + 2.0×结点距 + 1.5×已置标签距（越大越好）。
+
+        v1.7.1 A：增加 wire crossing core penalty（每段 -5）。当所有候选面
+        都被 r26 挡住时（典型密集布局），兜底逻辑按 cand=(..., -sc, rank)
+        选面——这个 penalty 让"穿导线核心区"的面 sc 更低 → -sc 更高 → cand
+        更差 → 不被选中，与 label-on-wire 的 high 级口径一致。
+        """
         s = 0.0
         hard = False
         others = [(b, t, d) for b, t, d in self.placed if d != owner]
 
         def pad(b):
             return [b[0] - 0.12, b[1] - 0.12, b[2] + 0.12, b[3] + 0.12]
+
+        def _wire_crosses_core(box):
+            """检查导线段是否穿过 box shrink=0.15 内部核心区。"""
+            bw = box[2] - box[0]
+            bh = box[3] - box[1]
+            if bw <= 0 or bh <= 0:
+                return 0
+            sw, sh = bw * 0.15, bh * 0.15
+            ix0, iy0 = box[0] + sw, box[1] + sh
+            iw, ih = bw - 2 * sw, bh - 2 * sh
+            cnt = 0
+            for p1, p2 in self.segs:
+                def _out(p):
+                    return (p[0] < ix0 - 1e-9 or p[0] > ix0 + iw + 1e-9
+                            or p[1] < iy0 - 1e-9 or p[1] > iy0 + ih + 1e-9)
+                if not (_out(p1) and _out(p2)):
+                    continue
+                for t in (0.15, 0.30, 0.50, 0.70, 0.85):
+                    mx = p1[0] + (p2[0] - p1[0]) * t
+                    my = p1[1] + (p2[1] - p1[1]) * t
+                    if (ix0 - 1e-9 < mx < ix0 + iw + 1e-9
+                            and iy0 - 1e-9 < my < iy0 + ih + 1e-9):
+                        cnt += 1
+                        break
+            return cnt
 
         for box in boxes:
             pb = pad(box)
@@ -315,6 +346,8 @@ class _LabelCtx(object):
             d3 = min((_box_box_dist(pb, pad(b)) for b, _t, _d in others),
                      default=9.9)
             s += 1.0 * min(d1, 1.5) + 2.0 * min(d2, 1.5) + 1.5 * min(d3, 1.5)
+            # v1.7.1 A：wire crossing core penalty（soft，让兜底倾向避开）
+            s -= 5.0 * _wire_crosses_core(box)
             if d2 < 0.10 or d1 < 0.06 or any(_boxes_overlap(pb, pad(b))
                                              for b, _t, _d in others):
                 hard = True
@@ -336,9 +369,16 @@ _VERT_ORDER = ("right", "left", "above", "below",
 _HORZ_ORDER = ("above", "below", "right", "left",
                "above-right", "above-left", "below-right", "below-left")
 _ORIENT_ORDER = {
-    "left": ("left", "above", "below", "right"),
-    "right": ("right", "above", "below", "left"),
-    "vert": ("right", "left", "above", "below"),
+    # v1.7.1 A-fix：末位补斜角面——三端块四个正面全脏时（G1 的 Q₁：
+    # left/above/below 被端子走廊拦、right 被邻居标签占），兜底此前只能
+    # 落回正面硬伤面；斜角面常净（above-left 渲染已验），有净面就不许
+    # 落红。斜角优先同侧（left 取向先 left 系斜角）。
+    "left": ("left", "above", "below", "right",
+             "above-left", "below-left", "above-right", "below-right"),
+    "right": ("right", "above", "below", "left",
+              "above-right", "below-right", "above-left", "below-left"),
+    "vert": ("right", "left", "above", "below",
+             "above-right", "above-left", "below-right", "below-left"),
 }
 # IC 位号优先放块正上方：左右面正中是引脚引出线，位号居中骑上去会被
 # 导线横穿（G22 的 IC₁ 正是此病）；而 above-right 又会让位号探出画面右
@@ -371,6 +411,36 @@ def _est_box(cx, cy, text):
     return [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
 
 
+def _pin_corridor(term, glyph_c, half_band=0.21):
+    """三端块端子→字形的引出走廊（v1.7.1 A-fix，退回单③）。
+
+    circuitikz 用 component anchor 画三端符号：端子连线在渲染里被画进
+    符号本体——G1 实测（渲染=引擎+(0.53,0.30)，线与标签同系平移）：
+    基极线从 B 端子 (2,4) 一路画到条基 (4,4)，集电极/发射极沿块右缘
+    (4,2)→(4,4)、(4,6)→(4,4)；引擎 segs 只画到端子为止，这段"引擎看
+    不见的延伸墨迹"正是 Q₁ 压基极线的真红线病来源。
+
+    构造侧用引擎坐标从端子 term 向字形中心 glyph_c 铺一条轴向走廊
+    （主轴取分量较大者），半宽 half_band 格。des/port 候选盒与之相交
+    → 视同压线（并入 r26 桶）。G1 数学验证：Q₁ des left 盒
+    [2.79,3.79,3.17,4.21] 与 B 走廊 [2,3.79,4,4.21] 相交被拒、above 面
+    净；二端器件渲染墨迹 ⊆ 引擎 body+pin 范围，无需走廊。
+    """
+    tx, ty = float(term[0]), float(term[1])
+    dx, dy = glyph_c[0] - tx, glyph_c[1] - ty
+    if abs(dx) <= EPS and abs(dy) <= EPS:
+        return None
+    if abs(dx) > EPS and abs(dy) > EPS:
+        return None     # 斜端子（菱形桥臂）：轴向走廊会铺错方向，跳过
+    if abs(dx) >= abs(dy):
+        x0, x1 = tx, glyph_c[0]
+        y0, y1 = ty - half_band, ty + half_band
+    else:
+        y0, y1 = ty, glyph_c[1]
+        x0, x1 = tx - half_band, tx + half_band
+    return (min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1))
+
+
 # ---------------------------------------------------------------------------
 # place_labels：唯一决策入口
 # ---------------------------------------------------------------------------
@@ -400,6 +470,39 @@ def place_labels(drawing, spec=None, faults=None):
     # 边框上会读成乱码（G25 的 10μF 一度压在 IC 下边框）。
     block_rects = [_rect_xy(b["rect"]) for b in blocks
                    if b.get("type") in ("IC", "BLOCK")]
+    # v1.7.1 A-fix：三端块端子引出走廊（渲染里画进符号本体的延伸墨迹，
+    # 引擎 segs 看不见——见 _pin_corridor）。菱形桥臂端子方向斜、走廊
+    # 退化为轴向会误拦，跳过（|dx|/|dy| 同数量级的斜端子不出走廊）。
+    corridors = []
+    for blk in blocks:
+        if blk.get("type") not in ("Q", "M", "J"):
+            continue
+        g = _glyph_rect(blk)
+        glyph_c = ((g[0] + g[2]) / 2.0, (g[1] + g[3]) / 2.0)
+        for t in (blk.get("terminals") or {}).values():
+            cor = _pin_corridor(t, glyph_c)
+            if cor is not None:
+                corridors.append(cor)
+    # v1.7.1 A-fix：detached 镜像锚点（门 E _anchor_candidates 同源）：
+    # 器件 pins + 器件本体中心 + 块端子 + 块矩形中心
+    anchors = []
+    for d in devices:
+        for pin in d["pins"]:
+            anchors.append((pin[0], pin[1]))
+        r = _rect_xy(d["body_rect"])
+        anchors.append(((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0))
+    for blk in blocks:
+        for t in (blk.get("terminals") or {}).values():
+            anchors.append((t[0], t[1]))
+        r = _rect_xy(blk["rect"])
+        anchors.append(((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0))
+    # v1.7.1 A-fix：邻居 body 软旗数据（欧式符号盒边 0.8/1.0 格长，逃过
+    # 墨迹口径 <0.6 的符号笔画排除，被当成"走线"咬到邻居标签——G14 的
+    # 38.5m 骑 RC 盒左缘即此病）。构造侧把"其他器件/块的 body 矩形"
+    # 列为兜底让位障碍；只进 pick 字典序软偏好，不进 acceptable/hard_free
+    # （避免密集图失去末位净面而回归）。
+    nb_bodies = [(_rect_xy(d["body_rect"]), str(d["name"])) for d in devices]
+    nb_bodies += [(_rect_xy(b["rect"]), str(b["name"])) for b in blocks]
     frame = _frame(drawing, devices, blocks, segs)
 
     labels = []
@@ -431,6 +534,34 @@ def place_labels(drawing, spec=None, faults=None):
             else:
                 continue
             break
+        # v1.7.1 A：完整线段穿 box shrink=0.15 核心区检查——口径与
+        # tikz_geom_cases 的 label-on-wire 完全一致。现有采样点（t=0.25/0.5/0.75
+        # + box 外扩 0.12）可能漏掉线段在其他位置穿过 label 核心区的情况
+        # （G15 的 6V 正是此病）。新增检查：两端都在核心区外 + 中间采样点
+        # （t=0.15/0.3/0.5/0.7/0.85）穿入核心区 → 并入 r26 硬伤桶。
+        if not r26:
+            _bw = box[2] - box[0]
+            _bh = box[3] - box[1]
+            if _bw > 0 and _bh > 0:
+                _sw = _bw * 0.15
+                _sh = _bh * 0.15
+                _inner = (box[0] + _sw, box[1] + _sh, _bw - 2 * _sw, _bh - 2 * _sh)
+                _ix0, _iy0, _iw, _ih = _inner
+                for p1, p2 in segs:
+                    def _out(p):
+                        return (p[0] < _ix0 - 1e-9 or p[0] > _ix0 + _iw + 1e-9
+                                or p[1] < _iy0 - 1e-9 or p[1] > _iy0 + _ih + 1e-9)
+                    if not (_out(p1) and _out(p2)):
+                        continue
+                    for t in (0.15, 0.30, 0.50, 0.70, 0.85):
+                        mx = p1[0] + (p2[0] - p1[0]) * t
+                        my = p1[1] + (p2[1] - p1[1]) * t
+                        if (_ix0 - 1e-9 < mx < _ix0 + _iw + 1e-9
+                                and _iy0 - 1e-9 < my < _iy0 + _ih + 1e-9):
+                            r26 = True
+                            break
+                    if r26:
+                        break
         # R12 镜像 + 0.45 格间隙余量：tikz 门 E 的标签盒是字形组 bbox 带
         # 字号填充（extract_text_labels 的 0.35fs/0.85fs 边距），按 G17 的
         # cell_cm 折算需 ≥0.23 格、G1 需 ≥0.16——取 0.45 覆盖两者
@@ -442,6 +573,18 @@ def place_labels(drawing, spec=None, faults=None):
         # 门阈值按 cell_cm 折算 G1≈0.15 格，取 0.25 覆盖碎片盒膨胀
         if any(_box_pt_dist(dp, box) < 0.25 for dp in dots):
             r26 = True     # on-dot 与压线同级（门 E blocker），并入 r26 桶
+        # v1.7.1 A-fix：三端块端子引出走廊（渲染里画进符号本体的延伸
+        # 墨迹）——候选盒与之相交视同压线，同级并入 r26 桶
+        if any(_boxes_overlap(box, cor) for cor in corridors):
+            r26 = True
+        # v1.7.1 A-fix：detached 镜像（门 E check_label_detached：标签中心
+        # 距最近本体锚点 > 1.5 格）——斜角面可能把标签放到飘远区
+        # （G3/G15/G16/G20 回归），构造侧同口径拦下并入 r26 桶
+        if anchors:
+            _cx = (box[0] + box[2]) / 2.0
+            _cy = (box[1] + box[3]) / 2.0
+            if min(math.hypot(_cx - a[0], _cy - a[1]) for a in anchors) > 1.5:
+                r26 = True
         r13 = False
         for d in devices:
             r = _rect_xy(d["body_rect"])
@@ -504,9 +647,9 @@ def place_labels(drawing, spec=None, faults=None):
              own_block=None):
         """按面优先级选首个"lint 全净"候选；全不净才按 lint 严重度择少。
 
-        兜底字典序 = (R26, R25, R12, R13, 出画布, 压三端字形, R27,
-        -分, 优先级)——blocker 让位优先，压三端字形（视觉硬伤）优先于
-        R27 边际（high，密集布局里不可免，最后让位）。
+        兜底字典序 = (R26, R12, R13, 出画布, 压三端字形, R_nb, R27,
+        R25, -分, 优先级)——blocker 让位优先，必红/硬伤旗（R26/R12/R13/
+        出画布/压三端字形）居中，质量软旗（R27/R25，非门 E finding）最后。
         """
         cands = _face_boxes(bc, rect, text, wide=wide)
         forced = faults.get(owner)
@@ -514,32 +657,56 @@ def place_labels(drawing, spec=None, faults=None):
                 and forced[5:] in cands:
             return cands[forced[5:]], forced[5:]     # 测试注入：强制候选面
         best = None
-        for rank, face in enumerate(order):
-            if face in exclude_faces:
-                continue
-            box = cands[face]
-            if acceptable(box, owner, own_block):
-                return box, face
-            r26, r25, r12, r13, r27 = lint_state(box, owner)
-            frame_v = frame is not None and (box[0] < frame[0]
-                                             or box[1] < frame[1]
-                                             or box[2] > frame[2]
-                                             or box[3] > frame[3])
-            glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
-                        if own_block is None or g != own_block)
-            on_block = any(_boxes_overlap(box, [r[0] - 0.06, r[1] - 0.06,
-                                                r[2] + 0.06, r[3] + 0.06])
-                           for r in block_rects)
-            sc, _hard = ctx.score([box], owner=None)
-            # on_block 排最前：压块边框是几何门的 blocker（label-on-border），
-            # 宁可让标签退到有导线穿过的净区（既有形态），也不能骑框线。
-            cand = (int(on_block), int(r26), int(r25), int(r12), int(r13),
-                    int(frame_v), int(glyph), int(r27), -sc, rank)
-            if _DEBUG_PICK:
-                print("      cand %-12s %s box=%s" %
-                      (face, cand[:-2], [round(v, 2) for v in box]))
-            if best is None or cand < best[0]:
-                best = (cand, box, face)
+        # v1.7.1 A-fix：两阶段净面。第一阶段要求"lint 全净且不压邻居
+        # body"（欧式符号盒边 0.8/1.0 格长是字形墨迹，逃过墨迹口径
+        # <0.6 排除，会咬到贴着邻居本体的标签——G14 的 38.5m 骑 RC 盒
+        # 左缘）；全不净才退第二阶段旧行为（避免密集图失去末位候选）。
+        for phase in (0, 1):
+            for rank, face in enumerate(order):
+                if face in exclude_faces:
+                    continue
+                box = cands[face]
+                ok = acceptable(box, owner, own_block)
+                if ok and phase == 0:
+                    if any(_boxes_overlap(box, r)
+                           for r, own in nb_bodies if own != owner):
+                        ok = False
+                if ok:
+                    return box, face
+                r26, r25, r12, r13, r27 = lint_state(box, owner)
+                frame_v = frame is not None and (box[0] < frame[0]
+                                                 or box[1] < frame[1]
+                                                 or box[2] > frame[2]
+                                                 or box[3] > frame[3])
+                glyph = any(_boxes_overlap(box, g)
+                            for g in glyph_obstacles
+                            if own_block is None or g != own_block)
+                on_block = any(_boxes_overlap(
+                    box, [r[0] - 0.06, r[1] - 0.06,
+                          r[2] + 0.06, r[3] + 0.06]) for r in block_rects)
+                sc, _hard = ctx.score([box], owner=None)
+                # v1.7.1 A-fix：邻居 body 软旗（欧式符号盒边咬邻居标签）——
+                # 兜底字典序里排在压三端字形之后、R27 之前：不重叠邻居本体
+                # 的面优先于重叠面，两者门禁同态（软旗不是门 E finding）。
+                r_nb = any(_boxes_overlap(box, r) for r, own in nb_bodies
+                           if own != owner)
+                # on_block 排最前：压块边框是几何门的 blocker
+                # （label-on-border），宁可让标签退到有导线穿过的净区
+                # （既有形态），也不能骑框线。
+                # v1.7.1 A-fix：r25（离 owner 远）与 r27（两端件密度）是纯
+                # 质量软旗、不是门 E finding；而 r13/r_nb（压邻居 body）在
+                # 墨迹口径下是欧式盒边 0.8/1.0 格长字形墨迹——渲染必红的
+                # label-on-wire。兜底让位顺序必须与此同态：必红旗在前，
+                # 质量软旗最后（G14 38.5m 曾因 r25 压过 r13 而选了骑 RC
+                # 盒左缘的 right，渲染红）。
+                cand = (int(on_block), int(r26), int(r12),
+                        int(r13), int(frame_v), int(glyph), int(r_nb),
+                        int(r27), int(r25), -sc, rank)
+                if _DEBUG_PICK:
+                    print("      cand %-12s %s box=%s" %
+                          (face, cand[:-2], [round(v, 2) for v in box]))
+                if best is None or cand < best[0]:
+                    best = (cand, box, face)
         if _DEBUG_PICK:
             print("    [pick %s/%s] FALLBACK -> %s" % (owner, text, best[2]))
         _cand, box, face = best

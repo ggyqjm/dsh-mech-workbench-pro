@@ -8,12 +8,24 @@
   - 显示量级取 3 位有效数字；四舍五入后进位到 1000 必须升一级词头
     （1000.0 → "1 k"，999.6 → "1 k"，0.999 → "999 m"）。
   - 0 不带词头；非有限值不静默（抛 ValueError，由调用方转成可读错误）。
+
+v1.7.1 B 新增：parse_value（字符串 "1k"/"4.7uF" → float），纯 Python 无 mpl 依赖，
+供 schematic_v2 解析 value 用——schematic_v2 不许 import schematic.py（后者顶层硬
+import matplotlib，circuitikz 通道需要跑在无 matplotlib 的 3.12 上）。
 """
 
 import math
+import re
 
 PREFIX = {-15: "f", -12: "p", -9: "n", -6: "μ", -3: "m", 0: "", 3: "k", 6: "M",
           9: "G", 12: "T"}
+
+# 反向解析：词头字母（大小写混）→ 倍数
+_SIPARSE_PREFIX = {"T": 1e12, "G": 1e9, "M": 1e6, "k": 1e3, "K": 1e3, "m": 1e-3,
+                   "u": 1e-6, "μ": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15}
+_SIPARSE_VALUE_RE = re.compile(
+    r"^\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*([TGMkKmuμnpf])?"
+    r"\s*(Ω|ohm|欧|V|伏|A|安|F|法|H|亨|s|S)?\s*$")
 
 
 def _mantissa(value, exponent):
@@ -58,3 +70,31 @@ def fmt_voltage(value):
 def fmt_current(value):
     """电流一律以 A 为基准、按量级选词头：0.000008 → "8 μA"。"""
     return fmt_si(value, "A")
+
+
+# ---------------------------------------------------------------------------
+# 反向解析（字符串 → float）——v1.7.1 B：schematic_v2 需要这个但不许 import
+# schematic.py（后者顶层硬 import matplotlib）。
+# ---------------------------------------------------------------------------
+
+def parse_value(raw, what):
+    """数字或 "1k"/"4.7uF"/"10mV" 形式的字符串 → float。非法抛 ValueError。
+
+    what: 出错时的上下文描述，如 "R1 的 value"。
+    """
+    if raw is None:
+        raise ValueError("%s 缺少 value（数值或 \"1k\"/\"4.7u\" 这类带词头字符串）" % what)
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        value = float(raw)
+    elif isinstance(raw, str):
+        matched = _SIPARSE_VALUE_RE.match(raw)
+        if not matched:
+            raise ValueError("%s 的 value=%r 看不懂：请给数字或 数字+SI词头(+单位) "
+                             "（如 1000、\"1k\"、\"4.7u\"、\"10mV\"；注意 m=毫、M=兆）"
+                             % (what, raw))
+        value = float(matched.group(1)) * _SIPARSE_PREFIX.get(matched.group(2) or "", 1.0)
+    else:
+        raise ValueError("%s 的 value 类型应是数字或字符串，收到 %r" % (what, raw))
+    if not math.isfinite(value):
+        raise ValueError("%s 的 value 不是有限数" % what)
+    return value

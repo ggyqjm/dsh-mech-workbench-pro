@@ -16,9 +16,9 @@ import math
 import os
 import sys
 
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
+# v1.7.1 B：matplotlib 延迟 import——只有 render()（mpl backend）才需要，
+# circuitikz 通道（emit_tikz → compile_tikz）不走这个函数，
+# 随包 3.12（无 matplotlib）必须能 import 此模块。
 
 SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPTS_DIR not in sys.path:
@@ -213,9 +213,14 @@ def check_topology(elements, spec):
 
 
 def _parse_value(raw, what):
+    # v1.7.1 B：直接调 schematic_fmt.parse_value（纯 Python 反向解析），
+    # 不再 import schematic——后者顶层硬 import matplotlib，circuitikz 通道
+    # 需要跑在无 matplotlib 的 3.12 上。
+    import schematic_fmt as _fmt
     try:
-        import schematic
-        return schematic.parse_value(raw, "%s 的 value" % what)
+        return _fmt.parse_value(raw, what)
+    except ValueError:
+        raise
     except Exception:
         if isinstance(raw, (int, float)) and not isinstance(raw, bool):
             return float(raw)
@@ -868,6 +873,10 @@ def render(spec, drawing=None):
 
     fig_w = width_cell * cell_cm / 2.54
     fig_h = height_cell * cell_cm / 2.54
+    # v1.7.1 B：mpl 只在这里用——延迟 import，让 circuitikz 通道（3.12 无 mpl）能跑
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
     matplotlib.rcParams["svg.fonttype"] = "none"  # SVG 保留 <text>（lint R22 可测）
     fig.patch.set_facecolor("white")

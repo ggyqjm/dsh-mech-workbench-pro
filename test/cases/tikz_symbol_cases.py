@@ -59,7 +59,12 @@ def compile_tex(cid, tex):
     d.mkdir(parents=True, exist_ok=True)
     tex_path = d / (cid + ".tex")
     tex_path.write_text(tex, encoding="utf-8")
-    env = dict(os.environ, TECTONIC_CACHE_DIR=str(TEX_CACHE))
+    # v1.7.1：TEMP/TMP 固定到 repo 下 tex-cache/tmp（同 tikz_cases——AppData
+    # 安全策略间歇性拦截 os error 5，导致偶发"无 PDF"）。
+    _REPO_TMP = str(TEX_CACHE.parent / "tmp")
+    os.makedirs(_REPO_TMP, exist_ok=True)
+    env = dict(os.environ, TECTONIC_CACHE_DIR=str(TEX_CACHE),
+               TEMP=_REPO_TMP, TMP=_REPO_TMP)
     out_log = d / "tectonic.out"
     err_log = d / "tectonic.err"
     with open(out_log, "w", encoding="utf-8") as fo, \

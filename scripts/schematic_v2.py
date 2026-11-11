@@ -94,6 +94,35 @@ def symbol_kind(item):
                   patch={"hint": "可选类型见 scripts/schematic_symbols.py 注册表"})
 
 
+def _validate_port_names(spec, elements):
+    """port_names 防呆（v1.7.1 C）：键必须是网表节点，疑似键值写反直接点出来。
+
+    port_names 是 {节点: 端口名} 映射（如 {'5': 'Vin'}）；常错是把方向写反
+    （{'Vin': '5'}）——此前只会落成"节点 Vin 无坐标"，用户没法对号；
+    这里在进布局前就把可读指路给全。
+    """
+    port_names = spec.get("port_names")
+    if port_names is None:
+        return
+    if not isinstance(port_names, dict):
+        raise V2Error(
+            "port_names 必须是 {节点: 端口名} 映射（如 {'5': 'Vin'}），收到 %r"
+            % (port_names,), code="bad_port_names")
+    nodes = node_set(elements)
+    parts = []
+    for key, value in port_names.items():
+        if str(key) in nodes:
+            continue
+        message = "收到键 %r" % str(key)
+        if str(value) in nodes:
+            message += "（疑似键值写反？%r 是网表节点，应作为键）" % str(value)
+        parts.append(message)
+    if parts:
+        raise V2Error(
+            "port_names 的键必须是网表节点（如 {'5': 'Vin'}），%s" % "；".join(parts),
+            code="bad_port_names")
+
+
 def parse_netlist(spec):
     netlist = spec.get("netlist")
     if not isinstance(netlist, list) or not netlist:
@@ -142,6 +171,7 @@ def parse_netlist(spec):
             "pins": pins, "value": value, "params": dict(item.get("params") or {}),
             "item": item,
         })
+    _validate_port_names(spec, elements)
     check_topology(elements, spec)
     return elements
 

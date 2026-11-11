@@ -269,6 +269,11 @@ if os.path.isfile(os.path.join(PLUGIN, "tools", "figure_audit.py")):
 else:
     add("special_figure_cases.py（Z4：等 figure_audit 合并后激活）",
         skip="tools/figure_audit.py 不在本分支（B22/B23 车道文件，随 v1.7-dev 合并生效）")
+# v1.7.1 C（追加在末尾）：读题闭环门 + port_names 指路文案门
+add("readback_cases.py（v1.7.1-C：图→斜拍→回读 闭环 + 渲染确定性 sha 对照）",
+    [PY, os.path.join(HERE, "cases", "readback_cases.py")])
+add("readback_portname_cases.py（v1.7.1-C：port_names 键值写反指路文案）",
+    [PY, os.path.join(HERE, "cases", "readback_portname_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

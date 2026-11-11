@@ -126,10 +126,15 @@ if EXPECT_NO_MPL:
         print("SKIP：该解释器有 matplotlib，无降级拒绝可验（exit 2）")
         sys.exit(2)
     value, _ = run_spec({"out": os.path.join(OUT_DIR, "nompl.png"),
+                         "backend": "mpl",
                          "netlist": [{"type": "V", "name": "V1", "nodes": ["a", "0"], "value": 5},
                                      {"type": "R", "name": "R1", "nodes": ["a", "0"], "value": 1000}],
                          "ground": "0"})
-    check("无 matplotlib 解释器：可读拒绝（无 Pillow 降级路径）",
+    # v1.7.2 说明：本门的题设是"mpl 通道在无 matplotlib 的解释器上可读拒绝"。
+    # spec 必须显式 backend=mpl——circuitikz 通道成熟后，auto 路由在无 mpl
+    # 解释器上能正常出图（那是产品能力，不是缺陷），旧题设（不指定 backend）
+    # 已失效。
+    check("无 matplotlib 解释器：mpl 通道可读拒绝（无 Pillow 降级路径）",
           value.get("ok") is False and "matplotlib" in str(value.get("error"))
           and "\n" not in str(value.get("error")),
           str(value.get("error"))[:110])

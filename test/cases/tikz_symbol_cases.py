@@ -21,6 +21,11 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "test" / "cases"))
 sys.path.insert(0, str(ROOT / "tools"))
+# v1.7.2 T3（解释器自适应）：pymupdf 等随包依赖在 .pylibs——与
+# tools/tikz_toolchain._import_pymupdf 同一条 vendor 链（判据不变）。
+_PYLIBS = ROOT / ".pylibs"
+if _PYLIBS.is_dir() and str(_PYLIBS) not in sys.path:
+    sys.path.insert(0, str(_PYLIBS))
 
 import schematic_grid as grid  # noqa: E402
 import schematic_specs as specs  # noqa: E402
@@ -122,8 +127,11 @@ def run():
           and "to[cI" not in texs["G13"][0])
 
     # ---- G18：pnp 极性（QP → \\node[pnp]）----
+    # v1.7.2 T2：高侧管翻转落到 tikz 通道（与 mpl orient="my" 对齐）——
+    # e_up 的 QP 会带 yscale=-1 后缀；形状类型断言语义不变。
     t = texs["G18"][0]
-    check("G18 QP 发 \\node[pnp]", "\\node[pnp] (QP)" in t)
+    check("G18 QP 发 \\node[pnp]",
+          "\\node[pnp] (QP)" in t or "\\node[pnp, yscale=-1] (QP)" in t)
     check("G18 QN 发 \\node[npn]", "\\node[npn] (QN)" in t)
 
     # ---- G2/G16：nmos/njfet ----

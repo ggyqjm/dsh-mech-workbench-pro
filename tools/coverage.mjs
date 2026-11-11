@@ -29,7 +29,7 @@
  *   .dsh/cache/dsh-vision-toolkit/python/<venv>/Scripts/python.exe（优先带 numpy 的）。
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -382,14 +382,23 @@ function runProbe(courseId, index, entry, workDir) {
   } catch (error) {
     return { pass: false, reason: `写临时 spec 失败：${error.message}` }
   }
+  // v1.7.2 T3：stdio 改走文件句柄——孙进程（kernel 再 spawn 的 tectonic 等）
+  // 超时后仍持有**管道**会让 spawnSync 排空永不返回（Windows 挂死 50 分钟
+  // 的病根）；文件句柄无管道可排，timeout 杀完直接返回。泄漏的孙进程自身
+  // 会跑完退出，不产生僵尸任务。
+  const capPath = join(workDir, `${courseId}_${index}.out.txt`)
+  const capFd = openSync(capPath, 'w')
   const done = spawnSync(PYTHON, ['-X', 'utf8', join(ROOT, 'scripts', KERNELS[kernel]),
     '--spec', specPath], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 180000,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    stdio: ['ignore', capFd, capFd],
   })
-  const text = `${done.stdout || ''}${done.stderr || ''}`.trim()
+  closeSync(capFd)
+  const text = readFileSync(capPath, 'utf8').trim()
+  // （原：`${done.stdout||''}${done.stderr||''}` —— 管道口径已废）
   const lines = text.split('\n').filter((line) => line.trim())
   let result
   try {
@@ -610,14 +619,21 @@ function discoverKernelOps() {
     '        out[name] = []',
     'print(json.dumps(out))',
   ].join('\n')
+  const opsPath = join(mktemp(), 'ops.out.txt')
+  function mktemp() {
+    return mkdtempSync(join(tmpdir(), 'cov-ops-'))
+  }
+  const opsFd = openSync(opsPath, 'w')
   const done = spawnSync(PYTHON, ['-X', 'utf8', '-c', snippet], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 180000,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    stdio: ['ignore', opsFd, opsFd],
   })
+  closeSync(opsFd)
   try {
-    const last = (done.stdout || '').trim().split('\n').filter(Boolean).pop()
+    const last = readFileSync(opsPath, 'utf8').trim().split('\n').filter(Boolean).pop()
     const parsed = JSON.parse(last)
     const ops = new Set()
     for (const [kernel, list] of Object.entries(parsed)) {

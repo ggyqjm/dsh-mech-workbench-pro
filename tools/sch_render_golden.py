@@ -78,12 +78,19 @@ def main(argv):
         ids = specs.all_ids()
     rows = []
     debug = "--dump" in argv
-    for item_id in ids:
-        row = render_one(item_id, debug=debug)
-        rows.append(row)
+    if "--gate" in argv and len(ids) > 6:
+        # v1.7.2 T3：--gate 走并行渲染（42 张互相独立、各自起 CLI 子进程；
+        # 6 并发把整门压到 ~3 分钟，run_all 一条命令才能保住 25 分钟预算）。
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            rows = list(pool.map(lambda cid: render_one(cid, debug=debug), ids))
+    else:
+        for item_id in ids:
+            rows.append(render_one(item_id, debug=debug))
+    for row in rows:
         oracle_ok = row.get("oracle", {}).get("ok")
         print("%-4s render=%-5s oracle=%-5s %s" % (
-            item_id, row["ok"], oracle_ok if row["ok"] else "-",
+            row["id"], row["ok"], oracle_ok if row["ok"] else "-",
             row.get("error") or ""))
     with open(os.path.join(OUT_DIR, "render-report.json"), "w", encoding="utf-8") as handle:
         # B21-2：几何新鲜度戳——sch_lint 启动时校验，过期不打分（tools/sch_stamp.py）

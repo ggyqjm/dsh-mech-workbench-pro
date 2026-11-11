@@ -299,13 +299,44 @@ class _LabelCtx(object):
         self.placed = []      # (box, text, owner)
 
     def score(self, boxes, owner=None):
-        """B19-5 口径：1.0×导线距 + 2.0×结点距 + 1.5×已置标签距（越大越好）。"""
+        """B19-5 口径：1.0×导线距 + 2.0×结点距 + 1.5×已置标签距（越大越好）。
+
+        v1.7.1 A：增加 wire crossing core penalty（每段 -5）。当所有候选面
+        都被 r26 挡住时（典型密集布局），兜底逻辑按 cand=(..., -sc, rank)
+        选面——这个 penalty 让"穿导线核心区"的面 sc 更低 → -sc 更高 → cand
+        更差 → 不被选中，与 label-on-wire 的 high 级口径一致。
+        """
         s = 0.0
         hard = False
         others = [(b, t, d) for b, t, d in self.placed if d != owner]
 
         def pad(b):
             return [b[0] - 0.12, b[1] - 0.12, b[2] + 0.12, b[3] + 0.12]
+
+        def _wire_crosses_core(box):
+            """检查导线段是否穿过 box shrink=0.15 内部核心区。"""
+            bw = box[2] - box[0]
+            bh = box[3] - box[1]
+            if bw <= 0 or bh <= 0:
+                return 0
+            sw, sh = bw * 0.15, bh * 0.15
+            ix0, iy0 = box[0] + sw, box[1] + sh
+            iw, ih = bw - 2 * sw, bh - 2 * sh
+            cnt = 0
+            for p1, p2 in self.segs:
+                def _out(p):
+                    return (p[0] < ix0 - 1e-9 or p[0] > ix0 + iw + 1e-9
+                            or p[1] < iy0 - 1e-9 or p[1] > iy0 + ih + 1e-9)
+                if not (_out(p1) and _out(p2)):
+                    continue
+                for t in (0.15, 0.30, 0.50, 0.70, 0.85):
+                    mx = p1[0] + (p2[0] - p1[0]) * t
+                    my = p1[1] + (p2[1] - p1[1]) * t
+                    if (ix0 - 1e-9 < mx < ix0 + iw + 1e-9
+                            and iy0 - 1e-9 < my < iy0 + ih + 1e-9):
+                        cnt += 1
+                        break
+            return cnt
 
         for box in boxes:
             pb = pad(box)
@@ -315,6 +346,8 @@ class _LabelCtx(object):
             d3 = min((_box_box_dist(pb, pad(b)) for b, _t, _d in others),
                      default=9.9)
             s += 1.0 * min(d1, 1.5) + 2.0 * min(d2, 1.5) + 1.5 * min(d3, 1.5)
+            # v1.7.1 A：wire crossing core penalty（soft，让兜底倾向避开）
+            s -= 5.0 * _wire_crosses_core(box)
             if d2 < 0.10 or d1 < 0.06 or any(_boxes_overlap(pb, pad(b))
                                              for b, _t, _d in others):
                 hard = True
@@ -431,6 +464,34 @@ def place_labels(drawing, spec=None, faults=None):
             else:
                 continue
             break
+        # v1.7.1 A：完整线段穿 box shrink=0.15 核心区检查——口径与
+        # tikz_geom_cases 的 label-on-wire 完全一致。现有采样点（t=0.25/0.5/0.75
+        # + box 外扩 0.12）可能漏掉线段在其他位置穿过 label 核心区的情况
+        # （G15 的 6V 正是此病）。新增检查：两端都在核心区外 + 中间采样点
+        # （t=0.15/0.3/0.5/0.7/0.85）穿入核心区 → 并入 r26 硬伤桶。
+        if not r26:
+            _bw = box[2] - box[0]
+            _bh = box[3] - box[1]
+            if _bw > 0 and _bh > 0:
+                _sw = _bw * 0.15
+                _sh = _bh * 0.15
+                _inner = (box[0] + _sw, box[1] + _sh, _bw - 2 * _sw, _bh - 2 * _sh)
+                _ix0, _iy0, _iw, _ih = _inner
+                for p1, p2 in segs:
+                    def _out(p):
+                        return (p[0] < _ix0 - 1e-9 or p[0] > _ix0 + _iw + 1e-9
+                                or p[1] < _iy0 - 1e-9 or p[1] > _iy0 + _ih + 1e-9)
+                    if not (_out(p1) and _out(p2)):
+                        continue
+                    for t in (0.15, 0.30, 0.50, 0.70, 0.85):
+                        mx = p1[0] + (p2[0] - p1[0]) * t
+                        my = p1[1] + (p2[1] - p1[1]) * t
+                        if (_ix0 - 1e-9 < mx < _ix0 + _iw + 1e-9
+                                and _iy0 - 1e-9 < my < _iy0 + _ih + 1e-9):
+                            r26 = True
+                            break
+                    if r26:
+                        break
         # R12 镜像 + 0.45 格间隙余量：tikz 门 E 的标签盒是字形组 bbox 带
         # 字号填充（extract_text_labels 的 0.35fs/0.85fs 边距），按 G17 的
         # cell_cm 折算需 ≥0.23 格、G1 需 ≥0.16——取 0.45 覆盖两者

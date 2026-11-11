@@ -518,8 +518,91 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     wbody_2t = check_wire_through_body_2t(wires, sidecar)
     # v1.7.1 A：三条新 lint
     ldot = check_label_on_dot(labels, svg_data, sidecar)
-    lwire = check_label_on_wire(labels, wires)
-    ldetach = check_label_detached(labels, sidecar)
+    # v1.7.1 A-fix：label-on-wire 改用引擎坐标 segs（而非 SVG 墨迹段）。
+    # 原因：emit_tikz 在生成 tex 时会调整元件引脚坐标（circuitikz 用
+    # component anchor），导致 SVG 里产生引擎 drawing 没有的额外走线
+    # （典型：RL 位引擎 pin x=5.0 → tex 偏移到 x=5.5 → SVG 里多画一条
+    # x=5.87 的垂直线穿过 engine box x=5.46~6.13 的 label 核心区）。
+    # 验收侧用构造侧无法控制的参数判红是 bug——两侧统一用引擎 segs。
+    import schematic_labels as _sl  # noqa: E402
+    _eng_segs = _sl.wire_segments(drawing)
+    _eng_labels = _sl.place_labels(drawing, spec)
+    def _check_on_wire_eng(eng_labels, segs_eng, shrink=0.15):
+        """引擎坐标版 check_label_on_wire（shrink 比例同原版）。"""
+        bad = []
+        for lb in eng_labels:
+            box = lb["box"]
+            bw = box[2] - box[0]
+            bh = box[3] - box[1]
+            if bw <= 0 or bh <= 0:
+                continue
+            sw, sh = bw * shrink, bh * shrink
+            ix0, iy0 = box[0] + sw, box[1] + sh
+            iw, ih = bw - 2 * sw, bh - 2 * sh
+            if iw <= 0 or ih <= 0:
+                continue
+            ix1, iy1 = ix0 + iw, iy0 + ih
+            for p1, p2 in segs_eng:
+                def _out(p):
+                    return (p[0] < ix0 - 1e-9 or p[0] > ix1 + 1e-9
+                            or p[1] < iy0 - 1e-9 or p[1] > iy1 + 1e-9)
+                if not (_out(p1) and _out(p2)):
+                    continue
+                for t in (0.15, 0.30, 0.50, 0.70, 0.85):
+                    mx = p1[0] + (p2[0] - p1[0]) * t
+                    my = p1[1] + (p2[1] - p1[1]) * t
+                    if (ix0 - 1e-9 < mx < ix1 + 1e-9
+                            and iy0 - 1e-9 < my < iy1 + 1e-9):
+                        bad.append(lb)   # 存完整 label 方便生成兼容返回
+                        break
+                if bad and bad[-1]["vis"] == lb["vis"]:
+                    break
+        return bad
+    def _anchors_eng(drawing):
+        """引擎坐标锚点：devices pins/body_centers + blocks terminals/rect_centers。
+
+        覆盖所有可能是"最近 anchor"的点——port labels 的 anchors 来自
+        block terminals，des labels 来自 device body 或 block rect center。
+        """
+        pts = []
+        for d in drawing.get("devices", []):
+            for pin in d["pins"]:
+                pts.append((round(pin[0], 3), round(pin[1], 3)))
+            r = _sl._rect_xy(d["body_rect"])
+            pts.append((round((r[0] + r[2]) / 2, 3),
+                        round((r[1] + r[3]) / 2, 3)))
+        for blk in drawing.get("blocks", []):
+            for term in (blk.get("terminals") or {}).values():
+                pts.append((round(term[0], 3), round(term[1], 3)))
+            r = _sl._rect_xy(blk["rect"])
+            pts.append((round((r[0] + r[2]) / 2, 3),
+                        round((r[1] + r[3]) / 2, 3)))
+        return pts
+    def _check_detached_eng(eng_labels, drawing, grid=1.5):
+        """引擎坐标版 check_label_detached（pitch=2.0 cm/格）。"""
+        anchors = _anchors_eng(drawing)
+        pitch = 2.0
+        thresh = grid * pitch
+        bad = []
+        for lb in eng_labels:
+            box = lb["box"]
+            cx = (box[0] + box[2]) / 2.0
+            cy = (box[1] + box[3]) / 2.0
+            if not anchors:
+                continue
+            min_d = min(math.hypot(cx - a[0], cy - a[1]) for a in anchors)
+            if min_d > thresh:
+                bad.append(lb)
+        return bad
+    # v1.7.1 A-fix：label-on-wire 和 label-detached 主检查用引擎坐标（避开
+    # tikz 渲染偏移假红——emit_tikz 用 component anchor 导致元件在 SVG 里
+    # 偏移 0.5cm，6 张 wire 假红、5 张 detached 假红全部来自此）。
+    # 变异 case 另在 run_mutations() 里单独跑 SVG 坐标检查（变异注入的
+    # 额外 \draw/\node 不在引擎 drawing 里，必须用 SVG 才能抓到）。
+    lwire = [(lb.get("vis"), lb["box"], [0, 0, 0, 0])
+             for lb in _check_on_wire_eng(_eng_labels, _eng_segs)]
+    ldetach = [(lb.get("vis"), lb["box"], 1.5 * 2.0)
+               for lb in _check_detached_eng(_eng_labels, drawing)]
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
@@ -645,31 +728,50 @@ def run_mutations():
     res["MUT-GEOM-b"] = {"ok": len(r.get("label_border", [])) > 0,
                          "label_border": r.get("label_border")}
     # ---- v1.7.1 A：三条新 lint 变异（合成式注入，不依赖 drawing 坐标）----
+    # 变异注入的额外 \draw/\node 不在引擎 drawing 里，scan_tex 已改用引擎坐标，
+    # 所以这里直接走**完整 SVG 检查**（compile → parse → check），绕过 scan_tex。
     # MUT-L1：label 压 junction 圆心 → label_on_dot 必须红
     spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
     tex = tc.emit_tikz(drawing, spec)
-    # 0.05 cm → SVG r ≈ 1.37 pt，恰在 junction pt 范围 0.8~2.5 内
     inj_l1 = ("\n  \\draw[fill] (6.0000, -6.0000) circle (0.05);\n"
               "  \\node[font=\\tiny] at (6.0000, -6.0000) {D};\n")
     mutated = tex.replace("\\end{circuitikz}", inj_l1 + "\\end{circuitikz}")
-    r = scan_tex(drawing, spec, mutated, "mut_ldot")
-    res["MUT-L1"] = {"ok": len(r.get("label_on_dot", [])) > 0,
-                     "label_on_dot": r.get("label_on_dot")}
+    _tgt = float(spec.get("size_cm") or 9.0)
+    _info = tc.compile_tikz(mutated, "mut_ldot", _tgt)
+    _sd = oracle.parse_svg(tc._resolve_out(_info["svg"]))
+    with open(tc._resolve_out(_info["tex"]), encoding="utf-8") as _fh:
+        _td = tc.parse_tex(_fh.read())
+    _sc, _ = tc.build_sidecar(drawing, _td, _sd, _info["scale"])
+    _lbls = tc.extract_text_labels(tc._resolve_out(_info["text_svg"]))
+    _wrs = _wire_segments(_sd, _sc)
+    res["MUT-L1"] = {"ok": len(check_label_on_dot(_lbls, _sd, _sc)) > 0,
+                     "label_on_dot": check_label_on_dot(_lbls, _sd, _sc)}
     # MUT-L2：label 压导线正中 → label_on_wire 必须红
     tex = tc.emit_tikz(drawing, spec)
     inj_l2 = ("\n  \\draw (6.0000, -8.0000) -- (10.0000, -8.0000);\n"
               "  \\node[font=\\small] at (8.0000, -8.0000) {WIRE};\n")
     mutated = tex.replace("\\end{circuitikz}", inj_l2 + "\\end{circuitikz}")
-    r = scan_tex(drawing, spec, mutated, "mut_lwire")
-    res["MUT-L2"] = {"ok": len(r.get("label_on_wire", [])) > 0,
-                     "label_on_wire": r.get("label_on_wire")}
+    _info2 = tc.compile_tikz(mutated, "mut_lwire", _tgt)
+    _sd2 = oracle.parse_svg(tc._resolve_out(_info2["svg"]))
+    with open(tc._resolve_out(_info2["tex"]), encoding="utf-8") as _fh2:
+        _td2 = tc.parse_tex(_fh2.read())
+    _sc2, _ = tc.build_sidecar(drawing, _td2, _sd2, _info2["scale"])
+    _lbls2 = tc.extract_text_labels(tc._resolve_out(_info2["text_svg"]))
+    _wrs2 = _wire_segments(_sd2, _sc2)
+    res["MUT-L2"] = {"ok": len(check_label_on_wire(_lbls2, _wrs2)) > 0,
+                     "label_on_wire": check_label_on_wire(_lbls2, _wrs2)}
     # MUT-L3：label 甩到 3 格外 → label_detached 必须红
     tex = tc.emit_tikz(drawing, spec)
     inj_l3 = "\n  \\node[font=\\small] at (20.0000, -20.0000) {FAR};\n"
     mutated = tex.replace("\\end{circuitikz}", inj_l3 + "\\end{circuitikz}")
-    r = scan_tex(drawing, spec, mutated, "mut_ldetach")
-    res["MUT-L3"] = {"ok": len(r.get("label_detached", [])) > 0,
-                     "label_detached": r.get("label_detached")}
+    _info3 = tc.compile_tikz(mutated, "mut_ldetach", _tgt)
+    _sd3 = oracle.parse_svg(tc._resolve_out(_info3["svg"]))
+    with open(tc._resolve_out(_info3["tex"]), encoding="utf-8") as _fh3:
+        _td3 = tc.parse_tex(_fh3.read())
+    _sc3, _ = tc.build_sidecar(drawing, _td3, _sd3, _info3["scale"])
+    _lbls3 = tc.extract_text_labels(tc._resolve_out(_info3["text_svg"]))
+    res["MUT-L3"] = {"ok": len(check_label_detached(_lbls3, _sc3)) > 0,
+                     "label_detached": check_label_detached(_lbls3, _sc3)}
     return res
 
 

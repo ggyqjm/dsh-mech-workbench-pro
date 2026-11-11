@@ -1,0 +1,16 @@
+{
+  "id": "T1-d",
+  "image": "T1-d.jpg",
+  "kind": "printed",
+  "key_values": {
+    "V1": "15V",
+    "R1": "1kΩ",
+    "RL": "2kΩ",
+    "VZ": "6.8V",
+    "rz": "20Ω",
+    "IZmin": "5mA",
+    "IZmax": "40mA"
+  },
+  "topology": {"nodes": ["1", "0", "V0"], "elements": 4},
+  "question": "求输出电压 V0 与限流电阻电流 I1；校核稳压管工作状态"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "T1-b",
+  "image": "T1-b.jpg",
+  "kind": "printed",
+  "key_values": {
+    "L": "6m",
+    "F": "12kN",
+    "a": "2m",
+    "b": "4m",
+    "q": "8kN/m",
+    "E": "200GPa",
+    "I": "6×10⁻⁵m⁴",
+    "sigma_allow": "160MPa"
+  },
+  "topology": {"nodes": ["A", "B"], "elements": 1},
+  "question": "求支座反力、最大弯矩 Mmax 并校核正应力强度"
+}

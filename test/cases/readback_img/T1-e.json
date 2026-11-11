@@ -1,0 +1,16 @@
+{
+  "id": "T1-e",
+  "image": "T1-e.jpg",
+  "kind": "handwritten",
+  "key_values": {
+    "RC": "4.7kΩ",
+    "C1": "10μF",
+    "VCC": "12V",
+    "beta": "100",
+    "RE": "1kΩ",
+    "RL": "5.1kΩ",
+    "VBEQ": "0.7V"
+  },
+  "topology": {"nodes": ["1", "0", "2"], "elements": 5},
+  "question": "求 IBQ、ICQ 与 VCEQ"
+}

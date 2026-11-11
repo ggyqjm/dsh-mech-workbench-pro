@@ -249,8 +249,10 @@ def _parse_value(raw, what):
     import schematic_fmt as _fmt
     try:
         return _fmt.parse_value(raw, what)
-    except ValueError:
-        raise
+    except ValueError as exc:
+        # v1.7.2 T2：恢复 code=bad_spec 契约——v1.7.1 B 的委托把 ValueError
+        # 裸抛（code=None），脏输入门 07a 的"可读拒答 code=bad_spec"失效。
+        raise V2Error(str(exc), code="bad_spec")
     except Exception:
         if isinstance(raw, (int, float)) and not isinstance(raw, bool):
             return float(raw)

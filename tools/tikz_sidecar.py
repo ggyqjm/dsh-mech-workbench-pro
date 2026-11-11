@@ -1,0 +1,420 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""v1.7.2 T2：circuitikz 通道的几何 sidecar（oracle 引脚级比对输入）。
+
+病史：sidecar 生产者只有 mpl 通道（schematic_v2.render 落盘 sidecar 文件），
+v1.7.x 产品渲染通道（circuitikz）不写 → sch_render_golden --all 42 张里
+34 张 oracle 报"没有 geometry sidecar"（预言机 8/42）。
+
+本模块把 test/cases/tikz_cases.py 里已验证的侧车机制（tex 坐标解析 +
+SVG 仿射标定）提为产品代码；标定失败大声失败（SidecarError）——
+静默不写 sidecar 正是 v1.7.1 的病根，不许复发。
+"""
+import json
+import math
+import os
+import re
+import sys
+
+PT_PER_CM = 72.0 / 2.54          # 28.3465（与 tools/tikz_toolchain.py 同值）
+
+_NUM = r"(-?[0-9]+[.]?[0-9]*)"
+_PT = r"\(" + _NUM + r",\s*" + _NUM + r"\)"
+
+
+# ---------------------------------------------------------------------------
+# tex 解析（test/cases/tikz_cases.parse_tex 原样提升，正则改 [.] 字符类）
+# ---------------------------------------------------------------------------
+def parse_tex(tex):
+    """抽出 to[] 元件端点 / node 引线端 / 走线折线 / 圆点 / ground 与 ocirc。"""
+    devices, node_leads, wires, dots, gnd_ocirc = [], [], [], [], []
+    dev_re = re.compile(r"\\draw\s+%s\s+to\[([^\]]*)\]\s*%s\s*;" % (_PT, _PT))
+    for m in dev_re.finditer(tex):
+        devices.append(((float(m.group(1)), float(m.group(2))),
+                        (float(m.group(4)), float(m.group(5))),
+                        m.group(3)))
+    lead_re = re.compile(r"\\draw\s+%s\s+--\s*\(([A-Za-z][A-Za-z0-9_]*)[.]"
+                         r"([A-Za-z0-9_]+)\)\s*;" % _PT)
+    for m in lead_re.finditer(tex):
+        node_leads.append((m.group(3), (float(m.group(1)), float(m.group(2))),
+                           m.group(4)))
+    gnd_re = re.compile(r"\\draw\s+\(%s,\s*%s\)\s*node\[(ground|ocirc)\]"
+                        % (_NUM, _NUM))
+    for m in gnd_re.finditer(tex):
+        gnd_ocirc.append((float(m.group(1)), float(m.group(2)), m.group(3)))
+    wire_re = re.compile(r"\\draw\s+((?:\(%s,\s*%s\)|\s|--)+);\s*$"
+                         % (_NUM, _NUM), re.MULTILINE)
+    for m in wire_re.finditer(tex):
+        body = m.group(1)
+        if ("to[" in body or "node[" in body or "circle" in body
+                or re.search(r"\([A-Za-z][A-Za-z0-9_]*[.][A-Za-z0-9_]+", body)):
+            continue
+        pts = [(float(a), float(b)) for a, b in re.findall(_PT, body)]
+        if len(pts) >= 2:
+            wires.append(pts)
+    for m in re.finditer(r"\\filldraw\s+%s\s+circle" % _PT, tex):
+        dots.append((float(m.group(1)), float(m.group(2))))
+    all_pts = []
+    for pts in wires:
+        all_pts.extend(pts)
+    for p1, p2, _b in devices:
+        all_pts.extend((p1, p2))
+    for _n, c, _e in node_leads:
+        all_pts.append(c)
+    for x, y, _k in gnd_ocirc:
+        all_tex_pts = (x, y)
+        all_pts.append(all_tex_pts)
+    all_pts.extend(dots)
+    return {"devices": devices, "wires": wires, "dots": dots,
+            "ground_ocirc": gnd_ocirc, "node_leads": node_leads,
+            "all_pts": all_pts}
+
+
+# ---------------------------------------------------------------------------
+# SVG 仿射标定（test/cases/tikz_cases 同链路）
+# ---------------------------------------------------------------------------
+def _calibrate_by_dots(tex_dots_raw, svg_dots, K):
+    """圆点锚点 + 最近邻最大残差。返回 (res, sign, ex, ey)。"""
+    tex_dots = sorted(tex_dots_raw, key=lambda p: (p[1], p[0]))
+    sols = []
+    for t0 in tex_dots:
+        for s0 in svg_dots:
+            for sign in (1.0, -1.0):
+                ex = s0[0] - K * t0[0]
+                ey = s0[1] - sign * K * t0[1]
+                res = 0.0
+                for t in tex_dots:
+                    px = ex + K * t[0]
+                    py = ey + sign * K * t[1]
+                    res = max(res, min(math.hypot(px - sx, py - sy)
+                                       for sx, sy in svg_dots))
+                sols.append((res, sign, ex, ey))
+    return min(sols)
+
+
+def _calibrate_by_ends(td, svg_data, K, tol=0.08):
+    """无结点圆点时的标定（B21-4）：tex 全端点 ↔ SVG 线段端点多数表决。"""
+    svg_raw = []
+    for seg in svg_data["segments"]:
+        svg_raw.append(seg["p1"])
+        svg_raw.append(seg["p2"])
+    tex_pts = sorted({(round(p[0], 6), round(p[1], 6))
+                      for p in td["all_pts"]})
+    if not svg_raw or not tex_pts:
+        return None
+    q = 2.0 * tol
+    index = {}
+    seen = set()
+    svg_pts = []
+    for s in svg_raw:
+        key = (round(s[0] / tol), round(s[1] / tol))
+        if key in seen:
+            continue
+        seen.add(key)
+        svg_pts.append(s)
+        index.setdefault((int(math.floor(s[0] / q)),
+                          int(math.floor(s[1] / q))), []).append(s)
+
+    def hit(px, py):
+        bx, by = int(math.floor(px / q)), int(math.floor(py / q))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for s in index.get((bx + dx, by + dy), ()):
+                    if abs(px - s[0]) <= tol and abs(py - s[1]) <= tol:
+                        return True
+        return False
+
+    best = None
+    for sign in (1.0, -1.0):
+        for t0 in tex_pts:
+            for s0 in svg_pts:
+                ex = s0[0] - K * t0[0]
+                ey = s0[1] - sign * K * t0[1]
+                inl = 0
+                for t in tex_pts:
+                    if hit(ex + K * t[0], ey + sign * K * t[1]):
+                        inl += 1
+                if best is None or inl > best[0]:
+                    best = (inl, sign, ex, ey)
+    if best is None or best[0] < max(4, int(round(0.6 * len(tex_pts)))):
+        return None
+    _inl, sign, ex, ey = best
+    return 0.0, sign, ex, ey
+
+
+def build_sidecar(drawing, td, svg_data, scale):
+    """解析 tex 坐标 + SVG 圆点解仿射，产出 oracle geometry sidecar。
+
+    仿射：x_svg = ex + K·x_cm；y_svg = ey ± K·y_cm，K = PT_PER_CM·scale。
+    两组点按 (y,x) 规范排序逐一配对，y 翻转两个假设取残差小者并全体复核。
+    """
+    K = PT_PER_CM * scale
+    svg_dots = [c["c"] for c in svg_data["circles"]
+                if 1.45 * scale <= c["r"] <= 1.75 * scale]
+    if len(td["dots"]) >= 2 and len(svg_dots) >= len(td["dots"]):
+        res, sign, ex, ey = _calibrate_by_dots(td["dots"], svg_dots, K)
+        if res > 1.2 * scale:
+            return None, "仿射残差 %.2fpt 过大（sign=%+g）" % (res, sign)
+    else:
+        calib = _calibrate_by_ends(td, svg_data, K)
+        if calib is None:
+            return None, ("标定失败：tex 圆点 %d / SVG 候选圆 %d，"
+                          "端点表决亦无多数"
+                          % (len(td["dots"]), len(svg_dots)))
+        res, sign, ex, ey = calib
+
+    def M(p):
+        return (ex + K * p[0], ey + sign * K * p[1])
+
+    def rect(r):
+        p1 = M((min(r[0], r[2]), min(r[1], r[3])))
+        p2 = M((max(r[0], r[2]), max(r[1], r[3])))
+        return [min(p1[0], p2[0]), min(p1[1], p2[1]),
+                abs(p2[0] - p1[0]), abs(p2[1] - p1[1])]
+
+    pins, bodies, block_rects, block_types = [], [], [], []
+    dev_pin_pts = []
+    for dev in drawing.get("devices", []):
+        for idx, pin in enumerate(dev["pins"]):
+            dev_pin_pts.append((pin,
+                                dev["a_node"] if idx == 0 else dev["b_node"],
+                                dev["name"], str(idx + 1)))
+    eng_pin_pts = [q for q, _n, _m, _p in dev_pin_pts]
+    for blk in drawing.get("blocks", []):
+        for _tname, tpos in blk.get("terminals", {}).items():
+            eng_pin_pts.append(tpos)
+    tex_ends = []
+    for p1, p2, _b in td["devices"]:
+        tex_ends.extend((p1, p2))
+    for _n, c, _e in td["node_leads"]:
+        tex_ends.append(c)
+    tex_ends.extend(td.get("all_pts") or [])
+    tex_ends = list({(round(p[0], 6), round(p[1], 6)) for p in tex_ends})
+    best_inl, best_oxoy = -1, (0.0, 0.0)
+    for q0 in eng_pin_pts:
+        for t0 in tex_ends:
+            ox = q0[0] - t0[0]
+            oy = q0[1] + t0[1]
+            inl = 0
+            for q in eng_pin_pts:
+                px, py = q[0] - ox, oy - q[1]
+                for t in tex_ends:
+                    if abs(px - t[0]) <= 0.05 and abs(py - t[1]) <= 0.05:
+                        inl += 1
+                        break
+            if inl > best_inl:
+                best_inl, best_oxoy = inl, (ox, oy)
+    ox, oy = best_oxoy
+
+    def E(q):
+        """engine 坐标 → 渲染 tex 坐标（经多数表决偏移）。"""
+        return (q[0] - ox, oy - q[1])
+
+    # v1.7.2 T2：声明导线映射（engine → svg），供"字形盒"测量排除导轨段。
+    wire_polys = [[M(E(p)) for p in pts]
+                  for pts, _net, _owner in (drawing.get("wires") or [])]
+
+    def _on_poly(pt, poly, tol=0.35):
+        for a, b in zip(poly, poly[1:]):
+            ax, ay = a
+            bx, by = b
+            dx, dy = bx - ax, by - ay
+            seg_len = math.hypot(dx, dy)
+            if seg_len < 1e-9:
+                dist = math.hypot(pt[0] - ax, pt[1] - ay)
+            else:
+                t = ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / (seg_len * seg_len)
+                t = max(0.0, min(1.0, t))
+                dist = math.hypot(pt[0] - (ax + t * dx), pt[1] - (ay + t * dy))
+            if dist <= tol:
+                return True
+        return False
+
+    def _on_wires(pt):
+        return any(_on_poly(pt, poly) for poly in wire_polys)
+
+    body_rects_raw = []
+    for dev in drawing.get("devices", []):
+        er = dev["body_rect"]
+        body_rects_raw.append(rect((er[0] - ox, oy - er[3],
+                                    er[2] - ox, oy - er[1])))
+    # v1.7.2 T2：2 端器件也用"实测字形盒"替换 body 矩形。body 矩形是引脚
+    # 跨距盒（源件高 1 格、宽 1 格），引脚行上的**合法导轨**会从其中穿过
+    # （G15 的 VEE：node-4 导轨在 y=引脚行横穿 V 源 body 盒 → 被整段剔除 →
+    # 假悬空）。字形盒 = body 盒内"非导线墨迹"（引线 + 符号笔画）的包围盒：
+    # 候选排除规则 = 两端都在声明导线上（导轨整体在导线上，两端皆命中；
+    # 引线只有引脚端在导线上 → 是候选）。实测盒紧贴符号，导轨在盒外。
+    def _wire_touched(p):
+        return _on_wires(p)
+
+    measured_bodies = []
+    for idx, dev in enumerate(drawing.get("devices", [])):
+        box = body_rects_raw[idx]
+        x0, y0, w, h = box
+
+        def _in_box(p):
+            return (x0 - 1.0 <= p[0] <= x0 + w + 1.0
+                    and y0 - 1.0 <= p[1] <= y0 + h + 1.0)
+
+        cand = []
+        for seg in svg_data["segments"]:
+            if (_wire_touched(seg["p1"]) and _wire_touched(seg["p2"])):
+                continue    # 两端都在声明导线上 = 导轨段，不是字形
+            # 两端都必须落在 body 盒内：只擦到盒边的引线（如相邻晶体管的
+            # 基极引线擦到电容 body 边界）不许污染本器件的字形盒。
+            if _in_box(seg["p1"]) and _in_box(seg["p2"]):
+                cand.append(seg)
+        if cand:
+            xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])]
+            ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])]
+            measured_bodies.append([min(xs), min(ys),
+                                    max(xs) - min(xs), max(ys) - min(ys)])
+        else:
+            measured_bodies.append(box)
+    bodies.extend(measured_bodies)
+    used = set()
+    for p1, p2, _b in td["devices"]:
+        for p in (p1, p2):
+            best_i, bd = None, 1e9
+            for i, entry in enumerate(dev_pin_pts):
+                if i in used:
+                    continue
+                q = E(entry[0])
+                d = math.hypot(q[0] - p[0], q[1] - p[1])
+                if d < bd:
+                    best_i, bd = i, d
+            if best_i is not None and bd <= 0.05:
+                used.add(best_i)
+                q, node, nm, pn = dev_pin_pts[best_i]
+                sp = M(E(q))
+                pins.append({"name": nm, "pin": pn, "node": str(node),
+                             "x": sp[0], "y": sp[1]})
+    for blk in drawing.get("blocks", []):
+        r = blk["rect"]
+        block_rects.append(rect((r[0] - ox, oy - r[3],
+                                 r[2] - ox, oy - r[1])))
+        block_types.append(blk.get("type"))
+        nmap = blk.get("node_map", {})
+        for tname, tpos in blk.get("terminals", {}).items():
+            sp = M(E(tpos))
+            pins.append({"name": str(blk["name"]), "pin": str(tname),
+                         "node": str(nmap.get(tname, "")),
+                         "x": sp[0], "y": sp[1]})
+    # v1.7.2 T2：块器件的真实字形盒 = 块分配区内"非导线墨迹"的包围盒。
+    # 分配区（blk["rect"]）只是布局占位，合法走线可从其中穿过（G1 的
+    # node-2 走线横穿 Q1 分配区）；oracle 若把分配区当剔除盒会吞掉真导线
+    # （假悬空）。器件字形（npn 基极条/集电结斜线、dipchip 外框、运放三角）
+    # 不匹配任何声明导线——用它们的包围盒作精确剔除盒，block_rects 不再
+    # 下发给 oracle（字段保留为空列表以对齐 mpl 侧车契约）。
+    # （wire_polys/_on_wires 已在 2 端器件字形盒测量前定义。）
+    glyph_boxes = []
+    body_rects_svg = [(b["rect"] if isinstance(b, dict) else b) for b in bodies]
+
+    def _inside_body(p, pad=1.0):
+        for r in body_rects_svg:
+            if (r[0] - pad <= p[0] <= r[0] + r[2] + pad
+                    and r[1] - pad <= p[1] <= r[1] + r[3] + pad):
+                return True
+        return False
+
+    for idx, blk in enumerate(drawing.get("blocks", [])):
+        box = block_rects[idx] if idx < len(block_rects) else None
+        if not box:
+            continue
+        x0, y0, w, h = box
+        cand = []
+        for seg in svg_data["segments"]:
+            if _inside_body(seg["p1"]) or _inside_body(seg["p2"]):
+                continue    # 已归属 2 端器件本体（引线/贯穿线），不算块字形
+            for p in (seg["p1"], seg["p2"]):
+                if (x0 - 1.0 <= p[0] <= x0 + w + 1.0
+                        and y0 - 1.0 <= p[1] <= y0 + h + 1.0):
+                    if not _on_wires(seg["p1"]) and not _on_wires(seg["p2"]):
+                        cand.append(seg)
+                    break
+        if cand:
+            xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])]
+            ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])]
+            glyph_boxes.append({"owner": str(blk.get("name")),
+                                "kind": "glyph",
+                                "rect": [min(xs), min(ys),
+                                         max(xs) - min(xs), max(ys) - min(ys)]})
+    for x, y, kind in td["ground_ocirc"]:
+        if kind == "ground":
+            gp = M((x, y))
+            pins.append({"name": "gnd", "pin": "1",
+                         "node": str(drawing.get("ground")),
+                         "x": gp[0], "y": gp[1]})
+    for port in drawing.get("ports") or []:
+        if not port.get("pin") or "node" not in port:
+            continue
+        pp = M(E(port["pos"]))
+        pins.append({"name": str(port["name"]), "pin": "1",
+                     "node": str(port["node"]), "x": pp[0], "y": pp[1]})
+    if not bodies and block_rects:
+        # B21-4：块图（L/F 族）没有 2 端器件本体盒，oracle 只有在 bodies
+        # 非空时才剔除字形笔画；块框笔画否则会被当独立走线分量。
+        bodies = [{"rect": r} for r in block_rects]
+    # v1.7.2 T2：实测字形盒并入 bodies（oracle 对 bodies 做"盒内即笔画"
+    # 精确剔除）；block_rects（分配区）退出剔除——合法走线可穿过分配区。
+    for gb in glyph_boxes:
+        bodies.append(gb)
+    block_rects = []
+    return {
+        "pins": pins, "bodies": bodies, "block_rects": block_rects,
+        "block_types": block_types,
+        "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
+        "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
+    }, "res=%.2fpt sign=%+g" % (res, sign)
+
+
+class SidecarError(Exception):
+    """sidecar 标定/写盘失败（调用方大声报错，绝不静默跳过）。"""
+
+
+def sidecar_path_for(out_png):
+    """最终 png 路径 → 同名 sidecar 文件路径（规范化 + 防上行路径段）。"""
+    path = os.path.abspath(str(out_png))
+    parts = re.split(r"[\\/]+", path)
+    if any(seg == os.pardir for seg in parts):
+        raise SidecarError("路径不允许包含上行目录段（%r）" % path)
+    stem, ext = os.path.splitext(path)
+    if ext.lower() != ".png":
+        raise SidecarError("out 必须是 png 后缀（收到 %r）" % str(out_png))
+    return stem + ".geom.json"
+
+
+def write_sidecar(out_png, drawing, tex, svg_path, scale):
+    """circuitikz 通道落盘 oracle 侧车文件（引脚级比对的输入）。
+
+    out_png：最终 png 路径（sidecar 写到同名 .geom.json）。
+    tex：emit_tikz 输出（与编译进 PDF 的 tikzpicture 逐字一致，scalebox
+         只是外层包装，不影响 draw 命令解析）。
+    svg_path：最终 svg 路径（pymupdf 导出，parse_svg 的坐标空间）。
+    scale：compile_tex 返回的 scale（cm 到 pt 总缩放）。
+
+    标定失败抛 SidecarError（调用方转 V2Error 大声失败）。
+    """
+    if "schematic_oracle" not in sys.modules:
+        # schematic_oracle 在 tools/（本模块同级）——正常入口都已挂好 path
+        try:
+            import schematic_oracle  # noqa: F401
+        except ImportError:
+            here = os.path.dirname(os.path.abspath(__file__))
+            if here not in sys.path:
+                sys.path.insert(0, here)
+    import schematic_oracle as oracle
+
+    geom_path = sidecar_path_for(out_png)
+    td = parse_tex(tex)
+    svg_data = oracle.parse_svg(svg_path)
+    sidecar, note = build_sidecar(drawing, td, svg_data, scale)
+    if sidecar is None:
+        raise SidecarError(
+            "geometry sidecar 标定失败（%s）——oracle 无法做引脚级比对，"
+            "渲染判失败" % note)
+    sidecar["calib"] = note
+    sidecar["backend"] = "circuitikz"
+    with open(geom_path, "w", encoding="utf-8") as handle:
+        json.dump(sidecar, handle, ensure_ascii=False, indent=2)
+    return geom_path

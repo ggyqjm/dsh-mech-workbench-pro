@@ -306,13 +306,21 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     border_pt = 2.0
     pad_cm = 0.0
     if short0 * scale < 4.999:
-        denom = 2.0 * (cal_target - 5.05)
+        # v1.7.2 T2 修正：白边（standalone border）是**不随 scalebox 缩放**的
+        # 绝对 pt——旧闭式解把 pad 当作随内容缩放（scale 分母含 2×pad），
+        # 短边实际 = short0×scale + 2×pad，比设计值大一截，校准循环追着
+        # 自己的尾巴跑（F3：scale 从 0.387 一路缩到 0.05，墨迹坍缩成 1.2cm
+        # 小图章，0.5 格间隙缩到 oracle 1pt 容差之下 → 假短接）。
+        # 正确闭式解（长边 = cal_target、短边 ≥ 5.05，pad 不缩放）：
+        #   scale = (cal_target − 2p)/long0；short0×scale + 2p ≥ 5.05
+        #   → p = (5.05×long0 − short0×cal) / (2×(long0 − short0))
+        denom = 2.0 * (long0 - short0)
         if denom > 1e-6:
             pad_cm = max(0.0, (5.05 * long0 - short0 * cal_target) / denom)
         if pad_cm <= 0:
-            pad_cm = (5.05 - short0 * scale) / 2.0 / scale
+            pad_cm = (5.05 - short0 * scale) / 2.0 / max(scale, 1e-6)
         border_pt = 2.0 + pad_cm * 28.4528
-        scale = cal_target / (long0 + 2 * pad_cm)
+        scale = max((cal_target - 2.0 * pad_cm) / long0, 1e-6)
     if abs(long0 - cal_target) > CAL_TOL_CM or pad_cm > 0:
         _compile(scale, border_pt)
     # 细化 ≤3 轮：scalebox 只有 4 位小数 + 白边实测反馈

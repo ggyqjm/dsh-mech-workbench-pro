@@ -274,6 +274,10 @@ add("readback_cases.py（v1.7.1-C：图→斜拍→回读 闭环 + 渲染确定�
     [PY, os.path.join(HERE, "cases", "readback_cases.py")])
 add("readback_portname_cases.py（v1.7.1-C：port_names 键值写反指路文案）",
     [PY, os.path.join(HERE, "cases", "readback_portname_cases.py")])
+# v1.7.2 T2（追加在末尾）：42 张金标准电气回归网一条命令门——渲染与 oracle
+# 必须同时全绿（sidecar 生产/消费修复 + 引线/字形/布局缺陷修复的验收门）。
+add("sch_render_golden.py --gate（v1.7.2-T2：渲染 42/42 + oracle 42/42）",
+    [PY, os.path.join(PLUGIN, "tools", "sch_render_golden.py"), "--all", "--gate"])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")
@@ -284,6 +288,16 @@ print("=" * 84)
 
 failures = []
 skips = []
+import time as _time
+import tempfile as _tempfile
+
+_T0 = _time.time()
+# v1.7.2 T3：单条超时上限（批量编译门 900s、其余 600s，绝无无限等待）；
+# coverage.mjs 的"子进程超时后管道排空陷阱"由**临时文件捕获**根治——
+# stdout/stderr 走 TemporaryFile（Windows 句柄直传子进程），不存在可
+# 挂死的管道；超时用 taskkill /T 连孙子进程一起杀，判失败而不是挂住。
+DEFAULT_TIMEOUT = 600
+LONG_TIMEOUT = 900
 for item in RUNS:
     print("-" * 84)
     if item["skip"]:
@@ -292,34 +306,51 @@ for item in RUNS:
         continue
     env = dict(os.environ)
     env.update(item["env"])
+    timeout = LONG_TIMEOUT if "coverage.mjs" in item["title"] else DEFAULT_TIMEOUT
+    out_fh = _tempfile.TemporaryFile()
+    err_fh = _tempfile.TemporaryFile()
+    started = _time.time()
+    proc = subprocess.Popen(item["command"], stdout=out_fh, stderr=err_fh,
+                            env=env, cwd=PLUGIN)
     try:
-        procedure = subprocess.run(item["command"], capture_output=True, text=True,
-                                   encoding="utf-8", errors="replace", env=env,
-                                   cwd=PLUGIN, timeout=1800)
+        proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                       capture_output=True)
+        proc.wait(timeout=30)
         failures.append(item["title"])
-        print("[FAIL] %s   (超时)" % item["title"])
+        print("[FAIL] %s   (超时 %ds，已 taskkill /T)" % (item["title"], timeout))
+        out_fh.close()
+        err_fh.close()
         continue
-    text = (procedure.stdout or "") + (procedure.stderr or "")
+    out_fh.seek(0)
+    err_fh.seek(0)
+    text = out_fh.read().decode("utf-8", errors="replace") + \
+        err_fh.read().decode("utf-8", errors="replace")
+    out_fh.close()
+    err_fh.close()
     tail = [line for line in text.strip().split("\n") if line.strip()]
-    if procedure.returncode == 0:
+    if proc.returncode == 0:
         verdict = "PASS"
-    elif procedure.returncode == 2:
+    elif proc.returncode == 2:
         # 退出码 2 = 测试自己声明"什么都没覆盖到"，只能算跳过，不能算通过
         verdict = "SKIP"
         skips.append(item["title"])
     else:
         verdict = "FAIL"
         failures.append(item["title"])
-    print("[%s] %s   (exit=%d)" % (verdict, item["title"], procedure.returncode))
+    print("[%s] %s   (exit=%d, %.0fs)"
+          % (verdict, item["title"], proc.returncode, _time.time() - started))
     for line in tail[-3:]:
         print("    " + line[:150])
 
 print("=" * 84)
+_total_s = _time.time() - _T0
 for title in skips:
     print("跳过：%s" % title)
 print("共 %d 项：通过 %d、跳过 %d、失败 %d"
       % (len(RUNS), len(RUNS) - len(skips) - len(failures), len(skips), len(failures)))
+print("总时长：%.1f 分钟（门：≤25 分钟）" % (_total_s / 60.0))
 if failures:
     print("失败项：")
     for title in failures:

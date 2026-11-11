@@ -304,6 +304,13 @@ class _State:
             ns = e["nodes"]
             if len(ns) == 2:
                 for a, b in ((ns[0], ns[1]), (ns[1], ns[0])):
+                    # v1.7.2 T2：电源/地节点不参与 hi/lo 角色分配——V 源的
+                    # 反向遍历曾把地节点标成 "hi"（G13：VCC(1,0) 的
+                    # (0→1) 方向让 role['0']='hi'），e_up 因此对"发射极接地"
+                    # 的 npn 误翻转：E 端子翻到顶行，地线只能纵穿符号本体
+                    # 连到底部地轨（渲染可见缺陷，预言机失明从未暴露）。
+                    if a in (self.ground, self.supply):
+                        continue
                     if b == self.supply and role.get(a) == "mid":
                         role[a] = "hi"
                     elif b == self.ground and role.get(a) == "mid":
@@ -804,11 +811,24 @@ class _State:
         rect = tuple(round(v, 6) for v in rect)
         if not self.board.rect_free(rect, name):
             raise EmbedError("元件 %s 本体与已有符号重叠：%s" % (name, rect))
+        # v1.7.2 T2：引脚点按**具体引脚网**登记（旧口径登记本体网对，且
+        # 忽略 claim_point 的冲突返回值——G19 的 Rg.2(网5) 静默压在
+        # R1b.2(网6) 的同一点上，墨迹物理短接两个网络，预言机判 short）。
+        # 先校验后提交：任一引脚被他网占用 → EmbedError，_place_one 换轴候选。
+        held_a = self.board.point.get(_k(pin_a))
+        held_b = self.board.point.get(_k(pin_b))
+        ok_a = held_a is None or _net_ok(held_a[0], a_node)
+        ok_b = held_b is None or _net_ok(held_b[0], b_node)
+        if not (ok_a and ok_b):
+            raise EmbedError(
+                "元件 %s 引脚点被他网占用：%s%s / %s%s"
+                % (name, pin_a, "" if ok_a else "(占:%s)" % (held_a,),
+                   pin_b, "" if ok_b else "(占:%s)" % (held_b,)))
         self.board.bodies.append({"rect": rect, "owner": name,
                                   "nets": (a_node, b_node)})
         self.board.block_body(rect, orient_axis, (a_node, b_node))
-        for pin in (pin_a, pin_b):
-            self.board.claim_point(pin, (a_node, b_node), "pin")
+        self.board.claim_point(pin_a, a_node, "pin")
+        self.board.claim_point(pin_b, b_node, "pin")
         # 轨引线走廊预留：轨侧引脚→轨行的竖直半格边提前占住
         self._reserve_rail_corridor(pin_a, a_node, rail_row_a)
         self._reserve_rail_corridor(pin_b, b_node, rail_row_b)

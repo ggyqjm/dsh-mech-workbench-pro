@@ -90,8 +90,21 @@ def main(argv):
         payload = {"stamp": sch_stamp.build(ROOT), "rows": rows}
         json.dump(payload, handle, ensure_ascii=False, indent=2)
     render_ok = sum(1 for row in rows if row["ok"])
-    oracle_ok = sum(1 for row in rows if (row.get("oracle") or {}).get("ok"))
-    print("渲染 %d/%d，预言机 %d/%d" % (render_ok, len(rows), oracle_ok, len(rows)))
+    oracle_ok_n = sum(1 for row in rows if (row.get("oracle") or {}).get("ok"))
+    print("渲染 %d/%d，预言机 %d/%d" % (render_ok, len(rows), oracle_ok_n, len(rows)))
+    if "--gate" in argv:
+        # v1.7.2 T2：run_all 一条命令门——渲染与预言机必须全绿，任何一张
+        # 不绿（含 F3 类编译坍缩）都算失败，不许"只要 ok=true"。
+        if render_ok != len(rows) or oracle_ok_n != len(rows):
+            bad = [row["id"] for row in rows
+                   if not row["ok"] or not (row.get("oracle") or {}).get("ok")]
+            print("GATE FAIL：render %d/%d oracle %d/%d 未绿：%s"
+                  % (render_ok, len(rows), oracle_ok_n, len(rows),
+                     "、".join(bad)))
+            return 1
+        print("GATE PASS：render %d/%d，预言机 %d/%d" % (render_ok, len(rows),
+                                                         oracle_ok_n, len(rows)))
+        return 0
     return 0
 
 

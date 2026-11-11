@@ -171,6 +171,17 @@ def render(spec):
             code="too_dense", patch={"cell_cm": round(cell_cm, 3)})
     _place_artifact(info["png"], str(out), ".png")
     _place_artifact(info["svg"], svg_path, ".svg")
+
+    # v1.7.2 T2：几何 sidecar 必须落盘（oracle 引脚级比对的输入）。
+    # v1.7.1 的 34 张 oracle mismatch 全是"没有 geometry sidecar"——
+    # 生产者只有 mpl 通道，circuitikz 通道从没写过。标定失败大声报错，
+    # 绝不静默跳过（静默不写 = 预言机失明）。
+    from tikz_sidecar import SidecarError, write_sidecar
+    try:
+        write_sidecar(str(out), drawing, tex, svg_path, info["scale"])
+    except SidecarError as exc:
+        raise V2Error(str(exc), code="sidecar_calib_failed")
+
     import shutil as _shutil
     _shutil.rmtree(os.path.dirname(info["tex"]), ignore_errors=True)  # staging 清干净
 

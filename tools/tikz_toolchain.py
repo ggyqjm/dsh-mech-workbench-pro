@@ -28,6 +28,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 PT_PER_CM = 72.0 / 2.54          # 28.3465
@@ -128,7 +129,19 @@ def toolchain_status():
 def _run_engine(engine_path, cache_dir, tex_name, outdir, only_cached):
     """跑一次 tectonic；返回 (ok, log 尾部)。PDF 已写出且非空即算成功（0.17 在
     部分机器上 rc=1 只是 fontconfig 报权限，产物是好的——B19 实测口径）。"""
-    env = dict(os.environ, TECTONIC_CACHE_DIR=str(cache_dir))
+    # v1.7.1 B：三个 env 都固定到 repo 下的 tools/tex-cache 及其 tmp 子目录。
+    # 原因：
+    #   - TECTONIC_CACHE_DIR 不能跟着 cache_dir 走——D5 用例把 MECH_TEX_CACHE 设到
+    #     tempfile.mkdtemp 生成的 C 盘目录（被 Windows AppData 安全策略拦截 os error 5），
+    #     tectonic 写 bundle hash 时 panic 退出。repo 下的 tools/tex-cache 才是
+    #     稳定、不受策略限制的缓存根。
+    #   - TEMP/TMP 同样固定——tectonic 进程内部的临时文件也不能走 C 盘 AppData。
+    _repo_cache = os.path.join(plugin_root(), "tools", "tex-cache")
+    _repo_tmp = os.path.join(_repo_cache, "tmp")
+    os.makedirs(_repo_tmp, exist_ok=True)
+    env = dict(os.environ,
+               TECTONIC_CACHE_DIR=_repo_cache,
+               TEMP=_repo_tmp, TMP=_repo_tmp)
     argv = [str(engine_path), "-X", "compile"]
     if only_cached:
         argv.append("-C")
@@ -228,7 +241,13 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
             % (cache["path"], "存在但为空" if cache["path"] else "不存在"),
             missing=["tex-cache/bundles"])
     stem = name[:-4]
-    workdir = out_dir or tempfile.mkdtemp(prefix="mech-tikz-")
+    # v1.7.1 B：临时目录放到 repo 下（tools/tex-cache/tmp），绕开 Windows AppData 的
+    # 安全策略拦截——部分机器的 C:\Users\*\AppData\Local\Temp 对 exe 进程的文件写
+    # 有限制（os error 5 Access Denied），tectonic 写完 PDF 后写 bundle hash 时
+    # panic 退出、临时文件被系统清理。放到 repo 目录就没事。
+    _repo_tmp = os.path.join(plugin_root(), "tools", "tex-cache", "tmp")
+    os.makedirs(_repo_tmp, exist_ok=True)
+    workdir = out_dir or tempfile.mkdtemp(prefix="mech-tikz-", dir=_repo_tmp)
     os.makedirs(workdir, exist_ok=True)
     workdir = os.path.abspath(workdir)
     if ".." in re.split(r"[\\/]+", workdir):

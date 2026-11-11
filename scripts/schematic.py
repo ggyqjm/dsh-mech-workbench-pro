@@ -749,8 +749,11 @@ def render(spec):
                                 element_offsets, voltages, currents, result)
 
     # ---- 画布与风格（复用 viz_figure 字体链）----
+    # v1.7.1 B：mpl 只在这里用——延迟 import，让 circuitikz 通道（3.12 无 mpl）能 import 此模块
+    _mpl_must("mpl-grid")  # noqa: F821 —— 模块级定义在上面
+    import matplotlib  # noqa: E402
     matplotlib.use("Agg")
-    from matplotlib import rcParams
+    from matplotlib import rcParams  # noqa: E402
     _fontset, family, usetex, font_notes = _fig.resolve_math_options(spec, matplotlib)
     rcParams["font.family"] = family
     rcParams["font.sans-serif"] = family

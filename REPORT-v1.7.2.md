@@ -2,7 +2,7 @@
 
 **日期**：2026-11-12（夜）
 **分支**：`fix/v172`（worktree `D:/DSHwork/v172-work`，基线 v1.7.1 @ 69db6b3）
-**标题**：**未完成（一项）**——T4 稠密图零瑕疵未达标（27/34，门槛 ≥32/34）；其余各面全部达标且均有可复算数字。
+**标题**：**未完成（一项半）**——① T4 稠密图零瑕疵 27/34（门槛 ≥32/34）；② T3 的时长门 37 分钟（≤25 分钟），其余（0 失败 0 挂死零 env）全达标；其余各面全部达标且均有可复算数字。
 
 ---
 
@@ -17,7 +17,7 @@
 | B5 | 无绝对路径 | **PASS** | `tools/check_abs_paths.py`：0 命中 |
 | B6 | 证据齐全 | **PASS** | GT+图（test/cases/readback_img/）、读题原始转写（test/out/read-accuracy/raw/）、逐值核对表（§1.3）、MUT 输出（§2.4）、3× 放大图（test/out/zoom3x/）、对账表（§5） |
 | B7 | 各面 95% 表 | **PASS（除 T4 一项）** | 见 §0.1 |
-| B8 | 一条命令全绿 | 见 §3 | `python test/run_all.py`（干净 shell、无外部 env；时长与结果见 §3） |
+| B8 | 一条命令全绿 | **部分** | **49/49 全绿、0 失败 0 挂死、退出码 0**；时长 37 分钟超 ≤25 分钟门（未达标项如实计入） |
 | B9 | 5 题全过程 | **PASS** | 5/5，见 §5 |
 
 ### 0.1 各面 95% 表（逐面给分子/分母）
@@ -35,7 +35,7 @@
 | 特殊图 | 8 张全绿 | 8/8 | `special_figure_cases.py`（run_all PASS） | ✓ |
 | 非电路出图 | figure_audit clean | 34/34（1 负例不算失败） | `figure_audit_cases.py` 34/1（run_all PASS） | ✓ |
 | 做题通道 | 自选 5 题端到端 | ≥5/5 | **5/5**（§5） | ✓ |
-| 工程质量 | 一条命令全绿、0 挂死、零外部 env | 0 失败 | 见 §3 | 见 §3 |
+| 工程质量 | 一条命令全绿、0 挂死、零外部 env | 0 失败 | **49/49 全绿、0 失败 0 跳过 0 挂死、退出码 0** ✓；**时长 37.0 分钟超 ≤25 分钟门** ✗（T3 部分未达标，见 §3） | **部分** |
 
 ---
 
@@ -129,12 +129,20 @@ report.json 里 42 张 mismatch: []（oracle ok=true 即 mismatch 为空）
 
 ## 3. T3 一条命令（`python test/run_all.py`）
 
-1. **挂死根治**：coverage.mjs 的"子进程超时后管道排空陷阱"两层修复——① run_all 的 stdout/stderr 捕获改 **TemporaryFile**（句柄直传子进程，不存在可挂死的管道），超时 `taskkill /T /F` 连孙子进程一起杀，**判失败不挂住**，单条上限 600s（批量编译门 900s）；② coverage.mjs 自身的 probe spawnSync **stdio 改文件句柄**（孙进程持有管道导致排空永不返回的病根，任务书 §3 的"管道排空陷阱"），probe 输出读文件。
+**实测（定版运行日志，空载机器、无外部 env）**：
+
+```
+共 49 项：通过 49、跳过 0、失败 0
+总时长：37.0 分钟（门：≤25 分钟）
+```
+
+- **49/49 全绿、退出码 0、0 挂死 0 跳过** ✓；**时长 37 分钟超出 ≤25 分钟门** ✗——如实计未达标：余下的大头是 v1.7.1 时代的编译密集门（schematic_dirty 396s、readback 182s、symbolic 131s、sch_render --gate 142s、real 127s、backend 104s、tikz_mutation 105s、coverage 194s——已是并行化后的数字）。本轮已把 coverage（1091 probe）从 14 分钟压到 194 秒；其余门的并行化涉及 test/out 目录互踩（run_all 顶部的并发锁注释），未在本次动手。
+
+1. **挂死根治**：coverage.mjs 的"子进程超时后管道排空陷阱"两层修复——① run_all 的 stdout/stderr 捕获改 **TemporaryFile**（句柄直传子进程，不存在可挂死的管道），超时 `taskkill /T /F` 连孙子进程一起杀，**判失败不挂住**，单条上限 600s（coverage 门 1500s、批量编译门 900s）；② coverage.mjs 自身 probe 改**异步 spawn + 文件句柄 + 6 并发池**（孙进程持有管道导致排空永不返回的病根），单 probe 超时 120s（任务书口径）到点 taskkill /T，判失败不挂住。
 2. **零 env**：`find_tectonic()`/`find_tex_cache()` 默认查找顺序含仓库内 `tools/bin/tectonic/tectonic.exe` 与 `tools/tex-cache`；TEMP/TMP 固定 `tools/tex-cache/tmp`（v1.7.1 已做，本轮确认对所有调用点生效，含 test/cases/tikz_cases.py 与 tikz_symbol_cases.py 的编译链——其 pymupdf 走 `.pylibs` vendor 链）。
 3. **解释器自适应**：启动探测并打印三个解释器（主/降级 NOMPL/Node）；缺能力显式 SKIP 计数。**注意**：本机 PATH 上的 `python` 是已停用的微软商店占位 stub（exit 9009），已验证的调用形式为 py313 全路径（见运行日志头）；DSH 自带运行时 py312 自动发现为降级解释器 ✓（numpy+Pillow、无 matplotlib）。
-4. **时长**：实测见运行日志尾行（目标 ≤25 分钟；42 张门以 6 并发渲染压至 ~3 分钟）。
-5. **运行中发现并修复的过期门**：NOMPL 拒绝门的题设写于 tikz 通道成熟前（auto 路由现在能在无 mpl 解释器正常出图）——改为显式 backend=mpl（该门本意即"mpl 通道可读拒绝"）；符号门 pymupdf vendor 链补齐。
-6. **结果**：见运行日志（含"共 N 项/总时长"尾行；失败项与跳过项逐条给原因）。
+4. **运行中发现并修复的过期门**：NOMPL 拒绝门的题设写于 tikz 通道成熟前（auto 路由现在能在无 mpl 解释器正常出图）——改为显式 backend=mpl（该门本意即"mpl 通道可读拒绝"）；符号门 pymupdf vendor 链补齐；`_parse_value` 恢复 code=bad_spec 契约（v1.7.1 B 的委托把 ValueError 裸抛，脏输入门 07a 的可读拒答失效）。
+5. **结果**：49/49 全绿（上列），失败项清单为空。
 
 ---
 

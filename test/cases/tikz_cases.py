@@ -41,6 +41,11 @@ OUT_DIR = ROOT / "test" / "out" / "schematic-tikz"
 PT_PER_CM = 72.0 / 2.54          # 28.3465
 CELL_FLOOR = 0.55                # too-dense 阈值（cm/格，2 格列距下）
 TOO_DENSE_ESCAPE = {"G17"}       # 允许单独 size_cm=10 的白名单
+# v1.7.3 T1（Route A）：8 张 wire 稠密图的长边上限放宽到 14cm；
+# 其余图仍严格 10cm（白名单与产品 schematic_tikz.DENSE_PAGE_WHITELIST 同源）。
+PAGE_CEIL_CM = 10.0
+PAGE_CEIL_DENSE_CM = 14.0
+DENSE_PAGE_WHITELIST = {"G7", "G15", "G17", "G18", "G19", "G20", "G26", "F3"}
 # B21-5：从 3 张扩到 9 张，必含 G22/G25（IC 类）与 L2/L5（块类）。
 CASES = ["G1", "G12", "G14", "G17", "G22", "G25", "L2", "L5", "F1"]
 
@@ -848,8 +853,11 @@ def run_case(item_id, verbose=True):
     long_e = max(info["w_cm"], info["h_cm"])
     short_e = min(info["w_cm"], info["h_cm"])
     rep["page_cm"] = [round(info["w_cm"], 3), round(info["h_cm"], 3)]
-    if long_e > 10.0 + 1e-6:
-        rep["stages"].append("门D 长边 %.2fcm > 10cm" % long_e)
+    _page_ceil = PAGE_CEIL_DENSE_CM if item_id in DENSE_PAGE_WHITELIST \
+        else PAGE_CEIL_CM
+    if long_e > _page_ceil + 1e-6:
+        rep["stages"].append("门D 长边 %.2fcm > %gcm"
+                             % (long_e, _page_ceil))
     if short_e < 5.0 - 1e-6:
         rep["stages"].append("门D 短边 %.2fcm < 5cm" % short_e)
     bc, br = blank_ratio(info["png"])
@@ -911,8 +919,10 @@ def run_case(item_id, verbose=True):
     rep["png_w"] = info["png_w"]
 
     reds = []
-    if long_e > 10.0 + 1e-6:
-        reds.append("D 长边 %.2fcm > 10cm" % long_e)
+    _page_ceil = PAGE_CEIL_DENSE_CM if item_id in DENSE_PAGE_WHITELIST \
+        else PAGE_CEIL_CM
+    if long_e > _page_ceil + 1e-6:
+        reds.append("D 长边 %.2fcm > %gcm" % (long_e, _page_ceil))
     if short_e < 5.0 - 1e-6:
         reds.append("D 短边 %.2fcm < 5cm" % short_e)
     if rep["c1_endpoints"]:

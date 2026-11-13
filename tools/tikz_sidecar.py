@@ -359,10 +359,15 @@ def build_sidecar(drawing, td, svg_data, scale):
     # 精确剔除）；block_rects（分配区）退出剔除——合法走线可穿过分配区。
     for gb in glyph_boxes:
         bodies.append(gb)
+    # v1.7.3 B3：块可见边框仍要留给 label-on-border 判据（MUT-GEOM-b）。
+    # 分配区 rect 对 IC/逻辑块就是 TikZ 画出的矩形边线本身，故另存一份
+    # block_borders 专供该判据；block_rects 依旧为空，oracle 契约不变。
+    block_borders = [{"rect": r, "type": bt}
+                     for r, bt in zip(block_rects, block_types)]
     block_rects = []
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,
-        "block_types": block_types,
+        "block_types": block_types, "block_borders": block_borders,
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
     }, "res=%.2fpt sign=%+g" % (res, sign)

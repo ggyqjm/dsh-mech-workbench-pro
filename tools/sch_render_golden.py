@@ -80,9 +80,10 @@ def main(argv):
     debug = "--dump" in argv
     if "--gate" in argv and len(ids) > 6:
         # v1.7.2 T3：--gate 走并行渲染（42 张互相独立、各自起 CLI 子进程；
-        # 6 并发把整门压到 ~3 分钟，run_all 一条命令才能保住 25 分钟预算）。
+        # v1.7.3 起 12 并发，适配 32 核机器——6 并发时整门 ~128s，12 并发
+        # 把 run_all 的双车道预算进一步压薄）。
         from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=6) as pool:
+        with ThreadPoolExecutor(max_workers=12) as pool:
             rows = list(pool.map(lambda cid: render_one(cid, debug=debug), ids))
     else:
         for item_id in ids:

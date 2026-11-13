@@ -232,11 +232,21 @@ def check_label_on_border(labels, sidecar):
     晶体管(Q/M/J)、运放(U)、求和圆(SUM)的 block_rect 是含引脚的 bbox，
     不是可见边框线，标签在其体内属正常摆放，不抓。"""
     rects = []
-    btypes = sidecar.get("block_types") or []
-    for i, r in enumerate(sidecar.get("block_rects") or []):
-        bt = btypes[i] if i < len(btypes) else None
-        if bt not in _NON_RECT_BTYPES:
-            rects.append(r)
+    borders = sidecar.get("block_borders") or []
+    if borders:
+        # v1.7.3 B3：block_rects 自 v1.7.2 T2 起恒为空（不再当 oracle 剔除
+        # 盒），块边框改由 block_borders 承载——IC/逻辑块的分配区 rect 就是
+        # TikZ 画出的可见矩形边线。没有它 label-on-border 是死判据，
+        # MUT-GEOM-b（标签钉在 IC 上边框）永远抓不到。
+        for entry in borders:
+            if entry.get("type") not in _NON_RECT_BTYPES:
+                rects.append(entry["rect"])
+    else:
+        btypes = sidecar.get("block_types") or []
+        for i, r in enumerate(sidecar.get("block_rects") or []):
+            bt = btypes[i] if i < len(btypes) else None
+            if bt not in _NON_RECT_BTYPES:
+                rects.append(r)
     bad = []
     for lb in labels:
         box = lb["box"]
@@ -611,13 +621,25 @@ def scan_one(item_id):
     return r
 
 
+def _scan_safe(cid):
+    """单项扫描：异常收敛成行数据（并行池用，不许把异常吞成静默通过）。"""
+    try:
+        return scan_one(cid)
+    except Exception as exc:  # noqa: BLE001
+        return {"id": cid, "ok": False, "error": str(exc)}
+
+
 def scan_all(out_path=None):
+    # v1.7.3 T3：34 张串行编译约 16 分钟，是 run_all 的最大单点。各 case 的
+    # 输出目录互不相同（gscan_<id>），tectonic 缓存目录只读共享，故按 6
+    # 并发预渲染（与 sch_render_golden --gate 同一先例）；打印与 JSON 仍按
+    # ALL_IDS 原序输出，结果与串行逐字节一致。
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_scan_safe, ALL_IDS))
     rows = {}
-    for cid in ALL_IDS:
-        try:
-            rows[cid] = scan_one(cid)
-        except Exception as exc:  # noqa: BLE001
-            rows[cid] = {"id": cid, "ok": False, "error": str(exc)}
+    for cid, row in zip(ALL_IDS, results):
+        rows[cid] = row
         if rows[cid].get("na"):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:

@@ -529,6 +529,14 @@ def emit_tikz(drawing, spec=None, faults=None):
 
     # ---- 标签（共享计划逐条发射；正交两端件的 des/val 已由 to[] 的
     # l=/a= 承载，不重复；行尾自描述元数据供 parity 门解析）----
+    # v1.7.3 T1（Route B）：稠密图标签 8pt——字号由 spec.label_pt 决定，
+    # 与 place_labels 的 _DENSE_* 估计同源（estimate = render）。
+    try:
+        _label_pt = float((spec or {}).get("label_pt") or 10.0)
+    except (TypeError, ValueError):
+        _label_pt = 10.0
+    _font = "" if abs(_label_pt - 10.0) < 1e-6 else \
+        ",font=\\fontsize{%g}{%g}\\selectfont" % (_label_pt, _label_pt * 1.2)
     for lb in plan:
         if lb["kind"] in ("des", "val") and lb["owner"] in labeled_via_to:
             continue
@@ -537,8 +545,8 @@ def emit_tikz(drawing, spec=None, faults=None):
         meta = "%% B20L owner=%s kind=%s anchor=%s" % (lb["owner"],
                                                        lb["kind"],
                                                        lb["anchor"])
-        lines.append("  \\node[anchor=center%s] at (%.4f, %.4f) {%s};  %s"
-                     % (rot, t[0], t[1], lb["text"], meta))
+        lines.append("  \\node[anchor=center%s%s] at (%.4f, %.4f) {%s};  %s"
+                     % (rot, _font, t[0], t[1], lb["text"], meta))
 
     lines.append("\\end{circuitikz}}")
     lines.append("\\end{document}")

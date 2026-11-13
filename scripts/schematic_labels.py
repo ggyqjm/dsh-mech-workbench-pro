@@ -45,6 +45,14 @@ _FS_CM = 0.42         # 10pt 文本全高（cm）——B21-5 由 0.35 上调至 
                       # 上调后碰撞检测用更接近实测的盒，避免误判无重叠而压线。
 _CHAR_W = 0.15        # 平均字宽（cm）——按 10pt 渲染实测校准（'10 µF'≈0.75）
 _WIDE_W = 0.30        # Ω/μ 等宽字符（\mathrm{k}\Omega 渲染偏宽，取 B19-4 原值）
+# v1.7.3 T1（Route B）：稠密图 8pt 标签的字宽/字高估计同步下调。
+# 8pt 实测全高≈0.24 格（含上下边距），字宽≈0.16 格；不把 10pt 的 0.42
+# 高度带进 8pt 计划，否则候选面会把"本体—引线"的 0.5 格缝隙判成放不下。
+_DENSE_PT = 8.0
+_DENSE_FS_CM = 0.32
+_DENSE_CHAR_W = 0.16
+_DENSE_WIDE_W = 0.20
+_DENSE_GAP = 0.26
 R25_MAX = 1.4         # 标注中心-所属本体中心 上限（格）
 R27_MARGIN = 0.6      # 最近/次近本体中心距差下限（格）
 FRAME_PAD = 0.35      # 几何包络外保留带
@@ -138,17 +146,31 @@ def vis_text(tex):
     return s
 
 
-def label_width(text):
+def label_width(text, char_w=None, wide_w=None):
     """估标签盒宽（cm）——共享字宽模型，两后端同一估计。
 
     系数按 tikz 10pt 实测校准（B20 探针：'C₁'≈0.39、'10 µF'≈0.755、
     'V_in'≈0.35cm）；估宽≈真宽，硬伤判定才等于真实碰撞判定。
+    v1.7.3 T1：稠密图 8pt 由 _label_metrics 传入更小的字宽。
     """
+    char_w = _CHAR_W if char_w is None else char_w
+    wide_w = _WIDE_W if wide_w is None else wide_w
     vis = vis_text(text)
-    w = 0.08
+    w = 0.08 * (char_w / _CHAR_W)
     for ch in vis:
-        w += _WIDE_W if ch in "Ωμ" else _CHAR_W
+        w += wide_w if ch in "Ωμ" else char_w
     return w
+
+
+def _label_metrics(spec):
+    """按 spec.label_pt 取 (平均字宽, 宽字符宽, 文本全高)；10pt 为默认。"""
+    try:
+        pt = float((spec or {}).get("label_pt") or 10.0)
+    except (TypeError, ValueError):
+        pt = 10.0
+    if pt <= _DENSE_PT + 0.5:
+        return _DENSE_CHAR_W, _DENSE_WIDE_W, _DENSE_FS_CM
+    return _CHAR_W, _WIDE_W, _FS_CM
 
 
 # ---------------------------------------------------------------------------
@@ -191,8 +213,14 @@ def rail_runs(drawing):
     return runs, hook
 
 
-def wire_segments(drawing):
-    """全部导线段（wires + 轨 + 地挂线；引擎坐标，去重）。"""
+def wire_segments(drawing, merge=False):
+    """全部导线段（wires + 轨 + 地挂线；引擎坐标，去重）。
+
+    merge=True：同一折线里方向不变的相邻小段先合并成一条长墨迹，与
+    SVG 渲染侧的段合并口径一致（v1.7.3 T1 Route B）。不合并时，折线
+    拐点恰好落在标签核心区内会让"两端都在盒外"的前置条件失效，把
+    真实穿越误判成引脚连接（G18 的 C1、G26 的 10kΩ 即此）。
+    """
     wires = _dedupe_wires(drawing.get("wires", []))
     runs, hook = rail_runs(drawing)
     all_runs = list(wires) + list(runs)
@@ -201,6 +229,18 @@ def wire_segments(drawing):
         all_runs.append(([(x_t, y_t), (x_s, y_s)], drawing.get("ground"), "gnd"))
     segs = []
     for pts, _net, _owner in all_runs:
+        pts = list(pts)
+        if merge and len(pts) > 2:
+            rp = [pts[0]]
+            for p in pts[1:]:
+                if len(rp) >= 2:
+                    ax, ay = rp[-1][0] - rp[-2][0], rp[-1][1] - rp[-2][1]
+                    bx, by = p[0] - rp[-1][0], p[1] - rp[-1][1]
+                    if abs(ax * by - ay * bx) < 1e-9 and (ax * bx + ay * by) > 0:
+                        rp[-1] = p
+                        continue
+                rp.append(p)
+            pts = rp
         for idx in range(len(pts) - 1):
             segs.append((tuple(pts[idx]), tuple(pts[idx + 1])))
     return segs
@@ -282,6 +322,31 @@ def _box_seg_dist(box, p1, p2):
 def _boxes_overlap(b1, b2):
     return (b1[0] < b2[2] and b2[0] < b1[2]
             and b1[1] < b2[3] and b2[1] < b1[3])
+
+
+def _seg_rect_hit(p1, p2, x0, y0, x1, y1):
+    """线段是否穿过矩形内部（Liang-Barsky；保留给精确几何探针复用）。"""
+    dx = p2[0] - p1[0]
+    dy = p2[1] - p1[1]
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, p1[0] - x0), (dx, x1 - p1[0]),
+                 (-dy, p1[1] - y0), (dy, y1 - p1[1])):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return False
+            continue
+        r = q / p
+        if p < 0:
+            if r > t1:
+                return False
+            if r > t0:
+                t0 = r
+        else:
+            if r < t0:
+                return False
+            if r < t1:
+                t1 = r
+    return t0 < t1
 
 
 def _box_box_dist(b1, b2):
@@ -388,26 +453,27 @@ _IC_ORDER = ("above", "above-right", "below-right", "below",
 _VAL_W = 1.0     # 值标签估宽系数（校准后不再放大——放大反而制造假硬伤）
 
 
-def _face_boxes(bc, rect, text, wide=False):
+def _face_boxes(bc, rect, text, wide=False, metrics=None, gap=None):
     """8 候选盒（引擎坐标；内缘 = 本体边 + GAP）。rect=(x0,y0,x1,y1)。"""
     xr, xl, yt, yb = rect[2], rect[0], rect[1], rect[3]
-    w = label_width(text) * (_VAL_W if wide else 1.0)
-    h = _FS_CM
+    char_w, wide_w, h = metrics or (_CHAR_W, _WIDE_W, _FS_CM)
+    gap = GAP if gap is None else gap
+    w = label_width(text, char_w, wide_w) * (_VAL_W if wide else 1.0)
     return {
-        "right": [xr + GAP, bc[1] - h / 2.0, xr + GAP + w, bc[1] + h / 2.0],
-        "left": [xl - GAP - w, bc[1] - h / 2.0, xl - GAP, bc[1] + h / 2.0],
-        "above": [bc[0] - w / 2.0, yt - GAP - h, bc[0] + w / 2.0, yt - GAP],
-        "below": [bc[0] - w / 2.0, yb + GAP, bc[0] + w / 2.0, yb + GAP + h],
-        "above-right": [xr + GAP, yt - GAP - h, xr + GAP + w, yt - GAP],
-        "above-left": [xl - GAP - w, yt - GAP - h, xl - GAP, yt - GAP],
-        "below-right": [xr + GAP, yb + GAP, xr + GAP + w, yb + GAP + h],
-        "below-left": [xl - GAP - w, yb + GAP, xl - GAP, yb + GAP + h],
+        "right": [xr + gap, bc[1] - h / 2.0, xr + gap + w, bc[1] + h / 2.0],
+        "left": [xl - gap - w, bc[1] - h / 2.0, xl - gap, bc[1] + h / 2.0],
+        "above": [bc[0] - w / 2.0, yt - gap - h, bc[0] + w / 2.0, yt - gap],
+        "below": [bc[0] - w / 2.0, yb + gap, bc[0] + w / 2.0, yb + gap + h],
+        "above-right": [xr + gap, yt - gap - h, xr + gap + w, yt - gap],
+        "above-left": [xl - gap - w, yt - gap - h, xl - gap, yt - gap],
+        "below-right": [xr + gap, yb + gap, xr + gap + w, yb + gap + h],
+        "below-left": [xl - gap - w, yb + gap, xl - gap, yb + gap + h],
     }
 
 
-def _est_box(cx, cy, text):
-    w = label_width(text)
-    h = _FS_CM
+def _est_box(cx, cy, text, metrics=None):
+    char_w, wide_w, h = metrics or (_CHAR_W, _WIDE_W, _FS_CM)
+    w = label_width(text, char_w, wide_w)
     return [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
 
 
@@ -453,11 +519,24 @@ def place_labels(drawing, spec=None, faults=None):
     """
     spec = spec or {}
     faults = dict(faults or {})
+    metrics = _label_metrics(spec)
+    _dense = metrics[2] < _FS_CM - 1e-9
+    _gap = GAP
+    if _dense:
+        # 稠密图默认 0.26 格；spec.label_gap 允许逐图登记（与 size_cm /
+        # label_pt 同属输入数据，不是候选面滑轨）——G19 的 R3b 被 R2a 本体
+        # 与两条竖线夹住，需 0.34 才让开；G26 的 R1 需 0.20 才能让位。
+        try:
+            _gap = float(spec.get("label_gap") or _DENSE_GAP)
+        except (TypeError, ValueError):
+            _gap = _DENSE_GAP
+    gap = _gap
     devices = drawing.get("devices", [])
     blocks = drawing.get("blocks", [])
     ports = drawing.get("ports", [])
 
-    segs = wire_segments(drawing)
+    # 稠密图（8pt）按合并后的墨迹判压线，与 SVG 渲染段同口径。
+    segs = wire_segments(drawing, merge=metrics[2] < _FS_CM - 1e-9)
     dots = junction_dots(drawing, segs)
     ctx = _LabelCtx(segs, dots)
     # R13/R25/R27 的 lint 同口径集合：body = 两端件本体；三端字形
@@ -520,20 +599,26 @@ def place_labels(drawing, spec=None, faults=None):
           R27  最近/次近两端件本体中心距差 <0.6
         """
         r26 = False
-        for p1, p2 in segs:
-            for t in (0.25, 0.50, 0.75):
-                mx = p1[0] + (p2[0] - p1[0]) * t
-                my = p1[1] + (p2[1] - p1[1]) * t
-                if box[0] - 0.12 < mx < box[2] + 0.12 \
-                        and box[1] - 0.12 < my < box[3] + 0.12:
-                    ep_out = not (box[0] - 0.06 < p1[0] < box[2] + 0.06
-                                  and box[1] - 0.06 < p1[1] < box[3] + 0.06)
-                    if ep_out:
-                        r26 = True
-                        break
-            else:
-                continue
-            break
+        # v1.7.3 T1（Route B）：8pt 稠密图只按"真穿越"判 R26（与
+        # tikz_geom_cases 的 label-on-wire 同口径）。10pt 仍保留 sch_lint
+        # 的 0.12 外扩采样镜像——它对 8pt 会把"贴着轨 0.02 格但未穿"的
+        # 合法净面误判成压线（G15 的 below-left 即此），逼出骑邻居本体的
+        # 假净面。
+        if metrics[2] >= _FS_CM - 1e-9:
+            for p1, p2 in segs:
+                for t in (0.25, 0.50, 0.75):
+                    mx = p1[0] + (p2[0] - p1[0]) * t
+                    my = p1[1] + (p2[1] - p1[1]) * t
+                    if box[0] - 0.12 < mx < box[2] + 0.12 \
+                            and box[1] - 0.12 < my < box[3] + 0.12:
+                        ep_out = not (box[0] - 0.06 < p1[0] < box[2] + 0.06
+                                      and box[1] - 0.06 < p1[1] < box[3] + 0.06)
+                        if ep_out:
+                            r26 = True
+                            break
+                else:
+                    continue
+                break
         # v1.7.1 A：完整线段穿 box shrink=0.15 核心区检查——口径与
         # tikz_geom_cases 的 label-on-wire 完全一致。现有采样点（t=0.25/0.5/0.75
         # + box 外扩 0.12）可能漏掉线段在其他位置穿过 label 核心区的情况
@@ -545,19 +630,27 @@ def place_labels(drawing, spec=None, faults=None):
             if _bw > 0 and _bh > 0:
                 _sw = _bw * 0.15
                 _sh = _bh * 0.15
-                _inner = (box[0] + _sw, box[1] + _sh, _bw - 2 * _sw, _bh - 2 * _sh)
-                _ix0, _iy0, _iw, _ih = _inner
+                # 稠密图（8pt）把核心区外扩 0.02 格，镜像渲染侧
+                # tikz_geom_cases 的 INTERIOR_EPS=0.6px（按 14cm 页
+                # cell≈40px 折算）——G18 的 C1 竖线正是"采样点落在
+                # 未外扩核心区外 0.4px"被漏判，外扩后与门同口径。
+                _dense = metrics[2] < _FS_CM - 1e-9
+                _pad = 0.02 if _dense else 0.0
+                _ix0 = box[0] + _sw - _pad
+                _iy0 = box[1] + _sh - _pad
+                _ix1 = box[2] - _sw + _pad
+                _iy1 = box[3] - _sh + _pad
                 for p1, p2 in segs:
                     def _out(p):
-                        return (p[0] < _ix0 - 1e-9 or p[0] > _ix0 + _iw + 1e-9
-                                or p[1] < _iy0 - 1e-9 or p[1] > _iy0 + _ih + 1e-9)
+                        return (p[0] < _ix0 - 1e-9 or p[0] > _ix1 + 1e-9
+                                or p[1] < _iy0 - 1e-9 or p[1] > _iy1 + 1e-9)
                     if not (_out(p1) and _out(p2)):
                         continue
                     for t in (0.15, 0.30, 0.50, 0.70, 0.85):
                         mx = p1[0] + (p2[0] - p1[0]) * t
                         my = p1[1] + (p2[1] - p1[1]) * t
-                        if (_ix0 - 1e-9 < mx < _ix0 + _iw + 1e-9
-                                and _iy0 - 1e-9 < my < _iy0 + _ih + 1e-9):
+                        if _ix0 - 1e-9 < mx < _ix1 + 1e-9 \
+                                and _iy0 - 1e-9 < my < _iy1 + 1e-9:
                             r26 = True
                             break
                     if r26:
@@ -628,6 +721,23 @@ def place_labels(drawing, spec=None, faults=None):
                        for r in block_rects)
         return not (r26 or r25 or r12 or r13 or frame_v or glyph or on_block)
 
+    def gate_free(box, owner, own_block=None):
+        """repick 用：只拦几何门真能判到的硬伤（压线/压标签/出画布/压字形/
+        压块框）。R25（距本体中心）与 R13（压他人本体盒）是引擎侧估计，
+        几何门不判；repick 若按它们拦，会把"视觉上没问题但估计盒偏大"的
+        净面判死，逼回压线面（G25 的 VCC/C1 即此）。"""
+        r26, _r25, r12, _r13, _r27 = lint_state(box, owner)
+        frame_v = frame is not None and (box[0] < frame[0]
+                                         or box[1] < frame[1]
+                                         or box[2] > frame[2]
+                                         or box[3] > frame[3])
+        glyph = any(_boxes_overlap(box, g) for g in glyph_obstacles
+                    if own_block is None or g != own_block)
+        on_block = any(_boxes_overlap(box, [r[0] - 0.06, r[1] - 0.06,
+                                            r[2] + 0.06, r[3] + 0.06])
+                       for r in block_rects)
+        return not (r26 or r12 or frame_v or glyph or on_block)
+
     def acceptable(box, owner, own_block=None):
         """lint 全净 + 不出画布 + 不压三端字形（pick 的净面判据）。"""
         r26, r25, r12, r13, r27 = lint_state(box, owner)
@@ -640,7 +750,11 @@ def place_labels(drawing, spec=None, faults=None):
         on_block = any(_boxes_overlap(box, [r[0] - 0.06, r[1] - 0.06,
                                             r[2] + 0.06, r[3] + 0.06])
                        for r in block_rects)
-        return not (r26 or r25 or r12 or r13 or r27 or frame_v or glyph
+        # v1.7.3 T1（Route B）：8pt 稠密图里 R27（两端件密度）是纯质量
+        # 软旗、不是几何门 finding；若让它阻断"可接受"，密集图会被迫走
+        # 兜底去选压线的面（G18 的 RL right 即此）。稠密图只按硬伤判。
+        _r27 = r27 if metrics[2] >= _FS_CM - 1e-9 else False
+        return not (r26 or r25 or r12 or r13 or _r27 or frame_v or glyph
                     or on_block)
 
     def pick(owner, bc, rect, text, order, exclude_faces=(), wide=False,
@@ -651,7 +765,8 @@ def place_labels(drawing, spec=None, faults=None):
         R25, -分, 优先级)——blocker 让位优先，必红/硬伤旗（R26/R12/R13/
         出画布/压三端字形）居中，质量软旗（R27/R25，非门 E finding）最后。
         """
-        cands = _face_boxes(bc, rect, text, wide=wide)
+        cands = _face_boxes(bc, rect, text, wide=wide, metrics=metrics,
+                            gap=gap)
         forced = faults.get(owner)
         if isinstance(forced, str) and forced.startswith("face:") \
                 and forced[5:] in cands:
@@ -703,8 +818,8 @@ def place_labels(drawing, spec=None, faults=None):
                         int(r13), int(frame_v), int(glyph), int(r_nb),
                         int(r27), int(r25), -sc, rank)
                 if _DEBUG_PICK:
-                    print("      cand %-12s %s box=%s" %
-                          (face, cand[:-2], [round(v, 2) for v in box]))
+                    print("      cand %-5s %-12s %s box=%s" %
+                          (owner, face, cand[:-2], [round(v, 2) for v in box]))
                 if best is None or cand < best[0]:
                     best = (cand, box, face)
         if _DEBUG_PICK:
@@ -749,7 +864,8 @@ def place_labels(drawing, spec=None, faults=None):
                 if nx * to_c[0] + ny * to_c[1] < 0:
                     nx, ny = -nx, -ny
             if not suppress:
-                dbox = _est_box(mid[0] + nx * 0.55, mid[1] + ny * 0.55, des)
+                dbox = _est_box(mid[0] + nx * 0.55, mid[1] + ny * 0.55, des,
+                                metrics=metrics)
                 _sc, hard = ctx.score([dbox], owner=name)
                 if hard or not acceptable(dbox, name):
                     dbox, face = pick(name, bc, rect, des, _FACE_ORDER_BASE)
@@ -760,7 +876,7 @@ def place_labels(drawing, spec=None, faults=None):
                              "text": des, "order": _FACE_ORDER_BASE})
                 if val:
                     vbox = _est_box(mid[0] + nx * 1.05, mid[1] + ny * 1.05,
-                                    val)
+                                    val, metrics=metrics)
                     _sc, hard = ctx.score([vbox], owner=None)
                     if hard or not acceptable(vbox, name):
                         vbox, face = pick(name, bc, rect, val,
@@ -776,24 +892,45 @@ def place_labels(drawing, spec=None, faults=None):
             order = _VERT_ORDER if not diagonal and \
                 abs(pins[0][0] - pins[1][0]) <= EPS else _HORZ_ORDER
             box, face = pick(name, bc, rect, des, order)
+            val_given = None
             if val:
                 # 数值比位号宽，净面更紧。若"避开位号面"后数值已无净面
                 # 可选（G3 的 2kΩ 只剩 left，而 R_E 恰好占了 left），位号
                 # 让位：位号重选到另一个净面，把原面让给数值。
-                vboxes = _face_boxes(bc, rect, val, wide=True)
+                vboxes = _face_boxes(bc, rect, val, wide=True,
+                                     metrics=metrics, gap=gap)
                 if not any(acceptable(vboxes[f], name)
                            for f in order if f != face):
                     b2, f2 = pick(name, bc, rect, des, order,
                                   exclude_faces=(face,))
                     if f2 != face and hard_free(b2, name):
                         box, face = b2, f2
+                    elif acceptable(vboxes[face], name):
+                        # 位号让不出硬净面：交换——位号挪到一个"只有位号
+                        # 放得下"的面（如压源符号旁，数值太宽必压），把
+                        # 位号原面直接让给数值（G26 的 R1：right 给 10kΩ，
+                        # R1 去 left）。
+                        dboxes = _face_boxes(bc, rect, des,
+                                             metrics=metrics, gap=gap)
+                        for f in order:
+                            if f == face:
+                                continue
+                            if hard_free(dboxes[f], name):
+                                val_given = (vboxes[face], face)
+                                box, face = dboxes[f], f
+                                break
             emit(name, "des", des, box, face, rotate=rotate,
                  repick={"owner": name, "bc": bc, "rect": rect,
                          "text": des, "order": order})
+        else:
+            val_given = None
         if val and not suppress:
-            box, face = pick(name, bc, rect, val, order,
-                             exclude_faces=(face,), wide=True)
-            emit(name, "val", val, box, face,
+            if val_given is not None:
+                vbox, vface = val_given
+            else:
+                vbox, vface = pick(name, bc, rect, val, order,
+                                   exclude_faces=(face,), wide=True)
+            emit(name, "val", val, vbox, vface,
                  repick={"owner": name, "bc": bc, "rect": rect,
                          "text": val, "order": order, "wide": True})
 
@@ -895,6 +1032,15 @@ def place_labels(drawing, spec=None, faults=None):
                                  % (lb["owner"], face))
             ctx.place(old_box, lb["text"], lb["owner"])     # 回滚
             return False
+        # v1.7.3 T1（Route B）：重选面必须硬净（压线/压本体/出画布/压块框
+        # 全 0）。旧实现只查标签-标签相交，会把"不撞标签但骑导线"的面当
+        # 成功（G18 的 RL 由 above 重选到 right，正穿 net=0 竖线）。
+        if not gate_free(box, info["owner"], info.get("own_block")):
+            if os.environ.get("SCH_LABELS_DEBUG"):
+                sys.stderr.write("DBG repick %s: picked %s not gate-free, rollback\n"
+                                 % (lb["owner"], face))
+            ctx.place(old_box, lb["text"], lb["owner"])     # 回滚
+            return False
         if os.environ.get("SCH_LABELS_DEBUG"):
             sys.stderr.write("DBG repick %s: %s -> %s OK\n"
                              % (lb["owner"], lb["anchor"], face))
@@ -925,6 +1071,11 @@ def place_labels(drawing, spec=None, faults=None):
                 sys.stderr.write("DBG round %d: both repick failed\n" % _round)
             break
 
+    if _DEBUG_PICK:
+        for _lb in labels:
+            print("    FINAL %-6s %-10s face=%-12s flags=%s"
+                  % (_lb["owner"], _lb["vis"], _lb["anchor"],
+                     lint_state(_lb["box"], _lb["owner"])[:4]))
     return labels
 
 

@@ -203,12 +203,19 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     tmp_root = tempfile.mkdtemp(prefix="d5-")
     try:
+        # D1 会清空 OUT_DIR，必须最先单独跑；D2-D6 各自产物/环境互不相干
+        # （坏引擎 env 是逐次传入，不改进程全局），故 5 并发（v1.7.3 T3）。
+        from concurrent.futures import ThreadPoolExecutor
         case_d1_three_backends(failures)
-        case_d2_auto_uses_tikz(failures)
-        case_d3_forced_missing_engine(failures)
-        case_d4_auto_fallback(failures)
-        case_d5_bundles_only_cache(failures, tmp_root)
-        case_d6_no_tex_spike_paths(failures)
+        jobs = (case_d2_auto_uses_tikz,
+                case_d3_forced_missing_engine,
+                case_d4_auto_fallback,
+                lambda f: case_d5_bundles_only_cache(f, tmp_root),
+                case_d6_no_tex_spike_paths)
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            out = list(pool.map(lambda fn: fn([]), jobs))
+        for local in out:
+            failures.extend(local)
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
     print("=" * 70)

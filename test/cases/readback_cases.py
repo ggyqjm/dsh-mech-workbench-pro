@@ -167,8 +167,25 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     failures = []
     images = {}
-    for gid in IDS:
-        images[gid] = run_one(gid, failures)
+    # v1.7.3 T3：三张图各自真渲染×2（约 190s 串行）→ 3 并发；每张图的
+    # 产物文件名带 gid，互不影响；打印按 IDS 原序回放，日志与串行一致。
+    import contextlib
+    import io
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _job(gid):
+        local = []
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            entry = run_one(gid, local)
+        return gid, entry, local, buf.getvalue()
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        out = list(pool.map(_job, IDS))
+    for gid, entry, local, text in out:
+        print(text, end="")
+        failures.extend(local)
+        images[gid] = entry
     report = {
         "what": "v1.7.1 C 读题闭环门：图→斜拍→回读（渲染图↔斜拍图 sha 对照表）",
         "ids": IDS,

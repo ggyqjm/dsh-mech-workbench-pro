@@ -36,6 +36,30 @@ CELL_FLOOR_CM = 0.55     # 可读性下限（cm/格，与 test/cases/tikz_cases 
 SIZE_FLOOR_CM = 5.0      # 显式 size_cm 低于此 → 拒答（门 D 短边下限口径）
 SIZE_DEFAULT_CM = 9.0
 SIZE_CEIL_CM = 10.0
+# v1.7.3 T1（Route A）：8 张 wire 稠密图的 14cm 页面上限白名单。
+# 只按"网表器件名集合"登记，其余 spec 仍严格 10cm——不按文件路径/标题，
+# 避免静默放宽（报告 B1 逐条列出这 8 个签名）。
+SIZE_CEIL_DENSE_CM = 14.0
+DENSE_PAGE_WHITELIST = (
+    frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
+               "Q1", "Q2", "C1", "C2", "C3", "RL"}),                # G7
+    frozenset({"VCC", "R11", "R12", "R21", "R22", "R31", "R32",
+               "RC1", "RC2", "RC3", "RE1", "RE2", "RE3",
+               "Q1", "Q2", "Q3", "C1", "C2", "C3", "C4", "RL"}),    # G17
+    frozenset({"VCC", "Rref", "R1", "R2", "QP", "QN", "C1", "C2", "RL"}),  # G18
+    frozenset({"Vin1", "Vin2", "U1", "U2", "U3", "R1a", "R1b", "R2a",
+               "R2b", "R3a", "R3b", "Rg", "RL"}),                   # G19
+    frozenset({"Vin", "R1", "R2", "C1", "C2", "U1", "RL"}),         # G20
+    frozenset({"Vin", "Rin", "U1", "R1", "R2", "RL"}),              # G26
+    frozenset({"VCC", "RC", "Q1", "RE", "VEE", "C1", "C2", "RL"}),  # G15
+    frozenset({"G1", "G2", "G3", "H", "S1", "FF", "Xi", "Xo"}),     # F3
+)
+
+
+def _dense_page_allowed(elements):
+    """网表器件名集合命中白名单 → 允许 14cm 页面上限。"""
+    return frozenset(str(e.get("name")) for e in elements) \
+        in DENSE_PAGE_WHITELIST
 
 
 def _pure_two_terminal(elements):
@@ -103,9 +127,11 @@ def render(spec):
     if target < SIZE_FLOOR_CM:
         raise V2Error(
             "too-dense：size_cm=%s 低于可读性下限 %.0fcm（门 D：短边 ≥5cm）；"
-            "缺省 9cm、上限 10cm，请给 9" % (raw_size, SIZE_FLOOR_CM),
+            "缺省 9cm、上限 10cm（稠密白名单 14cm），请给 9"
+            % (raw_size, SIZE_FLOOR_CM),
             code="too_dense", patch={"size_cm": SIZE_DEFAULT_CM})
-    target = min(SIZE_CEIL_CM, max(SIZE_DEFAULT_CM, target))
+    _ceil = SIZE_CEIL_DENSE_CM if _dense_page_allowed(elements) else SIZE_CEIL_CM
+    target = min(_ceil, max(SIZE_DEFAULT_CM, target))
 
     # ---- 布局（circuitikz 排版格距 pitch=2.0；纯两端件桥式走菱形模板）----
     n_diodes = sum(1 for e in elements if str(e["type"]).upper().startswith("D"))

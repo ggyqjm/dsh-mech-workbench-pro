@@ -101,7 +101,13 @@ def run_script(python, script, spec, spec_dir=None, env=None):
     child_env = None
     if env:
         child_env = dict(os.environ)
-        child_env.update(env)
+        for key, value in env.items():
+            # value=None 表示"从子进程环境里删掉这个变量"（例如给另一个
+            # ABI 的解释器剥掉 PYTHONPATH，见 check_render 的 Pillow 路径）
+            if value is None:
+                child_env.pop(key, None)
+            else:
+                child_env[key] = value
     done = subprocess.run(command, capture_output=True, env=child_env)
     stdout = done.stdout.decode("utf-8", "replace").strip()
     try:
@@ -607,12 +613,16 @@ def check_render(python, pillow_python, out_dir):
     renderers = [("matplotlib 路径", python, "matplotlib"),
                  ("Pillow 路径", pillow_python or python, "pillow")]
     for label, engine_python, forced in renderers:
+        # Pillow 路径可能跑在另一个 ABI 的解释器上（如 3.12 运行时）；把
+        # 主进程的 PYTHONPATH 带过去会先命中 cp313 的 PIL，报
+        # "cannot import name '_imaging'"，必须剥掉让它用自带依赖。
+        child_env = {"PYTHONPATH": None} if forced == "pillow" else None
         for case_name, key, extra in cases:
             out = os.path.join(out_dir, "render-%s-%s.png" % (key, forced))
             spec = {"original": originals[key], "out": out, "width": 1600, "font_size": 22,
                     "renderer": forced}
             spec.update(extra)
-            result = run_script(engine_python, RENDER_MATH, spec)
+            result = run_script(engine_python, RENDER_MATH, spec, env=child_env)
             data = result.get("data") or {}
             register([out])
             warnings = data.get("warnings") or []
@@ -634,7 +644,7 @@ def check_render(python, pillow_python, out_dir):
                 ok = bool(data.get("ok")) and png_size(out) is not None
             record("render_math %s：%s" % (label, case_name), ok, detail)
             if key == "sections":
-                count = highlight_pixels(out)
+                count = highlight_pixels(out) if os.path.isfile(out) else 0
                 record("render_math highlight 真的画出来了（%s：加粗+换色，非下划线）" % label,
                        count > 20, "高亮色像素 %d 个" % count)
 
@@ -712,7 +722,10 @@ def check_numpy_fallback(python, out_dir):
     with open(os.path.join(shim_dir, "numpy.py"), "w", encoding="utf-8") as handle:
         handle.write("# 自测用：故意让 import numpy 失败\n"
                      "raise ImportError('自测：故意屏蔽 numpy')\n")
-    env = {"PYTHONPATH": shim_dir}
+    # 只让 numpy 被 shim 挡住，其余依赖（Pillow 等）仍按外层 PYTHONPATH 解析；
+    # 早先直接覆盖成 shim_dir，会把 Pillow 一起挡掉，变成"测环境"而非"测降级"。
+    _pp = os.pathsep.join(p for p in (shim_dir, os.environ.get("PYTHONPATH", "")) if p)
+    env = {"PYTHONPATH": _pp}
 
     probe_out = None
     result = run_script(python, PREPROCESS,

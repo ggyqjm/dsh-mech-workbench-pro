@@ -116,44 +116,56 @@ def build_specs():
     }
     return [("P1_divider_ce", p1), ("P2_bridge_rectifier", p2), ("P3_two_stage_ce", p3)]
 
+def _run_problem(pid, problem, _cli, _env, _gates_for, _rm_stale):
+    """单道真题：出图 + oracle/geom/size 三门。返回（row, local_failures）。"""
+    local = []
+    row = {"id": pid, "statement": problem["statement"]}
+    spec = json.loads(json.dumps(problem["spec"]))
+    spec["backend"] = "auto"
+    png = os.path.join(OUT_DIR, "%s.png" % pid)
+    _rm_stale(png)
+    spec["out"] = png
+    result = _cli(spec, env=_env())
+    row["ok"] = result.get("ok")
+    row["backend"] = result.get("backend")
+    row["page_cm"] = result.get("page_cm")
+    row["cell_cm"] = result.get("cell_cm")
+    row["png"] = os.path.isfile(png)
+    row["fallback"] = result.get("backend_fallback")
+    row["warnings"] = (result.get("warnings") or [])[:4]
+    if not result.get("ok"):
+        local.append("%s 出图失败：%s / %s" % (pid, result.get("error_code"),
+                                              (result.get("error") or "")[:120]))
+        return row, local
+    if not os.path.isfile(png):
+        local.append("%s ok=true 但 PNG 不存在" % pid)
+        return row, local
+    _gates_for(spec, result, local, row)
+    # 元件数（P3 应 ≥14）
+    row["n_elements"] = len(problem["spec"]["netlist"])
+    if pid == "P3_two_stage_ce" and row["n_elements"] < 14:
+        local.append("P3 元件数 %d < 14" % row["n_elements"])
+    print("%-22s ok=%s backend=%-12s page=%s cell=%s 元件=%d"
+          % (pid, result.get("ok"), result.get("backend"), row["page_cm"],
+             row["cell_cm"], row["n_elements"]))
+    return row, local
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     from schematic_dirty_cases import _cli, _env, _gates_for, _rm_stale
     failures = []
     rows = []
-    for pid, problem in build_specs():
-        row = {"id": pid, "statement": problem["statement"]}
-        spec = json.loads(json.dumps(problem["spec"]))
-        spec["backend"] = "auto"
-        png = os.path.join(OUT_DIR, "%s.png" % pid)
-        _rm_stale(png)
-        spec["out"] = png
-        result = _cli(spec, env=_env())
-        row["ok"] = result.get("ok")
-        row["backend"] = result.get("backend")
-        row["page_cm"] = result.get("page_cm")
-        row["cell_cm"] = result.get("cell_cm")
-        row["png"] = os.path.isfile(png)
-        row["fallback"] = result.get("backend_fallback")
-        row["warnings"] = (result.get("warnings") or [])[:4]
-        if not result.get("ok"):
-            failures.append("%s 出图失败：%s / %s" % (pid, result.get("error_code"),
-                                                     (result.get("error") or "")[:120]))
-            rows.append(row)
-            continue
-        if not os.path.isfile(png):
-            failures.append("%s ok=true 但 PNG 不存在" % pid)
-            rows.append(row)
-            continue
-        _gates_for(spec, result, failures, row)
-        # 元件数（P3 应 ≥14）
-        row["n_elements"] = len(problem["spec"]["netlist"])
-        if pid == "P3_two_stage_ce" and row["n_elements"] < 14:
-            failures.append("P3 元件数 %d < 14" % row["n_elements"])
+    # v1.7.3 T3：三道真题互相独立（产物 <pid>.png，编译标签 pid 不同），
+    # 3 并发执行；报告 rows/failures 仍按 build_specs 原序。
+    from concurrent.futures import ThreadPoolExecutor
+    specs = build_specs()
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        out = list(pool.map(lambda it: _run_problem(it[0], it[1], _cli, _env,
+                                                   _gates_for, _rm_stale), specs))
+    for row, local in out:
         rows.append(row)
-        print("%-22s ok=%s backend=%-12s page=%s cell=%s 元件=%d"
-              % (pid, result.get("ok"), result.get("backend"), row["page_cm"],
-                 row["cell_cm"], row["n_elements"]))
+        failures.extend(local)
     # 人眼自评占位：observations 由渲染者检视 PNG 后写进 report（不许写"通过"）
     observations = json.load(open(os.path.join(HERE, "real_problem_observations.json"),
                                   encoding="utf-8")) if os.path.isfile(

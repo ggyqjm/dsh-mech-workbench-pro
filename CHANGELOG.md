@@ -3,6 +3,26 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.3] - 2026-11-13
+
+**一句话**：把 v1.7.2 遗留的 8 张稠密图 label-on-wire 全部打到 0（34/34 几何门），同时把 run_all 从 41.1 分钟压到 19.4 分钟（49 项 0 失败 0 跳过），并根治"本机裸解释器跑测试大面积红"的环境不一致。
+
+### Added
+- `test/cases/schematic_specs.py`：8 张白名单（G7/G15/G17/G18/G19/G20/G26/F3）登记 `size_cm: 14` + `label_pt: 8`；G19/G26 另按图登记 `label_gap`（0.34 / 0.20），与 size_cm、label_pt 同属输入数据，不是新的候选面自由度
+- `scripts/schematic_tikz.py` / `test/cases/tikz_cases.py`：`DENSE_PAGE_WHITELIST` 白名单 + 14cm 页上限（只对 8 张生效，不全局放开）；`tools/tikz_emit.py` 标签 node 按 `spec.label_pt` 生成 `\fontsize{8}{9.6}`
+- `tools/tikz_sidecar.py`：新增 `block_borders` 字段（块可见矩形边框），block_rects 仍为空以保持 oracle 契约；label-on-border 判据恢复可用（MUT-GEOM-b 可抓）
+- `test/run_all.py`：依赖自举（裸解释器按用户目录探测可用 site-packages 补 PYTHONPATH）、双车道并行（同脚本互斥 + reading→verify 依赖同车道）、NOMPL 探测隔离 PYTHONPATH
+
+### Fixed
+- 标签决策层（scripts/schematic_labels.py）：8pt 稠密度量改为实测（字高 0.32 格、字宽 0.16/0.20 格）——旧 10pt 度量在 8pt 下高估字宽，是 8 张压线的主因；R26 与几何门同口径（核心区收缩 15%、5 点采样、端点前置、0.02 格外扩）；折线同向小段合并（`wire_segments(merge=True)`）对齐 SVG 长墨迹；R27 软旗不再阻断稠密图；repick 改用 `gate_free`（只拦压线/压标签/出画布/压字形/压块框）；位号↔数值让面扩为"交换"
+- 渲染链路：`schematic_v2.py` 标签字号与 `label_pt` 同步（mpl 通道 8pt）
+- `test/e2e_schematic_problem.py`：子进程 PYTHONPATH 由"覆盖成 .pylibs"改为合并——覆盖会让子进程丢 numpy/matplotlib，出图环节 traceback
+- `test/reading_cases.py`：Pillow 路径改用另一 ABI 解释器时剥掉 PYTHONPATH（否则先命中 cp313 的 PIL，报 `cannot import name '_imaging'`）；numpy 降级 shim 由覆盖改为前置，避免把 Pillow 一起挡掉
+- 提速（判据不变）：几何门 34 张 16.9→4.0 分钟（6 并发）、脏输入 473→283s（6 并发，状态泄漏仍串行）、真题 136→73s（3 并发）、backend 149→60s（5 并发）、回读 192→145s（3 并发）、变异 163→109s（基线渲染去重）、渲染门 6→12 并发
+
+### Known issues
+- 无。B1-B10 十门全绿（见 REPORT-v1.7.3.md 第一页门表）。
+
 ## [1.7.2] - 2026-11-12
 
 **一句话**：把"各面 95%"变成可复算的数字——电气回归网 sidecar 生产/消费打通（oracle 8/42→42/42）+ 修复预言机失明的六类真缺陷（贯穿线假绿/引线横穿符号/高侧管翻转丢失/地节点角色错/引脚碰撞/窄条图校准发散）+ 读题实测落地（5 张自造题图 × 40 个关键量，真实视觉引擎 100%、静默错 0，GT 先 commit 防自证）+ run_all 文件捕获根治 coverage 挂死 + T5 自选 5 题全过程 5/5。

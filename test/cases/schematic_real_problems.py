@@ -1,4 +1,5 @@
-#!/usr/bin/env python
+
+        #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """Z1.5-B：三道教材真题（不许从 golden 集改参数——网表从题干文字自己写）。
 
@@ -94,6 +95,9 @@ def build_specs():
         "values": v3,
         "spec": {
             "open_ports": True,
+            # v1.7.4：Cout 的 10µF 与 Vout 端口标签在 0.28 默认档互叠
+            # （geom 门 label_overlap 红）；0.08–0.14 档三维全净，取 0.10。
+            "label_gap": 0.10,
             "port_names": {"5": "Vin", "10": "Vout"},
             "netlist": [
                 _el("V", "VCC", ["1", "0"], v3["vcc"]),

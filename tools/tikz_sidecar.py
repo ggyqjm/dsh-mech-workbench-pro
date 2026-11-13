@@ -211,8 +211,22 @@ def build_sidecar(drawing, td, svg_data, scale):
         return (q[0] - ox, oy - q[1])
 
     # v1.7.2 T2：声明导线映射（engine → svg），供"字形盒"测量排除导轨段。
+    # v1.7.4：补轨/地挂线并随 sidecar 下发（wire_polys）——几何门用它把
+    # "落在声明导线上的墨迹段"与符号笔画区分开（短引线不再被当笔画剔除，
+    # G20 的 10kΩ 压字引线才能进判据）；轨口径与渲染端 rail_runs 同源。
+    try:
+        from schematic_labels import rail_runs as _rail_runs
+        _rail_pts, _hook = _rail_runs(drawing)
+    except Exception:                       # pragma: no cover - 路径未挂时降级
+        _rail_pts, _hook = [], None
+    _declared_runs = ([(pts, _net, _owner)
+                       for pts, _net, _owner in (drawing.get("wires") or [])]
+                      + list(_rail_pts))
+    if _hook:
+        _declared_runs.append(([_hook[0:2], _hook[2:4]],
+                               drawing.get("ground"), "gnd"))
     wire_polys = [[M(E(p)) for p in pts]
-                  for pts, _net, _owner in (drawing.get("wires") or [])]
+                  for pts, _net, _owner in _declared_runs]
 
     def _on_poly(pt, poly, tol=0.35):
         for a, b in zip(poly, poly[1:]):
@@ -369,6 +383,7 @@ def build_sidecar(drawing, td, svg_data, scale):
         "pins": pins, "bodies": bodies, "block_rects": block_rects,
         "block_types": block_types, "block_borders": block_borders,
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
+        "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
         "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
     }, "res=%.2fpt sign=%+g" % (res, sign)
 

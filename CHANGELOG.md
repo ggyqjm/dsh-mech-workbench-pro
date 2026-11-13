@@ -3,6 +3,26 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.4] - 2026-11-14
+
+**一句话**：修「几何门对长轨压字失明」——`_seg_crosses_rect` 五点采样改 Liang-Barsky 真几何求交（先在 v1.7.3 旧产物上报出 93 条真实压线证门不瞎，再修标签落位归零），8 张稠密图从 14cm 临时授权回退到 10cm 规格，几何变异 7→9 条（MUT-L4/MUT-L5，且反向自证咬住旧盲区）。
+
+### Added
+- `test/cases/tikz_geom_cases.py`：MUT-L4（现有位号平移到长轨 60% 深度——五点采样的最深盲区，label_on_wire 必红；换回旧采样必须变绿，G4 反向自证成立）与 MUT-L5（长线穿 R2 符号区正中，wire-through-body 判据必红）；变异总数 7→9，全部红在对应判据
+- `test/out/b174-redlist.json`：B1 红项清单——新算法在 v1.7.3 旧产物（gscan_* 34 张 + x10pt8_* 8 张）上报出的真实压线（核心区接触 93 条 / 门判据 58 条 / 旧算法仅 1 条），任务单 §1 表全部条目在列（G20 '1 V'/'10 nF'/'V in'/'10 kΩ'×2、G15 '−6 V'、G18 '47 kΩ'/'10 kΩ'/'V CC'）
+- `tools/tikz_sidecar.py`：sidecar 新增 `wire_polys`（声明导线+轨+地挂线的 SVG 折线，轨口径与渲染端 rail_runs 同源）
+- `test/cases/schematic_specs.py`：G25 登记 `label_gap: 0.10`（R1 的 10kΩ 两侧被 IC1 vcc/rst 引线夹 0.825 格缝，需窄档才有核心区净面）
+
+### Fixed
+- **判据求交修复**（test/cases/tikz_geom_cases.py `_seg_crosses_rect`）：五点采样（t=0.15/0.30/0.50/0.70/0.85）→ Liang-Barsky 真几何求交，语义不变（两端都在矩形外才算穿过、角点擦碰不算）；shrink=0.15 / INTERIOR_EPS 等阈值一字未动。跨页长轨从标签中间穿过时标签框只占线段 3–5%，五个采样点全部落框外——G20 '1 V' 等 8 条真实压线在 v1.7.3 全部漏检
+- `_wire_segments`：声明导线救援——两端都落在 wire_polys 折线上的段不再按"短段进 glyph 盒 = 符号笔画"剔除（G20 的 10kΩ 压字引线 len=0.5 格正落在旧剔除窗里）；符号笔画（R 锯齿/BJT 弧/opamp 三角边）不落在任何声明折线上，不会误救
+- 标签决策层（scripts/schematic_labels.py）镜像同步：lint_state 核心区检查与 score 的 `_wire_crosses_core` 同步换 Liang-Barsky 正长相交（含"引线端点落进核心区"形态，比门更严）；sch_lint 的 0.12 贴带采样降为软旗 r_band（无活门对应，硬化会把 G25 的 10kΩ 逼进真穿越兜底）；`label_gap` 规格键对 10pt 图生效（此前只读稠密图）
+- **规格回退**：8 张稠密图（G7/G15/G17/G18/G19/G20/G26/F3）`size_cm` 14→10；F3 加 `label_gap: 0.30`；G19 `label_gap` 0.34→0.50；G20 加 `label_gap: 0.46`；label_pt 保持 8（Route B 不推翻）
+
+### Known issues
+- 几何门 label_on_wire 判据（两端在外语义）对"引线端点落进标签核心区"形态不敏感（G20 10kΩ×2 类）——该类由构造侧镜像（更严的核心区接触检查）避免，终态以渲染产物核心区接触扫描复核为 0；判据本身不动（G4 反向自证合同要求 label_on_wire 判定只经 _seg_crosses_rect）
+- 两进程并发渲染抢 tools/tex-cache 会 tex_compile_failed（v1.7.3 已知竞态，未加锁；跑门前确认无并发全量）
+
 ## [1.7.3] - 2026-11-13
 
 **一句话**：把 v1.7.2 遗留的 8 张稠密图 label-on-wire 全部打到 0（34/34 几何门），同时把 run_all 从 41.1 分钟压到 19.4 分钟（49 项 0 失败 0 跳过），并根治"本机裸解释器跑测试大面积红"的环境不一致。

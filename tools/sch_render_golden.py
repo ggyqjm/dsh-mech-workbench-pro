@@ -78,20 +78,41 @@ def main(argv):
         ids = specs.all_ids()
     rows = []
     debug = "--dump" in argv
-    for item_id in ids:
-        row = render_one(item_id, debug=debug)
-        rows.append(row)
+    if "--gate" in argv and len(ids) > 6:
+        # v1.7.2 T3：--gate 走并行渲染（42 张互相独立、各自起 CLI 子进程；
+        # v1.7.3 起 12 并发，适配 32 核机器——6 并发时整门 ~128s，12 并发
+        # 把 run_all 的双车道预算进一步压薄）。
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            rows = list(pool.map(lambda cid: render_one(cid, debug=debug), ids))
+    else:
+        for item_id in ids:
+            rows.append(render_one(item_id, debug=debug))
+    for row in rows:
         oracle_ok = row.get("oracle", {}).get("ok")
         print("%-4s render=%-5s oracle=%-5s %s" % (
-            item_id, row["ok"], oracle_ok if row["ok"] else "-",
+            row["id"], row["ok"], oracle_ok if row["ok"] else "-",
             row.get("error") or ""))
     with open(os.path.join(OUT_DIR, "render-report.json"), "w", encoding="utf-8") as handle:
         # B21-2：几何新鲜度戳——sch_lint 启动时校验，过期不打分（tools/sch_stamp.py）
         payload = {"stamp": sch_stamp.build(ROOT), "rows": rows}
         json.dump(payload, handle, ensure_ascii=False, indent=2)
     render_ok = sum(1 for row in rows if row["ok"])
-    oracle_ok = sum(1 for row in rows if (row.get("oracle") or {}).get("ok"))
-    print("渲染 %d/%d，预言机 %d/%d" % (render_ok, len(rows), oracle_ok, len(rows)))
+    oracle_ok_n = sum(1 for row in rows if (row.get("oracle") or {}).get("ok"))
+    print("渲染 %d/%d，预言机 %d/%d" % (render_ok, len(rows), oracle_ok_n, len(rows)))
+    if "--gate" in argv:
+        # v1.7.2 T2：run_all 一条命令门——渲染与预言机必须全绿，任何一张
+        # 不绿（含 F3 类编译坍缩）都算失败，不许"只要 ok=true"。
+        if render_ok != len(rows) or oracle_ok_n != len(rows):
+            bad = [row["id"] for row in rows
+                   if not row["ok"] or not (row.get("oracle") or {}).get("ok")]
+            print("GATE FAIL：render %d/%d oracle %d/%d 未绿：%s"
+                  % (render_ok, len(rows), oracle_ok_n, len(rows),
+                     "、".join(bad)))
+            return 1
+        print("GATE PASS：render %d/%d，预言机 %d/%d" % (render_ok, len(rows),
+                                                         oracle_ok_n, len(rows)))
+        return 0
     return 0
 
 

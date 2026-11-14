@@ -314,66 +314,82 @@ def run_state_leak(failures):
         failures.append("连跑混入未归类异常：%s" % unclassified)
     return same
 
+def _run_case(item):
+    """单条脏输入：CLI 子进程 + 判据 + 三门。返回（row, local_failures, line）。"""
+    cid, cspec, backend, (expect, want_code) = item
+    local = []
+    row = {"id": cid, "backend": backend}
+    spec = json.loads(json.dumps(cspec))
+    spec["backend"] = backend
+    png = os.path.join(OUT_DIR, "dirty_%s.png" % cid)
+    _rm_stale(png)
+    spec["out"] = png
+    try:
+        result = _cli(spec)
+    except Exception as exc:
+        row.update({"outcome": "crash", "crash": True, "error": str(exc)})
+        local.append("%s 崩溃：%s" % (cid, exc))
+        return row, local, ""
+    crashed = bool(result.get("crash"))
+    if expect == "reject":
+        ok = (result.get("ok") is False and result.get("error_code") == want_code
+              and not crashed and not os.path.isfile(png))
+        row.update({"outcome": "reject", "error_code": result.get("error_code"),
+                    "error": (result.get("error") or "")[:160],
+                    "crash": crashed, "png": os.path.isfile(png)})
+        if not ok:
+            local.append("%s 期望拒答(%s)，实际 ok=%s code=%s png=%s err=%s"
+                         % (cid, want_code, result.get("ok"),
+                            result.get("error_code"), os.path.isfile(png),
+                            (result.get("error") or "")[:80]))
+    elif backend == "auto":
+        fb = result.get("backend_fallback") or {}
+        ok = (result.get("ok") is True and os.path.isfile(png)
+              and not crashed and fb.get("reason") == "cjk_unsupported")
+        row.update({"outcome": "render(fallback)", "ok": result.get("ok"),
+                    "actual_backend": result.get("backend"),
+                    "fallback": fb, "page_cm": result.get("page_cm"),
+                    "warnings": (result.get("warnings") or [])[:4],
+                    "crash": crashed, "png": os.path.isfile(png)})
+        if not ok:
+            local.append("%s 期望 auto 降级出中文图，实际 ok=%s fb=%s"
+                         % (cid, result.get("ok"), fb))
+    else:
+        ok = (result.get("ok") is True and os.path.isfile(png) and not crashed)
+        row.update({"outcome": "render", "ok": result.get("ok"),
+                    "actual_backend": result.get("backend"),
+                    "page_cm": result.get("page_cm"),
+                    "cell_cm": result.get("cell_cm"),
+                    "warnings": (result.get("warnings") or [])[:4],
+                    "crash": crashed, "png": os.path.isfile(png)})
+        if not ok:
+            local.append("%s 期望出图，实际 ok=%s code=%s err=%s"
+                         % (cid, result.get("ok"), result.get("error_code"),
+                            (result.get("error") or "")[:100]))
+    if ok and row.get("outcome", "").startswith("render"):
+        _gates_for(spec, result, local, row)
+    line = ("%-16s %-16s backend=%-20s png=%-5s code=%s"
+            % (cid, row.get("outcome"), result.get("backend"),
+               os.path.isfile(png), result.get("error_code")))
+    return row, local, line
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     failures = []
     rows = []
-    for cid, cspec, backend, (expect, want_code) in build_cases():
-        row = {"id": cid, "backend": backend}
-        spec = json.loads(json.dumps(cspec))
-        spec["backend"] = backend
-        png = os.path.join(OUT_DIR, "dirty_%s.png" % cid)
-        _rm_stale(png)
-        spec["out"] = png
-        try:
-            result = _cli(spec)
-        except Exception as exc:
-            row.update({"outcome": "crash", "crash": True, "error": str(exc)})
-            failures.append("%s 崩溃：%s" % (cid, exc))
-            rows.append(row)
-            continue
-        crashed = bool(result.get("crash"))
-        if expect == "reject":
-            ok = (result.get("ok") is False and result.get("error_code") == want_code
-                  and not crashed and not os.path.isfile(png))
-            row.update({"outcome": "reject", "error_code": result.get("error_code"),
-                        "error": (result.get("error") or "")[:160],
-                        "crash": crashed, "png": os.path.isfile(png)})
-            if not ok:
-                failures.append("%s 期望拒答(%s)，实际 ok=%s code=%s png=%s err=%s"
-                                % (cid, want_code, result.get("ok"),
-                                   result.get("error_code"), os.path.isfile(png),
-                                   (result.get("error") or "")[:80]))
-        elif backend == "auto":
-            fb = result.get("backend_fallback") or {}
-            ok = (result.get("ok") is True and os.path.isfile(png)
-                  and not crashed and fb.get("reason") == "cjk_unsupported")
-            row.update({"outcome": "render(fallback)", "ok": result.get("ok"),
-                        "actual_backend": result.get("backend"),
-                        "fallback": fb, "page_cm": result.get("page_cm"),
-                        "warnings": (result.get("warnings") or [])[:4],
-                        "crash": crashed, "png": os.path.isfile(png)})
-            if not ok:
-                failures.append("%s 期望 auto 降级出中文图，实际 ok=%s fb=%s"
-                                % (cid, result.get("ok"), fb))
-        else:
-            ok = (result.get("ok") is True and os.path.isfile(png) and not crashed)
-            row.update({"outcome": "render", "ok": result.get("ok"),
-                        "actual_backend": result.get("backend"),
-                        "page_cm": result.get("page_cm"),
-                        "cell_cm": result.get("cell_cm"),
-                        "warnings": (result.get("warnings") or [])[:4],
-                        "crash": crashed, "png": os.path.isfile(png)})
-            if not ok:
-                failures.append("%s 期望出图，实际 ok=%s code=%s err=%s"
-                                % (cid, result.get("ok"), result.get("error_code"),
-                                   (result.get("error") or "")[:100]))
-        if ok and row.get("outcome", "").startswith("render"):
-            _gates_for(spec, result, failures, row)
+    # v1.7.3 T3：15 条脏输入彼此独立（CLI 子进程 + dirty_<cid> 产物），
+    # 6 并发执行（与 sch_render_golden --gate 同一先例）；行序与日志按
+    # build_cases 原序回放。状态泄漏项仍在本进程内串行，判据不变。
+    from concurrent.futures import ThreadPoolExecutor
+    items = build_cases()
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_run_case, items))
+    for row, local, line in results:
         rows.append(row)
-        print("%-16s %-16s backend=%-20s png=%-5s code=%s"
-              % (cid, row.get("outcome"), result.get("backend"),
-                 os.path.isfile(png), result.get("error_code")))
+        failures.extend(local)
+        if line:
+            print(line)
 
     leak_ok = run_state_leak(failures)
     report = {"rows": rows,

@@ -1,0 +1,19 @@
+{
+  "id": "T1-a",
+  "image": "T1-a.jpg",
+  "kind": "printed",
+  "key_values": {
+    "VCC": "12V",
+    "R1": "68kΩ",
+    "R2": "22kΩ",
+    "RC": "3.3kΩ",
+    "RE": "1.5kΩ",
+    "C1": "10μF",
+    "C2": "22μF",
+    "RL": "5.1kΩ",
+    "VBEQ": "0.7V",
+    "beta": "120"
+  },
+  "topology": {"nodes": ["1", "0", "2", "3", "4", "5", "6"], "elements": 9},
+  "question": "求静态工作点 Q（IBQ、ICQ、VCEQ）与中频电压增益 Au"
+}

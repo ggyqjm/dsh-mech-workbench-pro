@@ -3,6 +3,88 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.5] - 2026-11-14
+
+**一句话**：修**符号语义**——独立电流源从「圆圈+横杠」改成 `to[dcisource]` 的「圆圈+箭头」（原来与直流电压源几乎同形，属于概念画错），受控电流源在菱形上补一根轴向箭头。
+
+### Fixed
+- `tools/tikz_emit.py`：`_TO_MAP["I"]` 由 `"I"` 改 `"dcisource"`。实证依据：tectonic 同一 TeX 缓存下 A/B 编译，`to[I]` 与 `to[isource]` 在 `european` 样式里都渲染成**圆圈+横杠（无箭头）**，而 `to[dcisource]` 是**圆圈+箭头**；`to[V]` 是圆圈+竖线。改后 G13（电流源偏置共射）与差分对新题（非金标准）上的 `I` 均为圆内箭头，方向 = nodes[0]→nodes[1]。
+- `tools/tikz_emit.py`：受控电流源 `cisource` 发射后叠加 `\draw[->,>=stealth]` 轴向短箭头（0.22 格，方向 p1→p2）。circuitikz `european` 没有"菱形+箭头"的现成受控源符号（`cisource`/`cisourceC`/`cisourceam` 全是菱形+横杠），故按国标要求手工补箭头。
+
+### Known issues（登记在案，未在本版修复）
+- **G14（混合 π 小信号）**：`R_C` 的 `3.3 kΩ` 印在受控源 `G₁` 的菱形正中，盖住符号。几何门现有八项判据（斜线/穿体/压框/标注互压/块内叠字/结点/压线/脱离）**没有一项**是"标签压他人器件符号"，故报 OK。修复方向：源类符号（圆/菱形，直径 0.8 格）作为标签放置的硬障碍 + 新增 `label-on-glyph` 判据。
+- **G15**：`−6 V` 被竖轨擦过 "V" 右尾。`label_on_wire` 对文字框四边内缩 15%，8pt 下约 1–2px，正好放过"线擦字边"。修复方向：内缩改绝对 1–1.5pt，或改吃逐字符 span 框。
+
+### Verification
+- `tikz_geom_cases` 34/34（0 XX）、`--mutations` 9/9 PASS
+- `sch_render_golden --gate`：渲染 42/42、预言机 42/42（零 env）
+- `golden_check` 545 条 0 diff、`schematic_cases` 24/24
+
+## [1.7.4] - 2026-11-14
+
+**一句话**：修「几何门对长轨压字失明」——`_seg_crosses_rect` 五点采样改 Liang-Barsky 真几何求交（先在 v1.7.3 旧产物上报出 93 条真实压线证门不瞎，再修标签落位归零），8 张稠密图从 14cm 临时授权回退到 10cm 规格，几何变异 7→9 条（MUT-L4/MUT-L5，且反向自证咬住旧盲区）。
+
+### Added
+- `test/cases/tikz_geom_cases.py`：MUT-L4（现有位号平移到长轨 60% 深度——五点采样的最深盲区，label_on_wire 必红；换回旧采样必须变绿，G4 反向自证成立）与 MUT-L5（长线穿 R2 符号区正中，wire-through-body 判据必红）；变异总数 7→9，全部红在对应判据
+- `test/out/b174-redlist.json`：B1 红项清单——新算法在 v1.7.3 旧产物（gscan_* 34 张 + x10pt8_* 8 张）上报出的真实压线（核心区接触 93 条 / 门判据 58 条 / 旧算法仅 1 条），任务单 §1 表全部条目在列（G20 '1 V'/'10 nF'/'V in'/'10 kΩ'×2、G15 '−6 V'、G18 '47 kΩ'/'10 kΩ'/'V CC'）
+- `tools/tikz_sidecar.py`：sidecar 新增 `wire_polys`（声明导线+轨+地挂线的 SVG 折线，轨口径与渲染端 rail_runs 同源）
+- `test/cases/schematic_specs.py`：G25 登记 `label_gap: 0.10`（R1 的 10kΩ 两侧被 IC1 vcc/rst 引线夹 0.825 格缝，需窄档才有核心区净面）
+
+### Fixed
+- **判据求交修复**（test/cases/tikz_geom_cases.py `_seg_crosses_rect`）：五点采样（t=0.15/0.30/0.50/0.70/0.85）→ Liang-Barsky 真几何求交，语义不变（两端都在矩形外才算穿过、角点擦碰不算）；shrink=0.15 / INTERIOR_EPS 等阈值一字未动。跨页长轨从标签中间穿过时标签框只占线段 3–5%，五个采样点全部落框外——G20 '1 V' 等 8 条真实压线在 v1.7.3 全部漏检
+- `_wire_segments`：声明导线救援——两端都落在 wire_polys 折线上的段不再按"短段进 glyph 盒 = 符号笔画"剔除（G20 的 10kΩ 压字引线 len=0.5 格正落在旧剔除窗里）；符号笔画（R 锯齿/BJT 弧/opamp 三角边）不落在任何声明折线上，不会误救
+- 标签决策层（scripts/schematic_labels.py）镜像同步：lint_state 核心区检查与 score 的 `_wire_crosses_core` 同步换 Liang-Barsky 正长相交（含"引线端点落进核心区"形态，比门更严）；sch_lint 的 0.12 贴带采样降为软旗 r_band（无活门对应，硬化会把 G25 的 10kΩ 逼进真穿越兜底）；`label_gap` 规格键对 10pt 图生效（此前只读稠密图）
+- **规格回退**：8 张稠密图（G7/G15/G17/G18/G19/G20/G26/F3）`size_cm` 14→10；F3 加 `label_gap: 0.30`；G19 `label_gap` 0.34→0.50；G20 加 `label_gap: 0.46`；label_pt 保持 8（Route B 不推翻）
+
+### Known issues
+- 几何门 label_on_wire 判据（两端在外语义）对"引线端点落进标签核心区"形态不敏感（G20 10kΩ×2 类）——该类由构造侧镜像（更严的核心区接触检查）避免，终态以渲染产物核心区接触扫描复核为 0；判据本身不动（G4 反向自证合同要求 label_on_wire 判定只经 _seg_crosses_rect）
+- 两进程并发渲染抢 tools/tex-cache 会 tex_compile_failed（v1.7.3 已知竞态，未加锁；跑门前确认无并发全量）
+
+## [1.7.3] - 2026-11-13
+
+**一句话**：把 v1.7.2 遗留的 8 张稠密图 label-on-wire 全部打到 0（34/34 几何门），同时把 run_all 从 41.1 分钟压到 19.4 分钟（49 项 0 失败 0 跳过），并根治"本机裸解释器跑测试大面积红"的环境不一致。
+
+### Added
+- `test/cases/schematic_specs.py`：8 张白名单（G7/G15/G17/G18/G19/G20/G26/F3）登记 `size_cm: 14` + `label_pt: 8`；G19/G26 另按图登记 `label_gap`（0.34 / 0.20），与 size_cm、label_pt 同属输入数据，不是新的候选面自由度
+- `scripts/schematic_tikz.py` / `test/cases/tikz_cases.py`：`DENSE_PAGE_WHITELIST` 白名单 + 14cm 页上限（只对 8 张生效，不全局放开）；`tools/tikz_emit.py` 标签 node 按 `spec.label_pt` 生成 `\fontsize{8}{9.6}`
+- `tools/tikz_sidecar.py`：新增 `block_borders` 字段（块可见矩形边框），block_rects 仍为空以保持 oracle 契约；label-on-border 判据恢复可用（MUT-GEOM-b 可抓）
+- `test/run_all.py`：依赖自举（裸解释器按用户目录探测可用 site-packages 补 PYTHONPATH）、双车道并行（同脚本互斥 + reading→verify 依赖同车道）、NOMPL 探测隔离 PYTHONPATH
+
+### Fixed
+- 标签决策层（scripts/schematic_labels.py）：8pt 稠密度量改为实测（字高 0.32 格、字宽 0.16/0.20 格）——旧 10pt 度量在 8pt 下高估字宽，是 8 张压线的主因；R26 与几何门同口径（核心区收缩 15%、5 点采样、端点前置、0.02 格外扩）；折线同向小段合并（`wire_segments(merge=True)`）对齐 SVG 长墨迹；R27 软旗不再阻断稠密图；repick 改用 `gate_free`（只拦压线/压标签/出画布/压字形/压块框）；位号↔数值让面扩为"交换"
+- 渲染链路：`schematic_v2.py` 标签字号与 `label_pt` 同步（mpl 通道 8pt）
+- `test/e2e_schematic_problem.py`：子进程 PYTHONPATH 由"覆盖成 .pylibs"改为合并——覆盖会让子进程丢 numpy/matplotlib，出图环节 traceback
+- `test/reading_cases.py`：Pillow 路径改用另一 ABI 解释器时剥掉 PYTHONPATH（否则先命中 cp313 的 PIL，报 `cannot import name '_imaging'`）；numpy 降级 shim 由覆盖改为前置，避免把 Pillow 一起挡掉
+- 提速（判据不变）：几何门 34 张 16.9→4.0 分钟（6 并发）、脏输入 473→283s（6 并发，状态泄漏仍串行）、真题 136→73s（3 并发）、backend 149→60s（5 并发）、回读 192→145s（3 并发）、变异 163→109s（基线渲染去重）、渲染门 6→12 并发
+
+### Known issues
+- 无。B1-B10 十门全绿（见 REPORT-v1.7.3.md 第一页门表）。
+
+## [1.7.2] - 2026-11-12
+
+**一句话**：把"各面 95%"变成可复算的数字——电气回归网 sidecar 生产/消费打通（oracle 8/42→42/42）+ 修复预言机失明的六类真缺陷（贯穿线假绿/引线横穿符号/高侧管翻转丢失/地节点角色错/引脚碰撞/窄条图校准发散）+ 读题实测落地（5 张自造题图 × 40 个关键量，真实视觉引擎 100%、静默错 0，GT 先 commit 防自证）+ run_all 文件捕获根治 coverage 挂死 + T5 自选 5 题全过程 5/5。
+
+### Added
+- `tools/tikz_sidecar.py`：circuitikz 通道的几何 sidecar（tex 解析 + 仿射标定 + 字形盒实测），标定失败大声报错；`schematic_tikz.render` 落盘 sidecar
+- `test/cases/readback_img/`：5 张自造题图（4 印刷 + 1 手写）+ 5 份 GT + 字面量生成器；`test/cases/read_accuracy_cases.py` 自动计分（规范化比对 + 混淆误读检测 + 静默错判定）
+- `test/cases/oracle_mutation_o1o2_cases.py`：MUT-O1（删引线→floating 点名器件）/MUT-O2（并点→short 点名两节点）双红自证
+- `tools/sch_render_golden.py --gate`：渲染 42/42 + oracle 42/42 一条命令门（6 并发）
+- `test/t5_self_problems.py`：自选 5 题（材力 2/电路 2/信号 1）全过程 + 手算对账表
+- `test/cases/make_zoom3x.py`：稠密图 3× 放大图生成
+
+### Fixed
+- oracle（tools/schematic_oracle.py）：有精确 bodies 盒时"盒内即笔画"——circuitikz `to[]` 贯穿线不再把器件两网在走线空间焊死（v1.7.1 对稠密图是假绿）；同分量跨网 short 判据点名两节点
+- tikz_emit：晶体管引线改锚点式/数值停点（B21-5"全到中心"的横穿符号缺陷）；MOS/JFET 的 D/S 停在沟道端（±0.5573cm）；高侧管 `yscale=-1` 翻转（grid flip 标志此前只落到 mpl 通道）
+- schematic_grid：二端元件角色分配跳过电源/地节点（V 源反向遍历曾把地标 "hi"，G13 地线纵穿符号）；引脚点按具体引脚网登记 + 先校验后提交（G19 两网引脚同点碰撞）
+- tikz_toolchain：窄条图加白边闭式解修正（pad 不随 scalebox 缩放——F3 校准发散/墨迹坍缩的根因）
+- test/run_all.py：stdout/stderr 走 TemporaryFile 捕获（coverage.mjs"孙进程持有管道排空陷阱"根治）+ taskkill /T + 单条超时上限
+- tools/coverage.mjs：probe 子进程 stdio 改文件句柄（同上，管道口径废）
+- test/cases/schematic_cases.py：NOMPL 拒绝门显式 backend=mpl（circuitikz 通道成熟后 auto 路由能在无 mpl 解释器出图，旧题设失效）
+- test/cases/tikz_symbol_cases.py / tikz_cases.py：pymupdf 走 .pylibs vendor 链（解释器自适应）；高侧管翻转断言对齐
+
+### Known issues
+- T4 稠密图零瑕疵 27/34（门槛 ≥32/34 未达）：G7/G15/G17/G18/G19/G20/G26/F3 各 1–3 处 label-on-wire；杠杆① size_cm=10 已用、杠杆③ 缩短文案收益不稳定已回退、杠杆②（候选面集合）未动——详见 REPORT-v1.7.2.md §4 与 test/out/b172-accepted.json。
+
 ## [1.7.1] - 2026-11-11
 
 **一句话**：v1.7.0 验收留下的四件事一次收干净——tikz 通道补三条标签 lint（`label-on-dot`/`label-on-wire`/`label-detached`）+ 各自变异、把 matplotlib 从 circuitikz 通道摘掉（D7 用例验证无 matplotlib 的随包 3.12 能真出图）、readback 斜拍闭环门（G1/G12/G17 手机斜拍→渲→对比 sha）+ 两个摩擦修复（`port_names` 报错指路、G1 docstring 示例）、发布卫生（CHANGELOG 去重、`tools/sch_baseline.py` 去硬编码绝对路径、B5 绝对路径检查脚本扩 pattern）。

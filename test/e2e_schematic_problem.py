@@ -62,13 +62,20 @@ def _head_line():
 
 
 def _run_kernel(script, payload, timeout=600):
-    """跑 scripts/<script> 内核（stdout 恰一个 JSON；子进程契约与 e2e_cases 同款）。"""
+    """跑 scripts/<script> 内核（stdout 恰一个 JSON；子进程契约与 e2e_cases 同款）。
+
+    PYTHONPATH 必须**合并**而非覆盖：.pylibs 在前（纯 Python vendor），
+    外层已配好的依赖 site-packages 原样保留——覆盖会让子进程丢 numpy/
+    matplotlib，出图环节直接 traceback（v1.7.3 T3 实测本机红项根因）。
+    """
+    _pypath = os.pathsep.join(p for p in (
+        os.path.join(ROOT, ".pylibs"), os.environ.get("PYTHONPATH", "")) if p)
     proc = subprocess.run(
         [sys.executable, os.path.join(ROOT, "scripts", script),
          "--spec-json", json.dumps(payload, ensure_ascii=False)],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
         timeout=timeout, env=dict(os.environ, PYTHONIOENCODING="utf-8",
-                                  PYTHONPATH=os.path.join(ROOT, ".pylibs")))
+                                  PYTHONPATH=_pypath))
     try:
         return json.loads(proc.stdout)
     except Exception:

@@ -38,8 +38,17 @@ def _build(item_id):
     return tc.build_drawing(item_id, pitch=2.0, bridge_style="diamond")
 
 
+_BASE_CACHE = {}
+
+
 def _render(spec, drawing, stem):
-    """emit → compile → parse → sidecar → oracle（与 tikz_cases 同一链路）。"""
+    """emit → compile → parse → sidecar → oracle（与 tikz_cases 同一链路）。
+
+    v1.7.3 T3：MUT-a / MUT-b 两轮各自渲染同一批基线（mutbase_<id>），
+    完全相同的编译做两遍；这里按 stem 缓存基线结果，省掉重复渲染。
+    """
+    if stem.startswith("mutbase_") and stem in _BASE_CACHE:
+        return _BASE_CACHE[stem]
     tex = tc.emit_tikz(drawing, spec)
     target = float(spec.get("size_cm") or 9.0)
     info = tc.compile_tikz(tex, stem, target)
@@ -48,9 +57,13 @@ def _render(spec, drawing, stem):
     svg_data = oracle.parse_svg(tc._resolve_out(info["svg"]))
     sidecar, note = tc.build_sidecar(drawing, td, svg_data, info["scale"])
     if sidecar is None:
-        return {"ok": False,
-                "mismatch": [{"kind": "calib", "detail": note}]}, info
-    return oracle.compare(spec, svg_data, sidecar), info
+        out = ({"ok": False,
+                "mismatch": [{"kind": "calib", "detail": note}]}, info)
+    else:
+        out = (oracle.compare(spec, svg_data, sidecar), info)
+    if stem.startswith("mutbase_"):
+        _BASE_CACHE[stem] = out
+    return out
 
 
 _NUM = r"-?\d+\.?\d*"

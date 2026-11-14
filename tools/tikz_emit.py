@@ -39,8 +39,12 @@ _TO_MAP = {
     "L": "cute inductor", "L_core": "cute inductor",
     "D": "D", "D_zener": "zD", "D_schottky": "sD", "D_led": "leD",
     "V": "V", "VAC": "sV",
-    "I": "I",
-    "G": "cI",
+    # v1.7.5：独立电流源必须是**圆圈+箭头**（国标/IEC；用户硬要求）。
+    # circuitikz 的 to[I] / to[isource] 在 european 下画成"圆圈+横杠"，与直流
+    # 电压源 to[V]（圆圈+竖线）几乎同形，学生分不清 → 改 to[dcisource]（圆圈+箭头）。
+    # 对照实测见 tools/srcprobe.png：to[I]=横杠 / to[isource]=横杠 / to[dcisource]=箭头。
+    "I": "dcisource",
+    "G": "cisource",
     "SW": "switch", "SW_push": "switch",
     "FUSE": "fuse", "LAMP": "lamp",
     "BRIDGE": "bridge",
@@ -280,6 +284,23 @@ def emit_tikz(drawing, spec=None, faults=None):
         # place_labels 的面序/让位机制承担。
         _ = orthogonal
         lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
+        # v1.7.5：受控电流源要"菱形+箭头"。circuitikz european 的 cisource 只画
+        # 菱形+一道横杠（无箭头，见 tools/srcprobe3.png），所以在其上叠一根轴向
+        # 箭头：方向 = p1 → p2（与 I 源 nodes[0]→nodes[1] 同约定）。
+        if to_type == "cisource":
+            cx = (p1[0] + p2[0]) / 2.0
+            cy = (p1[1] + p2[1]) / 2.0
+            half = 0.11                      # 箭头半长（数据单位=格）
+            vert = abs(p1[0] - p2[0]) <= EPS
+            if vert:
+                a0 = (cx, cy - half)
+                a1 = (cx, cy + half)
+            else:
+                a0 = (cx - half, cy)
+                a1 = (cx + half, cy)
+            if (a1[0] - a0[0]) * (p2[0] - p1[0]) + (a1[1] - a0[1]) * (p2[1] - p1[1]) < 0:
+                a0, a1 = a1, a0              # 保证箭头指向 p2
+            lines.append("  \\draw[->,>=stealth] %s -- %s;" % (PT(a0), PT(a1)))
 
     # ---- 块（Q/U/门/IC/Block/Sum——只画形状，名字由计划发射）----
     for blk in blocks:
@@ -330,14 +351,51 @@ def emit_tikz(drawing, spec=None, faults=None):
             term_anchor = {"in1": "-", "in2": "+", "out": "out"}
 
         if node_type:
-            lines.append("  \\node[%s] (%s) at %s {};"
-                         % (node_type, bname, PT(bc)))
+            # v1.7.2 T2：高侧管翻转（grid place_blocks 的 e_up）必须落实到
+            # 符号——mpl 通道用 orient="my" 翻转字形，tikz 通道此前漏掉：
+            # 翻转布局里 E 端子在上、C 在下，而 npn/pnp 形状的锚点固定
+            # C 上/E 下，锚点式引线会横穿符号（G13 渲染可见：一条纵贯线
+            # 把 C/E/地连成一体）。yscale=-1 把锚点一起镜像，引线恢复正交。
+            flip = bool(blk.get("flip"))
+            lines.append("  \\node[%s%s] (%s) at %s {};"
+                         % (node_type, ", yscale=-1" if flip else "",
+                            bname, PT(bc)))
             # B21-5 修补：消灭锚点式导线（\draw (x,y) -- (M1.B)），
             # 全发数字坐标。circuitikz 晶体管/运放的脚锚点实测在节点中心
             # （offset≈0），故引线终点 = 符号中心 bc。
             # 对会形成斜线的端子（如运放 in1/in2 不在中心行），走 L 形正交
             # 路由：先沿端子行/列走到 bc 的行/列，再入中心。
+            # v1.7.2 T2 修正（引线越界）：\\node[npn/pmos/…] 的节点中心落在
+            # C/E（D/S）锚点列上、形状向基极侧延伸，但 C/E 锚点并不在中心——
+            # 各端子引线一律改锚点式（\draw (tpos) -- (name.anchor)），墨迹
+            # 止于真实锚点。B21-5 的"全到中心"发射使 B 引线横穿符号内部、
+            # C/E 引线在中心相碰（G1 渲染可见：晶体管被引线自身短路成一条
+            # 墨迹，v1.7.1 的预言机对它失明）。锚点的 x 与端子列同列、B/G
+            # 锚点与端子同行——引线保持水平/竖直正交，无斜线回归。
             for tname, tpos in terminals.items():
+                # grid 对 Q/M/J 统一用 B/C/E 端子名；形状锚点名 npn 是
+                # B/C/E，MOS/JFET 是 G/D/S——先归一到形状锚点名。
+                shape_tname = tname
+                if btype in ("M", "J"):
+                    shape_tname = {"B": "G", "C": "D", "E": "S"}.get(tname, tname)
+                anchor = term_anchor.get(shape_tname)
+                if anchor and node_type != "op amp" and not (
+                        shape_tname in ("D", "S") and btype in ("M", "J")):
+                    lines.append("  \\draw %s -- (%s.%s);"
+                                 % (PT(tpos), bname, anchor))
+                    continue
+                if shape_tname in ("D", "S") and btype in ("M", "J"):
+                    # v1.7.2 T2：MOS/JFET 的 D/S 锚点实测落在节点中心
+                    # （npn 的 C/E 锚点在沟道端，MOS/JFET 的在中心），
+                    # 锚点式引线会在中心相碰短接 D/S 两网（G2 渲染可见）。
+                    # 改发数值停点：竖直引线止于沟道端 = 中心 ±0.5573cm
+                    # （与 npn C/E 同一形状尺寸；scalebox 等比缩放，
+                    # flip（yscale=-1）对锚点对称，停点不变）。
+                    dy_tikz = -0.5573 if shape_tname == "D" else 0.5573
+                    stop = (bc[0], -bc[1] + dy_tikz)
+                    lines.append("  \\draw %s -- (%.4f, %.4f);"
+                                 % (PT(tpos), stop[0], stop[1]))
+                    continue
                 dx = tpos[0] - bc[0]
                 dy = tpos[1] - bc[1]
                 if abs(dx) < 1e-6 or abs(dy) < 1e-6:
@@ -492,6 +550,14 @@ def emit_tikz(drawing, spec=None, faults=None):
 
     # ---- 标签（共享计划逐条发射；正交两端件的 des/val 已由 to[] 的
     # l=/a= 承载，不重复；行尾自描述元数据供 parity 门解析）----
+    # v1.7.3 T1（Route B）：稠密图标签 8pt——字号由 spec.label_pt 决定，
+    # 与 place_labels 的 _DENSE_* 估计同源（estimate = render）。
+    try:
+        _label_pt = float((spec or {}).get("label_pt") or 10.0)
+    except (TypeError, ValueError):
+        _label_pt = 10.0
+    _font = "" if abs(_label_pt - 10.0) < 1e-6 else \
+        ",font=\\fontsize{%g}{%g}\\selectfont" % (_label_pt, _label_pt * 1.2)
     for lb in plan:
         if lb["kind"] in ("des", "val") and lb["owner"] in labeled_via_to:
             continue
@@ -500,8 +566,8 @@ def emit_tikz(drawing, spec=None, faults=None):
         meta = "%% B20L owner=%s kind=%s anchor=%s" % (lb["owner"],
                                                        lb["kind"],
                                                        lb["anchor"])
-        lines.append("  \\node[anchor=center%s] at (%.4f, %.4f) {%s};  %s"
-                     % (rot, t[0], t[1], lb["text"], meta))
+        lines.append("  \\node[anchor=center%s%s] at (%.4f, %.4f) {%s};  %s"
+                     % (rot, _font, t[0], t[1], lb["text"], meta))
 
     lines.append("\\end{circuitikz}}")
     lines.append("\\end{document}")

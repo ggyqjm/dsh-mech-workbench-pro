@@ -78,11 +78,69 @@ def _acquire_run_lock():
 _acquire_run_lock()
 
 
-def _probe(python, code):
-    """用一个解释器跑一行探测代码；成功返回 True。"""
+def _probe_pp(python, code, parts):
+    """按给定 PYTHONPATH 探测（_bootstrap_deps 用；不改进程全局环境）。"""
     try:
         proc = subprocess.run([python, "-c", code], capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=180)
+                              encoding="utf-8", errors="replace", timeout=180,
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join(parts)))
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _bootstrap_deps():
+    """自举依赖可见性：裸 python 直接跑 run_all 也能全绿。
+
+    根因（v1.7.3 T2 实测）：本机基础解释器没有 numpy/Pillow/matplotlib，
+    依赖装在 DSH 运行时的 site-packages 里；只有外部手配 PYTHONPATH 时
+    子进程才看得到，于是出现"本地 48/49 红、zcode 绿"的环境不一致。
+    这里把 .pylibs 前置，并在缺依赖时按用户目录探测一组可用
+    site-packages 补进 PYTHONPATH（纯目录探测，不写死盘符/机器路径）。
+    """
+    parts = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+    pylibs = os.path.join(PLUGIN, ".pylibs")
+    if pylibs not in parts:
+        parts.insert(0, pylibs)
+    need = "import numpy, PIL, matplotlib"
+    if not _probe_pp(sys.executable, need, parts):
+        import glob
+        home = os.path.expanduser("~")
+        cands = []
+        for pattern in (
+                os.path.join(home, ".dsh", "cache", "dsh-vision-toolkit", "python",
+                             "*", "Lib", "site-packages"),
+                os.path.join(home, ".dsh", "cache", "*", "*", "Lib", "site-packages"),
+                os.path.join(home, ".dsh", "dsh-runtimes", "*", "dependencies",
+                             "python", "Lib", "site-packages")):
+            cands.extend(glob.glob(pattern))
+        for cand in cands:
+            if cand in parts:
+                continue
+            if _probe_pp(sys.executable, need, parts + [cand]):
+                parts.append(cand)
+                print("依赖自举：补入 %s" % cand)
+                break
+    os.environ["PYTHONPATH"] = os.pathsep.join(parts)
+
+
+_bootstrap_deps()
+
+
+def _probe(python, code):
+    """用一个解释器跑一行探测代码；成功返回 True。
+
+    探测必须**隔离 PYTHONPATH**：run_all 自己跑在带 .pylibs + 依赖
+    site-packages 的环境里时，PYTHONPATH 会把 matplotlib 漏进"无
+    matplotlib"候选解释器的探测，让降级路径整条链 SKIP（v1.7.3 T3
+    实测：DSH 运行时 3.12 本就有 numpy+Pillow 无 mpl，却被误判）。
+    """
+    probe_env = {k: v for k, v in os.environ.items()
+                 if k not in ("PYTHONPATH", "PYTHONHOME")}
+    try:
+        proc = subprocess.run([python, "-c", code], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=180,
+                              env=probe_env)
         return proc.returncode == 0
     except Exception:
         return False
@@ -274,6 +332,14 @@ add("readback_cases.py（v1.7.1-C：图→斜拍→回读 闭环 + 渲染确定�
     [PY, os.path.join(HERE, "cases", "readback_cases.py")])
 add("readback_portname_cases.py（v1.7.1-C：port_names 键值写反指路文案）",
     [PY, os.path.join(HERE, "cases", "readback_portname_cases.py")])
+# v1.7.2 T2（追加在末尾）：42 张金标准电气回归网一条命令门——渲染与 oracle
+# 必须同时全绿（sidecar 生产/消费修复 + 引线/字形/布局缺陷修复的验收门）。
+add("sch_render_golden.py --gate（v1.7.2-T2：渲染 42/42 + oracle 42/42）",
+    [PY, os.path.join(PLUGIN, "tools", "sch_render_golden.py"), "--all", "--gate"])
+# v1.7.2 T2 门 A'：MUT-O1/O2 变异自证——删引线必须开路类红+点名器件，
+# 并点必须 short 红且点名两节点（预言机有牙，不许是放软的尺子）。
+add("oracle_mutation_o1o2_cases.py（v1.7.2-T2 门 A'：MUT-O1/O2 双红）",
+    [PY, os.path.join(HERE, "cases", "oracle_mutation_o1o2_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")
@@ -284,42 +350,130 @@ print("=" * 84)
 
 failures = []
 skips = []
-for item in RUNS:
-    print("-" * 84)
+import threading
+import time as _time
+import tempfile as _tempfile
+
+_T0 = _time.time()
+# v1.7.2 T3：单条超时上限（批量编译门 900s、其余 600s，绝无无限等待）；
+# coverage.mjs 的"子进程超时后管道排空陷阱"由**临时文件捕获**根治——
+# stdout/stderr 走 TemporaryFile（Windows 句柄直传子进程），不存在可
+# 挂死的管道；超时用 taskkill /T 连孙子进程一起杀，判失败而不是挂住。
+DEFAULT_TIMEOUT = 600
+LONG_TIMEOUT = 900
+_PRINT_LOCK = threading.Lock()
+
+
+def _execute(item):
+    """跑一项；返回（verdict, returncode, seconds, tail_lines）。判据/超时口径与串行一致。"""
     if item["skip"]:
-        skips.append(item["title"])
-        print("[SKIP] %s   （%s）" % (item["title"], item["skip"]))
-        continue
+        return "SKIP", 2, 0.0, ["（%s）" % item["skip"]]
     env = dict(os.environ)
     env.update(item["env"])
+    # 用「无 matplotlib」解释器当主解释器的项（--expect-no-mpl / 强制 Pillow
+    # 后端）必须剥掉带 matplotlib 的 PYTHONPATH，否则降级断言在入口就失真。
+    if PY_NOMPL and os.path.normcase(item["command"][0]) == os.path.normcase(PY_NOMPL):
+        env["PYTHONPATH"] = os.path.join(PLUGIN, ".pylibs")
+    timeout = 1500 if "coverage.mjs" in item["title"] \
+        else (LONG_TIMEOUT if "sch_render_golden" in item["title"] else DEFAULT_TIMEOUT)
+    out_fh = _tempfile.TemporaryFile()
+    err_fh = _tempfile.TemporaryFile()
+    started = _time.time()
+    proc = subprocess.Popen(item["command"], stdout=out_fh, stderr=err_fh,
+                            env=env, cwd=PLUGIN)
     try:
-        procedure = subprocess.run(item["command"], capture_output=True, text=True,
-                                   encoding="utf-8", errors="replace", env=env,
-                                   cwd=PLUGIN, timeout=1800)
+        proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
-        failures.append(item["title"])
-        print("[FAIL] %s   (超时)" % item["title"])
-        continue
-    text = (procedure.stdout or "") + (procedure.stderr or "")
-    tail = [line for line in text.strip().split("\n") if line.strip()]
-    if procedure.returncode == 0:
-        verdict = "PASS"
-    elif procedure.returncode == 2:
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                       capture_output=True)
+        proc.wait(timeout=30)
+        out_fh.close()
+        err_fh.close()
+        return "TIMEOUT", -1, _time.time() - started, \
+            ["超时 %ds，已 taskkill /T" % timeout]
+    out_fh.seek(0)
+    err_fh.seek(0)
+    text = out_fh.read().decode("utf-8", errors="replace") + \
+        err_fh.read().decode("utf-8", errors="replace")
+    out_fh.close()
+    err_fh.close()
+    tail = [line for line in text.strip().split("\n") if line.strip()][-3:]
+    spent = _time.time() - started
+    if proc.returncode == 0:
+        return "PASS", 0, spent, tail
+    if proc.returncode == 2:
         # 退出码 2 = 测试自己声明"什么都没覆盖到"，只能算跳过，不能算通过
-        verdict = "SKIP"
-        skips.append(item["title"])
+        return "SKIP", 2, spent, tail
+    return "FAIL", proc.returncode, spent, tail
+
+
+def _report(item, verdict, rc, seconds, tail):
+    with _PRINT_LOCK:
+        print("-" * 84)
+        if verdict == "SKIP" and item["skip"]:
+            print("[SKIP] %s   %s" % (item["title"], tail[0] if tail else ""))
+        elif verdict == "TIMEOUT":
+            print("[FAIL] %s   (%s)" % (item["title"], tail[0]))
+        else:
+            print("[%s] %s   (exit=%d, %.0fs)"
+                  % (verdict, item["title"], rc, seconds))
+        for line in ([] if (verdict == "SKIP" and item["skip"]) else tail):
+            print("    " + line[:150])
+
+
+# v1.7.3 T3：32 核机器上串行 35.6 分钟。按「均摊双车道」并行执行互不共享
+# 产物的项（各测试自身 test/out/<name> 与 stem 相互独立；本文件仍用独占
+# 锁禁止两个 run_all 实例互踩）。reading_cases → verify_cases 有产物依赖，
+# 强制同车道顺序执行。MECH_RUN_ALL_LANES=1 可退回纯串行。
+LANES = max(1, int(os.environ.get("MECH_RUN_ALL_LANES", "2")))
+_buckets = [[] for _ in range(LANES)]
+_lane_of = {}
+_load = [0] * LANES
+for _item in RUNS:
+    if _item["title"].startswith("verify_cases") and "reading_cases" in _lane_of:
+        _idx = _lane_of["reading_cases"]
     else:
-        verdict = "FAIL"
-        failures.append(item["title"])
-    print("[%s] %s   (exit=%d)" % (verdict, item["title"], procedure.returncode))
-    for line in tail[-3:]:
-        print("    " + line[:150])
+        _idx = _load.index(min(_load))
+    _buckets[_idx].append(_item)
+    _lane_of[_item["title"]] = _idx
+    _load[_idx] += 1
+
+
+_SCRIPT_LOCKS = {}
+
+
+def _lane_run(bucket):
+    for item in bucket:
+        # 同一脚本的多条注册（figure_cases 默认/Pillow、symbolic 正常/降级、
+        # figure_audit 正常/变异、constants 正常/降级……）写同一批产物目录，
+        # 必须互斥；不同脚本之间才允许并行。
+        key = "skip" if item["skip"] else os.path.basename(item["command"][1])
+        with _SCRIPT_LOCKS.setdefault(key, threading.Lock()):
+            verdict, rc, seconds, tail = _execute(item)
+        _report(item, verdict, rc, seconds, tail)
+        if verdict in ("FAIL", "TIMEOUT"):
+            failures.append(item["title"])
+        elif verdict == "SKIP":
+            skips.append(item["title"])
+
+
+if LANES == 1:
+    _lane_run(RUNS)
+else:
+    _threads = [threading.Thread(target=_lane_run, args=(bucket,), daemon=True)
+                for bucket in _buckets if bucket]
+    for _t in _threads:
+        _t.start()
+    for _t in _threads:
+        _t.join()
 
 print("=" * 84)
+_total_s = _time.time() - _T0
 for title in skips:
     print("跳过：%s" % title)
 print("共 %d 项：通过 %d、跳过 %d、失败 %d"
       % (len(RUNS), len(RUNS) - len(skips) - len(failures), len(skips), len(failures)))
+print("总时长：%.1f 分钟（门：≤25 分钟）" % (_total_s / 60.0))
 if failures:
     print("失败项：")
     for title in failures:

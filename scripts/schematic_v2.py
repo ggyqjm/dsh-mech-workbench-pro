@@ -249,8 +249,10 @@ def _parse_value(raw, what):
     import schematic_fmt as _fmt
     try:
         return _fmt.parse_value(raw, what)
-    except ValueError:
-        raise
+    except ValueError as exc:
+        # v1.7.2 T2：恢复 code=bad_spec 契约——v1.7.1 B 的委托把 ValueError
+        # 裸抛（code=None），脏输入门 07a 的"可读拒答 code=bad_spec"失效。
+        raise V2Error(str(exc), code="bad_spec")
     except Exception:
         if isinstance(raw, (int, float)) and not isinstance(raw, bool):
             return float(raw)
@@ -918,9 +920,14 @@ def render(spec, drawing=None):
     plt.subplots_adjust(left=0, right=1, top=1, bottom=0)
 
     line_pt = min(1.2, max(0.7, 0.012 * cell_cm * 28.35))
+    # v1.7.3 T1（Route B）：稠密图标签 8pt（与 circuitikz 通道同源）
+    try:
+        _pt_scale = float((spec or {}).get("label_pt") or 10.0) / 10.0
+    except (TypeError, ValueError):
+        _pt_scale = 1.0
     style = {"color": INK, "lw": line_pt, "wire_lw": max(0.7, line_pt * 0.8),
              "glyph_fs": max(5.5, font_pt * 0.75),
-             "label_fs": max(5.5, font_pt * 0.78)}
+             "label_fs": max(5.5, font_pt * 0.78 * _pt_scale)}
 
     VALUE_UNITS = {"R": "Ω", "C": "F", "L": "H", "V": "V", "VAC": "V", "I": "A"}
 

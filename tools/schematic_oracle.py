@@ -450,9 +450,19 @@ def compare(spec, svg_data, geometry):
         drop_inset = 0.12 * cell_pt  # 旧口径：1×1 符号盒
 
     def _drop(seg):
-        """符号体内笔画不是导线；但端点落在引脚/节点上的引线必须保留。"""
+        """符号体内笔画不是导线；端点落在引脚/节点上的引线必须保留（粗盒口径）。"""
         if not _fully_inside(seg, drop_rects, inset=drop_inset):
             return False
+        # v1.7.2 T2：有精确 bodies 盒时，盒内线段一律是符号笔画——包括两端件
+        # 的"贯穿线"（circuitikz to[] 路径在符号白底下从引脚 A 直通引脚 B；
+        # 视觉被符号遮盖，几何上却把该器件的两个网在线网空间焊死）。贯穿线的
+        # 端点恰是器件自己的引脚，旧"端点在引脚上→保留"的豁免会把它放行：
+        # 每个两端件都变成跨网短路，v1.7.1 的分量数判据被字形碎片稀释成
+        # 永久假绿。器件的电气连接由"器件存在 + 引脚落在对应节点走线上"表达，
+        # 不需要盒内墨迹参与连通性。引脚的外部连接由盒外引线段承担（盒外
+        # 线段不受本条影响，照常保留）。
+        if geometry.get("bodies"):
+            return True
         for endpoint in (seg["p1"], seg["p2"]):
             for px, py in pin_points:
                 if math.hypot(endpoint[0] - px, endpoint[1] - py) < TOL:
@@ -468,6 +478,11 @@ def compare(spec, svg_data, geometry):
     dots = [{"c": d["c"], "r": d["r"]} for d in svg_data["circles"]
             if d["r"] <= geometry.get("dot_max_r", 0.3)]
     dsu, intersections = build_connectivity(segments, dots)
+    if os.environ.get("ORACLE_DEBUG") == "3":
+        for idx, seg in enumerate(segments):
+            sys.stderr.write("K%d (%.2f,%.2f)->(%.2f,%.2f)\n"
+                             % (idx, seg["p1"][0], seg["p1"][1],
+                                seg["p2"][0], seg["p2"][1]))
 
     pins = geometry.get("pins") or []
     mismatch = []
@@ -542,6 +557,38 @@ def compare(spec, svg_data, geometry):
         comp_of_node.setdefault(str(pin["node"]), set()).add(comp)
 
     for pin in orphans:
+        if os.environ.get("ORACLE_DEBUG"):
+            nearest, best = None, 1e9
+            for seg in segments:
+                for endpoint in (seg["p1"], seg["p2"]):
+                    dist = math.hypot(endpoint[0] - pin["x"], endpoint[1] - pin["y"])
+                    if dist < best:
+                        nearest, best = endpoint, dist
+            sys.stderr.write(
+                "DBG orphan %s.%s node=%s pin=(%.3f,%.3f) nearest=%s best=%.3f nseg=%d\n"
+                % (pin["name"], pin["pin"], pin["node"], pin["x"], pin["y"],
+                   None if nearest is None else "(%.3f,%.3f)" % nearest,
+                   best, len(segments)))
+            if os.environ.get("ORACLE_DEBUG") == "2":
+                for idx, seg in enumerate(segments):
+                    if (math.hypot(seg["p1"][0] - pin["x"], seg["p1"][1] - pin["y"]) < 30
+                            or math.hypot(seg["p2"][0] - pin["x"],
+                                          seg["p2"][1] - pin["y"]) < 30):
+                        sys.stderr.write("  DBG kept#%d (%.3f,%.3f)->(%.3f,%.3f)\n"
+                                         % (idx, seg["p1"][0], seg["p1"][1],
+                                            seg["p2"][0], seg["p2"][1]))
+                sys.stderr.write("  DBG bodies=%s\n"
+                                 % ([b["rect"] if isinstance(b, dict) else b
+                                     for b in geometry.get("bodies") or []]))
+                for idx, seg in enumerate(svg_data["segments"]):
+                    if (math.hypot(seg["p1"][0] - pin["x"], seg["p1"][1] - pin["y"]) < 30
+                            or math.hypot(seg["p2"][0] - pin["x"],
+                                          seg["p2"][1] - pin["y"]) < 30):
+                        fi = _fully_inside(seg, drop_rects, inset=drop_inset)
+                        sys.stderr.write(
+                            "  DBG raw#%d (%.3f,%.3f)->(%.3f,%.3f) inside=%s\n"
+                            % (idx, seg["p1"][0], seg["p1"][1],
+                               seg["p2"][0], seg["p2"][1], fi))
         mismatch.append({"kind": "floating",
                          "detail": "%s 的引脚 %s 悬空（最近导线端点 > %.3g px）"
                                    % (pin["name"], pin["pin"], TOL),
@@ -551,6 +598,20 @@ def compare(spec, svg_data, geometry):
             mismatch.append({"kind": "open",
                              "detail": "节点 %s 的引脚分布在 %d 个互不连通的走线分量里"
                                        % (node, len(comps)),
+                             "where": None})
+    # v1.7.2 T2（MUT-O2 配套）：同一走线分量上出现 ≥2 个不同网表节点 = 短接，
+    # 且点名短接的两节点。旧"分量数 < 需连线节点数"只报数量不点名；
+    # 本判据更严（不放过任何跨网连通），对正确图（一分量一网）无影响。
+    comp_nodes = {}
+    for node, comps in comp_of_node.items():
+        for comp in comps:
+            comp_nodes.setdefault(comp, set()).add(str(node))
+    for _comp, nodes in sorted(comp_nodes.items(), key=lambda kv: str(kv[0])):
+        if len(nodes) > 1:
+            named = sorted(nodes)
+            mismatch.append({"kind": "short",
+                             "detail": "节点 %s 与节点 %s 被导线短接（同一走线分量）"
+                                       % (named[0], named[1]),
                              "where": None})
     all_comps = {comp for comps in comp_of_node.values() for comp in comps}
     # B21-4：分母改为"必须画成走线的节点数"（≥2 引脚），度 1 开路端不计。

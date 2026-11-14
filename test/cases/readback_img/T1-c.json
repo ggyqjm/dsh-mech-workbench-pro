@@ -1,0 +1,17 @@
+{
+  "id": "T1-c",
+  "image": "T1-c.jpg",
+  "kind": "printed",
+  "key_values": {
+    "A1": "2",
+    "omega1": "0.25π",
+    "A2": "5",
+    "omega2": "0.75π",
+    "fs": "8000Hz",
+    "Ts": "125μs",
+    "N": "16",
+    "delta_f": "500Hz"
+  },
+  "topology": {"nodes": [], "elements": 0},
+  "question": "求数字周期 N0、模拟频率，画 16 点 DFT 幅频谱示意图"
+}

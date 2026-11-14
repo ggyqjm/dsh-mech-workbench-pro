@@ -41,12 +41,23 @@ OUT_DIR = ROOT / "test" / "out" / "schematic-tikz"
 PT_PER_CM = 72.0 / 2.54          # 28.3465
 CELL_FLOOR = 0.55                # too-dense 阈值（cm/格，2 格列距下）
 TOO_DENSE_ESCAPE = {"G17"}       # 允许单独 size_cm=10 的白名单
+# v1.7.3 T1（Route A）：8 张 wire 稠密图的长边上限放宽到 14cm；
+# 其余图仍严格 10cm（白名单与产品 schematic_tikz.DENSE_PAGE_WHITELIST 同源）。
+PAGE_CEIL_CM = 10.0
+PAGE_CEIL_DENSE_CM = 14.0
+DENSE_PAGE_WHITELIST = {"G7", "G15", "G17", "G18", "G19", "G20", "G26", "F3"}
 # B21-5：从 3 张扩到 9 张，必含 G22/G25（IC 类）与 L2/L5（块类）。
 CASES = ["G1", "G12", "G14", "G17", "G22", "G25", "L2", "L5", "F1"]
 
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "test" / "cases"))
+# v1.7.2 T3（解释器自适应）：pymupdf 等随包依赖在 .pylibs——与
+# tools/tikz_toolchain._import_pymupdf 同一条 vendor 链，主解释器无 pymupdf
+# 时也能跑（判据不变）。
+_PYLIBS = ROOT / ".pylibs"
+if _PYLIBS.is_dir() and str(_PYLIBS) not in sys.path:
+    sys.path.insert(0, str(_PYLIBS))
 
 import schematic_v2 as v2            # noqa: E402
 import schematic_grid as grid        # noqa: E402
@@ -54,6 +65,9 @@ import schematic_specs as specs      # noqa: E402
 import schematic_oracle as oracle    # noqa: E402
 from tikz_emit import emit_tikz            # noqa: E402
 import schematic_labels as labels_layer    # noqa: E402
+# v1.7.2 T2：tex 解析 + 侧车构建提为产品代码（tools/tikz_sidecar.py），
+# 产品路径（schematic_tikz.render）与验收用例共用同一实现，防两份漂移。
+from tikz_sidecar import parse_tex, build_sidecar  # noqa: E402,F401
 
 _NUM = r"(-?\d+\.?\d*)"
 _PT = r"\(" + _NUM + r",\s*" + _NUM + r"\)"
@@ -159,51 +173,8 @@ def compile_tikz(tex_src, stem, target_cm, final=True):
 
 
 # ---------------------------------------------------------------------------
-# .tex 解析（渲染产物的第一真相）
+# .tex 解析：见 tools/tikz_sidecar.py（v1.7.2 T2 提为产品代码，本文件不再自带）
 # ---------------------------------------------------------------------------
-def parse_tex(tex):
-    """抽出 to[] 元件端点 / node 引线端 / 走线折线 / 圆点 / ground·ocirc。"""
-    devices, node_leads, wires, dots, gnd_ocirc = [], [], [], [], []
-    dev_re = re.compile(r"\\draw\s+%s\s+to\[([^\]]*)\]\s*%s\s*;" % (_PT, _PT))
-    for m in dev_re.finditer(tex):
-        devices.append(((float(m.group(1)), float(m.group(2))),
-                        (float(m.group(4)), float(m.group(5))),
-                        m.group(3)))
-    lead_re = re.compile(r"\\draw\s+%s\s+--\s*\((\w+)\.(\w+)\)\s*;" % _PT)
-    for m in lead_re.finditer(tex):
-        node_leads.append((m.group(3), (float(m.group(1)), float(m.group(2))),
-                           m.group(4)))
-    gnd_re = re.compile(r"\\draw\s+\(%s,\s*%s\)\s*node\[(ground|ocirc)\]"
-                        % (_NUM, _NUM))
-    for m in gnd_re.finditer(tex):
-        gnd_ocirc.append((float(m.group(1)), float(m.group(2)), m.group(3)))
-    wire_re = re.compile(r"\\draw\s+((?:\(%s,\s*%s\)|\s|--)+);\s*$"
-                         % (_NUM, _NUM), re.MULTILINE)
-    for m in wire_re.finditer(tex):
-        body = m.group(1)
-        if ("to[" in body or "node[" in body or "circle" in body
-                or re.search(r"\([A-Za-z]\w*\.\w+", body)):
-            continue
-        pts = [(float(a), float(b)) for a, b in re.findall(_PT, body)]
-        if len(pts) >= 2:
-            wires.append(pts)
-    for m in re.finditer(r"\\filldraw\s+%s\s+circle" % _PT, tex):
-        dots.append((float(m.group(1)), float(m.group(2))))
-    all_pts = []
-    for pts in wires:
-        all_pts.extend(pts)
-    for p1, p2, _b in devices:
-        all_pts.extend((p1, p2))
-    for _n, c, _e in node_leads:
-        all_pts.append(c)
-    for x, y, _k in gnd_ocirc:
-        all_pts.append((x, y))
-    all_pts.extend(dots)
-    return {"devices": devices, "wires": wires, "dots": dots,
-            "ground_ocirc": gnd_ocirc, "node_leads": node_leads,
-            "all_pts": all_pts}
-
-
 # ---------------------------------------------------------------------------
 # 门 E：三条标注 lint（解析最终 text-SVG 的文本节点，B19-4 §3C）
 # ---------------------------------------------------------------------------
@@ -751,221 +722,13 @@ def assert_pitch(drawing, col_min=2.0, stack_min=1.5):
 
 
 # ---------------------------------------------------------------------------
-# SVG → oracle 侧车（dots 仿射标定）
+# SVG → oracle 侧车：见 tools/tikz_sidecar.py（v1.7.2 T2 提为产品代码，
+# 本文件经 import 共享同一实现，判据与实现一字未改）
 # ---------------------------------------------------------------------------
-def _calibrate_by_dots(tex_dots_raw, svg_dots, K):
-    """圆点锚点 + 最近邻最大残差。返回 (res, sign, ex, ey)。"""
-    tex_dots = sorted(tex_dots_raw, key=lambda p: (p[1], p[0]))
-    sols = []
-    for t0 in tex_dots:
-        for s0 in svg_dots:
-            for sign in (1.0, -1.0):
-                ex = s0[0] - K * t0[0]
-                ey = s0[1] - sign * K * t0[1]
-                res = 0.0
-                for t in tex_dots:
-                    px = ex + K * t[0]
-                    py = ey + sign * K * t[1]
-                    res = max(res, min(math.hypot(px - sx, py - sy)
-                                       for sx, sy in svg_dots))
-                sols.append((res, sign, ex, ey))
-    return min(sols)
 
 
-def _calibrate_by_ends(td, svg_data, K, tol=0.08):
-    """无 dot 时的标定（B21-4）：tex 全端点 ↔ SVG 线段端点多数表决。
-
-    块图（L/F 族）常常没有结点圆点，dot 标定直接失败 → oracle 判不了。
-    这里用已知的 K（cm→pt）与端点重合度投票解 (ex, ey, sign)，
-    判定口径（TOL/1px）不变，只补"标定"这一环。
-    """
-    svg_raw = []
-    for seg in svg_data["segments"]:
-        svg_raw.append(seg["p1"])
-        svg_raw.append(seg["p2"])
-    tex_pts = sorted({(round(p[0], 6), round(p[1], 6))
-                      for p in td["all_pts"]})
-    if not svg_raw or not tex_pts:
-        return None
-    q = 2.0 * tol
-    index = {}
-    seen = set()
-    svg_pts = []
-    for s in svg_raw:
-        key = (round(s[0] / tol), round(s[1] / tol))
-        if key in seen:
-            continue
-        seen.add(key)
-        svg_pts.append(s)
-        index.setdefault((int(math.floor(s[0] / q)),
-                          int(math.floor(s[1] / q))), []).append(s)
-
-    def hit(px, py):
-        bx, by = int(math.floor(px / q)), int(math.floor(py / q))
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                for s in index.get((bx + dx, by + dy), ()):
-                    if abs(px - s[0]) <= tol and abs(py - s[1]) <= tol:
-                        return True
-        return False
-
-    best = None
-    for sign in (1.0, -1.0):
-        for t0 in tex_pts:
-            for s0 in svg_pts:
-                ex = s0[0] - K * t0[0]
-                ey = s0[1] - sign * K * t0[1]
-                inl = 0
-                for t in tex_pts:
-                    if hit(ex + K * t[0], ey + sign * K * t[1]):
-                        inl += 1
-                if best is None or inl > best[0]:
-                    best = (inl, sign, ex, ey)
-    if best is None or best[0] < max(4, int(round(0.6 * len(tex_pts)))):
-        return None
-    _inl, sign, ex, ey = best
-    return 0.0, sign, ex, ey
-
-
-def build_sidecar(drawing, td, svg_data, scale):
-    """解析 tex 坐标 + SVG 圆点解仿射，产出 oracle geometry sidecar。
-
-    仿射：x_svg = ex + K*x_cm；y_svg = ey 加减 K*y_cm，K = PT_PER_CM*scale。
-    两组点按 (y,x) 规范排序逐一配对，y 翻转两个假设取残差小者并全体复核。
-    """
-    K = PT_PER_CM * scale
-    svg_dots = [c["c"] for c in svg_data["circles"]
-                if 1.45 * scale <= c["r"] <= 1.75 * scale]
-    if len(td["dots"]) >= 2 and len(svg_dots) >= len(td["dots"]):
-        res, sign, ex, ey = _calibrate_by_dots(td["dots"], svg_dots, K)
-        if res > 1.2 * scale:
-            return None, "仿射残差 %.2fpt 过大（sign=%+g）" % (res, sign)
-    else:
-        # B21-4：无结点圆点的块图（L/F 族）没有 dot 可标定，改用
-        # "tex 全部端点 ↔ SVG 线段端点"多数表决解仿射（K 已知，判定口径不变）。
-        calib = _calibrate_by_ends(td, svg_data, K)
-        if calib is None:
-            return None, ("标定失败：tex 圆点 %d / SVG 候选圆 %d，"
-                          "端点表决亦无多数"
-                          % (len(td["dots"]), len(svg_dots)))
-        res, sign, ex, ey = calib
-
-    def M(p):
-        return (ex + K * p[0], ey + sign * K * p[1])
-
-    def rect(r):
-        p1 = M((min(r[0], r[2]), min(r[1], r[3])))
-        p2 = M((max(r[0], r[2]), max(r[1], r[3])))
-        return [min(p1[0], p2[0]), min(p1[1], p2[1]),
-                abs(p2[0] - p1[0]), abs(p2[1] - p1[1])]
-
-    pins, bodies, block_rects, block_types = [], [], [], []
-    dev_pin_pts = []
-    for dev in drawing.get("devices", []):
-        for idx, pin in enumerate(dev["pins"]):
-            dev_pin_pts.append((pin,
-                                dev["a_node"] if idx == 0 else dev["b_node"],
-                                dev["name"], str(idx + 1)))
-    # B21-4：块图（L/F 族）没有 2 端器件，RANSAC 若只拿器件引脚当锚点会
-    # 退化为 (0,0) 平移 → 块端子整体偏 1 格 → oracle 假悬空。把块端子也纳入
-    # 候选锚点集（它们同样以 `\draw (tpos) -- (bname.anchor)` 出现在 tex 里）。
-    eng_pin_pts = [q for q, _n, _m, _p in dev_pin_pts]
-    for blk in drawing.get("blocks", []):
-        for _tname, tpos in blk.get("terminals", {}).items():
-            eng_pin_pts.append(tpos)
-    # engine→tex 刚性偏移 RANSAC：tex 端点 t ↔ engine 点 q 满足
-    # t = (qx - ox, oy - qy)。取内点最多的假设（多数表决），
-    # emitter 若对个别元件错位，该元件引脚自然悬空 → oracle 红。
-    tex_ends = []
-    for p1, p2, _b in td["devices"]:
-        tex_ends.extend((p1, p2))
-    for _n, c, _e in td["node_leads"]:
-        tex_ends.append(c)
-    # B21-4：块图（L/F 族）td["devices"]/node_leads 都是空的，若只取这两处，
-    # 锚点集为空 → RANSAC 退化成 (0,0) 平移 → 全部引脚偏 1 格。走线端点
-    # (all_pts) 是唯一可靠的公共点集，必须纳入。
-    tex_ends.extend(td.get("all_pts") or [])
-    tex_ends = list({(round(p[0], 6), round(p[1], 6)) for p in tex_ends})
-    best_inl, best_oxoy = -1, (0.0, 0.0)
-    for q0 in eng_pin_pts:
-        for t0 in tex_ends:
-            ox = q0[0] - t0[0]
-            oy = q0[1] + t0[1]
-            inl = 0
-            for q in eng_pin_pts:
-                px, py = q[0] - ox, oy - q[1]
-                for t in tex_ends:
-                    if abs(px - t[0]) <= 0.05 and abs(py - t[1]) <= 0.05:
-                        inl += 1
-                        break
-            if inl > best_inl:
-                best_inl, best_oxoy = inl, (ox, oy)
-    ox, oy = best_oxoy
-
-    def E(q):
-        """engine 坐标 → 渲染 tex 坐标（经多数表决偏移）。"""
-        return (q[0] - ox, oy - q[1])
-
-    for dev in drawing.get("devices", []):
-        er = dev["body_rect"]
-        bodies.append(rect((er[0] - ox, oy - er[3],
-                            er[2] - ox, oy - er[1])))
-    used = set()
-    for p1, p2, _b in td["devices"]:
-        for p in (p1, p2):
-            best_i, bd = None, 1e9
-            for i, entry in enumerate(dev_pin_pts):
-                if i in used:
-                    continue
-                q = E(entry[0])
-                d = math.hypot(q[0] - p[0], q[1] - p[1])
-                if d < bd:
-                    best_i, bd = i, d
-            if best_i is not None and bd <= 0.05:
-                used.add(best_i)
-                q, node, nm, pn = dev_pin_pts[best_i]
-                sp = M(E(q))
-                pins.append({"name": nm, "pin": pn, "node": str(node),
-                             "x": sp[0], "y": sp[1]})
-    for blk in drawing.get("blocks", []):
-        r = blk["rect"]
-        block_rects.append(rect((r[0] - ox, oy - r[3],
-                                 r[2] - ox, oy - r[1])))
-        block_types.append(blk.get("type"))
-        nmap = blk.get("node_map", {})
-        for tname, tpos in blk.get("terminals", {}).items():
-            sp = M(E(tpos))
-            pins.append({"name": str(blk["name"]), "pin": str(tname),
-                         "node": str(nmap.get(tname, "")),
-                         "x": sp[0], "y": sp[1]})
-    for x, y, kind in td["ground_ocirc"]:
-        if kind == "ground":
-            gp = M((x, y))
-            pins.append({"name": "gnd", "pin": "1",
-                         "node": str(drawing.get("ground")),
-                         "x": gp[0], "y": gp[1]})
-    # B21-4：真实 PORT 元件也要进 pins（mpl 几何侧车本来就有端口引脚）。
-    # 缺了它，oracle 只能靠"分量数"间接看端口，端口落在块端子上这种零长
-    # 连接在引脚级完全不可见（MUT-W21-b 无法变红）。
-    # port_names 只是给节点补标注，不是额外引脚，故不进 pins。
-    for port in drawing.get("ports") or []:
-        if not port.get("pin") or "node" not in port:
-            continue
-        pp = M(E(port["pos"]))
-        pins.append({"name": str(port["name"]), "pin": "1",
-                     "node": str(port["node"]), "x": pp[0], "y": pp[1]})
-    if not bodies and block_rects:
-        # B21-4：块图（L/F 族）没有 2 端器件本体盒，而 oracle 只有在 bodies
-        # 非空时才剔除字形笔画。不登记的话，块框笔画会被当成独立走线分量，
-        # "分量数 < 网表节点数" 这条短接判据整体失真（端口零长连接漏判）。
-        # 端点落在块端子上的线段仍由 oracle 保留，所以不影响真导线。
-        bodies = [{"rect": r} for r in block_rects]
-    return {
-        "pins": pins, "bodies": bodies, "block_rects": block_rects,
-        "block_types": block_types,
-        "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
-        "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
-    }, "res=%.2fpt sign=%+g" % (res, sign)
+# build_sidecar：见 tools/tikz_sidecar.py（v1.7.2 T2 提为产品代码，
+# 经 import 共享同一实现——上面的 import 行已生效）
 
 
 def blank_ratio(png_path):
@@ -1090,8 +853,11 @@ def run_case(item_id, verbose=True):
     long_e = max(info["w_cm"], info["h_cm"])
     short_e = min(info["w_cm"], info["h_cm"])
     rep["page_cm"] = [round(info["w_cm"], 3), round(info["h_cm"], 3)]
-    if long_e > 10.0 + 1e-6:
-        rep["stages"].append("门D 长边 %.2fcm > 10cm" % long_e)
+    _page_ceil = PAGE_CEIL_DENSE_CM if item_id in DENSE_PAGE_WHITELIST \
+        else PAGE_CEIL_CM
+    if long_e > _page_ceil + 1e-6:
+        rep["stages"].append("门D 长边 %.2fcm > %gcm"
+                             % (long_e, _page_ceil))
     if short_e < 5.0 - 1e-6:
         rep["stages"].append("门D 短边 %.2fcm < 5cm" % short_e)
     bc, br = blank_ratio(info["png"])
@@ -1153,8 +919,10 @@ def run_case(item_id, verbose=True):
     rep["png_w"] = info["png_w"]
 
     reds = []
-    if long_e > 10.0 + 1e-6:
-        reds.append("D 长边 %.2fcm > 10cm" % long_e)
+    _page_ceil = PAGE_CEIL_DENSE_CM if item_id in DENSE_PAGE_WHITELIST \
+        else PAGE_CEIL_CM
+    if long_e > _page_ceil + 1e-6:
+        reds.append("D 长边 %.2fcm > %gcm" % (long_e, _page_ceil))
     if short_e < 5.0 - 1e-6:
         reds.append("D 短边 %.2fcm < 5cm" % short_e)
     if rep["c1_endpoints"]:

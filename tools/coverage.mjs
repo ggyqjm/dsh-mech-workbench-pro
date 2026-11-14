@@ -28,8 +28,8 @@
  *   .dsh/dsh-runtimes/<运行时>/dependencies/python/python.exe >
  *   .dsh/cache/dsh-vision-toolkit/python/<venv>/Scripts/python.exe（优先带 numpy 的）。
  */
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execSync, spawn, spawnSync } from 'node:child_process'
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -368,7 +368,7 @@ function near(actual, item) {
   return Math.abs(value - target) <= tol
 }
 
-function runProbe(courseId, index, entry, workDir) {
+async function runProbe(courseId, index, entry, workDir) {
   if (entry.todo) return { pass: false, reason: 'todo（能力尚未实现）' }
   const kernel = String(entry.op || '').split(':')[0]
   if (!KERNELS[kernel]) return { pass: false, reason: `未知内核 "${kernel}"` }
@@ -382,14 +382,34 @@ function runProbe(courseId, index, entry, workDir) {
   } catch (error) {
     return { pass: false, reason: `写临时 spec 失败：${error.message}` }
   }
-  const done = spawnSync(PYTHON, ['-X', 'utf8', join(ROOT, 'scripts', KERNELS[kernel]),
+  // v1.7.2 T3：stdio 改走文件句柄 + 异步 spawn（6 并发池）——孙进程（kernel
+  // 再 spawn 的 tectonic 等）超时后仍持有**管道**会让 spawnSync 排空永不返回
+  // （Windows 挂死 50 分钟的病根）；文件句柄无管道可排。超时 120s（任务书
+  // 口径）到点 taskkill /T 整树杀，判失败不挂住。
+  const capPath = join(workDir, `${courseId}_${index}.out.txt`)
+  const capFd = openSync(capPath, 'w')
+  const child = spawn(PYTHON, ['-X', 'utf8', join(ROOT, 'scripts', KERNELS[kernel]),
     '--spec', specPath], {
     cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 180000,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    stdio: ['ignore', capFd, capFd],
   })
-  const text = `${done.stdout || ''}${done.stderr || ''}`.trim()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    try {
+      execSync(`taskkill /T /F /PID ${child.pid}`, { stdio: 'ignore' })
+    } catch (error) { /* 已退出 */ }
+  }, 120000)
+  const exitCode = await new Promise((resolve) => {
+    child.on('exit', (code) => resolve(code))
+    child.on('error', () => resolve(-1))
+  })
+  clearTimeout(timer)
+  closeSync(capFd)
+  const text = timedOut
+    ? '(probe 超时 120s，已 taskkill /T)'
+    : readFileSync(capPath, 'utf8').trim()
   const lines = text.split('\n').filter((line) => line.trim())
   let result
   try {
@@ -399,7 +419,7 @@ function runProbe(courseId, index, entry, workDir) {
       .replace(/NaN/g, 'null')
     result = JSON.parse(last)
   } catch (error) {
-    return { pass: false, reason: `stdout 不是 JSON（exit=${done.status}）：${text.slice(-160)}` }
+    return { pass: false, reason: `stdout 不是 JSON（exit=${exitCode}）：${text.slice(-160)}` }
   }
   const warnings = result.warnings || []
   const checks = result.checks || []
@@ -476,7 +496,32 @@ if (summary.error) {
 const workDir = mkdtempSync(join(tmpdir(), 'mech-coverage-'))
 const rows = []
 try {
+  // v1.7.2 T3：probe 池 6 并发——1091 个 probe × ~0.7s 串行 ≈ 14 分钟，
+  // 压到 ~3 分钟，run_all 的 25 分钟总预算才装得下；结果按原序聚合，
+  // 每门课的评分逻辑一字不动。
+  const jobs = []
+  const jobBase = new Map()
   for (const course of COURSES) {
+    jobBase.set(course.id, jobs.length)
+    const probes = (V2_BY_COURSE.get(course.id) || []).map(normalizeV2Entry)
+    probes.forEach((entry, index) => jobs.push({ course, index, entry }))
+  }
+  const outcomes = new Array(jobs.length)
+  let nextJob = 0
+  async function poolWorker() {
+    while (nextJob < jobs.length) {
+      const i = nextJob++
+      const job = jobs[i]
+      try {
+        outcomes[i] = await runProbe(job.course.id, job.index, job.entry, workDir)
+      } catch (error) {
+        outcomes[i] = { pass: false, reason: `probe 异常：${error.message}` }
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 6 }, () => poolWorker()))
+  for (const course of COURSES) {
+    const base = jobBase.get(course.id)
     const probes = (V2_BY_COURSE.get(course.id) || []).map(normalizeV2Entry)
     let passed = 0
     let textbook = 0
@@ -485,7 +530,7 @@ try {
     let sentinels = 0
     const failures = []
     probes.forEach((entry, index) => {
-      const outcome = runProbe(course.id, index, entry, workDir)
+      const outcome = outcomes[base + index]
       if (outcome.pass) passed += 1
       else failures.push(`${entry.cap}：${outcome.reason}`)
       const source = String(entry.source || '').trim()
@@ -610,14 +655,21 @@ function discoverKernelOps() {
     '        out[name] = []',
     'print(json.dumps(out))',
   ].join('\n')
+  const opsPath = join(mktemp(), 'ops.out.txt')
+  function mktemp() {
+    return mkdtempSync(join(tmpdir(), 'cov-ops-'))
+  }
+  const opsFd = openSync(opsPath, 'w')
   const done = spawnSync(PYTHON, ['-X', 'utf8', '-c', snippet], {
     cwd: ROOT,
     encoding: 'utf8',
-    timeout: 180000,
+    timeout: 120000,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    stdio: ['ignore', opsFd, opsFd],
   })
+  closeSync(opsFd)
   try {
-    const last = (done.stdout || '').trim().split('\n').filter(Boolean).pop()
+    const last = readFileSync(opsPath, 'utf8').trim().split('\n').filter(Boolean).pop()
     const parsed = JSON.parse(last)
     const ops = new Set()
     for (const [kernel, list] of Object.entries(parsed)) {

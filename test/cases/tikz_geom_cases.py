@@ -18,6 +18,7 @@ r"""B21-5：几何可读性门（A4）——把"34/34 oracle 绿"变成可信数
 import json
 import math
 import os
+import re
 import sys
 
 if sys.stdout is not None:
@@ -92,6 +93,42 @@ def _device_glyph_rects(sidecar):
     return out
 
 
+def _pt_on_poly(pt, poly, tol):
+    """点到折线的最短距离 ≤ tol（build_sidecar._on_poly 同口径）。"""
+    for a, b in zip(poly, poly[1:]):
+        ax, ay = a
+        bx, by = b
+        dx, dy = bx - ax, by - ay
+        seg_len = math.hypot(dx, dy)
+        if seg_len < 1e-9:
+            dist = math.hypot(pt[0] - ax, pt[1] - ay)
+        else:
+            t = ((pt[0] - ax) * dx + (pt[1] - ay) * dy) / (seg_len * seg_len)
+            t = max(0.0, min(1.0, t))
+            dist = math.hypot(pt[0] - (ax + t * dx), pt[1] - (ay + t * dy))
+        if dist <= tol:
+            return True
+    return False
+
+
+def _seg_on_declared_wire(seg, sidecar):
+    """段两端都落在声明导线/轨折线上 → 真导线墨迹（v1.7.4）。
+
+    sidecar.wire_polys（tools/tikz_sidecar.build_sidecar 下发）= 声明导线
+    + 轨 + 地挂线的 SVG px 折线。符号笔画（R 锯齿/BJT 弧/opamp 三角边）
+    不落在任何声明折线上，不会被误救。仿射残差 ±0.5~0.9px 内视为重合。
+    """
+    polys = sidecar.get("wire_polys") or []
+    if not polys:
+        return False
+    tol = max(0.5, 0.02 * (sidecar.get("scale_x") or 1.0))
+    for poly in polys:
+        if (_pt_on_poly(seg["p1"], poly, tol)
+                and _pt_on_poly(seg["p2"], poly, tol)):
+            return True
+    return False
+
+
 def _wire_segments(svg_data, sidecar, mode="diag"):
     r"""B21-5 修补：斜线判据改吃最终 SVG 墨迹。
 
@@ -115,7 +152,6 @@ def _wire_segments(svg_data, sidecar, mode="diag"):
     cell = sidecar.get("scale_x") or 1.0
     pad = 0.03 * cell
     min_len = 0.3 * cell
-    max_stroke = 0.6 * cell
     out = []
     for seg in svg_data["segments"]:
         dx = seg["p2"][0] - seg["p1"][0]
@@ -129,7 +165,14 @@ def _wire_segments(svg_data, sidecar, mode="diag"):
         if mode == "ink" and abs(dx) > 1e-3 and abs(dy) > 1e-3:
             continue
         inside = any(_seg_inside_rect(seg, r, pad=pad) for r in rects)
-        if inside and (mode == "diag" or seg_len < max_stroke):
+        # v1.7.4：声明导线救援取代"段长上限"例外——两端都落在声明导线/
+        # 轨折线上的段是真导线墨迹（G20 的 10kΩ 压字引线 len=0.5 格正落
+        # 在旧剔除窗里）；glyph 盒内的其余段一律按符号笔画剔除——
+        # 旧口径"len ≥ 0.6 格即保留"会漏放长符号笔画（运放三角左边缘
+        # 1.4 格、块矩形边框 ~1 格，G19/F3 实测泄漏）。轨口径与渲染端
+        # rail_runs 同源，符号笔画不落在任何声明折线上、不会误救。
+        on_wire = _seg_on_declared_wire(seg, sidecar)
+        if inside and not on_wire:
             continue
         out.append(seg)
     return out
@@ -147,7 +190,20 @@ def check_diagonal(segments):
 
 
 def _seg_crosses_rect(seg, rect):
-    """线段穿过矩形内部（两端都在矩形外、中间穿入才算；端点在边上=引脚连接，不算）。"""
+    """线段穿过矩形内部（两端都在矩形外、中间穿入才算；端点在边上=引脚连接，不算）。
+
+    v1.7.4：五点采样（t=0.15/0.30/0.50/0.70/0.85）改 Liang–Barsky 真几何
+    求交。跨页长轨（整页高的 VCC/地/母线）从标签中间穿过时，标签框只占
+    线段长度的 3–5%，五个采样点全部落在框外 → 恒 False（G20 '1 V' 等
+    8 条真实压线在 v1.7.3 全部漏检，红项清单 = test/out/b174-redlist.json）。
+    阈值一字未动（shrink=0.15 / INTERIOR_EPS 原值），只把"五点采样近似"
+    换成"精确求交"，语义不变：
+      1. 端点必须都严格在本体（含 INTERIOR_EPS 边带）外——端点在边上
+         = 引脚连接，不算；
+      2. Liang–Barsky 求线段与扩边矩形（闭集）的相交参数区间 [t0, t1]；
+      3. 区间长度 > 0 才算穿过（角点擦碰的零长相交不算），且区间中点
+         严格落在边带内区内部（与边带共线的段不算）。
+    """
     x0, y0, w, h = rect
     p1, p2 = seg["p1"], seg["p2"]
 
@@ -158,13 +214,35 @@ def _seg_crosses_rect(seg, rect):
     # 端点在本体上/内 = 引脚连接，不是穿体
     if not (outside(p1) and outside(p2)):
         return False
-    for t in (0.15, 0.30, 0.50, 0.70, 0.85):
-        x = p1[0] + (p2[0] - p1[0]) * t
-        y = p1[1] + (p2[1] - p1[1]) * t
-        if (x0 - INTERIOR_EPS < x < x0 + w + INTERIOR_EPS and
-                y0 - INTERIOR_EPS < y < y0 + h + INTERIOR_EPS):
-            return True
-    return False
+    xmin = x0 - INTERIOR_EPS
+    xmax = x0 + w + INTERIOR_EPS
+    ymin = y0 - INTERIOR_EPS
+    ymax = y0 + h + INTERIOR_EPS
+    dx = p2[0] - p1[0]
+    dy = p2[1] - p1[1]
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, p1[0] - xmin), (dx, xmax - p1[0]),
+                 (-dy, p1[1] - ymin), (dy, ymax - p1[1])):
+        if abs(p) < 1e-12:
+            if q < 0.0:
+                return False        # 平行且在边带外
+            continue
+        r = q / p
+        if p < 0.0:
+            if r > t1:
+                return False
+            if r > t0:
+                t0 = r
+        else:
+            if r < t0:
+                return False
+            if r < t1:
+                t1 = r
+    if t1 - t0 <= 1e-9:
+        return False                # 零长相交（角点擦碰）不算穿过
+    xm = p1[0] + dx * (t0 + t1) * 0.5
+    ym = p1[1] + dy * (t0 + t1) * 0.5
+    return (xmin < xm < xmax and ymin < ym < ymax)
 
 
 def check_wire_through_body_2t(segments, sidecar):
@@ -232,11 +310,21 @@ def check_label_on_border(labels, sidecar):
     晶体管(Q/M/J)、运放(U)、求和圆(SUM)的 block_rect 是含引脚的 bbox，
     不是可见边框线，标签在其体内属正常摆放，不抓。"""
     rects = []
-    btypes = sidecar.get("block_types") or []
-    for i, r in enumerate(sidecar.get("block_rects") or []):
-        bt = btypes[i] if i < len(btypes) else None
-        if bt not in _NON_RECT_BTYPES:
-            rects.append(r)
+    borders = sidecar.get("block_borders") or []
+    if borders:
+        # v1.7.3 B3：block_rects 自 v1.7.2 T2 起恒为空（不再当 oracle 剔除
+        # 盒），块边框改由 block_borders 承载——IC/逻辑块的分配区 rect 就是
+        # TikZ 画出的可见矩形边线。没有它 label-on-border 是死判据，
+        # MUT-GEOM-b（标签钉在 IC 上边框）永远抓不到。
+        for entry in borders:
+            if entry.get("type") not in _NON_RECT_BTYPES:
+                rects.append(entry["rect"])
+    else:
+        btypes = sidecar.get("block_types") or []
+        for i, r in enumerate(sidecar.get("block_rects") or []):
+            bt = btypes[i] if i < len(btypes) else None
+            if bt not in _NON_RECT_BTYPES:
+                rects.append(r)
     bad = []
     for lb in labels:
         box = lb["box"]
@@ -611,13 +699,25 @@ def scan_one(item_id):
     return r
 
 
+def _scan_safe(cid):
+    """单项扫描：异常收敛成行数据（并行池用，不许把异常吞成静默通过）。"""
+    try:
+        return scan_one(cid)
+    except Exception as exc:  # noqa: BLE001
+        return {"id": cid, "ok": False, "error": str(exc)}
+
+
 def scan_all(out_path=None):
+    # v1.7.3 T3：34 张串行编译约 16 分钟，是 run_all 的最大单点。各 case 的
+    # 输出目录互不相同（gscan_<id>），tectonic 缓存目录只读共享，故按 6
+    # 并发预渲染（与 sch_render_golden --gate 同一先例）；打印与 JSON 仍按
+    # ALL_IDS 原序输出，结果与串行逐字节一致。
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(_scan_safe, ALL_IDS))
     rows = {}
-    for cid in ALL_IDS:
-        try:
-            rows[cid] = scan_one(cid)
-        except Exception as exc:  # noqa: BLE001
-            rows[cid] = {"id": cid, "ok": False, "error": str(exc)}
+    for cid, row in zip(ALL_IDS, results):
+        rows[cid] = row
         if rows[cid].get("na"):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:
@@ -743,6 +843,96 @@ def run_mutations():
     _lbls3 = tc.extract_text_labels(tc._resolve_out(_info3["text_svg"]))
     res["MUT-L3"] = {"ok": len(check_label_detached(_lbls3, _sc3)) > 0,
                      "label_detached": check_label_detached(_lbls3, _sc3)}
+    # ---- v1.7.4：MUT-L4 把现有位号平移到长轨正中（盲区最深点）----
+    # 长轨从标签中间穿过时标签框只占线段长度 3-5%，旧五点采样（t=0.15/
+    # 0.30/0.50/0.70/0.85）五个采样点全部落在框外 → 恒绿；Liang-Barsky
+    # 真几何求交必红。这是 G4 反向自证的靶子：把实现换回五点采样，
+    # MUT-L4 必须"变绿"（ok=False）。t 取 0.60（0.50/0.70 两个采样点
+    # 之间的最深盲区）——t=0.50 恰是旧算法的采样点，放那里旧算法反而
+    # 看得见，反向自证不成立。
+    spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+    _ys = [p[1] for pts, _n, _o in tc.labels_layer.wire_segments_segments(drawing)
+           for p in pts]
+    _xt = min(p[0] for pts, _n, _o in
+              tc.labels_layer.wire_segments_segments(drawing)
+              for p in pts) - _x0 - 0.4          # 内容左缘外 0.4 格
+    _y_top = 0.5                                  # tikz y 向上，内容顶 = 0
+    _y_bot = -(_ys and (max(_ys) - _y0) or 6.0) - 0.5
+    _ty = _y_top + (_y_bot - _y_top) * 0.60
+    _inj_rail = "\n  \\draw (%.4f, %.4f) -- (%.4f, %.4f);\n" % (
+        _xt, _y_top, _xt, _y_bot)
+    _l4_line = None
+    for _ln in tex.splitlines():
+        if "% B20L owner=R2 kind=des" in _ln:
+            _l4_line = _ln
+            break
+    if _l4_line is None:
+        res["MUT-L4"] = {"ok": False, "note": "G1 无 R2 位号标签"}
+    else:
+        _new_line = re.sub(r"at \([-\d.]+, [-\d.]+\)",
+                           "at (%.4f, %.4f)" % (_xt, _ty), _l4_line)
+        _mutated = tex.replace(_l4_line, _new_line).replace(
+            "\\end{circuitikz}", _inj_rail + "\\end{circuitikz}")
+        _r = scan_tex(drawing, spec, _mutated, "mut_l4")
+        res["MUT-L4"] = {"ok": len(_r.get("label_on_wire", [])) > 0,
+                         "label_on_wire": _r.get("label_on_wire"),
+                         "moved": "R2.des -> rail(%.2f, %.2f) t=0.60"
+                                  % (_xt, _ty)}
+    # ---- v1.7.4：MUT-L5 长线穿电阻本体正中 → wire-through-body 必须红 ----
+    # 无连接点的长线横穿 R2（两端件）符号区正中：check_wire_through_body_2t
+    # （线穿本体判据的器件口径）必须计数，且注入线自身出现在穿越清单里。
+    spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _r2 = next((d for d in drawing.get("devices", []) if d["name"] == "R2"),
+               None)
+    if _r2 is None:
+        res["MUT-L5"] = {"ok": False, "note": "G1 无 R2"}
+    else:
+        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+        _bc = ((min(_r2["body_rect"][0], _r2["body_rect"][2])
+                + max(_r2["body_rect"][0], _r2["body_rect"][2])) / 2.0,
+               (min(_r2["body_rect"][1], _r2["body_rect"][3])
+                + max(_r2["body_rect"][1], _r2["body_rect"][3])) / 2.0)
+        _tx, _ty5 = _bc[0] - _x0, -(_bc[1] - _y0)
+        _inj5 = "\n  \\draw (%.4f, %.4f) -- (%.4f, %.4f);\n" % (
+            _tx - 2.0, _ty5, _tx + 2.0, _ty5)
+        _mutated = tex.replace("\\end{circuitikz}",
+                               _inj5 + "\\end{circuitikz}")
+        _tgt5 = float(spec.get("size_cm") or 9.0)
+        _info5 = tc.compile_tikz(_mutated, "mut_l5", _tgt5)
+        _sd5 = oracle.parse_svg(tc._resolve_out(_info5["svg"]))
+        with open(tc._resolve_out(_info5["tex"]), encoding="utf-8") as _fh5:
+            _td5 = tc.parse_tex(_fh5.read())
+        _sc5, _ = tc.build_sidecar(drawing, _td5, _sd5, _info5["scale"])
+        _wrs5 = _wire_segments(_sd5, _sc5, mode="diag")
+        _hits5 = check_wire_through_body_2t(_wrs5, _sc5)
+        # 命中核对：注入线（水平、过 R2 本体中心）出现在穿越清单里，
+        # 且穿的正是 R2 的符号区——红在 wire-through-body 判据上。
+        _r2_pts = [(p["x"], p["y"]) for p in (_sc5.get("pins") or [])
+                   if p.get("name") == "R2"]
+        _r2_glyph = None
+        if len(_r2_pts) >= 2:
+            _cell = _sc5.get("scale_x") or 1.0
+            _margin = 0.5 * _cell
+            _gx = [q[0] for q in _r2_pts]
+            _gy = [q[1] for q in _r2_pts]
+            _r2_glyph = [min(_gx) - _margin, min(_gy) - _margin,
+                         max(_gx) - min(_gx) + 2 * _margin,
+                         max(_gy) - min(_gy) + 2 * _margin]
+        _hit5 = False
+        if _r2_glyph is not None:
+            for h in _hits5:
+                if abs(h[1][1] - h[0][1]) > 1e-6:
+                    continue                      # 只认水平穿越段
+                if all(abs(a - b) < 1.5 for a, b in zip(h[2], _r2_glyph)):
+                    _hit5 = True
+                    break
+        res["MUT-L5"] = {"ok": len(_hits5) >= 1 and _hit5,
+                         "wire_body_2t": len(_hits5),
+                         "injected": [round(_tx - 2.0, 2), round(_ty5, 2),
+                                      round(_tx + 2.0, 2), round(_ty5, 2)]}
     return res
 
 

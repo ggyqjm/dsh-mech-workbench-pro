@@ -113,6 +113,83 @@ class UnsupportedSymbol(Exception):
         self.hint = hint
 
 
+# ---------------------------------------------------------------------------
+# v1.7.6 引脚元数据（任务书 §3.6-1）：每符号每引脚必须绑 etype，六值之内。
+# _PIN_DEFS[kind] = [{"name","etype","num","flags","glyph_only"}, ...]
+#   glyph_only=True 的引脚只出现在字形里（如 MOS 衬底 B），不占网表节点。
+# 导入期校验：缺 etype / 越界 etype / 引脚名与 symbol.pins 不一致 → 直接 raise，
+# 不允许"符号注册了、etype 空着"。
+# ---------------------------------------------------------------------------
+ETYPE_VALUES = ("input", "output", "bidirectional", "power_in", "passive",
+                "no_connect")
+FLAG_VALUES = ("clk", "invert")
+
+_PIN_DEFS = {}
+
+
+def _pd(name, etype, flags=(), num=None, glyph_only=False):
+    """引脚元数据速记：_pd("clk", "input", ("clk",))。"""
+    return {"name": str(name), "etype": str(etype), "num": num,
+            "flags": tuple(flags), "glyph_only": bool(glyph_only)}
+
+
+def _p2():
+    """2 端无源件缺省引脚（1=入端，2=出端，均为 passive）。"""
+    return [_pd("1", "passive"), _pd("2", "passive")]
+
+
+def pin_defs(kind):
+    """kind → 引脚元数据列表（未知 kind → KeyError，与 get() 同口径）。"""
+    get(kind)
+    return _PIN_DEFS[kind]
+
+
+def _etype_for_pin(kind, name):
+    """动态引脚名（IC/Block 的 params 引脚）的 etype 推断（ERC/校验共用）。"""
+    key = str(name).lower()
+    if key in ("out", "y", "q", "qn", "cout", "s", "dout") or \
+            key.startswith(("out", "y", "q", "dout")):
+        return "output"
+    if key in ("vcc", "vdd", "vee", "vss", "gnd", "vref", "power"):
+        return "power_in"
+    if key in ("clk", "clr", "en", "we", "rst", "en_port"):
+        return "input"
+    if key in ("nc",):
+        return "no_connect"
+    if key.startswith(("d", "in", "a", "s", "j", "k", "t", "r", "addr",
+                       "ser", "din")):
+        return "input"
+    return "passive"
+
+
+def _validate_registry():
+    """导入期校验（任务书 §3.6-1）：REGISTRY 每类必须有合法 _PIN_DEFS。"""
+    problems = []
+    for kind, symbol in REGISTRY.items():
+        defs = _PIN_DEFS.get(kind)
+        if not defs:
+            problems.append("%s 缺 _PIN_DEFS（每引脚必须绑 etype）" % kind)
+            continue
+        real_names = [p[0] for p in symbol.pins]
+        covered = [d["name"] for d in defs if not d["glyph_only"]]
+        for name in real_names:
+            if name not in covered:
+                problems.append("%s 引脚 %r 没绑 etype" % (kind, name))
+        for d in defs:
+            if d["etype"] not in ETYPE_VALUES:
+                problems.append("%s/%s etype=%r 越界（六值之外）"
+                                % (kind, d["name"], d["etype"]))
+            for flag in d["flags"]:
+                if flag not in FLAG_VALUES:
+                    problems.append("%s/%s flag=%r 越界" % (kind, d["name"], flag))
+        for name in covered:
+            if name not in real_names:
+                problems.append("%s _PIN_DEFS 引脚 %r 不在 symbol.pins 里"
+                                % (kind, name))
+    if problems:
+        raise ImportError("符号注册表引脚元数据校验失败：\n  " + "\n  ".join(problems))
+
+
 def _two_term(kind, painter, thick=0.35):
     """2 端符号：引脚 = 本体短边中点 (±0.5, 0)；bbox 随本体厚度变化。"""
     half = thick / 2.0
@@ -616,19 +693,337 @@ def paint_ic(ax, style, params=None):
 
 
 # ---------------------------------------------------------------------------
-# 注册表（59 类）
+# v1.7.6 新增字形（任务书 §3.5 70 类扩容）
+# ---------------------------------------------------------------------------
+def paint_test_point(ax, style, params=None):
+    """测试点 TP：引线 + 开口小圆（GB/T 4728.9 端子/测试点）。"""
+    _line(ax, -0.5, 0.0, 0.0, 0.0, style["color"], style["lw"])
+    _circle(ax, 0.14, 0.0, 0.14, style["color"], style["lw"], fill=False)
+
+
+def paint_probe(ax, style, params=None):
+    """探针：引线 + 实心小圆 + 针头斜杠（区别于 TP 的空心圆）。"""
+    _line(ax, -0.5, 0.0, 0.0, 0.0, style["color"], style["lw"])
+    _circle(ax, 0.14, 0.0, 0.13, style["color"], style["lw"], fill=True)
+    _line(ax, 0.14, 0.0, 0.42, 0.26, style["color"], style["lw"])
+
+
+def paint_nc(ax, style, params=None):
+    """NC / no_connect：短引线 + 叉（GB/T 4728.2 限定符号；KiCad no_connect）。"""
+    _line(ax, -0.5, 0.0, -0.10, 0.0, style["color"], style["lw"])
+    _line(ax, -0.10, -0.18, 0.26, 0.18, style["color"], style["lw"])
+    _line(ax, -0.10, 0.18, 0.26, -0.18, style["color"], style["lw"])
+
+
+def paint_rail(ax, style, params=None):
+    """电源轨标记（VCC/VDD/VEE/VSS）：竖引线 + 横杠 + 文字（GB/T 4728.3）。"""
+    _line(ax, 0.0, -0.5, 0.0, 0.18, style["color"], style["lw"])
+    _line(ax, -0.30, 0.18, 0.30, 0.18, style["color"], style["lw"] * 1.4)
+
+
+def paint_xtal(ax, style, params=None):
+    """石英晶体：两极板 + 中间矩形（GB/T 4728.4 晶体谐振器）。"""
+    _line(ax, -0.5, 0.0, -0.18, 0.0, style["color"], style["lw"])
+    _line(ax, -0.18, -0.28, -0.18, 0.28, style["color"], style["lw"])
+    _line(ax, 0.18, -0.28, 0.18, 0.28, style["color"], style["lw"])
+    _poly(ax, [(-0.10, -0.16), (0.10, -0.16), (0.10, 0.16), (-0.10, 0.16),
+               (-0.10, -0.16)], style["color"], style["lw"], fill=False)
+    _line(ax, 0.18, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_res_lc(ax, style, params=None):
+    """射频 LC 谐振器：方框内 L‖C（教材高频章节谐振回路盒）。"""
+    _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
+    _poly(ax, [(-0.34, -0.30), (0.34, -0.30), (0.34, 0.30), (-0.34, 0.30),
+               (-0.34, -0.30)], style["color"], style["lw"], fill=False)
+    for idx in range(3):
+        cx = -0.20 + 0.15 * idx
+        _arc(ax, cx, 0.12, 0.075, 0.10, 0, 180, style["color"], style["lw"], samples=8)
+    _line(ax, -0.14, -0.16, 0.14, -0.16, style["color"], style["lw"])
+    _line(ax, -0.06, -0.24, -0.06, -0.08, style["color"], style["lw"])
+    _line(ax, 0.06, -0.24, 0.06, -0.08, style["color"], style["lw"])
+    _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_jump(ax, style, params=None):
+    """短路跳线：两焊点 + 跨接半弧。"""
+    _line(ax, -0.5, 0.0, -0.16, 0.0, style["color"], style["lw"])
+    _arc(ax, 0.0, 0.0, 0.16, 0.16, 0, 180, style["color"], style["lw"], samples=10)
+    _line(ax, 0.16, 0.0, 0.5, 0.0, style["color"], style["lw"])
+    _dot(ax, -0.16, 0.0, style["color"])
+    _dot(ax, 0.16, 0.0, style["color"])
+
+
+def paint_saw(ax, style, params=None):
+    """SAW 滤波器：方框 + SAW 标记（GB/T 4728.10 电信传输）。"""
+    _poly(ax, [(-0.34, -0.26), (0.34, -0.26), (0.34, 0.26), (-0.34, 0.26),
+               (-0.34, -0.26)], style["color"], style["lw"], fill=False)
+    _text(ax, 0.0, 0.0, "SAW", style["color"], style["glyph_fs"] * 0.7)
+    _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
+    _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_vref(ax, style, params=None):
+    """电压基准/带隙：方框 + V_REF（GB/T 4728.13 模拟元件）。"""
+    _poly(ax, [(-0.34, -0.26), (0.34, -0.26), (0.34, 0.26), (-0.34, 0.26),
+               (-0.34, -0.26)], style["color"], style["lw"], fill=False)
+    _text(ax, 0.0, 0.0, "V$_{REF}$", style["color"], style["glyph_fs"] * 0.7)
+    _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
+    _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_filter(ax, style, params=None):
+    """有源滤波单元：方框 + HP/LP/BP（GB/T 4728.13）。"""
+    mode = str((params or {}).get("mode") or "LP")
+    _poly(ax, [(-0.34, -0.26), (0.34, -0.26), (0.34, 0.26), (-0.34, 0.26),
+               (-0.34, -0.26)], style["color"], style["lw"], fill=False)
+    _text(ax, 0.0, 0.0, str(mode), style["color"], style["glyph_fs"] * 0.7)
+    _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
+    _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_r_array(ax, style, params=None):
+    """排阻：外框 + 内部 4 只电阻（GB/T 4728.4 电阻阵列）。"""
+    _poly(ax, [(-0.5, -0.30), (0.5, -0.30), (0.5, 0.30), (-0.5, 0.30),
+               (-0.5, -0.30)], style["color"], style["lw"], fill=False)
+    for idx in range(4):
+        x = -0.36 + 0.24 * idx
+        _poly(ax, [(x, -0.14), (x, 0.14), (x + 0.12, 0.14), (x + 0.12, -0.14),
+                   (x, -0.14)], style["color"], style["lw"] * 0.8, fill=False)
+
+
+def paint_transformer_rf(ax, style, params=None):
+    """空心射频变压器/耦合线圈：双线圈无铁芯（GB/T 4728.6 耦合）。"""
+    for sign in (-1, 1):
+        cx = 0.20 * sign
+        for idx in range(3):
+            cy = -0.24 + 0.24 * idx
+            _arc(ax, cx, cy, 0.14, 0.12, 0, 180, style["color"], style["lw"], samples=10)
+
+
+def paint_diode_var(ax, style, params=None):
+    """变容二极管：空心三角 + 竖杠 + 电容板（GB/T 4728.5）。"""
+    paint_diode(ax, style)
+    _line(ax, 0.30, -0.175, 0.30, 0.175, style["color"], style["lw"])
+
+
+def paint_diode_tvs(ax, style, params=None):
+    """双向稳压 TVS：两只稳压管背靠背（GB/T 4728.5）。"""
+    _poly(ax, [(-0.18, 0.16), (-0.18, -0.16), (0.16, 0.0), (-0.18, 0.16)],
+          style["color"], style["lw"], fill=False)
+    _poly(ax, [(0.18, 0.16), (0.18, -0.16), (-0.16, 0.0), (0.18, 0.16)],
+          style["color"], style["lw"], fill=False)
+    _line(ax, -0.32, -0.16, -0.32, 0.16, style["color"], style["lw"])
+    _line(ax, -0.32, 0.16, -0.24, 0.24, style["color"], style["lw"])
+    _line(ax, 0.32, -0.16, 0.32, 0.16, style["color"], style["lw"])
+    _line(ax, 0.32, -0.16, 0.24, -0.24, style["color"], style["lw"])
+    _line(ax, -0.5, 0.0, -0.32, 0.0, style["color"], style["lw"])
+    _line(ax, 0.32, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_diac(ax, style, params=None):
+    """双向触发二极管 DIAC：两只二极管反向串联 + 中间竖杠（GB/T 4728.5）。"""
+    _poly(ax, [(-0.34, 0.14), (-0.34, -0.14), (0.0, 0.0), (-0.34, 0.14)],
+          style["color"], style["lw"], fill=False)
+    _poly(ax, [(0.34, 0.14), (0.34, -0.14), (0.0, 0.0), (0.34, 0.14)],
+          style["color"], style["lw"], fill=False)
+    _line(ax, -0.16, -0.18, -0.16, 0.18, style["color"], style["lw"])
+    _line(ax, 0.16, -0.18, 0.16, 0.18, style["color"], style["lw"])
+    _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
+    _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_scr(ax, style, params=None):
+    """晶闸管 SCR（垂直画法：A 上 K 下 G 左）：空心三角 + 栅极斜线。"""
+    _line(ax, 0.0, 0.5, 0.0, 0.30, style["color"], style["lw"])
+    _poly(ax, [(-0.24, 0.30), (0.24, 0.30), (0.0, -0.06), (-0.24, 0.30)],
+          style["color"], style["lw"], fill=False)
+    _line(ax, -0.24, -0.06, 0.24, -0.06, style["color"], style["lw"])
+    _line(ax, 0.0, -0.06, 0.0, -0.5, style["color"], style["lw"])
+    _line(ax, -0.5, -0.22, -0.10, -0.22, style["color"], style["lw"])
+    _line(ax, -0.10, -0.22, 0.10, -0.22, style["color"], style["lw"] * 1.2)
+
+
+def paint_triac(ax, style, params=None):
+    """双向晶闸管 TRIAC：两只反向 SCR 并联 + 公共门（GB/T 4728.5）。"""
+    _poly(ax, [(-0.24, 0.30), (0.24, 0.30), (0.0, -0.02), (-0.24, 0.30)],
+          style["color"], style["lw"], fill=False)
+    _poly(ax, [(-0.24, -0.30), (0.24, -0.30), (0.0, 0.02), (-0.24, -0.30)],
+          style["color"], style["lw"], fill=False)
+    _line(ax, -0.24, -0.02, 0.24, -0.02, style["color"], style["lw"])
+    _line(ax, -0.24, 0.02, 0.24, 0.02, style["color"], style["lw"])
+    _line(ax, 0.0, 0.30, 0.0, 0.5, style["color"], style["lw"])
+    _line(ax, 0.0, -0.30, 0.0, -0.5, style["color"], style["lw"])
+    _line(ax, -0.5, -0.22, -0.08, -0.22, style["color"], style["lw"])
+    _line(ax, -0.08, -0.22, 0.08, -0.22, style["color"], style["lw"] * 1.2)
+
+
+def paint_igbt(ax, style, params=None):
+    """IGBT：绝缘栅 + 电导调制沟道（GB/T 4728.5，栅极双杠）。"""
+    _line(ax, -1.0, 0.0, -0.45, 0.0, style["color"], style["lw"])
+    _line(ax, -0.45, -0.42, -0.45, 0.42, style["color"], style["lw"] * 1.2)
+    _line(ax, -0.20, -0.42, -0.20, 0.42, style["color"], style["lw"] * 1.4)
+    _line(ax, 0.0, 1.0, 0.0, 0.28, style["color"], style["lw"])
+    _line(ax, -0.20, 0.28, 0.0, 0.28, style["color"], style["lw"])
+    _line(ax, 0.0, -1.0, 0.0, -0.34, style["color"], style["lw"])
+    _line(ax, -0.20, -0.34, 0.0, -0.34, style["color"], style["lw"])
+    _arrow_head(ax, (-0.20, -0.16), (0.0, -0.16), style["color"], style["lw"],
+                size=0.15, fill=False, at=0.5)
+
+
+def paint_bjt_photo(ax, style, params=None):
+    """光电三极管：npn + 两束入射光箭头（GB/T 4728.5）。"""
+    paint_bjt(ax, style)
+    for dx in (0.0, 0.14):
+        _line(ax, -0.62 + dx, 0.66, -0.44 + dx, 0.48, style["color"], style["lw"])
+        _arrow_head(ax, (-0.62 + dx, 0.66), (-0.40 + dx, 0.44), style["color"],
+                    style["lw"], size=0.10, fill=False, at=0.9)
+
+
+def paint_mos_depl(ax, style, params=None, pmos=False):
+    """耗尽型 MOS：沟道实线 + 沟道中部衬底箭头（GB/T 4728.5；N 沟道箭头朝内）。"""
+    _line(ax, -1.0, 0.0, -0.45, 0.0, style["color"], style["lw"])
+    _line(ax, -0.45, -0.42, -0.45, 0.42, style["color"], style["lw"] * 1.2)
+    _line(ax, -0.20, -0.42, -0.20, 0.42, style["color"], style["lw"] * 1.4)
+    _line(ax, 0.0, 1.0, 0.0, 0.28, style["color"], style["lw"])
+    _line(ax, -0.20, 0.28, 0.0, 0.28, style["color"], style["lw"])
+    _line(ax, 0.0, -1.0, 0.0, -0.28, style["color"], style["lw"])
+    _line(ax, -0.20, -0.28, 0.0, -0.28, style["color"], style["lw"])
+    if pmos:
+        _arrow_head(ax, (-0.20, 0.0), (0.0, 0.0), style["color"],
+                    style["lw"], size=0.15, fill=False, at=0.2)
+    else:
+        _arrow_head(ax, (0.0, 0.0), (-0.20, 0.0), style["color"],
+                    style["lw"], size=0.15, fill=False, at=0.2)
+
+
+def paint_mos_depl_p(ax, style, params=None):
+    paint_mos_depl(ax, style, pmos=True)
+
+
+def paint_tg(ax, style, params=None):
+    """传输门 TG：对顶双三角 + 上下控制端（阎石《数字电子技术基础》TG 画法）。"""
+    _poly(ax, [(-0.34, 0.30), (-0.34, -0.30), (0.0, 0.0), (-0.34, 0.30)],
+          style["color"], style["lw"], fill=False)
+    _poly(ax, [(0.34, 0.30), (0.34, -0.30), (0.0, 0.0), (0.34, 0.30)],
+          style["color"], style["lw"], fill=False)
+    _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
+    _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
+    _line(ax, -0.17, 0.15, -0.17, 0.44, style["color"], style["lw"])
+    _line(ax, 0.17, -0.15, 0.17, -0.44, style["color"], style["lw"])
+    _text(ax, -0.17, 0.56, "C", style["color"], style["glyph_fs"] * 0.7)
+    _text(ax, 0.17, -0.56, "C" + chr(772), style["color"], style["glyph_fs"] * 0.7)
+
+
+def paint_diff(ax, style, params=None):
+    """差分放大器：三角 + A_d（GB/T 4728.13）。"""
+    paint_opamp(ax, style, params)
+    _text(ax, 0.10, 0.0, "A$_d$", style["color"], style["glyph_fs"] * 0.8)
+
+
+def paint_cmp(ax, style, params=None):
+    """比较器：三角 + 输出侧数字菱形/小三角（GB/T 4728.13）。"""
+    paint_opamp(ax, style, params)
+    _poly(ax, [(0.28, -0.14), (0.52, 0.0), (0.28, 0.14), (0.28, -0.14)],
+          style["color"], style["lw"], fill=False)
+
+
+def paint_mult(ax, style, params=None):
+    """模拟乘法器：方框 + ×（GB/T 4728.13）。"""
+    _poly(ax, [(-0.42, -0.42), (0.42, -0.42), (0.42, 0.42), (-0.42, 0.42),
+               (-0.42, -0.42)], style["color"], style["lw"], fill=False)
+    _text(ax, 0.0, 0.0, "×", style["color"], style["glyph_fs"])
+    _line(ax, -0.5, 0.24, -0.42, 0.24, style["color"], style["lw"])
+    _line(ax, -0.5, -0.24, -0.42, -0.24, style["color"], style["lw"])
+    _line(ax, 0.42, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def _digital_box(ax, style, mark, in_names, out_names):
+    """数字块通用：矩形 + 左侧输入名 + 右侧输出名 + 中央标记（GB/T 4728.12）。"""
+    _poly(ax, [(-0.60, -0.80), (0.60, -0.80), (0.60, 0.80), (-0.60, 0.80),
+               (-0.60, -0.80)], style["color"], style["lw"])
+    _text(ax, 0.0, 0.55, mark, style["color"], style["glyph_fs"] * 0.7)
+    span = max(len(in_names), len(out_names))
+    for idx, name in enumerate(in_names):
+        y = 0.30 - 1.1 * idx / max(span - 1, 1)
+        _text(ax, -0.34, y, str(name), style["color"], style["glyph_fs"] * 0.6)
+    for idx, name in enumerate(out_names):
+        y = 0.30 - 1.1 * idx / max(span - 1, 1)
+        _text(ax, 0.34, y, str(name), style["color"], style["glyph_fs"] * 0.6)
+
+
+def paint_dlatch(ax, style, params=None):
+    _digital_box(ax, style, "DL", ("D", "EN"), ("Q", "Q" + chr(772)))
+
+
+def paint_tff(ax, style, params=None):
+    _digital_box(ax, style, "T", ("T", "CLK"), ("Q", "Q" + chr(772)))
+
+
+def paint_rslatch(ax, style, params=None):
+    _digital_box(ax, style, "RS", ("S*", "R*"), ("Q", "Q" + chr(772)))
+
+
+def paint_dec(ax, style, params=None):
+    _digital_box(ax, style, "DEC", ("A$_0$", "A$_1$", "A$_2$"),
+                 ("Y$_0$", "Y$_1$", "Y$_2$", "Y$_3$"))
+
+
+def paint_enc(ax, style, params=None):
+    _digital_box(ax, style, "ENC", ("I$_0$", "I$_1$", "I$_2$", "I$_3$"),
+                 ("Y$_0$", "Y$_1$"))
+
+
+def paint_ha(ax, style, params=None):
+    _digital_box(ax, style, "HA", ("A", "B"), ("S", "C$_o$"))
+
+
+def paint_fa(ax, style, params=None):
+    _digital_box(ax, style, "FA", ("A", "B", "C$_i$"), ("S", "C$_o$"))
+
+
+def paint_srg(ax, style, params=None):
+    _digital_box(ax, style, "SRG", ("SER", "CLK", "CLR"), ("Q$_A$", "Q$_B$"))
+
+
+def paint_mixer_ring(ax, style, params=None):
+    """环形混频器（简绘）：圆环 × 四管对 + 文字（教材高频混频章节）。"""
+    _circle(ax, 0.0, 0.0, 0.30, style["color"], style["lw"], fill=False)
+    _text(ax, 0.0, 0.0, "×", style["color"], style["glyph_fs"])
+    _line(ax, -0.5, 0.0, -0.30, 0.0, style["color"], style["lw"])
+    _line(ax, -0.5, 0.24, -0.30, 0.10, style["color"], style["lw"])
+    _line(ax, 0.30, 0.0, 0.5, 0.0, style["color"], style["lw"])
+
+
+def paint_header(ax, style, params=None):
+    """单排接插件 Header：外框 + 下缘引脚（GB/T 4728.13 连接件）。"""
+    _poly(ax, [(-0.42, -0.10), (0.42, -0.10), (0.42, 0.30), (-0.42, 0.30),
+               (-0.42, -0.10)], style["color"], style["lw"], fill=False)
+    n = int((params or {}).get("n") or 4)
+    for idx in range(n):
+        x = -0.30 + 0.60 * idx / max(n - 1, 1)
+        _line(ax, x, -0.10, x, -0.34, style["color"], style["lw"])
+
+
+def paint_inductor_var(ax, style, params=None):
+    """可调电感：线圈 + 斜箭头（GB/T 4728.4 可变性限定）。"""
+    paint_inductor(ax, style)
+    _line(ax, -0.28, 0.30, 0.28, 0.06, style["color"], style["lw"])
+    _arrow_head(ax, (-0.28, 0.30), (0.28, 0.06), style["color"], style["lw"],
+                size=0.10, fill=False, at=0.95)
+
+
+# ---------------------------------------------------------------------------
+# 注册表
 # ---------------------------------------------------------------------------
 REGISTRY = {}
+# v1.7.6：SCR/TRIAC/DIAC/光电三极管/晶振 5 类从 P1 插槽转正（任务书 §3.5
+# #25/#26/#36/#37/#65），P1 插槽只剩 8 类。
 P1_SLOTS = {
-    "SCR": "晶闸管（P1 插槽：先注册，禁止特判画近似符号）",
-    "TRIAC": "双向晶闸管（P1 插槽）",
-    "DIAC": "双向触发二极管（P1 插槽）",
     "OPTO": "光耦（P1 插槽）",
-    "PHOTO_TRANSISTOR": "光电三极管（P1 插槽）",
     "OTA": "跨导运放（P1 插槽）",
     "HALL": "霍尔传感器（P1 插槽）",
     "RELAY": "继电器（P1 插槽）",
-    "CRYSTAL": "晶振（P1 插槽）",
     "RESONATOR": "陶瓷谐振器（P1 插槽）",
     "MOTOR": "直流电机（P1 插槽）",
     "STEPPER": "步进电机（P1 插槽）",
@@ -647,7 +1042,8 @@ def _register_unsupported(kind):
                             (-0.5, -0.5, 0.5, 0.5), painter, False, P1_SLOTS[kind])
 
 
-# 模拟 40 类 = 27 个已实现 + 13 个 P1 插槽（总数见文件末断言）
+# 模拟 2 端件（v1.7.6 增补 FUSE/LAMP——此前只有 tikz 映射、注册表缺失导致
+# grid KeyError；新增 11 类无源/半导体两端件见 §3.5）
 for kind, painter, thick in [
     ("R", paint_resistor, 0.35), ("R_pot", paint_resistor_pot, 0.62),
     ("C", paint_capacitor, 0.35), ("C_pol", paint_capacitor_pol, 0.45),
@@ -656,7 +1052,12 @@ for kind, painter, thick in [
     ("D_led", paint_diode_led, 0.62), ("D_schottky", paint_diode_schottky, 0.35),
     ("V", paint_source_v, 1.0), ("VAC", paint_source_vac, 1.0),
     ("I", paint_source_i, 1.0),
-    ("SW", paint_switch, 0.55), ("SW_push", paint_switch_push, 0.85)]:
+    ("SW", paint_switch, 0.55), ("SW_push", paint_switch_push, 0.85),
+    ("FUSE", paint_fuse, 0.28), ("LAMP", paint_lamp, 0.70),
+    ("L_var", paint_inductor_var, 0.30), ("D_var", paint_diode_var, 0.52),
+    ("D_photo", paint_diode_photo, 0.62), ("D_tvs", paint_diode_tvs, 0.52),
+    ("DIAC", paint_diac, 0.35), ("XTAL", paint_xtal, 0.56),
+    ("RES_LC", paint_res_lc, 0.60), ("JUMP", paint_jump, 0.35)]:
     _register(kind, _two_term(kind, painter, thick))
 _register("ground", Symbol("ground", [("1", 0, 0.5)], (-0.5, -0.5, 0.5, 0.5), paint_ground))
 _register("port", Symbol("port", [("1", 0.3, 0.0)], (-0.5, -0.5, 0.5, 0.5), paint_port))
@@ -734,6 +1135,113 @@ _register("Sum", Symbol("Sum", [("in1", -0.36, 0.0), ("in2", 0.0, -0.36), ("out"
 _register("Bus", Symbol("Bus", [("1", -0.5, 0), ("2", 0.5, 0)],
                         (-0.5, -0.5, 0.5, 0.5), paint_bus))
 
+# --- v1.7.6 §3.5 新增：两端件通道续批（方框型器件也走两端件通道） ---
+_register("SAW", _two_term("SAW", paint_saw, 0.52))
+_register("VREF", _two_term("VREF", paint_vref, 0.52))
+_register("FILTER", _two_term("FILTER", paint_filter, 0.52))
+_register("TG", _two_term("TG", paint_tg, 0.90))
+
+# --- v1.7.6 §3.5 新增：受控源四分（E=VCVS 已有；H=CCVS 新增，F=CCCS/G=VCCS） ---
+_register("H", Symbol("H", [("out1", 0, 0.5), ("out2", 0, -0.5),
+                            ("ctrl1", -0.5, 0), ("ctrl2", 0.5, 0)],
+                      (-0.42, -0.5, 0.42, 0.5), paint_dependent_h))
+
+# --- v1.7.6 §3.5 新增：块通道（变压器/排阻/混频器/接插件/数字块） ---
+_register("TRANSFORMER", Symbol("TRANSFORMER",
+                                [("p1", -0.6, 0.4), ("p2", -0.6, -0.4),
+                                 ("s1", 0.6, 0.4), ("s2", 0.6, -0.4)],
+                                (-0.6, -0.6, 0.6, 0.6), paint_transformer))
+_register("TRANSFORMER_RF", Symbol("TRANSFORMER_RF",
+                                   [("p1", -0.6, 0.4), ("p2", -0.6, -0.4),
+                                    ("s1", 0.6, 0.4), ("s2", 0.6, -0.4)],
+                                   (-0.6, -0.6, 0.6, 0.6), paint_transformer_rf))
+_register("R_array", Symbol("R_array",
+                            [("a1", -0.6, 0.45), ("a2", -0.6, 0.15),
+                             ("a3", -0.6, -0.15), ("a4", -0.6, -0.45),
+                             ("b1", 0.6, 0.45), ("b2", 0.6, 0.15),
+                             ("b3", 0.6, -0.15), ("b4", 0.6, -0.45)],
+                            (-0.5, -0.35, 0.5, 0.35), paint_r_array))
+_register("MIXER_RING", Symbol("MIXER_RING",
+                               [("rf", -0.5, 0.0), ("lo", -0.5, 0.24),
+                                ("if", 0.5, 0.0)],
+                               (-0.5, -0.35, 0.5, 0.35), paint_mixer_ring))
+_register("HEADER", Symbol("HEADER",
+                           [("p1", -0.30, -0.4), ("p2", -0.10, -0.4),
+                            ("p3", 0.10, -0.4), ("p4", 0.30, -0.4)],
+                           (-0.42, -0.40, 0.42, 0.30), paint_header))
+_register("DLatch", Symbol("DLatch", [("d", -0.7, 0.42), ("en", -0.7, -0.10),
+                                      ("q", 0.7, 0.42), ("qn", 0.7, -0.42)],
+                           (-0.6, -0.8, 0.6, 0.8), paint_dlatch))
+_register("TFF", Symbol("TFF", [("t", -0.7, 0.30), ("clk", -0.7, -0.30),
+                                ("q", 0.7, 0.30), ("qn", 0.7, -0.30)],
+                        (-0.6, -0.8, 0.6, 0.8), paint_tff))
+_register("RS", Symbol("RS", [("s", -0.7, 0.30), ("r", -0.7, -0.30),
+                              ("q", 0.7, 0.30), ("qn", 0.7, -0.30)],
+                       (-0.6, -0.8, 0.6, 0.8), paint_rslatch))
+_register("DEC", Symbol("DEC", [("a0", -0.7, 0.6), ("a1", -0.7, 0.2),
+                                ("a2", -0.7, -0.2), ("y0", 0.8, 0.6),
+                                ("y1", 0.8, 0.2), ("y2", 0.8, -0.2),
+                                ("y3", 0.8, -0.6)],
+                        (-0.7, -0.9, 0.8, 0.9), paint_dec))
+_register("ENC", Symbol("ENC", [("i0", -0.7, 0.6), ("i1", -0.7, 0.2),
+                                ("i2", -0.7, -0.2), ("i3", -0.7, -0.6),
+                                ("y0", 0.8, 0.3), ("y1", 0.8, -0.3)],
+                        (-0.7, -0.9, 0.8, 0.9), paint_enc))
+_register("HA", Symbol("HA", [("a", -0.7, 0.30), ("b", -0.7, -0.30),
+                              ("s", 0.7, 0.30), ("cout", 0.7, -0.30)],
+                       (-0.6, -0.8, 0.6, 0.8), paint_ha))
+_register("FA", Symbol("FA", [("a", -0.7, 0.45), ("b", -0.7, 0.0),
+                              ("cin", -0.7, -0.45), ("s", 0.7, 0.30),
+                              ("cout", 0.7, -0.30)],
+                       (-0.6, -0.8, 0.6, 0.8), paint_fa))
+_register("SRG", Symbol("SRG", [("ser", -0.7, 0.45), ("clk", -0.7, 0.0),
+                                ("clr", -0.7, -0.45), ("qa", 0.8, 0.30),
+                                ("qb", 0.8, -0.30)],
+                        (-0.7, -0.9, 0.8, 0.9), paint_srg))
+_register("RAM", Symbol("RAM", [("addr", -0.7, 0.30), ("we", -0.7, -0.30),
+                                ("din", 0.7, 0.30), ("dout", 0.7, -0.30)],
+                        (-0.7, -0.9, 0.7, 0.9), paint_mem))
+
+# --- v1.7.6 §3.5 新增：U 形（差分/比较器/乘法器走 U 的三端几何） ---
+_register("Diff", Symbol("Diff", [("in1", -1.0, 1.0), ("in2", -1.0, -1.0),
+                                  ("out", 1.0, 0.0)],
+                         (-1.0, -1.0, 1.0, 1.0), paint_diff))
+_register("CMP", Symbol("CMP", [("in1", -1.0, 1.0), ("in2", -1.0, -1.0),
+                                ("out", 1.0, 0.0)],
+                        (-1.0, -1.0, 1.0, 1.0), paint_cmp))
+_register("MULT", Symbol("MULT", [("in1", -1.0, 1.0), ("in2", -1.0, -1.0),
+                                  ("out", 1.0, 0.0)],
+                         (-1.0, -1.0, 1.0, 1.0), paint_mult))
+
+# --- v1.7.6 §3.5 新增：Q/M 形（栅极在左、C/A/MT1 在上、E/K/MT2 在下；
+# 网表节点序与 Q 一致：[上端子, 栅/门, 下端子]） ---
+_register("SCR", Symbol("SCR", [("G", -1.0, 0), ("A", 0.0, 1.0), ("K", 0.0, -1.0)],
+                        (-1.0, -1.0, 1.0, 1.0), paint_scr))
+_register("TRIAC", Symbol("TRIAC", [("G", -1.0, 0), ("MT1", 0.0, 1.0),
+                                    ("MT2", 0.0, -1.0)],
+                          (-1.0, -1.0, 1.0, 1.0), paint_triac))
+_register("IGBT", Symbol("IGBT", [("G", -1.0, 0), ("C", 0.0, 1.0), ("E", 0.0, -1.0)],
+                         (-1.0, -1.0, 1.0, 1.0), paint_igbt))
+_register("Q_photo", Symbol("Q_photo", [("B", -1.0, 0), ("C", 0.0, 1.0),
+                                        ("E", 0.0, -1.0)],
+                            (-1.0, -1.0, 1.0, 1.0), paint_bjt_photo))
+_register("M_nmos_d", Symbol("M_nmos_d", [("G", -1.0, 0), ("D", 0.0, 1.0),
+                                          ("S", 0.0, -1.0)],
+                             (-1.0, -1.0, 1.0, 1.0), paint_mos_depl))
+_register("M_pmos_d", Symbol("M_pmos_d", [("G", -1.0, 0), ("D", 0.0, 1.0),
+                                          ("S", 0.0, -1.0)],
+                             (-1.0, -1.0, 1.0, 1.0), paint_mos_depl_p))
+
+# --- v1.7.6 §3.5 新增：标记类（单节点，v2 提取为 marker、不经 grid 布局） ---
+_register("Rail", Symbol("Rail", [("1", 0.0, -0.5)], (-0.4, -0.5, 0.4, 0.4),
+                         paint_rail))
+_register("TP", Symbol("TP", [("1", -0.5, 0.0)], (-0.5, -0.25, 0.40, 0.25),
+                       paint_test_point))
+_register("Probe", Symbol("Probe", [("1", -0.5, 0.0)], (-0.5, -0.25, 0.45, 0.35),
+                          paint_probe))
+_register("NC", Symbol("NC", [("1", -0.5, 0.0)], (-0.5, -0.30, 0.40, 0.30),
+                       paint_nc))
+
 # 功能块（动态尺寸，IC 不占 59 类名额，单独一类）
 _register("IC", Symbol("IC", [("in", -1.0, 0), ("out", 1.0, 0), ("gnd", 0, -0.8)],
                        (-1.0, -0.8, 1.0, 0.8), paint_ic))
@@ -741,8 +1249,8 @@ _register("IC", Symbol("IC", [("in", -1.0, 0), ("out", 1.0, 0), ("gnd", 0, -0.8)
 for kind in P1_SLOTS:
     _register_unsupported(kind)
 
-assert len(REGISTRY) == 59, "符号注册表必须是 59 类，当前 %d" % len(REGISTRY)
-assert len(P1_SLOTS) == 13
+assert len(REGISTRY) == 96, "符号注册表必须是 96 类，当前 %d" % len(REGISTRY)
+assert len(P1_SLOTS) == 8
 
 
 def get(kind):
@@ -853,3 +1361,218 @@ def draw(ax, kind, x, y, orient="h", params=None, style=None, scale=1.0):
     painter_xform(ax, style, params)
     return [(name, x + dx * scale, y + dy * scale)
             for name, dx, dy in pins(kind, params, orient)]
+
+
+# ---------------------------------------------------------------------------
+# v1.7.6 引脚元数据总表（任务书 §3.6-1：六值 etype，每引脚必绑，不许留空）。
+# 依据约定：无源件 passive；门/触发器输入 input、输出 output、低有效/时钟走
+# flags；电源标记 power_in；NC 专用 no_connect；源/负载端口按教材惯例 passive
+# （任务书 §3.5 第 11/27 行 "pass×2/pass×3"）。
+# ---------------------------------------------------------------------------
+for _k in ("R", "R_pot", "C", "C_pol", "L", "L_core", "D", "D_zener", "D_led",
+           "D_schottky", "V", "VAC", "I", "SW", "SW_push", "FUSE", "LAMP",
+           "L_var", "D_var", "D_photo", "D_tvs", "DIAC", "XTAL", "RES_LC",
+           "JUMP", "SAW", "VREF", "FILTER"):
+    _PIN_DEFS[_k] = _p2()
+
+for _k in ("Q_npn", "Q_pnp", "Q_photo"):
+    _PIN_DEFS[_k] = [_pd("B", "passive"), _pd("C", "passive"), _pd("E", "passive")]
+for _k in ("J_njfet", "J_pjfet"):
+    _PIN_DEFS[_k] = [_pd("G", "passive"), _pd("D", "passive"), _pd("S", "passive")]
+
+for _k in ("M_nmos", "M_pmos", "M_nmos_d", "M_pmos_d"):
+    # §3.6-3：MOS 四端子 G/D/S/B，B 为沟道中部箭头（字形内，默认与 S 同电位）
+    _PIN_DEFS[_k] = [_pd("G", "passive"), _pd("D", "passive"), _pd("S", "passive"),
+                     _pd("B", "passive", glyph_only=True)]
+
+for _k in ("TRANSFORMER", "TRANSFORMER_RF"):
+    _PIN_DEFS[_k] = [_pd("p1", "passive"), _pd("p2", "passive"),
+                     _pd("s1", "passive"), _pd("s2", "passive")]
+
+_PIN_DEFS["R_array"] = [_pd("a%d" % i, "passive") for i in (1, 2, 3, 4)] + \
+                       [_pd("b%d" % i, "passive") for i in (1, 2, 3, 4)]
+_PIN_DEFS["MIXER_RING"] = [_pd("rf", "passive"), _pd("lo", "passive"),
+                           _pd("if", "passive")]
+_PIN_DEFS["HEADER"] = [_pd("p%d" % i, "passive") for i in (1, 2, 3, 4)]
+
+_PIN_DEFS["G"] = [_pd("1", "passive"), _pd("2", "passive"),
+                  _pd("nc1", "input", glyph_only=True),
+                  _pd("nc2", "input", glyph_only=True)]
+for _k in ("E", "F", "H"):
+    _PIN_DEFS[_k] = [_pd("out1", "passive"), _pd("out2", "passive"),
+                     _pd("ctrl1", "input"), _pd("ctrl2", "input")]
+
+_PIN_DEFS["U"] = [_pd("in1", "input"), _pd("in2", "input"), _pd("out", "output"),
+                  _pd("vcc", "power_in", glyph_only=True),
+                  _pd("vee", "power_in", glyph_only=True)]
+for _k in ("Diff", "CMP", "MULT"):
+    _PIN_DEFS[_k] = [_pd("in1", "input"), _pd("in2", "input"), _pd("out", "output")]
+
+_PIN_DEFS["SCR"] = [_pd("A", "passive"), _pd("G", "input"), _pd("K", "passive")]
+_PIN_DEFS["TRIAC"] = [_pd("MT1", "passive"), _pd("G", "input"), _pd("MT2", "passive")]
+_PIN_DEFS["IGBT"] = [_pd("C", "passive"), _pd("G", "input"), _pd("E", "passive")]
+
+for _k, mark, invert in (("AND", "&", False), ("OR", "≥1", False),
+                         ("NAND", "&", True), ("NOR", "≥1", True),
+                         ("XOR", "=1", False), ("XNOR", "=1", True)):
+    defs = [_pd("in1", "input"), _pd("in2", "input")]
+    defs.append(_pd("out", "output", ("invert",) if invert else ()))
+    _PIN_DEFS[_k] = defs
+_PIN_DEFS["NOT"] = [_pd("in", "input"), _pd("out", "output", ("invert",))]
+_PIN_DEFS["BUFFER"] = [_pd("in", "input"), _pd("out", "output")]
+_PIN_DEFS["TRI"] = [_pd("in", "input"), _pd("out", "output"), _pd("en", "input")]
+_PIN_DEFS["SCHMITT"] = [_pd("in", "input"), _pd("out", "output")]
+
+_PIN_DEFS["DFF"] = [_pd("d", "input"), _pd("clk", "input", ("clk",)),
+                    _pd("q", "output"), _pd("qn", "output", ("invert",))]
+_PIN_DEFS["JKFF"] = [_pd("j", "input"), _pd("k", "input"),
+                     _pd("clk", "input", ("clk",)),
+                     _pd("q", "output"), _pd("qn", "output", ("invert",))]
+_PIN_DEFS["MUX"] = [_pd("d%d" % i, "input") for i in range(4)] + \
+                   [_pd("s%d" % i, "input") for i in range(2)] + \
+                   [_pd("y", "output")]
+_PIN_DEFS["COUNTER"] = [_pd("clk", "input", ("clk",)), _pd("clr", "input")] + \
+                       [_pd("q%d" % i, "output") for i in range(4)]
+for _k in ("MEM", "RAM"):
+    _PIN_DEFS[_k] = [_pd("addr", "input"), _pd("we", "input"),
+                     _pd("din", "input"), _pd("dout", "output")]
+_PIN_DEFS["DLatch"] = [_pd("d", "input"), _pd("en", "input"),
+                       _pd("q", "output"), _pd("qn", "output", ("invert",))]
+_PIN_DEFS["TFF"] = [_pd("t", "input"), _pd("clk", "input", ("clk",)),
+                    _pd("q", "output"), _pd("qn", "output", ("invert",))]
+_PIN_DEFS["RS"] = [_pd("s", "input", ("invert",)), _pd("r", "input", ("invert",)),
+                   _pd("q", "output"), _pd("qn", "output", ("invert",))]
+_PIN_DEFS["DEC"] = [_pd("a%d" % i, "input") for i in range(3)] + \
+                   [_pd("y%d" % i, "output") for i in range(4)]
+_PIN_DEFS["ENC"] = [_pd("i%d" % i, "input") for i in range(4)] + \
+                   [_pd("y%d" % i, "output") for i in range(2)]
+_PIN_DEFS["HA"] = [_pd("a", "input"), _pd("b", "input"),
+                   _pd("s", "output"), _pd("cout", "output")]
+_PIN_DEFS["FA"] = [_pd("a", "input"), _pd("b", "input"), _pd("cin", "input"),
+                   _pd("s", "output"), _pd("cout", "output")]
+_PIN_DEFS["SRG"] = [_pd("ser", "input"), _pd("clk", "input", ("clk",)),
+                    _pd("clr", "input"), _pd("qa", "output"), _pd("qb", "output")]
+
+_PIN_DEFS["Block"] = [_pd("in", "input"), _pd("out", "output")]
+_PIN_DEFS["Sum"] = [_pd("in1", "input"), _pd("in2", "input"), _pd("out", "output")]
+_PIN_DEFS["Bus"] = [_pd("1", "bidirectional"), _pd("2", "bidirectional")]
+_PIN_DEFS["IC"] = [_pd("in", "input"), _pd("out", "output"), _pd("gnd", "power_in")]
+_PIN_DEFS["ground"] = [_pd("1", "power_in")]
+_PIN_DEFS["port"] = [_pd("1", "bidirectional")]
+_PIN_DEFS["Rail"] = [_pd("1", "power_in")]
+_PIN_DEFS["TP"] = [_pd("1", "passive")]
+_PIN_DEFS["Probe"] = [_pd("1", "passive")]
+_PIN_DEFS["NC"] = [_pd("1", "no_connect")]
+_PIN_DEFS["TG"] = [_pd("1", "bidirectional"), _pd("2", "bidirectional"),
+                   _pd("c1", "input", glyph_only=True),
+                   _pd("c2", "input", glyph_only=True, flags=("invert",))]
+
+# P1 插槽占位符号（未实现字形，注册为 2 脚 stub）——元数据同样六值内：
+# 通用双端器件位，引脚 passive；实现时按具体器件改绑。
+for _k in P1_SLOTS:
+    _PIN_DEFS[_k] = _p2()
+
+# §3.6-1：导入期校验——任何符号缺 etype/越界即在 import 时失败（不许静默注册）
+_validate_registry()
+
+# 中文名（§3.1 名称列单源数据；文档/校样图/门禁共用）
+BRIEF_ZH = {
+    "R": "电阻", "R_pot": "电位器", "R_array": "排阻", "C": "电容",
+    "C_pol": "电解电容", "L": "电感", "L_var": "可调电感",
+    "L_core": "铁芯电感", "TRANSFORMER": "铁芯变压器",
+    "TRANSFORMER_RF": "空心变压器/耦合线圈",
+    "V": "直流电压源", "I": "直流电流源", "VAC": "交流电压源",
+    "E": "受控电压源(压控 VCVS)", "H": "受控电压源(流控 CCVS)",
+    "G": "受控电流源(压控 VCCS)", "F": "受控电流源(流控 CCCS)",
+    "ground": "接地", "Rail": "电源轨标记", "TP": "测试点", "Probe": "探针",
+    "NC": "不连接(NC)",
+    "D": "二极管", "D_zener": "稳压二极管", "D_schottky": "肖特基二极管",
+    "D_led": "发光二极管", "D_var": "变容二极管", "D_photo": "光电二极管",
+    "D_tvs": "双向稳压(TVS)", "DIAC": "双向触发二极管",
+    "SCR": "晶闸管", "TRIAC": "双向晶闸管",
+    "Q_npn": "三极管 npn", "Q_pnp": "三极管 pnp", "Q_photo": "光电三极管",
+    "M_nmos": "NMOS(增强)", "M_pmos": "PMOS(增强)",
+    "M_nmos_d": "NMOS(耗尽)", "M_pmos_d": "PMOS(耗尽)",
+    "J_njfet": "结型场效应管 N", "J_pjfet": "结型场效应管 P",
+    "IGBT": "IGBT", "U": "运算放大器", "Diff": "差分放大器",
+    "CMP": "比较器", "MULT": "模拟乘法器", "FILTER": "有源滤波单元",
+    "VREF": "电压基准",
+    "AND": "与门", "OR": "或门", "NOT": "非门", "NAND": "与非门",
+    "NOR": "或非门", "XOR": "异或门", "XNOR": "同或门", "BUFFER": "缓冲器",
+    "TRI": "三态缓冲", "TG": "传输门", "SCHMITT": "施密特触发器",
+    "DLatch": "D 锁存器", "DFF": "D 触发器", "JKFF": "JK 触发器",
+    "TFF": "T 触发器", "RS": "RS 锁存器", "MUX": "多路选择器",
+    "DEC": "译码器", "ENC": "编码器", "HA": "半加器", "FA": "全加器",
+    "SRG": "移位寄存器", "COUNTER": "计数器", "RAM": "存储器(SRAM)",
+    "MEM": "存储器",
+    "XTAL": "石英晶体", "SAW": "声表面波滤波器", "RES_LC": "LC 谐振器",
+    "MIXER_RING": "环形混频器", "HEADER": "排针", "JUMP": "短路跳线",
+    "SW": "开关", "SW_push": "按钮开关", "FUSE": "熔断器", "LAMP": "灯",
+    "Bus": "总线", "Block": "功能块", "Sum": "求和点", "IC": "集成电路框",
+    "port": "端口",
+    "OPTO": "光耦(P1)", "OTA": "跨导运放(P1)", "HALL": "霍尔(P1)",
+    "RELAY": "继电器(P1)", "RESONATOR": "陶瓷谐振器(P1)", "MOTOR": "电机(P1)",
+    "STEPPER": "步进电机(P1)", "THERMISTOR": "热敏电阻(P1)",
+}
+
+# 依据（std_ref）：任务书 §3.1 依据列的单源数据；文档与校样图都从这里取。
+# 粒度 = GB/T 4728 分部级条款 + 教材（作者·版次·章节）；如实到能查证的层级，
+# 不写"常见画法"，也不虚编 S 编号。
+STD_REF = {
+    "R": "GB/T 4728.4（电阻器一般符号）", "R_pot": "GB/T 4728.4（电位器）",
+    "R_array": "GB/T 4728.4（电阻阵列）", "C": "GB/T 4728.4（电容器一般符号）",
+    "C_pol": "GB/T 4728.4（极性电容器）", "L": "GB/T 4728.4（电感器）",
+    "L_var": "GB/T 4728.4（可变电感器）", "L_core": "GB/T 4728.4（带磁芯电感器）",
+    "TRANSFORMER": "GB/T 4728.6（铁芯变压器）",
+    "TRANSFORMER_RF": "GB/T 4728.6（耦合线圈/空心变压器）",
+    "V": "GB/T 4728.3（理想电压源）", "I": "GB/T 4728.3（理想电流源）",
+    "VAC": "GB/T 4728.3（交流电压源）",
+    "E": "GB/T 4728.3（受控电压源·压控）", "H": "GB/T 4728.3（受控电压源·流控）",
+    "G": "GB/T 4728.3（受控电流源·压控）", "F": "GB/T 4728.3（受控电流源·流控）",
+    "ground": "GB/T 4728.2（地/机壳一般符号）", "Rail": "GB/T 4728.3（电源标记）",
+    "TP": "GB/T 4728.9（测试点）", "Probe": "GB/T 4728.9（探针/测试探针）",
+    "NC": "GB/T 4728.2（不连接限定符号）",
+    "D": "GB/T 4728.5（半导体二极管一般符号）",
+    "D_zener": "GB/T 4728.5（稳压二极管）", "D_schottky": "GB/T 4728.5（肖特基二极管）",
+    "D_led": "GB/T 4728.5（发光二极管）", "D_var": "GB/T 4728.5（变容二极管）",
+    "D_photo": "GB/T 4728.5（光电二极管）", "D_tvs": "GB/T 4728.5（双向击穿二极管/TVS）",
+    "DIAC": "GB/T 4728.5（双向触发二极管）", "SCR": "GB/T 4728.5（晶闸管）",
+    "TRIAC": "GB/T 4728.5（双向晶闸管）",
+    "Q_npn": "GB/T 4728.5（npn 三极管）", "Q_pnp": "GB/T 4728.5（pnp 三极管）",
+    "Q_photo": "GB/T 4728.5（光电三极管）",
+    "M_nmos": "GB/T 4728.5（N 沟道增强型 MOS）",
+    "M_pmos": "GB/T 4728.5（P 沟道增强型 MOS）",
+    "M_nmos_d": "GB/T 4728.5（N 沟道耗尽型 MOS）",
+    "M_pmos_d": "GB/T 4728.5（P 沟道耗尽型 MOS）",
+    "J_njfet": "GB/T 4728.5（N 沟道结型场效应管）",
+    "J_pjfet": "GB/T 4728.5（P 沟道结型场效应管）",
+    "IGBT": "GB/T 4728.5（绝缘栅双极晶体管）",
+    "U": "GB/T 4728.13（运算放大器）", "Diff": "GB/T 4728.13（差分放大器）",
+    "CMP": "GB/T 4728.13（比较器）", "MULT": "GB/T 4728.13（乘法器）",
+    "FILTER": "GB/T 4728.13（滤波单元）", "VREF": "GB/T 4728.13（电压基准）",
+    "AND": "GB/T 4728.12（与）", "OR": "GB/T 4728.12（或）",
+    "NOT": "GB/T 4728.12（非）", "NAND": "GB/T 4728.12（与非）",
+    "NOR": "GB/T 4728.12（或非）", "XOR": "GB/T 4728.12（异或）",
+    "XNOR": "GB/T 4728.12（同或）", "BUFFER": "GB/T 4728.12（缓冲器）",
+    "TRI": "GB/T 4728.12（三态输出）", "TG": "阎石《数字电子技术基础》传输门",
+    "SCHMITT": "GB/T 4728.12（施密特触发特性）",
+    "DLatch": "阎石《数字电子技术基础》锁存器", "DFF": "GB/T 4728.12（边沿触发 D）",
+    "JKFF": "阎石《数字电子技术基础》JK 触发器", "TFF": "阎石《数字电子技术基础》T 触发器",
+    "RS": "阎石《数字电子技术基础》基本 RS 锁存",
+    "MUX": "GB/T 4728.12（多路选择器）", "DEC": "阎石《数字电子技术基础》译码器",
+    "ENC": "阎石《数字电子技术基础》编码器", "HA": "阎石《数字电子技术基础》半加器",
+    "FA": "阎石《数字电子技术基础》全加器", "SRG": "GB/T 4728.12（移位寄存器 SRG）",
+    "COUNTER": "GB/T 4728.12（计数器 CTR）", "RAM": "GB/T 4728.12（存储器 RAM）",
+    "MEM": "GB/T 4728.12（存储器一般符号）",
+    "XTAL": "GB/T 4728.4（晶体谐振器）", "SAW": "GB/T 4728.10（声表面波滤波器）",
+    "RES_LC": "教材高频章节（LC 谐振回路）", "MIXER_RING": "教材高频章节（环形混频器）",
+    "HEADER": "GB/T 4728.13（连接器件）", "JUMP": "GB/T 4728.13（跳线/短接）",
+    "SW": "GB/T 4728.7（开关一般符号）", "SW_push": "GB/T 4728.7（按钮开关）",
+    "FUSE": "GB/T 4728.7（熔断器）", "LAMP": "GB/T 4728.8（灯一般符号）",
+    "Bus": "GB/T 4728.3（总线）", "Block": "GB/T 4728.13（方框单元）",
+    "Sum": "GB/T 4728.13（求和点）", "IC": "GB/T 4728.13（集成电路框）",
+    "port": "GB/T 4728.13（端口标记）",
+    "OPTO": "P1 插槽（hint 见 P1_SLOTS）", "OTA": "P1 插槽", "HALL": "P1 插槽",
+    "RELAY": "P1 插槽", "RESONATOR": "P1 插槽", "MOTOR": "P1 插槽",
+    "STEPPER": "P1 插槽", "THERMISTOR": "P1 插槽",
+}

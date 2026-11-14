@@ -69,16 +69,18 @@ def render_sheets(out_dir=None, per_sheet=120):
 
 
 def self_check():
-    """程序化断言（不靠眼看）：59 类、13 插槽、每类 6 方向引脚可计算。"""
+    """程序化断言（不靠眼看）：96 类、8 插槽、每类 6 方向引脚可计算。"""
     failures = []
-    if len(sym.REGISTRY) != 59:
-        failures.append("注册表 %d 类（应 59）" % len(sym.REGISTRY))
-    if len(sym.P1_SLOTS) != 13:
-        failures.append("P1 插槽 %d 个（应 13）" % len(sym.P1_SLOTS))
+    if len(sym.REGISTRY) != 96:
+        failures.append("注册表 %d 类（应 96）" % len(sym.REGISTRY))
+    if len(sym.P1_SLOTS) != 8:
+        failures.append("P1 插槽 %d 个（应 8）" % len(sym.P1_SLOTS))
+    # v1.7.6：单节点标记类（Rail/TP/Probe/NC）与 ground/port 同享豁免
+    _single_ok = ("ground", "port", "Rail", "TP", "Probe", "NC")
     for kind, entry in sym.REGISTRY.items():
         if not entry.supported:
             continue
-        if len(entry.pins) < 2 and kind not in ("ground", "port"):
+        if len(entry.pins) < 2 and kind not in _single_ok:
             failures.append("%s 引脚数 %d < 2" % (kind, len(entry.pins)))
         for orient in ORIENTS:
             try:
@@ -103,7 +105,8 @@ def main():
     for item in failures:
         print("FAIL " + item)
     if not failures:
-        print("PASS 59 类符号注册表 / 13 P1 插槽 / 6 方向引脚几何")
+        print("PASS %d 类符号注册表 / %d P1 插槽 / 6 方向引脚几何 / etype 全覆盖"
+              % (len(sym.REGISTRY), len(sym.P1_SLOTS)))
     paths = render_sheets()
     for path in paths:
         print("SHEET %s" % path)

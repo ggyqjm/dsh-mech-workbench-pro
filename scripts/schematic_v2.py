@@ -49,13 +49,43 @@ TWO_TERM = {
     "R": "R", "R_pot": "R_pot", "C": "C", "C_pol": "C_pol", "L": "L", "L_core": "L_core",
     "D": "D", "D_ZENER": "D_zener", "D_LED": "D_led", "D_schottky": "D_schottky",
     "V": "V", "VAC": "VAC", "I": "I", "SW": "SW", "SW_push": "SW_push",
-    "FUSE": "fuse", "LAMP": "lamp", "BRIDGE": "bridge", "TRANSFORMER": "transformer",
+    # v1.7.6：FUSE/LAMP 此前映射到小写 "fuse"/"lamp"——注册表无此键，
+    # grid 符号查询直接 KeyError；改绑注册表真实键名。
+    "FUSE": "FUSE", "LAMP": "LAMP", "BRIDGE": "bridge",
+    # v1.7.6 §3.5：TRANSFORMER 挪出 TWO_TERM（4 节点走块通道，见 DIGITAL 钩子）
+    "L_VAR": "L_var", "D_VAR": "D_var", "D_PHOTO": "D_photo", "D_TVS": "D_tvs",
+    "DIAC": "DIAC", "XTAL": "XTAL", "CRYSTAL": "XTAL",
+    "RES_LC": "RES_LC", "JUMP": "JUMP", "SAW": "SAW", "VREF": "VREF",
+    "FILTER": "FILTER", "TG": "TG",
 }
 THREE_TERM = {"Q", "M", "J"}
-DIGITAL = {"AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR", "BUFFER", "TRI", "SCHMITT",
-           "DFF", "JKFF", "MUX", "COUNTER", "MEM"}
+# v1.7.6 §3.5：多引脚块通道钩子。grid.classify() 在运行时读 v2.DIGITAL 决定
+# "谁进块通道"（schematic_grid.py 本轮冻结），新块类统一并入本集合。
+DIGITAL = {
+    "AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR", "BUFFER", "TRI", "SCHMITT",
+    "DFF", "JKFF", "MUX", "COUNTER", "MEM",
+    "H", "TRANSFORMER", "TRANSFORMER_RF", "R_ARRAY", "MIXER_RING", "HEADER",
+    "DLATCH", "TFF", "RS", "DEC", "ENC", "HA", "FA", "SRG", "RAM",
+}
 PARTS = {"Block", "Sum", "IC", "Port", "Bus", "G", "E", "F"}
 PARTS_BY_UPPER = {name.upper(): name for name in PARTS}
+# v1.7.6 §3.5：半导体族复用 Q/M/U 的三端几何（grid 已验证的正交端子布局），
+# 只换字形墨迹——kind 保留真实身份，emit 按 kind 画。
+# 网表 type(大写) → (元素 type[grid 分发用], kind[注册表/emit 用])
+_SEMI_FAMILY = {
+    "SCR": ("Q", "SCR"), "TRIAC": ("Q", "TRIAC"), "IGBT": ("Q", "IGBT"),
+    "Q_PHOTO": ("Q", "Q_photo"), "PHOTO_TRANSISTOR": ("Q", "Q_photo"),
+    "M_NMOS_D": ("M", "M_nmos_d"), "M_PMOS_D": ("M", "M_pmos_d"),
+    "DIFF": ("U", "Diff"), "CMP": ("U", "CMP"), "MULT": ("U", "MULT"),
+}
+_THREE_NODE_KINDS = {"Q_npn", "Q_pnp", "M_nmos", "M_pmos", "J_njfet", "J_pjfet",
+                     "U", "SCR", "TRIAC", "IGBT", "Q_photo",
+                     "M_nmos_d", "M_pmos_d", "Diff", "CMP", "MULT"}
+# v1.7.6 §3.5：单节点标记类（电源轨/测试点/探针/NC）——v2 提取为 marker，
+# 不进 grid；emit / mpl render 按 drawing["nodes"] 坐标落墨。
+MARKER_KINDS = ("Rail", "TP", "Probe", "NC")
+_MARKER_BY_UPPER = {k.upper(): k for k in MARKER_KINDS}
+_TWO_TERM_BY_UPPER = {k.upper(): v for k, v in TWO_TERM.items()}
 
 
 def _etype(item):
@@ -72,6 +102,13 @@ def symbol_kind(item):
     etype = _etype(item)
     if etype in TWO_TERM:
         return TWO_TERM[etype]
+    if etype in _TWO_TERM_BY_UPPER:
+        # v1.7.6 大小写修复：解析层把 type 全大写（"R_POT"），而词表键是
+        # 混合大小写（"R_pot"）——此前 R_pot/C_pol/L_core/D_schottky 等全部
+        # 落 unsupported（探针实测）。大写键二次查表兜住。
+        return _TWO_TERM_BY_UPPER[etype]
+    if etype in _SEMI_FAMILY:
+        return _SEMI_FAMILY[etype][1]
     if etype == "Q":
         return "Q_pnp" if _polarity(item) == "pnp" else "Q_npn"
     if etype == "M":
@@ -81,14 +118,19 @@ def symbol_kind(item):
     if etype in ("U", "OPAMP"):
         return "U"
     if etype in DIGITAL:
-        return etype
+        return {"R_ARRAY": "R_array", "DLATCH": "DLatch", "TFF": "TFF"}.get(etype, etype)
     if etype in PARTS_BY_UPPER:
         return PARTS_BY_UPPER[etype]
+    if etype in _MARKER_BY_UPPER:
+        return _MARKER_BY_UPPER[etype]
     if etype in sym.P1_SLOTS:
         raise V2Error("unsupported_symbol: %s 在 P1 插槽（%s）" % (etype, sym.P1_SLOTS[etype]),
                       code="unsupported_symbol", patch={"hint": sym.P1_SLOTS[etype]})
     if etype in sym.REGISTRY:
         return etype
+    if etype.title() in sym.REGISTRY or etype.capitalize() in sym.REGISTRY:
+        # 注册表混合大小写键兜底（Block/Sum/Bus 等以任意大小写书写都能解析）
+        return etype.title() if etype.title() in sym.REGISTRY else etype.capitalize()
     raise V2Error("unsupported_symbol: 未知元件类型 %r" % item.get("type"),
                   code="unsupported_symbol",
                   patch={"hint": "可选类型见 scripts/schematic_symbols.py 注册表"})
@@ -147,30 +189,84 @@ def parse_netlist(spec):
         nodes = [str(v) for v in (item.get("nodes") or [])]
         if pins and not nodes:
             nodes = list(pins.values())
-        if len(nodes) < 2 and _etype(item) not in ("PORT", "GROUND"):
+        is_marker = kind in MARKER_KINDS
+        if is_marker:
+            # v1.7.6 §3.5 #17/#18：Rail/TP/Probe/NC 是单节点标记（挂在网表
+            # 节点上），不是两端件——解析期就按 1 节点校验。
+            if len(nodes) != 1:
+                raise V2Error(
+                    "标记类元件 %s（%s）必须恰好 1 个节点（挂到网表节点上），收到 %r"
+                    % (name, kind, nodes), code="bad_marker")
+        elif len(nodes) < 2 and _etype(item) not in ("PORT", "GROUND"):
             raise V2Error("元件 %s 的 nodes 至少 2 个，收到 %r" % (name, nodes))
         # Z1.5 脏测试边界修复（v1 一直有、v2 漏了的两条防呆）：
         if len(nodes) == 2 and nodes[0] == nodes[1]:
             raise V2Error("元件 %s 的两个节点相同（自环 %s-%s，画不出来）——"
                           "请检查节点名拼写" % (name, nodes[0], nodes[1]),
                           code="self_loop")
-        if kind in ("Q_npn", "Q_pnp", "M_nmos", "M_pmos", "J_njfet", "J_pjfet", "U") \
-                and len(nodes) != 3:
+        if kind in _THREE_NODE_KINDS and len(nodes) != 3:
             raise V2Error(
                 "三端器件 %s（%s）需要 3 个节点，收到 %d 个 %r——"
-                "Q=[集电极,基极,发射极]、M=[漏极,栅极,源极]、U=[in1,in2,out]"
+                "Q/M/U=[上端子,控制端,下端子]（如 Q=[集电极,基极,发射极]、"
+                "SCR=[阳极,门极,阴极]）"
                 % (name, kind, len(nodes), nodes),
                 code="missing_pin")
+        # v1.7.6 §3.6-5：受控源四分——E/F/H 的控制端 nc1/nc2 从此真正进布局
+        # （此前解析层静默丢弃，G14 的控制端从未画出来）。规范成块 pins：
+        # 输出侧 out/dout（右），控制侧 in1/in2（左），节点序 [out+,out−,nc1,nc2]。
+        if kind in ("E", "F", "H"):
+            nc1 = str(item.get("nc1") or item.get("params", {}).get("nc1") or "").strip()
+            nc2 = str(item.get("nc2") or item.get("params", {}).get("nc2") or "").strip()
+            if nc1 and nc2 and not pins:
+                if len(nodes) != 2:
+                    raise V2Error(
+                        "受控源 %s（%s）应为 2 个输出节点 + nc1/nc2 控制节点，收到 %r"
+                        % (name, kind, nodes), code="missing_pin")
+                pins = {"out": nodes[0], "dout": nodes[1], "in1": nc1, "in2": nc2}
+                nodes = [nodes[0], nodes[1], nc1, nc2]
+        if kind in ("TRANSFORMER", "TRANSFORMER_RF") and not pins:
+            # 位置节点序 [p1, p2, s1, s2] → 通道侧别名（左=原边，右=副边）
+            if len(nodes) != 4:
+                raise V2Error("变压器 %s 需要 4 个节点（原边 2 + 副边 2），收到 %r"
+                              % (name, nodes), code="missing_pin")
+            pins = {"in1": nodes[0], "in2": nodes[1], "q": nodes[2], "qn": nodes[3]}
+        if kind == "R_array" and not pins:
+            # 位置节点序 [a1, b1, a2, b2, a3, b3, a4, b4]（每只电阻两端）→
+            # 通道侧别名 d0..d3（左）× q0..q3（右），两侧各 4 端对称
+            if len(nodes) != 8:
+                raise V2Error("排阻 %s 需要 8 个节点（4 只电阻×两端），收到 %r"
+                              % (name, nodes), code="missing_pin")
+            pins = {"d0": nodes[0], "q0": nodes[1], "d1": nodes[2],
+                    "q1": nodes[3], "d2": nodes[4], "q2": nodes[5],
+                    "d3": nodes[6], "q3": nodes[7]}
+        if kind == "MIXER_RING" and not pins:
+            if len(nodes) != 3:
+                raise V2Error("环形混频器 %s 需要 3 个节点（rf/lo/if），收到 %r"
+                              % (name, nodes), code="missing_pin")
+            pins = {"in1": nodes[0], "in2": nodes[1], "out": nodes[2]}
+        if kind == "HEADER" and not pins:
+            pins = {"p%d" % (i + 1): nodes[i] for i in range(len(nodes))}
+            if len(nodes) < 2:
+                raise V2Error("排针 %s 至少 2 个引脚节点" % name, code="missing_pin")
         value = item.get("value")
         if value is not None and _etype(item) in ("R", "C", "L", "V", "VAC", "I"):
             value = float(_parse_value(value, name))
             if _etype(item) == "R" and value <= 0:
                 raise V2Error("R1 的电阻值必须 > 0，收到 %s" % float(value))
+        # 半导体族：元素 type 重写为 Q/M/U（grid 的三端几何分支），kind 保真
+        etype_upper = _etype(item)
+        elem_type = etype_upper
+        if etype_upper in _SEMI_FAMILY:
+            elem_type = _SEMI_FAMILY[etype_upper][0]
         elements.append({
-            "type": _etype(item), "kind": kind, "name": name, "nodes": nodes,
+            "type": elem_type, "kind": kind, "name": name, "nodes": nodes,
             "pins": pins, "value": value, "params": dict(item.get("params") or {}),
-            "item": item,
+            "item": item, "marker": is_marker,
         })
+        if not is_marker and kind == "G":
+            # G（VCCS，两端件）的控制节点随元素带给 emit 画开路控制端
+            elements[-1]["nc1"] = str(item.get("nc1") or item.get("params", {}).get("nc1") or "")
+            elements[-1]["nc2"] = str(item.get("nc2") or item.get("params", {}).get("nc2") or "")
     _validate_port_names(spec, elements)
     check_topology(elements, spec)
     return elements
@@ -186,10 +282,11 @@ def check_topology(elements, spec):
     all_nodes = node_set(elements)
     if len(all_nodes) < 2:
         return
-    # 允许显式声明的端口/地元件自成节点，不参与连通性判定
+    # 允许显式声明的端口/地/标记（Rail/TP/Probe/NC）元件自成节点，不参与
+    # 连通性判定（标记只落在已有网表节点上，本身不提供连接）
     port_nodes = set()
     for element in elements:
-        if element["type"] in ("PORT", "GROUND"):
+        if element["type"] in ("PORT", "GROUND") or element.get("marker"):
             port_nodes.update(element["nodes"])
 
     # 1) 连通性：并查集
@@ -851,11 +948,23 @@ def render(spec, drawing=None):
     import schematic_grid as grid
 
     elements = parse_netlist(spec)
+    # v1.7.6：单节点标记不进 grid；mpl 通道对未实现字形诚实拒答（不画近似）
+    markers = [dict(e, node=e["nodes"][0]) for e in elements if e.get("marker")]
+    elements = [e for e in elements if not e.get("marker")]
+    _unsup = sorted({e["kind"] for e in elements
+                     if e["kind"] in sym.REGISTRY
+                     and not sym.REGISTRY[e["kind"]].supported})
+    if _unsup:
+        raise V2Error(
+            "这些元件类型 mpl 通道未实现字形（circuitikz 通道可画）：%s"
+            "——请用 backend=\"circuitikz\"" % "、".join(_unsup),
+            code="kind_unsupported", patch={"unsupported": _unsup})
     if drawing is None:
         try:
             drawing = grid.embed(elements, spec)
         except grid.EmbedError as exc:
             raise V2Error(exc.message, code=exc.code, patch=exc.patch)
+    drawing["markers"] = markers
 
     # 画布范围（格；行号向下增大，数据坐标 y = -row）
     def _Y(row):
@@ -937,6 +1046,19 @@ def render(spec, drawing=None):
     plan = schematic_labels.place_labels(drawing, spec)
 
     rec = grid.draw(ax, drawing, style, labels=plan)
+
+    # v1.7.6：标记类落墨（grid.draw 本轮冻结，标记在 render 层补画）。
+    # 偏移让标记引脚正好落在节点上：Rail 引脚下伸、TP/Probe/NC 引脚左伸。
+    _mk_off = {"Rail": (0.0, 0.5), "TP": (0.5, 0.0), "Probe": (0.5, 0.0),
+               "NC": (0.5, 0.0)}
+    for mk in drawing.get("markers") or []:
+        pos = (drawing.get("nodes") or {}).get(mk["node"])
+        if not pos:
+            raise V2Error("标记 %s 的节点 %r 不在网表里" % (mk["name"], mk["node"]),
+                          code="bad_marker")
+        ox, oy = _mk_off.get(mk["kind"], (0.0, 0.0))
+        sym.draw(ax, mk["kind"], pos[0] + ox, _Y(pos[1]) + oy, orient="h",
+                 style=style)
 
     title = spec.get("title")
     if title:

@@ -39,3 +39,7 @@ tools/tex-cache/formats/
 # B5 发布卫生：运行时生成的环境快照，带本机绝对路径，入库会被 B5 grep 命中
 tools/sch_env-report.json
 tools/tex-cache/tmp/
+
+# tectonic 运行期缓存杂物（非离线包内容）
+tools/tex-cache/**/*.lock
+tools/tex-cache/**/*.prefetch

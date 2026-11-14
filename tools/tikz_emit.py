@@ -27,42 +27,46 @@ import math
 import re
 
 import schematic_labels as labels_layer
+import schematic_symbols as _syms   # v1.7.6：pin_defs 的 flags（clk/invert）
 
 EPS = 1e-6
 
 # ---------------------------------------------------------------------------
-# 元件类型 → circuitikz 映射表（渲染语义）
+# kind → circuitikz 映射表（渲染语义）。v1.7.6 起按 **kind**（注册表键）查表，
+# 不再按大写化的 type 查——此前 _etype() 把 "R_pot" 变 "R_POT" 而表键是混合
+# 大小写，导致精化两端件在 tikz 通道整表查空、整张图退 mpl（探针实测）。
+# 旧 _GATE_MAP/_BLOCK_NODE_MAP（ieeestd 死表）删除：门/块实际走 §blocks 循环
+# 的 btype 分发（B21-3 已矩形化），死表是"上一轮报了没改"错觉的根源。
 # ---------------------------------------------------------------------------
 _TO_MAP = {
-    "R": "R", "R_pot": "vR", "R_var": "vR",
-    "C": "C", "C_pol": "cC", "C_var": "vC",
-    "L": "cute inductor", "L_core": "cute inductor",
+    "R": "R", "R_pot": "vR",
+    "C": "C", "C_pol": "cC",
+    # v1.7.6 V1：european 的 to[inductor] 是实心黑块、to[cute inductor] 是
+    # 一小团——都不合教材（3-4 个半圆弧占满 1 格）。探针实测
+    # to[american inductor] 恰为 3 个大半圆弧，采用（宏名 american 仅是
+    # circuitikz 的形状族名，画的正是国标弧线圈）。
+    "L": "american inductor", "L_core": "american inductor",
+    "L_var": "american inductor",
     "D": "D", "D_zener": "zD", "D_schottky": "sD", "D_led": "leD",
+    # v1.7.6 §3.5：变容/光电二极管用 circuitikz 现成宏（探针 tex_p2 实测）
+    "D_var": "varcap", "D_photo": "photodiode",
+    # V 宏照发，叠画白底圆+垂直杠修正（见器件循环）
     "V": "V", "VAC": "sV",
-    # v1.7.5：独立电流源必须是**圆圈+箭头**（国标/IEC；用户硬要求）。
-    # circuitikz 的 to[I] / to[isource] 在 european 下画成"圆圈+横杠"，与直流
-    # 电压源 to[V]（圆圈+竖线）几乎同形，学生分不清 → 改 to[dcisource]（圆圈+箭头）。
-    # 对照实测见 tools/srcprobe.png：to[I]=横杠 / to[isource]=横杠 / to[dcisource]=箭头。
+    # v1.7.5：独立电流源=圆圈+箭头（dcisource；探针 tools/srcprobe.png）
     "I": "dcisource",
     "G": "cisource",
     "SW": "switch", "SW_push": "switch",
     "FUSE": "fuse", "LAMP": "lamp",
     "BRIDGE": "bridge",
 }
+# v1.7.6 §3.5：自绘两端件（circuitikz 老库无对应宏；几何进规范表形状定义）
+_TWO_TERM_CUSTOM = ("D_tvs", "DIAC", "XTAL", "RES_LC", "JUMP",
+                    "SAW", "VREF", "FILTER", "TG")
 _NODE_MAP = {
     "Q_npn": "npn", "Q_pnp": "pnp",
     "M_nmos": "nmos", "M_pmos": "pmos",
     "J_njfet": "njfet", "J_pjfet": "pjfet",
     "U": "op amp",
-}
-_BLOCK_NODE_MAP = {
-    "IC": "dipchip", "Block": "rectangle", "Sum": "circle",
-}
-_GATE_MAP = {
-    "AND": "ieeestd and port", "NAND": "ieeestd nand port",
-    "OR": "ieeestd or port", "NOR": "ieeestd nor port",
-    "XOR": "ieeestd xor port", "XNOR": "ieeestd xnor port",
-    "NOT": "ieeestd not port", "BUFFER": "ieeestd buffer port",
 }
 _TERM_PINS = {
     "Q_npn": ("B", "C", "E"), "Q_pnp": ("B", "C", "E"),
@@ -96,7 +100,12 @@ _GATE_OP_TEX = {
     "XOR": "$=1$", "XNOR": "$=1$",
     "NOT": "$1$", "BUFFER": "$1$",
 }
-_GATE_BUBBLE = {"NAND", "NOR", "XNOR", "NOT"}
+# v1.7.6 §3.5：数字块内部标记（矩形制，GB/T 4728.12 / 阎石记法）
+_BLOCK_MARK_TEX = {
+    "DLATCH": "DL", "TFF": "T", "RS": "RS", "DEC": "DEC", "ENC": "ENC",
+    "HA": "HA", "FA": "FA", "SRG": "SRG", "RAM": "RAM", "JKFF": "JK",
+    "MEM": "RAM",
+}
 
 
 def _rect_anchor(tpos, rect):
@@ -209,6 +218,14 @@ def emit_tikz(drawing, spec=None, faults=None):
 
     plan = labels_layer.place_labels(drawing, spec, faults=faults)
     x0, y0 = labels_layer.engine_to_tikz_frame(drawing)
+    # v1.7.6 §3.6-5：受控源控制端 nc1/nc2 在 grid 组装 device 字典时会丢
+    # （grid 本轮冻结），emit 从 spec 网表按元件名回查。
+    _nc_map = {}
+    for _item in (spec.get("netlist") or []):
+        if isinstance(_item, dict) and _item.get("name"):
+            _nc_map[str(_item["name"])] = (
+                str(_item.get("nc1") or _item.get("params", {}).get("nc1") or ""),
+                str(_item.get("nc2") or _item.get("params", {}).get("nc2") or ""))
 
     def to_tikz(x, y):
         """唯一出口：engine(向下行号) → tikz(y 向上)。"""
@@ -225,6 +242,9 @@ def emit_tikz(drawing, spec=None, faults=None):
     lines.append("\\scalebox{1.0000}{%%")
     lines.append("\\begin{circuitikz}[x=1cm,y=1cm]")
     lines.append("  \\ctikzset{bipoles/length=1cm}")
+    # v1.7.6：european 缺省 fuse 过小（探针实测），放大到可读
+    lines.append("  \\ctikzset{bipoles/fuse/height=0.30}")
+    lines.append("  \\ctikzset{bipoles/fuse/width=0.9}")
 
     # ---- 走线 + 轨（P0-1 口径：全量）----
     # 引脚 → 器件名集合：仅当折线两端属于**同一**器件（to[] 已覆盖本体）
@@ -245,18 +265,122 @@ def emit_tikz(drawing, spec=None, faults=None):
         coords = " -- ".join(PT(p) for p in pts)
         lines.append("  \\draw %s;" % coords)
 
-    # ---- 2 端元件（v1.7.1 A-fix：l=/a= 全量停用，标签统一走计划
-    # \node——见下方器件循环注释；B21-5 的 la_collisions 机制随之退役）----
+    # ---- 2 端元件（v1.7.1 A-fix：l=/a= 全量停用，标签统一走计划 \node）----
+    # v1.7.6：按 kind 查表（修复大小写死键）；新增叠画与自绘两端件
+    # （§3.5/V1/V6/V7 及受控源控制端）。几何约定：u=p1→p2 单位向量，
+    # v=左手垂直向量；所有墨迹经 PT() 换算，斜置件同样成立。
     labeled_via_to = set()
+
+    def _ax_uv(p1, p2):
+        dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+        ln = math.hypot(dx, dy) or 1.0
+        u = (dx / ln, dy / ln)
+        return u, (-u[1], u[0])
+
+    def _seg(a, b):
+        lines.append("  \\draw %s -- %s;" % (PT(a), PT(b)))
+
+    def _polyline(pts, close=False):
+        coords = " -- ".join(PT(p) for p in pts)
+        lines.append("  \\draw %s%s;" % (coords, " -- cycle" if close else ""))
+
+    def _arc_pts(c, r, a0, a1, n=16):
+        return [(c[0] + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+                 c[1] + r * math.sin(math.radians(a0 + (a1 - a0) * i / n)))
+                for i in range(n + 1)]
+
+    def _emit_two_term_custom(kind, p1, p2, name):
+        """§3.5 自绘两端件（circuitikz 老库无对应宏；几何进规范表形状定义）。"""
+        u, v = _ax_uv(p1, p2)
+        c = ((p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0)
+
+        def at(a, b):
+            return (c[0] + a * u[0] + b * v[0], c[1] + a * u[1] + b * v[1])
+
+        if kind == "XTAL":
+            # 两极板 + 中间矩形（GB/T 4728.4 晶体谐振器）
+            _seg(p1, at(-0.18, 0))
+            _seg(at(-0.18, -0.26), at(-0.18, 0.26))
+            _seg(at(0.18, -0.26), at(0.18, 0.26))
+            _polyline([at(-0.10, -0.16), at(0.10, -0.16), at(0.10, 0.16),
+                       at(-0.10, 0.16)], close=True)
+            _seg(at(0.18, 0), p2)
+        elif kind == "DIAC":
+            # 双向触发二极管：两只反向三角 + 中间双杠（GB/T 4728.5）
+            _seg(p1, at(-0.34, 0))
+            _polyline([at(-0.34, 0.16), at(-0.34, -0.16), at(-0.02, 0)],
+                      close=True)
+            _polyline([at(0.34, 0.16), at(0.34, -0.16), at(0.02, 0)],
+                      close=True)
+            _seg(at(-0.10, -0.20), at(-0.10, 0.20))
+            _seg(at(0.10, -0.20), at(0.10, 0.20))
+            _seg(at(0.34, 0), p2)
+        elif kind == "D_tvs":
+            # 双向稳压（TVS）：背靠背两三角 + 两端折钩杠（GB/T 4728.5）
+            _seg(p1, at(-0.36, 0))
+            _polyline([at(-0.36, 0.17), at(-0.36, -0.17), at(-0.05, 0)],
+                      close=True)
+            _polyline([at(0.36, 0.17), at(0.36, -0.17), at(0.05, 0)],
+                      close=True)
+            _seg(at(-0.44, -0.19), at(-0.44, 0.19))
+            _seg(at(-0.44, 0.19), at(-0.36, 0.27))
+            _seg(at(0.44, -0.19), at(0.44, 0.19))
+            _seg(at(0.44, -0.19), at(0.36, -0.27))
+            _seg(at(0.44, 0), p2)
+        elif kind == "RES_LC":
+            # 射频 LC 谐振器：方框内 L‖C（教材高频谐振回路盒）
+            _seg(p1, at(-0.34, 0))
+            _polyline([at(-0.34, -0.30), at(0.34, -0.30), at(0.34, 0.30),
+                       at(-0.34, 0.30)], close=True)
+            for idx in range(3):
+                cx = -0.20 + 0.15 * idx
+                _polyline(_arc_pts(at(cx, 0.12), 0.075, 0, 180))
+            _seg(at(-0.14, -0.16), at(0.14, -0.16))
+            _seg(at(-0.06, -0.26), at(-0.06, -0.06))
+            _seg(at(0.06, -0.26), at(0.06, -0.06))
+            _seg(at(0.34, 0), p2)
+        elif kind == "JUMP":
+            # 短路跳线：两焊点 + 跨接半弧
+            _seg(p1, at(-0.16, 0))
+            _polyline(_arc_pts(at(0, 0), 0.16, 0, 180))
+            _seg(at(0.16, 0), p2)
+            lines.append("  \\filldraw %s circle[radius=1.2pt];" % PT(at(-0.16, 0)))
+            lines.append("  \\filldraw %s circle[radius=1.2pt];" % PT(at(0.16, 0)))
+        elif kind in ("SAW", "VREF", "FILTER"):
+            # 方框件：白底矩形盖住穿框引线 + 文字标记
+            mark = {"SAW": "SAW", "VREF": "V$_{\\mathrm{REF}}$",
+                    "FILTER": str((dev_params.get("mode") or "LP"))}[kind]
+            lines.append("  \\node[rectangle, draw, fill=white, inner sep=0pt, "
+                         "minimum width=%.2fcm, minimum height=%.2fcm] "
+                         "at %s {%s};"
+                         % (0.68, 0.52, PT(c), mark))
+        elif kind == "TG":
+            # 传输门（阎石数集）：对顶双三角 + 上下控制端 C/C̅
+            _seg(p1, at(-0.34, 0))
+            _polyline([at(-0.34, 0.30), at(-0.34, -0.30), at(0, 0)], close=True)
+            _polyline([at(0.34, 0.30), at(0.34, -0.30), at(0, 0)], close=True)
+            _seg(at(0.34, 0), p2)
+            _seg(at(-0.17, 0.16), at(-0.17, 0.50))
+            _seg(at(0.17, -0.16), at(0.17, -0.50))
+            lines.append("  \\node at %s {\\tiny C};" % PT(at(-0.17, 0.62)))
+            lines.append("  \\node at %s {\\tiny $\\overline{\\mathrm{C}}$};"
+                         % PT(at(0.17, -0.62)))
+        else:
+            raise AssertionError("未注册的自绘两端件 %s" % kind)
+
     for dev in devices:
         kind = dev["kind"]
         name = dev["name"]
         pins = dev["pins"]
+        dev_params = dev.get("params") or {}
         etype = dev["type"]
         if len(pins) < 2:
             continue
         p1, p2 = pins[0], pins[1]
-        to_type = _TO_MAP.get(etype)
+        if kind in _TWO_TERM_CUSTOM:
+            _emit_two_term_custom(kind, p1, p2, name)
+            continue
+        to_type = _TO_MAP.get(kind)
         if not to_type:
             node_type = _NODE_MAP.get(kind)
             if node_type:
@@ -275,32 +399,52 @@ def emit_tikz(drawing, spec=None, faults=None):
             continue
         orthogonal = (abs(p1[0] - p2[0]) <= EPS
                       or abs(p1[1] - p2[1]) <= EPS)
-        # v1.7.1 A-fix（退回单③）：l=/a= 全量停用。circuitikz 的 l/a 默认
-        # 锚点只认"垂直件右/水平件上"这类固定方位，引擎计划的面/盒在渲染
-        # 里被完全无视——G18 的 RL 计划在 above-right 净面，TeX 却按默认
-        # 位摆到中腰右侧的母线上（G19 的 R1a/R1b/R3b/RL/10kΩ 同病）。标签
-        # 全量改走计划 \node（B21-5 已有通路），计划盒=渲染盒，构造侧
-        # lint 才对渲染结果有约束力。B21-3 的"交给 TeX 排版"初衷由
-        # place_labels 的面序/让位机制承担。
         _ = orthogonal
         lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
-        # v1.7.5：受控电流源要"菱形+箭头"。circuitikz european 的 cisource 只画
-        # 菱形+一道横杠（无箭头，见 tools/srcprobe3.png），所以在其上叠一根轴向
-        # 箭头：方向 = p1 → p2（与 I 源 nodes[0]→nodes[1] 同约定）。
-        if to_type == "cisource":
-            cx = (p1[0] + p2[0]) / 2.0
-            cy = (p1[1] + p2[1]) / 2.0
-            half = 0.11                      # 箭头半长（数据单位=格）
-            vert = abs(p1[0] - p2[0]) <= EPS
-            if vert:
-                a0 = (cx, cy - half)
-                a1 = (cx, cy + half)
-            else:
-                a0 = (cx - half, cy)
-                a1 = (cx + half, cy)
+        # ---- v1.7.6 叠画区（宏不够国标的部位按引线方向重画）----
+        u, v = _ax_uv(p1, p2)
+        c = ((p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0)
+
+        def at(a, b):
+            return (c[0] + a * u[0] + b * v[0], c[1] + a * u[1] + b * v[1])
+
+        if to_type == "V":
+            # V（GB/T 4728.3 理想电压源）：european to[V] 的杠不随引线方向转
+            # （水平引线时杠与引线平行，探针 tex_p5 实测）——叠画白底圆盖住
+            # 宏本体，再按垂直方向重画杠。
+            lines.append("  \\draw %s node[circle, draw, fill=white, "
+                         "inner sep=0pt, minimum size=0.72cm]{};" % PT(c))
+            _seg(at(0, -0.34), at(0, 0.34))
+        elif to_type == "cC":
+            # V6：电解电容必须标极性 +（教材必标），+ 画在直板侧（pin1）
+            lines.append("  \\node at %s {$+$};" % PT(at(-0.30, 0.30)))
+        elif to_type == "american inductor" and kind == "L_core":
+            # 磁芯：电感弧上方两条平行线（GB/T 4728.4 带磁芯）
+            for off in (0.24, 0.34):
+                _seg(at(-0.30, off), at(0.30, off))
+        elif to_type == "american inductor" and kind == "L_var":
+            # 可调电感：斜箭头（GB/T 4728.4 可变性限定符号）
+            lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                         % (PT(at(-0.30, 0.34)), PT(at(0.28, 0.10))))
+        elif to_type == "switch" and kind == "SW_push":
+            # 按钮开关：闸刀上方按钮帽（GB/T 4728.7）
+            _seg(at(0, 0.42), at(0, 0.62))
+            _seg(at(-0.14, 0.62), at(0.14, 0.62))
+        elif to_type == "cisource":
+            # v1.7.5：受控电流源菱形+轴向箭头（european cisource 只画菱形+横杠）
+            half = 0.11
+            a0 = at(-half, 0)
+            a1 = at(half, 0)
             if (a1[0] - a0[0]) * (p2[0] - p1[0]) + (a1[1] - a0[1]) * (p2[1] - p1[1]) < 0:
                 a0, a1 = a1, a0              # 保证箭头指向 p2
             lines.append("  \\draw[->,>=stealth] %s -- %s;" % (PT(a0), PT(a1)))
+            _nc1, _nc2 = _nc_map.get(name, ("", ""))
+            if _nc1 or _nc2:
+                # §3.6-5：VCCS 控制端开路标记——菱形两侧短开口 + +/−（电压控）
+                _seg(at(0, 0.30), at(0, 0.58))
+                _seg(at(0, -0.30), at(0, -0.58))
+                lines.append("  \\node at %s {\\tiny $+$};" % PT(at(0, 0.74)))
+                lines.append("  \\node at %s {\\tiny $-$};" % PT(at(0, -0.74)))
 
     # ---- 块（Q/U/门/IC/Block/Sum——只画形状，名字由计划发射）----
     for blk in blocks:
@@ -350,6 +494,87 @@ def emit_tikz(drawing, spec=None, faults=None):
             node_type = "op amp"
             term_anchor = {"in1": "-", "in2": "+", "out": "out"}
 
+        # ---- v1.7.6 §3.5：半导体族（SCR/TRIAC/IGBT/光电三极管/耗尽 MOS）----
+        # 复用 Q/M 的 B/C/E 端子几何（grid 已验证的正交布局），字形自绘；
+        # flip（高侧管 e_up）与 mpl 的 orient 镜像同语义：字形整体上下镜像。
+        semi_kind = kind_name if kind_name in ("SCR", "TRIAC", "IGBT", "Q_photo") else ""
+        mos_d_kind = kind_name if kind_name in ("M_nmos_d", "M_pmos_d") else ""
+        if (semi_kind or mos_d_kind) and btype in ("Q", "M"):
+            ce_t = [terminals.get("C"), terminals.get("E")]
+            ce_t = [t for t in ce_t if t]
+            cx = sum(t[0] for t in ce_t) / len(ce_t)
+            cy = sum(t[1] for t in ce_t) / len(ce_t)
+            sgn = -1.0 if blk.get("flip") else 1.0
+            bx_t = terminals.get("B")
+
+            def P_(dx, dy):
+                """字形局部坐标（x 右正、y 上正）→ 引擎坐标 → PT。"""
+                return PT((cx + dx, cy - sgn * dy))
+
+            def seg_(a, b, arrow=False):
+                style = "  \\draw[->,>=stealth] %s -- %s;" if arrow \
+                    else "  \\draw %s -- %s;"
+                lines.append(style % (a, b))
+
+            if semi_kind == "SCR":
+                # 阳极上 / 阴极下 / 门极左：空心三角（基边接阳极）+ 阴极杠
+                seg_(PT(terminals["C"]), P_(0, 0.50))
+                lines.append("  \\draw %s -- %s -- %s -- cycle;"
+                             % (P_(-0.26, 0.50), P_(0.26, 0.50), P_(0, 0.10)))
+                seg_(P_(-0.26, 0.06), P_(0.26, 0.06))
+                seg_(P_(0, 0.06), PT(terminals["E"]))
+                seg_(PT(bx_t), P_(-0.12, 0))
+                seg_(P_(-0.12, 0), P_(-0.12, 0.06))
+            elif semi_kind == "TRIAC":
+                seg_(PT(terminals["C"]), P_(0, 0.45))
+                lines.append("  \\draw %s -- %s -- %s -- cycle;"
+                             % (P_(-0.26, 0.45), P_(0.26, 0.45), P_(0, 0.04)))
+                lines.append("  \\draw %s -- %s -- %s -- cycle;"
+                             % (P_(-0.26, -0.45), P_(0.26, -0.45), P_(0, -0.04)))
+                seg_(PT(terminals["E"]), P_(0, -0.45))
+                seg_(P_(-0.26, 0.02), P_(0.26, 0.02))
+                seg_(P_(-0.26, -0.02), P_(0.26, -0.02))
+                seg_(PT(bx_t), P_(-0.26, 0))
+            elif semi_kind == "IGBT":
+                seg_(PT(terminals["C"]), P_(0, 0.42))
+                seg_(P_(0, 0.42), P_(-0.06, 0.42))
+                seg_(PT(bx_t), P_(-0.32, 0))
+                seg_(P_(-0.32, -0.26), P_(-0.32, 0.26))
+                seg_(P_(-0.24, -0.26), P_(-0.24, 0.26))
+                seg_(P_(-0.06, 0.42), P_(-0.06, -0.42))
+                seg_(P_(-0.06, -0.42), P_(0, -0.42))
+                seg_(P_(0, -0.42), PT(terminals["E"]), arrow=True)
+            elif semi_kind == "Q_photo":
+                # 光电三极管：npn 字形 + 两束入射光箭头
+                seg_(PT(terminals["C"]), P_(0, 0.55))
+                seg_(P_(-0.30, -0.28), P_(-0.30, 0.28))
+                seg_(P_(-0.30, 0.18), P_(0, 0.55))
+                seg_(P_(-0.30, -0.18), P_(0, -0.55))
+                seg_(P_(0, -0.55), PT(terminals["E"]), arrow=True)
+                seg_(PT(bx_t), P_(-0.30, 0))
+                for ddx in (0.0, 0.14):
+                    seg_(P_(-0.62 + ddx, 0.62), P_(-0.40 + ddx, 0.40), arrow=True)
+            elif mos_d_kind == "M_nmos_d":
+                # 耗尽型：沟道实线 + 沟道中部衬底箭头（N 朝内）
+                seg_(PT(terminals["C"]), P_(0, 0.45))
+                seg_(P_(0, 0.45), P_(-0.06, 0.45))
+                seg_(P_(-0.06, 0.45), P_(-0.06, -0.45))
+                seg_(P_(0, -0.45), P_(-0.06, -0.45))
+                seg_(P_(0, -0.45), PT(terminals["E"]))
+                seg_(PT(bx_t), P_(-0.30, 0))
+                seg_(P_(-0.30, -0.26), P_(-0.30, 0.26))
+                seg_(P_(0.22, 0), P_(-0.04, 0), arrow=True)
+            elif mos_d_kind == "M_pmos_d":
+                seg_(PT(terminals["C"]), P_(0, 0.45))
+                seg_(P_(0, 0.45), P_(-0.06, 0.45))
+                seg_(P_(-0.06, 0.45), P_(-0.06, -0.45))
+                seg_(P_(0, -0.45), P_(-0.06, -0.45))
+                seg_(P_(0, -0.45), PT(terminals["E"]))
+                seg_(PT(bx_t), P_(-0.30, 0))
+                seg_(P_(-0.30, -0.26), P_(-0.30, 0.26))
+                seg_(P_(-0.04, 0), P_(0.22, 0), arrow=True)
+            continue
+
         if node_type:
             # v1.7.2 T2：高侧管翻转（grid place_blocks 的 e_up）必须落实到
             # 符号——mpl 通道用 orient="my" 翻转字形，tikz 通道此前漏掉：
@@ -360,6 +585,28 @@ def emit_tikz(drawing, spec=None, faults=None):
             lines.append("  \\node[%s%s] (%s) at %s {};"
                          % (node_type, ", yscale=-1" if flip else "",
                             bname, PT(bc)))
+            # ---- v1.7.6 叠画：circuitikz 形状缺的国标要素 ----
+            if btype == "M" and kind_name in ("M_nmos", "M_pmos"):
+                # §3.6-3：MOS 衬底箭头（circuitikz nmos/pmos 不画 B）——
+                # 沟道在节点中心列：N 沟道箭头指向沟道（朝内），P 朝外。
+                if kind_name == "M_nmos":
+                    lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                                 % (PT((bc[0] + 0.26, bc[1])),
+                                    PT((bc[0] + 0.02, bc[1]))))
+                else:
+                    lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                                 % (PT((bc[0] + 0.02, bc[1])),
+                                    PT((bc[0] + 0.26, bc[1]))))
+            elif btype in ("U", "OPAMP") and kind_name == "Diff":
+                # §3.5 #39：差分放大器 = 运放三角 + A_d
+                lines.append("  \\node at %s {\\tiny A$_d$};"
+                             % PT((bc[0] + 0.10, bc[1])))
+            elif btype in ("U", "OPAMP") and kind_name == "CMP":
+                # §3.5 #40：比较器 = 运放三角 + 输出侧数字小三角
+                lines.append("  \\draw %s -- %s -- %s -- cycle;"
+                             % (PT((bc[0] + 0.04, bc[1] - 0.13)),
+                                PT((bc[0] + 0.04, bc[1] + 0.13)),
+                                PT((bc[0] + 0.24, bc[1]))))
             # B21-5 修补：消灭锚点式导线（\draw (x,y) -- (M1.B)），
             # 全发数字坐标。circuitikz 晶体管/运放的脚锚点实测在节点中心
             # （offset≈0），故引线终点 = 符号中心 bc。
@@ -428,16 +675,214 @@ def emit_tikz(drawing, spec=None, faults=None):
                 lines.append("  \\draw %s -- (%s.%s);"
                              % (PT(tpos), bname, anchor))
 
+        # ---- v1.7.6 §3.6-2：flags 驱动的端子标记（invert=反相小圆 d=0.12 格，
+        # clk=块内侧时钟三角）——单一机制，门/DFF/新数字块共用。----
+        def _emit_pin_marks(pin_kind):
+            try:
+                defs = _syms.pin_defs(pin_kind)
+            except Exception:
+                return
+            byname = {d["name"]: d for d in defs}
+            for tname, tpos in terminals.items():
+                d = byname.get(tname)
+                if not d:
+                    continue
+                if "invert" in d["flags"]:
+                    lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
+                                 "minimum size=0.12cm]{};" % PT(tpos))
+                if "clk" in d["flags"]:
+                    dx = bc[0] - tpos[0]
+                    dy = bc[1] - tpos[1]
+                    dl = math.hypot(dx, dy) or 1.0
+                    ux, uy = dx / dl, dy / dl
+                    vx, vy = -uy, ux
+                    tip = (tpos[0] + ux * 0.24, tpos[1] + uy * 0.24)
+                    b1 = (tpos[0] + ux * 0.06 + vx * 0.09,
+                          tpos[1] + uy * 0.06 + vy * 0.09)
+                    b2 = (tpos[0] + ux * 0.06 - vx * 0.09,
+                          tpos[1] + uy * 0.06 - vy * 0.09)
+                    lines.append("  \\draw %s -- %s -- %s -- cycle;"
+                                 % (PT(tip), PT(b1), PT(b2)))
+
+        # ---- v1.7.6 §3.6-5：受控源四分（块形 E/F/H；G 为两端件在器件循环）----
+        if btype in ("E", "F", "H"):
+            cx, cy = bc
+            dd = 0.42
+            nv, sv = (cx, cy - dd), (cx, cy + dd)
+            wv, ev = (cx - dd, cy), (cx + dd, cy)
+            for aa, bb in ((nv, wv), (wv, sv), (sv, ev), (ev, nv)):
+                lines.append("  \\draw %s -- %s;" % (PT(aa), PT(bb)))
+            targets = {"in1": (cx - dd / 2, cy - dd / 2),
+                       "in2": (cx - dd / 2, cy + dd / 2),
+                       "out": (cx + dd / 2, cy - dd / 2),
+                       "dout": (cx + dd / 2, cy + dd / 2)}
+            for tname, tpos in terminals.items():
+                tgt = targets.get(tname)
+                if not tgt:
+                    continue
+                if abs(tpos[1] - tgt[1]) <= EPS:
+                    arrow = (tname == "in1" and btype in ("F", "H"))
+                    if arrow:
+                        lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                                     % (PT(tpos), PT(tgt)))
+                    else:
+                        lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(tgt)))
+                else:
+                    midp = (tgt[0], tpos[1])
+                    lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(midp)))
+                    arrow = (tname == "in1" and btype in ("F", "H"))
+                    if arrow:
+                        lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                                     % (PT(midp), PT(tgt)))
+                    else:
+                        lines.append("  \\draw %s -- %s;" % (PT(midp), PT(tgt)))
+            if btype in ("E", "H"):
+                # 电压源输出极性（菱形内右侧 +/−）
+                lines.append("  \\node at %s {\\tiny $+$};"
+                             % PT((cx + 0.16, cy - 0.14)))
+                lines.append("  \\node at %s {\\tiny $-$};"
+                             % PT((cx + 0.16, cy + 0.14)))
+            if btype == "E":
+                # 压控：控制端开口 +/−（左侧）
+                lines.append("  \\node at %s {\\tiny $+$};"
+                             % PT((cx - 0.30, cy - 0.26)))
+                lines.append("  \\node at %s {\\tiny $-$};"
+                             % PT((cx - 0.30, cy + 0.26)))
+            if btype == "F":
+                # 流控电流源：菱形内竖直箭头（输出电流方向）
+                lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                             % (PT((cx, cy - 0.18)), PT((cx, cy + 0.18))))
+            continue
+
+        # ---- v1.7.6 §3.5：变压器/排阻/混频器/排针（自绘字形 + 正交引线）----
+        if btype in ("TRANSFORMER", "TRANSFORMER_RF"):
+            cx, cy = bc
+            for sx in (-0.20, 0.20):
+                lines.append("  \\draw %s -- %s;"
+                             % (PT((cx + sx, cy - 0.42)), PT((cx + sx, cy + 0.42))))
+                for idx in range(3):
+                    cyy = cy - 0.24 + 0.24 * idx
+                    rr = 0.11
+                    if sx < 0:
+                        angs = (0, 180)
+                    else:
+                        angs = (180, 360)
+                    pts = [(cx + sx + rr * math.cos(math.radians(
+                        angs[0] + (angs[1] - angs[0]) * i / 12)),
+                        cyy + rr * math.sin(math.radians(
+                            angs[0] + (angs[1] - angs[0]) * i / 12)))
+                        for i in range(13)]
+                    lines.append("  \\draw %s;"
+                                 % " -- ".join(PT(p) for p in pts))
+            if btype == "TRANSFORMER":
+                lines.append("  \\draw %s -- %s;"
+                             % (PT((cx - 0.06, cy - 0.42)), PT((cx - 0.06, cy + 0.42))))
+                lines.append("  \\draw %s -- %s;"
+                             % (PT((cx + 0.06, cy - 0.42)), PT((cx + 0.06, cy + 0.42))))
+            for tname, tpos in terminals.items():
+                bus_x = cx - 0.20 if tname in ("in1", "in2") else cx + 0.20
+                bus_y = cy - 0.42 if tname in ("in1", "q") else cy + 0.42
+                if abs(tpos[1] - bus_y) <= EPS:
+                    lines.append("  \\draw %s -- %s;" % (PT(tpos), PT((bus_x, bus_y))))
+                else:
+                    lines.append("  \\draw %s -- %s -- %s;"
+                                 % (PT(tpos), PT((bus_x, tpos[1])), PT((bus_x, bus_y))))
+            continue
+        if btype == "R_ARRAY":
+            cx, cy = bc
+            lines.append("  \\node[rectangle, draw, inner sep=0pt, "
+                         "minimum width=%.2fcm, minimum height=%.2fcm] (%s) "
+                         "at %s {};"
+                         % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                            bname, PT(bc)))
+            for idx in range(4):
+                x0 = cx - 0.36 + 0.24 * idx
+                lines.append("  \\draw %s -- %s -- %s -- %s -- cycle;"
+                             % (PT((x0, cy - 0.14)), PT((x0 + 0.12, cy - 0.14)),
+                                PT((x0 + 0.12, cy + 0.14)), PT((x0, cy + 0.14))))
+            for tname, tpos in terminals.items():
+                idx = {"d0": 0, "q0": 0, "d1": 1, "q1": 1,
+                       "d2": 2, "q2": 2, "d3": 3, "q3": 3}.get(tname, 0)
+                box_x = cx - 0.36 + 0.24 * idx
+                door_x = box_x if tname.startswith("d") else box_x + 0.12
+                if abs(tpos[1] - cy) <= EPS:
+                    lines.append("  \\draw %s -- %s;" % (PT(tpos), PT((door_x, cy))))
+                else:
+                    lines.append("  \\draw %s -- %s -- %s;"
+                                 % (PT(tpos), PT((door_x, tpos[1])),
+                                    PT((door_x, cy))))
+            continue
+        if btype == "MIXER_RING":
+            lines.append("  \\node[circle, draw, inner sep=0pt, "
+                         "minimum size=0.62cm] (%s) at %s {$\\times$};"
+                         % (bname, PT(bc)))
+            cx, cy = bc
+            for tname, tpos in terminals.items():
+                dx = cx - tpos[0]
+                dy = cy - tpos[1]
+                if abs(dx) <= EPS or abs(dy) <= EPS:
+                    lines.append("  \\draw %s -- %s;" % (PT(tpos), PT((cx, cy))))
+                else:
+                    lines.append("  \\draw %s -- %s -- %s;"
+                                 % (PT(tpos), PT((cx, tpos[1])), PT((cx, cy))))
+            continue
+        if btype == "HEADER":
+            cx, cy = bc
+            lines.append("  \\node[rectangle, draw, inner sep=0pt, "
+                         "minimum width=%.2fcm, minimum height=%.2fcm] (%s) "
+                         "at %s {};"
+                         % (0.84, 0.44, bname, PT((cx, cy - 0.12))))
+            for tname, tpos in terminals.items():
+                lines.append("  \\draw %s -- %s;"
+                             % (PT(tpos), PT((tpos[0], cy - 0.12 + 0.22))))
+            continue
+
+        # ---- v1.7.6 §3.5：数字块标记（DLatch/TFF/RS/DEC/ENC/HA/FA/SRG/
+        # RAM/JKFF/MEM）——矩形 + 内部标记 + 端子名 + flags 端子标记 ----
+        block_mark = _BLOCK_MARK_TEX.get(btype)
+        if block_mark:
+            lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
+                         "minimum height=%.2fcm] (%s) at %s {%s};"
+                         % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                            bname, PT(bc), block_mark))
+            for tname, tpos in terminals.items():
+                side = _rect_anchor(tpos, rect)
+                lx, ly = tpos
+                if side == "west":
+                    lx += 0.14
+                elif side == "east":
+                    lx -= 0.14
+                elif side == "north":
+                    ly += 0.14
+                else:
+                    ly -= 0.14
+                lines.append("  \\node[font=\\tiny, anchor=%s] at %s {%s};"
+                             % (side, PT((lx, ly)), str(tname).upper()))
+            _emit_pin_marks(blk.get("kind") or "")
+            # 端子真实短引线（向块内 0.16 格、垂直于块边=正交）：端子墨迹进
+            # tex 端点集供 sidecar 标定；墨迹在体矩形内，oracle 按体墨迹排除，
+            # 不会复现 B21-4 的"沿边共锚点假短接"（各端子引线互不接触）。
+            for tname, tpos in terminals.items():
+                side = _rect_anchor(tpos, rect)
+                if side == "west":
+                    inset = (tpos[0] + 0.16, tpos[1])
+                elif side == "east":
+                    inset = (tpos[0] - 0.16, tpos[1])
+                elif side == "north":
+                    inset = (tpos[0], tpos[1] + 0.16)
+                else:
+                    inset = (tpos[0], tpos[1] - 0.16)
+                lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(inset)))
+            continue
+
         gate_op = _GATE_OP_TEX.get(btype)
         if gate_op:
             lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
                          "minimum height=%.2fcm] (%s) at %s {%s};"
                          % ((rect[2] - rect[0]), (rect[3] - rect[1]),
                             bname, PT(bc), gate_op))
-            if btype in _GATE_BUBBLE and terminals.get("out"):
-                # 输出小圆画在 out 端子上（贴块边，导线终点即圆心）
-                lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
-                             "minimum size=4pt]{};" % PT(terminals["out"]))
+            # v1.7.6：反相小圆改由 pin flags 驱动（§3.6-2，d=0.12 格）
+            _emit_pin_marks(blk.get("kind") or "")
             _emit_rect_leads()
             continue
         if btype in ("TRI", "DFF", "COUNTER", "MUX"):
@@ -447,11 +892,22 @@ def emit_tikz(drawing, spec=None, faults=None):
                          "minimum height=%.2fcm] (%s) at %s {%s};"
                          % ((rect[2] - rect[0]), (rect[3] - rect[1]),
                             bname, PT(bc), inner))
-            if btype == "DFF" and terminals.get("clk"):
-                ck = terminals["clk"]
-                lines.append("  \\node at %s {$>$};"
-                             % PT((ck[0] + 0.28, ck[1])))
+            # v1.7.6：DFF 时钟标记由 flags 驱动（时钟三角 + qn 反相圆），
+            # 替换旧的文本 ">"（§3.6-2 判据：无时钟三角即红）
+            _emit_pin_marks(blk.get("kind") or "")
             _emit_rect_leads()
+            # 端子真实短引线（向块内 0.16 格）：sidecar 标定端点来源
+            for tname, tpos in terminals.items():
+                side = _rect_anchor(tpos, rect)
+                if side == "west":
+                    inset = (tpos[0] + 0.16, tpos[1])
+                elif side == "east":
+                    inset = (tpos[0] - 0.16, tpos[1])
+                elif side == "north":
+                    inset = (tpos[0], tpos[1] + 0.16)
+                else:
+                    inset = (tpos[0], tpos[1] - 0.16)
+                lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(inset)))
             continue
         if btype == "SUM":
             r = 0.6
@@ -537,6 +993,54 @@ def emit_tikz(drawing, spec=None, faults=None):
     if ground_hook and ground:
         _xt, _yt, x_s, y_s = ground_hook
         lines.append("  \\draw %s node[ground]{};" % PT((x_s, y_s)))
+
+    # ---- v1.7.6 §3.5：标记类（Rail/TP/Probe/NC）——按节点坐标落墨 ----
+    for mk in drawing.get("markers") or []:
+        pos = (drawing.get("nodes") or {}).get(mk["node"])
+        if not pos:
+            continue
+        mk_kind = mk["kind"]
+        mk_label = str(mk["name"])
+        if mk_kind == "Rail":
+            # 电源轨标记：竖引线 + 横杠 + 网名（GB/T 4728.3）
+            lines.append("  \\draw %s -- %s;"
+                         % (PT(pos), PT((pos[0], pos[1] - 0.42))))
+            lines.append("  \\draw %s -- %s;"
+                         % (PT((pos[0] - 0.26, pos[1] - 0.42)),
+                            PT((pos[0] + 0.26, pos[1] - 0.42))))
+            lines.append("  \\node[anchor=south, font=\\tiny] at %s {%s};"
+                         % (PT((pos[0], pos[1] - 0.50)), mk_label))
+        elif mk_kind == "TP":
+            # 测试点：短引线 + 开口小圆 + 位号
+            lines.append("  \\draw %s -- %s;"
+                         % (PT(pos), PT((pos[0] + 0.26, pos[1] - 0.20))))
+            lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
+                         "minimum size=0.22cm]{};"
+                         % PT((pos[0] + 0.34, pos[1] - 0.26)))
+            lines.append("  \\node[font=\\tiny] at %s {%s};"
+                         % (PT((pos[0] + 0.34, pos[1] - 0.52)), mk_label))
+        elif mk_kind == "Probe":
+            # 探针：短引线 + 实心圆 + 针头斜杠
+            lines.append("  \\draw %s -- %s;"
+                         % (PT(pos), PT((pos[0] + 0.26, pos[1] - 0.20))))
+            lines.append("  \\draw %s node[circle, draw, fill=black, "
+                         "inner sep=0pt, minimum size=0.18cm]{};"
+                         % PT((pos[0] + 0.34, pos[1] - 0.26)))
+            lines.append("  \\draw %s -- %s;"
+                         % (PT((pos[0] + 0.34, pos[1] - 0.26)),
+                            PT((pos[0] + 0.58, pos[1] - 0.44))))
+            lines.append("  \\node[font=\\tiny] at %s {%s};"
+                         % (PT((pos[0] + 0.42, pos[1] - 0.62)), mk_label))
+        elif mk_kind == "NC":
+            # NC / 不连接：短引线 + 叉
+            lines.append("  \\draw %s -- %s;"
+                         % (PT(pos), PT((pos[0] + 0.22, pos[1] - 0.12))))
+            lines.append("  \\draw %s -- %s;"
+                         % (PT((pos[0] + 0.14, pos[1] - 0.28)),
+                            PT((pos[0] + 0.44, pos[1] + 0.02))))
+            lines.append("  \\draw %s -- %s;"
+                         % (PT((pos[0] + 0.14, pos[1] + 0.02)),
+                            PT((pos[0] + 0.44, pos[1] - 0.28))))
 
     # ---- 结点圆点（≥3 支：共享 junction_dots 同一口径）----
     for k in labels_layer.junction_dots(drawing):

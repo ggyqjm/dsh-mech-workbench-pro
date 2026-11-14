@@ -115,16 +115,20 @@ def run():
             print("!!! emit 崩溃 cid=%s: %s %s" % (cid, type(exc).__name__, exc))
             raise
 
-    # ---- G14：受控源 to[cI]（菱形，H7）且不再有空端子矩形 ----
+    # ---- G14：受控源菱形（H7）。v1.7.5 起 _TO_MAP 用 cisource（菱形+叠画
+    # 箭头，cI 是 circuitikz 的旧别名键，两者同形状）；v1.7.6 另加控制端
+    # 开口（§3.6-5）。断言保留"菱形受控源"意图，按现行宏名检查。----
     t = texs["G14"][0]
-    check("G14 to[cI] 菱形受控源", "to[cI" in t, "受控源 H7")
+    check("G14 to[cisource] 菱形受控源", "to[cisource]" in t, "受控源 H7")
     check("G14 无空端子 G 矩形", "type=G" not in t and "(G1) at" not in t
           or "rectangle" not in t.split("(G1)")[0][-60:] if "(G1) at" in t else True,
           "G 不再是块矩形")
 
-    # ---- G13：独立电流源 to[I]（圆圈+箭头，禁菱形）----
-    check("G13 to[I] 独立电流源", "to[I" in texs["G13"][0]
-          and "to[cI" not in texs["G13"][0])
+    # ---- G13：独立电流源（圆圈+箭头，禁菱形）。v1.7.5 起宏为 dcisource
+    # （to[I] 在 european 下=圆内横杠，与 V 同形——用户硬要求改箭头）。----
+    t13 = texs["G13"][0]
+    check("G13 to[dcisource] 独立电流源", "to[dcisource]" in t13
+          and "to[cI" not in t13)
 
     # ---- G18：pnp 极性（QP → \\node[pnp]）----
     # v1.7.2 T2：高侧管翻转落到 tikz 通道（与 mpl orient="my" 对齐）——
@@ -152,10 +156,12 @@ def run():
     check("L2 TRI 三条端子引线齐（in/out/en 都画出）",
           t.count("(G1.") >= 3 and t.count("(G2.") >= 3)
 
-    # ---- L3：DFF 矩形+D+时钟 >；NOT 矩形+1+小圆 ----
+    # ---- L3：DFF 矩形+D+时钟三角（v1.7.6 §3.6-2：flags 驱动，">" 文本
+    # 改为块内侧时钟三角）；NOT 矩形+1+反相圆 ----
     t = texs["L3"][0]
     check("L3 DFF 内部 D", "{D};" in t)
-    check("L3 DFF 时钟 >", "$>$" in t)
+    check("L3 时钟三角+反相圆（flags 驱动）",
+          "-- cycle" in t and t.count("minimum size=0.12cm") >= 2)
     check("L3 NOT 矩形+1+小圆", "{1}" in t and "node[circle, draw" in t)
 
     # ---- L4：COUNTER 矩形+CTR ----
@@ -201,7 +207,7 @@ def run():
         check("%s tectonic 编译" % cid, ok, err)
         if ok:
             txt = pdf_text(pdf)
-            expect = {"L1": "&", "L2": "∇", "L3": ">", "L4": "CTR",
+            expect = {"L1": "&", "L2": "∇", "L3": "D", "L4": "CTR",
                       "L5": "MUX", "F1": "Σ", "G22": "GND", "G25": "555",
                       "G14": ""}[cid]
             if expect:

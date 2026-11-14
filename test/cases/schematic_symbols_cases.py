@@ -16,7 +16,7 @@ def main():
     for item in failures:
         print("FAIL " + item)
     if not failures:
-        print("PASS 59 类国标符号 / 13 P1 插槽 / 6 方向校样")
+        print("PASS 国标符号注册表全类 / P1 插槽 / 6 方向校样 / etype 全覆盖")
     paths = sheet.render_sheets()
     for path in paths:
         print("SHEET %s" % path)

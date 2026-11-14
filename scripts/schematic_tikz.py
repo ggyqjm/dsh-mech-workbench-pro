@@ -86,6 +86,11 @@ def render(spec):
             code="annotate_unsupported")
 
     elements = v2.parse_netlist(spec)          # 网表防呆（可读 V2Error）
+    # v1.7.6：单节点标记（Rail/TP/Probe/NC）不进 grid 布局，embed 后按节点
+    # 坐标落墨（§3.5 #17/#18）。标记引用的节点必须存在于其余网表中——
+    # check_topology 的连通性判定已经兜住（孤岛报错）。
+    markers = [dict(e, node=e["nodes"][0]) for e in elements if e.get("marker")]
+    elements = [e for e in elements if not e.get("marker")]
 
     # 脏测试 #13 口径：离线 TeX 缓存无 CJK 字体包（bundles 实测无 fontspec/xeCJK），
     # 非 ASCII 位号会被 XeTeX 静默丢字（实测位号整行消失）——绝不静默，读报错并指路 mpl
@@ -140,6 +145,13 @@ def render(spec):
         drawing = grid.embed(elements, spec, pitch=2.0, bridge_style=bridge_style)
     except grid.EmbedError as exc:
         raise V2Error(exc.message, code=exc.code, patch=getattr(exc, "patch", None))
+    drawing["markers"] = markers
+    for mk in markers:
+        pos = (drawing.get("nodes") or {}).get(mk["node"])
+        if not pos:
+            raise V2Error(
+                "标记 %s（%s）的节点 %r 不在网表里——标记必须挂在已有节点上"
+                % (mk["name"], mk["kind"], mk["node"]), code="bad_marker")
 
     warnings = []
     # 脏测试 #5 口径：自动认地必须出声（不许静默）

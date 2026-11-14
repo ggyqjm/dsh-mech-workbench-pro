@@ -1,0 +1,800 @@
+{
+ "png": "docs/symbols-sheet.png",
+ "cols": 6,
+ "cell": 400,
+ "rows": 15,
+ "cells": [
+  {
+   "kind": "NC",
+   "brief": "不连接(NC)",
+   "std_ref": "GB/T 4728.2（不连接限定符号）",
+   "col": 0,
+   "row": 0,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Probe",
+   "brief": "探针",
+   "std_ref": "GB/T 4728.9（探针/测试探针）",
+   "col": 1,
+   "row": 0,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Rail",
+   "brief": "电源轨标记",
+   "std_ref": "GB/T 4728.3（电源标记）",
+   "col": 2,
+   "row": 0,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TP",
+   "brief": "测试点",
+   "std_ref": "GB/T 4728.9（测试点）",
+   "col": 3,
+   "row": 0,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "AND",
+   "brief": "与门",
+   "std_ref": "GB/T 4728.12（与）",
+   "col": 4,
+   "row": 0,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "BUFFER",
+   "brief": "缓冲器",
+   "std_ref": "GB/T 4728.12（缓冲器）",
+   "col": 5,
+   "row": 0,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Block",
+   "brief": "功能块",
+   "std_ref": "GB/T 4728.13（方框单元）",
+   "col": 0,
+   "row": 1,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Bus",
+   "brief": "总线",
+   "std_ref": "GB/T 4728.3（总线）",
+   "col": 1,
+   "row": 1,
+   "backend": "mpl-grid",
+   "error": ""
+  },
+  {
+   "kind": "C",
+   "brief": "电容",
+   "std_ref": "GB/T 4728.4（电容器一般符号）",
+   "col": 2,
+   "row": 1,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "CMP",
+   "brief": "比较器",
+   "std_ref": "GB/T 4728.13（比较器）",
+   "col": 3,
+   "row": 1,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "COUNTER",
+   "brief": "计数器",
+   "std_ref": "GB/T 4728.12（计数器 CTR）",
+   "col": 4,
+   "row": 1,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "C_pol",
+   "brief": "电解电容",
+   "std_ref": "GB/T 4728.4（极性电容器）",
+   "col": 5,
+   "row": 1,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D",
+   "brief": "二极管",
+   "std_ref": "GB/T 4728.5（半导体二极管一般符号）",
+   "col": 0,
+   "row": 2,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "DEC",
+   "brief": "译码器",
+   "std_ref": "阎石《数字电子技术基础》译码器",
+   "col": 1,
+   "row": 2,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "DFF",
+   "brief": "D 触发器",
+   "std_ref": "GB/T 4728.12（边沿触发 D）",
+   "col": 2,
+   "row": 2,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "DIAC",
+   "brief": "双向触发二极管",
+   "std_ref": "GB/T 4728.5（双向触发二极管）",
+   "col": 3,
+   "row": 2,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "DLatch",
+   "brief": "D 锁存器",
+   "std_ref": "阎石《数字电子技术基础》锁存器",
+   "col": 4,
+   "row": 2,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D_led",
+   "brief": "发光二极管",
+   "std_ref": "GB/T 4728.5（发光二极管）",
+   "col": 5,
+   "row": 2,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D_photo",
+   "brief": "光电二极管",
+   "std_ref": "GB/T 4728.5（光电二极管）",
+   "col": 0,
+   "row": 3,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D_schottky",
+   "brief": "肖特基二极管",
+   "std_ref": "GB/T 4728.5（肖特基二极管）",
+   "col": 1,
+   "row": 3,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D_tvs",
+   "brief": "双向稳压(TVS)",
+   "std_ref": "GB/T 4728.5（双向击穿二极管/TVS）",
+   "col": 2,
+   "row": 3,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D_var",
+   "brief": "变容二极管",
+   "std_ref": "GB/T 4728.5（变容二极管）",
+   "col": 3,
+   "row": 3,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "D_zener",
+   "brief": "稳压二极管",
+   "std_ref": "GB/T 4728.5（稳压二极管）",
+   "col": 4,
+   "row": 3,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Diff",
+   "brief": "差分放大器",
+   "std_ref": "GB/T 4728.13（差分放大器）",
+   "col": 5,
+   "row": 3,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "E",
+   "brief": "受控电压源(压控 VCVS)",
+   "std_ref": "GB/T 4728.3（受控电压源·压控）",
+   "col": 0,
+   "row": 4,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "ENC",
+   "brief": "编码器",
+   "std_ref": "阎石《数字电子技术基础》编码器",
+   "col": 1,
+   "row": 4,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "F",
+   "brief": "受控电流源(流控 CCCS)",
+   "std_ref": "GB/T 4728.3（受控电流源·流控）",
+   "col": 2,
+   "row": 4,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "FA",
+   "brief": "全加器",
+   "std_ref": "阎石《数字电子技术基础》全加器",
+   "col": 3,
+   "row": 4,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "FILTER",
+   "brief": "有源滤波单元",
+   "std_ref": "GB/T 4728.13（滤波单元）",
+   "col": 4,
+   "row": 4,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "FUSE",
+   "brief": "熔断器",
+   "std_ref": "GB/T 4728.7（熔断器）",
+   "col": 5,
+   "row": 4,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "G",
+   "brief": "受控电流源(压控 VCCS)",
+   "std_ref": "GB/T 4728.3（受控电流源·压控）",
+   "col": 0,
+   "row": 5,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "H",
+   "brief": "受控电压源(流控 CCVS)",
+   "std_ref": "GB/T 4728.3（受控电压源·流控）",
+   "col": 1,
+   "row": 5,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "HA",
+   "brief": "半加器",
+   "std_ref": "阎石《数字电子技术基础》半加器",
+   "col": 2,
+   "row": 5,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "HEADER",
+   "brief": "排针",
+   "std_ref": "GB/T 4728.13（连接器件）",
+   "col": 3,
+   "row": 5,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "I",
+   "brief": "直流电流源",
+   "std_ref": "GB/T 4728.3（理想电流源）",
+   "col": 4,
+   "row": 5,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "IC",
+   "brief": "集成电路框",
+   "std_ref": "GB/T 4728.13（集成电路框）",
+   "col": 5,
+   "row": 5,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "IGBT",
+   "brief": "IGBT",
+   "std_ref": "GB/T 4728.5（绝缘栅双极晶体管）",
+   "col": 0,
+   "row": 6,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "JKFF",
+   "brief": "JK 触发器",
+   "std_ref": "阎石《数字电子技术基础》JK 触发器",
+   "col": 1,
+   "row": 6,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "JUMP",
+   "brief": "短路跳线",
+   "std_ref": "GB/T 4728.13（跳线/短接）",
+   "col": 2,
+   "row": 6,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "J_njfet",
+   "brief": "结型场效应管 N",
+   "std_ref": "GB/T 4728.5（N 沟道结型场效应管）",
+   "col": 3,
+   "row": 6,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "J_pjfet",
+   "brief": "结型场效应管 P",
+   "std_ref": "GB/T 4728.5（P 沟道结型场效应管）",
+   "col": 4,
+   "row": 6,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "L",
+   "brief": "电感",
+   "std_ref": "GB/T 4728.4（电感器）",
+   "col": 5,
+   "row": 6,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "LAMP",
+   "brief": "灯",
+   "std_ref": "GB/T 4728.8（灯一般符号）",
+   "col": 0,
+   "row": 7,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "L_core",
+   "brief": "铁芯电感",
+   "std_ref": "GB/T 4728.4（带磁芯电感器）",
+   "col": 1,
+   "row": 7,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "L_var",
+   "brief": "可调电感",
+   "std_ref": "GB/T 4728.4（可变电感器）",
+   "col": 2,
+   "row": 7,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "MEM",
+   "brief": "存储器",
+   "std_ref": "GB/T 4728.12（存储器一般符号）",
+   "col": 3,
+   "row": 7,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "MIXER_RING",
+   "brief": "环形混频器",
+   "std_ref": "教材高频章节（环形混频器）",
+   "col": 4,
+   "row": 7,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "MULT",
+   "brief": "模拟乘法器",
+   "std_ref": "GB/T 4728.13（乘法器）",
+   "col": 5,
+   "row": 7,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "MUX",
+   "brief": "多路选择器",
+   "std_ref": "GB/T 4728.12（多路选择器）",
+   "col": 0,
+   "row": 8,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "M_nmos",
+   "brief": "NMOS(增强)",
+   "std_ref": "GB/T 4728.5（N 沟道增强型 MOS）",
+   "col": 1,
+   "row": 8,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "M_nmos_d",
+   "brief": "NMOS(耗尽)",
+   "std_ref": "GB/T 4728.5（N 沟道耗尽型 MOS）",
+   "col": 2,
+   "row": 8,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "M_pmos",
+   "brief": "PMOS(增强)",
+   "std_ref": "GB/T 4728.5（P 沟道增强型 MOS）",
+   "col": 3,
+   "row": 8,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "M_pmos_d",
+   "brief": "PMOS(耗尽)",
+   "std_ref": "GB/T 4728.5（P 沟道耗尽型 MOS）",
+   "col": 4,
+   "row": 8,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "NAND",
+   "brief": "与非门",
+   "std_ref": "GB/T 4728.12（与非）",
+   "col": 5,
+   "row": 8,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "NOR",
+   "brief": "或非门",
+   "std_ref": "GB/T 4728.12（或非）",
+   "col": 0,
+   "row": 9,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "NOT",
+   "brief": "非门",
+   "std_ref": "GB/T 4728.12（非）",
+   "col": 1,
+   "row": 9,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "OR",
+   "brief": "或门",
+   "std_ref": "GB/T 4728.12（或）",
+   "col": 2,
+   "row": 9,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Q_npn",
+   "brief": "三极管 npn",
+   "std_ref": "GB/T 4728.5（npn 三极管）",
+   "col": 3,
+   "row": 9,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Q_photo",
+   "brief": "光电三极管",
+   "std_ref": "GB/T 4728.5（光电三极管）",
+   "col": 4,
+   "row": 9,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Q_pnp",
+   "brief": "三极管 pnp",
+   "std_ref": "GB/T 4728.5（pnp 三极管）",
+   "col": 5,
+   "row": 9,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "R",
+   "brief": "电阻",
+   "std_ref": "GB/T 4728.4（电阻器一般符号）",
+   "col": 0,
+   "row": 10,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "RAM",
+   "brief": "存储器(SRAM)",
+   "std_ref": "GB/T 4728.12（存储器 RAM）",
+   "col": 1,
+   "row": 10,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "RES_LC",
+   "brief": "LC 谐振器",
+   "std_ref": "教材高频章节（LC 谐振回路）",
+   "col": 2,
+   "row": 10,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "RS",
+   "brief": "RS 锁存器",
+   "std_ref": "阎石《数字电子技术基础》基本 RS 锁存",
+   "col": 3,
+   "row": 10,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "R_array",
+   "brief": "排阻",
+   "std_ref": "GB/T 4728.4（电阻阵列）",
+   "col": 4,
+   "row": 10,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "R_pot",
+   "brief": "电位器",
+   "std_ref": "GB/T 4728.4（电位器）",
+   "col": 5,
+   "row": 10,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "SAW",
+   "brief": "声表面波滤波器",
+   "std_ref": "GB/T 4728.10（声表面波滤波器）",
+   "col": 0,
+   "row": 11,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "SCHMITT",
+   "brief": "施密特触发器",
+   "std_ref": "GB/T 4728.12（施密特触发特性）",
+   "col": 1,
+   "row": 11,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "SCR",
+   "brief": "晶闸管",
+   "std_ref": "GB/T 4728.5（晶闸管）",
+   "col": 2,
+   "row": 11,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "SRG",
+   "brief": "移位寄存器",
+   "std_ref": "GB/T 4728.12（移位寄存器 SRG）",
+   "col": 3,
+   "row": 11,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "SW",
+   "brief": "开关",
+   "std_ref": "GB/T 4728.7（开关一般符号）",
+   "col": 4,
+   "row": 11,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "SW_push",
+   "brief": "按钮开关",
+   "std_ref": "GB/T 4728.7（按钮开关）",
+   "col": 5,
+   "row": 11,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "Sum",
+   "brief": "求和点",
+   "std_ref": "GB/T 4728.13（求和点）",
+   "col": 0,
+   "row": 12,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TFF",
+   "brief": "T 触发器",
+   "std_ref": "阎石《数字电子技术基础》T 触发器",
+   "col": 1,
+   "row": 12,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TG",
+   "brief": "传输门",
+   "std_ref": "阎石《数字电子技术基础》传输门",
+   "col": 2,
+   "row": 12,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TRANSFORMER",
+   "brief": "铁芯变压器",
+   "std_ref": "GB/T 4728.6（铁芯变压器）",
+   "col": 3,
+   "row": 12,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TRANSFORMER_RF",
+   "brief": "空心变压器/耦合线圈",
+   "std_ref": "GB/T 4728.6（耦合线圈/空心变压器）",
+   "col": 4,
+   "row": 12,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TRI",
+   "brief": "三态缓冲",
+   "std_ref": "GB/T 4728.12（三态输出）",
+   "col": 5,
+   "row": 12,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "TRIAC",
+   "brief": "双向晶闸管",
+   "std_ref": "GB/T 4728.5（双向晶闸管）",
+   "col": 0,
+   "row": 13,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "U",
+   "brief": "运算放大器",
+   "std_ref": "GB/T 4728.13（运算放大器）",
+   "col": 1,
+   "row": 13,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "V",
+   "brief": "直流电压源",
+   "std_ref": "GB/T 4728.3（理想电压源）",
+   "col": 2,
+   "row": 13,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "VAC",
+   "brief": "交流电压源",
+   "std_ref": "GB/T 4728.3（交流电压源）",
+   "col": 3,
+   "row": 13,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "VREF",
+   "brief": "电压基准",
+   "std_ref": "GB/T 4728.13（电压基准）",
+   "col": 4,
+   "row": 13,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "XNOR",
+   "brief": "同或门",
+   "std_ref": "GB/T 4728.12（同或）",
+   "col": 5,
+   "row": 13,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "XOR",
+   "brief": "异或门",
+   "std_ref": "GB/T 4728.12（异或）",
+   "col": 0,
+   "row": 14,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "XTAL",
+   "brief": "石英晶体",
+   "std_ref": "GB/T 4728.4（晶体谐振器）",
+   "col": 1,
+   "row": 14,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "ground",
+   "brief": "接地",
+   "std_ref": "GB/T 4728.2（地/机壳一般符号）",
+   "col": 2,
+   "row": 14,
+   "backend": "circuitikz",
+   "error": ""
+  },
+  {
+   "kind": "port",
+   "brief": "端口",
+   "std_ref": "GB/T 4728.13（端口标记）",
+   "col": 3,
+   "row": 14,
+   "backend": "-",
+   "error": "V2Error: 端口 X1 的节点 1 无坐标"
+  }
+ ]
+}

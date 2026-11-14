@@ -39,8 +39,12 @@ _TO_MAP = {
     "L": "cute inductor", "L_core": "cute inductor",
     "D": "D", "D_zener": "zD", "D_schottky": "sD", "D_led": "leD",
     "V": "V", "VAC": "sV",
-    "I": "I",
-    "G": "cI",
+    # v1.7.5：独立电流源必须是**圆圈+箭头**（国标/IEC；用户硬要求）。
+    # circuitikz 的 to[I] / to[isource] 在 european 下画成"圆圈+横杠"，与直流
+    # 电压源 to[V]（圆圈+竖线）几乎同形，学生分不清 → 改 to[dcisource]（圆圈+箭头）。
+    # 对照实测见 tools/srcprobe.png：to[I]=横杠 / to[isource]=横杠 / to[dcisource]=箭头。
+    "I": "dcisource",
+    "G": "cisource",
     "SW": "switch", "SW_push": "switch",
     "FUSE": "fuse", "LAMP": "lamp",
     "BRIDGE": "bridge",
@@ -280,6 +284,23 @@ def emit_tikz(drawing, spec=None, faults=None):
         # place_labels 的面序/让位机制承担。
         _ = orthogonal
         lines.append("  \\draw %s to[%s] %s;" % (PT(p1), to_type, PT(p2)))
+        # v1.7.5：受控电流源要"菱形+箭头"。circuitikz european 的 cisource 只画
+        # 菱形+一道横杠（无箭头，见 tools/srcprobe3.png），所以在其上叠一根轴向
+        # 箭头：方向 = p1 → p2（与 I 源 nodes[0]→nodes[1] 同约定）。
+        if to_type == "cisource":
+            cx = (p1[0] + p2[0]) / 2.0
+            cy = (p1[1] + p2[1]) / 2.0
+            half = 0.11                      # 箭头半长（数据单位=格）
+            vert = abs(p1[0] - p2[0]) <= EPS
+            if vert:
+                a0 = (cx, cy - half)
+                a1 = (cx, cy + half)
+            else:
+                a0 = (cx - half, cy)
+                a1 = (cx + half, cy)
+            if (a1[0] - a0[0]) * (p2[0] - p1[0]) + (a1[1] - a0[1]) * (p2[1] - p1[1]) < 0:
+                a0, a1 = a1, a0              # 保证箭头指向 p2
+            lines.append("  \\draw[->,>=stealth] %s -- %s;" % (PT(a0), PT(a1)))
 
     # ---- 块（Q/U/门/IC/Block/Sum——只画形状，名字由计划发射）----
     for blk in blocks:

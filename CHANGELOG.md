@@ -3,6 +3,23 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.5] - 2026-11-14
+
+**一句话**：修**符号语义**——独立电流源从「圆圈+横杠」改成 `to[dcisource]` 的「圆圈+箭头」（原来与直流电压源几乎同形，属于概念画错），受控电流源在菱形上补一根轴向箭头。
+
+### Fixed
+- `tools/tikz_emit.py`：`_TO_MAP["I"]` 由 `"I"` 改 `"dcisource"`。实证依据：tectonic 同一 TeX 缓存下 A/B 编译，`to[I]` 与 `to[isource]` 在 `european` 样式里都渲染成**圆圈+横杠（无箭头）**，而 `to[dcisource]` 是**圆圈+箭头**；`to[V]` 是圆圈+竖线。改后 G13（电流源偏置共射）与差分对新题（非金标准）上的 `I` 均为圆内箭头，方向 = nodes[0]→nodes[1]。
+- `tools/tikz_emit.py`：受控电流源 `cisource` 发射后叠加 `\draw[->,>=stealth]` 轴向短箭头（0.22 格，方向 p1→p2）。circuitikz `european` 没有"菱形+箭头"的现成受控源符号（`cisource`/`cisourceC`/`cisourceam` 全是菱形+横杠），故按国标要求手工补箭头。
+
+### Known issues（登记在案，未在本版修复）
+- **G14（混合 π 小信号）**：`R_C` 的 `3.3 kΩ` 印在受控源 `G₁` 的菱形正中，盖住符号。几何门现有八项判据（斜线/穿体/压框/标注互压/块内叠字/结点/压线/脱离）**没有一项**是"标签压他人器件符号"，故报 OK。修复方向：源类符号（圆/菱形，直径 0.8 格）作为标签放置的硬障碍 + 新增 `label-on-glyph` 判据。
+- **G15**：`−6 V` 被竖轨擦过 "V" 右尾。`label_on_wire` 对文字框四边内缩 15%，8pt 下约 1–2px，正好放过"线擦字边"。修复方向：内缩改绝对 1–1.5pt，或改吃逐字符 span 框。
+
+### Verification
+- `tikz_geom_cases` 34/34（0 XX）、`--mutations` 9/9 PASS
+- `sch_render_golden --gate`：渲染 42/42、预言机 42/42（零 env）
+- `golden_check` 545 条 0 diff、`schematic_cases` 24/24
+
 ## [1.7.4] - 2026-11-14
 
 **一句话**：修「几何门对长轨压字失明」——`_seg_crosses_rect` 五点采样改 Liang-Barsky 真几何求交（先在 v1.7.3 旧产物上报出 93 条真实压线证门不瞎，再修标签落位归零），8 张稠密图从 14cm 临时授权回退到 10cm 规格，几何变异 7→9 条（MUT-L4/MUT-L5，且反向自证咬住旧盲区）。

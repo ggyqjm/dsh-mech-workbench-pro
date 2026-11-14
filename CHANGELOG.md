@@ -3,6 +3,28 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.6] - 2026-11-15
+
+**一句话**：符号库从 39% 审计口径扩到 **96 键注册表（88 可绘 + 8 P1 插槽），每引脚绑 etype 六值 + flags 驱动端子标记**，机判门 S0/S1/S2/S3 吃最终 SVG 墨迹；第二轮门自证把"门看不见"的六层洞全部堵上（解析器六修 / S0 投毒 / 假变异 / S2 符号级定标），最终 **107 项检查 0 失败、四条变异全部真红**（REPORT-v1.7.6 §7）。
+
+### Added
+- 注册表 59→96 键（25db0be）：§3.5 70 类对齐 + 备注类；**每符号 pins:[{name,etype,num,flags,glyph_only}]**，缺 etype 导入期即 raise（任务书 §3.6-1）
+- flags 驱动端子标记（§3.6-2）：clk 时钟三角（DFF/JKFF/TFF/SRG/COUNTER）+ invert 反相小圆（NAND/NOR/XNOR/NOT/qn）
+- `test/cases/symbol_spec_cases.py`：S0 结构 / S1 形状（88 类逐一断言）/ S2 不混淆 / S3 变异自证（MUT-S1..S4）
+- 受控源四分 E/F/G/H 独立符号 + 控制端 nc1/nc2 真正入网（此前被解析层静默丢弃）
+- `docs/schematic-erc.md` + `scripts/netlist_erc.py`（KiCad etype 语义查表 ERC，R1–R6，selftest 7/7）
+
+### Fixed
+- 路由死键：`_etype()` 大小写 vs 注册表混合键——R_pot/C_pol/L_core 等 7 类在 tikz 通道整表查空退 mpl（25db0be）
+- V 宏自绘修正：european to[V] 的杠不随引线方向转 → 叠画白底圆 + 垂直杠（25db0be）
+- **校样宿主假证据**：被测符号与 V₁ 并联同节点，后画的白底圆盖住被测符号——改串联宿主（X1 独占支路）（25db0be）
+- 形状门第二轮（ed36315，REPORT §7）：解析器六修（隐式 L / fill 缺省=黑 / M 拆子路径 / 破缺圆合并 / `<use>` 展开 / K=28.35×scalebox 实测）；S0 自证 finally 投毒（清空后 setdefault 空表 → 反相泡/时钟三角静默消失，AND≡NAND 字节同图）；MUT-S3 假变异（patch 错引用 + 吞 draw，从未生效）；S2 缩略图改符号级裁剪 + 绝对下限 0.015（原 0.35×组外中位口径对合法相似族不可达）
+- 门耗时：文本判据 88 次 compile_tex 改 15 类一次批量编译（GATEKIND 哨兵切分），全量门 25min 未收口 → ~12min 收口
+
+### Verification
+- `symbol_spec_cases` run4：**107/107，0 失败**；MUT-S1..S4 全部真红（gate_v176_run4.log）
+- 几何 34/34、渲染 42/42、预言机 42/42、golden 545 条 0 diff、schematic 24/24、tikz_symbol 54/54（25db0be 批跑口径；本轮只动门内，产品代码零改动）
+
 ## [1.7.5] - 2026-11-14
 
 **一句话**：修**符号语义**——独立电流源从「圆圈+横杠」改成 `to[dcisource]` 的「圆圈+箭头」（原来与直流电压源几乎同形，属于概念画错），受控电流源在菱形上补一根轴向箭头。

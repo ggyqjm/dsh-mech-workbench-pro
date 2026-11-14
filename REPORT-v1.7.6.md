@@ -15,9 +15,9 @@ B3 门禁                PASS  几何 34/34(tikz_geom_cases exit0)；渲染 42/4
                              golden 545 条 0 diff（无需重生成）；schematic 24/24；tikz_symbol 54/54；
                              dirty/abspath/erc/seeled gate 见 gates.log（批跑尾部）
 B4 run_all 49/49       见批跑（≤25min 口径；本轮以分项门为准逐项列出）
-B5 etype 六值          PASS  _PIN_DEFS 全 96 键覆盖；导入期校验 raise（S0 自证：清空必红）
+B5 etype 六值          PASS  _PIN_DEFS 全 96 键覆盖；导入期校验 raise（S0 自证：清空必红；§7.3 修复自证 finally 的投毒）
 B6 变异 4/4 真红       PASS  MUT-S1(isource 顶替)/S2(american diode 实心)/S3(ieeestd 回潮)/S4(dcisource 冒充 V)
-                             各红在对应 S1 判据（specgate.log）
+                             各红在对应 S1 判据（specgate.log；MUT-S3 原为假变异，§7.4 修复后真咬合）
 B7 校样同一 emitter    PASS  docs/symbols-sheet.png 88 格全部经 schematic_tikz.render 产品链（拒答类按 auto 退 mpl），
                              禁手画；port 格因 grid 端口处理序限制跳过（L1/G14 金标准覆盖端口标记）
 B8 报告↔提交一致       PASS  本报告随 v1.7.6 tag 入库
@@ -68,3 +68,88 @@ B9 无绝对路径          PASS  tools/check_abs_paths.py 0 命中（abspath.lo
 1. docs/schematic-symbols.md（96 行规范表）✓ 2. docs/symbols-sheet.png + tools/make_symbol_sheet.py ✓ 3. test/cases/symbol_spec_cases.py（S0/S1/S2/S3+MUT×4）✓ 4. docs/schematic-erc.md + scripts/netlist_erc.py + test/cases/netlist_erc_cases.py ✓ 5. 本报告 ✓ 6. tag v1.7.6 + bundle + 交付副本 ✓；部署（git fetch + reset --hard，禁 robocopy）按惯例由 lead 执行后复验。
 
 **没做到 / 降级（如实）**：①port 校样格跳过（grid 端口处理序，冻结约束下无解，端口标记由 L1/G14 覆盖）；②校样格为"符号+最小回路"而非纯 glyph 放大（glyph 级裁切列为后续打磨）；③mpl 通道新增类均有 painter，但 6 方向校样的视觉精修未逐类目检（程序化断言全过）；④S2 组内/组外阈值按实测中位数定标写入门内（0.35×med），更严阈值待更大样本。
+
+## 7. 门第二轮自证（2026-11-15）：门自己也是被审对象
+
+全量形状门首跑 25 分钟未收口 + 离线评估遗留 1 红的根因，本轮全部归因修复并
+重写取数口径。**方法**：每条判据先在探针里对真实渲染 SVG/PNG 求证，再动门；
+四条变异重放验证真红。最终 run4：**107 项检查 0 失败**（S0 / S1 全 88 类 /
+S2×7 / S3×4 真红），日志 gate_v176_run4.log。改动只在 test/cases/
+symbol_spec_cases.py（门内），产品代码零改动。
+
+### 7.1 解析器（parse_ink）六修
+1. **M 后续坐标对 = 隐式 L**（SVG 规范）：`M x y x2 y2 …` 的后续对被当成新
+   M——箭头/菱形等多点图元被撕成单点碎 poly：Q_npn 发射极箭头、E/F/G/H 菱形
+   斜边、M_pmos 沟道 chevron 全灭。比首跑 29 红更深的一层。
+2. **fill 缺省 = 黑**：pymupdf 对黑填充省略 fill 属性，旧代码当 "none"——
+   stealth 箭羽/实心三角/发射极箭头全部隐形（I 箭羽恒 0、MUT-S2 咬不住的根因）；
+   只描边路径 pymupdf 恒显式 fill="none"，不受影响。
+3. **按 M 拆子路径**：旧实现把一条 path 的多个 M 段串成一个 poly，子路径间
+   造出虚假连线（实测 I 格 12 处、V 格 14 处），符号开档被"焊死"。
+4. **破缺圆合并**：dcisource 的圆在箭杆两侧开口，pymupdf 发 2 段半弧（单段
+   外接框 w/h≈2.4 不是圆）——两段弧心距 ~1r 时并成虚拟圆；**加邻近约束**防
+   不同符号的弧配成 r≈22pt 幻影巨圆（MUT-S4 曾靠幻影圆漏红）。
+5. **<use> 解析**：引用 defs 中非 font_* 的 path 按复合矩阵展开；font_*（文字
+   字形）继续排除，曲线/短段计数不被标签污染。注：pymupdf 的 stealth 箭头本体
+   是**内联 path**，不走 marker——"箭头在 defs+use"的首轮判断经实证不成立。
+6. **K = 28.35×scalebox 实测**：校样页有校准（0.61~1.49），28.35 硬编码使全部
+   K 相对阈值系统性偏 1.62 倍。
+
+### 7.2 判据层
+- **目标圆**：校样格 = 宿主 V₁ + 被测 X1 串联。旧 _largest_circle 恒取最大 =
+  宿主白圆——被测符号根本没被测（I 箭羽假红的根因之一）。改为剔除与白底圆
+  同位近径的圆（宏本体 r≈0.83×白圆也在剔除带内）+ 圆点不参选 + 回退最大。
+- **I**：圆内黑填充箭羽 ≥1（dcisource 箭杆 1.32r < 1.4r，旧弦判据不适用的实测）。
+- **V**：目标圆有穿心弦**且**圆内箭羽 = 0。
+- **F/G/H**：菱形/斜边/控制端短段 + **特征箭头**（F 菱形内竖直箭头 + 控制端
+  箭头、G to[cisource] 轴向箭头、H 控制端箭头；E 只画 +/− 无箭头，1.7.5 口径）。
+- **Q_npn/Q_pnp/M_*/J_*/IGBT/Q_photo**：发射极/沟道/栅极箭头 = 黑填充小 poly
+  ≥1（替换"按渲染目检"托词；栅极黑点是 50 点圆，不进 4–6 点窗）。
+- **门体禁弧/禁斜**（MUT-S3 咬合面）：`_diagonal_body_segs`（len≥0.3K 且双轴
+  ≥0.15×len）+ `_curved_body`（≥6 连续单调同向短段；小圆按**几何** ≤0.4K
+  排除）。旧 long_ax≥3 被导线喂饱恒盲；ieeestd 弧的两种粗化形态（短段链 /
+  15.1pt 斜段恰卡 0.5K 阈值下）两条路径都要堵。**教训**：_circles_of 的 bbox
+  方形判据（w≈h 不限尺寸）会把 32.4×33.7pt 的盾形轮廓当"圆"，id 级排除
+  因此把被测弧边也排掉了（run3 的 8 条门类假红与漏红同根）。
+
+### 7.3 S0 投毒（本轮最重发现）
+run_s0 自证"导入期校验有牙"时 `sym._PIN_DEFS.clear()` 后，finally 用
+`setdefault(kind, [])` "恢复"——_validate_registry 只读不回填，**全注册表变
+空引脚表**：S1 起 pin-flags 端子标记（NAND/NOR/XNOR/NOT 反相泡、DFF/SRG/
+TFF/COUNTER clk 三角、qn 反相圆）静默消失。后果：S1"缺反相小圆"判据被端口
+圆假满足（恒 vacuous）；S2 出现 AND≡NAND **字节级同图**（泡根本没画）。
+修复 = 快照 → 清空 → 校验（期待 raise）→ 按快照还原。
+
+### 7.4 MUT-S3 假变异
+旧实现 patch `tikz_emit.emit_tikz`——schematic_tikz 以 `from tikz_emit import
+emit_tikz` 持有自己的引用，**补丁从未生效**；替换串又吞掉 `draw`，体根本不画。
+run3 的"MUT-S3 真红"是端口圆假阳性的巧合。修复：patch 产品引用
+`schematic_tikz.emit_tikz` + 替换保留 draw（american and port，实测盾形弧被
+pymupdf 展成 25 段 2.4~4.4pt 采样短段链，被 _curved_body 咬合）。MUT-S1/S2/S4
+走 `_TO_MAP` 字典改写（emit_tikz 调用时查模块全局），不受此坑影响。
+
+### 7.5 S2 口径修订（实测定标）
+- 缩略图改**符号级裁剪**：geom bodies 剔除含宿主（V1/R1/R2/RL 引脚质心）的
+  body 后取被测 body；块类走 block_borders[0].rect（含端子边沿，泡在边上）；
+  marker/ground 回退整页墨迹 bbox。旧实现整页直压 96×96 且裁剪被 `if False`
+  禁用——六组全部假红（0.03 是两张几乎全白的纸）。
+- 判据改**绝对下限 S2_FLOOR=0.015**：0=字节同图（I≡V 假宿主事故实测 0.0000）；
+  最小合法差异 E/H=0.03（GB/T 菱形受控源本体确实仅差控制端箭头与极性数），
+  AND/NAND 仅差反相泡 0.062，MOS n/p 仅箭头方向 0.11，下限取 0.015 居中。
+  原"组内不得高于组外中位数"对合法相似族**不可达**，§6④ 的 0.35×med 定标作废。
+- 声明同形豁免：_BLOCK_MARK_TEX 的 MEM/RAM 同发 "RAM"（§3.5 表设计口径），
+  全局同图断言跳过该对。
+
+### 7.6 耗时
+文本类判据 88 次独立 compile_tex（每次 1–2 回合校准编译 ≈ 176 次 tectonic）
+改为 **15 文本类一次批量编译**（GATEKIND-<kind> 哨兵切分，语义不变：仍走
+产品链发射 → tectonic → PDF 文本层；编译失败必须抛，不许静默空文本）。全量
+门 88 类渲染 + 批量文本 ≈ 12 min——旧口径 25 min 未收口的两大主因即此与
+每类 2 次编译。
+
+### 7.7 复核记录
+- run2（首轮全量）：S0+S1 全绿；S2×6 假红 + MUT-S3/S4 未致红 → 全部归因。
+- run3：S1 门类 8 假红（_curved_body 误咬端口圆描边副本）→ 几何口径修复；
+  同轮暴露 MUT-S3 假变异与 _circles_of 方形判据误伤盾形。
+- run4（最终）：**107/107，0 失败**。四条变异真红均为真咬合（MUT-S3 修复后
+  盾形 27 点短段链被咬；MUT-S4 幻影巨圆消失后目标圆正确选中被测 dcisource）。

@@ -60,6 +60,14 @@ _TO_MAP = {
     "BRIDGE": "bridge",
 }
 # v1.7.6 §3.5：自绘两端件（circuitikz 老库无对应宏；几何进规范表形状定义）
+# v1.7.7：需要在符号外补一圈「国标外圆」的器件（GB/T 4728.5）。
+# 网表里晶体管常写作裸 kind="Q"/"M"（极性由 spec 另给），校样格里写作
+# Q_npn/M_nmos，两种写法都要覆盖，故用白名单而不是前缀。
+_TRANSISTOR_KINDS = frozenset((
+    "Q", "Q_npn", "Q_pnp", "Q_photo",
+    "M", "M_nmos", "M_pmos", "M_nmos_d", "M_pmos_d",
+    "J", "J_njfet", "J_pjfet", "IGBT",
+))
 _TWO_TERM_CUSTOM = ("D_tvs", "DIAC", "XTAL", "RES_LC", "JUMP",
                     "SAW", "VREF", "FILTER", "TG")
 _NODE_MAP = {
@@ -388,6 +396,11 @@ def emit_tikz(drawing, spec=None, faults=None):
                 dev_id = name.replace(".", "_")
                 lines.append("  \\node[%s] (%s) at %s {};"
                              % (node_type, dev_id, PT(bc)))
+                # v1.7.7：GB/T 4728.5 的双极型/场效应晶体管符号要带外圆，但
+                # circuitikz 的 node[npn|pnp|nmos|…] 在 european 下只画本体。
+                # 补同心圆 r=0.5 格（= 三条引脚到中心的距离，圆正好接在引线上）。
+                if kind in _TRANSISTOR_KINDS:
+                    lines.append("  \\draw %s circle (0.5);" % PT(bc))
                 term_names = _TERM_PINS.get(kind, ("1", "2", "3"))
                 for idx, tname in enumerate(term_names):
                     if idx < len(pins):
@@ -586,6 +599,12 @@ def emit_tikz(drawing, spec=None, faults=None):
                          % (node_type, ", yscale=-1" if flip else "",
                             bname, PT(bc)))
             # ---- v1.7.6 叠画：circuitikz 形状缺的国标要素 ----
+            # v1.7.7 外圆：GB/T 4728.5 的晶体管符号带外圆，circuitikz 的
+            # node[npn|pnp|nmos|…] 在 european 下只画本体 —— 补同心圆。
+            # 半径 0.5 格 = 三条引脚到中心的距离，圆正好落在引线端上。
+            # flip 时圆心不变（圆对称），故无需镜像处理。
+            if kind_name in _TRANSISTOR_KINDS:
+                lines.append("  \\draw %s circle (0.5);" % PT(bc))
             if btype == "M" and kind_name in ("M_nmos", "M_pmos"):
                 # §3.6-3：MOS 衬底箭头（circuitikz nmos/pmos 不画 B）——
                 # 沟道在节点中心列：N 沟道箭头指向沟道（朝内），P 朝外。

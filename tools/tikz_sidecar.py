@@ -385,6 +385,12 @@ def build_sidecar(drawing, td, svg_data, scale):
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
         "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
+        # v1.7.8 A1：暴露 engine→svg 仿射（全数值，JSON 安全；oracle 与
+        # 既有消费方只读已知键，不受影响）。engine→tex = (x-ox, oy-y)，
+        # tex→svg = (ex + K·x, ey + sign·K·y)。label-on-glyph 判据用它把
+        # 引擎侧 body_rect（符号本体，排除引脚）变换到渲染坐标。
+        "affine": {"ex": ex, "ey": ey, "sign": sign, "k": K,
+                   "ox": ox, "oy": oy},
     }, "res=%.2fpt sign=%+g" % (res, sign)
 
 

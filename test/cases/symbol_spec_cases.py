@@ -558,12 +558,26 @@ def s1_pred(kind, ink, pdf_text, K):
         if curved:
             return False, "门体出现弧边 poly=%d（盾形?）" % curved
         return True, "矩形+运算符"
-    if kind in ("Q_npn", "Q_pnp", "M_nmos", "M_pmos", "M_nmos_d", "M_pmos_d",
-                "J_njfet", "J_pjfet", "IGBT", "Q_photo"):
-        # 发射极/沟道/栅极箭头 = 黑填充小 poly（SVG 规范：pymupdf 对黑填充
-        # 省略 fill 属性；实测 Q_npn M 多对坐标+Z、M_pmos 沟道 chevron
-        # M 多对坐标无 Z——隐式 L 修复后才成 poly）。器件格无宿主 V
-        # （_SEMI/open_ports），无白圆干扰；栅极黑点是 50 点圆，不进 4–6 点窗。
+    if kind in ("Q_npn", "Q_pnp", "M_nmos", "M_pmos", "J_njfet", "J_pjfet",
+                "IGBT"):
+        # v1.7.8 A3：GB/T 4728.5 外圆断言——产品（62ebcbd）在 _NODE_MAP
+        # 分支补的 \draw circle(0.5) 必须真的在墨迹里；删行/漏分支（IGBT
+        # 自绘分支在 v1.7.7 就漏了圆）即红。圆度 = _circles_of 的 bbox
+        # 方形判据（±0.25，写死）；尺寸下限 0.35K（外圆 r=0.5K，端口点
+        # r≈0.05K，二者之间只容外圆）。_target_circle 自带宿主白圆剔除，
+        # 器件格无宿主 V（_SEMI/open_ports），不会又选中白圆。
+        tcirc = _target_circle(ink)
+        if tcirc is None or tcirc[1] < 0.35 * K:
+            return False, "缺外圆（r=%s，需 ≥0.35K=%.1fpt）" % (
+                ("%.1fpt" % tcirc[1]) if tcirc else "None", 0.35 * K)
+        # 发射极/沟道/栅极箭头 = 黑填充小 poly（隐式 L 修复后成 poly；
+        # 栅极黑点是 50 点圆，不进 4–6 点窗）。
+        arrows = _filled_arrowheads(ink)
+        return len(arrows) >= 1, "外圆 r=%.1fpt 黑填充箭头=%d" % (
+            tcirc[1], len(arrows))
+    if kind in ("M_nmos_d", "M_pmos_d", "Q_photo"):
+        # 耗尽 MOS / 光电三极管：GB/T 口径不带外圆，只断言黑填充箭头
+        # （pymupdf 对黑填充省略 fill 属性，隐式 L 修复后成 poly）。
         arrows = _filled_arrowheads(ink)
         return len(arrows) >= 1, "黑填充箭头=%d" % len(arrows)
     if kind == "TG":
@@ -951,6 +965,23 @@ def run_s3():
         tikz_emit._TO_MAP.clear()
         tikz_emit._TO_MAP.update(saved_to)
     expect_red("S3 MUT-S4 V→圆箭头 → S1 红", ok)
+
+    # MUT-S5：删掉晶体管国标外圆（\draw ... circle (0.5);）→ S1(Q_npn) 红。
+    # v1.7.8 A3：外圆是 62ebcbd 产品补的，旧门不测——谁删了这行 107 项照样
+    # 全绿。patch 产品引用 schematic_tikz.emit_tikz（v1.7.6 §7.4 的教训：
+    # patch tikz_emit.emit_tikz 无效——schematic_tikz 持有自己的引用）。
+    orig_emit_s5 = schematic_tikz.emit_tikz
+
+    def nocircle_emit(drawing, spec=None, faults=None):
+        tex = orig_emit_s5(drawing, spec, faults)
+        return re.sub(r"  \\draw \([-0-9.]+, [-0-9.]+\) circle \(0\.5\);\s*",
+                      "", tex)
+    schematic_tikz.emit_tikz = nocircle_emit
+    try:
+        ok, note = render_pred("Q_npn")
+    finally:
+        schematic_tikz.emit_tikz = orig_emit_s5
+    expect_red("S3 MUT-S5 删外圆 → S1(Q_npn) 红", ok)
 
 
 def main():

@@ -463,6 +463,18 @@ def _seg_rect_hit(p1, p2, x0, y0, x1, y1):
     return t0 < t1
 
 
+def _rects_gap(box, rect):
+    """两框净距（格）：不相交 ≥0 的间隙；相交为负的最小重叠深度。
+    v1.7.8：兜底字典序的净距梯度 tiebreak 用。"""
+    dx = max(rect[0] - box[2], box[0] - rect[2])
+    dy = max(rect[1] - box[3], box[1] - rect[3])
+    if dx < 0 and dy < 0:
+        ov_x = min(box[2], rect[2]) - max(box[0], rect[0])
+        ov_y = min(box[3], rect[3]) - max(box[1], rect[1])
+        return -min(ov_x, ov_y)
+    return max(dx, dy) if (dx > 0 and dy > 0) else max(dx, dy, 0.0)
+
+
 def _box_box_dist(b1, b2):
     dx = max(b2[0] - b1[2], b1[0] - b2[2], 0.0)
     dy = max(b2[1] - b1[3], b1[1] - b2[3], 0.0)
@@ -658,8 +670,18 @@ def place_labels(drawing, spec=None, faults=None):
                        if b.get("type") in ("Q", "M", "J")]
     # B21-5 修补：矩形块（IC/BLOCK）本体也是标签硬障碍。桌面标签骑在块
     # 边框上会读成乱码（G25 的 10μF 一度压在 IC 下边框）。
+    # v1.7.8：扩到**全部画矩形边框的块族**（门/DFF/计数器/数字块/Block/
+    # Sum）——label-on-border 门判据对账的是 sidecar block_borders（全部
+    # 画出来的边框），构造侧只报 IC/BLOCK 时滑位候选会把标签送上门块
+    # 边框（L2 的 EN1/EN2 骑框回归即此）。菱形受控源/晶体管无矩形边框，
+    # 不在此列。
+    _RECT_DRAWN = frozenset((
+        "IC", "BLOCK", "BLOCK_", "Block", "SUM", "Sum",
+        "AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER",
+        "TRI", "DFF", "COUNTER", "MUX", "DLATCH", "DLatch", "TFF", "RS",
+        "JKFF", "DEC", "ENC", "HA", "FA", "SRG", "RAM", "MEM"))
     block_rects = [_rect_xy(b["rect"]) for b in blocks
-                   if b.get("type") in ("IC", "BLOCK")]
+                   if str(b.get("type")).upper() in _RECT_DRAWN]
     # v1.7.1 A-fix：三端块端子引出走廊（渲染里画进符号本体的延伸墨迹，
     # 引擎 segs 看不见——见 _pin_corridor）。菱形桥臂端子方向斜、走廊
     # 退化为轴向会误拦，跳过（|dx|/|dy| 同数量级的斜端子不出走廊）。
@@ -692,7 +714,30 @@ def place_labels(drawing, spec=None, faults=None):
     # 列为兜底让位障碍；只进 pick 字典序软偏好，不进 acceptable/hard_free
     # （避免密集图失去末位净面而回归）。
     nb_bodies = [(_rect_xy(d["body_rect"]), str(d["name"])) for d in devices]
-    nb_bodies += [(_rect_xy(b["rect"]), str(b["name"])) for b in blocks]
+    # v1.7.8：块障碍 = **画出来的墨迹范围**估计，不是分配区 rect——分配区
+    # 含 B..out 引脚跨距（U 的运放分配区是画出来的三角形两倍大），拿它当
+    # 障碍会把贴着符号的合法净位全部判脏（过度驱赶 → G19 的 detached
+    # 回归、G24 的 Cs 被逼上 U1）。估径与 tikz_emit painter 的实际字形
+    # 同源（Q/M/J ±0.55；U 三角 ±(0.45,0.55)；E/F/H 菱形 ±0.45；其余块
+    # 的 rect 就是画出的边框）。
+    for b in blocks:
+        btype = str(b.get("type") or "").upper()
+        r = _rect_xy(b["rect"])
+        tset = b.get("terminals", {})
+        pair = [tset.get(k) for k in ("C", "E", "D", "S") if tset.get(k)]
+        bc = _rect_center(b["rect"])
+        if pair:
+            bc = (sum(p[0] for p in pair) / len(pair),
+                  sum(p[1] for p in pair) / len(pair))
+        if btype in ("Q", "M", "J"):
+            rr = (bc[0] - 0.55, bc[1] - 0.55, bc[0] + 0.55, bc[1] + 0.55)
+        elif btype == "U":
+            rr = (bc[0] - 0.45, bc[1] - 0.55, bc[0] + 0.45, bc[1] + 0.55)
+        elif btype in ("E", "F", "H", "G"):
+            rr = (bc[0] - 0.45, bc[1] - 0.45, bc[0] + 0.45, bc[1] + 0.45)
+        else:
+            rr = r
+        nb_bodies.append((rr, str(b["name"])))
     frame = _frame(drawing, devices, blocks, segs)
 
     labels = []
@@ -753,18 +798,18 @@ def place_labels(drawing, spec=None, faults=None):
             _bw = box[2] - box[0]
             _bh = box[3] - box[1]
             if _bw > 0 and _bh > 0:
-                _sw = _bw * 0.15
-                _sh = _bh * 0.15
-                # v1.7.4：核心区外扩 0.06 格（≈1.7px 规划余量）——渲染侧
-                # INTERIOR_EPS=0.6px 之外再吸收估计盒 vs 渲染盒的残差
-                # （逐字符模型 mean err ≤0.03 格，个别标签 ≤0.06；G4/G19/
-                # F3 的刀锋失效实测：0.24pt-0.6pt 的边缘差在渲染侧翻红）。
-                # 这是规划余量（构造侧更严），门判据 INTERIOR_EPS 原值不动。
-                _pad = 0.06
-                _ix0 = box[0] + _sw - _pad
-                _iy0 = box[1] + _sh - _pad
-                _ix1 = box[2] - _sw + _pad
-                _iy1 = box[3] - _sh + _pad
+                # v1.7.8 A2：核心区 = 估计盒**外扩 0.05 格**。旧口径（15%
+                # 内缩再外扩 0.06）净效果 ≈ "整盒 ±0.018 格"——估计盒比
+                # 渲染字形窄（glyph bearing/下标伸出），线擦渲染字缘
+                # 0.4~0.5pt 时估计盒看不见（G15 −6V / G4 100mV / G5 10kΩ /
+                # G6 20kΩ / G26 100kΩ 的构造侧盲区同根）。0.05 格 ≈
+                # 1.25pt(.scale1)~0.88pt(scale0.62)，覆盖渲染伸出量 +
+                # 门侧 1.0pt 内缩 − INTERIOR_EPS 的有效判定（0.4pt）。
+                _pad = 0.05
+                _ix0 = box[0] - _pad
+                _iy0 = box[1] - _pad
+                _ix1 = box[2] + _pad
+                _iy1 = box[3] + _pad
                 for p1, p2 in segs:
                     if _seg_rect_hit(p1, p2, _ix0, _iy0, _ix1, _iy1):
                         r26 = True
@@ -882,6 +927,58 @@ def place_labels(drawing, spec=None, faults=None):
         return not (r26 or r25 or r12 or r13 or _r27 or frame_v or glyph
                     or on_block)
 
+    _SLIDE = 0.35    # v1.7.8：切向滑位（格）
+    _M_SLIDE = 0.08  # v1.7.8：微滑位（格）——冻结面的最小位移档
+    _SLIDE_PAD = 0.06  # v1.7.8：邻居本体净距（格）= 门侧 gap 条款同值
+
+    def _slide_cands(order, bc, rect, text, wide=False):
+        """候选 = **两梯队**：tier-0 = 8 基础面（v1.7.7 口径，slide=0），
+        tier-1 = 滑位（微滑 ±0.08/±0.16 先于大滑 ±0.35/±0.7——冻结面的
+        微调优先于大幅让位）。
+
+        梯队结构保证：v1.7.7 里 phase-0/1 干净的基础面决策逐字节保留
+        （G12 位号冻结依此）；滑位只在基础面全脏时入场。
+        返回 [(face, dx, dy, box, tier)]，tier-0 在前。
+        """
+        base = _face_boxes(bc, rect, text, wide=wide, metrics=metrics,
+                           gap=gap)
+
+        def sh(b, dx, dy):
+            return [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy]
+
+        out = []
+        for face in order:
+            if face not in base:
+                continue
+            b = base[face]
+            out.append((face, 0.0, 0.0, list(b), 0))
+        for face in order:
+            if face not in base:
+                continue
+            b = base[face]
+            # 微滑先行（冻结面被门级硬旗拒时的最小位移档）
+            for ms in (_M_SLIDE, -_M_SLIDE, 2 * _M_SLIDE, -2 * _M_SLIDE):
+                out.append((face, ms, 0.0, sh(b, ms, 0), 1))
+                out.append((face, 0.0, ms, sh(b, 0, ms), 1))
+            if face in ("above", "below"):
+                sgn = -1.0 if face == "above" else 1.0    # 径向 = 远离本体
+                for s in (_SLIDE, -_SLIDE):
+                    out.append((face, s, 0.0, sh(b, s, 0), 1))
+                for k in (1, 2):
+                    out.append((face, 0.0, sgn * _SLIDE * k,
+                                sh(b, 0, sgn * _SLIDE * k), 1))
+            elif face in ("left", "right"):
+                for s in (_SLIDE, -_SLIDE):
+                    out.append((face, 0.0, s, sh(b, 0, s), 1))
+            else:
+                sx = 1.0 if "right" in face else -1.0
+                sy = -1.0 if "above" in face else 1.0
+                out.append((face, sx * _SLIDE, 0.0,
+                            sh(b, sx * _SLIDE, 0), 1))
+                out.append((face, 0.0, sy * _SLIDE,
+                            sh(b, 0, sy * _SLIDE), 1))
+        return out
+
     def pick(owner, bc, rect, text, order, exclude_faces=(), wide=False,
              own_block=None):
         """按面优先级选首个"lint 全净"候选；全不净才按 lint 严重度择少。
@@ -901,64 +998,254 @@ def place_labels(drawing, spec=None, faults=None):
         # body"（欧式符号盒边 0.8/1.0 格长是字形墨迹，逃过墨迹口径
         # <0.6 排除，会咬到贴着邻居本体的标签——G14 的 38.5m 骑 RC 盒
         # 左缘）；全不净才退第二阶段旧行为（避免密集图失去末位候选）。
+        # v1.7.8：候选从 8 面 ×1 扩 **8 面 × (0, ±0.35 切向滑位)**——稠密图
+        # 8 槽全脏时（G24 的 Cs：U1 贴脸）沿面切向滑半格常出净位；face 主
+        # 序、slide=0 优先，净图布局逐字节不变。
+        # v1.7.8：候选分两梯队——**tier-0（8 基础面）先走完 phases 0/1**，
+        # 全脏才进 **tier-1（滑位）**。梯队内 phase-0 仍追加 r_band/邻居
+        # 软旗（0.06 格 padded，与门侧 gap 条款同值）。这样 v1.7.7 的
+        # phase-0/1 干净决策逐字节保留，滑位只在稠密图入场。
+        slide_cands = _slide_cands(order, bc, rect, text, wide=wide)
+        _tier0 = [c for c in slide_cands if c[4] == 0]
+        _tier1 = [c for c in slide_cands if c[4] == 1]
+        _n_t0 = len(_tier0)
         for phase in (0, 1):
-            for rank, face in enumerate(order):
-                if face in exclude_faces:
-                    continue
-                box = cands[face]
-                ok = acceptable(box, owner, own_block)
-                if ok and phase == 0:
-                    # v1.7.4：phase-0 追加 r_band（0.12 贴带）与邻居 body
-                    # 双软旗——完全净面存在时优先；全无净面才退 phase-1
-                    # 接受"贴带但核心区干净"的面（G25 的 R1 10kΩ）。
-                    if any(_boxes_overlap(box, r)
-                           for r, own in nb_bodies if own != owner):
-                        ok = False
-                    if ok:
-                        _ok26, _rb, _r25x, _r12x, _r13x, _r27x = \
-                            lint_state(box, owner)
-                        if _rb:
+            for _tier_list, _rank_off in ((_tier0, 0), (_tier1, _n_t0)):
+                for rank0, (face, _sdx, _sdy, box, _tier) in \
+                        enumerate(_tier_list):
+                    if face in exclude_faces:
+                        continue
+                    rank = _rank_off + rank0
+                    ok = acceptable(box, owner, own_block)
+                    if ok and phase == 0:
+                        # v1.7.4：phase-0 追加 r_band（0.12 贴带）与邻居
+                        # body 软旗——完全净面存在时优先；全无净面才退
+                        # phase-1 接受"贴带但核心区干净"的面（G25 的
+                        # R1 10kΩ）。v1.7.8：邻居 body 检查 0.06 格
+                        # padded（与门侧 gap 条款同值）。
+                        if any(_boxes_overlap(
+                                box, [r[0] - _SLIDE_PAD, r[1] - _SLIDE_PAD,
+                                      r[2] + _SLIDE_PAD, r[3] + _SLIDE_PAD])
+                               for r, own in nb_bodies if own != owner):
                             ok = False
-                if ok:
-                    return box, face
-                r26, r_band, r25, r12, r13, r27 = lint_state(box, owner)
-                frame_v = frame is not None and (box[0] < frame[0]
-                                                 or box[1] < frame[1]
-                                                 or box[2] > frame[2]
-                                                 or box[3] > frame[3])
-                glyph = any(_boxes_overlap(box, g)
-                            for g in glyph_obstacles
-                            if own_block is None or g != own_block)
-                on_block = any(_boxes_overlap(
-                    box, [r[0] - 0.06, r[1] - 0.06,
-                          r[2] + 0.06, r[3] + 0.06]) for r in block_rects)
-                sc, _hard = ctx.score([box], owner=None)
-                # v1.7.1 A-fix：邻居 body 软旗（欧式符号盒边咬邻居标签）——
-                # 兜底字典序里排在压三端字形之后、R27 之前：不重叠邻居本体
-                # 的面优先于重叠面，两者门禁同态（软旗不是门 E finding）。
-                r_nb = any(_boxes_overlap(box, r) for r, own in nb_bodies
-                           if own != owner)
-                # on_block 排最前：压块边框是几何门的 blocker
-                # （label-on-border），宁可让标签退到有导线穿过的净区
-                # （既有形态），也不能骑框线。
-                # v1.7.1 A-fix：r25（离 owner 远）与 r27（两端件密度）是纯
-                # 质量软旗、不是门 E finding；而 r13/r_nb（压邻居 body）在
-                # 墨迹口径下是欧式盒边 0.8/1.0 格长字形墨迹——渲染必红的
-                # label-on-wire。兜底让位顺序必须与此同态：必红旗在前，
-                # 质量软旗最后（G14 38.5m 曾因 r25 压过 r13 而选了骑 RC
-                # 盒左缘的 right，渲染红）。
-                cand = (int(on_block), int(r26), int(r12),
-                        int(r13), int(r_band), int(frame_v), int(glyph),
-                        int(r_nb), int(r27), int(r25), -sc, rank)
-                if _DEBUG_PICK:
-                    print("      cand %-5s %-12s %s box=%s" %
-                          (owner, face, cand[:-2], [round(v, 2) for v in box]))
-                if best is None or cand < best[0]:
-                    best = (cand, box, face)
+                        if ok:
+                            _ok26, _rb, _r25x, _r12x, _r13x, _r27x = \
+                                lint_state(box, owner)
+                            if _rb:
+                                ok = False
+                    if ok:
+                        return box, face
+                    r26, r_band, r25, r12, r13, r27 = lint_state(box, owner)
+                    frame_v = frame is not None and (box[0] < frame[0]
+                                                     or box[1] < frame[1]
+                                                     or box[2] > frame[2]
+                                                     or box[3] > frame[3])
+                    glyph = any(_boxes_overlap(box, g)
+                                for g in glyph_obstacles
+                                if own_block is None or g != own_block)
+                    on_block = any(_boxes_overlap(
+                        box, [r[0] - 0.06, r[1] - 0.06,
+                              r[2] + 0.06, r[3] + 0.06]) for r in block_rects)
+                    sc, _hard = ctx.score([box], owner=None)
+                    # v1.7.1 A-fix：邻居 body 软旗（欧式符号盒边咬邻居标签）
+                    # ——兜底字典序里排在压三端字形之后、R27 之前。
+                    # v1.7.8：0.06 格 padded（与门侧 gap 条款同值）。
+                    r_nb = any(_boxes_overlap(
+                        box, [r[0] - _SLIDE_PAD, r[1] - _SLIDE_PAD,
+                              r[2] + _SLIDE_PAD, r[3] + _SLIDE_PAD])
+                        for r, own in nb_bodies if own != owner)
+                    # on_block 排最前：压块边框是几何门的 blocker。
+                    # v1.7.1 A-fix：r25/r27 是质量软旗；r13/r_nb 渲染必红。
+                    # v1.7.8：二值旗同态的候选按**对邻居本体的净距**排序
+                    #（-gap，格）——梯度 tiebreak 不改任何阈值。
+                    _gap_c = min((_rects_gap(box, r) for r, own in nb_bodies
+                                  if own != owner), default=9.9)
+                    cand = (int(on_block), int(r26), int(r12),
+                            int(r13), int(r_band), int(frame_v), int(glyph),
+                            int(r_nb), int(r27), int(r25), -sc, -_gap_c,
+                            rank)
+                    if _DEBUG_PICK:
+                        print("      cand %-5s %-12s %s box=%s" %
+                              (owner, face, cand[:-2],
+                               [round(v, 2) for v in box]))
+                    if best is None or cand < best[0]:
+                        best = (cand, box, face)
         if _DEBUG_PICK:
             print("    [pick %s/%s] FALLBACK -> %s" % (owner, text, best[2]))
         _cand, box, face = best
         return box, face
+
+    # ---- v1.7.8 A4：des+val 成对同面选面 ----
+    # 教材口径：位号与数值永远成组出现在同一侧（同面叠放：位号内环贴
+    # 本体、数值外环）。旧流程 des 先 pick、val 排除 des 面再 pick——
+    # 分居两侧是构造出来的（G14 的 RC₁ 右 / 3.3kΩ 左）。判据
+    # label-pair-split 量配对关系，构造侧必须成对决策。
+    _PAIR_GAP = 0.03    # 对内间距（格）：渲染字形比估计盒高，0.06 会把
+                        # 渲染中心距推过 0.55 格判据线（G14 rce 实测 0.56）
+
+    def _pair_box(face, dbox, vbox):
+        """val 外环盒：锚定**滑移后的 des 盒**外侧（above/above-*：数值在
+        位号上方；below/below-*：下方；left/right：位号正下方）。锚 des
+        而非 val 自身基位——切向滑位时 val 跟随 des，堆叠关系不散。"""
+        h_v = (metrics or (_CHAR_W, _WIDE_W, _FS_CM))[2]
+        h_v = vbox[3] - vbox[1]          # val 自身高（wide 盒）
+        g = _PAIR_GAP
+        x0v, _, x1v, _ = vbox
+        if face in ("above", "above-right", "above-left"):
+            return [x0v, dbox[1] - g - h_v, x1v, dbox[1] - g]
+        return [x0v, dbox[3] + g, x1v, dbox[3] + g + h_v]
+
+    def _pick_pair(owner, bc, rect, des, val, order, own_block=None,
+                   prefer_face=None, exclude_faces=()):
+        """成对 pick：返回 (des 盒, val 盒, face)。
+
+        两阶段与 pick 同构。兜底字典序对**两盒的 flag 取或**（任一盒触发
+        即该面记 1），序与 pick 完全同构：(on_block, own_body, r26, r12,
+        r13, r_band, frame_v, glyph, r_nb, r27, r25, -sc, rank)——
+        label-on-glyph 的让位由 r13/r_nb（压他人本体）承担，且成对评分
+        后"分居两侧"不再是一个可选解。
+        """
+        d_cands = _face_boxes(bc, rect, des, metrics=metrics, gap=gap)
+        v_cands = _face_boxes(bc, rect, val, wide=True, metrics=metrics,
+                              gap=gap)
+        _d_slides_all = _slide_cands(_FACE_ORDER_BASE, bc, rect, des,
+                                     wide=False)
+        if prefer_face and prefer_face in d_cands:
+            # v1.7.8 A4：prefer_face = spec.des_faces 冻结面（G12 已签字
+            # 金标准——"7 个位号一个都不许动"）。其成对候选按 slide 档位
+            # 升序逐个试（slide-0 → 微滑 → 大滑）：门级硬旗全零
+            # (on_block/own_body/r26/r12/r13/frame/glyph/r_nb) 即采用——
+            # r27/r25/r_band 是质量旗，不配推翻冻结；全档都有硬旗才落回
+            # 整对让位（位移进 label-moves.json，>0.5 格附理由）。
+            _pf_cands = []
+            for (face, sdx, sdy, dbox, tier) in _d_slides_all:
+                if face != prefer_face:
+                    continue
+                vbox = _pair_box(face, dbox,
+                                 [v_cands[face][0] + sdx,
+                                  v_cands[face][1] + sdy,
+                                  v_cands[face][2] + sdx,
+                                  v_cands[face][3] + sdy])
+                _pf_cands.append((tier, abs(sdx) + abs(sdy), dbox, vbox,
+                                  face))
+            _pf_cands.sort(key=lambda c: (c[0], c[1]))
+            for _tier, _msum, _pf_d, _pf_v, _pf_face in _pf_cands:
+                _pf_flags = []
+                for _bx in (_pf_d, _pf_v):
+                    _r26, _rb, _r25, _r12, _r13, _r27 = lint_state(_bx, owner)
+                    _frame_v = frame is not None and \
+                        (_bx[0] < frame[0] or _bx[1] < frame[1]
+                         or _bx[2] > frame[2] or _bx[3] > frame[3])
+                    _glyph = any(_boxes_overlap(_bx, g)
+                                 for g in glyph_obstacles
+                                 if own_block is None or g != own_block)
+                    _on_block = any(_boxes_overlap(
+                        _bx, [r[0] - 0.06, r[1] - 0.06,
+                              r[2] + 0.06, r[3] + 0.06]) for r in block_rects)
+                    _r_nb = any(_boxes_overlap(
+                        _bx, [r[0] - _SLIDE_PAD, r[1] - _SLIDE_PAD,
+                              r[2] + _SLIDE_PAD, r[3] + _SLIDE_PAD])
+                        for r, own in nb_bodies if own != owner)
+                    _pf_flags.append((_on_block, _r26, _r12, _r13, _frame_v,
+                                      _glyph, _r_nb))
+                if not any(any(_f) for _f in _pf_flags):
+                    return _pf_d, _pf_v, _pf_face
+            order = (prefer_face,) + tuple(f for f in order
+                                           if f != prefer_face)
+        order = tuple(f for f in order if f not in exclude_faces)
+        # v1.7.8 A4：自家本体盒（des/val 压自家符号 = label-pair-split ③
+        # 的红源，构造侧必须避开；acceptable 的 r13 只管他人本体）
+        own_rect = own_rect_of.get(owner)
+        nb_pad = [(_rect_xy(r)[0] - _PAIR_GAP, _rect_xy(r)[1] - _PAIR_GAP,
+                   _rect_xy(r)[2] + _PAIR_GAP, _rect_xy(r)[3] + _PAIR_GAP,
+                   own) for r, own in nb_bodies]
+        d_slides = _slide_cands(order, bc, rect, des, wide=False)
+        _t0 = [c for c in d_slides if c[4] == 0]
+        _t1 = [c for c in d_slides if c[4] == 1]
+        _n0 = len(_t0)
+        best = None
+        for phase in (0, 1):
+            for _tl, _off in ((_t0, 0), (_t1, _n0)):
+                for rank0, (face, sdx, sdy, dbox, _tier) in enumerate(_tl):
+                    rank = _off + rank0
+                    vbox = _pair_box(face, dbox,
+                                     [v_cands[face][0] + sdx,
+                                      v_cands[face][1] + sdy,
+                                      v_cands[face][2] + sdx,
+                                      v_cands[face][3] + sdy])
+                    ok = (acceptable(dbox, owner, own_block)
+                          and acceptable(vbox, owner, own_block))
+                    if ok and phase == 0:
+                        # 0.06 格 pad 的邻居本体净面（G3 的 50kΩ 距 C1 本体
+                        # 1.3pt 的贴邻形态：pad-0 不拦、渲染侧肉眼已读成
+                        # "数属于别人"）+ 自家本体净面
+                        if any(_boxes_overlap(b, r[:4]) for b in (dbox, vbox)
+                               for r in nb_pad if r[4] != owner):
+                            ok = False
+                        elif own_rect is not None and \
+                                any(_boxes_overlap(b, own_rect)
+                                    for b in (dbox, vbox)):
+                            ok = False
+                        else:
+                            _f1 = lint_state(dbox, owner)
+                            _f2 = lint_state(vbox, owner)
+                            if _f1[1] or _f2[1]:     # r_band 贴带软旗
+                                ok = False
+                    if ok:
+                        return dbox, vbox, face
+                    any_on_block = any_r26 = any_r12 = any_r13 = False
+                    any_band = any_frame = any_glyph = any_r27 = any_r25 = \
+                        False
+                    any_own_body = False
+                    for bx in (dbox, vbox):
+                        r26, r_band, r25, r12, r13, r27 = \
+                            lint_state(bx, owner)
+                        frame_v = frame is not None and \
+                            (bx[0] < frame[0] or bx[1] < frame[1]
+                             or bx[2] > frame[2] or bx[3] > frame[3])
+                        glyph = any(_boxes_overlap(bx, g)
+                                    for g in glyph_obstacles
+                                    if own_block is None or g != own_block)
+                        on_block = any(_boxes_overlap(
+                            bx, [r[0] - 0.06, r[1] - 0.06,
+                                 r[2] + 0.06, r[3] + 0.06])
+                            for r in block_rects)
+                        any_r26 = any_r26 or r26
+                        any_band = any_band or r_band
+                        any_r12 = any_r12 or r12
+                        any_r13 = any_r13 or r13
+                        any_r25 = any_r25 or r25
+                        any_r27 = any_r27 or r27
+                        any_frame = any_frame or frame_v
+                        any_glyph = any_glyph or glyph
+                        any_on_block = any_on_block or on_block
+                        if own_rect is not None and \
+                                _boxes_overlap(bx, own_rect):
+                            any_own_body = True
+                    sc, _hard = ctx.score([dbox, vbox], owner=None)
+                    r_nb = any(_boxes_overlap(b, r[:4]) for b in (dbox, vbox)
+                               for r in nb_pad if r[4] != owner)
+                    # v1.7.8：同旗候选按两盒对邻居本体的最小净距排序（梯度）
+                    _gap_c = min((_rects_gap(b, (r[0], r[1], r[2], r[3]))
+                                  for b in (dbox, vbox)
+                                  for r in nb_pad if r[4] != owner),
+                                 default=9.9)
+                    cand = (int(any_on_block), int(any_own_body),
+                            int(any_r26), int(any_r12), int(any_r13),
+                            int(any_band), int(any_frame), int(any_glyph),
+                            int(r_nb), int(any_r27), int(any_r25), -sc,
+                            -_gap_c, rank)
+                    if _DEBUG_PICK:
+                        print("      pair %-5s %-12s %s d=%s v=%s" %
+                              (owner, face, cand[:-2],
+                               [round(v, 2) for v in dbox],
+                               [round(v, 2) for v in vbox]))
+                    if best is None or cand < best[0]:
+                        best = (cand, dbox, vbox, face)
+        if _DEBUG_PICK:
+            print("    [pick_pair %s/%s|%s] FALLBACK -> %s"
+                  % (owner, des, val, best[3]))
+        return best[1], best[2], best[3]
 
     def emit(owner, kind, text, box, face, rotate=0.0, repick=None):
         entry = {"owner": owner, "kind": kind, "text": text,
@@ -1024,48 +1311,32 @@ def place_labels(drawing, spec=None, faults=None):
         if not suppress:
             order = _VERT_ORDER if not diagonal and \
                 abs(pins[0][0] - pins[1][0]) <= EPS else _HORZ_ORDER
-            box, face = pick(name, bc, rect, des, order)
-            val_given = None
+            # v1.7.8 A4：des+val 成对同面叠放（位号内环、数值外环）。
+            # 先按旧单标签口径取位号首选面作为 prefer_face——成对选面在
+            # 该面可行时位号位置与 v1.7.7 逐字节一致（G12 位号冻结约束）；
+            # 不可行才整对让位（位移进 label-moves.json）。
+            _d0, f0 = pick(name, bc, rect, des, order)
+            # v1.7.8 A4：spec.des_faces 逐字冻结位号面（G12 已签字金标准
+            # ——任务书"7 个位号一个都不许动"）。声明的面优先于 f0。
+            f_prefer = (spec.get("des_faces") or {}).get(name) or f0
             if val:
-                # 数值比位号宽，净面更紧。若"避开位号面"后数值已无净面
-                # 可选（G3 的 2kΩ 只剩 left，而 R_E 恰好占了 left），位号
-                # 让位：位号重选到另一个净面，把原面让给数值。
-                vboxes = _face_boxes(bc, rect, val, wide=True,
-                                     metrics=metrics, gap=gap)
-                if not any(acceptable(vboxes[f], name)
-                           for f in order if f != face):
-                    b2, f2 = pick(name, bc, rect, des, order,
-                                  exclude_faces=(face,))
-                    if f2 != face and hard_free(b2, name):
-                        box, face = b2, f2
-                    elif acceptable(vboxes[face], name):
-                        # 位号让不出硬净面：交换——位号挪到一个"只有位号
-                        # 放得下"的面（如压源符号旁，数值太宽必压），把
-                        # 位号原面直接让给数值（G26 的 R1：right 给 10kΩ，
-                        # R1 去 left）。
-                        dboxes = _face_boxes(bc, rect, des,
-                                             metrics=metrics, gap=gap)
-                        for f in order:
-                            if f == face:
-                                continue
-                            if hard_free(dboxes[f], name):
-                                val_given = (vboxes[face], face)
-                                box, face = dboxes[f], f
-                                break
-            emit(name, "des", des, box, face, rotate=rotate,
-                 repick={"owner": name, "bc": bc, "rect": rect,
-                         "text": des, "order": order})
-        else:
-            val_given = None
-        if val and not suppress:
-            if val_given is not None:
-                vbox, vface = val_given
+                dbox, vbox, face = _pick_pair(name, bc, rect, des, val,
+                                              order, prefer_face=f_prefer)
+                # v1.7.8 A4：成对标签的 repick = **整对重选**（拆对重选单个
+                # 会把 pair-split 重新引入）——_try_repick 检测 "pair" 后走
+                # _try_repick_pair。
+                emit(name, "des", des, dbox, face, rotate=rotate,
+                     repick={"owner": name, "bc": bc, "rect": rect,
+                             "text": des, "order": order, "pair": True})
+                emit(name, "val", val, vbox, face,
+                     repick={"owner": name, "bc": bc, "rect": rect,
+                             "text": val, "order": order, "wide": True,
+                             "pair": True})
             else:
-                vbox, vface = pick(name, bc, rect, val, order,
-                                   exclude_faces=(face,), wide=True)
-            emit(name, "val", val, vbox, vface,
-                 repick={"owner": name, "bc": bc, "rect": rect,
-                         "text": val, "order": order, "wide": True})
+                box, face = _d0, f0
+                emit(name, "des", des, box, face, rotate=rotate,
+                     repick={"owner": name, "bc": bc, "rect": rect,
+                             "text": des, "order": order})
 
     # ---- 2. 块（Q/M/J/U/门/IC/Block/Sum——同一个 4 面评分）----
     for blk in blocks:
@@ -1130,7 +1401,92 @@ def place_labels(drawing, spec=None, faults=None):
     # 摘除自己的旧盒 → 排除当前面重选 → 新盒与任何其他标签盒都不相交
     # 才接受；否则回滚、换试对侧；双侧都无净面则保持现状（lint 如实报
     # 红）。没有盒相交的布局逐字节不变。
+    def _try_repick_pair(idx):
+        """v1.7.8 A4：成对标签的消解 = **整对重选**（拆对重选单个会把
+        pair-split 重新引入）。des/val 相邻发射，按 owner+pair 定位伙伴；
+        当前面已撞，排除后整对重选；新双盒与其余任何标签盒都不相交且
+        gate_free 才接受，否则回滚保持现状（lint 如实报红）。"""
+        info = repick_info[idx]
+        lb = labels[idx]
+        partner = None
+        for j in (idx - 1, idx + 1):
+            if 0 <= j < len(labels) and labels[j]["owner"] == lb["owner"] \
+                    and repick_info[j] and repick_info[j].get("pair"):
+                partner = j
+                break
+        if partner is None:
+            return False
+        lb2 = labels[partner]
+        # des/val 角色按 kind 定（labels 条目带 kind）
+        if lb["kind"] == "des":
+            des_lb, val_lb = lb, lb2
+            des_i, val_i = idx, partner
+        else:
+            des_lb, val_lb = lb2, lb
+            des_i, val_i = partner, idx
+        des_info, val_info = repick_info[des_i], repick_info[val_i]
+        old_boxes = [tuple(des_lb["box"]), tuple(val_lb["box"])]
+        # 从 ctx.placed 摘除两盒（按值匹配）
+        for ob, t, own in ((old_boxes[0], des_lb["text"], des_lb["owner"]),
+                           (old_boxes[1], val_lb["text"], val_lb["owner"])):
+            hit = None
+            for k, (b, t2, d) in enumerate(ctx.placed):
+                if d == own and t2 == t and len(b) == 4 and \
+                        all(abs(float(b[m]) - ob[m]) < 1e-9 for m in range(4)):
+                    hit = k
+                    break
+            if hit is None:
+                ctx.placed.extend([(list(old_boxes[0]), des_lb["text"],
+                                    des_lb["owner"]),
+                                   (list(old_boxes[1]), val_lb["text"],
+                                    val_lb["owner"])])
+                return False
+            ctx.placed.pop(hit)
+        dbox, vbox, face = _pick_pair(
+            des_info["owner"], des_info["bc"], des_info["rect"],
+            des_info["text"], val_info["text"], des_info["order"],
+            own_block=des_info.get("own_block"),
+            exclude_faces=(des_lb["anchor"],))
+        new_boxes = (tuple(dbox), tuple(vbox))
+        if any(_boxes_overlap(nb, tuple(o["box"]))
+               for nb in new_boxes
+               for k, o in enumerate(labels)
+               if k not in (des_i, val_i)):
+            if os.environ.get("SCH_LABELS_DEBUG"):
+                sys.stderr.write("DBG repick-pair %s: %s clash, rollback\n"
+                                 % (des_lb["owner"], face))
+            for ob, t, own in ((old_boxes[0], des_lb["text"], des_lb["owner"]),
+                               (old_boxes[1], val_lb["text"],
+                                val_lb["owner"])):
+                ctx.place(list(ob), t, own)     # 回滚
+            return False
+        if not (gate_free(dbox, des_info["owner"], des_info.get("own_block"))
+                and gate_free(vbox, des_info["owner"],
+                              des_info.get("own_block"))):
+            if os.environ.get("SCH_LABELS_DEBUG"):
+                sys.stderr.write("DBG repick-pair %s: not gate-free, rollback\n"
+                                 % (des_lb["owner"], face))
+            for ob, t, own in ((old_boxes[0], des_lb["text"], des_lb["owner"]),
+                               (old_boxes[1], val_lb["text"],
+                                val_lb["owner"])):
+                ctx.place(list(ob), t, own)     # 回滚
+            return False
+        if os.environ.get("SCH_LABELS_DEBUG"):
+            sys.stderr.write("DBG repick-pair %s: %s -> %s OK\n"
+                             % (des_lb["owner"], des_lb["anchor"], face))
+        for lbi, nbi in ((des_lb, dbox), (val_lb, vbox)):
+            lbi["box"] = list(nbi)
+            lbi["anchor"] = face
+            lbi["pos"] = ((nbi[0] + nbi[2]) / 2.0, (nbi[1] + nbi[3]) / 2.0)
+            ctx.place(list(nbi), lbi["text"], lbi["owner"])
+        return True
+
     def _try_repick(idx):
+        info = repick_info[idx]
+        if not info:
+            return False
+        if info.get("pair"):
+            return _try_repick_pair(idx)
         info = repick_info[idx]
         if not info:
             return False

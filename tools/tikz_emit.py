@@ -549,6 +549,10 @@ def emit_tikz(drawing, spec=None, faults=None):
                 seg_(P_(-0.26, -0.02), P_(0.26, -0.02))
                 seg_(PT(bx_t), P_(-0.26, 0))
             elif semi_kind == "IGBT":
+                # v1.7.8 A3：IGBT 同样补国标外圆（GB/T 4728.5）。62ebcbd 的
+                # 白名单含 IGBT，但只在 _NODE_MAP 分支补了圆——自绘分支漏了，
+                # 形状门 A3 断言在 v1.7.7 产物上正红于此。
+                lines.append("  \\draw %s circle (0.5);" % PT((cx, cy)))
                 seg_(PT(terminals["C"]), P_(0, 0.42))
                 seg_(P_(0, 0.42), P_(-0.06, 0.42))
                 seg_(PT(bx_t), P_(-0.32, 0))
@@ -1100,9 +1104,13 @@ def emit_tikz(drawing, spec=None, faults=None):
 # ---------------------------------------------------------------------------
 # parity 解析：从发射产物读回标签（owner/kind/anchor/位置）——门不信任
 # 计划回读，直接对账 .tex。
+# v1.7.8：稠密图（8pt）的标签节点带 font=\fontsize，旧正则不认 → 8pt 图
+# 的 B20L 全部漏解析（G15/G19/G20 的 label-pair-split 假 0 即此）。
+# 补 font 可选组；rotate/font 顺序按发射序（rotate 在前）。
 # ---------------------------------------------------------------------------
 _B20L = re.compile(
-    r"\\node\[anchor=center(?:, rotate=([\d.]+))?\] at \(([-\d.]+), ([-\d.]+)\) "
+    r"\\node\[anchor=center(?:,\s*rotate=([\d.]+))?(?:,\s*font=[^\]]+)?\] "
+    r"at \(([-\d.]+), ([-\d.]+)\) "
     r"\{(.*)\};\s*% B20L owner=(\S+) kind=(\S+) anchor=(\S+)")
 
 

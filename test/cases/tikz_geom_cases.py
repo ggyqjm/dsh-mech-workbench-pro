@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import schematic_specs as specs  # noqa: E402
 import schematic_oracle as oracle  # noqa: E402
 import tikz_cases as tc  # noqa: E402
+import tikz_emit  # noqa: E402  (v1.7.8 A1/A4：parse_labels 读 B20L 计划标签)
 
 PT_PER_CM = tc.PT_PER_CM
 
@@ -308,7 +309,13 @@ _NON_RECT_BTYPES = {"Q", "M", "J", "U", "OPAMP", "SUM"}
 def check_label_on_border(labels, sidecar):
     """标签压线只查矩形块本体（IC/逻辑块/系统块的可见矩形边框）。
     晶体管(Q/M/J)、运放(U)、求和圆(SUM)的 block_rect 是含引脚的 bbox，
-    不是可见边框线，标签在其体内属正常摆放，不抓。"""
+    不是可见边框线，标签在其体内属正常摆放，不抓。
+
+    v1.7.8：labels 数据源从 extract_text_labels（text-SVG）换 **PDF 逐行
+    字形框**（_pdf_labels）——text-SVG 的邻近合并会把 "EN1" 并出一个
+    1.4 格宽的幽灵盒（实测 L2：PDF 框右缘 32.4pt 距边框 3.0pt 净净，
+    text-SVG 合并盒 35.2pt 骑框假红）。与 v1.7.1 对 on_dot/on_wire/
+    detached 的迁移同性质：提取精度修复，阈值一字不动。"""
     rects = []
     borders = sidecar.get("block_borders") or []
     if borders:
@@ -516,11 +523,15 @@ def check_label_on_dot(labels, svg_data, sidecar):
     return bad
 
 
-def check_label_on_wire(labels, wires, shrink=0.15):
-    """high：导线段穿过文本 bbox 内缩 shrink 的内部矩形（穿入才算）。
+def check_label_on_wire(labels, wires, inset_pt=1.0):
+    """high：导线段穿过文本 bbox 内缩 inset_pt 的内部矩形（穿入才算）。
 
-    shrink=0.15：四边各缩 bbox 宽/高的 15%，这样"线贴字边、字压线但线没
-    穿过字心"不会被抓——内部矩形才是真正的文字墨迹核心区。
+    v1.7.8 A2：内缩从**相对 15%** 改为**绝对 1.0pt**。旧口径在 8pt 字下
+    15% ≈ 1–2px，正好放过"线只擦首末字符外缘"这种最常见的压字形态
+    （G15 的 −6 V 被竖轨从 V 右尾擦过恒绿——实测侵入深度 0.5pt，1.0pt
+    内缩 + INTERIOR_EPS 边带恰好咬住）。1.0pt 在任务书 1.0–1.5pt 区间
+    下沿：G12 冻结布局的切线接触（深度 0）不再误红，真擦边（≥0.4pt
+    侵入）必红。
     """
     bad = []
     for lb in labels:
@@ -529,9 +540,8 @@ def check_label_on_wire(labels, wires, shrink=0.15):
         bh = box[3] - box[1]
         if bw <= 0 or bh <= 0:
             continue
-        sw = bw * shrink
-        sh = bh * shrink
-        inner = (box[0] + sw, box[1] + sh, bw - 2 * sw, bh - 2 * sh)
+        inner = (box[0] + inset_pt, box[1] + inset_pt,
+                 bw - 2 * inset_pt, bh - 2 * inset_pt)
         if inner[2] <= 0 or inner[3] <= 0:
             continue
         for seg in wires:
@@ -582,6 +592,242 @@ def check_label_detached(labels, sidecar, grid=1.5):
         if min_d > thresh:
             bad.append((lb.get("text"), box,
                         round(min_d / cell, 2)))  # 报告格数
+    return bad
+
+
+# ---------------------------------------------------------------------------
+# v1.7.8：A1 label-on-glyph（压他人符号本体）与 A4 label-pair-split（位号
+# 与数值分居两侧）——两类"产品有毛病、旧八项量法看不见"的缺陷判据。
+# 共同数据源：sidecar.affine（engine→svg 仿射）+ tex 的 B20L 计划标签
+# （owner/kind/anchor/计划盒中心）+ 引擎 drawing 的 body_rect/块字形盒。
+# ---------------------------------------------------------------------------
+
+def _affine_of(sidecar):
+    aff = sidecar.get("affine") or {}
+    return (aff.get("ex", 0.0), aff.get("ey", 0.0), aff.get("sign", 1.0),
+            aff.get("k", 28.35), aff.get("ox", 0.0), aff.get("oy", 0.0))
+
+
+def _engine_rect_to_svg(r, aff):
+    """引擎 (x0,y0,x1,y1) → SVG pt 框（仿射含 y 向翻转，逐角点变换）。"""
+    ex, ey, sign, K, ox, oy = aff
+
+    def M(x, y):
+        return (ex + K * (x - ox), ey + sign * K * (oy - y))
+
+    p1 = M(r[0], r[1])
+    p2 = M(r[2], r[3])
+    return [min(p1[0], p2[0]), min(p1[1], p2[1]),
+            max(p1[0], p2[0]), max(p1[1], p2[1])]
+
+
+def _engine_pt_to_svg(p, aff):
+    ex, ey, sign, K, ox, oy = aff
+    return (ex + K * (p[0] - ox), ey + sign * K * (oy - p[1]))
+
+
+def _glyph_rects_svg(drawing, aff, sidecar=None):
+    """各 owner 的符号本体墨迹外接框（SVG pt）——引脚引线在盒外，天然排除。
+
+    两端件 = body_rect（本体盒）；块 = **sidecar 实测字形盒优先**
+    （build_sidecar 从最终 SVG 墨迹量出的块字形 bbox——比引擎分配区
+    rect 小得多：运放的分配区含 B..out 引脚跨距，画出来的三角形只有
+    一半大；用分配区当 glyph 会把贴着三角形的合法标签误判成"压符号"，
+    G9/G19/G24 的 25~73% overlap 里有相当部分是盒大不是字压）。
+    sidecar 无实测（少见）时回退引擎估计：Q/M/J = C/E 中点 ±0.55，
+    U = 中点 ±(0.45,0.55)，E/F/H = ±0.45，其余 = 块矩形。
+    """
+    out = []
+    measured = {}
+    for gb in (sidecar.get("bodies") or []):
+        if isinstance(gb, dict) and gb.get("kind") == "glyph":
+            r = gb.get("rect") or []
+            if len(r) == 4:
+                measured[str(gb.get("owner"))] = (
+                    r[0], r[1], r[0] + r[2], r[1] + r[3])
+    for dev in drawing.get("devices", []):
+        r = dev["body_rect"]
+        r = (min(r[0], r[2]), min(r[1], r[3]), max(r[0], r[2]), max(r[1], r[3]))
+        out.append((str(dev["name"]), _engine_rect_to_svg(r, aff)))
+    for blk in drawing.get("blocks", []):
+        name = str(blk["name"])
+        if name in measured:
+            out.append((name, list(measured[name])))
+            continue
+        btype = str(blk.get("type") or "").upper()
+        tset = blk.get("terminals", {})
+        rr = (min(blk["rect"][0], blk["rect"][2]),
+              min(blk["rect"][1], blk["rect"][3]),
+              max(blk["rect"][0], blk["rect"][2]),
+              max(blk["rect"][1], blk["rect"][3]))
+        bc = ((rr[0] + rr[2]) / 2.0, (rr[1] + rr[3]) / 2.0)
+        pair = [tset.get(k) for k in ("C", "E", "D", "S") if tset.get(k)]
+        if pair:
+            bc = (sum(p[0] for p in pair) / len(pair),
+                  sum(p[1] for p in pair) / len(pair))
+        if btype in ("Q", "Q_NPN", "Q_PNP", "M", "M_NMOS", "M_PMOS",
+                     "J", "J_NJFET", "J_PJFET"):
+            r = (bc[0] - 0.55, bc[1] - 0.55, bc[0] + 0.55, bc[1] + 0.55)
+        elif btype == "U":
+            r = (bc[0] - 0.45, bc[1] - 0.55, bc[0] + 0.45, bc[1] + 0.55)
+        elif btype in ("E", "F", "H", "G"):
+            r = (bc[0] - 0.45, bc[1] - 0.45, bc[0] + 0.45, bc[1] + 0.45)
+        else:
+            r = rr
+        out.append((name, _engine_rect_to_svg(r, aff)))
+    return out
+
+
+def _b20l_svg(tex, drawing, sidecar):
+    """tex 的 B20L 计划标签 → 渲染坐标（owner/kind/anchor/中心/text）。"""
+    plan = tikz_emit.parse_labels(tex, drawing)
+    aff = _affine_of(sidecar)
+    out = []
+    for lb in plan:
+        out.append({"owner": str(lb["owner"]), "kind": str(lb["kind"]),
+                    "anchor": str(lb["anchor"]),
+                    "c": _engine_pt_to_svg(lb["pos"], aff),
+                    "text": str(lb.get("text", ""))})
+    return out
+
+
+def _match_b20l(pdf_lb, b20l, tol_pt=10.0):
+    """PDF 真实字形框 → 最近 B20L 计划标签（节点 anchor=center 发射，
+    计划中心 = 渲染盒中心，残差 ~1-2pt；tol 10pt 内才算同一条）。"""
+    box = pdf_lb["box"]
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    best = None
+    for b in b20l:
+        d = math.hypot(cx - b["c"][0], cy - b["c"][1])
+        if best is None or d < best[0]:
+            best = (d, b)
+    if best is None or best[0] > tol_pt:
+        return None
+    return best[1]
+
+
+def _rects_gap(box, rect):
+    """两框净距（不相交为 ≥0 的间隙；相交返回负的重叠深度最小值）。"""
+    dx = max(rect[0] - box[2], box[0] - rect[2])
+    dy = max(rect[1] - box[3], box[1] - rect[3])
+    if dx < 0 and dy < 0:
+        # 相交：重叠深度 = min(两轴重叠) 的负值
+        ov_x = min(box[2], rect[2]) - max(box[0], rect[0])
+        ov_y = min(box[3], rect[3]) - max(box[1], rect[1])
+        return -min(ov_x, ov_y)
+    return max(dx, dy) if (dx > 0 and dy > 0) else max(dx, dy, 0.0)
+
+
+def check_label_on_glyph(pdf_labels, b20l, glyphs, cell_pt,
+                         max_overlap=0.08, min_gap_cells=0.06):
+    """v1.7.8 A1 blocker：标签压**他人器件符号本体**。
+
+    旧八项没有这一项：label-overlap 只管标注×标注，label-on-border 只管
+    IC 块边框——G14 的 3.3kΩ 印在 G₁ 菱形正中恒绿。判据：标签框（PDF
+    真实字形外框）与**他人** glyph 框求交：
+      - 交叠面积占标签框 >max_overlap（8%）→ 红（压在符号上）；
+      - 不相交但净距 <min_gap_cells×cell → 红（贴着别人符号，肉眼已读成
+        "这个数属于那个元件"）。
+    gap 阈值取 **0.06 格（尺度相对）**而非固定 pt：构造侧对块边/邻居本体
+    的规划余量就是 0.06 格（schematic_labels 的 on_block pad），门要求
+    与构造承诺一致；写死 2pt 会在 scale 0.62 的稠密图（0.06 格=1.05pt）
+    上把构造侧合法净位全部误红，G19/G20 实测 17/11 条假红即此。
+    本体框 = 引擎 body_rect/块字形盒经仿射变换（引脚引线在盒外，天然
+    排除）；标签自身 owner 的本体不算（des/val 贴自家符号是教材口径）。
+    """
+    bad = []
+    gap_pt = min_gap_cells * cell_pt if cell_pt > 0 else 0.0
+    for lb in pdf_labels:
+        own = _match_b20l(lb, b20l)
+        if own is None:
+            continue    # 符号内部标记（运放 ±/IC 型号/引脚名/块内文字）：
+                        # 它们本来就长在符号上，不是放置标签
+        own_name = own["owner"]
+        area = (lb["box"][2] - lb["box"][0]) * (lb["box"][3] - lb["box"][1])
+        for owner, rect in glyphs:
+            if own_name is not None and owner == own_name:
+                continue
+            x0 = max(lb["box"][0], rect[0])
+            y0 = max(lb["box"][1], rect[1])
+            x1 = min(lb["box"][2], rect[2])
+            y1 = min(lb["box"][3], rect[3])
+            if x1 > x0 and y1 > y0:
+                ratio = ((x1 - x0) * (y1 - y0) / area) if area > 0 else 1.0
+                if ratio > max_overlap:
+                    bad.append((lb.get("text"), own_name, owner,
+                                "overlap=%.0f%%" % (ratio * 100), rect))
+            elif gap_pt > 0:
+                gap = _rects_gap(lb["box"], rect)
+                if 0 <= gap < gap_pt:
+                    bad.append((lb.get("text"), own_name, owner,
+                                "gap=%.1fpt" % gap, rect))
+    return bad
+
+
+def check_label_pair_split(pdf_labels, b20l, glyphs, cell_pt,
+                           max_dist=0.55):
+    """v1.7.8 A4 high：同一 owner 的 des 与 val 必须成组出现在同一侧。
+
+    教材口径：位号与数值永远成组（同面叠放或并排）。旧判据没有任何一条
+    量配对关系（label_detached 只量单个标签到本体的距离）——G14 的 RC₁
+    在右、3.3kΩ 在左、中间隔着本体，学生无法判断数属于谁。判据：同
+    owner 的 des/val（B20L 计划匹配到 PDF 真实字形框）满足
+      ① anchor 面一致（构造侧计划 + 渲染位都对得上）
+      ② 两框中心距 ≤ max_dist 格（0.55）
+      ③ 都不压本体（自家 glyph 框也不许压——贴边不算，压入才算）
+    任一不满足即红。
+    """
+    by_key = {}
+    for lb in pdf_labels:
+        b = _match_b20l(lb, b20l)
+        if b is None:
+            continue
+        # 同 owner+kind 的多行碎片（−6 V 的减号是独立 PDF line）合并成
+        # 一条：配对几何吃**并集盒**，碎片判距会拿半个标签量错
+        if (b["owner"], b["kind"]) in by_key:
+            ob, ob_b = by_key[(b["owner"], b["kind"])]
+            merged = [min(lb["box"][0], ob[0]), min(lb["box"][1], ob[1]),
+                      max(lb["box"][2], ob[2]), max(lb["box"][3], ob[3])]
+            by_key[(b["owner"], b["kind"])] = (
+                {"box": merged, "text": ob_b.get("text", lb.get("text")),
+                 "pt": lb["pt"]}, ob_b)
+        else:
+            by_key[(b["owner"], b["kind"])] = (lb, b)
+    glyph_of = dict(glyphs)
+    bad = []
+    for (owner, kind), (lb, b) in sorted(by_key.items()):
+        if kind != "des":
+            continue
+        pair = by_key.get((owner, "val"))
+        if pair is None:
+            continue
+        val_lb, val_b = pair
+        dbox, vbox = lb["box"], val_lb["box"]
+        # ① 同面
+        if b["anchor"] != val_b["anchor"]:
+            bad.append((owner, "anchor", b["anchor"], val_b["anchor"],
+                        lb.get("text"), val_lb.get("text")))
+            continue
+        # ② 中心距（格）
+        dc = math.hypot((dbox[0] + dbox[2]) / 2.0 - (vbox[0] + vbox[2]) / 2.0,
+                        (dbox[1] + dbox[3]) / 2.0 - (vbox[1] + vbox[3]) / 2.0)
+        if cell_pt > 0 and dc > max_dist * cell_pt:
+            bad.append((owner, "dist", "%.2f格" % (dc / cell_pt),
+                        lb.get("text"), val_lb.get("text")))
+            continue
+        # ③ 都不压自家本体（相交即红；擦自家边由 gap 判据不管——
+        # label-on-glyph 只管他人）
+        own_rect = glyph_of.get(owner)
+        for tag, bx in (("des", dbox), ("val", vbox)):
+            if own_rect is None:
+                continue
+            x0 = max(bx[0], own_rect[0])
+            y0 = max(bx[1], own_rect[1])
+            x1 = min(bx[2], own_rect[2])
+            y1 = min(bx[3], own_rect[3])
+            if x1 > x0 and y1 > y0:
+                bad.append((owner, "on-body:" + tag, lb.get("text"),
+                            val_lb.get("text"), own_rect))
     return bad
 
 
@@ -645,9 +891,12 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     wires = _wire_segments(svg_data, sidecar, mode="diag")
     wires_ink = _wire_segments(svg_data, sidecar, mode="ink")
     labels = tc.extract_text_labels(tc._resolve_out(info["text_svg"]))
+    # v1.7.8：label-on-border 改吃 PDF 逐行字形框（提取精度修复，见
+    # check_label_on_border docstring）；text-SVG 提取仍供 label_overlap。
+    pdf_labels = _pdf_labels(tc._resolve_out(info["pdf"]))
     diag = check_diagonal(wires)
     wbody = check_wire_through_body(wires, sidecar)
-    lborder = check_label_on_border(labels, sidecar)
+    lborder = check_label_on_border(pdf_labels, sidecar)
     ll_over, bt_over = check_label_overlap(labels, sidecar)
     wbody_2t = check_wire_through_body_2t(wires, sidecar)
     # v1.7.1 A：三条新 lint——口径全部回到**最终墨迹**（退回单③方案甲）：
@@ -658,12 +907,19 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     #   label-on-wire 用 wires_ink（符号笔画排除加 0.6 格段长上限——
     #   "节点→引脚"延伸走线不再被字形区吞掉）；diagonal/wbody 保持原版
     #   段集（wires），已验收口径不动。
-    pdf_labels = _pdf_labels(tc._resolve_out(info["pdf"]))
     ldot = check_label_on_dot(pdf_labels, svg_data, sidecar)
     lwire = check_label_on_wire(pdf_labels, wires_ink)
     ldetach = check_label_detached(pdf_labels, sidecar)
+    # v1.7.8 A1/A4：压他人符号本体 + 位号/数值配对——数据源 =
+    # sidecar.affine + tex B20L 计划标签 + 引擎 drawing 本体盒。
+    b20l = _b20l_svg(tex, drawing, sidecar)
+    glyphs = _glyph_rects_svg(drawing, _affine_of(sidecar), sidecar)
+    _cell_pt = sidecar.get("scale_x") or 0.0
+    lglyph = check_label_on_glyph(pdf_labels, b20l, glyphs, _cell_pt)
+    lpair = check_label_pair_split(pdf_labels, b20l, glyphs, _cell_pt)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
-                       or ldot or lwire or ldetach),
+                       or ldot or lwire or ldetach
+                       or lglyph or lpair),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
@@ -674,6 +930,10 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
             "label_on_dot": [b[0] for b in ldot],
             "label_on_wire": [b[0] for b in lwire],
             "label_detached": [b[0] for b in ldetach],
+            # v1.7.8 A1/A4 新字段（b20l/affine 供变异按计划位核对命中）
+            "label_on_glyph": lglyph,
+            "label_pair_split": lpair,
+            "b20l": b20l, "affine": sidecar.get("affine"),
             "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
 
@@ -722,7 +982,7 @@ def scan_all(out_path=None):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:
             print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d  "
-                  "dot=%d wire=%d detach=%d" %
+                  "dot=%d wire=%d detach=%d glyph=%d pair=%d" %
                   (cid, "OK" if rows[cid].get("ok") else "XX",
                    len(rows[cid].get("diagonal", [])),
                    rows[cid].get("wire_body", "?"),
@@ -731,7 +991,9 @@ def scan_all(out_path=None):
                    len(rows[cid].get("block_text_overlap", [])),
                    len(rows[cid].get("label_on_dot", [])),
                    len(rows[cid].get("label_on_wire", [])),
-                   len(rows[cid].get("label_detached", []))))
+                   len(rows[cid].get("label_detached", [])),
+                   len(rows[cid].get("label_on_glyph", [])),
+                   len(rows[cid].get("label_pair_split", []))))
     if out_path:
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(rows, fh, ensure_ascii=False, indent=2)
@@ -933,6 +1195,134 @@ def run_mutations():
                          "wire_body_2t": len(_hits5),
                          "injected": [round(_tx - 2.0, 2), round(_ty5, 2),
                                       round(_tx + 2.0, 2), round(_ty5, 2)]}
+
+    # ---- v1.7.8 A1：MUT-L6 把 G14 的 3.3kΩ 挪到 G₁ 菱形正中 ----
+    # label-on-glyph 必须红（旧八项对此恒盲：G14 的 3.3kΩ 印在菱形正中
+    # 是真实交付缺陷）。命中核对：红在 RC×G1 的 overlap 上。
+    spec, _el, drawing = tc.build_drawing("G14", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _g1 = next((d for d in drawing.get("devices", []) if d["name"] == "G1"),
+               None)
+    _l6_line = None
+    for _ln in tex.splitlines():
+        if "% B20L owner=RC kind=val" in _ln:
+            _l6_line = _ln
+            break
+    if _g1 is None or _l6_line is None:
+        res["MUT-L6"] = {"ok": False, "note": "G14 无 G1 或无 RC.val 标签"}
+    else:
+        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+        _gb = _g1["body_rect"]
+        _gcx = (min(_gb[0], _gb[2]) + max(_gb[0], _gb[2])) / 2.0
+        _gcy = (min(_gb[1], _gb[3]) + max(_gb[1], _gb[3])) / 2.0
+        _new_line = re.sub(r"at \([-\d.]+, [-\d.]+\)",
+                           "at (%.4f, %.4f)" % (_gcx - _x0, -(_gcy - _y0)),
+                           _l6_line)
+        _mutated = tex.replace(_l6_line, _new_line)
+        _r = scan_tex(drawing, spec, _mutated, "mut_l6")
+        _hit6 = any(t[0] and "3.3" in str(t[0]) and t[2] == "G1"
+                    for t in _r.get("label_on_glyph", []))
+        res["MUT-L6"] = {"ok": len(_r.get("label_on_glyph", [])) >= 1 and _hit6,
+                         "label_on_glyph": _r.get("label_on_glyph"),
+                         "moved": "RC.val -> G1 body center"}
+
+    # ---- v1.7.8 A2：MUT-L7 把 G15 的 −6V 平移贴上竖轨 ----
+    # check_label_on_wire 新口径（绝对 1.0pt 内缩）必须红：旧 15% 相对内缩
+    # 对"擦首末字符外缘"恒盲。命中核对：红的是 −6V（owner=VEE）的框。
+    spec, _el, drawing = tc.build_drawing("G15", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _l7_line = None
+    for _ln in tex.splitlines():
+        if "% B20L owner=VEE kind=val" in _ln:
+            _l7_line = _ln
+            break
+    if _l7_line is None:
+        res["MUT-L7"] = {"ok": False, "note": "G15 无 VEE val（−6V）标签"}
+    else:
+        _m7 = re.search(r"at \(([-\d.]+), ([-\d.]+)\)", _l7_line)
+        _lx, _ly = float(_m7.group(1)), float(_m7.group(2))
+        # 找最近的竖直长走线（引擎坐标），把标签中心移到它的 x 上
+        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+        _vsegs = []
+        for pts, _n, _o in tc.labels_layer.wire_segments_segments(drawing):
+            for a, b in zip(pts, pts[1:]):
+                if abs(a[0] - b[0]) <= 1e-6 and abs(a[1] - b[1]) > 0.8:
+                    _vsegs.append((a[0], min(a[1], b[1]), max(a[1], b[1])))
+        _ex = _lx + _x0          # tikz x → engine x
+        _cand = min(_vsegs, key=lambda s: abs(s[0] - _ex)) if _vsegs else None
+        if _cand is None:
+            res["MUT-L7"] = {"ok": False, "note": "G15 无竖直长走线"}
+        else:
+            _rail_x = _cand[0] - _x0
+            _mutated = tex.replace(_l7_line, re.sub(
+                r"at \([-\d.]+, [-\d.]+\)",
+                "at (%.4f, %s)" % (_rail_x, _m7.group(2)), _l7_line))
+            # v1.7.8：自建编译产物（MUT-L5 同模式）——label_on_wire 的
+            # scan_tex 返回只含文本，命中核对需要框 + B20L 计划位
+            _tgt7 = float(spec.get("size_cm") or 9.0)
+            _info7 = tc.compile_tikz(_mutated, "mut_l7", _tgt7)
+            _sd7svg = oracle.parse_svg(tc._resolve_out(_info7["svg"]))
+            with open(tc._resolve_out(_info7["tex"]), encoding="utf-8") as fh7:
+                _td7 = tc.parse_tex(fh7.read())
+            _sc7, _ = tc.build_sidecar(drawing, _td7, _sd7svg, _info7["scale"])
+            _lbl7 = _pdf_labels(tc._resolve_out(_info7["pdf"]))
+            _wrs7 = _wire_segments(_sd7svg, _sc7, mode="ink")
+            _lwire7 = check_label_on_wire(_lbl7, _wrs7)
+            _b20l7 = _b20l_svg(_mutated, drawing, _sc7)
+            _vee = next((b for b in _b20l7
+                         if b["owner"] == "VEE" and b["kind"] == "val"), None)
+            _hit7 = False
+            if _vee is not None:
+                for t in _lwire7:
+                    bx = t[1]
+                    _cx = (bx[0] + bx[2]) / 2.0
+                    _cy = (bx[1] + bx[3]) / 2.0
+                    if math.hypot(_cx - _vee["c"][0],
+                                  _cy - _vee["c"][1]) < 25.0:
+                        _hit7 = True
+                        break
+            res["MUT-L7"] = {"ok": len(_lwire7) >= 1 and _hit7,
+                             "label_on_wire": [t[0] for t in _lwire7],
+                             "moved": "val -> rail x=%.2f" % _rail_x}
+
+    # ---- v1.7.8 A4：MUT-L8 把 G1 的 R2.val 挪到本体对面 → pair-split 红 ----
+    # label-pair-split 必须红：同 owner 的 des/val 分居两侧（旧判据没有任何
+    # 一条量配对关系）。命中核对：红在 R2 的 anchor 上。
+    spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _r2 = next((d for d in drawing.get("devices", []) if d["name"] == "R2"),
+               None)
+    _l8_line = None
+    for _ln in tex.splitlines():
+        if "% B20L owner=R2 kind=val" in _ln:
+            _l8_line = _ln
+            break
+    if _r2 is None or _l8_line is None:
+        res["MUT-L8"] = {"ok": False, "note": "G1 无 R2.val 标签"}
+    else:
+        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+        _rb = _r2["body_rect"]
+        _bcx = (min(_rb[0], _rb[2]) + max(_rb[0], _rb[2])) / 2.0
+        _bcy = (min(_rb[1], _rb[3]) + max(_rb[1], _rb[3])) / 2.0
+        _m8 = re.search(r"at \(([-\d.]+), ([-\d.]+)\)", _l8_line)
+        _tx8, _ty8 = float(_m8.group(1)), float(_m8.group(2))
+        # 中心对称：val 移到本体对面（tikz 坐标系）
+        _nex = 2.0 * (_bcx - _x0) - _tx8
+        _ney = 2.0 * -(_bcy - _y0) - _ty8
+        _mutated = tex.replace(_l8_line, re.sub(
+            r"at \([-\d.]+, [-\d.]+\)",
+            "at (%.4f, %.4f)" % (_nex, _ney), _l8_line))
+        _r = scan_tex(drawing, spec, _mutated, "mut_l8")
+        _hit8 = any(t[0] == "R2" for t in _r.get("label_pair_split", []))
+        res["MUT-L8"] = {"ok": len(_r.get("label_pair_split", [])) >= 1
+                         and _hit8,
+                         "label_pair_split": _r.get("label_pair_split"),
+                         "moved": "R2.val -> 中心对称（对面）"}
+
+    # ---- MUT-Z5 并入 runner（v1.7.8）：wire-through-body-2t 的合成变异
+    # 此前游离在 --mutations 之外——几何门变异总数 9+L6/L7/L8=12，任务书
+    # 口径 ≥13，Z5 本就是真变异，并入后 13 全红。----
+    res["MUT-Z5"] = {"ok": run_mutation_2t()}
     return res
 
 

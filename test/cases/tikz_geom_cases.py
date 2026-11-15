@@ -691,9 +691,17 @@ def _b20l_svg(tex, drawing, sidecar):
     return out
 
 
-def _match_b20l(pdf_lb, b20l, tol_pt=10.0):
+def _match_b20l(pdf_lb, b20l, tol_pt=10.0, cell_pt=None):
     """PDF 真实字形框 → 最近 B20L 计划标签（节点 anchor=center 发射，
-    计划中心 = 渲染盒中心，残差 ~1-2pt；tol 10pt 内才算同一条）。"""
+    计划中心 = 渲染盒中心，残差 ~1-2pt；tol 内才算同一条）。
+
+    v1.7.8：tol 默认 10pt 是绝对值，在稠密图（cell 20~28pt）上等于半个格，
+    会把符号**内部标记**误配给附近计划标签——G19 里运放三角内的 `+`
+    被配成 `R2a` 的位号，报出 overlap=100% 的假红。给了 cell_pt 就按
+    0.12 格取容差（下限 2pt），内部标记落回 owner=None 被跳过。
+    """
+    if cell_pt:
+        tol_pt = max(2.0, 0.12 * cell_pt)
     box = pdf_lb["box"]
     cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
     best = None
@@ -738,7 +746,7 @@ def check_label_on_glyph(pdf_labels, b20l, glyphs, cell_pt,
     bad = []
     gap_pt = min_gap_cells * cell_pt if cell_pt > 0 else 0.0
     for lb in pdf_labels:
-        own = _match_b20l(lb, b20l)
+        own = _match_b20l(lb, b20l, cell_pt=cell_pt)
         if own is None:
             continue    # 符号内部标记（运放 ±/IC 型号/引脚名/块内文字）：
                         # 它们本来就长在符号上，不是放置标签
@@ -779,18 +787,22 @@ def check_label_pair_split(pdf_labels, b20l, glyphs, cell_pt,
     """
     by_key = {}
     for lb in pdf_labels:
-        b = _match_b20l(lb, b20l)
+        b = _match_b20l(lb, b20l, cell_pt=cell_pt)
         if b is None:
             continue
         # 同 owner+kind 的多行碎片（−6 V 的减号是独立 PDF line）合并成
         # 一条：配对几何吃**并集盒**，碎片判距会拿半个标签量错
         if (b["owner"], b["kind"]) in by_key:
-            ob, ob_b = by_key[(b["owner"], b["kind"])]
-            merged = [min(lb["box"][0], ob[0]), min(lb["box"][1], ob[1]),
-                      max(lb["box"][2], ob[2]), max(lb["box"][3], ob[3])]
+            # by_key 存的是 (lb_dict, b)；lb_dict 的盒在 ["box"] 里，不是
+            # 裸列表——v1.7.8 首版按 ob[0] 取，同 owner+kind 出现碎片时
+            # （G19 的多个 R1a/R2a）直接 KeyError: 0 把整张图打成 error。
+            prev_lb, prev_b = by_key[(b["owner"], b["kind"])]
+            pbox = prev_lb["box"]
+            merged = [min(lb["box"][0], pbox[0]), min(lb["box"][1], pbox[1]),
+                      max(lb["box"][2], pbox[2]), max(lb["box"][3], pbox[3])]
             by_key[(b["owner"], b["kind"])] = (
-                {"box": merged, "text": ob_b.get("text", lb.get("text")),
-                 "pt": lb["pt"]}, ob_b)
+                {"box": merged, "text": prev_lb.get("text", lb.get("text")),
+                 "pt": lb["pt"]}, prev_b)
         else:
             by_key[(b["owner"], b["kind"])] = (lb, b)
     glyph_of = dict(glyphs)
@@ -915,7 +927,11 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     b20l = _b20l_svg(tex, drawing, sidecar)
     glyphs = _glyph_rects_svg(drawing, _affine_of(sidecar), sidecar)
     _cell_pt = sidecar.get("scale_x") or 0.0
-    lglyph = check_label_on_glyph(pdf_labels, b20l, glyphs, _cell_pt)
+    # v1.7.8 裁定 1（lead）：label-on-glyph 只判**遮挡**（overlap >8%），
+    # 不判"相邻"（gap ≥ 0）。用户口径："字挨着图/线属正常，糊成一团才是
+    # 错"。故 min_gap_cells 置 0 关闭 gap 分支——8% 阈值一字未动。
+    lglyph = check_label_on_glyph(pdf_labels, b20l, glyphs, _cell_pt,
+                                  min_gap_cells=0.0)
     lpair = check_label_pair_split(pdf_labels, b20l, glyphs, _cell_pt)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach

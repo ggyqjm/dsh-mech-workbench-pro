@@ -668,6 +668,13 @@ def place_labels(drawing, spec=None, faults=None):
     two_term_centers = [_rect_center(d["body_rect"]) for d in devices]
     glyph_obstacles = [_glyph_rect(b) for b in blocks
                        if b.get("type") in ("Q", "M", "J")]
+    # v1.7.8：U 型运放的字形墨迹此前构造侧**全盲**（_glyph_rect 只管
+    # Q/M/J）——门侧 label-on-glyph 用 sidecar 实测三角框判红，实测墨迹
+    # ⊆ 分配框（G19 三运放、G24/G26 各一，仿射换算逐一对账），故障碍盒
+    # = 分配框本身，不加 pad。G24 的 Cs/R1 55%/14%、G19 的 Vin1 32%
+    # 压三角均此根因。
+    glyph_obstacles.extend(_rect_xy(b["rect"]) for b in blocks
+                           if b.get("type") == "U")
     # B21-5 修补：矩形块（IC/BLOCK）本体也是标签硬障碍。桌面标签骑在块
     # 边框上会读成乱码（G25 的 10μF 一度压在 IC 下边框）。
     # v1.7.8：扩到**全部画矩形边框的块族**（门/DFF/计数器/数字块/Block/
@@ -884,11 +891,14 @@ def place_labels(drawing, spec=None, faults=None):
                     or on_block)
 
     def gate_free(box, owner, own_block=None):
-        """repick 用：只拦几何门真能判到的硬伤（压线/压标签/出画布/压字形/
-        压块框）。R25（距本体中心）与 R13（压他人本体盒）是引擎侧估计，
-        几何门不判；repick 若按它们拦，会把"视觉上没问题但估计盒偏大"的
-        净面判死，逼回压线面（G25 的 VCC/C1 即此）。"""
-        r26, r_band, _r25, r12, _r13, _r27 = lint_state(box, owner)
+        """repick 用：只拦几何门真能判到的硬伤（压线/压标签/压他人本体/
+        出画布/压字形/压块框）。R25（距本体中心）是引擎侧估计，几何门
+        不判；repick 若按它拦，会把"视觉上没问题但估计盒偏大"的净面判
+        死，逼回压线面（G25 的 VCC/C1 即此）。
+        v1.7.8：r13（压他人本体）**必须拦**——旧注释"几何门不判"是
+        v1.7.4 的口径，A1 label-on-glyph 起门侧就用 body_rect/墨迹框判
+        他人本体了（G19 的 Vin2 经 repick 落进 Vin1 墨迹 100% 即此放行）。"""
+        r26, r_band, _r25, r12, r13, _r27 = lint_state(box, owner)
         frame_v = frame is not None and (box[0] < frame[0]
                                          or box[1] < frame[1]
                                          or box[2] > frame[2]
@@ -901,7 +911,8 @@ def place_labels(drawing, spec=None, faults=None):
         # v1.7.4：repick 保守起见仍拦 r_band（贴带）——repick 只在标签互压
         # 时触发，放宽会让重选面落进"贴带且压他人本体"的组合
         # （G3/G14/G15/G17 回归实测）。
-        return not (r26 or r_band or r12 or frame_v or glyph or on_block)
+        return not (r26 or r_band or r12 or r13 or frame_v or glyph
+                    or on_block)
 
     def acceptable(box, owner, own_block=None):
         """lint 全净 + 不出画布 + 不压三端字形（pick 的净面判据）。
@@ -932,12 +943,21 @@ def place_labels(drawing, spec=None, faults=None):
     _SLIDE_PAD = 0.06  # v1.7.8：邻居本体净距（格）= 门侧 gap 条款同值
 
     def _slide_cands(order, bc, rect, text, wide=False):
-        """候选 = **两梯队**：tier-0 = 8 基础面（v1.7.7 口径，slide=0），
+        """候选 = **三梯队**：tier-0 = 8 基础面（v1.7.7 口径，slide=0），
         tier-1 = 滑位（微滑 ±0.08/±0.16 先于大滑 ±0.35/±0.7——冻结面的
-        微调优先于大幅让位）。
+        微调优先于大幅让位），tier-2 = 径向外移（仅左/右/斜角面——
+        above/below 的径向档已在 tier-1）。
+
+        tier-2 的存在理由：label_gap 0.02~0.04 的贴脸图（G20/G25）里，
+        成对标签的渲染字形比估计盒宽（G25 VCC des 估 0.61 格、渲染约
+        0.75），停在基位就是门侧 pair on-body 红；左/右/斜角面此前的
+        滑位只有切向，没有"往外让"的档。径向档取 0.35/0.7 两步（与
+        tier-1 大滑同幅）；**1.0 格不设档**——外移 1.0 后标注中心距本体
+        中心普遍越过 R25_MAX 1.4、距引脚锚点常越过 detached 1.5
+        （G25 VCC 实测 1.60），候选必被 r26/r25 拦死，是死档。
 
         梯队结构保证：v1.7.7 里 phase-0/1 干净的基础面决策逐字节保留
-        （G12 位号冻结依此）；滑位只在基础面全脏时入场。
+        （G12 位号冻结依此）；滑位/径向档只在基础面全脏时入场。
         返回 [(face, dx, dy, box, tier)]，tier-0 在前。
         """
         base = _face_boxes(bc, rect, text, wide=wide, metrics=metrics,
@@ -977,15 +997,44 @@ def place_labels(drawing, spec=None, faults=None):
                             sh(b, sx * _SLIDE, 0), 1))
                 out.append((face, 0.0, sy * _SLIDE,
                             sh(b, 0, sy * _SLIDE), 1))
+        # tier-2：径向外移（左/右/斜角面缺"往外让"档；above/below 的
+        # 径向档已在 tier-1 k=1,2，不重复出候选）
+        for face in order:
+            if face not in base or face in ("above", "below"):
+                continue
+            b = base[face]
+            if face in ("left", "right"):
+                s = 1.0 if face == "right" else -1.0
+                for k in (1, 2):
+                    out.append((face, s * _SLIDE * k, 0.0,
+                                sh(b, s * _SLIDE * k, 0.0), 2))
+            else:
+                sx = 1.0 if "right" in face else -1.0
+                sy = -1.0 if "above" in face else 1.0
+                for k in (1, 2):
+                    out.append((face, sx * _SLIDE * k, sy * _SLIDE * k,
+                                sh(b, sx * _SLIDE * k, sy * _SLIDE * k), 2))
+        # 注：曾试验 tier-3 对角微滑双轴组合档（±0.16,±0.16），G25 的 R1
+        # 实测净负收益——构造旗更优的擦线位渲染更差（发丝区构造旗与门侧
+        # 真框口径不可换算），已回退。候选空间扩到擦线区只会给兜底更多
+        # "旗上更好、渲染更差"的选项。
         return out
 
     def pick(owner, bc, rect, text, order, exclude_faces=(), wide=False,
              own_block=None):
         """按面优先级选首个"lint 全净"候选；全不净才按 lint 严重度择少。
 
-        兜底字典序 = (R26, R12, R13, 出画布, 压三端字形, R_nb, R27,
-        R25, -分, 优先级)——blocker 让位优先，必红/硬伤旗（R26/R12/R13/
-        出画布/压三端字形）居中，质量软旗（R27/R25，非门 E finding）最后。
+        兜底字典序 = (R26, R13, 压符号字形, R12, 出画布, R_nb, R27,
+        R25, -分, 优先级)——blocker 让位优先，必红/硬伤旗（R26/R13/
+        压符号字形/R12/出画布）居中，质量软旗（R27/R25，非门 E finding）
+        最后。
+        v1.7.8：R13（压他人符号本体）与压符号字形（glyph，Q/M/J 墨迹盒
+        + U 分配框——两者都是门侧 label-on-glyph 的红源）先于 R12
+        （标签互压）——压符号对读图的伤害大于标签相触，且 R12 是 0.225
+        pad 的**估计口径**（真实字形未必叠，门侧 label-overlap 用 2px
+        真字形），先避符号不会把红从 glyph 换成 overlap（G18/G19/G24
+        根因：旧序把"盖运放三角"排成了比"两标签挨着"更优，且构造侧
+        对 U 型全盲）。
         """
         cands = _face_boxes(bc, rect, text, wide=wide, metrics=metrics,
                             gap=gap)
@@ -1006,6 +1055,9 @@ def place_labels(drawing, spec=None, faults=None):
         # 软旗（0.06 格 padded，与门侧 gap 条款同值）。这样 v1.7.7 的
         # phase-0/1 干净决策逐字节保留，滑位只在稠密图入场。
         slide_cands = _slide_cands(order, bc, rect, text, wide=wide)
+        # v1.7.8：单标签流只用 tier-0/1（tier-2 径向档是成对标签的
+        # "往外让"专档——单标签的让位由 r13 提序承担，候选空间不扩，
+        # 干净图的兜底决策逐字节保留）。
         _tier0 = [c for c in slide_cands if c[4] == 0]
         _tier1 = [c for c in slide_cands if c[4] == 1]
         _n_t0 = len(_tier0)
@@ -1060,8 +1112,9 @@ def place_labels(drawing, spec=None, faults=None):
                     #（-gap，格）——梯度 tiebreak 不改任何阈值。
                     _gap_c = min((_rects_gap(box, r) for r, own in nb_bodies
                                   if own != owner), default=9.9)
-                    cand = (int(on_block), int(r26), int(r12),
-                            int(r13), int(r_band), int(frame_v), int(glyph),
+                    cand = (int(on_block), int(r26), int(r13),
+                            int(glyph), int(r12), int(r_band),
+                            int(frame_v),
                             int(r_nb), int(r27), int(r25), -sc, -_gap_c,
                             rank)
                     if _DEBUG_PICK:
@@ -1082,6 +1135,13 @@ def place_labels(drawing, spec=None, faults=None):
     # label-pair-split 量配对关系，构造侧必须成对决策。
     _PAIR_GAP = 0.03    # 对内间距（格）：渲染字形比估计盒高，0.06 会把
                         # 渲染中心距推过 0.55 格判据线（G14 rce 实测 0.56）
+    _PAIR_OWN_PAD = 0.12    # own-body 判定 pad（格）：渲染字形比估计盒宽
+                            # （G25 VCC des 估 0.61 渲染约 0.75，两侧各探出
+                            # ~0.07），label_gap 0.02~0.04 的贴脸基位在门侧
+                            # pair 判据③（相交即红，无阈值）必红。pad 取
+                            # 0.12 = _match_b20l 的 0.12 格同款量级；全量
+                            # spec 仅 G20（0.04）/G25（0.02）的 label_gap 低
+                            # 于它，其余图基位 gap≥0.20 不受影响。
 
     def _pair_box(face, dbox, vbox):
         """val 外环盒：锚定**滑移后的 des 盒**外侧（above/above-*：数值在
@@ -1100,14 +1160,30 @@ def place_labels(drawing, spec=None, faults=None):
         """成对 pick：返回 (des 盒, val 盒, face)。
 
         两阶段与 pick 同构。兜底字典序对**两盒的 flag 取或**（任一盒触发
-        即该面记 1），序与 pick 完全同构：(on_block, own_body, r26, r12,
-        r13, r_band, frame_v, glyph, r_nb, r27, r25, -sc, rank)——
-        label-on-glyph 的让位由 r13/r_nb（压他人本体）承担，且成对评分
-        后"分居两侧"不再是一个可选解。
+        即该面记 1），序与 pick 完全同构：(on_block, own_body, r26, r13,
+        glyph, r12, r_band, frame_v, r_nb, r27, r25, -sc, rank)——
+        label-on-glyph 的让位由 r13/glyph/r_nb（压他人本体与符号墨迹）
+        承担，且成对评分后"分居两侧"不再是一个可选解。v1.7.8：r13 与
+        glyph（Q/M/J 墨迹盒 + U 分配框）先于 r12（与 pick 同步——压
+        他人符号比标签相触伤读图，见 pick docstring）。
         """
         d_cands = _face_boxes(bc, rect, des, metrics=metrics, gap=gap)
         v_cands = _face_boxes(bc, rect, val, wide=True, metrics=metrics,
                               gap=gap)
+        # v1.7.8 A4：自家本体盒（des/val 压自家符号 = label-pair-split ③
+        # 的红源，构造侧必须避开；acceptable 的 r13 只管他人本体）。
+        # v1.7.8：判定用 **pad 0.12 的外扩盒**——渲染字形比估计盒宽
+        # （G25 VCC des 基位 gap 0.02，构造估计不叠、渲染压入即红）；
+        # prefer_face 冻结路径与两阶段统一拦（旧版只有 phase-0 查、
+        # prefer_face 与 phase-1 都不看 own-body，微滑压进本体照样被
+        # 接受——G20 的 Vin/R1/C2 与 G25 的 VCC 即此根因）。
+        own_rect = own_rect_of.get(owner)
+        _own_pad_rect = None
+        if own_rect is not None:
+            _own_pad_rect = [own_rect[0] - _PAIR_OWN_PAD,
+                             own_rect[1] - _PAIR_OWN_PAD,
+                             own_rect[2] + _PAIR_OWN_PAD,
+                             own_rect[3] + _PAIR_OWN_PAD]
         _d_slides_all = _slide_cands(_FACE_ORDER_BASE, bc, rect, des,
                                      wide=False)
         if prefer_face and prefer_face in d_cands:
@@ -1146,26 +1222,30 @@ def place_labels(drawing, spec=None, faults=None):
                         _bx, [r[0] - _SLIDE_PAD, r[1] - _SLIDE_PAD,
                               r[2] + _SLIDE_PAD, r[3] + _SLIDE_PAD])
                         for r, own in nb_bodies if own != owner)
-                    _pf_flags.append((_on_block, _r26, _r12, _r13, _frame_v,
-                                      _glyph, _r_nb))
+                    _pf_own = _own_pad_rect is not None and \
+                        _boxes_overlap(_bx, _own_pad_rect)
+                    _pf_flags.append((_on_block, _pf_own, _r26, _r12, _r13,
+                                      _frame_v, _glyph, _r_nb))
                 if not any(any(_f) for _f in _pf_flags):
                     return _pf_d, _pf_v, _pf_face
             order = (prefer_face,) + tuple(f for f in order
                                            if f != prefer_face)
         order = tuple(f for f in order if f not in exclude_faces)
-        # v1.7.8 A4：自家本体盒（des/val 压自家符号 = label-pair-split ③
-        # 的红源，构造侧必须避开；acceptable 的 r13 只管他人本体）
-        own_rect = own_rect_of.get(owner)
+        # own_rect/_own_pad_rect 已在 prefer_face 之前算好（冻结路径与
+        # 两阶段共用同一 own-body pad 口径，见上）
         nb_pad = [(_rect_xy(r)[0] - _PAIR_GAP, _rect_xy(r)[1] - _PAIR_GAP,
                    _rect_xy(r)[2] + _PAIR_GAP, _rect_xy(r)[3] + _PAIR_GAP,
                    own) for r, own in nb_bodies]
         d_slides = _slide_cands(order, bc, rect, des, wide=False)
         _t0 = [c for c in d_slides if c[4] == 0]
         _t1 = [c for c in d_slides if c[4] == 1]
+        _t2 = [c for c in d_slides if c[4] == 2]
         _n0 = len(_t0)
+        _n1 = len(_t1)
+        _n2 = len(_t2)
         best = None
         for phase in (0, 1):
-            for _tl, _off in ((_t0, 0), (_t1, _n0)):
+            for _tl, _off in ((_t0, 0), (_t1, _n0), (_t2, _n0 + _n1)):
                 for rank0, (face, sdx, sdy, dbox, _tier) in enumerate(_tl):
                     rank = _off + rank0
                     vbox = _pair_box(face, dbox,
@@ -1173,18 +1253,18 @@ def place_labels(drawing, spec=None, faults=None):
                                       v_cands[face][1] + sdy,
                                       v_cands[face][2] + sdx,
                                       v_cands[face][3] + sdy])
-                    ok = (acceptable(dbox, owner, own_block)
+                    _own_hit = _own_pad_rect is not None and \
+                        any(_boxes_overlap(b, _own_pad_rect)
+                            for b in (dbox, vbox))
+                    ok = ((not _own_hit)
+                          and acceptable(dbox, owner, own_block)
                           and acceptable(vbox, owner, own_block))
                     if ok and phase == 0:
                         # 0.06 格 pad 的邻居本体净面（G3 的 50kΩ 距 C1 本体
                         # 1.3pt 的贴邻形态：pad-0 不拦、渲染侧肉眼已读成
-                        # "数属于别人"）+ 自家本体净面
+                        # "数属于别人"）；自家本体净面已并入上面的 _own_hit
                         if any(_boxes_overlap(b, r[:4]) for b in (dbox, vbox)
                                for r in nb_pad if r[4] != owner):
-                            ok = False
-                        elif own_rect is not None and \
-                                any(_boxes_overlap(b, own_rect)
-                                    for b in (dbox, vbox)):
                             ok = False
                         else:
                             _f1 = lint_state(dbox, owner)
@@ -1210,6 +1290,10 @@ def place_labels(drawing, spec=None, faults=None):
                             bx, [r[0] - 0.06, r[1] - 0.06,
                                  r[2] + 0.06, r[3] + 0.06])
                             for r in block_rects)
+                        # 注：曾试验 r26 发丝级降级（穿透 <0.02 格改软旗），
+                        # G25 的 R1 实测净负收益（绿位被另一条渲染更差的
+                        # 擦线位顶掉）——已回退。构造的 0.05 格核心 pad 与
+                        # 门侧真框口径在发丝区不可换算，硬旗是唯一稳态。
                         any_r26 = any_r26 or r26
                         any_band = any_band or r_band
                         any_r12 = any_r12 or r12
@@ -1219,8 +1303,8 @@ def place_labels(drawing, spec=None, faults=None):
                         any_frame = any_frame or frame_v
                         any_glyph = any_glyph or glyph
                         any_on_block = any_on_block or on_block
-                        if own_rect is not None and \
-                                _boxes_overlap(bx, own_rect):
+                        if _own_pad_rect is not None and \
+                                _boxes_overlap(bx, _own_pad_rect):
                             any_own_body = True
                     sc, _hard = ctx.score([dbox, vbox], owner=None)
                     r_nb = any(_boxes_overlap(b, r[:4]) for b in (dbox, vbox)
@@ -1231,8 +1315,9 @@ def place_labels(drawing, spec=None, faults=None):
                                   for r in nb_pad if r[4] != owner),
                                  default=9.9)
                     cand = (int(any_on_block), int(any_own_body),
-                            int(any_r26), int(any_r12), int(any_r13),
-                            int(any_band), int(any_frame), int(any_glyph),
+                            int(any_r26), int(any_r13), int(any_glyph),
+                            int(any_r12),
+                            int(any_band), int(any_frame),
                             int(r_nb), int(any_r27), int(any_r25), -sc,
                             -_gap_c, rank)
                     if _DEBUG_PICK:
@@ -1583,14 +1668,38 @@ def _rect_center(r):
 
 
 def _glyph_rect(blk):
-    """三端块的字形矩形（引擎坐标）：符号中心（C/E 或 D/S 中点）±0.55。
+    """三端块的字形墨迹估计盒（引擎坐标）。
 
-    与 mpl 旧布置代码的 glyph_rows 提示一致；块包络（B..C/E 跨距）
-    含大量引线空白，不能当字形外沿用。
+    v1.7.8：旧口径 = C/E（D/S）中点 ±0.55——符号画在**基极到 C/E 轴
+    之间**，中点 ±0.55 对 B/G 在侧面的取向整体偏到轴一侧（G18 的 QP：
+    C/E 轴 x=4、B=(2,4)，门侧实测墨迹引擎坐标 [2.10,3.44,4.00,4.56]，
+    旧盒 [3.45,3.45,4.55,4.55] 完全错位——C1 des 压进真墨迹 9% 而构造
+    侧全盲）。新口径：墨迹核 = bbox(B, C/E 中点)，沿 B→轴方向外扩
+    0.15（圆/三角端头探出），垂直方向外扩 0.56（实测圆半径）；
+    B 缺失或 C/E 斜置（菱形桥臂 45°，轴向走廊同款跳过理由）回退旧
+    ±0.55 口径。与 mpl 旧布置代码的 glyph_rows 提示一致；块包络
+    （B..C/E 跨距）含大量引线空白，不能当字形外沿用。
     """
-    bc = _rect_center(blk["rect"])
     tset = blk.get("terminals", {})
     pair = [tset.get(k) for k in ("C", "E", "D", "S") if tset.get(k)]
+    ctrl = None
+    for key in ("B", "G", "in1"):
+        if tset.get(key):
+            ctrl = tset[key]
+            break
+    if pair and ctrl is not None:
+        mx = sum(p[0] for p in pair) / len(pair)
+        my = sum(p[1] for p in pair) / len(pair)
+        cx, cy = float(ctrl[0]), float(ctrl[1])
+        if abs(pair[0][0] - pair[-1][0]) <= EPS:      # C/E 轴竖直
+            x0, x1 = min(cx, mx) - 0.15, max(cx, mx) + 0.15
+            y0, y1 = my - 0.56, my + 0.56
+            return (x0, y0, x1, y1)
+        if abs(pair[0][1] - pair[-1][1]) <= EPS:      # C/E 轴水平
+            y0, y1 = min(cy, my) - 0.15, max(cy, my) + 0.15
+            x0, x1 = mx - 0.56, mx + 0.56
+            return (x0, y0, x1, y1)
+    bc = _rect_center(blk["rect"])
     if pair:
         bc = (sum(p[0] for p in pair) / len(pair),
               sum(p[1] for p in pair) / len(pair))

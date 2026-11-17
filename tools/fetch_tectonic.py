@@ -18,6 +18,7 @@
 """
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -159,6 +160,12 @@ def cmd_cache():
             return 1
     bundles = os.path.join(plugin_root(), "tools", "tex-cache", "bundles")
     n = sum(len(files) for _r, _d, files in os.walk(bundles))
+    # v1.8.0：bundle 重灌 → PDF 产物缓存的键失效基底变了，整目录清空
+    # （shutil.rmtree 固定路径；缓存是优化不是契约，清了只是下次慢一点）
+    pdfcache = os.path.join(plugin_root(), "tools", "tex-cache", "pdfcache")
+    if os.path.isdir(pdfcache):
+        shutil.rmtree(pdfcache, ignore_errors=True)
+        print("已清 PDF 产物缓存：tools/tex-cache/pdfcache/（bundle 指纹失效）")
     print("缓存灌好：bundles/ 现有 %d 个文件" % n)
     return 0 if n > 0 else 1
 

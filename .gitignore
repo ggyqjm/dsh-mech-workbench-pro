@@ -43,3 +43,4 @@ tools/tex-cache/tmp/
 # tectonic 运行期缓存杂物（非离线包内容）
 tools/tex-cache/**/*.lock
 tools/tex-cache/**/*.prefetch
+tools/tex-cache/pdfcache/

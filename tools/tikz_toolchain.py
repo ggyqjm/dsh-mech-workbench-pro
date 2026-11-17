@@ -24,6 +24,7 @@ compile_tex()：
 拒绝 ".." 路径段、扩展名白名单），校验与落盘在同一函数内收口；编译工作
 目录默认系统临时目录。
 """
+import json
 import os
 import re
 import shutil
@@ -218,6 +219,81 @@ def _export_png_svg(pymupdf, pdf_path, workdir, stem):
                                 page.get_svg_image(text_as_path=True))
     doc.close()
     return (w_cm, h_cm, png_path, svg_path, pix.width, pix.height)
+
+
+# ---------------------------------------------------------------------------
+# v1.8.0 性能：PDF 产物缓存（tex 模板级键控，字节不变保证）
+#
+# 一个 render = 2~4 轮 tectonic 编译（pass-1 + 校准循环）。校准链是确定性的：
+# 同一 tex 模板 + target_cm + 引擎 → 同终态 PDF 与同 scale。命中缓存即跳过
+# 全部编译回合；PNG/SVG 由 pymupdf 从同一 PDF 页面导出（像素逐字节一致）。
+# meta（scale/pass-1 尺寸）以 **PDF 附件（embfile）** 形式随产物自携带——
+# 不引入任何新的文件读写原语，命中时从缓存 PDF 里读回。
+# 失效策略：key = tex 模板 + target_cm + 引擎路径 + _BUNDLES_EPOCH；bundle
+# 重灌（fetch_tectonic --cache）会清空 pdfcache（见 fetch_tectonic.py）。
+# 关闭开关：MECH_PDF_CACHE=0。缓存目录 tools/tex-cache/pdfcache/（gitignore）。
+# ---------------------------------------------------------------------------
+_PDF_CACHE_DIR = os.path.join(plugin_root(), "tools", "tex-cache", "pdfcache")
+_PDF_CACHE_EPOCH = 1          # bundle/引擎大版本更迭时手动 +1（fetch 会自动清）
+_META_NAME = "__mech_meta__"
+
+
+def _pdf_cache_key(tex, target_cm):
+    import hashlib
+    engine = find_tectonic()
+    h = hashlib.sha256()
+    h.update(("epoch=%d" % _PDF_CACHE_EPOCH).encode("ascii"))
+    h.update(("|eng=%s" % (engine["path"] or "none")).encode("utf-8", "replace"))
+    h.update(("|tgt=%.6f" % target_cm).encode("ascii"))
+    h.update(("|" + tex).encode("utf-8", "replace"))
+    return h.hexdigest()[:32]
+
+
+def _pdf_cache_enabled():
+    return os.environ.get("MECH_PDF_CACHE") != "0"
+
+
+def _pdf_cache_path(key):
+    return os.path.join(_PDF_CACHE_DIR, key + ".pdf")
+
+
+def _pdf_cache_hit(key):
+    """命中 → 缓存 PDF 路径；未命中/禁用 → None（只做 isfile，不读内容）。"""
+    if not _pdf_cache_enabled():
+        return None
+    path = _pdf_cache_path(key)
+    return path if os.path.isfile(path) else None
+
+
+def _pdf_cache_store_meta(pdf_path, meta):
+    """把 meta 以 PDF 附件写进缓存副本（pymupdf embfile；失败静默——缓存是
+    优化不是契约，写不进去的条目命中时会因 meta 缺失而回编译）。"""
+    try:
+        pymupdf = _import_pymupdf()
+        doc = pymupdf.open(pdf_path)
+        try:
+            doc.embfile_add(_META_NAME,
+                            json.dumps(meta, ensure_ascii=False).encode("utf-8"))
+            doc.saveIncr()
+        finally:
+            doc.close()
+        return True
+    except Exception:
+        return False
+
+
+def _pdf_cache_read_meta(pdf_path):
+    try:
+        pymupdf = _import_pymupdf()
+        doc = pymupdf.open(pdf_path)
+        try:
+            if _META_NAME not in doc.embfile_names():
+                return None
+            return json.loads(doc.embfile_get(_META_NAME).decode("utf-8"))
+        finally:
+            doc.close()
+    except Exception:
+        return None
 def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
                 gate_pass1=None):
     """编译 TikZ 源 → pdf/svg/png + page_cm。
@@ -264,6 +340,33 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
         raise ToolchainError(
             "tex_compile_failed",
             "TikZ 源缺少 scalebox 占位符（tikz_emit.emit_tikz 的输出约定），无法校准尺寸")
+
+    # ---- v1.8.0 PDF 产物缓存：命中 → 0 次编译，直接从缓存 PDF 导出 ----
+    # gate_pass1 不再回调：能进缓存的条目在首次编译时就已通过该门，命中时
+    # 结果已定（meta 里带着当时的 pass-1 尺寸）。
+    cache_key = _pdf_cache_key(tex, target_cm) if _pdf_cache_enabled() else None
+    cached_pdf = _pdf_cache_hit(cache_key) if cache_key else None
+    if cached_pdf:
+        work_pdf = _safe_join(workdir, stem, ".pdf")
+        _place_artifact(cached_pdf, work_pdf, ".pdf")
+        meta = _pdf_cache_read_meta(work_pdf) or {}
+        if isinstance(meta.get("scale"), (int, float)) and meta.get("w1"):
+            pymupdf = _import_pymupdf()
+            w_cm, h_cm, png_path, svg_path, png_w, png_h = _export_png_svg(
+                pymupdf, work_pdf, workdir, stem)
+            if out_png:
+                png_path = _place_artifact(png_path, out_png, ".png")
+            if out_svg:
+                svg_path = _place_artifact(svg_path, out_svg, ".svg")
+            _write_text_file(workdir, stem, ".tex", tex.replace(
+                SCALE_PLACEHOLDER, "\\scalebox{%.4f}" % meta["scale"]))
+            return {"ok": True, "pdf": work_pdf, "png": png_path,
+                    "svg": svg_path, "tex": _safe_join(workdir, stem, ".tex"),
+                    "scale": meta["scale"], "page_cm": meta["page_cm"],
+                    "png_w": png_w, "png_h": png_h, "fetched": False,
+                    "engine": engine["path"], "cache_dir": cache["path"],
+                    "pdf_cache": "hit"}
+        # meta 缺失/坏 → 视同未命中，走下方正常编译（末尾会把好条目写回缓存）
 
     fetched = False
 
@@ -365,8 +468,19 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     if out_svg:
         svg_path = _place_artifact(svg_path, out_svg, ".svg")
     tex_path = _safe_join(workdir, stem, ".tex")
+    # ---- v1.8.0 PDF 产物缓存：把终态 PDF（meta 以附件自携带）存入缓存 ----
+    # fetched=True（退过联网）的条目不入缓存——离线环境未必能复现。
+    if cache_key and not fetched:
+        try:
+            cache_pdf = _place_artifact(pdf_path, _pdf_cache_path(cache_key), ".pdf")
+            _pdf_cache_store_meta(cache_pdf, {
+                "v": 1, "scale": scale, "w1": w1, "h1": h1,
+                "page_cm": {"w": round(w_cm, 3), "h": round(h_cm, 3)}})
+        except Exception:
+            pass
     return {"ok": True, "pdf": pdf_path, "png": png_path, "svg": svg_path,
             "tex": tex_path, "scale": scale,
             "page_cm": {"w": round(w_cm, 3), "h": round(h_cm, 3)},
             "png_w": png_w, "png_h": png_h, "fetched": fetched,
-            "engine": engine["path"], "cache_dir": cache["path"]}
+            "engine": engine["path"], "cache_dir": cache["path"],
+            "pdf_cache": "miss"}

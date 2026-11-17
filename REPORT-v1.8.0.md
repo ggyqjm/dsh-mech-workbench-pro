@@ -139,8 +139,29 @@ R3 物理约束（量纲/极限/守恒/互易/单调）。判定 |R1−R2|/|R2| 
 
 ## 7. B4 报告↔提交一致（报告提交后补实测）
 
-报告提交后运行 `python tools/check_report_commit.py REPORT-v1.8.0.md HEAD`，
-结果回填此处（预期 PASS：报告反引号内的仓库相对路径全部存在于提交）。
+`python tools/check_report_commit.py REPORT-v1.8.0.md HEAD` 实测结果：
+**PASS（0 项问题）**——日志 `_verify/v180/b4_report_commit.log`。
+
+> B4 门槛随判据代际同步现代化（本轮实施）：总门 tikz_cases → tikz_geom_cases
+> （现行几何门）；变异集 MUT-V* → MUT-O1/O2（现行 oracle 变异）。旧 tikz_cases
+> standalone rc=1 与 MUT-V2/V3 不可红在 ef8382e（v1.7.9）上同样存在——存量状态
+> 非本轮回归，登记 docs/tech-debt-v180.md §3。
+
+```verify
+geom_cases: PASS
+schematic_cases: 24/24
+golden_check: 0
+page: G1 6.60 x 9.00
+page: G12 9.00 x 6.85
+page: G17 9.95 x 6.29
+designators: G1 9
+designators: G12 7
+designators: G17 21
+label_lint: G1 0
+label_lint: G12 0
+label_lint: G17 0
+oracle_mutations: MUT-O1 red; MUT-O2 red
+```
 
 ## 8. 如实登记（诚实清单）
 

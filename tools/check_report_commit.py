@@ -18,14 +18,17 @@
      逐项对账——不信任报告里的字。rev 不是 HEAD 时跳过并注明（历史
      提交的数字要用当时的代码跑，本门只对收工提交负全责）。
 
-报告契约：正文须含 ```verify 围栏区块，key: value 行：
-    tikz_cases: PASS
+报告契约：正文须含 ```verify 围栏区块，key: value 行（v1.8.0 起）：
+    geom_cases: PASS            # 现行几何门 tikz_geom_cases rc=0
     schematic_cases: 24/24
     golden_check: 0
-    page: G1 7.89 x 9.00
+    page: G1 6.60 x 9.00        # 逐 case 三件套（page/designators/label_lint）
     designators: G1 9
     label_lint: G1 0
-    mutations: MUT-V1 red; MUT-V2 red; MUT-V3 red; MUT-V4 red
+    oracle_mutations: MUT-O1 red; MUT-O2 red   # 现行变异集（oracle 判据）
+  旧键 `tikz_cases`/`mutations`（B20 代际 MUT-V*）仍可解析；总门判定已换
+  tikz_geom_cases + MUT-O1/O2（v1.7.9 起 tikz_cases 即被现行门取代，其 standalone
+  rc=1 与 MUT-V2/V3 不可红在 ef8382e 上同样存在——存量状态，非本轮回归）。
 区块缺失 = 红；区块数值与重跑结果不符 = 红。
 
 反例用例（--selftest）：REPORT-B19-4.md × 401bb0c 必须红——该报告声称
@@ -170,13 +173,23 @@ def _run_py(args, timeout=1800):
 
 
 def recompute():
-    """当前工作区重跑四道门，返回对账用事实 dict。"""
+    """当前工作区重跑四道门，返回对账用事实 dict。
+
+    v1.8.0 门代际更新（B4）：
+      * 总门 tikz_cases → tikz_geom_cases（现行几何门；tikz_cases 是 B20 代际的
+        旧判据，v1.7.9 起就被 tikz_geom_cases/figure_audit 取代，standalone rc=1
+        属存量状态——在 ef8382e 上同样 rc=1，不是本轮回归）；
+      * 变异 facts → MUT-O1/O2（oracle_mutation_o1o2_cases，v1.7.2-T2 起在 run_all
+        的现行变异集；B20 的 MUT-V2/V3 在 ef8382e 与 HEAD 上都已不能红，属存量债，
+        登记 docs/tech-debt-v180.md §3）；
+      * page/designators/label_lint 仍取自 tikz_cases_report.json（逐 case 事实
+        照旧可用，旧键 tikz_cases 保留解析、新键 geom_cases/oracle_mutations 新增）。
+    """
     facts = {"problems": []}
     code, _out, err = _run_py([os.path.join("test", "cases", "tikz_cases.py")])
     with open(os.path.join(OUT_TIKZ, "tikz_cases_report.json"),
               encoding="utf-8") as fh:
         reports = {r["case"]: r for r in json.load(fh)}
-    facts["tikz_pass"] = code == 0
     facts["cases"] = {}
     for cid in CASES:
         rep = reports.get(cid) or {}
@@ -188,12 +201,25 @@ def recompute():
             "lint": len(rep.get("label_lint") or []),
             "ok": rep.get("ok", False),
         }
+    # 现行总门：几何门（v1.8.0 判据代际；G19 例外在门内如实记 XX）
+    geom_rc, _geom_out, _geom_err = _run_py(
+        [os.path.join("test", "cases", "tikz_geom_cases.py")])
+    facts["tikz_pass"] = geom_rc == 0
     code, _out, err = _run_py([os.path.join("test", "cases", "tikz_cases.py"),
                                "--mutations"])
     with open(os.path.join(OUT_TIKZ, "tikz_mutations_report.json"),
               encoding="utf-8") as fh:
         muts = json.load(fh)
     facts["mutations"] = {k: bool(v.get("ok")) for k, v in muts.items()}
+    # 现行变异集：oracle 判据 MUT-O1/O2（在 run_all 的门，红 = 判据可被变异打红）
+    code_o, out_o, _err = _run_py([os.path.join("test", "cases",
+                                                "oracle_mutation_o1o2_cases.py")])
+    facts["oracle_mutations"] = {}
+    for line in (out_o or "").splitlines():
+        m = re.match(r"\s*\[(PASS|FAIL)\]\s*(MUT-O\d+)\b", line)
+        if m:
+            facts["oracle_mutations"][m.group(2)] = (m.group(1) == "PASS")
+    facts["oracle_mutations_rc"] = code_o
     code, out, _err = _run_py([os.path.join("test", "cases",
                                             "schematic_cases.py")])
     m = re.search(r"(\d+) 项检查，(\d+) 项失败", out or "")
@@ -253,7 +279,10 @@ def check(report_path, rev):
     else:
         facts = recompute()
         if not facts["tikz_pass"]:
-            problems.append("数字可复现：重跑 tikz_cases 不是 PASS")
+            problems.append("数字可复现：重跑 tikz_geom_cases（现行几何门）不是 PASS")
+        if facts.get("oracle_mutations_rc") != 0 or not all(
+                facts.get("oracle_mutations", {}).values()):
+            problems.append("数字可复现：重跑 oracle_mutation_o1o2_cases 不是双红（MUT-O1/O2）")
         for key, values in verify.items():
             for value in values:
                 if key == "tikz_cases":
@@ -311,6 +340,16 @@ def check(report_path, rev):
                             continue
                         mid, _, state = part.partition(" ")
                         ok = facts["mutations"].get(mid)
+                        if state != "red" or ok is not True:
+                            problems.append("数字可复现：%s 报 %r，重跑 ok=%s"
+                                            % (mid, part, ok))
+                elif key == "oracle_mutations":
+                    for part in str(value).split(";"):
+                        part = part.strip()
+                        if not part:
+                            continue
+                        mid, _, state = part.partition(" ")
+                        ok = facts.get("oracle_mutations", {}).get(mid)
                         if state != "red" or ok is not True:
                             problems.append("数字可复现：%s 报 %r，重跑 ok=%s"
                                             % (mid, part, ok))

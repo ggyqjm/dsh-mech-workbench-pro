@@ -35,22 +35,41 @@ git clone git@github.com:insideyou-0501/dsh-mech-workbench.git
    安装需要一次授权；**不要**手改 profile 的 `package.json` / `cordis.patch.yml`，那是 `install_bundle` 的职责。
 3. 用 `cordis_inspect_query` 确认插件行已注册，再按需新开会话使工具生效（bundle 变更需重启 DSH）。
 
-## 九个工具
+## 十六个工具
 
 | 工具 | 作用 | 关键输入 |
 |---|---|---|
 | `mech_read_problem` | 题目照片预处理（转正/去斜/透视/二值化/一页多题分栏…共 17 种算子）+ 可选独立视觉模型第二次转写 | `image`、`ops`、`split`、`second_reader` |
 | `mech_verify_reading` | 把转写渲染成图与原图并排输出，做**读题自检**（发图前必做） | `original`、`transcription` |
-| `mech_analyze` | 静定反力、N/Q/M/T 分布与极值、截面几何、应力、8 项独立校核 | `spec`（见下） |
+| `mech_analyze` | 静定+超静定反力、N/Q/M/T 分布与极值、截面几何、应力、挠度/转角、桁架/刚架刚度解、8 项独立校核 | `spec`（见下） |
 | `mech_diagram` | 力学标准图（轴力/剪力/弯矩/扭矩/应力分布/莫尔圆/挠曲线），`panels` 多图共享 x 轴 | `spec` |
 | `solve_math` | **通用**求解内核：solve/evaluate/diff/integrate/limit/series/dsolve/matrix/optimize/fit/table/expand/factor/simplify… | `spec.op` |
 | `viz_figure` | **通用**出图引擎（学科无关）：19 种系列类型 + 直角/对数/极坐标/三维 + 多子图 + 图元层 | `spec` |
+| `viz_schematic` | **电路原理图**主通道 circuitikz（tectonic+tex-cache）：42 语料门禁；`backend="mpl"` 为兼容通道（见已知问题） | `spec.netlist`、`backend` |
 | `viz_check` | 独立视觉评审：文字乱码/压图/越界/裁切、图形自洽性，给出 PASS/FAIL | `image` |
 | `viz_annotate` | 在**学生原图**上做讲解式标注：框/圈/箭头/尺寸线/文字/局部放大/坐标网格 | `src`、`ops` |
 | `mech_card` | 题目卡片 `save/get/list/append`，落到 `<workspace>/.mech-cards/` | `action`、`card`/`id`/`field` |
+| `ee_analyze` | 电工内核：mna/ac/tran/ac_sweep/bjt/filter/rectifier/buck/osc555/two_port/three_phase/thevenin/ac_power… | `spec.op` |
+| `semi_analyze` | 半导体/工艺内核：mos_op/bjt_iv/pn_junction/current_mirror/diff_pair/noise/tempco/early_voltage/工艺流程… | `spec.op` |
+| `signal_analyze` | 信号与系统：fourier_series/transform、ztransform、dft、sampling、window_analysis、filter_design、statespace… | `spec.op` |
+| `rf_analyze` | 射频：transmission_line（Γ/VSWR）、microstrip（Hammerstad）、fresnel、匹配网络、lna_nfmatch | `spec.op` |
+| `comm_analyze` | 通信原理：shannon、调制/解调 BER、pcm、coding、link_budget、同步、扩频、OFDM/MSK… | `spec.op` |
+| `mcu_analyze` | 单片机：uart_baud（UBRR/误差门）、timer/pwm/i2c/spi 配置、adc_spec、中断/低功耗、memory_map… | `spec.op` |
 
 配套随包技能 4 个：`engineering-problem-solving`（总控流程与硬关卡）、`problem-image-reading`（读图规范）、
 `engineering-visualization`（可视化规范）、`engineering-mechanics`（力学符号约定与常见陷阱）。
+
+## 已知问题（v1.8.0 如实登记）
+
+1. **`viz_schematic` 的 `backend` 三态**：`auto`（缺省）= 主通道 circuitikz；引擎（tectonic）或
+   tex-cache 缺失时返回 `ok=false` + 机器可读码（`tex_engine_missing`/`tex_cache_missing`），
+   **不静默降级出图**。`backend="mpl"` = 兼容通道（红 MNA 标注/显式坐标/中文标注等
+   circuitikz 表达不了的能力），**质量低于主通道**，仅在明确需要这些特性时显式使用。
+2. **G19（三运放仪表放大）页面长宽比 1.623** 超 1.6 门槛：横向对称拓扑的结构性比例，
+   等比缩放不改比例；改布局需纵向折叠输入级（估 2–3 天 + 42 张回归重定基线），
+   v1.8.0 裁决**保留例外**，判据线未放宽。
+3. `mech_analyze` 的 `kind="bar"` 两端固定（静不定轴向杆）仍走"拒解 + 指路"路径
+   （梁/桁架/刚架的静不定已由刚度层求解）；同一道题可用 `kind="frame"` 共线杆系精确求解。
 
 ## 通用性原则（改代码前先看这条）
 
@@ -124,7 +143,7 @@ python mech-workbench/test/cases/verify_cases.py <out_dir>    # 渲染产物程�
 ## 目录
 
 ```
-index.js            插件入口：9 个工具 + 技能提供方
+index.js            插件入口：16 个工具 + 技能提供方
 lib/python.js       解释器解析 + 脚本调用（spec 走临时文件；stdout 走文件并强制 UTF-8）
 lib/images.js       attachments.saveImage → {type:'image'} 内容块；toLossless() 保证返回值能过 DSH 无损 JSON 校验
 lib/cards.js        题目卡片读写

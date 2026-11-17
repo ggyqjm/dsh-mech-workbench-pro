@@ -637,6 +637,11 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
   `schematic_tikz.py` 的 auto 路由对 v1 布局键读报错指路 mpl；tikz 产物对联图人眼
   复核发现的 G8（位号远置+引线穿运放本体）/G14（值标签压菱形）等缺陷记录在
   `34张结论表.md`，统一派修，未顺手改。
+- **v1.8.0 auto 语义（F4/D1 裁决）**：auto = 主通道 circuitikz；引擎/缓存缺失返回
+  `ok=false` + `tex_engine_missing`/`tex_cache_missing`（不再静默退 mpl 出图）；
+  `backend="mpl"` 是唯一的兼容通道入口（显式声明 + 输出必带兼容声明）。
+- **v1.8.0 bar 静不定边界（B 任务 real-05）**：`kind="bar"` 两端固定仍拒解；
+  梁/桁架/刚架静不定已由刚度层求解，同一道题可用 `kind="frame"` 共线杆系精确解。
 
 ## 已知边界
 

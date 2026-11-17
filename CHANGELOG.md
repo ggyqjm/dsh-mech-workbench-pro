@@ -3,6 +3,38 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.8.0] - 2026-11-18
+
+**一句话**：科学正确性从"自洽门"升级到"他证门"——24+1 条三路对账（内核/独立实现/物理约束）
+揪出并修掉 2 个真错（mos_op gm 漏乘沟长调制因子、渲染 auto 通道静默降级出图），
+加上做题链路审计（十真题 40/40 + 六类缺陷专项 14 例）与两项测试基建修复。
+
+### A 科学正确性审计（三路对账）
+- 新增 `test/cases/science_oracle_cases.py`：24 条（+补充 rf:lna_nfmatch）逐条
+  R1 内核 / R2 独立实现（纯教材公式，不 import 内核）/ R3 物理约束对账；
+  N/A 两行（comm:cascade_nf、digital:twos_complement 无此 op）如实登记不凑表。
+  审计表 `docs/science-audit.md`。
+- **修复 mos_op gm**（F1）：gm=∂Id/∂Vgs 补上 (1+λVds)（λ=0 闭式与含 λ 的 Id 不自洽，
+  偏差 5.7%）；`ic:single_stage` 同源修正，CS 本征增益闭式改为教材恒等式 2/(λVov)；
+  golden 19 条差异经 golden_gen 重生成（逐键说明见 science-audit.md）。
+
+### B 做题链路审计
+- 十道真题回归 40/40（w1_manifest v2 并入）；8-GAP 消长：挠度/转角✓消、变截面✓消、
+  拒超静定=梁/桁架/刚架✓消、bar 类残留（已验 plane_frame 等价通路，登记已知边界）。
+- 六类做题缺陷专项 14 例全过（`test/cases/problem_six_categories.py`）。
+- **新增截面量级哨兵**（F3）：mm/cm 当 m（>5m）或 m 当 mm（<1mm）给截面 → 可读中文
+  告警（原行为：静默输出 σ=1.5e-8 MPa 级荒谬数）。
+
+### C/D 渲染通道与测试基建
+- **auto 通道不再静默降级**（F4）：tectonic/tex-cache 缺失 → `ok=false` +
+  `tex_engine_missing`/`tex_cache_missing`（原行为：删引擎仍 ok=true 出 mpl-grid 图）；
+  `backend="mpl"` 降级为显式兼容通道并必带声明（D 任务裁决②）；G19 长宽比 1.623
+  保留例外（D 任务裁决，判据线未动）。裁决全文 `docs/tech-debt-v180.md`。
+- **run_all 车道修复**（F2）：verify_cases 与 reading_cases 的同车道依赖条件把
+  标题前缀当完整键、恒 False → 干净树上 verify_cases 零覆盖 SKIP；改按前缀扫描。
+- 确定性 20 次 1 种 sha；双进程并发渲染与单跑逐字节一致；42 张全量 32s（与 v1.7.9 持平）；
+  T1 三场景 5.3–5.7s（≤基线）；G17 8.0s。
+
 ## [1.7.9] - 2026-11-17
 
 **一句话**：把「只能做静定」的力学内核补成「静定 + 超静定 + 桁架/刚架 + 变形」，并修掉渲染性能与构图长宽比两个实测问题。

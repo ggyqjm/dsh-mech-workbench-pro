@@ -640,8 +640,11 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
 - **v1.8.0 auto 语义（F4/D1 裁决）**：auto = 主通道 circuitikz；引擎/缓存缺失返回
   `ok=false` + `tex_engine_missing`/`tex_cache_missing`（不再静默退 mpl 出图）；
   `backend="mpl"` 是唯一的兼容通道入口（显式声明 + 输出必带兼容声明）。
-- **v1.8.0 bar 静不定边界（B 任务 real-05）**：`kind="bar"` 两端固定仍拒解；
-  梁/桁架/刚架静不定已由刚度层求解，同一道题可用 `kind="frame"` 共线杆系精确解。
+- **v1.8.0 勘误（B 任务 real-05）**：初版报告把 real-05 记为"bar 静不定缺口"——
+  **更正：`kind="bar"` 静不定 v1.7.9 起就由力法求解**（`solved_by=force_method`，
+  stiffness_cases case13 手算锚点锁定），当时的"能力缺口"是 w1_smoke 把
+  `determinate=false` 一律归类为缺口的**冒烟分类瑕疵**（已修：manifest 移除
+  unsupported、反力项按既有 `reduce:"abs"` 口径对账；十真题 41/41、缺口 0）。
 
 ## 已知边界
 

@@ -11,27 +11,90 @@
       "spec": {
         "kind": "beam",
         "length": 4,
-        "supports": [{ "x": 0, "type": "pin" }, { "x": 4, "type": "roller" }],
-        "loads": [{ "type": "point_force", "x": 2, "value": -10, "dir": "transverse" }],
-        "section": { "shape": "rect", "params": { "b": 0.1, "h": 0.2 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "pin"
+          },
+          {
+            "x": 4,
+            "type": "roller"
+          }
+        ],
+        "loads": [
+          {
+            "type": "point_force",
+            "x": 2,
+            "value": -10,
+            "dir": "transverse"
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.1,
+            "h": 0.2
+          }
+        }
       },
       "expect": {
         "determinate": true,
-        "reactions": [{ "x": 0, "Ry": 5 }, { "x": 4, "Ry": 5 }],
-        "extrema": { "Q.max": 5, "Q.min": -5, "M.max": 10, "M.max_x": 2, "M.min": 0 },
-        "stresses": { "sigma_max": 15 },
-        "tol": 1e-6,
+        "reactions": [
+          {
+            "x": 0,
+            "Ry": 5
+          },
+          {
+            "x": 4,
+            "Ry": 5
+          }
+        ],
+        "extrema": {
+          "Q.max": 5,
+          "Q.min": -5,
+          "M.max": 10,
+          "M.max_x": 2,
+          "M.min": 0
+        },
+        "stresses": {
+          "sigma_max": 15
+        },
+        "tol": 1e-06,
         "checks_all_pass": true
       },
-      "diagrams": ["Q", "M"],
-      "figure": { "tool": "mech_diagram", "channels": ["Q", "M"] },
+      "diagrams": [
+        "Q",
+        "M"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "Q",
+          "M"
+        ]
+      },
       "card": {
         "title": "简支梁跨中集中力",
         "answers": [
-          { "label": "Mmax", "path": "extrema.M.max", "unit": "kN·m", "expect": 10 },
-          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 15 }
+          {
+            "label": "Mmax",
+            "path": "extrema.M.max",
+            "unit": "kN·m",
+            "expect": 10
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "unit": "MPa",
+            "expect": 15
+          }
         ],
-        "steps": ["对称性求反力 RA=RB=5 kN", "分段写 Q/M 方程", "跨中 Mmax=PL/4=10 kN·m", "σmax=M/W=15 MPa"]
+        "steps": [
+          "对称性求反力 RA=RB=5 kN",
+          "分段写 Q/M 方程",
+          "跨中 Mmax=PL/4=10 kN·m",
+          "σmax=M/W=15 MPa"
+        ]
       }
     },
     {
@@ -42,27 +105,83 @@
       "spec": {
         "kind": "beam",
         "length": 4,
-        "supports": [{ "x": 0, "type": "fixed" }],
-        "loads": [{ "type": "point_force", "x": 4, "value": -10, "dir": "transverse" }],
-        "section": { "shape": "rect", "params": { "b": 0.1, "h": 0.2 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "fixed"
+          }
+        ],
+        "loads": [
+          {
+            "type": "point_force",
+            "x": 4,
+            "value": -10,
+            "dir": "transverse"
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.1,
+            "h": 0.2
+          }
+        }
       },
       "expect": {
         "determinate": true,
-        "reactions": [{ "x": 0, "Ry": 10, "Mz": 40 }],
-        "extrema": { "Q.max": 10, "Q.min": 10, "M.max": 0, "M.min": -40, "M.abs_max": 40, "M.abs_max_x": 0 },
-        "stresses": { "sigma_max": 60 },
-        "tol": 1e-6,
+        "reactions": [
+          {
+            "x": 0,
+            "Ry": 10,
+            "Mz": 40
+          }
+        ],
+        "extrema": {
+          "Q.max": 10,
+          "Q.min": 10,
+          "M.max": 0,
+          "M.min": -40,
+          "M.abs_max": 40,
+          "M.abs_max_x": 0
+        },
+        "stresses": {
+          "sigma_max": 60
+        },
+        "tol": 1e-06,
         "checks_all_pass": true
       },
-      "diagrams": ["Q", "M"],
-      "figure": { "tool": "mech_diagram", "channels": ["Q", "M"] },
+      "diagrams": [
+        "Q",
+        "M"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "Q",
+          "M"
+        ]
+      },
       "card": {
         "title": "悬臂梁端部集中力",
         "answers": [
-          { "label": "|M|max", "path": "extrema.M.abs_max", "unit": "kN·m", "expect": 40 },
-          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 60 }
+          {
+            "label": "|M|max",
+            "path": "extrema.M.abs_max",
+            "unit": "kN·m",
+            "expect": 40
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "unit": "MPa",
+            "expect": 60
+          }
         ],
-        "steps": ["ΣFy: Ry=10 kN，ΣM: Mz=PL=40 kN·m", "Q=10 kN 常值，M 线性 -40→0", "σmax=|M|/W=60 MPa"]
+        "steps": [
+          "ΣFy: Ry=10 kN，ΣM: Mz=PL=40 kN·m",
+          "Q=10 kN 常值，M 线性 -40→0",
+          "σmax=|M|/W=60 MPa"
+        ]
       }
     },
     {
@@ -73,31 +192,88 @@
       "spec": {
         "kind": "bar",
         "length": 2,
-        "supports": [{ "x": 0, "type": "fixed" }],
-        "loads": [
-          { "type": "point_force", "x": 1, "value": 20, "dir": "axial" },
-          { "type": "point_force", "x": 2, "value": -10, "dir": "axial" }
+        "supports": [
+          {
+            "x": 0,
+            "type": "fixed"
+          }
         ],
-        "section": { "shape": "rect", "params": { "b": 0.05, "h": 0.05 } }
+        "loads": [
+          {
+            "type": "point_force",
+            "x": 1,
+            "value": 20,
+            "dir": "axial"
+          },
+          {
+            "type": "point_force",
+            "x": 2,
+            "value": -10,
+            "dir": "axial"
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.05,
+            "h": 0.05
+          }
+        }
       },
       "expect": {
         "determinate": true,
-        "reactions": [{ "x": 0, "Rx": -10 }],
-        "extrema": { "N.max": 10, "N.min": -10 },
-        "stresses": { "sigma_max": 4 },
-        "tol": 1e-6,
+        "reactions": [
+          {
+            "x": 0,
+            "Rx": -10
+          }
+        ],
+        "extrema": {
+          "N.max": 10,
+          "N.min": -10
+        },
+        "stresses": {
+          "sigma_max": 4
+        },
+        "tol": 1e-06,
         "checks_all_pass": true
       },
-      "diagrams": ["N"],
-      "figure": { "tool": "mech_diagram", "channels": ["N"] },
+      "diagrams": [
+        "N"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "N"
+        ]
+      },
       "card": {
         "title": "轴向拉压杆双集中力",
         "answers": [
-          { "label": "Nmax", "path": "extrema.N.max", "unit": "kN", "expect": 10 },
-          { "label": "Nmin", "path": "extrema.N.min", "unit": "kN", "expect": -10 },
-          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 4 }
+          {
+            "label": "Nmax",
+            "path": "extrema.N.max",
+            "unit": "kN",
+            "expect": 10
+          },
+          {
+            "label": "Nmin",
+            "path": "extrema.N.min",
+            "unit": "kN",
+            "expect": -10
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "unit": "MPa",
+            "expect": 4
+          }
         ],
-        "steps": ["ΣFx: Rx=-10 kN", "AB 段 N=+10 kN（拉），BC 段 N=-10 kN（压）", "σmax=|N|/A=4 MPa"]
+        "steps": [
+          "ΣFx: Rx=-10 kN",
+          "AB 段 N=+10 kN（拉），BC 段 N=-10 kN（压）",
+          "σmax=|N|/A=4 MPa"
+        ]
       }
     },
     {
@@ -109,35 +285,121 @@
       "spec": {
         "kind": "beam",
         "length": 4,
-        "supports": [{ "x": 0, "type": "pin" }, { "x": 4, "type": "roller" }],
-        "loads": [{ "type": "point_force", "x": 2, "value": -10, "dir": "transverse" }],
-        "section": { "shape": "rect", "params": { "b": 0.1, "h": 0.2 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "pin"
+          },
+          {
+            "x": 4,
+            "type": "roller"
+          }
+        ],
+        "loads": [
+          {
+            "type": "point_force",
+            "x": 2,
+            "value": -10,
+            "dir": "transverse"
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.1,
+            "h": 0.2
+          }
+        }
       },
       "expect": {
         "determinate": true,
         "checks_all_pass": true,
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "R_A", "path": "reactions@0.Ry", "hand": 5, "unit": "kN" },
-          { "label": "R_B", "path": "reactions@4.Ry", "hand": 5, "unit": "kN" },
-          { "label": "Q_max", "path": "extrema.Q.max", "hand": 5, "unit": "kN" },
-          { "label": "Q_min", "path": "extrema.Q.min", "hand": -5, "unit": "kN" },
-          { "label": "M_max", "path": "extrema.M.max", "hand": 10, "unit": "kN·m" },
-          { "label": "M_max @ x", "path": "extrema.M.max_x", "hand": 2, "unit": "m" },
-          { "label": "σmax", "path": "stresses.sigma_max", "hand": 15, "unit": "MPa" }
+          {
+            "label": "R_A",
+            "path": "reactions@0.Ry",
+            "hand": 5,
+            "unit": "kN"
+          },
+          {
+            "label": "R_B",
+            "path": "reactions@4.Ry",
+            "hand": 5,
+            "unit": "kN"
+          },
+          {
+            "label": "Q_max",
+            "path": "extrema.Q.max",
+            "hand": 5,
+            "unit": "kN"
+          },
+          {
+            "label": "Q_min",
+            "path": "extrema.Q.min",
+            "hand": -5,
+            "unit": "kN"
+          },
+          {
+            "label": "M_max",
+            "path": "extrema.M.max",
+            "hand": 10,
+            "unit": "kN·m"
+          },
+          {
+            "label": "M_max @ x",
+            "path": "extrema.M.max_x",
+            "hand": 2,
+            "unit": "m"
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "hand": 15,
+            "unit": "MPa"
+          }
         ]
       },
       "handcalc": "对称：R_A = R_B = P/2 = 5 kN；剪力：A 右段 Q = +5 kN，B 左段 Q = −5 kN；弯矩：M(x) = Px/2（0≤x≤2），跨中 M = PL/4 = 10×4/4 = 10 kN·m；抗弯截面系数 W = bh²/6 = 0.1×0.2²/6 = 6.666…×10⁻⁴ m³；σmax = M/W = 10×10³ / 6.666…×10⁻⁴ = 15 MPa",
-      "diagrams": ["Q", "M"],
-      "figure": { "tool": "mech_diagram", "channels": ["Q", "M"] },
+      "diagrams": [
+        "Q",
+        "M"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "Q",
+          "M"
+        ]
+      },
       "card": {
         "title": "简支梁跨中集中力（真题 1）",
         "answers": [
-          { "label": "R_A", "path": "reactions@0.Ry", "unit": "kN", "expect": 5 },
-          { "label": "M_max", "path": "extrema.M.max", "unit": "kN·m", "expect": 10 },
-          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 15 }
+          {
+            "label": "R_A",
+            "path": "reactions@0.Ry",
+            "unit": "kN",
+            "expect": 5
+          },
+          {
+            "label": "M_max",
+            "path": "extrema.M.max",
+            "unit": "kN·m",
+            "expect": 10
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "unit": "MPa",
+            "expect": 15
+          }
         ],
-        "steps": ["对称性 R_A=R_B=5 kN", "Mmax=PL/4=10 kN·m @ 跨中", "W=bh²/6=6.6667e-4 m³", "σmax=M/W=15 MPa"]
+        "steps": [
+          "对称性 R_A=R_B=5 kN",
+          "Mmax=PL/4=10 kN·m @ 跨中",
+          "W=bh²/6=6.6667e-4 m³",
+          "σmax=M/W=15 MPa"
+        ]
       }
     },
     {
@@ -149,34 +411,112 @@
       "spec": {
         "kind": "beam",
         "length": 4,
-        "supports": [{ "x": 0, "type": "fixed" }],
-        "loads": [{ "type": "point_force", "x": 4, "value": -10, "dir": "transverse" }],
-        "section": { "shape": "rect", "params": { "b": 0.1, "h": 0.2 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "fixed"
+          }
+        ],
+        "loads": [
+          {
+            "type": "point_force",
+            "x": 4,
+            "value": -10,
+            "dir": "transverse"
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.1,
+            "h": 0.2
+          }
+        }
       },
       "expect": {
         "determinate": true,
         "checks_all_pass": true,
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "R_y", "path": "reactions@0.Ry", "hand": 10, "unit": "kN" },
-          { "label": "M_固端", "path": "reactions@0.Mz", "hand": 40, "unit": "kN·m" },
-          { "label": "|Q|", "path": "extrema.Q.max", "hand": 10, "unit": "kN", "reduce": "abs" },
-          { "label": "M_abs_max", "path": "extrema.M.abs_max", "hand": 40, "unit": "kN·m" },
-          { "label": "M_abs_max @ x", "path": "extrema.M.abs_max_x", "hand": 0, "unit": "m" },
-          { "label": "σmax", "path": "stresses.sigma_max", "hand": 60, "unit": "MPa" }
+          {
+            "label": "R_y",
+            "path": "reactions@0.Ry",
+            "hand": 10,
+            "unit": "kN"
+          },
+          {
+            "label": "M_固端",
+            "path": "reactions@0.Mz",
+            "hand": 40,
+            "unit": "kN·m"
+          },
+          {
+            "label": "|Q|",
+            "path": "extrema.Q.max",
+            "hand": 10,
+            "unit": "kN",
+            "reduce": "abs"
+          },
+          {
+            "label": "M_abs_max",
+            "path": "extrema.M.abs_max",
+            "hand": 40,
+            "unit": "kN·m"
+          },
+          {
+            "label": "M_abs_max @ x",
+            "path": "extrema.M.abs_max_x",
+            "hand": 0,
+            "unit": "m"
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "hand": 60,
+            "unit": "MPa"
+          }
         ]
       },
       "handcalc": "固端：R = 10 kN（向上），M = PL = 40 kN·m（逆时针）；剪力：全长 |Q| = 10 kN（自由端 Q=0 截面处为界）；弯矩：自由端 0，固端 |M| = 40 kN·m；σmax = 40×10³ / 6.666…×10⁻⁴ = 60 MPa",
-      "diagrams": ["Q", "M"],
-      "figure": { "tool": "mech_diagram", "channels": ["Q", "M"] },
+      "diagrams": [
+        "Q",
+        "M"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "Q",
+          "M"
+        ]
+      },
       "card": {
         "title": "悬臂梁端部集中力（真题 2）",
         "answers": [
-          { "label": "R_y", "path": "reactions@0.Ry", "unit": "kN", "expect": 10 },
-          { "label": "|M|max", "path": "extrema.M.abs_max", "unit": "kN·m", "expect": 40 },
-          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 60 }
+          {
+            "label": "R_y",
+            "path": "reactions@0.Ry",
+            "unit": "kN",
+            "expect": 10
+          },
+          {
+            "label": "|M|max",
+            "path": "extrema.M.abs_max",
+            "unit": "kN·m",
+            "expect": 40
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "unit": "MPa",
+            "expect": 60
+          }
         ],
-        "steps": ["R_y=10 kN，M=PL=40 kN·m", "|Q|=10 kN 常值", "|M|max=40 kN·m @ 固端", "σmax=60 MPa"]
+        "steps": [
+          "R_y=10 kN，M=PL=40 kN·m",
+          "|Q|=10 kN 常值",
+          "|M|max=40 kN·m @ 固端",
+          "σmax=60 MPa"
+        ]
       }
     },
     {
@@ -188,33 +528,106 @@
       "spec": {
         "kind": "shaft",
         "length": 2,
-        "supports": [{ "x": 0, "type": "fixed" }],
-        "loads": [{ "type": "point_torque", "x": 1, "value": 0.2 }],
-        "section": { "shape": "circle", "params": { "d": 0.04 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "fixed"
+          }
+        ],
+        "loads": [
+          {
+            "type": "point_torque",
+            "x": 1,
+            "value": 0.2
+          }
+        ],
+        "section": {
+          "shape": "circle",
+          "params": {
+            "d": 0.04
+          }
+        }
       },
       "expect": {
         "determinate": true,
         "checks_all_pass": true,
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "τ_max(AB)", "path": "stresses.tau_torsion_max", "hand": 15.915494, "unit": "MPa" },
-          { "label": "T_max(BC)", "probe": { "kind": "absmax", "path": "diagrams.T", "window": [1, 2] }, "hand": 0, "unit": "kN·m", "note": "τ₂=T₂/W_t2=0" }
+          {
+            "label": "τ_max(AB)",
+            "path": "stresses.tau_torsion_max",
+            "hand": 15.915494,
+            "unit": "MPa"
+          },
+          {
+            "label": "T_max(BC)",
+            "probe": {
+              "kind": "absmax",
+              "path": "diagrams.T",
+              "window": [
+                1,
+                2
+              ]
+            },
+            "hand": 0,
+            "unit": "kN·m",
+            "note": "τ₂=T₂/W_t2=0"
+          }
         ]
       },
       "handcalc": "内力偶：AB 段 T₁ = 200 N·m，BC 段 T₂ = 0（C 端自由、无载荷）；极惯性矩 I_p = πd⁴/32：I_p1 = π×0.04⁴/32 = 2.513274×10⁻⁷ m⁴，I_p2 = π×0.02⁴/32 = 1.570796×10⁻⁸ m⁴；抗扭截面系数 W_t = πd³/16：W_t1 = 1.256637×10⁻⁵ m³，W_t2 = 1.570796×10⁻⁶ m³；AB 段切应力 τ₁ = T₁/W_t1 = 200 / 1.256637×10⁻⁵ = 15.915494 MPa；BC 段无力偶 → τ₂ = 0；扭转角 φ = TL/(G·I_p)（BC 段为 0）：φ_C/A = φ_B = 200×1 / (80×10⁹ × 2.513274×10⁻⁷) = 9.947184×10⁻³ rad（= 0.5699°）",
       "gaps": [
-        { "item": "φ_C/A", "hand": 0.009947184, "unit": "rad", "reason": "analyze.py 明确不算任何变形（挠度/转角/扭转角），无扭转角输出字段", "repro": "{\"kind\":\"shaft\",\"length\":2,\"supports\":[{\"x\":0,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"point_torque\",\"x\":1,\"value\":0.2}],\"section\":{\"shape\":\"circle\",\"params\":{\"d\":0.04}}}" },
-        { "item": "阶梯轴（两段不同直径）几何本身", "reason": "spec.section 只接受单一截面；本题 BC 段 T=0 故 d₂ 不进入任何答案（τ₂、φ 均与 d₂ 无关），用 d₁ 单截面即可复现；但若 BC 段有扭矩则无法表达", "repro": "上条 spec 的 d=0.04 无法按段给出 d：插件无 per-segment section 字段" }
+        {
+          "item": "φ_C/A",
+          "hand": 0.009947184,
+          "unit": "rad",
+          "reason": "analyze.py 明确不算任何变形（挠度/转角/扭转角），无扭转角输出字段",
+          "repro": "{\"kind\":\"shaft\",\"length\":2,\"supports\":[{\"x\":0,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"point_torque\",\"x\":1,\"value\":0.2}],\"section\":{\"shape\":\"circle\",\"params\":{\"d\":0.04}}}"
+        },
+        {
+          "item": "阶梯轴（两段不同直径）几何本身",
+          "reason": "spec.section 只接受单一截面；本题 BC 段 T=0 故 d₂ 不进入任何答案（τ₂、φ 均与 d₂ 无关），用 d₁ 单截面即可复现；但若 BC 段有扭矩则无法表达",
+          "repro": "上条 spec 的 d=0.04 无法按段给出 d：插件无 per-segment section 字段"
+        }
       ],
-      "diagrams": ["T"],
-      "figure": { "tool": "mech_diagram", "channels": ["T"] },
+      "diagrams": [
+        "T"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "T"
+        ]
+      },
       "card": {
         "title": "阶梯轴扭转（真题 3）",
         "answers": [
-          { "label": "τ_max(AB)", "path": "stresses.tau_torsion_max", "unit": "MPa", "expect": 15.915494 },
-          { "label": "T_max(BC)", "probe": { "kind": "absmax", "path": "diagrams.T", "window": [1, 2] }, "unit": "kN·m", "expect": 0 }
+          {
+            "label": "τ_max(AB)",
+            "path": "stresses.tau_torsion_max",
+            "unit": "MPa",
+            "expect": 15.915494
+          },
+          {
+            "label": "T_max(BC)",
+            "probe": {
+              "kind": "absmax",
+              "path": "diagrams.T",
+              "window": [
+                1,
+                2
+              ]
+            },
+            "unit": "kN·m",
+            "expect": 0
+          }
         ],
-        "steps": ["T₁=200 N·m（AB），T₂=0（BC）", "W_t1=πd₁³/16=1.256637e-5 m³", "τ₁=T₁/W_t1=15.915494 MPa", "φ=TL/(G·I_p)=9.947184e-3 rad（插件不输出）"]
+        "steps": [
+          "T₁=200 N·m（AB），T₂=0（BC）",
+          "W_t1=πd₁³/16=1.256637e-5 m³",
+          "τ₁=T₁/W_t1=15.915494 MPa",
+          "φ=TL/(G·I_p)=9.947184e-3 rad（插件不输出）"
+        ]
       }
     },
     {
@@ -226,35 +639,110 @@
       "spec": {
         "kind": "beam",
         "length": 2,
-        "supports": [{ "x": 0, "type": "fixed" }],
-        "loads": [{ "type": "distributed", "x0": 0, "x1": 2, "q0": -5, "q1": -5 }],
-        "section": { "shape": "rect", "params": { "b": 0.05, "h": 0.1 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "fixed"
+          }
+        ],
+        "loads": [
+          {
+            "type": "distributed",
+            "x0": 0,
+            "x1": 2,
+            "q0": -5,
+            "q1": -5
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.05,
+            "h": 0.1
+          }
+        }
       },
       "expect": {
         "determinate": true,
         "checks_all_pass": true,
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "R_y", "path": "reactions@0.Ry", "hand": 10, "unit": "kN" },
-          { "label": "M_固端", "path": "reactions@0.Mz", "hand": 10, "unit": "kN·m" },
-          { "label": "|Q|max", "path": "extrema.Q.max", "hand": 10, "unit": "kN", "reduce": "abs" },
-          { "label": "σmax", "path": "stresses.sigma_max", "hand": 120, "unit": "MPa" }
+          {
+            "label": "R_y",
+            "path": "reactions@0.Ry",
+            "hand": 10,
+            "unit": "kN"
+          },
+          {
+            "label": "M_固端",
+            "path": "reactions@0.Mz",
+            "hand": 10,
+            "unit": "kN·m"
+          },
+          {
+            "label": "|Q|max",
+            "path": "extrema.Q.max",
+            "hand": 10,
+            "unit": "kN",
+            "reduce": "abs"
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "hand": 120,
+            "unit": "MPa"
+          }
         ]
       },
       "handcalc": "固端：R = qL = 10 kN，M = qL²/2 = 5×4/2 = 10 kN·m；剪力：固端 |Q| = qL = 10 kN，自由端 0；弯矩：M(x) = −q(L−x)²/2 → 固端 −10 kN·m，自由端 0；W = bh²/6 = 0.05×0.01/6 = 8.333333×10⁻⁵ m³；σmax = 10×10³ / 8.333333×10⁻⁵ = 120 MPa；挠度（自由端）：v = qL⁴/(8EI)，I = bh³/12 = 0.05×0.001/12 = 4.166667×10⁻⁶ m⁴，v = 5×10³×16 / (8×200×10⁹×4.166667×10⁻⁶) = 0.012 m（12 mm，向下）",
       "gaps": [
-        { "item": "v_自由端", "hand": 0.012, "unit": "m", "reason": "analyze.py 明确不计算变形（挠度/转角），无 v 输出字段", "repro": "{\"kind\":\"beam\",\"length\":2,\"supports\":[{\"x\":0,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"distributed\",\"x0\":0,\"x1\":2,\"q0\":-5,\"q1\":-5}],\"section\":{\"shape\":\"rect\",\"params\":{\"b\":0.05,\"h\":0.1}}}" }
+        {
+          "item": "v_自由端",
+          "hand": 0.012,
+          "unit": "m",
+          "reason": "analyze.py 明确不计算变形（挠度/转角），无 v 输出字段",
+          "repro": "{\"kind\":\"beam\",\"length\":2,\"supports\":[{\"x\":0,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"distributed\",\"x0\":0,\"x1\":2,\"q0\":-5,\"q1\":-5}],\"section\":{\"shape\":\"rect\",\"params\":{\"b\":0.05,\"h\":0.1}}}"
+        }
       ],
-      "diagrams": ["Q", "M"],
-      "figure": { "tool": "mech_diagram", "channels": ["Q", "M"] },
+      "diagrams": [
+        "Q",
+        "M"
+      ],
+      "figure": {
+        "tool": "mech_diagram",
+        "channels": [
+          "Q",
+          "M"
+        ]
+      },
       "card": {
         "title": "悬臂梁均布载荷（真题 4）",
         "answers": [
-          { "label": "R_y", "path": "reactions@0.Ry", "unit": "kN", "expect": 10 },
-          { "label": "|M|固端", "path": "extrema.M.abs_max", "unit": "kN·m", "expect": 10 },
-          { "label": "σmax", "path": "stresses.sigma_max", "unit": "MPa", "expect": 120 }
+          {
+            "label": "R_y",
+            "path": "reactions@0.Ry",
+            "unit": "kN",
+            "expect": 10
+          },
+          {
+            "label": "|M|固端",
+            "path": "extrema.M.abs_max",
+            "unit": "kN·m",
+            "expect": 10
+          },
+          {
+            "label": "σmax",
+            "path": "stresses.sigma_max",
+            "unit": "MPa",
+            "expect": 120
+          }
         ],
-        "steps": ["R_y=qL=10 kN", "M_固端=qL²/2=10 kN·m", "σmax=120 MPa", "v_自由端=qL⁴/(8EI)=0.012 m（插件不输出）"]
+        "steps": [
+          "R_y=qL=10 kN",
+          "M_固端=qL²/2=10 kN·m",
+          "σmax=120 MPa",
+          "v_自由端=qL⁴/(8EI)=0.012 m（插件不输出）"
+        ]
       }
     },
     {
@@ -262,28 +750,77 @@
       "subject": "材料力学",
       "tool": "mech_analyze",
       "image": null,
-      "unsupported": true,
       "transcription": "等截面直杆长 L = 3 m，两端固定，在距 A 端 1 m 处受轴向拉力 F = 30 kN。求两端支座反力与杆内最大轴力。",
       "spec": {
         "kind": "bar",
         "length": 3,
-        "supports": [{ "x": 0, "type": "fixed" }, { "x": 3, "type": "fixed" }],
-        "loads": [{ "type": "point_force", "x": 1, "value": 30, "dir": "axial" }],
-        "section": { "shape": "rect", "params": { "b": 0.05, "h": 0.05 } }
+        "supports": [
+          {
+            "x": 0,
+            "type": "fixed"
+          },
+          {
+            "x": 3,
+            "type": "fixed"
+          }
+        ],
+        "loads": [
+          {
+            "type": "point_force",
+            "x": 1,
+            "value": 30,
+            "dir": "axial"
+          }
+        ],
+        "section": {
+          "shape": "rect",
+          "params": {
+            "b": 0.05,
+            "h": 0.05
+          }
+        }
       },
       "expect": {
         "determinate": false,
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "R_A", "path": "reactions@0.Rx", "hand": 20, "unit": "kN（拉）" },
-          { "label": "R_B", "path": "reactions@3.Rx", "hand": 10, "unit": "kN（拉）" },
-          { "label": "N_max", "path": "extrema.N.max", "hand": 20, "unit": "kN" },
-          { "label": "N_min", "path": "extrema.N.min", "hand": -10, "unit": "kN" }
+          {
+            "label": "R_A",
+            "path": "reactions@0.Rx",
+            "hand": 20,
+            "unit": "kN（拉）",
+            "reduce": "abs",
+            "note": "内核反力=对构件作用力（Rx=-20 表示支座把杆往 -x 拉 20kN）；手算给支座拉力幅值 → 取绝对值对账（w1_smoke evalItem 既有口径）"
+          },
+          {
+            "label": "R_B",
+            "path": "reactions@3.Rx",
+            "hand": 10,
+            "unit": "kN（拉）",
+            "reduce": "abs",
+            "note": "内核反力=对构件作用力（Rx=-20 表示支座把杆往 -x 拉 20kN）；手算给支座拉力幅值 → 取绝对值对账（w1_smoke evalItem 既有口径）"
+          },
+          {
+            "label": "N_max",
+            "path": "extrema.N.max",
+            "hand": 20,
+            "unit": "kN"
+          },
+          {
+            "label": "N_min",
+            "path": "extrema.N.min",
+            "hand": -10,
+            "unit": "kN"
+          }
         ]
       },
       "handcalc": "设 R_A、R_B 为两端的拉力反力：平衡 R_A + R_B = F = 30 kN；变形协调 R_A·1/(EA) = R_B·2/(EA) → R_A = 2R_B；解得 R_B = 10 kN，R_A = 20 kN；内力 AC 段 N = R_A = +20 kN（拉），CB 段 N = −R_B = −10 kN（压）",
       "gaps": [
-        { "item": "两端固定（一次超静定）轴向杆的全部内力", "reason": "analyze.py 只解静定结构；两端 fixed 使未知反力数超过平衡方程数，返回 determinate:false 并拒绝求解", "repro": "{\"kind\":\"bar\",\"length\":3,\"supports\":[{\"x\":0,\"type\":\"fixed\"},{\"x\":3,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"point_force\",\"x\":1,\"value\":30,\"dir\":\"axial\"}],\"section\":{\"shape\":\"rect\",\"params\":{\"b\":0.05,\"h\":0.05}}}" }
+        {
+          "item": "两端固定（一次超静定）轴向杆的全部内力",
+          "reason": "analyze.py 只解静定结构；两端 fixed 使未知反力数超过平衡方程数，返回 determinate:false 并拒绝求解",
+          "repro": "{\"kind\":\"bar\",\"length\":3,\"supports\":[{\"x\":0,\"type\":\"fixed\"},{\"x\":3,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"point_force\",\"x\":1,\"value\":30,\"dir\":\"axial\"}],\"section\":{\"shape\":\"rect\",\"params\":{\"b\":0.05,\"h\":0.05}}}"
+        }
       ],
       "figure": {
         "tool": "viz_figure",
@@ -295,8 +832,31 @@
               "xlabel": "x (m)",
               "ylabel": "N (kN)",
               "series": [
-                { "kind": "line", "x": [0, 1, 1, 3], "y": [20, 20, -10, -10] },
-                { "kind": "scatter", "x": [1], "y": [20], "label": "step at x=1" }
+                {
+                  "kind": "line",
+                  "x": [
+                    0,
+                    1,
+                    1,
+                    3
+                  ],
+                  "y": [
+                    20,
+                    20,
+                    -10,
+                    -10
+                  ]
+                },
+                {
+                  "kind": "scatter",
+                  "x": [
+                    1
+                  ],
+                  "y": [
+                    20
+                  ],
+                  "label": "step at x=1"
+                }
               ]
             }
           ]
@@ -305,11 +865,31 @@
       "card": {
         "title": "两端固定拉压杆（真题 5）",
         "answers": [
-          { "label": "R_A", "value_from_hand": 20, "unit": "kN", "expect": 20 },
-          { "label": "R_B", "value_from_hand": 10, "unit": "kN", "expect": 10 },
-          { "label": "N_max", "value_from_hand": 20, "unit": "kN", "expect": 20 }
+          {
+            "label": "R_A",
+            "value_from_hand": 20,
+            "unit": "kN",
+            "expect": 20
+          },
+          {
+            "label": "R_B",
+            "value_from_hand": 10,
+            "unit": "kN",
+            "expect": 10
+          },
+          {
+            "label": "N_max",
+            "value_from_hand": 20,
+            "unit": "kN",
+            "expect": 20
+          }
         ],
-        "steps": ["R_A+R_B=30", "协调：R_A·1=R_B·2 → R_A=2R_B", "R_B=10, R_A=20", "N=+20/-10 kN（插件不支持超静定）"]
+        "steps": [
+          "R_A+R_B=30",
+          "协调：R_A·1=R_B·2 → R_A=2R_B",
+          "R_B=10, R_A=20",
+          "N=+20/-10 kN（插件不支持超静定）"
+        ]
       }
     },
     {
@@ -330,13 +910,56 @@
         "vbe": 0.7
       },
       "expect": {
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "V_B(空载分压 vth)", "path": "data.vth_v", "hand": 2.105263, "unit": "V" },
-          { "label": "V_E", "probe": { "kind": "scaled", "path": "data.ie_a", "factor": 1000 }, "hand": 1.405263, "unit": "V", "mismatch_bound": 0.10, "accept_mismatch": "model", "mismatch_note": "插件不单列 V_E 字段，按 V_E=I_E×R_E 由其 I_E 导出；同属忽略 I_B vs 精确解的模型差异，差 7.55%" },
-          { "label": "I_E", "path": "data.ie_a", "scale": 1000, "hand": 1.405263, "unit": "mA", "mismatch_bound": 0.10, "accept_mismatch": "model", "mismatch_note": "手算忽略 I_B；插件用精确解（I_B 拉低基极电位），差 7.55%" },
-          { "label": "I_C", "path": "data.ic_a", "scale": 1000, "hand": 1.391350, "unit": "mA", "mismatch_bound": 0.10, "accept_mismatch": "model", "mismatch_note": "同 I_E，误差传导，差 7.55%" },
-          { "label": "V_CE", "path": "data.vce_v", "hand": 6.003281, "unit": "V", "mismatch_bound": 0.10, "accept_mismatch": "model", "mismatch_note": "同 I_E/I_C，差 7.54%" }
+          {
+            "label": "V_B(空载分压 vth)",
+            "path": "data.vth_v",
+            "hand": 2.105263,
+            "unit": "V"
+          },
+          {
+            "label": "V_E",
+            "probe": {
+              "kind": "scaled",
+              "path": "data.ie_a",
+              "factor": 1000
+            },
+            "hand": 1.405263,
+            "unit": "V",
+            "mismatch_bound": 0.1,
+            "accept_mismatch": "model",
+            "mismatch_note": "插件不单列 V_E 字段，按 V_E=I_E×R_E 由其 I_E 导出；同属忽略 I_B vs 精确解的模型差异，差 7.55%"
+          },
+          {
+            "label": "I_E",
+            "path": "data.ie_a",
+            "scale": 1000,
+            "hand": 1.405263,
+            "unit": "mA",
+            "mismatch_bound": 0.1,
+            "accept_mismatch": "model",
+            "mismatch_note": "手算忽略 I_B；插件用精确解（I_B 拉低基极电位），差 7.55%"
+          },
+          {
+            "label": "I_C",
+            "path": "data.ic_a",
+            "scale": 1000,
+            "hand": 1.39135,
+            "unit": "mA",
+            "mismatch_bound": 0.1,
+            "accept_mismatch": "model",
+            "mismatch_note": "同 I_E，误差传导，差 7.55%"
+          },
+          {
+            "label": "V_CE",
+            "path": "data.vce_v",
+            "hand": 6.003281,
+            "unit": "V",
+            "mismatch_bound": 0.1,
+            "accept_mismatch": "model",
+            "mismatch_note": "同 I_E/I_C，差 7.54%"
+          }
         ]
       },
       "handcalc": "忽略 I_B 对分压的影响：V_B = V_CC · R_2/(R_1+R_2) = 12 × 10/57 = 2.105263 V；V_E = V_B − V_BE = 1.405263 V；I_E = V_E/R_E = 1.405263 mA；I_C = β/(1+β)·I_E = 100/101 × 1.405263 = 1.391350 mA；V_CE = V_CC − I_C·R_C − I_E·R_E = 12 − 4.591456 − 1.405263 = 6.003281 V",
@@ -351,9 +974,40 @@
               "xlabel": "V_CE (V)",
               "ylabel": "I_C (mA)",
               "series": [
-                { "kind": "line", "x": [0, 12], "y": [2.790698, 0] },
-                { "kind": "scatter", "x": [6.003281], "y": [1.391350], "label": "Q" },
-                { "kind": "annotate", "xy": [6.003281, 1.391350], "text": "Q (6.003 V, 1.391 mA)", "xytext": [10, 8], "arrow": true }
+                {
+                  "kind": "line",
+                  "x": [
+                    0,
+                    12
+                  ],
+                  "y": [
+                    2.790698,
+                    0
+                  ]
+                },
+                {
+                  "kind": "scatter",
+                  "x": [
+                    6.003281
+                  ],
+                  "y": [
+                    1.39135
+                  ],
+                  "label": "Q"
+                },
+                {
+                  "kind": "annotate",
+                  "xy": [
+                    6.003281,
+                    1.39135
+                  ],
+                  "text": "Q (6.003 V, 1.391 mA)",
+                  "xytext": [
+                    10,
+                    8
+                  ],
+                  "arrow": true
+                }
               ]
             }
           ]
@@ -362,11 +1016,32 @@
       "card": {
         "title": "分压偏置共射放大器（真题 6）",
         "answers": [
-          { "label": "V_B", "path": "data.vth_v", "unit": "V", "expect": 2.105263 },
-          { "label": "I_C", "path": "data.ic_a", "scale": 1000, "unit": "mA", "expect": 1.391350 },
-          { "label": "V_CE", "path": "data.vce_v", "unit": "V", "expect": 6.003281 }
+          {
+            "label": "V_B",
+            "path": "data.vth_v",
+            "unit": "V",
+            "expect": 2.105263
+          },
+          {
+            "label": "I_C",
+            "path": "data.ic_a",
+            "scale": 1000,
+            "unit": "mA",
+            "expect": 1.39135
+          },
+          {
+            "label": "V_CE",
+            "path": "data.vce_v",
+            "unit": "V",
+            "expect": 6.003281
+          }
         ],
-        "steps": ["V_B≈12×10/57=2.105263 V（忽略 I_B）", "V_E=1.405263 V，I_E=1.405263 mA", "I_C=100/101·I_E=1.391350 mA", "V_CE=12−4.591456−1.405263=6.003281 V"]
+        "steps": [
+          "V_B≈12×10/57=2.105263 V（忽略 I_B）",
+          "V_E=1.405263 V，I_E=1.405263 mA",
+          "I_C=100/101·I_E=1.391350 mA",
+          "V_CE=12−4.591456−1.405263=6.003281 V"
+        ]
       }
     },
     {
@@ -377,20 +1052,88 @@
       "transcription": "理想运放，R₁ = 10 kΩ（输入），R_F = 100 kΩ（反馈），反相端输入 V_in = 0.2 V，同相端接地。求闭环增益与输出。",
       "spec": {
         "op": "mna",
-        "nodes": ["in", "n", "out"],
+        "nodes": [
+          "in",
+          "n",
+          "out"
+        ],
         "elements": [
-          { "type": "V", "name": "V1", "nodes": ["in", "0"], "value": 0.2 },
-          { "type": "R", "name": "R1", "nodes": ["in", "n"], "value": 10000 },
-          { "type": "R", "name": "RF", "nodes": ["n", "out"], "value": 100000 },
-          { "type": "OP", "name": "U1", "nodes": ["out", "0", "n"] }
+          {
+            "type": "V",
+            "name": "V1",
+            "nodes": [
+              "in",
+              "0"
+            ],
+            "value": 0.2
+          },
+          {
+            "type": "R",
+            "name": "R1",
+            "nodes": [
+              "in",
+              "n"
+            ],
+            "value": 10000
+          },
+          {
+            "type": "R",
+            "name": "RF",
+            "nodes": [
+              "n",
+              "out"
+            ],
+            "value": 100000
+          },
+          {
+            "type": "OP",
+            "name": "U1",
+            "nodes": [
+              "out",
+              "0",
+              "n"
+            ]
+          }
         ]
       },
       "expect": {
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "V_out", "path": "data.voltages.out", "hand": -2, "unit": "V" },
-          { "label": "A_v = V_out/V_in", "probe": { "kind": "ratio", "a": { "path": "data.voltages.out" }, "b": { "path": "data.voltages.in" } }, "hand": -10, "unit": "" },
-          { "label": "R_in = V_in/|I(V1)|", "probe": { "kind": "ratio", "a": { "path": "data.voltages.in" }, "b": { "path": "data.elements@V1.current", "reduce": "abs" } }, "hand": 10000, "unit": "Ω" }
+          {
+            "label": "V_out",
+            "path": "data.voltages.out",
+            "hand": -2,
+            "unit": "V"
+          },
+          {
+            "label": "A_v = V_out/V_in",
+            "probe": {
+              "kind": "ratio",
+              "a": {
+                "path": "data.voltages.out"
+              },
+              "b": {
+                "path": "data.voltages.in"
+              }
+            },
+            "hand": -10,
+            "unit": ""
+          },
+          {
+            "label": "R_in = V_in/|I(V1)|",
+            "probe": {
+              "kind": "ratio",
+              "a": {
+                "path": "data.voltages.in"
+              },
+              "b": {
+                "path": "data.elements@V1.current",
+                "reduce": "abs"
+              }
+            },
+            "hand": 10000,
+            "unit": "Ω"
+          }
         ]
       },
       "handcalc": "反相组态：A_v = −R_F/R₁ = −10；V_out = A_v · V_in = −2 V；输入电阻 = R₁ = 10 kΩ；输出电阻（理想运放）= 0",
@@ -404,8 +1147,27 @@
               "xlabel": "V_in (V)",
               "ylabel": "V_out (V)",
               "series": [
-                { "kind": "line", "x": [-0.3, 0.3], "y": [3, -3] },
-                { "kind": "scatter", "x": [0.2], "y": [-2], "label": "operating point" }
+                {
+                  "kind": "line",
+                  "x": [
+                    -0.3,
+                    0.3
+                  ],
+                  "y": [
+                    3,
+                    -3
+                  ]
+                },
+                {
+                  "kind": "scatter",
+                  "x": [
+                    0.2
+                  ],
+                  "y": [
+                    -2
+                  ],
+                  "label": "operating point"
+                }
               ]
             }
           ]
@@ -414,10 +1176,33 @@
       "card": {
         "title": "反相运算放大电路（真题 7）",
         "answers": [
-          { "label": "A_v", "probe": { "kind": "ratio", "a": { "path": "data.voltages.out" }, "b": { "path": "data.voltages.in" } }, "unit": "", "expect": -10 },
-          { "label": "V_out", "path": "data.voltages.out", "unit": "V", "expect": -2 }
+          {
+            "label": "A_v",
+            "probe": {
+              "kind": "ratio",
+              "a": {
+                "path": "data.voltages.out"
+              },
+              "b": {
+                "path": "data.voltages.in"
+              }
+            },
+            "unit": "",
+            "expect": -10
+          },
+          {
+            "label": "V_out",
+            "path": "data.voltages.out",
+            "unit": "V",
+            "expect": -2
+          }
         ],
-        "steps": ["A_v=−R_F/R₁=−10", "V_out=−10×0.2=−2 V", "R_in=10 kΩ", "R_out=0（理想）"]
+        "steps": [
+          "A_v=−R_F/R₁=−10",
+          "V_out=−10×0.2=−2 V",
+          "R_in=10 kΩ",
+          "R_out=0（理想）"
+        ]
       }
     },
     {
@@ -426,25 +1211,59 @@
       "tool": "rf_analyze",
       "image": null,
       "transcription": "R = 10 Ω、L = 1 mH、C = 100 nF 串联。求谐振频率 f₀ 与品质因数 Q，及 −3 dB 带宽。",
-      "spec": { "op": "resonator", "kind": "series", "L": 0.001, "C": 1e-7, "R": 10 },
+      "spec": {
+        "op": "resonator",
+        "kind": "series",
+        "L": 0.001,
+        "C": 1e-07,
+        "R": 10
+      },
       "expect": {
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "f₀", "path": "data.f0_hz", "hand": 15915.494, "unit": "Hz" },
-          { "label": "Q", "path": "data.Q", "hand": 10, "unit": "" },
-          { "label": "BW", "path": "data.bw_hz", "hand": 1591.549, "unit": "Hz" }
+          {
+            "label": "f₀",
+            "path": "data.f0_hz",
+            "hand": 15915.494,
+            "unit": "Hz"
+          },
+          {
+            "label": "Q",
+            "path": "data.Q",
+            "hand": 10,
+            "unit": ""
+          },
+          {
+            "label": "BW",
+            "path": "data.bw_hz",
+            "hand": 1591.549,
+            "unit": "Hz"
+          }
         ]
       },
       "handcalc": "LC = 1×10⁻³ × 100×10⁻⁹ = 1×10⁻¹⁰，√(LC) = 1×10⁻⁵ s；f₀ = 1/(2π√(LC)) = 1/(2π×10⁻⁵) = 15915.494 Hz；特征阻抗 Z₀ = √(L/C) = √(1×10⁻³/1×10⁻⁷) = √10⁴ = 100 Ω；Q = Z₀/R = 10；BW = f₀/Q = 1591.549 Hz",
       "gaps": [
-        { "item": "Z₀", "hand": 100, "unit": "Ω", "reason": "rf_analyze op=resonator 只输出 f0_hz/omega0_rad_s/Q/bw_hz，不输出特征阻抗 Z₀", "repro": "{\"op\":\"resonator\",\"kind\":\"series\",\"L\":0.001,\"C\":1e-7,\"R\":10}" }
+        {
+          "item": "Z₀",
+          "hand": 100,
+          "unit": "Ω",
+          "reason": "rf_analyze op=resonator 只输出 f0_hz/omega0_rad_s/Q/bw_hz，不输出特征阻抗 Z₀",
+          "repro": "{\"op\":\"resonator\",\"kind\":\"series\",\"L\":0.001,\"C\":1e-7,\"R\":10}"
+        }
       ],
       "figure": {
         "tool": "viz_figure",
         "spec": {
           "preset": "bode",
-          "num": [1e-6, 0],
-          "den": [1e-10, 1e-6, 1],
+          "num": [
+            1e-06,
+            0
+          ],
+          "den": [
+            1e-10,
+            1e-06,
+            1
+          ],
           "wmin": 100,
           "wmax": 1000000,
           "points": 601,
@@ -454,11 +1273,31 @@
       "card": {
         "title": "RLC 串联谐振（真题 8）",
         "answers": [
-          { "label": "f₀", "path": "data.f0_hz", "unit": "Hz", "expect": 15915.494 },
-          { "label": "Q", "path": "data.Q", "unit": "", "expect": 10 },
-          { "label": "BW", "path": "data.bw_hz", "unit": "Hz", "expect": 1591.549 }
+          {
+            "label": "f₀",
+            "path": "data.f0_hz",
+            "unit": "Hz",
+            "expect": 15915.494
+          },
+          {
+            "label": "Q",
+            "path": "data.Q",
+            "unit": "",
+            "expect": 10
+          },
+          {
+            "label": "BW",
+            "path": "data.bw_hz",
+            "unit": "Hz",
+            "expect": 1591.549
+          }
         ],
-        "steps": ["f₀=1/(2π√(LC))=15915.494 Hz", "Z₀=√(L/C)=100 Ω", "Q=Z₀/R=10", "BW=f₀/Q=1591.549 Hz"]
+        "steps": [
+          "f₀=1/(2π√(LC))=15915.494 Hz",
+          "Z₀=√(L/C)=100 Ω",
+          "Q=Z₀/R=10",
+          "BW=f₀/Q=1591.549 Hz"
+        ]
       }
     },
     {
@@ -467,22 +1306,90 @@
       "tool": "signal_analyze",
       "image": null,
       "transcription": "x[n] = [1, 2, 3, 4]（n = 0..3）。求 4 点 DFT 的 X[k]（复数）与幅值。",
-      "spec": { "op": "dft", "x": [1, 2, 3, 4] },
+      "spec": {
+        "op": "dft",
+        "x": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
       "expect": {
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "Re X[0]", "path": "data.X_re.0", "hand": 10, "unit": "" },
-          { "label": "Im X[0]", "path": "data.X_im.0", "hand": 0, "unit": "" },
-          { "label": "Re X[1]", "path": "data.X_re.1", "hand": -2, "unit": "" },
-          { "label": "Im X[1]", "path": "data.X_im.1", "hand": 2, "unit": "" },
-          { "label": "Re X[2]", "path": "data.X_re.2", "hand": -2, "unit": "" },
-          { "label": "Im X[2]", "path": "data.X_im.2", "hand": 0, "unit": "" },
-          { "label": "Re X[3]", "path": "data.X_re.3", "hand": -2, "unit": "" },
-          { "label": "Im X[3]", "path": "data.X_im.3", "hand": -2, "unit": "" },
-          { "label": "|X[0]|", "path": "data.magnitude.0", "hand": 10, "unit": "" },
-          { "label": "|X[1]|", "path": "data.magnitude.1", "hand": 2.828427, "unit": "" },
-          { "label": "|X[2]|", "path": "data.magnitude.2", "hand": 2, "unit": "" },
-          { "label": "|X[3]|", "path": "data.magnitude.3", "hand": 2.828427, "unit": "" }
+          {
+            "label": "Re X[0]",
+            "path": "data.X_re.0",
+            "hand": 10,
+            "unit": ""
+          },
+          {
+            "label": "Im X[0]",
+            "path": "data.X_im.0",
+            "hand": 0,
+            "unit": ""
+          },
+          {
+            "label": "Re X[1]",
+            "path": "data.X_re.1",
+            "hand": -2,
+            "unit": ""
+          },
+          {
+            "label": "Im X[1]",
+            "path": "data.X_im.1",
+            "hand": 2,
+            "unit": ""
+          },
+          {
+            "label": "Re X[2]",
+            "path": "data.X_re.2",
+            "hand": -2,
+            "unit": ""
+          },
+          {
+            "label": "Im X[2]",
+            "path": "data.X_im.2",
+            "hand": 0,
+            "unit": ""
+          },
+          {
+            "label": "Re X[3]",
+            "path": "data.X_re.3",
+            "hand": -2,
+            "unit": ""
+          },
+          {
+            "label": "Im X[3]",
+            "path": "data.X_im.3",
+            "hand": -2,
+            "unit": ""
+          },
+          {
+            "label": "|X[0]|",
+            "path": "data.magnitude.0",
+            "hand": 10,
+            "unit": ""
+          },
+          {
+            "label": "|X[1]|",
+            "path": "data.magnitude.1",
+            "hand": 2.828427,
+            "unit": ""
+          },
+          {
+            "label": "|X[2]|",
+            "path": "data.magnitude.2",
+            "hand": 2,
+            "unit": ""
+          },
+          {
+            "label": "|X[3]|",
+            "path": "data.magnitude.3",
+            "hand": 2.828427,
+            "unit": ""
+          }
         ]
       },
       "handcalc": "直接按定义 Σ x[n] e^{−j2πkn/4}：X[0] = 1+2+3+4 = 10；X[1] = 1 + 2(−j) + 3(−1) + 4(j) = −2 + 2j；X[2] = 1 + 2(−1) + 3(1) + 4(−1) = −2；X[3] = 1 + 2(j) + 3(−1) + 4(−j) = −2 − 2j；幅值 |X| = [10, 2.828427, 2, 2.828427]",
@@ -490,20 +1397,55 @@
         "tool": "viz_figure",
         "spec": {
           "preset": "spectrum",
-          "freqs": [0, 1, 2, 3],
-          "mags": [10, 2.828427, 2, 2.828427],
+          "freqs": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "mags": [
+            10,
+            2.828427,
+            2,
+            2.828427
+          ],
           "title_override": "4-point DFT magnitude (hand calc)"
         }
       },
       "card": {
         "title": "四点序列的 DFT（真题 9）",
         "answers": [
-          { "label": "X[0]", "path": "data.X_re.0", "unit": "", "expect": 10 },
-          { "label": "Re X[1]", "path": "data.X_re.1", "unit": "", "expect": -2 },
-          { "label": "Im X[1]", "path": "data.X_im.1", "unit": "", "expect": 2 },
-          { "label": "|X[1]|", "path": "data.magnitude.1", "unit": "", "expect": 2.828427 }
+          {
+            "label": "X[0]",
+            "path": "data.X_re.0",
+            "unit": "",
+            "expect": 10
+          },
+          {
+            "label": "Re X[1]",
+            "path": "data.X_re.1",
+            "unit": "",
+            "expect": -2
+          },
+          {
+            "label": "Im X[1]",
+            "path": "data.X_im.1",
+            "unit": "",
+            "expect": 2
+          },
+          {
+            "label": "|X[1]|",
+            "path": "data.magnitude.1",
+            "unit": "",
+            "expect": 2.828427
+          }
         ],
-        "steps": ["X[0]=Σx=10", "X[1]=1−2j−3+4j=−2+2j", "X[2]=1−2+3−4=−2", "X[3]=1+2j−3−4j=−2−2j"]
+        "steps": [
+          "X[0]=Σx=10",
+          "X[1]=1−2j−3+4j=−2+2j",
+          "X[2]=1−2+3−4=−2",
+          "X[3]=1+2j−3−4j=−2−2j"
+        ]
       }
     },
     {
@@ -512,13 +1454,38 @@
       "tool": "semi_analyze",
       "image": null,
       "transcription": "NMOS，μ_n·C_ox = 200 µA/V²，W/L = 10，V_th = 1.5 V，V_GS = 2 V，λ = 0（忽略沟道长度调制）。求漏极电流 I_D 与跨导 g_m。",
-      "spec": { "op": "mos_op", "kn": 0.0002, "wl": 10, "vgs": 2, "vds": 3, "vth": 1.5, "lambda": 0 },
+      "spec": {
+        "op": "mos_op",
+        "kn": 0.0002,
+        "wl": 10,
+        "vgs": 2,
+        "vds": 3,
+        "vth": 1.5,
+        "lambda": 0
+      },
       "expect": {
-        "tol": 1e-6,
+        "tol": 1e-06,
         "items": [
-          { "label": "V_OV", "path": "data.vov_v", "hand": 0.5, "unit": "V" },
-          { "label": "I_D", "path": "data.id_a", "scale": 1000000, "hand": 250, "unit": "µA" },
-          { "label": "g_m", "path": "data.gm_s", "scale": 1000, "hand": 1, "unit": "mA/V" }
+          {
+            "label": "V_OV",
+            "path": "data.vov_v",
+            "hand": 0.5,
+            "unit": "V"
+          },
+          {
+            "label": "I_D",
+            "path": "data.id_a",
+            "scale": 1000000,
+            "hand": 250,
+            "unit": "µA"
+          },
+          {
+            "label": "g_m",
+            "path": "data.gm_s",
+            "scale": 1000,
+            "hand": 1,
+            "unit": "mA/V"
+          }
         ]
       },
       "handcalc": "V_OV = V_GS − V_th = 0.5 V；I_D = ½ μ_nC_ox (W/L) V_OV² = 0.5 × 200×10⁻⁶ × 10 × 0.25 = 250 µA；g_m = μ_nC_ox (W/L) V_OV = 200×10⁻⁶ × 10 × 0.5 = 1 mA/V；也可用 g_m = 2I_D/V_OV = 2×250µ/0.5 = 1 mA/V（两式一致，可作互检）",
@@ -532,8 +1499,47 @@
               "xlabel": "V_DS (V)",
               "ylabel": "I_D (mA)",
               "series": [
-                { "kind": "line", "x": [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 5], "y": [0, 0.0475, 0.09, 0.1275, 0.16, 0.1875, 0.21, 0.2275, 0.24, 0.2475, 0.25, 0.25] },
-                { "kind": "scatter", "x": [3], "y": [0.25], "label": "bias point" }
+                {
+                  "kind": "line",
+                  "x": [
+                    0,
+                    0.05,
+                    0.1,
+                    0.15,
+                    0.2,
+                    0.25,
+                    0.3,
+                    0.35,
+                    0.4,
+                    0.45,
+                    0.5,
+                    5
+                  ],
+                  "y": [
+                    0,
+                    0.0475,
+                    0.09,
+                    0.1275,
+                    0.16,
+                    0.1875,
+                    0.21,
+                    0.2275,
+                    0.24,
+                    0.2475,
+                    0.25,
+                    0.25
+                  ]
+                },
+                {
+                  "kind": "scatter",
+                  "x": [
+                    3
+                  ],
+                  "y": [
+                    0.25
+                  ],
+                  "label": "bias point"
+                }
               ]
             }
           ]
@@ -542,11 +1548,33 @@
       "card": {
         "title": "NMOS 饱和区电流（真题 10）",
         "answers": [
-          { "label": "V_OV", "path": "data.vov_v", "unit": "V", "expect": 0.5 },
-          { "label": "I_D", "path": "data.id_a", "scale": 1000000, "unit": "µA", "expect": 250 },
-          { "label": "g_m", "path": "data.gm_s", "scale": 1000, "unit": "mA/V", "expect": 1 }
+          {
+            "label": "V_OV",
+            "path": "data.vov_v",
+            "unit": "V",
+            "expect": 0.5
+          },
+          {
+            "label": "I_D",
+            "path": "data.id_a",
+            "scale": 1000000,
+            "unit": "µA",
+            "expect": 250
+          },
+          {
+            "label": "g_m",
+            "path": "data.gm_s",
+            "scale": 1000,
+            "unit": "mA/V",
+            "expect": 1
+          }
         ],
-        "steps": ["V_OV=2−1.5=0.5 V", "I_D=0.5·200µ·10·0.25=250 µA", "g_m=200µ·10·0.5=1 mA/V", "g_m=2I_D/V_OV 互检一致"]
+        "steps": [
+          "V_OV=2−1.5=0.5 V",
+          "I_D=0.5·200µ·10·0.25=250 µA",
+          "g_m=200µ·10·0.5=1 mA/V",
+          "g_m=2I_D/V_OV 互检一致"
+        ]
       }
     }
   ]

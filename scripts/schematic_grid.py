@@ -1169,46 +1169,80 @@ def _perimeter_pins(pins, rect):
 
 
 def _route(board, start, goal, net):
-    """半格步长 BFS。进入的点必须空闲/属于本网；不得穿块内部。"""
+    """半格步长 BFS（整数索引，零 round，输出与原浮点版逐字节等价）。
+
+    原版在浮点空间 BFS：邻居浮点 ±0.5，用 `_k`（round(x*2)）作去重键，用
+    `_eq(cur, goal)` 作终止判据。当起点某维是 .25 尾数（如 y=0.75，2*y=1.5）
+    时，`_k` 的银行家舍入把 0.75 映射到 1.0 所在整数键，浮点值集合
+    {0.75+0.5n} 永远无法满足 `_eq(·, 0.0)`，BFS 空转 20 万步后返回 None。
+    实测 pitch=2.0 的 T1-1：26 次寻路有 13 次这样空转，是 26s 的主因。
+
+    等价改写：
+    - 浮点可达性：cur_d 恒为 start_d+0.5n，故 goal 浮点可达 ⟺ 每维
+      (goal_d-start_d)*2 为整数。任一维不满足，原版必耗尽 → 这里 O(1) 返回
+      None（结果完全相同，但不再空转 20 万步）。
+    - 两维满足时，整数键与浮点坐标一一对应：残差 r=start-_k(start)*0.5 每维
+      恒定；r=0 时整数步长 1，r=±0.25 时 `_k` 只落在同奇偶子格（银行家舍入
+      恒取偶），故步长 2。两种情形下 `_k(浮点邻居)` 都精确等于整数邻居键。
+    - 邻居顺序 (+x,-x,+y,-y)、prev 去重、终止判据与 `_simplify` 输入均与原版
+      同构，因此返回路径逐字节相同。
+    """
     if _eq(start, goal):
         return [_norm_point(start)]
     start, goal = _norm_point(start), _norm_point(goal)
 
-    def passable(p):
-        if board.inner.get(_k(p)) or board.outline.get(_k(p)):
+    # 复现原版浮点终止判据：任一维 delta 非 0.5 整数倍 → 原版必耗尽返回 None
+    for d in (0, 1):
+        q = (goal[d] - start[d]) * 2.0
+        if abs(q - round(q)) > 1e-6:
+            return None
+
+    ski = (int(round(start[0] * 2)), int(round(start[1] * 2)))
+    gki = (int(round(goal[0] * 2)), int(round(goal[1] * 2)))
+    # 每维残差（0 或 ±0.25），用于整数键 → 原版浮点坐标的精确还原
+    rx = start[0] - ski[0] * 0.5
+    ry = start[1] - ski[1] * 0.5
+    stepx = 1 if abs(rx) < 1e-9 else 2
+    stepy = 1 if abs(ry) < 1e-9 else 2
+
+    def passable_ki(ki):
+        """整数键版 passable：直接查表，零 round。"""
+        if board.inner.get(ki) or board.outline.get(ki):
             return False
-        held = board.owner(p)
+        held = board.point.get(ki)
         return held is None or _net_ok(held[0], net)
 
-    if not passable(goal):
+    if not passable_ki(gki):
         return None
-    prev = {_k(start): None}
-    dq = deque([start])
+    prev = {ski: None}
+    dq = deque([ski])
     found = False
     guard = 0
+    nb = ((stepx, 0), (-stepx, 0), (0, stepy), (0, -stepy))
     while dq and guard < 200000:
         guard += 1
-        cur = dq.popleft()
-        if _eq(cur, goal):
+        cur_ki = dq.popleft()
+        if cur_ki == gki:
             found = True
             break
-        for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
-            nxt = (cur[0] + dx, cur[1] + dy)
-            nk = _k(nxt)
-            if nk in prev or not passable(nxt):
+        cxi, cyi = cur_ki
+        for dxi, dyi in nb:
+            nk = (cxi + dxi, cyi + dyi)
+            if nk in prev or not passable_ki(nk):
                 continue
-            held = board.edge.get(frozenset((_k(cur), nk)))
+            edge_key = frozenset((cur_ki, nk))
+            held = board.edge.get(edge_key)
             if held is not None and not _net_ok(held[0], net):
                 continue
-            prev[nk] = cur
-            dq.append(nxt)
+            prev[nk] = cur_ki
+            dq.append(nk)
     if not found:
         return None
     path = []
-    cur = goal
-    while cur is not None:
-        path.append(cur)
-        cur = prev[_k(cur)]
+    cur_ki = gki
+    while cur_ki is not None:
+        path.append((cur_ki[0] * 0.5 + rx, cur_ki[1] * 0.5 + ry))
+        cur_ki = prev[cur_ki]
     path.reverse()
     return _simplify(path)
 

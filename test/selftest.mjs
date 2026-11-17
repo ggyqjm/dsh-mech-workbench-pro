@@ -723,6 +723,9 @@ try {
     spec: {
       title: 'selftest 分压器',
       ground: '0',
+      // v1.8.0 D1/F4：红 MNA 标注是 mpl 兼容通道的能力；auto=circuitikz 对
+      // 表达不了的 spec 大声报错（不再静默回退），本用例显式走兼容通道
+      backend: 'mpl',
       netlist: [
         { type: 'V', name: 'V1', nodes: ['n1', '0'], value: 12 },
         { type: 'R', name: 'R1', nodes: ['n1', 'n2'], value: 1000 },

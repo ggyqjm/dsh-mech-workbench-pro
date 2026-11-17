@@ -129,20 +129,21 @@ def case_d3_forced_missing_engine(failures):
 
 
 def case_d4_auto_fallback(failures):
-    """D4：同坏 env + auto → mpl-grid + backend_fallback。"""
+    """D4（v1.8.0 F4/D1② 新契约）：同坏 env + auto → ok=false + tex_engine_missing，
+    不静默降级出图（v1.7.9 的"auto 退 mpl-grid + backend_fallback"契约已废除，
+    裁决见 docs/tech-debt-v180.md；判据 fail_loud_cases.L1 同源）。"""
     env = dict(os.environ)
     env["MECH_TECTONIC"] = os.path.join(ROOT, "tools", "nonexistent-tectonic.exe")
     env["MECH_TEX_CACHE"] = os.path.join(ROOT, "tools", "tex-cache")
     out = _run_cli(_g1_spec("d4_auto.png", backend="auto"), env=env)
-    _check(out.get("ok") is True and out.get("backend") == "mpl-grid",
-           "D4 auto 降级出图 backend=mpl-grid（got %s / %s / err=%s）"
-           % (out.get("ok"), out.get("backend"), out.get("error")), failures)
-    fb = out.get("backend_fallback") or {}
-    _check(fb.get("reason") == "tex_engine_missing",
-           "D4 backend_fallback.reason=tex_engine_missing（got %s）" % fb.get("reason"),
-           failures)
-    _check(fb.get("actual") == "mpl-grid" and fb.get("requested") == "auto",
-           "D4 fallback 四字段齐全（requested/actual/reason/missing）", failures)
+    _check(out.get("ok") is False and out.get("error_code") == "tex_engine_missing",
+           "D4 auto 缺引擎 → ok=false + tex_engine_missing（got %s / %s / err=%s）"
+           % (out.get("ok"), out.get("error_code"),
+              str(out.get("error"))[:60]), failures)
+    _check("backend_fallback" not in out,
+           "D4 无 backend_fallback 字段（不再静默降级）", failures)
+    _check(not os.path.isfile(os.path.join(OUT_DIR, "d4_auto.png")),
+           "D4 不出图（PNG 未落盘）", failures)
     return failures
 
 

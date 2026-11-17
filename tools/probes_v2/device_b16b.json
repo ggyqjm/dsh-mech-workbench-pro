@@ -269,11 +269,11 @@
       "point": "device.base.ch06.s01e03",
       "kind": "exam",
       "source": {"textbook": "施敏《半导体器件物理》", "chapter": "第6章 器件模型与寄生", "page": null, "note": "小信号参数提取；绑 mos_op op（kn=1.5e-4, WL=20）"},
-      "cap": "小信号参数提取：kn=1.5e-4、WL=20、Vov=1.2V、λ=0.02 的 gm=3.6mS、ro=22.26kΩ（由直流工作点算出）",
+      "cap": "小信号参数提取：kn=1.5e-4、WL=20、Vov=1.2V、λ=0.02 的 gm=3.744mS（v1.8.0 F1 含 (1+λVds)）、ro=22.26kΩ（由直流工作点算出）",
       "spec": {"op": "mos_op", "kn": 1.5e-4, "wl": 20, "vgs": 1.8, "vds": 2, "vth": 0.6, "lambda": 0.02},
-      "expected": {"gm_s": 0.0036, "ro_ohm": 22257.834757834753},
+      "expected": {"gm_s": 0.0037440000000000004, "ro_ohm": 22257.834757834753},
       "tolerance": 1e-09,
-      "handcheck": "gm=knWL·Vov=1.5e-4×20×1.2=3.6e-3 S；ID=½knWL·Vov²(1+λVds)=2.2464e-3 A；ro=1/(λID)=1/(0.02×2.2464e-3)=22257.8 Ω",
+      "handcheck": "v1.8.0 F1：gm=knWL·Vov·(1+λVds)=1.5e-4×20×1.2×(1+0.02×2)=3.744e-3 S（旧锚点 3.6e-3 是 λ=0 闭式）；ID=½knWL·Vov²(1+λVds)=2.2464e-3 A；ro=1/(λID)=1/(0.02×2.2464e-3)=22257.8 Ω",
       "evidence": "data"
     },
     {

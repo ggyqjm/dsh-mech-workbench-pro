@@ -477,12 +477,16 @@ def main():
     data = result.get("data") or {}
     id_expected = 0.5e-3 * (1.0 + 0.01 * 3.0)  # 0.515 mA（含沟长调制）
     ro_expected = 1.0 / (0.01 * id_expected)
+    # v1.8.0 F1：gm=∂Id/∂Vgs=knWL·Vov·(1+λVds)=2Id/Vov（旧锚点 1 mA/V 是 λ=0 闭式）；
+    # 本征增益 = gm·ro = 2/(λVov) 教材恒等式（旧值 194.2 是 λ=0 gm 与 λ=0 ro 混搭）
+    gm_expected = 1e-4 * 10 * 1.0 * (1.0 + 0.01 * 3.0)          # 1.03 mA/V
+    gain_expected = 2.0 / (0.01 * 1.0)                          # 200（2/(λVov)）
     ok = (result.get("ok") and "饱和" in str(data.get("region"))
           and abs(data.get("id_a", 0) - id_expected) <= 1e-12 * id_expected
-          and abs(data.get("gm_s", 0) - 1e-3) <= 1e-9 * 1e-3
+          and abs(data.get("gm_s", 0) - gm_expected) <= 1e-9 * gm_expected
           and abs(data.get("ro_ohm", 0) - ro_expected) <= 1e-9 * ro_expected
-          and abs(data.get("intrinsic_gain", 0) - 1e-3 * ro_expected) <= 1e-9 * (1e-3 * ro_expected))
-    check("nmos 饱和（含 λ）：ID=0.515 mA、gm=1 mA/V、ro≈194.2 kΩ、增益≈194.2", ok,
+          and abs(data.get("intrinsic_gain", 0) - gain_expected) <= 1e-9 * gain_expected)
+    check("nmos 饱和（含 λ）：ID=0.515 mA、gm=1.03 mA/V（F1）、ro≈194.2 kΩ、增益=200", ok,
           "id=%r gm=%r ro=%r gain=%r" % (data.get("id_a"), data.get("gm_s"),
                                          data.get("ro_ohm"), data.get("intrinsic_gain")))
     ok = result.get("ok") and not failed_checks(result)

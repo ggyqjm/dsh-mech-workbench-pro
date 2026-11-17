@@ -358,6 +358,10 @@ GOLDEN["F3"] = {
     "size_cm": 10,   # v1.7.4：规格回退——稠密图统一 10cm
     "label_pt": 8,   # v1.7.3 T1（Route B）：稠密图标签 8pt
     "label_gap": 0.30,  # v1.7.4：H/G2 位号跨过环路竖轨（任务单 §2 实测档）
+    # v1.8.0 D1/F4：本图含 Block/Sum 框图元件，circuitikz 通道不表达（Sum 环路
+    # 走线 tikz 编译不过）；v1.7.9 靠 auto 静默回退 mpl 出图，D1② 后 auto 大声
+    # 报错——框图属 mpl 兼容通道能力，显式声明
+    "backend": "mpl",
     "netlist": [BLOCK("G1", **{"in": 2, "out": 3}), BLOCK("G2", **{"in": 3, "out": 4}),
                 BLOCK("G3", **{"in": 4, "out": 5}), BLOCK("H", **{"in": 5, "out": 6}),
                 {"type": "Sum", "name": "S1", "pins": {"in1": "1", "in2": "6", "out": "2"},

@@ -224,10 +224,14 @@ def _more_cases(dense):
 
 def _cjk_and_size_cases():
     cases = []
-    cases.append(("13_chinese", {"netlist": [_R("V", "电源一", ["1", "0"], 12),
+    # v1.8.0 D1/F4：中文位号是 mpl 兼容通道能力；auto=circuitikz 对表达不了的
+    # spec 大声报错（指路 mpl），不再静默降级出图 → 期望从"auto 降级出图"改为
+    # "显式 backend=mpl 渲染成功"
+    cases.append(("13_chinese", {"backend": "mpl",
+                                 "netlist": [_R("V", "电源一", ["1", "0"], 12),
                                              _R("R", "电阻甲", ["1", "2"], "10k"),
                                              _R("R", "负载乙", ["2", "0"], "4.7k")]},
-                  "auto", ("render", None)))
+                  "mpl", ("render", None)))
     cases.append(("14a_size3", {"size_cm": 3,
                                 "netlist": [_R("V", "V1", ["1", "0"], 12),
                                             _R("R", "R1", ["1", "2"], "10k"),
@@ -343,17 +347,24 @@ def _run_case(item):
                             result.get("error_code"), os.path.isfile(png),
                             (result.get("error") or "")[:80]))
     elif backend == "auto":
-        fb = result.get("backend_fallback") or {}
-        ok = (result.get("ok") is True and os.path.isfile(png)
-              and not crashed and fb.get("reason") == "cjk_unsupported")
-        row.update({"outcome": "render(fallback)", "ok": result.get("ok"),
+        # v1.8.0 F4/D1②：auto 不再静默降级——本分支仅保留给"期望拒答"的 future 用例；
+        # 中文图已改走显式 mpl（13_chinese），走到这里视为契约违背
+        ok = False
+        row.update({"outcome": "auto-must-not-fallback", "ok": result.get("ok"),
                     "actual_backend": result.get("backend"),
-                    "fallback": fb, "page_cm": result.get("page_cm"),
+                    "error": (result.get("error") or "")[:160],
+                    "crash": crashed, "png": os.path.isfile(png)})
+        local.append("%s auto 不允许静默降级出图（D1② 契约）；ok=%s" % (cid, result.get("ok")))
+    elif backend == "mpl":
+        ok = (result.get("ok") is True and os.path.isfile(png) and not crashed)
+        row.update({"outcome": "render(explicit-mpl)", "ok": result.get("ok"),
+                    "actual_backend": result.get("backend"),
+                    "page_cm": result.get("page_cm"),
                     "warnings": (result.get("warnings") or [])[:4],
                     "crash": crashed, "png": os.path.isfile(png)})
         if not ok:
-            local.append("%s 期望 auto 降级出中文图，实际 ok=%s fb=%s"
-                         % (cid, result.get("ok"), fb))
+            local.append("%s 期望显式 mpl 出中文图，实际 ok=%s err=%s"
+                         % (cid, result.get("ok"), (result.get("error") or "")[:80]))
     else:
         ok = (result.get("ok") is True and os.path.isfile(png) and not crashed)
         row.update({"outcome": "render", "ok": result.get("ok"),

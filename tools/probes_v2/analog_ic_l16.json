@@ -1117,16 +1117,16 @@
         "vds": 0.5
       },
       "expected": {
-        "data.av_vv": -195.12195121951217
+        "data.av_vv": -200.0
       },
       "tolerance": 1e-06,
-      "handcheck": "迁移自存量（knowledge→exam）：单级放大器增益（知识映射）；代入 kn=0.0001、wl=10 得 data.av_vv=-195.12195121951217；锚点校验 1×1=1",
+      "handcheck": "迁移自存量（knowledge→exam）：单级放大器增益（知识映射）；v1.8.0 F1：Av=gm·ro=2/(λVov)=2/(0.05×0.2)=-200（旧锚点 -195.12 是 λ=0 gm 与 λ=0 ro 混搭的闭式 2/(λVov(1+λVDS))）；锚点校验 1×1=1",
       "evidence": ".",
       "op": "ic:single_stage",
       "expect": [
         {
           "path": "data.av_vv",
-          "value": -195.12195121951217,
+          "value": -200.0,
           "rel": 1e-06
         }
       ]

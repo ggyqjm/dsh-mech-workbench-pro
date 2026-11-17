@@ -137,10 +137,10 @@
         "lambda": 0.02
       },
       "expected": {
-        "gm_s": 0.0009600000000000002
+        "gm_s": 0.0009888000000000002
       },
       "tolerance": 1e-09,
-      "handcheck": "gm = kn·WL·Vov = 2e-4×8×0.6 = 0.00096000000000000024 S",
+      "handcheck": "v1.8.0 F1：gm=kn·WL·Vov·(1+λVds)=2e-4×8×0.6×(1+0.02×1.5)=0.00098880 S（旧锚点 0.00096 是 λ=0 闭式）",
       "evidence": "data"
     },
     {
@@ -165,10 +165,10 @@
         "lambda": 0.02
       },
       "expected": {
-        "intrinsic_gain": 192.3076923076923
+        "intrinsic_gain": 200.0
       },
       "tolerance": 1e-09,
-      "handcheck": "Av = gm·ro = 0.00050000000000000001×384615.38461538457 = 192.30769230769229",
+      "handcheck": "v1.8.0 F1：Av=gm·ro=2/(λVov)=2/(0.02×0.5)=200（教材本征增益恒等式；旧锚点 192.31 是 λ=0 gm 与 λ=0 ro 混搭）",
       "evidence": "data"
     },
     {
@@ -277,10 +277,10 @@
         "lambda": 0.03
       },
       "expected": {
-        "intrinsic_gain": 314.46540880503153
+        "intrinsic_gain": 333.3333333333333
       },
       "tolerance": 1e-09,
-      "handcheck": "Av = gm·ro = 0.00023999999999999998×1310272.5366876314 = 314.46540880503153",
+      "handcheck": "v1.8.0 F1：Av=gm·ro=2/(λVov)=2/(0.03×0.2)=333.33（教材本征增益恒等式；旧锚点 314.47 是 λ=0 闭式混搭）",
       "evidence": "data"
     },
     {
@@ -333,10 +333,10 @@
         "lambda": 0.02
       },
       "expected": {
-        "intrinsic_gain": 192.3076923076923
+        "intrinsic_gain": 200.0
       },
       "tolerance": 1e-09,
-      "handcheck": "Av = gm·ro = 0.001×192307.69230769228 = 192.30769230769229",
+      "handcheck": "v1.8.0 F1：Av=gm·ro=2/(λVov)=2/(0.02×0.5)=200（教材本征增益恒等式；旧锚点 192.31 是 λ=0 闭式混搭）",
       "evidence": "data"
     },
     {
@@ -361,10 +361,10 @@
         "lambda": 0.02
       },
       "expected": {
-        "gm_s": 0.001
+        "gm_s": 0.00103
       },
       "tolerance": 1e-09,
-      "handcheck": "gm = 2e-4×10×0.5 = 0.001 S；1/gm = 1000 Ω",
+      "handcheck": "v1.8.0 F1：gm=∂Id/∂Vgs=knWL·Vov·(1+λVds)=2e-4×10×0.5×(1+0.02×1.5)=0.00103 S（旧锚点 0.001 是 λ=0 闭式）；1/gm ≈ 970.9 Ω",
       "evidence": "data"
     },
     {

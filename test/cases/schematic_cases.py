@@ -152,6 +152,9 @@ def out_path(name):
 # 1) 分压电路（单环 → 矩形自动布局，旗舰用例）+ annotate 红色标注
 # ---------------------------------------------------------------------------
 divider = {"out": out_path("divider.png"), "title": "分压器（MNA 标注）", "ground": "0",
+           # v1.8.0 D1/F4：红 MNA 标注是 mpl 兼容通道的能力，auto=circuitikz 不再静默
+           # 回退 —— 显式声明 backend（本文件这些用例就是在验 mpl 通道特性）
+           "backend": "mpl",
            "netlist": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 12},
                        {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": "1k"},
                        {"type": "R", "name": "R2", "nodes": ["n2", "0"], "value": "2k"}],
@@ -195,6 +198,7 @@ run_ok("半波整流：VAC+D+RL 单环自动布局（D/VAC 覆盖，D 阳极→�
 # 3) CE 放大器（显式坐标 + at + via；Q 覆盖）
 # ---------------------------------------------------------------------------
 ce = {"out": out_path("ce_amp.png"), "title": "CE 放大器（显式坐标）", "ground": "0",
+      "backend": "mpl",   # 显式坐标/v1 布局键 = mpl 兼容通道能力（v1.8.0 D1/F4）
       "nodes": {"0": [6, 0], "vcc": [0, 4], "b": [3, 4], "c": [4, 5], "out": [8, 3]},
       "netlist": [{"type": "V", "name": "VCC", "nodes": ["vcc", "0"], "value": 12, "via": [0, 0]},
                   {"type": "R", "name": "R1", "nodes": ["vcc", "b"], "value": "47k"},
@@ -213,6 +217,7 @@ run_ok("CE 放大器：显式坐标 + BJT at + L 形 via（Q 覆盖）", ce,
 # 4) CS 放大器（NMOS；M 覆盖）
 # ---------------------------------------------------------------------------
 cs = {"out": out_path("cs_amp.png"), "title": "CS 放大器（NMOS）", "ground": "0",
+      "backend": "mpl",   # 显式坐标（v1.8.0 D1/F4）
       "nodes": {"0": [4.5, 0], "vdd": [0, 4], "g": [3, 3], "d": [5, 4.6], "s": [5, 1.2]},
       "netlist": [{"type": "V", "name": "VDD", "nodes": ["vdd", "0"], "value": 12},
                   {"type": "R", "name": "RD", "nodes": ["vdd", "d"], "value": "3.3k", "via": [0, 4.6]},
@@ -229,6 +234,7 @@ run_ok("CS 放大器：NMOS 徽章 + 栅极分压（M 覆盖）", cs,
 # 5) 反相放大器（理想运放；U 覆盖；in1=−反相、in2=+同相）
 # ---------------------------------------------------------------------------
 opamp = {"out": out_path("opamp_inv.png"), "title": "反相放大器", "ground": "0",
+         "backend": "mpl",   # 显式坐标（v1.8.0 D1/F4）
          "nodes": {"0": [2, 0], "vin": [0, 3], "n1": [2, 3], "out": [7, 1.5]},
          "netlist": [{"type": "V", "name": "Vin", "nodes": ["vin", "0"], "value": 1, "via": [0, 0]},
                      {"type": "R", "name": "R1", "nodes": ["vin", "n1"], "value": "1k"},
@@ -255,6 +261,7 @@ v_n2 = ee_result["data"]["voltages"]["n2"]
 i_r1 = [item for item in ee_result["data"]["elements"] if item["name"] == "R1"][0]["current"]
 run_ok("计算联动：ee_analyze op=mna 结果原样喂 ee_result（电压/电流自动对号）",
        {"out": out_path("mna_link.png"), "title": "ee_analyze 联动", "ground": "0",
+        "backend": "mpl",   # ee_result 红 MNA 标注 = mpl 兼容通道（v1.8.0 D1/F4）
         "netlist": mna_spec["elements"],
         "ee_result": ee_result},
        lambda v: (v["data"]["annotated_voltages"] == 3 and v["data"]["annotated_currents"] == 3
@@ -263,6 +270,7 @@ run_ok("计算联动：ee_analyze op=mna 结果原样喂 ee_result（电压/电�
 
 # ee_result 缺 data 时如实警告，不编造
 value, _ = run_spec({"out": out_path("mna_bad.png"), "ground": "0",
+                     "backend": "mpl",   # v1.8.0 D1/F4
                      "netlist": mna_spec["elements"], "ee_result": {"ok": True}})
 check("ee_result 缺 data.voltages/elements → 如实警告（不编造）",
       value.get("ok") is True and any("没找到" in item for item in value.get("warnings", [])),
@@ -270,6 +278,7 @@ check("ee_result 缺 data.voltages/elements → 如实警告（不编造）",
 
 # annotate 引用不存在的节点/元件 → 警告并忽略
 value, _ = run_spec({"out": out_path("anno_bad.png"), "ground": "0",
+                     "backend": "mpl",   # v1.8.0 D1/F4
                      "netlist": mna_spec["elements"],
                      "annotate": {"voltages": {"n1": 12, "幽灵": 1}, "currents": {"R9": 1}}})
 check("标注引用不存在的节点/元件 → 警告并忽略（不静默）",
@@ -334,13 +343,14 @@ check("非单环（并联支路）→ 可读拒答指路，或出图且 lint 全
       else ("出图：lint ok=%s findings=%s" % (_v7_lint.get("ok"), _v7_lint.get("findings"))))
 
 run_err("nodes 显式坐标缺节点 → 可读错误（列出缺谁）",
-        {"out": out_path("e8.png"), "ground": "0", "nodes": {"0": [0, 0]},
+        {"out": out_path("e8.png"), "ground": "0", "backend": "mpl",
+         "nodes": {"0": [0, 0]},
          "netlist": [{"type": "V", "name": "V1", "nodes": ["a", "0"], "value": 5},
                      {"type": "R", "name": "R1", "nodes": ["a", "0"], "value": 1000}]},
         "缺这些节点")
 
 run_err("via 与终点不对齐 → 可读错误",
-        {"out": out_path("e9.png"), "ground": "0",
+        {"out": out_path("e9.png"), "ground": "0", "backend": "mpl",
          "nodes": {"0": [0, 0], "a": [0, 3], "b": [3, 1]},
          "netlist": [{"type": "V", "name": "V1", "nodes": ["a", "0"], "value": 5},
                      {"type": "R", "name": "R1", "nodes": ["a", "b"], "value": 1000, "via": [2, 2]},
@@ -354,6 +364,7 @@ run_err("ground 指定不存在的节点 → 可读错误",
 
 # open_ports=true：悬空放行 + 警告（不静默）
 value, _ = run_spec({"out": out_path("open_port.png"), "ground": "0", "open_ports": True,
+                     "backend": "mpl",   # 显式坐标（v1.8.0 D1/F4）
                      "nodes": {"0": [0, 0], "n1": [0, 3], "n2": [3, 3]},
                      "netlist": [{"type": "V", "name": "V1", "nodes": ["n1", "0"], "value": 5},
                                  {"type": "R", "name": "R1", "nodes": ["n1", "n2"], "value": 1000}]})

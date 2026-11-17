@@ -16,7 +16,7 @@ spec：
    "nodes":{"n1":[0,0],...},        // 可选：显式节点坐标（格，1 格 ≈ 一个元件长度）
    "wires":[{"from":[x,y],"to":[x,y]}],  // 可选：附加导线（地轨/母线；与节点坐标同单位）
    "open_ports":false,              // true 时允许悬空节点（默认按防呆规则拒绝）
-   "backend":"auto",                // auto（缺省，tikz 可用且可表达才走）| mpl | circuitikz
+   "backend":"auto",                // auto（缺省 = 主通道 circuitikz；引擎/缓存缺失或表达不了 → ok=false + 机器可读码，不静默降级）| mpl（兼容通道，显式才走）| circuitikz
    "out":"path.png", "title"?, "font_family"?}
 
 网表约定（与 ee_analyze op=mna 对齐的部分保持一致）：
@@ -973,78 +973,56 @@ def _normalize_mpl_summary(result, spec):
 
 
 def _render_mpl(spec):
-    """mpl 通道：v2 网格引擎优先（_needs_v2 决定），单环小图走 schemdraw v1。"""
+    """mpl 通道：v2 网格引擎优先（_needs_v2 决定），单环小图走 schemdraw v1。
+
+    v1.8.0 D1 裁决：mpl 降级为"仅兼容、不进任何门"——只有显式 backend="mpl"
+    才走到这里，且输出必须带兼容声明（质量低于主通道 circuitikz）。
+    """
+    result = None
     if _needs_v2(spec):
         import schematic_v2
-        return _normalize_mpl_summary(schematic_v2.render(spec), spec)
-    return render(spec)
+        result = _normalize_mpl_summary(schematic_v2.render(spec), spec)
+    else:
+        result = render(spec)
+    result.setdefault("warnings", []).append(
+        "兼容通道（mpl）：本图由降级渲染器输出，质量低于主通道 circuitikz "
+        "（v1.8.0 D1 裁决：mpl 仅兼容、不进任何门；需要主通道质量请移除 "
+        "backend=\"mpl\" 并确认 tectonic/tex-cache 在位）")
+    return result
 
 
 def _render_tikz_with_fallback(spec):
-    """auto 路由：工具链可用且 spec 可表达 → circuitikz；否则 mpl + 大声降级。
+    """auto 路由（v1.8.0 F4/D1 裁决后）：auto = 主通道 circuitikz，失败大声报错。
 
-    返回 (result, fallback)；fallback 仅降级时非 None，字段
-    {requested, actual, reason, missing}（任务书 Z1-B 约定，只这四个）。
-    auto 的铁律：不许把 mpl 本来能出的图搞没——任何一步走不通都退 mpl，
-    并把原因写进 backend_fallback 与 warnings（结果里必须可见）。
+    v1.7.9 行为是"任何走不通都退 mpl + warning"，实测就是删掉 tectonic 仍
+    ok=true 出 mpl-grid 图（C4.3 失败大声 L1 红）。任务书 §4.3 明令"不许静默
+    降级出图"，D1 裁决 mpl 降级为"仅兼容、不进任何门"——所以 auto 不再退 mpl：
+      * 引擎缺失 → ToolchainError(tex_engine_missing)，ok=false + 修复提示；
+      * 缓存缺失 → ToolchainError(tex_cache_missing)；
+      * 表达性/编译失败 → 原样上抛（main 把 SpecError/V2Error/ToolchainError
+        都转成 ok=false + 机器可读码），并在错误文案里提示显式 backend="mpl"
+        可得兼容渲染。
+    显式 backend="mpl" 是唯一的兼容通道入口（见 _render_mpl 的兼容声明）。
     """
     import schematic_tikz
     from tikz_toolchain import toolchain_status, ToolchainError
 
     status = toolchain_status()
     if not status["engine"]["path"]:
-        fallback = {"requested": "auto", "reason": "tex_engine_missing",
-                    "missing": ["tectonic"]}
-        result = _render_mpl(spec)
-        result.setdefault("warnings", []).append(
-            "TikZ 通道不可用（tex_engine_missing），本次由 %s 渲染" % result.get("backend"))
-        if fallback["missing"]:
-            result.setdefault("warnings", []).append(
-                "TikZ 缺件：%s——可用 tools/fetch_tectonic.py 修复" % "、".join(fallback["missing"]))
-        return result, fallback
+        raise ToolchainError(
+            "tex_engine_missing",
+            "TikZ 引擎缺失：找不到 tectonic。请运行 tools/fetch_tectonic.py 安装，"
+            "或显式传 backend=\"mpl\"（兼容通道，质量低于主通道）",
+            missing=["tectonic"])
     if not status["cache"]["has_bundles"]:
-        fallback = {"requested": "auto", "reason": "tex_cache_missing",
-                    "missing": ["tex-cache/bundles"]}
-        result = _render_mpl(spec)
-        result.setdefault("warnings", []).append(
-            "TikZ 通道不可用（tex_cache_missing），本次由 %s 渲染" % result.get("backend"))
-        if fallback["missing"]:
-            result.setdefault("warnings", []).append(
-                "TikZ 缺件：%s——可用 tools/fetch_tectonic.py 修复" % "、".join(fallback["missing"]))
-        return result, fallback
-    fallback = None
-    detail = ""
-    try:
-        return schematic_tikz.render(spec), None
-    except Exception as exc:  # 表达性问题 / 编译失败 → 退 mpl（不是吞错）
-        is_v2 = False
-        try:
-            import schematic_v2
-            is_v2 = isinstance(exc, schematic_v2.V2Error)
-        except Exception:
-            pass
-        if is_v2:
-            patch = getattr(exc, "patch", None) or {}
-            fallback = {"requested": "auto",
-                        "reason": getattr(exc, "code", None) or "kind_unsupported",
-                        "missing": list(patch.get("unsupported") or [])}
-        elif isinstance(exc, ToolchainError):
-            fallback = {"requested": "auto", "reason": exc.code,
-                        "missing": list(exc.missing)}
-            detail = exc.detail or ""
-        else:
-            raise
-    result = _render_mpl(spec)
-    warnings = result.setdefault("warnings", [])
-    warnings.append("TikZ 通道不可用（%s），本次由 %s 渲染"
-                    % (fallback["reason"], result.get("backend")))
-    if detail:
-        warnings.append("TikZ 编译失败详情（尾 3 行）：%s"
-                        % " | ".join(detail.splitlines()[-3:]))
-    if fallback.get("missing"):
-        warnings.append("TikZ 缺件：%s——可用 tools/fetch_tectonic.py 修复"
-                        % "、".join(fallback["missing"]))
-    return result, fallback
+        raise ToolchainError(
+            "tex_cache_missing",
+            "TikZ 缓存缺失：tex-cache/bundles 不全。请运行 tools/fetch_tectonic.py 补齐，"
+            "或显式传 backend=\"mpl\"（兼容通道，质量低于主通道）",
+            missing=["tex-cache/bundles"])
+    # 表达性问题 / 编译失败：原样上抛（不许静默降级出图）——
+    # SpecError/V2Error/ToolchainError 由 main 统一转成 ok=false + 机器可读码
+    return schematic_tikz.render(spec), None
 
 
 def main(argv):

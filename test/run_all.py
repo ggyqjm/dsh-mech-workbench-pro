@@ -276,6 +276,10 @@ add("stiffness_cases.py（v1.7.9 Z1：梁变形/超静定/桁架/刚架，13 条
     [PY, os.path.join(HERE, "cases", "stiffness_cases.py")])
 add("science_oracle_cases.py（v1.8.0 A 任务：24+1 条科学他证三路对账 R1/R2/R3）",
     [PY, os.path.join(HERE, "cases", "science_oracle_cases.py")])
+add("problem_six_categories.py（v1.8.0 B 任务：做题六类缺陷专项 14 例）",
+    [PY, os.path.join(HERE, "cases", "problem_six_categories.py")])
+add("fail_loud_cases.py（v1.8.0 C4.3：引擎缺失大声报错，不静默降级出图）",
+    [PY, os.path.join(HERE, "cases", "fail_loud_cases.py")])
 add("tran_cases.py（B2 时域：RC τ / RLC f_d / 整流稳态 / 555 行为模型）",
     [PY, os.path.join(HERE, "cases", "tran_cases.py")])
 add("ac_cases.py（B3 扫频：一阶/二阶/共射 + tran 交叉验证）",

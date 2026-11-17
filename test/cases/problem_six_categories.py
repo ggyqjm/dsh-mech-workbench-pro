@@ -274,6 +274,15 @@ def cat6():
     # 6b 卡↔解：mech_card 存取由 w1_smoke.mjs 13 题×⑤ 已验（node 侧真存取）；
     #    这里补 python 侧：mech_card 数据落盘文件（.mech-cards）卡上数字 = 求解数字
     w1_report = os.path.join(ROOT, "test", "out", "w1b", "report.md")
+    if not os.path.isfile(w1_report):
+        # 自足式：干净舱/首次运行时 w1_smoke 可能还没跑过——自己拉起一次
+        # （node 在 run_all 车道必在；失败则如实 FAIL）
+        try:
+            subprocess.run(["node", os.path.join(ROOT, "test", "w1_smoke.mjs")],
+                           capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=900, shell=False, cwd=ROOT)
+        except Exception as exc:
+            print("   (w1_smoke 拉起失败：%s)" % str(exc)[:80])
     smoke_ok = False
     if os.path.isfile(w1_report):
         txt = open(w1_report, encoding="utf-8").read()

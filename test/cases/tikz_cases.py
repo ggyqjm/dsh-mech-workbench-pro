@@ -985,20 +985,27 @@ def run_mutations(verbose=True):
 
     B20：注入机制从 l=/a=（已退役）换成共享层 fault 钩子，lint 靶子不变。
     MUT-V1  G12 D1 位号带 rotate=45      → label-rotated 必报
-    MUT-V2  G12 C  强制 left 面（顶点圆） → label-on-dot 必报
-    MUT-V3  G17 R21 强制 right 面         → label-label-overlap 必报
+    MUT-V2  G22 D1 强制 below 面（结点圆） → label-on-dot 必报
+    MUT-V3  G25 IC1 强制 above 面（与 R1 盒相交+压结点圆） → label-label-overlap 必报
     MUT-V4  G1  Q1 位号不发射（B19-5）   → E2 位号缺失必报
     """
     specs_muts = [
         ("MUT-V1", "G12", {"D1": "rot45"}, "label-rotated"),
-        ("MUT-V2", "G12", {"C": "face:left"}, "label-on-dot"),
-        ("MUT-V3", "G17", {"R21": "face:right"}, "label-label-overlap"),
+        # v1.8.0 重构靶（旧靶 G12 C face:left / G17 R21 face:right 在现行
+        # diamond/梯子几何 pitch=2.0 里不再脏——B20 代际几何假设过期，存量债
+        # 收口）。候选扫描（免编译引擎侧判据复刻）：_verify/v180/
+        # sweep_mut_fast.py → G22 D1 face=below / G25 IC1 face=above 实测触发。
+        ("MUT-V2", "G22", {"D1": "face:below"}, "label-on-dot"),
+        ("MUT-V3", "G25", {"IC1": "face:above"}, "label-label-overlap"),
         ("MUT-V4", "G1", {"Q1": "nodes"}, "des-missing"),
     ]
     out = {}
     for mname, item_id, faults, expect in specs_muts:
-        spec, elements, drawing = build_drawing(item_id, pitch=2.0,
-                                                bridge_style="diamond")
+        # v1.8.0：桥式与 run_case 同口径（G12 才走 diamond）——旧写法对所有
+        # case 硬编码 diamond，G22 的 D1 变异因此在不同几何上打空（不响）
+        spec, elements, drawing = build_drawing(
+            item_id, pitch=2.0,
+            bridge_style="diamond" if item_id == "G12" else None)
         tex = emit_tikz(drawing, spec, faults=faults)
         # E2 位号核（B19-5 §2A3）：与 run_case 同一把尺——.tex 数学标签
         # 逐元件核对，不数总数。

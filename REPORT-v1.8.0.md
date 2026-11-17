@@ -8,20 +8,22 @@
 ## 0. 自检表
 
 ```
-[自检] HEAD=4664e77（tag v1.8.0；报告在其后提交，B4 于报告提交后实测）  时间=2026-11-18
-B1 干净舱（git archive v1.8.0 → 干净目录全量 run_all）  PASS  53/53、0 跳过、9.4min（b1_cleanroom_run_all.log）
-B2 先红后绿（新判据在旧实现上报红）                     PASS  3 条判据全有红记录（红项数 3）：F1/F4 行为级红日志 + F3 变异复红
-B3 变异（每条新判据 1 个，全红）                        PASS  26/26 全红且自愈（mutations_final.log，运行器 _verify/v180/mut_sci_oracle.py）
-B4 报告↔提交一致（check_report_commit）                PASS  报告提交后实测（见 §7）
+[自检] HEAD=04974a5（tag v1.8.0 夜间最终；报告在其后提交，B4 于报告提交后实测）  时间=2026-11-18
+B1 干净舱（git archive v1.8.0 → 干净目录全量 run_all，3 车道+缓存禁用最严条件）
+                                                        PASS  53/53、0 跳过、7.3min（b1_cleanroom_run_all.log）
+B2 先红后绿（新判据在旧实现上报红）                     PASS  5 条判据全有红记录：F1/F4 行为级红日志 + F3 变异复红 + F5 红日志 + MUT-V2/V3 旧靶不响→新靶全红
+B3 变异（每条新判据 1 个，全红）                        PASS  科学审计 26/26（mutations_final.log）+ tikz MUT-V 4/4（tikz_mut_v23_green.log）
+B4 报告↔提交一致（check_report_commit）                PASS  最终 HEAD 复测 PASS（b4_report_commit.log）
 B5 无绝对路径（产品代码 0 命中）                        PASS  0 命中（tools/check_abs_paths.py 三禁词）
 B6 证据齐全（日志带 HEAD sha + 时间戳）                 PASS  全部日志在 _verify/v180/，首行 [HEAD] 可对账
 B7 golden 545 条 0 diff                                 PASS  tools/golden_check.py（F1 后 golden_gen 重生成，逐键说明见 docs/science-audit.md）
-run_all 53/53（0 跳过）10.2min ≤25min                   PASS  final_run_all2.log
+run_all 53/53（0 跳过）8.6min（缓存态）/7.3min（干净舱） ≤25min  PASS  final_run_all3.log / b1_cleanroom_run_all.log
 science_oracle 24+1 行：23 PASS / 2 N/A / 0 FAIL        PASS  oracle_GREEN.log（红态 oracle_RED_on_v179.log）
-geom 42/42 + oracle 42/42（sch_render_golden gate）     PASS  交付副本 delivery_gate42.log + 工作树 c4_gate42_v180.log
+geom 42/42 + oracle 42/42（sch_render_golden gate）     PASS  工作树+交付副本双跑（G25 gap 修复后复验）
 stiffness 13/13                                         PASS  run_all 内 stiffness_cases
-acc_probe 交付副本（零 env）T1-1/2/3=5.93/6.25/6.11s ≤8s PASS  acc_probe_delivery_warm.log；确定性 20 次 1 种 sha；T1-9/T1-10 拒答原文未变
+acc_probe 交付副本（零 env）T1-2/3=6.18/5.85s ≤8s       PASS  acc_probe_delivery_final.log；确定性 20 次 1 种 sha（缓存命中与未命中产物逐字节一致）；T1-9/T1-10 拒答原文未变
 verify_installed 11/11 + doctor 9/9（bundles-src@v1.8.0）PASS  deploy_verify_installed.log / deploy_doctor.log
+tikz_cases（B20 代际旧门）standalone                    PASS  rc=0 全绿（G25 gap 修复后，tikz_GREEN_g25.log）
 ```
 
 任一 FAIL → 标题写"未完成"；本轮无 FAIL，**完成**。
@@ -224,9 +226,17 @@ oracle_mutations: MUT-O1 red; MUT-O2 red
 
 ## 10. 夜间终验状态
 
-- run_all 53/53（0 跳过）8.6min：`final_run_all3.log`（HEAD 含全部夜间增量）。
-- 干净舱（git archive）53/53：`b1_cleanroom_run_all.log`（4664e77 夜间增量前；
-  最终 tag 上另跑一次，见下）。
-- 十真题 41/41 + 缺口 0：`w1_ten_problems_v2.log`。
-- 变异：科学审计 26/26（`mutations_final.log`）+ tikz MUT-V 4/4
+- run_all 53/53（0 跳过）8.6min（2 车道）/5.9、5.8min（3 车道两连跑）：
+  `final_run_all3.log`、`run_all_lanes3.log`、`run_all_lanes3_b.log`（HEAD 含全部夜间增量）。
+- **干净舱（git archive v1.8.0=04974a5，3 车道 + 缓存禁用最严条件）53/53、0 跳过、
+  7.3min**：`b1_cleanroom_run_all.log` —— 缓存禁用也全绿 = 缓存是纯优化；
+  3 车道默认值在独立环境的第二份全绿实证。
+- 十真题 **41/41** + 缺口 0：`w1_ten_problems_v2.log`。
+- 变异：科学审计 **26/26**（`mutations_final.log`）+ tikz **MUT-V 4/4**
   （`tikz_mut_v23_green.log`）。
+- B4 最终 HEAD 复测 **PASS**、B5 **0 命中**（`b4_report_commit.log`）。
+- 交付副本 acc_probe（零 env，缓存开启）：T1-2=6.18s、T1-3=5.85s ≤8s；
+  **确定性 20 次 1 种 sha（19 次命中 + 1 次未命中的产物逐字节一致）**——缓存
+  正确性的最强实证（`acc_probe_delivery_final.log`）。
+- 交付三件套：tag `v1.8.0`（= 04974a5）、bundle `zcode-v161-v180.bundle`、
+  交付副本 `zcode-v180`（225.3 MB）、bundles-src 部署 + verify 11/11 + doctor 9/9。

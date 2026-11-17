@@ -20,6 +20,7 @@ import math
 import os
 import subprocess
 import sys
+import time
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -275,14 +276,18 @@ def cat6():
     #    这里补 python 侧：mech_card 数据落盘文件（.mech-cards）卡上数字 = 求解数字
     w1_report = os.path.join(ROOT, "test", "out", "w1b", "report.md")
     if not os.path.isfile(w1_report):
-        # 自足式：干净舱/首次运行时 w1_smoke 可能还没跑过——自己拉起一次
-        # （node 在 run_all 车道必在；失败则如实 FAIL）
-        try:
-            subprocess.run(["node", os.path.join(ROOT, "test", "w1_smoke.mjs")],
-                           capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=900, shell=False, cwd=ROOT)
-        except Exception as exc:
-            print("   (w1_smoke 拉起失败：%s)" % str(exc)[:80])
+        # 自足式：干净舱/首次运行时 w1_smoke 可能还没跑过——自己拉起一次；
+        # run_all 双车道并行时有瞬态资源碰撞的实测教训（首轮干净舱 6b 红就是它），
+        # 所以检查 rc 并重试一次，失败把 stderr 尾巴打出来（不许吞错）。
+        for attempt in (1, 2):
+            proc = subprocess.run(["node", os.path.join(ROOT, "test", "w1_smoke.mjs")],
+                                  capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=900, shell=False, cwd=ROOT)
+            if os.path.isfile(w1_report):
+                break
+            print("   (自拉 w1_smoke 第 %d 次未出报告 rc=%s err=%s)"
+                  % (attempt, proc.returncode, (proc.stderr or "")[-160:]))
+        time.sleep(0.2)
     smoke_ok = False
     if os.path.isfile(w1_report):
         txt = open(w1_report, encoding="utf-8").read()

@@ -1193,10 +1193,12 @@ def op_mos_op(spec, result):
     （pmos 给幅值 + polarity="pmos"，输出 ID 为负）。lambda = 沟长调制系数（V⁻¹）。
 
     公式（平方律 + 沟长调制；Sze PSoD 3e Ch.6 / 模拟 IC 教材 Razavi Ch.2 同式）：
-      截止：vgs<vth → ID=0；饱和：vds≥Vov → ID=½knWL·Vov²(1+λvds)，gm=knWL·Vov，
-      ro=1/(λID)；三极管：vds<Vov → ID=knWL(Vov·vds−vds²/2)(1+λvds)，gm=knWL·vds。
-    复核：① gm 双公式（闭式 vs 由 ID 反推 √(2knWL·ID₀)）；② 三区边界连续性
+      截止：vgs<vth → ID=0；饱和：vds≥Vov → ID=½knWL·Vov²(1+λvds)，
+      gm=∂Id/∂Vgs=knWL·Vov(1+λvds)=2Id/Vov，ro=1/(λID)；
+      三极管：vds<Vov → ID=knWL(Vov·vds−vds²/2)(1+λvds)，gm=knWL·vds(1+λvds)。
+    复核：① gm 双公式（闭式 vs 2Id/Vov 恒等反推）；② 三区边界连续性
     （vds=Vov 处三极管式与饱和式(λ=0)应相等）；③ λ=0 时 ID 与手工式一致。
+    （v1.8.0 F1：gm 从 λ=0 闭式改为含 (1+λVds) 的精确微分——科学审计 oracle 行 12）
     哨兵：ID 量级窗、Vov>2V 提示迁移率退化、kn 量级窗。
     """
     polarity = str(spec.get("polarity") or "nmos").strip().lower()
@@ -1228,9 +1230,12 @@ def op_mos_op(spec, result):
         region = "饱和（saturation）"
         id0 = 0.5 * kn * wl * vov * vov
         i_d = id0 * (1.0 + lam * vds)
-        gm = kn * wl * vov
-        gm_from_id = math.sqrt(2.0 * kn * wl * id0)
-        result.check("gm 双公式（闭式 knWL·Vov vs 由 ID₀ 反推，≤1e-9）",
+        # F1（v1.8.0 科学审计）：gm 是 ∂Id/∂Vgs —— Id 本身含 (1+λVds)，链式法则必须
+        # 带上同一因子；旧实现给 λ=0 闭式 knWL·Vov，与自产 Id 不自洽（oracle 行 12 红）。
+        # gm=2Id/Vov 与 2/(λVov) 本征增益两处教材恒等式随之精确成立。
+        gm = kn * wl * vov * (1.0 + lam * vds)
+        gm_from_id = 2.0 * i_d / vov             # 恒等式 gm=2Id/Vov（λ≠0 也精确）
+        result.check("gm 双公式（闭式 knWL·Vov(1+λVds) vs 2Id/Vov 反推，≤1e-9）",
                      abs(gm - gm_from_id) <= 1e-9 * max(gm, gm_from_id),
                      "gm=%.6g vs %.6g A/V" % (gm, gm_from_id))
         # 三区边界连续性：vds=Vov 处三极管式（λ=0）应等于饱和式（λ=0）
@@ -1243,7 +1248,7 @@ def op_mos_op(spec, result):
     else:
         region = "三极管区（triode，深线性可作开关电阻）"
         i_d = kn * wl * (vov * vds - vds * vds / 2.0) * (1.0 + lam * vds)
-        gm = kn * wl * vds
+        gm = kn * wl * vds * (1.0 + lam * vds)   # 同 F1：∂Id/∂Vgs 链式法则
         gds = kn * wl * (vov - vds)
         ro = 1.0 / gds if gds > 0 else float("inf")
     gain = gm * ro if (math.isfinite(ro) and ro > 0) else None

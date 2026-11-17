@@ -194,12 +194,12 @@ def op_single_stage(spec, result):
 
     spec：{"op":"single_stage","kind":"cs","kn":1e-4,"wl":10,"vov":0.2,"lambda":0.05,
            "vds":0.5}
-    gm=kn·WL·Vov；ID=½knWL·Vov²·(1+λVDS)；ro=1/(λ·ID)；体效应 gmb=η·gm（CG/CD 用）。
-    CS：Av=−gm·ro、Rout=ro；CG：Av=(gm+gmb)·ro、Rout=ro；
+    gm=kn·WL·Vov·(1+λVDS)=2Id/Vov；ID=½knWL·Vov²·(1+λVDS)；ro=1/(λ·ID)；体效应 gmb=η·gm（CG/CD 用）。
+    CS：Av=−gm·ro=−2/(λ·Vov)（教材本征增益）、Rout=ro；CG：Av=(gm+gmb)·ro、Rout=ro；
     CD：Av=(gm+gmb)·ro/(1+(gm+gmb)·ro)、Rout=1/(gm+gmb)‖ro；
     cascode：Rout=ro1+ro2+gm2·ro1·ro2、Av=−gm1·Rout（同参数双管）。
     复核：① 与 semi:mos_op op 交叉（同 kn/WL/Vov/VDS/λ 的 gm 与 ro，≤1e-9）；
-    ② 增益两路径（gm·ro vs 闭式 2/(λ·Vov·(1+λVDS))，≤1e-9）；
+    ② 增益两路径（gm·ro vs 闭式 2/(λ·Vov)，≤1e-9）；
     ③ cascode：Rout 精确和 vs 近似 gm2·ro1·ro2（偏差以 1/(gm2·ro1) 为界）。
     """
     kind = str(spec.get("kind") or "cs").strip().lower()
@@ -217,7 +217,9 @@ def op_single_stage(spec, result):
     if vds_f < vov:
         raise SpecError("vds=%.6g < vov=%.6g：三极管区不满足本 op 的饱和区模型，"
                         "请给 vds ≥ vov 的工作点" % (vds_f, vov))
-    gm = kn * wl * vov
+    # F1（v1.8.0 科学审计，同 semi:mos_op）：gm=∂Id/∂Vgs，Id 含 (1+λVDS) 时必须带上；
+    # 否则与 mos_op 交叉核对在 λ>0 时失败（旧值差 (1+λVDS) 倍）
+    gm = kn * wl * vov * (1.0 + lam * vds_f)
     id0 = 0.5 * kn * wl * vov * vov
     id_op = id0 * (1.0 + lam * vds_f)
     ro = 1.0 / (lam * id_op)
@@ -238,13 +240,15 @@ def op_single_stage(spec, result):
     out = {"kind": kind, "kn_a_v2": kn, "wl": wl, "vov_v": vov, "lambda_v": lam,
            "vds_v": vds_f, "id0_a": id0, "id_a": id_op, "gm_s": gm, "ro_ohm": ro,
            "gmb_s": gmb if eta > 0 else None,
-           "note": "gm=knWL·Vov、ro=1/(λ·ID)；体效应 gmb=η·gm 只进 CG/CD；"
+           "note": "gm=knWL·Vov(1+λVDS)（v1.8.0 F1 精确微分）、ro=1/(λ·ID)；体效应 gmb=η·gm 只进 CG/CD；"
                    "cascode 为同参数双管理想偏置口径（未含摆幅/共源共栅堆叠偏置细节）"}
     if kind == "cs":
         av = -gm * ro
         rout = ro
-        av_closed = -2.0 / (lam * vov * (1.0 + lam * vds_f))
-        result.check("CS 增益两路径：|gm·ro| vs 闭式 2/(λ·Vov·(1+λVDS))（≤1e-9）",
+        # F1 后 gm·ro = 2/(λ·Vov)（教材本征增益；旧闭式 2/(λVov(1+λVDS)) 是
+        # λ=0 gm 与 λ=0 ro 混搭的产物，两处错不抵消才"碰巧"一致）
+        av_closed = -2.0 / (lam * vov)
+        result.check("CS 增益两路径：|gm·ro| vs 闭式 2/(λ·Vov)（≤1e-9）",
                      abs(abs(av) - abs(av_closed)) <= 1e-9 * abs(av),
                      "gm·ro=%.9g vs 闭式 %.9g" % (abs(av), abs(av_closed)))
         out.update({"av_vv": av, "rout_ohm": rout})

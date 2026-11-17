@@ -4740,11 +4740,11 @@
    "out": {
     "checks": {
      "与 semi:mos_op op 交叉：同工作点 gm/ro 一致（≤1e-9）": 1,
-     "CS 增益两路径：|gm·ro| vs 闭式 2/(λ·Vov·(1+λVDS))（≤1e-9）": 1
+     "CS 增益两路径：|gm·ro| vs 闭式 2/(λ·Vov)（≤1e-9）": 1
     },
     "data": {
-     "av_vv": -195.12195121951217,
-     "gm_s": 0.0002,
+     "av_vv": -199.99999999999997,
+     "gm_s": 0.000205,
      "gmb_s": null,
      "id0_a": 2e-05,
      "id_a": 2.05e-05,
@@ -4759,7 +4759,7 @@
     },
     "ok": "true"
    },
-   "sha256": "e6162f10d16353a345b244d1ef1d7c7d7f2aae077280b2dc6778729a51eb1733"
+   "sha256": "47bc786c1fd0ef803e06e640e06c5646f3e02d41d2900653063f20ff1cec8402"
   },
   {
    "id": "ic:slew_rate",
@@ -9582,7 +9582,7 @@
    },
    "out": {
     "checks": {
-     "gm 双公式（闭式 knWL·Vov vs 由 ID₀ 反推，≤1e-9）": 1,
+     "gm 双公式（闭式 knWL·Vov(1+λVds) vs 2Id/Vov 反推，≤1e-9）": 1,
      "三区边界连续性（vds=Vov 处两式相等）": 1
     },
     "data": {
@@ -9602,7 +9602,7 @@
     },
     "ok": "true"
    },
-   "sha256": "04f76631e64a47da32e63238e2dd5baf0afde92690c2a95b890726bfea86f966"
+   "sha256": "e19bdfb2fbec8c65f966bba658f0fb78947d694d3347ca8b9760480eae0e82d0"
   },
   {
    "id": "semi:mosfet",
@@ -21415,8 +21415,8 @@
      "cascode Rout：精确和 vs 近似 gm2·ro1·ro2（相对差 ≤ 2/(gm2·ro1)）": 1
     },
     "data": {
-     "av_vv": -38462.81975014871,
-     "gm_s": 0.0002,
+     "av_vv": -40399.999999999985,
+     "gm_s": 0.000205,
      "gmb_s": null,
      "id0_a": 2e-05,
      "id_a": 2.05e-05,
@@ -21424,15 +21424,15 @@
      "kn_a_v2": 0.0001,
      "lambda_v": 0.05,
      "ro_ohm": 975609.7560975609,
-     "rout_approx_ohm": 190362879.23854843,
-     "rout_ohm": 192314098.75074354,
+     "rout_approx_ohm": 195121951.21951213,
+     "rout_ohm": 197073170.73170725,
      "vds_v": 0.5,
      "vov_v": 0.2,
      "wl": 10.0
     },
     "ok": "true"
    },
-   "sha256": "614cb4fdb54c06ae23101b90944a1cef09d63b82c580e86668413be02581a735"
+   "sha256": "99f4569ec926e6cfce4211d7afd855cd84fe432addb57629bb7314fdd1f591dc"
   },
   {
    "id": "ic:single_stage#kind=cd",
@@ -21453,8 +21453,8 @@
      "CD 增益两路径：分压式 vs 1/(1+1/(gm_eff·ro))（≤1e-12）": 1
     },
     "data": {
-     "av_vv": 0.9949011317000374,
-     "gm_s": 0.0002,
+     "av_vv": 0.9950248756218906,
+     "gm_s": 0.000205,
      "gmb_s": null,
      "id0_a": 2e-05,
      "id_a": 2.05e-05,
@@ -21462,7 +21462,7 @@
      "kn_a_v2": 0.0001,
      "lambda_v": 0.05,
      "ro_ohm": 975609.7560975609,
-     "rout_ohm": 0.000199999999959,
+     "rout_ohm": 0.0002049999999569244,
      "vds_v": 0.5,
      "vov_v": 0.2,
      "wl": 10.0
@@ -21473,7 +21473,7 @@
      "head": []
     }
    },
-   "sha256": "ccc2dd6a462cfa3539fb1e8b2653671f15941b8a4261e110df649372a338cdee"
+   "sha256": "adf49ab8d3bac3f230d7f199f5175a2d1af0a4beb4b388efea1d77e9477af801"
   },
   {
    "id": "ic:single_stage#kind=cg",
@@ -21494,8 +21494,8 @@
      "CG 增益两路径：(gm+gmb)·ro vs gm·ro·(1+η)（≤1e-12）": 1
     },
     "data": {
-     "av_vv": 195.12195121951217,
-     "gm_s": 0.0002,
+     "av_vv": 199.99999999999997,
+     "gm_s": 0.000205,
      "gmb_s": null,
      "id0_a": 2e-05,
      "id_a": 2.05e-05,
@@ -21514,7 +21514,7 @@
      "head": []
     }
    },
-   "sha256": "7ca582731aa447f710ec377e485e3044fba0908a94d08c0816af29bbc916663c"
+   "sha256": "d7cff2687bd5e90d0f92168b406ed42fac812786150b354bb3d9b6c1cf96322f"
   },
   {
    "id": "mcu:capture_compare#mode=capture",
@@ -23966,7 +23966,7 @@
    },
    "out": {
     "checks": {
-     "gm 双公式（闭式 knWL·Vov vs 由 ID₀ 反推，≤1e-9）": 1,
+     "gm 双公式（闭式 knWL·Vov(1+λVds) vs 2Id/Vov 反推，≤1e-9）": 1,
      "三区边界连续性（vds=Vov 处两式相等）": 1
     },
     "data": {
@@ -23986,7 +23986,7 @@
     },
     "ok": "true"
    },
-   "sha256": "04f76631e64a47da32e63238e2dd5baf0afde92690c2a95b890726bfea86f966"
+   "sha256": "e19bdfb2fbec8c65f966bba658f0fb78947d694d3347ca8b9760480eae0e82d0"
   },
   {
    "id": "semi:mos_op#polarity=pmos",
@@ -24004,7 +24004,7 @@
    },
    "out": {
     "checks": {
-     "gm 双公式（闭式 knWL·Vov vs 由 ID₀ 反推，≤1e-9）": 1,
+     "gm 双公式（闭式 knWL·Vov(1+λVds) vs 2Id/Vov 反推，≤1e-9）": 1,
      "三区边界连续性（vds=Vov 处两式相等）": 1
     },
     "data": {
@@ -24024,7 +24024,7 @@
     },
     "ok": "true"
    },
-   "sha256": "c35e7869bb05dfdf4881c30be49195df7b5878d8c7d41f213812dab21171ec69"
+   "sha256": "dd27cdbde7568c19f85befb2e4d86ec8036337a78393b17086be50b39b211234"
   },
   {
    "id": "semi:mosfet#polarity=nmos",

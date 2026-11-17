@@ -274,6 +274,8 @@ add("ee_analyze_cases.py（电工内核：mna/bjt/filter/rectifier/buck/osc555�
     [PY, os.path.join(HERE, "ee_analyze_cases.py")])
 add("stiffness_cases.py（v1.7.9 Z1：梁变形/超静定/桁架/刚架，13 条手算锚点）",
     [PY, os.path.join(HERE, "cases", "stiffness_cases.py")])
+add("science_oracle_cases.py（v1.8.0 A 任务：24+1 条科学他证三路对账 R1/R2/R3）",
+    [PY, os.path.join(HERE, "cases", "science_oracle_cases.py")])
 add("tran_cases.py（B2 时域：RC τ / RLC f_d / 整流稳态 / 555 行为模型）",
     [PY, os.path.join(HERE, "cases", "tran_cases.py")])
 add("ac_cases.py（B3 扫频：一阶/二阶/共射 + tran 交叉验证）",
@@ -487,8 +489,13 @@ _buckets = [[] for _ in range(LANES)]
 _lane_of = {}
 _load = [0] * LANES
 for _item in RUNS:
-    if _item["title"].startswith("verify_cases") and "reading_cases" in _lane_of:
-        _idx = _lane_of["reading_cases"]
+    # F2（v1.8.0）：_lane_of 的键是完整标题（"reading_cases.py（…）"），
+    # 旧写法 `"reading_cases" in _lane_of` 永远为 False，导致 verify_cases 从不
+    # 与 reading_cases 同车道——干净工作树上 out/reading 为空 → 零覆盖 SKIP。
+    _reading_lane = next((lane for title, lane in _lane_of.items()
+                          if title.startswith("reading_cases")), None)
+    if _item["title"].startswith("verify_cases") and _reading_lane is not None:
+        _idx = _reading_lane
     else:
         _idx = _load.index(min(_load))
     _buckets[_idx].append(_item)

@@ -285,6 +285,22 @@ def build_section(sec):
     # τmax = tau_max_coeff · |Q|max / A（由 τ = Q·Sy/(Iy·t_na) 换算）
     tau_max_coeff = A * Sy / (Iy * t_na)
 
+    # F3（v1.8.0 做题审计·单位混乱类）：截面线尺寸按**米**解释。工作台不替用户
+    # 换单位，但荒谬量级必须大声——mm/cm 当 m 给（差 10^2~10^6 倍）会静默出
+    # 1e-8 级应力，m 当 mm 给会出 1e8 级，都直接毁掉答案（做题六类专项 1b 红）。
+    unit_notes = []
+    for key, val in params.items():
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0:
+            if val > 5.0:
+                unit_notes.append(
+                    "section.%s=%g 量级可疑：本工作台线尺寸按**米**解释，%g m 的截面"
+                    "在常见工程题里不出现——疑似把 mm/cm 当 m 给了（应力会小 10^6 倍）；"
+                    "请换算成米再提交" % (key, val, val))
+            elif val < 1e-3:
+                unit_notes.append(
+                    "section.%s=%g 量级可疑：小于 1 mm——疑似把 m 当 mm 给了"
+                    "（应力会大 10^6 倍）；请换算成米再提交" % (key, val))
+
     return {
         "shape": shape,
         "params": params,
@@ -295,6 +311,7 @@ def build_section(sec):
         "tau_max_coeff": tau_max_coeff,
         "t_na": t_na,
         "geometric_kind": kind_geo,
+        "unit_notes": unit_notes,
         "integrate": integrate,
     }
 
@@ -1785,6 +1802,7 @@ def analyze(spec):
     units = model["units"]
 
     warnings = []
+    warnings.extend(geo.get("unit_notes") or [])   # F3：截面单位量级哨兵
 
     # 输出 channels：按 kind 的主通道 + 任何非零通道
     raw_solve = solve_reactions(model, geo)

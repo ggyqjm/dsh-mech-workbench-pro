@@ -1,38 +1,29 @@
 /**
  * W1 端到端冒烟：一道真题走完整链路——读题 → 核对 → 求解 → 出图 → 题解卡。
  *
- * 这是全套门禁里唯一覆盖「五个工具串起来」的环节：selftest 是逐工具点测，
- * 这里按 manifest 逐题驱动 mech_read_problem → mech_verify_reading →
- * mech_analyze → mech_diagram → mech_card，数值一律对**手算基准**（协调员给出），
- * 不允许工具自证。
+ * 本棒（W1B）在此基础上：
+ *   1) 按 problem.tool 路由到 mech_analyze / ee_analyze / rf_analyze / signal_analyze / semi_analyze；
+ *   2) 用 expect.items 逐项对账（每项一行：手算 / 插件输出 / 偏差 / 判定），
+ *      不允许用一句“该题通过”代替数字；
+ *   3) 生成 test/out/w1b/report.md（覆盖率单列 + 十节逐项表 + 能力缺口附录）；
+ *   4) 对 unsupported 题（超静定等）仍调用工具并原样记录返回/报错，计 GAP 不计 PASS。
  *
- * 运行（工作区 Node）：
- *   node mech-workbench/test/w1_smoke.mjs [--manifest <path>]
+ * 运行：node test/w1_smoke.mjs [--manifest <path>]
  *
  * 离线：不联网、不调视觉模型（mech_read_problem 固定 second_reader:false）。
- * 产物保留在 test/out/w1/<题号>/ 下（读题切块、核对图、内力图、.mech-cards/），
- * 供人工目检与手算对照，跑完**不删**。
+ * 产物保留在 test/out/w1/<题号>/ 下，供人工目检与手算对照，跑完不删。
  *
- * manifest（默认 test/w1_manifest.json）每题字段：
- *   id            题号（唯一，产物目录名）
- *   subject       学科标注（报告用）
- *   image         题图路径（相对 test/；可缺省——缺省则读题/核对两环节记 SKIP）
- *   transcription 题面转写（核对环节渲染对照用）
- *   spec          mech_analyze 的求解 spec
- *   expect        手算基准：
- *                   determinate      必为 true（静不定题不进本门）
- *                   reactions        [{x, Rx?, Ry?, Mz?}] 按 x 定位，逐字段比
- *                   extrema          {"Q.max": 5, "M.abs_max": 40, ...}
- *                   stresses         {"sigma_max": 15}
- *                   tol              相对容差（缺省 1e-6）
- *                   checks_all_pass  true 则断言 analyze 的 checks 全绿
- *   diagrams      要求非空并出图的内力通道 ["N","Q","M","T"] 子集
- *   card          {title, answers:[{label,path,unit,expect}], steps:[...]}
- *                 answers.path 在 analyze 返回值上取数（如 "extrema.M.max"），
- *                 存卡后与 expect 对账——卡片数字必须就是求解数字。
+ * manifest 每题字段：
+ *   id / subject / tool（缺省 mech_analyze）/ image（相对 test/，可缺省）
+ *   transcription / spec / handcalc（协调员推导原文）
+ *   expect：{determinate, checks_all_pass, tol, items:[{label,path|probe,hand,unit,scale,reduce,accept_mismatch}]}
+ *   expect 亦可沿用旧格式 reactions/extrema/stresses（种子题用）
+ *   figure：{tool:'mech_diagram', channels:[...]} 或 {tool:'viz_figure', spec:{...}}
+ *   card：{title, answers:[{label,path|probe|value_from_hand,unit,expect}], steps:[...]}
+ *   gaps：[{item, reason, repro}]（能力缺口，报告附录）
  */
 
-import { mkdir, stat, readFile } from 'node:fs/promises'
+import { mkdir, stat, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -40,21 +31,41 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = dirname(HERE)
 const OUT = join(HERE, 'out', 'w1')
+const OUTB = join(HERE, 'out', 'w1b')
 
-// ---- 结果记录（通过 / 失败 / 跳过 三态，跳过不计入通过） ----
+// ---- 结果记录（通过 / 失败 / 跳过 / 缺口 四态） ----
 const results = []
 const skips = []
+const gaps = []
+const reportRows = {} // id -> [{label, hand, got, unit, verdict, note}]
+const coverage = {} // id -> {read, verify, solve, figure, card}
 function record(name, ok, detail = '') {
   results.push({ name, ok, detail })
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`)
 }
 function skip(name, detail = '') {
-  skips.push(name)
+  skips.push({ name, detail })
   console.log(`SKIP  ${name}${detail ? `  — ${detail}` : ''}`)
 }
 function approx(actual, expected, tol = 1e-6) {
   return typeof actual === 'number' && Number.isFinite(actual)
     && Math.abs(actual - expected) <= tol * Math.max(1, Math.abs(expected))
+}
+// 模型差异豁免的相对偏差；DEFAULT_MISMATCH_BOUND 是豁免上限（10%），
+// item.mismatch_bound 可单项覆盖，但**不允许写 Infinity/无界**。
+const DEFAULT_MISMATCH_BOUND = 0.10
+function relDiff(actual, expected) {
+  if (typeof actual !== 'number' || !Number.isFinite(actual)) return Infinity
+  if (typeof expected !== 'number' || !Number.isFinite(expected)) return Infinity
+  const denom = Math.max(Math.abs(actual), Math.abs(expected))
+  return denom > 0 ? Math.abs(actual - expected) / denom : Infinity
+}
+function fmt(v, digits = 6) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
+  if (v === 0) return '0'
+  const abs = Math.abs(v)
+  if (abs >= 1e-3 && abs < 1e6) return Number(v.toFixed(digits)).toString()
+  return v.toExponential(6)
 }
 
 // ---- 加载插件（mock ctx，同 selftest） ----
@@ -77,7 +88,7 @@ const ctx = {
 const plugin = await import(pathToFileURL(join(ROOT, 'index.js')).href)
 plugin.apply(ctx, {})
 
-/** 无损 JSON 校验（复刻 DSH walkJsonValue；与 selftest 同一份判据，避免工具成功却整次被判失败） */
+/** 无损 JSON 校验（复刻 DSH walkJsonValue；与 selftest 同一份判据） */
 function losslessProblems(value, path = '$') {
   const problems = []
   const ancestors = new Set()
@@ -120,6 +131,62 @@ async function run(toolName, args) {
   return value
 }
 
+// ---- 取值：path 支持 elements@V1.current 这类“按 name/x 定位数组元素”的段 ----
+function getValue(obj, path) {
+  let node = obj
+  for (const seg of String(path).split('.')) {
+    if (node == null) return undefined
+    if (seg.includes('@')) {
+      const [coll, key] = seg.split('@')
+      const arr = node[coll]
+      node = Array.isArray(arr)
+        ? arr.find((item) => item && (item.name === key || item.id === key || String(item.x) === key))
+        : undefined
+    } else {
+      node = node[seg]
+    }
+  }
+  return node
+}
+
+function evalProbe(obj, probe) {
+  if (!probe) return undefined
+  if (probe.kind === 'absmax') {
+    const arr = getValue(obj, probe.path) ?? []
+    const [lo, hi] = probe.window ?? [-Infinity, Infinity]
+    let best = 0
+    for (const item of arr) {
+      const x = typeof item === 'object' ? item.x : undefined
+      const v = typeof item === 'object' ? item.value : item
+      if (x === undefined || (x > lo + 1e-9 && x <= hi + 1e-9)) best = Math.max(best, Math.abs(v))
+    }
+    return best
+  }
+  if (probe.kind === 'ratio') {
+    let a = getValue(obj, probe.a.path)
+    let b = getValue(obj, probe.b.path)
+    if (probe.a.reduce === 'abs') a = Math.abs(a)
+    if (probe.b.reduce === 'abs') b = Math.abs(b)
+    if (typeof a !== 'number' || typeof b !== 'number' || b === 0) return undefined
+    return a / b
+  }
+  // scaled：插件不单列某字段时，用它已输出的量换算（如 V_E = I_E × R_E）
+  if (probe.kind === 'scaled') {
+    const value = getValue(obj, probe.path)
+    if (typeof value !== 'number') return undefined
+    return value * (probe.factor ?? 1)
+  }
+  return undefined
+}
+
+function evalItem(obj, item) {
+  if (item.probe) return evalProbe(obj, item.probe)
+  let v = getValue(obj, item.path)
+  if (typeof v === 'number' && item.scale) v *= item.scale
+  if (typeof v === 'number' && item.reduce === 'abs') v = Math.abs(v)
+  return v
+}
+
 // ---- manifest ----
 const argv = process.argv.slice(2)
 const manifestPath = argv[argv.indexOf('--manifest') + 1] || join(HERE, 'w1_manifest.json')
@@ -135,9 +202,8 @@ console.log(`产物目录：${OUT}\n`)
 // ---- 内力通道 → 出图 preset ----
 const CHANNEL_KIND = { N: 'axial', Q: 'shear', M: 'moment', T: 'torque' }
 const CHANNEL_UNIT = { N: 'kN', Q: 'kN', M: 'kN·m', T: 'kN·m' }
-const STEPPED_OK = new Set(['N', 'Q', 'T']) // M 恒为曲线
+const STEPPED_OK = new Set(['N', 'Q', 'T'])
 
-/** analyze 的采样点（间断点处同 x 左右两值）→ 阶梯段；值有线性变化时返回 null 走 points */
 function pointsToSegments(points) {
   const pts = [...points].sort((a, b) => a.x - b.x)
   const segments = []
@@ -147,16 +213,14 @@ function pointsToSegments(points) {
     const p = pts[i]
     const sameX = Math.abs(p.x - pts[i - 1].x) <= 1e-12 * Math.max(1, Math.abs(p.x))
     const changed = Math.abs(p.value - value) > 1e-9 * Math.max(1, Math.abs(p.value), Math.abs(value))
-    if (!sameX && changed) return null // 非同 x 的值变化 = 线性段，转曲线画法
+    if (!sameX && changed) return null
     if (sameX) {
       if (p.x - x0 > 1e-12) segments.push({ x0, x1: p.x, value })
       x0 = p.x
       value = p.value
     }
   }
-  if (pts[pts.length - 1].x - x0 > 1e-12) {
-    segments.push({ x0, x1: pts[pts.length - 1].x, value })
-  }
+  if (pts[pts.length - 1].x - x0 > 1e-12) segments.push({ x0, x1: pts[pts.length - 1].x, value })
   return segments.length ? segments : null
 }
 
@@ -169,37 +233,49 @@ function panelFor(ch, points) {
   return { ...base, points: points.map((p) => ({ x: p.x, value: p.value })) }
 }
 
-function resolvePath(obj, path) {
-  return path.split('.').reduce((node, key) => (node == null ? undefined : node[key]), obj)
+// 豁免判定只经 modelBound（带界）——不要再用无边界的 allowModel：
+// 无界豁免把任何错数都放行，MUT-W1 就是用它漏过 hand=9.9 的。
+function modelBound(problem, label) {
+  const item = (problem.expect?.items ?? []).find((it) => it.label === label && it.accept_mismatch)
+  if (!item) return null
+  const bound = item.mismatch_bound ?? DEFAULT_MISMATCH_BOUND
+  return Number.isFinite(bound) ? bound : DEFAULT_MISMATCH_BOUND
 }
 
 // ---- 逐题走五环节 ----
 for (const problem of manifest.problems) {
   const id = problem.id
   const tol = problem.expect?.tol ?? 1e-6
+  const tool = problem.tool ?? 'mech_analyze'
   const dir = join(OUT, id)
   await mkdir(dir, { recursive: true })
   const image = problem.image ? join(HERE, problem.image) : null
-  console.log(`—— ${id}（${problem.subject ?? '未标注学科'}）`)
+  const rows = []
+  reportRows[id] = rows
+  coverage[id] = { read: 'none', verify: 'none', solve: 'none', figure: 'none', card: 'none' }
+  console.log(`—— ${id}（${problem.subject ?? '未标注学科'}，tool=${tool}）`)
 
-  // ① 读题（离线：只预处理，不调视觉模型，transcription 必须为 null）
+  // ① 读题（离线：只预处理，不调视觉模型）
   if (image && existsSync(image)) {
     try {
       const value = await run('mech_read_problem', {
         image, workspace: dir, out_dir: join(dir, 'read'), second_reader: false,
       })
       const info = await stat(value.main)
-      record(`${id} ①读题：预处理落盘、未调视觉模型`,
-        value.ok === true && info.size > 1000 && value.transcription === null,
+      const ok = value.ok === true && info.size > 1000 && value.transcription === null
+      record(`${id} ①读题：预处理落盘、未调视觉模型`, ok,
         `${info.size} 字节 outputs=${(value.outputs ?? []).length}`)
+      coverage[id].read = ok ? 'pass' : 'fail'
     } catch (error) {
       record(`${id} ①读题`, false, String(error?.message ?? error))
+      coverage[id].read = 'fail'
     }
   } else {
     skip(`${id} ①读题`, problem.image ? `题图不存在：${problem.image}` : '无题图')
+    coverage[id].read = 'skip'
   }
 
-  // ② 核对：转写回渲染对照图
+  // ② 核对
   if (image && existsSync(image) && problem.transcription) {
     try {
       const out = join(dir, 'verify.png')
@@ -207,145 +283,321 @@ for (const problem of manifest.problems) {
         workspace: dir, original: image, transcription: problem.transcription, out,
       })
       const info = await stat(value.path)
-      record(`${id} ②核对：对照图落盘`,
-        value.ok === true && info.size > 1000 && typeof value.renderer === 'string',
-        `${info.size} 字节 renderer=${value.renderer}`)
+      const ok = value.ok === true && info.size > 1000 && typeof value.renderer === 'string'
+      record(`${id} ②核对：对照图落盘`, ok, `${info.size} 字节 renderer=${value.renderer}`)
+      coverage[id].verify = ok ? 'pass' : 'fail'
     } catch (error) {
       record(`${id} ②核对`, false, String(error?.message ?? error))
+      coverage[id].verify = 'fail'
     }
   } else {
     skip(`${id} ②核对`, '无题图或无转写')
+    coverage[id].verify = 'skip'
   }
 
   // ③ 求解：数值对手算基准
   let analyzed = null
-  try {
-    const value = await run('mech_analyze', { workspace: dir, spec: problem.spec })
-    analyzed = value
-    const expect = problem.expect
-    const parts = []
-    let ok = value.determinate === (expect.determinate ?? true)
-    for (const want of expect.reactions ?? []) {
-      const got = (value.reactions ?? []).find((r) => Math.abs(r.x - want.x) <= 1e-9)
-      for (const key of ['Rx', 'Ry', 'Mz']) {
-        if (want[key] === undefined) continue
-        const good = got && approx(got[key], want[key], tol)
-        ok = ok && good
-        parts.push(`${key}@${want.x}=${got?.[key]?.toFixed?.(4) ?? '缺'}(期${want[key]}${good ? '✓' : '✗'})`)
+  if (problem.unsupported) {
+    // 能力缺口题：仍然真调用，原样记录返回/报错，计 GAP
+    let observed = ''
+    try {
+      const value = await run(tool, { workspace: dir, spec: problem.spec })
+      observed = `determinate=${value.determinate ?? '无此字段'}`
+      if (value.determinate === false) observed += '（工具声明静不定并拒绝求解）'
+    } catch (error) {
+      observed = `报错：${String(error?.message ?? error)}`
+    }
+    for (const item of problem.expect?.items ?? []) {
+      rows.push({ label: item.label, hand: item.hand, got: undefined, unit: item.unit, verdict: 'GAP', note: observed })
+    }
+    skip(`${id} ③求解`, `能力缺口：${observed}`)
+    coverage[id].solve = 'gap'
+  } else {
+    try {
+      const value = await run(tool, { workspace: dir, spec: problem.spec })
+      analyzed = value
+      const expect = problem.expect ?? {}
+      let ok = true
+      const parts = []
+
+      // 旧格式（种子题）：reactions / extrema / stresses
+      if (expect.reactions || expect.extrema || expect.stresses) {
+        ok = value.determinate === (expect.determinate ?? true)
+        for (const want of expect.reactions ?? []) {
+          const got = (value.reactions ?? []).find((r) => Math.abs(r.x - want.x) <= 1e-9)
+          for (const key of ['Rx', 'Ry', 'Mz']) {
+            if (want[key] === undefined) continue
+            const good = got && approx(got[key], want[key], tol)
+            ok = ok && good
+            rows.push({ label: `${key}@${want.x}`, hand: want[key], got: got?.[key], unit: 'kN',
+              verdict: good ? '✓' : '✗' })
+            parts.push(`${key}@${want.x}=${fmt(got?.[key])}${good ? '✓' : '✗'}`)
+          }
+        }
+        for (const [path, want] of Object.entries(expect.extrema ?? {})) {
+          const got = getValue(value.extrema ?? {}, path)
+          const good = approx(got, want, tol)
+          ok = ok && good
+          rows.push({ label: path, hand: want, got, unit: '', verdict: good ? '✓' : '✗' })
+          parts.push(`${path}=${fmt(got)}${good ? '✓' : '✗'}`)
+        }
+        for (const [path, want] of Object.entries(expect.stresses ?? {})) {
+          const got = getValue(value.stresses ?? {}, path)
+          const good = approx(got, want, tol)
+          ok = ok && good
+          rows.push({ label: path, hand: want, got, unit: 'MPa', verdict: good ? '✓' : '✗' })
+          parts.push(`${path}=${fmt(got)}${good ? '✓' : '✗'}`)
+        }
       }
+
+      // 新格式：items 逐项
+      for (const item of expect.items ?? []) {
+        const got = evalItem(value, item)
+        const good = approx(got, item.hand, tol)
+        // 模型差异豁免必须有界：超出 mismatch_bound（缺省 10%）即判 ✗。
+        // 无界的豁免等于把任何错数也放行——MUT-W1：曾把 I_E 手算改成 9.9（差 660%）仍 exit 0。
+        const rel = (!good && item.accept_mismatch) ? relDiff(got, item.hand) : null
+        const bound = item.mismatch_bound ?? DEFAULT_MISMATCH_BOUND
+        const exempt = rel !== null && Number.isFinite(rel) && rel <= bound
+        const verdict = good ? '✓'
+          : (exempt ? `模型差异${(rel * 100).toFixed(2)}%` : '✗')
+        if (!good && !exempt) ok = false
+        rows.push({ label: item.label, hand: item.hand, got, unit: item.unit, verdict,
+          note: item.mismatch_note
+            ?? (item.accept_mismatch ? `预期模型差异（${item.accept_mismatch}）` : (item.note ?? '')) })
+        parts.push(`${item.label}=${fmt(got)}${good ? '✓' : (exempt ? `≠${(rel * 100).toFixed(1)}%` : '✗')}`)
+      }
+
+      // 结构断言
+      if (tool === 'mech_analyze') {
+        const channelsOk = (problem.diagrams ?? []).every((ch) => (value.diagrams?.[ch] ?? []).length >= 2)
+        const checksOk = !expect.checks_all_pass || (value.checks ?? []).every((c) => c.pass)
+        ok = ok && channelsOk && checksOk
+          && value.reactions && value.extrema && value.stresses && Array.isArray(value.checks)
+      } else {
+        const checksOk = !expect.checks_all_pass || (value.checks ?? []).every((c) => c.pass)
+        ok = ok && checksOk && value.data !== undefined
+      }
+      record(`${id} ③求解（${tool}）：逐项对手算（tol=${tol}）`, ok,
+        parts.join(' ') + (value.checks ? ` checks=${value.checks.length}` : ''))
+      coverage[id].solve = ok ? 'pass' : 'fail'
+    } catch (error) {
+      record(`${id} ③求解（${tool}）`, false, String(error?.message ?? error))
+      coverage[id].solve = 'fail'
     }
-    for (const [path, want] of Object.entries(expect.extrema ?? {})) {
-      const got = resolvePath(value.extrema ?? {}, path)
-      const good = approx(got, want, tol)
-      ok = ok && good
-      parts.push(`${path}=${typeof got === 'number' ? got.toFixed(4) : '缺'}(期${want}${good ? '✓' : '✗'})`)
-    }
-    for (const [path, want] of Object.entries(expect.stresses ?? {})) {
-      const got = resolvePath(value.stresses ?? {}, path)
-      const good = approx(got, want, tol)
-      ok = ok && good
-      parts.push(`${path}=${typeof got === 'number' ? got.toFixed(4) : '缺'}(期${want}${good ? '✓' : '✗'})`)
-    }
-    const channelsOk = (problem.diagrams ?? []).every((ch) => (value.diagrams?.[ch] ?? []).length >= 2)
-    const checksOk = !expect.checks_all_pass || (value.checks ?? []).every((check) => check.pass)
-    ok = ok && channelsOk && checksOk
-      && value.reactions && value.extrema && value.stresses && Array.isArray(value.checks)
-    record(`${id} ③求解：反力/极值/应力对手算（tol=${tol}）、checks 全绿、通道非空`, ok,
-      parts.join(' ') + ` checks=${(value.checks ?? []).length}`)
-  } catch (error) {
-    record(`${id} ③求解`, false, String(error?.message ?? error))
   }
 
-  // ④ 出图：analyze 的内力采样直接转图 spec，极值回传与求解对账
-  if (analyzed) {
+  // ④ 出图
+  if (problem.figure?.tool === 'viz_figure') {
     try {
-      const channels = problem.diagrams ?? []
+      const out = join(dir, 'figure.png')
+      const value = await run('viz_figure', { workspace: dir, spec: problem.figure.spec, out })
+      const info = await stat(value.path)
+      const png = await readFile(value.path)
+      const isPng = png[0] === 0x89 && png[1] === 0x50
+      const ok = value.ok === true && info.size > 10000 && isPng
+      record(`${id} ④出图（viz_figure）：PNG 落盘`, ok, `${info.size} 字节 kinds=${(value.kinds ?? []).join(',')}`)
+      coverage[id].figure = ok ? 'pass' : 'fail'
+    } catch (error) {
+      record(`${id} ④出图（viz_figure）`, false, String(error?.message ?? error))
+      coverage[id].figure = 'fail'
+    }
+  } else if (analyzed) {
+    try {
+      const channels = problem.figure?.channels ?? problem.diagrams ?? []
       const panels = channels.map((ch) => panelFor(ch, analyzed.diagrams[ch]))
       const spec = panels.length === 1 ? panels[0] : { panels, x_label: 'x (m)' }
-      // 固定文件名：产物目录跨次保留，不能每次再生一个带时间戳的 PNG 堆着。
       const out = join(dir, `diagram-${channels.join('')}.png`)
       const value = await run('mech_diagram', { workspace: dir, spec, out })
       const info = await stat(value.path)
       const png = await readFile(value.path)
       const isPng = png[0] === 0x89 && png[1] === 0x50
-      const kindsOk = value.kinds.join(',') === channels.map((ch) => CHANNEL_KIND[ch]).join(',')
+      const kindsOk = (value.kinds ?? []).join(',') === channels.map((ch) => CHANNEL_KIND[ch]).join(',')
       let extremaOk = true
       const detail = []
       for (const ch of channels) {
         const kind = CHANNEL_KIND[ch]
-        const a = analyzed.extrema[ch]
-        const d = value.extrema[kind] ?? {}
+        const a = analyzed.extrema?.[ch]
+        const d = value.extrema?.[kind] ?? {}
         for (const field of ['max', 'min']) {
           if (a?.[field] === undefined) continue
           const good = approx(d[field], a[field], 1e-6)
           extremaOk = extremaOk && good
-          detail.push(`${ch}.${field}:图${d[field]?.toFixed?.(4) ?? '缺'}/解${a[field].toFixed(4)}${good ? '✓' : '✗'}`)
+          detail.push(`${ch}.${field}:图${fmt(d[field])}/解${fmt(a[field])}${good ? '✓' : '✗'}`)
         }
       }
-      record(`${id} ④出图：PNG 落盘、kind 齐全、图上极值=求解极值`,
-        value.ok === true && info.size > 10000 && isPng && kindsOk && extremaOk,
-        `${info.size} 字节 kinds=${value.kinds.join(',')} ${detail.join(' ')}`)
+      const ok = value.ok === true && info.size > 10000 && isPng && kindsOk && extremaOk
+      record(`${id} ④出图（mech_diagram）：PNG、kind 齐全、图上极值=求解极值`, ok,
+        `${info.size} 字节 kinds=${(value.kinds ?? []).join(',')} ${detail.join(' ')}`)
+      coverage[id].figure = ok ? 'pass' : 'fail'
     } catch (error) {
-      record(`${id} ④出图`, false, String(error?.message ?? error))
+      record(`${id} ④出图（mech_diagram）`, false, String(error?.message ?? error))
+      coverage[id].figure = 'fail'
     }
   } else {
-    record(`${id} ④出图`, false, '求解未成功，无法出图')
+    record(`${id} ④出图`, false, '求解未成功且未提供静态图 spec')
+    coverage[id].figure = 'fail'
   }
 
-  // ⑤ 题解卡：答案数字直接取求解结果，存/追加/取回/列表，数字与手算对账
-  if (analyzed) {
-    try {
-      const cardId = `w1-${id}`
-      const answers = (problem.card?.answers ?? []).map((item) => ({
-        label: item.label, value: resolvePath(analyzed, item.path), unit: item.unit,
-      }))
-      const steps = problem.card?.steps ?? []
-      const saved = await run('mech_card', {
-        workspace: dir, action: 'save',
-        card: {
-          id: cardId,
-          title: problem.card?.title ?? id,
-          source_images: problem.image ? [problem.image] : [],
-          transcription: problem.transcription ?? '',
-          answers,
-          // 产物目录跨次运行保留：先把 steps 覆盖成空，再走 append 追加，
-          // 既真跑追加路径又幂等（否则 merge 语义会让重跑把步骤累加成两倍）。
-          steps: [],
-        },
-      })
-      if (steps.length) {
-        await run('mech_card', { workspace: dir, action: 'append', id: cardId, field: 'steps', items: steps })
-      }
-      const got = await run('mech_card', { workspace: dir, action: 'get', id: cardId })
-      const listed = await run('mech_card', { workspace: dir, action: 'list' })
-      let ok = saved.ok === true && got.ok === true
-        && listed.cards.some((card) => card.id === cardId)
-        && got.card.steps.length === steps.length
-        && got.card.answers.length === answers.length
-        && answers.every((item) => typeof item.value === 'number' && Number.isFinite(item.value))
-      const detail = []
-      for (let i = 0; i < answers.length; i += 1) {
-        const want = problem.card.answers[i].expect
-        const good = approx(got.card.answers[i].value, want, tol)
-        ok = ok && good
-        detail.push(`${answers[i].label}=${got.card.answers[i].value?.toFixed?.(4)}${answers[i].unit}(期${want}${good ? '✓' : '✗'})`)
-      }
-      record(`${id} ⑤题解卡：存/追加/取回/列表，答案数字=求解=手算`, ok, detail.join(' '))
-    } catch (error) {
-      record(`${id} ⑤题解卡`, false, String(error?.message ?? error))
+  // 能力缺口统一登记（供报告附录使用；unsupported 题在 ③ 已记 observed）
+  for (const gap of problem.gaps ?? []) gaps.push({ id, ...gap })
+
+  // ⑤ 题解卡
+  try {
+    const cardId = `w1-${id}`
+    const answers = (problem.card?.answers ?? []).map((item) => {
+      let value
+      if (item.value_from_hand !== undefined) value = item.value_from_hand
+      else value = evalItem(analyzed ?? {}, item)
+      return { label: item.label, value, unit: item.unit }
+    })
+    const steps = problem.card?.steps ?? []
+    const saved = await run('mech_card', {
+      workspace: dir, action: 'save',
+      card: {
+        id: cardId,
+        title: problem.card?.title ?? id,
+        source_images: problem.image ? [problem.image] : [],
+        transcription: problem.transcription ?? '',
+        answers,
+        steps: [],
+      },
+    })
+    if (steps.length) {
+      await run('mech_card', { workspace: dir, action: 'append', id: cardId, field: 'steps', items: steps })
     }
-  } else {
-    record(`${id} ⑤题解卡`, false, '求解未成功，无法存卡')
+    const got = await run('mech_card', { workspace: dir, action: 'get', id: cardId })
+    const listed = await run('mech_card', { workspace: dir, action: 'list' })
+    let ok = saved.ok === true && got.ok === true
+      && listed.cards.some((card) => card.id === cardId)
+      && got.card.steps.length === steps.length
+      && got.card.answers.length === answers.length
+    const detail = []
+    for (let i = 0; i < answers.length; i += 1) {
+      const want = problem.card.answers[i].expect
+      const stored = got.card.answers[i].value
+      const good = approx(stored, want, tol)
+      const mb = modelBound(problem, answers[i].label)
+      const rel = mb === null ? null : relDiff(stored, want)
+      const modelOk = rel !== null && rel <= mb
+      if (!good && !modelOk) ok = false
+      detail.push(`${answers[i].label}=${fmt(stored)}${answers[i].unit}(期${fmt(want)}${good ? '✓' : (modelOk ? `≠模型差异${(rel * 100).toFixed(1)}%` : '✗')})`)
+    }
+    record(`${id} ⑤题解卡：存/追加/取回/列表，答案数字与手算对账`, ok,
+      detail.join(' ') + (problem.unsupported ? '（求解不支持，卡片数字取自手算）' : ''))
+    coverage[id].card = ok ? 'pass' : 'fail'
+  } catch (error) {
+    record(`${id} ⑤题解卡`, false, String(error?.message ?? error))
+    coverage[id].card = 'fail'
   }
 }
+
+// ---- 生成对账报告 ----
+const real = manifest.problems.filter((p) => p.id.startsWith('real-'))
+const count = (key, value) => real.filter((p) => coverage[p.id]?.[key] === value).length
+const withImage = real.filter((p) => p.image).length
+const skipReal = skips.filter((item) => item.name.startsWith('real-'))
+let md = []
+md.push('# W1B 十道真题逐项对账')
+md.push('')
+md.push(`> 自动生成于 ${new Date().toISOString()}。手算基准逐项抄自 \`W1-十道真题与独立手算基准.md\`，`)
+md.push('> 未用插件输出反填；插件输出取自本轮实际运行。')
+md.push('')
+md.push('## 覆盖率')
+md.push('')
+md.push('```')
+md.push(`题数 ${real.length} ／ 有题图 ${withImage}（${Math.round(100 * withImage / real.length)}%）`)
+md.push(`读题环节覆盖 ${count('read', 'pass')}/${real.length} ／ 核对环节覆盖 ${count('verify', 'pass')}/${real.length}`)
+md.push(`求解环节覆盖 ${count('solve', 'pass') + count('solve', 'gap')}/${real.length}（可解 ${count('solve', 'pass')}，能力缺口 ${count('solve', 'gap')}）`)
+md.push(`出图覆盖 ${count('figure', 'pass')}/${real.length} ／ 卡片覆盖 ${count('card', 'pass')}/${real.length}`)
+md.push(`SKIP 项数 ${skipReal.length}（十题口径，明细见附录 A）`)
+md.push('```')
+md.push('')
+
+const verdictTotal = { '✓': 0, '✗': 0, '模型差异': 0, GAP: 0 }
+let displayedRows = 0
+const esc = (s) => String(s ?? '').replace(/\|/g, '\\|')
+for (const p of real) {
+  const rows = reportRows[p.id] ?? []
+  md.push(`## ${p.id} — ${p.subject}`)
+  md.push('')
+  md.push('| 项 | 我的手算 | 插件输出 | 偏差 | 判定 |')
+  md.push('|---|---|---|---|---|')
+  for (const row of rows) {
+    verdictTotal[row.verdict] = (verdictTotal[row.verdict] ?? 0) + 1
+    displayedRows += 1
+    let diff = '—'
+    if (typeof row.got === 'number' && typeof row.hand === 'number') {
+      const abs = row.got - row.hand
+      const rel = row.hand !== 0 ? Math.abs(abs / row.hand) : 0
+      diff = `${fmt(abs)}${row.hand !== 0 ? `（${(100 * rel).toFixed(4)} %）` : ''}`
+    }
+    const note = row.verdict === 'GAP' ? (row.note || '能力缺口（插件无此输出）') : (row.note || '')
+    const handCell = `${fmt(row.hand)}${row.unit ? ` ${esc(row.unit)}` : ''}`
+    const gotCell = row.verdict === 'GAP'
+      ? '—（未输出）'
+      : `${fmt(row.got)}${row.unit ? ` ${esc(row.unit)}` : ''}`
+    md.push(`| ${esc(row.label)} | ${handCell} | ${gotCell} | ${diff} | ${row.verdict}${note ? ` — ${esc(note)}` : ''} |`)
+  }
+  for (const gap of p.gaps ?? []) {
+    if (!rows.some((row) => row.verdict === 'GAP')) {
+      verdictTotal.GAP = (verdictTotal.GAP ?? 0) + 1
+      displayedRows += 1
+      const handCell = gap.hand === undefined ? '见 handcalc' : `${fmt(gap.hand)}${gap.unit ? ` ${esc(gap.unit)}` : ''}`
+      md.push(`| ${esc(gap.item)} | ${handCell} | —（未输出） | — | GAP — ${esc(gap.reason)} |`)
+    }
+  }
+  md.push('')
+  md.push(`<details><summary>handcalc 原文</summary>`)
+  md.push('')
+  md.push('```')
+  md.push(p.handcalc ?? '（未提供）')
+  md.push('```')
+  md.push('</details>')
+  if (p.section_note) {
+    md.push('')
+    md.push(`> ${p.section_note}`)
+  }
+  md.push('')
+}
+md.push('## 判定汇总')
+md.push('')
+md.push(`- 逐项数字行：${displayedRows} 行（其中 GAP ${verdictTotal.GAP ?? 0} 行无插件输出）`)
+md.push(`- ✓ 吻合 ${verdictTotal['✓'] ?? 0} 项 ／ 模型差异 ${verdictTotal['模型差异'] ?? 0} 项 ／ ✗ 不符 ${verdictTotal['✗'] ?? 0} 项 ／ GAP ${verdictTotal.GAP ?? 0} 项`)
+md.push('')
+md.push('## 能力缺口附录')
+md.push('')
+if (gaps.length === 0) md.push('（无）')
+for (const gap of gaps) {
+  md.push(`### ${gap.id}`)
+  md.push(`- **项**：${gap.item}`)
+  md.push(`- **原因**：${gap.reason}`)
+  md.push(`- **最小复现 spec**：\`${gap.repro}\``)
+  md.push('')
+}
+md.push('## 附录 A：SKIP 明细（十题）')
+md.push('')
+for (const item of skipReal) md.push(`- ${item.name} — ${item.detail}`)
+md.push('')
+md.push('## 附录 B：种子题（不计入十题覆盖率）')
+md.push('')
+for (const p of manifest.problems.filter((q) => q.id.startsWith('seed-'))) {
+  md.push(`- ${p.id}：求解 ${coverage[p.id]?.solve} ／ 出图 ${coverage[p.id]?.figure} ／ 卡片 ${coverage[p.id]?.card}`)
+  for (const item of skips.filter((s) => s.name.startsWith(p.id))) md.push(`  - SKIP ${item.name} — ${item.detail}`)
+}
+md.push('')
+
+await mkdir(OUTB, { recursive: true })
+await writeFile(join(OUTB, 'report.md'), md.join('\n'), 'utf8')
 
 // ---- 汇总 ----
 const failed = results.filter((item) => !item.ok)
 console.log(`\n${results.length - failed.length}/${results.length} 通过，${skips.length} 跳过`)
-if (skips.length) for (const name of skips) console.log(`  跳过：${name}`)
+if (skips.length) for (const item of skips) console.log(`  跳过：${item.name} — ${item.detail}`)
 if (failed.length) {
   console.log('失败项：')
   for (const item of failed) console.log(`  - ${item.name}: ${item.detail}`)
   process.exitCode = 1
 }
+console.log(`报告：${join(OUTB, 'report.md')}`)
 console.log(`产物保留在 ${OUT}`)

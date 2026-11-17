@@ -353,6 +353,12 @@ def check(report_path, rev):
                         if state != "red" or ok is not True:
                             problems.append("数字可复现：%s 报 %r，重跑 ok=%s"
                                             % (mid, part, ok))
+                elif key == "geom_cases":
+                    if str(value).strip().upper() != "PASS" or \
+                            not facts["tikz_pass"]:
+                        problems.append("数字可复现：geom_cases 报 %r，重跑 %s"
+                                        % (value,
+                                           "PASS" if facts["tikz_pass"] else "FAIL"))
                 else:
                     problems.append("数字可复现：verify 区未知键 %r" % key)
         # 区块必须把三张图全部对上账（G1 不许冒充 G12 的行）

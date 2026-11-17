@@ -488,7 +488,9 @@ def _report(item, verdict, rc, seconds, tail):
 # 产物的项（各测试自身 test/out/<name> 与 stem 相互独立；本文件仍用独占
 # 锁禁止两个 run_all 实例互踩）。reading_cases → verify_cases 有产物依赖，
 # 强制同车道顺序执行。MECH_RUN_ALL_LANES=1 可退回纯串行。
-LANES = max(1, int(os.environ.get("MECH_RUN_ALL_LANES", "2")))
+# v1.8.0：默认 3 车道（缓存后 53/53 全绿两连跑 5.9/5.8 分钟，比 2 车道 -31%）；
+# 脚本级互斥锁照旧兜底，MECH_RUN_ALL_LANES 可改回 1/2。
+LANES = max(1, int(os.environ.get("MECH_RUN_ALL_LANES", "3")))
 _buckets = [[] for _ in range(LANES)]
 _lane_of = {}
 _load = [0] * LANES

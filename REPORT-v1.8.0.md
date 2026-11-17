@@ -178,3 +178,55 @@ oracle_mutations: MUT-O1 red; MUT-O2 red
    oracle 行 12 PASS、diff numstat 与事故前一致）。
 5. 干净舱首轮 6b 红 = 自拉 w1_smoke 未检查 rc + 双车道瞬态碰撞；已加固（rc 检查+
    重试+stderr 可见）并在干净舱复跑 53/53 全绿。
+6. 初版报告把 real-05 记为"bar 静不定缺口"——**已勘误**：内核力法 v1.7.9 起即可解
+   （`solved_by=force_method`，stiffness_cases case13 同题锚点），当时的能力缺口是
+   w1_smoke 把 `determinate=false` 一律归类为缺口的冒烟分类瑕疵。已修（manifest
+   移除 unsupported + 反力项按既有 `reduce:"abs"` 口径对账），十真题 **41/41、
+   缺口 0**；README/HANDOFF/CHANGELOG 同步更正。
+
+## 9. 夜间增量（8:30 前持续工作，全部走同一套门纪律）
+
+### F5：G25 标签压顶轨结点圆（真渲染缺陷，tikz_cases E 标注红的根因）
+
+- 红态：`_verify/v180/tikz_RED_g25.log`（label-on-dot @ engine (3,0)，人眼复核
+  PNG 顶轨"●10 kΩ●"实锤）。
+- 根因：G25 spec 的 `label_gap: 0.02` 是旧布局代际的调参残留（v1.7.4 注释自析
+  "需 0.10 才有核心区净面"）。
+- 修复：gap 扫描（`sweep_g25_gap.py`：0.02/0.06/0.14 红、0.10/0.18~0.26 净、
+  0.30+ 新伤）→ 取 **0.10**。
+- 绿态：tikz_cases **全绿 rc=0**（此前 standalone rc=1 的最后一项消失）；42/42 门
+  + geom 门复跑全过；`tikz_GREEN_g25.log` + 人眼复核 PNG。
+
+### MUT-V2/V3 存量债收口 + 变异 runner 口径修复
+
+- 根因 1：B20 代际几何假设过期（旧强制面在现行 pitch=2.0 布局里不再脏）。
+- 根因 2：变异 runner 对所有 case 硬编码 `bridge_style="diamond"`，与 run_case
+  口径漂移（G22 因此在不同几何上打空）。
+- 修复：重构靶 G22 D1 face=below / G25 IC1 face=above（免编译引擎侧判据复刻
+  扫描 `_verify/v180/sweep_mut_fast.py` 选定，10 case × 器件 × 8 面）；runner
+  桥式与 run_case 统一。
+- 实测：**MUTATIONS PASS 4/4 全红**（`tikz_mut_v23_green.log`）。
+
+### real-05 勘误（详见 §8.6）
+
+### 性能：tectonic 编译产物缓存（spec 模板级键控，字节不变保证）
+
+- 原理：一个 render = 2~4 轮 tectonic 编译（pass-1+校准），校准链确定性 →
+  命中缓存跳过全部编译回合；meta（scale/pass-1 尺寸）以 **PDF 附件（pymupdf
+  embfile）**随产物自携带——不引入新的文件 I/O 原语，sidecar 仿射口径保真。
+- 实测：**miss 4.50s → hit 0.12s（38×）**，PNG sha 逐字节一致、scale/page_cm 全等。
+- 失效闭环：bundle 重灌（fetch_tectonic --cache）自动清 pdfcache；
+  `MECH_PDF_CACHE=0` 关闭开关；pdfcache 入 gitignore。
+- 门复验：42/42 门、dirty 0 崩溃 0 废图 0 静默猜（PNG 逐字节相同）、parity 5/5、
+  readback、real problems 全 rc=0。
+- run_all：**53/53 全绿、8.6 分钟**（缓存前 10.2min，-15.7%，冷缓存起跑；
+  `final_run_all3.log`）。
+
+## 10. 夜间终验状态
+
+- run_all 53/53（0 跳过）8.6min：`final_run_all3.log`（HEAD 含全部夜间增量）。
+- 干净舱（git archive）53/53：`b1_cleanroom_run_all.log`（4664e77 夜间增量前；
+  最终 tag 上另跑一次，见下）。
+- 十真题 41/41 + 缺口 0：`w1_ten_problems_v2.log`。
+- 变异：科学审计 26/26（`mutations_final.log`）+ tikz MUT-V 4/4
+  （`tikz_mut_v23_green.log`）。

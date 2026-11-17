@@ -1,0 +1,49 @@
+{
+  "version": "1.7.9",
+  "baseline": "v1.7.8 (zcode-v178 原始状态)",
+  "rule": "Z4（v1.7.9）：circuitikz 路线接上 _aspect_widen，目标图元宽高比 1/1.4（终像门槛 ≤1.6）。只在器件间空隙插入空列，本体不定形、导线端点吸附到平移后的引脚。",
+  "changed": [
+    {"case": "T1-1_bias_ce", "before_cm": [5.115, 9.001], "after_cm": [6.926, 9.002],
+     "ratio_before": 1.760, "ratio_after": 1.300, "columns_added": 2,
+     "reason": "长宽比超 1.6 的硬门；竖长单列拓扑，按 Z4 列补齐变方"},
+    {"case": "G8", "before_cm": [5.490, 9.002], "after_cm": [6.457, 9.002],
+     "ratio_before": 1.640, "ratio_after": 1.394, "columns_added": 2,
+     "reason": "同上"},
+    {"case": "G9", "before_cm": [7.093, 9.002], "after_cm": [8.060, 9.002],
+     "ratio_before": 1.269, "ratio_after": 1.117, "columns_added": 1,
+     "reason": "图元宽高比低于 1/1.4 的统一阈值，随同一规则被补 1 列（终像仍 ≤1.6，未超标）"},
+    {"case": "G10", "before_cm": [5.117, 9.001], "after_cm": [6.778, 9.003],
+     "ratio_before": 1.759, "ratio_after": 1.328, "columns_added": 3,
+     "reason": "长宽比超 1.6"},
+    {"case": "G21", "before_cm": [5.120, 9.001], "after_cm": [6.628, 9.003],
+     "ratio_before": 1.758, "ratio_after": 1.358, "columns_added": 2,
+     "reason": "长宽比超 1.6"},
+    {"case": "G23", "before_cm": [5.121, 9.002], "after_cm": [6.576, 9.003],
+     "ratio_before": 1.758, "ratio_after": 1.369, "columns_added": 2,
+     "reason": "长宽比超 1.6"},
+    {"case": "G26", "before_cm": [6.487, 9.952], "after_cm": [7.587, 9.952],
+     "ratio_before": 1.534, "ratio_after": 1.312, "columns_added": 2,
+     "reason": "同一规则（图元比例低于 1/1.4）；终像原本已达标，属一致性补齐"},
+    {"case": "L4", "before_cm": [6.393, 9.002], "after_cm": [8.160, 9.002],
+     "ratio_before": 1.408, "ratio_after": 1.103, "columns_added": 3,
+     "reason": "同一规则；终像原本已达标，属一致性补齐"},
+    {"case": "L5", "before_cm": [5.943, 9.003], "after_cm": [7.207, 9.003],
+     "ratio_before": 1.515, "ratio_after": 1.249, "columns_added": 2,
+     "reason": "同一规则；终像原本已达标，属一致性补齐"}
+  ],
+  "unchanged": {
+    "count": 33,
+    "note": "其余 33 个 spec（含 G19）页面尺寸与 sha256 与 v1.7.8 逐字节一致；G17 等横向图不在补列范围。"
+  },
+  "labels": {
+    "removed": 0,
+    "added": 0,
+    "moved": "无标签被删/加；被补列的那 9 张图里，器件本体按 A 端位移刚体平移，标签随本体移动，相对位置不变。",
+    "verification": "test/cases/tikz_geom_cases.py 实测 33 OK / 1 XX（G19）/ 8 N/A；这 9 张图五条判据（diag/wbody/lborder/lover/btov/glyph/pair）全为 0。"
+  },
+  "known_exception": {
+    "case": "G19",
+    "ratio": 1.623,
+    "reason": "三运放仪表放大是左右对称的横向拓扑；等比缩放不改变长宽比，变方需纵向折叠输入级（重写 U 型块放置）。按任务书 Z4 保留例外，未放宽判据。"
+  }
+}

@@ -229,9 +229,7 @@ try {
   record('mech_analyze 简支梁', false, String(error?.message ?? error))
 }
 
-// ---- 1b) 变形口径：不许暗示"给了 E 就能算挠度" ----
-// 本工具**不做任何变形计算**，E 只被记录。原先只在"未给 E"时警告"挠度无法计算"，
-// 读起来像"给了 E 就能算"——这是误导。两种情形都必须说清"不计算变形"。
+// ---- 1b) 变形口径（v1.7.9 Z1 起）：缺 E 明说不可算；给 E 就能算挠度 ----
 try {
   const spec = (withE) => ({
     workspace,
@@ -247,17 +245,21 @@ try {
   })
   const without = await run('mech_analyze', spec(false))
   const withE = await run('mech_analyze', spec(true))
-  const says = (value) => (value.warnings ?? []).some((text) => /不计算变形/.test(text))
-  record('mech_analyze 明确声明"不计算变形"（给不给 E 都一样，不暗示能算挠度）',
-    says(without) && says(withE)
-      && !(withE.warnings ?? []).some((text) => /无法计算/.test(text))
+  const why = (value) => value.deformation?.reason ?? ''
+  record('mech_analyze 变形口径：缺 E 明说不可算、给 E 真算挠度（不许静默给 0）',
+    without.deformation?.available === false && /E/.test(why(without))
+      && (without.warnings ?? []).some((text) => /缺 section\.E/.test(text))
+      && withE.deformation?.available === true
+      && Number.isFinite(withE.deformation?.v_abs_max)
+      && withE.deformation.v_abs_max > 0
       && withE.section.E === 200000000,
-    `无E：${(without.warnings ?? [])[0] ?? '（无）'} ／ 有E：${(withE.warnings ?? [])[0] ?? '（无）'}`)
+    `无E：${(without.warnings ?? [])[0] ?? '（无）'} ／ 有E：|v|max=${withE.deformation?.v_abs_max}`)
 } catch (error) {
   record('mech_analyze 变形口径', false, String(error?.message ?? error))
 }
 
-// ---- 2) mech_analyze：静不定必须明确拒绝 ----
+// ---- 2) mech_analyze：一次超静定用弹性方法解（v1.7.9 Z1.3） ----
+// 固定端 + 辊支座的梁，跨中集中力 P：多余反力 R_B = 5P/16 = 3.125 kN（手算）。
 try {
   const value = await run('mech_analyze', {
     workspace,
@@ -266,14 +268,18 @@ try {
       length: 4,
       supports: [{ x: 0, type: 'fixed' }, { x: 4, type: 'roller' }],
       loads: [{ type: 'point_force', x: 2, value: -10, dir: 'transverse' }],
-      section: { shape: 'rect', params: { b: 0.1, h: 0.2 } },
+      section: { shape: 'rect', params: { b: 0.1, h: 0.2 }, E: 200000 },
     },
   })
-  record('mech_analyze 静不定如实报告（不编造内力）',
-    value.determinate === false && (value.unsupported ?? []).length > 0 && !(value.diagrams?.M?.length > 0),
-    (value.unsupported ?? []).join('；'))
+  const rb = (value.reactions ?? []).find((r) => Math.abs(r.x - 4) < 1e-9)?.Ry
+  record('mech_analyze 一次超静定（固端+辊）：R_B = 5P/16 = 3.125 kN，且给出内力与变形',
+    value.determinate === false && value.solved_by === 'force_method'
+      && Math.abs(rb - 3.125) < 1e-6
+      && (value.diagrams?.M?.length ?? 0) > 0
+      && value.deformation?.available === true,
+    `R_B=${rb} solved_by=${value.solved_by} M点数=${value.diagrams?.M?.length}`)
 } catch (error) {
-  record('mech_analyze 静不定如实报告', false, String(error?.message ?? error))
+  record('mech_analyze 一次超静定', false, String(error?.message ?? error))
 }
 
 // ---- 2.5) mech_analyze 概念题路由（v1.3 B3） ----

@@ -211,6 +211,12 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
         # "A 端位移"约定会把 mark 右侧的引线从引脚上扯开（已知病），
         # circuitikz 路线直接不走它。
         _aspect_widen(drawing)
+    else:
+        # v1.7.3 Z4：circuitikz 路线也做列补齐——门是终像长宽比 ≤1.6，但
+        # 图元外接框不含标签外扩（标签只加在页面上），实测页面比例会比图元
+        # 比例差 5%~10%，故按 1/1.4 收紧留余量。_aspect_widen 只在器件间
+        # 空隙插入空列、本体不定形，且 wp() 会把导线端点吸附到平移后的引脚。
+        _aspect_widen(drawing, 1.0 / 1.4)
     _verify(drawing)
     return drawing
 
@@ -1298,15 +1304,17 @@ def _all_ys(drawing):
     return sorted(ys)
 
 
-def _aspect_widen(drawing):
+def _aspect_widen(drawing, min_ratio=None):
     """宽高比 < 9:8 时在最大列间隙插入空列（本体保持定长，不拉伸）。"""
+    if min_ratio is None:
+        min_ratio = ASPECT_MIN
     xs = _all_xs(drawing)
     ys = _all_ys(drawing)
     if len(xs) < 2 or len(ys) < 2:
         return
     w = xs[-1] - xs[0]
     h = ys[-1] - ys[0]
-    need = int(math.ceil(ASPECT_MIN * h - w))
+    need = int(math.ceil(min_ratio * h - w))
     if need <= 0:
         return
     gaps = []

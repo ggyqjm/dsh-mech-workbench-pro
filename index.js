@@ -478,7 +478,11 @@ function registerTools(ctx) {
         type: 'json',
         required: true,
         description:
-          '模型定义：{kind:"bar|beam|shaft", length, units, supports:[{x,type}], loads:[{type,x,value,dir}|{type:"distributed",x0,x1,q0,q1,dir}|{type:"point_moment",x,value}|{type:"point_torque",x,value}], section:{shape,params,E}, stations?}；符号约定见技能 engineering-mechanics。' +
+          '模型定义：{kind:"bar|beam|shaft", length, units, supports:[{x,type}], loads:[{type,x,value,dir}|{type:"distributed",x0,x1,q0,q1,dir}|{type:"point_moment",x,value}|{type:"point_torque",x,value}], section:{shape,params,E}, stations?, segments?:[{x0,x1,E,I}]}；' +
+          '桁架/刚架：{kind:"truss|frame", nodes:[{name,x,y}], members:[{name,a,b,section|EA,EI}], supports:[{node,type}], loads:[{node,Fx,Fy,Mz}], member_udl?:[{member,q}]}；' +
+          '一次及以上超静定（梁/杆）走力法自动求解（determinate:false 但 solved_by:"force_method"）；' +
+          '变形输出 deformation（梁 v/θ、轴 φ、杆 u；缺 E 时明说"变形不可算"）；' +
+          '符号约定见技能 engineering-mechanics。' +
           '概念题：{op:"claim_split",text:"复合陈述"} 拆原子命题；' +
           '{op:"claim_judge",claim:"2DPSK 误码率与 2PSK 相同",course:"comm"} 查知识库 traps 判真伪；' +
           '{op:"short_rubric",question:"…",max_score:10} 出评分要点（总分必须等于满分）。' +

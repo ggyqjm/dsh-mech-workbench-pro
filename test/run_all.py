@@ -25,7 +25,51 @@ except Exception:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(HERE)
-PY = sys.executable
+
+
+def _py_can(python, code):
+    """隔离 PYTHONPATH 探测某个解释器能否 import 指定包。"""
+    try:
+        proc = subprocess.run([python, "-c", code], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", timeout=180,
+                              env={k: v for k, v in os.environ.items()
+                                   if k not in ("PYTHONPATH", "PYTHONHOME")})
+        return proc.returncode == 0
+    except Exception:
+        return False
+
+
+def _viz_candidates():
+    """Z3：带 matplotlib 的解释器候选（显式 env 优先，其次 DSH 运行时）。"""
+    env = os.environ.get("DSH_VIZ_PYTHON")
+    if env:
+        yield env
+    home = os.path.expanduser("~")
+    for pat in (os.path.join(home, ".dsh", "cache", "dsh-vision-toolkit", "python",
+                             "*", "Scripts", "python.exe"),
+                os.path.join(home, ".dsh", "dsh-runtimes", "*", "dependencies",
+                             "python", "python.exe")):
+        for p in sorted(glob.glob(pat)):
+            yield p
+
+
+def _resolve_python():
+    """显式 DSH_VIZ_PYTHON → 探测可 import matplotlib 的解释器 → 否则原样。"""
+    need = "import numpy, PIL, matplotlib"
+    explicit = os.environ.get("DSH_VIZ_PYTHON")
+    if explicit and os.path.isfile(explicit):
+        if _py_can(explicit, need):
+            return explicit, "DSH_VIZ_PYTHON", True
+    for cand in _viz_candidates():
+        if cand and os.path.isfile(cand) and os.path.normcase(cand) != os.path.normcase(sys.executable):
+            if _py_can(cand, need):
+                return cand, "自动探测", True
+    if _py_can(sys.executable, need):
+        return sys.executable, "当前解释器", True
+    return sys.executable, "当前解释器（没有 matplotlib）", False
+
+
+PY, PY_SOURCE, HAVE_MPL = _resolve_python()
 NODE = shutil.which("node") or shutil.which("node.exe")
 # 离线假 key（运行时拼出来，不落凭据字面量；不发真实网络请求）
 DUMMY_KEY = "test" + "-dummy" + "-key"
@@ -103,7 +147,7 @@ def _bootstrap_deps():
     if pylibs not in parts:
         parts.insert(0, pylibs)
     need = "import numpy, PIL, matplotlib"
-    if not _probe_pp(sys.executable, need, parts):
+    if not _probe_pp(PY, need, parts):
         import glob
         home = os.path.expanduser("~")
         cands = []
@@ -117,7 +161,7 @@ def _bootstrap_deps():
         for cand in cands:
             if cand in parts:
                 continue
-            if _probe_pp(sys.executable, need, parts + [cand]):
+            if _probe_pp(PY, need, parts + [cand]):
                 parts.append(cand)
                 print("依赖自举：补入 %s" % cand)
                 break
@@ -183,7 +227,16 @@ RUNS = []
 
 
 def add(title, command=None, env=None, skip=None):
-    """登记一项：给了 skip 就是本次不跑，但**照样计入总数**，不会被当成通过。"""
+    """登记一项：给了 skip 就是本次不跑，但**照样计入总数**，不会被当成通过。
+
+    Z3：找不到带 matplotlib 的解释器时，显式把依赖它的项记为 SKIP 并给出原因，
+    不许静默 fail、也不许假装 PASS。
+    """
+    if (skip is None and not HAVE_MPL and command is not None
+            and "无 matplotlib" not in title
+            and any(k in title for k in ("figure_cases.py", "viz_cases.py",
+                                         "figure_audit_cases.py", "coverage.mjs"))):
+        skip = "没有找到带 matplotlib 的解释器（可用 DSH_VIZ_PYTHON 指定）"
     RUNS.append({"title": title, "command": command, "env": env or {}, "skip": skip})
 
 
@@ -219,6 +272,8 @@ add("ee_cases.py（电工预设：bode/kmap/truth_table 与 sympy 互检）",
     [PY, os.path.join(HERE, "ee_cases.py")])
 add("ee_analyze_cases.py（电工内核：mna/bjt/filter/rectifier/buck/osc555）",
     [PY, os.path.join(HERE, "ee_analyze_cases.py")])
+add("stiffness_cases.py（v1.7.9 Z1：梁变形/超静定/桁架/刚架，13 条手算锚点）",
+    [PY, os.path.join(HERE, "cases", "stiffness_cases.py")])
 add("tran_cases.py（B2 时域：RC τ / RLC f_d / 整流稳态 / 555 行为模型）",
     [PY, os.path.join(HERE, "cases", "tran_cases.py")])
 add("ac_cases.py（B3 扫频：一阶/二阶/共射 + tran 交叉验证）",
@@ -344,6 +399,8 @@ add("oracle_mutation_o1o2_cases.py（v1.7.2-T2 门 A'：MUT-O1/O2 双红）",
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")
 print("Python：%s" % PY)
+print("        来源=%s · matplotlib=%s · numpy/Pillow 随该解释器" %
+      (PY_SOURCE, "有" if HAVE_MPL else "没有"))
 print("Node：  %s" % (NODE or "（没有）"))
 print("降级用解释器（无 matplotlib）：%s" % (PY_NOMPL or "（没有）"))
 print("=" * 84)

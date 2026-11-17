@@ -3,6 +3,46 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.7.9] - 2026-11-17
+
+**一句话**：把「只能做静定」的力学内核补成「静定 + 超静定 + 桁架/刚架 + 变形」，并修掉渲染性能与构图长宽比两个实测问题。
+
+### Added（Z1 刚度层）
+- `analyze.py` 新增变形层：梁 `v(x)`/`θ(x)`（`EI·v''=M` 分段 Gauss 精确积分）、轴 `φ(x)=∫T/(GJ)dx`、
+  杆 `u(x)=∫N/(EA)dx`；输出在 `deformation` 字段，`v_max` 与 `M` 极值**分别给**（二者一般不同点）。
+- 超静定不再直接返回：`beam`/`bar` 走**力法**（主体系 + 多余约束单位工况 + 分段积分），
+  `determinate:false` 但 `solved_by:"force_method"`，内力图与变形照常输出。
+- 新模型族 `kind="truss"`（平面桁架：各杆轴力、零杆识别、静定度）与 `kind="frame"`（平面刚架：
+  杆端内力；支持杆上均布载荷）。
+- 变截面：`segments:[{x0,x1,E,I}]`（梁）/`[{x0,x1,Ip}]`（轴）逐段积分，不取平均 EI。
+- 新用例 `test/cases/stiffness_cases.py`：**13 条手算锚点**（含简支/悬臂/固端/连续梁/阶梯轴/
+  桁架零杆/门式刚架/变截面悬臂/轴向超静定/缺 E 拒答）。
+
+### Added（Z2 符号结账）
+- `docs/symbols-audit-70.md`：70 行逐条结账（68 可画过 S1 / 2 明确不画并给理由），
+  8 个 P1 插槽全部有去向。
+
+### Changed（Z4/Z6 构图）
+- circuitikz 路线接上列补齐（`_aspect_widen` 目标 1/1.4），竖长图不再被压成细条：
+  T1-1 分压偏置共射 5.12×9.00（1.76）→ **6.93×9.00（1.30）**；G8/G10/G21/G23 同批达标。
+  **G19 三运放仪表放大仍 1.623**，登记为例外（对称横向拓扑，等比缩放不改变比例）。
+
+### Changed（Z3 自举）
+- `run_all.py` 解释器自举：`DSH_VIZ_PYTHON` → 探测可 `import matplotlib` 的解释器 → 都没有则
+  **显式 SKIP 并打印原因**；报告头打印选用解释器与来源。
+
+### Performance（Z7）
+- `schematic_grid._route` 改整数索引 BFS：消除 2080 万次 `round` 调用，输出逐字节不变。
+- `tikz_toolchain` 预置 `.aux`，tectonic 每次编译由「2 趟 TeX」降为 1 趟。
+- 实测（交付副本、清空 env）：6 元件 T1-1 **33.5s → 7.5s**；21 元件 G17 **71.0s → 7.8s**；
+  42 张全量对拍 **0 diff**。
+
+### Known issues
+- G19（三运放仪表放大）长宽比 1.623 仍超 1.6 门槛，属对称横向拓扑的结构性问题，已登记例外。
+- 仍不做：三维、板壳、塑性、压杆稳定、疲劳、大变形、剪切变形修正。
+- 8 个 P1 符号插槽（OPTO/OTA/HALL/RELAY/RESONATOR/MOTOR/STEPPER/THERMISTOR）本轮不做，
+  理由逐条见 `docs/symbols-audit-70.md`。
+
 ## [1.7.8] - 2026-11-17
 
 **一句话**：新增两条判据（`label-on-glyph` 压他人符号、`label-pair-split` 位号与数值分居），并修掉构造侧三个盲区——几何门从 25 OK/9 XX 收到 **33 OK/1 XX（97%）**。

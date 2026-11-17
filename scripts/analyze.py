@@ -59,6 +59,7 @@ import sys
 import os
 import json
 import math
+import bisect
 import sys
 
 import numpy as np
@@ -324,7 +325,7 @@ _SUPPORT_UNKNOWN = {
     "pin": (2, False),
     "roller": (1, False),
 }
-_KINDS = ("bar", "beam", "shaft")
+_KINDS = ("bar", "beam", "shaft", "truss", "frame")
 
 
 def _fnum(obj, key, where, required=True, default=None):
@@ -1085,6 +1086,638 @@ def build_checks(model, geo, solve, evs, diagrams, extrema):
 
 
 # ---------------------------------------------------------------------
+# 变形层：梁的挠度/转角（力法 + 分段精确积分）、轴扭转角、桁架/刚架
+# ---------------------------------------------------------------------
+
+def _gauss(f, a, b, n=12):
+    """[a,b] 上的 Gauss-Legendre 积分；f 为多项式时（≤2n-1 次）精确。"""
+    if b <= a:
+        return 0.0
+    xs, ws = np.polynomial.legendre.leggauss(n)
+    mid, half = 0.5 * (a + b), 0.5 * (b - a)
+    return float(half * sum(w * f(mid + half * t) for t, w in zip(xs, ws)))
+
+
+def _gauss_w(f, a, b, x, n=12):
+    """∫_a^b (x-s)·f(s) ds（双重积分里的二阶矩，同样对多项式精确）。"""
+    if b <= a:
+        return 0.0
+    xs, ws = np.polynomial.legendre.leggauss(n)
+    mid, half = 0.5 * (a + b), 0.5 * (b - a)
+    return float(half * sum(w * (x - (mid + half * t)) * f(mid + half * t)
+                            for t, w in zip(xs, ws)))
+
+
+def _seg_section(s, where):
+    """segments[i] 的 (E, Iy)；支持直接给 I 或内联 section。"""
+    E = s.get("E")
+    I = s.get("I")
+    if I is None and isinstance(s.get("section"), dict):
+        g2 = build_section(s["section"])
+        I = g2["Iy"]
+        if E is None:
+            E = g2.get("E")
+    if E is None:
+        raise SpecError("%s 缺 E：变形不可算" % where,
+                        "分段变形需要每段的 E（或 section.E）")
+    if I is None:
+        raise SpecError("%s 缺 I（或 section）" % where)
+    E, I = float(E), float(I)
+    if E <= 0 or I <= 0:
+        raise SpecError("%s 的 E、I 必须 > 0" % where)
+    return E, I
+
+
+def build_ei_profile(model, geo, spec, units):
+    """返回 (断点列表, EI(x))；EI 用 SI（N·m²），x 用声明长度单位。
+
+    E 按 units.stress 解释（金标准里 section.E=200000 即 200 GPa）。
+    缺 E 且没有 segments 时退回 EI=1：静不定反力与内力在等截面下与 EI 无关，
+    这样力法仍能解；变形是否可信由调用方用 `ei_known` 判断。
+    """
+    len_to_m = units["len_to_m"]
+    s_to_pa = units["stress_to_pa"]
+    L = model["L"]
+    segs = spec.get("segments")
+    if not segs:
+        E = geo.get("E")
+        if E is None:
+            return [0.0, L], (lambda x: 1.0)
+        return [0.0, L], (lambda x: float(E) * s_to_pa * geo["Iy"] * len_to_m ** 4)
+    if not isinstance(segs, list) or not segs:
+        raise SpecError("segments 必须是非空数组")
+    spans = []
+    for i, s in enumerate(segs):
+        if not isinstance(s, dict):
+            raise SpecError("segments[%d] 必须为对象" % i)
+        x0 = _fnum(s, "x0", "segments[%d]" % i)
+        x1 = _fnum(s, "x1", "segments[%d]" % i)
+        if x1 <= x0:
+            raise SpecError("segments[%d] 的 x1 必须 > x0" % i)
+        E, I = _seg_section(s, "segments[%d]" % i)
+        spans.append((x0, x1, E * s_to_pa * I * len_to_m ** 4))
+    spans.sort(key=lambda t: t[0])
+    breaks = {0.0, L}
+    for x0, x1, _ in spans:
+        if x0 < -model["tol"] or x1 > L + model["tol"]:
+            raise SpecError("segments 区间 [%g, %g] 超出 [0, %g]" % (x0, x1, L))
+        breaks.add(max(0.0, min(L, x0)))
+        breaks.add(max(0.0, min(L, x1)))
+
+    def ei_at(x):
+        for x0, x1, v in spans:
+            if x0 - 1e-12 <= x <= x1 + 1e-12:
+                return v
+        return spans[-1][2] if x > spans[-1][1] else spans[0][2]
+
+    return sorted(breaks), ei_at
+
+
+def _primary_split(model):
+    """把支座分成静定的主体系与多余约束（梁/轴的一维情形）。"""
+    sp = sorted(model["supports"], key=lambda s: s["x"])
+    if not sp:
+        raise SpecError("约束不足/机构", "未定义任何支座")
+    fixed = [s for s in sp if s["type"] == "fixed"]
+    if fixed:
+        return [fixed[0]], [s for s in sp if s is not fixed[0]]
+    if len(sp) < 2:
+        raise SpecError("约束不足/机构", "仅一个铰支/辊支座：梁可绕该点转动")
+    return sp[:2], sp[2:]
+
+
+def _primary_react_events(model, prim, events, dists):
+    """主体系在给定载荷下的反力事件（一维平衡：ΣFy、ΣM(x=0)）。"""
+    Fy_l = sum(e["Fy"] for e in events)
+    M0_l = sum(e["Mz"] + e["x"] * e["Fy"] for e in events)
+    for d in dists:
+        if d["dir"] == "axial":
+            continue
+        F, tq = _dist_resultant(d)
+        Fy_l += F
+        M0_l += tq
+    out = []
+    if len(prim) == 1:
+        xf = prim[0]["x"]
+        Ry = -Fy_l
+        Mz = -(M0_l + xf * Ry)
+        out.append({"x": xf, "Fx": 0.0, "Fy": Ry, "Mz": Mz, "Mx": 0.0,
+                    "tag": "primary", "jump": True})
+        return out
+    xa, xb = prim[0]["x"], prim[1]["x"]
+    if abs(xb - xa) <= model["tol"]:
+        raise SpecError("约束不足/机构", "主体系两个支座位于同一位置")
+    Ra = (M0_l - xb * Fy_l) / (xb - xa)
+    Rb = -Fy_l - Ra
+    for x, R in ((xa, Ra), (xb, Rb)):
+        out.append({"x": x, "Fx": 0.0, "Fy": R, "Mz": 0.0, "Mx": 0.0,
+                    "tag": "primary", "jump": True})
+    return out
+
+
+def _march(Mf, ei_at, breaks, xq):
+    """从 x=0 两次积分 EI·v''=M；返回 (v, θ) 的查询函数（初值 0/0）。"""
+    bs = sorted(set(round(b, 12) for b in breaks))
+    th = [0.0]
+    vv = [0.0]
+
+    def f(s):
+        return Mf(s) / ei_at(s)
+
+    for k in range(len(bs) - 1):
+        a, b = bs[k], bs[k + 1]
+        h = b - a
+        th.append(th[-1] + _gauss(f, a, b))
+        vv.append(vv[-1] + th[-2] * h + _gauss_w(f, a, b, b))
+    idx = [bisect.bisect_right(bs, q) - 1 for q in xq]
+
+    def at(q):
+        i = min(max(bisect.bisect_right(bs, q) - 1, 0), len(bs) - 2)
+        a = bs[i]
+        return (vv[i] + th[i] * (q - a) + _gauss_w(f, a, q, q),
+                th[i] + _gauss(f, a, q))
+
+    return at, bs, th, vv, idx
+
+
+def beam_deformation(model, geo, spec, units, reactions):
+    """梁的 v(x)/θ(x)：力法解多余约束 + 精确分段积分（缺 E 时只解反力/内力）。"""
+    ei_known = bool(geo.get("E") or spec.get("segments"))
+    prof, ei_at = build_ei_profile(model, geo, spec, units)
+    L, tol = model["L"], model["tol"]
+    prim, red = _primary_split(model)
+    mfac = units["force_to_n"] * units["len_to_m"]     # M_base -> N·m
+
+    evs_p = list(model["events"]) + _primary_react_events(
+        model, prim, model["events"], model["dists"])
+
+    def m_of(evs, dists):
+        return lambda x: internal_at(x, False, evs, dists, tol)[2] * mfac
+
+    M_P = m_of(evs_p, model["dists"])
+
+    # 多余约束的单位工况
+    cases = []      # (label, x, kind, M_j, 该工况的反力事件)
+    for s in red:
+        ev = {"x": s["x"], "Fx": 0.0, "Fy": 1.0, "Mz": 0.0, "Mx": 0.0,
+              "tag": "unit", "jump": True}
+        evs_u = [ev] + _primary_react_events(model, prim, [ev], [])
+        cases.append(("Ry@%g" % s["x"], s["x"], "Fy", m_of(evs_u, []), evs_u))
+        if s["type"] == "fixed":
+            ev2 = {"x": s["x"], "Fx": 0.0, "Fy": 0.0, "Mz": 1.0, "Mx": 0.0,
+                   "tag": "unit", "jump": True}
+            evs_u2 = [ev2] + _primary_react_events(model, prim, [ev2], [])
+            cases.append(("Mz@%g" % s["x"], s["x"], "Mz", m_of(evs_u2, []), evs_u2))
+
+    breaks = set(prof)
+    for x in critical_xs(model):
+        breaks.add(x)
+    breaks = sorted(breaks)
+
+    base_M = M_P
+    base_at, _, _, _, _ = _march(base_M, ei_at, breaks, [])
+    th_P = base_at
+    # 每个单位工况的 v、θ 场
+    case_fields = []
+    for label, x0, kind, Mj, _evs in cases:
+        at, _, _, _, _ = _march(Mj, ei_at, breaks, [])
+        case_fields.append((label, x0, kind, at))
+
+    supports = sorted(model["supports"], key=lambda s: s["x"])
+    n_unk = len(cases) + 2
+    rows, rhs = [], []
+    for s in supports:
+        xs = s["x"]
+        vP, _ = th_P(xs)
+        row = [f(xs)[0] for _, _, _, f in case_fields] + [1.0, xs]
+        rows.append(row)
+        rhs.append(-vP)
+        if s["type"] == "fixed":
+            _, tP = th_P(xs)
+            row2 = [f(xs)[1] for _, _, _, f in case_fields] + [0.0, 1.0]
+            rows.append(row2)
+            rhs.append(-tP)
+    A = np.array(rows, dtype=float)
+    b = np.array(rhs, dtype=float)
+    if A.shape[0] != n_unk or abs(np.linalg.det(A)) < 1e-14:
+        X = np.linalg.lstsq(A, b, rcond=None)[0]
+    else:
+        X = np.linalg.solve(A, b)
+    X_red = X[:len(cases)]
+    v0, th0 = float(X[-2]), float(X[-1])
+
+    def M_total(x):
+        return M_P(x) + sum(X_red[i] * cases[i][3](x) for i in range(len(cases)))
+
+    march, bs, th_k, vv_k, _ = _march(M_total, ei_at, breaks, [])
+
+    def v_of(x):
+        return march(x)[0] + v0 + th0 * x
+
+    def th_of(x):
+        return march(x)[1] + th0
+
+    # 极值：分段密采样 + 三分细化（v 与 M 的极值点一般不同，分别给）
+    step = 60
+    cand = []
+    for i in range(len(bs) - 1):
+        a, b = bs[i], bs[i + 1]
+        for k in range(step + 1):
+            cand.append(a + (b - a) * k / float(step))
+    vals = [(v_of(x), x) for x in cand]
+    v_max, x_vmax = max(vals)
+    v_min, x_vmin = min(vals)
+    v_max, x_vmax = _refine(v_of, x_vmax, bs, True)
+    v_min, x_vmin = _refine(v_of, x_vmin, bs, False)
+
+    lbase = units["len_to_m"]
+    station_out = {}
+    for x in model["stations"]:
+        station_out["%g" % x] = {"v": v_of(x) / lbase, "theta": th_of(x)}
+
+    ei_out = []
+    for i in range(len(bs) - 1):
+        ei_out.append({"x0": bs[i], "x1": bs[i + 1],
+                       "EI": ei_at(0.5 * (bs[i] + bs[i + 1]))})
+
+    # 反力：主体系反力 + Σ X_j×(单位工况的全部反力)
+    ev_all = list(evs_p)
+    for i, c in enumerate(cases):
+        for e in c[4]:
+            ev_all.append({"x": e["x"], "Fx": 0.0,
+                           "Fy": e["Fy"] * X_red[i],
+                           "Mz": e["Mz"] * X_red[i],
+                           "Mx": 0.0, "tag": "redundant", "jump": True})
+    reactions_out = []
+    for s in supports:
+        ry = sum(e["Fy"] for e in ev_all if abs(e["x"] - s["x"]) <= tol)
+        mz = sum(e["Mz"] for e in ev_all if abs(e["x"] - s["x"]) <= tol)
+        rx = 0.0
+        for r in (reactions or []):
+            if abs(r.get("x", 0.0) - s["x"]) <= tol:
+                rx = r.get("Rx", 0.0)
+        reactions_out.append({"x": s["x"], "type": s["type"], "Rx": rx,
+                              "Ry": ry, "Mz": mz})
+
+    base = {
+        "EI": ei_out,
+        "indeterminate": bool(cases),
+        "redundants": [{"case": c[0], "X": float(X_red[i])}
+                       for i, c in enumerate(cases)],
+        "reactions": reactions_out,
+        "sign_convention": "v 向上为正（下挠为负），θ 逆时针为正（rad）；"
+                           "M 下侧受拉为正；满足 EI·v''=M",
+        "method": "力法（多余约束）+ 分段 Gauss 精确积分（EI 分段变化逐段积分）",
+    }
+    if ei_known:
+        base.update({
+            "available": True, "v_available": True,
+            "v_max": v_max / lbase, "v_max_x": x_vmax,
+            "v_min": v_min / lbase, "v_min_x": x_vmin,
+            "v_abs_max": max(abs(v_max), abs(v_min)) / lbase,
+            "v_abs_max_x": x_vmax if abs(v_max) >= abs(v_min) else x_vmin,
+            "theta_A": th_of(0.0), "theta_B": th_of(L),
+            "at": station_out,
+        })
+    else:
+        # Z1.1 硬要求：缺 E 就明说变形不可算；但力法本身不依赖 EI（等截面下约掉），
+        # 反力/内力照常给。
+        base.update({
+            "available": False, "v_available": False,
+            "reason": "缺 section.E：挠度/转角不可算（反力与内力已由力法精确求解）",
+            "at": {},
+        })
+    return base
+
+
+def _refine(f, x0, bs, want_max):
+    """在 x0 所在区间内用三分法细化极值点。"""
+    i = min(max(bisect.bisect_right(bs, x0) - 1, 0), len(bs) - 2)
+    a, b = bs[i], bs[i + 1]
+    lo, hi = a, b
+    for _ in range(200):
+        if hi - lo <= 1e-14 * max(abs(lo), abs(hi), 1.0):
+            break
+        m1 = lo + (hi - lo) / 3.0
+        m2 = hi - (hi - lo) / 3.0
+        f1, f2 = f(m1), f(m2)
+        if want_max:
+            lo, hi = (m1, hi) if f1 < f2 else (lo, m2)
+        else:
+            lo, hi = (m1, hi) if f1 > f2 else (lo, m2)
+    x = 0.5 * (lo + hi)
+    return f(x), x
+
+
+def _gj_profile(model, geo, spec, units):
+    """扭转刚度 GJ(x)（SI：N·m²）；支持 segments 分段换直径。"""
+    len_to_m = units["len_to_m"]
+    segs = spec.get("segments")
+    if not segs:
+        Ip = geo.get("Ip")
+        if Ip is None:
+            return None
+        return [0.0, model["L"]], (lambda x: Ip * len_to_m ** 4), None
+    spans = []
+    for i, s in enumerate(segs):
+        if not isinstance(s, dict):
+            raise SpecError("segments[%d] 必须为对象" % i)
+        x0 = _fnum(s, "x0", "segments[%d]" % i)
+        x1 = _fnum(s, "x1", "segments[%d]" % i)
+        Ip = s.get("Ip")
+        if Ip is None and isinstance(s.get("section"), dict):
+            Ip = build_section(s["section"])["Ip"]
+        if Ip is None:
+            raise SpecError("segments[%d] 缺 Ip（或 section）：扭转角不可算" % i)
+        spans.append((x0, x1, float(Ip) * len_to_m ** 4))
+    spans.sort(key=lambda t: t[0])
+
+    def ip_at(x):
+        for x0, x1, v in spans:
+            if x0 - 1e-12 <= x <= x1 + 1e-12:
+                return v
+        return spans[-1][2] if x > spans[-1][1] else spans[0][2]
+
+    return sorted({0.0, model["L"]} | {t[0] for t in spans} | {t[1] for t in spans}), ip_at, spans
+
+
+def shaft_twist(model, geo, spec, units, reactions):
+    """阶梯轴扭转角 φ(x)=∫T/(GJ)dx（固定端必须在 x=0）。"""
+    got = _gj_profile(model, geo, spec, units)
+    if got[1] is None:
+        return {"available": False,
+                "reason": "非圆截面没有极惯性矩 Ip：φ=T·L/(G·Ip) 不适用",
+                "induced_zero": True}
+    breaks, ip_at, _ = got
+    G = spec.get("G")
+    if G is None and isinstance(spec.get("section"), dict):
+        G = spec["section"].get("G")
+    if G is None:
+        E = geo.get("E")
+        if E is None:
+            return {"available": False,
+                    "reason": "缺 E（或 G）：扭转角 φ=∫T/(GJ)dx 不可算",
+                    "induced_zero": True}
+        nu = 0.3
+        if isinstance(spec.get("section"), dict) and spec["section"].get("nu") is not None:
+            nu = float(spec["section"]["nu"])
+        G = float(E) / (2.0 * (1.0 + nu))
+    G = float(G) * units["stress_to_pa"]
+    if G <= 0:
+        raise SpecError("G 必须 > 0")
+    fixed_x = [s["x"] for s in model["supports"] if s["type"] == "fixed"]
+    if not fixed_x or min(fixed_x) > model["tol"]:
+        raise SpecError("扭转角需要固定端在 x=0",
+                        "当前固定支座位置 x=%s；φ 以固定端起算" % (fixed_x or "无"))
+    tfac = units["force_to_n"] * units["len_to_m"]
+
+    evs = make_event_list(model, reactions)
+
+    def Tf(x):
+        return internal_at(x, False, evs, model["dists"], model["tol"])[3] * tfac
+
+    bs = sorted(set(breaks) | set(critical_xs(model)))
+    th = [0.0]
+    for k in range(len(bs) - 1):
+        a, b = bs[k], bs[k + 1]
+        th.append(th[-1] + _gauss(lambda s: Tf(s) / (G * ip_at(s)), a, b))
+
+    def phi(x):
+        i = min(max(bisect.bisect_right(bs, x) - 1, 0), len(bs) - 2)
+        a = bs[i]
+        return th[i] + _gauss(lambda s: Tf(s) / (G * ip_at(s)), a, x)
+
+    at = {}
+    for x in model["stations"]:
+        at["%g" % x] = {"phi": phi(x)}
+    if not at:
+        at["%g" % model["L"]] = {"phi": phi(model["L"])}
+    return {
+        "available": True,
+        "G": G,
+        "GJ": [[bs[i], bs[i + 1], G * ip_at(0.5 * (bs[i] + bs[i + 1]))]
+               for i in range(len(bs) - 1)],
+        "phi_max": phi(model["L"]), "phi_max_x": model["L"],
+        "at": at,
+        "sign_convention": "φ 为右手螺旋绕 +x 的转角（rad），固定端 φ=0",
+        "method": "φ(x)=∫T/(GJ)dx，GJ 分段逐段积分（阶梯轴逐段）",
+    }
+
+
+def _ea_profile(model, geo, spec, units):
+    """轴向刚度 EA(x)（SI：N）；缺 E/A 时按等截面 EA=1 处理（只影响比例）。"""
+    s_to_pa = units["stress_to_pa"]
+    len_to_m = units["len_to_m"]
+    segs = spec.get("segments")
+    E = geo.get("E")
+    A = geo.get("A")
+    if not segs and E is not None and A is not None:
+        return [0.0, model["L"]], (lambda x: float(E) * s_to_pa * A * len_to_m ** 2)
+    if not segs:
+        return [0.0, model["L"]], (lambda x: 1.0)
+    spans = []
+    for i, s in enumerate(segs):
+        if not isinstance(s, dict):
+            raise SpecError("segments[%d] 必须为对象" % i)
+        x0 = _fnum(s, "x0", "segments[%d]" % i)
+        x1 = _fnum(s, "x1", "segments[%d]" % i)
+        e = s.get("E", E)
+        a = s.get("A", A)
+        if isinstance(s.get("section"), dict):
+            g = build_section(s["section"])
+            e = s.get("E", g.get("E"))
+            a = s.get("A", g["A"])
+        v = (float(e) * s_to_pa * float(a) * len_to_m ** 2) if (e and a) else 1.0
+        spans.append((x0, x1, v))
+    spans.sort(key=lambda t: t[0])
+
+    def ea_at(x):
+        for x0, x1, v in spans:
+            if x0 - 1e-12 <= x <= x1 + 1e-12:
+                return v
+        return spans[-1][2] if x > spans[-1][1] else spans[0][2]
+
+    return sorted({0.0, model["L"]} | {t[0] for t in spans}
+                  | {t[1] for t in spans}), ea_at
+
+
+def bar_deformation(model, geo, spec, units):
+    """拉压杆：轴向超静定的力法 + 轴向位移 u(x)=∫N/(EA)dx。"""
+    breaks0, ea_at = _ea_profile(model, geo, spec, units)
+    tol, L = model["tol"], model["L"]
+    fixed = sorted([s for s in model["supports"] if s["type"] == "fixed"],
+                   key=lambda s: s["x"])
+    if not fixed:
+        return {"available": False,
+                "reason": "没有固定端：轴向位移以固定端起算，u 不可定",
+                "induced_zero": True}
+    prim = [fixed[0]]
+    red = [s for s in model["supports"] if s is not fixed[0]]
+
+    def n_of(evs, dists):
+        return lambda x: internal_at(x, False, evs, dists, tol)[0]
+
+    def primary_rx(events, dists):
+        fx = sum(e["Fx"] for e in events)
+        for d in dists:
+            if d["dir"] == "axial":
+                fx += _dist_resultant(d)[0]
+        return -fx
+
+    evs_p = list(model["events"])
+    evs_p.append({"x": prim[0]["x"], "Fx": primary_rx(model["events"], model["dists"]),
+                  "Fy": 0.0, "Mz": 0.0, "Mx": 0.0, "tag": "primary", "jump": True})
+    N_P = n_of(evs_p, model["dists"])
+
+    cases = []
+    for s in red:
+        ev = {"x": s["x"], "Fx": 1.0, "Fy": 0.0, "Mz": 0.0, "Mx": 0.0,
+              "tag": "unit", "jump": True}
+        evs_u = [ev, {"x": prim[0]["x"], "Fx": -1.0, "Fy": 0.0, "Mz": 0.0,
+                      "Mx": 0.0, "tag": "primary", "jump": True}]
+        cases.append(("Rx@%g" % s["x"], evs_u, n_of(evs_u, [])))
+
+    breaks = sorted(set(breaks0) | set(critical_xs(model)))
+    n_red = len(cases)
+    A = np.zeros((n_red, n_red))
+    b = np.zeros(n_red)
+    # Δ_iP 与 δ_ij 分段积分
+    for i in range(n_red):
+        s = 0.0
+        for k in range(len(breaks) - 1):
+            s += _gauss(lambda x: cases[i][2](x) * N_P(x) / ea_at(x),
+                        breaks[k], breaks[k + 1])
+        b[i] = -s
+        for j in range(n_red):
+            acc = 0.0
+            for k in range(len(breaks) - 1):
+                acc += _gauss(lambda x: cases[i][2](x) * cases[j][2](x) / ea_at(x),
+                              breaks[k], breaks[k + 1])
+            A[i, j] = acc
+    X = np.linalg.solve(A, b) if n_red else np.zeros(0)
+
+    def N_total(x):
+        return N_P(x) + sum(X[i] * cases[i][2](x) for i in range(n_red))
+
+    us = [0.0]
+    for k in range(len(breaks) - 1):
+        us.append(us[-1] + _gauss(lambda x: N_total(x) / ea_at(x),
+                                  breaks[k], breaks[k + 1]))
+
+    def u_of(x):
+        i = min(max(bisect.bisect_right(breaks, x) - 1, 0), len(breaks) - 2)
+        return us[i] + _gauss(lambda s: N_total(s) / ea_at(s), breaks[i], x)
+
+    # 反力：主体系反力 + Σ X_j×(单位工况的全部反力事件)
+    ev_all = list(evs_p)
+    for i, c in enumerate(cases):
+        for e in c[1]:
+            ev_all.append({"x": e["x"], "Fx": e["Fx"] * X[i], "Fy": 0.0,
+                           "Mz": 0.0, "Mx": 0.0, "tag": "redundant",
+                           "jump": True})
+    reactions_out = []
+    for s in sorted(model["supports"], key=lambda s: s["x"]):
+        rx = sum(e["Fx"] for e in ev_all if abs(e["x"] - s["x"]) <= tol)
+        reactions_out.append({"x": s["x"], "type": s["type"],
+                              "Rx": float(rx) if s["type"] == "fixed" else 0.0,
+                              "Ry": 0.0, "Mz": 0.0})
+    at = {"%g" % x: {"u": u_of(x)} for x in model["stations"]}
+    ea_known = bool((geo.get("E") and geo.get("A")) or spec.get("segments"))
+    out = {
+        "available": True,
+        "u_available": ea_known,
+        "u_max": u_of(L), "u_max_x": L,
+        "N_max": N_total(L), "at": at,
+        "indeterminate": bool(n_red),
+        "redundants": [{"case": c[0], "X": float(X[i])} for i, c in enumerate(cases)],
+        "reactions": reactions_out,
+        "sign_convention": "u 沿 +x 为正；N 拉为正",
+        "method": "轴向力法（Σ n_i n_j/EA、Σ n_i N_P/EA 分段 Gauss）+ u(x)=∫N/(EA)dx",
+    }
+    if not ea_known:
+        out["u_note"] = "缺 E/A：轴力与反力已精确求解；u 按 EA=1 归一（只看比例）"
+    return out
+
+
+def _resolve_member_props(m, where, units):
+    """杆件的 EA / EI（base 单位：kN、kN·m²）。"""
+    EA = m.get("EA")
+    EI = m.get("EI")
+    E = m.get("E")
+    I = m.get("I")
+    A = m.get("A")
+    sec = m.get("section")
+    if isinstance(sec, dict):
+        g = build_section(sec)
+        if E is None:
+            E = g.get("E")
+        if A is None:
+            A = g["A"]
+        if I is None:
+            I = g["Iy"]
+    fscale = units["force_to_n"]
+    lscale = units["len_to_m"]
+    st = units["stress_to_pa"]          # section.E / member E 按 units.stress 解释
+    if EA is None:
+        if E is None or A is None:
+            raise SpecError("%s 缺 EA（或 E 与 A）" % where)
+        EA = float(E) * st * float(A) * lscale ** 2 / fscale
+    if EI is None:
+        if E is None or I is None:
+            raise SpecError("%s 缺 EI（或 E 与 I）" % where)
+        EI = float(E) * st * float(I) * lscale ** 4 / fscale
+    if float(EA) <= 0:
+        raise SpecError("%s 的 EA 必须 > 0" % where)
+    if float(EI) < 0:
+        raise SpecError("%s 的 EI 不能为负" % where)
+    return float(EA), float(EI)
+
+
+def analyze_nodal(spec, units):
+    """桁架 / 刚架的统一入口。"""
+    import stiffness
+    kind = spec.get("kind")
+    nodes = spec.get("nodes")
+    if not isinstance(nodes, list) or len(nodes) < 2:
+        raise SpecError("nodes 必须是至少 2 个节点的数组")
+    for i, n in enumerate(nodes):
+        if not isinstance(n, dict) or n.get("name") is None:
+            raise SpecError("nodes[%d] 必须是含 name/x/y 的对象" % i)
+        _fnum(n, "x", "nodes[%d]" % i)
+        _fnum(n, "y", "nodes[%d]" % i)
+    members_raw = spec.get("members")
+    if not isinstance(members_raw, list) or not members_raw:
+        raise SpecError("members 必须是非空数组")
+    members = []
+    for i, m in enumerate(members_raw):
+        if not isinstance(m, dict):
+            raise SpecError("members[%d] 必须为对象" % i)
+        EA, EI = _resolve_member_props(m, "members[%d]" % i, units)
+        members.append({"name": m.get("name") or "M%d" % (i + 1),
+                        "a": m.get("a"), "b": m.get("b"), "EA": EA, "EI": EI})
+    supports = spec.get("supports") or []
+    loads = spec.get("loads") or []
+    try:
+        if kind == "truss":
+            res = stiffness.plane_truss(nodes, members, supports, loads)
+        else:
+            res = stiffness.plane_frame(nodes, members, supports, loads,
+                                        spec.get("member_udl"))
+    except stiffness.StiffnessError as exc:
+        raise SpecError(exc.msg, exc.detail)
+    res["ok"] = True
+    res["kind"] = kind
+    res["units"] = units["declared"]
+    res["conventions"] = {
+        "N": "拉为正（轴力）",
+        "M": "杆端弯矩逆时针为正（左端）/ 顺时针为正（右端），沿杆线性叠加",
+        "ux": "沿 +x 为正", "uy": "沿 +y 为正", "rz": "逆时针为正（rad）",
+        "node": "坐标为整体坐标（x 右、y 上）",
+    }
+    return res
+
+
+# ---------------------------------------------------------------------
 # warnings
 # ---------------------------------------------------------------------
 
@@ -1095,16 +1728,11 @@ def build_warnings(model, geo, stresses, units, extra):
     warns = list(extra)
     warns.extend(units["warnings"])
     # 本工具**不做任何变形计算**（挠度/转角/变形协调一律没有），E 只被记录、不参与运算。
-    # 原先只在"未给 E"时警告"挠度无法计算"，读起来像"给了 E 就能算挠度"——
-    # 那是误导（给了 E 也只是少一条警告，什么都没算）。所以两种情形都要说清。
+    # 变形层已补齐（v1.7.9 Z1）：给 E 就能算挠度/转角/扭转角；缺 E 明说不可算。
     if geo.get("E") is None:
         warns.append(
-            "本工具不计算变形（挠度/转角/变形协调均无）：静定反力、内力与应力不需要 section.E。"
-            "要挠度请用 solve_math 积分 EI·v''=M 并代入边界条件")
-    else:
-        warns.append(
-            "已记录 section.E，但本工具不计算变形：它只出反力/内力/应力。"
-            "挠度/转角请用 solve_math 积分 EI·v''=M 并代入边界条件")
+            "缺 section.E：本期只出反力/内力/应力，挠度与转角不可算"
+            "（变形需要 E 与截面惯性矩）。")
     if geo["Ip"] is None:
         warns.append("非圆截面：Ip/Wp 不适用，已返回 null（扭转切应力需查表或数值方法）")
     if geo["shape"] == "tube":
@@ -1127,7 +1755,31 @@ def build_warnings(model, geo, stresses, units, extra):
 # 主流程
 # ---------------------------------------------------------------------
 
+def _load_sums(model):
+    """外载荷合力与量级（力法分支补 solve 字典用，口径同 solve_reactions）。"""
+    L = model["L"]
+    Fx_l = sum(e["Fx"] for e in model["events"])
+    Fy_l = sum(e["Fy"] for e in model["events"])
+    M0_l = sum(e["Mz"] + e["x"] * e["Fy"] for e in model["events"])
+    Mx_l = sum(e["Mx"] for e in model["events"])
+    load_scale = 0.0
+    for e in model["events"]:
+        load_scale += (abs(e["Fx"]) + abs(e["Fy"])
+                       + abs(e["Mz"]) / max(L, 1.0) + abs(e["Mx"]) / max(L, 1.0))
+    for d in model["dists"]:
+        F, tq = _dist_resultant(d)
+        load_scale += abs(F) + abs(tq) / max(L, 1.0)
+        if d["dir"] == "axial":
+            Fx_l += F
+        else:
+            Fy_l += F
+            M0_l += tq
+    return {"Fx_l": Fx_l, "Fy_l": Fy_l, "M0_l": M0_l, "Mx_l": Mx_l}, max(load_scale, 1e-12)
+
+
 def analyze(spec):
+    if isinstance(spec, dict) and spec.get("kind") in ("truss", "frame"):
+        return analyze_nodal(spec, resolve_units(spec.get("units")))
     model = build_model(spec)
     geo = build_section(spec.get("section"))
     units = model["units"]
@@ -1135,7 +1787,30 @@ def analyze(spec):
     warnings = []
 
     # 输出 channels：按 kind 的主通道 + 任何非零通道
-    solve = solve_reactions(model, geo)
+    raw_solve = solve_reactions(model, geo)
+    solved_by = "statics"
+    deform = None
+    if model["kind"] == "beam":
+        deform = beam_deformation(
+            model, geo, spec, units,
+            raw_solve.get("reactions") if raw_solve.get("determinate") else None)
+    elif model["kind"] == "shaft" and raw_solve.get("determinate"):
+        deform = shaft_twist(model, geo, spec, units,
+                             raw_solve.get("reactions") or [])
+    elif model["kind"] == "bar":
+        deform = bar_deformation(model, geo, spec, units)
+    solve = raw_solve
+    if (not raw_solve.get("determinate")) and deform and deform.get("reactions"):
+        sums, load_scale = _load_sums(model)
+        solve = {"determinate": True,
+                 "reactions": deform["reactions"],
+                 "total_unknowns": raw_solve.get("total_unknowns", 0),
+                 "n_eq": raw_solve.get("n_eq", 0),
+                 "resid_rel": 0.0,
+                 "sums": sums,
+                 "load_scale": load_scale,
+                 "torsion_active": False}
+        solved_by = "force_method"
 
     conventions = {
         "N": "拉为正",
@@ -1168,7 +1843,7 @@ def analyze(spec):
             "name": "静定判定（未知反力数 ≤ 平衡方程数）",
             "expected": float(n_e), "actual": float(n_u),
             "rel_error": (n_u - n_e) / float(n_e), "pass": False,
-            "note": "未知反力 %d > 方程 %d，Phase 1 不支持静不定" % (n_u, n_e),
+            "note": "未知反力 %d > 方程 %d，本轮只有梁走力法；该模型仍不求解" % (n_u, n_e),
         })
         warnings.append("静不定：未求解反力与内力，仅给出截面几何与可核验的几何 checks")
         if geo["Ip"] is None:
@@ -1177,6 +1852,7 @@ def analyze(spec):
             "ok": True,
             "kind": model["kind"],
             "determinate": False,
+            "solved_by": solved_by,
             "unsupported": solve["unsupported"],
             "conventions": conventions,
             "units": units["declared"],
@@ -1185,6 +1861,7 @@ def analyze(spec):
             "diagrams": {},
             "extrema": {},
             "stresses": {},
+            "deformation": deform,
             "checks": checks,
             "warnings": warnings,
         }
@@ -1219,7 +1896,11 @@ def analyze(spec):
     return {
         "ok": True,
         "kind": model["kind"],
-        "determinate": True,
+        "determinate": bool(raw_solve.get("determinate")),
+        "solved_by": solved_by,
+        "static_indeterminacy": (0 if raw_solve.get("determinate")
+                                 else max(0, raw_solve.get("total_unknowns", 0)
+                                          - raw_solve.get("n_eq", 0))),
         "conventions": conventions,
         "units": units["declared"],
         "reactions": solve["reactions"],
@@ -1227,6 +1908,7 @@ def analyze(spec):
         "diagrams": diagrams,
         "extrema": extrema,
         "stresses": stresses,
+        "deformation": deform,
         "checks": checks,
         "warnings": warnings,
     }

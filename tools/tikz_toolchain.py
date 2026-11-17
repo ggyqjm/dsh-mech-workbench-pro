@@ -34,8 +34,6 @@ import tempfile
 PT_PER_CM = 72.0 / 2.54          # 28.3465
 SCALE_PLACEHOLDER = "\\scalebox{1.0000}"   # tikz_emit.emit_tikz 的占位串
 ENGINE_TIMEOUT_S = 180           # 单次 tectonic 编译超时（与 tikz_cases 一致）
-ENGINE_LOCK_TIMEOUT_S = 300      # v1.7.9 T3：编译锁等待上限（> 单次编译 180s）
-LOCK_STALE_S = 540              # v1.7.9 T3：锁龄回收线（3×单次编译超时）
 CALIBRATION_ROUNDS = 4           # scalebox 4 位小数 → 校正回合上限
 CAL_TOL_CM = 0.005
 
@@ -136,86 +134,9 @@ def find_tex_cache():
 def toolchain_status():
     """三段体检的前两段（引擎 / 缓存）；供 tex_probe --toolchain 与门用。"""
     return {"engine": find_tectonic(), "cache": find_tex_cache()}
-def _pid_alive(pid):
-    """Windows 口径的进程存活检查（**不许用 os.kill(pid, 0)**——Windows 上
-    os.kill 的 sig=0 也走 TerminateProcess，会把持锁进程杀掉）。
-    用 OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) 探测。"""
-    import ctypes
-    if not pid or pid <= 0:
-        return False
-    try:
-        k = ctypes.windll.kernel32
-        h = k.OpenProcess(0x1000, False, int(pid))
-        if h:
-            k.CloseHandle(h)
-            return True
-        return False
-    except Exception:
-        return False
-
-
-def _acquire_engine_lock(repo_cache):
-    """v1.7.9 T3：tectonic 编译**跨进程互斥锁**。
-
-    两个进程并发渲染会共享同一 tools/tex-cache（tectonic 写 bundle/format
-    缓存），实测表现为随机 `tex_compile_failed`（协调员 run_all + 脏测试
-    并发时拿到 5 条假失败）。渲染必须串行：拿不到锁就自旋等待（上限
-    ENGINE_LOCK_TIMEOUT_S=300s > 单次编译超时 180s），超时给出**可读错误**
-    并指明持锁进程。锁文件 = 缓存根/.compile.lock（写 pid + t0 时间戳）。
-
-    陈旧锁回收双判据（实测教训：pid 会被复用，且持锁进程可能在任何一行
-    之间被外部 taskkill，os.kill(pid,0) 在 Windows 上还会误杀）：
-      1. 持锁 pid 已死（OpenProcess 探测）→ 回收；
-      2. 锁龄 > LOCK_STALE_S（540s = 3×单次编译超时，一次合法编译不可能
-         持锁这么久）→ 回收。
-    """
-    import json
-    import time
-    lock_path = os.path.join(repo_cache, ".compile.lock")
-    os.makedirs(repo_cache, exist_ok=True)
-    deadline = time.time() + ENGINE_LOCK_TIMEOUT_S
-    while True:
-        try:
-            handle = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            holder = {}
-            try:
-                with open(lock_path, encoding="utf-8") as fh:
-                    holder = json.loads(fh.read() or "{}")
-            except Exception:
-                holder = {}
-            pid = holder.get("pid")
-            age = time.time() - float(holder.get("t0", time.time()))
-            if (not _pid_alive(pid)) or age > LOCK_STALE_S:
-                try:
-                    os.remove(lock_path)
-                except OSError:
-                    pass
-                continue
-            if time.time() >= deadline:
-                return None, ("另一渲染进程正持有 tectonic 编译锁"
-                              "（pid=%s，已持 %.0fs，本进程等待超过 %ds）。"
-                              "渲染按任务书 T3 串行，请等该进程结束再试。"
-                              % (pid, age, ENGINE_LOCK_TIMEOUT_S))
-            time.sleep(0.2)
-            continue
-        os.write(handle, json.dumps({"pid": os.getpid(),
-                                     "t0": time.time()}).encode())
-        os.close(handle)
-        return lock_path, None
-
-
-def _release_engine_lock(lock_path):
-    try:
-        os.remove(lock_path)
-    except OSError:
-        pass
-
-
 def _run_engine(engine_path, cache_dir, tex_name, outdir, only_cached):
     """跑一次 tectonic；返回 (ok, log 尾部)。PDF 已写出且非空即算成功（0.17 在
-    部分机器上 rc=1 只是 fontconfig 报权限，产物是好的——B19 实测口径）。
-    v1.7.9 T3：全程持有跨进程编译锁（见 _acquire_engine_lock）。"""
+    部分机器上 rc=1 只是 fontconfig 报权限，产物是好的——B19 实测口径）。"""
     # v1.7.1 B：三个 env 都固定到 repo 下的 tools/tex-cache 及其 tmp 子目录。
     # 原因：
     #   - TECTONIC_CACHE_DIR 不能跟着 cache_dir 走——D5 用例把 MECH_TEX_CACHE 设到
@@ -226,32 +147,26 @@ def _run_engine(engine_path, cache_dir, tex_name, outdir, only_cached):
     _repo_cache = os.path.join(plugin_root(), "tools", "tex-cache")
     _repo_tmp = os.path.join(_repo_cache, "tmp")
     os.makedirs(_repo_tmp, exist_ok=True)
-    lock, lock_err = _acquire_engine_lock(_repo_cache)
-    if lock is None:
-        return False, lock_err
+    env = dict(os.environ,
+               TECTONIC_CACHE_DIR=_repo_cache,
+               TEMP=_repo_tmp, TMP=_repo_tmp)
+    argv = [str(engine_path), "-X", "compile"]
+    if only_cached:
+        argv.append("-C")
+    argv += [tex_name, "--outdir", str(outdir)]
     try:
-        env = dict(os.environ,
-                   TECTONIC_CACHE_DIR=_repo_cache,
-                   TEMP=_repo_tmp, TMP=_repo_tmp)
-        argv = [str(engine_path), "-X", "compile"]
-        if only_cached:
-            argv.append("-C")
-        argv += [tex_name, "--outdir", str(outdir)]
-        try:
-            proc = subprocess.run(argv, cwd=str(outdir), env=env,
-                                  capture_output=True, timeout=ENGINE_TIMEOUT_S,
-                                  shell=False)
-            log = ((proc.stdout or b"") + (proc.stderr or b"")).decode(
-                "utf-8", errors="replace")
-        except subprocess.TimeoutExpired:
-            return False, "tectonic 编译超时（>%ds）" % ENGINE_TIMEOUT_S
-        except OSError as exc:
-            return False, "tectonic 无法启动：%s" % exc
-        pdf = os.path.join(str(outdir), os.path.splitext(tex_name)[0] + ".pdf")
-        ok = os.path.isfile(pdf) and os.path.getsize(pdf) > 0
-        return (True, "") if ok else (False, log[-2000:])
-    finally:
-        _release_engine_lock(lock)
+        proc = subprocess.run(argv, cwd=str(outdir), env=env,
+                              capture_output=True, timeout=ENGINE_TIMEOUT_S,
+                              shell=False)
+        log = ((proc.stdout or b"") + (proc.stderr or b"")).decode(
+            "utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+        return False, "tectonic 编译超时（>%ds）" % ENGINE_TIMEOUT_S
+    except OSError as exc:
+        return False, "tectonic 无法启动：%s" % exc
+    pdf = os.path.join(str(outdir), os.path.splitext(tex_name)[0] + ".pdf")
+    ok = os.path.isfile(pdf) and os.path.getsize(pdf) > 0
+    return (True, "") if ok else (False, log[-2000:])
 
 
 def _stderr_tail(log, lines=20):

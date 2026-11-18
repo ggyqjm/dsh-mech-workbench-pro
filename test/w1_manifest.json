@@ -546,7 +546,34 @@
           "params": {
             "d": 0.04
           }
-        }
+        },
+        "segments": [
+          {
+            "x0": 0,
+            "x1": 1,
+            "section": {
+              "shape": "circle",
+              "params": {
+                "d": 0.04
+              }
+            }
+          },
+          {
+            "x0": 1,
+            "x1": 2,
+            "section": {
+              "shape": "circle",
+              "params": {
+                "d": 0.02
+              }
+            }
+          }
+        ],
+        "G": 80000,
+        "stations": [
+          1,
+          2
+        ]
       },
       "expect": {
         "determinate": true,
@@ -572,24 +599,17 @@
             "hand": 0,
             "unit": "kN·m",
             "note": "τ₂=T₂/W_t2=0"
+          },
+          {
+            "label": "φ_C/A",
+            "path": "deformation.at.2.phi",
+            "hand": 0.009947184,
+            "unit": "rad"
           }
         ]
       },
       "handcalc": "内力偶：AB 段 T₁ = 200 N·m，BC 段 T₂ = 0（C 端自由、无载荷）；极惯性矩 I_p = πd⁴/32：I_p1 = π×0.04⁴/32 = 2.513274×10⁻⁷ m⁴，I_p2 = π×0.02⁴/32 = 1.570796×10⁻⁸ m⁴；抗扭截面系数 W_t = πd³/16：W_t1 = 1.256637×10⁻⁵ m³，W_t2 = 1.570796×10⁻⁶ m³；AB 段切应力 τ₁ = T₁/W_t1 = 200 / 1.256637×10⁻⁵ = 15.915494 MPa；BC 段无力偶 → τ₂ = 0；扭转角 φ = TL/(G·I_p)（BC 段为 0）：φ_C/A = φ_B = 200×1 / (80×10⁹ × 2.513274×10⁻⁷) = 9.947184×10⁻³ rad（= 0.5699°）",
-      "gaps": [
-        {
-          "item": "φ_C/A",
-          "hand": 0.009947184,
-          "unit": "rad",
-          "reason": "analyze.py 明确不算任何变形（挠度/转角/扭转角），无扭转角输出字段",
-          "repro": "{\"kind\":\"shaft\",\"length\":2,\"supports\":[{\"x\":0,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"point_torque\",\"x\":1,\"value\":0.2}],\"section\":{\"shape\":\"circle\",\"params\":{\"d\":0.04}}}"
-        },
-        {
-          "item": "阶梯轴（两段不同直径）几何本身",
-          "reason": "spec.section 只接受单一截面；本题 BC 段 T=0 故 d₂ 不进入任何答案（τ₂、φ 均与 d₂ 无关），用 d₁ 单截面即可复现；但若 BC 段有扭矩则无法表达",
-          "repro": "上条 spec 的 d=0.04 无法按段给出 d：插件无 per-segment section 字段"
-        }
-      ],
+      "note": "阶梯轴（两段不同直径）不是能力缺口：本题 spec 已用 segments[].section 按段给出 d₁=40mm（0~1m）与 d₂=20mm（1~2m），内核 _gj_profile / shaft_twist 逐段算 GJ 并分段积分；BC 段 T=0，故 τ₂、φ 与 d₂ 无关，用 d₁ 单截面也能得到同样答案。顶层 section 仍给 d₁ 供扭转切应力（最大 τ 在 AB 段）。",
       "diagrams": [
         "T"
       ],
@@ -626,7 +646,7 @@
           "T₁=200 N·m（AB），T₂=0（BC）",
           "W_t1=πd₁³/16=1.256637e-5 m³",
           "τ₁=T₁/W_t1=15.915494 MPa",
-          "φ=TL/(G·I_p)=9.947184e-3 rad（插件不输出）"
+          "φ=TL/(G·I_p)=9.947184e-3 rad（内核输出 deformation.at.2.phi）"
         ]
       }
     },
@@ -659,7 +679,8 @@
           "params": {
             "b": 0.05,
             "h": 0.1
-          }
+          },
+          "E": 200000
         }
       },
       "expect": {
@@ -691,19 +712,17 @@
             "path": "stresses.sigma_max",
             "hand": 120,
             "unit": "MPa"
+          },
+          {
+            "label": "v_自由端",
+            "path": "deformation.v_min",
+            "reduce": "abs",
+            "hand": 0.012,
+            "unit": "m"
           }
         ]
       },
       "handcalc": "固端：R = qL = 10 kN，M = qL²/2 = 5×4/2 = 10 kN·m；剪力：固端 |Q| = qL = 10 kN，自由端 0；弯矩：M(x) = −q(L−x)²/2 → 固端 −10 kN·m，自由端 0；W = bh²/6 = 0.05×0.01/6 = 8.333333×10⁻⁵ m³；σmax = 10×10³ / 8.333333×10⁻⁵ = 120 MPa；挠度（自由端）：v = qL⁴/(8EI)，I = bh³/12 = 0.05×0.001/12 = 4.166667×10⁻⁶ m⁴，v = 5×10³×16 / (8×200×10⁹×4.166667×10⁻⁶) = 0.012 m（12 mm，向下）",
-      "gaps": [
-        {
-          "item": "v_自由端",
-          "hand": 0.012,
-          "unit": "m",
-          "reason": "analyze.py 明确不计算变形（挠度/转角），无 v 输出字段",
-          "repro": "{\"kind\":\"beam\",\"length\":2,\"supports\":[{\"x\":0,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"distributed\",\"x0\":0,\"x1\":2,\"q0\":-5,\"q1\":-5}],\"section\":{\"shape\":\"rect\",\"params\":{\"b\":0.05,\"h\":0.1}}}"
-        }
-      ],
       "diagrams": [
         "Q",
         "M"
@@ -741,7 +760,7 @@
           "R_y=qL=10 kN",
           "M_固端=qL²/2=10 kN·m",
           "σmax=120 MPa",
-          "v_自由端=qL⁴/(8EI)=0.012 m（插件不输出）"
+          "v_自由端=qL⁴/(8EI)=0.012 m（内核输出 deformation.v_min）"
         ]
       }
     },
@@ -1233,19 +1252,16 @@
             "path": "data.bw_hz",
             "hand": 1591.549,
             "unit": "Hz"
+          },
+          {
+            "label": "Z₀",
+            "path": "data.char_impedance_ohm",
+            "hand": 100,
+            "unit": "Ω"
           }
         ]
       },
       "handcalc": "LC = 1×10⁻³ × 100×10⁻⁹ = 1×10⁻¹⁰，√(LC) = 1×10⁻⁵ s；f₀ = 1/(2π√(LC)) = 1/(2π×10⁻⁵) = 15915.494 Hz；特征阻抗 Z₀ = √(L/C) = √(1×10⁻³/1×10⁻⁷) = √10⁴ = 100 Ω；Q = Z₀/R = 10；BW = f₀/Q = 1591.549 Hz",
-      "gaps": [
-        {
-          "item": "Z₀",
-          "hand": 100,
-          "unit": "Ω",
-          "reason": "rf_analyze op=resonator 只输出 f0_hz/omega0_rad_s/Q/bw_hz，不输出特征阻抗 Z₀",
-          "repro": "{\"op\":\"resonator\",\"kind\":\"series\",\"L\":0.001,\"C\":1e-7,\"R\":10}"
-        }
-      ],
       "figure": {
         "tool": "viz_figure",
         "spec": {

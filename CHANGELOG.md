@@ -22,7 +22,7 @@
 ### Changed（mpl legacy 收口）
 - `tools/sch_lint.py`：`R12` 由 `high` 降为 `info`（`R13/R26/R27` 已是 info）——
   mpl 兼容通道的四条**排版类**判据统一 info；其余判据阈值/严重度未动。
-  实测 mpl 30 张：R12 2 张、R13 0 张、R26 17 张、R27 22 张，全部计 info。
+  实测 mpl 42 张（34 原理图 + 8 模板）：R12 2 张、R13 0 张、R26 18 张、R27 23 张，全部计 info。
 - 修 `sch_lint` 的一个崩溃（D3）：当前产物 `bodies` 为 rect 数组/dict 混排，
   旧代码对数组调 `.get` → `AttributeError`，整批 lint 跑不了。
 

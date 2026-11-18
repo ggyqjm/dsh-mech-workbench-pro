@@ -44,9 +44,9 @@
 
 - `tools/sch_lint.py`：`R12` 由 `high` 降为 `info`（`R13/R26/R27` 早在 B21-2 已是 info）。
   **只动这四条排版判据，其余判据阈值/严重度一个字未改。**
-- 实测（mpl 通道 `backend="mpl"` 渲染 30 张原理图后 lint）：
-  R12 失败 2 张（G13 2 对、G18 3 对）、R13 失败 0 张、R26 失败 17 张、R27 失败 22 张，
-  **全部计为 info**；blocker/high 不因这四条增加。日志 `test/tmp/logs/T3-mpl-lint-all.log`。
+- 实测（mpl 通道 `backend="mpl"` 渲染 42 张 = 34 张原理图 + 8 张模板，再逐张 lint）：
+  R12 失败 2 张（G13 2 对、G18 3 对）、R13 失败 0 张、R26 失败 18 张、R27 失败 23 张，
+  **全部计为 info**；blocker/high 不因这四条增加。日志 `test/out/v181-logs/T3-mpl-lint.log`。
 - circuitikz 主通道不受影响：`tikz_geom_cases.py` 的排版判据（lover/lborder/lwire/
   lglyph/lpair）阈值零改动，34 张实测与 v1.8.0 完全一致（见下条）。
 - 顺带修一个使 lint 无法整批运行的真 bug（D3）：当前 circuitikz 产物的 `bodies`

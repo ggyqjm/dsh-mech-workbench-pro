@@ -218,7 +218,99 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
         # 空隙插入空列、本体不定形，且 wp() 会把导线端点吸附到平移后的引脚。
         _aspect_widen(drawing, 1.0 / 1.4)
     _verify(drawing)
+    # v1.8.3 R1（G19）：按图插空列/空行（间距杠杆）。必须在 _verify 之后——
+    # _verify 要求本体定长 1.0 格；插线只平移整件，不拉伸本体。
+    _insert_lines(drawing, spec.get("column_inserts"), 0)
+    _insert_lines(drawing, spec.get("row_inserts"), 1)
     return drawing
+
+
+def _insert_lines(drawing, cuts, axis=0):
+    """在给定 x（axis=0）或 y（axis=1）处插入空行/空列（每处 +1 格）。
+
+    背景（v1.8.3 R1）：G19 的 R2a 右缘到 U3 运放墨迹只有 0.5 格，而 8pt
+    的 `10 kΩ` 渲染盒约 1.26 格——几何不等式，单靠 label_gap 无解；
+    Vin2 的标签又被下方 y=8 的结点圆夹住。插一列 + 插一行分别解决两处，
+    代价各 1 格。器件/块按中心整体平移（跨切线的本体不被拉长），导线
+    端点命中器件引脚/块端子时跟随其新坐标（防悬空/斜线），其余点按切线
+    左右平移。
+    """
+    if not cuts:
+        return
+    if isinstance(cuts, (int, float)):
+        cuts = [cuts]
+    cuts = sorted(float(c) for c in cuts)
+
+    def shift(c):
+        return float(sum(1 for t in cuts if c > t + 1e-9))
+
+    def mp(p):
+        q = [p[0], p[1]]
+        q[axis] += shift(q[axis])
+        return tuple(q)
+
+    pre_pins = []
+    for dev in drawing["devices"]:
+        for idx, p in enumerate(dev["pins"]):
+            pre_pins.append({"key": ("dev", dev["name"], idx),
+                             "pos": (round(p[0], 6), round(p[1], 6))})
+    for blk in drawing["blocks"]:
+        for tname, p in (blk.get("terminals") or {}).items():
+            pre_pins.append({"key": ("blk", blk["name"], tname),
+                             "pos": (round(p[0], 6), round(p[1], 6))})
+    for dev in drawing["devices"]:
+        d = shift(dev["body_center"][axis])
+        if not d:
+            continue
+        dev["axis"] = [[p[0] + (d if axis == 0 else 0),
+                        p[1] + (d if axis == 1 else 0)] for p in dev["axis"]]
+        c = list(dev["body_center"])
+        c[axis] += d
+        dev["body_center"] = tuple(c)
+        r = list(dev["body_rect"])
+        r[axis] += d
+        r[axis + 2] += d
+        dev["body_rect"] = r
+        dev["pins"] = [mp(p) for p in dev["pins"]]
+    for blk in drawing["blocks"]:
+        r = blk["rect"]
+        d = shift((r[axis] + r[axis + 2]) / 2.0)
+        if not d:
+            continue
+        r = list(r)
+        r[axis] += d
+        r[axis + 2] += d
+        blk["rect"] = r
+        blk["terminals"] = {k: mp(v)
+                            for k, v in (blk.get("terminals") or {}).items()}
+    post_pins = {}
+    for dev in drawing["devices"]:
+        for idx, p in enumerate(dev["pins"]):
+            post_pins[("dev", dev["name"], idx)] = (p[0], p[1])
+    for blk in drawing["blocks"]:
+        for tname, p in (blk.get("terminals") or {}).items():
+            post_pins[("blk", blk["name"], tname)] = (p[0], p[1])
+
+    def wp(p):
+        """端点：命中插线前的器件引脚/块端子 → 跟随其新坐标。"""
+        key = (round(p[0], 6), round(p[1], 6))
+        targets = {post_pins[e["key"]] for e in pre_pins if e["pos"] == key}
+        return targets.pop() if len(targets) == 1 else mp(p)
+
+    drawing["wires"] = [(
+        ([wp(pts[0])] + [mp(p) for p in pts[1:-1]] + [wp(pts[-1])])
+        if len(pts) > 1 else [mp(p) for p in pts], net, owner)
+        for pts, net, owner in drawing["wires"]]
+    drawing["nodes"] = {k: wp(v) for k, v in drawing["nodes"].items()}
+    for port in drawing.get("ports") or []:
+        port["pos"] = wp(port["pos"])
+    for op in drawing.get("opens") or []:
+        op["pos"] = wp(op["pos"])
+    for key in ("supply_taps", "gnd_taps"):
+        drawing[key] = [mp(p) for p in drawing.get(key) or []]
+    for key in ("supply_row", "gnd_row"):
+        if axis == 1 and drawing.get(key) is not None:
+            drawing[key] += shift(drawing[key])
 
 
 class _State:

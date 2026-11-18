@@ -1,8 +1,8 @@
 # v176 ERC 规则表（本地查表 ERC）
 
 - 日期：2026-11-14
-- 数据源：`D:/DSHwork/_v176_probe/eval-kicad-skidl.md`（KiCad/SKiDL 评估稿，2026-11-14，全部结论为该稿实测）
-- 适用仓库：`D:/DSHwork/v176-work`（电路教学插图插件 v176）
+- 数据源：v1.7.6 的 KiCad/SKiDL 符号审计评估稿（2026-11-14，全部结论为该稿实测；原稿随历史分支存档，见 git history）
+- 适用仓库：`dsh-mech-workbench`（电路教学插图插件；工作副本路径不入库）
 
 ---
 
@@ -99,7 +99,7 @@ KiCad 实测三层值集（评估稿 Q3）：
 
 ## 5. 引用（评估稿与关键实测数字）
 
-- 评估稿：`D:/DSHwork/_v176_probe/eval-kicad-skidl.md`（2026-11-14；实验环境 Windows 10 x64，Python 3.13.15，全程无 KiCad、无 kicad-cli）
+- 评估稿：`eval-kicad-skidl.md`（v1.7.6 符号审计存档，见 git history；2026-11-14，实验环境 Windows 10 x64，Python 3.13.15，全程无 KiCad、无 kicad-cli）
 - Device.kicad_sym（KiCad 9.0.4 tag）：2,217,691 B，533 个顶层符号，**2,178 个 pin**，etype 5 值 {passive 2065 / input 99 / power_in 6 / power_out 2 / output 6}；8.0.9 对照（2436 pin / 595 符号）值集一致
 - 6 库并集 11 值 = {bidirectional, free, input, no_connect, open_collector, open_emitter, output, passive, power_in, power_out, tri_state}；KiCad 官方全集 14 种，6 库未出现 open_drain / open_source / unspecified
 - kicad-10.0.8-x86_64.exe = **969.1 MB**（清华镜像 HEAD：Content-Length 969,079,176）；arm64 944.5 MB；9.0 系列页面 1.1 GB（9.0.9 详列 918.7 MB）；官方磁盘需求 up to 10 GB；GUI 画布需 OpenGL 2.1+

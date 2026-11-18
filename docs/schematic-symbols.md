@@ -1,7 +1,7 @@
 # v176 符号规范表（96 类注册表对账）
 
 - 日期：2026-11-14
-- 仓库：`D:/DSHwork/v176-work`
+- 仓库：`dsh-mech-workbench`（源自 v1.7.6 符号审计，见 git history；工作副本路径不入库）
 - 主表行数 = `REGISTRY` 键数 = **96**（`symbol_spec_cases` 门校验口径：行数必须等于键数）
 
 ## 0.1 用途

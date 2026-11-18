@@ -19,6 +19,21 @@
 - **README 已知问题第 3 条重写**：删掉"4 项能力缺口"的错误描述，改为实测结论；
   同时把 mpl 通道明确为 legacy（只保证拓扑/符号，不保证排版）。
 
+### Changed（mpl legacy 收口）
+- `tools/sch_lint.py`：`R12` 由 `high` 降为 `info`（`R13/R26/R27` 已是 info）——
+  mpl 兼容通道的四条**排版类**判据统一 info；其余判据阈值/严重度未动。
+  实测 mpl 30 张：R12 2 张、R13 0 张、R26 17 张、R27 22 张，全部计 info。
+- 修 `sch_lint` 的一个崩溃（D3）：当前产物 `bodies` 为 rect 数组/dict 混排，
+  旧代码对数组调 `.get` → `AttributeError`，整批 lint 跑不了。
+
+### Docs
+- 新增 `docs/g19-aspect.md`：G19 1.623 的量化例外（页面 9.951×6.131 cm；
+  折叠预估落点 1.25~1.39，属过校正；门槛 1.6 未动）。
+- 更正长期沿用的几何门口径：tag v1.8.0 干净副本复跑为 **32 OK / 2 XX**
+  （G19 + G25 label-on-wire），文档旧写的 33/1 不成立；本轮零回退。
+- `docs/schematic-erc.md`、`docs/schematic-symbols.md`、`docs/强化任务约束.md`
+  去掉本机绝对路径出处注记；`package.json` → `1.8.1`。
+
 ## [1.8.0] - 2026-11-18
 
 **一句话**：科学正确性从"自洽门"升级到"他证门"——24+1 条三路对账（内核/独立实现/物理约束）

@@ -815,13 +815,7 @@
         ]
       },
       "handcalc": "设 R_A、R_B 为两端的拉力反力：平衡 R_A + R_B = F = 30 kN；变形协调 R_A·1/(EA) = R_B·2/(EA) → R_A = 2R_B；解得 R_B = 10 kN，R_A = 20 kN；内力 AC 段 N = R_A = +20 kN（拉），CB 段 N = −R_B = −10 kN（压）",
-      "gaps": [
-        {
-          "item": "两端固定（一次超静定）轴向杆的全部内力",
-          "reason": "analyze.py 只解静定结构；两端 fixed 使未知反力数超过平衡方程数，返回 determinate:false 并拒绝求解",
-          "repro": "{\"kind\":\"bar\",\"length\":3,\"supports\":[{\"x\":0,\"type\":\"fixed\"},{\"x\":3,\"type\":\"fixed\"}],\"loads\":[{\"type\":\"point_force\",\"x\":1,\"value\":30,\"dir\":\"axial\"}],\"section\":{\"shape\":\"rect\",\"params\":{\"b\":0.05,\"h\":0.05}}}"
-        }
-      ],
+      "gaps": [],
       "figure": {
         "tool": "viz_figure",
         "spec": {
@@ -890,7 +884,8 @@
           "R_B=10, R_A=20",
           "N=+20/-10 kN（插件不支持超静定）"
         ]
-      }
+      },
+      "note": "两端固定轴向杆：内核已用力法解出（solved_by=force_method，Rx=−20/−10 kN，N=+20/−10 kN 与手算逐项相等），此前的『不解超静定』gap 登记已作废。"
     },
     {
       "id": "real-06-bjt-divider-bias",

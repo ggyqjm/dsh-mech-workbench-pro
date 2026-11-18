@@ -41,7 +41,7 @@ RULES = [
     ("R09", "本体轮廓互不重叠", "high"),
     ("R10", "走线全部正交", "blocker"),               # B21-2：H5 无斜线
     ("R11", "走线不穿本体内部", "high"),
-    ("R12", "标注盒互不重叠", "high"),                # H3 精判在 sch_readable（0.5 面积比）
+    ("R12", "标注盒互不重叠", "info"),                # H3 精判在 sch_readable（0.5 面积比）
     ("R13", "标注不压本体轮廓", "info"),              # B21-2：软门——文字×图元允许
     ("R14", "地符号/地轨存在", "medium"),
     ("R15", "字号 ≥ 6 pt", "info"),                  # B21-2：字号硬门改 5pt（导出参数夹取），旧 6pt 阈值降 info
@@ -61,7 +61,11 @@ RULES = [
 # B21-2 严重度重映射说明（任务书 §3，逐条依据见 REPORT-B21.md）：
 #   blocker = H1–H7 对应判据（R01/R02/R03/R04/R05/R06/R07/R10/R18/R19/R20/R21/R24）；
 #   info    = R25/R26/R27（任务书点名降级）+ R13/R15/R16/R17/R23（软门/构图/风格）；
-#   high    = 影响可读但不属 H1–H7 精确定义的 R08/R09/R11/R12/R14/R22（重判理由见报告）。
+#   high    = 影响可读但不属 H1–H7 精确定义的 R08/R09/R11/R14/R22（重判理由见报告）。
+# v1.8.1 T3（mpl 通道收口）：R12/R13/R26/R27 这四条**排版类**判据统一为 info。
+#   依据：mpl 是 legacy 兼容通道，只保证拓扑与符号正确，不保证排版（README 已知问题 1）；
+#   circuitikz 主通道的排版由 test/cases/tikz_geom_cases.py 的 lover/lborder/lwire/
+#   lglyph/lpair 独立把关，阈值一个字未动。**除这四条外，任何判据的严重度都不许动。**
 
 TEMPLATE_KINDS = ("struct", "curve", "waveform")
 
@@ -221,6 +225,18 @@ def lint_one(item_id, row, out_dir):
         and str(it.get("type", "")).upper() not in ("PORT", "GROUND")
         for it in (spec.get("netlist") or []))
     legacy = not bodies and has_two_term
+    # v1.8.1 T3（D3）：当前 circuitikz 产物里 `bodies` 可能是 **rect 数组**
+    # （[x0,y0,w,h]，无 owner）与 **dict**（owner/rect）混排；旧代码只认 dict，
+    # 在 G1 等 26 张上直接 AttributeError（.get on list）→ lint 整批跑不了。
+    # 这里只做形状归一：rect 数组补唯一合成 owner（不合并、不丢项）；
+    # dict 项原样保留（mpl v2 产物走这条，owner 不变）。判据阈值一个字未改。
+    if bodies:
+        bodies = [
+            b if isinstance(b, dict) else
+            {"owner": "__body%d__" % i, "rect": list(b), "kind": "",
+             "orient": "", "axis": [], "pins": [], "nets": []}
+            for i, b in enumerate(bodies)
+        ]
     boxes = bodies if bodies else [
         {"owner": o, "rect": b, "kind": "", "orient": "",
          "axis": [], "pins": [], "nets": []}

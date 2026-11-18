@@ -984,6 +984,14 @@ def _scan_safe(cid):
 
 
 def scan_all(out_path=None):
+    """circuitikz 主通道的 34 张几何门（33 OK / 1 XX(G19) / 8 N/A）。
+
+    口径边界（v1.8.1 T3）：本文件量的是 **circuitikz 主通道** 的排版
+    （diag/wbody/lborder/lover/btov/dot/wire/detach/glyph/pair），阈值不变。
+    `tools/sch_lint.py` 里的 **R12/R13/R26/R27 是 mpl 兼容通道的旧排版存量**
+    （标注互叠/压本体/压导线/密度），已在 lint 侧降为 info——**仅 mpl 通道**，
+    不参与本门；mpl 只保证拓扑与符号正确，不保证排版（README 已知问题 1）。
+    """
     # v1.7.3 T3：34 张串行编译约 16 分钟，是 run_all 的最大单点。各 case 的
     # 输出目录互不相同（gscan_<id>），tectonic 缓存目录只读共享，故按 6
     # 并发预渲染（与 sch_render_golden --gate 同一先例）；打印与 JSON 仍按

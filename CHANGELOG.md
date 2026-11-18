@@ -3,6 +3,40 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.8.4] - 2026-11-18
+
+**一句话**：把两处"同图自相矛盾"的标注观感收掉——成对标签统一位号在上、值在下；
+`Vin1` 这类端口/源名改成正体下标。判据线一个字未改。
+
+### Fixed（任务 A：成对标签顺序）
+- `scripts/schematic_labels.py`：最终标签计划层新增顺序归一——**竖直堆叠**的
+  des/val 做纯中心互换（des 到外侧/上、val 到贴本体侧/下）。两个中心原本都通过全部
+  判据，交换后仍合法；并集不变，不引入压线/越框。斜向 above-left/right 保持原样
+  （全仓统一且 G12 冻结）。
+- `G12` 新增 `pair_order_freeze`：整图跳过重排；b20l 逐位比对 **0 位移**（四顶点 +
+  7 个位号不动）。
+- `test/cases/tikz_geom_cases.py`：新增 `pair_order`——竖向堆叠（两盒 x 中心差
+  <0.15 格）必须 des 在上；同图混排也红。修前 v1.8.3：G19 3 对（R2b/Rg/R3a）、
+  G1 2 对（VCC/C1）、G17 4 对（C1–C4）；修后全 0。
+- 变异 `MUT-L9`：交换 G19 的 R2b des/val y → `pair_order` 必红（实测命中）。
+
+### Fixed（任务 B：端口/源名下标）
+- `des_tex` / `port_tex`：`V` + 小写语义名（`Vin1`/`Vin2`/`Vout`）→
+  `$V_{\mathrm{in1}}$`；单字母与全大写缩写（`VCC`/`CLK`）不动；raw TeX 原样透传。
+- `G19` 新增 `pair_gap: {"Vin2": 0.10}`：位号形态变化后与自家数值在 SVG 里被并入同一
+  text 节点，行级叠字判据会报 `in2|10mV`；加大到 0.10 格后基线距 6.7pt > 0.6*fs，
+  同时仍满足 pair_split 的 0.55 格上限。
+- 新判据 `port_tex`：V+小写语义名必须含 `_{\mathrm{`。修前 v1.8.3：仅 G19 两处
+  （`Vin1`/`Vin2`）为红；G1/G17 的端口名 `Vin`/`Vout` 本就已是
+  `$V_{\mathrm{in}}$`/`$V_{\mathrm{out}}$`（非红，如实记录）。
+- 变异 `MUT-L10`：把 `V_{\mathrm{in2}}` 拆成 `Vin_{2}` → `port_tex` 必红（实测命中）。
+
+### Verification
+- 几何门 **34/34**（`pair_order`/`port_tex` 全 0）；`--mutations` **15/15 全红**；
+  `tikz_cases` TOTAL PASS；golden **545 条 0 diff**；渲染 **42/42**、预言机 **42/42**。
+- `G12` b20l 与 v1.8.3 逐位一致（0 位移）。
+- README 增加「标注口径」；`package.json` → `1.8.4`。
+
 ## [1.8.3] - 2026-11-18
 
 **一句话**：G19 的 5 项标注红全部修掉（几何门 34/34，比例从 1.623 收到 1.567），

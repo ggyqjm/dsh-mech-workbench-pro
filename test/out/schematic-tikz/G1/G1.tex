@@ -1,9 +1,11 @@
 \documentclass[border=2pt]{standalone}
 \usepackage[european]{circuitikz}
 \begin{document}
-\scalebox{0.9694}{%%
+\scalebox{0.9497}{%%
 \begin{circuitikz}[x=1cm,y=1cm]
   \ctikzset{bipoles/length=1cm}
+  \ctikzset{bipoles/fuse/height=0.30}
+  \ctikzset{bipoles/fuse/width=0.9}
   \draw (0.5000, -6.5000) -- (0.5000, -0.0000);
   \draw (0.5000, -7.5000) -- (0.5000, -8.0000);
   \draw (5.0000, -2.0000) -- (4.5000, -2.0000);
@@ -25,6 +27,8 @@
   \draw (4.5000, -8.0000) -- (6.5000, -8.0000);
   \draw (0.5000, -8.0000) -- (0.5000, -8.5000);
   \draw (0.5000, -6.5000) to[V] (0.5000, -7.5000);
+  \draw (0.5000, -7.0000) node[circle, draw, fill=white, inner sep=0pt, minimum size=0.72cm]{};
+  \draw (0.8400, -7.0000) -- (0.1600, -7.0000);
   \draw (1.5000, -4.0000) to[C] (2.5000, -4.0000);
   \draw (5.0000, -2.0000) to[C] (6.0000, -2.0000);
   \draw (2.5000, -0.7500) to[R] (2.5000, -1.7500);
@@ -33,9 +37,10 @@
   \draw (4.5000, -6.5000) to[R] (4.5000, -7.5000);
   \draw (6.5000, -4.5000) to[R] (6.5000, -5.5000);
   \node[npn] (Q1) at (4.5000, -4.0000) {};
-  \draw (2.5000, -4.0000) -- (4.5000, -4.0000);
-  \draw (4.5000, -2.0000) -- (4.5000, -4.0000);
-  \draw (4.5000, -6.0000) -- (4.5000, -4.0000);
+  \draw (4.5000, -4.0000) circle (0.5);
+  \draw (2.5000, -4.0000) -- (Q1.B);
+  \draw (4.5000, -2.0000) -- (Q1.C);
+  \draw (4.5000, -6.0000) -- (Q1.E);
   \draw (0.5000, -8.5000) node[ground]{};
   \filldraw (0.5000, -8.0000) circle[radius=1.6pt];
   \filldraw (2.5000, -0.0000) circle[radius=1.6pt];
@@ -46,24 +51,24 @@
   \draw (1.5000, -4.0000) node[ocirc]{};
   \draw (1.5000, -4.0000) node[ocirc]{};
   \draw (6.5000, -2.0000) node[ocirc]{};
-  \node[anchor=center] at (1.5450, -7.0000) {$VCC$};  % B20L owner=VCC kind=des anchor=right
-  \node[anchor=center] at (0.5000, -6.0100) {$12\,\mathrm{V}$};  % B20L owner=VCC kind=val anchor=above
-  \node[anchor=center] at (2.0000, -3.3350) {$C_{1}$};  % B20L owner=C1 kind=des anchor=above
-  \node[anchor=center] at (2.0000, -4.6650) {$10\,\mathrm{\mu F}$};  % B20L owner=C1 kind=val anchor=below
-  \node[anchor=center] at (6.4700, -1.3350) {$C_{2}$};  % B20L owner=C2 kind=des anchor=above-right
-  \node[anchor=center] at (5.5000, -2.6650) {$10\,\mathrm{\mu F}$};  % B20L owner=C2 kind=val anchor=below
-  \node[anchor=center] at (3.1450, -1.2500) {$R_{1}$};  % B20L owner=R1 kind=des anchor=right
-  \node[anchor=center] at (1.6300, -1.2500) {$47\,\mathrm{k}\Omega$};  % B20L owner=R1 kind=val anchor=left
-  \node[anchor=center] at (3.8550, -1.0000) {$R_{C}$};  % B20L owner=RC kind=des anchor=left
-  \node[anchor=center] at (5.4450, -0.0100) {$3.3\,\mathrm{k}\Omega$};  % B20L owner=RC kind=val anchor=above-right
-  \node[anchor=center] at (1.8550, -6.0000) {$R_{2}$};  % B20L owner=R2 kind=des anchor=left
-  \node[anchor=center] at (3.3700, -6.0000) {$10\,\mathrm{k}\Omega$};  % B20L owner=R2 kind=val anchor=right
-  \node[anchor=center] at (5.1450, -7.0000) {$R_{E}$};  % B20L owner=RE kind=des anchor=right
-  \node[anchor=center] at (3.7050, -7.0000) {$1\,\mathrm{k}\Omega$};  % B20L owner=RE kind=val anchor=left
-  \node[anchor=center] at (5.8550, -5.0000) {$R_{L}$};  % B20L owner=RL kind=des anchor=left
-  \node[anchor=center] at (5.6300, -4.0100) {$10\,\mathrm{k}\Omega$};  % B20L owner=RL kind=val anchor=above-left
-  \node[anchor=center] at (3.4800, -2.9600) {$Q_{1}$};  % B20L owner=Q1 kind=des anchor=above-left
-  \node[anchor=center] at (0.9550, -4.0000) {$V_{\mathrm{in}}$};  % B20L owner=Vin kind=port anchor=left
-  \node[anchor=center] at (7.1200, -2.4900) {$V_{\mathrm{out}}$};  % B20L owner=Vout kind=port anchor=below-right
+  \node[anchor=center] at (1.5856, -6.0450) {$VCC$};  % B20L owner=VCC kind=des anchor=above-right
+  \node[anchor=center] at (1.6272, -5.6650) {$12\,\mathrm{V}$};  % B20L owner=VCC kind=val anchor=above-right
+  \node[anchor=center] at (1.9200, -3.3700) {$C_{1}$};  % B20L owner=C1 kind=des anchor=above
+  \node[anchor=center] at (1.9200, -2.9900) {$10\,\mathrm{\mu F}$};  % B20L owner=C1 kind=val anchor=above
+  \node[anchor=center] at (5.5000, -2.6300) {$C_{2}$};  % B20L owner=C2 kind=des anchor=below
+  \node[anchor=center] at (5.5000, -3.0100) {$10\,\mathrm{\mu F}$};  % B20L owner=C2 kind=val anchor=below
+  \node[anchor=center] at (3.1622, -1.2500) {$R_{1}$};  % B20L owner=R1 kind=des anchor=right
+  \node[anchor=center] at (3.4094, -1.6300) {$47\,\mathrm{k}\Omega$};  % B20L owner=R1 kind=val anchor=right
+  \node[anchor=center] at (5.1756, -0.2050) {$R_{C}$};  % B20L owner=RC kind=des anchor=above-right
+  \node[anchor=center] at (5.4574, 0.1750) {$3.3\,\mathrm{k}\Omega$};  % B20L owner=RC kind=val anchor=above-right
+  \node[anchor=center] at (3.1622, -6.0000) {$R_{2}$};  % B20L owner=R2 kind=des anchor=right
+  \node[anchor=center] at (3.4094, -6.3800) {$10\,\mathrm{k}\Omega$};  % B20L owner=R2 kind=val anchor=right
+  \node[anchor=center] at (5.1756, -7.0000) {$R_{E}$};  % B20L owner=RE kind=des anchor=right
+  \node[anchor=center] at (5.3294, -7.3800) {$1\,\mathrm{k}\Omega$};  % B20L owner=RE kind=val anchor=right
+  \node[anchor=center] at (5.8244, -5.0000) {$R_{L}$};  % B20L owner=RL kind=des anchor=left
+  \node[anchor=center] at (5.5906, -5.3800) {$10\,\mathrm{k}\Omega$};  % B20L owner=RL kind=val anchor=left
+  \node[anchor=center] at (4.5800, -2.9850) {$Q_{1}$};  % B20L owner=Q1 kind=des anchor=above
+  \node[anchor=center] at (0.9736, -4.0000) {$V_{\mathrm{in}}$};  % B20L owner=Vin kind=port anchor=left
+  \node[anchor=center] at (6.5000, -1.5450) {$V_{\mathrm{out}}$};  % B20L owner=Vout kind=port anchor=above
 \end{circuitikz}}
 \end{document}

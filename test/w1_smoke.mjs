@@ -524,7 +524,12 @@ for (const p of real) {
   md.push('| 项 | 我的手算 | 插件输出 | 偏差 | 判定 |')
   md.push('|---|---|---|---|---|')
   for (const row of rows) {
-    verdictTotal[row.verdict] = (verdictTotal[row.verdict] ?? 0) + 1
+    // 判定列带偏差百分比（如"模型差异7.55%"），汇总键必须归一化到四类之一；
+    // 否则会生成 "模型差异7.55%" 这类新键，汇总行的"模型差异"恒为 0（v1.8.2 修）。
+    const vk = (row.verdict === '✓' || row.verdict === '✗' || row.verdict === 'GAP')
+      ? row.verdict
+      : (String(row.verdict).startsWith('模型差异') ? '模型差异' : '✗')
+    verdictTotal[vk] = (verdictTotal[vk] ?? 0) + 1
     displayedRows += 1
     let diff = '—'
     if (typeof row.got === 'number' && typeof row.hand === 'number') {

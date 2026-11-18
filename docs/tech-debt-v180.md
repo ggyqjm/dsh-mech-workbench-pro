@@ -37,3 +37,28 @@
   重录 ≈ **2–3 天**；收益只有 1 张图 1.623→1.6（视觉差异 ~1.4%，可忽略）。
 - **结论：保留例外。** 理由：拓扑决定的比例不是渲染缺陷；花 2–3 天换 1.4% 的
   视觉比例、还冒 42 张回归风险，不值。已写进 README 已知问题（E 任务）。
+
+## v1.8.1 追加（T3/T4 收口，2026-11-18）
+
+### T3-B（落地）：mpl 通道维持 legacy，四条排版判据统一 info
+
+- `tools/sch_lint.py`：`R12` 由 `high` 降为 `info`（`R13/R26/R27` 早在 B21-2 已是 info）。
+  **只动这四条排版判据，其余判据阈值/严重度一个字未改。**
+- 实测（mpl 通道 `backend="mpl"` 渲染 30 张原理图后 lint）：
+  R12 失败 2 张（G13 2 对、G18 3 对）、R13 失败 0 张、R26 失败 17 张、R27 失败 22 张，
+  **全部计为 info**；blocker/high 不因这四条增加。日志 `test/tmp/logs/T3-mpl-lint-all.log`。
+- circuitikz 主通道不受影响：`tikz_geom_cases.py` 的排版判据（lover/lborder/lwire/
+  lglyph/lpair）阈值零改动，34 张实测与 v1.8.0 完全一致（见下条）。
+- 顺带修一个使 lint 无法整批运行的真 bug（D3）：当前 circuitikz 产物的 `bodies`
+  是 rect 数组与 dict 混排，旧代码对数组调用 `.get` → G1 起 `AttributeError`；
+  现按形状归一（数组补唯一合成 owner，dict 原样），判据阈值未动。
+
+### T4（量化后维持例外）：G19 1.623
+
+- 量化说明单列在 [docs/g19-aspect.md](g19-aspect.md)；门槛 1.6 未动，未加白名单。
+- **口径更正（重要）**：v1.8.0 文档里的“33 OK / 1 XX”在 **tag v1.8.0 的干净副本上
+  复跑不成立**——实测是 **32 OK / 2 XX**：G19（lover=1、glyph=4）与
+  G25（label-on-wire：R1 的 `10 kΩ` 压 x=5.5 的 VCC 立线）。本任务未改动任何
+  生成/判据代码，v1.8.1 与 v1.8.0 逐张同值，属**零回退**；陈旧的是文档数字。
+  证据：`test/tmp/logs/T3-geom-gate.log` 与 v1.8.0 干净副本同项复跑。
+

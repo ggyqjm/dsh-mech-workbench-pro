@@ -11,6 +11,8 @@ D4  同一坏 env 下 auto：ok=true、backend 是 mpl-grid、
     backend_fallback.reason 必须是 tex_engine_missing。
 D5  bundles-only 缓存（临时复制删 formats）→ -C 离线编译成功（fetched=false）。
 D6  源码 grep tex-spike（scripts/ tools/ index.js）== 0。
+D7  （v1.8.3 R2 4A）返回体通道定性：mpl → backend_note 以 legacy-mpl 开头且
+    明说“不保证排版”；circuitikz → backend_note 为 null。
 
 判据口径说明：D1 任务书原文 page_cm.w∈[8.7,9.3]，但已签字的 B21-5 金标准 G1 为竖版
 [7.418, 9.004]——按"长边 9cm 校准目标"执行（与签字输出一致），报告里单列说明。
@@ -197,6 +199,26 @@ def case_d6_no_tex_spike_paths(failures):
     return failures
 
 
+def case_d7_backend_note(failures):
+    """D7（v1.8.3 R2 4A）：返回体必须带机器可读的通道定性。
+
+    mpl / fallback → backend_note 以 "legacy-mpl:" 开头且明说"不保证排版"；
+    circuitikz → backend_note 为 null。防止 mpl 出图被当成主通道。
+    """
+    mpl = _run_cli(_g1_spec("d7_mpl.png", backend="mpl"))
+    note = str(mpl.get("backend_note") or "")
+    _check(mpl.get("ok") and note.startswith("legacy-mpl:"),
+           "D7 mpl: backend_note 以 legacy-mpl 开头（got %s/%s）"
+           % (note, mpl.get("backend")), failures)
+    _check("不保证排版" in note,
+           "D7 mpl: backend_note 明说“不保证排版”（got %s）" % (note,), failures)
+    tikz = _run_cli(_g1_spec("d7_tikz.png", backend="circuitikz"))
+    _check(tikz.get("ok") and tikz.get("backend_note") is None,
+           "D7 circuitikz: 主通道 backend_note 为 null（got %s/%s）"
+           % (tikz.get("backend_note"), tikz.get("backend")), failures)
+    return failures
+
+
 def main():
     failures = []
     if os.path.isdir(OUT_DIR):
@@ -212,8 +234,9 @@ def main():
                 case_d3_forced_missing_engine,
                 case_d4_auto_fallback,
                 lambda f: case_d5_bundles_only_cache(f, tmp_root),
-                case_d6_no_tex_spike_paths)
-        with ThreadPoolExecutor(max_workers=5) as pool:
+                case_d6_no_tex_spike_paths,
+                case_d7_backend_note)
+        with ThreadPoolExecutor(max_workers=6) as pool:
             out = list(pool.map(lambda fn: fn([]), jobs))
         for local in out:
             failures.extend(local)

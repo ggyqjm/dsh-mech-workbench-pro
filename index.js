@@ -928,7 +928,8 @@ function registerTools(ctx) {
       '布局：单环回路（分压/串联回路）自动走矩形教科书画法；多支路电路给 nodes 显式坐标' +
       '（mech_read_problem 读手绘电路图后按原图布局转网表+坐标，即可重绘成教材级标准图）。' +
       'backend 参数（v1.7 新增）："auto"（缺省，TikZ 工具链可用且网表可表达时走 circuitikz 出版级矢量渲染，' +
-      '否则自动退回 matplotlib 并在 backend_fallback 里给原因）、"mpl"（强制 matplotlib）、' +
+      '否则自动退回 matplotlib 并在 backend_fallback 里给原因）、"mpl"（强制 matplotlib，' +
+      '**legacy 兼容通道**：只保证拓扑与符号正确、不保证排版，返回体 backend_note 以 legacy-mpl 开头）、' +
       '"circuitikz"（强制 TikZ，工具链不可用直接报错不降级；不支持红色 MNA 标注）。' +
       '防呆铁律与全工具一致：悬空节点/网表不连通/未知元件/重名/值非法给可读中文错误，绝不静默；' +
       '字体链与 viz_figure 同源，画风一致。',
@@ -990,6 +991,9 @@ function registerTools(ctx) {
       const summary = [
         `已出图：${result.out}（${result.width}x${result.height} px，${result.bytes} 字节；SVG：${result.svg}）`,
         backendLine,
+        result.backend_note
+          ? `通道定性：${result.backend_note}`
+          : '',
         `布局 ${data.layout ?? '?'}；元件 ${data.elements ?? 0} 个（${(result.kinds ?? []).join('、')}）；` +
           `地节点 ${data.ground ?? '（无）'}`,
         data.annotated_voltages || data.annotated_currents
@@ -1005,6 +1009,7 @@ function registerTools(ctx) {
         path: result.out,
         svg: result.svg,
         backend: result.backend,
+        backend_note: result.backend_note ?? null,
         backend_fallback: fallback ?? undefined,
         page_cm: result.page_cm ?? undefined,
         cell_cm: result.cell_cm ?? undefined,

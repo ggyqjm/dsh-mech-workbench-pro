@@ -1099,6 +1099,14 @@ def main(argv):
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},
                                     ensure_ascii=False))
         return 1
+    # v1.8.3 R2（4A）：mpl/降级通道给机器可读定性；主通道 circuitikz 不带（null）。
+    _bk = str(result.get("backend") or "")
+    if (result.get("backend_fallback") or _bk.startswith("mpl")
+            or _bk in ("mpl-grid", "schemdraw-matplotlib")):
+        result["backend_note"] = (
+            "legacy-mpl: 只保证拓扑与符号，不保证排版（R12/R13/R26/R27 为 info）")
+    else:
+        result["backend_note"] = None
     sys.stdout.write(json.dumps(result, ensure_ascii=False))
     return 0
 

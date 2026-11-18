@@ -3,6 +3,38 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.8.3] - 2026-11-18
+
+**一句话**：G19 的 5 项标注红全部修掉（几何门 34/34，比例从 1.623 收到 1.567），
+并把 mpl 通道的"legacy"定性做成机器可读字段。
+
+### Fixed（R1：G19 五项标注红）
+- `test/cases/schematic_specs.py` G19：`label_gap 0.52 → 0.20`，并新增本题专属
+  `column_inserts: [0.75, 9.5]`、`row_inserts: [7.5]`、`des_faces: {"Vin2": "below-left"}`。
+  - x=0.75：Vin1/Vin2 分开（Vin2 下标签不再压 Vin1 本体）；
+  - x=9.5：R2a 右缘—U3 运放墨迹的 0.5 格缝变 1.5 格（8pt 的 `10 kΩ` 渲染盒约 1.26 格）；
+  - y=7.5：地轨 8→9，Vin2 的下标签避开结点圆；
+  - Vin2 位号组钉 below-left，避开自家竖直地引线。
+  实测：几何门 10 项全净、`tikz_cases` 门 C1/C2/C3 + oracle 全绿、页面 9.95×6.35 cm、
+  比例 **1.567**（原 1.623）。**判据线一个字未改，G19 仍在 34 张里。**
+- `scripts/schematic_grid.py`：新增 `_insert_lines(drawing, cuts, axis)`——按图插空列/空行，
+  器件/块按中心整体平移（本体不被拉长），导线端点命中引脚/端子时跟随其新坐标，
+  其余点按切线平移；row 插入时同步平移 `supply_row`/`gnd_row`（首版漏了这步会把地轨
+  与地钉拆开，oracle 报"节点 0 分布在 5 个互不连通分量"，已修）。
+
+### Added（R2 4A：mpl 通道机器可读定性）
+- `scripts/schematic.py` + `index.js`：`viz_schematic` 返回体新增 `backend_note`。
+  mpl / 降级通道返回 `"legacy-mpl: 只保证拓扑与符号，不保证排版（R12/R13/R26/R27 为 info）"`；
+  circuitikz 主通道返回 `null`。summary 里同步显性提示；工具描述与 README 三处口径一致。
+- `test/cases/schematic_backend_cases.py` 新增 D7 断言（mpl 必有 legacy-mpl 前缀，
+  circuitikz 必为 null）。
+
+### Docs
+- README 已知问题改为当前态：G19 标注已修复 + 比例 1.567；十真题 48 项吻合/0 不符/0 未输出，
+  三项能力"已实现 + 有手算锚点"。
+- `docs/g19-aspect.md` 更新为"已解决"版本（保留原量化过程作历史）。
+- `package.json` → `1.8.3`。
+
 ## [1.8.2] - 2026-11-18
 
 **一句话**：修掉两处"门看见了但没修/报告算错了"的问题——G25 的 `10 kΩ` 被立线穿过 "Ω"（几何门一直红却没进清单）、`w1_smoke` 汇总行把 `模型差异7.55%` 当成独立判定导致"模型差异 0 项"。
@@ -26,10 +58,10 @@
   （补 `G`/`stations`，并用 `segments[].section` 按段给出 d₁/d₂ 实际驱动分段积分）、
   `real-04` 断言 `deformation.v_min=-0.012 m`（补 `section.E`）、`real-08` 断言
   `data.char_impedance_ohm=100 Ω`。这些能力自 v1.7.9（Z1 刚度层）起已具备，
-  v1.8.0 的"能力缺口"登记是文档未更新。**手算基准值一字未改。**
+  v1.8.0 的"未实现"登记是文档未更新。**手算基准值一字未改。**
   `test/w1_smoke.mjs`：45 项吻合/4 GAP → **48 项吻合 / 0 不符 / 0 GAP**。
   原第 4 条"阶梯轴两段几何"不是数值量，改为 `note`（不是缺口）。
-- **README 已知问题第 3 条重写**：删掉"4 项能力缺口"的错误描述，改为实测结论；
+- **README 已知问题第 3 条重写**：删掉"4 项未输出"的错误描述，改为实测结论；
   同时把 mpl 通道明确为 legacy（只保证拓扑/符号，不保证排版）。
 
 ### Changed（mpl legacy 收口）

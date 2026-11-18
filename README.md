@@ -59,22 +59,23 @@ git clone git@github.com:insideyou-0501/dsh-mech-workbench.git
 配套随包技能 4 个：`engineering-problem-solving`（总控流程与硬关卡）、`problem-image-reading`（读图规范）、
 `engineering-visualization`（可视化规范）、`engineering-mechanics`（力学符号约定与常见陷阱）。
 
-## 已知问题（v1.8.1 如实登记）
+## 已知问题（v1.8.3 如实登记）
 
 1. **`viz_schematic` 的 `backend` 三态**：`auto`（缺省）= 主通道 circuitikz；引擎（tectonic）或
    tex-cache 缺失时返回 `ok=false` + 机器可读码（`tex_engine_missing`/`tex_cache_missing`），
    **不静默降级出图**。`backend="mpl"` = **legacy 兼容通道**（红 MNA 标注/显式坐标/中文标注等
    circuitikz 表达不了的能力）：**只保证拓扑与符号正确，不保证排版**（标注重叠/压本体/压导线
-   等排版判据在 mpl 侧降级为 info）；主通道是 circuitikz。
-2. **G19（三运放仪表放大）页面长宽比 1.623** 超 1.6 门槛：横向对称拓扑的结构性比例，
-   等比缩放不改比例；改布局需纵向折叠输入级（估 2–3 天 + 42 张回归重定基线），
-   v1.8.1 维持**量化例外**，判据线未放宽。量化说明见 `docs/g19-aspect.md`。
+   等排版判据在 mpl 侧降级为 info）；主通道是 circuitikz。返回体带机器可读定性：
+   mpl/降级时 `backend_note = "legacy-mpl: ..."`，主通道时为 `null`（v1.8.3 R2）。
+2. **G19（三运放仪表放大）标注已修复（v1.8.3）**：原 5 项红（Vin2 位号/数值压 Vin1 本体、
+   R2a 的 10 kΩ 压 U3 运放、1 对标签互压）通过**本题专属**的插列/插行 + `label_gap=0.20`
+   + Vin2 位号面钉到 below-left 解决，几何门 34/34 全绿，页面比例 1.623 → **1.567**（≤1.6）。
+   判据线一个字未改。过程与量化见 `docs/g19-aspect.md`。
 3. **十道真题回归：48 项数值吻合 / 0 项不符 / 0 项未输出**（`test/out/w1b/report.md` 逐项带
-   手算、插件输出与偏差）。v1.8.0 曾把其中 4 条误登记为插件算不出，v1.8.1 核对为**文档缺陷**：
-   挠度/转角与扭转角（`deformation.v_min` / `deformation.at.<x>.phi`）、变截面
-   `segments[].section`、`rf_analyze` 特征阻抗 `data.char_impedance_ohm` 自 v1.7.9（Z1 刚度层）
-   起均已实现，且都有独立手算锚点。48 = v1.8.0 的 45 项 + 新增 3 条断言；原第 4 条"阶梯轴
-   两段几何"不是数值量，已改为 `note` 并在本题 spec 中实际用 `segments` 分段建模。
+   手算、插件输出与偏差）；挠度-转角（`deformation.v_min` / `deformation.at.<x>.phi`）、
+   变截面 `segments[].section`、特征阻抗 `data.char_impedance_ohm` **均已实现并有独立手算锚点**。
+   48 = v1.8.0 的 45 项 + 3 条断言；原第 4 条"阶梯轴两段几何"不是数值量，已改为 `note`，
+   并在本题 spec 中实际用 `segments` 分段建模。
 
 ## 通用性原则（改代码前先看这条）
 

@@ -884,6 +884,49 @@ def _pdf_labels(pdf_path):
     return raw
 
 
+def check_pair_order(b20l, cell_pt):
+    """v1.8.4 A：成对标签（des+val）竖向堆叠必须「位号在上、值在下」。
+
+    只约束竖向堆叠（两盒 x 中心差 < 0.15 格）；left/right 面天然横向，
+    不参与顺序判定。同图内竖向配对的顺序必须只有一种（混排也红）。
+    返回违规项字符串列表（空 = 绿）。
+    """
+    cell = float(cell_pt or 0.0)
+    by = {}
+    for b in b20l or []:
+        by.setdefault(str(b.get("owner")), {})[str(b.get("kind"))] = b
+    bad, orders = [], set()
+    for owner, kinds in by.items():
+        if "des" not in kinds or "val" not in kinds:
+            continue
+        dx = abs(kinds["des"]["c"][0] - kinds["val"]["c"][0])
+        if cell and dx >= 0.15 * cell:
+            continue
+        des_up = kinds["des"]["c"][1] < kinds["val"]["c"][1]   # y 向下
+        orders.add(des_up)
+        if not des_up:
+            bad.append("%s(val_above)" % owner)
+    if len(orders) > 1:
+        bad.append("mixed_order")
+    return bad
+
+
+def check_port_tex(b20l):
+    """v1.8.4 B：V+小写语义名（Vin1/Vin2/Vout…）必须带 \\mathrm 下标
+    （}_{\\mathrm{）；单字母、全大写缩写（VCC/CLK/D0）与已有 raw TeX 不约束。"""
+    bad = []
+    for b in b20l or []:
+        name = str(b.get("owner") or "")
+        tex = str(b.get("text") or "")
+        if b.get("kind") == "port" and re.fullmatch(r"[Vv][a-z]+\d*", name):
+            if "_{\\mathrm{" not in tex:
+                bad.append("%s:%s" % (name, tex))
+        elif b.get("kind") == "des" and re.fullmatch(r"[Vv][a-z]+\d*", name):
+            if "_{\\mathrm{" not in tex:
+                bad.append("%s:%s" % (name, tex))
+    return bad
+
+
 def scan_tex(drawing, spec, tex, tag="gscan"):
     """对给定 drawing+tex 做几何扫描（供变异测试注入篡改后的 tex）。
 
@@ -933,9 +976,12 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
     lglyph = check_label_on_glyph(pdf_labels, b20l, glyphs, _cell_pt,
                                   min_gap_cells=0.0)
     lpair = check_label_pair_split(pdf_labels, b20l, glyphs, _cell_pt)
+    # v1.8.4：两条新判据（先红后绿；见 MUT-L9 / MUT-L10）
+    porder = check_pair_order(b20l, _cell_pt)
+    ptex = check_port_tex(b20l)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach
-                       or lglyph or lpair),
+                       or lglyph or lpair or porder or ptex),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
@@ -949,6 +995,7 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
             # v1.7.8 A1/A4 新字段（b20l/affine 供变异按计划位核对命中）
             "label_on_glyph": lglyph,
             "label_pair_split": lpair,
+            "pair_order": porder, "port_tex": ptex, "cell_pt": _cell_pt,
             "b20l": b20l, "affine": sidecar.get("affine"),
             "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
@@ -1006,7 +1053,7 @@ def scan_all(out_path=None):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:
             print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d  "
-                  "dot=%d wire=%d detach=%d glyph=%d pair=%d" %
+                  "dot=%d wire=%d detach=%d glyph=%d pair=%d porder=%d ptex=%d" %
                   (cid, "OK" if rows[cid].get("ok") else "XX",
                    len(rows[cid].get("diagonal", [])),
                    rows[cid].get("wire_body", "?"),
@@ -1017,7 +1064,9 @@ def scan_all(out_path=None):
                    len(rows[cid].get("label_on_wire", [])),
                    len(rows[cid].get("label_detached", [])),
                    len(rows[cid].get("label_on_glyph", [])),
-                   len(rows[cid].get("label_pair_split", []))))
+                   len(rows[cid].get("label_pair_split", [])),
+                   len(rows[cid].get("pair_order", [])),
+                   len(rows[cid].get("port_tex", []))))
     if out_path:
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(rows, fh, ensure_ascii=False, indent=2)
@@ -1309,39 +1358,63 @@ def run_mutations():
                              "label_on_wire": [t[0] for t in _lwire7],
                              "moved": "val -> rail x=%.2f" % _rail_x}
 
-    # ---- v1.7.8 A4：MUT-L8 把 G1 的 R2.val 挪到本体对面 → pair-split 红 ----
-    # label-pair-split 必须红：同 owner 的 des/val 分居两侧（旧判据没有任何
-    # 一条量配对关系）。命中核对：红在 R2 的 anchor 上。
+    # ---- v1.7.8 A4：MUT-L8 把 G1 的 R2.val 挪开 1 格 → pair-split 红 ----
+    # v1.8.4：原"中心对称到本体对面"的落点会被 standalone 裁掉（标签不出现在
+    # PDF 里 → 假绿）。改成从位号位置下移 1 格：必在页面内、距本体 >0.55 格。
     spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
     tex = tc.emit_tikz(drawing, spec)
-    _r2 = next((d for d in drawing.get("devices", []) if d["name"] == "R2"),
-               None)
     _l8_line = None
+    _l8_des = None
     for _ln in tex.splitlines():
         if "% B20L owner=R2 kind=val" in _ln:
             _l8_line = _ln
-            break
-    if _r2 is None or _l8_line is None:
-        res["MUT-L8"] = {"ok": False, "note": "G1 无 R2.val 标签"}
+        elif "% B20L owner=R2 kind=des" in _ln:
+            _l8_des = _ln
+    if _l8_line is None or _l8_des is None:
+        res["MUT-L8"] = {"ok": False, "note": "G1 无 R2 des/val 标签"}
     else:
-        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
-        _rb = _r2["body_rect"]
-        _bcx = (min(_rb[0], _rb[2]) + max(_rb[0], _rb[2])) / 2.0
-        _bcy = (min(_rb[1], _rb[3]) + max(_rb[1], _rb[3])) / 2.0
-        _m8 = re.search(r"at \(([-\d.]+), ([-\d.]+)\)", _l8_line)
+        _m8 = re.search(r"at \(([-\d.]+), ([-\d.]+)\)", _l8_des)
         _tx8, _ty8 = float(_m8.group(1)), float(_m8.group(2))
-        # 中心对称：val 移到本体对面（tikz 坐标系）
-        _nex = 2.0 * (_bcx - _x0) - _tx8
-        _ney = 2.0 * -(_bcy - _y0) - _ty8
         _mutated = tex.replace(_l8_line, re.sub(
             r"at \([-\d.]+, [-\d.]+\)",
-            "at (%.4f, %.4f)" % (_nex, _ney), _l8_line))
+            "at (%.4f, %.4f)" % (_tx8, _ty8 - 1.0), _l8_line))
         _r = scan_tex(drawing, spec, _mutated, "mut_l8")
         _hit8 = any(t[0] == "R2" for t in _r.get("label_pair_split", []))
         res["MUT-L8"] = {"ok": len(_r.get("label_pair_split", [])) >= 1
                          and _hit8,
                          "label_pair_split": _r.get("label_pair_split"),
-                         "moved": "R2.val -> 中心对称（对面）"}
+                         "moved": "R2.val -> des 下方 1 格"}
+
+    # ---- v1.8.4 A：MUT-L9 把 G19 的 R2b des/val 的 y 互换 → pair_order 红 ----
+    spec, _el, drawing = tc.build_drawing("G19", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _d9 = next((ln for ln in tex.splitlines()
+                if "% B20L owner=R2b kind=des" in ln), None)
+    _v9 = next((ln for ln in tex.splitlines()
+                if "% B20L owner=R2b kind=val" in ln), None)
+    if _d9 is None or _v9 is None:
+        res["MUT-L9"] = {"ok": False, "note": "G19 无 R2b des/val"}
+    else:
+        _my = re.compile(r"at \(([-\d.]+), ([-\d.]+)\)")
+
+        def _swap_y(line, y):
+            return _my.sub(lambda m: "at (%s, %.4f)" % (m.group(1), y), line)
+
+        _yd = float(_my.search(_d9).group(2))
+        _yv = float(_my.search(_v9).group(2))
+        _mut9 = tex.replace(_d9, _swap_y(_d9, _yv)).replace(
+            _v9, _swap_y(_v9, _yd))
+        _r9 = scan_tex(drawing, spec, _mut9, "mut_l9")
+        res["MUT-L9"] = {"ok": any("R2b" in x for x in _r9.get("pair_order", [])),
+                         "pair_order": _r9.get("pair_order")}
+
+    # ---- v1.8.4 B：MUT-L10 把 Vin2 位号的 \mathrm 下标拆回连排 → port_tex 红 ----
+    spec, _el, drawing = tc.build_drawing("G19", pitch=2.0, bridge_style=None)
+    tex = tc.emit_tikz(drawing, spec)
+    _flat = tex.replace("V_{\\mathrm{in2}}", "Vin_{2}")
+    _r10 = scan_tex(drawing, spec, _flat, "mut_l10")
+    res["MUT-L10"] = {"ok": any(x.startswith("Vin2") for x in _r10.get("port_tex", [])),
+                      "port_tex": _r10.get("port_tex")}
 
     # ---- MUT-Z5 并入 runner（v1.7.8）：wire-through-body-2t 的合成变异
     # 此前游离在 --mutations 之外——几何门变异总数 9+L6/L7/L8=12，任务书

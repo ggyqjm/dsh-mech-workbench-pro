@@ -148,8 +148,17 @@ def _tex_chars(tex):
 # 文本格式化（唯一实现；两个后端画同一字符串）
 # ---------------------------------------------------------------------------
 def des_tex(name):
-    """位号 → TeX（R1→R_{1}，RC→R_{C}，VCC/Q1 同规则；B19-5 口径原样搬入）。"""
+    """位号 → TeX（R1→R_{1}，RC→R_{C}，VCC/Q1 同规则；B19-5 口径原样搬入）。
+
+    v1.8.4 B：V + 小写语义名（Vin1/Vin2/Vout…）→ 整个后缀进
+    \\mathrm 下标（$V_{\\mathrm{in1}}$），避免「V in1」连排像两个词。
+    全大写缩写（VCC/VDD/VAC）保持原样——G12 的 VAC 位号已签字冻结，
+    且 VCC 是唯一可读的电源缩写，拆下标反而更难认。
+    """
     s = str(name)
+    mv = re.match(r"^([Vv])([a-z]+\d*)$", s)
+    if mv:
+        return "$%s_{\\mathrm{%s}}$" % (mv.group(1).upper(), mv.group(2))
     m = re.match(r"^([A-Za-z]+)(\d+)$", s)
     if m:
         return "$%s_{%s}$" % (m.group(1), m.group(2))
@@ -206,10 +215,17 @@ def val_tex(value, etype):
 
 def port_tex(name):
     r"""端口名 → TeX。Vin/Vout 语义名 → $V_{\mathrm{in}}$ 下标式（§4B）；
-    raw TeX（$ 开头）原样透传；其余（D0/CLK/Xi/Y）→ 正体。"""
+    raw TeX（$ 开头）原样透传；其余（D0/CLK/Xi/Y）→ 正体。
+
+    v1.8.4 B：V + 小写语义名（可带数字，如 Vin1）一律
+    $V_{\mathrm{in1}}$；单字母（a/b）保持正体；全大写缩写（CLK/D0）不动。
+    """
     s = str(name)
     if s.startswith("$"):
         return s
+    mv = re.fullmatch(r"([Vv])([a-z]+\d*)", s)
+    if mv:
+        return "$%s_{\\mathrm{%s}}$" % (mv.group(1).upper(), mv.group(2))
     m = re.fullmatch(r"[Vv](%s)" % "|".join(_PORTS_SUB), s)
     if m:
         return "$V_{\\mathrm{%s}}$" % m.group(1)
@@ -1644,6 +1660,49 @@ def place_labels(drawing, spec=None, faults=None):
             if os.environ.get("SCH_LABELS_DEBUG"):
                 sys.stderr.write("DBG round %d: both repick failed\n" % _round)
             break
+
+    # v1.8.4 A：统一成对标签顺序为「位号在上、值在下」（全图、全面一致）。
+    # 只对 above/above-right/above-left 生效——这些面原本 val 在外侧（上），
+    # 同图会与 below/left/right 的「位号在上」混排。在最终计划层把 val 换到
+    # 贴本体侧、des 换到外侧：两盒并集与交换前**完全相同**
+    # （外沿 = base-hv-g-hd，内沿 = base），故不引入新的压线/越框，
+    # 也不改 _pair_box 的候选几何与任何阈值。
+    _ABOVE_FACES = ("above", "above-right", "above-left")
+    _gap_map = spec.get("pair_gap") or {}
+    _pairs = {}
+    # G12 已签字冻结（四顶点 + 7 个位号一个都不许动）：整图跳过顺序重排。
+    # 它的 above-right 配对（C）是斜向堆叠、且不参与 pair_order（非竖直），
+    # 重排只会白白挪动签字位号。
+    for _lb in ([] if spec.get("pair_order_freeze") else labels):
+        _pairs.setdefault((_lb["owner"], _lb["anchor"]), {})[_lb["kind"]] = _lb
+    for (_own, _face), _pk in _pairs.items():
+        if "des" not in _pk or "val" not in _pk:
+            continue
+        _d, _v = _pk["des"], _pk["val"]
+        _db, _vb = _d["box"], _v["box"]
+        _hd, _hv = _db[3] - _db[1], _vb[3] - _vb[1]
+        _base = _db[3]
+        _g = _gap_map.get(_own, _PAIR_GAP)
+        _dx = abs((_db[0] + _db[2]) / 2.0 - (_vb[0] + _vb[2]) / 2.0)
+        if _face in _ABOVE_FACES and _dx < 0.15:
+            # 只统一**竖直堆叠**（与 pair_order 判据同口径）。斜向 above-*
+            # （above-left/right 带滑位）在全仓本来就是统一的"值在外"，
+            # 强行互换会把 G4/G11 的标签推过 detached 1.5 格线。
+            # 纯中心互换：两个中心原本都通过全部判据，交换后仍合法。 
+            _cd = (_db[1] + _db[3]) / 2.0
+            _cv = (_vb[1] + _vb[3]) / 2.0
+            _sh = _cv - _cd
+            _nd = [_db[0], _db[1] + _sh, _db[2], _db[3] + _sh]
+            _nb = [_vb[0], _vb[1] - _sh, _vb[2], _vb[3] - _sh]
+        elif _own in _gap_map:
+            # 该 owner 显式要求加大对内间距（其余面维持 pos 不变，只挪 val）。
+            _nd = _db
+            _nb = [_vb[0], _db[3] + _g, _vb[2], _db[3] + _g + _hv]
+        else:
+            continue
+        _d["box"], _v["box"] = _nd, _nb
+        _d["pos"] = ((_nd[0] + _nd[2]) / 2.0, (_nd[1] + _nd[3]) / 2.0)
+        _v["pos"] = ((_nb[0] + _nb[2]) / 2.0, (_nb[1] + _nb[3]) / 2.0)
 
     if _DEBUG_PICK:
         for _lb in labels:

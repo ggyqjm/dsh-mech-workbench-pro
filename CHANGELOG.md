@@ -33,6 +33,9 @@
   （G19 + G25 label-on-wire），文档旧写的 33/1 不成立；本轮零回退。
 - `docs/schematic-erc.md`、`docs/schematic-symbols.md`、`docs/强化任务约束.md`
   去掉本机绝对路径出处注记；`package.json` → `1.8.1`。
+- 新增 `docs/reading-coverage.md`：读题只在 5 张自造图（40 个关键量）上验过，
+  3 张斜拍只验预处理/渲染确定性、不验转写；真实教材扫描件/真手写/低分辨率照
+  **从未验证**，逐类登记（阈值与测试均未改）。
 
 ## [1.8.0] - 2026-11-18
 

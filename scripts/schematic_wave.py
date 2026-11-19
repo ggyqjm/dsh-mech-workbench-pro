@@ -66,9 +66,14 @@ def render_wave(spec):
             ys += [base + levels[idx] * amp, base + levels[idx] * amp]
         ax.plot(xs, ys, color=INK, lw=1.3, solid_capstyle="butt")
 
-    # CLK：占空比 50%，每个周期两个半周期
-    clk_t = [idx * 0.5 for idx in range(periods * 2 + 1)]
-    clk_y = [idx % 2 for idx in range(periods * 2)]
+    # CLK：占空比默认 50%（spec.waveform.duty 可覆写），每个周期两个半周期
+    duty = float(wave.get("duty") or 0.5)
+    duty = min(0.95, max(0.05, duty))
+    clk_t = [0.0]
+    clk_y = []
+    for idx in range(periods):
+        clk_t.extend([idx + (1.0 - duty), idx + 1.0])
+        clk_y.extend([0, 1])
     if "CLK" in signals:
         step("CLK", clk_t, clk_y)
 

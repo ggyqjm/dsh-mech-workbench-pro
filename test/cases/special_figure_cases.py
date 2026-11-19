@@ -21,6 +21,7 @@
 """
 import copy
 import json
+import math
 import os
 import re
 import sys
@@ -61,8 +62,28 @@ def _render_special(cid, out_png, mutation=None):
     spec = copy.deepcopy(specs.GOLDEN[cid])
     spec["out"] = out_png
     store = {}
+    pdf_path = os.path.splitext(out_png)[0] + ".pdf"
+    # v1.8.7：新判据吃 PDF 产物（文本层 + 矢量路径），不是内存结构
+    if mutation == "MUT-Z4-f":
+        spec["curve"]["params"]["curves"] = 3
+    elif mutation == "MUT-Z4-g":
+        spec["curve"]["params"]["f_L"] = "10.5"      # -3dB 点挪 5%
+    elif mutation == "MUT-Z4-h":
+        spec["waveform"]["duty"] = 0.6                # 占空比改 60%
+    elif mutation == "MUT-Z4-i":
+        spec["waveform"]["clk_periods"] = 3           # 周期数改 3
+    elif mutation == "MUT-Z4-k":
+        spec["struct"]["params"]["L"] = "2u"          # 尺寸文字改 2u
+    struct_saved = None
+    if mutation == "MUT-Z4-j":
+        import schematic_struct
+        struct_saved = list(schematic_struct.TEMPLATES["nmos"]["layers"])
+        schematic_struct.TEMPLATES["nmos"]["layers"] = struct_saved[:-1]
 
     def patched(self, fname, *args, **kwargs):
+        if not store.get("pdf_done"):
+            store["pdf_done"] = True
+            figure_audit._orig_savefig(self, pdf_path, format="pdf")
         audit = figure_audit.inspect_figure(self)
         texts = []
         labels = []
@@ -132,7 +153,12 @@ def _render_special(cid, out_png, mutation=None):
             result = schematic_struct.render_struct(spec)
     finally:
         mfig.Figure.savefig = figure_audit._patched_savefig
-    return store.get("record") or {}, result
+        if struct_saved is not None:
+            import schematic_struct
+            schematic_struct.TEMPLATES["nmos"]["layers"] = struct_saved
+    rec = store.get("record") or {}
+    rec["pdf"] = pdf_path
+    return rec, result
 
 def _rules_for(cid, rec):
     """五条判据 → dict(ok, notes)。"""
@@ -180,6 +206,313 @@ def _png_white_opaque(png):
     return bool(white and rgba_ok)
 
 
+# ---------------------------------------------------------------------------
+# v1.8.7：新增可计算判据（全部从 PDF 产物量：文本层 + 矢量路径）
+# ---------------------------------------------------------------------------
+def _pdf_page(pdf_path):
+    import pymupdf
+    with pymupdf.open(pdf_path) as doc:
+        page = doc[0]
+        words = [(w[4], float(w[0]), float(w[1]), float(w[2]), float(w[3]))
+                 for w in page.get_text("words")]
+        drawings = page.get_drawings()
+        page_rect = page.rect
+    boxes = []
+    for d in drawings:
+        if d.get("type") not in ("f", "fs"):
+            continue
+        fill = d.get("fill")
+        if not fill or min(fill) < 0.995:
+            continue
+        for it in d["items"]:
+            if it[0] != "re":
+                continue
+            r = it[1]
+            w, h = r.width, r.height
+            if (40 < w < 0.95 * page_rect.width
+                    and 30 < h < 0.95 * page_rect.height):
+                box = (r.x0, r.y0, r.x1, r.y1)
+                if box not in boxes:
+                    boxes.append(box)
+    boxes.sort(key=lambda b: (b[1], b[0]))
+    return words, drawings, boxes
+
+
+def _pdf_polylines(drawings, boxes, min_width=1.1):
+    """深色、实线、width≥1.1 的折线（= 数据曲线；网格/参考线更细且灰）。"""
+    out = []
+    for d in drawings:
+        if d.get("type") != "s":
+            continue
+        col = d.get("color") or (0, 0, 0)
+        if max(col) > 0.25:
+            continue
+        if float(d.get("width") or 0) < min_width:
+            continue
+        dash = str(d.get("dashes") or "").strip()
+        if dash and not dash.startswith("[]"):
+            continue  # 虚线/点线是参考线，不是数据曲线
+        pts = []
+        ok = True
+        for it in d["items"]:
+            if it[0] != "l":
+                ok = False
+                break
+            a, b = it[1], it[2]
+            if not pts:
+                pts.append((float(a.x), float(a.y)))
+            pts.append((float(b.x), float(b.y)))
+        if not ok or len(pts) < 4:
+            continue
+        if boxes and not any(all(box[0] - 2 <= x <= box[2] + 2
+                                 and box[1] - 2 <= y <= box[3] + 2
+                                 for x, y in pts) for box in boxes):
+            continue
+        out.append(pts)
+    return out
+
+
+def _ticks(words, box, side):
+    if side == "x":
+        sel = [w for w in words
+               if w[2] > box[3] + 0.5 and w[2] < box[3] + 16
+               and box[0] - 8 <= (w[1] + w[3]) / 2.0 <= box[2] + 8]
+        sel.sort(key=lambda w: w[1])
+        return [(w[0], (w[1] + w[3]) / 2.0) for w in sel]
+    sel = [w for w in words
+           if w[3] < box[0] - 0.5 and w[3] > box[0] - 32
+           and box[1] - 8 <= (w[2] + w[4]) / 2.0 <= box[3] + 8]
+    sel.sort(key=lambda w: w[2])
+    return [(w[0], (w[2] + w[4]) / 2.0) for w in sel]
+
+
+def _num(label):
+    try:
+        return float(label)
+    except ValueError:
+        return None
+
+
+def _logval(label):
+    m = re.fullmatch(r"10(-?\d+)", label.replace(" ", ""))
+    if not m:
+        return None
+    return 10.0 ** int(m.group(1))
+
+
+def _fit(pairs):
+    (p1, v1), (p2, v2) = pairs[0], pairs[-1]
+    a = (v2 - v1) / (p2 - p1)
+    return a, v1 - a * p1
+
+
+def _inside(pts, box, pad=1.5):
+    return all(box[0] - pad <= x <= box[2] + pad
+               and box[1] - pad <= y <= box[3] + pad for x, y in pts)
+
+
+def _metrics_for(cid, pdf_path, base_spec):
+    """新判据：曲线条数/刻度/极值/出框/十倍频均匀/占空比/对齐/层数/文字。"""
+    res = {}
+    words, drawings, boxes = _pdf_page(pdf_path)
+    curves = _pdf_polylines(drawings, boxes)
+
+    if cid == "C1":
+        box = boxes[0]
+        inside = [pl for pl in curves if _inside(pl, box, 2)]
+        res["C1 曲线条数=1"] = (len(inside) == 1, "%d 条" % len(inside))
+        xt = [(lab, px) for lab, px in _ticks(words, box, "x") if _logval(lab)]
+        if len(xt) >= 2:
+            (l0, p0), (l1, p1) = xt[0], xt[-1]
+            v0, v1 = _logval(l0), _logval(l1)
+            res["C1 首末刻度=1/1e4"] = (
+                abs(math.log10(v0) - 0.0) < 0.01
+                and abs(math.log10(v1) - 4.0) < 0.01,
+                "%s/%s" % (v0, v1))
+            logs = [math.log10(_logval(l)) for l, _p in xt]
+            px = [p for _l, p in xt]
+            a, _b = _fit(list(zip(px, logs)))
+            gaps = [px[i + 1] - px[i] for i in range(len(px) - 1)]
+            med = sorted(gaps)[len(gaps) // 2]
+            dev = max(abs(g - med) / med for g in gaps)
+            res["C1 对数轴每十倍频均匀"] = (dev <= 0.05, "最大偏差 %.3f" % dev)
+        else:
+            res["C1 首末刻度=1/1e4"] = (False, "刻度不足")
+            res["C1 对数轴每十倍频均匀"] = (False, "刻度不足")
+        # -3dB：曲线穿 37 dB 的 x
+        yt = [(lab, px) for lab, px in _ticks(words, box, "y") if _num(lab) is not None]
+        if len(yt) >= 2 and len(xt) >= 2:
+            xa, _xb = _fit([(px, math.log10(_logval(lab))) for lab, px in (xt[0], xt[-1])])
+            ya, yb = _fit([(px, _num(lab)) for lab, px in (yt[0], yt[-1])])
+            pl = inside[0]
+            cross = None
+            for (x1, y1), (x2, y2) in zip(pl, pl[1:]):
+                d1, d2 = (ya * y1 + yb) - 37.0, (ya * y2 + yb) - 37.0
+                if d1 == 0 or d1 * d2 < 0:
+                    t = d1 / (d1 - d2) if d1 != d2 else 0.0
+                    cross = x1 + (x2 - x1) * t
+                    break
+            if cross is None:
+                res["C1 -3dB 点"] = (False, "无 37dB 交点")
+            else:
+                f_meas = 10.0 ** (xa * cross + _xb)
+                f_exp = 10.0 * 10.0 ** (3.0 / 20.0)
+                res["C1 -3dB 点±2%"] = (
+                    abs(f_meas - f_exp) / f_exp <= 0.02,
+                    "实测 %.3f / 解析 %.3f Hz" % (f_meas, f_exp))
+        else:
+            res["C1 -3dB 点±2%"] = (False, "刻度不足")
+        res["C1 曲线不出框"] = (all(_inside(pl, box, 2) for pl in inside),
+                             "%d 条" % len(inside))
+
+    if cid == "C2":
+        box = boxes[0]
+        inside = [pl for pl in curves if _inside(pl, box, 2)]
+        res["C2 曲线条数=4"] = (len(inside) == 4, "%d 条" % len(inside))
+        xt = [(lab, px) for lab, px in _ticks(words, box, "x") if _num(lab) is not None]
+        yt = [(lab, px) for lab, px in _ticks(words, box, "y") if _num(lab) is not None]
+        if len(xt) >= 2:
+            xa, xb = _fit([(px, _num(lab)) for lab, px in (xt[0], xt[-1])])
+            first, last = _num(xt[0][0]), _num(xt[-1][0])
+            res["C2 首末刻度覆盖数据 0..5"] = (
+                abs(first) < 0.01 and last >= 5.0 and last <= 6.3,
+                "%.2f..%.2f" % (first, last))
+        else:
+            xa = xb = 0.0
+            res["C2 首末刻度覆盖数据 0..5"] = (False, "刻度不足")
+        if len(yt) >= 2:
+            ya, yb = _fit([(px, _num(lab)) for lab, px in (yt[0], yt[-1])])
+            meas = []
+            for pl in inside:
+                x_end = max(p[0] for p in pl)
+                end_y = [p[1] for p in pl if abs(p[0] - x_end) < 0.5]
+                if end_y:
+                    meas.append(ya * end_y[-1] + yb)
+            v_a = float(base_spec["curve"]["params"].get("V_A", 100))
+            beta = float(base_spec["curve"]["params"].get("beta", 100))
+            exp = sorted(beta * ib * (1.0 + 5.0 / v_a) * 1e3
+                         for ib in (10e-6, 20e-6, 30e-6, 40e-6))
+            ok = len(meas) == 4 and all(
+                abs(m - e) / e <= 0.01 for m, e in zip(sorted(meas), exp))
+            res["C2 族末端值=βIb(1+5/V_A)"] = (
+                ok, "实测 %s" % ["%.3f" % v for v in sorted(meas)])
+        else:
+            res["C2 族末端值=βIb(1+5/V_A)"] = (False, "刻度不足")
+        res["C2 曲线不出框"] = (all(_inside(pl, box, 2) for pl in inside),
+                             "%d 条" % len(inside))
+
+    if cid == "C3":
+        res["C3 曲线条数=4"] = (len(curves) == 4, "%d 条" % len(curves))
+        res["C3 曲线不出框"] = (
+            all(any(_inside(pl, b, 2) for b in boxes) for pl in curves),
+            "%d 条 / %d 轴" % (len(curves), len(boxes)))
+        lower = max(boxes, key=lambda b: b[1])
+        trans = [pl for pl in curves if _inside(pl, lower, 2)]
+        xt = [(lab, px) for lab, px in _ticks(words, lower, "x")
+              if _num(lab) is not None]
+        if trans and len(xt) >= 2:
+            xa, xb = _fit([(px, _num(lab)) for lab, px in (xt[0], xt[-1])])
+            left = min(trans[0], key=lambda p: p[0])
+            vth = float(base_spec["curve"]["params"].get("Vth", 1))
+            v = xa * left[0] + xb
+            res["C3 转移曲线起点=Vth±3%"] = (
+                abs(v - vth) / max(abs(vth), 1e-9) <= 0.03,
+                "实测 %.3f / Vth %.3f" % (v, vth))
+        else:
+            res["C3 转移曲线起点=Vth±3%"] = (False, "无转移曲线")
+
+    if cid == "L6":
+        box = boxes[0]
+        xt = [(lab, px) for lab, px in _ticks(words, box, "x") if _num(lab) is not None]
+        if len(xt) >= 2:
+            xa, xb = _fit([(px, _num(lab)) for lab, px in (xt[0], xt[-1])])
+        else:
+            xa, xb = 1.0, 0.0
+        # 行名在坐标区左内侧（xlim 含 -0.8），按 y 最近匹配到曲线行
+        labels = [(w[0], (w[2] + w[4]) / 2.0) for w in words
+                  if w[0] in ("CLK", "D", "Q")]
+        by_name = {}
+        for pl in curves:
+            avg = sum(p[1] for p in pl) / len(pl)
+            if labels:
+                name = min(labels, key=lambda kv: abs(kv[1] - avg))[0]
+                by_name.setdefault(name, []).append(pl)
+        clk = by_name.get("CLK", [None])[0]
+        if clk:
+            hi = min(p[1] for p in clk)
+            lo = max(p[1] for p in clk)
+            rising = 0
+            for (x1, y1), (x2, y2) in zip(clk, clk[1:]):
+                if abs(x1 - x2) < 0.5 and abs(y1 - lo) < 2 and abs(y2 - hi) < 2:
+                    rising += 1
+            res["L6 周期数=4"] = (rising == 4, "上升沿 %d 个" % rising)
+            high_len = low_len = 0.0
+            for (x1, y1), (x2, y2) in zip(clk, clk[1:]):
+                if abs(y1 - y2) < 0.5:
+                    ln = abs((xa * x2 + xb) - (xa * x1 + xb))
+                    if abs(y1 - hi) < 2:
+                        high_len += ln
+                    elif abs(y1 - lo) < 2:
+                        low_len += ln
+            duty = high_len / (high_len + low_len) if (high_len + low_len) else 0.0
+            res["L6 占空比±5%"] = (abs(duty - 0.5) <= 0.05, "实测 %.3f" % duty)
+            d_pl = by_name.get("D", [None])[0]
+            if d_pl:
+                d_edges = [(xa * x1 + xb) for (x1, y1), (x2, y2)
+                           in zip(d_pl, d_pl[1:]) if abs(x1 - x2) < 0.5
+                           and abs(y1 - y2) > 2]
+                c_edges = [(xa * x1 + xb) for (x1, y1), (x2, y2)
+                           in zip(clk, clk[1:]) if abs(x1 - x2) < 0.5
+                           and abs(y1 - y2) > 2]
+                worst = 0.0
+                for de in d_edges:
+                    if c_edges:
+                        worst = max(worst, min(abs(de - ce) for ce in c_edges))
+                res["L6 D 沿对齐≤0.5 小格"] = (worst <= 0.5 + 1e-6,
+                                             "最大偏差 %.3f" % worst)
+            else:
+                res["L6 D 沿对齐≤0.5 小格"] = (False, "无 D 曲线")
+        else:
+            for key in ("L6 周期数=4", "L6 占空比±5%", "L6 D 沿对齐≤0.5 小格"):
+                res[key] = (False, "无 CLK 曲线")
+
+    if cid in ("S1", "S2", "S3", "S4"):
+        filled = 0
+        for d in drawings:
+            if d.get("type") != "fs" or len(d["items"]) != 1:
+                continue
+            it = d["items"][0]
+            if it[0] != "re":
+                continue
+            r = it[1]
+            fill = d.get("fill")
+            if not fill or min(fill) > 0.98 or max(fill) < 0.2:
+                continue
+            if r.width * r.height < 10:
+                continue
+            filled += 1
+        exp_fill = {"S1": 7, "S2": 7, "S3": 2, "S4": 7}[cid]
+        res["%s 填充层数=%d" % (cid, exp_fill)] = (
+            filled == exp_fill, "实测 %d" % filled)
+        joined = "".join(w[0] for w in words).replace(" ", "")
+        labels = {
+            "S1": ["n⁺", "p⁻", "SiO₂", "多晶硅", "P型衬底"],
+            "S2": ["p⁺", "n⁻", "SiO₂", "多晶硅", "N型衬底"],
+            "S3": ["P区", "N区", "耗尽区"],
+            "S4": ["N⁺发射区", "P基区", "N集电区"],
+        }[cid]
+        missing = [lab for lab in labels if lab.replace(" ", "") not in joined]
+        res["%s 掺杂/区域标注齐" % cid] = (not missing, "缺 %s" % missing)
+        params = base_spec.get("struct", {}).get("params") or {}
+        dims = {"S1": ("L", "W"), "S2": ("L", "W"),
+                "S3": ("x_p", "x_n"), "S4": ("L", "W")}[cid]
+        miss_dim = [d for d in dims if ("%s=%s" % (d, params.get(d))) not in joined]
+        res["%s 尺寸文字=params" % cid] = (
+            not miss_dim, "缺 %s（全文 %s）" % (miss_dim, joined[:60]))
+
+    return res
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     failures = []
@@ -194,6 +527,10 @@ def main():
                "size_cm": canvas,
                "rules": _rules_for(cid, rec),
                "white_opaque": _png_white_opaque(png) if os.path.isfile(png) else False}
+        # v1.8.7：新增可计算判据（吃 PDF 产物）
+        extra = _metrics_for(cid, rec.get("pdf"), specs.GOLDEN[cid])
+        for name, (ok, note) in extra.items():
+            row["rules"][name] = {"ok": bool(ok), "note": note}
         row["ok"] = bool(all(r["ok"] for r in row["rules"].values()) and row["white_opaque"])
         for name, r in row["rules"].items():
             if not r["ok"]:
@@ -217,8 +554,25 @@ def main():
         print("%s → %s %s" % (mid, rule, "红（判据有效）" if red else "未红（变异失效！）"))
         if not red:
             failures.append("%s 未在 %s 上红（变异失效）" % (mid, rule))
+    # ---- v1.8.7：新增 6 条变异（必须红在对应新判据上）----
+    for mid, cid, rule in (
+            ("MUT-Z4-f", "C2", "C2 曲线条数=4"),
+            ("MUT-Z4-g", "C1", "C1 -3dB 点±2%"),
+            ("MUT-Z4-h", "L6", "L6 占空比±5%"),
+            ("MUT-Z4-i", "L6", "L6 周期数=4"),
+            ("MUT-Z4-j", "S1", "S1 填充层数=7"),
+            ("MUT-Z4-k", "S1", "S1 尺寸文字=params")):
+        rec, _res = _render_special(cid, base_png, mutation=mid)
+        rules = _metrics_for(cid, rec.get("pdf"), specs.GOLDEN[cid])
+        red = not rules.get(rule, (False,))[0]
+        print("%s → %s %s" % (mid, rule, "红（判据有效）" if red else "未红（变异失效！）"))
+        if not red:
+            failures.append("%s 未在 %s 上红（变异失效）" % (mid, rule))
     if os.path.isfile(base_png):
         os.remove(base_png)
+    base_pdf = os.path.splitext(base_png)[0] + ".pdf"
+    if os.path.isfile(base_pdf):
+        os.remove(base_pdf)
     report = {"rows": rows, "failures": failures,
               "verdict": "PASS" if not failures else "FAIL"}
     fd, tmp = tempfile.mkstemp(suffix=".json", dir=OUT_DIR)
@@ -232,7 +586,8 @@ def main():
         for item in failures:
             print("  -", item)
         return 1
-    print("ALL PASS：8 张特殊图五条判据 + 白底不透明 + 变异 5/5 必红")
+    total = sum(len(r["rules"]) for r in rows)
+    print("ALL PASS：8 张特殊图 %d 条判据 + 白底不透明 + 变异 11/11 必红" % total)
     return 0
 
 

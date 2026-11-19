@@ -82,7 +82,8 @@ def _bode(ax, params):
 def _bjt(ax, params):
     v_a = _value(params.get("V_A", "100"))
     beta = float(params.get("beta", 100))
-    base = [10e-6, 20e-6, 30e-6, 40e-6]
+    n_curves = max(1, min(4, int(params.get("curves", 4))))
+    base = [10e-6, 20e-6, 30e-6, 40e-6][:n_curves]
     vces = [idx * 0.1 for idx in range(0, 51)]
     for ib in base:
         ics = [beta * ib * (1.0 + vce / v_a) for vce in vces]
@@ -105,7 +106,8 @@ def _bjt(ax, params):
 def _mos(ax_m, ax_t, params):
     vth = _value(params.get("Vth", "1"))
     k = _value(params.get("k", "1m"))
-    vgs_set = [vth + 0.5, vth + 1.0, vth + 1.5]
+    n_out = max(1, min(3, int(params.get("curves", 3))))
+    vgs_set = [vth + 0.5, vth + 1.0, vth + 1.5][:n_out]
     vdss = [idx * 0.1 for idx in range(0, 61)]
     for vgs in vgs_set:
         vov = vgs - vth

@@ -1,18 +1,18 @@
-# v176 符号规范表（96 类注册表对账）
+# v176 符号规范表（104 类注册表对账）
 
-- 日期：2026-11-14
+- 日期：2026-11-19（v1.8.6：P1 插槽清零 + 补足 104 键）
 - 仓库：`dsh-mech-workbench`（源自 v1.7.6 符号审计，见 git history；工作副本路径不入库）
-- 主表行数 = `REGISTRY` 键数 = **96**（`symbol_spec_cases` 门校验口径：行数必须等于键数）
+- 主表行数 = `REGISTRY` 键数 = **104**（`symbol_spec_cases` 门校验口径：行数必须等于键数）
 
 ## 0.1 用途
 
-本表是 v176 原理图符号的**单源规范表**：把 `scripts/schematic_symbols.py` 的注册表（`REGISTRY`，96 键）逐键展开为"名称 / 依据 / 几何形状 / 易混判据 / 校样格位"六列对账行，供文档、校样图与门禁共用。中文名与依据不另立第二套：文档、校样图、门禁全部取自注册表 `BRIEF_ZH`（中文名）与 `STD_REF`（依据）单源；引脚电气语义（etype/flags）取 `pin_defs(kind)` 单源。
+本表是 v176 原理图符号的**单源规范表**：把 `scripts/schematic_symbols.py` 的注册表（`REGISTRY`，104 键）逐键展开为"名称 / 依据 / 几何形状 / 易混判据 / 校样格位"六列对账行，供文档、校样图与门禁共用。中文名与依据不另立第二套：文档、校样图、门禁全部取自注册表 `BRIEF_ZH`（中文名）与 `STD_REF`（依据）单源；引脚电气语义（etype/flags）取 `pin_defs(kind)` 单源。
 
 ## 0.2 生成方式（数据源与对账）
 
-- **数据源 1：`scripts/schematic_symbols.py`** —— `REGISTRY`（96 键，导入期 `assert len(REGISTRY) == 96`）、`BRIEF_ZH`、`STD_REF`、`pin_defs(kind)`（每引脚 etype/flags/glyph_only）、`paint_*` 系列函数（形状定义列按对应 painter **读码**提炼；同名 painter 重复定义时按模块覆盖语义取后定义）。本表不编造任何几何数字，全部来自 painter 源码局部坐标。
-- **数据源 2：`docs/symbols-sheet.json`** —— `tools/make_symbol_sheet.py` 的产物（格位清单 kind→col/row/backend/error）。"校样格位"列直取其 row/col（0 基）与 backend；对账时 87 格正常（86 格 circuitikz + Bus 1 格 mpl-grid），U/port 两格报错（V2Error，backend="-"），如实标注在对应行。
-- **门禁**：`symbol_spec_cases` 门校验"主表行数 = `REGISTRY` 键数（96）"；P1 插槽 8 类无校样格位，写 `-`。
+- **数据源 1：`scripts/schematic_symbols.py`** —— `REGISTRY`（104 键，导入期 `assert len(REGISTRY) == 104`）、`BRIEF_ZH`、`STD_REF`、`pin_defs(kind)`（每引脚 etype/flags/glyph_only）、`paint_*` 系列函数（形状定义列按对应 painter **读码**提炼；同名 painter 重复定义时按模块覆盖语义取后定义）。本表不编造任何几何数字，全部来自 painter 源码局部坐标。
+- **数据源 2：`docs/symbols-sheet.json`** —— `tools/make_symbol_sheet.py` 的产物（格位清单 kind→col/row/backend/error）。"校样格位"列直取其 row/col（0 基）与 backend；v1.8.6 复核：104 格全部正常出图、0 格报错（circuitikz 与 mpl-grid 各自如实标注）。
+- **门禁**：`symbol_spec_cases` 门校验"主表行数 = `REGISTRY` 键数（104）"；v1.8.6 起 P1 插槽清空（0 类），全部 104 键都有校样格位。
 
 ## 0.3 与 docs/symbols-sheet.png 的对应关系
 
@@ -41,13 +41,13 @@
 
 - 国标类：**分部级**——"GB/T 4728.5（稳压二极管）"格式 = 部分号 + 括注符号名；**不虚编 GB/T 的 S 编号条款号**（本仓库未逐条核对到条，就不写条号）。
 - 教材类：**章节级**——如"阎石《数字电子技术基础》传输门"、"教材高频章节（LC 谐振回路）"。
-- P1 插槽 8 类：依据 = "P1 插槽"（未实现字形，无国标对照可声明）。
+- v1.8.6 起 P1 插槽清空：原 8 类（光耦/OTA/霍尔/继电器/谐振器/电机/步进/热敏）全部按 GB/T 4728 分部依据正画，不再有"未实现字形"行。
 
 ## 0.6 几何坐标约定（读表须知）
 
 形状定义列按 **painter 局部坐标**描述：原点 = 符号中心，+x 右、+y 上，1 单位 ≈ 1 格。两端件本体占满 [-0.5,0.5]（引脚即本体短边中点）；三端件占 2×2 块，端子落块边界中点（B/G=(-1,0)、C/D=(0,+1)、E/S=(0,-1)）。每行形状定义末尾给 tikz 通道路由（`tools/tikz_emit.py`）：`to[宏]` 来自 `_TO_MAP`，"自绘"来自 `_TWO_TERM_CUSTOM` / 半导体族自绘分支 / 块自绘分支，`node[形状]` 来自 `_NODE_MAP`，门/数字块走矩形+内标分支。
 
-## 1. 主表（96 行，一行一个 REGISTRY 键，顺序 = 注册表顺序）
+## 1. 主表（104 行，一行一个 REGISTRY 键，顺序 = 注册表顺序）
 
 | 符号键 | 名称 | 依据 | 形状定义（几何级 + tikz 通道） | 易混组与区分判据 | 校样格位 |
 |---|---|---|---|---|---|
@@ -139,17 +139,25 @@
 | Probe | 探针 | GB/T 4728.9（探针/测试探针） | 引线 + 实心小圆（圆心 (0.14,0)，r=0.13）+ 针头斜杠 (0.14,0)→(0.42,0.26)；单引脚，etype=passive；tikz：自绘实心圆+斜杠 | 标记组：实心圆+针头斜杠=探针；与 TP 区分=实心+斜杠 vs 空心 | r0c1（circuitikz） |
 | NC | 不连接(NC) | GB/T 4728.2（不连接限定符号） | 引线 (-0.5,0)→(-0.10,0) + 叉（两斜线 (-0.10,±0.18)→(0.26,∓0.18)）；单引脚，etype=no_connect；tikz：自绘叉 | 标记组：引线+叉=NC；误接由 ERC-04 判（ERC 文档） | r0c0（circuitikz） |
 | IC | 集成电路框 | GB/T 4728.13（集成电路框） | 参数化矩形（默认 1.0×0.8）+ 加粗 label + pin_labels 脚名文本（left/right/bottom 三边）；引脚动态（pin_layout，缺省 in 左 (-1,0)/out 右 (1,0)/gnd 底 (0,-0.8)）；gnd etype=power_in；tikz：自绘矩形+脚名（B21-5 弃用 dipchip） | 方框组：带脚名与 gnd 的集成电路框；与 Block 区分=有无脚名/电源脚 | r5c5（circuitikz） |
-| OPTO | 光耦(P1) | P1 插槽（hint 见 P1_SLOTS） | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=光耦（P1 插槽），实现时按具体器件改绑 etype | P1 插槽组：占位无字形；与已实现行区分=无 paint_* 函数、无校样格位 | - |
-| OTA | 跨导运放(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=跨导运放（P1 插槽） | P1 插槽组：占位无字形 | - |
-| HALL | 霍尔(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=霍尔传感器（P1 插槽） | P1 插槽组：占位无字形 | - |
-| RELAY | 继电器(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=继电器（P1 插槽） | P1 插槽组：占位无字形 | - |
-| RESONATOR | 陶瓷谐振器(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=陶瓷谐振器（P1 插槽） | P1 插槽组：占位无字形 | - |
-| MOTOR | 电机(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=直流电机（P1 插槽） | P1 插槽组：占位无字形 | - |
-| STEPPER | 步进电机(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=步进电机（P1 插槽） | P1 插槽组：占位无字形 | - |
-| THERMISTOR | 热敏电阻(P1) | P1 插槽 | P1 插槽（未实现字形）：draw() 抛 UnsupportedSymbol；现为 2 脚 stub（引脚 (±0.5,0)，etype=passive）；hint=热敏电阻（P1 插槽） | P1 插槽组：占位无字形 | - |
+| OPTO | 光耦合器 | GB/T 4728.5（光耦合器） | 左 LED（竖放：三角 (-0.90,0.26)/(-0.54,0.26)/(-0.72,-0.02) + 阴极杠 + 两条向右实心耦合箭头）+ 中间双竖隔离线（x=-0.12/-0.05, y±0.62）+ 右光敏三极管（基极悬空，C/E 引线到 (1,±0.5)）；引脚 A/K=(-1,±0.5)、C/E=(1,±0.5)，groups=[[A,K],[C,E]]；仅有 mpl 字形通道（tikz 如实拒答） | 光耦组：双隔离线 + ≥2 实心耦合箭头 + 隔离线区间无横向跨线；与「LED+D_photo 两元件并排」区分=单键完整字形；与 IC_block 区分=无矩形外框 | r10c2（mpl-grid） |
+| OTA | 跨导运算放大器 | GB/T 4728.13（跨导放大器） | 三角 (-1,±1)→(0.85,0) + 输入 +/−（线段）+ 输出口内侧实心箭头 + 三角内 g_m 文本 + 下沿偏置引线到 (0,-1)；引脚 inp/inn=(-1,±0.5)、out=(1,0)、iabc=(0,-1)；etype：inp/inn/iabc=input、out=output | OTA 组：闭环三角 + 输出箭羽 + g_m 文本；与 U 运放区分=输出电流源箭头 + iabc 偏置端 | r10c4（mpl-grid） |
+| HALL | 霍尔元件 | GB/T 4728.6（霍尔元件） | 矩形薄片 [-0.60,0.60]×[-0.35,0.35] + 内部 H 文本；激励端 vcc/gnd=(-1,±0.5)，霍尔输出 out+/out-= (1,±0.5)，四条引线经竖短段接薄片角；etype：vcc/gnd=power_in、out±=output | 霍尔组：矩形薄片内 H 文本 + 四脚两两分居两侧；与 IC_block 区分=无脚名框、内部是 H | r6c0（mpl-grid） |
+| RELAY | 继电器 | GB/T 4728.7（继电器） | 线圈=竖长矩形 [-0.95,-0.55]×[-0.50,0.50]（非电感圆弧）+ 机械联动虚线（y=0, x -0.55..0.55，stroke-dasharray）+ 右侧闸刀触点（COM 下、NO 上、NC 中，两段独立斜触片）；引脚 coil±=(-1,±0.5)、com=(1,-0.5)、no=(1,0.5)、nc=(1,0) | 继电器组：线圈矩形 + 虚线联动 + ≥2 斜触片；与 RELAY 退化（线圈用圆弧）区分=是否有竖长矩形；与普通开关区分=有线圈+虚线 | r11c5（mpl-grid） |
+| RESONATOR | 陶瓷谐振器 | GB/T 4728.4（陶瓷谐振器） | 两极板（x=±0.20, y±0.28）+ 中间**横放**压电片 [-0.16,0.16]×[-0.12,0.12]（宽>高）+ 两端引线；引脚 1/2=(±0.5,0) | 谐振器组：两平行极板 + 中间横片；与 C 区分=极板间有矩形；与 XTAL 区分=中间片横放（XTAL 竖放） | r12c0（mpl-grid） |
+| MOTOR | 直流电动机 | GB/T 4728.6（旋转电动机） | 圆 r=0.42 + 圆内 M 文本 + 左上 + / 右上 − 极性短线段 + 两侧引线；引脚 +/-=(-0.5,0)/(0.5,0)，etype=power_in | 电机组：圆 + M；与独立源 V/I 区分=圆内是 M 且无穿心弦/箭头 | r8c4（mpl-grid） |
+| STEPPER | 步进电动机 | GB/T 4728.6（步进电动机） | 圆 r=0.45 + 圆内 M + 圆内下部三级阶梯（3 短横 + 3 竖段）+ 四端折线引线；引脚 a/a'=(-0.5,±0.5)、b/b'=(0.5,±0.5) | 步进组：圆 + M + ≥2 阶梯短横；与 MOTOR 区分=阶梯记号（差异阈值由 S2 位图门复核） | r13c5（mpl-grid） |
+| THERMISTOR | 热敏电阻 | GB/T 4728.4（热敏电阻器） | 电阻方框 [-0.40,0.40]×[-0.20,0.20] + 斜穿线 (-0.48,-0.32)→(0.42,0.30)（约 34°）+ 左下折角短横 + −t°/+t° 文本（params.type=PTC 时 +t°）；引脚 1/2=(±0.5,0) | 热敏组：方框 + 斜穿线 + 温度文本；与 R 区分=斜穿线；与 R_pot 区分=无斜箭头压杆 | r14c5（mpl-grid） |
+| BATTERY | 电池组 | GB/T 4728.3（电池组） | 三组「长/短」极板交替（长 0.60 格、短 0.30 格，x=-0.32/-0.22/-0.08/0.02/0.14/0.24）+ 两端引线；引脚 1/2=(±0.5,0) | 电池组：≥3 长极板 + ≥3 短极板交替；与 C 区分=多对不等长极板 | r1c0（mpl-grid） |
+| SPEAKER | 扬声器 | GB/T 4728.10（扬声器） | 音圈方 + 锥盆六边形轮廓 + 右侧两道声波弧；引脚 1/2=(±0.5,0) | 扬声器组：锥盆 + ≥2 声波弧；与 LAMP 区分=锥盆非圆、无声波交叉线 | r13c3（mpl-grid） |
+| MIC | 传声器 | GB/T 4728.10（传声器） | 话筒圆 r=0.22 + 圆内竖杆 + 左侧两道声波弧 + 两侧引线；引脚 1/2=(±0.5,0) | 传声器组：小圆 + 竖杆 + ≥2 声波弧；与 SPEAKER 区分=无锥盆、小圆 r<0.32 格 | r8c2（mpl-grid） |
+| PHOTORESISTOR | 光敏电阻 | GB/T 4728.5（光敏电阻器） | 电阻方框 [-0.35,0.35]×[-0.15,0.15] + 两支带实心箭头的入射光（左上→右下）；引脚 1/2=(±0.5,0) | 光敏电阻组：方框 + ≥2 实心入射箭头；与 THERMISTOR 区分=无斜穿线；与 PHOTODIODE 区分=本体是电阻框 | r10c5（mpl-grid） |
+| THERMOCOUPLE | 热电偶 | GB/T 4728.6（热电偶） | 两种导体从 (-0.30,0) 分叉到 (±0.22) 再汇于热端 (0.20,0)，热端为实心小菱形；引脚 1/2=(±0.5,0) | 热电偶组：≥4 斜导体 + 热端实心结点；与电阻/二极管区分=无方框/三角、有汇合点 | r15c0（mpl-grid） |
+| SPARK_GAP | 放电间隙 | GB/T 4728.7（放电间隙） | 两枚对顶空心三角（尖端相距 0.08 格）+ 两侧引线；引脚 1/2=(±0.5,0) | 放电间隙组：两三角尖端相对且不接触；与 SCR/TRIAC 区分=无门极、双三角对称 | r13c2（mpl-grid） |
+| DELAY_LINE | 延迟线 | GB/T 4728.10（延迟线） | 方框 [-0.38,0.38]×[-0.22,0.22] + 内部一级阶跃波形（3 段、2 层）+ 两端引线；引脚 1/2=(±0.5,0) | 延迟线组：方框 + 内部阶跃（≥2 层短段）；与 Block/IC 区分=内部有阶跃而非文字脚名 | r2c4（mpl-grid） |
+| ATTENUATOR | 衰减器 | GB/T 4728.10（衰减器） | 方框 [-0.38,0.38]×[-0.22,0.22] + 框内斜向衰减箭头（斜杆 + 实心箭羽）+ 两端引线；引脚 1/2=(±0.5,0) | 衰减器组：方框 + 框内斜杆 + 实心箭头；与 THERMISTOR 区分=有箭羽（热敏无）；与 DELAY_LINE 区分=内部是箭头非阶跃 | r0c5（mpl-grid） |
 
 ## 2. 校样对账附注
 
-- 本次对账读取 `docs/symbols-sheet.json`：88 格（96 − 8 个 P1 插槽），87 格正常渲染（86 格 backend=circuitikz、Bus 1 格 backend=mpl-grid），2 格报错——U（r13c1，V2Error：三端器件需 3 个节点收到 2 个）、port（r14c3，V2Error：端口节点 1 无坐标），对应 png 格位为报错态。两格修复后重跑 `tools/make_symbol_sheet.py` 即对齐，不影响本表行数与几何定义（门校验只对行数=键数）。
+- 本次对账读取 `docs/symbols-sheet.json`：**104 格 = 104 个注册表键**（P1 插槽已清空），104 格全部正常渲染、0 格报错；16 个新字形（8 类 P1 + 8 类常用符号）走 mpl-grid 通道，其余按 circuitikz/mpl-grid 如实标注。`tools/make_symbol_sheet.py` 复核输出：`sheet: 104 类 104 格 -> docs/symbols-sheet.png（失败 0）`。
 - 二极管族内 zener/schottky 的钩形、MOS 增强虚线沟道/耗尽实线沟道、MOS↔IGBT 箭头位置、受控源四分的输出/控制记号，均以本表形状定义列的 painter 源码坐标为准；校样格位仅供人眼比对，不作为几何仲裁源。
 - tikz 通道的通道差异（如 SCHMITT 迟滞回线暂不叠画、MULT 无 × 叠画、Bus 无 _TO_MAP 映射）已在形状定义列如实注明——通道差异属于渲染实现状态，规范几何以 mpl painter 为准。

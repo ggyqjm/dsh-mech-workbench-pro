@@ -401,6 +401,10 @@ add("sch_render_golden.py --gate（v1.7.2-T2：渲染 42/42 + oracle 42/42）",
 # 并点必须 short 红且点名两节点（预言机有牙，不许是放软的尺子）。
 add("oracle_mutation_o1o2_cases.py（v1.7.2-T2 门 A'：MUT-O1/O2 双红）",
     [PY, os.path.join(HERE, "cases", "oracle_mutation_o1o2_cases.py")])
+# v1.8.6（追加在任务段末尾）：八类 P1 符号集成门（出图 + 几何 5 判据 +
+# 形状断言 + 隔离组不连通；39 项）
+add("p1_symbols_cases.py（v1.8.6：八类 P1 符号集成 + 隔离）",
+    [PY, os.path.join(HERE, "cases", "p1_symbols_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

@@ -156,8 +156,10 @@ def parse_ink(svg_path):
 
     polys = []
     scales = []
+    dashes = []
+    dash_polys = []
 
-    def emit_path(d, fill, mm):
+    def emit_path(d, fill, mm, dashed=False):
         toks = re.findall(r"[A-Za-z]|" + _PT, d)
         pts, lx, ly, cmd, start, i = [], None, None, "L", None, 0
         m_done = False  # 本条 M/m 命令的首对坐标是否已消费
@@ -168,6 +170,8 @@ def parse_ink(svg_path):
         def flush():
             if pts:
                 polys.append((pts, fill))
+                if dashed:
+                    dash_polys.append((pts, fill))
 
         def bez(cmdname, xs):
             # xs 已是绝对局部坐标
@@ -274,7 +278,13 @@ def parse_ink(svg_path):
             return
         if abs(mm[0]) > 1e-6:
             scales.append(abs(mm[0]))
-        emit_path(data_of(node), fill_of(node), mm)
+        style = node.get("style") or ""
+        dashattr = node.get("stroke-dasharray") or ""
+        is_dash = ("dasharray" in style and "dasharray: none" not in style) \
+            or (dashattr and dashattr.strip() not in ("", "none"))
+        if is_dash:
+            dashes.append(True)
+        emit_path(data_of(node), fill_of(node), mm, dashed=bool(is_dash))
 
     walk(root, [1, 0, 0, 1, 0, 0])
     segs = []
@@ -282,7 +292,70 @@ def parse_ink(svg_path):
         for a, b in zip(pts, pts[1:]):
             segs.append((a, b))
     scale = sorted(scales)[len(scales) // 2] if scales else 1.0
-    return {"polys": polys, "segs": segs, "scale": scale}
+    return {"polys": polys, "segs": segs, "scale": scale,
+            "dash_paths": len(dashes), "dash_polys": dash_polys}
+
+
+def parse_svg_texts(svg_path):
+    """mpl SVG 的文本层：[(text, x, y)]（<text><tspan x y>，应用坐标矩阵）。
+
+    circuitikz 通道的文字不进 SVG（走 PDF 文本层），本函数只服务 mpl 通道
+    （v1.8.6 的 8 类 P1 + 8 类常用符号都走 mpl 字形）。
+    """
+    root = ET.parse(svg_path).getroot()
+    out = []
+
+    def mat_of(node):
+        """SVG transform 全语法（mpl 文字组用 translate，不是 matrix）。"""
+        s = node.get("transform") or ""
+        mat = [1, 0, 0, 1, 0, 0]
+        for name, args in re.findall(r"([a-zA-Z]+)\(([^)]*)\)", s):
+            vals = [float(v) for v in re.split(r"[\s,]+", args.strip()) if v]
+            if name == "matrix" and len(vals) == 6:
+                t = vals
+            elif name == "translate" and vals:
+                t = [1, 0, 0, 1, vals[0], vals[1] if len(vals) > 1 else 0.0]
+            elif name == "scale" and vals:
+                t = [vals[0], 0, 0, vals[-1], 0, 0]
+            else:
+                continue
+            mat = _mul(mat, t)
+        return mat
+
+    def walk(node, m):
+        mm = _mul(m, mat_of(node))
+        tag = node.tag.split("}")[-1]
+        if tag in ("g", "svg", "a"):
+            for ch in node:
+                walk(ch, mm)
+            return
+        if tag != "text":
+            return
+        own = (node.text or "").strip()
+        if own:
+            x = float(node.get("x") or 0.0)
+            y = float(node.get("y") or 0.0)
+            out.append((own, *_ap(mm, x, y)))
+
+        def collect(n, m2):
+            for ch in n:
+                t2 = ch.tag.split("}")[-1]
+                m3 = _mul(m2, mat_of(ch))
+                if t2 in ("tspan", "text"):
+                    # mpl 单字符文本直接挂在 <text> 上（无 tspan 子节点）
+                    txt = (ch.text or "").strip()
+                    if txt:
+                        x = float(ch.get("x") or 0.0)
+                        y = float(ch.get("y") or 0.0)
+                        out.append((txt, *_ap(m3, x, y)))
+                    collect(ch, m3)
+                elif t2 in ("g", "a"):
+                    collect(ch, m3)
+
+        collect(node, mm)
+
+    walk(root, [1, 0, 0, 1, 0, 0])
+    return out
 
 
 def _poly_shape(pts):
@@ -501,7 +574,73 @@ def _curved_body(ink, K):
     return n
 
 
-def s1_pred(kind, ink, pdf_text, K):
+def _vsegs(ink):
+    """竖直线段 [(x, ylo, yhi)]。"""
+    out = []
+    for a, b in ink["segs"]:
+        if abs(a[0] - b[0]) < 1e-6:
+            out.append((a[0], min(a[1], b[1]), max(a[1], b[1])))
+    return out
+
+
+def _hsegs(ink):
+    """水平线段 [(y, xlo, xhi)]。"""
+    out = []
+    for a, b in ink["segs"]:
+        if abs(a[1] - b[1]) < 1e-6:
+            out.append((a[1], min(a[0], b[0]), max(a[0], b[0])))
+    return out
+
+
+def _slanted(ink, K, lmin=0.18, lmax=0.95, amin=15.0, amax=75.0):
+    """长度/角度受限的斜线段（排除圆采样短段：短段 <0.18K）。"""
+    out = []
+    for a, b in ink["segs"]:
+        dx, dy = abs(a[0] - b[0]), abs(a[1] - b[1])
+        ln = math.hypot(dx, dy)
+        if not (lmin * K <= ln <= lmax * K):
+            continue
+        ang = math.degrees(math.atan2(dy, dx))
+        if amin <= ang <= amax:
+            out.append((a, b, ln, ang))
+    return out
+
+
+def _rect_polys(ink, K, min_w=0.3, min_h=0.12, min_aspect=1.2):
+    """闭合矩形 poly（4–6 点、首尾同点），返回 [(bbox, pts)]。"""
+    out = []
+    for pts, _f in ink["polys"]:
+        if not (4 <= len(pts) <= 6):
+            continue
+        if _dist(pts[0], pts[-1]) > 0.02 * K:
+            continue
+        x0, y0, x1, y1 = _poly_bbox(pts)
+        w, h = x1 - x0, y1 - y0
+        if w < min_w * K or h < min_h * K:
+            continue
+        if max(w, h) > 2.2 * K:
+            continue  # 整页底图/轴框，不是符号本体
+        if max(w, h) < min_aspect * min(w, h):
+            continue
+        out.append(((x0, y0, x1, y1), pts))
+    return out
+
+
+def _small_arrows(ink, K, max_side=0.35):
+    """黑填充小箭羽（排除整页底图/宿主电阻框这类大填充矩形）。"""
+    out = []
+    for pts in _filled_arrowheads(ink):
+        x0, y0, x1, y1 = _poly_bbox(pts)
+        if max(x1 - x0, y1 - y0) <= max_side * K:
+            out.append(pts)
+    return out
+
+
+def _texts_join(svg_texts):
+    return "".join(t for t, _x, _y in (svg_texts or []))
+
+
+def s1_pred(kind, ink, pdf_text, K, svg_texts=None):
     circle = _target_circle(ink)
     lens = sorted((_seg_len(s) for s in ink["segs"]), reverse=True)
     curves = sum(1 for pts, _f in ink["polys"] for a, b in zip(pts, pts[1:])
@@ -615,6 +754,280 @@ def s1_pred(kind, ink, pdf_text, K):
             len(diamond), slanted, len(shorts), len(arrows))
     if kind in ("Rail", "TP", "Probe", "NC"):
         return len(lens) >= 2, "标记墨迹段=%d" % len(lens)
+
+    # ---- v1.8.6 八类 P1 符号：形状断言吃最终 SVG 墨迹 ----
+    if kind == "OPTO":
+        arrows = _small_arrows(ink, K)
+        vs = [s for s in _vsegs(ink) if (s[2] - s[1]) > 1.0 * K]
+        pair = None
+        for i in range(len(vs)):
+            for j in range(i + 1, len(vs)):
+                x1, lo1, hi1 = vs[i]
+                x2, lo2, hi2 = vs[j]
+                dx = abs(x1 - x2)
+                ov = min(hi1, hi2) - max(lo1, lo2)
+                if 0.02 * K < dx < 0.25 * K \
+                        and ov > 0.8 * min(hi1 - lo1, hi2 - lo2):
+                    pair = (min(x1, x2), max(x1, x2), max(lo1, lo2),
+                            min(hi1, hi2))
+                    break
+            if pair:
+                break
+        if not pair:
+            return False, "无平行双隔离线"
+        xa, xb, ytop, ybot = pair
+        cross = [h for h in _hsegs(ink)
+                 if h[1] < xa - 0.01 * K and h[2] > xb + 0.01 * K
+                 and ytop - 1 < h[0] < ybot + 1]
+        tri = _small_polys(ink, 3, 4, 1.2 * K)
+        ok = len(arrows) >= 2 and len(tri) >= 1 and not cross
+        return ok, "耦合箭头=%d 三角=%d 跨隔离线=%d 隔离对=%.0f/%.0f" % (
+            len(arrows), len(tri), len(cross), xa, xb)
+
+    if kind == "OTA":
+        tri_box = None
+        for pts, _f in ink["polys"]:
+            if not (4 <= len(pts) <= 6) or _dist(pts[0], pts[-1]) > 0.02 * K:
+                continue
+            x0, y0, x1, y1 = _poly_bbox(pts)
+            if x1 - x0 > 1.2 * K and y1 - y0 > 1.2 * K:
+                tri_box = (x0, y0, x1, y1)
+                break
+        if not tri_box:
+            return False, "无三角轮廓"
+        x0, _y0, x1, _y1 = tri_box
+        arrows = [p for p in _small_arrows(ink, K)
+                  if _poly_bbox(p)[0] > x0 + 0.5 * (x1 - x0)]
+        txt = _texts_join(svg_texts)
+        has_gm = "gm" in txt or ("g" in txt and "m" in txt)
+        return (len(arrows) >= 1 and has_gm), \
+            "输出箭羽=%d gm文本=%s" % (len(arrows), has_gm)
+
+    if kind == "HALL":
+        rects = _rect_polys(ink, K, min_w=0.8, min_h=0.35, min_aspect=1.3)
+        hit = 0
+        for box, _pts in rects:
+            for t, tx, ty in (svg_texts or []):
+                if t.strip() in ("H", "HALL") \
+                        and box[0] - 0.03 * K <= tx <= box[2] + 0.03 * K \
+                        and box[1] - 0.03 * K <= ty <= box[3] + 0.03 * K:
+                    hit += 1
+        return hit >= 1, "矩形=%d 内部H文本=%d" % (len(rects), hit)
+
+    if kind == "RELAY":
+        rects = _rect_polys(ink, K, min_w=0.3, min_h=0.6, min_aspect=1.5)
+        # 机械联动必须是虚线：吃 SVG 的 stroke-dasharray 与虚线路径几何
+        dash_polys = ink.get("dash_polys") or []
+        if not dash_polys:
+            return False, "无虚线机械联动"
+        db = _poly_bbox([p for pts, _f in dash_polys for p in pts])
+        # 线圈：与虚线相邻的竖长矩形（宿主电阻盒离得远，不计）
+        coil = 0
+        for box, _pts in rects:
+            bx0, by0, bx1, by1 = box
+            dx = max(db[0] - bx1, bx0 - db[2], 0.0)
+            dy = max(db[1] - by1, by0 - db[3], 0.0)
+            if (dx * dx + dy * dy) ** 0.5 < 1.0 * K:
+                coil += 1
+        slants = _slanted(ink, K, 0.10, 0.85, 15, 78)
+        ok = coil >= 1 and len(slants) >= 2
+        return ok, "线圈矩形=%d 虚线路径=%d 斜触片=%d" % (
+            coil, len(dash_polys), len(slants))
+
+    if kind == "RESONATOR":
+        # 极板可能竖放也可能随器件 orient 旋转成横放：两个方向都算。
+        plates_v = [(x, hi - lo, True) for x, lo, hi in _vsegs(ink)
+                    if 0.4 * K < (hi - lo) < 0.8 * K]
+        plates_h = [(y, x1 - x0, False) for y, x0, x1 in _hsegs(ink)
+                    if 0.4 * K < (x1 - x0) < 0.8 * K]
+        for plates, vertical in ((plates_v, True), (plates_h, False)):
+            pair = None
+            for i in range(len(plates)):
+                for j in range(i + 1, len(plates)):
+                    if 0.3 * K < abs(plates[i][0] - plates[j][0]) < 0.6 * K:
+                        pair = tuple(sorted((plates[i][0], plates[j][0])))
+                        break
+                if pair:
+                    break
+            if not pair:
+                continue
+            a, b = pair
+            mid = 0
+            for pts, _f in ink["polys"]:
+                if not (4 <= len(pts) <= 6):
+                    continue
+                x0, y0, x1, y1 = _poly_bbox(pts)
+                w, h = x1 - x0, y1 - y0
+                if vertical:
+                    ok_mid = x0 > a and x1 < b and w > 1.2 * h and w > 0.15 * K
+                else:
+                    ok_mid = y0 > a and y1 < b and h > 1.2 * w and h > 0.15 * K
+                if ok_mid:
+                    mid += 1
+            if mid >= 1:
+                return True, "极板对=%.0f/%.0f 中间压电片=%d" % (a, b, mid)
+        return False, "无极板对或中间压电片"
+
+    if kind in ("MOTOR", "STEPPER"):
+        chosen = None
+        for (cxy, r, _pts, _f) in _circles_of(ink):
+            if not (0.30 * K < r < 0.52 * K):
+                continue
+            for t, tx, ty in (svg_texts or []):
+                if t.strip() == "M" and _dist((tx, ty), cxy) <= r:
+                    chosen = (cxy, r)
+                    break
+            if chosen:
+                break
+        if not chosen:
+            return False, "无「圆+M」字形"
+        (ccx, ccy), r = chosen
+        if kind == "MOTOR":
+            arrows = [p for p in _filled_arrowheads(ink)
+                      if all(_dist(q, (ccx, ccy)) <= r for q in p)]
+            chords = [s for s in ink["segs"]
+                      if all(_dist(q, (ccx, ccy)) <= r for q in s)
+                      and _seg_len(s) > 1.5 * r]
+            ok = not arrows and not chords
+            return ok, "圆内箭头=%d 穿心弦=%d" % (len(arrows), len(chords))
+        steps = [s for s in _hsegs(ink)
+                 if _seg_len(((s[1], s[0]), (s[2], s[0]))) < 0.25 * K
+                 and s[0] > ccy and abs((s[1] + s[2]) / 2.0 - ccx) < r]
+        return len(steps) >= 2, "圆内阶梯短横=%d" % len(steps)
+
+    if kind == "THERMISTOR":
+        rects = _rect_polys(ink, K, min_w=0.25, min_h=0.12, min_aspect=1.8)
+        diag = 0
+        for _box, _pts in rects:
+            x0, y0, x1, y1 = _box
+            for a, b, ln, _ang in _slanted(ink, K, 0.6, 1.2, 20, 70):
+                mx, my = (a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0
+                if x0 - 2 <= mx <= x1 + 2 and y0 - 2 <= my <= y1 + 2:
+                    diag += 1
+                    break
+        txt = _texts_join(svg_texts)
+        has_t = ("t" in txt) or ("°" in txt)
+        return (diag >= 1 and has_t), "斜穿方框=%d 温度文本=%s" % (diag, has_t)
+
+    # ---- v1.8.6 附带 8 类常用符号 ----
+    if kind == "BATTERY":
+        # 极板随器件 orient 旋转：竖放时是竖线，横放时是横线——两种都认。
+        plates = [s[2] - s[1] for s in _vsegs(ink)] + \
+                 [s[2] - s[1] for s in _hsegs(ink)]
+        long_plates = [p for p in plates if 0.5 * K < p < 0.7 * K]
+        short_plates = [p for p in plates if 0.22 * K < p < 0.4 * K]
+        return len(long_plates) >= 3 and len(short_plates) >= 3, \
+            "长极板=%d 短极板=%d" % (len(long_plates), len(short_plates))
+
+    if kind in ("SPEAKER", "MIC"):
+        # 声波弧随 orient 旋转：细长弧（竖放）或扁弧（横放）都算
+        arcs = []
+        for pts, _f in ink["polys"]:
+            if not (8 <= len(pts) <= 30):
+                continue
+            x0, y0, x1, y1 = _poly_bbox(pts)
+            w, h = x1 - x0, y1 - y0
+            tall = 0.08 * K < w < 0.45 * K and 0.2 * K < h < 0.75 * K and w < 0.75 * h
+            flat = 0.2 * K < w < 0.75 * K and 0.02 * K < h < 0.12 * K and h < 0.75 * w
+            if tall or flat:
+                arcs.append(pts)
+        if kind == "SPEAKER":
+            cone = 0
+            for pts, _f in ink["polys"]:
+                if not (6 <= len(pts) <= 8):
+                    continue
+                x0, y0, x1, y1 = _poly_bbox(pts)
+                w, h = x1 - x0, y1 - y0
+                if max(w, h) > 0.5 * K and min(w, h) > 0.35 * K:
+                    cone += 1
+            return (cone >= 1 and len(arcs) >= 2), \
+                "锥盆=%d 声波弧=%d" % (cone, len(arcs))
+        mic_circle = [c for c in _circles_of(ink) if 0.15 * K < c[1] < 0.32 * K]
+        return (len(mic_circle) >= 1 and len(arcs) >= 2), \
+            "话筒圆=%d 声波弧=%d" % (len(mic_circle), len(arcs))
+
+    if kind == "PHOTORESISTOR":
+        rects = _rect_polys(ink, K, min_w=0.25, min_h=0.12, min_aspect=1.8)
+        near = 0
+        for box, _pts in rects:
+            for p in _small_arrows(ink, K, 0.25):
+                px0, py0, px1, py1 = _poly_bbox(p)
+                cx, cy = (px0 + px1) / 2.0, (py0 + py1) / 2.0
+                if box[0] - 0.6 * K < cx < box[2] + 0.6 * K \
+                        and box[1] - 0.6 * K < cy < box[3] + 0.6 * K:
+                    near += 1
+            if near:
+                break
+        return near >= 2, "方框=%d 入射箭头=%d" % (len(rects), near)
+
+    if kind == "THERMOCOUPLE":
+        slants = _slanted(ink, K, 0.12, 0.7, 15, 78)
+        if len(slants) < 4:
+            return False, "斜导体=%d（需≥4）" % len(slants)
+        xs = [p[0] for _a, _b, _l, _g in slants for p in (_a, _b)]
+        ys = [p[1] for _a, _b, _l, _g in slants for p in (_a, _b)]
+        box = (min(xs), min(ys), max(xs), max(ys))
+        # 热端结点 = 斜导体包围盒内的实心小多边形（菱形/圆点）
+        dots = [p for p in _filled_arrowheads(ink)
+                if max(_poly_bbox(p)[2] - _poly_bbox(p)[0],
+                       _poly_bbox(p)[3] - _poly_bbox(p)[1]) < 0.2 * K
+                and box[0] - 0.1 * K <= (_poly_bbox(p)[0] + _poly_bbox(p)[2]) / 2.0 <= box[2] + 0.1 * K
+                and box[1] - 0.1 * K <= (_poly_bbox(p)[1] + _poly_bbox(p)[3]) / 2.0 <= box[3] + 0.1 * K]
+        return len(dots) >= 1, "斜导体=%d 热端结点=%d" % (len(slants), len(dots))
+
+    if kind == "SPARK_GAP":
+        tris = _small_polys(ink, 3, 4, 0.8 * K)
+        pairs = 0
+        for i in range(len(tris)):
+            b1 = _poly_bbox(tris[i])
+            for j in range(i + 1, len(tris)):
+                b2 = _poly_bbox(tris[j])
+                # 沿 x 或沿 y 分离都算（符号随 orient 旋转）
+                for axis in (0, 1):
+                    lo, hi = (b1, b2) if b1[axis] < b2[axis] else (b2, b1)
+                    gap = hi[axis] - lo[axis + 2]
+                    perp = 1 - axis
+                    ov = min(lo[perp + 2], hi[perp + 2]) - max(lo[perp], hi[perp])
+                    size = min(lo[perp + 2] - lo[perp], hi[perp + 2] - hi[perp])
+                    if -0.02 * K < gap < 0.2 * K and ov > 0.5 * size:
+                        pairs += 1
+                        break
+        return pairs >= 1, "对顶三角对=%d" % pairs
+
+    if kind == "DELAY_LINE":
+        for box, _pts in _rect_polys(ink, K, min_w=0.25, min_h=0.15, min_aspect=1.1):
+            segs = []
+            for y, x0, x1 in _hsegs(ink):
+                if 0.12 * K < (x1 - x0) < 0.35 * K \
+                        and box[0] < (x0 + x1) / 2.0 < box[2] and box[1] < y < box[3]:
+                    segs.append(("h", y))
+            for x, lo, hi in _vsegs(ink):
+                if 0.12 * K < (hi - lo) < 0.35 * K \
+                        and box[0] < x < box[2] and box[1] < (lo + hi) / 2.0 < box[3]:
+                    segs.append(("v", x))
+            axis_h = [p for kk, p in segs if kk == "h"]
+            axis_v = [p for kk, p in segs if kk == "v"]
+            for axis in (axis_h, axis_v):
+                if len(axis) >= 2 and len({round(p, 1) for p in axis}) >= 2:
+                    return True, "方框内阶梯段=%d/%d层" % (
+                        len(axis), len({round(p, 1) for p in axis}))
+        return False, "方框内无阶跃波形"
+
+    if kind == "ATTENUATOR":
+        for box, _pts in _rect_polys(ink, K, min_w=0.25, min_h=0.15, min_aspect=1.1):
+            sl = [s for s in _slanted(ink, K, 0.15, 0.55, 15, 78)
+                  if box[0] < (s[0][0] + s[1][0]) / 2.0 < box[2]
+                  and box[1] < (s[0][1] + s[1][1]) / 2.0 < box[3]]
+            ar = []
+            for p in _small_arrows(ink, K, 0.25):
+                pb = _poly_bbox(p)
+                if box[0] - 1 < (pb[0] + pb[2]) / 2.0 < box[2] + 1 \
+                        and box[1] - 1 < (pb[1] + pb[3]) / 2.0 < box[3] + 1:
+                    ar.append(p)
+            if sl and ar:
+                return True, "框内斜杆=%d 衰减箭头=%d" % (len(sl), len(ar))
+        return False, "框内无衰减箭头"
+
     return True, "（该类无专属形状判据，走 S2/目检）"
 
 
@@ -696,7 +1109,8 @@ def run_s1():
             ink = parse_ink(svg)
             # 校样页过 scalebox 校准（实测 0.61~1.49）：K = 1cm 的实际 pt 数
             K = 28.35 * (ink.get("scale") or 1.0)
-            ok, note = s1_pred(kind, ink, texts.get(kind, ""), K)
+            ok, note = s1_pred(kind, ink, texts.get(kind, ""), K,
+                               parse_svg_texts(svg))
             check("S1 %s %s" % (kind, backend), ok, note)
             if not ok:
                 red_first.append(kind)
@@ -912,9 +1326,10 @@ def run_s3():
 
     def render_pred(kind):
         png, _b = sheet_mod.render_cell(kind, OUT)
-        ink = parse_ink(png[:-4] + ".svg")
+        svg = png[:-4] + ".svg"
+        ink = parse_ink(svg)
         return s1_pred(kind, ink, _batch_pdf_text().get(kind, ""),
-                       28.35 * (ink.get("scale") or 1.0))
+                       28.35 * (ink.get("scale") or 1.0), parse_svg_texts(svg))
 
     # MUT-S1：I 的箭头删掉（isource=圆内横杠，即"无箭头"回归形态）
     tikz_emit._TO_MAP["I"] = "isource"
@@ -982,6 +1397,149 @@ def run_s3():
     finally:
         schematic_tikz.emit_tikz = orig_emit_s5
     expect_red("S3 MUT-S5 删外圆 → S1(Q_npn) 红", ok)
+
+    # ------------------------------------------------------------------
+    # v1.8.6：八类 P1 + 八类常用符号的变异（先红后绿；全部走渲染产物）
+    # ------------------------------------------------------------------
+    def mrun(kind, painter):
+        saved = sym.REGISTRY[kind].painter
+        sym.REGISTRY[kind].painter = painter
+        try:
+            return render_pred(kind)[0]
+        finally:
+            sym.REGISTRY[kind].painter = saved
+
+    def mut_opto(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._line(ax, -0.95, 0.3, -0.58, 0.3, c, lw)
+        sym._poly(ax, [(-0.86, 0.2), (-0.60, 0.2), (-0.73, 0.0),
+                       (-0.86, 0.2)], c, lw)
+        sym._line(ax, 0.16, -0.3, 0.16, 0.3, c, lw)
+        sym._line(ax, 0.16, 0.1, 0.55, 0.35, c, lw)
+        sym._line(ax, 0.16, -0.1, 0.55, -0.35, c, lw)
+        sym._line(ax, 0.55, 0.35, 0.95, 0.35, c, lw)
+        sym._line(ax, 0.55, -0.35, 0.95, -0.35, c, lw)
+
+    expect_red("S3 MUT-P1 OPTO→LED+三极管并排（无耦合/隔离）→ S1 红",
+               mrun("OPTO", mut_opto))
+
+    def mut_motor(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._circle(ax, 0.0, 0.0, 0.42, c, lw)
+        sym._line(ax, -0.5, 0.0, -0.42, 0.0, c, lw)
+        sym._line(ax, 0.42, 0.0, 0.5, 0.0, c, lw)
+
+    expect_red("S3 MUT-P2 MOTOR 去掉圆内 M → S1 红", mrun("MOTOR", mut_motor))
+    expect_red("S3 MUT-P3 STEPPER 直接套 MOTOR 形状 → S1 红",
+               mrun("STEPPER", sym.paint_motor))
+    expect_red("S3 MUT-P4 RESONATOR 退化为 C（去中间压电片）→ S1 红",
+               mrun("RESONATOR", sym.paint_capacitor))
+    expect_red("S3 MUT-P5 THERMISTOR 去掉斜线（退化为 R）→ S1 红",
+               mrun("THERMISTOR", sym.paint_resistor))
+
+    def mut_relay_arcs(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        for idx in range(3):
+            sym._arc(ax, -0.86 + 0.14 * idx, 0.0, 0.08, 0.5, 0, 180,
+                     c, lw, samples=10)
+        sym._line(ax, -1.0, 0.5, -0.95, 0.5, c, lw)
+        sym._line(ax, -1.0, -0.5, -0.95, -0.5, c, lw)
+        sym._dashed_line(ax, -0.55, 0.0, 0.55, 0.0, c, lw)
+        sym._line(ax, 1.0, -0.5, 0.72, -0.5, c, lw)
+        sym._line(ax, 0.72, -0.5, 0.95, 0.14, c, lw)
+        sym._line(ax, 1.0, 0.5, 0.98, 0.5, c, lw)
+        sym._line(ax, 0.98, 0.5, 0.86, 0.38, c, lw)
+        sym._line(ax, 1.0, 0.0, 0.94, 0.0, c, lw)
+        sym._line(ax, 0.94, 0.0, 0.86, 0.14, c, lw)
+
+    expect_red("S3 MUT-P6 RELAY 线圈改圆弧（电感画法）→ S1 红",
+               mrun("RELAY", mut_relay_arcs))
+
+    def mut_hall_ic(ax, style, params=None):
+        c, lw, fs = style["color"], style["lw"], style["glyph_fs"]
+        sym._poly(ax, [(-0.60, -0.35), (0.60, -0.35), (0.60, 0.35),
+                       (-0.60, 0.35), (-0.60, -0.35)], c, lw)
+        for yy, py in ((0.5, 0.35), (-0.5, -0.35)):
+            sym._line(ax, -1.0, yy, -0.60, yy, c, lw)
+            sym._line(ax, -0.60, yy, -0.60, py, c, lw)
+            sym._line(ax, 0.60, py, 0.60, yy, c, lw)
+            sym._line(ax, 0.60, yy, 1.0, yy, c, lw)
+        sym._text(ax, 0.0, 0.0, "IC", c, fs * 0.75)
+
+    expect_red("S3 MUT-P7 HALL 改成 IC_block（去掉 H）→ S1 红",
+               mrun("HALL", mut_hall_ic))
+
+    def mut_opto_short(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym.paint_opto(ax, style, params)
+        sym._line(ax, -1.0, 0.0, 1.0, 0.0, c, lw)
+
+    expect_red("S3 MUT-P8 OPTO 隔离组被短接（跨隔离线加线）→ S1 红",
+               mrun("OPTO", mut_opto_short))
+    expect_red("S3 MUT-P9 RESONATOR 套 XTAL 形状 → S1 红",
+               mrun("RESONATOR", sym.paint_xtal))
+    expect_red("S3 MUT-P10 MOTOR 套独立电压源圆 → S1 红",
+               mrun("MOTOR", sym.paint_source_v))
+
+    expect_red("S3 MUT-X1 BATTERY→电容（单对极板）→ S1 红",
+               mrun("BATTERY", sym.paint_capacitor))
+
+    def mut_speaker(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._line(ax, -0.5, 0.0, -0.22, 0.0, c, lw)
+        sym._line(ax, 0.22, 0.0, 0.5, 0.0, c, lw)
+        sym._poly(ax, [(-0.22, -0.14), (-0.03, -0.14), (0.22, -0.36),
+                       (0.22, 0.36), (-0.03, 0.14), (-0.22, 0.14),
+                       (-0.22, -0.14)], c, lw)
+
+    expect_red("S3 MUT-X2 SPEAKER 去掉声波弧 → S1 红",
+               mrun("SPEAKER", mut_speaker))
+
+    def mut_mic(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._line(ax, -0.5, 0.0, -0.24, 0.0, c, lw)
+        sym._line(ax, 0.24, 0.0, 0.5, 0.0, c, lw)
+        sym._circle(ax, 0.0, 0.0, 0.22, c, lw)
+        sym._line(ax, 0.0, -0.22, 0.0, 0.22, c, lw)
+
+    expect_red("S3 MUT-X3 MIC 去掉声波弧 → S1 红", mrun("MIC", mut_mic))
+    expect_red("S3 MUT-X4 PHOTORESISTOR 去掉入射箭头 → S1 红",
+               mrun("PHOTORESISTOR", sym.paint_resistor))
+
+    def mut_thermocouple(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._line(ax, -0.5, 0.0, -0.30, 0.0, c, lw)
+        sym._line(ax, -0.30, 0.0, -0.05, 0.22, c, lw)
+        sym._line(ax, -0.30, 0.0, -0.05, -0.22, c, lw)
+        sym._line(ax, -0.05, 0.22, 0.20, 0.0, c, lw)
+        sym._line(ax, -0.05, -0.22, 0.20, 0.0, c, lw)
+        sym._line(ax, 0.20, 0.0, 0.5, 0.0, c, lw)
+
+    expect_red("S3 MUT-X5 THERMOCOUPLE 去掉热端结点 → S1 红",
+               mrun("THERMOCOUPLE", mut_thermocouple))
+    expect_red("S3 MUT-X6 SPARK_GAP 退化为开关（无对顶三角）→ S1 红",
+               mrun("SPARK_GAP", sym.paint_switch))
+
+    def mut_delay(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._poly(ax, [(-0.38, -0.22), (0.38, -0.22), (0.38, 0.22),
+                       (-0.38, 0.22), (-0.38, -0.22)], c, lw)
+        sym._line(ax, -0.5, 0.0, -0.38, 0.0, c, lw)
+        sym._line(ax, 0.38, 0.0, 0.5, 0.0, c, lw)
+
+    expect_red("S3 MUT-X7 DELAY_LINE 去掉阶跃波形 → S1 红",
+               mrun("DELAY_LINE", mut_delay))
+
+    def mut_attenuator(ax, style, params=None):
+        c, lw = style["color"], style["lw"]
+        sym._poly(ax, [(-0.38, -0.22), (0.38, -0.22), (0.38, 0.22),
+                       (-0.38, 0.22), (-0.38, -0.22)], c, lw)
+        sym._line(ax, -0.5, 0.0, -0.38, 0.0, c, lw)
+        sym._line(ax, 0.38, 0.0, 0.5, 0.0, c, lw)
+        sym._line(ax, -0.20, -0.12, 0.14, 0.10, c, lw)
+
+    expect_red("S3 MUT-X8 ATTENUATOR 去掉衰减箭头 → S1 红",
+               mrun("ATTENUATOR", mut_attenuator))
 
 
 def main():

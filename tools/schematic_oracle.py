@@ -437,11 +437,14 @@ def compare(spec, svg_data, geometry):
     if geometry.get("bodies"):
         pad = 0.03 * cell_pt
         drop_rects = []
+        raw_rects = []
         for b in geometry.get("bodies") or []:
             r = b["rect"] if isinstance(b, dict) else b
+            raw_rects.append([r[0], r[1], r[2], r[3]])
             drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,
                                r[3] + 2 * pad])
         for r in geometry.get("block_rects") or []:
+            raw_rects.append([r[0], r[1], r[2], r[3]])
             drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,
                                r[3] + 2 * pad])
         drop_inset = 0.0
@@ -462,7 +465,36 @@ def compare(spec, svg_data, geometry):
         # 不需要盒内墨迹参与连通性。引脚的外部连接由盒外引线段承担（盒外
         # 线段不受本条影响，照常保留）。
         if geometry.get("bodies"):
-            return True
+            # v1.8.6：盒内线段默认是符号笔画，但有三种例外要分清：
+            #   引脚引线（恰一端在引脚、另一端在盒外/盒边上）→ 保留；
+            #   circuitikz 贯穿线（两端都在引脚）→ 剔除；
+            #   字形内部笔画（一端在引脚、另一端严格在盒内，如运放三角
+            #   斜边从输入脚到顶点）→ 剔除（否则两个输入经顶点假短路）。
+            pin_ends = 0
+            other = None
+            end_nodes = []
+            for endpoint in (seg["p1"], seg["p2"]):
+                hit_nodes = [str(pp.get("node")) for pp in (geometry.get("pins") or [])
+                             if math.hypot(endpoint[0] - pp["x"],
+                                           endpoint[1] - pp["y"]) < TOL]
+                if hit_nodes:
+                    pin_ends += 1
+                    end_nodes.extend(hit_nodes)
+                else:
+                    other = endpoint
+            if pin_ends == 2:
+                # 同网两引脚之间的真实连线（节点名唯一）→ 保留；
+                # 跨网贯穿线（器件内部直通）→ 剔除。
+                return len(set(end_nodes)) != 1
+            if pin_ends != 1:
+                return True
+            if other is not None:
+                for r in raw_rects:
+                    eps = 0.05
+                    if (r[0] + eps < other[0] < r[0] + r[2] - eps
+                            and r[1] + eps < other[1] < r[1] + r[3] - eps):
+                        return True
+            return False
         for endpoint in (seg["p1"], seg["p2"]):
             for px, py in pin_points:
                 if math.hypot(endpoint[0] - px, endpoint[1] - py) < TOL:

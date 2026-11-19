@@ -3,6 +3,48 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.8.6] - 2026-11-19
+
+**一句话**：八个 P1 插槽全部转正为可画符号（光耦/OTA/霍尔/继电器/谐振器/
+直流电机/步进电机/热敏），并把注册表补足到 104 键；每个符号都有 GB/T 4728
+分部依据、etype 引脚、可证伪的 SVG 墨迹断言、先红后绿的变异和集成用例。
+
+### Fixed
+- `scripts/schematic_symbols.py`：`P1_SLOTS` 清空为 `{}`；新增 16 个真字形
+  （8 类 P1 + 电池组/扬声器/传声器/光敏电阻/热电偶/放电间隙/延迟线/衰减器），
+  `REGISTRY` 96 → 104；每个新符号补 `STD_REF` / `BRIEF_ZH` / `_PIN_DEFS`；
+  `Symbol` 增加 `groups`（光耦隔离组），导入期校验组内引脚真实且不跨组。
+- `scripts/schematic_grid.py`：新增 `GLYPH_BLOCK_KINDS` 固定引脚块通道
+  （OPTO/OTA/HALL/RELAY/STEPPER）；端子落在字形真实引脚，不走矩形周边等分
+  槽位；运放 block_rect 改为覆盖三角全部墨迹（修旧 sidecar 内缩导致的
+  输入假短路）。
+- `scripts/schematic_v2.py`：新增 `GLYPH_BLOCK_FLOW`，4/5 脚块按输入侧→
+  输出侧参与列排序。
+- `tools/tikz_emit.py`：4/5 脚固定引脚块在 circuitikz 通道如实报
+  `UNSUPPORTED`（由产品路由退 mpl），不再画通用方块冒充。
+- `tools/schematic_oracle.py`：盒内线段剔除规则细化——同网两引脚之间的
+  真实连线保留；跨网贯穿线/字形内部笔画（如运放三角斜边）剔除。
+- `test/cases/symbol_spec_cases.py`：新增 16 类形状谓词（吃最终 SVG 墨迹 +
+  SVG 文本层，支持器件 orient 旋转）+ 18 条先红后绿的变异。
+- `test/cases/p1_symbols_cases.py`（新）：6 组集成用例（P1-1..P1-6，共 9 张图，
+  39 项断言），出图 + 几何 5 判据全 0 + 形状断言 + 光耦/继电器隔离组不连通。
+- `docs/schematic-symbols.md`：主表 96 → 104 行；新增 16 行依据/几何/易混判据；
+  `docs/symbols-sheet.png` / `.json` 重生成 104 格、0 格报错。
+
+### Known issues
+- 16 个新字形只有 mpl 通道（circuitikz 无对应宏，如实拒答后路由退 mpl）。
+- 4/5 脚块的集成图对同网多引脚共线的走线仍依赖 grid 现有路由；本轮通过
+  布局输入（`label_gap`/端口/电源节点）避开已知边界，未改路由阈值。
+
+### Verification
+- `symbol_spec_cases.py`：142 项 0 失败（S0 8 + S1 104 + S2 7 + S3 23 变异）。
+- `p1_symbols_cases.py`：39 项 0 失败。
+- `tikz_geom_cases.py`：34/34；`--mutations` 15/15。
+- `golden_check.py`：545 条 0 diff。
+- `sch_render_golden.py --all --gate`：渲染 42/42、预言机 42/42。
+- `schematic_cases.py`：24/24。
+- `check_abs_paths.py`：0 命中。
+
 ## [1.8.5] - 2026-11-19
 
 **一句话**：补 v1.8.4 漏掉的那一半——`above` 面（器件正上方）的成对标签仍是

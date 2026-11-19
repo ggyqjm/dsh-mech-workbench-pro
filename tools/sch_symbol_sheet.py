@@ -69,12 +69,12 @@ def render_sheets(out_dir=None, per_sheet=120):
 
 
 def self_check():
-    """程序化断言（不靠眼看）：96 类、8 插槽、每类 6 方向引脚可计算。"""
+    """程序化断言（不靠眼看）：104 类、0 插槽、每类 6 方向引脚可计算。"""
     failures = []
-    if len(sym.REGISTRY) != 96:
-        failures.append("注册表 %d 类（应 96）" % len(sym.REGISTRY))
-    if len(sym.P1_SLOTS) != 8:
-        failures.append("P1 插槽 %d 个（应 8）" % len(sym.P1_SLOTS))
+    if len(sym.REGISTRY) != 104:
+        failures.append("注册表 %d 类（应 104）" % len(sym.REGISTRY))
+    if len(sym.P1_SLOTS) != 0:
+        failures.append("P1 插槽 %d 个（应 0）" % len(sym.P1_SLOTS))
     # v1.7.6：单节点标记类（Rail/TP/Probe/NC）与 ground/port 同享豁免
     _single_ok = ("ground", "port", "Rail", "TP", "Probe", "NC")
     for kind, entry in sym.REGISTRY.items():

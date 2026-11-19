@@ -185,6 +185,30 @@ def _spec_for(kind):
         return {"netlist": [{"type": "Bus", "name": "W1",
                              "pins": {"1": "1", "2": "2"}}],
                 "open_ports": True}
+    # v1.8.6：4/5 脚固定引脚块符号——显式 pins 映射 + 两侧独立负载，
+    # 使校样格里四处端子都有落点（否则 grid 只有 2 脚宿主可用）。
+    if kind in ("OPTO", "OTA", "HALL", "RELAY", "STEPPER"):
+        pinmap = {
+            "OPTO": {"A": "1", "K": "0", "C": "2", "E": "3"},
+            "OTA": {"inp": "1", "inn": "0", "out": "2", "iabc": "3"},
+            "HALL": {"vcc": "1", "gnd": "0", "out+": "2", "out-": "3"},
+            "RELAY": {"coil+": "1", "coil-": "0", "com": "2", "no": "3",
+                      "nc": "4"},
+            "STEPPER": {"a": "1", "a'": "0", "b": "2", "b'": "3"},
+        }[kind]
+        out_node = "0" if kind == "OTA" else "3"
+        netlist = [{"type": kind, "name": "X1", "pins": pinmap},
+                   {"type": "V", "name": "V1", "nodes": ["1", "0"], "value": "5"},
+                   {"type": "R", "name": "RL", "nodes": ["2", out_node],
+                    "value": "1k"}]
+        if kind == "RELAY":
+            netlist.append({"type": "R", "name": "RNC", "nodes": ["4", "0"],
+                            "value": "1k"})
+        if kind == "OTA":
+            # 偏置端 Iabc 必须有着落，否则开路端会走斜线引线（grid 拒绝）
+            netlist.append({"type": "R", "name": "RB", "nodes": ["3", "0"],
+                            "value": "1k"})
+        return {"netlist": netlist, "open_ports": True}
     value = "10m" if kind in ("L", "L_var", "L_core") else "5"
     # 串联宿主：X1 必须独占一条支路（2-0）。旧写法把 X1 与 V1 并联在 1-0 上，
     # 两符号落在同两点 → 后画的 V（白底圆）盖住 X1，校样与 S1 全部看的是 V。

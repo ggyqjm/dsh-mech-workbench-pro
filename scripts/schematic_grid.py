@@ -28,6 +28,10 @@ from collections import deque
 BODY_LEN = 1.0                      # 2 端元件本体定长（格）
 DEFAULT_THICK = 0.35
 ROW_RAIL, ROW_C, ROW_B, ROW_E, ROW_GND = 0, 1, 2, 3, 4
+
+# v1.8.6：自带固定引脚的块级符号（4/5 脚）。它们的端子落点由字形 pins 决定，
+# 不走矩形周边等分槽位；布局与落墨走 blocks 通道（与 Q/U 同级）。
+GLYPH_BLOCK_KINDS = ("OPTO", "OTA", "HALL", "RELAY", "STEPPER")
 ASPECT_MIN = 9.0 / 8.0              # 宽/高下限（§4.6：宽 9cm、高 8cm 上限）
 EPS = 1e-6
 
@@ -363,6 +367,7 @@ class _State:
                 # H7）；4 节点的 G/E/F 仍是块。
                 self.two_term.append(e)
             elif t in ("Q", "M", "J", "U", "OPAMP") or t in v2.DIGITAL \
+                    or t in GLYPH_BLOCK_KINDS \
                     or t in ("IC", "BLOCK", "SUM", "E", "F"):
                 self.blocks_elems.append(e)
             elif len(e["nodes"]) == 2:
@@ -456,6 +461,26 @@ class _State:
                              "out": (bx + 2, self.ROW["B"])}
                 node_map = {"in1": ns[0], "in2": ns[1], "out": ns[2]}
                 next_col = bx + 4
+            elif t in GLYPH_BLOCK_KINDS:
+                # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
+                # 矩形周边等分槽位，而是字形局部引脚的真实落点——否则
+                # 导线连到槽位、字形引脚在别处，图上就是断的。
+                import schematic_symbols as _sym
+                box = _sym.bbox(kind)
+                w = max(2, int(math.ceil(box[2] - box[0])))
+                h = max(2, int(math.ceil(box[3] - box[1])))
+                cx = bx + w / 2.0
+                cy = self.ROW["B"]
+                rect = (cx + box[0], cy - box[3], cx + box[2], cy - box[1])
+                local_pins = _sym.pins(kind)
+                terminals = {name: (cx + dx, cy - dy)
+                             for name, dx, dy in local_pins}
+                pins_map = dict(e.get("pins") or {})
+                if not pins_map and len(e["nodes"]) == len(local_pins):
+                    pins_map = {name: node for (name, _dx, _dy), node
+                                in zip(local_pins, e["nodes"])}
+                node_map = {name: pins_map.get(name) for name in terminals}
+                next_col = bx + w + 2
             else:
                 params = dict(e["params"])
                 w = max(2, int(round(float(params.get("width", 2)))))
@@ -1983,8 +2008,14 @@ def draw(ax, drawing, style, labels=None):
         elif t in ("U", "OPAMP"):
             sym.draw(ax, "U", cx, Y(cy), orient="h", params=blk["params"],
                      style=style)
-            rec["block_rects"].append((x0 + 0.05, Y(y1) + 0.1,
-                                       x1 - x0 - 0.1, y1 - y0 - 0.2))
+            # v1.8.6：字体盒必须盖住运放三角全部墨迹（旧 0.05 格内缩
+            # 使三角左边落在剔除集外，预言机把它当导线 → 两个输入假短路）
+            rec["block_rects"].append((x0, Y(y1), x1 - x0, y1 - y0))
+        elif t in GLYPH_BLOCK_KINDS:
+            # v1.8.6：固定引脚块符号——字形画在 rect 中心，端子即局部引脚。
+            sym.draw(ax, blk["kind"], cx, Y(cy), orient="h",
+                     params=blk["params"], style=style)
+            rec["block_rects"].append((x0, Y(y1), x1 - x0, y1 - y0))
         else:
             # 边框块：边框 + 内部字形（仅非盒子类门形状）；
             # IC/Block/DFF 等 painter 本身画盒子，叠画会出现双框错位。

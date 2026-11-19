@@ -86,6 +86,14 @@ _THREE_NODE_KINDS = {"Q_npn", "Q_pnp", "M_nmos", "M_pmos", "J_njfet", "J_pjfet",
 MARKER_KINDS = ("Rail", "TP", "Probe", "NC")
 _MARKER_BY_UPPER = {k.upper(): k for k in MARKER_KINDS}
 _TWO_TERM_BY_UPPER = {k.upper(): v for k, v in TWO_TERM.items()}
+# v1.8.6：4/5 脚固定引脚块符号的输入侧→输出侧（只用于列排序与信号流）。
+GLYPH_BLOCK_FLOW = {
+    "OPTO": (("A", "K"), ("C", "E")),
+    "OTA": (("inp", "inn", "iabc"), ("out",)),
+    "HALL": (("vcc", "gnd"), ("out+", "out-")),
+    "RELAY": (("coil+", "coil-"), ("com", "no", "nc")),
+    "STEPPER": (("a", "a'"), ("b", "b'")),
+}
 
 
 def _etype(item):
@@ -431,6 +439,14 @@ def _signal_edges(elements, ground, supply, gnd_kinds=("R", "C", "L", "D", "V", 
         elif etype == "U" and len(nodes) >= 3:
             edges.append((nodes[0], nodes[2], element))
             edges.append((nodes[1], nodes[2], element))
+        elif element.get("kind") in GLYPH_BLOCK_FLOW:
+            # v1.8.6：4/5 脚固定引脚块符号，按输入侧→输出侧连边供列排序。
+            pins = element["pins"]
+            ins, outs = GLYPH_BLOCK_FLOW[element["kind"]]
+            for idx, src in enumerate(ins):
+                dst = outs[idx % len(outs)]
+                if pins.get(src) and pins.get(dst):
+                    edges.append((pins[src], pins[dst], element))
         elif etype in DIGITAL or etype in ("Block", "Sum", "IC"):
             pins = element["pins"]
             out = pins.get("out") or pins.get("y") or pins.get("q") or pins.get("dout")

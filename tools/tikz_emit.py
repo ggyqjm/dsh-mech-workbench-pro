@@ -70,6 +70,9 @@ _TRANSISTOR_KINDS = frozenset((
 ))
 _TWO_TERM_CUSTOM = ("D_tvs", "DIAC", "XTAL", "RES_LC", "JUMP",
                     "SAW", "VREF", "FILTER", "TG")
+# v1.8.6：4/5 脚固定引脚块符号只有 mpl 字形通道；circuitikz 通道如实拒答，
+# 由 render_cell/auto 路由退 mpl（不许画成通用方块冒充）。
+_GLYPH_BLOCK_KINDS = frozenset(("OPTO", "OTA", "HALL", "RELAY", "STEPPER"))
 _NODE_MAP = {
     "Q_npn": "npn", "Q_pnp": "pnp",
     "M_nmos": "nmos", "M_pmos": "pmos",
@@ -470,6 +473,9 @@ def emit_tikz(drawing, spec=None, faults=None):
         node_type = None
         term_anchor = {}
         kind_name = blk.get("kind") or ""
+        if kind_name in _GLYPH_BLOCK_KINDS:
+            lines.append("  %% UNSUPPORTED: %s type=%s" % (bname, btype))
+            continue
         if btype == "Q":
             # B21-3：极性取 kind（QP 的 kind=Q_pnp，params 是空的——旧读法漏掉）
             polarity = (blk.get("params", {}).get("polarity")

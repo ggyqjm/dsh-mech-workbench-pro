@@ -119,9 +119,37 @@ FIGURES = {
 }
 
 
+SEQ_FIGURES = {
+    # 时序图都带一只 NOT（打破上下行墨迹对称——端点标定在完全对称的
+    # 图上会平票拿错行，L3 金标准同款结构）。E6/E7 只判时序块本体。
+    "DFF_NEG": {
+        "spec": {"size_cm": 9, "clock": "negedge", "netlist": [
+            GATE("DFF", "U1", d=1, clk=2, q=3, qn=4),
+            GATE("NOT", "U2", **{"in": 4, "out": 5}),
+            PORT("D", 1), PORT("CLK", 2), PORT("Q", 3), PORT("QN", 4),
+            PORT("FB", 5)]},
+    },
+    "JK_POS": {
+        "spec": {"size_cm": 9, "clock": "posedge", "netlist": [
+            GATE("JKFF", "U1", j=1, k=2, clk=3, q=4, qn=5),
+            GATE("NOT", "U2", **{"in": 5, "out": 6}),
+            PORT("J", 1), PORT("K", 2), PORT("CLK", 3),
+            PORT("Q", 4), PORT("QN", 5), PORT("FB", 6)]},
+    },
+    "CNT_CLR": {
+        "spec": {"size_cm": 9, "clock": "posedge", "active_low": ["clr"],
+                 "netlist": [
+            GATE("COUNTER", "U1", clk=1, clr=2, q0=3, q1=4, q2=5, q3=6),
+            GATE("NOT", "U2", **{"in": 6, "out": 7}),
+            PORT("CLK", 1), PORT("CLR", 2), PORT("Q0", 3),
+            PORT("Q1", 4), PORT("Q2", 5), PORT("Q3", 6), PORT("Q3N", 7)]},
+    },
+}
+
+
 def render_figure(fig_name, spec_overrides=None, mutators=()):
     import schematic_tikz
-    entry = FIGURES[fig_name]
+    entry = FIGURES.get(fig_name) or SEQ_FIGURES[fig_name]
     spec = dict(entry["spec"])
     if spec_overrides:
         spec.update(spec_overrides)
@@ -498,11 +526,172 @@ def mut_e4_gate_swap(spec):
     return spec
 
 
+# ---------------------------------------------------------------------------
+# E6/E7（时序电气，任务书 §7.6）——吃 SVG 墨迹
+# ---------------------------------------------------------------------------
+SEQ_TYPES = ("DFF", "JKFF", "TFF", "COUNTER", "DLATCH", "DLatch", "SRG")
+SYNC_PIN_NAMES = ("en", "enable", "load", "ld")
+
+
+def _seq_blocks(fig):
+    """sidecar block_borders 里的时序块：{name: (rect, type)}。"""
+    out = {}
+    for e in fig["sidecar"].get("block_borders") or []:
+        t = str(e.get("type") or "").upper()
+        if t in SEQ_TYPES:
+            r = e["rect"]
+            out[str(e.get("name") or "")] = ((r[0], r[1], r[0] + r[2],
+                                              r[1] + r[3]), t)
+    return out
+
+
+def _near_segments(fig, tpos, radius_pt):
+    """两端都落在 tpos 半径内的墨迹段。"""
+    out = []
+    for seg in fig["svg_data"].get("segments") or []:
+        if all(abs(p[0] - tpos[0]) <= radius_pt
+               and abs(p[1] - tpos[1]) <= radius_pt
+               for p in (seg["p1"], seg["p2"])):
+            out.append(seg)
+    return out
+
+
+def _bubble_near_pin(fig, tpos, k):
+    """端子附近（≤0.14 格）的极性泡圆（排除结点黑点——分叉重数 ≥3）。"""
+    import digital_ink
+    comps = getattr(fig, "_comps", None)
+    if comps is None:
+        comps = digital_ink.InkComponents(fig["svg_data"])
+        fig["_comps"] = comps
+    hits = []
+    for c in fig["svg_data"].get("circles") or []:
+        r_cell = c["r"] / k
+        if not (0.04 <= r_cell <= 0.10):
+            continue
+        if abs(c["c"][0] - tpos[0]) <= 0.14 * k \
+                and abs(c["c"][1] - tpos[1]) <= 0.14 * k:
+            pt = (round(c["c"][0], 2), round(c["c"][1], 2))
+            near = sum(cnt for p, cnt in comps.end_count.items()
+                       if abs(p[0] - c["c"][0]) <= 0.6
+                       and abs(p[1] - c["c"][1]) <= 0.6)
+            if near >= 3:
+                continue
+            hits.append(c)
+    return hits
+
+
+def run_e6_e7(fig, spec):
+    """E6 时钟沿极性 + E7 异步端极性。返回 findings。"""
+    findings = []
+    k = _k(fig)
+    clock = str(spec.get("clock") or "posedge").lower()
+    active_low = set(spec.get("active_low") or [])
+    gpin = {}
+    for p in fig["sidecar"].get("pins") or []:
+        nm = str(p.get("name") or "")
+        pn = str(p.get("pin") or "")
+        if nm and pn:
+            gpin.setdefault(nm, {})[pn] = (p["x"], p["y"])
+    for name, (rect, t) in sorted(_seq_blocks(fig).items()):
+        pins = gpin.get(name, {})
+        if "clk" not in pins:
+            findings.append({"id": "E6", "level": "blocker", "gate": name,
+                             "note": "时序块 %s 无 clk 端子" % name})
+            continue
+        tpos = pins["clk"]
+        bcx = (rect[0] + rect[2]) / 2.0
+        bcy = (rect[1] + rect[3]) / 2.0
+        axis = ((bcx - tpos[0]) ** 2 + (bcy - tpos[1]) ** 2) ** 0.5 or 1.0
+        ax, ay = (bcx - tpos[0]) / axis, (bcy - tpos[1]) / axis
+        # E6：时钟三角 = 近端存在与钟轴垂直的基边段（三角底边沿体边）
+        tri = False
+        for seg in _near_segments(fig, tpos, 0.3 * k):
+            dx = seg["p2"][0] - seg["p1"][0]
+            dy = seg["p2"][1] - seg["p1"][1]
+            ln = (dx * dx + dy * dy) ** 0.5
+            if ln < 1e-6:
+                continue
+            if abs(dx / ln * ax + dy / ln * ay) < 0.7:
+                tri = True
+                break
+        if not tri:
+            findings.append({"id": "E6", "level": "blocker", "gate": name,
+                             "note": "块 %s 时钟脚无三角标记" % name})
+        bubbles = _bubble_near_pin(fig, tpos, k)
+        if clock == "negedge" and not bubbles:
+            findings.append({"id": "E6", "level": "blocker", "gate": name,
+                             "note": "块 %s clock=negedge 但时钟脚无反相泡"
+                                     % name})
+        if clock == "posedge" and bubbles:
+            findings.append({"id": "E6", "level": "blocker", "gate": name,
+                             "note": "块 %s clock=posedge 但时钟脚有泡"
+                                     % name})
+        # E7：声明低有效的脚必须有泡；未声明输入脚不许有泡
+        for tname, ptp in sorted(pins.items()):
+            if tname == "clk" or tname.startswith("q"):
+                continue      # clk 归 E6；输出脚（qn 反相）不归 E7
+            declared = tname in active_low
+            has = bool(_bubble_near_pin(fig, ptp, k))
+            if declared and not has:
+                findings.append({"id": "E7", "level": "blocker", "gate": name,
+                                 "note": "块 %s 脚 %s 声明低有效但无泡"
+                                         % (name, tname)})
+            if not declared and has:
+                findings.append({"id": "E7", "level": "blocker", "gate": name,
+                                 "note": "块 %s 脚 %s 未声明低有效但有泡"
+                                         % (name, tname)})
+    return findings
+
+
+def mut_e6_no_triangle():
+    """MUT-E6：剥掉 DFF pin_defs 的 clk 标记（时钟三角消失）。"""
+    import schematic_symbols as sym
+    orig = sym.pin_defs
+
+    def patched(kind):
+        defs = orig(kind)
+        out = []
+        for d in defs:
+            d2 = dict(d)
+            flags = tuple(d2.get("flags") or ())
+            if "clk" in flags:
+                d2["flags"] = tuple(f for f in flags if f != "clk")
+            out.append(d2)
+        return out
+    sym.pin_defs = patched
+
+    def undo():
+        sym.pin_defs = orig
+    return undo
+
+
+def mut_e6b_no_negedge_bubble():
+    """MUT-E6b：negedge 的时钟泡去掉（极性泡全部不画）。"""
+    import tikz_emit
+    orig = tikz_emit._seq_bubble_positions
+
+    def patched(blk, spec, terminals):
+        return []
+    tikz_emit._seq_bubble_positions = patched
+
+    def undo():
+        tikz_emit._seq_bubble_positions = orig
+    return undo
+
+
+def mut_e7_no_clr_bubble():
+    """MUT-E7：CLR 的低有效泡去掉（极性泡全部不画）。"""
+    return mut_e6b_no_negedge_bubble()
+
+
 MUTATIONS = [
     ("MUT-E1", mut_e1_op_text, None, "E1", "FA"),
     ("MUT-E2", mut_e2_bubble_to_input, None, "E2", "NAND_HA"),
     ("MUT-E3", mut_e3_drop_fanout_dot, None, "E3", "FA"),
     ("MUT-E4", mut_e4_gate_swap, "spec", "E4", "FA"),
+    ("MUT-E6", mut_e6_no_triangle, None, "E6", "DFF_NEG"),
+    ("MUT-E6b", mut_e6b_no_negedge_bubble, None, "E6", "DFF_NEG"),
+    ("MUT-E7", mut_e7_no_clr_bubble, None, "E7", "CNT_CLR"),
 ]
 
 
@@ -530,12 +719,34 @@ def main(argv):
         if fig_name == "FA":
             check("E4 覆盖 8 组输入", bool(ok4) and "8 组" in ok4[0]["note"],
                   ok4[0]["note"] if ok4 else "")
+        check("%s PNG≥900px" % fig_name, res["width"] >= 900,
+              "%dpx" % res["width"])
 
-    print("== 变异 4/4：真红且红在对应判据 ==")
+    print("== 时序三图：E6/E7 全 0 ==")
+    for fig_name in ("DFF_NEG", "JK_POS", "CNT_CLR"):
+        res, out = render_figure(fig_name)
+        if not res.get("ok"):
+            check("%s 渲染 ok" % fig_name, False,
+                  json.dumps(res.get("error") or "", ensure_ascii=False)[:110])
+            continue
+        check("%s 渲染 ok" % fig_name, True, "cell_cm=%.3f" % res["cell_cm"])
+        fig = digital_ink.load_figure(out)
+        findings = run_e6_e7(fig, SEQ_FIGURES[fig_name]["spec"])
+        for eid in ("E6", "E7"):
+            hit = findings_of(findings, eid)
+            check("%s %s=0" % (fig_name, eid), not hit,
+                  "; ".join(f["note"] for f in hit)[:110] or "0")
+        check("%s PNG≥900px" % fig_name, res["width"] >= 900,
+              "%dpx" % res["width"])
+
+    print("== 变异 7/7：真红且红在对应判据 ==")
     for mut_name, mut_fn, mode, target, fig_name in MUTATIONS:
-        used_spec = FIGURES[fig_name]["spec"]
+        is_seq = fig_name in SEQ_FIGURES
+        base_spec = (SEQ_FIGURES[fig_name] if is_seq
+                     else FIGURES[fig_name])["spec"]
+        used_spec = base_spec
         if mode == "spec":
-            used_spec = mut_fn(dict(FIGURES[fig_name]["spec"]))
+            used_spec = mut_fn(dict(base_spec))
             res, out = render_figure(fig_name, spec_overrides=used_spec)
         else:
             state = {}
@@ -553,8 +764,10 @@ def main(argv):
                   json.dumps(res.get("error") or "", ensure_ascii=False)[:110])
             continue
         fig = digital_ink.load_figure(out)
-        entry = FIGURES[fig_name]
-        findings, _inf, _fan = run_e1_e5(fig, used_spec, entry)
+        if is_seq:
+            findings = run_e6_e7(fig, used_spec)
+        else:
+            findings, _inf, _fan = run_e1_e5(fig, used_spec, FIGURES[fig_name])
         tgt = findings_of(findings, target)
         others = [f for f in findings
                   if f["id"] != target and not f["id"].endswith("-OK")]

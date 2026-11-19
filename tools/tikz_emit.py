@@ -218,6 +218,36 @@ def _gate_bubble_center(rect, cy):
     return (rect[2] + _dgrid.GATE_BUBBLE_D / 2.0, cy)
 
 
+def _seq_bubble_positions(blk, spec, terminals):
+    """时序块极性泡圆心（v1.9.0 D2，任务书 §7.6 E6/E7）：
+
+    * spec.clock == "negedge" → 时钟脚体边外侧反相泡（d=0.12 格，与
+      时钟三角外接——三角在体内，泡在体外，共-pin 相切）；
+    * spec.active_low = [脚名...] → 声明脚体边外侧反相泡（低有效）；
+      未声明脚一律无泡（同步端 enable/load 不许有）。
+    泡心 = 端子沿"块中心→端子"外法向外推 d/2（体边外切）。
+    独立小函数——测试变异（MUT-E6b / MUT-E7）从这注入。
+    """
+    out = []
+    d = 0.12
+    rect = blk["rect"]
+    bcx = (rect[0] + rect[2]) / 2.0
+    bcy = (rect[1] + rect[3]) / 2.0
+
+    def outward(tpos):
+        dx, dy = tpos[0] - bcx, tpos[1] - bcy
+        dl = math.hypot(dx, dy) or 1.0
+        return (tpos[0] + dx / dl * d / 2.0, tpos[1] + dy / dl * d / 2.0)
+
+    clock = str((spec or {}).get("clock") or "").lower()
+    if clock == "negedge" and "clk" in terminals:
+        out.append(("clk", outward(terminals["clk"])))
+    for tname in (spec or {}).get("active_low") or []:
+        if tname in terminals:
+            out.append((str(tname), outward(terminals[tname])))
+    return out
+
+
 def emit_tikz(drawing, spec=None, faults=None):
     """从 embed() 的 drawing dict 生成 TikZ 源码（标签全部来自共享计划）。"""
     spec = spec or {}
@@ -895,6 +925,10 @@ def emit_tikz(drawing, spec=None, faults=None):
                 lines.append("  \\node[font=\\tiny, anchor=%s] at %s {%s};"
                              % (side, PT((lx, ly)), str(tname).upper()))
             _emit_pin_marks(blk.get("kind") or "")
+            # v1.9.0 D2（E6/E7）：spec 驱动的极性泡（同 TRI/DFF/COUNTER 分支）
+            for _tname, _bpos in _seq_bubble_positions(blk, spec, terminals):
+                lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
+                             "minimum size=0.12cm]{};" % PT(_bpos))
             # 端子真实短引线（向块内 0.16 格、垂直于块边=正交）：端子墨迹进
             # tex 端点集供 sidecar 标定；墨迹在体矩形内，oracle 按体墨迹排除，
             # 不会复现 B21-4 的"沿边共锚点假短接"（各端子引线互不接触）。
@@ -948,6 +982,11 @@ def emit_tikz(drawing, spec=None, faults=None):
             # v1.7.6：DFF 时钟标记由 flags 驱动（时钟三角 + qn 反相圆），
             # 替换旧的文本 ">"（§3.6-2 判据：无时钟三角即红）
             _emit_pin_marks(blk.get("kind") or "")
+            # v1.9.0 D2（E6/E7）：spec 驱动的极性泡——negedge 时钟泡 +
+            # active_low 声明脚泡（未声明脚一律无泡）
+            for _tname, _bpos in _seq_bubble_positions(blk, spec, terminals):
+                lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
+                             "minimum size=0.12cm]{};" % PT(_bpos))
             _emit_rect_leads()
             # 端子真实短引线（向块内 0.16 格）：sidecar 标定端点来源
             for tname, tpos in terminals.items():

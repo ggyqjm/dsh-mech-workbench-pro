@@ -405,6 +405,10 @@ add("oracle_mutation_o1o2_cases.py（v1.7.2-T2 门 A'：MUT-O1/O2 双红）",
 # 形状断言 + 隔离组不连通；39 项）
 add("p1_symbols_cases.py（v1.8.6：八类 P1 符号集成 + 隔离）",
     [PY, os.path.join(HERE, "cases", "p1_symbols_cases.py")])
+# v1.8.8（lead）：104 键符号形状门（142 项）此前只手工跑、没进门禁 —— 补齐注册。
+# 它是"符号长得对不对"的唯一判据（S1 形状断言 + S2 不混淆 + S3 变异必红）。
+add("symbol_spec_cases.py（v1.8.8：104 键符号形状门 142 项）",
+    [PY, os.path.join(HERE, "cases", "symbol_spec_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

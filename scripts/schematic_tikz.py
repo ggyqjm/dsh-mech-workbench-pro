@@ -136,7 +136,16 @@ def render(spec):
             % (raw_size, SIZE_FLOOR_CM),
             code="too_dense", patch={"size_cm": SIZE_DEFAULT_CM})
     _ceil = SIZE_CEIL_DENSE_CM if _dense_page_allowed(elements) else SIZE_CEIL_CM
+    _size_requested = target
     target = min(_ceil, max(SIZE_DEFAULT_CM, target))
+    # v1.8.8（lead）：size_cm 超上限时不再静默截断——记 warning 并回传请求值，
+    # 否则"给了 12cm 却按 10cm 出图"用户无从发现。
+    _clamp_note = None
+    if abs(target - _size_requested) > 0.05:
+        _clamp_note = (
+            "size_cm 请求 %.2fcm，超出当前上限 %.1fcm（稠密白名单可到 %.1fcm），"
+            "已按 %.2fcm 出图" % (_size_requested, _ceil,
+                                  SIZE_CEIL_DENSE_CM, target))
 
     # ---- 布局（circuitikz 排版格距 pitch=2.0；纯两端件桥式走菱形模板）----
     n_diodes = sum(1 for e in elements if str(e["type"]).upper().startswith("D"))
@@ -228,6 +237,8 @@ def render(spec):
     if info.get("fetched"):
         warnings.append("本次编译用了联网取包（本地缓存缺件，fetched=true）——"
                         "离线机器上会改走 tex_compile_failed")
+    if _clamp_note:
+        warnings.append(_clamp_note)
 
     checks = [
         {"name": "网表连通（grid.embed 通过）", "pass": True,
@@ -245,6 +256,8 @@ def render(spec):
         "kinds": sorted({str(e["type"]) for e in elements}),
         "page_cm": info["page_cm"],
         "cell_cm": round(cell_cm, 3), "size_cm": target,
+        "size_cm_requested": round(_size_requested, 3),
+        "size_cm_clamped": bool(_clamp_note),
         "scale": info["scale"],
         "fetched": bool(info.get("fetched")),
         "data": {

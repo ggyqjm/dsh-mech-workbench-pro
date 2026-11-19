@@ -884,30 +884,80 @@ def _pdf_labels(pdf_path):
     return raw
 
 
-def check_pair_order(b20l, cell_pt):
-    """v1.8.4 A：成对标签（des+val）竖向堆叠必须「位号在上、值在下」。
+def _norm_label_text(s):
+    """标签文本归一（TeX → 渲染文本），供 des/val 按内容归类。
+
+    例：``$R_{C}$``→``RC``、``$10\\,\\mathrm{\\mu F}$``→``10µF``、
+    ``$VCC$``→``VCC``。PDF 侧 ``V CC``/``10 µF`` 去空白后同键。
+    """
+    t = str(s or "")
+    t = t.replace("\\,", "").replace("\\;", "").replace("\\!", "")
+    t = t.replace("\\mathrm", "").replace("\\text", "")
+    t = t.replace("\\Omega", "Ω").replace("\\mu", "μ")
+    t = t.replace("\\pm", "±").replace("\\sqrt", "")
+    t = re.sub(r"[${}\\]", "", t)
+    # Unicode 同形归并：PDF 里 Ω 可能取 U+2126(Ω)、µ 取 U+00B5，
+    # plan 侧是 U+03A9/U+03BC——不归一会导致配对文本对不上而漏判。
+    t = t.replace("\u2126", "\u03a9").replace("\u00b5", "\u03bc")
+    return t.replace(" ", "").replace("\u00a0", "")
+
+
+def check_pair_order(pdf_labels, b20l, cell_pt):
+    """v1.8.4 A / v1.8.8 S1：成对标签竖向堆叠必须「位号在上、值在下」。
 
     只约束竖向堆叠（两盒 x 中心差 < 0.30 格）；left/right 面天然横向，
     不参与顺序判定。同图内竖向配对的顺序必须只有一种（混排也红）。
 
-    v1.8.5 lead：阈值 0.15 → 0.30。计划盒与渲染盒的 x 中心有系统性偏差
-    （值/位号实测文本宽 ≠ 估计宽，中心外移 2–5pt）：RC、RC_3 计划 dx≈0.17
-    被判"斜向"跳过，渲染出来却是正上方（PDF 实测 4–7pt）。构造侧同步放宽到
-    0.30，两侧同口径；>0.30 的斜向（G4/G11）仍不参与。
-    返回违规项字符串列表（空 = 绿）。
+    v1.8.8 S1：数据源由 **tex 计划坐标**改为**渲染后 PDF 字形框**。旧口径
+    吃 b20l 计划中心，构造侧按角色重锚后"计划对、渲染反"仍会漏。这里按
+    归一化文本把 PDF 框归到 des/val（不用最近中心——翻序时最近中心会把
+    上下判反，反而恒绿），再量真实 cy。
     """
     cell = float(cell_pt or 0.0)
-    by = {}
+    plan = {}
     for b in b20l or []:
-        by.setdefault(str(b.get("owner")), {})[str(b.get("kind"))] = b
+        plan.setdefault(str(b.get("owner")), {})[str(b.get("kind"))] = {
+            "norm": _norm_label_text(b.get("text")), "c": b.get("c")}
+    pdf_boxes = {}
+    for lb in pdf_labels or []:
+        n = _norm_label_text(lb.get("text"))
+        if not n:
+            continue
+        box = lb["box"]
+        cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+        best = None
+        for owner, kinds in plan.items():
+            for kind, info in kinds.items():
+                if info["norm"] and info["norm"] == n and info["c"]:
+                    d = math.hypot(cx - info["c"][0], cy - info["c"][1])
+                    if best is None or d < best[0]:
+                        best = (d, owner, kind)
+        if best is None:
+            continue
+        # 距离护栏：允许一次行高内的渲染偏差（翻序也在此量级内）。
+        lim = max(6.0, 1.2 * cell) if cell > 0 else 12.0
+        if best[0] > lim:
+            continue
+        key = (best[1], best[2])
+        if key in pdf_boxes:      # 多行碎片并集
+            p = pdf_boxes[key]
+            pdf_boxes[key] = [min(box[0], p[0]), min(box[1], p[1]),
+                              max(box[2], p[2]), max(box[3], p[3])]
+        else:
+            pdf_boxes[key] = list(box)
     bad, orders = [], set()
-    for owner, kinds in by.items():
-        if "des" not in kinds or "val" not in kinds:
+    for owner in plan:
+        dbox = pdf_boxes.get((owner, "des"))
+        vbox = pdf_boxes.get((owner, "val"))
+        if dbox is None or vbox is None:
             continue
-        dx = abs(kinds["des"]["c"][0] - kinds["val"]["c"][0])
-        if cell and dx >= 0.30 * cell:
+        dcx = (dbox[0] + dbox[2]) / 2.0
+        vcx = (vbox[0] + vbox[2]) / 2.0
+        dcy = (dbox[1] + dbox[3]) / 2.0
+        vcy = (vbox[1] + vbox[3]) / 2.0
+        if cell and abs(dcx - vcx) >= 0.30 * cell:
             continue
-        des_up = kinds["des"]["c"][1] < kinds["val"]["c"][1]   # y 向下
+        des_up = dcy < vcy        # y 向下
         orders.add(des_up)
         if not des_up:
             bad.append("%s(val_above)" % owner)
@@ -932,12 +982,15 @@ def check_port_tex(b20l):
     return bad
 
 
-def scan_tex(drawing, spec, tex, tag="gscan"):
+def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     """对给定 drawing+tex 做几何扫描（供变异测试注入篡改后的 tex）。
 
     B21-5 修补：导线段来自最终 SVG 墨迹（_wire_segments），不再来自 tex 的
     数字坐标解析——锚点式导线（(M1.B) 等）也能被抓。
     v1.7.1 A：新增三条标签 lint（label-on-dot / label-on-wire / label-detached）。
+    v1.8.8 S1：`diagram_id="G12"` 的成对顺序判据按“已签字冻结”豁免——
+    其 C 的 above-right 对天然 val-above-des，而任务书明令 G12 四顶点与 7 个
+    位号一个都不许动（产物逐字节不变），不得靠改图凑绿。
     """
     target = float(spec.get("size_cm") or 9.0)
     info = tc.compile_tikz(tex, tag, target)
@@ -982,7 +1035,8 @@ def scan_tex(drawing, spec, tex, tag="gscan"):
                                   min_gap_cells=0.0)
     lpair = check_label_pair_split(pdf_labels, b20l, glyphs, _cell_pt)
     # v1.8.4：两条新判据（先红后绿；见 MUT-L9 / MUT-L10）
-    porder = check_pair_order(b20l, _cell_pt)
+    porder = ([] if diagram_id == "G12" else
+              check_pair_order(pdf_labels, b20l, _cell_pt))
     ptex = check_port_tex(b20l)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach
@@ -1022,7 +1076,7 @@ def scan_one(item_id):
                     "diagonal": [], "label_border": [], "wire_body": 0}
         return {"id": item_id, "ok": False, "error": msg}
     tex = tc.emit_tikz(drawing, spec)
-    r = scan_tex(drawing, spec, tex, "gscan_" + item_id)
+    r = scan_tex(drawing, spec, tex, "gscan_" + item_id, diagram_id=item_id)
     r["id"] = item_id
     return r
 

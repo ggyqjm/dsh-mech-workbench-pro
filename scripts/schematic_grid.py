@@ -2078,12 +2078,28 @@ def draw(ax, drawing, style, labels=None):
             rec["dots"].append({"x": px, "y": Y(py)})
 
     # ---- 7. 标注（B20：唯一决策层 place_labels 的结果，这里只渲染）----
+    # v1.8.8 S3：同时记录每个标签的**渲染后字形墨迹框**（matplotlib
+    # Text.get_window_extent，display px）——供 sch_lint R26 按墨迹净距判定，
+    # 不再用名义盒 + 0.12 格估算。取不到时该位记 None（lint 回退名义盒）。
+    rec["label_ink_px"] = []
+    try:
+        _ink_renderer = ax.figure.canvas.get_renderer()
+    except Exception:
+        _ink_renderer = None
     for lb in (labels or []):
         pos = lb["pos"]
-        ax.text(pos[0], Y(pos[1]), lb["text"],
-                fontsize=style.get("label_fs", 8), color=style["color"],
-                ha="center", va="center", family="sans-serif",
-                rotation=lb.get("rotate", 0.0))
+        _txt = ax.text(pos[0], Y(pos[1]), lb["text"],
+                       fontsize=style.get("label_fs", 8), color=style["color"],
+                       ha="center", va="center", family="sans-serif",
+                       rotation=lb.get("rotate", 0.0))
+        _ink = None
+        if _ink_renderer is not None:
+            try:
+                _bb = _txt.get_window_extent(renderer=_ink_renderer)
+                _ink = (_bb.x0, _bb.y0, _bb.x1, _bb.y1)
+            except Exception:
+                _ink = None
+        rec["label_ink_px"].append(_ink)
         box = lb["box"]          # 引擎 (x0,y0,x1,y1)
         rec["label_boxes"].append((box[0], -box[3],
                                    box[2] - box[0], box[3] - box[1]))

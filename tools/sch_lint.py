@@ -75,6 +75,74 @@ def _rect_overlap(a, b, pad=0.0):
             and min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]) > pad)
 
 
+def _box_seg_clear(box, p1, p2):
+    """轴对齐矩形 box=[x,y,w,h] 到线段 p1-p2 的最小净距（pt，相交=0）。
+
+    v1.8.8 S3：R26 墨迹口径用。导线按正交处理（R10 保证）；斜线回退
+    33 点采样。矩形与水平/垂直线段的最小距离可解析求（区间间隙）。
+    """
+    x0, y0, w, h = box
+    X0, Y0, X1, Y1 = x0, y0, x0 + w, y0 + h
+    ax, ay = float(p1[0]), float(p1[1])
+    bx, by = float(p2[0]), float(p2[1])
+    if abs(ay - by) < 1e-9:                       # 水平段
+        xa, xb = min(ax, bx), max(ax, bx)
+        dx = max(X0 - xb, xa - X1, 0.0)
+        dy = max(Y0 - ay, ay - Y1, 0.0)
+        return math.hypot(dx, dy)
+    if abs(ax - bx) < 1e-9:                       # 垂直段
+        ya, yb = min(ay, by), max(ay, by)
+        dx = max(X0 - ax, ax - X1, 0.0)
+        dy = max(Y0 - yb, ya - Y1, 0.0)
+        return math.hypot(dx, dy)
+    best = 1e18
+    for i in range(33):
+        t = i / 32.0
+        px, py = ax + (bx - ax) * t, ay + (by - ay) * t
+        dx = max(X0 - px, px - X1, 0.0)
+        dy = max(Y0 - py, py - Y1, 0.0)
+        best = min(best, math.hypot(dx, dy))
+    return best
+
+
+def _r26_hits(label_ink, label_owners, wires, thresh=2.0):
+    """R26：返回墨迹离线 <thresh(pt) 的标签 [(owner, 净距)]。"""
+    hits = []
+    for idx, box in enumerate(label_ink):
+        mind = min((_box_seg_clear(box, s[0], s[1]) for s in wires),
+                   default=1e9)
+        # 0.01pt 显示精度容差：几何源精确到 0.1pt，恰好 2.00pt 不应因
+        # 浮点误差被判 <2.0（裁定为"≥2.0pt"）。
+        if round(mind, 2) < thresh:
+            owner = label_owners[idx] if idx < len(label_owners) else ""
+            hits.append((owner, round(mind, 2)))
+    return hits
+
+
+def run_mutations():
+    """v1.8.8 S3：R26 墨迹阈值双向自证（不是"一改全绿"）。
+
+    基线：标签右缘越竖线 3pt（净距 0，已压线）。
+    MUT-R26a：平移 2pt → 仍越线 1pt（净距 0）→ **必红且点名标签**；
+    MUT-R26b：平移 6pt → 右缘退到线左 3pt（净距 3.0pt）→ **必须不红**。
+    """
+    wires = [[[0.0, 0.0], [0.0, 100.0], "N1"]]   # 竖线 x=0
+    owners = ["Rtest"]
+    # 标签盒 [x0,y0,w,h]：右缘 = x0+w = +3（越线 3pt）
+    base = [3.0 - 20.0, 40.0, 20.0, 10.0]
+    a = [base[0] - 2.0, base[1], base[2], base[3]]   # 右缘 +1
+    b = [base[0] - 6.0, base[1], base[2], base[3]]   # 右缘 -3
+    ha = _r26_hits([a], owners, wires)
+    hb = _r26_hits([b], owners, wires)
+    res = {
+        "MUT-R26a": {"ok": bool(ha) and ha[0][0] == "Rtest",
+                     "clearance": ha[0][1] if ha else None},
+        "MUT-R26b": {"ok": not hb,
+                     "clearance": round(_box_seg_clear(b, wires[0][0], wires[0][1]), 2)},
+    }
+    return res
+
+
 def _seg_in_rect(seg, rect):
     (x1, y1), (x2, y2) = seg
     if abs(x1 - x2) < 1e-6:
@@ -329,13 +397,30 @@ def lint_one(item_id, row, out_dir):
     label_rects = [lb["rect"] if isinstance(lb, dict) else lb for lb in labels]
     label_owners = [lb.get("owner", "") if isinstance(lb, dict) else ""
                     for lb in labels]
+    # v1.8.8 S3：R12 用**渲染后字形墨迹框**，且按用户口径只认"两条字实际
+    # 重叠 >50%"（重叠面积 / 较小标签面积）。名义盒是估计（比实测宽/窄
+    # 15%~30%），任意相交会把"实际不重叠"或"仅贴边"判红；用户 §0 明令
+    # 只认 >50%。缺 ink_rect 时回退名义盒。
+    label_ink = []
+    for lb in labels:
+        ink = lb.get("ink_rect") if isinstance(lb, dict) else None
+        label_ink.append(ink if ink else (lb["rect"] if isinstance(lb, dict) else lb))
+
+    def _overlap_ratio(a, b):
+        ox = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+        oy = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+        if ox <= 0 or oy <= 0:
+            return 0.0
+        small = min(a[2] * a[3], b[2] * b[3])
+        return (ox * oy / small) if small > 0 else 1.0
+
     label_hits = 0
-    for idx in range(len(label_rects)):
-        for jdx in range(idx + 1, len(label_rects)):
-            if _rect_overlap(label_rects[idx], label_rects[jdx], pad=0.0):
+    for idx in range(len(label_ink)):
+        for jdx in range(idx + 1, len(label_ink)):
+            if _overlap_ratio(label_ink[idx], label_ink[jdx]) > 0.50:
                 label_hits += 1
     measured["label_overlap"] = label_hits
-    add(rule("R12"), label_hits == 0, "%d 对" % label_hits)
+    add(rule("R12"), label_hits == 0, "%d 对（墨迹>50%%）" % label_hits)
 
     # ---- R13：标注不压**他人**本体（擦到自己所属符号不算）----
     label_symbol = 0
@@ -467,30 +552,18 @@ def lint_one(item_id, row, out_dir):
         measured["label_detached"] = detached
         add(rule("R25"), detached == 0, "标注离本体 >1.4 格 %d 处" % detached)
 
-        # R26: 标注盒不压导线段内部（允许贴端点或离线 ≥0.12 格）
+        # R26: 标注**渲染后字形墨迹**与导线段的最小净距 ≥ 2.0pt
+        # （v1.8.8 S3 裁定：旧口径"名义盒 + 0.12 格≈3.4pt"改吃墨迹；
+        #   门槛固定 2.0pt——墨迹净距 <2pt 即"字贴到线/压线"）。
         on_wire = 0
-        for idx, lb in enumerate(label_rects):
-            lx0, ly0 = lb[0], lb[1]
-            lx1, ly1 = lb[0] + lb[2], lb[1] + lb[3]
-            for seg in wires:
-                p1, p2 = seg[0], seg[1]
-                # 导线段的内部点是否在标注盒内
-                for t in (0.25, 0.50, 0.75):
-                    mx = p1[0] + (p2[0] - p1[0]) * t
-                    my = p1[1] + (p2[1] - p1[1]) * t
-                    if lx0 - 0.12 * cell < mx < lx1 + 0.12 * cell \
-                            and ly0 - 0.12 * cell < my < ly1 + 0.12 * cell:
-                        # 端点在标注盒外 → 内部穿过
-                        ep_out = not (lx0 - 0.06 * cell < p1[0] < lx1 + 0.06 * cell
-                                      and ly0 - 0.06 * cell < p1[1] < ly1 + 0.06 * cell)
-                        if ep_out:
-                            on_wire += 1
-                            break
-                else:
-                    continue
-                break
+        clear_worst = []
+        for owner, gap in _r26_hits(label_ink, label_owners, wires, 2.0):
+            on_wire += 1
+            clear_worst.append([owner, gap])
         measured["label_on_wire"] = on_wire
-        add(rule("R26"), on_wire == 0, "标注压导线 %d 处" % on_wire)
+        measured["label_on_wire_clear"] = clear_worst
+        add(rule("R26"), on_wire == 0,
+            "标注墨迹离线 <2pt %d 处" % on_wire)
 
         # R27: 标注中心到最近本体与次近本体的距离差 ≥0.6 格
         # （B20：恢复 0.6——B17 提交 f07d16a 把代码写成 0.3，与本文档串/
@@ -516,6 +589,12 @@ def lint_one(item_id, row, out_dir):
 
 
 def main(argv):
+    if "--mutations" in argv:
+        res = run_mutations()
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        ok = all(v["ok"] for v in res.values())
+        print("== MUTATIONS:", "PASS" if ok else "FAIL", "==")
+        return 0 if ok else 1
     out_dir = OUT_DIR
     if "--fixtures" in argv:
         out_dir = FIXTURES_DIR  # B15 旧引擎输出目录（模块常量）

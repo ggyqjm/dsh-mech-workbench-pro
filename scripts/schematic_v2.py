@@ -1137,13 +1137,25 @@ def render(spec, drawing=None):
         q2 = _to_pt(*p2)
         geom_wires.append([q1, q2, owner])
     geom_labels = []
+    _ink_px = rec.get("label_ink_px") or []
     for idx, box in enumerate(rec["label_boxes"]):
         lx, ly = _to_pt(box[0] + box[2] / 2.0, box[1] + box[3] / 2.0)
         owner = rec["label_owners"][idx] if idx < len(rec["label_owners"]) else ""
-        geom_labels.append({"rect": [lx - box[2] * scale_x / 2.0,
-                                     ly - box[3] * scale_y / 2.0,
-                                     box[2] * scale_x, box[3] * scale_y],
-                            "owner": owner})
+        item = {"rect": [lx - box[2] * scale_x / 2.0,
+                         ly - box[3] * scale_y / 2.0,
+                         box[2] * scale_x, box[3] * scale_y],
+                "owner": owner}
+        # v1.8.8 S3：真实字形墨迹框（SVG pt，y 向下，格式 [x0,y0,w,h]）。
+        # display px → pt：乘 72/dpi；y 轴由 up 翻成 down。
+        _ip = _ink_px[idx] if idx < len(_ink_px) else None
+        if _ip:
+            _x0 = _ip[0] * 72.0 / base_dpi
+            _x1 = _ip[2] * 72.0 / base_dpi
+            _ytop = fig_h_pt - _ip[3] * 72.0 / base_dpi
+            _ybot = fig_h_pt - _ip[1] * 72.0 / base_dpi
+            item["ink_rect"] = [min(_x0, _x1), min(_ytop, _ybot),
+                                abs(_x1 - _x0), abs(_ybot - _ytop)]
+        geom_labels.append(item)
     geom_texts = []
     for pos, text in rec["text_items"]:
         tx, ty = _to_pt(*pos)

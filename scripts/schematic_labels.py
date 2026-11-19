@@ -50,6 +50,9 @@ _WIDE_W = 0.30        # 兼容保留（Ω/μ 已入 _W_REL 表，不再单独使
 # 实测 0.72 宽 28%，是稠密图候选面被误封锁的根因）。
 _DENSE_PT = 8.0
 _DENSE_FS_CM = 0.28
+# v1.8.8 试过 0.15→0.19 校准稠密字宽以清 R12/R26：实测把 G20 的
+# '10 kΩ' 推进竖轨（tikz 几何门 G20 label-on-wire 红），违反"不许改
+# tikz 侧判据/几何"——已回退。mpl 排版根治归 v1.9 合并标注层。
 _DENSE_CHAR_W = 0.15
 _DENSE_WIDE_W = 0.20
 _DENSE_GAP = 0.26
@@ -1689,14 +1692,32 @@ def place_labels(drawing, spec=None, faults=None):
         # ≠ 估计宽度，中心外移 2–5pt）。RC、RC_3 这类在计划里 dx≈0.17–0.18
         # 被当成"斜向"跳过，渲染出来却是正上方（PDF 实测 dx≈4–7pt）。
         # 判据吃计划坐标 → 双双漏，看图才发现。
-        # 纯中心互换不改两盒并集，detached 不变；0.30 只覆盖"肉眼即竖直"
-        # 的档位，真正斜向的（G4/G11）仍在 0.30 之外不动。
-        if _face in _ABOVE_FACES and _dx < 0.30: 
-            _cd = (_db[1] + _db[3]) / 2.0
-            _cv = (_vb[1] + _vb[3]) / 2.0
-            _sh = _cv - _cd
-            _nd = [_db[0], _db[1] + _sh, _db[2], _db[3] + _sh]
-            _nb = [_vb[0], _vb[1] - _sh, _vb[2], _vb[3] - _sh]
+        # 0.30 只覆盖"肉眼即竖直"的档位，真正斜向的（G4/G11）仍在 0.30 之外
+        # 不动。v1.8.8 起交换改按角色重锚（见下），不再是纯中心互换。
+        if _face in _ABOVE_FACES and _dx < 0.30:
+            # v1.8.8 S1：按角色重锚，不用纯中心互换。
+            # 交换目标：位号在外侧（上）、数值在内侧（贴本体）——与 below/left/right
+            # 的「位号在上、值在下」一致。旧实现保持两盒中心互换，位号（两行）与
+            # 数值（一行）高度不等时外侧盒被推出，并集发散（G4/G11 detach、
+            # G12 porder）。
+            # 这里以 des 的内侧边 _base 为锚：val 占 [base-hv, base]，des 紧随其
+            # 上方 [base-hv-g-hd, base-hv-g]。并集上下界 = [base-(hd+g+hv), base]，
+            # 与交换前完全相同（不随顺序变），故不引入新的压线/越框。
+            _new_val = [_vb[0], _base - _hv, _vb[2], _base]
+            _new_des = [_db[0], _base - _hv - _g - _hd,
+                        _db[2], _base - _hv - _g]
+            _old_u = [min(_db[0], _vb[0]), min(_db[1], _vb[1]),
+                      max(_db[2], _vb[2]), max(_db[3], _vb[3])]
+            _new_u = [min(_new_des[0], _new_val[0]),
+                      min(_new_des[1], _new_val[1]),
+                      max(_new_des[2], _new_val[2]),
+                      max(_new_des[3], _new_val[3])]
+            # 并集若向外发散超过 0.05 格则放弃交换（保持原盒），不发散才采用。
+            if (_new_u[0] < _old_u[0] - 0.05 or _new_u[1] < _old_u[1] - 0.05
+                    or _new_u[2] > _old_u[2] + 0.05
+                    or _new_u[3] > _old_u[3] + 0.05):
+                continue
+            _nd, _nb = _new_des, _new_val
         elif _own in _gap_map:
             # 该 owner 显式要求加大对内间距（其余面维持 pos 不变，只挪 val）。
             _nd = _db

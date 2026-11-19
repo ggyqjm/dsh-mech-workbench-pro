@@ -135,6 +135,16 @@ class SpecError(Exception):
     """spec/网表非法（可读中文原因）。"""
 
 
+class BackendUnsupported(Exception):
+    """元件在指定后端未实现（v1.8.8 S2）：返回机器可读码 + 指路，不抛解析器异常。"""
+
+    def __init__(self, code, message, hint):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.hint = hint
+
+
 # ---------------------------------------------------------------------------
 # 值解析与显示（SI 词头）
 # ---------------------------------------------------------------------------
@@ -972,12 +982,31 @@ def _normalize_mpl_summary(result, spec):
     return result
 
 
+# v1.8.8 S2：mpl 兼容通道未实现的元件 → 明确拒绝（unsupported_in_backend），
+# 不许落到 v1 parse_netlist 抛"未知元件类型"的解析器异常。
+_MPL_UNSUPPORTED = {"J": "JFET"}
+
+
+def _mpl_precheck(spec):
+    for item in spec.get("netlist") or []:
+        if not isinstance(item, dict):
+            continue
+        etype = str(item.get("type") or "").strip().upper()
+        if etype in _MPL_UNSUPPORTED:
+            raise BackendUnsupported(
+                "unsupported_in_backend",
+                "元件 %s（%s）在 mpl 兼容通道未实现，已拒绝渲染"
+                % (etype, _MPL_UNSUPPORTED[etype]),
+                "请使用默认通道 backend=circuitikz（JFET 在 mpl 兼容通道未实现）")
+
+
 def _render_mpl(spec):
     """mpl 通道：v2 网格引擎优先（_needs_v2 决定），单环小图走 schemdraw v1。
 
     v1.8.0 D1 裁决：mpl 降级为"仅兼容、不进任何门"——只有显式 backend="mpl"
     才走到这里，且输出必须带兼容声明（质量低于主通道 circuitikz）。
     """
+    _mpl_precheck(spec)
     result = None
     if _needs_v2(spec):
         import schematic_v2
@@ -1065,7 +1094,19 @@ def main(argv):
             import schematic_tikz
             result = schematic_tikz.render(spec)  # 强制 TikZ：不降级，错误原样上抛
         elif backend == "mpl":
-            result = _render_mpl(spec)
+            try:
+                result = _render_mpl(spec)
+            except BackendUnsupported as exc:
+                sys.stdout.write(json.dumps({
+                    "ok": False,
+                    "error": {"code": exc.code, "message": exc.message,
+                              "hint": exc.hint},
+                    "backend": "mpl",
+                    "backend_note": ("legacy-mpl: 该元件在 mpl 兼容通道未实现"
+                                     "（unsupported_in_backend），请改用 "
+                                     "backend=circuitikz"),
+                }, ensure_ascii=False))
+                return 1
         else:  # auto
             result, fallback = _render_tikz_with_fallback(spec)
             if fallback:

@@ -597,6 +597,230 @@ def op_encoder_decoder(spec, result):
 
 
 # ---------------------------------------------------------------------------
+# v1.9.0 组合逻辑求值核（E4 与 logic_verify 共用同一个求值器，不许写两套）
+# 纯 Python，无依赖。net 格式（门级网表，节点为任意可哈希 id）：
+#   {"inputs": [n...], "outputs": [n...],
+#    "gates": [{"type": "AND", "out": n, "ins": [n, n]}, ...]}
+# ---------------------------------------------------------------------------
+GATE_SEM = {
+    "AND": lambda vs: 1 if all(vs) else 0,
+    "NAND": lambda vs: 0 if all(vs) else 1,
+    "OR": lambda vs: 1 if any(vs) else 0,
+    "NOR": lambda vs: 0 if any(vs) else 1,
+    "XOR": lambda vs: sum(vs) % 2,
+    "XNOR": lambda vs: 1 - sum(vs) % 2,
+    "NOT": lambda vs: 1 - vs[0],
+    "BUFFER": lambda vs: vs[0],
+}
+
+
+def _comb_topo_order(net):
+    """门级网 → 拓扑序（组合逻辑；环则 ValueError）。
+
+    入度只数"由别的门输出驱动"的输入——端口驱动的输入不是依赖。
+    """
+    out_nodes = {g["out"] for g in net["gates"]}
+    indeg = {}
+    dep = {}
+    for gi, g in enumerate(net["gates"]):
+        for n in g["ins"]:
+            if n in out_nodes:
+                dep.setdefault(n, []).append(gi)
+        indeg[gi] = sum(1 for n in g["ins"] if n in out_nodes)
+    ready = [gi for gi, d in indeg.items() if d == 0]
+    order = []
+    while ready:
+        gi = ready.pop()
+        order.append(gi)
+        out = net["gates"][gi]["out"]
+        for gj in dep.get(out, []):
+            indeg[gj] -= 1
+            if indeg[gj] == 0:
+                ready.append(gj)
+    if len(order) != len(net["gates"]):
+        raise ValueError("门级网表含环（或输入网悬空），组合求值不支持")
+    return order
+
+
+def eval_comb(net, input_values):
+    """求值一次：input_values = [0/1, ...]（与 net["inputs"] 对齐）→ 输出向量。"""
+    values = {}
+    for name, v in zip(net["inputs"], input_values):
+        values[name] = 1 if v else 0
+    for gi in _comb_topo_order(net):
+        g = net["gates"][gi]
+        sem = GATE_SEM.get(str(g["type"]).upper())
+        if sem is None:
+            raise ValueError("不支持的组合门型：%r" % g["type"])
+        values[g["out"]] = sem([values[n] for n in g["ins"]])
+    return [values[n] for n in net["outputs"]]
+
+
+def truth_table_comb(net):
+    """穷举真值表：返回 [(input_tuple, output_tuple), ...]。"""
+    n = len(net["inputs"])
+    if n > 20:
+        raise ValueError("输入 %d 个：穷举上限 20" % n)
+    rows = []
+    for mask in range(2 ** n):
+        vec = [(mask >> (n - 1 - i)) & 1 for i in range(n)]
+        rows.append((tuple(vec), tuple(eval_comb(net, vec))))
+    return rows
+
+
+# --- 布尔表达式求值（logic_verify 用；& | ^ ! ~ 括号 + 标识符）---
+_EXPR_TOKENS = ("&", "|", "^", "!", "~", "(", ")")
+
+
+def _expr_tokens(text):
+    toks = []
+    i = 0
+    while i < len(text):
+        ch = text[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if ch.isalpha() or ch == "_":
+            j = i
+            while j < len(text) and (text[j].isalnum() or text[j] == "_"):
+                j += 1
+            toks.append(("id", text[i:j]))
+            i = j
+            continue
+        if ch in _EXPR_TOKENS:
+            toks.append((ch, ch))
+            i += 1
+            continue
+        if ch in ("'", "·", "*"):
+            toks.append(("&", ch))
+            i += 1
+            continue
+        if ch in ("+", "∨"):
+            toks.append(("|", ch))
+            i += 1
+            continue
+        if ch in ("⊕",):
+            toks.append(("^", ch))
+            i += 1
+            continue
+        if ch in ("¬", "˜"):
+            toks.append(("!", ch))
+            i += 1
+            continue
+        raise SpecError("表达式含无法识别的字符 %r（位置 %d）" % (ch, i))
+    return toks
+
+
+class _ExprParser(object):
+    """ precedence：! > & > ^ > |；支持前缀 !/~ 与后缀 '。"""
+
+    def __init__(self, toks):
+        self.toks = toks
+        self.i = 0
+
+    def peek(self):
+        return self.toks[self.i][0] if self.i < len(self.toks) else None
+
+    def take(self):
+        tok = self.toks[self.i]
+        self.i += 1
+        return tok
+
+    def parse(self):
+        v = self.or_()
+        if self.i != len(self.toks):
+            raise SpecError("表达式语法错误：位置 %d 附近有多余记号" % self.i)
+        return v
+
+    def or_(self):
+        v = self.xor_()
+        while self.peek() == "|":
+            self.take()
+            rhs = self.xor_()
+            v = ("|", v, rhs)
+        return v
+
+    def xor_(self):
+        v = self.and_()
+        while self.peek() == "^":
+            self.take()
+            rhs = self.and_()
+            v = ("^", v, rhs)
+        return v
+
+    def and_(self):
+        v = self.not_()
+        while self.peek() == "&":
+            self.take()
+            v = ("&", v, self.not_())
+        # 相邻拼接（A B 或 A(!B)）按 AND 处理
+        while self.peek() in ("id", "!", "~", "("):
+            v = ("&", v, self.not_())
+        return v
+
+    def not_(self):
+        if self.peek() in ("!", "~"):
+            self.take()
+            return ("!", self.not_())
+        v = self.atom()
+        while self.i < len(self.toks) and self.toks[self.i][0] == "&" \
+                and self.toks[self.i][1] == "'":
+            self.take()
+            v = ("!", v)
+        return v
+
+    def atom(self):
+        kind = self.peek()
+        if kind == "id":
+            return ("var", self.take()[1])
+        if kind == "(":
+            self.take()
+            v = self.or_()
+            if self.peek() != ")":
+                raise SpecError("表达式括号不配对")
+            self.take()
+            return v
+        raise SpecError("表达式语法错误：位置 %d 期望变量或括号" % self.i)
+
+
+def eval_expr(expr, env):
+    """布尔表达式求值：expr 字符串，env = {变量名: 0/1}。"""
+    def ev(node):
+        kind = node[0]
+        if kind == "var":
+            if node[1] not in env:
+                raise SpecError("表达式变量 %r 不在变量表里" % node[1])
+            return 1 if env[node[1]] else 0
+        if kind == "!":
+            return 1 - ev(node[1])
+        if kind == "&":
+            return ev(node[1]) & ev(node[2])
+        if kind == "|":
+            return ev(node[1]) | ev(node[2])
+        if kind == "^":
+            return ev(node[1]) ^ ev(node[2])
+        raise SpecError("表达式内部节点异常：%r" % (kind,))
+    return ev(_ExprParser(_expr_tokens(expr)).parse())
+
+
+def expr_vars(expr):
+    """表达式的变量表（保序）。"""
+    seen = []
+
+    def walk(node):
+        if node[0] == "var":
+            if node[1] not in seen:
+                seen.append(node[1])
+        elif node[0] == "!":
+            walk(node[1])
+        else:
+            walk(node[1])
+            walk(node[2])
+    walk(_ExprParser(_expr_tokens(expr)).parse())
+    return seen
+
+
+# ---------------------------------------------------------------------------
 # 契约出口（与 process.py 同构）
 # ---------------------------------------------------------------------------
 def _load_spec(argv):

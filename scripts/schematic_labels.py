@@ -410,6 +410,12 @@ def junction_dots(drawing, segs=None):
         for tpos in blk.get("terminals", {}).values():
             k = (round(tpos[0], 3), round(tpos[1], 3))
             end_count[k] = end_count.get(k, 0) + 1
+    # v1.9.0 D1：门级图端口圆参与结点计数（端口分叉处出黑点）；模拟图
+    # 不进此分支（端口位号由 port_names/PORT 既有口径管，零扰动）。
+    if drawing.get("layout_kind") == "digital_gates":
+        for port in drawing.get("ports") or []:
+            k = (round(port["pos"][0], 3), round(port["pos"][1], 3))
+            end_count[k] = end_count.get(k, 0) + 1
     return [k for k, cnt in sorted(end_count.items()) if cnt >= 3]
 
 
@@ -1471,6 +1477,14 @@ def place_labels(drawing, spec=None, faults=None):
         else:
             order = _ORIENT_ORDER["vert"]
         if faults.get(name) == "nodes":
+            continue
+        # v1.9.0 D1（任务书 §3）：国标门位号钉死在门上沿外侧 0.15 格居中，
+        # 不进框内、不走候选面搜索（行距 2 格保证门上方净面）。
+        if drawing.get("layout_kind") == "digital_gates" \
+                and str(btype or "").upper() in ("AND", "NAND", "OR", "NOR",
+                                                 "XOR", "XNOR", "NOT", "BUFFER"):
+            dbox = [bc[0] - 0.20, rect[1] - 0.28, bc[0] + 0.20, rect[1] - 0.02]
+            emit(name, "des", des_tex(name), dbox, "north")
             continue
         own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") else None
         box, face = pick(name, bc, face_rect, des_tex(name), order,

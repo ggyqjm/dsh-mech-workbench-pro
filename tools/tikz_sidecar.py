@@ -151,7 +151,11 @@ def build_sidecar(drawing, td, svg_data, scale):
     K = PT_PER_CM * scale
     svg_dots = [c["c"] for c in svg_data["circles"]
                 if 1.45 * scale <= c["r"] <= 1.75 * scale]
-    if len(td["dots"]) >= 2 and len(svg_dots) >= len(td["dots"]):
+    # v1.9.0 D1：门级图跳过圆点标定——反相泡（d=0.12 格，r=1.7·scale pt）
+    # 与结点黑点（0.07 格）尺寸同量级，都会落进上面的滤波区间，圆点配对
+    # 必然错配；端点标定（引脚/端子 ↔ 线段端点表决）对门级图完全够用。
+    if drawing.get("layout_kind") != "digital_gates" \
+            and len(td["dots"]) >= 2 and len(svg_dots) >= len(td["dots"]):
         res, sign, ex, ey = _calibrate_by_dots(td["dots"], svg_dots, K)
         if res > 1.2 * scale:
             return None, "仿射残差 %.2fpt 过大（sign=%+g）" % (res, sign)
@@ -376,8 +380,11 @@ def build_sidecar(drawing, td, svg_data, scale):
     # v1.7.3 B3：块可见边框仍要留给 label-on-border 判据（MUT-GEOM-b）。
     # 分配区 rect 对 IC/逻辑块就是 TikZ 画出的矩形边线本身，故另存一份
     # block_borders 专供该判据；block_rects 依旧为空，oracle 契约不变。
-    block_borders = [{"rect": r, "type": bt}
-                     for r, bt in zip(block_rects, block_types)]
+    # v1.9.0 D1：补 name（门级判据按名对号；oracle 只读已知键，加法安全）。
+    block_borders = [{"rect": r, "type": bt, "name": bn}
+                     for r, bt, bn in zip(block_rects, block_types,
+                                          [str(b.get("name"))
+                                           for b in drawing.get("blocks", [])])]
     block_rects = []
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,

@@ -27,6 +27,7 @@ import math
 import re
 
 import schematic_labels as labels_layer
+import schematic_grid as _dgrid     # v1.9.0：GATE_BUBBLE_TYPES/BUBBLE_D 单源
 import schematic_symbols as _syms   # v1.7.6：pin_defs 的 flags（clk/invert）
 
 EPS = 1e-6
@@ -211,6 +212,12 @@ def _la_collisions(devices, plan):
 # ---------------------------------------------------------------------------
 # 主入口
 # ---------------------------------------------------------------------------
+def _gate_bubble_center(rect, cy):
+    """门级图反相泡圆心（v1.9.0 D1）：输出侧体边外切（d=0.12 格，
+    占引线前段）。独立小函数——测试变异（MUT-E2 泡位）从这注入。"""
+    return (rect[2] + _dgrid.GATE_BUBBLE_D / 2.0, cy)
+
+
 def emit_tikz(drawing, spec=None, faults=None):
     """从 embed() 的 drawing dict 生成 TikZ 源码（标签全部来自共享计划）。"""
     spec = spec or {}
@@ -906,6 +913,23 @@ def emit_tikz(drawing, spec=None, faults=None):
 
         gate_op = _GATE_OP_TEX.get(btype)
         if gate_op:
+            if drawing.get("layout_kind") == "digital_gates":
+                # v1.9.0 D1（任务书 §3）：国标门级图——门体边框即门体，
+                # inner sep=0 保证画出的矩形与布局格制严格一致
+                # （1.0×0.7 / 0.5×0.7）；运算符由节点文字居中承载；
+                # 反相泡占输出引线前段（体边→泡→引线，d=0.12 格），
+                # 引线墨迹由导线折线承载（不走 _emit_rect_leads）。
+                lines.append("  \\node[rectangle, draw, inner sep=0pt, "
+                             "minimum width=%.2fcm, minimum height=%.2fcm] "
+                             "(%s) at %s {%s};"
+                             % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                                bname, PT(bc), gate_op))
+                if btype in _dgrid.GATE_BUBBLE_TYPES:
+                    _bubble_c = _gate_bubble_center(rect, bc[1])
+                    lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
+                                 "minimum size=%.2fcm]{};"
+                                 % (PT(_bubble_c), _dgrid.GATE_BUBBLE_D))
+                continue
             lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
                          "minimum height=%.2fcm] (%s) at %s {%s};"
                          % ((rect[2] - rect[0]), (rect[3] - rect[1]),
@@ -1072,8 +1096,14 @@ def emit_tikz(drawing, spec=None, faults=None):
                             PT((pos[0] + 0.44, pos[1] - 0.28))))
 
     # ---- 结点圆点（≥3 支：共享 junction_dots 同一口径）----
+    # v1.9.0 E3：门级图结点黑点半径 0.07 格（判据下限 0.06 格）；其余图
+    # 维持 1.6pt（sidecar 圆点标定的滤波区间与其绑定，不许动）。
+    if drawing.get("layout_kind") == "digital_gates":
+        _dot_radius = "0.07cm"
+    else:
+        _dot_radius = "1.6pt"
     for k in labels_layer.junction_dots(drawing):
-        lines.append("  \\filldraw %s circle[radius=1.6pt];" % PT(k))
+        lines.append("  \\filldraw %s circle[radius=%s];" % (PT(k), _dot_radius))
 
     # ---- 开路端子 / 端口（标记；名字标签属于计划）----
     for op in opens:

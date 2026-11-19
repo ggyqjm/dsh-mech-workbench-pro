@@ -409,6 +409,12 @@ add("p1_symbols_cases.py（v1.8.6：八类 P1 符号集成 + 隔离）",
 # 它是"符号长得对不对"的唯一判据（S1 形状断言 + S2 不混淆 + S3 变异必红）。
 add("symbol_spec_cases.py（v1.8.8：104 键符号形状门 142 项）",
     [PY, os.path.join(HERE, "cases", "symbol_spec_cases.py")])
+# v1.9.0 D1：数字门级图几何门（D1–D8 吃 SVG 墨迹 + 变异 4 真红）与
+# 逻辑语义门（E1–E5 + 真值预言机 + 变异 4 真红）。
+add("digital_gate_cases.py（v1.9.0：数字门几何 D1–D8 + 变异 4/4）",
+    [PY, os.path.join(HERE, "cases", "digital_gate_cases.py")])
+add("digital_logic_cases.py（v1.9.0：门逻辑语义 E1–E5 + 变异 4/4）",
+    [PY, os.path.join(HERE, "cases", "digital_logic_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

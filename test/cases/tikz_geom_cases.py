@@ -887,8 +887,13 @@ def _pdf_labels(pdf_path):
 def check_pair_order(b20l, cell_pt):
     """v1.8.4 A：成对标签（des+val）竖向堆叠必须「位号在上、值在下」。
 
-    只约束竖向堆叠（两盒 x 中心差 < 0.15 格）；left/right 面天然横向，
+    只约束竖向堆叠（两盒 x 中心差 < 0.30 格）；left/right 面天然横向，
     不参与顺序判定。同图内竖向配对的顺序必须只有一种（混排也红）。
+
+    v1.8.5 lead：阈值 0.15 → 0.30。计划盒与渲染盒的 x 中心有系统性偏差
+    （值/位号实测文本宽 ≠ 估计宽，中心外移 2–5pt）：RC、RC_3 计划 dx≈0.17
+    被判"斜向"跳过，渲染出来却是正上方（PDF 实测 4–7pt）。构造侧同步放宽到
+    0.30，两侧同口径；>0.30 的斜向（G4/G11）仍不参与。
     返回违规项字符串列表（空 = 绿）。
     """
     cell = float(cell_pt or 0.0)
@@ -900,7 +905,7 @@ def check_pair_order(b20l, cell_pt):
         if "des" not in kinds or "val" not in kinds:
             continue
         dx = abs(kinds["des"]["c"][0] - kinds["val"]["c"][0])
-        if cell and dx >= 0.15 * cell:
+        if cell and dx >= 0.30 * cell:
             continue
         des_up = kinds["des"]["c"][1] < kinds["val"]["c"][1]   # y 向下
         orders.add(des_up)

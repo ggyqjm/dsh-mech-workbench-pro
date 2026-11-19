@@ -1684,11 +1684,14 @@ def place_labels(drawing, spec=None, faults=None):
         _base = _db[3]
         _g = _gap_map.get(_own, _PAIR_GAP)
         _dx = abs((_db[0] + _db[2]) / 2.0 - (_vb[0] + _vb[2]) / 2.0)
-        if _face in _ABOVE_FACES and _dx < 0.15:
-            # 只统一**竖直堆叠**（与 pair_order 判据同口径）。斜向 above-*
-            # （above-left/right 带滑位）在全仓本来就是统一的"值在外"，
-            # 强行互换会把 G4/G11 的标签推过 detached 1.5 格线。
-            # 纯中心互换：两个中心原本都通过全部判据，交换后仍合法。 
+        # v1.8.5 lead：above* 的"近竖直"判定由 0.15 放宽到 0.30 格。
+        # 原因：计划盒与渲染盒的 x 中心有系统性偏差（值/位号的实测文本宽度
+        # ≠ 估计宽度，中心外移 2–5pt）。RC、RC_3 这类在计划里 dx≈0.17–0.18
+        # 被当成"斜向"跳过，渲染出来却是正上方（PDF 实测 dx≈4–7pt）。
+        # 判据吃计划坐标 → 双双漏，看图才发现。
+        # 纯中心互换不改两盒并集，detached 不变；0.30 只覆盖"肉眼即竖直"
+        # 的档位，真正斜向的（G4/G11）仍在 0.30 之外不动。
+        if _face in _ABOVE_FACES and _dx < 0.30: 
             _cd = (_db[1] + _db[3]) / 2.0
             _cv = (_vb[1] + _vb[3]) / 2.0
             _sh = _cv - _cd

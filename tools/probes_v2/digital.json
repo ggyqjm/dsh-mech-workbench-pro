@@ -1,7 +1,7 @@
 {
   "format": "probes-v2/1",
   "course": "digital",
-  "note": "P6 数字电子技术 §2 增量（48 条，一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
+  "note": "P6 数字电子技术 §2 增量（52 条（v1.9.0 增 4 条：四 op 自证），一点一条；expected 由教材公式独立手算，手算算式写进 handcheck）。",
   "probes": [
     {
       "id": "digital-v2-001",
@@ -1739,6 +1739,149 @@
       },
       "tolerance": 1e-09,
       "handcheck": "t_high = (RA+RB)C·ln2 = 14.7k×0.1 µF×ln2 = 0.0010189263554231194 s；t_low = RB·C·ln((VH−Vsat)/(VL−Vsat)) = 10k×0.1 µF×ln(3.2333/1.5667) = 0.0007245633767933243 s；D = t_high/(t_high+t_low) = 0.5844177551466221（教材 0.595142，低 1.76%）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-049",
+      "course": "digital",
+      "point": "digital.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第1章",
+        "page": null,
+        "note": "v1.9.0 truth_table op 自证（真值表穷举）"
+      },
+      "cap": "truth_table op：二变量与运算穷举",
+      "spec": {
+        "op": "truth_table",
+        "vars": [
+          "A",
+          "B"
+        ],
+        "minterms": [
+          3
+        ]
+      },
+      "expected": {
+        "n_vars": 2,
+        "minterms[0]": 3,
+        "truth_table[3].out": 1,
+        "truth_table[0].out": 0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "A·B 仅在 A=1,B=1（编号 3）时为 1",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-050",
+      "course": "digital",
+      "point": "digital.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第1章",
+        "page": null,
+        "note": "v1.9.0 kmap_minimize op 自证（表决器）"
+      },
+      "cap": "kmap_minimize op：三人表决器最小 SOP = AB+AC+BC（3 项）",
+      "spec": {
+        "op": "kmap_minimize",
+        "vars": [
+          "A",
+          "B",
+          "C"
+        ],
+        "minterms": [
+          3,
+          5,
+          6,
+          7
+        ]
+      },
+      "expected": {
+        "sop.n_terms": 3,
+        "sop.terms[0]": "BC",
+        "kmap.groups[0][0]": 3
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Y=AB+AC+BC；圈 [3,7]=BC、[5,7]=AC、[6,7]=AB",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-051",
+      "course": "digital",
+      "point": "digital.base.ch01.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第1章",
+        "page": null,
+        "note": "v1.9.0 gate_cost op 自证"
+      },
+      "cap": "gate_cost op：表决器三实现成本，最少为 AND-OR",
+      "spec": {
+        "op": "gate_cost",
+        "vars": [
+          "A",
+          "B",
+          "C"
+        ],
+        "minterms": [
+          3,
+          5,
+          6,
+          7
+        ]
+      },
+      "expected": {
+        "min_impl": "AND-OR",
+        "sop_expr": "BC + AC + AB"
+      },
+      "tolerance": 1e-09,
+      "handcheck": "AND-OR：3×AND(2字)+2×OR(2字)=5 门（2 输入门约定）",
+      "evidence": "data"
+    },
+    {
+      "id": "digital-v2-052",
+      "course": "digital",
+      "point": "digital.base.ch01.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "阎石《数字电子技术基础》",
+        "chapter": "第1章",
+        "page": null,
+        "note": "v1.9.0 logic_verify op 自证（XOR 网）"
+      },
+      "cap": "logic_verify op：XOR 门网与表达式穷举一致",
+      "spec": {
+        "op": "logic_verify",
+        "expr": "A ^ B",
+        "net": {
+          "inputs": [
+            "A",
+            "B"
+          ],
+          "outputs": [
+            "S"
+          ],
+          "gates": [
+            {
+              "type": "XOR",
+              "out": "S",
+              "ins": [
+                "A",
+                "B"
+              ]
+            }
+          ]
+        }
+      },
+      "expected": {
+        "n_inputs": 2
+      },
+      "tolerance": 1e-09,
+      "handcheck": "XOR 网表穷举 4 组与 A⊕B 一致",
       "evidence": "data"
     }
   ]

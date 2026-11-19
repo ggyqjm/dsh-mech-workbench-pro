@@ -426,10 +426,12 @@ def _embed_digital_gates(gates, ports, spec):
 
     # ---- 4. 门体几何（列距 3 格基准 + 需求加宽；端子=边界点；引线总长
     # 0.5 含泡）----
-    corridor_w = max(0.45, 0.15 * demand.get(0, 0) + 0.05)
+    corridor_w = 0.5                 # 0.15/0.30/0.45 槽位 + 0.05 边距（固定；
+                                     # 需求 >3 由 _alloc_slot 响亮报错——现有
+                                     # 图例走廊需求 ≤3，加宽分支未启用）
     gap_w = {k: 1.0 + 0.2 * max(0, demand.get(k, 0) - 3)
              for k in range(1, lmax + 1)}
-    x_by_level = {1: corridor_w + 0.05}
+    x_by_level = {1: corridor_w}
     for k in range(1, lmax + 1):
         max_w = max((ginfo[n]["w"] for n in order if level[n] == k),
                     default=GATE_BODY_W)
@@ -517,10 +519,7 @@ def _embed_digital_gates(gates, ports, spec):
         idx = slot_used.get(k, 0)
         d = demand.get(k, 0)
         if k == 0:
-            if d <= 3:
-                slots = GATE_CORRIDOR_SLOTS
-            else:
-                slots = [0.15 * i for i in range(1, d + 1)]
+            slots = GATE_CORRIDOR_SLOTS
             if idx >= len(slots):
                 raise EmbedError("端口走廊走线槽位不足（>%d 条干道）" % len(slots))
             x_t = slots[idx]

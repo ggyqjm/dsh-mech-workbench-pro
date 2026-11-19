@@ -385,14 +385,63 @@ def _embed_digital_gates(gates, ports, spec):
             row_y[name] = GATE_Y0 + GATE_ROW_PITCH * row_index
             row_index += 1
 
-    # ---- 4. 门体几何（列距 3 格；端子=边界点；引线总长 0.5 含泡）----
+    # ---- 3.5 干道需求（按层预判：需竖直干道的网归入负载侧层间隙）----
+    # 行分配已完成、列几何未定——正好用行集合预判各层间隙要几条干道，
+    # 需求 >3 的间隙按需加宽（流水线网表常用；主四图需求 ≤3 零变化）。
+    pin_row = {}
+    for name in order:
+        offs = [GATE_IN_OFF, -GATE_IN_OFF] if len(ginfo[name]["inputs"]) == 2 \
+            else [0.0]
+        for pin, off in zip(ginfo[name]["inputs"], offs):
+            pin_row[(name, pin)] = row_y[name] - off
+    port_row = {}
+    for pname, node in port_items:
+        if node in net_driver and net_driver[node][0] == "gate":
+            port_row[pname] = row_y[net_driver[node][1]]
+        else:
+            loads = net_loads.get(node) or []
+            if not loads:
+                raise EmbedError(
+                    "端口 %s 挂在空网上（没连任何门脚）——门级图端口必须"
+                    "接到门输入或门输出" % pname)
+            best = min(loads, key=lambda gl: (row_y[gl[0]],
+                                              0 if gl[1] == "in1" else 1))
+            port_row[pname] = pin_row[best]
+    demand = {}
+    for node, loads in net_loads.items():
+        rows = set(pin_row[(g, p)] for g, p in loads)
+        drv = net_driver.get(node)
+        if drv and drv[0] == "gate":
+            rows.add(row_y[drv[1]])
+        for pname, node2 in port_items:
+            if node2 == node:
+                rows.add(port_row[pname])
+        if len(rows) < 2:
+            continue                     # 单行网：横线直连，无干道
+        load_levels = [level[g] for g, _p in loads]
+        if not load_levels:
+            continue                     # 无门负载（纯端口网）：不布线
+        k = max(load_levels) - 1
+        demand[k] = demand.get(k, 0) + 1
+
+    # ---- 4. 门体几何（列距 3 格基准 + 需求加宽；端子=边界点；引线总长
+    # 0.5 含泡）----
+    corridor_w = max(0.45, 0.15 * demand.get(0, 0) + 0.05)
+    gap_w = {k: 1.0 + 0.2 * max(0, demand.get(k, 0) - 3)
+             for k in range(1, lmax + 1)}
+    x_by_level = {1: corridor_w + 0.05}
+    for k in range(1, lmax + 1):
+        max_w = max((ginfo[n]["w"] for n in order if level[n] == k),
+                    default=GATE_BODY_W)
+        x_by_level[k + 1] = x_by_level[k] + max_w + GATE_LEAD + gap_w[k] \
+            + GATE_LEAD
     rect_of = {}
     term_of = {}
     lead_end_of = {}
     for name in order:
         t = ginfo[name]["type"]
         w = ginfo[name]["w"]
-        x0 = GATE_FIRST_X + GATE_COL_PITCH * (level[name] - 1)
+        x0 = x_by_level[level[name]]
         cy = row_y[name]
         x1 = x0 + w
         rect_of[name] = (x0, cy - GATE_BODY_H / 2.0, x1, cy + GATE_BODY_H / 2.0)
@@ -426,6 +475,10 @@ def _embed_digital_gates(gates, ports, spec):
             port_pos[pname] = (out_x_max, row_y[net_driver[node][1]])
         else:
             loads = net_loads.get(node) or []
+            if not loads:
+                raise EmbedError(
+                    "端口 %s 挂在空网上（没连任何门脚）——门级图端口必须"
+                    "接到门输入或门输出" % pname)
             best = min(loads, key=lambda gl: (row_y[gl[0]],
                                               0 if gl[1] == "in1" else 1))
             port_pos[pname] = (0.0, term_of[best[0]][best[1]][1])
@@ -446,9 +499,9 @@ def _embed_digital_gates(gates, ports, spec):
         pp = port_pos[pname]
         nets.setdefault(node, []).append((pp[0], pp[1], "port", pname))
 
-    # 层间隙（含端口走廊 gap0）与干道槽位
+    # 层间隙（含端口走廊 gap0）与干道槽位（按 demand 自适应）
     gap_lo = {0: 0.0}
-    gap_hi = {0: GATE_FIRST_X - 0.05}
+    gap_hi = {0: corridor_w - 0.05}
     for k in range(1, lmax + 1):
         stubs = [lead_end_of[n][ginfo[n]["out"]][0]
                  for n in order if level[n] == k]
@@ -457,18 +510,25 @@ def _embed_digital_gates(gates, ports, spec):
                 for pin in ginfo[n]["inputs"]]
         if stubs and atts:
             gap_lo[k] = max(stubs)
-            gap_hi[k] = min(atts)
+            gap_hi[k] = max(stubs) + gap_w[k]
     slot_used = {}
 
     def _alloc_slot(k):
         idx = slot_used.get(k, 0)
+        d = demand.get(k, 0)
         if k == 0:
-            slots = GATE_CORRIDOR_SLOTS
+            if d <= 3:
+                slots = GATE_CORRIDOR_SLOTS
+            else:
+                slots = [0.15 * i for i in range(1, d + 1)]
             if idx >= len(slots):
                 raise EmbedError("端口走廊走线槽位不足（>%d 条干道）" % len(slots))
             x_t = slots[idx]
         else:
-            slots = GATE_GAP_SLOTS
+            if d <= 3:
+                slots = GATE_GAP_SLOTS
+            else:
+                slots = [i / (d + 1.0) for i in range(1, d + 1)]
             if idx >= len(slots):
                 raise EmbedError("层间隙 %d 走线槽位不足（>%d 条干道）"
                                  % (k, len(slots)))

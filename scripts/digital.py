@@ -37,6 +37,10 @@ class SpecError(Exception):
 OP_PARAMS = {
     "adc_dac": "n_bits、vref（满量程 V）；可选 arch（sar/flash，默认 sar）、f_clk（转换时钟）、"
                "fs_hz、fin_hz（Nyquist 哨兵）",
+    "truth_table": "vars（1~6 个变量名，vars[0]=编号最高位）；minterms/dontcares 或 expr（三选二可同给但须一致）",
+    "kmap_minimize": "vars + minterms/dontcares（或 expr）；出最小 SOP/POS + 素蕴含覆盖表 + 卡诺图圈组",
+    "gate_cost": "vars + minterms/dontcares（或 expr）；出 AND-OR/全 NAND/全 NOR 三实现的门数/级数/扇入",
+    "logic_verify": "expr + net（门级网表：inputs/outputs/gates）；穷举 2ⁿ 逐位比对",
     "memory_size": "depth（字数）、width（位宽）；可选 unit_depth/unit_width（片选扩展）",
     "level_interface": "driver、receiver（ttl5v/cmos5v/lvttl33/lvcmos33/lvcmos18）；可选 fanout"
                        "（默认 1）、pullup（0/1，默认自动判定是否需要）",
@@ -49,6 +53,10 @@ _SPEC_KEYS = {
     "memory_size": ("depth", "width", "unit_depth", "unit_width"),
     "level_interface": ("driver", "receiver", "fanout", "pullup"),
     "encoder_decoder": ("mode", "inputs", "in_bits", "addr"),
+    "truth_table": ("vars", "minterms", "dontcares", "expr"),
+    "kmap_minimize": ("vars", "minterms", "dontcares", "expr"),
+    "gate_cost": ("vars", "minterms", "dontcares", "expr"),
+    "logic_verify": ("expr", "net"),
 }
 
 _KEY_HINTS = {
@@ -672,9 +680,10 @@ def truth_table_comb(net):
 _EXPR_TOKENS = ("&", "|", "^", "!", "~", "(", ")")
 
 
-def _expr_tokens(text):
+def _expr_tokens(text, known=()):
     toks = []
     i = 0
+    known_sorted = sorted((str(k) for k in known), key=len, reverse=True)
     while i < len(text):
         ch = text[i]
         if ch.isspace():
@@ -684,7 +693,27 @@ def _expr_tokens(text):
             j = i
             while j < len(text) and (text[j].isalnum() or text[j] == "_"):
                 j += 1
-            toks.append(("id", text[i:j]))
+            word = text[i:j]
+            # 贪心切分：拼接式 SOP（如 "BC" = B·C）按已知变量名拆开
+            if word not in known and known_sorted:
+                k = i
+                while k < j:
+                    hit = None
+                    for cand in known_sorted:
+                        if text.startswith(cand, k):
+                            hit = cand
+                            break
+                    if hit is None:
+                        break
+                    toks.append(("id", hit))
+                    k += len(hit)
+                if k != j:
+                    raise SpecError(
+                        "表达式片段 %r 无法按已知变量 %s 切分"
+                        % (word, "、".join(known_sorted)))
+                i = j
+                continue
+            toks.append(("id", word))
             i = j
             continue
         if ch in _EXPR_TOKENS:
@@ -800,11 +829,11 @@ def eval_expr(expr, env):
         if kind == "^":
             return ev(node[1]) ^ ev(node[2])
         raise SpecError("表达式内部节点异常：%r" % (kind,))
-    return ev(_ExprParser(_expr_tokens(expr)).parse())
+    return ev(_ExprParser(_expr_tokens(expr, known=env.keys())).parse())
 
 
-def expr_vars(expr):
-    """表达式的变量表（保序）。"""
+def expr_vars(expr, known=()):
+    """表达式的变量表（保序；known 用于拼接式 SOP 的贪心切分）。"""
     seen = []
 
     def walk(node):
@@ -816,13 +845,163 @@ def expr_vars(expr):
         else:
             walk(node[1])
             walk(node[2])
-    walk(_ExprParser(_expr_tokens(expr)).parse())
+    walk(_ExprParser(_expr_tokens(expr, known=known)).parse())
     return seen
 
 
 # ---------------------------------------------------------------------------
-# 契约出口（与 process.py 同构）
+# v1.9.0 D3：Quine–McCluskey 最小化核（纯 Python，无依赖；pyeda/logicmin
+# 只在 test/ 做第二/第三实现交叉验证，不进运行时）
 # ---------------------------------------------------------------------------
+def _qmc_combine(a, b):
+    """两个相邻蕴含项合并；合并不了返回 None。a/b = (mask, bits)。"""
+    ma, ba = a
+    mb, bb = b
+    if ma != mb:
+        return None
+    diff = ba ^ bb
+    if diff & (diff - 1):
+        return None                      # 不止一位不同
+    return (ma & ~diff, ba & ~diff)      # 被消去的位改为无关
+
+
+def qmc_prime_implicants(n_vars, ones, dontcares=()):
+    """全部素蕴含项：[(mask, bits)]——mask=1 的位是固定位，bits 是其取值。"""
+    total = 1 << n_vars
+    ones = set(int(m) for m in ones)
+    dc = set(int(m) for m in dontcares)
+    for m in ones | dc:
+        if not 0 <= m < total:
+            raise SpecError("最小项 %d 超出 %d 变量编号范围（0~%d）"
+                            % (m, n_vars, total - 1))
+    current = {((1 << n_vars) - 1, m) for m in ones | dc}
+    pis = []
+    while current:
+        merged = set()
+        used = set()
+        cur = sorted(current)
+        for i, a in enumerate(cur):
+            for b in cur[i + 1:]:
+                c = _qmc_combine(a, b)
+                if c is not None and c not in current:
+                    merged.add(c)
+                    used.add(a)
+                    used.add(b)
+        pis.extend(t for t in cur if t not in used)
+        current = merged - current
+    # 去重并只留"覆盖了至少一个 1"的蕴含项
+    out = []
+    for mask, bits in sorted(set(pis)):
+        covered = minterms_of(mask, bits, n_vars)
+        if covered & ones:
+            out.append((mask, bits))
+    return out
+
+
+def minterms_of(mask, bits, n_vars):
+    """蕴含项覆盖的最小项集合（set）。"""
+    out = set()
+    total = 1 << n_vars
+    for m in range(total):
+        ok = True
+        for i in range(n_vars):
+            if mask & (1 << i):
+                want = 1 if (bits & (1 << i)) else 0
+                have = 1 if (m & (1 << i)) else 0
+                if want != have:
+                    ok = False
+                    break
+        if ok:
+            out.add(m)
+    return out
+
+
+def _term_mask_bits(n_vars, term_vars):
+    """变量名列表 → (mask, bits)：term_vars 里的变量取 1，其余取 0。"""
+    mask = bits = 0
+    for name in term_vars:
+        idx = _TERM_VAR_IDX.get(name)
+        if idx is None:
+            raise SpecError("蕴含项含未知变量 %r" % name)
+        mask |= 1 << idx
+        bits |= 1 << idx
+    return (mask, bits)
+
+
+_TERM_VAR_IDX = {}
+
+
+def qmc_min_cover(n_vars, ones, pis, dontcares=()):
+    """最小覆盖：必要蕴含项 + 分支搜索（小规模精确解）。返回 [(mask, bits)]。"""
+    ones = set(int(m) for m in ones)
+    cover_sets = [minterms_of(pi[0], pi[1], n_vars) for pi in pis]
+    remaining = set(ones)
+    chosen = []
+    # 必要蕴含项
+    for m in sorted(ones):
+        hits = [i for i, cs in enumerate(cover_sets) if m in cs]
+        if len(hits) == 1 and hits[0] not in chosen:
+            chosen.append(hits[0])
+    covered = set()
+    for i in chosen:
+        covered |= cover_sets[i]
+    remaining = ones - covered
+    pool = [i for i in range(len(pis)) if i not in chosen]
+    # 分支搜索（最少项数优先；规模小，界内穷举）
+    best = [None]
+
+    def dfs(sel, uncovered, start):
+        if not uncovered:
+            if best[0] is None or len(sel) < len(best[0]):
+                best[0] = list(sel)
+            return
+        if best[0] is not None and len(sel) >= len(best[0]):
+            return
+        m = min(uncovered)
+        for i in pool:
+            if i < start or i in sel:
+                continue
+            if m in cover_sets[i]:
+                nxt = sel + [i]
+                dfs(nxt, uncovered - cover_sets[i], i + 1)
+        if best[0] is None:
+            for i in pool:
+                if i > start and i not in sel:
+                    dfs(sel + [i], uncovered - cover_sets[i], i + 1)
+    dfs(list(chosen), remaining, 0)
+    out = [pis[i] for i in (chosen + (best[0] or []))]
+    # 去重保序
+    seen = set()
+    uniq = []
+    for pi in out:
+        if pi not in seen:
+            seen.add(pi)
+            uniq.append(pi)
+    return uniq
+
+
+def pi_to_term(mask, bits, n_vars, names):
+    """蕴含项 → 文字列表：[("A", True)]（True=原变量，False=反变量）。"""
+    out = []
+    for i in range(n_vars):
+        if mask & (1 << i):
+            out.append((names[i], bool(bits & (1 << i))))
+    return out
+
+
+def term_text(literals):
+    parts = []
+    for name, positive in literals:
+        parts.append(name if positive else name + "'")
+    return "".join(parts) if parts else "1"
+
+
+def or_text(clauses):
+    return " + ".join(clauses) if clauses else "0"
+
+
+def and_text(clauses):
+    return " · ".join(clauses) if clauses else "1"
 def _load_spec(argv):
     if "--spec-json" in argv:
         raw = argv[argv.index("--spec-json") + 1]
@@ -840,6 +1019,336 @@ def _load_spec(argv):
         except Exception as exc:
             raise SpecError("读 spec 文件失败（%s）：%s" % (path, exc))
     raise SpecError("用法：digital.py --spec <spec.json> 或 --spec-json '<json>'")
+
+
+# ---------------------------------------------------------------------------
+# v1.9.0 D3：数电做题通路四 op（truth_table / kmap_minimize / gate_cost /
+# logic_verify）。求值与最小化全部走上面的共用核；pyeda/logicmin 只在
+# test/ 交叉验证，不进运行时。
+# ---------------------------------------------------------------------------
+def _bool_setup(spec, max_vars=6):
+    """解析 vars + minterms/dontcares 或 expr → (names, n, ones, dcs)。"""
+    vars_in = spec.get("vars")
+    if not isinstance(vars_in, list) or not (1 <= len(vars_in) <= max_vars):
+        raise SpecError("vars 应为 1~%d 个变量名的列表，收到 %r"
+                        % (max_vars, vars_in))
+    names = [str(v) for v in vars_in]
+    if len(set(names)) != len(names):
+        raise SpecError("vars 有重复变量名：%s" % names)
+    if not all(nm.isidentifier() for nm in names):
+        raise SpecError("vars 必须是标识符（字母开头，字母数字下划线）：%s" % names)
+    n = len(names)
+    ones = set()
+    dcs = set()
+    if spec.get("expr") is not None:
+        evars = expr_vars(str(spec["expr"]))
+        missing = [v for v in evars if v not in names]
+        if missing:
+            raise SpecError("表达式变量 %s 不在 vars 里" % "、".join(missing))
+        env_order = list(reversed(names))     # vars[0] 为编号最高位
+        for mask in range(1 << n):
+            env = {}
+            for i, v in enumerate(env_order):
+                env[v] = (mask >> i) & 1
+            if eval_expr(str(spec["expr"]), env):
+                ones.add(mask)
+    else:
+        for m in (spec.get("minterms") or []):
+            ones.add(int(m))
+        for m in (spec.get("dontcares") or []):
+            dcs.add(int(m))
+    for m in ones | dcs:
+        if not 0 <= m < (1 << n):
+            raise SpecError("最小项 %d 超出 %d 变量编号范围（0~%d）"
+                            % (m, n, (1 << n) - 1))
+    return names, n, ones, dcs
+
+
+def _literals_of(mask, bits, names):
+    """蕴含项 → 文字列表（vars[0] 最高位约定；' 为反变量）。"""
+    n = len(names)
+    out = []
+    for i, name in enumerate(names):
+        b = 1 << (n - 1 - i)
+        if mask & b:
+            out.append((name, bool(bits & b)))
+    return out
+
+
+def _eval_mask(mask, names, ones, dcs):
+    return 1 if mask in ones else (None if mask in dcs else 0)
+
+
+def _term_text(literals):
+    parts = [nm if pos else nm + "'" for nm, pos in literals]
+    return "".join(parts) if parts else "1"
+
+
+def _sop_val(mask, names, terms):
+    n = len(names)
+    for t in terms:
+        if all(((mask >> (n - 1 - names.index(nm))) & 1)
+               == (1 if pos else 0) for nm, pos in t):
+            return 1
+    return 0
+
+
+def _pos_val(mask, names, clauses):
+    n = len(names)
+    for cl in clauses:
+        cl_val = 0
+        for nm, pos in cl:
+            bit = (mask >> (n - 1 - names.index(nm))) & 1
+            if bit == (1 if pos else 0):
+                cl_val = 1
+                break
+        if not cl_val:
+            return 0
+    return 1
+
+
+@op_register("truth_table")
+def op_truth_table(spec, result):
+    """真值表：vars + minterms/dontcares 或 expr → 表 + 最小项 + kmap spec。
+
+    spec：{"op":"truth_table","vars":["A","B","C"],"minterms":[3,5,6,7]}
+    或 {"op":"truth_table","vars":["A","B"],"expr":"A & !B | A & B"}。
+    出：truth_table（2ⁿ 行位向量）、minterms、dontcares、kmap（可直接喂
+    figure 预设的 panel：vars/minterms/dontcares）。
+    复核：① 行数 = 2ⁿ；② 表中 1 的行号 = minterms；③ expr 与 minterms
+    同时给出时必须一致。
+    """
+    names, n, ones, dcs = _bool_setup(spec)
+    if spec.get("expr") is not None and (spec.get("minterms") is not None
+                                         or spec.get("dontcares") is not None):
+        m_from_list = set(int(m) for m in (spec.get("minterms") or []))
+        if m_from_list != ones:
+            raise SpecError("expr 与 minterms 同时给出但不一致：expr 的 1 项=%s，"
+                            "minterms=%s" % (sorted(ones), sorted(m_from_list)))
+    rows = []
+    for mask in range(1 << n):
+        bits = [(mask >> (n - 1 - i)) & 1 for i in range(n)]
+        val = 1 if mask in ones else (None if mask in dcs else 0)
+        rows.append({"in": bits, "out": val})
+    result.check("真值表行数 = 2ⁿ", len(rows) == (1 << n),
+                 "%d 行" % len(rows))
+    ones_list = sorted(ones)
+    result.check("表中 1 的行号 = minterms",
+                 sorted(i for i, r in enumerate(rows) if r["out"] == 1)
+                 == ones_list, "最小项 %s" % ones_list)
+    result.data = {
+        "vars": names,
+        "n_vars": n,
+        "truth_table": rows,
+        "minterms": ones_list,
+        "dontcares": sorted(dcs),
+        "kmap": ({"vars": names, "minterms": ones_list,
+                  "dontcares": sorted(dcs)} if 2 <= n <= 4 else None),
+        "note": "vars[0] 为编号最高位；out=None 表示无关项 X",
+    }
+    return result.to_dict()
+
+
+@op_register("kmap_minimize")
+def op_kmap_minimize(spec, result):
+    """卡诺图/Quine–McCluskey 最小化：vars + minterms/dontcares（或 expr）。
+
+    出：最小 SOP、最小 POS、素蕴含项覆盖表（每个 PI 盖哪些最小项、
+    是否必要项）、卡诺图圈组（每组 = 圈文字 + 覆盖格编号，直接喂
+    figure 预设 kmap 的 groups）。
+    复核：① SOP/POS 逐格真值 = 原函数（无关项除外）②每个圈 2^m 格
+    且不含 0 格 ③覆盖完备（每个 1 格都被某圈盖住）。
+    """
+    names, n, ones, dcs = _bool_setup(spec)
+    pis = [(mask, bits, _literals_of(mask, bits, names))
+           for mask, bits in qmc_prime_implicants(n, ones, dcs)]
+    cover = qmc_min_cover(n, ones, [(m, b) for m, b, _ in pis])
+    cover_set = set(cover)
+    sop_terms = []
+    for mask, bits in cover:
+        lit = next(ll for m, b, ll in pis if (m, b) == (mask, bits))
+        sop_terms.append(lit)
+    sop_expr = " + ".join(_term_text(t) for t in sop_terms) or "0"
+    zeros = set(range(1 << n)) - ones - dcs
+    pis0 = []
+    for mask, bits in qmc_prime_implicants(n, zeros, dcs):
+        lit = [(name, not pos)
+               for name, pos in _literals_of(mask, bits, names)]
+        pis0.append((mask, bits, lit))
+    cover0 = qmc_min_cover(n, zeros, [(m, b) for m, b, _ in pis0])
+    pos_clauses = []
+    for mask, bits in cover0:
+        lit = next(ll for m, b, ll in pis0 if (m, b) == (mask, bits))
+        pos_clauses.append(lit)
+    pos_expr = (" · ".join("(" + " + ".join(
+        _term_text([(nm, pos)]) for nm, pos in cl) + ")"
+        for cl in pos_clauses) if pos_clauses else "1")
+
+    sop_ok = all((_eval_mask(mask, names, ones, dcs) is None)
+                 or (_eval_mask(mask, names, ones, dcs)
+                     == _sop_val(mask, names, sop_terms))
+                 for mask in range(1 << n))
+    pos_ok = all((_eval_mask(mask, names, ones, dcs) is None)
+                 or (_eval_mask(mask, names, ones, dcs)
+                     == _pos_val(mask, names, pos_clauses))
+                 for mask in range(1 << n))
+    result.check("SOP 逐格真值 = 原函数（无关项除外）", sop_ok,
+                 "%d 格逐一回代" % (1 << n))
+    result.check("POS 逐格真值 = 原函数（无关项除外）", pos_ok,
+                 "%d 格逐一回代" % (1 << n))
+    groups = []
+    for t in sop_terms:
+        cells = [mask for mask in range(1 << n) if _sop_val(mask, names, [t])]
+        bad = (not cells or (len(cells) & (len(cells) - 1))
+               or any(_eval_mask(c, names, ones, dcs) == 0 for c in cells))
+        result.check("圈 %s 合法（2^m 格、无 0 格）" % _term_text(t),
+                     not bad, "%d 格：%s" % (len(cells), cells))
+        if bad:
+            return result.to_dict()
+        groups.append({"term": _term_text(t), "cells": cells})
+    covered = set()
+    for g in groups:
+        covered.update(g["cells"])
+    result.check("圈组覆盖完备（每个 1 格都被盖住）",
+                 ones <= covered,
+                 "覆盖 %s，1 格 %s" % (sorted(covered), sorted(ones)))
+    result.data = {
+        "vars": names,
+        "n_vars": n,
+        "minterms": sorted(ones),
+        "dontcares": sorted(dcs),
+        "sop": {"terms": [_term_text(t) for t in sop_terms],
+                "expr": sop_expr, "n_terms": len(sop_terms)},
+        "pos": {"clauses": [_term_text(cl) for cl in pos_clauses],
+                "expr": pos_expr, "n_clauses": len(pos_clauses)},
+        "prime_implicants": [
+            {"term": _term_text(lit),
+             "covers": sorted(minterms_of(mask, bits, n)),
+             "essential": (mask, bits) in cover_set}
+            for mask, bits, lit in pis],
+        "kmap": {"vars": names, "minterms": sorted(ones),
+                 "dontcares": sorted(dcs),
+                 "groups": [g["cells"] for g in groups],
+                 "expression": sop_expr},
+        "note": "vars[0] 为编号最高位；' 为反变量；圈可跨格雷边界环绕",
+    }
+    return result.to_dict()
+
+
+@op_register("gate_cost")
+def op_gate_cost(spec, result):
+    """门成本：表达式（或 minterms）→ AND-OR / 全 NAND / 全 NOR 三实现的
+    门数/级数/最大扇入（2 输入门约定），标出最少门数的实现。
+    复核：SOP 真值逐格回代一致。
+    约定：k 字与项 = k-1 个门；全 NAND = NAND-NAND（项 NAND + 合并 NAND
+    + 级间反相 + 输出反相）；INV 按 SOP 反变量共享计数。
+    """
+    names, n, ones, dcs = _bool_setup(spec)
+    cover = qmc_min_cover(n, ones, qmc_prime_implicants(n, ones, dcs))
+    sop_terms = [_literals_of(mask, bits, names) for mask, bits in cover]
+    zeros = set(range(1 << n)) - ones - dcs
+    pos_cover = qmc_min_cover(n, zeros, qmc_prime_implicants(n, zeros, dcs))
+    pos_clauses = []
+    for mask, bits in pos_cover:
+        cl = [(name, not pos)
+              for name, pos in _literals_of(mask, bits, names)]
+        pos_clauses.append(cl)
+    inv_names = sorted({nm for t in sop_terms for nm, pos in t if not pos})
+    ao_and = sum(max(0, len(t) - 1) for t in sop_terms)
+    ao_or = max(0, len(sop_terms) - 1)
+    na_term = sum(max(1, len(t) - 1) for t in sop_terms)
+    na_merge = max(0, len(sop_terms) - 1)
+    na_inv = max(0, len(sop_terms) - 2)
+    no_or = sum(max(0, len(c) - 1) for c in pos_clauses)
+    no_and = max(0, len(pos_clauses) - 1)
+    ao_fanin = max([len(t) for t in sop_terms] + [len(sop_terms), 2])
+    no_fanin = max([len(c) for c in pos_clauses] + [len(pos_clauses), 2])
+    impls = [
+        {"impl": "AND-OR", "gates": ao_and + ao_or + len(inv_names),
+         "levels": 2 if not inv_names else 3, "max_fanin": ao_fanin,
+         "breakdown": {"AND": ao_and, "OR": ao_or, "NOT": len(inv_names)}},
+        {"impl": "全 NAND", "gates": na_term + na_merge + na_inv,
+         "levels": 2 if len(sop_terms) <= 2 else 4, "max_fanin": ao_fanin,
+         "breakdown": {"NAND(项)": na_term, "NAND(合并)": na_merge,
+                       "NOT(级间)": na_inv}},
+        {"impl": "全 NOR", "gates": no_or + no_and + len(inv_names),
+         "levels": 2 if not inv_names else 3, "max_fanin": no_fanin,
+         "breakdown": {"NOR": no_or, "OR": no_and, "NOT": len(inv_names)}},
+    ]
+    best = min(impls, key=lambda x: (x["gates"], x["levels"]))
+    for x in impls:
+        x["min_gates"] = x is best
+    sop_ok = all((_eval_mask(mask, names, ones, dcs) is None)
+                 or (_eval_mask(mask, names, ones, dcs)
+                     == _sop_val(mask, names, sop_terms))
+                 for mask in range(1 << n))
+    result.check("SOP 真值逐格回代一致", sop_ok, "%d 格" % (1 << n))
+    result.data = {
+        "vars": names,
+        "sop_terms": [_term_text(t) for t in sop_terms],
+        "pos_clauses": [_term_text(cl) for cl in pos_clauses],
+        "sop_expr": " + ".join(_term_text(t) for t in sop_terms) or "0",
+        "pos_expr": (" · ".join("(" + " + ".join(
+            _term_text([(nm, pos)]) for nm, pos in cl) + ")"
+            for cl in pos_clauses) if pos_clauses else "1"),
+        "convention": "2 输入门；k 字与项 = k-1 个门；全 NAND = NAND-NAND"
+                      "（项 NAND + 合并 NAND + 级间反相 + 输出反相）",
+        "implementations": impls,
+        "min_impl": best["impl"],
+        "note": "INV 按 SOP 反变量共享计数（%d 个：%s）"
+                % (len(inv_names), "、".join(inv_names) or "无"),
+    }
+    return result.to_dict()
+
+
+@op_register("logic_verify")
+def op_logic_verify(spec, result):
+    """逻辑验证：表达式 + 门级网表 → 穷举比对（与 E4 同一求值器）。
+
+    spec：{"op":"logic_verify","expr":"A ^ B",
+           "net":{"inputs":["A","B"],"outputs":["S"],
+                  "gates":[{"type":"XOR","out":"S","ins":["A","B"]}]}}
+    网表输入须覆盖表达式变量；穷举 2ⁿ 逐位比对；输出级数 ≤6。
+    """
+    expr = str(spec.get("expr") or "")
+    if not expr:
+        raise SpecError("缺少 expr")
+    net = spec.get("net")
+    if not isinstance(net, dict) or not isinstance(net.get("gates"), list):
+        raise SpecError("缺少门级网表 net.gates")
+    net_inputs = [str(x) for x in (net.get("inputs") or [])]
+    evars = expr_vars(expr, known=net_inputs)
+    n_in = len(net_inputs)
+    if n_in < 1 or n_in > 6:
+        raise SpecError("网表输入数应在 1~6，收到 %d" % n_in)
+    missing = [v for v in evars if v not in net_inputs]
+    if missing:
+        raise SpecError("表达式变量 %s 不在网表输入里" % "、".join(missing))
+    outputs = [str(x) for x in (net.get("outputs") or [])]
+    if not outputs:
+        raise SpecError("网表缺少 outputs")
+    mismatches = []
+    rows = []
+    for mask in range(1 << n_in):
+        vec = [(mask >> (n_in - 1 - i)) & 1 for i in range(n_in)]
+        env = dict(zip(net_inputs, vec))
+        want = eval_expr(expr, env)
+        got = eval_comb(net, vec)
+        for j, out_name in enumerate(outputs):
+            if j == 0 and want != got[j]:
+                mismatches.append({"in": vec, "out": out_name,
+                                   "expr": want, "net": got[j]})
+            rows.append({"in": vec, "out": out_name, "net": got[j]})
+    result.check("穷举 %d 组输入第 1 输出逐位一致" % (1 << n_in),
+                 not mismatches, "%d 处不一致" % len(mismatches))
+    result.data = {
+        "expr": expr, "net_inputs": net_inputs, "net_outputs": outputs,
+        "n_inputs": n_in, "match": not mismatches,
+        "mismatches": mismatches,
+        "table": rows if (1 << n_in) <= 32 else None,
+        "note": "求值器 = eval_comb（与 E4 共用，不另写第二套）",
+    }
+    return result.to_dict()
 
 
 def dispatch(spec):

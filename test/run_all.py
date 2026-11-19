@@ -415,6 +415,10 @@ add("digital_gate_cases.py（v1.9.0：数字门几何 D1–D8 + 变异 4/4）",
     [PY, os.path.join(HERE, "cases", "digital_gate_cases.py")])
 add("digital_logic_cases.py（v1.9.0：门逻辑语义 E1–E5 + 变异 4/4）",
     [PY, os.path.join(HERE, "cases", "digital_logic_cases.py")])
+# v1.9.0 D3：数电做题六步通路 e2e（四道真题 + logicmin 交叉验证；pyeda
+# 缺失/编译失败时如实 SKIP）。
+add("digital_pipeline_cases.py（v1.9.0：数电六步通路四道真题 e2e）",
+    [PY, os.path.join(HERE, "cases", "digital_pipeline_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

@@ -3,6 +3,50 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.9.0] - 2026-11-20
+
+**一句话**：数字电路整块做完——门级图换成国标矩形（1.0×0.7 格、边框即门体、
+引脚贴边、运算符居中）+ 分级布局把全加器跨度从 20 格压到 8 格；新增几何判据
+D1–D8 与逻辑语义判据 E1–E7（含真值预言机与变异 12/12 真红）；数电做题六步
+通路四 op（truth_table / kmap_minimize / gate_cost / logic_verify）+ 四道真题
+e2e；KiCad 74xx_IEEE 比例参考（未 vendor）。
+
+### Added
+- **数字门专用布局**（`scripts/schematic_grid.py`：`_embed_digital_gates`）：纯门
+  电路走分级布局——level=1+max(输入)、同层纵排行距 2 格、列距 3 格、跨度
+  ≤3·最大层−0.5 格；层间隙干道槽位制（按需求自适应加宽）；自由行桥接，
+  杜绝绕门框走线。四张主图（半加器/全加器/三人表决器/NAND 半加器）全部
+  出图且 8 条几何判据全 0。
+- **门级图 emit**（`tools/tikz_emit.py`）：门体矩形 inner sep=0（画出的矩形
+  = 布局格制）；反相泡体边外切 d=0.12 格（占引线前段）；结点黑点 0.07 格；
+  spec.clock=negedge → 时钟脚反相泡、spec.active_low → 低有效泡（E6/E7）。
+- **几何判据 `test/cases/digital_gate_cases.py`**（吃最终 SVG 墨迹）：D1 单矩形
+  无嵌套（含绕行环框检测）/D2 宽高比≥1.3/D3 运算符居中/D4 引脚贴边（容差
+  0.01 格）/D5 无斜线/D6 跨度/D7 端口列/D8 反相泡；变异 MUT-D1/D2/D4/D8
+  各红在对应判据；B1 在 91aad76 基线产物上先红后绿。
+- **逻辑语义判据 `test/cases/digital_logic_cases.py`**：E1 图上门类型=spec（SVG
+  data-text 字形+泡反推）/E2 泡位置语义/E3 扇出必须打结点（黑点≥0.06 格）/
+  E4 真值预言机（从墨迹重建连通+spec 型，穷举比对）/E5 电源脚一致性/E6
+  时钟沿极性/E7 异步端极性；变异 MUT-E1/E2/E3/E4/E6/E6b/E7 真红。
+- **数电做题通路**（`scripts/digital.py`）：truth_table / kmap_minimize（QMC
+  纯 Python 最小化：素蕴含+必要项+精确覆盖，SOP/POS 双向回代复核）/
+  gate_cost（AND-OR/全 NAND/全 NOR 三实现成本）/ logic_verify（与 E4 共用
+  求值器）；四道真题 e2e（表决器 AB+AC+BC / 8421→余三码次低位 CD+C'D' /
+  全加器 XOR 实现 / MUX 实现 A⊕B⊕C）+ 卡诺图/门级图 PNG + 题解卡三处
+  一致；logicmin 0.5.0 交叉验证一致（pyeda 需编译 C 扩展，如实 SKIP）。
+- **`docs/kicad-ieee-reference.md`**：GitLab 21545491@9fa44282 实测比例表
+  （体宽高比/引脚偏移比/脚长比/字号比/泡径约定）+ "未 vendor 任何 KiCad
+  文件"声明；7474/74112 不在 74xx_IEEE（实际为 74xx/74LS74/74LS112）。
+- **侧车**（`tools/tikz_sidecar.py`）：block_borders 补 name；门级图跳过圆点
+  标定走端点标定（反相泡与结点黑点同尺寸带会污染圆点配对）。
+
+### Fixed
+- 全加器/三人表决器/NAND 半加器此前 too_dense 拒答（20/19/16 格跨度装不进
+  9cm）——分级布局后跨度 8.0/8.0/8.0 格，cell_cm 0.964/1.026/1.072。
+- 半加器此前门画成通高竖条+绕行"回"字框+引脚从角上进——换国标矩形后
+  53 项几何门全绿；基线（91aad76）产物上 D1/D2/D4 实测红（0.286 宽高比、
+  四侧等距环框、脚位偏离中线）。
+
 ## [1.8.8] - 2026-11-19
 
 **一句话**：修掉"成对标签计划对、渲染反"（G12 的 2 处顺序不一致清零），mpl 通道

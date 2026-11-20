@@ -419,6 +419,16 @@ add("digital_logic_cases.py（v1.9.0：门逻辑语义 E1–E5 + 变异 4/4）",
 # 缺失/编译失败时如实 SKIP）。
 add("digital_pipeline_cases.py（v1.9.0：数电六步通路四道真题 e2e）",
     [PY, os.path.join(HERE, "cases", "digital_pipeline_cases.py")])
+# v1.10.0 T4：电气门禁补齐注册——三份此前只手工跑的用例必须进 run_all，
+# 否则"本地绿、门禁漏"会重演（v1.8.6 的 symbol_spec_cases 漏注册教训）。
+add("netlist_erc_cases.py（v1.10.0：模拟 ERC 反例/豁免/severity）",
+    [PY, os.path.join(HERE, "cases", "netlist_erc_cases.py")])
+add("electrical_cases.py（v1.10.0：金标准 0 违规 + 数字 E1/E3/E6 + 契约）",
+    [PY, os.path.join(HERE, "cases", "electrical_cases.py")])
+add("electrical_schema_cases.py（v1.10.0：两通道 electrical 统一 schema）",
+    [PY, os.path.join(HERE, "cases", "electrical_schema_cases.py")])
+add("reasoning_cases.py（v1.10.0 T9：解题层规则 8 类注入全抓）",
+    [PY, os.path.join(HERE, "cases", "reasoning_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

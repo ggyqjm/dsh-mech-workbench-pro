@@ -1180,6 +1180,20 @@ def main(argv):
             if _f.get("id") not in _rules:
                 _rules.append(_f.get("id"))
         elec["rules"] = _rules
+    # v1.10.0 T9：解题层规则（bias-state/answer-consistency/unit-magnitude/
+    # undetermined/cross-method），scope=reasoning；默认不阻断出图。
+    try:
+        import electrical_reasoning
+        _rfind = electrical_reasoning.check(spec)
+    except Exception:      # 规则自身异常不许拖累出图
+        _rfind = []
+    if _rfind:
+        _rules = list(elec.get("rules") or [])
+        for _f in _rfind:
+            elec.setdefault("findings", []).append(_f)
+            if _f.get("id") not in _rules:
+                _rules.append(_f.get("id"))
+        elec["rules"] = _rules
     _findings = elec.get("findings") or []
     _errs = [f for f in _findings
              if f.get("severity") in ("blocker", "error")]

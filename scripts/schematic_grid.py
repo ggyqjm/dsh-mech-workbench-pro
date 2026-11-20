@@ -406,8 +406,9 @@ def _embed_digital_gates(gates, ports, spec):
     for name in order:
         _geo = ginfo[name]["geo"]
         for pin in ginfo[name]["inputs"]:
-            _py = _geo["pins"][pin][1]
-            pin_row[(name, pin)] = row_y[name] - (_geo["h"] / 2.0 - _py)
+            # 单入门的网表可能写 in1（几何表键是 in）：按 in 兜底
+            _lp = _geo["pins"].get(pin) or _geo["pins"]["in"]
+            pin_row[(name, pin)] = row_y[name] - (_geo["h"] / 2.0 - _lp[1])
     port_row = {}
     for pname, node in port_items:
         if node in net_driver and net_driver[node][0] == "gate":
@@ -472,7 +473,8 @@ def _embed_digital_gates(gates, ports, spec):
         # 内收只影响符号墨迹，引线由发射器补画——否则布线器的"端子左侧
         # 即体外"假设被打破，让位/干道分配会连环报错（实测 HA/FA）。
         for pin in ginfo[name]["inputs"]:
-            _dx, dy = geo["pins"][pin]
+            _lp = geo["pins"].get(pin) or geo["pins"]["in"]
+            _dx, dy = _lp
             terms[pin] = (x0, sy0 + dy)
             leads[pin] = (x0 - GATE_LEAD, sy0 + dy)
         _odx, _ody = geo["pins"]["out"]

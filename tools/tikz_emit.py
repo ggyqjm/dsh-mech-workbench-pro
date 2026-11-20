@@ -986,7 +986,10 @@ def emit_tikz(drawing, spec=None, faults=None):
                     for _pin, _tpos in terminals.items():
                         if _pin == "out":
                             continue
-                        _bx = gx0 + geo["pins"][_pin][0]
+                        _lp = geo["pins"].get(_pin) or geo["pins"].get("in")
+                        if _lp is None:
+                            continue
+                        _bx = gx0 + _lp[0]
                         if abs(_tpos[0] - _bx) > 1e-6:
                             lines.append("  \\draw %s -- %s;"
                                          % (PT(_tpos), PT((_bx, _tpos[1]))))

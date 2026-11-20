@@ -429,6 +429,9 @@ add("electrical_schema_cases.py（v1.10.0：两通道 electrical 统一 schema�
     [PY, os.path.join(HERE, "cases", "electrical_schema_cases.py")])
 add("reasoning_cases.py（v1.10.0 T9：解题层规则 8 类注入全抓）",
     [PY, os.path.join(HERE, "cases", "reasoning_cases.py")])
+# v1.10.0 T6：五内核真题整题流水线（求解 → 题解卡 → 图入参，三处同一数字）。
+add("kernel_exams_cases.py（v1.10.0 T6：comm/rf/mcu/dsp/em 五题 e2e）",
+    [PY, os.path.join(HERE, "cases", "kernel_exams_cases.py")])
 # v1.10.0 T3：调用成本报告（6 题 × 5 内核）；退出码非 0 = brief 与 default
 # 的 data 不再逐字段相等（默认路径字节级不变由 brief 只在显式 true 时生效保证）。
 add("cost_report.py（v1.10.0 T3：6 题 × 5 内核 default/brief 对账）",

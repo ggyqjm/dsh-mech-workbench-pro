@@ -112,6 +112,94 @@ def wire_parallel_foreign(sidecar, pitch=LANE_PITCH):
 
 
 # ---------------------------------------------------------------------------
+# v1.11.0 S6：导线贴体（wire-near-body）
+# ---------------------------------------------------------------------------
+def _seg_rect_dist(p1, p2, rect):
+    """线段到轴对齐矩形的最短距离（相交=0）。rect=(x0,y0,x1,y1)。"""
+    def pt_rect(pt):
+        dx = max(rect[0] - pt[0], 0.0, pt[0] - rect[2])
+        dy = max(rect[1] - pt[1], 0.0, pt[1] - rect[3])
+        return (dx * dx + dy * dy) ** 0.5
+
+    def seg_hits(a, b):
+        x0, y0, x1, y1 = rect
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t0, t1 = 0.0, 1.0
+        for p, q in ((-dx, a[0] - x0), (dx, x1 - a[0]),
+                     (-dy, a[1] - y0), (dy, y1 - a[1])):
+            if abs(p) < 1e-12:
+                if q < 0:
+                    return False
+                continue
+            r = q / p
+            if p < 0:
+                t0 = max(t0, r)
+            else:
+                t1 = min(t1, r)
+        return t0 <= t1
+
+    if seg_hits(p1, p2):
+        return 0.0
+    best = min(pt_rect(p1), pt_rect(p2))
+    for c in ((rect[0], rect[1]), (rect[0], rect[3]),
+              (rect[2], rect[1]), (rect[2], rect[3])):
+        dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+        L2 = dx * dx + dy * dy
+        if L2 < 1e-12:
+            continue
+        t = max(0.0, min(1.0, ((c[0] - p1[0]) * dx + (c[1] - p1[1]) * dy) / L2))
+        q = (p1[0] + t * dx, p1[1] + t * dy)
+        best = min(best, ((q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2) ** 0.5)
+    return best
+
+
+def gate_ink_rect(blk, style):
+    """门实际画出的体（皮肤几何；不是槽位）。"""
+    import gate_skins
+    geo = gate_skins.geometry(style, blk.get("type"))
+    r = blk["rect"]
+    cy = (r[1] + r[3]) / 2.0
+    return (r[0], cy - geo["h"] / 2.0,
+            r[0] + geo["w"], cy + geo["h"] / 2.0)
+
+
+def wire_near_body(drawing, style="ansi", gap=0.5):
+    """导线（任何段）到门体/器件本体 < gap 格 → 红。
+
+    自己器件的**引脚短引线**不算（端点=该器件的端子/引脚的那一段跳过）；
+    但绕到门体左侧的 U 形桥后续段仍会被量到——"贴壁"正是要抓的。
+    """
+    bodies = []
+    for b in drawing.get("blocks", []):
+        bodies.append(("gate", str(b["name"]), gate_ink_rect(b, style),
+                       {tuple(map(float, t)) for t in
+                        (b.get("terminals") or {}).values()}))
+    for d in drawing.get("devices", []):
+        r = L._rect_xy(d["body_rect"])
+        bodies.append(("dev", str(d["name"]), r,
+                       {tuple(map(float, p)) for p in d.get("pins") or []}))
+    hits = []
+    for pts, net, owner in drawing.get("wires") or []:
+        for a, b in zip(pts, pts[1:]):
+            a = (float(a[0]), float(a[1]))
+            b = (float(b[0]), float(b[1]))
+            for kind, name, rect, terms in bodies:
+                # 本器件的引脚/端子及其外侧 0.13 格（引线头）不算贴体：
+                # 布线器允许在引脚上落线，那是连接点不是"贴壁"。
+                skip = any(max(abs(a[0] - t[0]), abs(a[1] - t[1])) <= 0.51
+                           for t in terms) or \
+                    any(max(abs(b[0] - t[0]), abs(b[1] - t[1])) <= 0.51
+                        for t in terms)
+                if skip:
+                    continue
+                dist = _seg_rect_dist(a, b, rect)
+                if dist < gap - 1e-9:
+                    hits.append((str(net), name, round(dist, 3)))
+                    break
+    return hits
+
+
+# ---------------------------------------------------------------------------
 # v1.11.0 M3：级列对齐
 # ---------------------------------------------------------------------------
 def _group_key(b):
@@ -214,6 +302,23 @@ def _inject_dogleg(drawing, net="5", span=3.0):
         drawing["wires"].append((detour, wnet, _own))
         return True
     return False
+
+
+def _inject_wall_hug(drawing, style="ansi", gap=0.2):
+    """MUT-G19：在第一个门体左缘外 gap 格贴一条异网竖线。"""
+    blocks = drawing.get("blocks") or []
+    if not blocks:
+        return None
+    b = blocks[0]
+    r = gate_ink_rect(b, style)
+    y0 = (r[1] + r[3]) / 2.0 - 0.8
+    y1 = (r[1] + r[3]) / 2.0 + 0.8
+    x = r[0] - gap
+    net = str(next((n for _p, n, _o in drawing.get("wires") or []
+                    if str(n) != str(b["name"])), "mut-g19"))
+    drawing.setdefault("wires", []).append(
+        ([(x, y0), (x, y1)], net, "mut-g19"))
+    return (str(b["name"]), net)
 
 
 def _shift_net(drawing, net, delta):
@@ -350,6 +455,25 @@ def main():
                   "; ".join("L%d %s" % c for c in col_bad[:3]) or "0")
             check("%s gate-row-uneven=0" % tag, not row_bad,
                   "; ".join("L%d %s" % r for r in row_bad[:3]) or "0")
+
+    print("== S6 wire-near-body：导线离门体/本体 ≥0.5 格 ==")
+    for style in ("ansi", "iec"):
+        for fig_name in figs:
+            d = plan[(fig_name, style)]
+            bad = wire_near_body(d, style)
+            tag = "%s/%s" % (fig_name, style)
+            check("%s wire-near-body=0" % tag, not bad,
+                  "; ".join("n%s↔%s %.2f格" % b for b in bad[:3]) or "0")
+
+    print("== MUT-G19：贴门体推 0.2 格 → wire-near-body 必红 ==")
+    d = plan[("FA", "ansi")]
+    pair = _inject_wall_hug(d, "ansi", gap=0.2)
+    bad = wire_near_body(d, "ansi")
+    named = pair and any(h[1] == pair[0] for h in bad)
+    check("MUT-G19 被 wire-near-body 抓住", bool(bad),
+          "; ".join("n%s↔%s %.2f格" % b for b in bad[:3]) or "未抓住")
+    check("MUT-G19 点名贴体的门", bool(named),
+          "注入 %s 旁" % (pair[0] if pair else "?"))
 
     print("== M4 去绕远：每网总长 ≤ 正交下界 ×1.6 ==")
     for style in ("ansi", "iec"):

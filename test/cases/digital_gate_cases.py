@@ -352,13 +352,15 @@ def d6_span(fig):
     return findings, span
 
 
-def page_findings(page_cm):
-    """v1.11.0 S5（M6）：页面宽 8–10cm；<8 / >10.5 → blocker。"""
+def page_findings(page_cm, n_gates=None):
+    """v1.11.0 S7（M6 改判）：页宽 5–10cm；多门图（≥3 门）按 8–10 校验。"""
     w = float((page_cm or {}).get("w") or 0.0)
+    lo = 8.0 if (n_gates is not None and int(n_gates) >= 3) else 5.0
     out = []
-    if w < 8.0 - 1e-9:
+    if w < lo - 0.05:      # 5.0/8.0 的像素测量尾差（缩放到 5.0 实测 4.997）
         out.append({"id": "page-too-narrow", "level": "blocker", "gate": "-",
-                    "note": "页面宽 %.2fcm < 8cm（成图尺寸下限）" % w})
+                    "note": "页面宽 %.2fcm < %.1fcm（%s图成图下限）"
+                            % (w, lo, "多门" if lo >= 8 else "单/双门")})
     elif w > 10.5 + 1e-9:
         out.append({"id": "page-too-wide", "level": "blocker", "gate": "-",
                     "note": "页面宽 %.2fcm > 10.5cm（成图尺寸上限）" % w})
@@ -713,11 +715,13 @@ def main(argv):
                       "; ".join(f["note"] for f in hit)[:110] or "0")
             check("%s PNG≥900px" % tag, res["width"] >= 900,
                   "%dpx" % res["width"])
-            pfind = page_findings(res.get("page_cm"))
-            check("%s page 8–10cm（page-too-narrow/wide=0）" % tag,
+            _ngates = sum(1 for e in spec["netlist"]
+                          if str(e.get("type")).upper() in GATE_SET)
+            pfind = page_findings(res.get("page_cm"), _ngates)
+            check("%s page 尺寸下限/上限（page-too-narrow/wide=0）" % tag,
                   not pfind,
                   "; ".join(f["note"] for f in pfind)[:110] or
-                  "%.2fcm" % res["page_cm"]["w"])
+                  "%.2fcm / %d门" % (res["page_cm"]["w"], _ngates))
             # v1.11.0 S5：跨度按物理尺寸判（span_cm = 格 × cell_cm）
             check("%s span_cm ≤9.0cm" % tag,
                   not [f for f in findings if f["id"] == "D6"],
@@ -730,17 +734,16 @@ def main(argv):
                   % (res["ink_cell_cm"], res["page_cm"]["w"],
                      res["page_cm"]["h"]))
 
-    # ---- T5-D10（v1.11.0 S5 改写）：M6 起每图按内容整体缩放到 8–10cm，
-    # 墨迹尺（cm/格）本来就随内容跨度变——跨图一致性改判**页宽**：
-    # 8 张成图页宽必须落在 [8,10]，且互相差 ≤1.15 倍。
+    # ---- v1.11.0 S7：cell_cm 固定 1.4（字号跨图一致）；只有内容 >10cm 的
+    # 图整体缩小。HA/NOT 这类小图不得再被放大。
     for style in ("ansi", "iec"):
-        ws = [pages[style][f] for f in ("HA", "FA", "VOTER", "NAND_HA")]
-        ratio = max(ws) / min(ws)
-        check("%s 跨图页宽 8–10cm 且比 ≤1.15" % style,
-              min(ws) >= 8.0 - 1e-6 and max(ws) <= 10.0 + 1e-6
-              and ratio <= 1.15,
-              "页宽 %s ratio=%.2f"
-              % ("/".join("%.2f" % v for v in ws), ratio))
+        check("%s HA 墨迹 1.4cm/格（不放大）" % style,
+              abs(ink_cells[style]["HA"] - 1.4) < 0.02,
+              "ink=%.3f 页宽=%.2f"
+              % (ink_cells[style]["HA"], pages[style]["HA"]))
+        check("%s 全部成图页宽 ≤10.5cm" % style,
+              max(pages[style].values()) <= 10.5 + 1e-6,
+              "/".join("%.2f" % v for v in pages[style].values()))
 
     if not mut_only:
         # ---- B1 先红后绿：基线产物上 D1/D2/D4 必红（IEC 口径） ----

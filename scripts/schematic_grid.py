@@ -777,6 +777,68 @@ def _embed_digital_gates(gates, ports, spec):
                             + [(far_x, row_y_val)])
         return runs
 
+    def _route_drv_port(drv, port):
+        """门输出→输出端口的 2–4 段专用走线（v1.11.0 S6）。
+
+        直出线会贴/穿其它门体时（FA 的 S 与 A₂ 同排），改走全图外侧：
+        drv → 门外 0.5 → 外侧自由行 → 端口列 → 端口。所有段离门体 ≥0.5。
+        找不到净路返回 None（交回通用布线）。
+        """
+        def seg_ok(a, b):
+            for g in order:
+                r = ink_rect_of[g]
+                terms = term_of.get(g, {})
+                if any(max(abs(a[0] - t[0]), abs(a[1] - t[1])) <= 0.51
+                       for t in terms.values()) or \
+                        any(max(abs(b[0] - t[0]), abs(b[1] - t[1])) <= 0.51
+                            for t in terms.values()):
+                    continue
+                x0 = r[0] - 0.49
+                y0 = r[1] - 0.49
+                x1 = r[2] + 0.49
+                y1 = r[3] + 0.49
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                t0, t1 = 0.0, 1.0
+                hit = True
+                for p, q in ((-dx, a[0] - x0), (dx, x1 - a[0]),
+                             (-dy, a[1] - y0), (dy, y1 - a[1])):
+                    if abs(p) < 1e-12:
+                        if q < 0:
+                            hit = False
+                            break
+                        continue
+                    rr = q / p
+                    if p < 0:
+                        t0 = max(t0, rr)
+                    else:
+                        t1 = min(t1, rr)
+                if hit and t0 <= t1:
+                    return False
+            return True
+
+        dx, dy = float(drv[0]), float(drv[1])
+        px, py = float(port[0]), float(port[1])
+        cands = []
+        if abs(dy - py) < 1e-9:
+            cands.append([(dx, dy), (px, py)])
+        else:
+            for xv in (dx + 0.5, dx + 1.0, dx + 1.5):
+                cands.append([(dx, dy), (xv, dy), (xv, py), (px, py)])
+        _top = min(r[1] for r in ink_rect_of.values()) - 0.6
+        _bot = max(r[3] for r in ink_rect_of.values()) + 0.6
+        for yo in (_bot, _top):
+            cands.append([(dx, dy), (dx + 0.5, dy), (dx + 0.5, yo),
+                          (px, yo), (px, py)])
+        best = None
+        for run in cands:
+            if not all(seg_ok(a, b) for a, b in zip(run, run[1:])):
+                continue
+            L = sum(abs(b[0] - a[0]) + abs(b[1] - a[1])
+                    for a, b in zip(run, run[1:]))
+            if best is None or L < best[0]:
+                best = (L, run)
+        return best[1] if best else None
+
     wires = []
     nodes_pos = {}
     all_terms = {n: list(pts) for n, pts in nets.items()}
@@ -810,6 +872,14 @@ def _embed_digital_gates(gates, ports, spec):
         nodes_pos.setdefault(node, (pts[0][0], pts[0][1]))
         ys = sorted({round(p[1], 6) for p in pts})
         xs = sorted({round(p[0], 6) for p in pts})
+        _kinds = {p[2] for p in pts}
+        if len(pts) == 2 and _kinds == {"drv", "port"}:
+            _drv = next(p for p in pts if p[2] == "drv")
+            _prt = next(p for p in pts if p[2] == "port")
+            _run = _route_drv_port(_drv, _prt)
+            if _run:
+                wires.append((_run, node, owner))
+                continue
         if len(ys) == 1 and len(xs) > 1:
             spts = sorted(pts, key=lambda p: p[0])
             for a, b in zip(spts, spts[1:]):
@@ -978,8 +1048,8 @@ def _embed_digital_gates(gates, ports, spec):
         c = col[drv[3]]
         col_lo = min(rect_of[g][0] for g in order if col[g] == c)
         col_hi = max(rect_of[g][2] for g in order if col[g] == c)
-        x_r = col_hi + 0.25 + 0.5 * _idx
-        x_l = col_lo - 0.25 - 0.5 * _idx
+        x_r = col_hi + 0.55 + 0.5 * _idx
+        x_l = col_lo - 0.55 - 0.5 * _idx
         for p in _loads:
             dy, dl = drv[1], p[1]
             lo, hi = min(dy, dl), max(dy, dl)
@@ -994,13 +1064,24 @@ def _embed_digital_gates(gates, ports, spec):
     # 对每条网在 Hanan 网格上求正交最短连接树（门体为障碍），只有当新
     # 总长 < 旧总长 × 0.98 且每段都不穿门体时才替换。确定性、只缩短，
     # 保证"3 段折线可被 1–2 段替代且不撞障碍 → 替换"。
-    _MARGIN = 0.12          # 门体障碍外扩（格）；端子外移同样距离作网格点
+    _MARGIN = 0.5           # v1.11.0 S6：导线离门体 ≥0.5 格（wire-near-body）
     _LANE_GAP = 0.5         # 与既有异网竖直干线的净距下限（M2 车道制）
 
     def _obstacles():
-        return [(r[0] - _MARGIN, r[1] - _MARGIN,
-                 r[2] + _MARGIN, r[3] + _MARGIN)
-                for r in ink_rect_of.values()]
+        obs = [(r[0] - _MARGIN, r[1] - _MARGIN,
+                r[2] + _MARGIN, r[3] + _MARGIN)
+               for r in ink_rect_of.values()]
+        # v1.11.0 S6：数字门位号钉在北侧（离体 0.35、字高约 0.35）——布线
+        # 必须让开这块"标签带"，否则 U 形桥会从位号中间穿过（FA 的 X₂ 实测）。
+        for g in order:
+            r = rect_of[g]
+            cy = (r[1] + r[3]) / 2.0
+            ir = ink_rect_of[g]
+            h = ir[3] - ir[1]
+            cx = (r[0] + r[2]) / 2.0
+            top = cy - h / 2.0
+            obs.append((cx - 0.3, top - 0.75, cx + 0.3, top - 0.30))
+        return obs
 
     _OBS = _obstacles()
 
@@ -1104,24 +1185,40 @@ def _embed_digital_gates(gates, ports, spec):
                         heapq.heappush(h, (nw, v))
             return dist, prev
 
-        tree = {key(pts[0][0], pts[0][1])}
-        tree_edges = []
-        for t in pts[1:]:
-            tk = key(t[0], t[1])
-            if tk in tree:
+        import itertools
+        best_tree = None
+        best_cost = None
+        for perm in itertools.permutations(range(1, len(pts))):
+            tree = {key(pts[0][0], pts[0][1])}
+            tree_edges = []
+            ok = True
+            for ti in perm:
+                t = pts[ti]
+                tk = key(t[0], t[1])
+                if tk in tree:
+                    continue
+                dist, prev = dijkstra(list(tree))
+                if tk not in dist:
+                    ok = False
+                    break
+                path = [tk]
+                while path[-1] in prev:
+                    path.append(prev[path[-1]])
+                path.reverse()
+                for u, v in zip(path, path[1:]):
+                    tree.add(u)
+                    tree_edges.append((u, v))
+            if not ok:
                 continue
-            dist, prev = dijkstra(list(tree))
-            if tk not in dist:
-                return None
-            path = [tk]
-            while path[-1] in prev:
-                path.append(prev[path[-1]])
-            path.reverse()
-            for u, v in zip(path, path[1:]):
-                tree.add(u)
-                tree_edges.append((u, v))
+            cost = sum(abs(xs[i1] - xs[i0]) + abs(ys[j1] - ys[j0])
+                       for (i0, j0), (i1, j1) in tree_edges)
+            if best_cost is None or cost < best_cost - 1e-9:
+                best_cost = cost
+                best_tree = list(tree_edges)
+        if best_tree is None:
+            return None
         runs = []
-        for (i0, j0), (i1, j1) in tree_edges:
+        for (i0, j0), (i1, j1) in best_tree:
             runs.append([(xs[i0], ys[j0]), (xs[i1], ys[j1])])
         for q, g in zip(raw, pts):
             if abs(q[0] - g[0]) > 1e-9:

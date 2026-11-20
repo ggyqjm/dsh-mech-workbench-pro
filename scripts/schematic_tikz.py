@@ -48,9 +48,12 @@ DIGITAL_CELL_CM = 1.4
 # 数字图 PNG 栅格下限 900px @600dpi → 页面宽 ≥3.81cm（门 §6 的 PNG≥900px）。
 # 窄图（如单门 NOT）不足时抬 ink_scale，不补白边。
 DIGITAL_MIN_W_CM = 3.81
-# v1.11.0 S5（M6）：成图尺寸双向 8–10cm（整体缩放，不补白边）。
-DIGITAL_PAGE_MIN_CM = 8.0
+# v1.11.0 S7（M6 改判）：cell_cm 固定 1.4 跨图一致（字号优先）；页宽
+# 5–10cm，只有 >10cm 才整体缩到 9.5、<5cm 才放大到 5。多门图仍按 8–10 校验
+# （见 digital_gate_cases.page_findings），单/双门小图允许 5–8。
+DIGITAL_PAGE_MIN_CM = 5.0
 DIGITAL_PAGE_MAX_CM = 10.0
+DIGITAL_PAGE_SHRINK_CM = 9.5
 DIGITAL_PAGE_FIT = True      # 变异钩子：False 时不自动适配（MUT-G15）
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
@@ -262,12 +265,16 @@ def render(spec):
         info = compile_tex(tex, "schematic", target,
                            ink_scale=DIGITAL_CELL_CM,
                            min_width_cm=DIGITAL_MIN_W_CM)
-        # v1.11.0 S5（M6）：成图尺寸 8–10cm。越界就**整体缩放**（不是加
-        # 白边）：<8 → 放大到 9；>10 → 缩到 9.5。第二次编译只在越界时发生。
+        # v1.11.0 S7（M6 改判）：cell_cm 固定 1.4；只处理越界——>10cm 缩到
+        # 9.5，<5cm 放大到 5。8cm 以下不再强行放大（HA 回到 ~6cm，与 FA 同字号）。
         _w1 = info["page_cm"]["w"]
-        if DIGITAL_PAGE_FIT and (_w1 < DIGITAL_PAGE_MIN_CM
-                                 or _w1 > DIGITAL_PAGE_MAX_CM):
-            _want = 9.0 if _w1 < DIGITAL_PAGE_MIN_CM else 9.5
+        if DIGITAL_PAGE_FIT and _w1 > DIGITAL_PAGE_MAX_CM:
+            _want = DIGITAL_PAGE_SHRINK_CM
+        elif DIGITAL_PAGE_FIT and _w1 < DIGITAL_PAGE_MIN_CM:
+            _want = DIGITAL_PAGE_MIN_CM
+        else:
+            _want = None
+        if _want is not None:
             _ink2 = info["scale"] * _want / _w1
             info = compile_tex(tex, "schematic", target,
                                ink_scale=_ink2,

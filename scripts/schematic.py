@@ -110,8 +110,20 @@ def _mpl_must(backend_hint="auto"):
             % (_MPL_ERR, backend_hint))
 
 import figure as _fig  # noqa: E402  字体链/配色与 viz_figure 同源（复用，不另立一套）
-import schemdraw  # noqa: E402
-import schemdraw.elements as elm  # noqa: E402
+
+# v1.10.0 T2（D6）：schemdraw 只在 mpl 兼容通道用，顶层 import 要 0.74s。
+# circuitikz 主通道（auto 的默认路径）改为延迟加载——冷启动少 0.7s。
+schemdraw = None
+elm = None
+
+
+def _ensure_schemdraw():
+    global schemdraw, elm
+    if schemdraw is None:
+        import schemdraw as _sd
+        import schemdraw.elements as _elm
+        schemdraw, elm = _sd, _elm
+    return schemdraw
 
 RED = "#d93025"          # MNA 标注用醒目红
 INK = "#1a1a1a"          # 元件/导线主色（与 viz_figure 深灰墨色一致）
@@ -1007,6 +1019,7 @@ def _render_mpl(spec):
     才走到这里，且输出必须带兼容声明（质量低于主通道 circuitikz）。
     """
     _mpl_precheck(spec)
+    _ensure_schemdraw()
     result = None
     if _needs_v2(spec):
         import schematic_v2

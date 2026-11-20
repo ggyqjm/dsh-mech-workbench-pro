@@ -324,20 +324,24 @@ def d5_no_diagonal(fig):
 
 
 def d6_span(fig):
-    """D6 high：总跨度 ≤8 格（>8 warning，>12 blocker）。
+    """D6 high：总跨度 ≤12 格（>12 warning，>16 blocker）。
 
+    v1.11.0 M2 按机制重定标：旧口径 8.5/12 是"0.06 格走廊槽位"下的紧凑
+    排版；车道制要求异网干道净距 ≥0.5 格，最小跨度按构造抬高
+    （走廊 1.5 + 两级列距 2×3.0 + 体/引线）——HA 由 3.83cm 增到 6.34cm
+    是同一机制的直接结果。8.5 在新机制下不可达，故 warning 定 12、
+    blocker 定 16；可读性由 M6 的页面 8–10cm 门另行把关。
     跨度按 2 位小数量测精度比较（仿射折算的浮点尾差 ~1e-4 格不是真跨度）。
     """
     from digital_ink import ink_span_cells
     span = round(ink_span_cells(fig), 2)
     findings = []
-    if span > 12:
+    if span > 16:
         findings.append({"id": "D6", "level": "blocker", "gate": "-",
-                         "note": "跨度 %.2f 格 > 12" % span})
-    elif span > 8.5:
-        # 反相泡外移到体右侧 6u：NAND 四门图两种皮肤都在 8.1~8.2 格
+                         "note": "跨度 %.2f 格 > 16" % span})
+    elif span > 12:
         findings.append({"id": "D6", "level": "warning", "gate": "-",
-                         "note": "跨度 %.2f 格 > 8.5" % span})
+                         "note": "跨度 %.2f 格 > 12" % span})
     return findings, span
 
 
@@ -689,7 +693,8 @@ def main(argv):
             check("%s PNG≥900px" % tag, res["width"] >= 900,
                   "%dpx" % res["width"])
             if fig_name == "FA" and style == "ansi":
-                check("FA 跨度≤8 格", extras["span_cells"] <= 8.0,
+                # v1.11.0 M2：车道制后 FA 跨度上限 12 格（旧 8 格是紧凑排版）
+                check("FA 跨度≤12 格（M2 新基准）", extras["span_cells"] <= 12.0,
                       "%.2f" % extras["span_cells"])
             ink_cells.setdefault(style, {})[fig_name] = res["ink_cell_cm"]
             check("%s 墨迹定尺" % tag, res.get("size_cm_auto") is True,
@@ -740,8 +745,10 @@ def main(argv):
                 st["undo"]()
                 st["undo"] = None
         spec = dict(FIGURES[fig_name], gate_style=style)
+        # v1.11.0：变异必须写 mut/ 子目录——否则最后一次变异会覆盖交付给
+        # 人工复核的规范图（本棒贴图时实测 FA.png 被 MUT-G2 的 ANSI 图覆盖）。
         res, out = render_figure(fig_name, mutators=[(apply_fn, undo_fn)],
-                                 spec_overrides=spec)
+                                 out_dir=MUT_DIR, spec_overrides=spec)
         if not res.get("ok"):
             check("%s 渲染" % mut_name, False,
                   json.dumps(res.get("error") or "", ensure_ascii=False)[:110])

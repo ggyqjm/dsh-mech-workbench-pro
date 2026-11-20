@@ -1085,6 +1085,11 @@ def main(argv):
                                     ensure_ascii=False))
         return 1
     try:
+        # v1.11.0 M7：模板展开必须在路由之前——`_needs_v2` 要看到 netlist，
+        # 且渲染层（circuitikz/mpl）都从 spec["netlist"] 起步。
+        if spec.get("template") and not spec.get("_template_info"):
+            import schematic_templates
+            spec = schematic_templates.expand(spec)
         backend = _requested_backend(spec)
         special = (isinstance(spec.get("struct"), dict)
                    or isinstance(spec.get("curve"), dict)
@@ -1129,6 +1134,15 @@ def main(argv):
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 1
     except Exception as exc:  # 渲染期异常也要给可读原因
+        try:
+            from schematic_templates import TemplateError
+            if isinstance(exc, TemplateError):
+                sys.stdout.write(json.dumps(
+                    {"ok": False, "error": exc.message, "error_code": exc.code,
+                     "patch": exc.patch}, ensure_ascii=False))
+                return 1
+        except Exception:
+            pass
         try:
             import schematic_v2
             if isinstance(exc, schematic_v2.V2Error):

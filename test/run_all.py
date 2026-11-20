@@ -432,6 +432,11 @@ add("reasoning_cases.py（v1.10.0 T9：解题层规则 8 类注入全抓）",
 # v1.10.0 T6：五内核真题整题流水线（求解 → 题解卡 → 图入参，三处同一数字）。
 add("kernel_exams_cases.py（v1.10.0 T6：comm/rf/mcu/dsp/em 五题 e2e）",
     [PY, os.path.join(HERE, "cases", "kernel_exams_cases.py")])
+# v1.11.0 S1/S1b：车道制判据 + 模电模板库（首批 2 个）。
+add("layout_rule_cases.py（v1.11.0 M2：wire-parallel-foreign + MUT-G10）",
+    [PY, os.path.join(HERE, "cases", "layout_rule_cases.py")])
+add("template_cases.py（v1.11.0 M7：2 模板 参数/几何稳定/出图/预言机）",
+    [PY, os.path.join(HERE, "cases", "template_cases.py")])
 # v1.10.0 T7：退化读题语料 36 张（D1-D4 × 9）——离线拒读路径，读错必须为 0。
 add("reading_degraded_cases.py（v1.10.0 T7：退化语料 36 张 × GT，读错=0）",
     [PY, os.path.join(HERE, "cases", "reading_degraded_cases.py")])

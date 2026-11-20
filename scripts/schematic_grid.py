@@ -423,6 +423,7 @@ def _embed_digital_gates(gates, ports, spec):
                                               0 if gl[1] == "in1" else 1))
             port_row[pname] = pin_row[best]
     demand = {}
+    bridge_demand = [0]          # 走廊桥接干道预留（见下方 demand 循环）
     for node, loads in net_loads.items():
         rows = set(pin_row[(g, p)] for g, p in loads)
         drv = net_driver.get(node)
@@ -438,13 +439,23 @@ def _embed_digital_gates(gates, ports, spec):
             continue                     # 无门负载（纯端口网）：不布线
         k = max(load_levels) - 1
         demand[k] = demand.get(k, 0) + 1
+        if k >= 1 and len(rows) >= 2:
+            # 这类网若某行被门体挡住，布线器会在走廊再取一条桥接干道
+            # （下方 x_c = _alloc_slot(0)）——走廊车道数必须预留。
+            bridge_demand[0] += 1
 
     # ---- 4. 门体几何（列距 3 格基准 + 需求加宽；端子=边界点；引线总长
     # 0.5 含泡）----
-    corridor_w = 0.5                 # 0.15/0.30/0.45 槽位 + 0.05 边距（固定；
-                                     # 需求 >3 由 _alloc_slot 响亮报错——现有
-                                     # 图例走廊需求 ≤3，加宽分支未启用）
-    gap_w = {k: 1.0 + 0.2 * max(0, demand.get(k, 0) - 3)
+    # v1.10.1 M2 干道车道制（借 xschem / logisim-evolution 的网格纪律）：
+    # 每条平行干线独占一条 0.5 格车道，异网净距恒 ≥0.5 格。
+    # 旧实现走廊槽位是 0.06/0.12/…/0.48（间距 0.06 格 = 0.84mm），
+    # 比结点半径 0.078 格还小 —— 两条不同的网在视觉上糊成一根。
+    lane_pitch = 0.5
+    n_corr = max(1, demand.get(0, 0) + bridge_demand[0])
+    corridor_w = lane_pitch * n_corr + 0.5          # 末车道 + 0.5 边距
+    # 层间隙：d 条干道从 0.25 起、每条 0.5 一格排开（0.25/0.75/1.25…）——
+    # d=2 只需 1.0 宽就满足 ≥0.5 净距；与旧的 1.0 基准取大（引线净距不缩）。
+    gap_w = {k: max(1.0, lane_pitch * max(1, demand.get(k, 0)))
              for k in range(1, lmax + 1)}
     x_by_level = {1: corridor_w}
     for k in range(1, lmax + 1):
@@ -540,19 +551,19 @@ def _embed_digital_gates(gates, ports, spec):
         idx = slot_used.get(k, 0)
         d = demand.get(k, 0)
         if k == 0:
-            slots = GATE_CORRIDOR_SLOTS
+            # v1.10.1 M2：走廊车道按 n_corr 条、间距 lane_pitch 排开
+            slots = [lane_pitch * (i + 1) for i in range(n_corr)]
             if idx >= len(slots):
                 raise EmbedError("端口走廊走线槽位不足（>%d 条干道）" % len(slots))
             x_t = slots[idx]
         else:
-            if d <= 3:
-                slots = GATE_GAP_SLOTS
-            else:
-                slots = [i / (d + 1.0) for i in range(1, d + 1)]
+            # v1.10.1 M2：车道绝对位置 0.25 + 0.5·i（相对 gap_lo），
+            # 相邻干道恒 ≥0.5 格；间隙宽度已保证末车道不贴右缘。
+            slots = [0.25 + lane_pitch * i for i in range(max(1, d))]
             if idx >= len(slots):
                 raise EmbedError("层间隙 %d 走线槽位不足（>%d 条干道）"
                                  % (k, len(slots)))
-            x_t = gap_lo[k] + (gap_hi[k] - gap_lo[k]) * slots[idx]
+            x_t = gap_lo[k] + slots[idx]
         slot_used[k] = idx + 1
         return x_t
 

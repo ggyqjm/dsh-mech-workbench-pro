@@ -85,6 +85,14 @@ def render(spec):
     if not str(out).lower().endswith(".png"):
         raise V2Error("out 必须是 .png（同名 .svg 自动生成）", code="bad_out")
 
+    # v1.11.0 M7：直接调用 render 时也要能展开模板（CLI 路径已在 main 里展开）。
+    if spec.get("template") and not spec.get("_template_info"):
+        import schematic_templates as _templates
+        try:
+            spec = _templates.expand(spec)
+        except _templates.TemplateError as exc:
+            raise V2Error(exc.message, code=exc.code, patch=exc.patch)
+
     # 能力边界先讲清（绝不静默吞注解）
     if spec.get("annotate") is not None or spec.get("ee_result") is not None:
         raise V2Error(
@@ -330,7 +338,10 @@ def render(spec):
         "scale": info["scale"],
         "fetched": bool(info.get("fetched")),
         "data": {
-            "layout": "grid",
+            # v1.11.0 M7：模板命中 → template:<id>；否则仍是自动网格布局
+            "layout": ("template:%s" % spec["_template_info"]["id"]
+                       if spec.get("_template_info") else "grid"),
+            "template": dict(spec.get("_template_info") or {}) or None,
             "elements": len(elements),
             "ground": drawing.get("ground"),
             "wires": len(drawing.get("wires", [])),

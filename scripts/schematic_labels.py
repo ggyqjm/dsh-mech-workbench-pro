@@ -1507,6 +1507,15 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                      "own_block": own_glyph})
 
     # ---- 3. 端口名（spec 给了才印；自动名永远不印）----
+    # v1.10.1 M5：端口名必须贴在自己那一列的外侧（教科书口径：Vin 在圆圈
+    # 左边、Vout 在圆圈右边），而不是让通用面序去挑上下——旧实现把 A/B
+    # 摆到端口上方/下方 1.5~2 格处，读图时对不上是哪个端口。
+    _named_ports = [p for p in ports
+                    if str(p.get("name") or "") and
+                    str(p["name"])[0].isalpha()]
+    _port_xs = [float(p["pos"][0]) for p in _named_ports]
+    _px_lo = min(_port_xs) if _port_xs else 0.0
+    _px_hi = max(_port_xs) if _port_xs else 0.0
     for port in ports:
         pname = str(port.get("name", "") or "")
         if not pname or not pname[0].isalpha():
@@ -1515,12 +1524,17 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         if text is None:
             continue
         x, row = port["pos"]
-        box, face = pick(pname, (x, row), (x, row, x, row), text,
-                         _FACE_ORDER_BASE)
+        if _port_xs and abs(float(x) - _px_lo) < 1e-6 and len(_named_ports) > 1:
+            _order = ("left",)
+        elif _port_xs and abs(float(x) - _px_hi) < 1e-6:
+            _order = ("right",)
+        else:
+            _order = _FACE_ORDER_BASE
+        box, face = pick(pname, (x, row), (x, row, x, row), text, _order)
         emit(pname, "port", text, box, face,
              repick={"owner": pname, "bc": (x, row),
                      "rect": (x, row, x, row), "text": text,
-                     "order": _FACE_ORDER_BASE})
+                     "order": _order})
 
     # ---- 4. B21-4 标签盒相交的有界消解 ----
     # 贪心顺序放置下，后放的标签若所有候选面都不净，兜底按
@@ -1860,8 +1874,19 @@ def _frame(drawing, devices, blocks, segs):
         ys.append(op["pos"][1])
     if not xs:
         return None
-    return (min(xs) - FRAME_PAD, min(ys) - FRAME_PAD,
-            max(xs) + FRAME_PAD, max(ys) + FRAME_PAD)
+    # v1.10.1 M5：有具名端口时两端各留出端口名的位置（否则"外侧"面恒被判
+    # 出框，端口名只能退到上下，读图时对不上端口）。
+    pad_l = pad_r = FRAME_PAD
+    _named = [p for p in drawing.get("ports", [])
+              if str(p.get("name") or "") and str(p["name"])[0].isalpha()]
+    if _named:
+        _pnx = [float(p["pos"][0]) for p in _named]
+        if abs(min(xs) - min(_pnx)) < 1e-6:
+            pad_l = FRAME_PAD + 1.4
+        if abs(max(xs) - max(_pnx)) < 1e-6:
+            pad_r = FRAME_PAD + 1.4
+    return (min(xs) - pad_l, min(ys) - FRAME_PAD,
+            max(xs) + pad_r, max(ys) + FRAME_PAD)
 
 
 def engine_to_tikz_frame(drawing):

@@ -244,6 +244,9 @@ def build_sidecar(drawing, td, svg_data, scale):
                                drawing.get("ground"), "gnd"))
     wire_polys = [[M(E(p)) for p in pts]
                   for pts, _net, _owner in _declared_runs]
+    # v1.11.0 M2：与 wire_polys 逐条对齐的网络名——"异网平行干道净距 ≥0.5 格"
+    # 判据要能区分"同一网络的两段"与"两个不同网络贴着走"。
+    wire_nets = [net for _pts, net, _owner in _declared_runs]
 
     def _on_poly(pt, poly, tol=0.35):
         for a, b in zip(poly, poly[1:]):
@@ -404,6 +407,7 @@ def build_sidecar(drawing, td, svg_data, scale):
         "block_types": block_types, "block_borders": block_borders,
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
+        "wire_nets": wire_nets,     # v1.11.0 M2：与 wire_polys 对齐的网络名
         "scale_x": K, "scale_y": K, "dot_max_r": 2.2 * scale,
         # v1.7.8 A1：暴露 engine→svg 仿射（全数值，JSON 安全；oracle 与
         # 既有消费方只读已知键，不受影响）。engine→tex = (x-ox, oy-y)，

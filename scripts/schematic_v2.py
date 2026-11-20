@@ -963,6 +963,14 @@ def _nudge_symbols(placements, coords, rail_levels=()):
 def render(spec, drawing=None):
     import schematic_grid as grid
 
+    # v1.11.0 M7：模板展开（CLI 路径已在 schematic.main 里展开；这里兜底直调）
+    if spec.get("template") and not spec.get("_template_info"):
+        import schematic_templates as _templates
+        try:
+            spec = _templates.expand(spec)
+        except _templates.TemplateError as exc:
+            raise V2Error(exc.message, code=exc.code, patch=exc.patch)
+
     elements = parse_netlist(spec)
     # v1.7.6：单节点标记不进 grid；mpl 通道对未实现字形诚实拒答（不画近似）
     markers = [dict(e, node=e["nodes"][0]) for e in elements if e.get("marker")]

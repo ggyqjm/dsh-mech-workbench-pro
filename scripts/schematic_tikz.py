@@ -48,6 +48,10 @@ DIGITAL_CELL_CM = 1.4
 # 数字图 PNG 栅格下限 900px @600dpi → 页面宽 ≥3.81cm（门 §6 的 PNG≥900px）。
 # 窄图（如单门 NOT）不足时抬 ink_scale，不补白边。
 DIGITAL_MIN_W_CM = 3.81
+# v1.11.0 S5（M6）：成图尺寸双向 8–10cm（整体缩放，不补白边）。
+DIGITAL_PAGE_MIN_CM = 8.0
+DIGITAL_PAGE_MAX_CM = 10.0
+DIGITAL_PAGE_FIT = True      # 变异钩子：False 时不自动适配（MUT-G15）
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
                "Q1", "Q2", "C1", "C2", "C3", "RL"}),                # G7
@@ -258,6 +262,16 @@ def render(spec):
         info = compile_tex(tex, "schematic", target,
                            ink_scale=DIGITAL_CELL_CM,
                            min_width_cm=DIGITAL_MIN_W_CM)
+        # v1.11.0 S5（M6）：成图尺寸 8–10cm。越界就**整体缩放**（不是加
+        # 白边）：<8 → 放大到 9；>10 → 缩到 9.5。第二次编译只在越界时发生。
+        _w1 = info["page_cm"]["w"]
+        if DIGITAL_PAGE_FIT and (_w1 < DIGITAL_PAGE_MIN_CM
+                                 or _w1 > DIGITAL_PAGE_MAX_CM):
+            _want = 9.0 if _w1 < DIGITAL_PAGE_MIN_CM else 9.5
+            _ink2 = info["scale"] * _want / _w1
+            info = compile_tex(tex, "schematic", target,
+                               ink_scale=_ink2,
+                               min_width_cm=DIGITAL_MIN_W_CM)
         target = round(max(info["page_cm"]["w"], info["page_cm"]["h"]), 3)
         if raw_size is not None:
             _clamp_note = (
@@ -357,4 +371,8 @@ def render(spec):
         "digital": _is_digital,
         "digital_findings": digital_findings,
     }
+    if _is_digital:
+        # v1.11.0 S2b：回显实际使用的皮肤（缺省 ansi；iec 为显式选项）
+        import gate_skins as _gs
+        summary["gate_style"] = _gs.normalize_skin(spec.get("gate_style"))
     return summary

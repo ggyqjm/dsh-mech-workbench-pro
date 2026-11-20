@@ -36,6 +36,12 @@ EPS = 1e-6
 # 产品路径恒为 False。
 FORCE_ANSI_INK = False
 
+# v1.11.0 S2b（任务书 §8.2-1）：整图统一线宽。门体、引线、导线、结点都取
+# 这一个值——旧实现门体 1.0pt、导线 0.4pt（默认），渲染像两套图拼在一起。
+GATE_STROKE_PT = 0.9
+# 变异钩子：门体单独线宽（None = 跟 GATE_STROKE_PT 一致）。仅测试改它。
+GATE_BODY_STROKE_PT = None
+
 # ---------------------------------------------------------------------------
 # kind → circuitikz 映射表（渲染语义）。v1.7.6 起按 **kind**（注册表键）查表，
 # 不再按大写化的 type 查——此前 _etype() 把 "R_pot" 变 "R_POT" 而表键是混合
@@ -292,7 +298,10 @@ def emit_tikz(drawing, spec=None, faults=None):
     lines.append("\\usepackage[european]{circuitikz}")
     lines.append("\\begin{document}")
     lines.append("\\scalebox{1.0000}{%%")
-    lines.append("\\begin{circuitikz}[x=1cm,y=1cm]")
+    _lw_pt = (GATE_STROKE_PT
+              if drawing.get("layout_kind") == "digital_gates" else 0.4)
+    lines.append("\\begin{circuitikz}[x=1cm,y=1cm,line width=%.2fpt]"
+                 % _lw_pt)
     lines.append("  \\ctikzset{bipoles/length=1cm}")
     # v1.7.6：european 缺省 fuse 过小（探针实测），放大到可读
     lines.append("  \\ctikzset{bipoles/fuse/height=0.30}")
@@ -977,9 +986,13 @@ def emit_tikz(drawing, spec=None, faults=None):
                             continue
                         coords = " -- ".join(
                             PT((gx0 + p[0], gy0 + p[1])) for p in _pts)
-                        # 线宽 1.0pt：与导线同量级，且保证标定/墨迹端点相接
-                        # （默认 0.4pt 在侧写标定坐标与墨迹中心线之间留缝）
-                        lines.append("  \\draw[line width=1.0pt] %s;" % coords)
+                        # 线宽 0.9pt：与导线/引线同一 `line width`（任务书
+                        # §8.2-1；旧 1.0pt 与 0.4pt 默认线宽拼在一起像两套图）；
+                        # 保证标定/墨迹端点相接（0.4pt 会在侧写中心线留缝）
+                        _bw = (GATE_STROKE_PT if GATE_BODY_STROKE_PT is None
+                               else GATE_BODY_STROKE_PT)
+                        lines.append("  \\draw[line width=%.2fpt] %s;"
+                                     % (_bw, coords))
                     # 端子到轮廓的短引线：端子统一落在槽位左边界，OR/XOR
                     # 的输入在符号内收 2u → 补一段水平引线接到轮廓上，
                     # 保证"引脚端点有墨迹"且网表连通（实测缺此段 E4 假红）。
@@ -1184,7 +1197,8 @@ def emit_tikz(drawing, spec=None, faults=None):
     # v1.9.0 E3：门级图结点黑点半径 0.07 格（判据下限 0.06 格）；其余图
     # 维持 1.6pt（sidecar 圆点标定的滤波区间与其绑定，不许动）。
     if drawing.get("layout_kind") == "digital_gates":
-        _dot_radius = "0.07cm"
+        # v1.11.0 S2b（§8.2-1）：结点半径 2.6pt，与 0.9pt 线宽同一视觉量级
+        _dot_radius = "2.6pt"
     else:
         _dot_radius = "1.6pt"
     for k in labels_layer.junction_dots(drawing):

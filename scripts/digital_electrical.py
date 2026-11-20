@@ -204,7 +204,10 @@ def _bubbles_near(fig, box, k, comps=None):
     out = []
     for c in fig["svg_data"].get("circles") or []:
         r_cell = c["r"] / k
-        if not (0.03 <= r_cell <= 0.10):
+        # v1.11.0 S5：泡半径按皮肤是 0.06（IEC）/0.084（ANSI）格；窗口收窄
+        # 到 [0.05,0.09]——结点黑点（2.6pt，小图折算可到 0.11 格）不再被
+        # 误认成输入反相泡（FA 的 E1/E2 实测）。
+        if not (0.05 <= r_cell <= 0.09):
             continue
         if box[0] <= c["c"][0] <= box[2] and box[1] <= c["c"][1] <= box[3]:
             if comps is not None:

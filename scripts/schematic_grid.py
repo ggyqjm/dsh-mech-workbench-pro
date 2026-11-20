@@ -23,6 +23,8 @@ y = -row（matplotlib y 向上）。
 """
 
 import math
+import os
+import sys
 from collections import deque
 
 BODY_LEN = 1.0                      # 2 端元件本体定长（格）
@@ -381,23 +383,109 @@ def _embed_digital_gates(gates, ports, spec):
             "不支持反馈环" % "、".join(missing))
     lmax = max(level.values())
 
-    # ---- 3. 行（全局唯一；层内按输入源行重心排序，同层行距 2 格）----
+    # ---- 2.5 列（v1.11.0 S3 教材口径：同功能门同列、列内按依赖叠放）----
+    # 用户裁决（§7/§8）：教材 FA 是"左列 X₁/X₂、中列 A₁/A₂、右列 O₁"。
+    # 列 = 门功能族（XOR/AND/OR），族间按数据依赖拓扑排序；族内按
+    # "同族前驱已落位"的顺序纵向叠放（X1 在 X2 上、A1 在 A2 上）。
+    # 只有一族（如全 NAND 半加器）时回退级列——同型链必须占多列。
+    def _family(n):
+        t = ginfo[n]["type"].upper()
+        if t in ("XOR", "XNOR"):
+            return "xor"
+        if t in ("AND", "NAND"):
+            return "and"
+        if t in ("OR", "NOR"):
+            return "or"
+        if t in ("NOT", "BUFFER"):
+            return "not"
+        return t
+
+    fam_of = {n: _family(n) for n in order}
+    fams = []
+    for n in order:
+        if fam_of[n] not in fams:
+            fams.append(fam_of[n])
+    fam_edges = set()
+    for node, loads in net_loads.items():
+        drv = net_driver.get(node)
+        if not drv or drv[0] != "gate":
+            continue
+        for g, _p in loads:
+            if fam_of[drv[1]] != fam_of[g]:
+                fam_edges.add((fam_of[drv[1]], fam_of[g]))
+
+    def _topo_families():
+        indeg = {f: 0 for f in fams}
+        for _a, _b in fam_edges:
+            indeg[_b] += 1
+        q = [f for f in fams if indeg[f] == 0]
+        seq = []
+        while q:
+            f = q.pop(0)
+            seq.append(f)
+            for a, b in sorted(fam_edges):
+                if a == f:
+                    indeg[b] -= 1
+                    if indeg[b] == 0:
+                        q.append(b)
+        return seq
+
+    _gseq = _topo_families()
+    _fam_count = {f: sum(1 for n in order if fam_of[n] == f) for f in fams}
+    # v1.11.0 S3：教材"同功能门同列"只在一族有 ≥2 个门时成立（全加器的
+    # X1/X2、A1/A2，表决器的 3×AND/2×OR）。全是单门时（半加器 XOR+AND）
+    # 退回级列：两门同层叠放才是教材画法，否则同一行两个输出会在右端
+    # 撞成一条线（S/C 标签重叠，实测）。
+    if (len(_gseq) == len(fams) and len(fams) >= 2
+            and any(c >= 2 for c in _fam_count.values())):
+        col = {n: _gseq.index(fam_of[n]) + 1 for n in order}
+    else:
+        col = dict(level)
+    ncols = max(col.values())
+
+    # ---- 3. 行（列内：同族前驱落位后再排；同列行距 2 格、竖直居中）----
     row_y = {}
-    by_level = {}
+    decl = {name: idx for idx, name in enumerate(order)}
+    by_col = {}
     for name in order:
-        by_level.setdefault(level[name], []).append(name)
-    row_index = 0
-    for lv in sorted(by_level):
-        def _bary(name):
-            vals = []
-            for pin in ginfo[name]["inputs"]:
-                drv = net_driver[ginfo[name]["pins"][pin]]
-                if drv[0] == "gate" and drv[1] in row_y:
-                    vals.append(row_y[drv[1]])
-            return sum(vals) / len(vals) if vals else 0.0
-        for name in sorted(by_level[lv], key=lambda n: (_bary(n), n)):
-            row_y[name] = GATE_Y0 + GATE_ROW_PITCH * row_index
-            row_index += 1
+        by_col.setdefault(col[name], []).append(name)
+
+    def _bary_col(name):
+        vals = []
+        for pin in ginfo[name]["inputs"]:
+            drv = net_driver[ginfo[name]["pins"][pin]]
+            if drv[0] == "gate" and drv[1] in row_y \
+                    and col[drv[1]] == col[name]:
+                vals.append(row_y[drv[1]])
+        return sum(vals) / len(vals) if vals else float(decl[name])
+
+    max_rows = max(len(v) for v in by_col.values())
+    for c, names in by_col.items():
+        seq = []
+        placed = set()
+        remaining = list(names)
+        while remaining:
+            ready = []
+            for n in remaining:
+                ok = True
+                for pin in ginfo[n]["inputs"]:
+                    drv = net_driver[ginfo[n]["pins"][pin]]
+                    if (drv[0] == "gate" and col[drv[1]] == c
+                            and drv[1] not in placed):
+                        ok = False
+                        break
+                if ok:
+                    ready.append(n)
+            if not ready:
+                ready = [remaining[0]]
+            ready.sort(key=lambda n: (_bary_col(n), decl[n]))
+            seq.extend(ready)
+            placed.update(ready)
+            remaining = [n for n in remaining if n not in placed]
+        by_col[c] = seq
+        top = GATE_Y0 + GATE_ROW_PITCH * (max_rows - len(seq)) / 2.0
+        for idx, name in enumerate(seq):
+            row_y[name] = top + GATE_ROW_PITCH * idx
 
     # ---- 3.5 干道需求（按层预判：需竖直干道的网归入负载侧层间隙）----
     # 行分配已完成、列几何未定——正好用行集合预判各层间隙要几条干道，
@@ -410,6 +498,18 @@ def _embed_digital_gates(gates, ports, spec):
             _lp = _geo["pins"].get(pin) or _geo["pins"]["in"]
             pin_row[(name, pin)] = row_y[name] - (_geo["h"] / 2.0 - _lp[1])
     port_row = {}
+    _used_port_rows = []
+
+    def _uniq_row(base, used):
+        y = base
+        k = 0
+        while any(abs(y - u) < 1e-3 for u in used):
+            k += 1
+            y = base + (GATE_ROW_PITCH / 2.0 * ((k + 1) // 2)) \
+                * (1.0 if k % 2 else -1.0)
+        used.append(y)
+        return y
+
     for pname, node in port_items:
         if node in net_driver and net_driver[node][0] == "gate":
             port_row[pname] = row_y[net_driver[node][1]]
@@ -421,7 +521,8 @@ def _embed_digital_gates(gates, ports, spec):
                     "接到门输入或门输出" % pname)
             best = min(loads, key=lambda gl: (row_y[gl[0]],
                                               0 if gl[1] == "in1" else 1))
-            port_row[pname] = pin_row[best]
+            port_row[pname] = _uniq_row(pin_row[best],
+                                        _used_port_rows)
     demand = {}
     bridge_demand = [0]          # 走廊桥接干道预留（见下方 demand 循环）
     for node, loads in net_loads.items():
@@ -434,10 +535,14 @@ def _embed_digital_gates(gates, ports, spec):
                 rows.add(port_row[pname])
         if len(rows) < 2:
             continue                     # 单行网：横线直连，无干道
-        load_levels = [level[g] for g, _p in loads]
-        if not load_levels:
+        load_cols = [col[g] for g, _p in loads]
+        if not load_cols:
             continue                     # 无门负载（纯端口网）：不布线
-        k = max(load_levels) - 1
+        # v1.11.0 S3：同列网（如 X1→X2）不走层间干道，单独用列侧 U 形桥，
+        # 不占走廊/层间隙车道。
+        if drv and drv[0] == "gate" and all(c2 == col[drv[1]] for c2 in load_cols):
+            continue
+        k = max(load_cols) - 1
         demand[k] = demand.get(k, 0) + 1
         if k >= 1 and len(rows) >= 2:
             # 这类网若某行被门体挡住，布线器会在走廊再取一条桥接干道
@@ -456,14 +561,15 @@ def _embed_digital_gates(gates, ports, spec):
     # 层间隙：d 条干道从 0.25 起、每条 0.5 一格排开（0.25/0.75/1.25…）——
     # d=2 只需 1.0 宽就满足 ≥0.5 净距；与旧的 1.0 基准取大（引线净距不缩）。
     gap_w = {k: max(1.0, lane_pitch * max(1, demand.get(k, 0)))
-             for k in range(1, lmax + 1)}
-    x_by_level = {1: corridor_w}
-    for k in range(1, lmax + 1):
-        max_w = max((ginfo[n]["slot_w"] for n in order if level[n] == k),
+             for k in range(1, ncols + 1)}
+    x_by_col = {1: corridor_w}
+    for k in range(1, ncols + 1):
+        max_w = max((ginfo[n]["slot_w"] for n in order if col[n] == k),
                     default=GATE_BODY_W)
-        x_by_level[k + 1] = x_by_level[k] + max_w + GATE_LEAD + gap_w[k] \
+        x_by_col[k + 1] = x_by_col[k] + max_w + GATE_LEAD + gap_w[k] \
             + GATE_LEAD
     rect_of = {}
+    ink_rect_of = {}     # v1.11.0 S3：实际画出的门体（皮肤），布线障碍用
     term_of = {}
     lead_end_of = {}
     for name in order:
@@ -471,13 +577,20 @@ def _embed_digital_gates(gates, ports, spec):
         geo = ginfo[name]["geo"]
         w = ginfo[name]["w"]
         h = ginfo[name]["h"]
-        x0 = x_by_level[level[name]]
+        x0 = x_by_col[col[name]]
         cy = row_y[name]
         # 占位 rect 保持 IEC 槽宽/槽高（1.0/0.5 × 0.7）：布线器与侧写都按
         # 槽位工作；异形只改**墨迹**与**端子落位**，槽宽不变（更宽松）。
         rect_of[name] = (x0, cy - GATE_BODY_H / 2.0, x0 + ginfo[name]["slot_w"],
                          cy + GATE_BODY_H / 2.0)
         sy0 = cy - h / 2.0          # 门体（皮肤）左上角：垂直居中于槽
+        # 实际墨迹盒（含反相泡）：布线障碍必须用它——ANSI 门体比槽位窄
+        # （0.84 vs 1.0），拿槽位当障碍会把输出端子/引脚包进障碍里。
+        _ix1 = x0 + w
+        if geo["bubble"]:
+            _bx, _by, _br = geo["bubble"]
+            _ix1 = max(_ix1, x0 + _bx + _br)
+        ink_rect_of[name] = (x0, sy0, _ix1, sy0 + h)
         terms = {}
         leads = {}
         # 输入端子落在**槽位左边界**（= 符号引线外端）：OR/XOR 的 2u
@@ -498,6 +611,7 @@ def _embed_digital_gates(gates, ports, spec):
     out_x_max = max(lead_end_of[n][ginfo[n]["out"]][0] for n in order)
     port_pos = {}
     out_port_nodes = set()
+
     for pname, node in port_items:
         if node in net_driver and net_driver[node][0] == "gate":
             if node in out_port_nodes:
@@ -515,7 +629,7 @@ def _embed_digital_gates(gates, ports, spec):
                     "接到门输入或门输出" % pname)
             best = min(loads, key=lambda gl: (row_y[gl[0]],
                                               0 if gl[1] == "in1" else 1))
-            port_pos[pname] = (0.0, term_of[best[0]][best[1]][1])
+            port_pos[pname] = (0.0, port_row[pname])
 
     # ---- 6. 布线（确定性正交折线；干道槽位制 + 自由行让位）----
     nets = {}
@@ -536,11 +650,11 @@ def _embed_digital_gates(gates, ports, spec):
     # 层间隙（含端口走廊 gap0）与干道槽位（按 demand 自适应）
     gap_lo = {0: 0.0}
     gap_hi = {0: corridor_w - 0.05}
-    for k in range(1, lmax + 1):
+    for k in range(1, ncols + 1):
         stubs = [lead_end_of[n][ginfo[n]["out"]][0]
-                 for n in order if level[n] == k]
+                 for n in order if col[n] == k]
         atts = [lead_end_of[n][pin][0]
-                for n in order if level[n] == k + 1
+                for n in order if col[n] == k + 1
                 for pin in ginfo[n]["inputs"]]
         if stubs and atts:
             gap_lo[k] = max(stubs)
@@ -567,7 +681,15 @@ def _embed_digital_gates(gates, ports, spec):
         slot_used[k] = idx + 1
         return x_t
 
-    all_rows = sorted(row_y.values())
+    all_rows = sorted(set(row_y.values()))
+    # v1.11.0 M3/S4：自由行候选必须**完全避开所有门体带**（|y−行中心| >
+    # 半高+0.05）。旧实现假设行距恒 2 格，取相邻行的 1/4、1/2、3/4 处；
+    # M3 的"同层竖直居中"会让不同层的行只隔 1 格（FA 的 level1/level3），
+    # 那时 1/4 处恰好落在门体内部（实测 3.25 穿 X1 体）。
+    def _row_free(y):
+        return all(abs(y - row_y[g]) > GATE_BODY_H / 2.0 + 0.05
+                   for g in order)
+
     # v1.10.0 T8：自由行候选从"每段 1 条"加密到"每段 3 条"——异形门输入
     # 缩进后让位折线增多，原候选池会在全加器上耗尽（响亮报错，实测）。
     free_pool = [all_rows[0] - GATE_ROW_PITCH / 2.0]
@@ -577,6 +699,11 @@ def _embed_digital_gates(gates, ports, spec):
     free_pool.append(all_rows[-1] + GATE_ROW_PITCH / 2.0)
     free_pool += [all_rows[0] - GATE_ROW_PITCH]
     free_pool += [all_rows[-1] + GATE_ROW_PITCH]
+    # v1.11.0 S4：行上下 0.5 格也是合法自由行（门体带外、离门 0.15 格）；
+    # 共享行布局下可用自由行变少（FA 的 ANSI 皮肤让位更多），补足候选池。
+    for _r in all_rows:
+        free_pool += [_r - GATE_ROW_PITCH / 4.0, _r + GATE_ROW_PITCH / 4.0]
+    free_pool = [y for y in sorted(set(free_pool)) if _row_free(y)]
     used_free = set()
     lift_spans = {}        # 列 x -> [(ylo, yhi)]（同列让位竖线不许重叠）
 
@@ -652,6 +779,24 @@ def _embed_digital_gates(gates, ports, spec):
 
     wires = []
     nodes_pos = {}
+    all_terms = {n: list(pts) for n, pts in nets.items()}
+    # v1.11.0 S3：同列分支（X1→X2）先摘出，走列侧 U 形桥；其余端点仍走
+    # 层间干道。混合同列/跨列的网（FA 的 net5: X1→X2 + X1→A2）必须按
+    # **分支**拆，不能整网判定。
+    u_branches = []
+    for node in sorted(list(nets)):
+        drv = next((p for p in nets[node] if p[2] == "drv"), None)
+        if drv is None or drv[3] not in col:
+            continue
+        u = [p for p in nets[node] if p[2] == "load"
+             and col.get(str(p[3]).split(".")[0]) == col[drv[3]]]
+        if not u:
+            continue
+        u_branches.append((node, drv, list(u)))
+        nodes_pos.setdefault(node, (drv[0], drv[1]))
+        nets[node] = [p for p in nets[node] if p not in u]
+        if len(nets[node]) < 2:
+            nets.pop(node, None)
     for node in sorted(nets):
         pts = []
         seen = set()
@@ -704,6 +849,11 @@ def _embed_digital_gates(gates, ports, spec):
             # 双干道 + 自由行桥接（v1.9.0）：被门体挡住的行走走廊干道
             # （端口侧），其余行走层间干道，两干道在门间自由行上桥接——
             # 消灭"绕门顶/绕门底"的回框走线。
+            # v1.11.0 S4（M4 去绕远）：被挡行按**端点自身在外侧**选出口——
+            # 驱动脚在门右缘、负载脚在门左缘，先水平出到门外 0.2 格，再竖
+            # 直到自由行、横移到最近干道。旧实现把所有点一律往左送走廊，
+            # 驱动脚（右缘）往左横穿自己门体、再横穿对侧门体（FA 的 A1→O1
+            # 实测 11.15 格绕行）。
             x_c = _alloc_slot(0)
             span_lo = min(ys)
             span_hi = max(ys)
@@ -721,21 +871,76 @@ def _embed_digital_gates(gates, ports, spec):
                 return min(out, key=lambda y: min(abs(y - ry)
                                                   for ry in blocked_rows)) \
                     if out else None
+
+            def _h_clear(y, x0, x1):
+                """水平段是否不穿任何门体（严格内部，边界可擦）。"""
+                lo, hi = min(x0, x1) + 1e-6, max(x0, x1) - 1e-6
+                for g in order:
+                    r = rect_of[g]
+                    if (lo < r[2] - 1e-6 and hi > r[0] + 1e-6
+                            and r[1] + 1e-6 < y < r[3] - 1e-6):
+                        return False
+                return True
+
             y_f = _pick_bridge_row()
             if y_f is None:
                 raise EmbedError("网 %s 桥接自由行不足" % node)
             used_free.add(y_f)
             gap_stops = {round(y_f, 6)}
-            c_stops = {round(y_f, 6)}
+            c_stops = set()
+            # 干道偏好：网里已有端点在 x_t 右侧（如负载在下一列）时，全部
+            # 端点优先并入 x_t——同一条网只走一条主干的"就近直连+x_c 绕行"
+            # 会在阻塞行上多跑一整段（NAND_HA 的 A 网实测 1.9×）。
+            _prefer = x_t if any(p[0] > x_t + 1e-9 for p in pts) else None
             for ry in sorted(by_row):
-                row_pts = [(p[0], p[1]) for p in by_row[ry]]
+                row_pts = [(p[0], p[1], p[2], p[3]) for p in by_row[ry]]
                 if ry in blocked_rows:
-                    # 只出左链（该行全部端点都在干道左侧：行唯一性保证）
-                    chain = sorted(row_pts, key=lambda p: p[0])
-                    if abs(chain[-1][0] - x_c) > 1e-9:
-                        chain = chain + [(x_c, ry)]
-                    tap_runs.append(chain)
-                    c_stops.add(round(ry, 6))
+                    for (px, py, kind, own) in row_pts:
+                        gname = None
+                        if kind == "drv":
+                            gname = own
+                        elif kind == "load":
+                            gname = str(own).split(".")[0]
+                        r = rect_of.get(gname)
+                        _cands = []
+                        if _prefer is not None:
+                            _cands.append(_prefer)
+                        if kind == "drv":
+                            _cands += [t for t in (x_t, x_c) if t > px + 1e-9]
+                        elif kind == "load":
+                            _cands += [t for t in (x_t, x_c) if t < px - 1e-9]
+                        _cands += [x_c, x_t]
+                        direct = None
+                        for t in _cands:
+                            if r is None and t != x_c and kind != "port":
+                                continue
+                            if _h_clear(ry, px, t):
+                                direct = t
+                                break
+                        if direct is None:
+                            direct = x_c if abs(px - x_c) <= abs(px - x_t) else x_t
+                        if _h_clear(ry, px, direct):
+                            tap_runs.append([(px, py), (direct, py)])
+                        else:
+                            lx = (r[2] + 0.2) if kind == "drv" else \
+                                ((r[0] - 0.2) if r is not None else px)
+                            if abs(lx - px) > 1e-9:
+                                tap_runs.append([(px, py), (lx, py)])
+                            _t2 = []
+                            if _prefer is not None:
+                                _t2.append(_prefer)
+                            if kind == "drv":
+                                _t2 += [t for t in (x_t, x_c) if t > lx + 1e-9]
+                            else:
+                                _t2 += [t for t in (x_t, x_c) if t < lx - 1e-9]
+                            _t2 += [x_c, x_t]
+                            target = min(_t2, key=lambda t: abs(t - lx))
+                            tap_runs.append([(lx, py), (lx, y_f),
+                                             (target, y_f)])
+                            direct = target
+                        _st = (c_stops if abs(direct - x_c) <= 1e-9
+                               else gap_stops)
+                        _st.update((round(ry, 6), round(y_f, 6)))
                     continue
                 if len(row_pts) == 1 and abs(row_pts[0][0] - x_t) <= 1e-9:
                     continue
@@ -744,13 +949,16 @@ def _embed_digital_gates(gates, ports, spec):
                     # 让位折线可能以自由行收尾，必须把折线上所有 y 都登记
                     # 为干道停靠点（只记 run[-1] 会漏掉桥接行，实测 HA）
                     gap_stops.update(round(pt[1], 6) for pt in run)
-            sc = sorted(c_stops)
-            for ya, yb in zip(sc, sc[1:]):
-                wires.append(([(x_c, ya), (x_c, yb)], node, owner))
-            sg = sorted(gap_stops)
-            for ya, yb in zip(sg, sg[1:]):
-                wires.append(([(x_t, ya), (x_t, yb)], node, owner))
-            tap_runs.append([(x_c, y_f), (x_t, y_f)])
+            if len(c_stops) >= 2:
+                sc = sorted(c_stops)
+                for ya, yb in zip(sc, sc[1:]):
+                    wires.append(([(x_c, ya), (x_c, yb)], node, owner))
+            if len(gap_stops) >= 2:
+                sg = sorted(gap_stops)
+                for ya, yb in zip(sg, sg[1:]):
+                    wires.append(([(x_t, ya), (x_t, yb)], node, owner))
+            if len(c_stops) >= 1 and len(gap_stops) >= 1:
+                tap_runs.append([(x_c, y_f), (x_t, y_f)])
         else:
             stops = set(ys)
             for ry in sorted(by_row):
@@ -765,6 +973,222 @@ def _embed_digital_gates(gates, ports, spec):
                 wires.append(([(x_t, ya), (x_t, yb)], node, owner))
         wires.extend((run, node, owner) for run in tap_runs)
 
+    # ---- 6.5 同列分支：列侧 U 形桥（教材画法 X1→X2）----
+    for _idx, (node, drv, _loads) in enumerate(u_branches):
+        c = col[drv[3]]
+        col_lo = min(rect_of[g][0] for g in order if col[g] == c)
+        col_hi = max(rect_of[g][2] for g in order if col[g] == c)
+        x_r = col_hi + 0.25 + 0.5 * _idx
+        x_l = col_lo - 0.25 - 0.5 * _idx
+        for p in _loads:
+            dy, dl = drv[1], p[1]
+            lo, hi = min(dy, dl), max(dy, dl)
+            mids = [y for y in free_pool if lo < y < hi]
+            y_mid = (min(mids, key=lambda y: abs(y - (lo + hi) / 2.0))
+                     if mids else (lo + hi) / 2.0)
+            run = [(drv[0], dy), (x_r, dy), (x_r, y_mid),
+                   (x_l, y_mid), (x_l, dl), (p[0], dl)]
+            wires.append((run, node, drv[3]))
+
+    # ---- 6.6 正交最短路复检（M4 去绕远，保守替换）----
+    # 对每条网在 Hanan 网格上求正交最短连接树（门体为障碍），只有当新
+    # 总长 < 旧总长 × 0.98 且每段都不穿门体时才替换。确定性、只缩短，
+    # 保证"3 段折线可被 1–2 段替代且不撞障碍 → 替换"。
+    _MARGIN = 0.12          # 门体障碍外扩（格）；端子外移同样距离作网格点
+    _LANE_GAP = 0.5         # 与既有异网竖直干线的净距下限（M2 车道制）
+
+    def _obstacles():
+        return [(r[0] - _MARGIN, r[1] - _MARGIN,
+                 r[2] + _MARGIN, r[3] + _MARGIN)
+                for r in ink_rect_of.values()]
+
+    _OBS = _obstacles()
+
+    def _h_ok(y, x0, x1):
+        lo, hi = min(x0, x1), max(x0, x1)
+        for (a, b, c, d) in _OBS:
+            if b < y < d and min(hi, c) - max(lo, a) > 1e-6:
+                return False
+        return True
+
+    def _v_ok(x, y0, y1):
+        lo, hi = min(y0, y1), max(y0, y1)
+        for (a, b, c, d) in _OBS:
+            if a < x < c and min(hi, d) - max(lo, b) > 1e-6:
+                return False
+        return True
+
+    def _net_len(node):
+        tot = 0.0
+        for pts, n2, _o in wires:
+            if n2 != node:
+                continue
+            tot += sum(abs(b[0] - a[0]) + abs(b[1] - a[1])
+                       for a, b in zip(pts, pts[1:]))
+        return tot
+
+    def _route_net(node, terms):
+        """terms: [(x, y, kind)] → (runs, len) 或 None。
+
+        端子先沿"离开门体"方向外移 _MARGIN 作为网格起点（端子到网格
+        起点是一段真实短引线），网格只在门体外扩盒**之外**建边。
+        """
+        raw = []
+        pts = []
+        for (x, y, kind) in terms:
+            q = (round(float(x), 6), round(float(y), 6))
+            if any(q == r for r in raw):
+                continue
+            raw.append(q)
+            if kind == "load":
+                gx = q[0] - _MARGIN
+            elif kind == "drv":
+                gx = q[0] + _MARGIN
+            else:
+                gx = q[0]
+            pts.append((round(gx, 6), q[1]))
+        if len(pts) < 2 or len(pts) > 4:
+            return None
+        xs = set()
+        ys = set()
+        for (x, y) in pts:
+            xs.add(round(x, 6))
+            ys.add(round(y, 6))
+        for (a, b, c, d) in _OBS:
+            xs.add(round(a, 6))
+            xs.add(round(c, 6))
+            ys.add(round(b, 6))
+            ys.add(round(d, 6))
+        xs = sorted({x for x in xs if -1e-9 <= x})
+        ys = sorted(ys)
+
+        def idx(v, arr):
+            return arr.index(v)
+
+        def key(x, y):
+            return (idx(x, xs), idx(y, ys))
+
+        import heapq
+        edges = {}
+
+        def add_edge(p1, p2):
+            w = abs(p1[0] - p2[0]) + abs(p1[1] - p2[1])
+            edges.setdefault(p1, []).append((p2, w))
+            edges.setdefault(p2, []).append((p1, w))
+
+        for j, y in enumerate(ys):
+            for i in range(len(xs) - 1):
+                if _h_ok(y, xs[i], xs[i + 1]):
+                    add_edge(key(xs[i], y), key(xs[i + 1], y))
+        for i, x in enumerate(xs):
+            for j in range(len(ys) - 1):
+                if _v_ok(x, ys[j], ys[j + 1]):
+                    add_edge(key(x, ys[j]), key(x, ys[j + 1]))
+
+        def dijkstra(sources):
+            dist = {}
+            prev = {}
+            h = []
+            for s in sources:
+                dist[s] = 0.0
+                heapq.heappush(h, (0.0, s))
+            while h:
+                w, u = heapq.heappop(h)
+                if w > dist.get(u, 1e18) + 1e-12:
+                    continue
+                for v, ew in edges.get(u, ()):
+                    nw = w + ew
+                    if nw + 1e-12 < dist.get(v, 1e18):
+                        dist[v] = nw
+                        prev[v] = u
+                        heapq.heappush(h, (nw, v))
+            return dist, prev
+
+        tree = {key(pts[0][0], pts[0][1])}
+        tree_edges = []
+        for t in pts[1:]:
+            tk = key(t[0], t[1])
+            if tk in tree:
+                continue
+            dist, prev = dijkstra(list(tree))
+            if tk not in dist:
+                return None
+            path = [tk]
+            while path[-1] in prev:
+                path.append(prev[path[-1]])
+            path.reverse()
+            for u, v in zip(path, path[1:]):
+                tree.add(u)
+                tree_edges.append((u, v))
+        runs = []
+        for (i0, j0), (i1, j1) in tree_edges:
+            runs.append([(xs[i0], ys[j0]), (xs[i1], ys[j1])])
+        for q, g in zip(raw, pts):
+            if abs(q[0] - g[0]) > 1e-9:
+                runs.append([q, g])
+        total = sum(abs(b[0] - a[0]) + abs(b[1] - a[1])
+                    for run in runs for a, b in zip(run, run[1:]))
+        return runs, total
+
+    def _lane_conflict(node, runs):
+        """新路径的竖直段与**其他网**既有竖直段净距 <0.5 且投影重叠 → 拒绝。"""
+        old = []
+        for pts, n2, _o in wires:
+            if n2 == node:
+                continue
+            for a, b in zip(pts, pts[1:]):
+                if abs(a[0] - b[0]) < 1e-9:
+                    old.append((str(n2), float(a[0]), a[1], b[1]))
+        old_spans = _merge_spans_local(old)
+        new_spans = _merge_spans_local(
+            [(str(node), float(a[0]), a[1], b[1])
+             for run in runs for a, b in zip(run, run[1:])
+             if abs(a[0] - b[0]) < 1e-9])
+        for _n, x, y0, y1 in new_spans:
+            for n2, x2, ya, yb in old_spans:
+                if min(y1, yb) - max(y0, ya) <= 1e-6:
+                    continue
+                if abs(x - x2) < _LANE_GAP - 1e-9:
+                    return True
+        return False
+
+    def _merge_spans_local(items):
+        by = {}
+        for net, x, y0, y1 in items:
+            by.setdefault((net, round(x, 6)), []).append(
+                (min(y0, y1), max(y0, y1)))
+        out = []
+        for (net, x), spans in by.items():
+            spans.sort()
+            cur = list(spans[0])
+            for a, b in spans[1:]:
+                if a <= cur[1] + 1e-9:
+                    cur[1] = max(cur[1], b)
+                else:
+                    out.append((net, x, cur[0], cur[1]))
+                    cur = [a, b]
+            out.append((net, x, cur[0], cur[1]))
+        return out
+
+    for node in sorted(all_terms):
+        terms = all_terms[node]
+        if len(terms) < 2:
+            continue
+        old = _net_len(node)
+        got = _route_net(node, [(p[0], p[1], p[2]) for p in terms])
+        if not got:
+            continue
+        new, new_len = got
+        if new_len >= old * 0.98:
+            continue
+        if _lane_conflict(node, new):
+            continue
+        owner = next((p[3] for p in terms if p[2] == "drv"),
+                     next((p[3] for p in terms if p[2] == "port"), ""))
+        wires[:] = [(pts, n2, o) for (pts, n2, o) in wires if n2 != node]
+        for run in new:
+            wires.append((run, node, owner))
+
     # ---- 7. 组装 drawing（与模拟通道同构；无轨/无地/无桥）----
     blocks = []
     for name in order:
@@ -776,6 +1200,10 @@ def _embed_digital_gates(gates, ports, spec):
             "nodes": [ginfo[name]["pins"][p] for p in
                       ginfo[name]["inputs"] + [ginfo[name]["out"]]],
             "params": {}, "element": ginfo[name]["elem"], "flip": False,
+            # v1.11.0 M3：级号/列号随 drawing 下发（只读附加键；oracle/
+            # 侧写只读已知键，加法安全），供级列判据按列分组。
+            "level": level[name],
+            "col": col[name],
         })
     ports_out = []
     for pname, node in port_items:

@@ -427,6 +427,12 @@ def junction_dots(drawing, segs=None):
         for port in drawing.get("ports") or []:
             k = (round(port["pos"][0], 3), round(port["pos"][1], 3))
             end_count[k] = end_count.get(k, 0) + 1
+        # v1.11.0 S5：门端子处不画结点圆——引脚本身就是连接点，落在
+        # 端子的"黑点"会被反相泡判据（E1/E2）误认成输入泡（FA 实测）。
+        for blk in drawing.get("blocks", []):
+            for tpos in blk.get("terminals", {}).values():
+                k = (round(tpos[0], 3), round(tpos[1], 3))
+                end_count.pop(k, None)
     return [k for k, cnt in sorted(end_count.items()) if cnt >= 3]
 
 
@@ -635,7 +641,7 @@ def _est_box(cx, cy, text, metrics=None):
     return [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
 
 
-def _pin_corridor(term, glyph_c, half_band=0.21):
+def _pin_corridor(term, glyph_c, glyph_rect=None, half_band=0.21):
     """三端块端子→字形的引出走廊（v1.7.1 A-fix，退回单③）。
 
     circuitikz 用 component anchor 画三端符号：端子连线在渲染里被画进
@@ -649,8 +655,21 @@ def _pin_corridor(term, glyph_c, half_band=0.21):
     → 视同压线（并入 r26 桶）。G1 数学验证：Q₁ des left 盒
     [2.79,3.79,3.17,4.21] 与 B 走廊 [2,3.79,4,4.21] 相交被拒、above 面
     净；二端器件渲染墨迹 ⊆ 引擎 body+pin 范围，无需走廊。
+
+    v1.11.0 M5：C/E（D/S）端子压在字形 bbox **外**时，旧实现"向字形
+    中心铺"会得到斜向分量 → 整条走廊被跳过（`if abs(dx)>EPS and
+    abs(dy)>EPS: return None`）。Q₁ 的集电极 (4,2) 到 bbox 中心 (3,4)
+    正是斜的，于是集电极竖线（符号笔画）在构造侧全盲——位号压上去
+    也判绿。现在：端子在 bbox 外先投影到 bbox 最近的边界点，再按轴向
+    铺走廊。斜端子（菱形桥臂）仍旧跳过。
     """
     tx, ty = float(term[0]), float(term[1])
+    if glyph_rect is not None:
+        gx0, gy0, gx1, gy1 = glyph_rect
+        qx = min(max(tx, gx0), gx1)
+        qy = min(max(ty, gy0), gy1)
+        if abs(qx - tx) > EPS or abs(qy - ty) > EPS:
+            glyph_c = (qx, qy)     # 端子在 bbox 外：走廊到最近边界点
     dx, dy = glyph_c[0] - tx, glyph_c[1] - ty
     if abs(dx) <= EPS and abs(dy) <= EPS:
         return None
@@ -735,7 +754,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         g = _glyph_rect(blk)
         glyph_c = ((g[0] + g[2]) / 2.0, (g[1] + g[3]) / 2.0)
         for t in (blk.get("terminals") or {}).values():
-            cor = _pin_corridor(t, glyph_c)
+            cor = _pin_corridor(t, glyph_c, glyph_rect=g)
             if cor is not None:
                 corridors.append(cor)
     # v1.7.1 A-fix：detached 镜像锚点（门 E _anchor_candidates 同源）：
@@ -950,12 +969,19 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         return not (r26 or r_band or r12 or r13 or frame_v or glyph
                     or on_block)
 
-    def acceptable(box, owner, own_block=None):
+    def acceptable(box, owner, own_block=None, soft_r27=False):
         """lint 全净 + 不出画布 + 不压三端字形（pick 的净面判据）。
 
         v1.7.4：r_band（0.12 贴带）不再阻断 acceptable——贴带但核心区
         干净的面是"字贴线"级（肉眼可读），比兜底逼出来的真穿越面优；
         phase-0 仍会优先完全净面（见 pick）。
+
+        v1.11.0 M5：soft_r27——电源（V/VAC/I）的标签天然贴符号，R27 的
+        "最近/次近本体中心距差"会把自己本体算成最近邻而恒红（VCC 的
+        right 面距自身中心 1.09 格、距 R2 1.35 格，差 0.26 < 0.6），把
+        标签逼到"符号上方"、视觉上贴着邻支路（CE 的 VCC 12V 贴着 R2
+        即此）。R27 在产品 lint 里是 info 级，电源标签按"贴符号"优先，
+        此处只对它放开 r27，不碰任何阈值。
         """
         r26, _r_band, r25, r12, r13, r27 = lint_state(box, owner)
         frame_v = frame is not None and (box[0] < frame[0]
@@ -970,7 +996,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         # v1.7.3 T1（Route B）：8pt 稠密图里 R27（两端件密度）是纯质量
         # 软旗、不是几何门 finding；若让它阻断"可接受"，密集图会被迫走
         # 兜底去选压线的面（G18 的 RL right 即此）。稠密图只按硬伤判。
-        _r27 = r27 if metrics[2] >= _FS_CM - 1e-9 else False
+        _r27 = r27 if (metrics[2] >= _FS_CM - 1e-9 and not soft_r27) else False
         return not (r26 or r25 or r12 or r13 or _r27 or frame_v or glyph
                     or on_block)
 
@@ -1057,7 +1083,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         return out
 
     def pick(owner, bc, rect, text, order, exclude_faces=(), wide=False,
-             own_block=None):
+             own_block=None, soft_r27=False):
         """按面优先级选首个"lint 全净"候选；全不净才按 lint 严重度择少。
 
         兜底字典序 = (R26, R13, 压符号字形, R12, 出画布, R_nb, R27,
@@ -1104,7 +1130,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     if face in exclude_faces:
                         continue
                     rank = _rank_off + rank0
-                    ok = acceptable(box, owner, own_block)
+                    ok = acceptable(box, owner, own_block, soft_r27)
                     if ok and phase == 0:
                         # v1.7.4：phase-0 追加 r_band（0.12 贴带）与邻居
                         # body 软旗——完全净面存在时优先；全无净面才退
@@ -1161,6 +1187,15 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                         best = (cand, box, face)
         if _DEBUG_PICK:
             print("    [pick %s/%s] FALLBACK -> %s" % (owner, text, best[2]))
+        if best is None:
+            # 防御：排除面 + 单面序（如端口名只有 left/right 一个方向）时
+            # 候选可能被全部排除——回退到未排除的首个基础面，绝不返回
+            # None（重选路径不允许因"无候选"崩溃）。
+            for face in order:
+                if face in exclude_faces or face not in cands:
+                    continue
+                return list(cands[face]), face
+            return list(cands[order[0]]), order[0]
         _cand, box, face = best
         return box, face
 
@@ -1192,7 +1227,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         return [x0v, dbox[3] + g, x1v, dbox[3] + g + h_v]
 
     def _pick_pair(owner, bc, rect, des, val, order, own_block=None,
-                   prefer_face=None, exclude_faces=()):
+                   prefer_face=None, exclude_faces=(), soft_r27=False):
         """成对 pick：返回 (des 盒, val 盒, face)。
 
         两阶段与 pick 同构。兜底字典序对**两盒的 flag 取或**（任一盒触发
@@ -1293,8 +1328,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                         any(_boxes_overlap(b, _own_pad_rect)
                             for b in (dbox, vbox))
                     ok = ((not _own_hit)
-                          and acceptable(dbox, owner, own_block)
-                          and acceptable(vbox, owner, own_block))
+                          and acceptable(dbox, owner, own_block, soft_r27)
+                          and acceptable(vbox, owner, own_block, soft_r27))
                     if ok and phase == 0:
                         # 0.06 格 pad 的邻居本体净面（G3 的 50kΩ 距 C1 本体
                         # 1.3pt 的贴邻形态：pad-0 不拦、渲染侧肉眼已读成
@@ -1389,6 +1424,9 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     and abs(pins[0][1] - pins[1][1]) > EPS)
         des = des_tex(name)
         val = val_tex(dev.get("value"), dev.get("type"))
+        # v1.11.0 M5：电源（V/VAC/I）标签优先贴符号侧面，R27 对它放开
+        # （R27 是 info 级质量旗，见 acceptable 注释）。
+        _soft27 = str(dev.get("type") or "").upper() in ("V", "VAC", "I")
         suppress = faults.get(name) == "nodes"
         rotate = 45.0 if faults.get(name) == "rot45" else 0.0
         if diagonal:
@@ -1408,26 +1446,29 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                 dbox = _est_box(mid[0] + nx * 0.55, mid[1] + ny * 0.55, des,
                                 metrics=metrics)
                 _sc, hard = ctx.score([dbox], owner=name)
-                if hard or not acceptable(dbox, name):
-                    dbox, face = pick(name, bc, rect, des, _FACE_ORDER_BASE)
+                if hard or not acceptable(dbox, name, soft_r27=_soft27):
+                    dbox, face = pick(name, bc, rect, des, _FACE_ORDER_BASE,
+                                      soft_r27=_soft27)
                 else:
                     face = "diag"
                 emit(name, "des", des, dbox, face, rotate=rotate,
                      repick={"owner": name, "bc": bc, "rect": rect,
-                             "text": des, "order": _FACE_ORDER_BASE})
+                             "text": des, "order": _FACE_ORDER_BASE,
+                             "soft_r27": _soft27})
                 if val:
                     vbox = _est_box(mid[0] + nx * 1.05, mid[1] + ny * 1.05,
                                     val, metrics=metrics)
                     _sc, hard = ctx.score([vbox], owner=None)
-                    if hard or not acceptable(vbox, name):
+                    if hard or not acceptable(vbox, name, soft_r27=_soft27):
                         vbox, face = pick(name, bc, rect, val,
-                                          _FACE_ORDER_BASE, wide=True)
+                                          _FACE_ORDER_BASE, wide=True,
+                                          soft_r27=_soft27)
                     else:
                         face = "diag"
                     emit(name, "val", val, vbox, face,
                          repick={"owner": name, "bc": bc, "rect": rect,
                                  "text": val, "order": _FACE_ORDER_BASE,
-                                 "wide": True})
+                                 "wide": True, "soft_r27": _soft27})
             continue
         if not suppress:
             order = _VERT_ORDER if not diagonal and \
@@ -1436,28 +1477,31 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             # 先按旧单标签口径取位号首选面作为 prefer_face——成对选面在
             # 该面可行时位号位置与 v1.7.7 逐字节一致（G12 位号冻结约束）；
             # 不可行才整对让位（位移进 label-moves.json）。
-            _d0, f0 = pick(name, bc, rect, des, order)
+            _d0, f0 = pick(name, bc, rect, des, order, soft_r27=_soft27)
             # v1.7.8 A4：spec.des_faces 逐字冻结位号面（G12 已签字金标准
             # ——任务书"7 个位号一个都不许动"）。声明的面优先于 f0。
             f_prefer = (spec.get("des_faces") or {}).get(name) or f0
             if val:
                 dbox, vbox, face = _pick_pair(name, bc, rect, des, val,
-                                              order, prefer_face=f_prefer)
+                                              order, prefer_face=f_prefer,
+                                              soft_r27=_soft27)
                 # v1.7.8 A4：成对标签的 repick = **整对重选**（拆对重选单个
                 # 会把 pair-split 重新引入）——_try_repick 检测 "pair" 后走
                 # _try_repick_pair。
                 emit(name, "des", des, dbox, face, rotate=rotate,
                      repick={"owner": name, "bc": bc, "rect": rect,
-                             "text": des, "order": order, "pair": True})
+                             "text": des, "order": order, "pair": True,
+                             "soft_r27": _soft27})
                 emit(name, "val", val, vbox, face,
                      repick={"owner": name, "bc": bc, "rect": rect,
                              "text": val, "order": order, "wide": True,
-                             "pair": True})
+                             "pair": True, "soft_r27": _soft27})
             else:
                 box, face = _d0, f0
                 emit(name, "des", des, box, face, rotate=rotate,
                      repick={"owner": name, "bc": bc, "rect": rect,
-                             "text": des, "order": order})
+                             "text": des, "order": order,
+                             "soft_r27": _soft27})
 
     # ---- 2. 块（Q/M/J/U/门/IC/Block/Sum——同一个 4 面评分）----
     for blk in blocks:
@@ -1489,12 +1533,16 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             order = _ORIENT_ORDER["vert"]
         if faults.get(name) == "nodes":
             continue
-        # v1.9.0 D1（任务书 §3）：国标门位号钉死在门上沿外侧 0.15 格居中，
+        # v1.9.0 D1（任务书 §3）：国标门位号钉死在门上沿外侧居中，
         # 不进框内、不走候选面搜索（行距 2 格保证门上方净面）。
+        # v1.11.0 M5：离门体上沿固定 0.35 格（旧值 0.02 骑在框上）；
+        # 盒高取当前字号全高，位号/数值同侧同列。
         if drawing.get("layout_kind") == "digital_gates" \
                 and str(btype or "").upper() in ("AND", "NAND", "OR", "NOR",
                                                  "XOR", "XNOR", "NOT", "BUFFER"):
-            dbox = [bc[0] - 0.20, rect[1] - 0.28, bc[0] + 0.20, rect[1] - 0.02]
+            _h = metrics[2]
+            dbox = [bc[0] - 0.20, rect[1] - 0.35 - _h,
+                    bc[0] + 0.20, rect[1] - 0.35]
             emit(name, "des", des_tex(name), dbox, "north")
             continue
         own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") else None
@@ -1589,7 +1637,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             des_info["owner"], des_info["bc"], des_info["rect"],
             des_info["text"], val_info["text"], des_info["order"],
             own_block=des_info.get("own_block"),
-            exclude_faces=(des_lb["anchor"],))
+            exclude_faces=(des_lb["anchor"],),
+            soft_r27=des_info.get("soft_r27", False))
         new_boxes = (tuple(dbox), tuple(vbox))
         if any(_boxes_overlap(nb, tuple(o["box"]))
                for nb in new_boxes
@@ -1655,7 +1704,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                          info["text"], info["order"],
                          exclude_faces=(lb["anchor"],),
                          wide=info.get("wide", False),
-                         own_block=info.get("own_block"))
+                         own_block=info.get("own_block"),
+                         soft_r27=info.get("soft_r27", False))
         new_box = tuple(box)
         if any(_boxes_overlap(new_box, tuple(o["box"]))
                for k, o in enumerate(labels) if k != idx):

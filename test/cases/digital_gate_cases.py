@@ -215,9 +215,14 @@ def d3_operator_centered(fig):
     k = _k(fig)
     scale = k / 28.34645669
     for name, r in sorted(fig["gates"].items()):
+        # v1.11.0 S5：运算符字形必须**整字落在门体矩形内**——门外的位号
+        # （如 X₁，离门 0.35 格）不能被算成"运算符"（否则拉高门的变异
+        # 会被位号拉偏 D3 中心，MUT-D2 误红）。
         gl = [g for g in fig["glyphs"]
-              if r[0] - 0.5 <= g["pos"][0] <= r[2] + 0.5
-              and r[1] - 0.5 <= g["pos"][1] <= r[3] + 0.5
+              if r[0] - 0.1 <= g["pos"][0]
+              and g["pos"][0] + 0.75 * g["size"] <= r[2] + 0.1
+              and r[1] - 0.1 <= g["pos"][1] - 0.75 * g["size"]
+              and g["pos"][1] + 0.05 * g["size"] <= r[3] + 0.1
               and g["size"] >= 8.0 * scale]
         if not gl:
             findings.append({"id": "D3", "level": "blocker", "gate": name,
@@ -324,25 +329,40 @@ def d5_no_diagonal(fig):
 
 
 def d6_span(fig):
-    """D6 high：总跨度 ≤12 格（>12 warning，>16 blocker）。
+    """D6 high：跨度按**物理尺寸**判（v1.11.0 S5 裁决，格数阈值作废）。
 
-    v1.11.0 M2 按机制重定标：旧口径 8.5/12 是"0.06 格走廊槽位"下的紧凑
-    排版；车道制要求异网干道净距 ≥0.5 格，最小跨度按构造抬高
-    （走廊 1.5 + 两级列距 2×3.0 + 体/引线）——HA 由 3.83cm 增到 6.34cm
-    是同一机制的直接结果。8.5 在新机制下不可达，故 warning 定 12、
-    blocker 定 16；可读性由 M6 的页面 8–10cm 门另行把关。
-    跨度按 2 位小数量测精度比较（仿射折算的浮点尾差 ~1e-4 格不是真跨度）。
+    span_cm = span_cells × cell_cm（cell_cm = sidecar.k / 28.35）；
+    warning >9.0cm，blocker >10.5cm。格是相对单位，页面缩放一变就不可比
+    ——旧 "12/16 格" 是 v1.10 紧凑排版的产物，不能拿来比 1.4cm/格的新图。
     """
     from digital_ink import ink_span_cells
     span = round(ink_span_cells(fig), 2)
+    k = float(fig["sidecar"]["affine"]["k"])
+    cell_cm = k / 28.3465
+    span_cm = round(span * cell_cm, 2)
     findings = []
-    if span > 16:
+    if span_cm > 10.5:
         findings.append({"id": "D6", "level": "blocker", "gate": "-",
-                         "note": "跨度 %.2f 格 > 16" % span})
-    elif span > 12:
+                         "note": "跨度 %.2fcm > 10.5cm（%.2f 格 × %.3fcm）"
+                                 % (span_cm, span, cell_cm)})
+    elif span_cm > 9.0:
         findings.append({"id": "D6", "level": "warning", "gate": "-",
-                         "note": "跨度 %.2f 格 > 12" % span})
+                         "note": "跨度 %.2fcm > 9.0cm（%.2f 格 × %.3fcm）"
+                                 % (span_cm, span, cell_cm)})
     return findings, span
+
+
+def page_findings(page_cm):
+    """v1.11.0 S5（M6）：页面宽 8–10cm；<8 / >10.5 → blocker。"""
+    w = float((page_cm or {}).get("w") or 0.0)
+    out = []
+    if w < 8.0 - 1e-9:
+        out.append({"id": "page-too-narrow", "level": "blocker", "gate": "-",
+                    "note": "页面宽 %.2fcm < 8cm（成图尺寸下限）" % w})
+    elif w > 10.5 + 1e-9:
+        out.append({"id": "page-too-wide", "level": "blocker", "gate": "-",
+                    "note": "页面宽 %.2fcm > 10.5cm（成图尺寸上限）" % w})
+    return out
 
 
 def d7_ports_at_edges(fig):
@@ -460,7 +480,7 @@ def mut_d2_stretch():
         blk = d["blocks"][0]
         x0, y0, x1, y1 = blk["rect"]
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-        nr = (cx - 0.3, cy - 1.2, cx + 0.3, cy + 1.2)
+        nr = (cx - 0.5, cy - 1.2, cx + 0.5, cy + 1.2)
         bubble = str(blk["type"]).upper() in BUBBLE_TYPES
         old_t = dict(blk["terminals"])
         new_t = {}
@@ -671,6 +691,7 @@ def main(argv):
 
     print("== 五张图 × 两套皮肤：判据全 0 ==")
     ink_cells = {}
+    pages = {}
     for fig_name in ("HA", "FA", "VOTER", "NAND_HA", "NOT"):
         for style in ("ansi", "iec"):
             spec = dict(FIGURES[fig_name], gate_style=style)
@@ -692,27 +713,34 @@ def main(argv):
                       "; ".join(f["note"] for f in hit)[:110] or "0")
             check("%s PNG≥900px" % tag, res["width"] >= 900,
                   "%dpx" % res["width"])
-            if fig_name == "FA" and style == "ansi":
-                # v1.11.0 M2：车道制后 FA 跨度上限 12 格（旧 8 格是紧凑排版）
-                check("FA 跨度≤12 格（M2 新基准）", extras["span_cells"] <= 12.0,
-                      "%.2f" % extras["span_cells"])
+            pfind = page_findings(res.get("page_cm"))
+            check("%s page 8–10cm（page-too-narrow/wide=0）" % tag,
+                  not pfind,
+                  "; ".join(f["note"] for f in pfind)[:110] or
+                  "%.2fcm" % res["page_cm"]["w"])
+            # v1.11.0 S5：跨度按物理尺寸判（span_cm = 格 × cell_cm）
+            check("%s span_cm ≤9.0cm" % tag,
+                  not [f for f in findings if f["id"] == "D6"],
+                  "; ".join(f["note"] for f in findings
+                            if f["id"] == "D6")[:110] or "0")
             ink_cells.setdefault(style, {})[fig_name] = res["ink_cell_cm"]
+            pages.setdefault(style, {})[fig_name] = res["page_cm"]["w"]
             check("%s 墨迹定尺" % tag, res.get("size_cm_auto") is True,
                   "ink=%.3fcm/格 page=%sx%s"
                   % (res["ink_cell_cm"], res["page_cm"]["w"],
                      res["page_cm"]["h"]))
 
-    # ---- T5-D10：跨图 cell 一致性（2 门 HA vs 5 门 FA/VOTER/NAND_HA）----
-    # 判据用 ink_cell_cm（墨迹真实尺度 = 线宽/字号的驱动量）；page 口径
-    # cell_cm 在加白边时会把留白当格，只作参考打印。
+    # ---- T5-D10（v1.11.0 S5 改写）：M6 起每图按内容整体缩放到 8–10cm，
+    # 墨迹尺（cm/格）本来就随内容跨度变——跨图一致性改判**页宽**：
+    # 8 张成图页宽必须落在 [8,10]，且互相差 ≤1.15 倍。
     for style in ("ansi", "iec"):
-        five = [ink_cells[style][f] for f in ("FA", "VOTER", "NAND_HA")]
-        two = ink_cells[style]["HA"]
-        ratio = max(five + [two]) / min(five + [two])
-        check("%s 跨图墨迹 cell 比 ≤1.8（2门 vs 5门）" % style,
-              ratio <= 1.8,
-              "HA=%.3f 5门=%s ratio=%.2f"
-              % (two, "/".join("%.3f" % v for v in five), ratio))
+        ws = [pages[style][f] for f in ("HA", "FA", "VOTER", "NAND_HA")]
+        ratio = max(ws) / min(ws)
+        check("%s 跨图页宽 8–10cm 且比 ≤1.15" % style,
+              min(ws) >= 8.0 - 1e-6 and max(ws) <= 10.0 + 1e-6
+              and ratio <= 1.15,
+              "页宽 %s ratio=%.2f"
+              % ("/".join("%.2f" % v for v in ws), ratio))
 
     if not mut_only:
         # ---- B1 先红后绿：基线产物上 D1/D2/D4 必红（IEC 口径） ----
@@ -761,6 +789,27 @@ def main(argv):
               "; ".join(f["note"] for f in tgt_hit)[:110])
         check("%s 仅目标判据红" % mut_name, not others,
               "; ".join("%s:%s" % (f["id"], f["note"]) for f in others)[:110])
+
+    # ---- MUT-G15（v1.11.0 S5）：关掉页面适配 + 墨迹缩到 0.2cm/格 ----
+    print("== MUT-G15：强制小图（关 M6 适配）→ page-too-narrow 必红 ==")
+    import schematic_tikz as _st
+    _fit, _ink = _st.DIGITAL_PAGE_FIT, _st.DIGITAL_CELL_CM
+    try:
+        _st.DIGITAL_PAGE_FIT = False
+        _st.DIGITAL_CELL_CM = 0.2
+        res, _out = render_figure(
+            "HA", out_dir=MUT_DIR,
+            spec_overrides=dict(FIGURES["HA"], gate_style="ansi"))
+    finally:
+        _st.DIGITAL_PAGE_FIT, _st.DIGITAL_CELL_CM = _fit, _ink
+    if not res.get("ok"):
+        check("MUT-G15 渲染", False, str(res.get("error"))[:110])
+    else:
+        pfind = page_findings(res.get("page_cm"))
+        check("MUT-G15 被 page-too-narrow 抓住",
+              any(f["id"] == "page-too-narrow" for f in pfind),
+              "; ".join(f["note"] for f in pfind)[:110] or
+              "page=%.2fcm" % res["page_cm"]["w"])
 
     print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))
     if FAILURES:

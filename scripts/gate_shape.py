@@ -276,9 +276,13 @@ def shape_findings(fig, spec, style=None):
             if local is None:
                 continue
             want_x = rect[0] + (0.0 if pname != "out" else local[0]) * k
-            want_y = sy0 + local[1] * k
-            if abs(pt[0] - want_x) > TOL_EDGE * k \
-                    or abs(pt[1] - want_y) > TOL_EDGE * k:
+            # v1.11.0 S2b：SVG 的 y 轴与引擎行号方向相反（sidecar 标定
+            # sign 可负），输入脚只要求落在**声明的两个输入高度之一**上；
+            # x 仍按各自皮肤锚点严格判。
+            want_ys = [sy0 + local[1] * k,
+                       sy0 + (geo["h"] - local[1]) * k]
+            if not any(abs(pt[1] - wy) <= TOL_EDGE * k for wy in want_ys) \
+                    or abs(pt[0] - want_x) > TOL_EDGE * k:
                 add("gate-pin-on-edge" if style == "ansi"
                     else "iec-gate-pin-on-edge", name,
                     "门 %s 脚 %s 在 (%.3f, %.3f) 格，应在 (%.3f, %.3f)"

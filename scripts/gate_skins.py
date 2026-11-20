@@ -97,37 +97,37 @@ _NOT_BODY = [(0, 0), (0, 20), (20, 10), (0, 0)]
 _ANSI = {
     "AND": {
         "w": 30, "h": 25, "paths": [_AND_BODY],
-        "family": "and", "in_dx": 0, "in_ys": (5, 20),
+        "family": "and", "in_dx": 0, "in_ys": (6.25, 18.75),
         "out_dx": 0, "out_y": 12.5, "bubble": None, "op": None,
     },
     "NAND": {
         "w": 30, "h": 25, "paths": [_AND_BODY],
-        "family": "and", "in_dx": 0, "in_ys": (5, 20),
-        "out_dx": 6, "out_y": 12.5, "bubble": (34, 12.5, 3), "op": None,
+        "family": "and", "in_dx": 0, "in_ys": (6.25, 18.75),
+        "out_dx": 7, "out_y": 12.5, "bubble": (34, 12.5, 3), "op": None,
     },
     "OR": {
         "w": 30, "h": 25, "paths": [_OR_BODY],
-        "family": "or", "in_dx": 2, "in_ys": (5, 20),
+        "family": "or", "in_dx": 3.062, "in_ys": (6.25, 18.75),
         "out_dx": 0, "out_y": 12.5, "bubble": None, "op": None,
     },
     "NOR": {
         "w": 30, "h": 25, "paths": [_OR_BODY],
-        "family": "or", "in_dx": 2, "in_ys": (5, 20),
-        "out_dx": 6, "out_y": 12.5, "bubble": (34, 12.5, 3), "op": None,
+        "family": "or", "in_dx": 3.062, "in_ys": (6.25, 18.75),
+        "out_dx": 7, "out_y": 12.5, "bubble": (34, 12.5, 3), "op": None,
     },
     "XOR": {
         "w": 33, "h": 25, "paths": [_XOR_BODY, _XOR_FRONT],
-        "family": "xor", "in_dx": 2, "in_ys": (5, 20),
+        "family": "xor", "in_dx": 3.062, "in_ys": (6.25, 18.75),
         "out_dx": 0, "out_y": 12.5, "bubble": None, "op": None,
     },
     "XNOR": {
         "w": 33, "h": 25, "paths": [_XOR_BODY, _XOR_FRONT],
-        "family": "xor", "in_dx": 2, "in_ys": (5, 20),
-        "out_dx": 5, "out_y": 12.5, "bubble": (36, 12.5, 3), "op": None,
+        "family": "xor", "in_dx": 3.062, "in_ys": (6.25, 18.75),
+        "out_dx": 7, "out_y": 12.5, "bubble": (37, 12.5, 3), "op": None,
     },
     "NOT": {
         "w": 20, "h": 20, "paths": [_NOT_BODY],
-        "family": "not", "in_dx": -1, "in_ys": (10,),
+        "family": "not", "in_dx": 0, "in_ys": (10,),
         "out_dx": 7, "out_y": 10, "bubble": (24, 10, 3), "op": None,
     },
     "BUFFER": {
@@ -179,12 +179,27 @@ def raw(style, gtype):
     return table.get(str(gtype).upper())
 
 
+def _x_on_path(pts, y):
+    """折线在 y 处的 x（输入引线落点用；落不到返回 None）。"""
+    for a, b in zip(pts, pts[1:]):
+        if abs(a[1] - b[1]) < 1e-12:
+            continue
+        if (a[1] - y) * (b[1] - y) <= 0:
+            t = (y - a[1]) / (b[1] - a[1])
+            return a[0] + t * (b[0] - a[0])
+    return None
+
+
 def geometry(style, gtype):
     """发射器出口：格坐标（y 向下，原点 = 门体左上角）。
 
     paths     折线列表（每条是 [(x,y), ...]，格）
     bubble    (cx, cy, r) 或 None（格）
     pins      {"in1"/"in"/"out": (dx, dy)} 相对门体左上角的格偏移
+
+    v1.11.0 S2b：输入锚点**按各自皮肤在已画出的轮廓上求交**——
+    OR/XOR 落在后弧（XOR 取最外侧那条弧，不许插在双弧之间），
+    AND/NOT/BUFFER 落在平直后沿；两套皮肤同一算法、互不借用。
     """
     table, unit = GATE_SKINS[normalize_skin(style)]
     e = table.get(str(gtype).upper())
@@ -195,8 +210,23 @@ def geometry(style, gtype):
     if e.get("bubble"):
         cx, cy, r = e["bubble"]
         bubble = (cx * unit, cy * unit, r * unit)
-    ins = [(x * unit, y * unit) for x, y in
-           ((e["in_dx"], y) for y in e["in_ys"])]
+    fam = e["family"]
+    in_path = None
+    if fam == "or":
+        in_path = paths[0]
+    elif fam == "xor":
+        # 双弧：paths[0] 是门体（后弧 +3u），paths[1] 是最外侧前弧；
+        # 输入引线止于**后弧**（最外侧那条）。IEC 单矩形体只有一条路径。
+        in_path = paths[1] if len(paths) > 1 else paths[0]
+    ins = []
+    for _dx, y in ((e["in_dx"], y) for y in e["in_ys"]):
+        yy = y * unit
+        xx = None
+        if in_path is not None:
+            xx = _x_on_path(in_path, yy)
+        if xx is None:
+            xx = _dx * unit
+        ins.append((xx, yy))
     w = e["w"] * unit
     h = e["h"] * unit
     out = ((e["w"] + e["out_dx"]) * unit, e["out_y"] * unit)

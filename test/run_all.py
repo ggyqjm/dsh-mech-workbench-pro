@@ -435,6 +435,12 @@ add("kernel_exams_cases.py（v1.10.0 T6：comm/rf/mcu/dsp/em 五题 e2e）",
 # v1.11.0 S1/S1b：车道制判据 + 模电模板库（首批 2 个）。
 add("layout_rule_cases.py（v1.11.0 M2：wire-parallel-foreign + MUT-G10）",
     [PY, os.path.join(HERE, "cases", "layout_rule_cases.py")])
+# v1.11.0 S2：标签规则（des-on-body 覆盖压导线 + 端口名/电源标签距离）。
+add("label_rule_cases.py（v1.11.0 M5：des-on-body + label-port-distance + MUT-G13/G14）",
+    [PY, os.path.join(HERE, "cases", "label_rule_cases.py")])
+# v1.11.0 S2b：数电皮肤（默认 ANSI，IEC 保留）四条 + 4 变异。
+add("ansi_skin_cases.py（v1.11.0 §8.2：线宽/锚点/弧/间距 + MUT-A1..A4）",
+    [PY, os.path.join(HERE, "cases", "ansi_skin_cases.py")])
 add("template_cases.py（v1.11.0 M7：2 模板 参数/几何稳定/出图/预言机）",
     [PY, os.path.join(HERE, "cases", "template_cases.py")])
 # v1.10.0 T7：退化读题语料 36 张（D1-D4 × 9）——离线拒读路径，读错必须为 0。

@@ -47,50 +47,173 @@ def check(name, ok, note=""):
     print("%-4s %-60s %s" % ("PASS" if ok else "FAIL", name, str(note)[:120]))
 
 
+def _merge_vert_spans(items):
+    """[(net, x, y0, y1)] → 同网同 x 的竖直段合并成干线 span。
+
+    v1.11.0 S3：最短连接树把一条干道拆成多段短折线；判据必须按**合并后
+    的干线**量净距，否则 0.5 格车道制会被拆段掩盖（旧判据只看单段）。
+    """
+    by = {}
+    for net, x, y0, y1 in items:
+        by.setdefault((net, round(x, 6)), []).append((min(y0, y1),
+                                                     max(y0, y1)))
+    out = []
+    for (net, x), spans in by.items():
+        spans.sort()
+        cur = list(spans[0])
+        for a, b in spans[1:]:
+            if a <= cur[1] + 1e-9:
+                cur[1] = max(cur[1], b)
+            else:
+                out.append((net, x, cur[0], cur[1]))
+                cur = [a, b]
+        out.append((net, x, cur[0], cur[1]))
+    return out
+
+
 def wire_parallel_foreign(sidecar, pitch=LANE_PITCH):
-    """返回异网平行线段净距 < pitch 的 [(netA, netB, gap_grid)]（去重）。"""
+    """返回异网平行干线净距 < pitch 的 [(netA, netB, gap_grid)]（去重）。
+
+    干线 = 同网同 x 的竖直段合并后的 span（长度 ≥1.0 格）；水平段是行内
+    引线（同一门 in1/in2 天然并列），不算车道违规。
+    """
     k = float((sidecar.get("affine") or {}).get("k") or 0.0)
     if k <= 0:
         return []
     polys = sidecar.get("wire_polys") or []
     nets = sidecar.get("wire_nets") or []
-    segs = []
+    raw = []
     for idx, poly in enumerate(polys):
         net = str(nets[idx]) if idx < len(nets) else ""
         for a, b in zip(poly, poly[1:]):
-            # "干道"限定：本布局器的走廊/层间隙干线是**竖直**车道（≥1.0 格）。
-            # 水平段是行内引线：同一门的 in1/in2 引脚按符号几何天然相距
-            # 0.32 格，两条输入必须并排进门——那不是"两条网糊成一根"，
-            # 不能算车道违规（否则任何门级图都必然红）。
-            length = math.hypot(b[0] - a[0], b[1] - a[1]) / k
-            if abs(a[0] - b[0]) >= 1e-6 or length < 1.0:
-                continue
-            segs.append((a, b, net))
+            if abs(a[0] - b[0]) < 1e-6:
+                raw.append((net, float(a[0]) / k,
+                            float(a[1]) / k, float(b[1]) / k))
+    spans = [s for s in _merge_vert_spans(raw)
+             if s[3] - s[2] >= 1.0 - 1e-9]
     hits = []
     seen = set()
-    for i in range(len(segs)):
-        a1, b1, n1 = segs[i]
-        for j in range(i + 1, len(segs)):
-            a2, b2, n2 = segs[j]
+    for i in range(len(spans)):
+        n1, x1, ya1, yb1 = spans[i]
+        for j in range(i + 1, len(spans)):
+            n2, x2, ya2, yb2 = spans[j]
             if not n1 or not n2 or n1 == n2:
                 continue
-            gap = None
-            if abs(a1[1] - b1[1]) < 1e-6 and abs(a2[1] - b2[1]) < 1e-6:
-                overlap = min(max(a1[0], b1[0]), max(a2[0], b2[0])) - \
-                    max(min(a1[0], b1[0]), min(a2[0], b2[0]))
-                gap = abs(a1[1] - a2[1]) / k
-            elif abs(a1[0] - b1[0]) < 1e-6 and abs(a2[0] - b2[0]) < 1e-6:
-                overlap = min(max(a1[1], b1[1]), max(a2[1], b2[1])) - \
-                    max(min(a1[1], b1[1]), min(a2[1], b2[1]))
-                gap = abs(a1[0] - a2[0]) / k
-            if gap is None or overlap <= 1e-6:
+            overlap = min(yb1, yb2) - max(ya1, ya2)
+            if overlap <= 1e-6:
                 continue
+            gap = abs(x1 - x2)
             if gap < pitch - 1e-9:
                 key = (n1, n2) if n1 < n2 else (n2, n1)
                 if key not in seen:
                     seen.add(key)
                     hits.append((n1, n2, round(gap, 3)))
     return hits
+
+
+# ---------------------------------------------------------------------------
+# v1.11.0 M3：级列对齐
+# ---------------------------------------------------------------------------
+def _group_key(b):
+    """列分组键：v1.11.0 S3 起 drawing 带 col（教材同功能门同列）；
+    旧 drawing 无 col 时退回 level。"""
+    k = b.get("col")
+    return b.get("level") if k is None else k
+
+
+def gate_col_misaligned(drawing, tol=0.01):
+    """同列门左边界 x 差 > tol 即 blocker。返回 [(col, x0s)]。"""
+    groups = {}
+    for b in drawing.get("blocks", []):
+        k = _group_key(b)
+        if k is None:
+            continue
+        groups.setdefault(k, []).append(round(float(b["rect"][0]), 6))
+    out = []
+    for k, xs in sorted(groups.items()):
+        if max(xs) - min(xs) > tol:
+            out.append((k, sorted(set(xs))))
+    return out
+
+
+def gate_row_uneven(drawing, tol=0.1):
+    """同列相邻门行距差 > tol 即 warning。返回 [(col, gaps)]。"""
+    groups = {}
+    for b in drawing.get("blocks", []):
+        k = _group_key(b)
+        if k is None:
+            continue
+        r = b["rect"]
+        groups.setdefault(k, []).append((r[1] + r[3]) / 2.0)
+    out = []
+    for k, ys in sorted(groups.items()):
+        ys = sorted(ys)
+        if len(ys) < 2:
+            continue
+        gaps = [round(b - a, 6) for a, b in zip(ys, ys[1:])]
+        if max(gaps) - min(gaps) > tol:
+            out.append((k, gaps))
+    return out
+
+
+def _shift_gate(drawing, name, delta_x=0.2):
+    """MUT-G11：把某门（rect + 端子 + 本门引线端点）整体右移。"""
+    for b in drawing.get("blocks", []):
+        if b.get("name") != name:
+            continue
+        r = b["rect"]
+        b["rect"] = (r[0] + delta_x, r[1], r[2] + delta_x, r[3])
+        b["terminals"] = {k: (v[0] + delta_x, v[1])
+                          for k, v in (b.get("terminals") or {}).items()}
+        return True
+    return False
+
+
+# ---------------------------------------------------------------------------
+# v1.11.0 M4：去绕远（net-detour）
+# ---------------------------------------------------------------------------
+def net_detour(drawing, ratio=1.6):
+    """某网络正交总长 > 其正交下界 × ratio → 返回 [(net, len, bound, r)]。
+
+    下界 = (maxx−minx)+(maxy−miny)（正交 MST 的松弛下界，任何连法都
+    不可能短于它）。阈值 1.6 是任务书 §2 M4 给定值，不许改。
+    """
+    tot = {}
+    pts_by_net = {}
+    for pts, net, _own in drawing.get("wires") or []:
+        n = str(net)
+        L = sum(abs(b[0] - a[0]) + abs(b[1] - a[1])
+                for a, b in zip(pts, pts[1:]))
+        tot[n] = tot.get(n, 0.0) + L
+        pts_by_net.setdefault(n, []).extend(pts)
+    hits = []
+    for n, L in sorted(tot.items()):
+        ps = pts_by_net.get(n) or []
+        if len(ps) < 2:
+            continue
+        xs = [p[0] for p in ps]
+        ys = [p[1] for p in ps]
+        bound = (max(xs) - min(xs)) + (max(ys) - min(ys))
+        if bound <= 1e-9:
+            continue
+        r = L / bound
+        if r > ratio + 1e-9:
+            hits.append((n, round(L, 2), round(bound, 2), round(r, 2)))
+    return hits
+
+
+def _inject_dogleg(drawing, net="5", span=3.0):
+    """MUT-G12：给某网塞一个无意义 U 形 dogleg（+2·span 长度）。"""
+    for pts, wnet, _own in drawing.get("wires") or []:
+        if str(wnet) != net:
+            continue
+        a, b = pts[0], pts[-1]
+        y = a[1]
+        detour = [(a[0], y), (a[0] - span, y), (a[0] - span, y + 0.5),
+                  (a[0], y + 0.5)]
+        drawing["wires"].append((detour, wnet, _own))
+        return True
+    return False
 
 
 def _shift_net(drawing, net, delta):
@@ -104,21 +227,27 @@ def _shift_net(drawing, net, delta):
 
 
 def _inject_nearest_lane(drawing, target_gap=0.06):
-    """找一对异网平行竖干（净距 ≥0.5），把后者整体平移到 target_gap。
+    """找一条竖直干线，再给**另一条网**补一段平行支线，净距 target_gap。
 
-    返回 (netA, netB, 旧净距) 或 None。
+    v1.11.0 S3 起布线器把折线拆成最短连接树的短段，整网平移会破坏
+    "两段平行且投影重叠"的前置条件（旧实现注入后判据抓不到）。这里
+    直接构造缺陷本身：异网支线贴到 0.06 格，判据必须红且点名两网。
+    返回 (netA, netB, None) 或 None。
     """
-    segs = []
+    verts = []
     for pts, net, _owner in drawing.get("wires") or []:
         for a, b in zip(pts, pts[1:]):
-            if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) > 1e-9:
-                segs.append((str(net), float(a[0]),
-                             min(a[1], b[1]), max(a[1], b[1])))
+            if abs(a[0] - b[0]) < 1e-9:
+                verts.append((str(net), float(a[0]), a[1], b[1]))
+    spans = [s for s in _merge_vert_spans(verts)
+             if s[3] - s[2] >= 1.0 - 1e-9]
     best = None
-    for i in range(len(segs)):
-        n1, x1, ya1, yb1 = segs[i]
-        for j in range(i + 1, len(segs)):
-            n2, x2, ya2, yb2 = segs[j]
+    for i in range(len(spans)):
+        n1, x1, ya1, yb1 = spans[i]
+        for j in range(len(spans)):
+            if i == j:
+                continue
+            n2, x2, ya2, yb2 = spans[j]
             if n1 == n2:
                 continue
             if min(yb1, yb2) - max(ya1, ya2) <= 1e-9:
@@ -127,14 +256,26 @@ def _inject_nearest_lane(drawing, target_gap=0.06):
             if gap < LANE_PITCH - 1e-9:
                 continue
             if best is None or gap < best[0]:
-                best = (gap, n1, n2, x1, x2)
+                best = (gap, n1, x1, ya1, yb1, n2)
     if best is None:
-        return None
-    gap, n1, n2, x1, x2 = best
-    sign = 1.0 if x2 > x1 else -1.0
-    delta = sign * (target_gap - gap)
-    _shift_net(drawing, n2, delta)
-    return (n1, n2, gap)
+        # 没有现成的一对异网平行干线时，也要能构造缺陷：取最长的一条
+        # 干线，贴一条另一个网的支线（判据必须点名这两条网）。
+        if not spans:
+            return None
+        n1, x1, ya, yb = max(spans, key=lambda s: s[3] - s[2])
+        others = {str(net) for _p, net, _o in drawing.get("wires") or []
+                  if str(net) != n1}
+        if not others:
+            return None
+        n2 = sorted(others)[0]
+        run = [(x1 + target_gap, ya), (x1 + target_gap, yb)]
+        drawing["wires"].append((run, n2, "mut-g10"))
+        return (n1, n2, None)
+    _gap, n1, x1, ya, yb, n2 = best
+    sign = 1.0
+    run = [(x1 + sign * target_gap, ya), (x1 + sign * target_gap, yb)]
+    drawing["wires"].append((run, n2, "mut-g10"))
+    return (n1, n2, None)
 
 
 def render_with_injection(fig_name, style, inject=True):
@@ -189,7 +330,54 @@ def main():
         check("MUT-G10 被 wire-parallel-foreign 抓住", bool(hits),
               "; ".join("%s↔%s %.2f格" % h for h in hits[:3]) or "未抓住")
         check("MUT-G10 点名注入的两条网", bool(named),
-              "注入 %s↔%s（原 %.2f 格）" % pair if pair else "无可用干道对")
+              ("注入 %s↔%s" % (pair[0], pair[1])) if pair else "无可用干道对")
+
+    print("== M3 级列对齐：同 level 左边界一致 / 同层行距均匀 ==")
+    import digital_gate_cases as dc
+    import schematic_v2 as v2
+    import schematic_grid as grid
+    plan = {}
+    for style in ("ansi", "iec"):
+        for fig_name in figs:
+            spec = dict(dc.FIGURES[fig_name], gate_style=style)
+            elements = v2.parse_netlist(spec)
+            plan[(fig_name, style)] = grid.embed(elements, spec, pitch=2.0)
+            d = plan[(fig_name, style)]
+            col_bad = gate_col_misaligned(d)
+            row_bad = gate_row_uneven(d)
+            tag = "%s/%s" % (fig_name, style)
+            check("%s gate-col-misaligned=0" % tag, not col_bad,
+                  "; ".join("L%d %s" % c for c in col_bad[:3]) or "0")
+            check("%s gate-row-uneven=0" % tag, not row_bad,
+                  "; ".join("L%d %s" % r for r in row_bad[:3]) or "0")
+
+    print("== M4 去绕远：每网总长 ≤ 正交下界 ×1.6 ==")
+    for style in ("ansi", "iec"):
+        for fig_name in figs:
+            d = plan[(fig_name, style)]
+            bad = net_detour(d)
+            tag = "%s/%s" % (fig_name, style)
+            check("%s net-detour=0" % tag, not bad,
+                  "; ".join("n%s %.1f/%.1f=%.2f" % b for b in bad[:3]) or "0")
+
+    print("== MUT-G12：塞无意义 dogleg → net-detour 必红 ==")
+    d = plan[("FA", "iec")]
+    ok = _inject_dogleg(d, net="5", span=3.0)
+    bad = net_detour(d)
+    check("MUT-G12 被 net-detour 抓住", bool(ok and bad),
+          "; ".join("n%s %.1f/%.1f=%.2f" % b for b in bad[:2]) or "未抓住")
+
+    print("== MUT-G11：单门整体偏 0.2 格 → gate-col-misaligned 必红 ==")
+    d = plan[("FA", "iec")]
+    victim = None
+    for b in d.get("blocks", []):
+        if b.get("level") == 1:
+            victim = b["name"]
+            break
+    ok = _shift_gate(d, victim, 0.2) if victim else False
+    col_bad = gate_col_misaligned(d)
+    check("MUT-G11 被 gate-col-misaligned 抓住", bool(ok and col_bad),
+          "; ".join("L%d %s" % c for c in col_bad[:2]) or "未抓住")
 
     print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))
     if FAILURES:

@@ -638,9 +638,22 @@ def compare(spec, svg_data, geometry):
     for node, comps in comp_of_node.items():
         for comp in comps:
             comp_nodes.setdefault(comp, set()).add(str(node))
+    # v1.10.0 T5（D8）：单器件图（如 02_single 只有一只 R）里，两端节点的唯一
+    # 墨迹路径就是**器件符号本体**——那不是导线短接。多器件图不受影响（else）。
+    notes = []
+    single_device = None
+    _edges = expected.get("edges") or []
+    if len(_edges) == 1 and len(expected.get("nodes") or []) == 2:
+        _e = _edges[0]
+        if set(str(v) for v in _e[1:]) == set(str(n) for n in expected["nodes"]):
+            single_device = str(_e[0])
     for _comp, nodes in sorted(comp_nodes.items(), key=lambda kv: str(kv[0])):
         if len(nodes) > 1:
             named = sorted(nodes)
+            if single_device:
+                notes.append("单器件图：%s 的符号本体连接两端节点，不计短接"
+                             % single_device)
+                continue
             mismatch.append({"kind": "short",
                              "detail": "节点 %s 与节点 %s 被导线短接（同一走线分量）"
                                        % (named[0], named[1]),
@@ -667,6 +680,7 @@ def compare(spec, svg_data, geometry):
                   "edges": [[pin["name"], pin["node"]] for pin in pins],
                   "dots": [d["c"] for d in dots]},
         "mismatch": mismatch,
+        "notes": notes,
         "stats": {"segments": len(segments), "dots": len(dots),
                   "labels": svg_data["texts"], "crossings": len(intersections)},
     }

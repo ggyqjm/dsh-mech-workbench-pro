@@ -1,0 +1,150 @@
+{
+ "id": "G2_D1",
+ "base": "G2",
+ "family": "D1",
+ "image": "G2_D1.jpg",
+ "spec": {
+  "open_ports": true,
+  "netlist": [
+   {
+    "type": "V",
+    "name": "VDD",
+    "nodes": [
+     "1",
+     "0"
+    ],
+    "value": 12
+   },
+   {
+    "type": "R",
+    "name": "RD",
+    "nodes": [
+     "1",
+     "2"
+    ],
+    "value": "3.3k"
+   },
+   {
+    "type": "R",
+    "name": "R1",
+    "nodes": [
+     "1",
+     "3"
+    ],
+    "value": "200k"
+   },
+   {
+    "type": "R",
+    "name": "R2",
+    "nodes": [
+     "3",
+     "0"
+    ],
+    "value": "100k"
+   },
+   {
+    "type": "M",
+    "name": "M1",
+    "nodes": [
+     "2",
+     "3",
+     "4"
+    ],
+    "polarity": "nmos",
+    "params": {
+     "W": "10u",
+     "L": "1u"
+    }
+   },
+   {
+    "type": "R",
+    "name": "RS",
+    "nodes": [
+     "4",
+     "0"
+    ],
+    "value": "1k"
+   },
+   {
+    "type": "C",
+    "name": "C1",
+    "nodes": [
+     "5",
+     "3"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "C",
+    "name": "C2",
+    "nodes": [
+     "2",
+     "6"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "R",
+    "name": "RL",
+    "nodes": [
+     "6",
+     "0"
+    ],
+    "value": "10k"
+   }
+  ]
+ },
+ "expect": {
+  "component_count": 9,
+  "types": [
+   "C",
+   "M",
+   "R",
+   "V"
+  ],
+  "values": [
+   {
+    "name": "VDD",
+    "type": "V",
+    "value": "12"
+   },
+   {
+    "name": "RD",
+    "type": "R",
+    "value": "3.3k"
+   },
+   {
+    "name": "R1",
+    "type": "R",
+    "value": "200k"
+   },
+   {
+    "name": "R2",
+    "type": "R",
+    "value": "100k"
+   },
+   {
+    "name": "RS",
+    "type": "R",
+    "value": "1k"
+   },
+   {
+    "name": "C1",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "C2",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "RL",
+    "type": "R",
+    "value": "10k"
+   }
+  ],
+  "net_count": 7,
+  "has_annotation": false
+ }
+}

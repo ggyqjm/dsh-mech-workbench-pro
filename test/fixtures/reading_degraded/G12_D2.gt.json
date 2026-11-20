@@ -1,0 +1,103 @@
+{
+ "id": "G12_D2",
+ "base": "G12",
+ "family": "D2",
+ "image": "G12_D2.jpg",
+ "spec": {
+  "netlist": [
+   {
+    "type": "VAC",
+    "name": "VAC",
+    "nodes": [
+     "1",
+     "0"
+    ],
+    "value": "12V"
+   },
+   {
+    "type": "D",
+    "name": "D1",
+    "nodes": [
+     "1",
+     "2"
+    ]
+   },
+   {
+    "type": "D",
+    "name": "D2",
+    "nodes": [
+     "0",
+     "2"
+    ]
+   },
+   {
+    "type": "D",
+    "name": "D3",
+    "nodes": [
+     "3",
+     "0"
+    ]
+   },
+   {
+    "type": "D",
+    "name": "D4",
+    "nodes": [
+     "3",
+     "1"
+    ]
+   },
+   {
+    "type": "C",
+    "name": "C",
+    "nodes": [
+     "2",
+     "3"
+    ],
+    "value": "1000u"
+   },
+   {
+    "type": "R",
+    "name": "RL",
+    "nodes": [
+     "2",
+     "3"
+    ],
+    "value": "1k"
+   }
+  ],
+  "des_faces": {
+   "VAC": "right",
+   "C": "above-right",
+   "RL": "above-left"
+  },
+  "pair_order_freeze": true
+ },
+ "expect": {
+  "component_count": 7,
+  "types": [
+   "C",
+   "D",
+   "R",
+   "VAC"
+  ],
+  "values": [
+   {
+    "name": "VAC",
+    "type": "VAC",
+    "value": "12V"
+   },
+   {
+    "name": "C",
+    "type": "C",
+    "value": "1000u"
+   },
+   {
+    "name": "RL",
+    "type": "R",
+    "value": "1k"
+   }
+  ],
+  "net_count": 4,
+  "has_annotation": false
+ }
+}

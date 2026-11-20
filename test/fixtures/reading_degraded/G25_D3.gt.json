@@ -1,0 +1,125 @@
+{
+ "id": "G25_D3",
+ "base": "G25",
+ "family": "D3",
+ "image": "G25_D3.jpg",
+ "spec": {
+  "label_gap": 0.2,
+  "netlist": [
+   {
+    "type": "V",
+    "name": "VCC",
+    "nodes": [
+     "1",
+     "0"
+    ],
+    "value": 12
+   },
+   {
+    "type": "R",
+    "name": "R1",
+    "nodes": [
+     "1",
+     "2"
+    ],
+    "value": "10k"
+   },
+   {
+    "type": "R",
+    "name": "R2",
+    "nodes": [
+     "2",
+     "3"
+    ],
+    "value": "10k"
+   },
+   {
+    "type": "C",
+    "name": "C1",
+    "nodes": [
+     "3",
+     "0"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "IC",
+    "name": "IC1",
+    "pins": {
+     "vcc": "1",
+     "gnd": "0",
+     "trg": "3",
+     "thr": "3",
+     "dis": "2",
+     "out": "4",
+     "rst": "1",
+     "cv": "5"
+    },
+    "params": {
+     "type": "555"
+    }
+   },
+   {
+    "type": "C",
+    "name": "C2",
+    "nodes": [
+     "5",
+     "0"
+    ],
+    "value": "10n"
+   },
+   {
+    "type": "R",
+    "name": "RL",
+    "nodes": [
+     "4",
+     "0"
+    ],
+    "value": "1k"
+   }
+  ]
+ },
+ "expect": {
+  "component_count": 7,
+  "types": [
+   "C",
+   "IC",
+   "R",
+   "V"
+  ],
+  "values": [
+   {
+    "name": "VCC",
+    "type": "V",
+    "value": "12"
+   },
+   {
+    "name": "R1",
+    "type": "R",
+    "value": "10k"
+   },
+   {
+    "name": "R2",
+    "type": "R",
+    "value": "10k"
+   },
+   {
+    "name": "C1",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "C2",
+    "type": "C",
+    "value": "10n"
+   },
+   {
+    "name": "RL",
+    "type": "R",
+    "value": "1k"
+   }
+  ],
+  "net_count": 6,
+  "has_annotation": false
+ }
+}

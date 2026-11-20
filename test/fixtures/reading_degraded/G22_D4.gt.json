@@ -1,0 +1,125 @@
+{
+ "id": "G22_D4",
+ "base": "G22",
+ "family": "D4",
+ "image": "G22_D4.jpg",
+ "spec": {
+  "size_cm": 10,
+  "netlist": [
+   {
+    "type": "VAC",
+    "name": "VAC",
+    "nodes": [
+     "1",
+     "0"
+    ],
+    "value": "15V"
+   },
+   {
+    "type": "D",
+    "name": "D1",
+    "nodes": [
+     "1",
+     "2"
+    ]
+   },
+   {
+    "type": "D",
+    "name": "D2",
+    "nodes": [
+     "0",
+     "2"
+    ]
+   },
+   {
+    "type": "D",
+    "name": "D3",
+    "nodes": [
+     "3",
+     "0"
+    ]
+   },
+   {
+    "type": "D",
+    "name": "D4",
+    "nodes": [
+     "3",
+     "1"
+    ]
+   },
+   {
+    "type": "C",
+    "name": "C1",
+    "nodes": [
+     "2",
+     "3"
+    ],
+    "value": "1000u"
+   },
+   {
+    "type": "IC",
+    "name": "IC1",
+    "pins": {
+     "in": "2",
+     "out": "4",
+     "gnd": "3"
+    },
+    "params": {
+     "type": "7805"
+    }
+   },
+   {
+    "type": "C",
+    "name": "C2",
+    "nodes": [
+     "4",
+     "3"
+    ],
+    "value": "100u"
+   },
+   {
+    "type": "R",
+    "name": "RL",
+    "nodes": [
+     "4",
+     "3"
+    ],
+    "value": "100"
+   }
+  ]
+ },
+ "expect": {
+  "component_count": 9,
+  "types": [
+   "C",
+   "D",
+   "IC",
+   "R",
+   "VAC"
+  ],
+  "values": [
+   {
+    "name": "VAC",
+    "type": "VAC",
+    "value": "15V"
+   },
+   {
+    "name": "C1",
+    "type": "C",
+    "value": "1000u"
+   },
+   {
+    "name": "C2",
+    "type": "C",
+    "value": "100u"
+   },
+   {
+    "name": "RL",
+    "type": "R",
+    "value": "100"
+   }
+  ],
+  "net_count": 5,
+  "has_annotation": true
+ }
+}

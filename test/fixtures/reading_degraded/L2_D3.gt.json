@@ -1,0 +1,69 @@
+{
+ "id": "L2_D3",
+ "base": "L2",
+ "family": "D3",
+ "image": "L2_D3.jpg",
+ "spec": {
+  "netlist": [
+   {
+    "type": "TRI",
+    "name": "G1",
+    "pins": {
+     "in": "1",
+     "out": "3",
+     "en": "5"
+    }
+   },
+   {
+    "type": "TRI",
+    "name": "G2",
+    "pins": {
+     "in": "2",
+     "out": "3",
+     "en": "6"
+    }
+   },
+   {
+    "type": "Port",
+    "name": "D0",
+    "nodes": [
+     "1"
+    ]
+   },
+   {
+    "type": "Port",
+    "name": "D1",
+    "nodes": [
+     "2"
+    ]
+   },
+   {
+    "type": "Port",
+    "name": "EN1",
+    "nodes": [
+     "5"
+    ]
+   },
+   {
+    "type": "Port",
+    "name": "EN2",
+    "nodes": [
+     "6"
+    ]
+   }
+  ],
+  "bus": {
+   "name": "D[3:0]",
+   "width": 4
+  }
+ },
+ "expect": {
+  "component_count": 2,
+  "types": [
+   "TRI"
+  ],
+  "values": [],
+  "net_count": 5,
+  "has_annotation": false
+ }
+}

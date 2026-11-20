@@ -1,0 +1,90 @@
+{
+ "id": "F3_D3",
+ "base": "F3",
+ "family": "D3",
+ "image": "F3_D3.jpg",
+ "spec": {
+  "size_cm": 10,
+  "label_pt": 8,
+  "label_gap": 0.3,
+  "backend": "mpl",
+  "netlist": [
+   {
+    "type": "Block",
+    "name": "G1",
+    "pins": {
+     "in": "2",
+     "out": "3"
+    }
+   },
+   {
+    "type": "Block",
+    "name": "G2",
+    "pins": {
+     "in": "3",
+     "out": "4"
+    }
+   },
+   {
+    "type": "Block",
+    "name": "G3",
+    "pins": {
+     "in": "4",
+     "out": "5"
+    }
+   },
+   {
+    "type": "Block",
+    "name": "H",
+    "pins": {
+     "in": "5",
+     "out": "6"
+    }
+   },
+   {
+    "type": "Sum",
+    "name": "S1",
+    "pins": {
+     "in1": "1",
+     "in2": "6",
+     "out": "2"
+    },
+    "params": {
+     "sign": "+-"
+    }
+   },
+   {
+    "type": "Block",
+    "name": "FF",
+    "pins": {
+     "in": "1",
+     "out": "4"
+    }
+   },
+   {
+    "type": "Port",
+    "name": "Xi",
+    "nodes": [
+     "1"
+    ]
+   },
+   {
+    "type": "Port",
+    "name": "Xo",
+    "nodes": [
+     "5"
+    ]
+   }
+  ]
+ },
+ "expect": {
+  "component_count": 6,
+  "types": [
+   "Block",
+   "Sum"
+  ],
+  "values": [],
+  "net_count": 6,
+  "has_annotation": false
+ }
+}

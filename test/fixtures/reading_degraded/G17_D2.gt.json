@@ -1,0 +1,312 @@
+{
+ "id": "G17_D2",
+ "base": "G17",
+ "family": "D2",
+ "image": "G17_D2.jpg",
+ "spec": {
+  "open_ports": true,
+  "size_cm": 10,
+  "label_pt": 8,
+  "port_names": {
+   "5": "Vin",
+   "12": "Vout"
+  },
+  "netlist": [
+   {
+    "type": "V",
+    "name": "VCC",
+    "nodes": [
+     "1",
+     "0"
+    ],
+    "value": 12
+   },
+   {
+    "type": "R",
+    "name": "R11",
+    "nodes": [
+     "1",
+     "2"
+    ],
+    "value": "47k"
+   },
+   {
+    "type": "R",
+    "name": "R12",
+    "nodes": [
+     "2",
+     "0"
+    ],
+    "value": "10k"
+   },
+   {
+    "type": "R",
+    "name": "RC1",
+    "nodes": [
+     "1",
+     "3"
+    ],
+    "value": "3.3k"
+   },
+   {
+    "type": "R",
+    "name": "RE1",
+    "nodes": [
+     "4",
+     "0"
+    ],
+    "value": "1k"
+   },
+   {
+    "type": "Q",
+    "name": "Q1",
+    "nodes": [
+     "3",
+     "2",
+     "4"
+    ],
+    "polarity": "npn"
+   },
+   {
+    "type": "C",
+    "name": "C1",
+    "nodes": [
+     "5",
+     "2"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "C",
+    "name": "C2",
+    "nodes": [
+     "3",
+     "6"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "R",
+    "name": "R21",
+    "nodes": [
+     "1",
+     "6"
+    ],
+    "value": "47k"
+   },
+   {
+    "type": "R",
+    "name": "R22",
+    "nodes": [
+     "6",
+     "0"
+    ],
+    "value": "10k"
+   },
+   {
+    "type": "R",
+    "name": "RC2",
+    "nodes": [
+     "1",
+     "7"
+    ],
+    "value": "3.3k"
+   },
+   {
+    "type": "R",
+    "name": "RE2",
+    "nodes": [
+     "8",
+     "0"
+    ],
+    "value": "1k"
+   },
+   {
+    "type": "Q",
+    "name": "Q2",
+    "nodes": [
+     "7",
+     "6",
+     "8"
+    ],
+    "polarity": "npn"
+   },
+   {
+    "type": "C",
+    "name": "C3",
+    "nodes": [
+     "7",
+     "9"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "R",
+    "name": "R31",
+    "nodes": [
+     "1",
+     "9"
+    ],
+    "value": "47k"
+   },
+   {
+    "type": "R",
+    "name": "R32",
+    "nodes": [
+     "9",
+     "0"
+    ],
+    "value": "10k"
+   },
+   {
+    "type": "R",
+    "name": "RC3",
+    "nodes": [
+     "1",
+     "10"
+    ],
+    "value": "3.3k"
+   },
+   {
+    "type": "R",
+    "name": "RE3",
+    "nodes": [
+     "11",
+     "0"
+    ],
+    "value": "1k"
+   },
+   {
+    "type": "Q",
+    "name": "Q3",
+    "nodes": [
+     "10",
+     "9",
+     "11"
+    ],
+    "polarity": "npn"
+   },
+   {
+    "type": "C",
+    "name": "C4",
+    "nodes": [
+     "10",
+     "12"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "R",
+    "name": "RL",
+    "nodes": [
+     "12",
+     "0"
+    ],
+    "value": "10k"
+   }
+  ]
+ },
+ "expect": {
+  "component_count": 21,
+  "types": [
+   "C",
+   "Q",
+   "R",
+   "V"
+  ],
+  "values": [
+   {
+    "name": "VCC",
+    "type": "V",
+    "value": "12"
+   },
+   {
+    "name": "R11",
+    "type": "R",
+    "value": "47k"
+   },
+   {
+    "name": "R12",
+    "type": "R",
+    "value": "10k"
+   },
+   {
+    "name": "RC1",
+    "type": "R",
+    "value": "3.3k"
+   },
+   {
+    "name": "RE1",
+    "type": "R",
+    "value": "1k"
+   },
+   {
+    "name": "C1",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "C2",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "R21",
+    "type": "R",
+    "value": "47k"
+   },
+   {
+    "name": "R22",
+    "type": "R",
+    "value": "10k"
+   },
+   {
+    "name": "RC2",
+    "type": "R",
+    "value": "3.3k"
+   },
+   {
+    "name": "RE2",
+    "type": "R",
+    "value": "1k"
+   },
+   {
+    "name": "C3",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "R31",
+    "type": "R",
+    "value": "47k"
+   },
+   {
+    "name": "R32",
+    "type": "R",
+    "value": "10k"
+   },
+   {
+    "name": "RC3",
+    "type": "R",
+    "value": "3.3k"
+   },
+   {
+    "name": "RE3",
+    "type": "R",
+    "value": "1k"
+   },
+   {
+    "name": "C4",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "RL",
+    "type": "R",
+    "value": "10k"
+   }
+  ],
+  "net_count": 13,
+  "has_annotation": false
+ }
+}

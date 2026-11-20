@@ -1,0 +1,133 @@
+{
+ "id": "G3_D4",
+ "base": "G3",
+ "family": "D4",
+ "image": "G3_D4.jpg",
+ "spec": {
+  "label_gap": 0.54,
+  "open_ports": true,
+  "netlist": [
+   {
+    "type": "V",
+    "name": "VCC",
+    "nodes": [
+     "1",
+     "0"
+    ],
+    "value": 12
+   },
+   {
+    "type": "R",
+    "name": "R1",
+    "nodes": [
+     "1",
+     "2"
+    ],
+    "value": "100k"
+   },
+   {
+    "type": "R",
+    "name": "R2",
+    "nodes": [
+     "2",
+     "0"
+    ],
+    "value": "50k"
+   },
+   {
+    "type": "Q",
+    "name": "Q1",
+    "nodes": [
+     "1",
+     "2",
+     "3"
+    ],
+    "polarity": "npn"
+   },
+   {
+    "type": "R",
+    "name": "RE",
+    "nodes": [
+     "3",
+     "0"
+    ],
+    "value": "2k"
+   },
+   {
+    "type": "C",
+    "name": "C1",
+    "nodes": [
+     "4",
+     "2"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "C",
+    "name": "C2",
+    "nodes": [
+     "3",
+     "5"
+    ],
+    "value": "10u"
+   },
+   {
+    "type": "R",
+    "name": "RL",
+    "nodes": [
+     "5",
+     "0"
+    ],
+    "value": "10k"
+   }
+  ]
+ },
+ "expect": {
+  "component_count": 8,
+  "types": [
+   "C",
+   "Q",
+   "R",
+   "V"
+  ],
+  "values": [
+   {
+    "name": "VCC",
+    "type": "V",
+    "value": "12"
+   },
+   {
+    "name": "R1",
+    "type": "R",
+    "value": "100k"
+   },
+   {
+    "name": "R2",
+    "type": "R",
+    "value": "50k"
+   },
+   {
+    "name": "RE",
+    "type": "R",
+    "value": "2k"
+   },
+   {
+    "name": "C1",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "C2",
+    "type": "C",
+    "value": "10u"
+   },
+   {
+    "name": "RL",
+    "type": "R",
+    "value": "10k"
+   }
+  ],
+  "net_count": 6,
+  "has_annotation": true
+ }
+}

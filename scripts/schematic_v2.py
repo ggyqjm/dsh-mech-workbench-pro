@@ -1059,7 +1059,12 @@ def render(spec, drawing=None):
     # B20：标签决策唯一层——位号/数值/端口名全部由 place_labels 决定，
     # 后端只渲染（旧的 label_text 合体串与 grid 内就地放置已废除）。
     import schematic_labels
-    plan = schematic_labels.place_labels(drawing, spec)
+    # v1.10.0 T5-D9：mpl 通道用实测校准的稠密字宽（0.19）；tikz 主通道保持
+    # 0.15（其 42 张几何门不许因字宽模型变红）。只在显式 backend="mpl" 时生效。
+    _dense_cw = None
+    if str((spec or {}).get("backend") or "").strip().lower() == "mpl":
+        _dense_cw = schematic_labels._MPL_DENSE_CHAR_W
+    plan = schematic_labels.place_labels(drawing, spec, dense_char_w=_dense_cw)
 
     rec = grid.draw(ax, drawing, style, labels=plan)
 

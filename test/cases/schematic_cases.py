@@ -396,6 +396,32 @@ check("中文/希腊字母标题无缺字形警告（stderr 干净）", "missing
       (stderr or "stderr 干净")[:110])
 
 # ---------------------------------------------------------------------------
+# v1.10.0 T5-D9：mpl 通道两处真穿字（G4 Vin2 / G19 R1a）——R26 墨迹净距 ≥2.0pt
+# ---------------------------------------------------------------------------
+try:
+    sys.path.insert(0, os.path.join(PLUGIN, "tools"))
+    import sch_lint
+    import schematic_specs as _specs
+    for cid in ("G4", "G19"):
+        spec = dict(_specs.GOLDEN[cid])
+        spec["out"] = out_path("d9_%s.png" % cid)
+        spec["backend"] = "mpl"
+        value, _ = run_spec(spec)
+        if not value.get("ok"):
+            check("D9 %s mpl 渲染" % cid, False, str(value.get("error"))[:110])
+            continue
+        row = {"id": cid, "ok": True, "error": None, "png": spec["out"],
+               "width": value.get("width"), "height": value.get("height")}
+        findings, measured = sch_lint.lint_one(cid, row, OUT_DIR)
+        bad26 = [f for f in findings if f["code"] == "R26" and not f["ok"]]
+        bad12 = [f for f in findings if f["code"] == "R12" and not f["ok"]]
+        check("D9 %s R26 墨迹离线 ≥2.0pt" % cid, not bad26,
+              "clear=%s" % (measured.get("label_on_wire_clear") or "0"))
+        check("D9 %s R12 不新增" % cid, not bad12, "%d 对" % len(bad12))
+except Exception as exc:  # 判据自身出错不许静默
+    check("D9 mpl 穿字回归", False, "%s: %s" % (type(exc).__name__, exc))
+
+# ---------------------------------------------------------------------------
 # 汇总
 # ---------------------------------------------------------------------------
 print("\n%d 项检查，%d 项失败" % (CHECKS, len(FAILURES)))

@@ -2437,6 +2437,143 @@ def _verify_diamond(drawing, d):
 # ---------------------------------------------------------------------------
 
 
+def _ink_box_px(txt, renderer):
+    """matplotlib Text 的渲染后字形墨迹框（display px，y 向上）；失败回 None。"""
+    if renderer is None:
+        return None
+    try:
+        bb = txt.get_window_extent(renderer=renderer)
+        return (bb.x0, bb.y0, bb.x1, bb.y1)
+    except Exception:
+        return None
+
+
+def _box_seg_dist(box, a, b):
+    """轴对齐矩形 box=(x0,y0,x1,y1) 到线段 a-b 的最小净距（px，相交=0）。"""
+    x0, y0, x1, y1 = box
+    ax_, ay = float(a[0]), float(a[1])
+    bx_, by = float(b[0]), float(b[1])
+    if abs(ay - by) < 1e-9:                       # 水平
+        xa, xb = min(ax_, bx_), max(ax_, bx_)
+        dx = max(x0 - xb, xa - x1, 0.0)
+        dy = max(y0 - ay, ay - y1, 0.0)
+        return math.hypot(dx, dy)
+    if abs(ax_ - bx_) < 1e-9:                     # 垂直
+        ya, yb = min(ay, by), max(ay, by)
+        dx = max(x0 - ax_, ax_ - x1, 0.0)
+        dy = max(y0 - yb, ya - y1, 0.0)
+        return math.hypot(dx, dy)
+    best = 1e18
+    for i in range(33):
+        t = i / 32.0
+        px, py = ax_ + (bx_ - ax_) * t, ay + (by - ay) * t
+        dx = max(x0 - px, px - x1, 0.0)
+        dy = max(y0 - py, py - y1, 0.0)
+        best = min(best, math.hypot(dx, dy))
+    return best
+
+
+def _nudge_labels_off_wires(ax, items, wire_segs, dpi,
+                            thresh_pt=2.0, margin_pt=0.8):
+    """v1.10.0 T5-D9（mpl 专用）：渲染后按**字形墨迹**把压线标签推开。
+
+    背景：mpl 的候选面打分吃的是名义盒（稠密 8pt 偏窄 30–50%，10pt 偏宽），
+    渲染后真实墨迹仍可能离线 <2pt（G4 Vin2 / G19 R1a 两处真穿字）。
+    这里在**已渲染的** Text 上做一次位移：只动 mpl 画布上的文字对象，
+    不改 place_labels 决策（parity 不变）、不动 tikz、不改判据阈值。
+
+    items: [{"txt","lb","pos"}]；wire_segs: [(p1,p2,owner)]（数据坐标）。
+    返回被移动的条目数。
+    """
+    if not items or not wire_segs:
+        return 0
+    trans = ax.transData
+    try:
+        inv = trans.inverted()
+    except Exception:
+        return 0
+    segs = []
+    for seg in wire_segs:
+        try:
+            segs.append((trans.transform(seg[0]), trans.transform(seg[1])))
+        except Exception:
+            continue
+    if not segs:
+        return 0
+    px_per_pt = float(dpi) / 72.0
+    need_px = thresh_pt * px_per_pt
+    margin_px = margin_pt * px_per_pt
+    try:
+        renderer = ax.figure.canvas.get_renderer()
+    except Exception:
+        return 0
+
+    moved = 0
+    boxes = [_ink_box_px(it["txt"], renderer) for it in items]
+    for idx, it in enumerate(items):
+        box = boxes[idx]
+        if box is None:
+            continue
+        mind = min((_box_seg_dist(box, a, b) for a, b in segs), default=1e18)
+        if mind >= need_px:
+            continue
+        step = need_px + margin_px - mind
+        best = None
+        for dx, dy in ((step, 0.0), (-step, 0.0), (0.0, step), (0.0, -step)):
+            nb = (box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy)
+            clear = min((_box_seg_dist(nb, a, b) for a, b in segs),
+                        default=1e18)
+            if clear < need_px:
+                continue
+            # 不与其他标签墨迹互压（>50% 面积比，与 R12 同口径）
+            clash = False
+            for jdx, other in enumerate(boxes):
+                if jdx == idx or other is None:
+                    continue
+                ox = min(nb[2], other[2]) - max(nb[0], other[0])
+                oy = min(nb[3], other[3]) - max(nb[1], other[1])
+                if ox > 0 and oy > 0:
+                    small = min((nb[2] - nb[0]) * (nb[3] - nb[1]),
+                                (other[2] - other[0]) * (other[3] - other[1]))
+                    if small > 0 and (ox * oy / small) > 0.5:
+                        clash = True
+                        break
+            if clash:
+                continue
+            score = clear
+            if best is None or score > best[0]:
+                best = (score, dx, dy, nb)
+        if best is None:
+            continue
+        _score, dx, dy, nb = best
+        cx = (box[0] + box[2]) / 2.0
+        cy = (box[1] + box[3]) / 2.0
+        try:
+            data_x, data_y = inv.transform((cx + dx, cy + dy))
+        except Exception:
+            continue
+        try:
+            old_data_x, old_data_y = inv.transform((cx, cy))
+        except Exception:
+            continue
+        it["txt"].set_position((data_x, data_y))
+        new_box = _ink_box_px(it["txt"], renderer)
+        boxes[idx] = new_box if new_box else nb
+        it["ink"] = boxes[idx]
+        # 同步名义盒（引擎坐标，存的是 (x0, -y1, w, h)；引擎 y 位移 = -data_y 位移）。
+        # 注意：**不改 it["pos"]**——labels_drawn 的 pos 仍是 plan 位置，供
+        # backend_parity（mpl vs tikz 同 plan）比对；本次位移只作用于画布文字
+        # 与墨迹框（R26 吃 ink_rect）。
+        dx_e = data_x - old_data_x
+        dy_e = -(data_y - old_data_y)
+        rec_box = it.get("box")
+        if rec_box is not None:
+            rec_box[0] += dx_e
+            rec_box[1] += dy_e
+        moved += 1
+    return moved
+
+
 def draw(ax, drawing, style, labels=None):
     """把真相源表画到 ax 上。返回几何记录（数据坐标；行号已翻转为 y=-row）。
 
@@ -2636,8 +2773,9 @@ def draw(ax, drawing, style, labels=None):
         _ink_renderer = ax.figure.canvas.get_renderer()
     except Exception:
         _ink_renderer = None
+    _items = []
     for lb in (labels or []):
-        pos = lb["pos"]
+        pos = list(lb["pos"])
         _txt = ax.text(pos[0], Y(pos[1]), lb["text"],
                        fontsize=style.get("label_fs", 8), color=style["color"],
                        ha="center", va="center", family="sans-serif",
@@ -2649,15 +2787,26 @@ def draw(ax, drawing, style, labels=None):
                 _ink = (_bb.x0, _bb.y0, _bb.x1, _bb.y1)
             except Exception:
                 _ink = None
-        rec["label_ink_px"].append(_ink)
         box = lb["box"]          # 引擎 (x0,y0,x1,y1)
-        rec["label_boxes"].append((box[0], -box[3],
-                                   box[2] - box[0], box[3] - box[1]))
+        rec["label_boxes"].append([box[0], -box[3],
+                                   box[2] - box[0], box[3] - box[1]])
         rec["label_owners"].append(lb["owner"])
-        rec["text_items"].append((pos, lb["text"]))
+        _items.append({"txt": _txt, "lb": lb, "pos": pos, "ink": _ink,
+                       "box": rec["label_boxes"][-1]})
+    # v1.10.0 T5-D9：渲染后按墨迹把压线标签推开（只动 mpl 画布文字，
+    # 不改 place_labels 决策）。失败不许拖累出图。
+    try:
+        _nudge_labels_off_wires(ax, _items, rec["wire_segs"],
+                                ax.figure.dpi)
+    except Exception:
+        pass
+    rec["label_ink_px"] = [it["ink"] for it in _items]
+    for it in _items:
+        lb = it["lb"]
+        rec["text_items"].append((it["pos"], lb["text"]))
         rec["labels_drawn"].append({"owner": lb["owner"], "kind": lb["kind"],
                                     "text": lb["text"], "vis": lb["vis"],
-                                    "pos": [pos[0], pos[1]],
+                                    "pos": [it["pos"][0], it["pos"][1]],
                                     "anchor": lb["anchor"],
                                     "rotate": lb.get("rotate", 0.0)})
     return rec

@@ -54,6 +54,12 @@ _DENSE_FS_CM = 0.28
 # '10 kΩ' 推进竖轨（tikz 几何门 G20 label-on-wire 红），违反"不许改
 # tikz 侧判据/几何"——已回退。mpl 排版根治归 v1.9 合并标注层。
 _DENSE_CHAR_W = 0.15
+# v1.10.0 T5-D9：mpl 通道专用稠密字宽。实测稠密 8pt 渲染墨迹比名义盒
+# 宽 19%~44%（G19 'R1a' 7.48pt → 墨迹 10.8pt；'10 kΩ' 13.32 → 15.84），
+# 名义盒偏窄让候选面打分"看不见"真实压线。只在 spec.backend=="mpl" 时
+# 覆盖（place_labels(dense_char_w=...)），tikz 主通道仍用 0.15——
+# 42 张几何门因此保持不变（G20 不再红）。见 REPORT-v1.10.0 T5-D9。
+_MPL_DENSE_CHAR_W = 0.19
 _DENSE_WIDE_W = 0.20
 _DENSE_GAP = 0.26
 R25_MAX = 1.4         # 标注中心-所属本体中心 上限（格）
@@ -278,14 +284,19 @@ def label_width(text, char_w=None, wide_w=None):
     return w
 
 
-def _label_metrics(spec):
-    """按 spec.label_pt 取 (平均字宽, 宽字符宽, 文本全高)；10pt 为默认。"""
+def _label_metrics(spec, dense_char_w=None):
+    """按 spec.label_pt 取 (平均字宽, 宽字符宽, 文本全高)；10pt 为默认。
+
+    dense_char_w：v1.10.0 T5-D9——仅 mpl 通道传入的稠密字宽覆盖
+    （0.19；见 _MPL_DENSE_CHAR_W）。tikz 主通道不传，继续用 0.15。
+    """
     try:
         pt = float((spec or {}).get("label_pt") or 10.0)
     except (TypeError, ValueError):
         pt = 10.0
     if pt <= _DENSE_PT + 0.5:
-        return _DENSE_CHAR_W, _DENSE_WIDE_W, _DENSE_FS_CM
+        cw = _DENSE_CHAR_W if dense_char_w is None else dense_char_w
+        return cw, _DENSE_WIDE_W, _DENSE_FS_CM
     return _CHAR_W, _WIDE_W, _FS_CM
 
 
@@ -657,7 +668,7 @@ def _pin_corridor(term, glyph_c, half_band=0.21):
 # ---------------------------------------------------------------------------
 # place_labels：唯一决策入口
 # ---------------------------------------------------------------------------
-def place_labels(drawing, spec=None, faults=None):
+def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     """输入 embed() 的共享坐标层，输出唯一的标签决定。
 
     返回 [Label]：{"owner", "kind": "des"|"val"|"port", "text"(TeX),
@@ -666,7 +677,7 @@ def place_labels(drawing, spec=None, faults=None):
     """
     spec = spec or {}
     faults = dict(faults or {})
-    metrics = _label_metrics(spec)
+    metrics = _label_metrics(spec, dense_char_w)
     _dense = metrics[2] < _FS_CM - 1e-9
     # spec.label_gap 允许逐图登记（与 size_cm / label_pt 同属输入数据，
     # 不是候选面滑轨）——稠密图默认 0.26（G19 的 R3b 被 R2a 本体与两条

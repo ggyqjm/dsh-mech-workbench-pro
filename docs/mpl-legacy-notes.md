@@ -21,7 +21,22 @@
   **墨迹到导线最小净距 ≥ 2.0pt**；`MUT-R26a/b` 双向自证（a 必红且点名，
   b 净距 3pt 必须不红），见 `tools/sch_lint.py --mutations`。
 
-## R26/R12 残余（需 v1.9 合并标注层才能清零）
+## v1.10.0 T5-D9：两处真穿字已清零（mpl 专用，tikz 不动）
+
+- 根因确认：稠密 8pt 名义盒比渲染墨迹窄 19%~44%（G19 `R1a` 7.48pt → 墨迹
+  10.8pt；`10 kΩ` 13.32 → 15.84），候选面打分"看不见"真实压线。
+- 处置（只在 `backend="mpl"` 生效）：
+  1. `place_labels(dense_char_w=0.19)` —— 稠密字宽按实测校准（`_MPL_DENSE_CHAR_W`）；
+  2. `schematic_grid.draw` 渲染后按**墨迹框**把离线 <2pt 的标签推开
+     （`_nudge_labels_off_wires`，只动 mpl 画布文字、不改 plan 位置，
+     `backend_parity` 仍 5/5）。
+- 结果（`test/out/mpl-audit`，mpl 全 42 张）：**R26 = 0**（G4 `Vin2` 与
+  G19 `R1a` 从 0.0pt 清零），R12 只剩 G18 原有的 2 对（详见
+  `REPORT-v1.10.0.md`）；`tikz_geom_cases` G20 保持绿——tikz 字宽仍是 0.15。
+- 回归门：`schematic_cases` 28 项（原 24 + D9 4 项）全绿；
+  R12/R13 无新增。
+
+## R26/R12 残余（v1.8.8 时的记录；D9 已按上节处理）
 
 在“不许改 tikz 侧判据/几何”的约束下，mpl 的残余贴线点无法在
 `place_labels` 内安全清掉：稠密图（8pt，cell≈15.6pt）的 `char_w` 一旦

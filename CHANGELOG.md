@@ -3,6 +3,38 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.10.0] - 2026-11-20
+
+**一句话**：把"电气检查"接进产品（模拟 ERC + 数字 E1–E7 + 解题层 5 类规则），
+补上五内核整题流水线与退化读题语料，清掉 T5 的观感存量；全量门 65/65。
+
+### Added
+- T1-A / T8：`schematic_tikz.render()` 产出 `digital_findings`（E1–E7）并由
+  `schematic.main()` 统一并入 `electrical.findings`（`scope:"digital"`）；
+  ANSI/IEEE 异形门 + 双皮肤 `gate_style="iec"`（默认 ansi），两通道
+  `electrical` 字段契约统一（`ok/checked/rules/findings/error_count/...`）。
+- T9：`scripts/electrical_reasoning.py` 五类解题层规则（bias-state /
+  answer-consistency / unit-magnitude / undetermined / cross-method），
+  8 类注入错误全抓、0 误报；规则进 `electrical.findings`（`scope:"reasoning"`）。
+- T6：`test/cases/kernel_exams_cases.py`——comm/rf/mcu/dsp/em 各一道真题，
+  "求解 → 题解卡 → 图入参"三处同一数字（29 项）。
+- T7：`test/fixtures/reading_degraded/` 36 张退化语料（D1 扫描 / D2 拍照 /
+  D3 手写 / D4 批注 × 9）+ GT；`reading_degraded_cases.py` 三栏覆盖，
+  离线拒读 36/36、读错 0。
+
+### Fixed
+- T5-D9：mpl 通道两处真穿字清零（G4 `Vin2`、G19 `R1a`，R26 净距 0.0 → ≥2pt）；
+  稠密字宽校准只在 `backend="mpl"` 生效，tikz 42 张几何门不动（G20 保持绿）。
+- T5-D10：数字门级图改"墨迹定尺"（1.4cm/格），跨图 cell 从 3.4× 降到 1.0×
+  （2 门 vs 5 门），`compile_tex` 新增 `ink_scale` 模式。
+- T5-D8：单器件图的"短接"误判（符号本体）已修，42/42 + MUT-O2 无回归。
+- T2：冷/热单图 5.61/1.49s → 0.67/0.67s（schemdraw 延迟加载）。
+- T3：`brief` 输出模式 + `tools/cost_report.py` 6×5 对账（data 逐字段相等）。
+
+### Changed
+- 数字图忽略 `size_cm`，按内容墨迹定尺（页面随内容伸缩；窄图按 900px 抬 scale）。
+- `compile_tex` 支持 `ink_scale/min_width_cm`（数字通道专用），PDF 缓存键加盐。
+
 ## [1.9.1] - 2026-11-20
 
 **一句话**：只改测试卫生——变异渲染改写到 `test/out/digital/mut/`，不再覆盖交付给人眼复核的规范图。

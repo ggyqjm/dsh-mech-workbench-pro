@@ -33,6 +33,7 @@ for _p in (os.path.join(PLUGIN, "scripts"), os.path.join(PLUGIN, "tools"), HERE)
         sys.path.insert(0, _p)
 
 OUT_DIR = os.path.join(HERE, "..", "out", "digital")
+MUT_DIR = os.path.join(OUT_DIR, "mut")
 GATE_SET = ("AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER")
 BUBBLE_TYPES = ("NAND", "NOR", "XNOR", "NOT")
 TOL_EDGE = 0.01      # 格：端点贴边界容差（任务书 D4）
@@ -97,12 +98,17 @@ FIGURES = {
 # ---------------------------------------------------------------------------
 # 进程内渲染（产品路径 + 变异注入）
 # ---------------------------------------------------------------------------
-def render_figure(fig_name, mutators=()):
-    """spec → schematic_tikz.render（进程内）。mutators = [(apply, undo)]。"""
+def render_figure(fig_name, mutators=(), out_dir=None, spec_overrides=None):
+    """spec → schematic_tikz.render（进程内）。mutators = [(apply, undo)]。
+
+    out_dir：变异必须写进 MUT_DIR，否则会把交付给人工复核的规范图覆盖成
+    变异图（FA.png 曾被 MUT-E1 改成 "≥1"，肉眼复核会误判整棒不合格）。
+    """
     import schematic_tikz
-    spec = dict(FIGURES[fig_name])
-    spec["out"] = os.path.join(OUT_DIR, fig_name + ".png")
-    os.makedirs(OUT_DIR, exist_ok=True)
+    spec = dict(spec_overrides if spec_overrides is not None else FIGURES[fig_name])
+    base = out_dir or OUT_DIR
+    spec["out"] = os.path.join(base, fig_name + ".png")
+    os.makedirs(base, exist_ok=True)
     applied = []
     for apply_fn, undo_fn in mutators:
         apply_fn()

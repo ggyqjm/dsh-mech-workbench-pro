@@ -3,6 +3,18 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.9.1] - 2026-11-20
+
+**一句话**：只改测试卫生——变异渲染改写到 `test/out/digital/mut/`，不再覆盖交付给人眼复核的规范图。
+
+### Fixed
+- 变异（MUT-E1 等）原本直接渲染到 `test/out/digital/<图>.png`，跑一次测试套件就会把交付图覆盖成变异图。实测后果：`FA.png` 的 `A1`（AND）被显示成 `≥1`（OR），人工复核会据此判"门型画错"。现变异写到 `mut/` 子目录，`test/out/digital/*.png` 恒为规范图。
+- 复核证据：`FA.svg` 规范图运算符 = `&`×2 + `≥1`×1（与 spec 一致）；`mut/FA.svg` = `≥1`×2 + `&`×1（MUT-E1 注入后）。
+
+### Verification
+- `digital_gate_cases` 50 checks 0 failures；`digital_logic_cases` 59 checks 0 failures（含变异 7/7）
+- 产物路径约定：`test/out/digital/` 规范图 / `test/out/digital/mut/` 变异图
+
 ## [1.9.0] - 2026-11-20
 
 **一句话**：数字电路整块做完——门级图换成国标矩形（1.0×0.7 格、边框即门体、

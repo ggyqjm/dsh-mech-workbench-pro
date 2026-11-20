@@ -33,6 +33,7 @@ for _p in (os.path.join(PLUGIN, "scripts"), os.path.join(PLUGIN, "tools"), HERE)
         sys.path.insert(0, _p)
 
 OUT_DIR = os.path.join(HERE, "..", "out", "digital")
+MUT_DIR = os.path.join(OUT_DIR, "mut")
 GATE_SET = ("AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER")
 BUBBLE_TYPES = ("NAND", "NOR", "XNOR", "NOT")
 
@@ -147,14 +148,16 @@ SEQ_FIGURES = {
 }
 
 
-def render_figure(fig_name, spec_overrides=None, mutators=()):
+def render_figure(fig_name, spec_overrides=None, mutators=(), out_dir=None):
+    """变异必须传 out_dir=MUT_DIR：否则会把交付给人工复核的规范图覆盖成变异图。"""
     import schematic_tikz
     entry = FIGURES.get(fig_name) or SEQ_FIGURES[fig_name]
     spec = dict(entry["spec"])
     if spec_overrides:
         spec.update(spec_overrides)
-    spec["out"] = os.path.join(OUT_DIR, fig_name + ".png")
-    os.makedirs(OUT_DIR, exist_ok=True)
+    base = out_dir or OUT_DIR
+    spec["out"] = os.path.join(base, fig_name + ".png")
+    os.makedirs(base, exist_ok=True)
     applied = []
     for apply_fn, undo_fn in mutators:
         apply_fn()
@@ -747,7 +750,7 @@ def main(argv):
         used_spec = base_spec
         if mode == "spec":
             used_spec = mut_fn(dict(base_spec))
-            res, out = render_figure(fig_name, spec_overrides=used_spec)
+            res, out = render_figure(fig_name, out_dir=MUT_DIR, spec_overrides=used_spec)
         else:
             state = {}
 
@@ -758,7 +761,7 @@ def main(argv):
                 if st.get("undo"):
                     st["undo"]()
                     st["undo"] = None
-            res, out = render_figure(fig_name, mutators=[(apply_fn, undo_fn)])
+            res, out = render_figure(fig_name, out_dir=MUT_DIR, mutators=[(apply_fn, undo_fn)])
         if not res.get("ok"):
             check("%s 渲染" % mut_name, False,
                   json.dumps(res.get("error") or "", ensure_ascii=False)[:110])

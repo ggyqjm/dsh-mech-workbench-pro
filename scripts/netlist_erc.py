@@ -59,6 +59,24 @@ class SpecError(Exception):
 DRIVER_ETYPES = ("output", "power_in", "passive", "bidirectional")
 # R5 退化口径：etype 六值无 tri_state，三态性由 kind 承载（doc §2 归并说明）。
 TRI_TG_KINDS = ("TRI", "TG")
+# 总线驱动类：多个这类输出共享同一根网 = 合法总线（v1.10.0 D2）
+BUS_DRIVER_KINDS = ("TRI", "OC", "OD", "TG")
+# 框图/功能块：其 out 脚不参与"输出并联冲突"判定（v1.10.0 D2）
+BLOCK_KINDS = ("Block", "Sum", "IC")
+# 严重度分级（v1.10.0 D3）：error 才影响 ok，warning 只提示
+# 每条规则的一句话处置建议（返回体 hint 字段）
+ERC_HINTS = {
+    "R1": "两个输出直连会互相驱动，改为经电阻/缓冲隔离；确需并联请改用三态/开漏",
+    "R2": "输入脚没有驱动源，接到电源、输出或上/下拉电阻",
+    "R3": "同一根网接了两个电源，只能保留一个或经开关/二极管隔离",
+    "ERC-03": "电源网冲突，同上",
+    "R4": "标了 NC 的脚被接线了，二选一：去掉 NC 或断开该连线",
+    "R5": "三态/门控输出直接接地会短路，改接负载或去掉接地",
+    "R6": "该脚悬空（无源脚所在网只有它自己），接上或声明 open_ports",
+}
+
+SEVERITY = {"R1": "error", "R3": "error", "ERC-03": "error",
+            "R4": "error", "R5": "error", "R2": "error", "R6": "warning"}
 
 # 引脚记录：ename=元件名 kind=元件类 pin=引脚名 node=网名 etype/flags=查表元数据
 PinRec = namedtuple("PinRec", "ename kind pin node etype flags")
@@ -332,16 +350,85 @@ RULES = (
 )
 
 
+def electrical_field(spec):
+    """产品返回体的 `electrical` 段（v1.10.0 D1）：恒存在、永不抛异常。
+
+    默认不阻断出图；调用方可用 spec["strict_electrical"]=true 要求 error 级阻断。
+    """
+    try:
+        report = run_erc(spec)
+    except Exception as exc:  # spec 结构问题不该让出图失败
+        return {"ok": True, "checked": 0, "rules": [rid for rid, _ in RULES],
+                "findings": [], "skipped": "%s: %s" % (type(exc).__name__, exc)}
+    findings = []
+    for violation in report["violations"]:
+        detail = str(violation.get("detail") or "")
+        findings.append({
+            "id": violation.get("rule"),
+            "severity": violation.get("severity", "error"),
+            "nodes": list(violation.get("nodes") or []),
+            "detail": detail,
+            "hint": ERC_HINTS.get(violation.get("rule"), ""),
+        })
+    return {"ok": bool(report["ok"]), "checked": report["checked"],
+            "rules": [rid for rid, _ in RULES], "findings": findings}
+
+
+def _declared_open_nodes(elements, spec):
+    """声明过的开口端口节点：Port 元件所在节点 + port_names 的键（v1.10.0 D2）。"""
+    nodes = {str(k) for k in (spec.get("port_names") or {})}
+    for element in elements:
+        if str(element.get("type")) == "PORT":
+            nodes.update(str(n) for n in element["nodes"])
+    return nodes
+
+
+def _exempt(violation, node, pins, open_ports, declared):
+    """规则豁免（v1.10.0 D2）：认 open_ports、认三态总线、认框图。
+
+    返回 True 表示该条不算违规。
+    """
+    rule = violation.get("rule")
+    # 声明过的开口端口：网里只有 1 个 passive 脚是**设计意图**，不是悬空焊盘
+    if rule in ("R6", "R2") and open_ports and node in declared:
+        return True
+    # open_ports=True 的图允许出现开口端（未命名端口），度=1 的网不再判 R6；
+    # 未声明 open_ports 的 spec 照旧判（真悬空焊盘仍会报）
+    if rule == "R6" and open_ports:
+        return True
+    # 三态/开集/开漏输出共享一根网 = 合法总线；框图 out 不做输出并联判定
+    if rule == "R1":
+        outs = [p for p in pins if p.etype == "output"]
+        if outs and all(p.kind in BUS_DRIVER_KINDS + BLOCK_KINDS for p in outs):
+            return True
+    return False
+
+
 def run_erc(spec):
-    """spec dict → {"ok","violations","checked"}；结构不符抛 SpecError。"""
-    nets = collect_nets(parse_spec(spec))
+    """spec dict → {"ok","violations","checked","error_count","warning_count"}。
+
+    - `ok` 只受 severity=error 的违规影响；warning 只作提示。
+    - 结构不符抛 SpecError。
+    """
+    elements = parse_spec(spec)
+    nets = collect_nets(elements)
+    open_ports = bool(spec.get("open_ports"))
+    declared = _declared_open_nodes(elements, spec)
     violations = []
-    for _rid, check in RULES:
+    for rid, check in RULES:
         for node in nets:
             violation = check(node, nets[node])
-            if violation is not None:
-                violations.append(violation)
-    return {"ok": not violations, "violations": violations, "checked": len(nets)}
+            if violation is None:
+                continue
+            if _exempt(violation, node, nets[node], open_ports, declared):
+                continue
+            violation = dict(violation)
+            violation.setdefault("severity", SEVERITY.get(rid, "error"))
+            violations.append(violation)
+    errors = [v for v in violations if v.get("severity") == "error"]
+    return {"ok": not errors, "violations": violations, "checked": len(nets),
+            "error_count": len(errors),
+            "warning_count": len(violations) - len(errors)}
 
 
 # ---------------------------------------------------------------------------
@@ -384,7 +471,7 @@ def selftest_cases():
          {("R5", "2")}, False, 3),
         ("R6-无源脚悬空",
          {"netlist": [{"type": "R", "name": "R1", "nodes": ["1", "2"]}]},
-         {("R6", "1"), ("R6", "2")}, False, 2),
+         {("R6", "1"), ("R6", "2")}, True, 2),
         ("全干净-V分压",
          {"netlist": [{"type": "V", "name": "V1", "nodes": ["1", "0"], "value": 5},
                       {"type": "R", "name": "R1", "nodes": ["1", "0"], "value": "1k"}]},

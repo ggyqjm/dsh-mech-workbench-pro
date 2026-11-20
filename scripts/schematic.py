@@ -1140,6 +1140,26 @@ def main(argv):
         sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},
                                     ensure_ascii=False))
         return 1
+    # v1.10.0 D1：电气规则检测结果（恒存在；默认不阻断出图）
+    try:
+        import netlist_erc
+        elec = netlist_erc.electrical_field(spec)
+    except Exception as exc:  # 检测本身出问题也不许拖累出图
+        elec = {"ok": True, "checked": 0, "rules": [], "findings": [],
+                "skipped": "%s: %s" % (type(exc).__name__, exc)}
+    if result.get("electrical") is None:
+        result["electrical"] = elec
+    _errs = [f for f in elec.get("findings") or [] if f.get("severity") == "error"]
+    if _errs:
+        result.setdefault("warnings", []).append(
+            "电气检测发现 %d 条 error（%s）；详情见 electrical.findings"
+            % (len(_errs), "、".join(sorted({f["id"] for f in _errs}))))
+        if spec.get("strict_electrical"):
+            result["ok"] = False
+            result["error"] = {"code": "electrical_error",
+                               "message": "电气检测发现 %d 条 error" % len(_errs),
+                               "hint": "修好 electrical.findings 里的 error，或去掉 strict_electrical"}
+
     # v1.8.3 R2（4A）：mpl/降级通道给机器可读定性；主通道 circuitikz 不带（null）。
     _bk = str(result.get("backend") or "")
     if (result.get("backend_fallback") or _bk.startswith("mpl")

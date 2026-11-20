@@ -232,6 +232,27 @@ def render(spec):
     import shutil as _shutil
     _shutil.rmtree(os.path.dirname(info["tex"]), ignore_errors=True)  # staging 清干净
 
+    # v1.10.0 T1-A：数字门级图的 E1–E7 判据接进产品路径。这里只回报，
+    # **不在这里改 ok**——与模拟 ERC 同一出口，由 schematic.main() 统一裁决。
+    digital_findings = []
+    _types = {str(e.get("type") or "").upper() for e in elements}
+    _de, _digital_types = None, set()
+    try:
+        import digital_electrical as _de
+        _digital_types = {t.upper() for t in
+                          tuple(_de.GATE_SET) + tuple(_de.SEQ_TYPES)}
+    except Exception:  # 模块缺失也不许拖累出图
+        _de = None
+    _is_digital = bool(_de is not None and _types & _digital_types)
+    if _is_digital:
+        try:
+            import digital_ink
+            _fig = digital_ink.load_figure(str(out))
+            digital_findings = _de.check_digital(_fig, spec)
+        except Exception as exc:  # 判据自身出错不许拖累出图
+            digital_findings = [{"id": "E-err", "level": "info", "gate": "-",
+                                 "note": "%s: %s" % (type(exc).__name__, exc)}]
+
     if spec.get("title"):
         warnings.append("circuitikz 通道暂不渲染 title（要标题请用 mpl 通道）")
     if info.get("fetched"):
@@ -272,5 +293,9 @@ def render(spec):
         },
         "checks": checks,
         "warnings": warnings,
+        # 数字判据原始结果（E1..E7）；由 main() 并入 electrical.findings。
+        # 恒存在：模拟图给 []，调用方不必判空键。
+        "digital": _is_digital,
+        "digital_findings": digital_findings,
     }
     return summary

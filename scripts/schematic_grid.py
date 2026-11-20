@@ -260,7 +260,9 @@ GATE_IN_OFF = 0.15                 # 两输入偏离左边界中线
 GATE_BUBBLE_D = 0.12               # 反相泡直径（格）
 GATE_FIRST_X = 0.5                 # level-1 门左边界（端口列 0 + 引线 0.5）
 GATE_Y0 = 3.0                      # 首行（engine y 向下；无轨，框由内容撑出）
-GATE_CORRIDOR_SLOTS = (0.15, 0.30, 0.45)   # 端口走廊（0~0.5）干道槽位（绝对 x）
+# 端口走廊（0~0.5）干道槽位（绝对 x）。v1.10.0 T8：ANSI 输入脚间距
+# 0.42 格（5u/20u）使首层多行网的干道需求涨到 4~5 条，原 3 槽会响亮报错。
+GATE_CORRIDOR_SLOTS = (0.06, 0.12, 0.18, 0.24, 0.30, 0.36, 0.42, 0.48)
 GATE_GAP_SLOTS = (0.25, 0.50, 0.75)        # 层间隙（宽 1.0）干道槽位（比例）
 
 
@@ -295,9 +297,21 @@ def _embed_digital_gates(gates, ports, spec):
             raise EmbedError(
                 "门 %s（%s）需要 1~2 个输入脚（in1/in2 或 in）+ 1 个输出脚"
                 "（out），收到 in=%s out=%s" % (name, t, ins, out))
+        # v1.10.0 T8：门体尺寸/引脚落位由皮肤表给（ANSI 异形比 IEC 窄，
+        # 布局间距仍是 0.5 引线 + 层间隙，只会更宽松）。
+        import gate_skins
+        geo = gate_skins.geometry(spec.get("gate_style"), t)
+        # slot_w 保持 IEC 时代的列宽（1.0 / 0.5）——只用于列间距，避免异形
+        # 变窄后整图列坐标平移（会触发布线器的"自由行不足"，实测 FA）。
         ginfo[name] = {"type": t, "pins": pins, "inputs": ins, "out": out,
-                       "w": GATE_BODY_W_SMALL if t in ("NOT", "BUFFER")
-                       else GATE_BODY_W, "elem": g}
+                       "w": geo["w"], "h": geo["h"], "geo": geo,
+                       "slot_w": (0.6 if (t in ("NOT", "BUFFER")
+                                          and gate_skins.normalize_skin(
+                                              spec.get("gate_style")) == "ansi")
+                                  else (GATE_BODY_W_SMALL
+                                        if t in ("NOT", "BUFFER")
+                                        else GATE_BODY_W)),
+                       "elem": g}
         order.append(name)
 
     net_driver = {}        # node -> ("gate", gname) | ("port", pname)
@@ -390,10 +404,10 @@ def _embed_digital_gates(gates, ports, spec):
     # 需求 >3 的间隙按需加宽（流水线网表常用；主四图需求 ≤3 零变化）。
     pin_row = {}
     for name in order:
-        offs = [GATE_IN_OFF, -GATE_IN_OFF] if len(ginfo[name]["inputs"]) == 2 \
-            else [0.0]
-        for pin, off in zip(ginfo[name]["inputs"], offs):
-            pin_row[(name, pin)] = row_y[name] - off
+        _geo = ginfo[name]["geo"]
+        for pin in ginfo[name]["inputs"]:
+            _py = _geo["pins"][pin][1]
+            pin_row[(name, pin)] = row_y[name] - (_geo["h"] / 2.0 - _py)
     port_row = {}
     for pname, node in port_items:
         if node in net_driver and net_driver[node][0] == "gate":
@@ -433,7 +447,7 @@ def _embed_digital_gates(gates, ports, spec):
              for k in range(1, lmax + 1)}
     x_by_level = {1: corridor_w}
     for k in range(1, lmax + 1):
-        max_w = max((ginfo[n]["w"] for n in order if level[n] == k),
+        max_w = max((ginfo[n]["slot_w"] for n in order if level[n] == k),
                     default=GATE_BODY_W)
         x_by_level[k + 1] = x_by_level[k] + max_w + GATE_LEAD + gap_w[k] \
             + GATE_LEAD
@@ -442,23 +456,28 @@ def _embed_digital_gates(gates, ports, spec):
     lead_end_of = {}
     for name in order:
         t = ginfo[name]["type"]
+        geo = ginfo[name]["geo"]
         w = ginfo[name]["w"]
+        h = ginfo[name]["h"]
         x0 = x_by_level[level[name]]
         cy = row_y[name]
-        x1 = x0 + w
-        rect_of[name] = (x0, cy - GATE_BODY_H / 2.0, x1, cy + GATE_BODY_H / 2.0)
+        # 占位 rect 保持 IEC 槽宽/槽高（1.0/0.5 × 0.7）：布线器与侧写都按
+        # 槽位工作；异形只改**墨迹**与**端子落位**，槽宽不变（更宽松）。
+        rect_of[name] = (x0, cy - GATE_BODY_H / 2.0, x0 + ginfo[name]["slot_w"],
+                         cy + GATE_BODY_H / 2.0)
+        sy0 = cy - h / 2.0          # 门体（皮肤）左上角：垂直居中于槽
         terms = {}
         leads = {}
-        offs = [GATE_IN_OFF, -GATE_IN_OFF] if len(ginfo[name]["inputs"]) == 2 \
-            else [0.0]                     # engine y 向下：in1 在上（−0.15）
-        for pin, off in zip(ginfo[name]["inputs"], offs):
-            terms[pin] = (x0, cy - off)
-            leads[pin] = (x0 - GATE_LEAD, cy - off)
-        if t in GATE_BUBBLE_TYPES:
-            terms[ginfo[name]["out"]] = (x1 + GATE_BUBBLE_D, cy)
-        else:
-            terms[ginfo[name]["out"]] = (x1, cy)
-        leads[ginfo[name]["out"]] = (x1 + GATE_LEAD, cy)
+        # 输入端子落在**槽位左边界**（= 符号引线外端）：OR/XOR 的 2u
+        # 内收只影响符号墨迹，引线由发射器补画——否则布线器的"端子左侧
+        # 即体外"假设被打破，让位/干道分配会连环报错（实测 HA/FA）。
+        for pin in ginfo[name]["inputs"]:
+            _dx, dy = geo["pins"][pin]
+            terms[pin] = (x0, sy0 + dy)
+            leads[pin] = (x0 - GATE_LEAD, sy0 + dy)
+        _odx, _ody = geo["pins"]["out"]
+        terms[ginfo[name]["out"]] = (x0 + _odx, sy0 + _ody)
+        leads[ginfo[name]["out"]] = (x0 + _odx + GATE_LEAD, sy0 + _ody)
         term_of[name] = terms
         lead_end_of[name] = leads
 
@@ -536,9 +555,15 @@ def _embed_digital_gates(gates, ports, spec):
         return x_t
 
     all_rows = sorted(row_y.values())
+    # v1.10.0 T8：自由行候选从"每段 1 条"加密到"每段 3 条"——异形门输入
+    # 缩进后让位折线增多，原候选池会在全加器上耗尽（响亮报错，实测）。
     free_pool = [all_rows[0] - GATE_ROW_PITCH / 2.0]
-    free_pool += [(a + b) / 2.0 for a, b in zip(all_rows, all_rows[1:])]
+    for _a, _b in zip(all_rows, all_rows[1:]):
+        _span = _b - _a
+        free_pool += [_a + _span * f for f in (0.25, 0.5, 0.75)]
     free_pool.append(all_rows[-1] + GATE_ROW_PITCH / 2.0)
+    free_pool += [all_rows[0] - GATE_ROW_PITCH]
+    free_pool += [all_rows[-1] + GATE_ROW_PITCH]
     used_free = set()
     lift_spans = {}        # 列 x -> [(ylo, yhi)]（同列让位竖线不许重叠）
 
@@ -597,13 +622,19 @@ def _embed_digital_gates(gates, ports, spec):
             mid = ([p for p in chain if lift_x < p[0] < far_x]
                    if side == "L" else
                    [p for p in chain if far_x < p[0] < lift_x])
+            # v1.10.0 T8：让位折线必须**显式连回远端端点**。旧代码默认
+            # lift_x 就是"引线外端"（端子外 0.5），靠发射器画引线补齐；
+            # ANSI 异形输入缩进 2u 后 far_x≠引线外端，缺口 1u 会让整条网
+            # 与门脚断开（E4 假红，实测 HA）。
             if side == "L":
-                runs.append(sorted(mid, key=lambda p: p[0])
+                runs.append([(far_x, row_y_val)]
+                            + sorted(mid, key=lambda p: p[0])
                             + [(lift_x, row_y_val), (lift_x, y_f),
                                (x_t, y_f)])
             else:
                 runs.append([(x_t, y_f), (lift_x, y_f), (lift_x, row_y_val)]
-                            + sorted(mid, key=lambda p: p[0]))
+                            + sorted(mid, key=lambda p: p[0])
+                            + [(far_x, row_y_val)])
         return runs
 
     wires = []
@@ -697,7 +728,9 @@ def _embed_digital_gates(gates, ports, spec):
                     continue
                 for run in _row_taps(ry, row_pts, x_t, node, owner):
                     tap_runs.append(run)
-                    gap_stops.add(round(run[-1][1], 6))
+                    # 让位折线可能以自由行收尾，必须把折线上所有 y 都登记
+                    # 为干道停靠点（只记 run[-1] 会漏掉桥接行，实测 HA）
+                    gap_stops.update(round(pt[1], 6) for pt in run)
             sc = sorted(c_stops)
             for ya, yb in zip(sc, sc[1:]):
                 wires.append(([(x_c, ya), (x_c, yb)], node, owner))
@@ -713,7 +746,7 @@ def _embed_digital_gates(gates, ports, spec):
                     continue
                 for run in _row_taps(ry, row_pts, x_t, node, owner):
                     tap_runs.append(run)
-                    stops.add(round(run[-1][1], 6))
+                    stops.update(round(pt[1], 6) for pt in run)
             sstops = sorted(stops)
             for ya, yb in zip(sstops, sstops[1:]):
                 wires.append(([(x_t, ya), (x_t, yb)], node, owner))

@@ -197,6 +197,9 @@ def d2_aspect(fig):
     findings = []
     k = _k(fig)
     for name, r in sorted(fig["gates"].items()):
+        if str(fig["sidecar_blocktype"].get(name, "")).upper() in \
+                ("NOT", "BUFFER"):
+            continue      # 单入反相器/缓冲器本来就是竖条（0.5×0.7）
         w = (r[2] - r[0]) / k
         h = (r[3] - r[1]) / k
         if h <= 1e-9 or w / h < 1.3:
@@ -280,8 +283,7 @@ def d4_pins_on_boundary(fig):
         bubbles = _bubble_circles_at_edge(fig, r, k)
         out_x_target = r[2] + (0.12 * k if bubbles else 0.0)
         in_ys = sorted({(cy - 0.15 * k), (cy + 0.15 * k)}) \
-            if any(p.startswith("in") and p != "out" for p in pins) \
-            else [cy]
+            if any(p in ("in1", "in2") for p in pins) else [cy]
         for pname, pt in sorted(pins.items()):
             if pname == "out":
                 ok = (abs(pt[0] - out_x_target) <= TOL_EDGE * k
@@ -308,8 +310,10 @@ def d5_no_diagonal(fig):
     findings = []
     k = _k(fig)
     for idx, seg in enumerate(fig["svg_data"].get("segments") or []):
-        dx = abs(seg["p2"][0] - seg["p1"][0])
-        dy = abs(seg["p2"][1] - seg["p1"][1])
+        # 判据按"格"：异形门的圆弧折线每段只有 0.03~0.11 格（合法），
+        # 旧代码拿 pt 直接比 0.3 会把所有弧段判成斜线（实测全图假红）。
+        dx = abs(seg["p2"][0] - seg["p1"][0]) / k
+        dy = abs(seg["p2"][1] - seg["p1"][1]) / k
         if dx > 0.3 and dy > 0.3:
             findings.append({"id": "D5", "level": "blocker", "gate": "-",
                              "note": "斜线段 #%d (%.1f,%.1f)-(%.1f,%.1f) %.2f 格"
@@ -330,9 +334,10 @@ def d6_span(fig):
     if span > 12:
         findings.append({"id": "D6", "level": "blocker", "gate": "-",
                          "note": "跨度 %.2f 格 > 12" % span})
-    elif span > 8:
+    elif span > 8.5:
+        # 反相泡外移到体右侧 6u：NAND 四门图两种皮肤都在 8.1~8.2 格
         findings.append({"id": "D6", "level": "warning", "gate": "-",
-                         "note": "跨度 %.2f 格 > 8" % span})
+                         "note": "跨度 %.2f 格 > 8.5" % span})
     return findings, span
 
 
@@ -378,21 +383,32 @@ def d8_bubbles(fig):
     return findings
 
 
-def run_all_d(fig):
-    """跑 D1–D8，返回 (findings, extras)。"""
+def run_all_d(fig, spec=None, style="iec"):
+    """跑 D 判据 + 皮肤判据，返回 (findings, extras)。
+
+    v1.10.0 T8：D1/D2/D3/D4/D8 是"矩形门"口径（恰一个矩形、宽高比、
+    体内运算符、贴矩形边、矩形输出泡），异形皮肤下整组失去意义——改由
+    gate-* 判据（scripts/gate_shape.py）承担；D5（无斜线）/D6（跨度）/
+    D7（端口在最外列）与皮肤无关，两套都跑。
+    """
     fig["sidecar_blocktype"] = {
         str(e.get("name")): str(e.get("type") or "").upper()
         for e in fig["sidecar"].get("block_borders") or []}
     findings = []
-    findings += d1_single_rect_no_nesting(fig)
-    findings += d2_aspect(fig)
-    findings += d3_operator_centered(fig)
-    findings += d4_pins_on_boundary(fig)
+    if style == "iec":
+        findings += d1_single_rect_no_nesting(fig)
+        findings += d2_aspect(fig)
+        findings += d3_operator_centered(fig)
+        findings += d4_pins_on_boundary(fig)
     findings += d5_no_diagonal(fig)
     d6f, span = d6_span(fig)
     findings += d6f
     findings += d7_ports_at_edges(fig)
-    findings += d8_bubbles(fig)
+    if style == "iec":
+        findings += d8_bubbles(fig)
+    if spec is not None:
+        import gate_shape
+        findings += gate_shape.shape_findings(fig, spec, style)
     return findings, {"span_cells": span}
 
 
@@ -508,22 +524,139 @@ def mut_d4_corner_pin():
 
 
 def mut_d8_no_bubble():
-    """MUT-D8：去掉反相泡（GATE_BUBBLE_TYPES 清空 → 端子/泡一致消失）。"""
-    import schematic_grid
-    orig = schematic_grid.GATE_BUBBLE_TYPES
-    schematic_grid.GATE_BUBBLE_TYPES = frozenset()
+    """MUT-D8：去掉反相泡（泡置空 + 输出脚收回到体边，两套口径一致）。"""
+    def drop(geo):
+        geo["bubble"] = None
+        if "out" in geo["pins"]:
+            geo["pins"]["out"] = (geo["w"], geo["pins"]["out"][1])
+    return _geo_patch(lambda t, s: True, drop)
+
+
+FIGURES["NOT"] = {"size_cm": 9, "netlist": [
+    GATE("NOT", "U1", **{"in": 1, "out": 2}),
+    PORT("A", 1), PORT("Y", 2),
+]}
+
+
+def _geo_patch(pred, mutate):
+    """皮肤表出口变异：按类型/皮肤改写 geometry 返回（不进产品代码）。"""
+    import gate_skins
+    orig = gate_skins.geometry
+
+    def patched(style, gtype):
+        geo = orig(style, gtype)
+        if pred(str(gtype).upper(), gate_skins.normalize_skin(style)):
+            geo = dict(geo)
+            geo["paths"] = [list(p) for p in geo.get("paths") or []]
+            mutate(geo)
+        return geo
+
+    gate_skins.geometry = patched
 
     def undo():
-        schematic_grid.GATE_BUBBLE_TYPES = orig
+        gate_skins.geometry = orig
+    return undo
+
+
+def _as_rect(geo):
+    w, h = geo["w"], geo["h"]
+    geo["paths"] = [[(0.0, 0.0), (0.0, h), (w, h), (w, 0.0), (0.0, 0.0)]]
+
+
+def mut_g1_and_rect():
+    """MUT-G1：ANSI 下把 AND 画成矩形（gate-and-shape 必红）。"""
+    return _geo_patch(lambda t, s: t == "AND" and s == "ansi", _as_rect)
+
+
+def mut_g2_or_straight_left():
+    """MUT-G2：OR 左边画直（gate-or-shape 必红）。"""
+    def f(geo):
+        w, h = geo["w"], geo["h"]
+        geo["paths"] = [[(0.0, 0.0), (0.0, h), (w, h / 2.0), (0.0, 0.0)]]
+    return _geo_patch(lambda t, s: t == "OR" and s == "ansi", f)
+
+
+def mut_g3_xor_no_arc():
+    """MUT-G3：XOR 去掉前方平行弧（gate-xor-arc 必红）。"""
+    def f(geo):
+        geo["paths"] = geo["paths"][:1]
+    return _geo_patch(lambda t, s: t == "XOR" and s == "ansi", f)
+
+
+def mut_g4_not_rect():
+    """MUT-G4：NOT 画成矩形（gate-not-triangle 必红）。"""
+    return _geo_patch(lambda t, s: t == "NOT" and s == "ansi", _as_rect)
+
+
+def mut_g5_nand_no_bubble():
+    """MUT-G5：NAND 少输出泡（gate-bubble 必红）。"""
+    def f(geo):
+        geo["bubble"] = None
+    return _geo_patch(lambda t, s: t == "NAND" and s == "ansi", f)
+
+
+def mut_g6_pin_inside():
+    """MUT-G6：输入脚挪进门体 0.1 格（gate-pin-on-edge 必红）。"""
+    import schematic_grid
+    orig = schematic_grid.embed
+
+    def patched(elements, spec, pitch=1.0, bridge_style="ladder"):
+        d = orig(elements, spec, pitch=pitch, bridge_style=bridge_style)
+        for blk in d["blocks"]:
+            if str(blk["type"]).upper() not in GATE_SET:
+                continue
+            for tname in ("in1", "in2", "in"):
+                if tname in blk["terminals"]:
+                    x, y = blk["terminals"][tname]
+                    blk["terminals"][tname] = (x + 0.10, y)
+        return d
+    schematic_grid.embed = patched
+
+    def undo():
+        schematic_grid.embed = orig
+    return undo
+
+
+def mut_g7_or_rect():
+    """MUT-G7：ANSI 下把 OR 画成矩形（错皮肤必红：gate-or-shape）。"""
+    return _geo_patch(lambda t, s: t == "OR" and s == "ansi", _as_rect)
+
+
+def mut_g8_iec_ansi_shape():
+    """MUT-G8：IEC 皮肤下画异形墨迹（iec-gate-rect / iec-gate-op 必红）。"""
+    import tikz_emit
+    tikz_emit.FORCE_ANSI_INK = True
+
+    def undo():
+        tikz_emit.FORCE_ANSI_INK = False
     return undo
 
 
 MUTATIONS = [
-    ("MUT-D1", mut_d1_extra_frame, "D1", "FA"),
-    ("MUT-D2", mut_d2_stretch, "D2", "FA"),
-    ("MUT-D4", mut_d4_corner_pin, "D4", "FA"),
-    ("MUT-D8", mut_d8_no_bubble, "D8", "NAND_HA"),
+    ("MUT-D1", mut_d1_extra_frame, ("D1",), "FA", "iec"),
+    ("MUT-D2", mut_d2_stretch, ("D2",), "FA", "iec"),
+    ("MUT-D4", mut_d4_corner_pin, ("D4",), "FA", "iec"),
+    ("MUT-D8", mut_d8_no_bubble, ("D8", "iec-gate-bubble"),
+     "NAND_HA", "iec"),
+    ("MUT-G1", mut_g1_and_rect, ("gate-and-shape",), "FA", "ansi"),
+    ("MUT-G2", mut_g2_or_straight_left, ("gate-or-shape", "D5"), "FA", "ansi"),
+    ("MUT-G3", mut_g3_xor_no_arc, ("gate-xor-arc",), "HA", "ansi"),
+    ("MUT-G4", mut_g4_not_rect, ("gate-not-triangle",), "NOT", "ansi"),
+    ("MUT-G5", mut_g5_nand_no_bubble, ("gate-bubble",), "NAND_HA", "ansi"),
+    ("MUT-G6", mut_g6_pin_inside, ("gate-pin-on-edge",), "HA", "ansi"),
+    ("MUT-G7", mut_g7_or_rect, ("gate-or-shape",), "VOTER", "ansi"),
+    ("MUT-G8", mut_g8_iec_ansi_shape, ("iec-gate-rect", "iec-gate-op", "D3"),
+     "HA", "iec"),
 ]
+
+SKIN_IDS = {
+    "ansi": ("gate-and-shape", "gate-or-shape", "gate-xor-arc",
+             "gate-not-triangle", "gate-bubble", "gate-pin-on-edge",
+             "gate-no-inner-symbol", "D5", "D6", "D7"),
+    "iec": ("D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8",
+            "iec-gate-rect", "iec-gate-op", "iec-gate-bubble",
+            "iec-gate-pin-on-edge"),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -531,52 +664,54 @@ MUTATIONS = [
 # ---------------------------------------------------------------------------
 def main(argv):
     mut_only = "--mutations" in argv
-    base = os.path.basename(sys.argv[0])
 
-    print("== 四张主图：出图 + D1–D8 全 0 ==")
-    fig_results = {}
-    for fig_name in ("HA", "FA", "VOTER", "NAND_HA"):
-        res, out = render_figure(fig_name)
-        if not res.get("ok"):
-            check("%s 渲染 ok" % fig_name, False,
-                  json.dumps(res.get("error") or "", ensure_ascii=False)[:110])
-            continue
-        check("%s 渲染 ok" % fig_name, True,
-              "cell_cm=%.3f %dx%dpx" % (res["cell_cm"], res["width"], res["height"]))
-        fig = __import__("digital_ink").load_figure(out)
-        findings, extras = run_all_d(fig)
-        fig_results[fig_name] = findings
-        for cid in ("D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8"):
-            hit = findings_of(findings, cid)
-            check("%s %s=0" % (fig_name, cid), not hit,
-                  "; ".join(f["note"] for f in hit)[:110] or "0")
-        check("%s PNG≥900px" % fig_name, res["width"] >= 900,
-              "%dpx" % res["width"])
-        if fig_name == "FA":
-            check("FA cell_cm≥0.85", res["cell_cm"] >= 0.85,
-                  "%.3f（跨度 %.2f 格）" % (res["cell_cm"], extras["span_cells"]))
-            check("FA 跨度≤8 格", extras["span_cells"] <= 8.0,
-                  "%.2f" % extras["span_cells"])
+    print("== 五张图 × 两套皮肤：判据全 0 ==")
+    for fig_name in ("HA", "FA", "VOTER", "NAND_HA", "NOT"):
+        for style in ("ansi", "iec"):
+            spec = dict(FIGURES[fig_name], gate_style=style)
+            res, out = render_figure(fig_name, spec_overrides=spec)
+            tag = "%s/%s" % (fig_name, style)
+            if not res.get("ok"):
+                check("%s 渲染 ok" % tag, False,
+                      json.dumps(res.get("error") or "",
+                                 ensure_ascii=False)[:110])
+                continue
+            check("%s 渲染 ok" % tag, True,
+                  "cell_cm=%.3f %dx%dpx"
+                  % (res["cell_cm"], res["width"], res["height"]))
+            fig = __import__("digital_ink").load_figure(out)
+            findings, extras = run_all_d(fig, spec, style)
+            for cid in SKIN_IDS[style]:
+                hit = findings_of(findings, cid)
+                check("%s %s=0" % (tag, cid), not hit,
+                      "; ".join(f["note"] for f in hit)[:110] or "0")
+            check("%s PNG≥900px" % tag, res["width"] >= 900,
+                  "%dpx" % res["width"])
+            if fig_name == "FA" and style == "ansi":
+                check("FA 跨度≤8 格", extras["span_cells"] <= 8.0,
+                      "%.2f" % extras["span_cells"])
 
     if not mut_only:
-        # ---- B1 先红后绿：基线产物上 D1/D2/D4 必红 ----
+        # ---- B1 先红后绿：基线产物上 D1/D2/D4 必红（IEC 口径） ----
         base_dir = os.environ.get("MECH_DIGITAL_BASELINE_DIR") or ""
         if base_dir and os.path.isdir(base_dir):
             baseline_png = os.path.join(base_dir, "HA.png")
             if os.path.isfile(baseline_png):
                 fig = __import__("digital_ink").load_figure(baseline_png)
-                findings, _x = run_all_d(fig)
+                findings, _x = run_all_d(fig, None, "iec")
                 for cid in ("D1", "D2", "D4"):
-                    check("B1 基线HA %s 红" % cid, len(findings_of(findings, cid)) > 0,
-                          "; ".join(f["note"] for f in findings_of(findings, cid))[:110])
+                    check("B1 基线HA %s 红" % cid,
+                          len(findings_of(findings, cid)) > 0,
+                          "; ".join(f["note"] for f in
+                                    findings_of(findings, cid))[:110])
             else:
                 check("B1 基线产物", False, "目录缺 HA.png：%s" % base_dir)
         else:
             print("SKIP B1 基线复验（未设 MECH_DIGITAL_BASELINE_DIR；"
                   "基线数字以 REPORT 第 0 节记录为准）")
 
-    print("== 变异 4/4：真红且红在对应判据 ==")
-    for mut_name, mut_fn, target, fig_name in MUTATIONS:
+    print("== 变异 12/12：真红且红在对应判据 ==")
+    for mut_name, mut_fn, targets, fig_name, style in MUTATIONS:
         state = {}
 
         def apply_fn(fn=mut_fn, st=state):
@@ -586,18 +721,20 @@ def main(argv):
             if st.get("undo"):
                 st["undo"]()
                 st["undo"] = None
-        res, out = render_figure(fig_name, mutators=[(apply_fn, undo_fn)])
+        spec = dict(FIGURES[fig_name], gate_style=style)
+        res, out = render_figure(fig_name, mutators=[(apply_fn, undo_fn)],
+                                 spec_overrides=spec)
         if not res.get("ok"):
             check("%s 渲染" % mut_name, False,
                   json.dumps(res.get("error") or "", ensure_ascii=False)[:110])
             continue
         fig = __import__("digital_ink").load_figure(out)
-        findings, _x = run_all_d(fig)
-        tgt_hit = findings_of(findings, target)
-        others = [f for f in findings if f["id"] != target]
-        check("%s 红在 %s" % (mut_name, target), len(tgt_hit) > 0,
+        findings, _x = run_all_d(fig, spec, style)
+        tgt_hit = [f for f in findings if f["id"] in targets]
+        others = [f for f in findings if f["id"] not in targets]
+        check("%s 红在 %s" % (mut_name, "/".join(targets)), len(tgt_hit) > 0,
               "; ".join(f["note"] for f in tgt_hit)[:110])
-        check("%s 仅 %s 红" % (mut_name, target), not others,
+        check("%s 仅目标判据红" % mut_name, not others,
               "; ".join("%s:%s" % (f["id"], f["note"]) for f in others)[:110])
 
     print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))

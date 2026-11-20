@@ -1149,11 +1149,48 @@ def main(argv):
                 "skipped": "%s: %s" % (type(exc).__name__, exc)}
     if result.get("electrical") is None:
         result["electrical"] = elec
-    _errs = [f for f in elec.get("findings") or [] if f.get("severity") == "error"]
+    # v1.10.0 T1-A：数字判据（E1–E7）并入同一 electrical.findings。
+    # 只在这里裁决 ok / 计数——渲染层不自行改 ok（单一出口）。
+    _dfindings = result.get("digital_findings") or []
+    elec = result["electrical"]
+    if result.get("digital"):
+        # 数字图：把实际跑过的判据登记进 rules（E4 需要真值表，产品路径不跑）
+        _rules = list(elec.get("rules") or [])
+        for _rid in ("E1", "E2", "E3", "E5", "E6", "E7"):
+            if _rid not in _rules:
+                _rules.append(_rid)
+        elec["rules"] = _rules
+    if _dfindings:
+        import digital_electrical
+        _level_sev = {"blocker": "blocker", "high": "error", "info": "info"}
+        _rules = list(elec.get("rules") or [])
+        for _f in _dfindings:
+            _sev = _level_sev.get(str(_f.get("level")), "error")
+            _gate = str(_f.get("gate") or "")
+            elec.setdefault("findings", []).append({
+                "id": _f.get("id"),
+                "severity": _sev,
+                "scope": "digital",
+                # E 判据与皮肤无关；skin 只给形状类 gate-* 判据
+                "skin": None,
+                "nodes": [] if _gate in ("", "-") else [_gate],
+                "detail": str(_f.get("note") or ""),
+                "hint": digital_electrical.E_HINTS.get(str(_f.get("id")), ""),
+            })
+            if _f.get("id") not in _rules:
+                _rules.append(_f.get("id"))
+        elec["rules"] = _rules
+    _findings = elec.get("findings") or []
+    _errs = [f for f in _findings
+             if f.get("severity") in ("blocker", "error")]
+    _warns = [f for f in _findings if f.get("severity") == "warning"]
+    elec["ok"] = not _errs
+    elec["error_count"] = len(_errs)
+    elec["warning_count"] = len(_warns)
     if _errs:
         result.setdefault("warnings", []).append(
             "电气检测发现 %d 条 error（%s）；详情见 electrical.findings"
-            % (len(_errs), "、".join(sorted({f["id"] for f in _errs}))))
+            % (len(_errs), "、".join(sorted({str(f["id"]) for f in _errs}))))
         if spec.get("strict_electrical"):
             result["ok"] = False
             result["error"] = {"code": "electrical_error",

@@ -142,6 +142,17 @@ def _calibrate_by_ends(td, svg_data, K, tol=0.08):
     return 0.0, sign, ex, ey
 
 
+def _pick_offset(cands, prefer_x=0.0):
+    """同分候选里取 |ox-prefer_x| 最小者（v1.10.0 T8）。
+
+    端点表决在"缩进/外伸引脚"的图上常有同分平移解（例：异形门输入缩进
+    2u、输出伸出 6u 时，ox=±1u 与 ox=0 得分相同）。取最小偏移，保证
+    sidecar 的 block_borders/pins 不被静默平移——否则墨迹与侧写错位
+    1u，E3/E4/连通性全部假红（曾实测）。
+    """
+    return min(cands, key=lambda c: (abs(c[0] - prefer_x), abs(c[1])))
+
+
 def build_sidecar(drawing, td, svg_data, scale):
     """解析 tex 坐标 + SVG 圆点解仿射，产出 oracle geometry sidecar。
 
@@ -194,7 +205,7 @@ def build_sidecar(drawing, td, svg_data, scale):
         tex_ends.append(c)
     tex_ends.extend(td.get("all_pts") or [])
     tex_ends = list({(round(p[0], 6), round(p[1], 6)) for p in tex_ends})
-    best_inl, best_oxoy = -1, (0.0, 0.0)
+    best_inl, cands = -1, []
     for q0 in eng_pin_pts:
         for t0 in tex_ends:
             ox = q0[0] - t0[0]
@@ -207,8 +218,10 @@ def build_sidecar(drawing, td, svg_data, scale):
                         inl += 1
                         break
             if inl > best_inl:
-                best_inl, best_oxoy = inl, (ox, oy)
-    ox, oy = best_oxoy
+                best_inl, cands = inl, [(ox, oy)]
+            elif inl == best_inl:
+                cands.append((ox, oy))
+    ox, oy = _pick_offset(cands)
 
     def E(q):
         """engine 坐标 → 渲染 tex 坐标（经多数表决偏移）。"""

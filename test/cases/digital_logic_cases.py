@@ -162,29 +162,45 @@ def render_figure(fig_name, spec_overrides=None, mutators=(), out_dir=None):
 # 变异
 # ---------------------------------------------------------------------------
 def mut_e1_op_text():
-    """MUT-E1：把 AND 的运算符字形改成 ≥1（图几何不变，只改字）。"""
-    import tikz_emit
-    orig = tikz_emit._GATE_OP_TEX["AND"]
-    tikz_emit._GATE_OP_TEX["AND"] = "$\\geq 1$"
+    """MUT-E1：把 AND 画成 OR（换形状族；两种皮肤都真红）。
+
+    v1.10.0 T8：ANSI 异形体内没有运算符，旧的"改 & 为 ≥1"在异形下
+    不改任何墨迹（变异失效）——改为在皮肤表出口换族，两套皮肤同一变异。
+    """
+    import gate_skins
+    orig = gate_skins.geometry
+
+    def patched(style, gtype):
+        if str(gtype).upper() == "AND":
+            return orig(style, "OR")
+        return orig(style, gtype)
+
+    gate_skins.geometry = patched
 
     def undo():
-        tikz_emit._GATE_OP_TEX["AND"] = orig
+        gate_skins.geometry = orig
     return undo
 
 
 def mut_e2_bubble_to_input():
     """MUT-E2：把 NAND 的泡从输出脚挪到输入脚 in1（泡心对准 in1 引脚行）。"""
-    import tikz_emit
+    import gate_skins
+    orig = gate_skins.geometry
 
-    def patched(rect, cy):
-        import schematic_grid
-        d = schematic_grid.GATE_BUBBLE_D
-        return (rect[0] - d / 2.0, cy - 0.15)
-    orig = tikz_emit._gate_bubble_center
-    tikz_emit._gate_bubble_center = patched
+    def patched(style, gtype):
+        geo = orig(style, gtype)
+        if str(gtype).upper() == "NAND":
+            geo = dict(geo)
+            bx, by = geo["pins"]["in1"] if "in1" in geo["pins"] \
+                else geo["pins"]["in"]
+            # 泡心落在输入脚外侧 2.5u（E2 输入泡窗口内），输出侧无泡
+            geo["bubble"] = (bx - 2.5 * geo["unit"], by, 3.0 * geo["unit"])
+        return geo
+
+    gate_skins.geometry = patched
 
     def undo():
-        tikz_emit._gate_bubble_center = orig
+        gate_skins.geometry = orig
     return undo
 
 
@@ -295,33 +311,41 @@ MUTATIONS = [
 def main(argv):
     import digital_ink
 
-    print("== 四张主图：E1–E5 全 0 + E4 真值对照 ==")
-    for fig_name in ("HA", "FA", "VOTER", "NAND_HA"):
-        entry = FIGURES[fig_name]
-        res, out = render_figure(fig_name)
-        if not res.get("ok"):
-            check("%s 渲染 ok" % fig_name, False,
-                  json.dumps(res.get("error") or "", ensure_ascii=False)[:110])
-            continue
-        check("%s 渲染 ok" % fig_name, True, "cell_cm=%.3f" % res["cell_cm"])
-        fig = digital_ink.load_figure(out)
-        findings, inferred, fanout = run_e1_e5(fig, entry["spec"], entry)
-        for eid in ("E1", "E2", "E3", "E4", "E5"):
-            hit = findings_of(findings, eid)
-            check("%s %s=0" % (fig_name, eid), not hit,
-                  "; ".join(f["note"] for f in hit)[:110] or "0")
-        ok4 = findings_of(findings, "E4-OK")
-        check("%s E4 真值对照" % fig_name, bool(ok4),
-              ok4[0]["note"] if ok4 else "无")
-        if fig_name == "FA":
-            check("E4 覆盖 8 组输入", bool(ok4) and "8 组" in ok4[0]["note"],
-                  ok4[0]["note"] if ok4 else "")
-        check("%s PNG≥900px" % fig_name, res["width"] >= 900,
-              "%dpx" % res["width"])
+    print("== 四张主图 × 两套皮肤：E1–E5 全 0 + E4 真值对照 ==")
+    for style in ("ansi", "iec"):
+        for fig_name in ("HA", "FA", "VOTER", "NAND_HA"):
+            entry = FIGURES[fig_name]
+            spec = dict(entry["spec"], gate_style=style)
+            res, out = render_figure(fig_name, spec_overrides=spec)
+            tag = "%s/%s" % (fig_name, style)
+            if not res.get("ok"):
+                check("%s 渲染 ok" % tag, False,
+                      json.dumps(res.get("error") or "",
+                                 ensure_ascii=False)[:110])
+                continue
+            check("%s 渲染 ok" % tag, True, "cell_cm=%.3f" % res["cell_cm"])
+            fig = digital_ink.load_figure(out)
+            findings, inferred, fanout = run_e1_e5(fig, spec, entry)
+            for eid in ("E1", "E2", "E3", "E4", "E5"):
+                hit = findings_of(findings, eid)
+                check("%s %s=0" % (tag, eid), not hit,
+                      "; ".join(f["note"] for f in hit)[:110] or "0")
+            ok4 = findings_of(findings, "E4-OK")
+            check("%s E4 真值对照" % tag, bool(ok4),
+                  ok4[0]["note"] if ok4 else "无")
+            if fig_name == "FA" and style == "ansi":
+                check("E4 覆盖 8 组输入",
+                      bool(ok4) and "8 组" in ok4[0]["note"],
+                      ok4[0]["note"] if ok4 else "")
+            check("%s PNG≥900px" % tag, res["width"] >= 900,
+                  "%dpx" % res["width"])
 
-    print("== 时序三图：E6/E7 全 0 ==")
-    for fig_name in ("DFF_NEG", "JK_POS", "CNT_CLR"):
-        res, out = render_figure(fig_name)
+    print("== 时序三图 × 两套皮肤：E6/E7 全 0 ==")
+    for style in ("ansi", "iec"):
+      for fig_name in ("DFF_NEG", "JK_POS", "CNT_CLR"):
+        res, out = render_figure(
+            fig_name, spec_overrides=dict(SEQ_FIGURES[fig_name]["spec"],
+                                          gate_style=style))
         if not res.get("ok"):
             check("%s 渲染 ok" % fig_name, False,
                   json.dumps(res.get("error") or "", ensure_ascii=False)[:110])

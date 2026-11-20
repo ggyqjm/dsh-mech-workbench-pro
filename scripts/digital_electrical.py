@@ -24,6 +24,18 @@ GATE_SET = ("AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER")
 BUBBLE_TYPES = ("NAND", "NOR", "XNOR", "NOT")
 SEQ_TYPES = ("DFF", "JKFF", "TFF", "COUNTER", "DLATCH", "DLatch", "SRG")
 
+# 产品返回体里的处置话术（v1.10.0 T1-A）：与模拟侧 ERC_HINTS 同一定位——
+# 调用方（LLM/用户）要能照着 hint 改，而不是只看到"不一致"。
+E_HINTS = {
+    "E1": "图上门型与 spec 不符：按 spec 的 AND/NAND/OR/NOR/XOR/XNOR/NOT/BUFFER 重画",
+    "E2": "反相泡语义不符：输出泡只属于 NAND/NOR/XNOR/NOT；输入泡必须先声明 active_low",
+    "E3": "输出扇出 ≥2 路时必须在分叉点打结点黑点（十字交叉无点 = 未连接）",
+    "E4": "画的图与这道题的真值表不等价：按真值表改接线或门型",
+    "E5": "门画了电源/地脚但 spec 未声明：去掉该脚，或补 power_pins 声明",
+    "E6": "时钟沿极性不符：negedge 要有时钟泡、posedge 不要；时钟脚必须有三角标记",
+    "E7": "异步端（CLR/PRE）低有效要在脚上画泡，并在 spec.active_low 里声明",
+}
+
 
 def check_digital(fig, spec, expected=None):
     """跑 E1–E7，返回 finding 列表（不抛异常；单条失败记 E-err）。"""
@@ -212,7 +224,9 @@ def _bubbles_near(fig, box, k, comps=None):
 def _bubble_at_output(fig, rect, k, comps=None):
     x1 = rect[2]
     cy = (rect[1] + rect[3]) / 2.0
-    return [c for c in _bubbles_near(fig, (x1 - 0.02 * k, cy - 0.06 * k,
+    # 窗口左伸到 -0.08 格：ANSI 异形比占位槽窄（AND 0.84 vs 1.0），泡心在
+    # 槽右边界内侧约 5u；IEC 矩形泡心在外侧 +0.06 格。两端都覆盖。
+    return [c for c in _bubbles_near(fig, (x1 - 0.08 * k, cy - 0.06 * k,
                                            x1 + 0.14 * k, cy + 0.06 * k),
                                      k, comps)]
 
@@ -242,30 +256,36 @@ def run_e1_e5(fig, spec, expected):
     gpin = _gate_pins(fig["sidecar"])
     pport = _port_pins(fig["sidecar"])
 
-    # ---- E1：门类型（字形 + 泡 → 反推型）比对 spec ----
+    # ---- E1：门类型（异形看形状、IEC 看体内运算符 + 泡 → 反推型）比对 spec ----
+    # v1.10.0 T8：ANSI 异形体内没有运算符，字形反推整条失效；统一交给
+    # gate_shape.classify（单一实现，判据与 E1 不分叉）。
+    import gate_shape
+    _fam_type = {("and", False): "AND", ("and", True): "NAND",
+                 ("or", False): "OR", ("or", True): "NOR",
+                 ("xor", False): "XOR", ("xor", True): "XNOR",
+                 ("not", True): "NOT", ("buffer", False): "BUFFER"}
     inferred = {}
     for name, r in sorted(gates.items()):
-        op = _operator_text(fig, r, k)
-        op_norm = op.replace(" ", "")
         pins = gpin.get(name, {})
         has_bubble = bool(_bubble_at_output(fig, r, k, comp)
                           or _bubble_at_input(fig, r, pins, k, comp))
-        table = {
-            ("&", False): "AND", ("&", True): "NAND",
-            ("≥1", False): "OR", ("≥1", True): "NOR",
-            ("=1", False): "XOR", ("=1", True): "XNOR",
-            ("1", False): "BUFFER", ("1", True): "NOT",
-        }
-        t = table.get((op_norm, has_bubble))
+        try:
+            import gate_skins
+            _geo = gate_skins.geometry(spec.get("gate_style"), gtypes.get(name))
+            _body = (_geo["w"], _geo["h"])
+        except Exception:
+            _body = None
+        fam, detail = gate_shape.classify(
+            fig, name, spec.get("gate_style"), k, has_bubble, body=_body)
+        t = _fam_type.get((fam, has_bubble))
         inferred[name] = t
         if t is None:
             findings.append({"id": "E1", "level": "blocker", "gate": name,
-                             "note": "门 %s 运算符 %r+泡=%s 无法反推门型"
-                                     % (name, op_norm, has_bubble)})
+                             "note": "门 %s 无法反推门型（%s）" % (name, detail)})
         elif t != gtypes.get(name):
             findings.append({"id": "E1", "level": "blocker", "gate": name,
-                             "note": "门 %s 画的型=%s，spec 型=%s"
-                                     % (name, t, gtypes.get(name))})
+                             "note": "门 %s 画的型=%s，spec 型=%s（%s）"
+                                     % (name, t, gtypes.get(name), detail)})
 
     # ---- E2：泡位置语义 ----
     active_low = set()
@@ -342,65 +362,70 @@ def run_e1_e5(fig, spec, expected):
                                      % (name, len(loads))})
 
     # ---- E4：真值等价（连通性=墨迹分量；门型=spec，E1 已单独把关）----
-    inputs = expected["inputs"]
-    outputs = expected["outputs"]
-    port_comp = {}
-    for pname, pt in pport.items():
-        port_comp[pname] = comp.component_at(pt)
-    out_set = set()
-    in_ports, out_ports = [], []
-    for pname, cid in port_comp.items():
-        if cid is None:
-            continue
-        driven = any(c2 == cid for c2 in out_comp.values())
-        if driven:
-            out_ports.append(pname)
-            out_set.add(cid)
-        else:
-            in_ports.append(pname)
-    net = {"inputs": [], "outputs": [], "gates": []}
-    for pname in inputs:
-        if pname in in_ports:
-            net["inputs"].append(port_comp[pname])
-    for pname in outputs:
-        if pname in out_ports:
-            net["outputs"].append(port_comp[pname])
-    for name, t in sorted(gtypes.items()):
-        pins = gpin.get(name, {})
-        if "out" not in pins:
-            continue
-        ins = []
-        for tname in ("in1", "in2", "in"):
-            if tname in pins:
-                ins.append(in_comp.get((name, tname)))
-        net["gates"].append({"type": t, "out": out_comp.get(name), "ins": ins})
-    if len(net["inputs"]) != len(inputs) or len(net["outputs"]) != len(outputs) \
-            or any(n is None for n in net["inputs"] + net["outputs"]) \
-            or any(g["out"] is None or any(i is None for i in g["ins"])
-                   for g in net["gates"]):
-        findings.append({"id": "E4", "level": "blocker", "gate": "-",
-                         "note": "墨迹重建网表不完整（输入 %d/%d，输出 %d/%d）"
-                                 % (len(net["inputs"]), len(inputs),
-                                    len(net["outputs"]), len(outputs))})
-    else:
-        try:
-            import digital as _dg
-            rows = _dg.truth_table_comb(net)
-            got = [[*a, *b] for a, b in rows]
-            if got != expected["table"]:
-                bad = [(i, e, g) for i, (e, g) in
-                       enumerate(zip(expected["table"], got)) if e != g]
-                findings.append({"id": "E4", "level": "blocker", "gate": "-",
-                                 "note": "真值不符 %d/%d 行（首错行 %d：期望 %s 实际 %s）"
-                                         % (len(bad), len(expected["table"]),
-                                            bad[0][0], bad[0][1], bad[0][2])
-                                 if bad else "真值表行数不一致"})
+    # 产品路径（T1-A）只有图没有"这道题的答案"：expected=None 时 E4 无从判定，
+    # 明确跳过而不是记 E-err（E4 的证伪性仍由 test 侧带真值表的调用保证）。
+    if expected is not None:
+        inputs = expected["inputs"]
+        outputs = expected["outputs"]
+        port_comp = {}
+        for pname, pt in pport.items():
+            port_comp[pname] = comp.component_at(pt)
+        out_set = set()
+        in_ports, out_ports = [], []
+        for pname, cid in port_comp.items():
+            if cid is None:
+                continue
+            driven = any(c2 == cid for c2 in out_comp.values())
+            if driven:
+                out_ports.append(pname)
+                out_set.add(cid)
             else:
-                findings.append({"id": "E4-OK", "level": "info", "gate": "-",
-                                 "note": "%d 组输入全对" % len(got)})
-        except Exception as exc:
+                in_ports.append(pname)
+        net = {"inputs": [], "outputs": [], "gates": []}
+        for pname in inputs:
+            if pname in in_ports:
+                net["inputs"].append(port_comp[pname])
+        for pname in outputs:
+            if pname in out_ports:
+                net["outputs"].append(port_comp[pname])
+        for name, t in sorted(gtypes.items()):
+            pins = gpin.get(name, {})
+            if "out" not in pins:
+                continue
+            ins = []
+            for tname in ("in1", "in2", "in"):
+                if tname in pins:
+                    ins.append(in_comp.get((name, tname)))
+            net["gates"].append({"type": t, "out": out_comp.get(name),
+                                 "ins": ins})
+        if len(net["inputs"]) != len(inputs) \
+                or len(net["outputs"]) != len(outputs) \
+                or any(n is None for n in net["inputs"] + net["outputs"]) \
+                or any(g["out"] is None or any(i is None for i in g["ins"])
+                       for g in net["gates"]):
             findings.append({"id": "E4", "level": "blocker", "gate": "-",
-                             "note": "求值失败：%s" % exc})
+                             "note": "墨迹重建网表不完整（输入 %d/%d，输出 %d/%d）"
+                                     % (len(net["inputs"]), len(inputs),
+                                        len(net["outputs"]), len(outputs))})
+        else:
+            try:
+                import digital as _dg
+                rows = _dg.truth_table_comb(net)
+                got = [[*a, *b] for a, b in rows]
+                if got != expected["table"]:
+                    bad = [(i, e, g) for i, (e, g) in
+                           enumerate(zip(expected["table"], got)) if e != g]
+                    findings.append({"id": "E4", "level": "blocker", "gate": "-",
+                                     "note": "真值不符 %d/%d 行（首错行 %d：期望 %s 实际 %s）"
+                                             % (len(bad), len(expected["table"]),
+                                                bad[0][0], bad[0][1], bad[0][2])
+                                     if bad else "真值表行数不一致"})
+                else:
+                    findings.append({"id": "E4-OK", "level": "info", "gate": "-",
+                                     "note": "%d 组输入全对" % len(got)})
+            except Exception as exc:
+                findings.append({"id": "E4", "level": "blocker", "gate": "-",
+                                 "note": "求值失败：%s" % exc})
 
     # ---- E5：电源/地脚一致性（未声明就不许有）----
     power_names = ("vcc", "vdd", "gnd", "vss", "v ee", "vee")

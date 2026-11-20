@@ -359,19 +359,25 @@ def electrical_field(spec):
         report = run_erc(spec)
     except Exception as exc:  # spec 结构问题不该让出图失败
         return {"ok": True, "checked": 0, "rules": [rid for rid, _ in RULES],
-                "findings": [], "skipped": "%s: %s" % (type(exc).__name__, exc)}
+                "findings": [], "error_count": 0, "warning_count": 0,
+                "skipped": "%s: %s" % (type(exc).__name__, exc)}
     findings = []
     for violation in report["violations"]:
         detail = str(violation.get("detail") or "")
         findings.append({
             "id": violation.get("rule"),
             "severity": violation.get("severity", "error"),
+            # v1.10.0 T8：模拟/数字共用同一 schema，用 scope 区分来源；
+            # skin 只对形状类判据有意义，模拟侧恒为 null。
+            "scope": "analog", "skin": None,
             "nodes": list(violation.get("nodes") or []),
             "detail": detail,
             "hint": ERC_HINTS.get(violation.get("rule"), ""),
         })
     return {"ok": bool(report["ok"]), "checked": report["checked"],
-            "rules": [rid for rid, _ in RULES], "findings": findings}
+            "rules": [rid for rid, _ in RULES], "findings": findings,
+            "error_count": report["error_count"],
+            "warning_count": report["warning_count"]}
 
 
 def _declared_open_nodes(elements, spec):

@@ -32,6 +32,10 @@ import schematic_symbols as _syms   # v1.7.6：pin_defs 的 flags（clk/invert�
 
 EPS = 1e-6
 
+# 仅 test 变异用：强制 IEC 皮肤按 ANSI 墨迹发射（MUT-G8"错皮肤必红"），
+# 产品路径恒为 False。
+FORCE_ANSI_INK = False
+
 # ---------------------------------------------------------------------------
 # kind → circuitikz 映射表（渲染语义）。v1.7.6 起按 **kind**（注册表键）查表，
 # 不再按大写化的 type 查——此前 _etype() 把 "R_pot" 变 "R_POT" 而表键是混合
@@ -948,21 +952,60 @@ def emit_tikz(drawing, spec=None, faults=None):
         gate_op = _GATE_OP_TEX.get(btype)
         if gate_op:
             if drawing.get("layout_kind") == "digital_gates":
-                # v1.9.0 D1（任务书 §3）：国标门级图——门体边框即门体，
-                # inner sep=0 保证画出的矩形与布局格制严格一致
-                # （1.0×0.7 / 0.5×0.7）；运算符由节点文字居中承载；
-                # 反相泡占输出引线前段（体边→泡→引线，d=0.12 格），
-                # 引线墨迹由导线折线承载（不走 _emit_rect_leads）。
-                lines.append("  \\node[rectangle, draw, inner sep=0pt, "
-                             "minimum width=%.2fcm, minimum height=%.2fcm] "
-                             "(%s) at %s {%s};"
-                             % ((rect[2] - rect[0]), (rect[3] - rect[1]),
-                                bname, PT(bc), gate_op))
-                if btype in _dgrid.GATE_BUBBLE_TYPES:
-                    _bubble_c = _gate_bubble_center(rect, bc[1])
+                # v1.10.0 T8：门形由皮肤表决定（默认 ANSI/IEEE 异形，
+                # gate_style="iec" 退回矩形+体内运算符）。一处开关、一张表，
+                # 不写两套发射逻辑。所有轮廓由本发射器画成折线——
+                # 不许用 ieeestd 现成符号（那样 SVG 里量不到）。
+                import gate_skins
+                _style = gate_skins.normalize_skin(spec.get("gate_style"))
+                geo = gate_skins.geometry(_style, btype)
+                if _style == "iec" and not FORCE_ANSI_INK:
+                    lines.append("  \\node[rectangle, draw, inner sep=0pt, "
+                                 "minimum width=%.2fcm, minimum height=%.2fcm] "
+                                 "(%s) at %s {%s};"
+                                 % ((rect[2] - rect[0]), (rect[3] - rect[1]),
+                                    bname, PT(bc), gate_op))
+                else:
+                    # 注意：不能复用外层 x0/y0（to_tikz 的闭包变量），
+                    # 否则后续所有 PT 都会按门体左上角重新偏移（曾实测）
+                    # 门体（皮肤高）在 IEC 槽内垂直居中：rect 是槽位，
+                    # 异形比对槽矮（NOT 0.56 vs 0.70），必须按槽心对齐
+                    gx0 = rect[0]
+                    gy0 = (rect[1] + rect[3]) / 2.0 - geo["h"] / 2.0
+                    for _pts in geo["paths"]:
+                        if len(_pts) < 2:
+                            continue
+                        coords = " -- ".join(
+                            PT((gx0 + p[0], gy0 + p[1])) for p in _pts)
+                        # 线宽 1.0pt：与导线同量级，且保证标定/墨迹端点相接
+                        # （默认 0.4pt 在侧写标定坐标与墨迹中心线之间留缝）
+                        lines.append("  \\draw[line width=1.0pt] %s;" % coords)
+                    # 端子到轮廓的短引线：端子统一落在槽位左边界，OR/XOR
+                    # 的输入在符号内收 2u → 补一段水平引线接到轮廓上，
+                    # 保证"引脚端点有墨迹"且网表连通（实测缺此段 E4 假红）。
+                    for _pin, _tpos in terminals.items():
+                        if _pin == "out":
+                            continue
+                        _bx = gx0 + geo["pins"][_pin][0]
+                        if abs(_tpos[0] - _bx) > 1e-6:
+                            lines.append("  \\draw %s -- %s;"
+                                         % (PT(_tpos), PT((_bx, _tpos[1]))))
+                    if geo["bubble"]:
+                        _bx, _by, _br = geo["bubble"]
+                        _a = (gx0 + geo["w"], gy0 + _by)
+                        _b = (gx0 + _bx - _br, gy0 + _by)
+                        if abs(_a[0] - _b[0]) > 1e-6:
+                            lines.append("  \\draw %s -- %s;"
+                                         % (PT(_a), PT(_b)))
+                if geo["bubble"]:
+                    _bx, _by, _br = geo["bubble"]
+                    # 泡心必须按**门体**左上角（gy0）落位：NOT 体高 0.56
+                    # 比槽矮，用 rect[1]（槽顶）会把泡抬高 0.07 格（实测）
+                    _gy = (rect[1] + rect[3]) / 2.0 - geo["h"] / 2.0
                     lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
-                                 "minimum size=%.2fcm]{};"
-                                 % (PT(_bubble_c), _dgrid.GATE_BUBBLE_D))
+                                 "minimum size=%.4fcm]{};"
+                                 % (PT((rect[0] + _bx, _gy + _by)),
+                                    2.0 * _br))
                 continue
             lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
                          "minimum height=%.2fcm] (%s) at %s {%s};"

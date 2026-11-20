@@ -238,13 +238,14 @@ _PDF_CACHE_EPOCH = 1          # bundle/引擎大版本更迭时手动 +1（fetch
 _META_NAME = "__mech_meta__"
 
 
-def _pdf_cache_key(tex, target_cm):
+def _pdf_cache_key(tex, target_cm, extra=""):
     import hashlib
     engine = find_tectonic()
     h = hashlib.sha256()
     h.update(("epoch=%d" % _PDF_CACHE_EPOCH).encode("ascii"))
     h.update(("|eng=%s" % (engine["path"] or "none")).encode("utf-8", "replace"))
     h.update(("|tgt=%.6f" % target_cm).encode("ascii"))
+    h.update((extra or "").encode("ascii", "replace"))
     h.update(("|" + tex).encode("utf-8", "replace"))
     return h.hexdigest()[:32]
 
@@ -295,7 +296,7 @@ def _pdf_cache_read_meta(pdf_path):
     except Exception:
         return None
 def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
-                gate_pass1=None):
+                gate_pass1=None, ink_scale=None, min_width_cm=None):
     """编译 TikZ 源 → pdf/svg/png + page_cm。
 
     tex 必须含 tikz_emit 的 scalebox 占位符（校准靠替换它）。
@@ -303,6 +304,10 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     （scripts/schematic_tikz.py）的职责，工具链只负责忠实编译。
     gate_pass1：可选回调 (w_cm, h_cm, scale)；pass-1 之后、校准之前调用，
     抛 ToolchainError 即中止（too-dense 判据用它省掉多余编译回合）。
+    ink_scale：v1.10.0 T5-D10 的"墨迹定尺"模式——scalebox 直接取该值
+    （cm/格，1 格 = 1cm），页面大小随内容走、**不加 5cm 短边白边**。
+    min_width_cm：墨迹模式下页面宽下限（数字图的 900px 栅格下限）；不足时
+    只抬 scale，不靠加白边（白边会把留白算进 cell，跨图反而更不一致）。
 
     返回 {"ok":True, "pdf","svg","png","tex","scale","page_cm":{"w","h"},
           "png_w","png_h","fetched":bool}。fetched=True = -C 失败后退过一次联网。
@@ -344,7 +349,10 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     # ---- v1.8.0 PDF 产物缓存：命中 → 0 次编译，直接从缓存 PDF 导出 ----
     # gate_pass1 不再回调：能进缓存的条目在首次编译时就已通过该门，命中时
     # 结果已定（meta 里带着当时的 pass-1 尺寸）。
-    cache_key = _pdf_cache_key(tex, target_cm) if _pdf_cache_enabled() else None
+    _cache_extra = ("" if ink_scale is None
+                    else "|ink=%.4f|minw=%s" % (ink_scale, min_width_cm))
+    cache_key = _pdf_cache_key(tex, target_cm, _cache_extra) \
+        if _pdf_cache_enabled() else None
     cached_pdf = _pdf_cache_hit(cache_key) if cache_key else None
     if cached_pdf:
         work_pdf = _safe_join(workdir, stem, ".pdf")
@@ -420,6 +428,49 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     w0 = max(w1 - 2 * P1_cm, 1e-6)
     h0 = max(h1 - 2 * P1_cm, 1e-6)
     long0, short0 = max(w0, h0), min(w0, h0)
+
+    # ---- v1.10.0 T5-D10：墨迹定尺模式 ----
+    # scalebox 直接取 ink_scale（cm/格），页面随内容伸缩；不补 5cm 白边
+    # （白边会把留白算成"格"，跨图 cell 反而失真）。只按 min_width_cm 抬
+    # 下限——保证数字图 900px 栅格下限。
+    if ink_scale is not None:
+        scale = float(ink_scale)
+        if min_width_cm:
+            scale = max(scale, (float(min_width_cm) - 2 * P1_cm) / w0)
+        _compile(scale, 2.0)
+        # 细化 ≤2 轮：只校 scalebox 的 4 位小数误差（不碰白边）
+        for _ in range(2):
+            doc = pymupdf.open(pdf_path)
+            wf = doc[0].rect.width / PT_PER_CM
+            doc.close()
+            want = scale * w0 + 2 * P1_cm
+            if abs(wf - want) <= CAL_TOL_CM:
+                break
+            scale = scale * want / max(wf, 1e-6)
+            _compile(scale, 2.0)
+        w_cm, h_cm, png_path, svg_path, png_w, png_h = _export_png_svg(
+            pymupdf, pdf_path, workdir, stem)
+        if out_png:
+            png_path = _place_artifact(png_path, out_png, ".png")
+        if out_svg:
+            svg_path = _place_artifact(svg_path, out_svg, ".svg")
+        tex_path = _safe_join(workdir, stem, ".tex")
+        if cache_key and not fetched:
+            try:
+                cache_pdf = _place_artifact(pdf_path, _pdf_cache_path(cache_key),
+                                            ".pdf")
+                _pdf_cache_store_meta(cache_pdf, {
+                    "v": 1, "scale": scale, "w1": w1, "h1": h1,
+                    "page_cm": {"w": round(w_cm, 3), "h": round(h_cm, 3)}})
+            except Exception:
+                pass
+        return {"ok": True, "pdf": pdf_path, "png": png_path, "svg": svg_path,
+                "tex": tex_path, "scale": scale,
+                "page_cm": {"w": round(w_cm, 3), "h": round(h_cm, 3)},
+                "png_w": png_w, "png_h": png_h, "fetched": fetched,
+                "engine": engine["path"], "cache_dir": cache["path"],
+                "pdf_cache": "miss"}
+
     scale = cal_target / long0
     border_pt = 2.0
     pad_cm = 0.0

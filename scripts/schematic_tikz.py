@@ -40,6 +40,14 @@ SIZE_CEIL_CM = 10.0
 # 只按"网表器件名集合"登记，其余 spec 仍严格 10cm——不按文件路径/标题，
 # 避免静默放宽（报告 B1 逐条列出这 8 个签名）。
 SIZE_CEIL_DENSE_CM = 14.0
+# v1.10.0 T5-D10：数字门级图"墨迹定尺"。跨图 cell_cm 差 3 倍（2 门 3.28 vs
+# 5 门 0.96）的根因是"一律 9cm"——小图被放大、大图被压密。数字图忽略
+# size_cm，scalebox 固定为 DIGITAL_CELL_CM（cm/格），页面大小随内容走；
+# 不补 5cm 短边白边（白边会把留白算成格，跨图 cell 反而失真）。
+DIGITAL_CELL_CM = 1.4
+# 数字图 PNG 栅格下限 900px @600dpi → 页面宽 ≥3.81cm（门 §6 的 PNG≥900px）。
+# 窄图（如单门 NOT）不足时抬 ink_scale，不补白边。
+DIGITAL_MIN_W_CM = 3.81
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
                "Q1", "Q2", "C1", "C2", "C3", "RL"}),                # G7
@@ -92,6 +100,18 @@ def render(spec):
     markers = [dict(e, node=e["nodes"][0]) for e in elements if e.get("marker")]
     elements = [e for e in elements if not e.get("marker")]
 
+    # 数字门级图判定（定尺与 E1–E7 判据都用它；模块缺失也不许拖累出图）
+    _de = None
+    try:
+        import digital_electrical as _de
+        _digital_types = {t.upper() for t in
+                          tuple(_de.GATE_SET) + tuple(_de.SEQ_TYPES)}
+    except Exception:
+        _digital_types = set()
+    _is_digital = bool(_de is not None and
+                       {str(e.get("type") or "").upper() for e in elements}
+                       & _digital_types)
+
     # 脏测试 #13 口径：离线 TeX 缓存无 CJK 字体包（bundles 实测无 fontspec/xeCJK），
     # 非 ASCII 位号会被 XeTeX 静默丢字（实测位号整行消失）——绝不静默，读报错并指路 mpl
     _cjk = [str(e["name"]) for e in elements
@@ -129,23 +149,30 @@ def render(spec):
             raise V2Error("size_cm 要是数字，收到 %r" % (raw_size,), code="bad_size")
     else:
         target = SIZE_DEFAULT_CM
-    if target < SIZE_FLOOR_CM:
-        raise V2Error(
-            "too-dense：size_cm=%s 低于可读性下限 %.0fcm（门 D：短边 ≥5cm）；"
-            "缺省 9cm、上限 10cm（稠密白名单 14cm），请给 9"
-            % (raw_size, SIZE_FLOOR_CM),
-            code="too_dense", patch={"size_cm": SIZE_DEFAULT_CM})
-    _ceil = SIZE_CEIL_DENSE_CM if _dense_page_allowed(elements) else SIZE_CEIL_CM
     _size_requested = target
-    target = min(_ceil, max(SIZE_DEFAULT_CM, target))
-    # v1.8.8（lead）：size_cm 超上限时不再静默截断——记 warning 并回传请求值，
-    # 否则"给了 12cm 却按 10cm 出图"用户无从发现。
-    _clamp_note = None
-    if abs(target - _size_requested) > 0.05:
-        _clamp_note = (
-            "size_cm 请求 %.2fcm，超出当前上限 %.1fcm（稠密白名单可到 %.1fcm），"
-            "已按 %.2fcm 出图" % (_size_requested, _ceil,
-                                  SIZE_CEIL_DENSE_CM, target))
+    _auto_size = False
+    if _is_digital:
+        # T5-D10：数字图定尺等布局跨度算完再定（下方 span_x/span_y）；
+        # size_cm 只作请求值记录，不参与夹取。
+        _clamp_note = None
+    else:
+        if target < SIZE_FLOOR_CM:
+            raise V2Error(
+                "too-dense：size_cm=%s 低于可读性下限 %.0fcm（门 D：短边 ≥5cm）；"
+                "缺省 9cm、上限 10cm（稠密白名单 14cm），请给 9"
+                % (raw_size, SIZE_FLOOR_CM),
+                code="too_dense", patch={"size_cm": SIZE_DEFAULT_CM})
+        _ceil = SIZE_CEIL_DENSE_CM if _dense_page_allowed(elements) \
+            else SIZE_CEIL_CM
+        target = min(_ceil, max(SIZE_DEFAULT_CM, target))
+        # v1.8.8（lead）：size_cm 超上限时不再静默截断——记 warning 并回传请求值，
+        # 否则"给了 12cm 却按 10cm 出图"用户无从发现。
+        _clamp_note = None
+        if abs(target - _size_requested) > 0.05:
+            _clamp_note = (
+                "size_cm 请求 %.2fcm，超出当前上限 %.1fcm（稠密白名单可到 %.1fcm），"
+                "已按 %.2fcm 出图" % (_size_requested, _ceil,
+                                      SIZE_CEIL_DENSE_CM, target))
 
     # ---- 布局（circuitikz 排版格距 pitch=2.0；纯两端件桥式走菱形模板）----
     n_diodes = sum(1 for e in elements if str(e["type"]).upper().startswith("D"))
@@ -181,17 +208,28 @@ def render(spec):
             code="kind_unsupported", patch={"unsupported": unsupported})
 
     # ---- 内容跨度（engine 格）→ pass-1 后算 cell_cm（与 tikz_cases 同尺）----
-    xs = []
+    xs, ys = [], []
     for dev in drawing.get("devices", []):
         xs.extend(p[0] for p in dev["pins"])
+        ys.extend(p[1] for p in dev["pins"])
     for blk in drawing.get("blocks", []):
         r = blk["rect"]
         xs.extend((r[0], r[2]))
+        ys.extend((r[1], r[3]))
     for pts, _net, _owner in drawing.get("wires", []):
         xs.extend(p[0] for p in pts)
+        ys.extend(p[1] for p in pts)
     for item in drawing.get("ports", []) + drawing.get("opens", []):
         xs.append(item["pos"][0])
+        ys.append(item["pos"][1])
     span_x = (max(xs) - min(xs)) if xs else 1.0
+    span_y = (max(ys) - min(ys)) if ys else 1.0
+
+    # T5-D10：数字图按内容定尺（忽略 size_cm）。真正的定尺在下方 compile_tex
+    # 的 ink_scale 模式；这里只给一个"页长估计"用于缓存键与日志。
+    if _is_digital:
+        target = max(5.0, DIGITAL_CELL_CM * (max(span_x, span_y) + 0.4))
+        _auto_size = True
 
     # 教材出版通道：值必填（脏测试 #7 口径——不猜值、不出无值符号）
     missing_values = [e["name"] for e in elements
@@ -206,7 +244,21 @@ def render(spec):
     svg_path = str(out)[:-4] + ".svg"
     # 先编进 staging（不落最终位）——too_dense 拒答必须"不出图"（脏测试 #10 口径）
     from tikz_toolchain import _place_artifact
-    info = compile_tex(tex, "schematic", target)
+    if _is_digital:
+        # 墨迹定尺：scalebox=1.4cm/格，页面随内容伸缩（不补 5cm 白边），
+        # 窄图按 900px 栅格下限抬 scale。跨图 cell_cm 由此落在同一把尺上。
+        info = compile_tex(tex, "schematic", target,
+                           ink_scale=DIGITAL_CELL_CM,
+                           min_width_cm=DIGITAL_MIN_W_CM)
+        target = round(max(info["page_cm"]["w"], info["page_cm"]["h"]), 3)
+        if raw_size is not None:
+            _clamp_note = (
+                "数字图按内容自适应定尺：size_cm 请求 %.2fcm，实际页面 %.2fcm"
+                "（墨迹 %.2fcm/格；窄图按 900px 抬到 %.2fcm/格）"
+                % (_size_requested, target, DIGITAL_CELL_CM,
+                   info["scale"]))
+    else:
+        info = compile_tex(tex, "schematic", target)
     # 可读性下限在**校准后的最终页宽**上判（脏测试 #10 口径；pass-1 是
     # scale=1 尺度，判不了校准后的密度——tikz_cases 同样在 final 后判）
     cell_cm = info["page_cm"]["w"] / max(span_x + 0.4, 1e-6)
@@ -235,15 +287,6 @@ def render(spec):
     # v1.10.0 T1-A：数字门级图的 E1–E7 判据接进产品路径。这里只回报，
     # **不在这里改 ok**——与模拟 ERC 同一出口，由 schematic.main() 统一裁决。
     digital_findings = []
-    _types = {str(e.get("type") or "").upper() for e in elements}
-    _de, _digital_types = None, set()
-    try:
-        import digital_electrical as _de
-        _digital_types = {t.upper() for t in
-                          tuple(_de.GATE_SET) + tuple(_de.SEQ_TYPES)}
-    except Exception:  # 模块缺失也不许拖累出图
-        _de = None
-    _is_digital = bool(_de is not None and _types & _digital_types)
     if _is_digital:
         try:
             import digital_ink
@@ -277,8 +320,13 @@ def render(spec):
         "kinds": sorted({str(e["type"]) for e in elements}),
         "page_cm": info["page_cm"],
         "cell_cm": round(cell_cm, 3), "size_cm": target,
+        # v1.10.0 T5-D10：墨迹尺（cm/格）= 1cm/格 × scalebox 缩放。
+        # 与 cell_cm 的区别：cell_cm 用页宽算，短边加白边时会把留白当格；
+        # ink_cell_cm 只反映墨迹真实尺度（线宽/字号的跨图一致性看这个）。
+        "ink_cell_cm": round(info["scale"], 3),
         "size_cm_requested": round(_size_requested, 3),
         "size_cm_clamped": bool(_clamp_note),
+        "size_cm_auto": bool(_auto_size),
         "scale": info["scale"],
         "fetched": bool(info.get("fetched")),
         "data": {

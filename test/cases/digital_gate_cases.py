@@ -666,6 +666,7 @@ def main(argv):
     mut_only = "--mutations" in argv
 
     print("== 五张图 × 两套皮肤：判据全 0 ==")
+    ink_cells = {}
     for fig_name in ("HA", "FA", "VOTER", "NAND_HA", "NOT"):
         for style in ("ansi", "iec"):
             spec = dict(FIGURES[fig_name], gate_style=style)
@@ -690,6 +691,23 @@ def main(argv):
             if fig_name == "FA" and style == "ansi":
                 check("FA 跨度≤8 格", extras["span_cells"] <= 8.0,
                       "%.2f" % extras["span_cells"])
+            ink_cells.setdefault(style, {})[fig_name] = res["ink_cell_cm"]
+            check("%s 墨迹定尺" % tag, res.get("size_cm_auto") is True,
+                  "ink=%.3fcm/格 page=%sx%s"
+                  % (res["ink_cell_cm"], res["page_cm"]["w"],
+                     res["page_cm"]["h"]))
+
+    # ---- T5-D10：跨图 cell 一致性（2 门 HA vs 5 门 FA/VOTER/NAND_HA）----
+    # 判据用 ink_cell_cm（墨迹真实尺度 = 线宽/字号的驱动量）；page 口径
+    # cell_cm 在加白边时会把留白当格，只作参考打印。
+    for style in ("ansi", "iec"):
+        five = [ink_cells[style][f] for f in ("FA", "VOTER", "NAND_HA")]
+        two = ink_cells[style]["HA"]
+        ratio = max(five + [two]) / min(five + [two])
+        check("%s 跨图墨迹 cell 比 ≤1.8（2门 vs 5门）" % style,
+              ratio <= 1.8,
+              "HA=%.3f 5门=%s ratio=%.2f"
+              % (two, "/".join("%.3f" % v for v in five), ratio))
 
     if not mut_only:
         # ---- B1 先红后绿：基线产物上 D1/D2/D4 必红（IEC 口径） ----

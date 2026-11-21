@@ -435,6 +435,9 @@ add("kernel_exams_cases.py（v1.10.0 T6：comm/rf/mcu/dsp/em 五题 e2e）",
 # v1.11.0 S1/S1b：车道制判据 + 模电模板库（首批 2 个）。
 add("layout_rule_cases.py（v1.11.0 M2：wire-parallel-foreign + MUT-G10）",
     [PY, os.path.join(HERE, "cases", "layout_rule_cases.py")])
+# v1.11.0 S9-M8：ELK 分层布局他证（Node + vendored elkjs；缺则显式 SKIP）。
+add("layout_oracle_cases.py（v1.11.0 M8：六图 ELK 他证：层/交叉/总长）",
+    [PY, os.path.join(HERE, "cases", "layout_oracle_cases.py")])
 # v1.11.0 S2：标签规则（des-on-body 覆盖压导线 + 端口名/电源标签距离）。
 add("label_rule_cases.py（v1.11.0 M5：des-on-body + label-port-distance + MUT-G13/G14）",
     [PY, os.path.join(HERE, "cases", "label_rule_cases.py")])

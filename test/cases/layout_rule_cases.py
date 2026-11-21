@@ -406,6 +406,101 @@ def render_with_injection(fig_name, style, inject=True):
     return res, out, info.get("pair")
 
 
+# ---------------------------------------------------------------------------
+# v1.11.0 S9-M1：0.5 格量化（存量统计 + 不新增）
+#
+# 口径：走线折点/端口/开路端必须是 0.5 格倍数；器件引脚与块端子属于**符号
+# 几何**（ANSI 门输入 ±0.25 体高、运放锚点 ±0.35/±0.85 格），单独统计、
+# 不作违规。任务书要求先做存量统计再决定"量化重排 or 逐图登记例外"——实测
+# 42 张金标准的自由折点全为 0（非半格只来自三极管引脚），数电 8 图的自由
+# 折点来自门输入行距与 0.5 格车道相位；本棒选择"逐图登记存量、只禁止新增"，
+# 量化重排留待后续（避免破坏已签的 ANSI 几何）。
+# ---------------------------------------------------------------------------
+HALFGRID_BASELINE = {
+    ("HA", "ansi"): 18, ("FA", "ansi"): 64,
+    ("VOTER", "ansi"): 107, ("NAND_HA", "ansi"): 59,
+    ("HA", "iec"): 14, ("FA", "iec"): 45,
+    ("VOTER", "iec"): 83, ("NAND_HA", "iec"): 55,
+}
+# 42 张金标准里唯一带自由非半格折点的图（L1 的门级块输入行距，属符号几何）
+GOLDEN_HALFGRID_BASELINE = {"L1": 16}
+# inverting_amp 的自由折点全在运放锚点行（y=±0.35 格），属符号几何例外
+TEMPLATE_HALFGRID_EXCEPTION = {"inverting_amp": 4, "ce_divider_bias": 0}
+
+
+def _is_half(v, tol=1e-6):
+    f = abs(v - round(v))
+    return f < tol or abs(f - 0.5) < tol
+
+
+def halfgrid_report(drawing):
+    """自由点（非引脚/端子）里不在 0.5 格上的点，按类别返回。"""
+    pin_pts, term_pts = set(), set()
+    for dev in drawing.get("devices") or []:
+        for p in dev.get("pins") or []:
+            pin_pts.add((round(p[0], 6), round(p[1], 6)))
+    for blk in drawing.get("blocks") or []:
+        for p in (blk.get("terminals") or {}).values():
+            term_pts.add((round(p[0], 6), round(p[1], 6)))
+    out = {"wire": [], "port": [], "open": []}
+
+    def add(cat, p, owner=""):
+        if not _is_half(p[0]) or not _is_half(p[1]):
+            out[cat].append((owner, round(float(p[0]), 3),
+                             round(float(p[1]), 3)))
+
+    for pts, _net, owner in drawing.get("wires") or []:
+        for p in pts:
+            key = (round(p[0], 6), round(p[1], 6))
+            if key in pin_pts or key in term_pts:
+                continue                # 符号几何（引脚/端子）
+            add("wire", p, owner)
+    for p in drawing.get("ports") or []:
+        add("port", p["pos"], p.get("name"))
+    for p in drawing.get("opens") or []:
+        add("open", p["pos"], "")
+    return out
+
+
+def halfgrid_count(drawing):
+    return sum(len(v) for v in halfgrid_report(drawing).values())
+
+
+def _inject_offgrid(drawing):
+    """MUT-G9：塞一条折点在 0.34 格的走线。"""
+    drawing["wires"].append(([(0.34, 0.34), (0.84, 0.34)],
+                             "mut-offgrid", "MUT-G9"))
+
+
+# ---------------------------------------------------------------------------
+# v1.11.0 S9-M9：IR 坐标泄漏审计
+# ---------------------------------------------------------------------------
+HINT_KEYS = ("column_inserts", "row_inserts", "label_gap", "des_faces")
+# v1.11.0 存量登记（任务书 M9："本轮先登记，不删"）：目标态是 ≤2 张，但
+# 现有 8 张的 hint 是历次金标准救场留下的，删除会动已签图形；本轮冻结
+# 存量、只禁止新增/增长。
+HINTED_BASELINE = {"F3": 1, "G12": 1, "G15": 1, "G19": 4,
+                   "G20": 1, "G25": 1, "G26": 1, "G3": 1}
+
+
+def layout_hint_count(spec):
+    """单图坐标类 hint 数（任务书 M9：>2 warning，>4 blocker）。"""
+    return sum(1 for k in HINT_KEYS if spec.get(k) not in (None, [], {}))
+
+
+def layout_hint_findings(spec):
+    n = layout_hint_count(spec)
+    if n > 4:
+        return [{"id": "layout-hint-budget", "level": "blocker",
+                 "note": "坐标类 hint %d 个 > 4：%s" % (n, "/".join(
+                     k for k in HINT_KEYS if spec.get(k) not in (None, [], {})))}]
+    if n > 2:
+        return [{"id": "layout-hint-budget", "level": "warning",
+                 "note": "坐标类 hint %d 个 > 2：%s" % (n, "/".join(
+                     k for k in HINT_KEYS if spec.get(k) not in (None, [], {})))}]
+    return []
+
+
 def main():
     figs = ("HA", "FA", "VOTER", "NAND_HA")
     print("== M2 车道制：异网平行干道净距 ≥0.5 格（渲染后 sidecar）==")
@@ -502,6 +597,140 @@ def main():
     col_bad = gate_col_misaligned(d)
     check("MUT-G11 被 gate-col-misaligned 抓住", bool(ok and col_bad),
           "; ".join("L%d %s" % c for c in col_bad[:2]) or "未抓住")
+
+    # ---- M1 半格量化：存量统计 + 只禁止新增 ----
+    # 注意：plan[] 在 MUT-G11/G12/G19 里被注入过，不能用它统计存量；
+    # 这里重新 embed 一份干净 drawing。
+    print("== M1 半格量化：自由折点/端口的存量统计（引脚/端子属符号几何）==")
+    print("%-12s %10s %8s  %s" % ("图", "非半格点", "存量", "分类"))
+    m1_plans = {}
+    for style in ("ansi", "iec"):
+        for fig_name in figs:
+            mspec = dict(dc.FIGURES[fig_name], gate_style=style)
+            md = grid.embed(v2.parse_netlist(mspec), mspec, pitch=2.0)
+            m1_plans[(fig_name, style)] = md
+            rep = halfgrid_report(md)
+            n = sum(len(v) for v in rep.values())
+            base = HALFGRID_BASELINE[(fig_name, style)]
+            detail = "wire=%d port=%d open=%d" % (
+                len(rep["wire"]), len(rep["port"]), len(rep["open"]))
+            print("%-12s %10d %8d  %s"
+                  % ("%s/%s" % (fig_name, style), n, base, detail))
+            check("%s/%s off-halfgrid ≤ 存量 %d" % (fig_name, style, base),
+                  n <= base, "%d 点（%s）" % (n, detail))
+
+    print("== M1 42 张金标准：自由折点/端口按登记表冻结 ==")
+    import schematic_specs as S
+    golden_bad = []
+    golden_n = 0
+    for gid in sorted(S.GOLDEN):
+        gspec = dict(S.GOLDEN[gid])
+        if any(k in gspec for k in ("struct", "curve", "waveform")):
+            continue
+        try:
+            gd = grid.embed(v2.parse_netlist(gspec), gspec, pitch=2.0)
+        except Exception:
+            continue
+        golden_n += 1
+        n = halfgrid_count(gd)
+        lim = GOLDEN_HALFGRID_BASELINE.get(gid, 0)
+        if n > lim:
+            golden_bad.append((gid, n, lim))
+    check("金标准 off-halfgrid ≤ 登记存量（%d 张）" % golden_n,
+          not golden_bad,
+          "; ".join("%s=%d>%d" % x for x in golden_bad[:5]) or "0")
+
+    print("== M1 模板：op 运放锚点行登记例外 ==")
+    import schematic_templates as _tpl
+    for tid, params in (
+            ("inverting_amp", {"VIN": 1, "R1": "1k", "RF": "10k", "RL": "2k"}),
+            ("ce_divider_bias", {"VCC": 12, "RB1": "47k", "RB2": "10k",
+                                 "RC": "3.3k", "RE": "1k", "RL": "10k",
+                                 "C1": "10u", "C2": "10u"})):
+        ts = _tpl.expand({"template": tid, "params": params, "out": "x.png"})
+        td = _tpl.build_drawing(tid, ts["_template_info"]["params"])
+        if td is None:
+            td = grid.embed(v2.parse_netlist(ts), ts, pitch=2.0)
+        n = halfgrid_count(td)
+        lim = TEMPLATE_HALFGRID_EXCEPTION[tid]
+        check("%s off-halfgrid ≤ 登记例外 %d" % (tid, lim), n <= lim,
+              "%d 点（运放锚点行/符号几何）" % n)
+
+    print("== MUT-G9：折点改 0.34 格 → off-halfgrid 必红 ==")
+    d = m1_plans[("FA", "ansi")]
+    base = HALFGRID_BASELINE[("FA", "ansi")]
+    n0 = halfgrid_count(d)
+    _inject_offgrid(d)
+    n1 = halfgrid_count(d)
+    check("MUT-G9 被 off-halfgrid 抓住", n1 > base and n1 > n0,
+          "存量 %d → %d（登记 %d）" % (n0, n1, base))
+
+    # ---- M9 IR 纯净度：layout-hint-budget + layout_mode ----
+    print("== M9 layout-hint-budget：坐标类 hint 预算（>2 warning / >4 blocker）==")
+    hinted = []
+    for gid in sorted(S.GOLDEN):
+        gspec = dict(S.GOLDEN[gid])
+        n = layout_hint_count(gspec)
+        if n:
+            hinted.append((gid, n))
+    print("   登记存量 %d 张：%s（目标态 ≤2，本轮先登记不删）"
+          % (len(hinted), "、".join("%s=%d" % x for x in hinted)))
+    grew = [(g, n) for g, n in hinted
+            if n > HINTED_BASELINE.get(g, 0)]
+    check("坐标类 hint 无新增图/无增长", not grew,
+          "、".join("%s=%d" % x for x in grew) or "0")
+    check("42 张无 >4 的 layout-hint-budget blocker",
+          not any(n > 4 for _g, n in hinted),
+          "、".join("%s=%d" % x for x in hinted if x[1] > 4) or "0")
+    check("仅 G19 超 warning 阈值（其余 ≤2）",
+          all(g == "G19" or n <= 2 for g, n in hinted),
+          "、".join("%s=%d" % x for x in hinted if x[0] != "G19" and x[1] > 2)
+          or "0")
+    for tid, params in (
+            ("inverting_amp", {"VIN": 1, "R1": "1k", "RF": "10k", "RL": "2k"}),
+            ("ce_divider_bias", {"VCC": 12, "RB1": "47k", "RB2": "10k",
+                                 "RC": "3.3k", "RE": "1k", "RL": "10k",
+                                 "C1": "10u", "C2": "10u"})):
+        check("%s 坐标类 hint=0" % tid,
+              layout_hint_count(_tpl.expand(
+                  {"template": tid, "params": params, "out": "x.png"})) == 0,
+              "%d" % layout_hint_count(_tpl.expand(
+                  {"template": tid, "params": params, "out": "x.png"})))
+
+    mut19 = dict(dc.FIGURES["HA"])
+    mut19.update({"column_inserts": [0.75], "row_inserts": [7.5],
+                  "label_gap": 0.2})
+    hf = layout_hint_findings(mut19)
+    check("MUT-G18 被 layout-hint-budget 抓住",
+          any(f["id"] == "layout-hint-budget" for f in hf),
+          "; ".join(f["note"] for f in hf)[:110] or "未抓住")
+
+    print("== M9 layout_mode：grid / template / manual ==")
+    import digital_gate_cases as _dc2
+    import schematic_tikz as _st
+    tmp = os.path.join(_dc2.OUT_DIR, "layout-mode")
+    os.makedirs(tmp, exist_ok=True)
+    r = _st.render(dict(_dc2.FIGURES["HA"],
+                        out=os.path.join(tmp, "grid.png")))
+    check("自动布局 layout_mode=grid",
+          (r.get("data") or {}).get("layout_mode") == "grid",
+          str((r.get("data") or {}).get("layout_mode")))
+    manual_spec = {
+        "netlist": [{"type": "V", "name": "V1", "nodes": ["1", "0"],
+                     "value": 1},
+                    {"type": "R", "name": "R1", "nodes": ["1", "0"],
+                     "value": 1000}],
+        "nodes": {"0": [0, 0], "1": [0, 2]},
+        "out": os.path.join(tmp, "manual.png"),
+    }
+    try:
+        rm = v2.render(manual_spec)
+        check("spec.nodes 手动布局 layout_mode=manual",
+              (rm.get("data") or {}).get("layout_mode") == "manual",
+              str((rm.get("data") or {}).get("layout_mode")))
+    except Exception as exc:
+        check("spec.nodes 手动布局 layout_mode=manual", False,
+              "%s: %s" % (type(exc).__name__, exc))
 
     print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))
     if FAILURES:

@@ -784,6 +784,9 @@ def main(argv):
                   "ink=%.3fcm/格 page=%sx%s"
                   % (res["ink_cell_cm"], res["page_cm"]["w"],
                      res["page_cm"]["h"]))
+            check("%s layout_mode=grid" % tag,
+                  (res.get("data") or {}).get("layout_mode") == "grid",
+                  str((res.get("data") or {}).get("layout_mode")))
 
     # ---- v1.11.0 S7b：cell 目标 0.90cm（教材门体宽），页宽单一口径
     # 4.0–10.0cm；跨图一致性由 gate-parity 直接判纸上门体尺寸。

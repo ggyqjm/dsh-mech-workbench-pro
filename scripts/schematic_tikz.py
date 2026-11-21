@@ -377,6 +377,10 @@ def render(spec):
             # v1.11.0 M7：模板命中 → template:<id>；否则仍是自动网格布局
             "layout": ("template:%s" % spec["_template_info"]["id"]
                        if spec.get("_template_info") else "grid"),
+            # v1.11.0 M9：坐标来源审计（template=模板内部坐标表，
+            # manual=用户 spec.nodes，grid=自动布局）
+            "layout_mode": ("template:%s" % spec["_template_info"]["id"]
+                            if spec.get("_template_info") else "grid"),
             "template": dict(spec.get("_template_info") or {}) or None,
             "elements": len(elements),
             "ground": drawing.get("ground"),

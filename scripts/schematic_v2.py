@@ -1218,6 +1218,9 @@ def render(spec, drawing=None):
     summary = {
         "ok": True, "width": width_px, "height": height_px,
         "data": {"layout": layout_view,
+                 # v1.11.0 M9：mpl 通道沿用 data.layout=坐标表（兼容旧调用）；
+                 # 坐标来源另给 layout_mode：manual=spec.nodes，其余=自动布局。
+                 "layout_mode": ("manual" if spec.get("nodes") else "auto"),
                  "elements": len(elements), "wires": len(rec["wire_segs"]),
                  "warnings": [],
                  "layout_lint": {"ok": True, "findings": []},

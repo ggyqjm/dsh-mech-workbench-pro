@@ -202,6 +202,9 @@ def main():
         check("%s layout=template:%s" % (tid, tid),
               (ra.get("data") or {}).get("layout") == "template:" + tid,
               str((ra.get("data") or {}).get("layout")))
+        check("%s layout_mode=template:%s" % (tid, tid),
+              (ra.get("data") or {}).get("layout_mode") == "template:" + tid,
+              str((ra.get("data") or {}).get("layout_mode")))
         import netlist_erc
         elec = netlist_erc.electrical_field(a)
         check("%s 电气 ok" % tid, bool(elec.get("ok")),

@@ -163,9 +163,20 @@ def power_label_distance(drawing, labels):
 # 渲染 / 变异
 # ---------------------------------------------------------------------------
 def plan(spec):
-    """spec → (drawing, labels)；与 render 走同一 place_labels。"""
-    elements = v2.parse_netlist(spec)
-    drawing = grid.embed(elements, spec, pitch=2.0)
+    """spec → (drawing, labels)；与 render 走同一 place_labels。
+
+    模板命中且注册了坐标表 → 用模板 drawing（与产品路径同一份）；
+    否则走网格自动布局。
+    """
+    import schematic_templates
+    drawing = None
+    info = spec.get("_template_info") or {}
+    if info.get("id"):
+        drawing = schematic_templates.build_drawing(
+            info["id"], info.get("params") or {})
+    if drawing is None:
+        elements = v2.parse_netlist(spec)
+        drawing = grid.embed(elements, spec, pitch=2.0)
     return drawing, L.place_labels(drawing, spec)
 
 
@@ -225,6 +236,9 @@ CE = {"template": "ce_divider_bias",
       "params": {"VCC": 12, "RB1": "47k", "RB2": "10k", "RC": "3.3k",
                  "RE": "1k", "RL": "10k", "C1": "10u", "C2": "10u"},
       "out": "unused.png"}
+INV = {"template": "inverting_amp",
+       "params": {"VIN": 1, "R1": "1k", "RF": "10k", "RL": "2k"},
+       "out": "unused.png"}
 
 
 def main():
@@ -238,6 +252,7 @@ def main():
             spec = dict(dc.FIGURES[fig_name], gate_style=style)
             cases.append(("%s/%s" % (fig_name, style), spec))
     cases.append(("ce_divider_bias", schematic_templates.expand(dict(CE))))
+    cases.append(("inverting_amp", schematic_templates.expand(dict(INV))))
 
     for tag, spec in cases:
         drawing, labels = plan(spec)

@@ -192,8 +192,22 @@ def render(spec):
     # ---- 布局（circuitikz 排版格距 pitch=2.0；纯两端件桥式走菱形模板）----
     n_diodes = sum(1 for e in elements if str(e["type"]).upper().startswith("D"))
     bridge_style = "diamond" if (_pure_two_terminal(elements) and n_diodes >= 4) else None
+    drawing = None
+    # v1.11.0 M7b：模板坐标通道——坐标是模板注册表内部资产，spec 里只有
+    # template + params；未注册坐标表的模板（如 ce_divider_bias）退回网格。
+    if spec.get("_template_info"):
+        import schematic_templates as _templates
+        try:
+            drawing = _templates.build_drawing(
+                spec["_template_info"]["id"], spec["_template_info"]["params"])
+        except _templates.TemplateError as exc:
+            raise V2Error(exc.message, code=exc.code, patch=exc.patch)
     try:
-        drawing = grid.embed(elements, spec, pitch=2.0, bridge_style=bridge_style)
+        if drawing is None:
+            drawing = grid.embed(elements, spec, pitch=2.0,
+                                 bridge_style=bridge_style)
+        else:
+            grid._verify(drawing)
     except grid.EmbedError as exc:
         raise V2Error(exc.message, code=exc.code, patch=getattr(exc, "patch", None))
     drawing["markers"] = markers

@@ -62,10 +62,19 @@ def expand(tid, params):
 
 
 def geometry(spec):
+    """模板几何：注册了坐标表 → 走 build_drawing（与产品同一 drawing）；
+    否则退回网格。换参数后应逐点相等。"""
     import schematic_v2 as v2
     import schematic_grid as grid
-    elements = v2.parse_netlist(spec)
-    drawing = grid.embed(elements, spec, pitch=2.0)
+    import schematic_templates
+    drawing = None
+    info = spec.get("_template_info") or {}
+    if info.get("id"):
+        drawing = schematic_templates.build_drawing(
+            info["id"], info.get("params") or {})
+    if drawing is None:
+        elements = v2.parse_netlist(spec)
+        drawing = grid.embed(elements, spec, pitch=2.0)
     nodes = {str(k): tuple(round(float(v), 9) for v in pos)
              for k, pos in drawing["nodes"].items()}
     bodies = {}
@@ -73,6 +82,53 @@ def geometry(spec):
         bodies[dev["name"]] = (tuple(dev.get("body_rect") or ()),
                                tuple(tuple(p) for p in dev.get("pins") or ()))
     return nodes, bodies
+
+
+def template_layout_checks(tid, spec):
+    """inverting_amp 教材摆法（任务书 §7.3）+ IR 纯净度。"""
+    if tid != "inverting_amp":
+        return
+    import schematic_templates
+    info = spec["_template_info"]
+    d = schematic_templates.build_drawing(tid, info["params"])
+    devs = {x["name"]: x for x in d["devices"]}
+    blk = next(b for b in d["blocks"] if b["name"] == "U1")
+    rect = blk["rect"]
+    term = blk["terminals"]
+    r1, rf, r2, vin = devs["R1"], devs["Rf"], devs["R2"], devs["Vin"]
+
+    check("inverting_amp R1 水平且接在反相输入行",
+          str(r1["orient"]) in ("h", "180")
+          and abs(r1["body_center"][1] - term["in1"][1]) < 1e-6,
+          "orient=%s y=%.2f in1_y=%.2f"
+          % (r1["orient"], r1["body_center"][1], term["in1"][1]))
+    check("inverting_amp R1 在 Vin 与反相输入之间（左）",
+          devs["Vin"]["body_center"][0] < r1["body_center"][0] < rect[0],
+          "Vin=%.2f R1=%.2f U1=%.2f"
+          % (devs["Vin"]["body_center"][0], r1["body_center"][0], rect[0]))
+    check("inverting_amp Rf 在运放上方且水平",
+          str(rf["orient"]) in ("h", "180")
+          and rf["body_center"][1] < rect[1],
+          "orient=%s y=%.2f U1_top=%.2f"
+          % (rf["orient"], rf["body_center"][1], rect[1]))
+    check("inverting_amp 同相端经 R2 接地",
+          r2["a_node"] == blk["node_map"]["in2"]
+          and {r2["a_node"], r2["b_node"]} == {blk["node_map"]["in2"],
+                                              d["ground"]},
+          "%s:%s→%s" % (r2["name"], r2["a_node"], r2["b_node"]))
+    check("inverting_amp 输出在右且 RL 对地",
+          term["out"][0] > term["in1"][0]
+          and term["out"][0] > term["in2"][0]
+          and {devs["RL"]["a_node"], devs["RL"]["b_node"]} ==
+          {blk["node_map"]["out"], d["ground"]},
+          "out=(%.2f,%.2f) in=(%.2f,%.2f) RL=%s→%s"
+          % (term["out"][0], term["out"][1], term["in1"][0], term["in1"][1],
+             devs["RL"]["a_node"], devs["RL"]["b_node"]))
+    # IR 纯净度：spec 里只有 template + params，坐标只在模板内部
+    check("inverting_amp spec 无坐标字段（IR 纯净）",
+          not spec.get("nodes") and not spec.get("wires")
+          and not any("at" in e for e in spec["netlist"]),
+          "keys=%s" % sorted(k for k in spec if k in ("nodes", "wires")))
 
 
 def render(spec, name):
@@ -134,6 +190,7 @@ def main():
               "%d 节点" % len(na))
         check("%s 换参数后元件几何逐点相等" % tid, same_bodies,
               "%d 元件" % len(ba))
+        template_layout_checks(tid, a)
 
         # ---- template-coverage：出图 + 预言机 + 电气 ----
         ra, spec_a = render(a, tid + "_a")

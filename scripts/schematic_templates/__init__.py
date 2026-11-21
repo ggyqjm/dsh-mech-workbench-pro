@@ -129,6 +129,21 @@ def info(spec):
     return spec.get("_template_info")
 
 
+def build_drawing(template_id, params):
+    """模板坐标通道：→ 与 grid.embed 同构的 drawing；未注册坐标表 → None。
+
+    坐标只在模板模块内部（`TEMPLATE["build_drawing"]`），不写进 `spec`；
+    `spec` 永远只有 template + params（IR 纯净度）。
+    """
+    tpl = get(template_id)
+    builder = tpl.get("build_drawing")
+    if builder is None:
+        return None
+    spec = expand({"template": tpl["id"], "params": dict(params or {}),
+                   "out": "unused.png"})
+    return builder(spec)
+
+
 # 注册内置模板（放最后避免循环 import）
 from . import ce_divider_bias, inverting_amp        # noqa: E402,F401
 

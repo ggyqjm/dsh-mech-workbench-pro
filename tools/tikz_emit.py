@@ -705,8 +705,12 @@ def emit_tikz(drawing, spec=None, faults=None):
                 if btype in ("M", "J"):
                     shape_tname = {"B": "G", "C": "D", "E": "S"}.get(tname, tname)
                 anchor = term_anchor.get(shape_tname)
-                if anchor and node_type != "op amp" and not (
-                        shape_tname in ("D", "S") and btype in ("M", "J")):
+                if anchor and not (shape_tname in ("D", "S")
+                                   and btype in ("M", "J")) \
+                        and (node_type != "op amp"
+                             or blk.get("exact_anchors")):
+                    # v1.11.0 S8：模板把端子放在运放真实锚点上（exact_anchors），
+                    # 引线可走锚点式；自动布局端子在外接框角上仍走数值路由。
                     lines.append("  \\draw %s -- (%s.%s);"
                                  % (PT(tpos), bname, anchor))
                     continue

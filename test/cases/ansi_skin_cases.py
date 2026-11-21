@@ -9,9 +9,9 @@
 3. `xor-lead-on-rear-arc`：XOR/XNOR 的输入引线必须止于最外侧弧
    （paths[1]），不许插在双弧之间（paths[0] 在 +3u）；变异 MUT-A3
    改成落后弧（内弧）→ 红。
-4. `gate-pitch-fixed`：同列行距 2.0±0.06 格（v1.11.0 S11 的 terminal-first
-   净距补偿允许单门整体平移 ≤0.05 格；仍禁止 >0.06 的拉伸填空）、
-   相邻层列距 ≤4.4 格；变异 MUT-A4 把某门横移 2 格 → 红。
+4. `gate-pitch-fixed`：同列行距 = 2.0 + Δ(terminal-first 补偿)，补偿只认
+   drawing 里 `row_shift` 的记录值（容差 0.005 格）——未登记的行移/拉伸
+   照红；相邻层列距 ≤4.4 格；变异 MUT-A4 把某门横移 2 格 → 红。
 
 另检 `gate-style-uniform`：一张图只许一套皮肤（ANSI 图不得出现 IEC
 矩形门运算符；IEC 图必须出现）。
@@ -42,7 +42,7 @@ FIGURES = ("HA", "FA", "VOTER", "NAND_HA")
 SKINS = ("ansi", "iec")
 ANCHOR_TOL = 0.005     # 格
 ROW_PITCH = 2.0
-ROW_PITCH_TOL = 0.06   # S11：terminal-first 净距补偿 ≤0.05/门
+ROW_PITCH_TOL = 0.005   # 只允许 row_shift 记录值解释的差异
 COL_STEP_MAX = 4.4
 
 
@@ -125,24 +125,28 @@ def xor_rear_arc_errors(style):
 
 
 def pitch_errors(drawing):
-    """同列行距 2.0±ROW_PITCH_TOL；相邻列左边界差 ≤ COL_STEP_MAX。"""
+    """同列行距 = 2.0 + Δrow_shift（容差 0.005）；相邻列左边界差 ≤ COL_STEP_MAX。"""
     lv = {}
     for b in drawing.get("blocks", []):
         k = b.get("col", b.get("level"))
-        lv.setdefault(k, []).append(b["rect"])
+        lv.setdefault(k, []).append(
+            ((b["rect"][1] + b["rect"][3]) / 2.0,
+             float(b.get("row_shift") or 0.0), b["rect"]))
     bad = []
-    for level, rects in sorted(lv.items()):
-        ys = sorted((r[1] + r[3]) / 2.0 for r in rects)
-        for a, b in zip(ys, ys[1:]):
-            if abs((b - a) - ROW_PITCH) > ROW_PITCH_TOL:
-                bad.append(("row", level, round(b - a, 3)))
-        xs = sorted({round(r[0], 6) for r in rects})
+    for level, items in sorted(lv.items()):
+        items = sorted(items, key=lambda t: t[0])
+        for (ya, sa, _ra), (yb, sb, _rb) in zip(items, items[1:]):
+            gap = yb - ya
+            want = ROW_PITCH + (sb - sa)
+            if abs(gap - want) > ROW_PITCH_TOL:
+                bad.append(("row", level, round(gap, 3), round(want, 3)))
+        xs = sorted({round(t[2][0], 6) for t in items})
         if len(xs) > 1:
             bad.append(("col-in-level", level, xs))
     nums = sorted(lv)
     for l0, l1 in zip(nums, nums[1:]):
-        x0 = min(r[0] for r in lv[l0])
-        x1 = min(r[0] for r in lv[l1])
+        x0 = min(t[2][0] for t in lv[l0])
+        x1 = min(t[2][0] for t in lv[l1])
         if not (0.4 <= (x1 - x0) <= COL_STEP_MAX):
             bad.append(("col-step", l0, round(x1 - x0, 3)))
     return bad
@@ -253,6 +257,22 @@ def main():
             break
     bad = pitch_errors(drawing)
     check("MUT-A4 被 gate-pitch-fixed 抓住", bool(bad),
+          "; ".join(str(b) for b in bad[:2]) or "未抓住")
+
+    # ---- MUT-G21：未登记的 0.05 格行移 → 行距判据必红 ----
+    _spec, drawing = plan("HA", "ansi")
+    by_col = {}
+    for b in drawing.get("blocks", []):
+        by_col.setdefault(b.get("col", b.get("level")), []).append(b)
+    moved = False
+    for _col, bs in by_col.items():
+        if len(bs) >= 2:
+            r = bs[-1]["rect"]
+            bs[-1]["rect"] = (r[0], r[1] + 0.05, r[2], r[3] + 0.05)
+            moved = True
+            break
+    bad = pitch_errors(drawing)
+    check("MUT-G21 未登记行移 0.05 格 → 红", moved and bool(bad),
           "; ".join(str(b) for b in bad[:2]) or "未抓住")
 
     print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))

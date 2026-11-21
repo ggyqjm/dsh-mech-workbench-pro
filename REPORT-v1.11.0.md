@@ -69,9 +69,10 @@
 实测：HA/FA/VOTER/NAND_HA × ansi/iec **wire-step=0**；MUT-G11b（注入 0.05 格台阶）真红。
 
 附带修复（由本轮判据暴露）：
-- `ansi_skin_cases.pitch_errors`：terminal-first 的 ≤0.05 格整门平移与"同列行距 2.0"冲突（1.65 格可用净距装不下 0.5+0.7+0.5=1.7），行距容差由 0.01 调到 **0.06**（仍禁止 >0.06 的拉伸；MUT-A4 横移 2 格照红）。
+- `ansi_skin_cases.pitch_errors`：terminal-first 的 ≤0.05 格整门平移会改变同列行距。**不放松阈值**：drawing 的 block 下发 `row_shift` 记录补偿量，行距判据改为 `2.0 + Δrow_shift`，容差仍 **0.005 格**；未登记的行移/拉伸照红（新增 **MUT-G21**：单门 y+0.05 未登记 → 2.05≠2.0 红）。MUT-A4 横移 2 格仍红。
 - `digital_electrical` E3：`fork_point` 只取第一个 ≥3 端点，合并后可能先撞到门输出脚（S5 不画点）；改为取分量内**全部非门端子分叉点**逐个查点。
 - 符号校样：非 `digital_gates` 布局的 IEC 矩形门补输出反相泡（否则 AND/NAND 字节同形）；门类缩略图按实际门体 bbox 裁 40pt pad（原 12pt 切掉泡）。
+- MUT-G20 改为**端到端实测**：渲染时临时把 `DIGITAL_CELL_CM=1.4`，用该次渲染的 `ink_cell_cm`（实测 1.400）回填批次再判 parity（1.763），不再硬编码 1.4。
 
 M1 存量随共线合并下降（同判据口径）：
 
@@ -115,14 +116,14 @@ M1 存量随共线合并下降（同判据口径）：
 | 用例 | 结果 |
 |---|---|
 | `layout_rule_cases` | **75/0**（M1 存量 + MUT-G9、wire-step + MUT-G11b、M9 + MUT-G18、layout_mode） |
-| `digital_gate_cases` | **210/0**（含 NOT band/parity、MUT-G15/G20） |
+| `digital_gate_cases` | **211/0**（含 NOT band/parity、MUT-G15/G20 端到端） |
 | `digital_logic_cases` | **103/0**（E3 fork_points 修后） |
 | `digital_pipeline_cases` | 36/0 |
 | `layout_oracle_cases` | 18/0 |
 | `template_cases` | 31/0 |
 | `label_rule_cases` | 21/0 |
 | `schematic_cases` | 28/0 |
-| `ansi_skin_cases` | 36/0（S11 terminal-first 补偿后行距容差 2.0±0.06） |
+| `ansi_skin_cases` | **37/0**（row_shift 记录值判行距 + MUT-G21） |
 | `symbol_spec_cases` | 142/0（S11 修 IEC 校样矩形门缺反相泡 + 门类缩略图裁切） |
 | `sch_render_golden --all --gate` | render 42/42、oracle 42/42 |
 | 全量 `run_all.py` | **70/70，0 跳过，0 失败，7.9 分钟** |

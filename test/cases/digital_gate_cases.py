@@ -898,10 +898,15 @@ def main(argv):
     if not res.get("ok"):
         check("MUT-G20 渲染", False, str(res.get("error"))[:110])
     else:
-        # HA 是批次第一张；把它换成 1.4cm/格，其余保持
-        cells = [1.4] + list(batch_cells.get("ansi") or [])[1:]
+        # 用**被变异那次渲染实测的** cell_cm，不用硬编码 1.4
+        mut_cell = float(res.get("ink_cell_cm") or 0.0)
+        cells = [mut_cell] + list(batch_cells.get("ansi") or [])[1:]
+        mutated = 1.30 <= mut_cell <= 1.50
+        check("MUT-G20 实测 cell_cm 确实到 1.4 档", mutated,
+              "%.3fcm/格（页宽 %.2fcm）"
+              % (mut_cell, res.get("page_cm", {}).get("w", 0.0)))
         par = gate_parity(cells)
-        check("MUT-G20 被 gate-parity 抓住", par is not None,
+        check("MUT-G20 被 gate-parity 抓住", mutated and par is not None,
               par["note"] if par else
               "max/min=%.3f（未抓住）"
               % (max(cells) / max(min(cells), 1e-9)))

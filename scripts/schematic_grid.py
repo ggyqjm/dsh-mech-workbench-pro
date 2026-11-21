@@ -535,6 +535,7 @@ def _embed_digital_gates(gates, ports, spec):
     # 处置：把受影响的门整体平移 ≤0.05 格，让引脚行落在 ≥0.5 净距上；
     # 只考虑**在它左侧列**的门体（输入走线从左侧干线过来）。必须放在
     # 干道需求计算之前——否则 blocked_rows 变化会多要车道导致槽位不足。
+    _row_shift = {n: 0.0 for n in order}
     for _pass in range(2):
         moved = False
         for name in order:
@@ -567,6 +568,7 @@ def _embed_digital_gates(gates, ports, spec):
             if abs(delta) < 1e-9 or abs(delta) > 0.05:
                 continue
             row_y[name] += delta
+            _row_shift[name] += delta
             for pin in ginfo[name]["inputs"]:
                 _lp = (ginfo[name]["geo"]["pins"].get(pin)
                        or ginfo[name]["geo"]["pins"]["in"])
@@ -1438,6 +1440,9 @@ def _embed_digital_gates(gates, ports, spec):
             # 侧写只读已知键，加法安全），供级列判据按列分组。
             "level": level[name],
             "col": col[name],
+            # v1.11.0 S11：terminal-first 净距补偿量（只读）。
+            # gate-pitch-fixed 用 2.0 + Δshift 的**记录值**判，不再放宽容差。
+            "row_shift": round(_row_shift.get(name, 0.0), 6),
         })
     ports_out = []
     for pname, node in port_items:

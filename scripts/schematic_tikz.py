@@ -45,14 +45,16 @@ SIZE_CEIL_DENSE_CM = 14.0
 # size_cm，scalebox 固定为 DIGITAL_CELL_CM（cm/格），页面大小随内容走；
 # 不补短边白边（白边会把留白算成格，跨图 cell 反而失真）。
 DIGITAL_CELL_CM = 0.90
-# 数字图 PNG 栅格下限 900px @600dpi → 页面宽 ≥3.81cm（门 §6 的 PNG≥900px）。
-# 窄图（如单门 NOT）不足时抬 ink_scale，不补白边。
-DIGITAL_MIN_W_CM = 3.81
+# v1.11.0 S11：数字图统一 750dpi 导出——单门 NOT 的页宽只有 3.3cm，
+# 600dpi 只有 780px，低于"PNG≥900px"的硬门；抬 DPI 而不是抬 scale，
+# 才能让门体 cell_cm 保持 0.90（S7b 的跨图一致）。
+DIGITAL_PNG_DPI = 750
 # v1.11.0 S7b（M6 再改判）：一致性的锚点是教材门体宽（约 0.8–0.9cm），
 # 不是 1.4cm/格。cell_cm 目标 0.90（允许 0.80–1.00 因 >10cm 整体缩而浮动）；
-# 页宽单一口径 4.0–10.0cm——内容 >10cm 才整体缩（cell = 10.0 / 内容格数），
-# <4cm 才整体放（900px 栅格下限之上）。不再按门数分双轨。
-DIGITAL_PAGE_MIN_CM = 4.0
+# 页宽单一口径 3.3–10.0cm——内容 >10cm 才整体缩（cell = 10.0 / 内容格数），
+# <3.3cm 才整体放。S11 把下限 4.0→3.3：NOT 内容 3.66 格 × 0.9 = 3.29cm，
+# 不再被下限放大到 cell 1.09。
+DIGITAL_PAGE_MIN_CM = 3.3
 DIGITAL_PAGE_MAX_CM = 10.0
 DIGITAL_PAGE_FIT = True      # 变异钩子：False 时不自动适配（MUT-G15）
 DENSE_PAGE_WHITELIST = (
@@ -275,32 +277,33 @@ def render(spec):
     # 先编进 staging（不落最终位）——too_dense 拒答必须"不出图"（脏测试 #10 口径）
     from tikz_toolchain import _place_artifact
     if _is_digital:
-        # 墨迹定尺：scalebox=0.90cm/格，页面随内容伸缩（不补 5cm 白边），
-        # 窄图按 900px 栅格下限抬 scale。跨图门体尺寸由此落在同一把尺上。
+        # 墨迹定尺：scalebox=0.90cm/格，页面随内容伸缩（不补短边白边），
+        # 750dpi 导出保证小图 PNG 仍 ≥900px。跨图门体尺寸由此落在同一把尺上。
         info = compile_tex(tex, "schematic", target,
                            ink_scale=DIGITAL_CELL_CM,
-                           min_width_cm=DIGITAL_MIN_W_CM)
-        # v1.11.0 S7b（M6 再改判）：0.90cm/格守教材门体宽；只有内容 >10cm
-        # 才整体缩到 10cm（cell = 10.0 / 内容格数），<4cm 才整体放到 4cm。
+                           png_dpi=DIGITAL_PNG_DPI)
+        # v1.11.0 S7b/S11：0.90cm/格守教材门体宽；内容 >10cm 才整体缩到
+        # 10cm（cell = 10.0 / 内容格数）；<3.3cm 时**不缩门**，加白边补到
+        # 3.3cm（否则 IEC NOT 会被放大到 0.929cm/格，parity 破 1.15）。
         _w1 = info["page_cm"]["w"]
         if DIGITAL_PAGE_FIT and _w1 > DIGITAL_PAGE_MAX_CM:
-            _want = DIGITAL_PAGE_MAX_CM
-        elif DIGITAL_PAGE_FIT and _w1 < DIGITAL_PAGE_MIN_CM:
-            _want = DIGITAL_PAGE_MIN_CM
-        else:
-            _want = None
-        if _want is not None:
-            _ink2 = info["scale"] * _want / _w1
+            _ink2 = info["scale"] * DIGITAL_PAGE_MAX_CM / _w1
             info = compile_tex(tex, "schematic", target,
                                ink_scale=_ink2,
-                               min_width_cm=DIGITAL_MIN_W_CM)
+                               png_dpi=DIGITAL_PNG_DPI)
+        elif DIGITAL_PAGE_FIT and _w1 < DIGITAL_PAGE_MIN_CM:
+            _pad_cm = (DIGITAL_PAGE_MIN_CM - _w1) / 2.0
+            info = compile_tex(tex, "schematic", target,
+                               ink_scale=info["scale"],
+                               png_dpi=DIGITAL_PNG_DPI,
+                               border_pt=2.0 + _pad_cm * 28.4528)
         target = round(max(info["page_cm"]["w"], info["page_cm"]["h"]), 3)
         if raw_size is not None:
             _clamp_note = (
                 "数字图按内容自适应定尺：size_cm 请求 %.2fcm，实际页面 %.2fcm"
-                "（墨迹 %.2fcm/格；窄图按 900px 抬到 %.2fcm/格）"
+                "（墨迹 %.2fcm/格；PNG 按 %ddpi 导出）"
                 % (_size_requested, target, DIGITAL_CELL_CM,
-                   info["scale"]))
+                   DIGITAL_PNG_DPI))
     else:
         info = compile_tex(tex, "schematic", target)
     # 可读性下限在**校准后的最终页宽**上判（脏测试 #10 口径；pass-1 是

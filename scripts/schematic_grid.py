@@ -499,6 +499,8 @@ def _embed_digital_gates(gates, ports, spec):
             pin_row[(name, pin)] = row_y[name] - (_geo["h"] / 2.0 - _lp[1])
     port_row = {}
     _used_port_rows = []
+    port_best_load = {}
+    port_driver = {}
 
     def _uniq_row(base, used):
         y = base
@@ -512,6 +514,7 @@ def _embed_digital_gates(gates, ports, spec):
 
     for pname, node in port_items:
         if node in net_driver and net_driver[node][0] == "gate":
+            port_driver[pname] = net_driver[node][1]
             port_row[pname] = row_y[net_driver[node][1]]
         else:
             loads = net_loads.get(node) or []
@@ -521,8 +524,63 @@ def _embed_digital_gates(gates, ports, spec):
                     "接到门输入或门输出" % pname)
             best = min(loads, key=lambda gl: (row_y[gl[0]],
                                               0 if gl[1] == "in1" else 1))
+            port_best_load[pname] = best
             port_row[pname] = _uniq_row(pin_row[best],
                                         _used_port_rows)
+    # ---- 3.6 引脚行净距（v1.11.0 S11，terminal-first）----
+    # 门体高 0.7 + 输入偏移 0.175 + 布线障碍外扩 0.5 = 1.025；当同层/邻列
+    # 门中心距恰好 1.0 时，下方门的输入行离上方门体只有 0.475 格。Hanan
+    # 网格只在障碍边界（+0.5）上可走，于是会在"边界行"与"引脚行"之间补
+    # 一级 0.025 格台阶（NAND_HA 的 B 干线 0.2mm 错位）。
+    # 处置：把受影响的门整体平移 ≤0.05 格，让引脚行落在 ≥0.5 净距上；
+    # 只考虑**在它左侧列**的门体（输入走线从左侧干线过来）。必须放在
+    # 干道需求计算之前——否则 blocked_rows 变化会多要车道导致槽位不足。
+    for _pass in range(2):
+        moved = False
+        for name in order:
+            down = up = 0.0
+            _hB = ginfo[name]["h"]
+            for pin in ginfo[name]["inputs"]:
+                _lp = (ginfo[name]["geo"]["pins"].get(pin)
+                       or ginfo[name]["geo"]["pins"]["in"])
+                y = row_y[name] - (_hB / 2.0 - _lp[1])
+                for other in order:
+                    if other == name or col[other] >= col[name]:
+                        continue
+                    _hA = ginfo[other]["h"]
+                    top = row_y[other] - _hA / 2.0
+                    bot = row_y[other] + _hA / 2.0
+                    below = y - bot
+                    above = top - y
+                    if 0 < below < 0.5 - 1e-9:
+                        down = max(down, 0.5 - below)
+                    if 0 < above < 0.5 - 1e-9:
+                        up = max(up, 0.5 - above)
+            if down and up:
+                delta = down if down <= up else -up
+            elif down:
+                delta = down
+            elif up:
+                delta = -up
+            else:
+                continue
+            if abs(delta) < 1e-9 or abs(delta) > 0.05:
+                continue
+            row_y[name] += delta
+            for pin in ginfo[name]["inputs"]:
+                _lp = (ginfo[name]["geo"]["pins"].get(pin)
+                       or ginfo[name]["geo"]["pins"]["in"])
+                pin_row[(name, pin)] = row_y[name] - (_hB / 2.0 - _lp[1])
+            for p, (g, _pin) in port_best_load.items():
+                if g == name:
+                    port_row[p] += delta
+            for p, g in port_driver.items():
+                if g == name:
+                    port_row[p] += delta
+            moved = True
+        if not moved:
+            break
+
     demand = {}
     bridge_demand = [0]          # 走廊桥接干道预留（见下方 demand 循环）
     for node, loads in net_loads.items():
@@ -1285,6 +1343,85 @@ def _embed_digital_gates(gates, ports, spec):
         wires[:] = [(pts, n2, o) for (pts, n2, o) in wires if n2 != node]
         for run in new:
             wires.append((run, node, owner))
+
+    # ---- 6.7 合并同网共线碎段（v1.11.0 S11）----
+    # 布线器把一条干线拆成 0.05/0.15 的多段（车道停靠点/让位点），几何上
+    # 是共线的，但在 SVG 里会留下亚 2pt 短段（M1 存量与 wire-step 噪声）。
+    # 只在**度为 2 的共享端点**合并：T 形分叉点保留为端点，预言机的连通
+    # 分量合并规则（共享端点）不受影响。
+    def _rk(p):
+        return (round(float(p[0]), 6), round(float(p[1]), 6))
+
+    def _merge_collinear(segs, prot=()):
+        def _interior(p, skip):
+            """p 是否落在另一段同网线段的内部（T 形/十字分叉，不能合并）。"""
+            for k, (a, b, _o) in enumerate(segs):
+                if k in skip or _eq(p, a) or _eq(p, b):
+                    continue
+                cross = (b[0] - a[0]) * (p[1] - a[1]) \
+                    - (b[1] - a[1]) * (p[0] - a[0])
+                if abs(cross) > 1e-9:
+                    continue
+                if (min(a[0], b[0]) - 1e-9 <= p[0] <= max(a[0], b[0]) + 1e-9
+                        and min(a[1], b[1]) - 1e-9 <= p[1]
+                        <= max(a[1], b[1]) + 1e-9):
+                    return True
+            return False
+
+        while True:
+            inc = {}
+            for idx, (a, b, _o) in enumerate(segs):
+                inc.setdefault(_rk(a), []).append(idx)
+                inc.setdefault(_rk(b), []).append(idx)
+            hit = None
+            for key, idxs in inc.items():
+                if len(idxs) != 2 or key in prot:
+                    continue
+                i, j = idxs
+                a1, b1, _o1 = segs[i]
+                a2, b2, _o2 = segs[j]
+                if _rk(a1) == key:
+                    p, q1 = a1, b1
+                elif _rk(b1) == key:
+                    p, q1 = b1, a1
+                else:
+                    continue
+                if _rk(a2) == key:
+                    q2 = b2
+                elif _rk(b2) == key:
+                    q2 = a2
+                else:
+                    continue
+                cross = (q1[0] - p[0]) * (q2[1] - p[1]) \
+                    - (q1[1] - p[1]) * (q2[0] - p[0])
+                if abs(cross) > 1e-9:
+                    continue
+                if _interior((key[0], key[1]), {i, j}):
+                    continue        # T 形/十字分叉：保留端点与结点
+                hit = (i, j, q1, q2, _o1)
+                break
+            if hit is None:
+                break
+            i, j, q1, q2, owner = hit
+            segs = [s for k, s in enumerate(segs) if k not in (i, j)]
+            segs.append([q1, q2, owner])
+        return segs
+
+    _by_net = {}
+    # 端子/引脚点必须保留为端点（预言机按端点接引脚；合并穿过引脚会让
+    # 引线变成"穿点不接"，且贴体判据的端子豁免也会失效）。
+    _prot_pts = set()
+    for _name in order:
+        _prot_pts.update(_rk(p) for p in term_of[_name].values())
+    for _pts, _net, _owner in wires:
+        for _a, _b in zip(_pts, _pts[1:]):
+            if not _eq(_a, _b):
+                _by_net.setdefault(str(_net), []).append(
+                    [tuple(_a), tuple(_b), _owner])
+    wires = []
+    for _net in _by_net:
+        for _a, _b, _owner in _merge_collinear(_by_net[_net], _prot_pts):
+            wires.append(([_a, _b], _net, _owner))
 
     # ---- 7. 组装 drawing（与模拟通道同构；无轨/无地/无桥）----
     blocks = []

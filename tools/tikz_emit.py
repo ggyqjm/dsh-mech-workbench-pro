@@ -1031,6 +1031,17 @@ def emit_tikz(drawing, spec=None, faults=None):
                          "minimum height=%.2fcm] (%s) at %s {%s};"
                          % ((rect[2] - rect[0]), (rect[3] - rect[1]),
                             bname, PT(bc), gate_op))
+            # v1.11.0 S11：非 digital_gates 布局（符号校样/模拟块）的矩形门
+            # 也要画输出反相泡——否则 NAND 与 AND 在符号校样里字节同形，
+            # S2「易混符号」判据会把它当"泡没画"的事故（实测 0.000）。
+            if btype in ("NAND", "NOR", "XNOR", "NOT"):
+                # 符号校样格是 2×7 的大块，0.14cm 泡缩到 96px 后只剩 1px；
+                # 用 0.24cm 直径，保证 S2 缩略图能看出泡（AND≠NAND）。
+                _r = 0.12
+                _oy = terminals.get("out", (rect[2], bc[1]))[1]
+                lines.append("  \\draw %s node[circle, draw, fill=white, "
+                             "inner sep=0pt, minimum size=%.3fcm]{};"
+                             % (PT((rect[2] + _r, _oy)), 2.0 * _r))
             # v1.7.6：反相小圆改由 pin flags 驱动（§3.6-2，d=0.12 格）
             _emit_pin_marks(blk.get("kind") or "")
             _emit_rect_leads()

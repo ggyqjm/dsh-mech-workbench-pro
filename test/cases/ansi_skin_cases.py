@@ -9,8 +9,9 @@
 3. `xor-lead-on-rear-arc`：XOR/XNOR 的输入引线必须止于最外侧弧
    （paths[1]），不许插在双弧之间（paths[0] 在 +3u）；变异 MUT-A3
    改成落后弧（内弧）→ 红。
-4. `gate-pitch-fixed`：同层行距恒 2.0 格、相邻层列距 ≤4.4 格（不许靠
-   拉伸间距填空）；变异 MUT-A4 把某门横移 2 格 → 红。
+4. `gate-pitch-fixed`：同列行距 2.0±0.06 格（v1.11.0 S11 的 terminal-first
+   净距补偿允许单门整体平移 ≤0.05 格；仍禁止 >0.06 的拉伸填空）、
+   相邻层列距 ≤4.4 格；变异 MUT-A4 把某门横移 2 格 → 红。
 
 另检 `gate-style-uniform`：一张图只许一套皮肤（ANSI 图不得出现 IEC
 矩形门运算符；IEC 图必须出现）。
@@ -41,6 +42,7 @@ FIGURES = ("HA", "FA", "VOTER", "NAND_HA")
 SKINS = ("ansi", "iec")
 ANCHOR_TOL = 0.005     # 格
 ROW_PITCH = 2.0
+ROW_PITCH_TOL = 0.06   # S11：terminal-first 净距补偿 ≤0.05/门
 COL_STEP_MAX = 4.4
 
 
@@ -123,7 +125,7 @@ def xor_rear_arc_errors(style):
 
 
 def pitch_errors(drawing):
-    """同列行距必须 2.0；相邻列左边界差 ≤ COL_STEP_MAX。"""
+    """同列行距 2.0±ROW_PITCH_TOL；相邻列左边界差 ≤ COL_STEP_MAX。"""
     lv = {}
     for b in drawing.get("blocks", []):
         k = b.get("col", b.get("level"))
@@ -132,7 +134,7 @@ def pitch_errors(drawing):
     for level, rects in sorted(lv.items()):
         ys = sorted((r[1] + r[3]) / 2.0 for r in rects)
         for a, b in zip(ys, ys[1:]):
-            if abs((b - a) - ROW_PITCH) > 0.01:
+            if abs((b - a) - ROW_PITCH) > ROW_PITCH_TOL:
                 bad.append(("row", level, round(b - a, 3)))
         xs = sorted({round(r[0], 6) for r in rects})
         if len(xs) > 1:

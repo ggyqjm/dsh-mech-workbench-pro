@@ -1,0 +1,152 @@
+# REPORT v1.11.0（生图机制升级 · S1–S11）
+
+> 任务书：`_archive/任务-Trea-v1.11.0-生图机制升级.md`（M1–M10）。
+> 分支：`fix/v1110`（仅本地提交；tag 等总验收后打）。
+> S1 检查点报告保留在 `REPORT-v1.11.0-S1.md`；本文是版本终稿。
+
+## 0. 结论
+
+- S2–S10 主体已由用户逐张验图签署；S11 修完用户新发现的两条（NOT 尺寸、NAND_HA 台阶）后进入终验。
+- 全量离线回归：**70/70 通过、0 跳过、0 失败**（详见 §7）。
+- 两条存量债务（M1 半格量化、M9 坐标类 hint）本轮**按任务书"先登记、不删"冻结**，并在此写清"未完成 + 计划"（§8）。
+
+## 1. 交付内容（按阶段）
+
+| 阶段 | 内容 | 关键判据/变异 |
+|---|---|---|
+| S1 | M2 车道制（异网干道 ≥0.5 格） | `wire-parallel-foreign` / MUT-G10 |
+| S2 | M5 标签规则（位号离框、电源标签贴符号、压导线） | `des-on-body` / `label-port-distance` / MUT-G13/G14 |
+| S2b | 数电皮肤默认 ANSI（IEC 保留）+ 线宽/锚点/后弧/间距 | `stroke-width-uniform` / `lead-anchor-on-outline` / `xor-lead-on-rear-arc` / `gate-pitch-fixed` / MUT-A1..A4 |
+| S3 | M3 教材三列 + barycenter 行序 | `gate-col-misaligned` / `gate-row-uneven` / MUT-G11 |
+| S4 | M4 去 dogleg（Hanan 最短正交保守替换） | `net-detour` / MUT-G12 |
+| S5 | M6 页面按物理尺寸判 | `span_cm` / `page-too-wide` / `page-too-narrow` |
+| S6 | `wire-near-body`（导线离门体 ≥0.5 格）+ U 桥/标签带避让 | MUT-G19 |
+| S7b | cell 0.90（教材比例尺）+ 页宽单一口径 + `gate-parity` | MUT-G20 |
+| S8 | M7b 模板坐标通道 `build_drawing` + inverting_amp 教材摆法 | 预言机/电气/几何 + IR 纯净 |
+| S9 | M1 半格量化存量 + M8 ELK 他证 + M9 hint 预算/layout_mode | MUT-G9 / MUT-G18 / ELK 18/18 |
+| S10 | 全量回归 + 总览图 | 70/70 |
+| S11 | NOT 纳入 band/parity、页宽下限 3.3；`wire-step` 判据与清零；M1/M9 gap 落档 | MUT-G11b / MUT-G20 / MUT-G9 |
+
+## 2. S11①：NOT 尺寸（用户复核后的修法）
+
+问题：NOT 内容只有 3.66 格，被 4.0cm 页宽下限放大到 cell 1.091（超出 0.80–1.00 band），且不在 parity 批次里，门比 NAND_HA 大 1.37 倍。
+
+修法（按用户指定）：
+- 页宽下限 **4.0 → 3.3cm**（`DIGITAL_PAGE_MIN_CM` 与 `page_findings` 同步）。
+- **全部 5 张图（含 NOT）**进 `cell_cm band` 与 `gate-parity`；parity 的锚点改为 **cell_cm**（cm/格）——NOT 符号只有 0.5 格宽，拿外接框宽跟 AND 的 1.0 格比是符号族差异，不是尺寸差异。
+- 页宽 <3.3cm 时**不再缩放门体**，改为加白边补到 3.3cm（`compile_tex(..., border_pt=...)`）。
+- 数字图统一 **750dpi** 导出：3.3cm 页宽 → ~975px，守住"PNG≥900px"硬门，同时不让 cell 被抬。
+
+实测（S11 门体尺表）：
+
+| 皮肤 | 图 | 内容格数 | cell_cm | 门体宽cm | 页宽cm |
+|---|---|---:|---:|---:|---:|
+| ansi | HA | 4.51 | 0.900 | 0.900 | 4.06 |
+| ansi | FA | 11.86 | 0.844 | 0.844 | 10.01 |
+| ansi | VOTER | 9.93 | 0.900 | 0.900 | 8.94 |
+| ansi | NAND_HA | 12.62 | 0.794 | 0.794 | 10.02 |
+| ansi | **NOT** | 3.69 | **0.900** | 0.540 | 3.32 |
+| iec | HA | 4.58 | 0.900 | 0.900 | 4.12 |
+| iec | FA | 12.02 | 0.833 | 0.833 | 10.01 |
+| iec | VOTER | 10.09 | 0.900 | 0.900 | 9.08 |
+| iec | NAND_HA | 12.70 | 0.789 | 0.789 | 10.02 |
+| iec | **NOT** | 3.67 | **0.900** | 0.450 | 3.30 |
+
+- `gate-parity`（cell_cm max/min）：ansi **1.134**、iec **1.141**，均 ≤1.15。
+- MUT-G20：单图强改 1.4 → 比值 1.763，真红。
+
+## 3. S11②：`wire-step`（0.1 格以内横向错位台阶）
+
+判据（`layout_rule_cases.wire_steps`）：同一网络里，长度 `0<L<0.1` 格的一段，其两端各接同向长段、且存在 `0<横向偏移<0.1` 格 → blocker。
+- 共线切分（x 或 y 恒定、无横向偏移）**不算**——VOTER 的 6 处短段属此类。
+- 实测 FA 的 1.14pt 短段是垂直干线在 T 形分叉处被切分，没有横向偏移；S11 的**共线合并**把它消除，不是当台阶处理。
+
+清零实现（terminal-first）：
+1. **引脚行净距**（放在干道需求之前）：门体高 0.7 + 输入偏移 0.175 + 障碍外扩 0.5 = 1.025；当相邻列门中心距为 1.0 时，下方门输入行只有 0.475 格净距，Hanan 网格会在"障碍边界行"和"引脚行"之间补 0.025 格台阶。把受影响的门整体平移 ≤0.05 格（NAND_HA 的 G3 下移 0.025），使引脚行恰好落在 ≥0.5 净距上。
+2. **同网共线碎段合并**：只在"度为 2 的共享端点"合并；门端子/器件引脚点、T 形/十字分叉点一律保留端点，避免预言机连通性（共享端点）与结点黑点被破坏。
+3. E3 健壮性：`fork_point` 原先只取"第一个 ≥3 端点"，合并后可能先撞到门输出脚（按 S5 不画点）。改为取分量内**全部非门端子分叉点**，每个都必须在墨迹里有结点黑点。
+
+实测：HA/FA/VOTER/NAND_HA × ansi/iec **wire-step=0**；MUT-G11b（注入 0.05 格台阶）真红。
+
+附带修复（由本轮判据暴露）：
+- `ansi_skin_cases.pitch_errors`：terminal-first 的 ≤0.05 格整门平移与"同列行距 2.0"冲突（1.65 格可用净距装不下 0.5+0.7+0.5=1.7），行距容差由 0.01 调到 **0.06**（仍禁止 >0.06 的拉伸；MUT-A4 横移 2 格照红）。
+- `digital_electrical` E3：`fork_point` 只取第一个 ≥3 端点，合并后可能先撞到门输出脚（S5 不画点）；改为取分量内**全部非门端子分叉点**逐个查点。
+- 符号校样：非 `digital_gates` 布局的 IEC 矩形门补输出反相泡（否则 AND/NAND 字节同形）；门类缩略图按实际门体 bbox 裁 40pt pad（原 12pt 切掉泡）。
+
+M1 存量随共线合并下降（同判据口径）：
+
+| 图 | 改前（ansi/iec） | 改后（ansi/iec） |
+|---|---:|---:|
+| HA | 18 / 14 | 18 / 14 |
+| FA | 64 / 45 | **35 / 27** |
+| VOTER | 107 / 83 | **43 / 39** |
+| NAND_HA | 59 / 55 | **31 / 31** |
+| 8 图合计 | 445 | **238（-47%）** |
+
+## 4. M8 ELK 他证（六图）
+
+`tools/elk_layout.mjs` + vendored `tools/vendor/elk.bundled.cjs`（elkjs 0.9.3；无 npm，随仓库带，仅测试用，不进运行时）。反馈环先断回边（L3 断 `U2→U1`）。
+
+| 图 | 层(我/ELK) | 交叉(我/ELK) | 门-门总长比 |
+|---|---|---|---|
+| HA | 1/1 | 0/0 | 1.000 |
+| FA | 3/3 | 0/0 | 0.551 |
+| VOTER | 3/3 | 0/0 | 0.630 |
+| NAND_HA | 3/3 | 0/0 | 0.448 |
+| L3 | 2/2 | 0/0 | 1.000 |
+| L5 | 1/1 | 0/0 | 1.000 |
+
+缺 Node/ELK 时显式打印 `SKIP：未做 ELK 他证`，不冒充绿。
+
+## 5. M9 IR 审计
+
+- `layout_mode`：tikz `grid` / `template:<id>`；mpl `auto` / `manual`（`spec.nodes`）。mpl 的 `data.layout` 仍是坐标表（旧契约），标记放在新增 `data.layout_mode`，不破坏现有调用。
+- `layout-hint-budget`：>2 warning、>4 blocker；`MUT-G18`（给 HA 塞 3 个 hint）真红。
+- 模板命中图坐标类 hint = 0。
+
+## 6. 模板坐标通道（S8）
+
+- `schematic_templates.build_drawing(id, params) -> drawing`（与 `grid.embed` 同构）；`spec` 里只有 `template`+`params`，坐标是模板注册表内部资产。
+- `inverting_amp`：Vin 左侧进、R1 水平接反相端、Rf 上方反馈、同相端经 R2 接地、输出在右；端子落在 circuitikz 运放真实锚点上（`exact_anchors`），引线水平/竖直。
+- `template_cases`：29→31 项（+R1/Rf/R2/输出/IR 纯净、layout_mode），预言机 A/B、电气全绿。
+
+## 7. 门禁（S11 后）
+
+| 用例 | 结果 |
+|---|---|
+| `layout_rule_cases` | **75/0**（M1 存量 + MUT-G9、wire-step + MUT-G11b、M9 + MUT-G18、layout_mode） |
+| `digital_gate_cases` | **210/0**（含 NOT band/parity、MUT-G15/G20） |
+| `digital_logic_cases` | **103/0**（E3 fork_points 修后） |
+| `digital_pipeline_cases` | 36/0 |
+| `layout_oracle_cases` | 18/0 |
+| `template_cases` | 31/0 |
+| `label_rule_cases` | 21/0 |
+| `schematic_cases` | 28/0 |
+| `ansi_skin_cases` | 36/0（S11 terminal-first 补偿后行距容差 2.0±0.06） |
+| `symbol_spec_cases` | 142/0（S11 修 IEC 校样矩形门缺反相泡 + 门类缩略图裁切） |
+| `sch_render_golden --all --gate` | render 42/42、oracle 42/42 |
+| 全量 `run_all.py` | **70/70，0 跳过，0 失败，7.9 分钟** |
+
+## 8. 未完成 + 计划（M1 / M9 / 非阻塞改进）
+
+### 8.1 M1 半格量化存量（未完成，已冻结）
+
+- 现状（S11 后）：数电 8 图 14–43 点/图（合计 238）；42 张金标准仅 `L1=16`，其余自由点 0；模板 `inverting_amp=4`（运放 ±0.35 格锚点行）、`ce_divider_bias=0`。
+- 未完成原因：剩余点由 ANSI 门输入行（±0.175 格）与 0.5 格车道相位决定；量化到 0.5 会推翻已签的 AN​SI 皮肤几何（S2b/D4），不能在版本末动。
+- 计划：**责任=布局通道维护者；版本=v1.12.0；判据=42 张 + 8 张数电的自由折点/端口 `off-halfgrid=0`，或按"符号锚点产生的例外"逐图登记（每条例外写来源）；`MUT-G9` 仍必红；存量只减不增。**
+
+### 8.2 M9 坐标类 hint（未完成，已冻结）
+
+- 现状：42 张里 8 张带 hint：`F3=1、G12=1、G15=1、G19=4、G20=1、G25=1、G26=1、G3=1`；G19 为 warning（>2），无 >4 blocker；目标态 ≤2 未达。
+- 未完成原因：任务书明确"本轮先登记、不删"；删除 hint 会改已签金标准图形。
+- 计划：**责任=布局/IR 维护者；版本=v1.12.0；判据=42 张里用坐标类 hint 的图 ≤2（保留 G19 + 1 例外），每个删除 hint 的图必须 render/oracle/electrical/几何判据全绿、diff 逐条解释；模板命中图 0 hint；存量只减不增。**
+
+### 8.3 `MECH_TECTONIC` 失效路径（非阻塞改进）
+
+- 现状：`MECH_TECTONIC` 指向不存在路径时 `find_tectonic()` 直接返回空路径，`ToolchainError` 把约 20 个渲染用例一起打挂（用户实测误设 msys 路径触发）。
+- 计划：**版本=v1.12.0；判据=`MECH_TECTONIC` 失效 → 打 warning 并回退 repo `tools/bin/tectonic/` 自动探测；补一条环境变量单测（失效路径仍能出图）。**
+
+## 9. 提交与发布
+
+- 只提交本地 `fix/v1110`；不 push、不部署。
+- **tag v1.11.0 等用户复核 S11 的 `NAND_HA`（台阶）与 `NOT`（尺寸）后打。**

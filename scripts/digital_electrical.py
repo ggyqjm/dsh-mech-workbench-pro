@@ -345,9 +345,20 @@ def run_e1_e5(fig, spec, expected):
         fanout_of[name] = loads
         if len(loads) < 2:
             continue
-        fp = comp.fork_point(cid, 3)
-        dot_ok = False
-        if fp is not None:
+        # v1.11.0 S11：fork_point 只返回"第一个 ≥3 端点"，对绘制顺序敏感
+        # （合并共线段后可能先撞到门输出脚——那里按 S5 不画点）。改为取
+        # 该分量**全部**非门端子分叉点，每个都必须在墨迹里有结点黑点。
+        def _is_gate_pin(p):
+            return any(abs(p[0] - q[0]) <= 0.01 and abs(p[1] - q[1]) <= 0.01
+                       for q in pin_owner)
+
+        fps = [p for p in comp.fork_points(cid, 3) if not _is_gate_pin(p)]
+        if not fps:
+            fp0 = comp.fork_point(cid, 3)
+            fps = [fp0] if fp0 is not None else []
+        missing = []
+        for fp in fps:
+            dot_ok = False
             for c in fig["svg_data"].get("circles") or []:
                 r_cell = c["r"] / k
                 if 0.05 <= r_cell <= 0.12 and \
@@ -355,11 +366,13 @@ def run_e1_e5(fig, spec, expected):
                         abs(c["c"][1] - fp[1]) <= 0.2 * k:
                     dot_ok = True
                     break
-        if not fp:
+            if not dot_ok:
+                missing.append(fp)
+        if not fps:
             findings.append({"id": "E3", "level": "blocker", "gate": name,
                              "note": "门 %s 输出扇出 %d 路但墨迹无 ≥3 端点"
                                      "分叉" % (name, len(loads))})
-        elif not dot_ok:
+        elif missing:
             findings.append({"id": "E3", "level": "blocker", "gate": name,
                              "note": "门 %s 扇出 %d 路分叉处无结点黑点"
                                      % (name, len(loads))})

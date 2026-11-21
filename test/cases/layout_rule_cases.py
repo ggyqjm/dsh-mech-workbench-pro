@@ -417,10 +417,10 @@ def render_with_injection(fig_name, style, inject=True):
 # 量化重排留待后续（避免破坏已签的 ANSI 几何）。
 # ---------------------------------------------------------------------------
 HALFGRID_BASELINE = {
-    ("HA", "ansi"): 18, ("FA", "ansi"): 64,
-    ("VOTER", "ansi"): 107, ("NAND_HA", "ansi"): 59,
-    ("HA", "iec"): 14, ("FA", "iec"): 45,
-    ("VOTER", "iec"): 83, ("NAND_HA", "iec"): 55,
+    ("HA", "ansi"): 18, ("FA", "ansi"): 35,
+    ("VOTER", "ansi"): 43, ("NAND_HA", "ansi"): 31,
+    ("HA", "iec"): 14, ("FA", "iec"): 27,
+    ("VOTER", "iec"): 39, ("NAND_HA", "iec"): 31,
 }
 # 42 张金标准里唯一带自由非半格折点的图（L1 的门级块输入行距，属符号几何）
 GOLDEN_HALFGRID_BASELINE = {"L1": 16}
@@ -470,6 +470,64 @@ def _inject_offgrid(drawing):
     """MUT-G9：塞一条折点在 0.34 格的走线。"""
     drawing["wires"].append(([(0.34, 0.34), (0.84, 0.34)],
                              "mut-offgrid", "MUT-G9"))
+
+
+# ---------------------------------------------------------------------------
+# v1.11.0 S11：wire-step（0.1 格以内的横向错位台阶）
+# ---------------------------------------------------------------------------
+def _eqp(a, b, tol=1e-6):
+    return abs(a[0] - b[0]) < tol and abs(a[1] - b[1]) < tol
+
+
+def wire_steps(drawing, tol=0.1):
+    """同网短台阶：一段 <tol 且两端各接同向长段（0<偏移<tol）。
+
+    典型病灶：干线在"障碍边界行"（门体+0.5）与"引脚行"（门体+0.475）
+    之间补一级 0.025 格竖直短段，PNG 里约 5px，视觉上是线自己拐了一下。
+    共线切分（VOTER 的 x 恒定短段）不算——两端没有横向偏移。
+    """
+    segs = {}
+    for pts, net, owner in drawing.get("wires") or []:
+        for a, b in zip(pts, pts[1:]):
+            if _eqp(a, b):
+                continue
+            segs.setdefault(str(net), []).append((a, b, owner))
+
+    def has_dir(p, horiz):
+        for p1, p2, _o in segs_here:
+            dx = abs(p1[0] - p2[0])
+            dy = abs(p1[1] - p2[1])
+            if (_eqp(p1, p) or _eqp(p2, p)):
+                if horiz and dx > 1e-6 and dy < 1e-6:
+                    return True
+                if not horiz and dy > 1e-6 and dx < 1e-6:
+                    return True
+        return False
+
+    hits = []
+    for net, ss in segs.items():
+        segs_here = ss
+        for a, b, owner in ss:
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            if abs(dx) < 1e-6 and 0 < abs(dy) < tol:
+                if has_dir(a, True) and has_dir(b, True):
+                    hits.append((net, owner, "V", round(dy, 4),
+                                 (round(a[0], 3), round(a[1], 3))))
+            elif abs(dy) < 1e-6 and 0 < abs(dx) < tol:
+                if has_dir(a, False) and has_dir(b, False):
+                    hits.append((net, owner, "H", round(dx, 4),
+                                 (round(a[0], 3), round(a[1], 3))))
+    return hits
+
+
+def _inject_step(drawing):
+    """MUT-G11b：塞一条 0.05 格横向错位的台阶。"""
+    drawing["wires"].append(([(0.0, 1.0), (2.0, 1.0)],
+                             "mut-step", "MUT-step"))
+    drawing["wires"].append(([(2.0, 1.0), (2.0, 1.05)],
+                             "mut-step", "MUT-step"))
+    drawing["wires"].append(([(2.0, 1.05), (4.0, 1.05)],
+                             "mut-step", "MUT-step"))
 
 
 # ---------------------------------------------------------------------------
@@ -664,6 +722,19 @@ def main():
     n1 = halfgrid_count(d)
     check("MUT-G9 被 off-halfgrid 抓住", n1 > base and n1 > n0,
           "存量 %d → %d（登记 %d）" % (n0, n1, base))
+
+    # ---- S11 wire-step：横向错位台阶清零 ----
+    print("== S11 wire-step：同网 0<偏移<0.1 格的短台阶 ==")
+    for style in ("ansi", "iec"):
+        for fig_name in figs:
+            hits = wire_steps(m1_plans[(fig_name, style)])
+            check("%s/%s wire-step=0" % (fig_name, style), not hits,
+                  "; ".join("n%s %s %s格 @%s" % h for h in hits[:3]) or "0")
+    d_step = m1_plans[("HA", "ansi")]
+    _inject_step(d_step)
+    hits = wire_steps(d_step)
+    check("MUT-G11b 被 wire-step 抓住", bool(hits),
+          "; ".join("n%s %s %s格" % h[:3] for h in hits[:2]) or "未抓住")
 
     # ---- M9 IR 纯净度：layout-hint-budget + layout_mode ----
     print("== M9 layout-hint-budget：坐标类 hint 预算（>2 warning / >4 blocker）==")

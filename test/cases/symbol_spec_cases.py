@@ -1196,12 +1196,14 @@ CONFUSION_GROUPS = [
 
 def _thumb(png):
     """96×96 符号缩略图。裁剪优先级：
-    1. geom bodies 的**被测符号**矩形（纯 rect body；剔除含宿主
+    1. 门类：SVG 里**画出的矩形门体**（IEC 校样格）bbox + pad——block_borders
+       是 2×7 大块，96px 缩略后输出反相泡只剩 1px（AND/NAND 实测 0.000）；
+    2. geom bodies 的**被测符号**矩形（纯 rect body；剔除含宿主
        V1/R1/R2/RL 引脚质心的 body——校样格的宿主占版面主导，整格对比
        会把两张几乎全白的图判成"相似"）；
-    2. 块类（bodies 全是 glyph dict）：block_borders[0].rect（含端子边沿，
+    3. 块类（bodies 全是 glyph dict）：block_borders[0].rect（含端子边沿，
        反相泡画在边上，pad 必须盖住）；
-    3. 回退：整页墨迹 bbox（marker/ground 类——不在易混组，只受全局
+    4. 回退：整页墨迹 bbox（marker/ground 类——不在易混组，只受全局
        同图下限约束）。
     旧实现整页直压 96×96 且裁剪被 `if False` 禁用——六组全部假红。
     """
@@ -1209,8 +1211,17 @@ def _thumb(png):
     im = Image.open(png).convert("L")
     pt2px = 600.0 / 72.0
     rect = None
+    kind = os.path.splitext(os.path.basename(png))[0]
+    if kind in ("AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER"):
+        try:
+            import digital_ink
+            rs = digital_ink.parse_rects(os.path.splitext(png)[0] + ".svg")
+            if rs:
+                rect = max(rs, key=lambda r: (r[2] - r[0]) * (r[3] - r[1]))
+        except Exception:
+            rect = None
     gpath = png[:-4] + ".geom.json"
-    if os.path.isfile(gpath):
+    if rect is None and os.path.isfile(gpath):
         with open(gpath, encoding="utf-8") as fh:
             g = json.load(fh)
         by_dev = {}
@@ -1236,7 +1247,10 @@ def _thumb(png):
             b = g["block_borders"][0]["rect"]
             rect = (b[0], b[1], b[0] + b[2], b[1] + b[3])
     if rect is not None:
-        pad = 12.0
+        # 门类的输出泡在 IEC 矩形外侧 ~7pt；pad 12 会把它切掉（AND/NAND
+        # 缩略图 0.000 的根因），门类用 40pt。
+        pad = 40.0 if kind in ("AND", "NAND", "OR", "NOR", "XOR", "XNOR",
+                               "NOT", "BUFFER") else 12.0
         x0, y0, x1, y1 = rect[0] - pad, rect[1] - pad, rect[2] + pad, rect[3] + pad
         box = (int(max(0, x0 * pt2px)), int(max(0, y0 * pt2px)),
                int(min(im.width, x1 * pt2px)), int(min(im.height, y1 * pt2px)))

@@ -206,13 +206,13 @@ def _write_text_file(directory, stem, ext, content):
     return final
 
 
-def _export_png_svg(pymupdf, pdf_path, workdir, stem):
-    """从 PDF 导出 PNG(600dpi)+SVG(文字转路径)。png/svg 路径经 _safe_join 校验。"""
+def _export_png_svg(pymupdf, pdf_path, workdir, stem, dpi=600):
+    """从 PDF 导出 PNG(默认 600dpi)+SVG(文字转路径)。png/svg 路径经 _safe_join 校验。"""
     doc = pymupdf.open(pdf_path)
     page = doc[0]
     w_cm = page.rect.width / PT_PER_CM
     h_cm = page.rect.height / PT_PER_CM
-    pix = page.get_pixmap(dpi=600)
+    pix = page.get_pixmap(dpi=int(dpi))
     png_path = _safe_join(workdir, stem, ".png")
     pix.save(png_path)
     svg_path = _write_text_file(workdir, stem, ".svg",
@@ -296,7 +296,8 @@ def _pdf_cache_read_meta(pdf_path):
     except Exception:
         return None
 def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
-                gate_pass1=None, ink_scale=None, min_width_cm=None):
+                gate_pass1=None, ink_scale=None, min_width_cm=None,
+                png_dpi=600, border_pt=2.0):
     """编译 TikZ 源 → pdf/svg/png + page_cm。
 
     tex 必须含 tikz_emit 的 scalebox 占位符（校准靠替换它）。
@@ -351,6 +352,10 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     # 结果已定（meta 里带着当时的 pass-1 尺寸）。
     _cache_extra = ("" if ink_scale is None
                     else "|ink=%.4f|minw=%s" % (ink_scale, min_width_cm))
+    if abs(float(png_dpi) - 600.0) > 1e-6:
+        _cache_extra += "|dpi=%s" % png_dpi
+    if abs(float(border_pt) - 2.0) > 1e-6:
+        _cache_extra += "|border=%.3f" % float(border_pt)
     cache_key = _pdf_cache_key(tex, target_cm, _cache_extra) \
         if _pdf_cache_enabled() else None
     cached_pdf = _pdf_cache_hit(cache_key) if cache_key else None
@@ -361,7 +366,7 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
         if isinstance(meta.get("scale"), (int, float)) and meta.get("w1"):
             pymupdf = _import_pymupdf()
             w_cm, h_cm, png_path, svg_path, png_w, png_h = _export_png_svg(
-                pymupdf, work_pdf, workdir, stem)
+                pymupdf, work_pdf, workdir, stem, dpi=png_dpi)
             if out_png:
                 png_path = _place_artifact(png_path, out_png, ".png")
             if out_svg:
@@ -430,26 +435,28 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     long0, short0 = max(w0, h0), min(w0, h0)
 
     # ---- v1.10.0 T5-D10：墨迹定尺模式 ----
-    # scalebox 直接取 ink_scale（cm/格），页面随内容伸缩；不补 5cm 白边
-    # （白边会把留白算成"格"，跨图 cell 反而失真）。只按 min_width_cm 抬
-    # 下限——保证数字图 900px 栅格下限。
+    # scalebox 直接取 ink_scale（cm/格），页面随内容伸缩；默认不补白边
+    # （白边会把留白算成"格"，跨图 cell 反而失真）。border_pt 由调用方
+    # 在"页宽低于下限但不能再缩放"时加白边用（S11：NOT 的 3.3cm 下限）。
     if ink_scale is not None:
         scale = float(ink_scale)
+        _bpt = float(border_pt)
+        _bcm = _bpt / 28.4528
         if min_width_cm:
             scale = max(scale, (float(min_width_cm) - 2 * P1_cm) / w0)
-        _compile(scale, 2.0)
+        _compile(scale, _bpt)
         # 细化 ≤2 轮：只校 scalebox 的 4 位小数误差（不碰白边）
         for _ in range(2):
             doc = pymupdf.open(pdf_path)
             wf = doc[0].rect.width / PT_PER_CM
             doc.close()
-            want = scale * w0 + 2 * P1_cm
+            want = scale * w0 + 2 * _bcm
             if abs(wf - want) <= CAL_TOL_CM:
                 break
-            scale = scale * want / max(wf, 1e-6)
-            _compile(scale, 2.0)
+            scale = max((want - 2 * _bcm) / max(w0, 1e-6), 1e-9)
+            _compile(scale, _bpt)
         w_cm, h_cm, png_path, svg_path, png_w, png_h = _export_png_svg(
-            pymupdf, pdf_path, workdir, stem)
+            pymupdf, pdf_path, workdir, stem, dpi=png_dpi)
         if out_png:
             png_path = _place_artifact(png_path, out_png, ".png")
         if out_svg:
@@ -513,7 +520,7 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
         tries += 1
     # ---- 导出 + 落盘（路径校验收口在 _export_png_svg/_place_artifact）----
     w_cm, h_cm, png_path, svg_path, png_w, png_h = _export_png_svg(
-        pymupdf, pdf_path, workdir, stem)
+        pymupdf, pdf_path, workdir, stem, dpi=png_dpi)
     if out_png:
         png_path = _place_artifact(png_path, out_png, ".png")
     if out_svg:

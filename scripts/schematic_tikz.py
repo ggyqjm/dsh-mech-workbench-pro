@@ -43,17 +43,17 @@ SIZE_CEIL_DENSE_CM = 14.0
 # v1.10.0 T5-D10：数字门级图"墨迹定尺"。跨图 cell_cm 差 3 倍（2 门 3.28 vs
 # 5 门 0.96）的根因是"一律 9cm"——小图被放大、大图被压密。数字图忽略
 # size_cm，scalebox 固定为 DIGITAL_CELL_CM（cm/格），页面大小随内容走；
-# 不补 5cm 短边白边（白边会把留白算成格，跨图 cell 反而失真）。
-DIGITAL_CELL_CM = 1.4
+# 不补短边白边（白边会把留白算成格，跨图 cell 反而失真）。
+DIGITAL_CELL_CM = 0.90
 # 数字图 PNG 栅格下限 900px @600dpi → 页面宽 ≥3.81cm（门 §6 的 PNG≥900px）。
 # 窄图（如单门 NOT）不足时抬 ink_scale，不补白边。
 DIGITAL_MIN_W_CM = 3.81
-# v1.11.0 S7（M6 改判）：cell_cm 固定 1.4 跨图一致（字号优先）；页宽
-# 5–10cm，只有 >10cm 才整体缩到 9.5、<5cm 才放大到 5。多门图仍按 8–10 校验
-# （见 digital_gate_cases.page_findings），单/双门小图允许 5–8。
-DIGITAL_PAGE_MIN_CM = 5.0
+# v1.11.0 S7b（M6 再改判）：一致性的锚点是教材门体宽（约 0.8–0.9cm），
+# 不是 1.4cm/格。cell_cm 目标 0.90（允许 0.80–1.00 因 >10cm 整体缩而浮动）；
+# 页宽单一口径 4.0–10.0cm——内容 >10cm 才整体缩（cell = 10.0 / 内容格数），
+# <4cm 才整体放（900px 栅格下限之上）。不再按门数分双轨。
+DIGITAL_PAGE_MIN_CM = 4.0
 DIGITAL_PAGE_MAX_CM = 10.0
-DIGITAL_PAGE_SHRINK_CM = 9.5
 DIGITAL_PAGE_FIT = True      # 变异钩子：False 时不自动适配（MUT-G15）
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
@@ -243,7 +243,8 @@ def render(spec):
     # T5-D10：数字图按内容定尺（忽略 size_cm）。真正的定尺在下方 compile_tex
     # 的 ink_scale 模式；这里只给一个"页长估计"用于缓存键与日志。
     if _is_digital:
-        target = max(5.0, DIGITAL_CELL_CM * (max(span_x, span_y) + 0.4))
+        target = max(DIGITAL_PAGE_MIN_CM,
+                     DIGITAL_CELL_CM * (max(span_x, span_y) + 0.4))
         _auto_size = True
 
     # 教材出版通道：值必填（脏测试 #7 口径——不猜值、不出无值符号）
@@ -260,16 +261,16 @@ def render(spec):
     # 先编进 staging（不落最终位）——too_dense 拒答必须"不出图"（脏测试 #10 口径）
     from tikz_toolchain import _place_artifact
     if _is_digital:
-        # 墨迹定尺：scalebox=1.4cm/格，页面随内容伸缩（不补 5cm 白边），
-        # 窄图按 900px 栅格下限抬 scale。跨图 cell_cm 由此落在同一把尺上。
+        # 墨迹定尺：scalebox=0.90cm/格，页面随内容伸缩（不补 5cm 白边），
+        # 窄图按 900px 栅格下限抬 scale。跨图门体尺寸由此落在同一把尺上。
         info = compile_tex(tex, "schematic", target,
                            ink_scale=DIGITAL_CELL_CM,
                            min_width_cm=DIGITAL_MIN_W_CM)
-        # v1.11.0 S7（M6 改判）：cell_cm 固定 1.4；只处理越界——>10cm 缩到
-        # 9.5，<5cm 放大到 5。8cm 以下不再强行放大（HA 回到 ~6cm，与 FA 同字号）。
+        # v1.11.0 S7b（M6 再改判）：0.90cm/格守教材门体宽；只有内容 >10cm
+        # 才整体缩到 10cm（cell = 10.0 / 内容格数），<4cm 才整体放到 4cm。
         _w1 = info["page_cm"]["w"]
         if DIGITAL_PAGE_FIT and _w1 > DIGITAL_PAGE_MAX_CM:
-            _want = DIGITAL_PAGE_SHRINK_CM
+            _want = DIGITAL_PAGE_MAX_CM
         elif DIGITAL_PAGE_FIT and _w1 < DIGITAL_PAGE_MIN_CM:
             _want = DIGITAL_PAGE_MIN_CM
         else:

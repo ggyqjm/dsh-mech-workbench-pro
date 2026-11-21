@@ -353,18 +353,55 @@ def d6_span(fig):
 
 
 def page_findings(page_cm, n_gates=None):
-    """v1.11.0 S7（M6 改判）：页宽 5–10cm；多门图（≥3 门）按 8–10 校验。"""
+    """v1.11.0 S7b（M6 再改判）：页宽单一口径 4.0–10.0cm。
+
+    撤掉"多门 8–10 / 单双门 5–10"双轨——双轨正是把 HA 放大到 2.0cm/格
+    的元凶（逼小图填满 8cm）。门数不再参与判据；n_gates 仅保留调用签名。
+    """
     w = float((page_cm or {}).get("w") or 0.0)
-    lo = 8.0 if (n_gates is not None and int(n_gates) >= 3) else 5.0
     out = []
-    if w < lo - 0.05:      # 5.0/8.0 的像素测量尾差（缩放到 5.0 实测 4.997）
+    if w < 4.0 - 0.05:     # 像素测量尾差（缩放到 4.0 实测 3.997）
         out.append({"id": "page-too-narrow", "level": "blocker", "gate": "-",
-                    "note": "页面宽 %.2fcm < %.1fcm（%s图成图下限）"
-                            % (w, lo, "多门" if lo >= 8 else "单/双门")})
-    elif w > 10.5 + 1e-9:
+                    "note": "页面宽 %.2fcm < 4.0cm（成图下限）" % w})
+    elif w > 10.0 + 0.05:
         out.append({"id": "page-too-wide", "level": "blocker", "gate": "-",
-                    "note": "页面宽 %.2fcm > 10.5cm（成图尺寸上限）" % w})
+                    "note": "页面宽 %.2fcm > 10.0cm（成图尺寸上限）" % w})
     return out
+
+
+PT_PER_CM = 28.34645669
+
+
+def gate_bodies_cm(fig):
+    """门体外接宽/高（cm）：sidecar 门框 rect = [x, y, w, h]（pt）。"""
+    out = []
+    for b in fig["sidecar"].get("block_borders") or []:
+        r = b.get("rect") or []
+        if len(r) < 4:
+            continue
+        out.append((float(r[2]) / PT_PER_CM, float(r[3]) / PT_PER_CM))
+    return out
+
+
+def gate_parity(bodies, tol=1.15):
+    """gate-parity（v1.11.0 S7b）：同批图门体宽/高 max/min ≤ tol。
+
+    判的是纸上尺寸（cm），不是格——格一致但页面缩放不同照样会让门大小
+    不可比，这正是本轮 1.4cm/格 与 FA 被压到 0.806 后并排不同大的病根。
+    """
+    if not bodies:
+        return {"id": "gate-parity", "level": "blocker", "gate": "-",
+                "note": "无门体可判（sidecar block_borders 为空）"}
+    ws = [b[0] for b in bodies]
+    hs = [b[1] for b in bodies]
+    rw = max(ws) / min(ws)
+    rh = max(hs) / min(hs)
+    if rw > tol + 1e-9 or rh > tol + 1e-9:
+        return {"id": "gate-parity", "level": "blocker", "gate": "-",
+                "note": "门体 max/min 宽 %.3f 高 %.3f（宽 %.3fcm..%.3fcm、"
+                        "高 %.3fcm..%.3fcm）> %.2f"
+                        % (rw, rh, min(ws), max(ws), min(hs), max(hs), tol)}
+    return None
 
 
 def d7_ports_at_edges(fig):
@@ -694,10 +731,15 @@ def main(argv):
     print("== 五张图 × 两套皮肤：判据全 0 ==")
     ink_cells = {}
     pages = {}
+    batch_bodies = {}
+    rows = []
     for fig_name in ("HA", "FA", "VOTER", "NAND_HA", "NOT"):
         for style in ("ansi", "iec"):
             spec = dict(FIGURES[fig_name], gate_style=style)
-            res, out = render_figure(fig_name, spec_overrides=spec)
+            # 规范图按皮肤分目录落盘（两套皮肤都留给人眼复核，不互相覆盖）
+            res, out = render_figure(
+                fig_name, spec_overrides=spec,
+                out_dir=os.path.join(OUT_DIR, "s7b", style))
             tag = "%s/%s" % (fig_name, style)
             if not res.get("ok"):
                 check("%s 渲染 ok" % tag, False,
@@ -729,21 +771,49 @@ def main(argv):
                             if f["id"] == "D6")[:110] or "0")
             ink_cells.setdefault(style, {})[fig_name] = res["ink_cell_cm"]
             pages.setdefault(style, {})[fig_name] = res["page_cm"]["w"]
+            bodies = gate_bodies_cm(fig)
+            if fig_name != "NOT" and bodies:
+                batch_bodies.setdefault(style, []).extend(bodies)
+            if fig_name != "NOT":
+                rows.append((style, fig_name,
+                             res["page_cm"]["w"] / res["ink_cell_cm"],
+                             res["ink_cell_cm"],
+                             max(b[0] for b in bodies) if bodies else 0.0,
+                             res["page_cm"]["w"]))
             check("%s 墨迹定尺" % tag, res.get("size_cm_auto") is True,
                   "ink=%.3fcm/格 page=%sx%s"
                   % (res["ink_cell_cm"], res["page_cm"]["w"],
                      res["page_cm"]["h"]))
 
-    # ---- v1.11.0 S7：cell_cm 固定 1.4（字号跨图一致）；只有内容 >10cm 的
-    # 图整体缩小。HA/NOT 这类小图不得再被放大。
+    # ---- v1.11.0 S7b：cell 目标 0.90cm（教材门体宽），页宽单一口径
+    # 4.0–10.0cm；跨图一致性由 gate-parity 直接判纸上门体尺寸。
+    print("== S7b 门体尺表（每图：内容格数 / cell_cm / 门体宽cm / 页宽cm）==")
+    print("%-5s %-8s %9s %8s %9s %8s"
+          % ("皮肤", "图", "内容格数", "cell_cm", "门体宽cm", "页宽cm"))
+    for style, fig_name, cells, cell_cm, gw, pw in rows:
+        print("%-5s %-8s %9.2f %8.3f %9.3f %8.2f"
+              % (style, fig_name, cells, cell_cm, gw, pw))
     for style in ("ansi", "iec"):
-        check("%s HA 墨迹 1.4cm/格（不放大）" % style,
-              abs(ink_cells[style]["HA"] - 1.4) < 0.02,
-              "ink=%.3f 页宽=%.2f"
-              % (ink_cells[style]["HA"], pages[style]["HA"]))
-        check("%s 全部成图页宽 ≤10.5cm" % style,
-              max(pages[style].values()) <= 10.5 + 1e-6,
-              "/".join("%.2f" % v for v in pages[style].values()))
+        for fig_name in ("HA", "FA", "VOTER", "NAND_HA"):
+            c = ink_cells[style][fig_name]
+            # >10cm 的图按 10.0/内容 缩（NAND_HA 0.792），下界留 0.01 尾差
+            check("%s %s cell_cm 0.80–1.00" % (style, fig_name),
+                  (0.80 - 0.011) <= c <= 1.00 + 0.005,
+                  "%.3fcm/格 页宽=%.2fcm"
+                  % (c, pages[style][fig_name]))
+        par = gate_parity(batch_bodies.get(style) or [])
+        _bs = batch_bodies.get(style) or [(0.0, 0.0)]
+        check("%s gate-parity 门体宽/高 max/min ≤1.15" % style,
+              par is None,
+              par["note"] if par else
+              "宽 %.3f..%.3fcm 高 %.3f..%.3fcm"
+              % (min(b[0] for b in _bs), max(b[0] for b in _bs),
+                 min(b[1] for b in _bs), max(b[1] for b in _bs)))
+        check("%s 全部成图页宽 4.0–10.0cm" % style,
+              not page_findings({"w": min(pages[style].values())})
+              and not page_findings({"w": max(pages[style].values())}),
+              "%.2f..%.2fcm" % (min(pages[style].values()),
+                                max(pages[style].values())))
 
     if not mut_only:
         # ---- B1 先红后绿：基线产物上 D1/D2/D4 必红（IEC 口径） ----
@@ -813,6 +883,27 @@ def main(argv):
               any(f["id"] == "page-too-narrow" for f in pfind),
               "; ".join(f["note"] for f in pfind)[:110] or
               "page=%.2fcm" % res["page_cm"]["w"])
+
+    # ---- MUT-G20（v1.11.0 S7b）：把单图 cell 强改 1.4 → gate-parity 必红 ----
+    print("== MUT-G20：单图 cell 强改 1.4 → gate-parity 必红 ==")
+    _ink = _st.DIGITAL_CELL_CM
+    try:
+        _st.DIGITAL_CELL_CM = 1.4
+        res, out = render_figure(
+            "HA", out_dir=MUT_DIR,
+            spec_overrides=dict(FIGURES["HA"], gate_style="ansi"))
+    finally:
+        _st.DIGITAL_CELL_CM = _ink
+    if not res.get("ok"):
+        check("MUT-G20 渲染", False, str(res.get("error"))[:110])
+    else:
+        fig = __import__("digital_ink").load_figure(out)
+        bodies = list(batch_bodies.get("ansi") or []) + gate_bodies_cm(fig)
+        par = gate_parity(bodies)
+        check("MUT-G20 被 gate-parity 抓住", par is not None,
+              par["note"] if par else
+              "max/min=%.3f（未抓住）"
+              % (max(b[0] for b in bodies) / min(b[0] for b in bodies)))
 
     print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))
     if FAILURES:

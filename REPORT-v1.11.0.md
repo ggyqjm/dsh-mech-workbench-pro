@@ -138,9 +138,23 @@ M1 存量随共线合并下降（同判据口径）：
 
 ### 8.2 M9 坐标类 hint（未完成，已冻结）
 
-- 现状：42 张里 8 张带 hint：`F3=1、G12=1、G15=1、G19=4、G20=1、G25=1、G26=1、G3=1`；G19 为 warning（>2），无 >4 blocker；目标态 ≤2 未达。
+现状：42 张里 8 张带 hint（计数按"hint 键"数，`des_faces` 多个面算 1 个键）：
+
+| 图 | hint 明细 | 计数 |
+|---|---|---:|
+| F3 | `label_gap: 0.3` | 1 |
+| G12 | `des_faces: {VAC: right, C: above-right, RL: above-left}` | 1 |
+| G15 | `label_gap: 0.46` | 1 |
+| **G19** | `column_inserts: [0.75, 9.5]`、`row_inserts: [7.5]`、`label_gap: 0.2`、`des_faces: {Vin2: below-left}` | **4（warning）** |
+| G20 | `label_gap: 0.04` | 1 |
+| G25 | `label_gap: 0.2` | 1 |
+| G26 | `label_gap: 0.2` | 1 |
+| G3 | `label_gap: 0.54` | 1 |
+
+- 无 >4 blocker；目标态 ≤2 未达（保留 G19 + 1 例外，需清掉 6 张）。
 - 未完成原因：任务书明确"本轮先登记、不删"；删除 hint 会改已签金标准图形。
 - 计划：**责任=布局/IR 维护者；版本=v1.12.0；判据=42 张里用坐标类 hint 的图 ≤2（保留 G19 + 1 例外），每个删除 hint 的图必须 render/oracle/electrical/几何判据全绿、diff 逐条解释；模板命中图 0 hint；存量只减不增。**
+- 建议清理顺序（先易后难）：G20（0.04）→ F3 / G25 / G26 / G3 / G15（label_gap）→ G12（des_faces）→ 最后挑战 G19 的 4 个 hint；每删一张先跑金标准并记录 diff。
 
 ### 8.3 `MECH_TECTONIC` 失效路径（非阻塞改进）
 
@@ -149,5 +163,9 @@ M1 存量随共线合并下降（同判据口径）：
 
 ## 9. 提交与发布
 
-- 只提交本地 `fix/v1110`；不 push、不部署。
-- **tag v1.11.0 等用户复核 S11 的 `NAND_HA`（台阶）与 `NOT`（尺寸）后打。**
+- 代码基线：`85ff85b`（S11 收口）；发布提交在其上只加 `package.json` 1.11.0、
+  CHANGELOG 与本文 §8.2 的 M9 明细，运行时代码不变。
+- **tag v1.11.0**：用户 2026-11-21 复核 `NAND_HA`（台阶）与 `NOT`（尺寸）后放行。
+- 部署：`C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench`
+  `fetch refs/tags/v1.11.0` + `reset --hard v1.11.0`（禁 robocopy）；
+  部署后跑 `test/verify_installed.mjs` 与 `tools/doctor.mjs`，结果见发布回执。

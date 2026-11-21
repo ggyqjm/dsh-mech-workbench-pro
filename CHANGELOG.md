@@ -3,6 +3,54 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.11.0] - 2026-11-21
+
+**一句话**：生图机制升级——数电默认 ANSI（IEC 保留）、车道制、教材三列与
+去 dogleg、页面按物理 cm 定尺、导线离门体 ≥0.5 格、模板坐标通道（反相放大）、
+ELK 六图他证、半格量化/坐标 hint 存量冻结；S11 修 NOT 尺寸与 NAND_HA 台阶。
+全量门 **70/70、0 跳过、0 失败（7.9 分钟）**。
+
+### Added
+- S1–S5：`wire-parallel-foreign`（异网干道 ≥0.5 格）、车道制、`wire-near-body`
+  （<0.5 格红）、`net-detour`（>1.6× 正交下界红）、`gate-col-misaligned` /
+  `gate-row-uneven`、`span_cm`（>9 warning / >10.5 blocker）。
+- S2b：数电默认皮肤 ANSI（异形门），`gate_style="iec"` 显式保留；四条几何
+  判据 `stroke-width-uniform` / `lead-anchor-on-outline` /
+  `xor-lead-on-rear-arc` / `gate-pitch-fixed` + MUT-A1..A4。
+- S8：`schematic_templates.build_drawing(id, params)` 模板坐标通道；
+  `inverting_amp` 教材摆法（R1 水平接反相端、Rf 上方反馈、R2 同相端接地、
+  Vin 左侧进、输出在右），端子落 circuitikz 真锚点。
+- S9-M8：`tools/elk_layout.mjs` + vendored elkjs 0.9.3（仅测试用）；
+  `layout_oracle_cases.py` 六图层数/交叉/门-门总长对照 18/18。
+- S11：`wire-step` 判据（0<偏移<0.1 格的横向台阶）+ MUT-G11b；
+  `row_shift` 记录值 + `pitch_errors` 容差 0.005 + MUT-G21。
+
+### Changed
+- S7b/S11：数字图 cell 目标 **0.90cm/格**（教材门体比例），页宽单一口径
+  **3.3–10.0cm**；>10cm 才整体缩，<3.3cm 加白边不缩门；数字图 **750dpi**
+  导出保 PNG≥900px。
+- S11：`gate-parity` 改判 **cell_cm** max/min ≤1.15——NOT 符号 0.5 格宽，
+  用外接框比是符号族差异；全部成图（含 NOT）进 band/parity。
+- S9-M9：`layout_mode`（tikz `grid`/`template:<id>`；mpl `auto`/`manual`）；
+  `layout-hint-budget` >2 warning / >4 blocker。
+
+### Fixed
+- S11：NAND_HA 的 B 干线两处 0.2mm 台阶清零（terminal-first 引脚行净距 +
+  同网共线碎段合并）；FA 的 1.14pt 共线切分一并消除；8 图 wire-step=0。
+- S11：NOT 被 4.0cm 下限放大到 cell 1.091 的问题修掉（3.3cm 下限 + 白边），
+  ansi/iec 均回到 0.900cm/格，parity 1.134/1.141。
+- S11：IEC 校样矩形门补输出反相泡（AND/NAND 不再字节同形）；
+  E3 改查分量内全部非门端子分叉点。
+- S10：`MECH_TECTONIC` 失效路径的 20 用例连坐已记录为 v1.12 改进项（未改）。
+
+### Verification
+- `run_all.py` 70/70、0 跳过、0 失败、7.9 分钟；42 张金标准渲染/预言机 42/42。
+- `digital_gate` 211/0、`digital_logic` 103/0、`layout_rule` 75/0、
+  `layout_oracle` 18/0、`ansi_skin` 37/0、`template` 31/0、`label` 21/0、
+  `schematic` 28/0、`symbol_spec` 142/0。
+- 未完成（已立项 v1.12.0）：M1 半格存量 238 点（-47%）、M9 坐标类 hint 8 张
+  → 目标 ≤2；详见 `REPORT-v1.11.0.md` §8。
+
 ## [1.10.0] - 2026-11-20
 
 **一句话**：把"电气检查"接进产品（模拟 ERC + 数字 E1–E7 + 解题层 5 类规则），

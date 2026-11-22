@@ -292,3 +292,20 @@ v1.7.4/v1.8.2 旧标签算法下的档位（"R1 的 10kΩ 避开折线"/"RE 的 
   - `node tools/doctor.mjs` → **9 项全部通过**（版本一致、47 文件哈希一致、
     四档解释器、依赖版本、出图冒烟、视觉引擎）。
 - 回滚点：`git -C bundles-src reset --hard v1.10.0`（= `00d3997`）。
+
+### 9.1 v1.12.0 发布回执（2026-11-22）
+
+- 分支 `fix/v1120`；代码提交 `c3666be`（des-anchor）、`3921416`（F3）、
+  `af54d33`（G25）、`7e10696`（G26/G3/G15 + G12/G19 登记）、`e213345`
+  （数电 G 前缀）、`140c3b6`（MECH_TECTONIC 诊断）。发布提交只加
+  `package.json` 1.12.0、CHANGELOG 1.12.0 与本回执，运行时代码不再动。
+- **tag v1.12.0**（annotated）→ 发布提交。
+- 部署：`C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench`
+  `fetch <worktree> refs/tags/v1.12.0` + `reset --hard v1.12.0`（禁 robocopy）；
+  部署后 0 dirty、`package.json` 1.12.0。
+- 部署自检：`node test/verify_installed.mjs` → **11/11 通过**；
+  `node tools/doctor.mjs` → **9 项全部通过**（版本一致、47 文件哈希一致、
+  四档解释器、依赖版本、出图冒烟、视觉引擎）。
+- 本地全量门：`run_all.py` **70/70、0 跳过、0 失败（6.9 分钟）**；
+  金标准 render/oracle **42/42**；几何门 33 OK / 1 XX（G11 detach 存量）。
+- 回滚点：`git -C bundles-src reset --hard v1.11.0`（= `aefd08f`）。

@@ -3,7 +3,11 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
-## [Unreleased]
+## [1.12.0] - 2026-11-22
+
+**一句话**：标签层加 `des-anchor` 硬约束（位号贴所属本体 ≤1.2 格、不进他符号
+配对带），M9 坐标类 hint 图 8 → 2（G12 冻结例外 + G19 warning），数电位号
+统一 G 前缀，`MECH_TECTONIC` 失效给出可执行诊断。全量门 **70/70**。
 
 ### Changed
 - v1.12.0 M9：删除 `G20` 的 `label_gap: 0.04`（v1.7.4 遗留）。探针：去掉后

@@ -538,9 +538,10 @@ HINT_KEYS = ("column_inserts", "row_inserts", "label_gap", "des_faces")
 # 现有 8 张的 hint 是历次金标准救场留下的，删除会动已签图形；本轮冻结
 # 存量、只禁止新增/增长。
 HINTED_BASELINE = {"G12": 1, "G15": 1, "G19": 4,
-                   "G25": 1, "G26": 1, "G3": 1}
-# v1.12.0 M9：G20 的 label_gap=0.04、F3 的 label_gap=0.30 均已删除
-# （探针全绿），从存量表移除——再出现会被"无新增"判据抓住。
+                   "G26": 1, "G3": 1}
+# v1.12.0 M9：G20 的 label_gap=0.04、F3 的 label_gap=0.30、G25 的
+# label_gap=0.20 均已删除（探针全绿），从存量表移除——再出现会被
+# "无新增"判据抓住。
 
 
 def layout_hint_count(spec):

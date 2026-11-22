@@ -13,6 +13,10 @@
   环路竖轨的救场档）。删除前后逐像素对比仅标签行平移 0.04 格、无碰撞；
   render/oracle 绿、`figure_audit` 13/13、`layout_rule_cases` 75/0、F3 几何 OK。
   存量 7 → 6。
+- v1.12.0 M9：删除 `G25` 的 `label_gap: 0.20`（v1.8.2 旧标签算法扫描档）。
+  删除前后逐像素对比标签整体外移 0.08 格、无碰撞；render/oracle 绿、
+  `figure_audit` 13/13、`layout_rule_cases` 75/0、几何门 G25 12 项全 0
+  （anchor=0）、des-anchor 探针 6 位号 0 flagged。存量 6 → 5。
 
 ### Added
 - v1.12.0 des-anchor 约束：位号（des）墨迹到**所属符号本体** ≤1.2 格，

@@ -136,7 +136,7 @@ M1 存量随共线合并下降（同判据口径）：
 - 未完成原因：剩余点由 ANSI 门输入行（±0.175 格）与 0.5 格车道相位决定；量化到 0.5 会推翻已签的 AN​SI 皮肤几何（S2b/D4），不能在版本末动。
 - 计划：**责任=布局通道维护者；版本=v1.12.0；判据=42 张 + 8 张数电的自由折点/端口 `off-halfgrid=0`，或按"符号锚点产生的例外"逐图登记（每条例外写来源）；`MUT-G9` 仍必红；存量只减不增。**
 
-### 8.2 M9 坐标类 hint（进行中：v1.12.0 已清 G20/F3，剩 6）
+### 8.2 M9 坐标类 hint（进行中：v1.12.0 已清 G20/F3/G25，剩 5）
 
 v1.12.0 探针结论：**G20 的 `label_gap: 0.04` 已删除**。它是 v1.7.4 逐字符
 宽度表下的遗留（当时 R1 左面距 Vin 竖轨 3.8px），现行标签算法（tier-2
@@ -153,20 +153,26 @@ H/G2 位号跨环路竖轨留的救场档；des-anchor 约束落地后位号已�
 无碰撞、无压线）；render/oracle 绿、`figure_audit` 13/13、
 `layout_rule_cases` 75/0、几何门 F3 OK（anchor=0）。存量 **7 → 6**。
 
-剩余 6 张（计数按"hint 键"数，`des_faces` 多个面算 1 个键）：
+**G25 的 `label_gap: 0.20` 也已删除**。它是 v1.8.2 旧标签算法下的扫描档
+（R1 的 10kΩ 曾被 VCC 立线穿过、R2 值与位号挤叠）；现行算法下默认档
+即净。删除前后逐像素对比（`diff_bbox=(183,228)-(2043,1666)`，
+40850/4445300 px≈0.92%，标签整体外移 0.08 格）；render/oracle 绿、
+`figure_audit` 13/13、`layout_rule_cases` 75/0、几何门 G25 OK（全部
+12 项 0、anchor=0）、des-anchor 探针 6 位号 0 flagged。存量 **6 → 5**。
+
+剩余 5 张（计数按"hint 键"数，`des_faces` 多个面算 1 个键）：
 
 | 图 | hint 明细 | 计数 |
 |---|---|---:|
 | G12 | `des_faces: {VAC: right, C: above-right, RL: above-left}` | 1 |
 | G15 | `label_gap: 0.46` | 1 |
 | **G19** | `column_inserts: [0.75, 9.5]`、`row_inserts: [7.5]`、`label_gap: 0.2`、`des_faces: {Vin2: below-left}` | **4（warning）** |
-| G25 | `label_gap: 0.2` | 1 |
 | G26 | `label_gap: 0.2` | 1 |
 | G3 | `label_gap: 0.54` | 1 |
 
-- 无 >4 blocker；目标态 ≤2 未达（保留 G19 + 1 例外，需再清 4 张）。
+- 无 >4 blocker；目标态 ≤2 未达（保留 G19 + 1 例外，需再清 3 张）。
 - 计划：**责任=布局/IR 维护者；版本=v1.12.0；判据=42 张里用坐标类 hint 的图 ≤2（保留 G19 + 1 例外），每个删除 hint 的图必须 render/oracle/electrical/几何判据全绿、diff 逐条解释；模板命中图 0 hint；存量只减不增。**
-- 建议清理顺序（先易后难）：~~F3~~（已清）→ G25 / G26 / G3 / G15（label_gap）→ G12（des_faces）→ 最后挑战 G19 的 4 个 hint；每删一张先跑金标准并记录 diff。
+- 建议清理顺序（先易后难）：~~F3~~、~~G25~~（已清）→ G26 / G3 / G15（label_gap）→ G12（des_faces）→ 最后挑战 G19 的 4 个 hint；每删一张先跑金标准并记录 diff。
 
 ### 8.3 `MECH_TECTONIC` 失效路径（非阻塞改进）
 

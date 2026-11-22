@@ -1583,6 +1583,7 @@ class _State:
         self._flip_blocks = {}     # 块名 → E/C 端子上下翻转（高侧管）
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
+        self._anchor_leads = []  # v1.13.0 S1+：运放"端子→实测锚点"引线（声明导线）
         self.supply_row = self.ROW["RAIL"]
         self.gnd_row = self.ROW["GND"]
 
@@ -1668,6 +1669,7 @@ class _State:
         for e in order:
             t, kind = e["type"], e["kind"]
             bx = next_col
+            anchor_pins = []          # 符号锚点（U 的 -/+/out）：属符号几何
             if t in ("Q", "M", "J"):
                 c_node, b_node, s_node = e["nodes"][0], e["nodes"][1], e["nodes"][2]
                 # v1.13.0 S1（能力 A）：端子只从 SymbolSpec.pins 取（与渲染器落墨
@@ -1677,7 +1679,18 @@ class _State:
                 # 上下引脚（C/E、D/S、A/K）落在带内 1 格，只用轴向短引线出块。
                 # 高侧管（E 接电源轨/高位）：E 端子翻到顶、C 到底，glyph 用 my 翻转。
                 e_up = s_node == self.supply or self.role.get(s_node) == "hi"
-                orient = "my" if e_up else "h"
+                # v1.13.0 S1+：M/J 的端子取实测锚点（原生朝向已写进表里，
+                # pmos 的 D 在下、S 在上）。flip 只表示"布局要求 E/S 到上方"，
+                # 是否要翻端子 = flip != 原生是否已经 S 在上（同一张
+                # NATIVE_C_DOWN 表，与渲染器的 yscale 判定同源）。
+                _shape = kind.partition("_")[2] if kind.count("_") >= 2 else kind
+                _native_c_down = sym.NATIVE_C_DOWN.get(_shape)
+                if t in ("M", "J") and _native_c_down is not None:
+                    orient = "my" if (e_up != _native_c_down) else "h"
+                else:
+                    # Q 的注册表引脚按 npn 口径（C 上/E 下）供 mpl 复用，
+                    # 布局仍按 e_up 翻；镜像由渲染器按原生朝向单独决定。
+                    orient = "my" if e_up else "h"
                 # 字形中心 = C/E 引脚所在列 ce_col（块框右缘），与基线一致：
                 # 左半格留给轨侧器件，C/E 出线列不会被器件占死。
                 cx, cy = bx + max(1, int(round(self.pitch))), self.ROW["B"]
@@ -1696,9 +1709,16 @@ class _State:
                     _tp = terminals.get(_nm)
                     if _nd is None or _tp is None:
                         continue
-                    if _tp[1] < cy:
+                    _ox, _oy = _tp[0] - cx, _tp[1] - cy
+                    if abs(_ox) > abs(_oy):
+                        # v1.13.0 S1+：侧脚（G/B）的网表节点保留锚点的 x
+                        # （-0.98 格），行位回到基线 cy。x 与端子一致，BFS
+                        # 起点/终点同残差；y 留在整数行，oracle 的节点归属
+                        # 与既有行位不搬家（jfet G 的 0.2695 只体现在引线）。
+                        node_hint[_nd] = (_tp[0], cy)
+                    elif _oy < 0:
                         node_hint[_nd] = (cx, self.ROW["C"])
-                    elif _tp[1] > cy:
+                    else:
                         node_hint[_nd] = (cx, self.ROW["E"])
                 self._flip_blocks[e["name"]] = e_up
                 next_col = bx + 4
@@ -1713,6 +1733,25 @@ class _State:
                              "out": (bx + 2, self.ROW["B"])}
                 node_map = {"in1": ns[0], "in2": ns[1], "out": ns[2]}
                 node_hint = {}
+                # v1.13.0 S1+：端子在分配框角点，真实锚点在三角左侧外
+                # （in1/in2 = (-1.19, ±0.49)、out = (1.19, 0)）。引线以
+                # **声明导线**下发：先沿端子行平移到锚点列（框外），再落到
+                # 锚点行——不经过三角墨迹，且 sidecar 会把它当导线从字形盒
+                # 排除（旧版由 tikz_emit 画 L 形，穿三角还撑大字形盒）。
+                for _t, _tp in terminals.items():
+                    _a = sym.OPAMP_ANCHORS.get(_t)
+                    _nd = node_map.get(_t)
+                    if _a is None or _nd is None:
+                        continue
+                    _ax, _ay = cx + _a[0], cy - _a[1]
+                    anchor_pins.append((_ax, _ay))
+                    if _t == "out":
+                        _pts = [_tp, (_ax, _ay)]
+                    else:
+                        # 竖直段压在本体左边界（x=端子列）上，只把最后 0.19
+                        # 格水平短头伸到锚点——新增墨迹不进入标签可放区。
+                        _pts = [_tp, (_tp[0], _ay), (_ax, _ay)]
+                    self._anchor_leads.append((_pts, _nd, e["name"]))
                 next_col = bx + 4
             elif t in GLYPH_BLOCK_KINDS:
                 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
@@ -1838,6 +1877,7 @@ class _State:
                                 "node_map": node_map, "nodes": e["nodes"],
                                 "params": dict(e["params"]), "element": e,
                                 "glyph_center": (cx, cy) if t in ("Q", "M", "J") else None,
+                                "anchor_pins": anchor_pins,
                                 "flip": self._flip_blocks.get(e["name"], False)})
 
     # ---- 2 端器件 ----
@@ -2504,7 +2544,7 @@ class _State:
             "nodes": {k: _norm_point(v) for k, v in self.nodes_pos.items()},
             "devices": self.devices,
             "blocks": self.blocks,
-            "wires": self.wires,
+            "wires": self.wires + self._anchor_leads,
             "ports": self.ports,
             "opens": self.opens,
             "supply": self.supply,

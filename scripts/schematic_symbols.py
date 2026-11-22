@@ -170,6 +170,57 @@ def node_pin_names(kind):
     return PIN_NODE_ORDER.get(kind)
 
 
+# v1.13.0 S1+（能力 A 返工）：circuitikz 字形**实测锚点**（cm，节点局部系，
+# y 向上；european 样式）。只登记走 circuitikz 节点、且引线按锚点落墨的
+# 四类（M/J）。数值来源 = tools/anchor_probe.tex 真编译 + \pgfpointanchor，
+# 由 test/cases/tikz_anchor_cases.py 逐值复测（容差 0.01pt）；circuitikz
+# 升级导致锚点漂移时该门先红，引线不会静默歪。
+# 注意：M_nmos_d/M_pmos_d/SCR/TRIAC/IGBT/Q_photo 是自绘字形，不在表里
+# （它们的引脚端点就是绘制端点，注册表 pins() 即真值）。
+TIKZ_ANCHORS = {
+    "M_nmos": {"G": (-0.9800, 0.0000), "D": (0.0, 0.7701), "S": (0.0, -0.7701)},
+    # p 型字形在 circuitikz 里上下镜像：D 在下、S 在上（探针实测）。
+    "M_pmos": {"G": (-0.9800, 0.0000), "D": (0.0, -0.7701), "S": (0.0, 0.7701)},
+    "J_njfet": {"G": (-0.9800, -0.2695), "D": (0.0, 0.7701), "S": (0.0, -0.7701)},
+    "J_pjfet": {"G": (-0.9800, 0.2695), "D": (0.0, -0.7701), "S": (0.0, 0.7701)},
+}
+
+
+def glyph_pins(kind, params=None, orient="h"):
+    """字形引脚真实偏移：circuitikz 节点走实测锚点表，其余走注册表 pins()。
+
+    与渲染器同源——布局端子、几何门、引线终点都读这一张表。
+    """
+    table = TIKZ_ANCHORS.get(kind)
+    if not table:
+        return pins(kind, params, orient)
+    return [(name, *_tr(orient, table[name][0], table[name][1]))
+            for name, _x, _y in get(kind).pins if name in table]
+
+
+# v1.13.0 S1+：circuitikz op amp 实测锚点（cm，节点局部系，y 向上）。
+# 与 TIKZ_ANCHORS 分开：U 的**布局端子**仍是分配框角点（动它会牵动 6 张
+# 运放图的走线），这里只供渲染器把引线落到真实锚点、绕开三角墨迹。
+# 来源同 tools/anchor_probe.tex（真编译 \pgfpointanchor）。
+OPAMP_ANCHORS = {
+    "in1": (-1.1900, 0.4900),
+    "in2": (-1.1900, -0.4900),
+    "out": (1.1900, 0.0000),
+}
+
+# v1.13.0 S1+：circuitikz 各形状的**原生朝向**——C（MOS/JFET 的 D）是否在下。
+# npn/nmos/njfet 原生 C/D 在上、E/S 在下；pnp/pmos/pjfet 原生相反。
+# 这条表同时给两处用（不许各判一次）：
+#   * tikz_emit：镜像开关 mirror = flip != NATIVE_C_DOWN[shape]
+#     （flip=True 表示布局要求 E/S 到上方；原生 E/S 已在上时不要再翻）；
+#   * schematic_grid 的 M/J 端子 orient：同样按 flip != 原生判定。
+NATIVE_C_DOWN = {
+    "npn": False, "pnp": True,
+    "nmos": False, "pmos": True,
+    "njfet": False, "pjfet": True,
+}
+
+
 # 自带固定引脚的块级符号（4/5 脚）：端子只能是字形引脚本身，
 # 不是矩形周边等分槽位。布局器与几何门共用这一张表。
 GLYPH_BLOCK_KINDS = ("OPTO", "OTA", "HALL", "RELAY", "STEPPER")
@@ -178,12 +229,13 @@ GLYPH_BLOCK_KINDS = ("OPTO", "OTA", "HALL", "RELAY", "STEPPER")
 def terminal_pins(kind, params=None, orient="h"):
     """kind → 端子表 [{"name","etype","pos":(dx,dy),"dir"}]（局部偏移，不含平移）。
 
-    只含字形引脚（衬底等 glyph_only 引脚不占端子）；位置直接取 `pins()`，
-    因此 `dir` 也由注册表坐标反推，不另建一份角点表。
+    只含字形引脚（衬底等 glyph_only 引脚不占端子）；位置取 `glyph_pins()`——
+    circuitikz 节点（M/J）用实测锚点，自绘字形用注册表坐标，因此 `dir`
+    也由真实位置反推，不另建一份角点表。
     """
     out = []
     defs = {d["name"]: d for d in _PIN_DEFS[kind]} if kind in _PIN_DEFS else {}
-    for name, dx, dy in pins(kind, params, orient):
+    for name, dx, dy in glyph_pins(kind, params, orient):
         meta = defs.get(name)
         etype = meta["etype"] if meta else _etype_for_pin(kind, name)
         if dy > 0:

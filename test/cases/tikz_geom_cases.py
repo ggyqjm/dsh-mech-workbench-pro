@@ -203,9 +203,9 @@ GLYPH_TERMINAL_TYPES = ("Q", "M", "J")
 def _glyph_pin_map(blk):
     """块 → {引脚名: 引擎坐标}；非字形块返回 None。
 
-    字形引脚一律现查 `schematic_symbols.pins(kind)`（符号注册表是唯一真源），
-    再按块的字形中心 + flip 落到引擎坐标——与渲染器的落墨位置同口径
-    （中心取布局记录 glyph_center，缺省退回块框中心）。
+    字形引脚一律现查 `schematic_symbols.glyph_pins(kind)`（注册表 + M/J
+    实测锚点是唯一真源），再按块的字形中心 + flip 落到引擎坐标——与渲染器
+    的落墨位置同口径（中心取布局记录 glyph_center，缺省退回块框中心）。
     """
     if blk.get("type") not in GLYPH_TERMINAL_TYPES \
             and blk.get("kind") not in syms.GLYPH_BLOCK_KINDS:
@@ -215,7 +215,7 @@ def _glyph_pin_map(blk):
                                          (rect[1] + rect[3]) / 2.0)
     flip = bool(blk.get("flip"))
     out = {}
-    for name, dx, dy in syms.pins(blk["kind"], blk.get("params")):
+    for name, dx, dy in syms.glyph_pins(blk["kind"], blk.get("params")):
         out[name] = (cx + dx, cy + dy if flip else cy - dy)
     return out
 
@@ -260,6 +260,117 @@ def check_lead_orthogonal(drawing):
                 bad.append({"designator": blk["name"], "pin": tname,
                             "from": [tpos[0], tpos[1]], "to": [g[0], g[1]],
                             "detail": "端子→引脚段斜穿（Δ=(%.3f, %.3f) 格）" % (dx, dy)})
+    return bad
+
+
+# ---------------------------------------------------------------------------
+# v1.13.0 S1+（能力 A 返工）：glyph-ink-lead —— 量**最终墨迹**，不量计划坐标。
+# 旧两条机判（lead-orthogonal / terminal-pin-coincident）只看"端子↔计划引脚"，
+# 渲染器在 tikz_emit 里另发数值停点时两者都看不见（G2/G6/G16 的斜引线
+# 不是声明导线，也不在 symbols.pins 口径里）。本判据直接吃 SVG 墨迹：
+#   1) 字形外圈（半径 0.5 格）之外的引线笔迹必须轴对齐；
+#   2) 引线不得与字形自带笔画交叉，也不得穿入字形内部；
+# 阈值写死，不许放宽；MUT-A3（锚点表 D 取负）必须让此判据红。
+# ---------------------------------------------------------------------------
+GLYPH_INK_TYPES = GLYPH_TERMINAL_TYPES
+GLYPH_INK_PAD = 0.3      # 字形包络（r=0.5）外扩（格）
+GLYPH_INK_R = 0.5        # 国标外圆半径（格）
+
+
+def _proper_cross(s1, s2, eps=1e-6):
+    """两线段真交叉（交点严格落在两条段内部；共用端点/相切不算）。"""
+    def cr(o, a, b):
+        return ((a[0] - o[0]) * (b[1] - o[1])
+                - (a[1] - o[1]) * (b[0] - o[0]))
+    p1, p2 = s1["p1"], s1["p2"]
+    q1, q2 = s2["p1"], s2["p2"]
+    d1, d2 = cr(q1, q2, p1), cr(q1, q2, p2)
+    d3, d4 = cr(p1, p2, q1), cr(p1, p2, q2)
+    return ((d1 > eps and d2 < -eps) or (d1 < -eps and d2 > eps)) and \
+           ((d3 > eps and d4 < -eps) or (d3 < -eps and d4 > eps))
+
+
+def check_glyph_ink_lead(svg_data, sidecar, drawing):
+    """字形窗口内的**墨迹**引线必须轴向且不穿字形（返回违例列表）。"""
+    aff = _affine_of(sidecar)
+    cell = sidecar.get("scale_x") or 1.0
+    tol = max(0.5, 0.01 * cell)
+    half = GLYPH_INK_R + GLYPH_INK_PAD
+    bad = []
+    for blk in drawing.get("blocks") or []:
+        if blk.get("type") not in GLYPH_INK_TYPES:
+            continue
+        rect = blk["rect"]
+        cx, cy = blk.get("glyph_center") or ((rect[0] + rect[2]) / 2.0,
+                                             (rect[1] + rect[3]) / 2.0)
+        cc = _engine_pt_to_svg((cx, cy), aff)
+        win = _engine_rect_to_svg((cx - half, cy - half, cx + half, cy + half), aff)
+        glyph_segs, lead_segs = [], []
+        for seg in svg_data.get("segments") or []:
+            p1, p2 = seg.get("p1"), seg.get("p2")
+            if not p1 or not p2:
+                continue
+            # 与字形窗口相交（端点在内或包围盒相交都算——穿体线两端在窗外）
+            if (max(p1[0], p2[0]) < win[0] - 1 or min(p1[0], p2[0]) > win[2] + 1
+                    or max(p1[1], p2[1]) < win[1] - 1
+                    or min(p1[1], p2[1]) > win[3] + 1):
+                continue
+            r1 = math.hypot(p1[0] - cc[0], p1[1] - cc[1]) / cell
+            r2 = math.hypot(p2[0] - cc[0], p2[1] - cc[1]) / cell
+            # 字形自带笔画 = 圆/沟道/箭头/文字，以及 circuitikz 节点自带的
+            # 短引脚墨迹（外端最多到锚点半径 ~0.77，G 锚点 1.02）。整段都落在
+            # 这个包络（≤1.05 格）内 → 字形自有；否则才算"外部引线"来量。
+            # 历史病态引线（斜穿/纵贯字形）至少一端在外（端子 r≈1.0 且停点
+            # 在对面），不落此包络。
+            if max(r1, r2) <= 1.05:
+                glyph_segs.append((seg, r1, r2))
+            else:
+                lead_segs.append(seg)
+        # 贯通检查：字形内部笔画不会"**中点落在中心**、长度却跨过整个
+        # 引脚跨度"。锚点表/镜像开关错位时，端子→锚点的引线会从一端
+        # 拉到另一端（G18 QP：C 从下 −1.0 拉到上锚点 +0.77、E 反之），
+        # 中点正好在字形中心、长度 1.54 格。不设上界（旧 0.82 是手填的，
+        # 大 cell 图上端子半径 0.915 格 > 0.82 会漏检）；只要求
+        #   长度 ≥ 0.9 格 且 中点在中心 0.35 格内。
+        for seg, r1, r2 in glyph_segs:
+            lens = math.hypot(seg["p2"][0] - seg["p1"][0],
+                              seg["p2"][1] - seg["p1"][1])
+            mx = (seg["p1"][0] + seg["p2"][0]) / 2.0
+            my = (seg["p1"][1] + seg["p2"][1]) / 2.0
+            rmid = math.hypot(mx - cc[0], my - cc[1]) / cell
+            if lens >= 0.9 * cell and rmid <= 0.35:
+                bad.append({"designator": blk["name"], "why": "through",
+                            "seg": [list(seg["p1"]), list(seg["p2"])],
+                            "detail": "引线纵贯字形（两端 r=%.2f/%.2f 格，"
+                                      "中点 r=%.2f，长 %.2f 格）"
+                                      % (r1, r2, rmid, lens / cell)})
+        for seg in lead_segs:
+            dx = abs(seg["p2"][0] - seg["p1"][0])
+            dy = abs(seg["p2"][1] - seg["p1"][1])
+            if dx > tol and dy > tol:
+                bad.append({"designator": blk["name"], "why": "diagonal",
+                            "seg": [list(seg["p1"]), list(seg["p2"])],
+                            "detail": "字形窗口内引线斜穿（|dx|=%.1fpt |dy|=%.1fpt）"
+                                      % (dx, dy)})
+                continue
+            hit = None
+            for gs, _g1, _g2 in glyph_segs:
+                if _proper_cross(seg, gs):
+                    hit = gs
+                    break
+            if hit is None:
+                # 穿入字形内部（端点在外、内部采样点落在 r<0.5-eps 内也算）
+                for t in (0.25, 0.5, 0.75):
+                    px = seg["p1"][0] + (seg["p2"][0] - seg["p1"][0]) * t
+                    py = seg["p1"][1] + (seg["p2"][1] - seg["p1"][1]) * t
+                    if math.hypot(px - cc[0], py - cc[1]) < cell * (GLYPH_INK_R - 0.05):
+                        hit = {"p1": (px, py), "p2": (px, py)}
+                        break
+            if hit is not None:
+                bad.append({"designator": blk["name"], "why": "cross",
+                            "seg": [list(seg["p1"]), list(seg["p2"])],
+                            "detail": "引线穿入/交叉字形笔画（%s 附近）"
+                                      % (list(hit["p1"]),)})
     return bad
 
 
@@ -1233,10 +1344,12 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     # v1.13.0 S1：能力 A 的两条机判——端子必须等于同名字形引脚且引线正交。
     lead_bad = check_lead_orthogonal(drawing)
     tpin_bad = check_terminal_pin_coincident(drawing)
+    # v1.13.0 S1+：墨迹级判据——字形窗口内的真实笔迹必须轴向、不得穿字形。
+    ink_bad = check_glyph_ink_lead(svg_data, sidecar, drawing)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach
                        or lglyph or lpair or porder or ptex or lanchor
-                       or lead_bad or tpin_bad),
+                       or lead_bad or tpin_bad or ink_bad),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
@@ -1253,6 +1366,7 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
             "pair_order": porder, "port_tex": ptex,
             "des_anchor": lanchor, "cell_pt": _cell_pt,
             "lead_orthogonal": lead_bad, "terminal_pin": tpin_bad,
+            "glyph_ink": ink_bad,
             "b20l": b20l, "affine": sidecar.get("affine"),
             "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
@@ -1312,7 +1426,7 @@ def scan_all(out_path=None, ids=None):
         else:
             print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d  "
                   "dot=%d wire=%d detach=%d glyph=%d pair=%d porder=%d ptex=%d "
-                  "anchor=%d lead=%d tpin=%d" %
+                  "anchor=%d lead=%d tpin=%d ink=%d" %
                   (cid, "OK" if rows[cid].get("ok") else "XX",
                    len(rows[cid].get("diagonal", [])),
                    rows[cid].get("wire_body", "?"),
@@ -1328,7 +1442,8 @@ def scan_all(out_path=None, ids=None):
                    len(rows[cid].get("port_tex", [])),
                    len(rows[cid].get("des_anchor", [])),
                    len(rows[cid].get("lead_orthogonal", [])),
-                   len(rows[cid].get("terminal_pin", []))))
+                   len(rows[cid].get("terminal_pin", [])),
+                   len(rows[cid].get("glyph_ink", []))))
     if out_path:
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(rows, fh, ensure_ascii=False, indent=2)
@@ -1742,6 +1857,46 @@ def run_mutations():
                                        and x["pin"] == _pin2 for x in _mut2),
             "clean": len(_clean),
             "mutated": [x["detail"] for x in _mut2]}
+
+    # ---- v1.13.0 S1+：MUT-A3 锚点表把 D 取负 → glyph-ink-lead 必红并点名 ----
+    # 只改布局侧读的锚点表；circuitikz 节点自己的 (M1.D) 仍是实测正锚点，
+    # 于是引线从错误端子横贯字形 → 墨迹判据必须红并点名 M1。
+    _old_d = syms.TIKZ_ANCHORS["M_nmos"]["D"]
+    try:
+        syms.TIKZ_ANCHORS["M_nmos"]["D"] = (0.0, -0.7701)
+        _a3spec, _a3el, _a3draw = tc.build_drawing("G2", pitch=2.0,
+                                                   bridge_style=None)
+        _r3 = scan_tex(_a3draw, _a3spec, tc.emit_tikz(_a3draw, _a3spec),
+                       "mut_a3")
+    finally:
+        syms.TIKZ_ANCHORS["M_nmos"]["D"] = _old_d
+    _ink3 = _r3.get("glyph_ink") or []
+    res["MUT-A3"] = {"ok": any(str(x.get("designator", "")).startswith("M")
+                               for x in _ink3), "glyph_ink": _ink3}
+
+    # ---- v1.13.0 S1+：MUT-A4 把 pnp 的原生朝向改错（镜像开关打开）----
+    # 复现 G18 QP 历史病灶：yscale=-1 让 C/E 锚点对调，两条引线叠成一条
+    # 纵贯线。关掉镜像（正确朝向）时同一张图必须绿。
+    _c18spec, _c18el, _c18draw = tc.build_drawing("G18", pitch=2.0,
+                                                  bridge_style=None)
+    _clean18 = scan_tex(_c18draw, _c18spec,
+                        tc.emit_tikz(_c18draw, _c18spec), "mut_a4_clean")
+    _old_native = syms.NATIVE_C_DOWN["pnp"]
+    try:
+        syms.NATIVE_C_DOWN["pnp"] = False      # 错：pnp 被当成 npn 原生
+        _a4spec, _a4el, _a4draw = tc.build_drawing("G18", pitch=2.0,
+                                                   bridge_style=None)
+        _r4 = scan_tex(_a4draw, _a4spec, tc.emit_tikz(_a4draw, _a4spec),
+                       "mut_a4")
+    finally:
+        syms.NATIVE_C_DOWN["pnp"] = _old_native
+    _ink4 = _r4.get("glyph_ink") or []
+    res["MUT-A4"] = {
+        "ok": not (_clean18.get("glyph_ink") or []) and
+               any(x.get("designator") == "QP" and x.get("why") == "through"
+                   for x in _ink4),
+        "clean": _clean18.get("glyph_ink"),
+        "glyph_ink": _ink4}
 
     # ---- v1.13.0 S1：MUT-L11（原编号 L9 已被 pair_order 占用）
     # PAIR_GAP_PT=0（对内间距归零）→ P3 的 des|val 渲染框必须相压转红。

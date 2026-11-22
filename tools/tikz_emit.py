@@ -532,32 +532,43 @@ def emit_tikz(drawing, spec=None, faults=None):
                         or kind_name.partition("_")[2] or "npn")
             node_type = "pnp" if polarity == "pnp" else "npn"
             term_anchor = {"B": "B", "C": "C", "E": "E"}
-            ce = [terminals.get("C"), terminals.get("E")]
-            ce = [t for t in ce if t]
-            if ce:
-                bc = ((sum(t[0] for t in ce) / len(ce)),
-                      (sum(t[1] for t in ce) / len(ce)))
+            # v1.13.0 S1+：节点位置取布局记录的 glyph_center（唯一真源）；
+            # 缺省才退回 C/E 中点。别用端子反推中心——端子一旦被锚点表
+            # 带偏，字形会跟着漂（MUT-A3 的假绿就是这么来的）。
+            if blk.get("glyph_center"):
+                bc = blk["glyph_center"]
+            else:
+                ce = [terminals.get("C"), terminals.get("E")]
+                ce = [t for t in ce if t]
+                if ce:
+                    bc = ((sum(t[0] for t in ce) / len(ce)),
+                          (sum(t[1] for t in ce) / len(ce)))
         elif btype == "M":
             polarity = (blk.get("params", {}).get("polarity")
                         or kind_name.partition("_")[2] or "nmos")
             node_type = "pmos" if polarity == "pmos" else "nmos"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
-            # v1.13.0 S1：端子名随 kind（M→G/D/S），中心 = D/S 中点。
-            ce = [terminals.get("D"), terminals.get("S")]
-            ce = [t for t in ce if t]
-            if ce:
-                bc = ((sum(t[0] for t in ce) / len(ce)),
-                      (sum(t[1] for t in ce) / len(ce)))
+            if blk.get("glyph_center"):
+                bc = blk["glyph_center"]
+            else:
+                ce = [terminals.get("D"), terminals.get("S")]
+                ce = [t for t in ce if t]
+                if ce:
+                    bc = ((sum(t[0] for t in ce) / len(ce)),
+                          (sum(t[1] for t in ce) / len(ce)))
         elif btype == "J":
             polarity = (blk.get("params", {}).get("polarity")
                         or kind_name.partition("_")[2] or "njfet")
             node_type = "pjfet" if polarity == "pjfet" else "njfet"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
-            ce = [terminals.get("D"), terminals.get("S")]
-            ce = [t for t in ce if t]
-            if ce:
-                bc = ((sum(t[0] for t in ce) / len(ce)),
-                      (sum(t[1] for t in ce) / len(ce)))
+            if blk.get("glyph_center"):
+                bc = blk["glyph_center"]
+            else:
+                ce = [terminals.get("D"), terminals.get("S")]
+                ce = [t for t in ce if t]
+                if ce:
+                    bc = ((sum(t[0] for t in ce) / len(ce)),
+                          (sum(t[1] for t in ce) / len(ce)))
         elif btype in ("U", "OPAMP"):
             node_type = "op amp"
             term_anchor = {"in1": "-", "in2": "+", "out": "out"}
@@ -652,13 +663,15 @@ def emit_tikz(drawing, spec=None, faults=None):
 
         if node_type:
             # v1.7.2 T2：高侧管翻转（grid place_blocks 的 e_up）必须落实到
-            # 符号——mpl 通道用 orient="my" 翻转字形，tikz 通道此前漏掉：
-            # 翻转布局里 E 端子在上、C 在下，而 npn/pnp 形状的锚点固定
-            # C 上/E 下，锚点式引线会横穿符号（G13 渲染可见：一条纵贯线
-            # 把 C/E/地连成一体）。yscale=-1 把锚点一起镜像，引线恢复正交。
+            # 符号。v1.13.0 S1+ 修正：不能无条件 `yscale=-1`——circuitikz 的
+            # p 型（pnp/pmos/pjfet）原生 C/D 就在下方，原生朝向已经等于
+            # "E/S 在上"；再翻一次会把 C/E 对调（G18 QP 的引线因此纵贯
+            # 整个晶体管）。镜像开关 = flip != NATIVE_C_DOWN[shape]：
+            #   npn flip=T → 翻；pnp flip=T → 不翻；pnp flip=F → 翻。
             flip = bool(blk.get("flip"))
+            mirror = bool(flip != _syms.NATIVE_C_DOWN.get(node_type, False))
             lines.append("  \\node[%s%s] (%s) at %s {};"
-                         % (node_type, ", yscale=-1" if flip else "",
+                         % (node_type, ", yscale=-1" if mirror else "",
                             bname, PT(bc)))
             # ---- v1.7.6 叠画：circuitikz 形状缺的国标要素 ----
             # v1.7.7 外圆：GB/T 4728.5 的晶体管符号带外圆，circuitikz 的
@@ -700,6 +713,13 @@ def emit_tikz(drawing, spec=None, faults=None):
             # C/E 引线在中心相碰（G1 渲染可见：晶体管被引线自身短路成一条
             # 墨迹，v1.7.1 的预言机对它失明）。锚点的 x 与端子列同列、B/G
             # 锚点与端子同行——引线保持水平/竖直正交，无斜线回归。
+            # v1.13.0 S1+：运放自动布局的端子仍在分配框角点（in1/in2 = 上下
+            # 角、out = 右边中点）。旧 L 形引线"先水平到中心列、再竖直进中心"
+            # 会纵贯三角（G24 的"框"就是这两条引线）。现在引线由布局器作为
+            # **声明导线**下发（schematic_grid 的 anchor_leads：先平移到真实
+            # 锚点列、再落到 -/+ 锚点），这里不再重复画，避免双墨迹。
+            if node_type == "op amp" and not blk.get("exact_anchors"):
+                continue
             for tname, tpos in terminals.items():
                 # grid 对 Q/M/J 统一用 B/C/E 端子名；形状锚点名 npn 是
                 # B/C/E，MOS/JFET 是 G/D/S——先归一到形状锚点名。
@@ -707,26 +727,18 @@ def emit_tikz(drawing, spec=None, faults=None):
                 if btype in ("M", "J"):
                     shape_tname = {"B": "G", "C": "D", "E": "S"}.get(tname, tname)
                 anchor = term_anchor.get(shape_tname)
-                if anchor and not (shape_tname in ("D", "S")
-                                   and btype in ("M", "J")) \
-                        and (node_type != "op amp"
-                             or blk.get("exact_anchors")):
+                if anchor and (node_type != "op amp"
+                               or blk.get("exact_anchors")):
                     # v1.11.0 S8：模板把端子放在运放真实锚点上（exact_anchors），
                     # 引线可走锚点式；自动布局端子在外接框角上仍走数值路由。
+                    # v1.13.0 S1+：M/J 的 D/S 也归入锚点式——端子坐标已取
+                    # schematic_symbols.TIKZ_ANCHORS 的实测锚点，引线长度 0，
+                    # 正交是恒等式。旧数值停点（stop = (bc[0], -bc[1]+±0.5573)）
+                    # 三错叠加：漏 to_tikz 平移（半格）、D/S 符号取反、0.5573
+                    # 是 npn 常数而 MOS/JFET 实测 0.7701 → G2/G6/G16 引线
+                    # 纵贯字形并互相交叉（墨迹 X）。不许再补常数。
                     lines.append("  \\draw %s -- (%s.%s);"
                                  % (PT(tpos), bname, anchor))
-                    continue
-                if shape_tname in ("D", "S") and btype in ("M", "J"):
-                    # v1.7.2 T2：MOS/JFET 的 D/S 锚点实测落在节点中心
-                    # （npn 的 C/E 锚点在沟道端，MOS/JFET 的在中心），
-                    # 锚点式引线会在中心相碰短接 D/S 两网（G2 渲染可见）。
-                    # 改发数值停点：竖直引线止于沟道端 = 中心 ±0.5573cm
-                    # （与 npn C/E 同一形状尺寸；scalebox 等比缩放，
-                    # flip（yscale=-1）对锚点对称，停点不变）。
-                    dy_tikz = -0.5573 if shape_tname == "D" else 0.5573
-                    stop = (bc[0], -bc[1] + dy_tikz)
-                    lines.append("  \\draw %s -- (%.4f, %.4f);"
-                                 % (PT(tpos), stop[0], stop[1]))
                     continue
                 dx = tpos[0] - bc[0]
                 dy = tpos[1] - bc[1]

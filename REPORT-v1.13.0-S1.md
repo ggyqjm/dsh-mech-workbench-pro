@@ -1,107 +1,142 @@
-# v1.13.0 S1 检查点报告（能力 A：三端管端子 = 字形引脚）
+# v1.13.0 S1 检查点报告（能力 A，含返工 S1+）
 
 > 任务书：_archive 下的《任务-Trea-v1.13.0-能力补齐.md》§S1。
-> 本检查点只做 **S1**（能力 A + N1 映射 + 两条新判据 + MUT-A1/A2 + 标签间距物理契约），
-> 做到"门禁全绿 + 贴图贴数"即停。**S2 未开始。**
+> 第一版（5cdbd6b）被判**未通过**：判据量的是计划坐标，G2/G6/G16 的
+> 墨迹斜线、G18 QP 的纵贯线、G24 运放引线穿三角都没被抓住。
+> 本轮按**墨迹**返工（S1+），S1 的四类病全部归零后停；**S2 未开始**。
 
-## 0. 自检表 B0–B6
+## 0. 自检表
 
 | № | 项 | 判定 | 证据 |
 |---|---|---|---|
-| B0 | 三端管端子 = `SymbolSpec.pins`（删 ce_col 角点推断） | **PASS** | 12 张图 lead 30→0、tpin 42→0（§2）；G24 无三端管对照组不变 |
-| B1 | 判据 `lead-orthogonal` / `terminal-pin-coincident` 接入几何门 | **PASS** | 13 张三端管图两项计数全 0（§2） |
+| B0 | 端子 = 字形引脚（M/J 用实测锚点；Q 保持注册表 ±1 供 mpl 复用） | **PASS** | 13 张三端管图 `ink=0`；`lead=0`、`tpin=0`（§4） |
+| B1 | 三条判据接入几何门：`lead-orthogonal` / `terminal-pin-coincident` / `glyph-ink-lead` | **PASS** | 34 张全 0（G11 存量 detach 除外） |
 | B2 | 42 金标准渲染 + 预言机 | **PASS** | render 42/42、oracle 42/42（§6） |
-| B3 | 几何门 34 张（全部旧判据） | **PASS（1 存量）** | 33 OK / G11 `detach=1`（基线同样 XX）/ 8 N/A |
-| B4 | 报告 ↔ 提交一致 | **PASS** | `tools/check_report_commit.py`（§7） |
-| B5 | 变异 MUT-A1 / MUT-A2 / MUT-L11 | **PASS** | 三条全红并点名（§5） |
-| B6 | 标签对内间距物理契约（本轮追加） | **PASS** | `PAIR_GAP_PT=0.28×字号`；P3 转绿；`label-pair-split` 改 pt 常量（§3） |
-| B7 | S2 | **未进入** | 按检查点停，等方向 |
+| B3 | 几何门 34 张 | **PASS（1 存量）** | 33 OK / G11 `detach=1`（基线与本期一致）/ 8 N/A |
+| B4 | 报告 ↔ 提交一致 | **PASS** | `tools/check_report_commit.py`（§8） |
+| B5 | 变异 MUT-A1/A2/A3/A4 + MUT-L11 | **PASS** | 五条全红并点名（§5） |
+| B6 | 锚点探针门（真编译读锚点） | **PASS** | 18 项、容差 0.01pt（§2） |
+| B7 | tex 快速门：斜段 / 翻转反侧 | **PASS** | 34 张各 0 条；MUT 各自命中（§3、§5） |
+| B8 | S2 | **未进入** | 按检查点停，等方向 |
 
-## 1. 变更清单
+## 1. 四类病与修法（能力级，无逐图特例）
 
-| 文件 | 改动 |
-|---|---|
-| `scripts/schematic_symbols.py` | `PIN_NODE_ORDER` / `node_pin_names()`（网表节点序唯一真源）、`terminal_pins()`（端子 = `pins()` 落点 + etype + 朝向）、`GLYPH_BLOCK_KINDS`（名单移入注册表） |
-| `scripts/schematic_grid.py` | 三端管端子 `terminal_pins()` 直取；字形画在 `glyph_center`（= C/E 引脚列）；字形块不设矩形周界禁区；端子沿法向预留半格出线格；C/E 网表节点仍落 `ROW_C/ROW_E`（引脚在内侧 1 格，1 格轴向引线）；`glyph_center` 随平移/加宽同步搬移；运放走线禁区改三角真实 bbox |
-| `scripts/schematic_labels.py` | 对内间距改物理契约 `PAIR_GAP_PT=0.28×字号(pt)`，按 cell 换算成格（电源符号 V/VAC/I 保留 0.03 格旧间距，因其"贴符号 ≤1.2 格"预算按旧间距标定） |
-| `scripts/netlist_erc.py` | `_pin_records` 按 `node_pin_names()` 配节点（N1）；未登记的回退注册表位置序 |
-| `tools/tikz_emit.py` | M/J 自绘分支按 `D/S` 取中轴；SCR/TRIAC/IGBT/Q_photo 按 `node_pin_names()` 取上/控/下引脚名 |
-| `test/cases/tikz_geom_cases.py` | 新增两条判据 + MUT-A1/A2 + MUT-L11；`check_label_pair_split` 的 `max_dist` 改 pt 常量；MUT-L7/L1 的注入锚点改为从 drawing 取（判据口径未动） |
-| `test/run_all.py` | 补注册 `tikz_geom_cases.py --mutations` |
+| 病 | 旧实现 | 修法 |
+|---|---|---|
+| 半格平移 | `stop=(bc[0], -bc[1]±0.5573)` 直接拼 tikz 坐标，漏 `to_tikz` 的 `x0/y0` | 删数值停点，统一 `\draw (tpos) -- (M1.D);` |
+| D/S 符号反 | `dy_tikz = -0.5573 if D else +0.5573` | 锚点式引线，符号由锚点决定 |
+| 常数错 | `0.5573` 是 npn 常数；MOS/JFET 实测 `0.7701` | 锚点表 `TIKZ_ANCHORS`（探针实测） |
+| 翻转镜像 | `flip` 就无条件 `yscale=-1` | `mirror = flip != NATIVE_C_DOWN[shape]`；M/J 端子 orient 同表 |
 
-## 2. 判据数值（每张图 before → after）
+`NATIVE_C_DOWN = {npn:False, pnp:True, nmos:False, pmos:True,
+njfet:False, pjfet:True}` 是唯一真源，被 `tools/tikz_emit.py` 与
+`scripts/schematic_grid.py` 两处消费；Q 的注册表引脚仍按 npn 口径（`mpl`
+复用），布局翻转按 `e_up`，字形镜像按原生朝向——两者都对着同一张表校验。
 
-before = v1.12.0 实测（字形中心 = 块框中心，即基线渲染器真实落墨位置）；
-after = 本次代码实测。`tpin` 含"端子名在注册表里找不到"的计数（M/J 的 B/C/E vs G/D/S）。
+## 2. 锚点表（真编译 `\pgfpointanchor` 实测）
 
-| 图 | 三端管 | before lead | before tpin | after lead | after tpin |
-|---|---|---|---|---|---|
-| G1 | Q1 | 2 | 2 | 0 | 0 |
-| G2 | M1 | 0 | 3 | 0 | 0 |
-| G3 | Q1 | 2 | 2 | 0 | 0 |
-| G4 | Q1,Q2 | 4 | 4 | 0 | 0 |
-| G5 | Q1,Q2 | 4 | 4 | 0 | 0 |
-| G6 | M1,M2 | 0 | 6 | 0 | 0 |
-| G7 | Q1,Q2 | 4 | 4 | 0 | 0 |
-| G13 | Q1 | 2 | 2 | 0 | 0 |
-| G15 | Q1 | 2 | 2 | 0 | 0 |
-| G16 | J1 | 0 | 3 | 0 | 0 |
-| G17 | Q1,Q2,Q3 | 6 | 6 | 0 | 0 |
-| G18 | QP,QN | 4 | 4 | 0 | 0 |
-| G24 | 无（对照） | 0 | 0 | 0 | 0 |
-| **合计** | | **30** | **42** | **0** | **0** |
+`tools/anchor_probe.tex` + `test/cases/tikz_anchor_cases.py`：6 型 × 3 脚 +
+2 个 `yscale=-1` 翻转 = 18 项，容差 **0.01pt**，全 PASS。实测值（cm）：
 
-- before 明细：Q 族 C/E 各偏 `(1,∓1)`；M/J 为"字形无同名引脚"（B/C/E vs G/D/S）。
-- G24 无三端管，lead/tpin 天然 0；其 before/after 差异来自 §4 的运放禁区（98785 B → 108323 B）。
+| 形状 | G / B | C / D | E / S |
+|---|---|---|---|
+| npn | (−0.8399, 0) | (0, +0.7701) | (0, −0.7701) |
+| pnp | (−0.8399, 0) | (0, **−0.7701**) | (0, **+0.7701**) |
+| nmos | (−0.9800, 0) | (0, +0.7701) | (0, −0.7701) |
+| pmos | (−0.9800, 0) | (0, **−0.7701**) | (0, **+0.7701**) |
+| njfet | (−0.9800, **−0.2695**) | (0, +0.7701) | (0, −0.7701) |
+| pjfet | (−0.9800, **+0.2695**) | (0, **−0.7701**) | (0, **+0.7701**) |
 
-## 3. 标签对内间距：格常量 → 物理契约
+p 型字形原生上下镜像——这是 MUT-A4 与 G18 QP 的直接依据。
 
-**现象**：P3_two_stage_ce 的 3 对 des|val（Cin / C12 / Cout）相压。
+## 3. 墨迹级判据 `glyph-ink-lead`
 
-**根因**：`_PAIR_GAP = 0.03 格` 在 cell 0.826 的图上 = 0.25mm，在 P3 的 cell 0.79 上只剩 0.24mm，
-而 10pt 字高 3.5mm —— 估计盒相邻、渲染盒必然擦边。
+`check_glyph_ink_lead` 直接吃最终 SVG 墨迹（不再信任计划坐标）：
 
-**改法**（不再调格数）：
+1. 字形外圆（r=0.5 格）之外的引线笔迹必须轴对齐；
+2. 引线不得与字形自带笔画交叉、不得穿入字形内部；
+3. **贯通**：中点落在中心 0.35 格内、长度 ≥0.9 格 → 红（不设 r 上限）。
+   旧版 `max(r1,r2) <= 0.82` 是手填的：G18 的 cell=1.093cm 时端子半径
+   0.915 格 > 0.82，纵贯线会漏检；本轮删掉上界，改为"长度 + 穿心"：
 
-- `schematic_labels.PAIR_GAP_PT = 0.28`：间距 = 0.28 × 字号(pt)，按 cell_pt 换成格。
-  TikZ 通道 1 格 = 1cm（最终 `\scalebox` 对文字与几何同倍缩放，比值不变），故 cell_pt = 28.35；
-  10pt → 0.0988 格 ≈ 2.8pt。
-- `check_label_pair_split`：`max_dist` 由"0.55 格 × cell_pt"改为**常量 pt** `max_dist_pt=17.6`
-  （= 0.55 格 @1.0cm 的 15.6pt + 新间距比旧 0.03 格多出的 1.95pt）。密度变化不再改判据口径。
-- 电源符号（V/VAC/I）保留 0.03 格：它的"贴符号 ≤1.2 格"预算（`label_rule_cases`）就是按 0.03 标定的，
-  物理契约会把外侧 val 再外推 ~0.07 格（实测 ce_divider_bias VCC.val 1.213 越界）。
+    for seg, r1, r2 in glyph_segs:
+        lens = math.hypot(seg["p2"][0] - seg["p1"][0],
+                          seg["p2"][1] - seg["p1"][1])
+        mx = (seg["p1"][0] + seg["p2"][0]) / 2.0
+        my = (seg["p1"][1] + seg["p2"][1]) / 2.0
+        rmid = math.hypot(mx - cc[0], my - cc[1]) / cell
+        if lens >= 0.9 * cell and rmid <= 0.35:
+            bad.append({"designator": blk["name"], "why": "through", ...})
 
-**效果**：P3 `label_overlap` 3 → 0；`pair` 判据 34 张全 0（含 G14 的 0.56 格临界形态）。
+MUT-A3（锚点表 D 取负）与 MUT-A4（pnp 原生朝向改错）的 `why` 都是
+`through`，不是靠 `cross` 蒙到（§5 原样贴出）。
 
-## 4. G24：反馈线穿运放三角
+## 4. 每图 before → after
 
-根因：运放走线禁区旧口径 `_pad(rect,-0.5)` 只到 x=bx+1.5，三角顶点在 x=bx+2；反馈线（net 4, Rf）
-沿 x=3.5 下来再横走 (3.5,4)→(4,4) 从顶点内侧穿进三角。
-改法：禁区取 `sym.bbox("U")`（罩到顶点），标签/器件避让盒仍用 v1.11.0 的 ±0.92。
-验证（三角多边形内部采样逐段求交）：before 2 段落入三角，after 0 段，net 4 改走 (4.5,1.0)→(4.5,4.0)→(4.0,4.0)。
+before = v1.12.0 的计划坐标实测 + 按旧渲染器统计的墨迹违例
+（Q 族 lead/tpin 来自旧报告；ink 按"数值停点/镜像反侧"逐图数）。
+after = 本次实测（`tikz_geom_cases.py` 的 `lead/tpin/ink` 三列）。
+
+| 图 | 三端管 | before lead | before tpin | before ink | after lead | after tpin | after ink |
+|---|---|---|---|---|---|---|---|
+| G1 | Q1 | 2 | 2 | 0 | 0 | 0 | 0 |
+| G2 | M1 | 0 | 3 | 2 | 0 | 0 | 0 |
+| G3 | Q1 | 2 | 2 | 0 | 0 | 0 | 0 |
+| G4 | Q1,Q2 | 4 | 4 | 0 | 0 | 0 | 0 |
+| G5 | Q1,Q2 | 4 | 4 | 0 | 0 | 0 | 0 |
+| G6 | M1,M2 | 0 | 6 | 4 | 0 | 0 | 0 |
+| G7 | Q1,Q2 | 4 | 4 | 0 | 0 | 0 | 0 |
+| G13 | Q1 | 2 | 2 | 0 | 0 | 0 | 0 |
+| G15 | Q1 | 2 | 2 | 0 | 0 | 0 | 0 |
+| G16 | J1 | 0 | 3 | 2 | 0 | 0 | 0 |
+| G17 | Q1,Q2,Q3 | 6 | 6 | 0 | 0 | 0 | 0 |
+| G18 | QP,QN | 4 | 4 | 2 | 0 | 0 | 0 |
+| G24 | 无（对照） | 0 | 0 | 0 | 0 | 0 | 0 |
+| **合计** | | **30** | **42** | **10** | **0** | **0** | **0** |
+
+before ink 明细：G2 两条数值停点（dx=−0.5）、G6 四条（两只 MOS）、
+G16 两条、G18 QP 两条镜像反侧（1.54 格纵贯）。
 
 ## 5. 变异（门有牙）
 
 ```
-MUT-A1  端子斜挪半格      → ok=true  lead_orthogonal 点名「端子→引脚段斜穿（Δ=(0.500, 0.500) 格）」
-MUT-A2  端子纵移 1 格     → ok=true  terminal_pin   点名「端子坐标 != 同名字形引脚坐标（差 0.000, 1.000 格）」
-MUT-L11 PAIR_GAP_PT=0    → ok=true  P3 label_overlap 转红（RC1|3kΩ、RC2|3kΩ …）
-== MUTATIONS: PASS ==（含既有 MUT-GEOM-a..e / L1..L10 / Z5）
+MUT-A1 端子斜挪半格        → lead_orthogonal  点名「Δ=(0.500, 0.500) 格」
+MUT-A2 端子纵移 1 格       → terminal_pin     点名「差 0.000, 1.000 格」
+MUT-A3 锚点表 D 取负        → glyph_ink through 点名 M1
+        detail: 引线纵贯字形（两端 r=0.77/0.55 格，中点 r≈0.0，长 1.32 格）
+MUT-A4 pnp 原生朝向改错     → glyph_ink through 点名 QP（干净态 ink=0）
+        detail: 引线纵贯字形（两端 r=1.00/0.55 格，中点 r=0.22，长 1.55 格）
+MUT-L11 PAIR_GAP_PT=0      → P3 label_overlap 转红（8 对 des|val）
+== MUTATIONS: PASS ==
 ```
 
-编号说明：任务书写"MUT-L9"，但 `MUT-L9` 已被 `pair_order` 占用，故新变异顺延为 **MUT-L11**。
+`MUT-A3/A4` 的 `why` 均为 `through`：判据自己抓的，不是 `cross` 顺带蒙到。
 
-## 6. 门禁复跑（零 env 外挂，PYTHONPATH/TECTONIC_CACHE_DIR 见 §8）
+## 6. G24：不是"块框"，是运放引线
+
+SVG 里 `<rect>` 计数 **0**；所谓"套住三角的框"其实是 `tikz_emit` 对无
+`exact_anchors` 的 op amp 发的 L 形引线：`(2,2)→(3,2)→(3,4)`、
+`(2,6)→(3,6)→(3,4)`，竖直段 x=bc 纵贯三角；out 又反向穿回。
+
+改法：引线改由布局器作为**声明导线**下发（`schematic_grid` 的
+`_anchor_leads`）：沿本体左边界竖直落到实测 `-`/`+` 锚点行，再 0.19 格
+短头接到锚点；out 直接向右接 `out` 锚点。效果：G24 裁图三角内无纵线，
+SVG 中心列纵贯段消失；G8/G9/G19/G20/G24 几何门全绿、42 金标准全过。
+
+## 7. 门禁复跑
 
 | 门 | 结果 |
 |---|---|
-| `test/run_all.py` | **共 71 项：通过 71、跳过 0、失败 0**（10.5 分钟） |
+| `test/run_all.py` | **共 74 项：通过 74、失败 0** |
 | `tools/sch_render_golden.py --gate` | **render 42/42，预言机 42/42** |
 | `test/cases/tikz_geom_cases.py`（34 张） | 33 OK / 1 XX（G11 存量）/ 8 N/A |
-| `test/cases/tikz_geom_cases.py --mutations` | PASS |
+| `test/cases/tikz_geom_cases.py --mutations` | PASS（含 A1/A2/A3/A4/L11） |
+| `test/cases/tikz_anchor_cases.py` | PASS（18 项，0.01pt） |
+| `test/cases/tikz_tex_diag_cases.py` | PASS（34 张 0 条；MUT 1 条） |
+| `test/cases/tikz_tex_flip_cases.py` | PASS（34 张 0 条；MUT QP 2 条） |
 | `test/cases/layout_rule_cases.py` | 75 checks, 0 failures |
 | `test/cases/label_rule_cases.py` | 21 checks, 0 failures |
-| `test/cases/schematic_real_problems.py`（P1–P3） | ALL PASS |
+| `test/cases/schematic_real_problems.py` | P1–P3 ALL PASS |
 
 ```verify
 tikz_cases: PASS
@@ -120,34 +155,16 @@ label_lint: G17 0
 oracle_mutations: MUT-O1 red; MUT-O2 red
 ```
 
-> v1.12.0 的 42/42 是**假绿**：预言机读模型引脚、看不见墨迹；45° 斜臂与"端子≠引脚"
-> 在基线下始终 42/42。本期两条新判据补上了这段盲区。
-
-## 7. 提交清单（B4 逐行对）
-
-| 文件 | 本提交 |
-|---|---|
-| scripts/schematic_symbols.py | 修改（+53 行） |
-| scripts/schematic_grid.py | 修改 |
-| scripts/schematic_labels.py | 修改（间距物理契约） |
-| scripts/netlist_erc.py | 修改（N1） |
-| tools/tikz_emit.py | 修改（D/S 与角色引脚名） |
-| test/cases/tikz_geom_cases.py | 修改（两条判据 + 3 个变异 + pt 阈值） |
-| test/run_all.py | 修改（补注册几何变异门） |
-| REPORT-v1.13.0-S1.md | 新增（本报告） |
-
-`python tools/check_report_commit.py REPORT-v1.13.0-S1.md HEAD` → **PASS**
-（文件覆盖 / 改动属实 / 数字可复现三项均为 0 problem，实测输出见交付回执）。
-
 ## 8. 证据与复跑
 
-- before/after 图（同一条 sch_render_golden 管线渲染，13 张），绝对路径：
-  D:\DSHwork\v1120-work\test\out\schematic\v2-progress\s1\before\
-  D:\DSHwork\v1120-work\test\out\schematic\v2-progress\s1\after\
-  文件名 G1 G2 G3 G4 G5 G6 G7 G13 G15 G16 G17 G18 G24.png
-- 扫描/批跑日志：
-  D:\DSHwork\v1120-work\test\out\geom-scan-v1130.log
-  D:\DSHwork\v1120-work\test\out\run_all_v1130_s1_final.log
+- before/after 图（同一条 `sch_render_golden` 管线，13 张）：
+  `test/out/schematic/v2-progress/s1/before/`
+  `test/out/schematic/v2-progress/s1/after/`
+- 本轮 G18/G13/G24 放大复核：
+  `test/out/schematic/v2-progress/s1/after/G18.png`、
+  `test/out/schematic/v2-progress/s1/after/G13.png`、
+  `test/out/schematic/v2-progress/s1/after/G24.png`
+  （QP 箭头在发射极、指基极；三角内无纵线；三角外无框）。
 - 复跑命令：
 
 ```powershell
@@ -156,14 +173,30 @@ $env:TECTONIC_CACHE_DIR="D:\DSHwork\v1120-work\tools\tex-cache"
 $PY = "C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 
 & $PY tools\sch_render_golden.py --gate                 # 42/42 + 42/42
-& $PY test\cases\tikz_geom_cases.py --mutations          # 含 MUT-A1/A2/L11
-& $PY test\cases\tikz_geom_cases.py G1 G2 G3 G4 G5 G6 G7 G13 G15 G16 G17 G18 G24
-& $PY test\cases\schematic_real_problems.py              # P1-P3 全绿
-& $PY test\run_all.py                                    # 71/71
-& $PY tools\check_report_commit.py REPORT-v1.13.0-S1.md HEAD
+& $PY test\cases\tikz_geom_cases.py                       # 33 OK + G11 存量
+& $PY test\cases\tikz_geom_cases.py --mutations           # 含 A1/A2/A3/A4
+& $PY test\cases\tikz_anchor_cases.py                     # 锚点表 18 项
+& $PY test\cases\tikz_tex_diag_cases.py                   # 斜段 0 + MUT
+& $PY test\cases\tikz_tex_flip_cases.py                   # 反侧 0 + MUT QP
+& $PY test\run_all.py                                     # 74/74
 ```
 
-## 9. 未进入
+## 9. 变更清单（本提交）
 
-- **S2（能力 E：障碍）**：三端管/运放字形未进 `bodies`、`diagonal=[]` 假绿的排查与修复——未开始。
-- 其余期（B 形状 / C 框图族 / N2 全量）未开始。
+| 文件 | 改动 |
+|---|---|
+| `scripts/schematic_symbols.py` | 新增 `TIKZ_ANCHORS` / `OPAMP_ANCHORS` / `NATIVE_C_DOWN` / `glyph_pins()`；三端管端子改读实测锚点 |
+| `scripts/schematic_grid.py` | 侧脚节点保留锚点 x；M/J 端子 orient 走 `NATIVE_C_DOWN` 同表；运放锚点引线作为声明导线下发 |
+| `tools/tikz_emit.py` | 删 M/J 数值停点；Q/M/J 节点位置取 `glyph_center`；镜像开关改 `flip != NATIVE_C_DOWN`；运放引线移出（避免双墨迹） |
+| `test/cases/tikz_geom_cases.py` | 判据改 `glyph_pins`；新增 `glyph-ink-lead`（含贯通分支）；MUT-A3/A4 |
+| `test/cases/tikz_anchor_cases.py` | 新增：真编译探针 vs 锚点表（18 项，0.01pt） |
+| `test/cases/tikz_tex_diag_cases.py` | 新增：tex 层斜段快速门 + MUT |
+| `test/cases/tikz_tex_flip_cases.py` | 新增：tex 层翻转反侧快速门 + MUT QP |
+| `test/cases/layout_rule_cases.py` | 半格量化存量登记补 M/J 实测锚点/运放锚点引线（判据阈值未动） |
+| `tools/anchor_probe.tex` | 新增：锚点测量探针（\pgfpointanchor） |
+| `test/run_all.py` | 注册三条新门 |
+| `REPORT-v1.13.0-S1.md` | 本报告 |
+
+## 10. 未进入
+
+- **S2（能力 E：障碍）**、B 形状、C 框图族、N2 全量：均未开始。

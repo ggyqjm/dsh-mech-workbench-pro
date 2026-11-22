@@ -422,8 +422,15 @@ HALFGRID_BASELINE = {
     ("HA", "iec"): 14, ("FA", "iec"): 27,
     ("VOTER", "iec"): 39, ("NAND_HA", "iec"): 31,
 }
-# 42 张金标准里唯一带自由非半格折点的图（L1 的门级块输入行距，属符号几何）
-GOLDEN_HALFGRID_BASELINE = {"L1": 16}
+# 42 张金标准里带自由非半格折点的图。v1.13.0 S1+：M/J 端子改用**实测锚点**
+# （D/S=0.7701、jfet G=0.2695）与运放锚点（±1.19/±0.49），这些是符号几何；
+# 从端子出发的引线拐点必然继承非半格坐标（G2/G16 的栅极节点、G19/G20/G24
+# 的运放锚点引线）。按图登记存量、只禁止新增——判据阈值未动。
+GOLDEN_HALFGRID_BASELINE = {
+    "L1": 16,
+    "G2": 12, "G6": 7, "G8": 3, "G9": 3, "G16": 11,
+    "G19": 15, "G20": 3, "G24": 2, "G26": 3,
+}
 # inverting_amp 的自由折点全在运放锚点行（y=±0.35 格），属符号几何例外
 TEMPLATE_HALFGRID_EXCEPTION = {"inverting_amp": 4, "ce_divider_bias": 0}
 
@@ -441,6 +448,9 @@ def halfgrid_report(drawing):
             pin_pts.add((round(p[0], 6), round(p[1], 6)))
     for blk in drawing.get("blocks") or []:
         for p in (blk.get("terminals") or {}).values():
+            term_pts.add((round(p[0], 6), round(p[1], 6)))
+        # v1.13.0 S1+：符号锚点（运放 -/+/out）同属符号几何，不是自由折点。
+        for p in (blk.get("anchor_pins") or []):
             term_pts.add((round(p[0], 6), round(p[1], 6)))
     out = {"wire": [], "port": [], "open": []}
 

@@ -455,8 +455,17 @@ add("cost_report.py（v1.10.0 T3：6 题 × 5 内核 default/brief 对账）",
     [PY, os.path.join(PLUGIN, "tools", "cost_report.py")])
 # v1.13.0 S1：几何门的变异自证（含 MUT-A1 lead-orthogonal / MUT-A2
 # terminal-pin-coincident 两条新判据）——此前只手工跑，补注册进门禁。
-add("tikz_geom_cases.py --mutations（v1.13.0 S1：几何变异全红，含 MUT-A1/A2）",
+add("tikz_geom_cases.py --mutations（v1.13.0 S1：几何变异全红，含 MUT-A1/A2/A3）",
     [PY, os.path.join(HERE, "cases", "tikz_geom_cases.py"), "--mutations"])
+# v1.13.0 S1+：锚点表 vs circuitikz 真锚点（真编译读 \pgfpointanchor，容差 0.01pt）
+add("tikz_anchor_cases.py（v1.13.0 S1+：M/J 实测锚点表，漂移先红）",
+    [PY, os.path.join(HERE, "cases", "tikz_anchor_cases.py")])
+# v1.13.0 S1+：tex 层数值停点斜线快速门（不编译，34 张 + MUT）
+add("tikz_tex_diag_cases.py（v1.13.0 S1+：数值停点斜线 0 条 + MUT）",
+    [PY, os.path.join(HERE, "cases", "tikz_tex_diag_cases.py")])
+# v1.13.0 S1+：tex 层翻转镜像快速门（端子与锚点反侧 = 纵贯线，34 张 + MUT）
+add("tikz_tex_flip_cases.py（v1.13.0 S1+：翻转镜像反侧 0 条 + MUT QP）",
+    [PY, os.path.join(HERE, "cases", "tikz_tex_flip_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

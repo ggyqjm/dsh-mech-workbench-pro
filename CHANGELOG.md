@@ -10,6 +10,15 @@
   15 项几何标量全 0、金标准 oracle/电气全绿；U1 从最右回到 R1 上方、
   Vin 回到电源旁、C1/R1 回位，观感更好。M9 存量 8 → 7。
 
+### Added
+- v1.12.0 des-anchor 约束：位号（des）墨迹到**所属符号本体** ≤1.2 格，
+  且不得落入其它符号的 des/val 配对带。构造侧 `pick`/`_pick_pair` 加
+  `_anchor_bad`（运放=三角形估计盒、Q/M/J=C/E 轴中点、两端件=body_rect；
+  电源/网络标签 `_is_designator` 豁免）；门侧 `tikz_geom_cases` 新增
+  `check_des_anchor` + `anchor=%d` + `MUT-GEOM-e`，运放本体改用块矩形内
+  斜线 + 顶点对称重建的**三角形墨迹 bbox**。基线 13 条 → **34 张 0 条**；
+  几何门 33 OK / 1 XX（G11 detach 为已知存量，G4 由 XX→OK）。
+
 ## [1.11.0] - 2026-11-21
 
 **一句话**：生图机制升级——数电默认 ANSI（IEC 保留）、车道制、教材三列与

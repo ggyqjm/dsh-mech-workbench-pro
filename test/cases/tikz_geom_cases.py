@@ -626,7 +626,7 @@ def _engine_pt_to_svg(p, aff):
     return (ex + K * (p[0] - ox), ey + sign * K * (oy - p[1]))
 
 
-def _glyph_rects_svg(drawing, aff, sidecar=None):
+def _glyph_rects_svg(drawing, aff, sidecar=None, svg_data=None):
     """各 owner 的符号本体墨迹外接框（SVG pt）——引脚引线在盒外，天然排除。
 
     两端件 = body_rect（本体盒）；块 = **sidecar 实测字形盒优先**
@@ -651,10 +651,72 @@ def _glyph_rects_svg(drawing, aff, sidecar=None):
         out.append((str(dev["name"]), _engine_rect_to_svg(r, aff)))
     for blk in drawing.get("blocks", []):
         name = str(blk["name"])
+        btype = str(blk.get("type") or "").upper()
+        # v1.12.0：U 的 sidecar glyph = 3×4 分配区，不是三角形。用**块矩形**
+        # 范围内斜线段的 bbox + 顶点对称重建当本体（门侧 label-on-glyph 与
+        # des-anchor 同源）。搜索域必须用块矩形（[2,2]-[4,6]→整块），不能
+        # 用 sidecar 实测 glyph——实测盒只量到竖边（宽 0.85 格），斜边顶点
+        # 伸到盒外（G24 实测三角形 x[59,95]，实测盒 x[52,77]），会被裁掉。
+        if btype == "U":
+            _rr = (min(blk["rect"][0], blk["rect"][2]),
+                   min(blk["rect"][1], blk["rect"][3]),
+                   max(blk["rect"][0], blk["rect"][2]),
+                   max(blk["rect"][1], blk["rect"][3]))
+            _region = _engine_rect_to_svg(_rr, aff)
+            _diags = []
+            for _s in (svg_data or {}).get("segments") or []:
+                _p1, _p2 = _s.get("p1"), _s.get("p2")
+                if not _p1 or not _p2:
+                    continue
+                if not (_region[0] - 1 <= _p1[0] <= _region[2] + 1
+                        and _region[1] - 1 <= _p1[1] <= _region[3] + 1
+                        and _region[0] - 1 <= _p2[0] <= _region[2] + 1
+                        and _region[1] - 1 <= _p2[1] <= _region[3] + 1):
+                    continue
+                if abs(_p1[0] - _p2[0]) > 1 and abs(_p1[1] - _p2[1]) > 1:
+                    _diags.append((_p1, _p2))
+            _out_t = (blk.get("terminals") or {}).get("out")
+            if _diags and _out_t is not None:
+                # 最长斜边 = 三角形腰；顶点=离 out 端子更近的端点，另一
+                # 端点 = 底边角点。底边与腰垂直：按顶点另一轴做镜像补齐
+                # 另一角点（运放三角必等腰，只信一条腰即可得到全墨迹）。
+                _a, _b = max(_diags, key=lambda s: math.hypot(
+                    s[0][0] - s[1][0], s[0][1] - s[1][1]))
+                _o = _engine_pt_to_svg(_out_t, aff)
+                if math.hypot(_a[0] - _o[0], _a[1] - _o[1]) <= \
+                        math.hypot(_b[0] - _o[0], _b[1] - _o[1]):
+                    _apex, _corner = _a, _b
+                else:
+                    _apex, _corner = _b, _a
+                if abs(_corner[0] - _apex[0]) >= abs(_corner[1] - _apex[1]):
+                    _y2 = 2 * _apex[1] - _corner[1]          # 底边竖直
+                    _ys = [_apex[1], _corner[1], _y2]
+                    _xs = [_apex[0], _corner[0]]
+                else:
+                    _x2 = 2 * _apex[0] - _corner[0]          # 底边水平
+                    _xs = [_apex[0], _corner[0], _x2]
+                    _ys = [_apex[1], _corner[1]]
+                for _p1, _p2 in _diags:
+                    _xs += [_p1[0], _p2[0]]
+                    _ys += [_p1[1], _p2[1]]
+                out.append((name, [min(_xs), min(_ys),
+                                   max(_xs), max(_ys)]))
+                continue
+            if _diags:
+                _xs = [p[0] for s in _diags for p in s]
+                _ys = [p[1] for s in _diags for p in s]
+                out.append((name, [min(_xs), min(_ys),
+                                   max(_xs), max(_ys)]))
+                continue
+            _bc = ((blk["rect"][0] + blk["rect"][2]) / 2.0,
+                   (blk["rect"][1] + blk["rect"][3]) / 2.0)
+            out.append((name, _engine_rect_to_svg(
+                (_bc[0] - 0.85, _bc[1] - 0.70,
+                 _bc[0] + 0.85, _bc[1] + 0.70), aff)))
+            continue
         if name in measured:
             out.append((name, list(measured[name])))
             continue
-        btype = str(blk.get("type") or "").upper()
         tset = blk.get("terminals", {})
         rr = (min(blk["rect"][0], blk["rect"][2]),
               min(blk["rect"][1], blk["rect"][3]),
@@ -982,6 +1044,54 @@ def check_port_tex(b20l):
     return bad
 
 
+def _is_designator(name):
+    """位号 vs 电量/网络标签（VCC/VEE/Vbe/Vin… 不参与 des-anchor）。"""
+    return not re.match(r"^[VI][A-Za-z]+$", str(name or ""))
+
+
+def check_des_anchor(pdf_labels, b20l, glyphs, cell_pt, max_gap=1.2):
+    """v1.12.0 M9b：位号必须贴所属符号本体（≤1.2 格），且不落入
+    其它符号的 des/val 配对带。
+
+    本体口径：glyphs = sidecar 实测/引擎本体盒；运放用三角形墨迹 bbox
+    （_glyph_rects_svg 的 measured glyph），不再用 3×4 分配区。
+    """
+    if not cell_pt:
+        return []
+    body = {str(o): r for o, r in glyphs}
+    matched = []
+    for lb in pdf_labels or []:
+        b = _match_b20l(lb, b20l, cell_pt=cell_pt)
+        if b is not None:
+            matched.append((b, lb))
+    bands = {}
+    for b, lb in matched:
+        if b["kind"] not in ("des", "val"):
+            continue
+        o, box = b["owner"], lb["box"]
+        if o in bands:
+            a = bands[o]
+            bands[o] = [min(a[0], box[0]), min(a[1], box[1]),
+                        max(a[2], box[2]), max(a[3], box[3])]
+        else:
+            bands[o] = list(box)
+    out = []
+    for b, lb in matched:
+        if b["kind"] != "des" or not _is_designator(b["owner"]):
+            continue
+        own = body.get(b["owner"])
+        if own is None:
+            continue
+        gap = _rects_gap(lb["box"], own) / cell_pt
+        if gap > max_gap:
+            out.append("%s gap=%.2f格" % (b["owner"], gap))
+        foreign = [o for o, band in bands.items()
+                   if o != b["owner"] and _box_overlap(lb["box"], band)]
+        if foreign:
+            out.append("%s in-band=%s" % (b["owner"], ",".join(foreign)))
+    return out
+
+
 def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     """对给定 drawing+tex 做几何扫描（供变异测试注入篡改后的 tex）。
 
@@ -1026,7 +1136,7 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     # v1.7.8 A1/A4：压他人符号本体 + 位号/数值配对——数据源 =
     # sidecar.affine + tex B20L 计划标签 + 引擎 drawing 本体盒。
     b20l = _b20l_svg(tex, drawing, sidecar)
-    glyphs = _glyph_rects_svg(drawing, _affine_of(sidecar), sidecar)
+    glyphs = _glyph_rects_svg(drawing, _affine_of(sidecar), sidecar, svg_data)
     _cell_pt = sidecar.get("scale_x") or 0.0
     # v1.7.8 裁定 1（lead）：label-on-glyph 只判**遮挡**（overlap >8%），
     # 不判"相邻"（gap ≥ 0）。用户口径："字挨着图/线属正常，糊成一团才是
@@ -1038,9 +1148,10 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     porder = ([] if diagram_id == "G12" else
               check_pair_order(pdf_labels, b20l, _cell_pt))
     ptex = check_port_tex(b20l)
+    lanchor = check_des_anchor(pdf_labels, b20l, glyphs, _cell_pt)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach
-                       or lglyph or lpair or porder or ptex),
+                       or lglyph or lpair or porder or ptex or lanchor),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
@@ -1054,7 +1165,8 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
             # v1.7.8 A1/A4 新字段（b20l/affine 供变异按计划位核对命中）
             "label_on_glyph": lglyph,
             "label_pair_split": lpair,
-            "pair_order": porder, "port_tex": ptex, "cell_pt": _cell_pt,
+            "pair_order": porder, "port_tex": ptex,
+            "des_anchor": lanchor, "cell_pt": _cell_pt,
             "b20l": b20l, "affine": sidecar.get("affine"),
             "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
@@ -1112,7 +1224,8 @@ def scan_all(out_path=None):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:
             print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d  "
-                  "dot=%d wire=%d detach=%d glyph=%d pair=%d porder=%d ptex=%d" %
+                  "dot=%d wire=%d detach=%d glyph=%d pair=%d porder=%d ptex=%d "
+                  "anchor=%d" %
                   (cid, "OK" if rows[cid].get("ok") else "XX",
                    len(rows[cid].get("diagonal", [])),
                    rows[cid].get("wire_body", "?"),
@@ -1125,7 +1238,8 @@ def scan_all(out_path=None):
                    len(rows[cid].get("label_on_glyph", [])),
                    len(rows[cid].get("label_pair_split", [])),
                    len(rows[cid].get("pair_order", [])),
-                   len(rows[cid].get("port_tex", []))))
+                   len(rows[cid].get("port_tex", [])),
+                   len(rows[cid].get("des_anchor", []))))
     if out_path:
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(rows, fh, ensure_ascii=False, indent=2)
@@ -1139,7 +1253,8 @@ def run_mutations():
     MUT-GEOM-c 注入**锚点式**斜线（\\draw (x,y) -- (M1.B)）→ diagonal-wire 红
       （吃 SVG 墨迹后才抓得住——旧版只解 tex 数字坐标，这条会漏）；
     MUT-GEOM-d 块内注入小字号文字压型号 → block-text-overlap 红。
-    四条都必须红，否则门是放水的。"""
+    MUT-GEOM-e 位号远离所属本体 → des-anchor 红。
+    五条都必须红，否则门是放水的。"""
     res = {}
     # ---- MUT-GEOM-a：斜线 ----
     spec, _el, drawing = tc.build_drawing("G22", pitch=2.0,
@@ -1479,6 +1594,18 @@ def run_mutations():
     # 此前游离在 --mutations 之外——几何门变异总数 9+L6/L7/L8=12，任务书
     # 口径 ≥13，Z5 本就是真变异，并入后 13 全红。----
     res["MUT-Z5"] = {"ok": run_mutation_2t()}
+    # ---- MUT-GEOM-e：位号远离所属本体 → des-anchor 红 ----
+    _gly = [("U1", [100.0, 0.0, 150.0, 20.0])]
+    _near = check_des_anchor(
+        [{"box": [100.0, 25.0, 110.0, 35.0], "text": "U1"}],
+        [{"owner": "U1", "kind": "des", "anchor": "below",
+          "c": (105.0, 30.0), "text": "$U_1$"}], _gly, 20.0)
+    _far = check_des_anchor(
+        [{"box": [0.0, 0.0, 10.0, 10.0], "text": "U1"}],
+        [{"owner": "U1", "kind": "des", "anchor": "above",
+          "c": (5.0, 5.0), "text": "$U_1$"}], _gly, 20.0)
+    res["MUT-GEOM-e"] = {"ok": bool(_far) and not _near,
+                         "near": _near, "far": _far}
     return res
 
 

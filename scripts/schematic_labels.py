@@ -721,6 +721,11 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     # （±0.55）作为软障碍（lint 不查块矩形，但压圆难看）
     own_rect_of = {d["name"]: _rect_xy(d["body_rect"]) for d in devices}
     two_term_centers = [_rect_center(d["body_rect"]) for d in devices]
+    # v1.12.0 des-anchor 回退：障碍盒必须与门侧实测墨迹同口径——
+    # `_q_body_rect`（C/E 轴中点 ±0.56）会把盒整体偏到轴一侧，漏掉
+    # B→C/E 的基极引线（G18 QP 实测墨迹 x[1.85,4.15]，body 盒 x[3.44,4.56]），
+    # 他人标签（C1 的 10µF）因此被放进真墨迹区、门侧 label-on-glyph 14% 红。
+    # 位号锚点/选面仍用 `_q_body_rect`（见下方 face_rect），障碍用 `_glyph_rect`。
     glyph_obstacles = [_glyph_rect(b) for b in blocks
                        if b.get("type") in ("Q", "M", "J")]
     # v1.7.8：U 型运放的字形墨迹此前构造侧**全盲**（_glyph_rect 只管
@@ -728,7 +733,11 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     # ⊆ 分配框（G19 三运放、G24/G26 各一，仿射换算逐一对账），故障碍盒
     # = 分配框本身，不加 pad。G24 的 Cs/R1 55%/14%、G19 的 Vin1 32%
     # 压三角均此根因。
-    glyph_obstacles.extend(_rect_xy(b["rect"]) for b in blocks
+    # v1.11.0 S12（v1.12.0 des-anchor）：U 的障碍盒改成**画出的三角形**
+    # 估计（±0.45,±0.55），不再用 3×4 分配区。分配区含 B..out 引脚跨距，
+    # 拿它当障碍会把 U 位号赶离运放本体（G8/G9/G19/G20/G26 的 U1/U3 实测
+    # 1.48–1.56 格，且常贴到 Rf/R1a/R2 上）。block_rects 仍管边框标签。
+    glyph_obstacles.extend(_u_glyph_rect(b) for b in blocks
                            if b.get("type") == "U")
     # B21-5 修补：矩形块（IC/BLOCK）本体也是标签硬障碍。桌面标签骑在块
     # 边框上会读成乱码（G25 的 10μF 一度压在 IC 下边框）。
@@ -794,13 +803,29 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         if btype in ("Q", "M", "J"):
             rr = (bc[0] - 0.55, bc[1] - 0.55, bc[0] + 0.55, bc[1] + 0.55)
         elif btype == "U":
-            rr = (bc[0] - 0.45, bc[1] - 0.55, bc[0] + 0.45, bc[1] + 0.55)
+            rr = (bc[0] - 0.85, bc[1] - 0.70,
+                  bc[0] + 0.85, bc[1] + 0.70)
         elif btype in ("E", "F", "H", "G"):
             rr = (bc[0] - 0.45, bc[1] - 0.45, bc[0] + 0.45, bc[1] + 0.45)
         else:
             rr = r
         nb_bodies.append((rr, str(b["name"])))
     frame = _frame(drawing, devices, blocks, segs)
+    # v1.12.0 des-anchor：位号必须贴**所属符号的画出本体**（不是分配区）。
+    # 运放=三角估计盒；Q/M/J=圆/条本体；其余块=画出的矩形；两端件=本体。
+    anchor_body_of = {}
+    for d in devices:
+        anchor_body_of[str(d["name"])] = _rect_xy(d["body_rect"])
+    for b in blocks:
+        _bt = str(b.get("type") or "").upper()
+        _nm = str(b["name"])
+        if _bt in ("Q", "M", "J"):
+            anchor_body_of[_nm] = _q_body_rect(b)
+        elif _bt == "U":
+            anchor_body_of[_nm] = _u_glyph_rect(b)
+        else:
+            anchor_body_of[_nm] = _rect_xy(b["rect"])
+    DES_ANCHOR_MAX = 1.2       # 格
 
     labels = []
     repick_info = []      # 与 labels 平行：重选冲突标签所需的 pick 参数
@@ -1130,7 +1155,11 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     if face in exclude_faces:
                         continue
                     rank = _rank_off + rank0
-                    ok = acceptable(box, owner, own_block, soft_r27)
+                    _ab = anchor_body_of.get(owner)
+                    _anchor_bad = (_is_designator(owner) and _ab is not None
+                                   and _rects_gap(box, _ab) > DES_ANCHOR_MAX)
+                    ok = acceptable(box, owner, own_block, soft_r27) \
+                        and not _anchor_bad
                     if ok and phase == 0:
                         # v1.7.4：phase-0 追加 r_band（0.12 贴带）与邻居
                         # body 软旗——完全净面存在时优先；全无净面才退
@@ -1175,8 +1204,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     _gap_c = min((_rects_gap(box, r) for r, own in nb_bodies
                                   if own != owner), default=9.9)
                     cand = (int(on_block), int(r26), int(r13),
-                            int(glyph), int(r12), int(r_band),
-                            int(frame_v),
+                            int(glyph), int(_anchor_bad), int(r12),
+                            int(r_band), int(frame_v),
                             int(r_nb), int(r27), int(r25), -sc, -_gap_c,
                             rank)
                     if _DEBUG_PICK:
@@ -1327,7 +1356,10 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     _own_hit = _own_pad_rect is not None and \
                         any(_boxes_overlap(b, _own_pad_rect)
                             for b in (dbox, vbox))
-                    ok = ((not _own_hit)
+                    _ab = anchor_body_of.get(owner)
+                    _anchor_bad = (_is_designator(owner) and _ab is not None
+                                   and _rects_gap(dbox, _ab) > DES_ANCHOR_MAX)
+                    ok = ((not _own_hit) and not _anchor_bad
                           and acceptable(dbox, owner, own_block, soft_r27)
                           and acceptable(vbox, owner, own_block, soft_r27))
                     if ok and phase == 0:
@@ -1387,7 +1419,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                                  default=9.9)
                     cand = (int(any_on_block), int(any_own_body),
                             int(any_r26), int(any_r13), int(any_glyph),
-                            int(any_r12),
+                            int(_anchor_bad), int(any_r12),
                             int(any_band), int(any_frame),
                             int(r_nb), int(any_r27), int(any_r25), -sc,
                             -_gap_c, rank)
@@ -1517,9 +1549,14 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             if pair:
                 bc = (sum(p[0] for p in pair) / len(pair),
                       sum(p[1] for p in pair) / len(pair))
-            # 位号选面以字形矩形为基准（mpl 的三端字形 ±0.55 格，比块
-            # 包络外凸——包络是 B..C/E 跨距，含大量空白引线区）
-            face_rect = _glyph_rect(blk)
+            # 位号选面以**画出本体**（C/E 轴中点 ±0.56 的圆/条）为基准；
+            # _glyph_rect 含 B→C/E 的基极引线，拿它当 face_rect 会把
+            # "left" 面推到基极引线末端（G3 的 Q1 实测离本体 2.09 格）。
+            face_rect = _q_body_rect(blk)
+        elif btype == "U":
+            # v1.12.0 des-anchor：位号候选面以**三角形墨迹**为基准，
+            # 不用 3×4 分配区，保证位号贴所属运放本体。
+            face_rect = _u_glyph_rect(blk)
         ctrl = None
         for key in ("B", "G", "in1"):
             if key in blk.get("terminals", {}):
@@ -1545,7 +1582,10 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     bc[0] + 0.20, rect[1] - 0.35]
             emit(name, "des", des_tex(name), dbox, "north")
             continue
-        own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") else None
+        # own_block 与 glyph_obstacles 同值才能在障碍表里按值排除自身：
+        # Q/M/J 用 `_glyph_rect`（与障碍表一致）；U 用 `_u_glyph_rect`。
+        own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") \
+            else (_u_glyph_rect(blk) if btype == "U" else None)
         box, face = pick(name, bc, face_rect, des_tex(name), order,
                          own_block=own_glyph)
         rotate = 45.0 if faults.get(name) == "rot45" else 0.0
@@ -1837,6 +1877,42 @@ def _rect_xy(r):
 def _rect_center(r):
     r = _rect_xy(r)
     return ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)
+
+
+def _is_designator(name):
+    """位号（R1/C2/Q1/U1/J1/RL/Rf…）vs 电量/网络标签（VCC/VEE/Vbe/Vin…）。
+
+    des-anchor 只约束**位号**：电源/测量标签的锚点按惯例可以贴被测量元件
+    或电源轨，不按"必须贴符号本体"判。
+    """
+    return not re.match(r"^[VI][A-Za-z]+$", str(name or ""))
+
+
+def _q_body_rect(blk):
+    """三端器件**画出本体**（圆/条）估计盒：C/E(D/S) 轴中点 ±0.56。
+
+    _glyph_rect 含 B→C/E 的基极引线，是"障碍/压线"口径；位号锚点必须用
+    圆/条本身（G3 的 Q1 用 _glyph_rect 时 left 面落到基极引线末端，
+    实测 2.09 格；换成本体后为 0.28 格级）。
+    """
+    tset = blk.get("terminals", {})
+    pair = [tset.get(k) for k in ("C", "E", "D", "S") if tset.get(k)]
+    if not pair:
+        return _glyph_rect(blk)
+    mx = sum(p[0] for p in pair) / len(pair)
+    my = sum(p[1] for p in pair) / len(pair)
+    return (mx - 0.56, my - 0.56, mx + 0.56, my + 0.56)
+
+
+def _u_glyph_rect(blk):
+    """运放三角形墨迹估计盒（引擎坐标）：分配框中心 ±(0.85, 0.70)。
+
+    3×4 分配区（B..out 引脚跨距）不是画出来的符号，不能当位号锚点；
+    三角实际约 1.7×1.4 格，旧 ±(0.45,0.55) 估计偏小会让邻居标签压进
+    三角（G19 R3b 13%）。
+    """
+    bc = _rect_center(blk["rect"])
+    return (bc[0] - 0.85, bc[1] - 0.70, bc[0] + 0.85, bc[1] + 0.70)
 
 
 def _glyph_rect(blk):

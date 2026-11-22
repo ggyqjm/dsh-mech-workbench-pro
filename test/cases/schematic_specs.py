@@ -381,7 +381,9 @@ GOLDEN["F2"] = {
 GOLDEN["F3"] = {
     "size_cm": 10,   # v1.7.4：规格回退——稠密图统一 10cm
     "label_pt": 8,   # v1.7.3 T1（Route B）：稠密图标签 8pt
-    "label_gap": 0.30,  # v1.7.4：H/G2 位号跨过环路竖轨（任务单 §2 实测档）
+    # v1.12.0 M9：删除 label_gap=0.30（v1.7.4 遗留给 H/G2 位号跨环路竖轨的
+    # 救场档）。des-anchor 约束落地后位号已贴本体，默认 gap 即可；删除后
+    # render/oracle/几何/des-anchor 全绿（探针见 REPORT §8.2）。
     # v1.8.0 D1/F4：本图含 Block/Sum 框图元件，circuitikz 通道不表达（Sum 环路
     # 走线 tikz 编译不过）；v1.7.9 靠 auto 静默回退 mpl 出图，D1② 后 auto 大声
     # 报错——框图属 mpl 兼容通道能力，显式声明

@@ -317,10 +317,19 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
         name = name + ".tex"
     engine = find_tectonic()
     if not engine["path"]:
+        # v1.12.0 §8.3：误设 $MECH_TECTONIC（指向不存在的文件）时给出可执行
+        # 诊断——不回退、不静默（fail-loud 契约 L1/D3/D4 不变），但让用户
+        # 一眼看出坏在哪个变量、怎么修。
+        _hint = ""
+        if engine.get("source") == "env":
+            _hint = ("；**$MECH_TECTONIC 指向的文件不存在**（%r）——"
+                     "unset 该变量或修正路径即可回退到 repo 内置引擎"
+                     % os.environ.get("MECH_TECTONIC"))
         raise ToolchainError(
             "tex_engine_missing",
             "找不到 tectonic 引擎（查找顺序 $MECH_TECTONIC → tools/bin/tectonic/ → PATH；"
-            "本次来源：%s）——可用 tools/fetch_tectonic.py 修复" % engine["source"],
+            "本次来源：%s）%s——可用 tools/fetch_tectonic.py 修复"
+            % (engine["source"], _hint),
             missing=["tectonic"])
     cache = find_tex_cache()
     if not cache["path"] or not cache["has_bundles"]:

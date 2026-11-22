@@ -188,10 +188,22 @@ v1.7.4/v1.8.2 旧标签算法下的档位（"R1 的 10kΩ 避开折线"/"RE 的 
 - 计划：**责任=布局/IR 维护者；版本=v1.12.0；判据=42 张里用坐标类 hint 的图 ≤2（保留 G19 + 1 例外），每个删除 hint 的图必须 render/oracle/electrical/几何判据全绿、diff 逐条解释；模板命中图 0 hint；存量只减不增。**
 - 清理顺序（已执行）：~~F3~~、~~G25~~、~~G26~~、~~G3~~、~~G15~~（label_gap）→ G12（试验保留）→ G19（试验保留）；每删一张先跑金标准并记录 diff。
 
-### 8.3 `MECH_TECTONIC` 失效路径（非阻塞改进）
+### 8.3 `MECH_TECTONIC` 失效路径（非阻塞改进；v1.12.0 已缓解）
 
-- 现状：`MECH_TECTONIC` 指向不存在路径时 `find_tectonic()` 直接返回空路径，`ToolchainError` 把约 20 个渲染用例一起打挂（用户实测误设 msys 路径触发）。
-- 计划：**版本=v1.12.0；判据=`MECH_TECTONIC` 失效 → 打 warning 并回退 repo `tools/bin/tectonic/` 自动探测；补一条环境变量单测（失效路径仍能出图）。**
+- 现状：`MECH_TECTONIC` 指向不存在路径时 `find_tectonic()` 直接返回空路径，
+  `ToolchainError` 把约 20 个渲染用例一起打挂（用户实测误设 msys 路径触发）。
+- **已执行（v1.12.0）**：维持既有 **fail-loud 契约**（错误码 `tex_engine_missing`
+  不变，不出图、不静默降级——这是 v1.8.0 的签字行为，L1/D3/D4 强制），
+  但把错误文案升级为**可执行诊断**：只要坏在 `$MECH_TECTONIC`（来源 env 且
+  文件不存在），文案直接点变量名 + 给出"unset 或修正路径即可回退到 repo
+  内置引擎"。改动落在 `tikz_toolchain.ensure_engine` 与
+  `schematic._render_tikz` 两处。
+- **未做**：不启用"自动回退 repo 引擎"。原因——那会推翻 v1.8.0 的
+  fail-loud 契约（`fail_loud_cases.L1`、`schematic_backend_cases.D3/D4`
+  明确要求坏 env → ok=false + 无图），且掩盖环境误配。若后续确需自动回退，
+  须整体改契约并重写这三条门，不在本轮范围。
+- 验证：`fail_loud_cases` 3/3（L1 文案已含新诊断、仍 `tex_engine_missing`）、
+  `schematic_backend_cases` D1–D7 全绿。
 
 ### 8.4 数电单门位号前缀（v1.12.0 已统一为 G）
 

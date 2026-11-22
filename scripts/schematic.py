@@ -1051,10 +1051,15 @@ def _render_tikz_with_fallback(spec):
 
     status = toolchain_status()
     if not status["engine"]["path"]:
+        # v1.12.0 §8.3：误设 $MECH_TECTONIC 时点明变量与修法（fail-loud 不变）。
+        _hint = ""
+        if status["engine"].get("source") == "env":
+            _hint = ("（$MECH_TECTONIC 指向的文件不存在——unset 或修正路径即可"
+                     "回退到 repo 内置引擎）")
         raise ToolchainError(
             "tex_engine_missing",
-            "TikZ 引擎缺失：找不到 tectonic。请运行 tools/fetch_tectonic.py 安装，"
-            "或显式传 backend=\"mpl\"（兼容通道，质量低于主通道）",
+            "TikZ 引擎缺失：找不到 tectonic。%s请运行 tools/fetch_tectonic.py 安装，"
+            "或显式传 backend=\"mpl\"（兼容通道，质量低于主通道）" % _hint,
             missing=["tectonic"])
     if not status["cache"]["has_bundles"]:
         raise ToolchainError(

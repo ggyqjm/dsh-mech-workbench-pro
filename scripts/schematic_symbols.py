@@ -147,6 +147,59 @@ def pin_defs(kind):
     return _PIN_DEFS[kind]
 
 
+# ---------------------------------------------------------------------------
+# v1.13.0 S1（能力 A）：SymbolSpec 端子表 —— 布局器取端子的唯一真源。
+# 端子 = 字形引脚（位置/朝向/etype 全从注册表来），不再按块框角点二次推断。
+# ---------------------------------------------------------------------------
+PIN_NODE_ORDER = {
+    # 网表节点序（nodes[0..2]）→ 引脚名；与 tikz_emit / netlist_erc 共用一张表。
+    "Q_npn": ("C", "B", "E"), "Q_pnp": ("C", "B", "E"),
+    "Q_photo": ("C", "B", "E"), "IGBT": ("C", "G", "E"),
+    "M_nmos": ("D", "G", "S"), "M_pmos": ("D", "G", "S"),
+    "M_nmos_d": ("D", "G", "S"), "M_pmos_d": ("D", "G", "S"),
+    "J_njfet": ("D", "G", "S"), "J_pjfet": ("D", "G", "S"),
+    "U": ("in1", "in2", "out"),
+    "SCR": ("A", "G", "K"), "TRIAC": ("MT1", "G", "MT2"),
+    "Diff": ("in1", "in2", "out"), "CMP": ("in1", "in2", "out"),
+    "MULT": ("in1", "in2", "out"),
+}
+
+
+def node_pin_names(kind):
+    """kind → nodes 序的引脚名（三元组）；未登记 → None（调用方回退旧路径）。"""
+    return PIN_NODE_ORDER.get(kind)
+
+
+# 自带固定引脚的块级符号（4/5 脚）：端子只能是字形引脚本身，
+# 不是矩形周边等分槽位。布局器与几何门共用这一张表。
+GLYPH_BLOCK_KINDS = ("OPTO", "OTA", "HALL", "RELAY", "STEPPER")
+
+
+def terminal_pins(kind, params=None, orient="h"):
+    """kind → 端子表 [{"name","etype","pos":(dx,dy),"dir"}]（局部偏移，不含平移）。
+
+    只含字形引脚（衬底等 glyph_only 引脚不占端子）；位置直接取 `pins()`，
+    因此 `dir` 也由注册表坐标反推，不另建一份角点表。
+    """
+    out = []
+    defs = {d["name"]: d for d in _PIN_DEFS[kind]} if kind in _PIN_DEFS else {}
+    for name, dx, dy in pins(kind, params, orient):
+        meta = defs.get(name)
+        etype = meta["etype"] if meta else _etype_for_pin(kind, name)
+        if dy > 0:
+            dir_ = "up"
+        elif dy < 0:
+            dir_ = "down"
+        elif dx < 0:
+            dir_ = "left"
+        elif dx > 0:
+            dir_ = "right"
+        else:
+            dir_ = "none"
+        out.append({"name": name, "etype": etype, "pos": (dx, dy), "dir": dir_})
+    return out
+
+
 def _etype_for_pin(kind, name):
     """动态引脚名（IC/Block 的 params 引脚）的 etype 推断（ERC/校验共用）。"""
     key = str(name).lower()

@@ -453,6 +453,10 @@ add("reading_degraded_cases.py（v1.10.0 T7：退化语料 36 张 × GT，读错
 # 的 data 不再逐字段相等（默认路径字节级不变由 brief 只在显式 true 时生效保证）。
 add("cost_report.py（v1.10.0 T3：6 题 × 5 内核 default/brief 对账）",
     [PY, os.path.join(PLUGIN, "tools", "cost_report.py")])
+# v1.13.0 S1：几何门的变异自证（含 MUT-A1 lead-orthogonal / MUT-A2
+# terminal-pin-coincident 两条新判据）——此前只手工跑，补注册进门禁。
+add("tikz_geom_cases.py --mutations（v1.13.0 S1：几何变异全红，含 MUT-A1/A2）",
+    [PY, os.path.join(HERE, "cases", "tikz_geom_cases.py"), "--mutations"])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

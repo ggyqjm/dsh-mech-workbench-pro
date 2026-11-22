@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import schematic_specs as specs  # noqa: E402
 import schematic_oracle as oracle  # noqa: E402
+import schematic_symbols as syms  # noqa: E402  (v1.13.0 S1：字形引脚真源)
 import tikz_cases as tc  # noqa: E402
 import tikz_emit  # noqa: E402  (v1.7.8 A1/A4：parse_labels 读 B20L 计划标签)
 
@@ -187,6 +188,78 @@ def check_diagonal(segments):
         dy = abs(seg["p2"][1] - seg["p1"][1])
         if dx > SLOPE_TOL and dy > SLOPE_TOL:
             bad.append(seg)
+    return bad
+
+
+# ---------------------------------------------------------------------------
+# v1.13.0 S1：能力 A —— 端子 = 字形引脚（两条机判；容差 1e-6 格，不许放宽）
+# ---------------------------------------------------------------------------
+LEAD_EPS = 1e-6
+# 走"字形引脚"契约的块类型（S1 范围：三端管）。
+# 运放/门/IC 的端子在矩形槽位上，不在本期改（运放属 U 族能力）。
+GLYPH_TERMINAL_TYPES = ("Q", "M", "J")
+
+
+def _glyph_pin_map(blk):
+    """块 → {引脚名: 引擎坐标}；非字形块返回 None。
+
+    字形引脚一律现查 `schematic_symbols.pins(kind)`（符号注册表是唯一真源），
+    再按块的字形中心 + flip 落到引擎坐标——与渲染器的落墨位置同口径
+    （中心取布局记录 glyph_center，缺省退回块框中心）。
+    """
+    if blk.get("type") not in GLYPH_TERMINAL_TYPES \
+            and blk.get("kind") not in syms.GLYPH_BLOCK_KINDS:
+        return None
+    rect = blk["rect"]
+    cx, cy = blk.get("glyph_center") or ((rect[0] + rect[2]) / 2.0,
+                                         (rect[1] + rect[3]) / 2.0)
+    flip = bool(blk.get("flip"))
+    out = {}
+    for name, dx, dy in syms.pins(blk["kind"], blk.get("params")):
+        out[name] = (cx + dx, cy + dy if flip else cy - dy)
+    return out
+
+
+def check_terminal_pin_coincident(drawing):
+    """端子名必须能对上同名字形引脚，且坐标完全相等（误差 ≤ 1e-6 格）。"""
+    bad = []
+    for blk in drawing.get("blocks") or []:
+        gpm = _glyph_pin_map(blk)
+        if gpm is None:
+            continue
+        for tname, tpos in (blk.get("terminals") or {}).items():
+            g = gpm.get(tname)
+            if g is None:
+                bad.append({"designator": blk["name"], "pin": tname,
+                            "term": [tpos[0], tpos[1]], "glyph": None,
+                            "detail": "字形无同名引脚（端子名与 SymbolSpec.pins 不一致）"})
+                continue
+            if (abs(tpos[0] - g[0]) > LEAD_EPS
+                    or abs(tpos[1] - g[1]) > LEAD_EPS):
+                bad.append({"designator": blk["name"], "pin": tname,
+                            "term": [tpos[0], tpos[1]], "glyph": [g[0], g[1]],
+                            "detail": "端子坐标 != 同名字形引脚坐标（差 %.3f, %.3f 格）"
+                                      % (tpos[0] - g[0], tpos[1] - g[1])})
+    return bad
+
+
+def check_lead_orthogonal(drawing):
+    """端子→字形引脚连接段必须轴向（dx==0 或 dy==0）；45° 即红并点名位号。"""
+    bad = []
+    for blk in drawing.get("blocks") or []:
+        gpm = _glyph_pin_map(blk)
+        if gpm is None:
+            continue
+        for tname, tpos in (blk.get("terminals") or {}).items():
+            g = gpm.get(tname)
+            if g is None:
+                continue
+            dx = tpos[0] - g[0]
+            dy = tpos[1] - g[1]
+            if abs(dx) > LEAD_EPS and abs(dy) > LEAD_EPS:
+                bad.append({"designator": blk["name"], "pin": tname,
+                            "from": [tpos[0], tpos[1]], "to": [g[0], g[1]],
+                            "detail": "端子→引脚段斜穿（Δ=(%.3f, %.3f) 格）" % (dx, dy)})
     return bad
 
 
@@ -835,7 +908,7 @@ def check_label_on_glyph(pdf_labels, b20l, glyphs, cell_pt,
 
 
 def check_label_pair_split(pdf_labels, b20l, glyphs, cell_pt,
-                           max_dist=0.55):
+                           max_dist_pt=17.6):
     """v1.7.8 A4 high：同一 owner 的 des 与 val 必须成组出现在同一侧。
 
     教材口径：位号与数值永远成组（同面叠放或并排）。旧判据没有任何一条
@@ -843,9 +916,15 @@ def check_label_pair_split(pdf_labels, b20l, glyphs, cell_pt,
     在右、3.3kΩ 在左、中间隔着本体，学生无法判断数属于谁。判据：同
     owner 的 des/val（B20L 计划匹配到 PDF 真实字形框）满足
       ① anchor 面一致（构造侧计划 + 渲染位都对得上）
-      ② 两框中心距 ≤ max_dist 格（0.55）
+      ② 两框中心距 ≤ max_dist_pt（**pt 物理单位**，v1.13.0 S1 起；
+         旧 0.55 格会随 cell 变密而收紧——cell 0.826→0.79 时阈值从
+         12.9pt 掉到 12.3pt，等于密度一升判据就变严）
       ③ 都不压本体（自家 glyph 框也不许压——贴边不算，压入才算）
-    任一不满足即红。
+    任一不满足即红。max_dist_pt 默认 17.6pt = 0.55 格 @ 1.0cm 基准格
+    （15.6pt）+ 对内间距由 0.03 格改成 0.28×字号物理契约后多出的 1.95pt
+    （cell 1.0 / 10pt 时 0.0688 格）。**常量 pt，不随 cell 浮动**：
+    旧口径 0.55×cell_pt 在 cell 0.826→0.79 时把阈值从 12.9pt 收到 12.3pt
+    ——密度一升判据就变严，等于用尺子迁就排版。
     """
     by_key = {}
     for lb in pdf_labels:
@@ -882,11 +961,12 @@ def check_label_pair_split(pdf_labels, b20l, glyphs, cell_pt,
             bad.append((owner, "anchor", b["anchor"], val_b["anchor"],
                         lb.get("text"), val_lb.get("text")))
             continue
-        # ② 中心距（格）
+        # ② 中心距（pt 物理单位；cell_pt 只用于把"格"回显成诊断值）
         dc = math.hypot((dbox[0] + dbox[2]) / 2.0 - (vbox[0] + vbox[2]) / 2.0,
                         (dbox[1] + dbox[3]) / 2.0 - (vbox[1] + vbox[3]) / 2.0)
-        if cell_pt > 0 and dc > max_dist * cell_pt:
-            bad.append((owner, "dist", "%.2f格" % (dc / cell_pt),
+        if dc > max_dist_pt:
+            bad.append((owner, "dist",
+                        "%.2f格/%.1fpt" % (dc / cell_pt if cell_pt > 0 else 0.0, dc),
                         lb.get("text"), val_lb.get("text")))
             continue
         # ③ 都不压自家本体（相交即红；擦自家边由 gap 判据不管——
@@ -1110,7 +1190,8 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     sidecar, note = tc.build_sidecar(drawing, td, svg_data, info["scale"])
     if sidecar is None:
         return {"ok": False, "error": note,
-                "diagonal": [], "label_border": [], "wire_body": 0}
+                "diagonal": [], "label_border": [], "wire_body": 0,
+                "lead_orthogonal": [], "terminal_pin": []}
     wires = _wire_segments(svg_data, sidecar, mode="diag")
     wires_ink = _wire_segments(svg_data, sidecar, mode="ink")
     labels = tc.extract_text_labels(tc._resolve_out(info["text_svg"]))
@@ -1149,9 +1230,13 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
               check_pair_order(pdf_labels, b20l, _cell_pt))
     ptex = check_port_tex(b20l)
     lanchor = check_des_anchor(pdf_labels, b20l, glyphs, _cell_pt)
+    # v1.13.0 S1：能力 A 的两条机判——端子必须等于同名字形引脚且引线正交。
+    lead_bad = check_lead_orthogonal(drawing)
+    tpin_bad = check_terminal_pin_coincident(drawing)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach
-                       or lglyph or lpair or porder or ptex or lanchor),
+                       or lglyph or lpair or porder or ptex or lanchor
+                       or lead_bad or tpin_bad),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
@@ -1167,6 +1252,7 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
             "label_pair_split": lpair,
             "pair_order": porder, "port_tex": ptex,
             "des_anchor": lanchor, "cell_pt": _cell_pt,
+            "lead_orthogonal": lead_bad, "terminal_pin": tpin_bad,
             "b20l": b20l, "affine": sidecar.get("affine"),
             "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
@@ -1201,7 +1287,7 @@ def _scan_safe(cid):
         return {"id": cid, "ok": False, "error": str(exc)}
 
 
-def scan_all(out_path=None):
+def scan_all(out_path=None, ids=None):
     """circuitikz 主通道的 34 张几何门（33 OK / 1 XX(G19) / 8 N/A）。
 
     口径边界（v1.8.1 T3）：本文件量的是 **circuitikz 主通道** 的排版
@@ -1215,17 +1301,18 @@ def scan_all(out_path=None):
     # 并发预渲染（与 sch_render_golden --gate 同一先例）；打印与 JSON 仍按
     # ALL_IDS 原序输出，结果与串行逐字节一致。
     from concurrent.futures import ThreadPoolExecutor
+    ids = list(ids) if ids else ALL_IDS
     with ThreadPoolExecutor(max_workers=6) as pool:
-        results = list(pool.map(_scan_safe, ALL_IDS))
+        results = list(pool.map(_scan_safe, ids))
     rows = {}
-    for cid, row in zip(ALL_IDS, results):
+    for cid, row in zip(ids, results):
         rows[cid] = row
         if rows[cid].get("na"):
             print("%-4s N/A  %s" % (cid, rows[cid].get("note", "")))
         else:
             print("%-4s %s  diag=%d wbody=%s lborder=%d lover=%d btov=%d  "
                   "dot=%d wire=%d detach=%d glyph=%d pair=%d porder=%d ptex=%d "
-                  "anchor=%d" %
+                  "anchor=%d lead=%d tpin=%d" %
                   (cid, "OK" if rows[cid].get("ok") else "XX",
                    len(rows[cid].get("diagonal", [])),
                    rows[cid].get("wire_body", "?"),
@@ -1239,7 +1326,9 @@ def scan_all(out_path=None):
                    len(rows[cid].get("label_pair_split", [])),
                    len(rows[cid].get("pair_order", [])),
                    len(rows[cid].get("port_tex", [])),
-                   len(rows[cid].get("des_anchor", []))))
+                   len(rows[cid].get("des_anchor", [])),
+                   len(rows[cid].get("lead_orthogonal", [])),
+                   len(rows[cid].get("terminal_pin", []))))
     if out_path:
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(rows, fh, ensure_ascii=False, indent=2)
@@ -1313,8 +1402,13 @@ def run_mutations():
     # MUT-L1：label 压 junction 圆心 → label_on_dot 必须红
     spec, _el, drawing = tc.build_drawing("G1", pitch=2.0, bridge_style=None)
     tex = tc.emit_tikz(drawing, spec)
-    inj_l1 = ("\n  \\draw[fill] (6.0000, -6.0000) circle (0.05);\n"
-              "  \\node[font=\\tiny] at (6.0000, -6.0000) {D};\n")
+    # v1.13.0 S1：注入点不再写死 (6,-6)——布局行位一变，标签就落进别家
+    # "10kΩ" 文本框里被合并（实测成 "1D0kΩ"），判据看不到独立标签 → 假绿。
+    # 改为钉在 drawing 自带的接地轨 junction 上（该点必有实心圆）。
+    _l1_x0, _l1_y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+    _l1_tap = drawing["gnd_taps"][0]
+    inj_l1 = ("\n  \\node[font=\\tiny] at (%.4f, %.4f) {D};\n"
+              % (_l1_tap[0] - _l1_x0, -(_l1_tap[1] - _l1_y0)))
     mutated = tex.replace("\\end{circuitikz}", inj_l1 + "\\end{circuitikz}")
     _tgt = float(spec.get("size_cm") or 9.0)
     _info = tc.compile_tikz(mutated, "mut_ldot", _tgt)
@@ -1496,7 +1590,11 @@ def run_mutations():
                 if abs(a[0] - b[0]) <= 1e-6 and abs(a[1] - b[1]) > 0.8:
                     _vsegs.append((a[0], min(a[1], b[1]), max(a[1], b[1])))
         _ex = _lx + _x0          # tikz x → engine x
-        _cand = min(_vsegs, key=lambda s: abs(s[0] - _ex)) if _vsegs else None
+        _ey = _y0 - _ly          # tikz y → engine y（y_t = -(y - y0)）
+        # v1.13.0 S1：只挑**纵向覆盖标签中心**的竖走线——否则标签只是
+        # 换了 x 但 y 落在走线端点之外，label_on_wire 天然看不到（假绿）。
+        _cover = [s for s in _vsegs if s[1] - 0.2 <= _ey <= s[2] + 0.2]
+        _cand = min(_cover, key=lambda s: abs(s[0] - _ex)) if _cover else None
         if _cand is None:
             res["MUT-L7"] = {"ok": False, "note": "G15 无竖直长走线"}
         else:
@@ -1606,6 +1704,64 @@ def run_mutations():
           "c": (5.0, 5.0), "text": "$U_1$"}], _gly, 20.0)
     res["MUT-GEOM-e"] = {"ok": bool(_far) and not _near,
                          "near": _near, "far": _far}
+
+    # ---- v1.13.0 S1：MUT-A1 把端子斜挪半格 → lead-orthogonal 必红并点名 ----
+    spec, _el, drawing = tc.build_drawing("G13", pitch=2.0, bridge_style=None)
+    _a1_blk = next((b for b in drawing.get("blocks", [])
+                    if b.get("type") in GLYPH_TERMINAL_TYPES), None)
+    if _a1_blk is None:
+        res["MUT-A1"] = {"ok": False, "note": "G13 无三端管块"}
+    else:
+        _bad = check_lead_orthogonal(drawing)
+        _pin = next(iter(_a1_blk["terminals"]))
+        _tp = _a1_blk["terminals"][_pin]
+        _a1_blk["terminals"][_pin] = (_tp[0] + 0.5, _tp[1] + 0.5)
+        _bad_mut = check_lead_orthogonal(drawing)
+        _a1_blk["terminals"][_pin] = _tp
+        res["MUT-A1"] = {
+            "ok": (not _bad) and any(x["designator"] == _a1_blk["name"]
+                                     for x in _bad_mut),
+            "clean": len(_bad),
+            "mutated": [x["detail"] for x in _bad_mut]}
+
+    # ---- v1.13.0 S1：MUT-A2 把端子平移到字形引脚之外 → tpin 必红并点名 ----
+    spec, _el, drawing = tc.build_drawing("G13", pitch=2.0, bridge_style=None)
+    _a2_blk = next((b for b in drawing.get("blocks", [])
+                    if b.get("type") in GLYPH_TERMINAL_TYPES), None)
+    if _a2_blk is None:
+        res["MUT-A2"] = {"ok": False, "note": "G13 无三端管块"}
+    else:
+        _clean = check_terminal_pin_coincident(drawing)
+        _pin2 = next(iter(_a2_blk["terminals"]))
+        _tp2 = _a2_blk["terminals"][_pin2]
+        _a2_blk["terminals"][_pin2] = (_tp2[0], _tp2[1] + 1.0)
+        _mut2 = check_terminal_pin_coincident(drawing)
+        _a2_blk["terminals"][_pin2] = _tp2
+        res["MUT-A2"] = {
+            "ok": (not _clean) and any(x["designator"] == _a2_blk["name"]
+                                       and x["pin"] == _pin2 for x in _mut2),
+            "clean": len(_clean),
+            "mutated": [x["detail"] for x in _mut2]}
+
+    # ---- v1.13.0 S1：MUT-L11（原编号 L9 已被 pair_order 占用）
+    # PAIR_GAP_PT=0（对内间距归零）→ P3 的 des|val 渲染框必须相压转红。
+    # 这条钉住"间距是物理契约"这个前提：把配额拆回去（0 格）门必须响。
+    import schematic_labels as _ll
+    import schematic_v2 as _v2
+    import schematic_grid as _grid
+    import schematic_real_problems as _rp
+    _p3spec = json.loads(json.dumps(dict(_rp.build_specs())["P3_two_stage_ce"]["spec"]))
+    _p3draw = _grid.embed(_v2.parse_netlist(_p3spec), _p3spec,
+                          pitch=2.0, bridge_style=None)
+    _old_gap_pt = _ll.PAIR_GAP_PT
+    try:
+        _ll.PAIR_GAP_PT = 0.0
+        _r11 = scan_tex(_p3draw, _p3spec, tc.emit_tikz(_p3draw, _p3spec), "mut_l11")
+    finally:
+        _ll.PAIR_GAP_PT = _old_gap_pt
+    _ov11 = _r11.get("label_overlap") or []
+    res["MUT-L11"] = {"ok": len(_ov11) > 0, "label_overlap": _ov11,
+                      "note": "PAIR_GAP_PT=0 → P3 des|val 相压必红"}
     return res
 
 
@@ -1627,10 +1783,12 @@ def run_mutation_2t():
 
 if __name__ == "__main__":
     import sys as _sys
+    argv = [a for a in _sys.argv[1:] if not a.startswith("--")]
     if "--mutations" in _sys.argv:
         res = run_mutations()
         print(json.dumps(res, ensure_ascii=False, indent=2))
         ok = all(v["ok"] for v in res.values())
         print("== MUTATIONS:", "PASS" if ok else "FAIL", "==")
         _sys.exit(0 if ok else 1)
-    scan_all(os.path.join(ROOT, "test", "out", "b21", "geom-scan.json"))
+    scan_all(os.path.join(ROOT, "test", "out", "b21", "geom-scan.json"),
+             ids=argv or None)

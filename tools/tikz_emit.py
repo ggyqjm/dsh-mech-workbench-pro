@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+﻿#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """B20 tikz_emit：geom → circuitikz .tex。只翻译，不做任何布局/美术决策。
 
@@ -542,9 +542,8 @@ def emit_tikz(drawing, spec=None, faults=None):
                         or kind_name.partition("_")[2] or "nmos")
             node_type = "pmos" if polarity == "pmos" else "nmos"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
-            # B21-5 修补：栅极侧用 C/E 端子（grid 对 M 也建 B/C/E），
-            # 使符号中心落在 C/E 列 → C/E 引线竖直、B 引线水平，消灭斜线。
-            ce = [terminals.get("C"), terminals.get("E")]
+            # v1.13.0 S1：端子名随 kind（M→G/D/S），中心 = D/S 中点。
+            ce = [terminals.get("D"), terminals.get("S")]
             ce = [t for t in ce if t]
             if ce:
                 bc = ((sum(t[0] for t in ce) / len(ce)),
@@ -554,7 +553,7 @@ def emit_tikz(drawing, spec=None, faults=None):
                         or kind_name.partition("_")[2] or "njfet")
             node_type = "pjfet" if polarity == "pjfet" else "njfet"
             term_anchor = {"G": "G", "D": "D", "S": "S"}
-            ce = [terminals.get("C"), terminals.get("E")]
+            ce = [terminals.get("D"), terminals.get("S")]
             ce = [t for t in ce if t]
             if ce:
                 bc = ((sum(t[0] for t in ce) / len(ce)),
@@ -569,12 +568,15 @@ def emit_tikz(drawing, spec=None, faults=None):
         semi_kind = kind_name if kind_name in ("SCR", "TRIAC", "IGBT", "Q_photo") else ""
         mos_d_kind = kind_name if kind_name in ("M_nmos_d", "M_pmos_d") else ""
         if (semi_kind or mos_d_kind) and btype in ("Q", "M"):
-            ce_t = [terminals.get("C"), terminals.get("E")]
+            # v1.13.0 S1：端子名随 kind 走（SCR=A/G/K、TRIAC=MT1/G/MT2、
+            # IGBT=C/G/E、Q_photo=C/B/E、M_*_d=D/G/S）；按网表节点序取上/控/下。
+            top_n, ctrl_n, bot_n = _syms.node_pin_names(kind_name) or ("C", "B", "E")
+            ce_t = [terminals.get(top_n), terminals.get(bot_n)]
             ce_t = [t for t in ce_t if t]
             cx = sum(t[0] for t in ce_t) / len(ce_t)
             cy = sum(t[1] for t in ce_t) / len(ce_t)
             sgn = -1.0 if blk.get("flip") else 1.0
-            bx_t = terminals.get("B")
+            bx_t = terminals.get(ctrl_n)
 
             def P_(dx, dy):
                 """字形局部坐标（x 右正、y 上正）→ 引擎坐标 → PT。"""
@@ -587,20 +589,20 @@ def emit_tikz(drawing, spec=None, faults=None):
 
             if semi_kind == "SCR":
                 # 阳极上 / 阴极下 / 门极左：空心三角（基边接阳极）+ 阴极杠
-                seg_(PT(terminals["C"]), P_(0, 0.50))
+                seg_(PT(terminals[top_n]), P_(0, 0.50))
                 lines.append("  \\draw %s -- %s -- %s -- cycle;"
                              % (P_(-0.26, 0.50), P_(0.26, 0.50), P_(0, 0.10)))
                 seg_(P_(-0.26, 0.06), P_(0.26, 0.06))
-                seg_(P_(0, 0.06), PT(terminals["E"]))
+                seg_(P_(0, 0.06), PT(terminals[bot_n]))
                 seg_(PT(bx_t), P_(-0.12, 0))
                 seg_(P_(-0.12, 0), P_(-0.12, 0.06))
             elif semi_kind == "TRIAC":
-                seg_(PT(terminals["C"]), P_(0, 0.45))
+                seg_(PT(terminals[top_n]), P_(0, 0.45))
                 lines.append("  \\draw %s -- %s -- %s -- cycle;"
                              % (P_(-0.26, 0.45), P_(0.26, 0.45), P_(0, 0.04)))
                 lines.append("  \\draw %s -- %s -- %s -- cycle;"
                              % (P_(-0.26, -0.45), P_(0.26, -0.45), P_(0, -0.04)))
-                seg_(PT(terminals["E"]), P_(0, -0.45))
+                seg_(PT(terminals[bot_n]), P_(0, -0.45))
                 seg_(P_(-0.26, 0.02), P_(0.26, 0.02))
                 seg_(P_(-0.26, -0.02), P_(0.26, -0.02))
                 seg_(PT(bx_t), P_(-0.26, 0))
@@ -609,40 +611,40 @@ def emit_tikz(drawing, spec=None, faults=None):
                 # 白名单含 IGBT，但只在 _NODE_MAP 分支补了圆——自绘分支漏了，
                 # 形状门 A3 断言在 v1.7.7 产物上正红于此。
                 lines.append("  \\draw %s circle (0.5);" % PT((cx, cy)))
-                seg_(PT(terminals["C"]), P_(0, 0.42))
+                seg_(PT(terminals[top_n]), P_(0, 0.42))
                 seg_(P_(0, 0.42), P_(-0.06, 0.42))
                 seg_(PT(bx_t), P_(-0.32, 0))
                 seg_(P_(-0.32, -0.26), P_(-0.32, 0.26))
                 seg_(P_(-0.24, -0.26), P_(-0.24, 0.26))
                 seg_(P_(-0.06, 0.42), P_(-0.06, -0.42))
                 seg_(P_(-0.06, -0.42), P_(0, -0.42))
-                seg_(P_(0, -0.42), PT(terminals["E"]), arrow=True)
+                seg_(P_(0, -0.42), PT(terminals[bot_n]), arrow=True)
             elif semi_kind == "Q_photo":
                 # 光电三极管：npn 字形 + 两束入射光箭头
-                seg_(PT(terminals["C"]), P_(0, 0.55))
+                seg_(PT(terminals[top_n]), P_(0, 0.55))
                 seg_(P_(-0.30, -0.28), P_(-0.30, 0.28))
                 seg_(P_(-0.30, 0.18), P_(0, 0.55))
                 seg_(P_(-0.30, -0.18), P_(0, -0.55))
-                seg_(P_(0, -0.55), PT(terminals["E"]), arrow=True)
+                seg_(P_(0, -0.55), PT(terminals[bot_n]), arrow=True)
                 seg_(PT(bx_t), P_(-0.30, 0))
                 for ddx in (0.0, 0.14):
                     seg_(P_(-0.62 + ddx, 0.62), P_(-0.40 + ddx, 0.40), arrow=True)
             elif mos_d_kind == "M_nmos_d":
                 # 耗尽型：沟道实线 + 沟道中部衬底箭头（N 朝内）
-                seg_(PT(terminals["C"]), P_(0, 0.45))
+                seg_(PT(terminals[top_n]), P_(0, 0.45))
                 seg_(P_(0, 0.45), P_(-0.06, 0.45))
                 seg_(P_(-0.06, 0.45), P_(-0.06, -0.45))
                 seg_(P_(0, -0.45), P_(-0.06, -0.45))
-                seg_(P_(0, -0.45), PT(terminals["E"]))
+                seg_(P_(0, -0.45), PT(terminals[bot_n]))
                 seg_(PT(bx_t), P_(-0.30, 0))
                 seg_(P_(-0.30, -0.26), P_(-0.30, 0.26))
                 seg_(P_(0.22, 0), P_(-0.04, 0), arrow=True)
             elif mos_d_kind == "M_pmos_d":
-                seg_(PT(terminals["C"]), P_(0, 0.45))
+                seg_(PT(terminals[top_n]), P_(0, 0.45))
                 seg_(P_(0, 0.45), P_(-0.06, 0.45))
                 seg_(P_(-0.06, 0.45), P_(-0.06, -0.45))
                 seg_(P_(0, -0.45), P_(-0.06, -0.45))
-                seg_(P_(0, -0.45), PT(terminals["E"]))
+                seg_(P_(0, -0.45), PT(terminals[bot_n]))
                 seg_(PT(bx_t), P_(-0.30, 0))
                 seg_(P_(-0.30, -0.26), P_(-0.30, 0.26))
                 seg_(P_(-0.04, 0), P_(0.22, 0), arrow=True)

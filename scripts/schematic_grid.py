@@ -27,13 +27,16 @@ import os
 import sys
 from collections import deque
 
+import schematic_symbols as sym     # v1.13.0 S1：端子表真源（SymbolSpec.pins）
+
 BODY_LEN = 1.0                      # 2 端元件本体定长（格）
 DEFAULT_THICK = 0.35
 ROW_RAIL, ROW_C, ROW_B, ROW_E, ROW_GND = 0, 1, 2, 3, 4
 
 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。它们的端子落点由字形 pins 决定，
 # 不走矩形周边等分槽位；布局与落墨走 blocks 通道（与 Q/U 同级）。
-GLYPH_BLOCK_KINDS = ("OPTO", "OTA", "HALL", "RELAY", "STEPPER")
+# v1.13.0 S1：名单移到符号注册表，布局器与几何门读同一份。
+GLYPH_BLOCK_KINDS = sym.GLYPH_BLOCK_KINDS
 ASPECT_MIN = 9.0 / 8.0              # 宽/高下限（§4.6：宽 9cm、高 8cm 上限）
 EPS = 1e-6
 
@@ -1515,6 +1518,8 @@ def _insert_lines(drawing, cuts, axis=0):
         blk["rect"] = r
         blk["terminals"] = {k: mp(v)
                             for k, v in (blk.get("terminals") or {}).items()}
+        if blk.get("glyph_center"):
+            blk["glyph_center"] = mp(blk["glyph_center"])
     post_pins = {}
     for dev in drawing["devices"]:
         for idx, p in enumerate(dev["pins"]):
@@ -1665,29 +1670,49 @@ class _State:
             bx = next_col
             if t in ("Q", "M", "J"):
                 c_node, b_node, s_node = e["nodes"][0], e["nodes"][1], e["nodes"][2]
-                rect = (bx, self.ROW["C"], bx + 2, self.ROW["E"])
-                # C/E 端子列 = bx + pitch（pitch=1 现状；pitch=2 给标签留走廊）
-                ce_col = bx + max(1, int(round(self.pitch)))
-                # 高侧管（E 接电源轨/高位）：E 端子翻到顶、C 到底，glyph 用 my 翻转
+                # v1.13.0 S1（能力 A）：端子只从 SymbolSpec.pins 取（与渲染器落墨
+                # 同源），删掉"按块框角点推断 ce_col"——旧口径 pitch=2 时 C/E 端子
+                # 落在块框右缘、字形却画在框心，C/E 引线斜拉 45° 穿体。
+                # 现在：字形中心 = ce_col（块框右缘列），端子 = 该中心 + pins 偏移，
+                # 上下引脚（C/E、D/S、A/K）落在带内 1 格，只用轴向短引线出块。
+                # 高侧管（E 接电源轨/高位）：E 端子翻到顶、C 到底，glyph 用 my 翻转。
                 e_up = s_node == self.supply or self.role.get(s_node) == "hi"
-                if e_up:
-                    terminals = {"B": (bx, self.ROW["B"]),
-                                 "E": (ce_col, self.ROW["C"]),
-                                 "C": (ce_col, self.ROW["E"])}
-                else:
-                    terminals = {"B": (bx, self.ROW["B"]),
-                                 "C": (ce_col, self.ROW["C"]),
-                                 "E": (ce_col, self.ROW["E"])}
-                node_map = {"B": b_node, "C": c_node, "E": s_node}
+                orient = "my" if e_up else "h"
+                # 字形中心 = C/E 引脚所在列 ce_col（块框右缘），与基线一致：
+                # 左半格留给轨侧器件，C/E 出线列不会被器件占死。
+                cx, cy = bx + max(1, int(round(self.pitch))), self.ROW["B"]
+                rect = (bx, self.ROW["C"], bx + 2, self.ROW["E"])
+                terminals = {p["name"]: (cx + p["pos"][0], cy - p["pos"][1])
+                             for p in sym.terminal_pins(kind, e.get("params"), orient)}
+                names = sym.node_pin_names(kind) or ("C", "B", "E")
+                node_map = {name: node for name, node in zip(names, e["nodes"])}
+                # v1.13.0 S1：上/下引脚（C/E、D/S、A/K…）的**网表节点**仍落在
+                # 块框上/下边界（= v1.12.0 的端子行），字形引脚在其内侧 1 格；
+                # 两者之间是一条 1 格轴向引线，器件行位因此不随"端子改口径"搬家。
+                # B/G 侧节点就用引脚本身（侧边只有 1 格；投影到框左缘会把
+                # 该列让给节点，G7/G17 的 C1 立刻"无可用轴线"）。
+                node_hint = {}
+                for _nm, _nd in node_map.items():
+                    _tp = terminals.get(_nm)
+                    if _nd is None or _tp is None:
+                        continue
+                    if _tp[1] < cy:
+                        node_hint[_nd] = (cx, self.ROW["C"])
+                    elif _tp[1] > cy:
+                        node_hint[_nd] = (cx, self.ROW["E"])
                 self._flip_blocks[e["name"]] = e_up
                 next_col = bx + 4
             elif t in ("U", "OPAMP"):
                 ns = e["nodes"]
+                # 运放不在 S1 范围（任务书只点名三端管）：端子维持矩形槽位，
+                # 字形包络单独登记，避免牵动 U 族布局。
+                cx, cy = bx + 1.0, self.ROW["B"]
                 rect = (bx, self.ROW["C"], bx + 2, self.ROW["E"])
                 terminals = {"in1": (bx, self.ROW["C"]),
                              "in2": (bx, self.ROW["E"]),
                              "out": (bx + 2, self.ROW["B"])}
                 node_map = {"in1": ns[0], "in2": ns[1], "out": ns[2]}
+                node_hint = {}
                 next_col = bx + 4
             elif t in GLYPH_BLOCK_KINDS:
                 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
@@ -1708,6 +1733,7 @@ class _State:
                     pins_map = {name: node for (name, _dx, _dy), node
                                 in zip(local_pins, e["nodes"])}
                 node_map = {name: pins_map.get(name) for name in terminals}
+                node_hint = {}
                 next_col = bx + w + 2
             else:
                 params = dict(e["params"])
@@ -1743,44 +1769,75 @@ class _State:
                 y0 = self.ROW["B"] - h // 2
                 rect = (bx, y0, bx + w, y0 + h)
                 terminals, node_map = _perimeter_pins(pins, rect)
+                node_hint = {}
                 next_col = bx + w + 2
             for tname, tpos in terminals.items():
                 node = node_map.get(tname)
                 if node is None:
                     continue
+                npos = node_hint.get(node, tpos)
                 if node in self.nodes_pos:
                     # 节点已有归属（桥式轨/共享节点）：坐标不搬，
                     # 但端子点仍按本网占用（多点节点；轨抽头/连线判定都吃它）
                     self.board.claim_point(tpos, node, "term")
+                    if npos != tpos:
+                        self.board.claim_point(npos, node, "term")
                     continue
-                self.nodes_pos[node] = tpos
+                self.nodes_pos[node] = npos
                 self.pinned_nodes.add(node)
                 self.board.claim_point(tpos, node, "term")
+                if npos != tpos:
+                    self.board.claim_point(npos, node, "term")
             # 碰撞矩形按实际画迹注册（不是抽象块域），内部禁区不含端子
             if t in ("Q", "M", "J"):
-                # B21-5 修补：字形中心 = C/E 中点列 ce_col（符号画在 ce_col），
-                # B 臂向左伸展到 bx。glyph 以 ce_col 为中心，左右各 0.7 格
-                # 覆盖圆体 + 引脚臂。
-                glyph = (ce_col - 0.7, self.ROW["C"] + 0.35, ce_col + 0.7,
-                         self.ROW["E"] - 0.35)
+                # v1.13.0 S1：字形中心 = ce_col，包络只罩住圆体，
+                # 不罩引脚臂——C/E 端子（±1 格）落在包络外，引线沿法向出线。
+                glyph = (cx - 0.7, cy - 0.7, cx + 0.7, cy + 0.7)
+                inner = glyph
             elif t in ("U", "OPAMP"):
+                # 标签/器件避让盒维持 v1.11.0 口径（±0.92，罩三角满墨）。
                 glyph = (bx + 0.08, self.ROW["C"] + 0.12, bx + 1.92,
                          self.ROW["E"] - 0.12)
+                # v1.13.0 S1：走线禁区取三角真实 bbox（注册表），罩到顶点；
+                # 旧口径 _pad(rect,-0.5) 只到 x=bx+1.5，反馈线可贴着尖角
+                # (bx+1.5..bx+2, ROW_B) 穿进三角（G24）。
+                _ub = sym.bbox("U")
+                inner = (cx + _ub[0], cy - _ub[3], cx + _ub[2], cy - _ub[1])
             else:
                 glyph = rect
+                inner = _pad(rect, -0.5)
             self.board.glyphs.append({"rect": _pad(glyph, 0.06), "owner": e["name"]})
-            # 内部禁区：边框块取内缩 0.5 格（端子在周边，BFS 须能贴边走）
-            inner = glyph if t in ("Q", "M", "J") else _pad(rect, -0.5)
+            # 内部禁区：字形块取字形包络（端子在包络外的边界上）；
+            # 边框块内缩 0.5 格（端子在周边，BFS 须能贴边走）。
             self.board.block_glyph(inner, e["name"])
-            # 描边周界也是禁区（B21-4 走线走廊）：回线不得贴块框跑，
-            # 否则与块框笔画重合被 oracle 当同一网络；端子点豁免。
-            self.board.block_outline(rect, e["name"])
+            if t not in ("Q", "M", "J"):
+                # 描边周界也是禁区（B21-4 走线走廊）：回线不得贴块框跑，
+                # 否则与块框笔画重合被 oracle 当同一网络；端子点豁免。
+                # 三端管只画字形、不画矩形框，周界没有墨迹，不设禁区。
+                self.board.block_outline(rect, e["name"])
             for tpos in terminals.values():
                 self.board.outline.pop(_k(tpos), None)
+                self.board.inner.pop(_k(tpos), None)
+            # v1.13.0 S1：端子出线格（沿引脚法向的半格）预留给本网。
+            # 引线只能沿法向离开端子（lead-orthogonal），别的网络不得占用；
+            # 否则端子被围死，BFS 只剩"强制 L 形穿过对端端子"的退路（G18 假短路）。
+            if t in ("Q", "M", "J"):
+                for tname, tpos in terminals.items():
+                    node = node_map.get(tname)
+                    if node is None:
+                        continue
+                    ddx, ddy = tpos[0] - cx, tpos[1] - cy
+                    if abs(ddy) >= abs(ddx):
+                        step = (0.0, math.copysign(0.5, ddy))
+                    else:
+                        step = (math.copysign(0.5, ddx), 0.0)
+                    self.board.claim_point((tpos[0] + step[0],
+                                            tpos[1] + step[1]), node, "stub")
             self.blocks.append({"name": e["name"], "kind": kind, "type": t,
                                 "rect": rect, "terminals": terminals,
                                 "node_map": node_map, "nodes": e["nodes"],
                                 "params": dict(e["params"]), "element": e,
+                                "glyph_center": (cx, cy) if t in ("Q", "M", "J") else None,
                                 "flip": self._flip_blocks.get(e["name"], False)})
 
     # ---- 2 端器件 ----
@@ -2730,6 +2787,8 @@ def _aspect_widen(drawing, min_ratio=None):
         r = blk["rect"]
         blk["rect"] = (shift(r[0]), r[1], shift(r[2]), r[3])
         blk["terminals"] = {k: rp(p) for k, p in blk["terminals"].items()}
+        if blk.get("glyph_center"):
+            blk["glyph_center"] = rp(blk["glyph_center"])
     post_pins = {}
     for dev in drawing["devices"]:
         for idx, p in enumerate(dev["pins"]):
@@ -3365,11 +3424,14 @@ def draw(ax, drawing, style, labels=None):
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         t = blk["type"]
         if t in ("Q", "M", "J"):
-            sym.draw(ax, blk["kind"], cx, Y(cy),
+            # v1.13.0 S1：字形画在布局记录的 glyph_center（= C/E 引脚列），
+            # 不再画在块框中心；端子与字形引脚同源，引线不再斜拉。
+            gcx, gcy = blk.get("glyph_center") or (cx, cy)
+            sym.draw(ax, blk["kind"], gcx, Y(gcy),
                      orient="my" if blk.get("flip") else "h",
                      params=blk["params"], style=style)
             # 位号由共享决策层（place_labels）统一决定，这里只画字形与包络
-            rec["block_rects"].append((cx - 0.5, Y(cy) - 0.5, 1.0, 1.0))
+            rec["block_rects"].append((gcx - 0.5, Y(gcy) - 0.5, 1.0, 1.0))
         elif t in ("U", "OPAMP"):
             sym.draw(ax, "U", cx, Y(cy), orient="h", params=blk["params"],
                      style=style)

@@ -43,7 +43,7 @@ if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
 from schematic_symbols import (  # noqa: E402
-    BRIEF_ZH, STD_REF, _etype_for_pin, pin_defs,
+    BRIEF_ZH, STD_REF, _etype_for_pin, node_pin_names, pin_defs,
 )
 from schematic_v2 import (  # noqa: E402
     MARKER_KINDS, V2Error, _THREE_NODE_KINDS, symbol_kind,
@@ -209,8 +209,21 @@ def _pin_records(element):
                                    _etype_for_pin(kind, pname), ()))
     else:
         body = [d for d in (defs or ()) if not d["glyph_only"]]
-        if defs and len(body) == len(nodes):
-            for d, node in zip(body, nodes):  # 位置序：U=[in1,in2,out] 等
+        order = node_pin_names(kind)
+        if defs and order and len(order) == len(nodes):
+            # v1.13.0 S1（N1）：节点序由 KIND_PIN_ORDER 决定，不再按注册表位置序。
+            # 旧实现把 Q 的 nodes[0] 当 B（实为 C）、M/J 的 nodes[0] 当 G（实为 D），
+            # 与 schematic_tikz / schematic_grid 的契约相反 → ERC 查错引脚。
+            by_name = {d["name"]: d for d in body}
+            for pname, node in zip(order, nodes):
+                d = by_name.get(pname)
+                if d is not None:
+                    recs.append(PinRec(name, kind, pname, node, d["etype"], d["flags"]))
+                else:
+                    recs.append(PinRec(name, kind, pname, node,
+                                       _etype_for_pin(kind, pname), ()))
+        elif defs and len(body) == len(nodes):
+            for d, node in zip(body, nodes):  # 未登记节点序的 kind：保留注册表位置序
                 recs.append(PinRec(name, kind, d["name"], node, d["etype"], d["flags"]))
         else:
             # 无注册表（Port 等）或引脚数对不上：退 passive（端子/焊盘语义）

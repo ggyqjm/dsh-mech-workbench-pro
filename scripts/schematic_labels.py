@@ -54,6 +54,10 @@ _DENSE_FS_CM = 0.28
 # '10 kΩ' 推进竖轨（tikz 几何门 G20 label-on-wire 红），违反"不许改
 # tikz 侧判据/几何"——已回退。mpl 排版根治归 v1.9 合并标注层。
 _DENSE_CHAR_W = 0.15
+# v1.13.0 S1：des/val 对内间距的**物理契约系数**——gap = 0.28 × 字号(pt)，
+# 渲染时按 cell_pt 换算成格（TikZ 通道 1 格 = 1cm）。模块级常量是为了让
+# 几何门的变异 MUT-L11 能把它置 0（P3 的 des|val 相压必须转红）。
+PAIR_GAP_PT = 0.28
 # v1.10.0 T5-D9：mpl 通道专用稠密字宽。实测稠密 8pt 渲染墨迹比名义盒
 # 宽 19%~44%（G19 'R1a' 7.48pt → 墨迹 10.8pt；'10 kΩ' 13.32 → 15.84），
 # 名义盒偏窄让候选面打分"看不见"真实压线。只在 spec.backend=="mpl" 时
@@ -1233,8 +1237,23 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     # 本体、数值外环）。旧流程 des 先 pick、val 排除 des 面再 pick——
     # 分居两侧是构造出来的（G14 的 RC₁ 右 / 3.3kΩ 左）。判据
     # label-pair-split 量配对关系，构造侧必须成对决策。
-    _PAIR_GAP = 0.03    # 对内间距（格）：渲染字形比估计盒高，0.06 会把
-                        # 渲染中心距推过 0.55 格判据线（G14 rce 实测 0.56）
+    # v1.13.0 S1：对内间距改**物理契约** 0.28×字号(pt) → 格。
+    # 旧 0.03 格在 cell 0.79 的图上只剩 0.24mm（10pt 字高 3.5mm）→ 必压
+    # （P3 三对 des|val 相压）；而 0.12 格在大 cell 图上又会把配对推散到
+    # label-pair-split 阈值外（13 张红）。TikZ 通道 1 格 = 1cm，最终
+    # \scalebox 对文字与几何同倍缩放、比值不变，故 cell_pt = 28.35；
+    # spec.cell_cm 若已知（mpl 通道回填）则按其换算。
+    _font_pt = float((spec or {}).get("label_pt") or 10.0)
+    _cell_pt = 28.35 * float((spec or {}).get("cell_cm") or 1.0)
+    _PAIR_GAP = PAIR_GAP_PT * _font_pt / _cell_pt
+    # v1.13.0 S1：电源符号（V/VAC/I）沿用旧 0.03 格间距——它的"贴符号
+    # ≤1.2 格"预算（label_rule 的 power_label_distance）就是按 0.03 标定的，
+    # 物理契约会把外侧 val 再外推 ~0.07 格而越界（ce_divider_bias VCC.val
+    # 1.213）；数值型器件（模板里的电容/电阻）仍走物理契约，P3 的三对
+    # des|val 相压正是靠它治好的。
+    _PAIR_GAP_SRC = 0.03
+    _src_names = {str(d.get("name")) for d in (drawing.get("devices") or [])
+                  if str(d.get("type") or "").upper() in ("V", "VAC", "I")}
     _PAIR_OWN_PAD = 0.12    # own-body 判定 pad（格）：渲染字形比估计盒宽
                             # （G25 VCC des 估 0.61 渲染约 0.75，两侧各探出
                             # ~0.07），label_gap 0.02~0.04 的贴脸基位在门侧
@@ -1243,13 +1262,13 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                             # spec 仅 G20（0.04）/G25（0.02）的 label_gap 低
                             # 于它，其余图基位 gap≥0.20 不受影响。
 
-    def _pair_box(face, dbox, vbox):
+    def _pair_box(face, dbox, vbox, g=None):
         """val 外环盒：锚定**滑移后的 des 盒**外侧（above/above-*：数值在
         位号上方；below/below-*：下方；left/right：位号正下方）。锚 des
         而非 val 自身基位——切向滑位时 val 跟随 des，堆叠关系不散。"""
         h_v = (metrics or (_CHAR_W, _WIDE_W, _FS_CM))[2]
         h_v = vbox[3] - vbox[1]          # val 自身高（wide 盒）
-        g = _PAIR_GAP
+        g = _PAIR_GAP if g is None else g
         x0v, _, x1v, _ = vbox
         if face in ("above", "above-right", "above-left"):
             return [x0v, dbox[1] - g - h_v, x1v, dbox[1] - g]
@@ -1268,6 +1287,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         他人符号比标签相触伤读图，见 pick docstring）。
         """
         d_cands = _face_boxes(bc, rect, des, metrics=metrics, gap=gap)
+        _g_pair = _PAIR_GAP_SRC if owner in _src_names else _PAIR_GAP
         v_cands = _face_boxes(bc, rect, val, wide=True, metrics=metrics,
                               gap=gap)
         # v1.7.8 A4：自家本体盒（des/val 压自家符号 = label-pair-split ③
@@ -1301,7 +1321,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                                  [v_cands[face][0] + sdx,
                                   v_cands[face][1] + sdy,
                                   v_cands[face][2] + sdx,
-                                  v_cands[face][3] + sdy])
+                                  v_cands[face][3] + sdy], _g_pair)
                 _pf_cands.append((tier, abs(sdx) + abs(sdy), dbox, vbox,
                                   face))
             _pf_cands.sort(key=lambda c: (c[0], c[1]))
@@ -1352,7 +1372,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                                      [v_cands[face][0] + sdx,
                                       v_cands[face][1] + sdy,
                                       v_cands[face][2] + sdx,
-                                      v_cands[face][3] + sdy])
+                                      v_cands[face][3] + sdy], _g_pair)
                     _own_hit = _own_pad_rect is not None and \
                         any(_boxes_overlap(b, _own_pad_rect)
                             for b in (dbox, vbox))
@@ -1814,7 +1834,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         _db, _vb = _d["box"], _v["box"]
         _hd, _hv = _db[3] - _db[1], _vb[3] - _vb[1]
         _base = _db[3]
-        _g = _gap_map.get(_own, _PAIR_GAP)
+        _g = _gap_map.get(_own, _PAIR_GAP_SRC if _own in _src_names
+                          else _PAIR_GAP)
         _dx = abs((_db[0] + _db[2]) / 2.0 - (_vb[0] + _vb[2]) / 2.0)
         # v1.8.5 lead：above* 的"近竖直"判定由 0.15 放宽到 0.30 格。
         # 原因：计划盒与渲染盒的 x 中心有系统性偏差（值/位号的实测文本宽度

@@ -170,7 +170,7 @@ def run():
     # ---- L5：MUX 矩形+MUX+端子不坍缩（=spec 端口数）----
     tex_l5, drawing_l5, _, _ = texs["L5"]
     check("L5 MUX 内部 MUX", "{MUX}" in tex_l5)
-    blk = next(b for b in drawing_l5["blocks"] if b["name"] == "U1")
+    blk = next(b for b in drawing_l5["blocks"] if b["name"] == "G1")
     terms = blk["terminals"]
     distinct = len({(round(p[0], 3), round(p[1], 3)) for p in terms.values()})
     check("L5 端子两两不同（不坍缩）", distinct == len(terms),

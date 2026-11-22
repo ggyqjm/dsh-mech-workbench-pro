@@ -193,12 +193,20 @@ v1.7.4/v1.8.2 旧标签算法下的档位（"R1 的 10kΩ 避开折线"/"RE 的 
 - 现状：`MECH_TECTONIC` 指向不存在路径时 `find_tectonic()` 直接返回空路径，`ToolchainError` 把约 20 个渲染用例一起打挂（用户实测误设 msys 路径触发）。
 - 计划：**版本=v1.12.0；判据=`MECH_TECTONIC` 失效 → 打 warning 并回退 repo `tools/bin/tectonic/` 自动探测；补一条环境变量单测（失效路径仍能出图）。**
 
-### 8.4 数电单门位号前缀（info，v1.12.0）
+### 8.4 数电单门位号前缀（v1.12.0 已统一为 G）
 
-- 现状：NOT 的位号是 `U₁`（集成电路约定，从模电沿用），其它数电图为
-  `G₁/X₁/A₁`；教材里单个反相器通常标 `G₁` 或不标。
-- 计划：**版本=v1.12.0；判据=数电全部位号前缀统一为 `G`（`G\d+`），
-  或模板显式声明"单门图不标位号"并登记；不得混用 U/G。**
+- 现状：NOT 的位号曾是 `U₂`（集成电路约定，从模电沿用），DFF/COUNTER/MUX
+  也曾用 `U₁`；其它数电图为 `G₁/X₁/A₁`。
+- **已执行**：L3（DFF→G1、NOT→G2）、L4（COUNTER→G1）、L5（MUX→G1）
+  统一为 `G\d+`，L1/L2 本就是 G1/G2；不混用 U/G。grep 把
+  `tikz_symbol_cases.py` 里 L5 的 `U1` 断言同步改为 `G1`。
+- 验证：L3/L4/L5 render/oracle 绿、几何门全 0、图内位号确为 `G₁/G₂`；
+  像素差异仅限位号字区（L4 2149px、L5 2615px、L3 页宽 +5px）。
+  `layout_oracle_cases` 18/18、`digital_pipeline_cases` 36/36、
+  `digital_logic_cases` 103/103、`digital_gate_cases` 211/211 全绿。
+- 说明：`tikz_symbol_cases.py`（未注册进 run_all 的旧单测）仍有 3 条
+  L1「矩形含 &」断言失败——那是 v1.11 默认 ANSI 皮肤（无 `&` 字符）后的
+  存量陈旧断言，与本改动无关，未在本次扩围。
 
 ### 8.5 `des-anchor` 扫描基线与约束（v1.12.0）
 

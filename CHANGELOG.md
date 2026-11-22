@@ -19,6 +19,9 @@
 - v1.12.0 M9：`G12` 的 `des_faces` 与 `G19` 的 4 个 hint **保留**并登记为
   例外（G12 删后动已签四顶点/7 位号；G19 删后 Vin2 换面且值在位号上）。
   坐标类 hint 图 8 → **2**，达成目标态 ≤2。
+- v1.12.0 §8.4：数电 golden 位号统一为 `G` 前缀——L3（DFF→G1、NOT→G2）、
+  L4（COUNTER→G1）、L5（MUX→G1）；不再混用模电的 U。L3/L4/L5 render/oracle、
+  几何门全绿，`tikz_symbol_cases` L5 断言同步改为 G1。
 
 ### Added
 - v1.12.0 des-anchor 约束：位号（des）墨迹到**所属符号本体** ≤1.2 格，

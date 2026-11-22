@@ -136,7 +136,7 @@ M1 存量随共线合并下降（同判据口径）：
 - 未完成原因：剩余点由 ANSI 门输入行（±0.175 格）与 0.5 格车道相位决定；量化到 0.5 会推翻已签的 AN​SI 皮肤几何（S2b/D4），不能在版本末动。
 - 计划：**责任=布局通道维护者；版本=v1.12.0；判据=42 张 + 8 张数电的自由折点/端口 `off-halfgrid=0`，或按"符号锚点产生的例外"逐图登记（每条例外写来源）；`MUT-G9` 仍必红；存量只减不增。**
 
-### 8.2 M9 坐标类 hint（进行中：v1.12.0 已清 G20/F3/G25，剩 5）
+### 8.2 M9 坐标类 hint（v1.12.0 已达成目标态：8 → 2，G12 例外 + G19 warning）
 
 v1.12.0 探针结论：**G20 的 `label_gap: 0.04` 已删除**。它是 v1.7.4 逐字符
 宽度表下的遗留（当时 R1 左面距 Vin 竖轨 3.8px），现行标签算法（tier-2
@@ -160,19 +160,33 @@ H/G2 位号跨环路竖轨留的救场档；des-anchor 约束落地后位号已�
 `figure_audit` 13/13、`layout_rule_cases` 75/0、几何门 G25 OK（全部
 12 项 0、anchor=0）、des-anchor 探针 6 位号 0 flagged。存量 **6 → 5**。
 
-剩余 5 张（计数按"hint 键"数，`des_faces` 多个面算 1 个键）：
+**G26 / G3 / G15 的 `label_gap`（0.20 / 0.54 / 0.46）一并删除**。三者均为
+v1.7.4/v1.8.2 旧标签算法下的档位（"R1 的 10kΩ 避开折线"/"RE 的 2kΩ 避开
+自身引线"/"VEE 的 −6V 避开 RE 与地轨"）。现行算法（三梯队滑位 + tier-2
+径向外移 + des-anchor）默认档即净：
+- G26：diff 0.78%，几何门全 0、anchor=0，探针 5 位号 0 flagged；
+- G3：页面由 1645→1557 px 宽（位号/数值贴本体后外边距收窄），几何门全 0、
+  anchor=0，探针 7 位号 0 flagged；
+- G15：diff 1.15%，几何门全 0、anchor=0，探针 6 位号 0 flagged。
+三者 render/oracle 绿、`figure_audit` 13/13、`layout_rule_cases` 75/0。
+存量 **5 → 2**。
+
+**保留 2 图（达成 M9 目标态 ≤2）**：
+- **G12**（`des_faces`，1 键）：删掉后渲染右侧 RL/VAC 位号移动（12346 px
+  差异），违反"四顶点 + 7 位号一个都不许动"的已签字冻结 → 作为 1 个例外保留。
+- **G19**（4 键，warning）：删掉 `label_gap`/`des_faces(Vin2)` 后 Vin2 换面、
+  渲染成「−10 mV 在上、Vin2 在下」（违反位号在上规范）→ 保留；插入行列
+  是拓扑必需。下一轮单独攻坚（把 Vin2 配对顺序纳入门侧判据后再拆）。
 
 | 图 | hint 明细 | 计数 |
 |---|---|---:|
-| G12 | `des_faces: {VAC: right, C: above-right, RL: above-left}` | 1 |
-| G15 | `label_gap: 0.46` | 1 |
+| G12 | `des_faces: {VAC: right, C: above-right, RL: above-left}` | 1（例外） |
 | **G19** | `column_inserts: [0.75, 9.5]`、`row_inserts: [7.5]`、`label_gap: 0.2`、`des_faces: {Vin2: below-left}` | **4（warning）** |
-| G26 | `label_gap: 0.2` | 1 |
-| G3 | `label_gap: 0.54` | 1 |
 
-- 无 >4 blocker；目标态 ≤2 未达（保留 G19 + 1 例外，需再清 3 张）。
+- **目标态已达成**：坐标类 hint 图 8 → **2**（G12 例外 + G19 warning），
+  无新增；42 张金标准 render/oracle 42/42、几何门 1 XX（G11 detach 存量）。
 - 计划：**责任=布局/IR 维护者；版本=v1.12.0；判据=42 张里用坐标类 hint 的图 ≤2（保留 G19 + 1 例外），每个删除 hint 的图必须 render/oracle/electrical/几何判据全绿、diff 逐条解释；模板命中图 0 hint；存量只减不增。**
-- 建议清理顺序（先易后难）：~~F3~~、~~G25~~（已清）→ G26 / G3 / G15（label_gap）→ G12（des_faces）→ 最后挑战 G19 的 4 个 hint；每删一张先跑金标准并记录 diff。
+- 清理顺序（已执行）：~~F3~~、~~G25~~、~~G26~~、~~G3~~、~~G15~~（label_gap）→ G12（试验保留）→ G19（试验保留）；每删一张先跑金标准并记录 diff。
 
 ### 8.3 `MECH_TECTONIC` 失效路径（非阻塞改进）
 

@@ -385,6 +385,14 @@ def build_sidecar(drawing, td, svg_data, scale):
         pp = M(E(port["pos"]))
         pins.append({"name": str(port["name"]), "pin": "1",
                      "node": str(port["node"]), "x": pp[0], "y": pp[1]})
+    # v1.13.0 EDA S1：电源端口也是连接点（riser 末端），进 pins 后
+    # 悬空探针不会把 riser 端点当断头，netlist-ink 也能按 net 归位。
+    for pp in drawing.get("power_ports") or []:
+        if not pp.get("pos") or "net" not in pp:
+            continue
+        q = M(E(pp["pos"]))
+        pins.append({"name": "PWR", "pin": "1", "node": str(pp["net"]),
+                     "x": q[0], "y": q[1]})
     if not bodies and block_rects:
         # B21-4：块图（L/F 族）没有 2 端器件本体盒，oracle 只有在 bodies
         # 非空时才剔除字形笔画；块框笔画否则会被当独立走线分量。
@@ -434,7 +442,8 @@ def sidecar_path_for(out_png):
     return stem + ".geom.json"
 
 
-def write_sidecar(out_png, drawing, tex, svg_path, scale):
+def write_sidecar(out_png, drawing, tex, svg_path, scale,
+                  cell_cm=None, page_cm=None):
     """circuitikz 通道落盘 oracle 侧车文件（引脚级比对的输入）。
 
     out_png：最终 png 路径（sidecar 写到同名 .geom.json）。
@@ -442,6 +451,10 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale):
          只是外层包装，不影响 draw 命令解析）。
     svg_path：最终 svg 路径（pymupdf 导出，parse_svg 的坐标空间）。
     scale：compile_tex 返回的 scale（cm 到 pt 总缩放）。
+    cell_cm：1 个 engine 格的物理边长（cm）。v1.13.0：sidecar 坐标单位是
+         "SVG 单位/格"（scale_x），不是像素/cm；只读探针若不知道 cell_cm，
+         会把"格跨度"当 cm 读（G17 的 15.0 格被误报成 15.00cm，实测 PNG
+         只有 9.72cm）。下发真实换算因子，判据才量的是页面而不是格数。
 
     标定失败抛 SidecarError（调用方转 V2Error 大声失败）。
     """
@@ -465,6 +478,10 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale):
             "渲染判失败" % note)
     sidecar["calib"] = note
     sidecar["backend"] = "circuitikz"
+    if cell_cm is not None:
+        sidecar["cell_cm"] = round(float(cell_cm), 6)
+    if page_cm is not None:
+        sidecar["page_cm"] = {k: round(float(v), 4) for k, v in page_cm.items()}
     with open(geom_path, "w", encoding="utf-8") as handle:
         json.dump(sidecar, handle, ensure_ascii=False, indent=2)
     return geom_path

@@ -327,19 +327,30 @@ def rail_runs(drawing):
         if drawing.get("ground") and drawing["ground"] == br.get("j0"):
             hook = (0.0, row_d + 0.5, 0.0, row_d + 1.0)
         return runs, hook
+    def _port_xs(net):
+        return {pp["pos"][0] for pp in (drawing.get("power_ports") or [])
+                if str(pp.get("net")) == str(net)}
+
     srow = drawing.get("supply_row")
     if drawing.get("supply") and srow is not None:
-        xs = sorted({p[0] for p in drawing.get("supply_taps") or []})
+        xs = sorted({p[0] for p in drawing.get("supply_taps") or []}
+                    | _port_xs(drawing.get("supply")))
         for idx in range(len(xs) - 1):
             runs.append(([(xs[idx], srow), (xs[idx + 1], srow)],
                          drawing["supply"], "rail"))
     grow = drawing.get("gnd_row")
     if drawing.get("gnd_taps") and grow is not None:
-        xs = sorted({p[0] for p in drawing["gnd_taps"]})
+        xs = sorted({p[0] for p in drawing["gnd_taps"]}
+                    | _port_xs(drawing.get("ground")))
         for idx in range(len(xs) - 1):
             runs.append(([(xs[idx], grow), (xs[idx + 1], grow)],
                          drawing["ground"], "rail"))
-        if drawing.get("ground"):
+        # v1.13.0 EDA S1：GND 已由电源端口（riser 末端的三横线）落墨时，
+        # 不再补"挂线 + 第二个地符号"——两个地符号会让同一个节点出现
+        # 两个连接点，且旧挂线端点离新底边只有 0.5 格（贴边判据误报）。
+        _has_power_gnd = any(pp.get("kind") == "gnd"
+                             for pp in (drawing.get("power_ports") or []))
+        if drawing.get("ground") and not _has_power_gnd:
             hook = (xs[0], grow, xs[0], grow + 0.5)
     return runs, hook
 
@@ -437,7 +448,14 @@ def junction_dots(drawing, segs=None):
             for tpos in blk.get("terminals", {}).values():
                 k = (round(tpos[0], 3), round(tpos[1], 3))
                 end_count.pop(k, None)
-    return [k for k, cnt in sorted(end_count.items()) if cnt >= 3]
+    dots = [k for k, cnt in sorted(end_count.items()) if cnt >= 3]
+    # v1.13.0 EDA S1：电源 riser 落在轨中段的 T 型接头必须有点（RULE-4）。
+    # junction_dots 只数 run 端点，中段 T 的接入点不在端点表里——显式补。
+    for p in drawing.get("power_dots") or []:
+        k = (round(p[0], 3), round(p[1], 3))
+        if k not in dots:
+            dots.append(k)
+    return dots
 
 
 def _dedupe_wires(wires):

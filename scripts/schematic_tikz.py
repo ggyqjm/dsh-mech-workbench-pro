@@ -324,7 +324,8 @@ def render(spec):
     # 绝不静默跳过（静默不写 = 预言机失明）。
     from tikz_sidecar import SidecarError, write_sidecar
     try:
-        write_sidecar(str(out), drawing, tex, svg_path, info["scale"])
+        write_sidecar(str(out), drawing, tex, svg_path, info["scale"],
+                      cell_cm=cell_cm, page_cm=info["page_cm"])
     except SidecarError as exc:
         raise V2Error(str(exc), code="sidecar_calib_failed")
 

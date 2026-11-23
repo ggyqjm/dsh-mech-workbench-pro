@@ -1174,6 +1174,22 @@ def emit_tikz(drawing, spec=None, faults=None):
         _xt, _yt, x_s, y_s = ground_hook
         lines.append("  \\draw %s node[ground]{};" % PT((x_s, y_s)))
 
+    # ---- v1.13.0 EDA S1：电源端口（RULE-1）----
+    # VCC=上箭头 + 网名，GND=三横线；端口落在 riser 末端（已在 wires 里），
+    # 因此符号墨迹与导线墨迹相接，且不再充当"页面边框"。
+    for _pp in drawing.get("power_ports") or []:
+        _pos = _pp.get("pos")
+        if not _pos:
+            continue
+        if _pp.get("kind") == "vcc":
+            lines.append("  \\draw %s node[vcc]{};" % PT(_pos))
+            if _pp.get("label"):
+                lines.append("  \\node[anchor=south, font=\\tiny] at %s {%s};"
+                             % (PT((_pos[0], _pos[1] - 0.42)),
+                                _tex_escape(str(_pp["label"]))))
+        else:
+            lines.append("  \\draw %s node[ground]{};" % PT(_pos))
+
     # ---- v1.7.6 §3.5：标记类（Rail/TP/Probe/NC）——按节点坐标落墨 ----
     for mk in drawing.get("markers") or []:
         pos = (drawing.get("nodes") or {}).get(mk["node"])

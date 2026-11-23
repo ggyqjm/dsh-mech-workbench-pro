@@ -466,6 +466,12 @@ add("tikz_tex_diag_cases.py（v1.13.0 S1+：数值停点斜线 0 条 + MUT）",
 # v1.13.0 S1+：tex 层翻转镜像快速门（端子与锚点反侧 = 纵贯线，34 张 + MUT）
 add("tikz_tex_flip_cases.py（v1.13.0 S1+：翻转镜像反侧 0 条 + MUT QP）",
     [PY, os.path.join(HERE, "cases", "tikz_tex_flip_cases.py")])
+# v1.13.0 EDA S1：三道只读墨迹门（netlist-ink / no-ring / page-width）。
+# 12 张单回路/两级图独立渲染到 test/out/schematic/ink-gates（不与 golden
+# 门并发写 v2-progress）；三条变异必须各自红在对应判据。
+add("schematic_ink_gates.py（v1.13.0 EDA S1：墨迹三门 + MUT-N1/R1/P1）",
+    [PY, os.path.join(HERE, "cases", "schematic_ink_gates.py"),
+     "--render", "--mutations"])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

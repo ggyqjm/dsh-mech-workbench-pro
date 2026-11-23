@@ -452,6 +452,11 @@ def halfgrid_report(drawing):
         # v1.13.0 S1+：符号锚点（运放 -/+/out）同属符号几何，不是自由折点。
         for p in (blk.get("anchor_pins") or []):
             term_pts.add((round(p[0], 6), round(p[1], 6)))
+    # v1.13.0 EDA S1：电源端口端点（riser 末端）是符号几何，同引脚口径。
+    for pp in (drawing.get("power_ports") or []):
+        p = pp.get("pos")
+        if p:
+            term_pts.add((round(p[0], 6), round(p[1], 6)))
     out = {"wire": [], "port": [], "open": []}
 
     def add(cat, p, owner=""):

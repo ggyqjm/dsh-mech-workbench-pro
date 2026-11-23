@@ -237,6 +237,12 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # _verify 要求本体定长 1.0 格；插线只平移整件，不拉伸本体。
     _insert_lines(drawing, spec.get("column_inserts"), 0)
     _insert_lines(drawing, spec.get("row_inserts"), 1)
+    # v1.13.0 EDA S1：端口/riser 在布局定型之后补（否则改变宽高比与插列）。
+    # 只给 v2 出版通道（42 金标准 / schematic.py CLI）加——符号夹具
+    # （P1/symbol_spec/tikz 几何变异）测的是"符号本身"，加电源端口会改变
+    # 页面尺度与标定点，属夹具口径，不该被出版装饰污染。
+    if str(spec.get("engine") or "").lower() == "v2":
+        _add_power_ports(drawing)
     return drawing
 
 
@@ -1550,6 +1556,59 @@ def _insert_lines(drawing, cuts, axis=0):
             drawing[key] += shift(drawing[key])
 
 
+def _add_power_ports(drawing):
+    """v1.13.0 EDA S1（RULE-1/3）：在**布局定型之后**补电源端口。
+
+    必须在 `_aspect_widen` / `_verify` / `_insert_lines` 之后调用——riser
+    会改变 ink bbox 的高宽比，若在定型前加入，会改变插列数量、整体平移
+    图形（实测：P1-3a 出现 45° 引线、MUT-GEOM-b/c 与半格门连锁失败）。
+
+    做法：在每根轨的内侧抽头竖 1.2 格 riser（0.5 格整），末端落
+    VCC（上箭头+网名）/GND（三横线）端口符号。轨因此退到 bbox 内 >1 格，
+    单条折线不再横贯/纵贯整页；同网仍是一整块墨迹（E2 不分裂）。
+    """
+    if not drawing.get("wires"):
+        return
+    supply = drawing.get("supply")
+    ground = drawing.get("ground")
+    supply_name = "VCC"
+    for d in drawing.get("devices") or []:
+        e = d.get("element") or {}
+        if e.get("type") in ("V", "VAC", "I") and supply in (e.get("nodes") or []):
+            supply_name = str(d.get("name") or "VCC")
+            break
+    ports, dots = [], []
+    for net, taps, row, up, kind, label in (
+            (supply, drawing.get("supply_taps"), drawing.get("supply_row"),
+             True, "vcc", supply_name),
+            (ground, drawing.get("gnd_taps"), drawing.get("gnd_row"),
+             False, "gnd", "")):
+        if net is None or row is None or not taps:
+            continue
+        xs = sorted({_norm_point(t)[0] for t in taps})
+        x = ((xs[0] + xs[-1]) / 2.0) if len(xs) >= 2 else xs[0] + 1.0
+        _xs_all = [p[0] for p in (drawing.get("nodes") or {}).values()]
+        for _d in drawing.get("devices") or []:
+            _xs_all.extend((_d["body_rect"][0], _d["body_rect"][2]))
+        for _b in drawing.get("blocks") or []:
+            _xs_all.extend((_b["rect"][0], _b["rect"][2]))
+        for _pts, _n, _o in drawing.get("wires") or []:
+            _xs_all.extend(p[0] for p in _pts)
+        if _xs_all:
+            _lo, _hi = min(_xs_all), max(_xs_all)
+            if _hi - _lo >= 3.0:
+                x = max(_lo + 1.5, min(_hi - 1.5, x))
+        x = round(x * 2.0) / 2.0
+        end = (x, row - 1.2) if up else (x, row + 1.2)
+        drawing["wires"].append(([(x, row), _norm_point(end)], net, "power"))
+        dots.append(_norm_point((x, row)))
+        ports.append({"net": str(net), "pos": _norm_point(end),
+                      "kind": kind, "label": label})
+    if ports:
+        drawing["power_ports"] = ports
+        drawing["power_dots"] = dots
+
+
 class _State:
     def __init__(self, elements, spec, ground, supply, degree, nodes,
                  pitch=1.0):
@@ -1913,7 +1972,8 @@ class _State:
             if self.pitch >= 2.0 and e["type"] in ("V", "VAC"):
                 # 源本体下移到地轨上方（行距 2 时）：位号/数值落行 7，
                 # 让开基极行输入端子（行 4）与分压下臂标签（行 6）。
-                # mpl 路线不动。
+                # mpl 路线不动。（居中改法实测会让 P1-3a 出现 45° 引线，
+                # 故保留原行位；"空框中空"由顶/底轨的电源端口 riser 解决。）
                 mid = (self.ROW["RAIL"] + self.ROW["GND"]) / 2.0
                 pa, pb = (col, mid + 2.0), (col, mid + 4.0)
             self._register(e, pa, pb, a_node, b_node, thick,

@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
-"""v1.14.0 S2：行带放置验收（只读 sidecar 的真实墨迹盒）。
+"""v1.14.0 S2：行带放置**清单**（REPORT-ONLY，不作为重放置依据）。
 
-两条硬判据（任务书 §7 S2 的验收口径）：
-  P1 bodies 真实：每个 bodies 条目 w/h > 0.05 格（零厚/零宽即红）。
-  P2 无重叠：任意两个 bodies 的真实墨迹盒，交叠 >0.02 格 × 0.02 格即红。
+Lead 裁定（2026-11-24）：
+  * 旧版拿 `bodies`（实测字形盒）判重叠，而 3 端 glyph 盒**含自身引线**
+    （Q1 盒 1.63 格高，圆本体只有 1 格）；"本体紧贴本符号引线顶端"是正常
+    摆法，不是碰撞。据此挪部件属"判据量错对象"。
+  * 正确口径是 **body_ink × body_ink**（sidecar 新字段，已去引脚引线）。
+  * 本脚本**只打印清单**，退出码恒 0；不放行、不驱动重放置。
 
-数据源：`test/out/schematic/v2-progress/*.geom.json`（渲染后几何，不是计划坐标）。
-不写探针、不 import 产品代码；中间物不落地。
+数据源：`test/out/schematic/v2-progress/*.geom.json`。
 """
 import glob
 import json
@@ -30,14 +32,21 @@ def _corners(r):
     return (x, y, x + w, y + h)
 
 
+def _dedupe(rects, tol=0.5):
+    out = []
+    for r in rects:
+        if not any(all(abs(r[i] - q[i]) <= tol for i in range(4)) for q in out):
+            out.append(r)
+    return out
+
+
 def analyse(path):
     d = json.load(open(path, encoding="utf-8"))
-    k = float(d.get("scale_x") or 1.0)          # 单位/格
-    rects = []
-    for b in d.get("bodies") or []:
-        r = b.get("rect") if isinstance(b, dict) else b
-        if r and len(r) >= 4:
-            rects.append(_corners(r))
+    k = float(d.get("scale_x") or 1.0)
+    src = d.get("body_ink")
+    if src is None:
+        return None, None, 0, False      # 旧 sidecar：无 body_ink，跳过
+    rects = _dedupe([_corners(r) for r in src if r and len(r) >= 4])
     degen = [r for r in rects
              if (r[2] - r[0]) < DEGEN * k or (r[3] - r[1]) < DEGEN * k]
     over = []
@@ -48,24 +57,26 @@ def analyse(path):
             oy = min(a[3], b[3]) - max(a[1], b[1])
             if ox > OVER * k and oy > OVER * k:
                 over.append((round(ox / k, 2), round(oy / k, 2)))
-    return degen, over, len(rects)
+    return degen, over, len(rects), True
 
 
 def main(argv):
     directory = argv[0] if argv else DEFAULT_DIR
     files = sorted(glob.glob(os.path.join(directory, "*.geom.json")))
-    bad = 0
+    print("REPORT-ONLY：body_ink × body_ink（去引线），不作为重放置依据")
+    listed = 0
     for f in files:
         fid = os.path.basename(f).replace(".geom.json", "")
-        degen, over, n = analyse(f)
+        degen, over, n, ok = analyse(f)
+        if not ok:
+            print("%-5s 无 body_ink（旧 sidecar）" % fid)
+            continue
         if degen or over:
-            bad += 1
-            print("%-5s P1_degen=%d P2_overlap=%d (bodies=%d)"
+            listed += 1
+            print("%-5s P1_degen=%d P2_overlap=%d (body_ink=%d)"
                   % (fid, len(degen), len(over), n))
-        else:
-            print("%-5s OK (bodies=%d)" % (fid, n))
-    print("\n== S2 放置：%d 图，%d 红 ==" % (len(files), bad))
-    return 1 if bad else 0
+    print("\n== 清单：%d 图，%d 有记录（NOT A GATE）==" % (len(files), listed))
+    return 0
 
 
 if __name__ == "__main__":

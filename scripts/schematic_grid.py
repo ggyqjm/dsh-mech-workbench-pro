@@ -2319,6 +2319,9 @@ class _State:
         rect = tuple(round(v, 6) for v in rect)
         if not self.board.rect_free(rect, name):
             raise EmbedError("元件 %s 本体与已有符号重叠：%s" % (name, rect))
+        # v1.14.0 S3 备注：曾在此加"I12 本体不得压他人引脚"的硬拒绝，
+        # 实测换轴候选会把引线拉断/短接（G16/G17 oracle short，I4 3→10），
+        # 属"挪一点试试"，已回退。I12 必须由 §4 带+gutter 摆位从构造上保证。
         # v1.7.2 T2：引脚点按**具体引脚网**登记（旧口径登记本体网对，且
         # 忽略 claim_point 的冲突返回值——G19 的 Rg.2(网5) 静默压在
         # R1b.2(网6) 的同一点上，墨迹物理短接两个网络，预言机判 short）。

@@ -1,22 +1,13 @@
-# v1.14.0 电路图引擎重写 · S1（判据先行）
+# v1.14.0 电路图引擎重写 · S1 完成 / S2 校正 / S3 未开始
 
 > 任务书：`D:\DSHwork\_archive\任务-v1.14.0-电路图引擎重写.md`
-> 工作树：`D:\DSHwork\v1140-work`，分支 `feat/v1140`，起点 `e678b33`
-> （tag `v1.13.0` 已打在起点，回滚点）。
-> **整体状态：未完成**（S1 完成；S2 进行中：`bodies` 真实已落，重叠/带模型未完成；
-> S3–S7 未开始）。
-> 本检查点提交：`1afe3a2`（S1 判据）/ `0c0669a`（probe 归一化与基线修正）/
-> `47c6adc`（冻结 probe 口径更正 + MUT-G13/G14）/ `52356d4`（S2 bodies 真实化）。
+> 工作树：`D:\DSHwork\v1140-work`，分支 `feat/v1140`，起点 `e678b33`（tag `v1.13.0`）。
+> **整体状态：未完成**（S1 完成；S2 按 Lead 裁定校正；S3 的 I12/I2/I3 未做）。
+> 冻结判据：`D:\DSHwork\_archive\probe_ink.py`
+> **sha256 `057720b18e6c7080163a9e890150cd6b4f6743f9f5abed1cb40c2da0d75de9e2`**
+> （与 `probe_ink_lead.py` 同 sha；只调用，不再修改）。
 
-## S1 交付
-
-| 项 | 内容 |
-|---|---|
-| 判据入口 | `test/cases/ink_invariants_cases.py` |
-| 唯一判据 | Lead 的 `D:\DSHwork\_archive\probe_ink.py`（子进程调用，不改判据） |
-| 基线 | `--baseline`：34 张 sidecar → 33 红（见 §1） |
-| 变异 | `--mutations`：8 条可机造全部真红；4 条依赖 S4/S5/G12（见 §3） |
-| 注册 | **未注册**进 `run_all`（S1 基线红，按 §7「红着交付」） |
+## 1. 基线（新 probe，当前 HEAD）
 
 复现：
 
@@ -25,123 +16,88 @@ $env:PYTHONPATH="D:\DSHwork\v1140-work\.pylibs;D:\DSHwork\v1140-work\scripts;D:\
 $env:TECTONIC_CACHE_DIR="D:\DSHwork\v1140-work\tools\tex-cache"
 $PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 
-& $PY tools\sch_render_golden.py --all          # render 42/42, oracle 42/42
-& $PY D:\DSHwork\_archive\probe_ink.py --dir test\out\schematic\v2-progress
-& $PY test\cases\ink_invariants_cases.py --baseline --mutations
+& $PY tools\sch_render_golden.py --all --gate          # 42/42 + 42/42
+& $PY test\cases\ink_invariants_cases.py --baseline
+& $PY test\cases\ink_invariants_cases.py --mutations
+& $PY test\cases\band_place_cases.py                   # REPORT-ONLY
 ```
-
-## 1. 复现的基线（起点 e678b33，probe 已按 Lead 决定归一化）
 
 | 判据 | 红 | 名单 |
 |---|---|---|
-| I1 orth | 0 | — |
-| I2 body | **23** | G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G13 G14 G15 G16 G17 G18 G19 G20 G21 G24 G25 G26 |
-| I3 tree | **19** | G11 G13 G14 G16 G18 G19 G2 G20 G21 G22 G23 G24 G25 G26 G4 G5 G6 G8 G9 |
+| I2 body | 13 | G1 G12 G13 G14 G16 G17 G19 G2 G22 G24 G25 G3 G7 |
+| I3 tree | 19 | G11 G13 G14 G16 G18 G19 G2 G20 G21 G22 G23 G24 G25 G26 G4 G5 G6 G8 G9 |
 | I4 complete | 3 | F3 G18 L4 |
 | I5 short | **0** | — |
-| I5 cross>2 | **4** | G2 G17 G19 G24 |
+| I5 cross>2 | 4 | G2 G17 G19 G24 |
 | I6 frame | 3 | F1 F2 L3 |
 | I9 parity | 13 | F1 F2 F3 G17 G19 G2 G23 G24 L1 L2 L3 L4 L5 |
-| I10 degen | **20** | F1 F2 G1 G2 G3 G7 G10 G11 G12 G13 G15 G16 G17 G18 G20 G21 G22 G23 G24 G25 |
-| **合计红图** | **34 / 34** | — |
+| I10 degen | 2 | F1 F2 |
+| I12 buried | **5** | G1 G3 G7 G13 G17 |
+| 全绿图 | 2 / 34 | — |
 
-`cell_cm` 实测：**0.412–1.534**（34 张）。
+与 Lead 的 42 张独立复算逐项一致（I2 13 / I3 19 / I4 3 / I5 0+4 / I6 3 / I9 13 /
+I10 2 / I12 5）。旧表（I2 23、I10 20）作废。
 
-> I10 从修正前的 4 张变成 20 张，是**修正后的真实读数**：2 端器件本体在
-> sidecar 里是 `h=0` / `9.4e-06` 的退化矩形（任务书 §2 M6 已点名），旧探针
-> 把 `[x,y,w,h]` 当角点，恰好漏掉了绝大多数。I2=23 同理，是真实穿体。
+## 2. Lead 本轮修正（已接受，写入判据）
 
-## 2. 与任务书 §11 的差异（§11 需指定 commit）
+1. `_inside_span` 的矩形转置已由 Lead 修复（I2 23→11 的根因）。上一轮
+   "I2 23 对上了"是双方共用坏尺子，作废。
+2. I5 收紧：任一端点在另一段内部、或两端都是端点 → `t` 短路。实测 **0 处**；
+   4 张是 >2 处无点穿越（cross），不是短路。
+3. 新增 I12 buried-pin：引脚落在**别人**本体盒内。G1 点名
+   `Q1.C (96.5,110.0)` 落在 `C1` 盒 `[85.7,106.2,107.4,113.8]` 内 —— 集电极列
+   与 C1 轴中线重合。这是摆位根因，不是布线。
 
-| 项 | §11 | 起点 e678b33（修正后 probe） | 差异原因 |
-|---|---|---|---|
-| I1 | 1（G6） | **0** | 起点含 v1.13 S1+ 的斜段修复（G6 已归零） |
-| I2 | 2（G20 G25） | **23** | §11 的 probe 未归一 `[x,y,w,h]`（见 §2.1） |
-| I3 | 19 | **19** | 一致（名单同） |
-| I4 | 3 | **3** | 一致 |
-| I5 short | **0**（Lead 更正：旧 6 是脏渲染，作废） | **0** | 一致 |
-| I5 cross>2 | **4（G2 G17 G19 G24）** | **4** | 一致 |
-| I6 | 3 | **3** | 一致 |
-| I9 | 29（0.412–2.046） | **13（0.412–1.534）** | 起点含 v1.13 定尺改动（端口/riser 改页高） |
-| I10 | 4（F3 G26 L2 L3） | **20（见 §1）** | 同上 rect 口径 |
-
-**Lead 已确认：§11 = `e678b33` / tag `v1.13.0`，就是当前起点。**
-在冻结 probe 上逐项对上（I2 23 / I3 19 / I4 3 / I6 3 / I9 13 / I10 20 /
-`cell_cm` 0.412–1.534）；旧表 I5=6 处 short 作废，正确为 **short=0 / cross=4**。
-S2 以这张表为起点。
-
-### 2.1 `probe_ink` 口径修正（已冻结，不再修改）
-
-- **冻结副本 sha256 = `92eb7e71db6259c64ce538806824353228ff114879f38c023d9e27e2d95a31e2`**
-  （与 Lead 的 `probe_ink_lead.py` 同 sha）；本仓库的判据只调用它，不再改。
-- Lead 已收紧 I5：任一段端落在另一段内部、或两端都是端点，都判 `t` 短路。
-
-- 契约事实：sidecar（`tools/tikz_sidecar.py`、`scripts/schematic_v2.py`）的
-  `bodies/block_rects.rect` 是 **`[x, y, w, h]`**（G1 实测
-  `[2.5778, 185.7660, 14.7208, 21.6485]`；旧退化值 `[105.099,95.504,26.663,0.0]`
-  的末位也是宽高）。
-- 原探针 `_rect_of()` 原样返回，`_inside_span()` / I10 按 `[x0,y0,x1,y1]` 用，
-  量的是 `sorted(x,w) × sorted(y,h)` 这个不存在的矩形。
-- 已改 `D:\DSHwork\_archive\probe_ink.py:121-135`：`[x,y,w,h] → [x,y,x+w,y+h]`。
-  原文件备份在 `D:\DSHwork\_archive\probe_ink.v1140.orig.py`。
-- 阈值一字未动（`TOL_*` / `DEGEN_CELL` / `CELL_MIN/MAX` 全部原值）。
-
-## 3. S1 门与变异
-
-`ink_invariants_cases.py --mutations`（对 G1 sidecar 副本注入，probe 必须红在对应 I）：
+## 3. S1 变异（新 probe 下 9/9 真红）
 
 ```
-PASS I1   加一条斜段                              rc=1 点名
-PASS I2   导线穿非退化本体                         rc=1 点名
-PASS I3   给某网加回边成环                         rc=1 点名
-PASS I4   删净某网导线                            rc=1 点名
-PASS I5   异网端点落进另一网导线段内部（T）              rc=1 点名
-PASS I5   异网两端点重合（都是端点）                    rc=1 点名（MUT-G14）
-PASS I6   同网三条独立折线各贴一条边（并集口径）            rc=1 点名（MUT-G13）
-PASS I9   cell_cm 改 1.4                        rc=1 点名
-PASS I10  造零宽本体                             rc=1 点名
-SKIP G7/G8  sidecar 无 labels（S5 标签后补）
-SKIP G11    probe_ink 无 I11（S4 端口后补）
+PASS I1   加一条斜段
+PASS I2   导线穿非退化本体
+PASS I3   给某网加回边成环
+PASS I4   删净某网导线
+PASS I5   异网端点落进另一网导线段内部（T）
+PASS I5   异网两端点重合（都是端点）              <= MUT-G14
+PASS I6   同网三条独立折线各贴一条边（并集口径）        <= MUT-G13
+PASS I9   cell_cm 改 1.4
+PASS I10  造零宽本体
+SKIP G7/G8  sidecar 无 labels（S5）
+SKIP G11    probe_ink 无 I11（S4）
 SKIP G12    锚点门在 tikz_anchor_cases.py（已绿）
 ```
 
-## 4. S2 行带放置（进行中）
+## 4. S2（按 Lead 裁定校正）
 
-### 4.1 已落：`bodies` 真实化（M6/§4.9）
+### 4.1 通过项：`bodies` 真实化（M6）
 
-圆弧类符号（源/表头/电机）在 SVG 里只有弧、没有直线段，`cand` 只剩引脚短头，
-实测字形盒退化成 `h=0`。改 `tools/tikz_sidecar.py`：实测盒任一边
-`< 0.05 格`时**回退到器件本体矩形**（厚×长，真实符号体），不再下发退化盒。
+圆弧类符号（源/表头/电机）在 SVG 里只有弧、没有直线段，实测盒退化成 `h=0`；
+`tools/tikz_sidecar.py` 在实测盒任一边 `<0.05 格` 时**回退到器件本体矩形**。
+冻结 probe：I10 **20→2**（只剩 F1/F2 SUM 块，S4）；42 渲染/预言机 **42/42**。
 
-实测（同一条冻结 probe，34 张）：
+### 4.2 `band_place` 门：Lead 判"量错对象"，已改 REPORT-ONLY
 
-| 判据 | 改前 | 改后 |
-|---|---|---|
-| I10 degen | 20 张 | **2 张（F1 F2，SUM 块字形，S4）** |
-| I2 body | 23 张 | 24 张（G23 由"退化盒掩盖"变真实穿体） |
-| 42 金标准 | 42/42 + 42/42 | **42/42 + 42/42** |
+- 旧版拿 `bodies`（含引线的字形盒）判重叠：Q1 盒 1.63 格高（圆本体只有 1 格），
+  "本体紧贴本符号引线顶端"是正常摆法，7 张 G 全是假阳性。
+- 已新增 sidecar 字段 **`body_ink`**（与 `bodies` 逐项对齐、去引脚引线）：
+  2 端器件取本体矩形；3 端/运放取"字形中心 ±0.5 格"窗口内的墨迹包围盒。
+- `test/cases/band_place_cases.py` 改为**只打印清单、退出码恒 0**，不再驱动重放置。
+  当前清单（去重后）：G12 6 处 body_ink 重叠；F1/F2 各 1 个退化 SUM 块；F3 旧 sidecar。
 
-### 4.2 判据：`test/cases/band_place_cases.py`
+### 4.3 已回退的尝试（记录，避免重犯）
 
-只读 sidecar 真实墨迹盒：
-- P1 每个 `bodies` 条目 `w,h > 0.05 格`；
-- P2 任意两盒交叠 `>0.02 × 0.02 格` 即红。
+在 `_register` 里加"I12 本体不得压他人引脚"的硬拒绝后：I12 5→0，但换轴候选把
+引线拉断/短接（G16/G17 oracle short，I4 3→10，I5 short 6）。属"挪一点试试"，
+**已回退**；`_register` 只留注释。I12 必须由 §4 带+gutter 摆位从构造上保证。
 
-实测：**34 图，14 红**（P1=0 全绿；P2=14）：
-- 7 张 G：`C1` 与三极管字形盒重 0.5×0.35 格（G1 G2 G3 G7 G13 G16 G17）；
-- 7 张 F/L：块字形盒互压（F1 F2 L1 L2 L3 L4 L5）。
+## 5. S3 未开始（硬目标）
 
-### 4.3 未完成（S2 余项）
+- **I12 = 0**：引脚不得落在别人本体盒内。
+- **I2 = 0**：导线不得进入器件盒（除自己引脚 0.35 格内）。
+- **I3 = 0**：每网是树、环数 0（现 19 张带环）。
 
-1. 7 张 G 的 C1 与 Q 字形重叠：碰撞盒仍用 ±0.7 的圆体近似，小于真实字形；
-   需按 §4.3 的器件带 + gutter 重新放置（不是放大碰撞盒硬挤）。
-2. F/L 块字形重叠：S4 方框图重画。
-3. §4.3 的 `BAND_H=2 / CHANNEL_H=1 / GUTTER_W=1` 常量模型尚未替换现有行位。
+按 §4 通道行 + 干道 + gutter 模型重做放置/布线，不用放大碰撞盒。S4–S7 未开始。
 
-S3–S7 未开始。**整体：未完成。**
+## 6. 边界
 
-## 5. 边界
-
-- 起点 tag `v1.13.0`（e678b33）；本提交只加 S1 判据与报告，未动产品代码。
-- 8 个专用渲染器（C1–C3/L6/S1–S4）未触碰。
-- 临时副本写系统 temp，不在 worktree 留探针/中间物（§8.11）。
+- 只动原理图/方框图/门级图三族；8 个专用渲染器未触碰。
+- `tex-cache/**/*.lock` 已停止跟踪（`.gitignore` 第 44 行覆盖），不再脏树。
+- 中间产物在系统 temp / `D:\DSHwork\_archive\`，worktree 不留探针。

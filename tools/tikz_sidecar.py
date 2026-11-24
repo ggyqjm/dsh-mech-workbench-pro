@@ -349,6 +349,7 @@ def build_sidecar(drawing, td, svg_data, scale):
     # 下发给 oracle（字段保留为空列表以对齐 mpl 侧车契约）。
     # （wire_polys/_on_wires 已在 2 端器件字形盒测量前定义。）
     glyph_boxes = []
+    block_inks = []          # v1.14.0 S2：块的"去引脚本体盒"（SVG [x,y,w,h]）
     body_rects_svg = [(b["rect"] if isinstance(b, dict) else b) for b in bodies]
 
     def _inside_body(p, pad=1.0):
@@ -380,6 +381,28 @@ def build_sidecar(drawing, td, svg_data, scale):
                                 "kind": "glyph",
                                 "rect": [min(xs), min(ys),
                                          max(xs) - min(xs), max(ys) - min(ys)]})
+            # body_ink：只留字形本体的墨迹（引脚引线在 ±0.5 格外）。
+            # 3 端管/运放的本体是 ±0.5 格的圆/三角，引线从 0.5 走到 1.0；
+            # 用"中心 ±0.5 格"窗口内的 cand 段求包围盒 → 去引线。
+            _gc = blk.get("glyph_center")
+            if _gc:
+                _c = M(E(_gc))
+                _half = 0.5 * K + 1.0
+                _body = [s for s in cand
+                         if all(abs(v[0] - _c[0]) <= _half
+                                and abs(v[1] - _c[1]) <= _half
+                                for v in (s["p1"], s["p2"]))]
+                if _body:
+                    _xs = [v for s in _body for v in (s["p1"][0], s["p2"][0])]
+                    _ys = [v for s in _body for v in (s["p1"][1], s["p2"][1])]
+                    block_inks.append([min(_xs), min(_ys),
+                                       max(_xs) - min(_xs),
+                                       max(_ys) - min(_ys)])
+                else:
+                    block_inks.append([_c[0] - 0.5 * K, _c[1] - 0.5 * K,
+                                       K, K])
+            else:
+                block_inks.append(glyph_boxes[-1]["rect"])
     for x, y, kind in td["ground_ocirc"]:
         if kind == "ground":
             gp = M((x, y))
@@ -408,6 +431,9 @@ def build_sidecar(drawing, td, svg_data, scale):
     # 精确剔除）；block_rects（分配区）退出剔除——合法走线可穿过分配区。
     for gb in glyph_boxes:
         bodies.append(gb)
+    # v1.14.0 S2：body_ink 与 bodies 逐项对齐（2 端器件本体 + 块本体），
+    # 已去引脚引线。band_place 只认这个字段，不许拿含引线的字形盒当障碍。
+    body_ink = list(body_rects_raw) + block_inks
     # v1.7.3 B3：块可见边框仍要留给 label-on-border 判据（MUT-GEOM-b）。
     # 分配区 rect 对 IC/逻辑块就是 TikZ 画出的矩形边线本身，故另存一份
     # block_borders 专供该判据；block_rects 依旧为空，oracle 契约不变。
@@ -420,6 +446,7 @@ def build_sidecar(drawing, td, svg_data, scale):
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,
         "block_types": block_types, "block_borders": block_borders,
+        "body_ink": body_ink,       # v1.14.0 S2：去引脚本体盒，与 bodies 对齐
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
         "wire_nets": wire_nets,     # v1.11.0 M2：与 wire_polys 对齐的网络名

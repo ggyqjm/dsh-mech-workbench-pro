@@ -6,6 +6,7 @@
 > 冻结判据：`D:\DSHwork\_archive\probe_ink.py`
 > **sha256 `057720b18e6c7080163a9e890150cd6b4f6743f9f5abed1cb40c2da0d75de9e2`**
 > （与 `probe_ink_lead.py` 同 sha；只调用，不再修改）。
+> 本检查点提交：`28e6c16`（S2 校正；报告随其后一次 docs 提交登记）。
 
 ## 1. 基线（新 probe，当前 HEAD）
 

@@ -301,8 +301,15 @@ def build_sidecar(drawing, td, svg_data, scale):
         if cand:
             xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])]
             ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])]
-            measured_bodies.append([min(xs), min(ys),
-                                    max(xs) - min(xs), max(ys) - min(ys)])
+            mw, mh = max(xs) - min(xs), max(ys) - min(ys)
+            # v1.14.0 S2（M6/§4.9）：圆弧类符号（源/表头/电机）在 SVG 里
+            # 只有弧、没有直线段，cand 只剩引脚短头 → 实测盒退化成 h=0。
+            # 退化盒不许下发（§8.5）：回退到器件**本体矩形**（真实符号体，
+            # 厚×长），而不是分配框。
+            if mw < 0.05 * K or mh < 0.05 * K:
+                measured_bodies.append(box)
+            else:
+                measured_bodies.append([min(xs), min(ys), mw, mh])
         else:
             measured_bodies.append(box)
     bodies.extend(measured_bodies)

@@ -36,8 +36,8 @@ $PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ea
 | I2 body | **23** | G1 G2 G3 G4 G5 G6 G7 G8 G9 G10 G11 G13 G14 G15 G16 G17 G18 G19 G20 G21 G24 G25 G26 |
 | I3 tree | **19** | G11 G13 G14 G16 G18 G19 G2 G20 G21 G22 G23 G24 G25 G26 G4 G5 G6 G8 G9 |
 | I4 complete | 3 | F3 G18 L4 |
-| I5 short | **4** | G17 G19 G2 G24 |
-| I5 cross>2 | 0 | — |
+| I5 short | **0** | — |
+| I5 cross>2 | **4** | G2 G17 G19 G24 |
 | I6 frame | 3 | F1 F2 L3 |
 | I9 parity | 13 | F1 F2 F3 G17 G19 G2 G23 G24 L1 L2 L3 L4 L5 |
 | I10 degen | **20** | F1 F2 G1 G2 G3 G7 G10 G11 G12 G13 G15 G16 G17 G18 G20 G21 G22 G23 G24 G25 |
@@ -57,17 +57,22 @@ $PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ea
 | I2 | 2（G20 G25） | **23** | §11 的 probe 未归一 `[x,y,w,h]`（见 §2.1） |
 | I3 | 19 | **19** | 一致（名单同） |
 | I4 | 3 | **3** | 一致 |
-| I5 short | 6（G2 G3 G17 G18 G20 G24） | **4（G2 G17 G19 G24）** | 起点几何不同（v1.13 端口/riser 改过引线落点） |
-| I5 cross>2 | 2（G7 G17） | **0** | 同上 |
+| I5 short | **0**（Lead 更正：旧 6 是脏渲染，作废） | **0** | 一致 |
+| I5 cross>2 | **4（G2 G17 G19 G24）** | **4** | 一致 |
 | I6 | 3 | **3** | 一致 |
 | I9 | 29（0.412–2.046） | **13（0.412–1.534）** | 起点含 v1.13 定尺改动（端口/riser 改页高） |
 | I10 | 4（F3 G26 L2 L3） | **20（见 §1）** | 同上 rect 口径 |
 
-**结论：§11 不是 `v1.13.0`（e678b33）的实测表。** 你已选择"指定 §11 的 commit"——
-请给出该 commit/tag，我在该起点重建 worktree、重跑同一命令，按 §11 表做先红后绿；
-在此之前不推进 S2（避免拿错靶子做机制重写）。
+**Lead 已确认：§11 = `e678b33` / tag `v1.13.0`，就是当前起点。**
+在冻结 probe 上逐项对上（I2 23 / I3 19 / I4 3 / I6 3 / I9 13 / I10 20 /
+`cell_cm` 0.412–1.534）；旧表 I5=6 处 short 作废，正确为 **short=0 / cross=4**。
+S2 以这张表为起点。
 
-### 2.1 `probe_ink` 口径修正（Lead 已批准：改探针归一化）
+### 2.1 `probe_ink` 口径修正（已冻结，不再修改）
+
+- **冻结副本 sha256 = `92eb7e71db6259c64ce538806824353228ff114879f38c023d9e27e2d95a31e2`**
+  （与 Lead 的 `probe_ink_lead.py` 同 sha）；本仓库的判据只调用它，不再改。
+- Lead 已收紧 I5：任一段端落在另一段内部、或两端都是端点，都判 `t` 短路。
 
 - 契约事实：sidecar（`tools/tikz_sidecar.py`、`scripts/schematic_v2.py`）的
   `bodies/block_rects.rect` 是 **`[x, y, w, h]`**（G1 实测
@@ -84,14 +89,15 @@ $PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ea
 `ink_invariants_cases.py --mutations`（对 G1 sidecar 副本注入，probe 必须红在对应 I）：
 
 ```
-PASS I1   加一条斜段                    rc=1 点名
-PASS I2   导线穿非退化本体               rc=1 点名
-PASS I3   给某网加回边成环               rc=1 点名
-PASS I4   删净某网导线                  rc=1 点名
-PASS I5   异网端点落进另一网导线段内部       rc=1 点名
-PASS I6   三边折线围住整图（并集口径）        rc=1 点名
-PASS I9   cell_cm 改 1.4              rc=1 点名
-PASS I10  造零厚本体                   rc=1 点名
+PASS I1   加一条斜段                              rc=1 点名
+PASS I2   导线穿非退化本体                         rc=1 点名
+PASS I3   给某网加回边成环                         rc=1 点名
+PASS I4   删净某网导线                            rc=1 点名
+PASS I5   异网端点落进另一网导线段内部（T）              rc=1 点名
+PASS I5   异网两端点重合（都是端点）                    rc=1 点名（MUT-G14）
+PASS I6   同网三条独立折线各贴一条边（并集口径）            rc=1 点名（MUT-G13）
+PASS I9   cell_cm 改 1.4                        rc=1 点名
+PASS I10  造零宽本体                             rc=1 点名
 SKIP G7/G8  sidecar 无 labels（S5 标签后补）
 SKIP G11    probe_ink 无 I11（S4 端口后补）
 SKIP G12    锚点门在 tikz_anchor_cases.py（已绿）
@@ -102,10 +108,10 @@ SKIP G12    锚点门在 tikz_anchor_cases.py（已绿）
 S2 行带放置、S3 干道布线、S4 端口/网标（含 I12 早退分支）、S5 标签、S6 定尺+几何真源、
 S7 全量收口：均未开始。
 
-- rect 口径：已按 Lead 决定改探针归一化（§2.1），S6 可直接用。
-- **仅剩阻塞：§11 对应的 commit**。给出后我重建 worktree、重跑同一命令、按 §11
-  表做先红后绿，再进 S2。在拿到它之前不动产品代码——否则 S2 的"先红后绿"会
-  对着错误的起点做。
+- rect 口径：探针已冻结（sha256 92eb…），S6 直接按 [x,y,w,h] 契约做。
+- §11 基线：Lead 已确认 `e678b33`，并更正为 I5 short=0 / cross=4；S2 以此为准。
+- 下一步：S2 行带放置（只做放置，导线仍用旧路由器），验收 = 器件全部落在
+  器件带 / 无重叠 / `bodies` 真实（w,h > 0.05 格）。
 
 ## 5. 边界
 

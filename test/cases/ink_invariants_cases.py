@@ -50,9 +50,10 @@ def parse_findings(text):
         if m:
             cur = m.group(1)
             continue
-        m2 = re.match(r"\s+- (I\d+)", line)
+        m2 = re.match(r"\s+- (I\d+)(?:\s+(short|cross))?", line)
         if m2 and cur:
-            inv[m2.group(1)].append(cur)
+            key = m2.group(1) + (m2.group(2) or "")
+            inv[key].append(cur)
     return inv
 
 
@@ -61,8 +62,8 @@ def baseline(directory):
     inv = parse_findings(out)
     figs = sorted({f for v in inv.values() for f in v})
     print("== probe_ink 基线（dir=%s）==" % directory)
-    for k in sorted(inv, key=lambda x: int(x[1:])):
-        print("%-4s %2d 张  %s" % (k, len(inv[k]), " ".join(inv[k])))
+    for k in sorted(inv, key=lambda x: (int(re.match(r"I(\d+)", x).group(1)), x)):
+        print("%-8s %2d 张  %s" % (k, len(inv[k]), " ".join(inv[k])))
     print("红图 %d 张；probe 退出码 %d" % (len(figs), rc))
     return rc, inv
 
@@ -147,11 +148,27 @@ def _m6(d):
     d["wire_nets"].append("MUT6")
 
 
-@mut("MUT-G9", "I6", "三边折线围住整图（并集口径）")
-def _m9(d):
+@mut("MUT-G13", "I6", "同网三条独立折线各贴一条边（并集口径）")
+def _m13(d):
+    # Lead 口径：不是一条三边折线，而是三条独立折线、同一 net、各贴一条边。
+    # 旧 no-ring（单折线）看不见，冻结 probe 的 I6 按 net 并集必须红。
     x0, y0, x1, y1 = _bbox(d)
-    d["wire_polys"].append([[x0, y1], [x0, y0], [x1, y0], [x1, y1]])
-    d["wire_nets"].append("MUT9")
+    for poly in ([[x0, y0], [x1, y0]],          # 上边
+                 [[x0, y0], [x0, y1]],          # 左边
+                 [[x1, y0], [x1, y1]]):         # 右边
+        d["wire_polys"].append(poly)
+        d["wire_nets"].append("MUT13")
+
+
+@mut("MUT-G14", "I5", "异网两端点重合（都是端点）")
+def _m14(d):
+    # 锁住 Lead 收紧后的口径：两端都是端点也算 t 短路。
+    x0, y0, _x1, _y1 = _bbox(d)
+    p = (x0 + 10.0, y0 + 10.0)
+    d["wire_polys"].append([[p[0], p[1]], [p[0] + 5.0, p[1]]])
+    d["wire_nets"].append("MUTA")
+    d["wire_polys"].append([[p[0], p[1] + 5.0], [p[0], p[1]]])
+    d["wire_nets"].append("MUTB")
 
 
 @mut("MUT-G10", "I9", "cell_cm 改 1.4")

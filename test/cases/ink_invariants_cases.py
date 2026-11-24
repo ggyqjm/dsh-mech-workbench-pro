@@ -117,12 +117,10 @@ def _m2(d):
     d["wire_nets"].append("MUT2")
 
 
-@mut("MUT-G3", "I10", "造零厚本体（按 probe 的角点口径）")
+@mut("MUT-G3", "I10", "造零宽本体（sidecar 契约 [x,y,w,h]）")
 def _m3(d):
-    # probe_ink 把 bodies.rect 当 [x0,y0,x1,y1] 读；这里按它的口径造
-    # 宽度 0.2px 的零厚矩形，确保 I10 必红（sidecar 实际是 [x,y,w,h]，
-    # 两者口径不一致已写入 REPORT 的 S1 发现）。
-    d["bodies"].append([100.0, 100.0, 100.2, 120.0])
+    # probe_ink v1.14.0 已归一 [x,y,w,h]→角点；这里造 w=0 的真实退化本体。
+    d["bodies"].append([100.0, 100.0, 0.0, 120.0])
 
 
 @mut("MUT-G4", "I3", "给某网加回边成环")

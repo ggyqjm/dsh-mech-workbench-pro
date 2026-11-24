@@ -230,7 +230,11 @@ def parse_svg(path):
                     if xs and ys and len(xs) >= 6:
                         w = max(xs) - min(xs)
                         h = max(ys) - min(ys)
-                        if w <= 8.0 and abs(w - h) <= 0.15 * max(w, h, 1e-9):
+                        # v1.14.0 S3/I13：近圆路径不再只认小圆点（w<=8pt）。
+                        # 三极管圆体的 SVG 路径是 C 段、直径约 14pt，旧过滤把
+                        # 它整个丢掉 → bodies 只剩直线 0.84 格。上限 20pt 防
+                        # 箭头/波形等大曲线被误当圆。
+                        if w <= 20.0 and abs(w - h) <= 0.15 * max(w, h, 1e-9):
                             center = _apply(combined, (min(xs) + max(xs)) / 2.0,
                                             (min(ys) + max(ys)) / 2.0)
                             sx = math.hypot(combined[0], combined[1])

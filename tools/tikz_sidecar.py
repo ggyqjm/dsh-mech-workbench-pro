@@ -281,6 +281,24 @@ def build_sidecar(drawing, td, svg_data, scale):
     def _wire_touched(p):
         return _on_wires(p)
 
+    def _arc_pts(bx, by, bw, bh, pad=0.5 * K):
+        """v1.14.0 S3/I13：符号圆弧（圆/椭圆）的 bbox 点。
+
+        只取 r > 3·scale 的圆——结点黑点 r≈1.6pt 必须排除，否则会把
+        器件盒撑到引脚引线上（实测 oracle 把 C1.2/Q1.C 判悬空）。
+        """
+        xs, ys = [], []
+        for c in svg_data.get("circles") or []:
+            if c["r"] <= 3.0 * scale:
+                continue
+            cx, cy = c["c"]
+            r = c["r"]
+            if (bx - pad <= cx <= bx + bw + pad
+                    and by - pad <= cy <= by + bh + pad):
+                xs.extend((cx - r, cx + r))
+                ys.extend((cy - r, cy + r))
+        return xs, ys
+
     measured_bodies = []
     for idx, dev in enumerate(drawing.get("devices", [])):
         box = body_rects_raw[idx]
@@ -298,9 +316,10 @@ def build_sidecar(drawing, td, svg_data, scale):
             # 基极引线擦到电容 body 边界）不许污染本器件的字形盒。
             if _in_box(seg["p1"]) and _in_box(seg["p2"]):
                 cand.append(seg)
-        if cand:
-            xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])]
-            ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])]
+        _axs, _ays = _arc_pts(x0, y0, w, h)
+        if cand or _axs:
+            xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])] + _axs
+            ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])] + _ays
             mw, mh = max(xs) - min(xs), max(ys) - min(ys)
             # v1.14.0 S2（M6/§4.9）：圆弧类符号（源/表头/电机）在 SVG 里
             # 只有弧、没有直线段，cand 只剩引脚短头 → 实测盒退化成 h=0。
@@ -364,6 +383,21 @@ def build_sidecar(drawing, td, svg_data, scale):
         if not box:
             continue
         x0, y0, w, h = box
+        # v1.14.0 S3/I13：三端管/运放用 **SymbolSpec 本体矩形**兜底
+        # （Q/M 圆 ±0.5 格、运放三角 ±0.5 格），不用"含自身引线"的实测盒。
+        # 实测盒会把 C/E 引线算进来（Q1 高 1.63~2.86 格），既撑大 I13 短边
+        # 口径，又让 oracle 把引线当符号笔画剔除（G4 节点 5 开路）。
+        _bt = blk.get("type")
+        _gc = blk.get("glyph_center")
+        # J（JFET）本体不是圆，±0.5 兜底会漏掉栅条（G16 oracle short），
+        # 保留其实测盒；I13 的 10 张红本来也不含 G16。
+        if _bt in ("Q", "M", "U", "OPAMP") and _gc:
+            fr = (_gc[0] - 0.5, _gc[1] - 0.5, _gc[0] + 0.5, _gc[1] + 0.5)
+            _body_box = rect((fr[0] - ox, oy - fr[3], fr[2] - ox, oy - fr[1]))
+            glyph_boxes.append({"owner": str(blk.get("name")),
+                                "kind": "glyph", "rect": _body_box})
+            block_inks.append(_body_box)
+            continue
         cand = []
         for seg in svg_data["segments"]:
             if _inside_body(seg["p1"]) or _inside_body(seg["p2"]):
@@ -374,9 +408,10 @@ def build_sidecar(drawing, td, svg_data, scale):
                     if not _on_wires(seg["p1"]) and not _on_wires(seg["p2"]):
                         cand.append(seg)
                     break
-        if cand:
-            xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])]
-            ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])]
+        _bxs, _bys = _arc_pts(x0, y0, w, h)
+        if cand or _bxs:
+            xs = [v for seg in cand for v in (seg["p1"][0], seg["p2"][0])] + _bxs
+            ys = [v for seg in cand for v in (seg["p1"][1], seg["p2"][1])] + _bys
             glyph_boxes.append({"owner": str(blk.get("name")),
                                 "kind": "glyph",
                                 "rect": [min(xs), min(ys),
@@ -392,9 +427,17 @@ def build_sidecar(drawing, td, svg_data, scale):
                          if all(abs(v[0] - _c[0]) <= _half
                                 and abs(v[1] - _c[1]) <= _half
                                 for v in (s["p1"], s["p2"]))]
-                if _body:
-                    _xs = [v for s in _body for v in (s["p1"][0], s["p2"][0])]
-                    _ys = [v for s in _body for v in (s["p1"][1], s["p2"][1])]
+                _arcs = [c for c in (svg_data.get("circles") or [])
+                         if c["r"] > 3.0 * scale
+                         and abs(c["c"][0] - _c[0]) <= _half
+                         and abs(c["c"][1] - _c[1]) <= _half]
+                if _body or _arcs:
+                    _xs = [v for s in _body for v in (s["p1"][0], s["p2"][0])] \
+                        + [v for c in _arcs for v in (c["c"][0] - c["r"],
+                                                      c["c"][0] + c["r"])]
+                    _ys = [v for s in _body for v in (s["p1"][1], s["p2"][1])] \
+                        + [v for c in _arcs for v in (c["c"][1] - c["r"],
+                                                      c["c"][1] + c["r"])]
                     block_inks.append([min(_xs), min(_ys),
                                        max(_xs) - min(_xs),
                                        max(_ys) - min(_ys)])

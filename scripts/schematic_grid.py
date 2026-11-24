@@ -243,6 +243,9 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # 页面尺度与标定点，属夹具口径，不该被出版装饰污染。
     if str(spec.get("engine") or "").lower() == "v2":
         _add_power_ports(drawing)
+    # v1.14.0 S3：逐引脚布线会把共享干道重复登记；同网重复段去重，
+    # 让每网墨迹的边缘数不再被重复边虚增（I3）。
+    _canonicalize_wires(drawing)
     return drawing
 
 
@@ -1640,6 +1643,7 @@ class _State:
         self.pinned_nodes = set()  # 块端子钉死的节点：坐标不随候选搬移
         self.forbidden_body_rows = {self.ROW["RAIL"], self.ROW["GND"]}  # 轨行
         self._flip_blocks = {}     # 块名 → E/C 端子上下翻转（高侧管）
+        self.block_corridors = []  # 块端子出线走廊 (rect, net, owner, pin)
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
         self._anchor_leads = []  # v1.13.0 S1+：运放"端子→实测锚点"引线（声明导线）
@@ -1874,6 +1878,35 @@ class _State:
                 if node is None:
                     continue
                 npos = node_hint.get(node, tpos)
+                # v1.14.0 S3：块端子出线走廊（端子→节点）登记为"本体禁区"。
+                # 二端件本体不得压在任何外网块端子的出线上——否则端子引线
+                # 必须从件体中穿出（G1 的 C1 正压在 Q1.C 的出线列上）。
+                if not _eq(npos, tpos):
+                    self.block_corridors.append({
+                        "rect": (min(tpos[0], npos[0]) - 0.01,
+                                 min(tpos[1], npos[1]) - 0.01,
+                                 max(tpos[0], npos[0]) + 0.01,
+                                 max(tpos[1], npos[1]) + 0.01),
+                        "net": node, "owner": e["name"], "pin": tname})
+                # 块端子接电源/地：端子到轨行的整段竖引线同样是"必经列"，
+                # 二端件本体不得压上去（G25 的 R2 正压在 IC1.vcc→VCC 的
+                # 引线上，BFS 起点的横向邻居被块框封死，只能穿体强连）。
+                if node in (self.supply, self.ground):
+                    rrow = (self.ROW["RAIL"] if node == self.supply
+                            else self.ROW["GND"])
+                    # 只对"顶/底边"端子成立：只有上下边端子的引线是竖直到轨。
+                    # 运放/方框的 in/out 在左右边，引线是水平的，不能登记竖走廊
+                    # （否则会误封整个列，G19 的 Rg 在 mpl 路线"无可用轴线"）。
+                    _on_tb = ((abs(tpos[1] - rect[1]) < EPS
+                               or abs(tpos[1] - rect[3]) < EPS)
+                              and rect[0] + EPS < tpos[0] < rect[2] - EPS)
+                    if _on_tb and abs(tpos[1] - rrow) > EPS:
+                        self.block_corridors.append({
+                            "rect": (tpos[0] - 0.01,
+                                     min(tpos[1], rrow) - 0.01,
+                                     tpos[0] + 0.01,
+                                     max(tpos[1], rrow) + 0.01),
+                            "net": node, "owner": e["name"], "pin": tname})
                 if node in self.nodes_pos:
                     # 节点已有归属（桥式轨/共享节点）：坐标不搬，
                     # 但端子点仍按本网占用（多点节点；轨抽头/连线判定都吃它）
@@ -1979,6 +2012,12 @@ class _State:
             self._register(e, pa, pb, a_node, b_node, thick,
                            rail_row_a=self.ROW["RAIL"],
                            rail_row_b=self.ROW["GND"])
+            return
+
+        # v1.14.0 S3：输入串联件（一脚在块 B/G、另一脚是未定位信号节点）
+        # 沿输入引出线落位——先定走向、再把件嵌在段中（件是网线的一段）。
+        if not a_rail and not b_rail and self._try_lane_place(
+                e, a_node, b_node, thick):
             return
 
         # 求非轨端坐标
@@ -2101,6 +2140,97 @@ class _State:
                 return False
         return True
 
+    def _corridor_free(self, rect, nets):
+        """本体矩形不得压在外网块端子出线走廊上（自有网除外）。"""
+        x0, y0, x1, y1 = rect
+        for cor in self.block_corridors:
+            if cor["net"] in nets:
+                continue
+            a, b, c, d = cor["rect"]
+            if min(x1, c) - max(x0, a) > 1e-9 and min(y1, d) - max(y0, b) > 1e-9:
+                return False
+        return True
+
+    def _attached_horizontal_pin(self, a_node, b_node):
+        """两脚中有一脚落在块的 B/G（左右侧）端子上时，返回
+        (tpos, node, blk)；否则 None。用于"输入串联件沿输入引出线放置"。
+
+        JFET/MOS 的 G 端子可能不在节点行上（J1 的 G 有 0.2695 格原生偏移，
+        节点在 (G.x, ROW_B)），所以除了 tpos==节点 的直接匹配，也认
+        "同列 + 节点在块字形的 B 行"这一形态。"""
+        for node in (a_node, b_node):
+            if node in (self.supply, self.ground) or node not in self.pinned_nodes:
+                continue
+            pos = self.nodes_pos.get(node)
+            if pos is None:
+                continue
+            for blk in self.blocks:
+                bc = blk.get("glyph_center") or (
+                    (blk["rect"][0] + blk["rect"][2]) / 2.0,
+                    (blk["rect"][1] + blk["rect"][3]) / 2.0)
+                for tname, tpos in blk["terminals"].items():
+                    if tname not in ("B", "G"):
+                        continue
+                    if _eq(tpos, pos):
+                        return tpos, node, blk
+                    if (abs(tpos[0] - pos[0]) < EPS
+                            and abs(pos[1] - bc[1]) < EPS):
+                        return tpos, node, blk
+        return None
+
+    def _try_lane_place(self, e, a_node, b_node, thick):
+        """v1.14.0 S3：串联件"成为自己网线的一段"。
+
+        两脚之一钉在块 B/G 端子上、另一脚是**尚未定位的信号节点**时，
+        把件横放在该端子的同一行上、沿端子外法向从近到远滑，取第一段
+        本体空闲的区间：近脚→端子沿行直连，远脚即另一节点。
+        这样件本体天然在自己网上，块端子的出线列不会被件体横穿。"""
+        hit = self._attached_horizontal_pin(a_node, b_node)
+        if hit is None:
+            return False
+        tpos, pinned, blk = hit
+        other = b_node if pinned == a_node else a_node
+        if other in (self.supply, self.ground) or other in self.nodes_pos:
+            return False
+        bc = blk.get("glyph_center") or (
+            (blk["rect"][0] + blk["rect"][2]) / 2.0,
+            (blk["rect"][1] + blk["rect"][3]) / 2.0)
+        dx, dy = tpos[0] - bc[0], tpos[1] - bc[1]
+        if abs(dx) <= abs(dy) or abs(dx) < EPS:
+            return False
+        n = 1.0 if dx > 0 else -1.0
+        row = self.nodes_pos[pinned][1]
+        for off in range(1, 9):
+            # 本体中心吸附到 0.5 格：端子 x 可能带符号原生偏移（BJT/MOS/JFET
+            # 的 0.19~0.2695 格），若直接 ±off 会在图上新增非半格自由折点，
+            # 触犯 layout-rule 的"金标准 off-halfgrid 不新增"。
+            center = round((tpos[0] + n * (off + 0.5)) * 2.0) / 2.0
+            near = (_norm_point((center - n * 0.5, row)))
+            far = (_norm_point((center + n * 0.5, row)))
+            if abs(near[0] - tpos[0]) < 0.2:
+                continue
+            rect = (min(near[0], far[0]), row - thick / 2.0,
+                    max(near[0], far[0]), row + thick / 2.0)
+            if not self._pos_free(near, pinned) or not self._pos_free(far, other):
+                continue
+            # 远脚外侧再留 0.5 格作为另一节点的落点：route_all 会画一段
+            # 0.5 格真引线（不能把节点与引脚重合——重合时零长连接不产线段，
+            # probe I4 会判该引脚"无导线"）。
+            other_pos = (_norm_point((far[0] + n * 0.5, row)))
+            if not self._pos_free(other_pos, other):
+                continue
+            if not self.board.rect_free(rect, e["name"]):
+                continue
+            if not self._corridor_free(rect, (a_node, b_node)):
+                continue
+            pa, pb = (near, far) if pinned == a_node else (far, near)
+            self.nodes_pos[other] = other_pos
+            self.board.claim_point(other_pos, other, "node")
+            self._node_claims[other] = other_pos
+            self._register(e, pa, pb, a_node, b_node, thick)
+            return True
+        return False
+
     def _rect_for(self, axis_a, axis_b, thick):
         """给定轴返回本体矩形（与 _register 同式）；轴长不足返回 None。"""
         if axis_a[1] == axis_b[1]:
@@ -2130,6 +2260,9 @@ class _State:
             pa, pb = pa, bend
         rect = self._rect_for(pa, pb, thick)
         if rect is None:
+            return False
+        # v1.14.0 S3：本体不得压在外网块端子出线走廊上（端子引线必经列）。
+        if not self._corridor_free(rect, (a_node, b_node)):
             return False
         # 引脚（本体短边中点）不得落在其他网络的点上
         if pa[1] == pb[1]:
@@ -2319,6 +2452,21 @@ class _State:
         rect = tuple(round(v, 6) for v in rect)
         if not self.board.rect_free(rect, name):
             raise EmbedError("元件 %s 本体与已有符号重叠：%s" % (name, rect))
+        if not self._corridor_free(rect, (a_node, b_node)):
+            raise EmbedError("元件 %s 本体压在块端子出线上：%s" % (name, rect))
+        # 器件自己的轨侧引线（引脚→轨行）也不得穿过别的本体：G19 的 R3b
+        # 直接叠在 R2a 正上方，地引线只能穿 R2a 强连。换列即可避开。
+        for _pin, _rrow in ((pin_a, rail_row_a), (pin_b, rail_row_b)):
+            if _rrow is None or abs(_pin[1] - _rrow) < EPS:
+                continue
+            cr = (_pin[0] - 0.01, min(_pin[1], _rrow),
+                  _pin[0] + 0.01, max(_pin[1], _rrow))
+            for _b in self.board.bodies:
+                _a, _bb, _c, _d = _b["rect"]
+                if (min(cr[2], _c) - max(cr[0], _a) > 1e-9
+                        and min(cr[3], _d) - max(cr[1], _bb) > 1e-9):
+                    raise EmbedError("元件 %s 轨引线穿过本体 %s"
+                                     % (name, _b.get("owner")))
         # v1.14.0 S3 备注：曾在此加"I12 本体不得压他人引脚"的硬拒绝，
         # 实测换轴候选会把引线拉断/短接（G16/G17 oracle short，I4 3→10），
         # 属"挪一点试试"，已回退。I12 必须由 §4 带+gutter 摆位从构造上保证。
@@ -2629,6 +2777,37 @@ def _pad(rect, d):
     return (rect[0] - d, rect[1] - d, rect[2] + d, rect[3] + d)
 
 
+def _canonicalize_wires(drawing):
+    """同网重复段去重（逐引脚布线会把共享干道各画一遍）。
+
+    probe/侧车按 `drawing["wires"]` 的折线逐段计边：同一段几何被两条折线
+    各画一次 → I3 环数 +1（G4/G5/G19/G25 等 19 张）。这里只删"同网 + 同
+    两端点"的完全重复段，遇到重复时把当前折线在重复处切开，其余折线原样
+    保留（不做最大链重排/量化——避免在分叉点造出与异网端点重合的新端点）。
+    切点都是原折线已有的顶点，因此不新增非半格自由折点。
+    """
+    seen = set()
+    out = []
+    for pts, net, owner in drawing.get("wires") or []:
+        run = [pts[0]] if pts else []
+        for a, b in zip(pts, pts[1:]):
+            ka = (round(a[0], 3), round(a[1], 3))
+            kb = (round(b[0], 3), round(b[1], 3))
+            key = (str(net),) + ((ka, kb) if ka <= kb else (kb, ka))
+            dup = (ka == kb) or key in seen
+            if not dup:
+                seen.add(key)
+            if dup:
+                if len(run) >= 2:
+                    out.append((run, net, owner))
+                run = [b]
+            else:
+                run.append(b)
+        if len(run) >= 2:
+            out.append((run, net, owner))
+    drawing["wires"] = out
+
+
 def _body_thick(kind):
     import schematic_symbols as sym
     box = sym.bbox(kind)
@@ -2715,13 +2894,24 @@ def _route(board, start, goal, net):
     ry = start[1] - ski[1] * 0.5
     stepx = 1 if abs(rx) < 1e-9 else 2
     stepy = 1 if abs(ry) < 1e-9 else 2
+    body_rects = [tuple(b["rect"]) for b in board.bodies]
 
     def passable_ki(ki):
         """整数键版 passable：直接查表，零 round。"""
         if board.inner.get(ki) or board.outline.get(ki):
             return False
         held = board.point.get(ki)
-        return held is None or _net_ok(held[0], net)
+        if held is not None and not _net_ok(held[0], net):
+            return False
+        # v1.14.0 S3：二端件本体内部为硬障碍。旧口径只登记本体左/上边界线，
+        # 异网导线可以垂直穿过薄件中段（G13 的 I1、G19 的 R2a、G25 的 R2）。
+        px = ki[0] * 0.5 + rx
+        py = ki[1] * 0.5 + ry
+        for (bx0, by0, bx1, by1) in body_rects:
+            if (bx0 + 1e-6 < px < bx1 - 1e-6
+                    and by0 + 1e-6 < py < by1 - 1e-6):
+                return False
+        return True
 
     if not passable_ki(gki):
         return None

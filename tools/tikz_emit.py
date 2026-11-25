@@ -1288,7 +1288,28 @@ def emit_tikz(drawing, spec=None, faults=None):
 
     lines.append("\\end{circuitikz}}")
     lines.append("\\end{document}")
+    _assert_no_degenerate_draws(lines)
     return "\n".join(lines) + "\n"
+
+
+# v1.14.0 S5.2b（lead 判据）：零长引线在发射端直接报错，不许静默丢弃。
+# 退化段会被 oracle 的 1pt 容差当成"任意共线点都落在段上"，把两个网并成
+# 一个分量（G1 Q1.C/E 假短的来源）。0.05pt ≈ 0.00176cm。
+_ZERO_DRAW_PT = 0.05
+_PT_PER_CM = 72.27 / 2.54
+_DRAW_PAIR = re.compile(r"\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)")
+
+
+def _assert_no_degenerate_draws(lines):
+    """逐条 `\\draw` 扫相邻坐标对；距离 < 0.05pt → raise（不静默）。"""
+    for line in lines:
+        if "\\draw" not in line or "circle" in line:
+            continue
+        pts = [tuple(map(float, m.groups()))
+               for m in _DRAW_PAIR.finditer(line)]
+        for a, b in zip(pts, pts[1:]):
+            if math.hypot(a[0] - b[0], a[1] - b[1]) * _PT_PER_CM < _ZERO_DRAW_PT:
+                raise ValueError("零长引线（<%.2fpt）：%s" % (_ZERO_DRAW_PT, line.strip()))
 
 
 # ---------------------------------------------------------------------------

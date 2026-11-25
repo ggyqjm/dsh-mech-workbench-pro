@@ -30,6 +30,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 TOL = 1.0  # pt：SVG 坐标精度 ~0.01pt + pin/线端点匹配需覆盖半个线宽
+MIN_SEG_PT = 0.2  # v1.14.0 S5.2b：短于此的段是退化段，不得参与连通证据
 
 
 # ---------------------------------------------------------------------------
@@ -311,6 +312,10 @@ def _seg_intersection(s1, s2):
 
 def _point_on_segment(point, seg):
     a, b = seg["p1"], seg["p2"]
+    # v1.14.0 S5.2b（lead）：退化段（<0.2pt）不得作为"点在段上"的证据——
+    # 零长段的方向是噪声，1pt 容差会把任意共线远端点算成"在段上"。
+    if math.hypot(b[0] - a[0], b[1] - a[1]) < MIN_SEG_PT:
+        return False
     cross = abs((b[0] - a[0]) * (point[1] - a[1]) - (b[1] - a[1]) * (point[0] - a[0]))
     if cross > 1e-6:
         return False
@@ -319,8 +324,18 @@ def _point_on_segment(point, seg):
     return -TOL <= dot <= length_sq + TOL
 
 
+def _seg_len(seg):
+    return math.hypot(seg["p2"][0] - seg["p1"][0],
+                      seg["p2"][1] - seg["p1"][1])
+
+
 def build_connectivity(segments, dots):
-    """返回 (DSU, 交点列表)。连通规则：共享端点，或交点处有实心圆。"""
+    """返回 (DSU, 交点列表)。连通规则：共享端点，或交点处有实心圆。
+
+    v1.14.0 S5.2b：退化段（<0.2pt）整体剔除——它没有方向，任何容差
+    匹配都是噪声，会把无关网络并成一个分量。
+    """
+    segments = [s for s in segments if _seg_len(s) >= MIN_SEG_PT]
     dsu = DSU()
     for seg in segments:
         dsu.union(_quant(seg["p1"]), _quant(seg["p2"]))
@@ -510,7 +525,8 @@ def compare(spec, svg_data, geometry):
         length = math.hypot(seg["p1"][0] - seg["p2"][0], seg["p1"][1] - seg["p2"][1])
         return length < 0.55 * cell_pt
 
-    segments = [s for s in svg_data["segments"] if not _drop(s)]
+    segments = [s for s in svg_data["segments"]
+                if not _drop(s) and _seg_len(s) >= MIN_SEG_PT]
     dots = [{"c": d["c"], "r": d["r"]} for d in svg_data["circles"]
             if d["r"] <= geometry.get("dot_max_r", 0.3)]
     dsu, intersections = build_connectivity(segments, dots)
@@ -584,6 +600,26 @@ def compare(spec, svg_data, geometry):
                                        % (hit[0]["name"], other["name"],
                                           other["pin"]),
                              "where": [hit[0]["x"], hit[0]["y"]]})
+    # v1.14.0 S5.2b（lead）：不同网络的引脚/端子间距 < 0.02 格 → 红。
+    # 端子移到锚点后，两网端点可能重合，oracle 会把它并成一个分量；
+    # 这条在并分量之前先点名，防止"假连通"被当正常。
+    _near = 0.02 * cell_pt
+    for _i in range(len(pins)):
+        _pi = pins[_i]
+        for _j in range(_i + 1, len(pins)):
+            _pj = pins[_j]
+            if str(_pi.get("node")) == str(_pj.get("node")):
+                continue
+            _d = math.hypot(_pi["x"] - _pj["x"], _pi["y"] - _pj["y"])
+            if _d < _near:
+                mismatch.append({
+                    "kind": "short",
+                    "detail": "不同网络的引脚间距 %.4f 格 < 0.02：%s.%s(node %s) / "
+                              "%s.%s(node %s)"
+                              % (_d / cell_pt, _pi["name"], _pi["pin"],
+                                 _pi["node"], _pj["name"], _pj["pin"],
+                                 _pj["node"]),
+                    "where": [_pi["x"], _pi["y"]]})
     for pin in pins:
         comp = point_comp.get(_quant((pin["x"], pin["y"])))
         if comp is None:

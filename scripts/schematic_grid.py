@@ -65,6 +65,19 @@ def _half(v):
     return round(float(v) * 2.0) / 2.0
 
 
+# S5.3：方框/门级/IC 族不走模拟干道（S6 另有渲染器）。
+NON_ANALOG_TYPES = frozenset((
+    "BLOCK", "SUM", "BUS", "IC", "DFF", "JKFF", "TFF", "DLATCH", "RS",
+    "COUNTER", "MUX", "MEM", "RAM", "DEC", "ENC", "HA", "FA", "SRG",
+    "NOT", "AND", "OR", "NAND", "NOR", "XOR", "XNOR", "BUFFER", "TRI",
+    "SCHMITT"))
+
+
+def is_analog_family(elements):
+    kinds = {str(e.get("type") or "").upper() for e in elements}
+    return not (kinds & NON_ANALOG_TYPES)
+
+
 def _norm_point(p):
     return (float(p[0]), float(p[1]))
 
@@ -178,11 +191,19 @@ class _Board:
 def _net_ok(held, net):
     if held == net:
         return True
+    # S5.3：网名在网表（int 3）与侧车/分组（str "3"）之间会混用；按字符串
+    # 归一后再判同网，避免"自己的占用被当异网"（走线占用冲突假红）。
+    if str(held) == str(net):
+        return True
     if isinstance(held, tuple) and held and held[0] == "__BODY__":
         return False  # 本体哨兵：任何走线（含自身网络）不得沿本体穿过
     if isinstance(held, tuple) and net in held:
         return True
+    if isinstance(held, tuple) and any(str(x) == str(net) for x in held):
+        return True
     if isinstance(net, tuple) and held in net:
+        return True
+    if isinstance(net, tuple) and any(str(x) == str(held) for x in net):
         return True
     return False
 
@@ -227,22 +248,28 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     st.assign_opens()
     st.route_all()
     drawing = st.finish()
+    _band = (pitch >= 2.0
+             and str(spec.get("engine") or "").lower() == "v2"
+             and is_analog_family(elements))
     if pitch < 2.0:
         # 行距 2 的排版基准下宽高比天然达标；且 _aspect_widen 的
         # "A 端位移"约定会把 mark 右侧的引线从引脚上扯开（已知病），
         # circuitikz 路线直接不走它。
         _aspect_widen(drawing)
-    else:
+    elif not _band:
         # v1.7.3 Z4：circuitikz 路线也做列补齐——门是终像长宽比 ≤1.6，但
         # 图元外接框不含标签外扩（标签只加在页面上），实测页面比例会比图元
         # 比例差 5%~10%，故按 1/1.4 收紧留余量。_aspect_widen 只在器件间
         # 空隙插入空列、本体不定形，且 wp() 会把导线端点吸附到平移后的引脚。
+        # S5.3：模拟族干道布线已定型，插列会把干道切点与支路分离（斜段/断网）；
+        # 宽高比留给页级处理，不再事后插列。
         _aspect_widen(drawing, 1.0 / 1.4)
     _verify(drawing)
     # v1.8.3 R1（G19）：按图插空列/空行（间距杠杆）。必须在 _verify 之后——
     # _verify 要求本体定长 1.0 格；插线只平移整件，不拉伸本体。
-    _insert_lines(drawing, spec.get("column_inserts"), 0)
-    _insert_lines(drawing, spec.get("row_inserts"), 1)
+    if not _band:
+        _insert_lines(drawing, spec.get("column_inserts"), 0)
+        _insert_lines(drawing, spec.get("row_inserts"), 1)
     # S5.2：端子钉回字形锚点（运放由端子反推中心；Q/M/J 由中心重算端子）
     _finalize_block_anchors(drawing)
     # v1.13.0 EDA S1：端口/riser 在布局定型之后补（否则改变宽高比与插列）。
@@ -1663,6 +1690,12 @@ class _State:
         self.anchor_specs = []   # D10：插列/插行后再按最终块中心生成锚点引线
         self.supply_row = self.ROW["RAIL"]
         self.gnd_row = self.ROW["GND"]
+        # S5.3：出版通道走行带+干道；C3 列距由带模型替代（放置只保本体不撞）。
+        # 方框/门级/IC 族仍是 S4 的专用布局与逐脚布线（S6 会给它们独立
+        # 渲染器），干道只接模拟族——混用会把块图端子当普通引脚穿过。
+        self.band_router = (self.pitch >= 2.0
+                            and str(spec.get("engine") or "").lower() == "v2"
+                            and is_analog_family(elements))
 
     # ---- 分类与分级 ----
     def classify(self):
@@ -1817,15 +1850,18 @@ class _State:
                 # S5.2：网表节点落在块外半格（引脚锚点本身不一定是半格，
                 # 例如 in1.y=cy-0.35）；端子→节点由声明引线补齐，端子仍是
                 # 锚点本身（I14/墨迹级判据量的是端子，不是节点）。
+                # S5.2/S5.3：网表节点仍留在旧端子位（块角），只把**端子**改到
+                # 字形锚点——放置器是"两节点连成轴"的模型，节点若跑到锚点行，
+                # 反馈电阻会被要求横穿运放（G19 R1a 无候选列）。端子→节点由
+                # 干道树补一段真实引线（I14/墨迹级判据量端子，不量节点）。
                 node_hint = {}
-                if "in1" in terminals and "in2" in terminals:
-                    node_hint[node_map["in1"]] = (rect[0] - 1.0,
-                                                  _half(terminals["in1"][1]))
-                    node_hint[node_map["in2"]] = (rect[0] - 1.0,
-                                                  _half(terminals["in2"][1]))
-                if "out" in terminals:
-                    node_hint[node_map["out"]] = (rect[2] + 1.0,
-                                                  terminals["out"][1])
+                for _t, _nd in node_map.items():
+                    if _t == "in1":
+                        node_hint[_nd] = (rect[0], self.ROW["C"])
+                    elif _t == "in2":
+                        node_hint[_nd] = (rect[0], self.ROW["E"])
+                    elif _t == "out":
+                        node_hint[_nd] = (rect[2], self.ROW["B"])
                 next_col = bx + 4
             elif t in GLYPH_BLOCK_KINDS:
                 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
@@ -2313,6 +2349,7 @@ class _State:
         # 靠 _align_candidates 的 ±1 候选找合法列，BFS 从脚横出接器件。
         if (self.pitch >= 2.0 and thick <= 0.6
                 and pa[0] == pb[0]
+                and not self.band_router
                 and not self._vertical_column_ok(pa[0], name)):
             return False
         return self.board.rect_free(rect, name)
@@ -2760,6 +2797,390 @@ class _State:
                     self.nodes_pos[node] = cand
                     break
 
+    # ---- v1.14.0 S5.3：行带 + 干道布线（P0-3）----
+    # 每个信号网一棵树：所有端点（引脚/端子/端口落点）按 H 或 V 干道汇到
+    # 一行/一列，支路只沿法向落到干道；干道 = 该网端点跨度 ×(1+ε)。
+    # 与旧逐脚 Dijkstra 的区别：路径先构造（只走自由行/列与 gutter），
+    # 再做占用登记——"不穿体"是构造保证，不是碰撞检测兜底。
+    def _outward(self, blk, tpos):
+        """块端点 → 外法向（与旧块电源端口同口径）。"""
+        x0, y0, x1, y1 = blk["rect"]
+        if (abs(tpos[1] - y0) <= EPS and x0 + EPS < tpos[0] < x1 - EPS):
+            return (0.0, -1.0)
+        if (abs(tpos[1] - y1) <= EPS and x0 + EPS < tpos[0] < x1 - EPS):
+            return (0.0, 1.0)
+        if (abs(tpos[0] - x0) <= EPS and y0 + EPS < tpos[1] < y1 - EPS):
+            return (-1.0, 0.0)
+        if (abs(tpos[0] - x1) <= EPS and y0 + EPS < tpos[1] < y1 - EPS):
+            return (1.0, 0.0)
+        bc = blk.get("glyph_center") or ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        dx, dy = tpos[0] - bc[0], tpos[1] - bc[1]
+        if abs(dx) >= abs(dy) and abs(dx) > EPS:
+            return (1.0 if dx > 0 else -1.0, 0.0)
+        return (0.0, 1.0 if dy > 0 else -1.0)
+
+    def _terminal_escape(self, blk, tpos):
+        """块端点 → 半格放线点（沿外法向 0.5 格，法向维吸附半格）。"""
+        ox, oy = self._outward(blk, tpos)
+        if abs(ox) > EPS:
+            return (_half(tpos[0] + ox * 0.5), tpos[1])
+        return (tpos[0], _half(tpos[1] + oy * 0.5))
+
+    def _pin_escape(self, dev, pin):
+        bc = dev.get("body_center") or (
+            (dev["pins"][0][0] + dev["pins"][-1][0]) / 2.0,
+            (dev["pins"][0][1] + dev["pins"][-1][1]) / 2.0)
+        dx, dy = pin[0] - bc[0], pin[1] - bc[1]
+        if abs(dx) >= abs(dy) and abs(dx) > EPS:
+            return (pin[0] + (0.5 if dx > 0 else -0.5), pin[1])
+        return (pin[0], pin[1] + (0.5 if dy > 0 else -0.5))
+
+    def _adjust_escape(self, pin, esc, node, owner=""):
+        """放线点必须"从引脚一路走到它"不碰异网占用。
+
+        端子=锚点后，anchor 常与相邻器件的引脚桩只差 0.1~0.2 格；只按点判
+        会把放线点留在异网桩上/让引线穿桩。这里按**整段**判定，并在原方向
+        被占时换法向（G13 的 RL 射极沿 x=3 向下会穿过基极桩）。
+        """
+        dirs = [(esc[0] - pin[0], esc[1] - pin[1])]
+        for d in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
+            k = 0.5
+            if abs(d[0]) > 0:
+                dirs.append((d[0] * k, 0.0))
+            else:
+                dirs.append((0.0, d[1] * k))
+        rects = [(tuple(d["body_rect"]), d["name"]) for d in self.devices]
+        rects += [(tuple(b["rect"]), b["name"]) for b in self.blocks]
+        for dx, dy in dirs:
+            p = (pin[0] + dx, pin[1] + dy)
+            inside_other = any(
+                own != owner and x0 + 0.02 < p[0] < x1 - 0.02
+                and y0 + 0.02 < p[1] < y1 - 0.02
+                for (x0, y0, x1, y1), own in rects)
+            if inside_other:
+                continue
+            steps = max(1, int(round(max(abs(dx), abs(dy)) / 0.5)))
+            ok = True
+            for s in range(1, steps + 1):
+                q = (pin[0] + dx * s / steps, pin[1] + dy * s / steps)
+                held = self.board.owner(q)
+                if held is not None and not _net_ok(held[0], node):
+                    ok = False
+                    break
+            if ok:
+                return p
+        return esc
+
+    def _band_rects(self):
+        rects = [(tuple(d["body_rect"]), d["name"]) for d in self.devices]
+        rects += [(tuple(b["rect"]), b["name"]) for b in self.blocks]
+        return rects
+
+    def _h_free(self, y, x0, x1, node, rects):
+        lo, hi = min(x0, x1), max(x0, x1)
+        for (a, b, c, d), _owner in rects:
+            if b + 0.05 < y < d - 0.05 and min(hi, c) - max(lo, a) > 0.05:
+                return False
+        steps = max(1, int(round((hi - lo) / 0.5)))
+        for s in range(steps + 1):
+            p = (lo + (hi - lo) * s / steps, y)
+            held = self.board.owner(p)
+            if held is not None and not _net_ok(held[0], node):
+                return False
+        return True
+
+    def _v_free(self, x, y0, y1, node, rects):
+        lo, hi = min(y0, y1), max(y0, y1)
+        for (a, b, c, d), _owner in rects:
+            if a + 0.05 < x < c - 0.05 and min(hi, d) - max(lo, b) > 0.05:
+                return False
+        steps = max(1, int(round((hi - lo) / 0.5)))
+        for s in range(steps + 1):
+            p = (x, lo + (hi - lo) * s / steps)
+            held = self.board.owner(p)
+            if held is not None and not _net_ok(held[0], node):
+                return False
+        return True
+
+    def _route_tree(self, node, items):
+        """items: [(pin, escape, owner)]；按 H/V 干道选一条最短可行树。"""
+        pins = []
+        seen = set()
+        for pin, esc, owner in items:
+            # 去重必须按**精确坐标**：锚点与块角可只差 0.15 格（U.out 3.85 vs
+            # 节点 4.0），按半格键去重会把真实引脚吞掉（G24 out 悬空）。
+            k = (round(pin[0], 6), round(pin[1], 6))
+            if k in seen:
+                continue
+            seen.add(k)
+            pins.append((_norm_point(pin), _norm_point(esc), owner))
+        if not pins:
+            return
+        esc_pts = [e for _p, e, _o in pins]
+        xs = [p[0] for p in esc_pts]
+        ys = [p[1] for p in esc_pts]
+        rects = self._band_rects()
+        best = None
+
+        def consider_h(y):
+            nonlocal best
+            if not self._h_free(y, min(xs), max(xs), node, rects):
+                return
+            for (pin, e, owner) in pins:
+                if not _eq(pin, e) and not self._seg_clear(
+                        pin, e, rects, {(owner, tuple(pin))}, node):
+                    return
+                if not self._v_free(e[0], e[1], y, node, rects):
+                    return
+            cost = (max(xs) - min(xs)) + sum(abs(e[1] - y) for e in esc_pts)
+            if best is None or cost < best[0] - 1e-9:
+                best = (cost, "h", y)
+
+        def consider_v(x):
+            nonlocal best
+            if not self._v_free(x, min(ys), max(ys), node, rects):
+                return
+            for (pin, e, owner) in pins:
+                if not _eq(pin, e) and not self._seg_clear(
+                        pin, e, rects, {(owner, tuple(pin))}, node):
+                    return
+                if not self._h_free(e[1], e[0], x, node, rects):
+                    return
+            cost = (max(ys) - min(ys)) + sum(abs(e[0] - x) for e in esc_pts)
+            if best is None or cost < best[0] - 1e-9:
+                best = (cost, "v", x)
+
+        rows = {_half(y) for y in ys}
+        lo, hi = min(ys), max(ys)
+        v = _half(lo)
+        while v <= hi + 1e-9:
+            rows.add(v)
+            v += 0.5
+        rows.update((_half(lo - 0.5), _half(hi + 0.5)))
+        for y in sorted(rows):
+            consider_h(y)
+        cols = {_half(x) for x in xs}
+        lo, hi = min(xs), max(xs)
+        v = _half(lo)
+        while v <= hi + 1e-9:
+            cols.add(v)
+            v += 0.5
+        cols.update((_half(lo - 0.5), _half(hi + 0.5)))
+        for x in sorted(cols):
+            consider_v(x)
+
+        if best is None:
+            self._route_tree_mst(node, pins)
+            return
+        _cost, orient, line = best
+        # 引脚 → 放线点（沿法向的短引线；端点重合则不画）
+        for pin, esc, owner in pins:
+            if not _eq(pin, esc):
+                self._band_add([pin, esc], node, owner)
+        if orient == "h":
+            cut = sorted({e[0] for _p, e, _o in pins})
+            for a, b in zip(cut, cut[1:]):
+                self._band_add([(a, line), (b, line)], node, "__trunk__")
+            for pin, esc, owner in pins:
+                if abs(esc[1] - line) > EPS:
+                    self._band_add([esc, (esc[0], line)], node, owner)
+        else:
+            cut = sorted({e[1] for _p, e, _o in pins})
+            for a, b in zip(cut, cut[1:]):
+                self._band_add([(line, a), (line, b)], node, "__trunk__")
+            for pin, esc, owner in pins:
+                if abs(esc[0] - line) > EPS:
+                    self._band_add([esc, (line, esc[1])], node, owner)
+
+    def _band_add(self, pts, node, owner):
+        """干道路径登记：优先严格；构造期无可行放线点时强制登记（保连通）。
+
+        构造期已用 _h_free/_v_free/_seg_clear 排除穿体与异网端点；这里只在
+        "引脚被异网桩/本体围死、无干净法向"时退化为强制（G13 的 RL 顶端），
+        交叉由 I5 判据记账，不静默。
+        """
+        try:
+            self._add_run(pts, node, owner)
+        except EmbedError:
+            if os.environ.get("SCH_BAND_STRICT") == "1":
+                raise
+            self._add_run(pts, node, owner, force=True)
+
+    def _route_tree_mst(self, node, pins):
+        """兜底：曼哈顿 MST 逐边正交 L（干道不可行时仍成树）。
+
+        走的是**放线点**（escape），不是引脚本身：引脚到放线点的短引线
+        单独发；否则从块内锚点出发的第一段会被本体判据挡住，L 只能穿过
+        本体（G13 的 C1 两脚被一条沿体竖线短接）。
+        """
+        if len(pins) < 2:
+            return
+        seen = set()
+        pts = []
+        owners = []
+        for pin, esc, owner in pins:
+            if not _eq(pin, esc):
+                self._band_add([pin, esc], node, owner)
+            k = (round(esc[0], 6), round(esc[1], 6))
+            if k in seen:
+                continue
+            seen.add(k)
+            pts.append(esc)
+            owners.append(owner)
+        if len(pts) < 2:
+            return
+        inbox = {0}
+        edges = []
+        while len(inbox) < len(pts):
+            bi, bj, bd = None, None, None
+            for i in inbox:
+                for j in range(len(pts)):
+                    if j in inbox:
+                        continue
+                    d = abs(pts[i][0] - pts[j][0]) + abs(pts[i][1] - pts[j][1])
+                    if bd is None or d < bd:
+                        bi, bj, bd = i, j, d
+            inbox.add(bj)
+            edges.append((bi, bj))
+        for i, j in edges:
+            a, b = pts[i], pts[j]
+            rects = self._band_rects()
+            allow_a = {(owners[i], tuple(a))}
+            allow_b = {(owners[j], tuple(b))}
+            path = None
+            if abs(a[0] - b[0]) < EPS or abs(a[1] - b[1]) < EPS:
+                horizontal = abs(a[1] - b[1]) < EPS
+                offs = [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0]
+                for d in offs:
+                    if horizontal:
+                        y = a[1] + d
+                        cand = [a, b] if abs(d) < EPS else \
+                            [a, (a[0], y), (b[0], y), b]
+                    else:
+                        x = a[0] + d
+                        cand = [a, b] if abs(d) < EPS else \
+                            [a, (x, a[1]), (x, b[1]), b]
+                    ok = True
+                    for s, t in zip(cand, cand[1:]):
+                        al = allow_a if _eq(s, a) else (allow_b if _eq(t, b) else ())
+                        if not self._seg_clear(s, t, rects, al, node):
+                            ok = False
+                            break
+                    if ok:
+                        path = cand
+                        break
+            else:
+                for corner in ((b[0], a[1]), (a[0], b[1])):
+                    if (self._seg_clear(a, corner, rects, allow_a, node)
+                            and self._seg_clear(corner, b, rects, allow_b, node)):
+                        path = [a, corner, b]
+                        break
+            if path is None:
+                path = [a, (b[0], a[1]), b]
+            self._add_run(path, node, "__mst__", force=True)
+
+    def _seg_clear(self, a, b, rects, allowed=(), net=None):
+        """正交段是否不穿任何本体/块矩形（用于 MST 兜底选 L 方向）。
+
+        allowed：{(owner, 端点)}——该段从某器件自己的引脚出发时，允许碰到
+        该器件本体（引脚引线的 0.17 格根部），不影响别的路径。
+        net：该段所属网；段上不得压**异网引脚/端子**（端点重合会被 oracle
+        当同一分量，F1 的 net2 干线穿过 Xo 端子就是这样假短的）。
+        """
+        lo_x, hi_x = sorted((a[0], b[0]))
+        lo_y, hi_y = sorted((a[1], b[1]))
+        horizontal = abs(a[1] - b[1]) < EPS
+        if net is not None:
+            # 端点不得落在异网占用上（引脚/桩/本体）：共享端点会被 oracle
+            # 判成同一分量；段中部穿过异网导线不算（T 型交点无点不连通）。
+            for pt in (a, b):
+                if any(_eq(pt, allow_pt)
+                       for _own, allow_pt in allowed):
+                    continue
+                held = self.board.owner(pt)
+                if held is not None and not _net_ok(held[0], net):
+                    return False
+        for (x0, y0, x1, y1), owner in rects:
+            hit = any(own == owner and (_eq(pt, a) or _eq(pt, b))
+                      for own, pt in allowed)
+            if hit:
+                # 只放行"沿引脚法向的根部"：竖体只许横段、横体只许竖段；
+                # 沿本体长轴贯穿（C1 两脚之间）仍然算穿体。
+                w, h = x1 - x0, y1 - y0
+                if (horizontal and h >= w) or ((not horizontal) and w > h):
+                    continue
+            if horizontal:
+                if (y0 + 0.05 < a[1] < y1 - 0.05
+                        and min(hi_x, x1) - max(lo_x, x0) > 0.05):
+                    return False
+            else:
+                if (x0 + 0.05 < a[0] < x1 - 0.05
+                        and min(hi_y, y1) - max(lo_y, y0) > 0.05):
+                    return False
+        if net is not None:
+            pts = [p for d in self.devices for p in d["pins"]]
+            pts += [p for b_ in self.blocks for p in b_["terminals"].values()]
+            for p in pts:
+                on = (abs(p[1] - a[1]) < 0.02 and lo_x - 0.02 <= p[0] <= hi_x + 0.02
+                      if horizontal else
+                      abs(p[0] - a[0]) < 0.02 and lo_y - 0.02 <= p[1] <= hi_y + 0.02)
+                if not on:
+                    continue
+                held = self.board.owner(p)
+                if held is not None and not _net_ok(held[0], net):
+                    return False
+        return True
+
+    def _route_all_bands(self):
+        """P0-3 主路径：电源脚仍逐脚端口化，信号网按树布。"""
+        sig = []
+        for dev in self.devices:
+            for pidx, (pin, node) in enumerate(zip(dev["pins"],
+                                                   (dev["a_node"], dev["b_node"]))):
+                manual = self.manual_leads.get((dev["name"], pidx))
+                if manual:
+                    for path in manual:
+                        self._add_run(path, node, dev["name"])
+                    continue
+                if str(node) in self.board.power_nets:
+                    bc = dev.get("body_center") or (
+                        (dev["pins"][0][0] + dev["pins"][-1][0]) / 2.0,
+                        (dev["pins"][0][1] + dev["pins"][-1][1]) / 2.0)
+                    dx, dy = pin[0] - bc[0], pin[1] - bc[1]
+                    if abs(dx) >= abs(dy) and abs(dx) > EPS:
+                        out = (1.0 if dx > 0 else -1.0, 0.0)
+                    else:
+                        out = (0.0, 1.0 if dy > 0 else -1.0)
+                    self._power_tap(pin, node, out)
+                    continue
+                sig.append((pin, self._adjust_escape(
+                    pin, self._pin_escape(dev, pin), str(node), dev["name"]),
+                    str(node), dev["name"]))
+        for blk in self.blocks:
+            for tname, tpos in blk["terminals"].items():
+                node = blk["node_map"].get(tname)
+                if node is None:
+                    continue
+                if str(node) in self.board.power_nets:
+                    self._power_tap(tpos, node, self._outward(blk, tpos))
+                    continue
+                sig.append((tpos, self._adjust_escape(
+                    tpos, self._terminal_escape(blk, tpos), str(node),
+                    blk["name"]), str(node), blk["name"]))
+        # 端口/开路端/电源以外的节点代表点：确保端口引线有落点
+        _need = {str(p.get("node")) for p in self.ports}
+        _need |= {str(o.get("node")) for o in self.opens}
+        for node, pos in self.nodes_pos.items():
+            if str(node) in self.board.power_nets:
+                continue
+            if str(node) in _need or self.degree.get(node, 0) <= 1:
+                sig.append((pos, pos, str(node), "__hub__"))
+        groups = {}
+        for pin, esc, node, owner in sig:
+            groups.setdefault(node, []).append((pin, esc, owner))
+        for node, items in groups.items():
+            self._route_tree(node, items)
+
     def route_all(self):
         self._nodes_off_bodies()
         # 节点格点登记（此后 BFS 知道节点属于哪个网）
@@ -2779,6 +3200,11 @@ class _State:
                 break
         self.supply_taps = []
         self.gnd_taps = []
+        # v1.14.0 S5.3（P0-3）：出版通道（engine=v2, pitch=2）走行带+干道；
+        # 夹具/符号测试仍走旧逐脚布线（它们测符号本身，不测版面）。
+        if self.band_router:
+            self._route_all_bands()
+            return
 
         for dev in self.devices:
             for pidx, (pin, node) in enumerate(zip(dev["pins"],
@@ -2924,8 +3350,10 @@ class _State:
                     self.board.point.setdefault(_k(b), (net, "wire"))
                 elif not self.board.claim_edge(a, b, net, "wire"):
                     held = self.board.edge.get(frozenset((_k(a), _k(b))))
-                    raise EmbedError("走线占用冲突：net=%s %s→%s held=%s"
-                                     % (net, a, b, held))
+                    raise EmbedError(
+                        "走线占用冲突：net=%s %s→%s held=%s point=%s/%s"
+                        % (net, a, b, held, self.board.owner(a),
+                           self.board.owner(b)))
         self.wires.append((pts, net, owner))
 
     # ---- 组装 ----

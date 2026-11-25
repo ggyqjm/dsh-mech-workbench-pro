@@ -426,11 +426,27 @@ def build_sidecar(drawing, td, svg_data, scale):
         # J（JFET）本体不是圆，±0.5 兜底会漏掉栅条（G16 oracle short），
         # 保留其实测盒；I13 的 10 张红本来也不含 G16。
         if _bt in ("Q", "M", "U", "OPAMP") and _gc:
-            fr = (_gc[0] - 0.5, _gc[1] - 0.5, _gc[0] + 0.5, _gc[1] + 0.5)
+            # v1.14.0 S5.3：运放的字形剔除盒必须覆盖**引脚根部**（端子=锚点后，
+            # circuitikz 自带引脚短画从锚点向体内 0.3 格；±0.5 只罩三角，短画
+            # 露在盒外会被 oracle 当成导线，与真引线各成一个分量 → 假开路）。
+            # Q/M 仍用 ±0.5：它们的基极/栅极节点在盒外，放大会吞掉 0.1 格引线。
+            if _bt in ("U", "OPAMP"):
+                _hx = _hy = 0.5
+                for _tp in (blk.get("terminals") or {}).values():
+                    _hx = max(_hx, abs(_tp[0] - _gc[0]))
+                    _hy = max(_hy, abs(_tp[1] - _gc[1]))
+                _hx += 0.05
+                _hy += 0.05
+            else:
+                _hx = _hy = 0.5
+            fr = (_gc[0] - _hx, _gc[1] - _hy, _gc[0] + _hx, _gc[1] + _hy)
             _body_box = rect((fr[0] - ox, oy - fr[3], fr[2] - ox, oy - fr[1]))
             glyph_boxes.append({"owner": str(blk.get("name")),
                                 "kind": "glyph", "rect": _body_box})
-            block_inks.append(_body_box)
+            # body_ink 保持 ±0.5（I13 量的是"去引脚本体"，不是含引线的包络）
+            _bi = rect((_gc[0] - 0.5 - ox, oy - (_gc[1] + 0.5),
+                        _gc[0] + 0.5 - ox, oy - (_gc[1] - 0.5)))
+            block_inks.append(_bi)
             continue
         cand = []
         for seg in svg_data["segments"]:

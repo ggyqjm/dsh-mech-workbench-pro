@@ -240,7 +240,6 @@ def build_sidecar(drawing, td, svg_data, scale):
     def E(q):
         """engine 坐标 → 渲染 tex 坐标（经多数表决偏移）。"""
         return (q[0] - ox, oy - q[1])
-
     # v1.7.2 T2：声明导线映射（engine → svg），供"字形盒"测量排除导轨段。
     # v1.7.4：补轨/地挂线并随 sidecar 下发（wire_polys）——几何门用它把
     # "落在声明导线上的墨迹段"与符号笔画区分开（短引线不再被当笔画剔除，
@@ -425,8 +424,13 @@ def build_sidecar(drawing, td, svg_data, scale):
             continue
         # J（JFET）本体不是圆，±0.5 兜底会漏掉栅条（G16 oracle short），
         # 保留其实测盒；I13 的 10 张红本来也不含 G16。
-        if _bt in ("Q", "M", "U", "OPAMP") and _gc:
-            fr = (_gc[0] - 0.5, _gc[1] - 0.5, _gc[0] + 0.5, _gc[1] + 0.5)
+        # J（JFET）本体不是圆，±0.5 兜底会漏掉栅条（G16 oracle short）；
+        # 但"实测盒"会把块上方/下方的邻件字形一起圈进来（G16 的 J 盒曾
+        # 高达 72.89px，把 C1 的引脚吞进体内 → C1.2 假悬空）。J 用
+        # 字形中心 ±0.7（栅条落在盒内，引脚/引线在边界外）。
+        if _bt in ("Q", "M", "U", "OPAMP", "J") and _gc:
+            _h = 0.7 if _bt == "J" else 0.5
+            fr = (_gc[0] - _h, _gc[1] - _h, _gc[0] + _h, _gc[1] + _h)
             _body_box = rect((fr[0] - ox, oy - fr[3], fr[2] - ox, oy - fr[1]))
             glyph_boxes.append({"owner": str(blk.get("name")),
                                 "kind": "glyph", "rect": _body_box})
@@ -500,6 +504,31 @@ def build_sidecar(drawing, td, svg_data, scale):
         q = M(E(pp["pos"]))
         pins.append({"name": "PWR", "pin": "1", "node": str(pp["net"]),
                      "x": q[0], "y": q[1]})
+    # v1.14.0 S5.3b（lead）：每引脚 `pin_ink_gap`（格）= 引脚坐标到最近墨迹
+    # 线段的距离。由渲染前的 SVG 几何实测（不是计划坐标互比）——J1.G 的
+    # 1.35mm 悬空、锚点 0.05 格量化差都靠它区分（门槛 ≤0.08 格）。
+    _ink_segs = svg_data.get("segments") or []
+
+    def _ink_gap(px, py):
+        best = float("inf")
+        for seg in _ink_segs:
+            ax, ay = seg["p1"]
+            bx, by = seg["p2"]
+            dx, dy = bx - ax, by - ay
+            l2 = dx * dx + dy * dy
+            if l2 <= 1e-12:
+                dist = math.hypot(px - ax, py - ay)
+            else:
+                t = ((px - ax) * dx + (py - ay) * dy) / l2
+                t = max(0.0, min(1.0, t))
+                dist = math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+            if dist < best:
+                best = dist
+        return best
+
+    for pin in pins:
+        gap = _ink_gap(pin["x"], pin["y"])
+        pin["pin_ink_gap"] = round(gap / K, 6) if gap != float("inf") else None
     if not bodies and block_rects:
         # B21-4：块图（L/F 族）没有 2 端器件本体盒，oracle 只有在 bodies
         # 非空时才剔除字形笔画；块框笔画否则会被当独立走线分量。

@@ -65,6 +65,21 @@ def _half(v):
     return round(float(v) * 2.0) / 2.0
 
 
+def _escape_node(tp, center):
+    """块引脚锚点 → 通道交点（S5.3b 单坐标）。
+
+    方向 = 背离本体质心的主轴（左右脚水平、上下脚竖直），长度 ≈1 格并
+    吸附到半格：escape 从锚点出发，终点是通道交点（节点坐标）。锚点与
+    通道点之间就是这条 escape 引线，不再有第二套"节点坐标"。
+    """
+    dx, dy = tp[0] - center[0], tp[1] - center[1]
+    if abs(dx) >= abs(dy) and abs(dx) > EPS:
+        nx = 1.0 if dx > 0 else -1.0
+        return (_half(tp[0] + nx), tp[1])
+    ny = 1.0 if dy > 0 else -1.0
+    return (tp[0], _half(tp[1] + ny))
+
+
 def _norm_point(p):
     return (float(p[0]), float(p[1]))
 
@@ -1747,6 +1762,7 @@ class _State:
             t, kind = e["type"], e["kind"]
             bx = next_col
             anchor_pins = []          # 符号锚点（U 的 -/+/out）：属符号几何
+            escape_nodes = {}         # 引脚名 → 1 格 escape 的通道交点（节点）
             if t in ("Q", "M", "J"):
                 c_node, b_node, s_node = e["nodes"][0], e["nodes"][1], e["nodes"][2]
                 # v1.13.0 S1（能力 A）：端子只从 SymbolSpec.pins 取（与渲染器落墨
@@ -1781,24 +1797,20 @@ class _State:
                 # 两者之间是一条 1 格轴向引线，器件行位因此不随"端子改口径"搬家。
                 # B/G 侧节点就用引脚本身（侧边只有 1 格；投影到框左缘会把
                 # 该列让给节点，G7/G17 的 C1 立刻"无可用轴线"）。
+                # v1.14.0 S5.3b（lead 单坐标）：块引脚 → 1 格 escape 到通道点。
+                # 引脚只有锚点一个坐标；节点（通道交点）= 锚点沿背离本体质心
+                # 方向 1 格（吸附半格）。旧 node_hint 把 B/G 吸附到 (_half(x),cy)、
+                # C/E 放到块框上下边，节点与锚点之间靠 0.05~1.45 格的"声明
+                # 引线"缝合（G8 的 0.15 短桩、G16 的栅极穿体都出自这条桥）。
                 node_hint = {}
+                escape_nodes = {}
                 for _nm, _nd in node_map.items():
                     _tp = terminals.get(_nm)
                     if _nd is None or _tp is None:
                         continue
-                    _ox, _oy = _tp[0] - cx, _tp[1] - cy
-                    if abs(_ox) > abs(_oy):
-                        # v1.13.0 S1+：侧脚（G/B）的网表节点保留锚点的 x
-                        # （-0.98 格），行位回到基线 cy。x 与端子一致，BFS
-                        # 起点/终点同残差；y 留在整数行，oracle 的节点归属
-                        # 与既有行位不搬家（jfet G 的 0.2695 只体现在引线）。
-                        # S5.2：锚点 x 可能是非半格（npn B=-0.6、MOS G=-0.7），
-                        # 节点吸附到最近半格；端子→节点由声明引线补 ≤0.1 格。
-                        node_hint[_nd] = (_half(_tp[0]), cy)
-                    elif _oy < 0:
-                        node_hint[_nd] = (cx, self.ROW["C"])
-                    else:
-                        node_hint[_nd] = (cx, self.ROW["E"])
+                    _eo = _escape_node(_tp, (cx, cy))
+                    node_hint[_nd] = _eo
+                    escape_nodes[_nm] = _eo
                 self._flip_blocks[e["name"]] = e_up
                 next_col = bx + 4
             elif t in ("U", "OPAMP"):
@@ -1817,15 +1829,17 @@ class _State:
                 # S5.2：网表节点落在块外半格（引脚锚点本身不一定是半格，
                 # 例如 in1.y=cy-0.35）；端子→节点由声明引线补齐，端子仍是
                 # 锚点本身（I14/墨迹级判据量的是端子，不是节点）。
+                # S5.3b：运放三脚同样走 1 格 escape 到通道点（节点 = 锚点的
+                # 通道交点），不再钉到块框外侧 1 格。
                 node_hint = {}
-                if "in1" in terminals and "in2" in terminals:
-                    node_hint[node_map["in1"]] = (rect[0] - 1.0,
-                                                  _half(terminals["in1"][1]))
-                    node_hint[node_map["in2"]] = (rect[0] - 1.0,
-                                                  _half(terminals["in2"][1]))
-                if "out" in terminals:
-                    node_hint[node_map["out"]] = (rect[2] + 1.0,
-                                                  terminals["out"][1])
+                escape_nodes = {}
+                for _nm, _tp in terminals.items():
+                    _nd = node_map.get(_nm)
+                    if _nd is None:
+                        continue
+                    _eo = _escape_node(_tp, (cx, cy))
+                    node_hint[_nd] = _eo
+                    escape_nodes[_nm] = _eo
                 next_col = bx + 4
             elif t in GLYPH_BLOCK_KINDS:
                 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
@@ -1994,6 +2008,7 @@ class _State:
                                 "anchor_exact": t in ("Q", "M", "J", "U",
                                                       "OPAMP"),
                                 "anchor_pins": anchor_pins,
+                                "escape_nodes": dict(escape_nodes),
                                 "flip": self._flip_blocks.get(e["name"], False)})
 
     # ---- 2 端器件 ----
@@ -2365,24 +2380,28 @@ class _State:
         aligned = pa[0] == pb[0] or pa[1] == pb[1]
         if aligned:
             push(pa, pb)
-        # 水平轴：行取两节点行及 ±1/±2（吸附 + 让道 + 运放反馈跨顶）
-        rows = [pa[1], pb[1], pa[1] - 1, pa[1] + 1, pb[1] - 1, pb[1] + 1,
-                pa[1] - 2, pa[1] + 2, pb[1] - 2, pb[1] + 2]
+        # 水平轴：行取两节点行及 ±0.5/±1/±1.5…±3（吸附 + 让道 + 运放反馈跨顶）。
+        # ±0.5 步同列方向的理由：锚点行带 .65/.35 尾数时，整数步跳不过
+        # 运放字形带（G19 的 R1a 需要 6.5 行绕到三角下方）。
+        rows = [_half(pa[1]), _half(pb[1])]
+        for d in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0):
+            rows += [_half(pa[1] - d), _half(pa[1] + d),
+                     _half(pb[1] - d), _half(pb[1] + d)]
         seen_row = set()
         for row in rows:
             if row in seen_row or row < -2:
                 continue
             seen_row.add(row)
             push((pa[0], row), (pb[0], row))
-        # 垂直轴：列取两节点列及 ±1/±2/±3/±4。
+        # 垂直轴：列取两节点列及 ±0.5/±1/±1.5…±4。
         # C3 列距由 _axis_ok 中的 _vertical_column_ok 在 pitch>=2 时强制；
-        # 保留 ±1..±4 候选，让 IC 脚直落器件（cv/out→地）和运放输入电容
-        # 能绕过相邻块/器件找到 >= 2 列距的合法列。
-        cols = [pa[0], pb[0],
-                pa[0] - 1, pa[0] + 1, pb[0] - 1, pb[0] + 1,
-                pa[0] - 2, pa[0] + 2, pb[0] - 2, pb[0] + 2,
-                pa[0] - 3, pa[0] + 3, pb[0] - 3, pb[0] + 3,
-                pa[0] - 4, pa[0] + 4, pb[0] - 4, pb[0] + 4]
+        # ±0.5 步是必需的自由度：块端子取**真锚点**后（npn B=-0.6 格），
+        # B 脚列离块中心 0.5~0.6 格，±1 的整数步跳不到满足列距的 2 格位置
+        # （G7/G17/G19 的 R4/R22/R1a 因"无可用轴线"整张不出图）。
+        cols = [_half(pa[0]), _half(pb[0])]
+        for d in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0):
+            cols += [_half(pa[0] - d), _half(pa[0] + d),
+                     _half(pb[0] - d), _half(pb[0] + d)]
         seen_col = set()
         for col in cols:
             if col in seen_col or col < -2:
@@ -2728,12 +2747,46 @@ class _State:
             path = _route(self.board, pin, alt, node)
             if path is not None:
                 return path + [target], target, True
-        # 最后手段：L 形直连（可能交叉，lint R11 兜底；电气连通性优先）
+        # 最后手段：L 形直连。两个拐角先挑**不穿本体/块字形**的那个：
+        # 旧口径按 |dx|>|dy| 固定取拐角，Rf→运放输出会横穿三角（G8 的
+        # 节点 3 被字形盒裁成两段；G16 的 C1.2 同类）。两角都不净才退回。
+        corners = [(target[0], pin[1]), (pin[0], target[1])]
+        for corner in corners:
+            if _eq(corner, pin) or _eq(corner, target):
+                continue
+            if self._forced_path_clear([pin, corner, target], node):
+                return [pin, corner, target], target, True
         if abs(target[0] - pin[0]) > abs(target[1] - pin[1]):
             corner = (target[0], pin[1])
         else:
             corner = (pin[0], target[1])
         return [pin, corner, target], target, True
+
+    def _forced_path_clear(self, pts, net, blocks=True, any_body=False):
+        """强制 L 形前的净空检查：不穿块内部禁区/异网本体（0.5 步采样）。
+
+        blocks=False 用于"器件引脚 → 钉死节点"的引线预检：只查器件本体
+        （G19 的 R3b 案例），块分配区/三角形不留死角（G18 的 Rref 会误拒）。
+        """
+        for a, b in zip(pts, pts[1:]):
+            steps = int(round(max(abs(b[0] - a[0]),
+                                  abs(b[1] - a[1])) / 0.5)) or 1
+            for s in range(steps + 1):
+                p = (a[0] + (b[0] - a[0]) * s / steps,
+                     a[1] + (b[1] - a[1]) * s / steps)
+                if blocks and self.board.inner.get(_k(p)):
+                    return False
+                for body in self.board.bodies:
+                    r = body["rect"]
+                    nets = body["nets"]
+                    if not any_body and (
+                            (isinstance(nets, tuple) and net in nets)
+                            or nets == net):
+                        continue
+                    if (r[0] + 0.01 < p[0] < r[2] - 0.01
+                            and r[1] + 0.01 < p[1] < r[3] - 0.01):
+                        return False
+        return True
 
     def _nodes_off_bodies(self):
         """节点代表点落在某器件**体内**（非引脚）时，挪到最近的空格点。
@@ -2742,7 +2795,18 @@ class _State:
         → I2 穿体。节点只表示"网的代表坐标"，不要求固定格点；挪半格即可。
         """
         rects = [d["body_rect"] for d in self.devices]
-        rects += [b["rect"] for b in self.blocks]
+        # S5.3b：块只按**字形本体**避让，不按分配框。块分配框是碰撞占位，
+        # 框内没有墨迹；escape 通道点（锚点外 1 格）本来就在框内，旧口径
+        # 会把它当"落在体内"推到框外，节点重新撞上另一网的走线（G1 节点
+        # 2/3 假短接就是这条）。
+        for b in self.blocks:
+            gc = b.get("glyph_center")
+            if b.get("type") in ("Q", "M", "J", "U", "OPAMP") and gc:
+                rects.append((gc[0] - 0.5, gc[1] - 0.5,
+                              gc[0] + 0.5, gc[1] + 0.5))
+            else:
+                r = b["rect"]
+                rects.append((r[0] + 0.5, r[1] + 0.5, r[2] - 0.5, r[3] - 0.5))
         pin_pts = {(_k(p)) for d in self.devices for p in d["pins"]}
         for node, pos in list(self.nodes_pos.items()):
             if _k(pos) in pin_pts:
@@ -2759,6 +2823,41 @@ class _State:
                 if not inside(cand) and self._pos_free(cand, node):
                     self.nodes_pos[node] = cand
                     break
+
+    def _device_port_outward(self, dev, pin):
+        """器件电源脚的外法向：背离本体中心的主轴方向（S4 每脚直挂）。"""
+        bc = dev.get("body_center") or (
+            (dev["pins"][0][0] + dev["pins"][-1][0]) / 2.0,
+            (dev["pins"][0][1] + dev["pins"][-1][1]) / 2.0)
+        dx, dy = pin[0] - bc[0], pin[1] - bc[1]
+        if abs(dx) >= abs(dy) and abs(dx) > EPS:
+            return (1.0 if dx > 0 else -1.0, 0.0)
+        return (0.0, 1.0 if dy > 0 else -1.0)
+
+    def _block_port_outward(self, blk, tpos):
+        """块端子电源端口的外法向（顶/底/左/右按所在边判定）。
+
+        S4：按"端子→块中心"取主轴会在顶/底边端子上误判成左右，1 格引线
+        正好压在块边框上（G25 的 555 vcc/gnd 短成一条边）。"""
+        _bx0, _by0, _bx1, _by1 = blk["rect"]
+        if (abs(tpos[1] - _by0) <= EPS
+                and _bx0 + EPS < tpos[0] < _bx1 - EPS):
+            return (0.0, -1.0)
+        if (abs(tpos[1] - _by1) <= EPS
+                and _bx0 + EPS < tpos[0] < _bx1 - EPS):
+            return (0.0, 1.0)
+        if (abs(tpos[0] - _bx0) <= EPS
+                and _by0 + EPS < tpos[1] < _by1 - EPS):
+            return (-1.0, 0.0)
+        if (abs(tpos[0] - _bx1) <= EPS
+                and _by0 + EPS < tpos[1] < _by1 - EPS):
+            return (1.0, 0.0)
+        _bc = blk.get("glyph_center") or (
+            (_bx0 + _bx1) / 2.0, (_by0 + _by1) / 2.0)
+        dx, dy = tpos[0] - _bc[0], tpos[1] - _bc[1]
+        if abs(dx) >= abs(dy) and abs(dx) > EPS:
+            return (1.0 if dx > 0 else -1.0, 0.0)
+        return (0.0, 1.0 if dy > 0 else -1.0)
 
     def route_all(self):
         self._nodes_off_bodies()
@@ -2779,6 +2878,31 @@ class _State:
                 break
         self.supply_taps = []
         self.gnd_taps = []
+        # v1.14.0 S5.3b：块端子上的电源/地端口**先落位再走线**。
+        # 旧顺序（器件走线 → 块端口）让 net2 的竖干先占了 gnd 端口点，
+        # 端口后画时两网在同一坐标相交（G13 实测：net2 压 gnd.1，T 形短接）。
+        # 端口位置计算与下面块循环完全同式，这里只是把顺序提前。
+        self._block_power_done = set()
+        self._device_power_done = set()
+        for blk in self.blocks:
+            for tname, tpos in blk["terminals"].items():
+                node = blk["node_map"].get(tname)
+                if node is None or not (self.publish
+                                        and str(node) in self.board.power_nets):
+                    continue
+                self._power_tap(tpos, node, self._block_port_outward(blk, tpos))
+                self._block_power_done.add((blk["name"], tname))
+        # 器件电源脚同理：先占端口，后走信号线。否则后画的端口会落在
+        # 早先信号线的同一坐标上（G24 的 net3 压 gnd/PWR 脚，T 形短接）。
+        for dev in self.devices:
+            for pidx, (pin, node) in enumerate(zip(dev["pins"],
+                                                   (dev["a_node"],
+                                                    dev["b_node"]))):
+                if not (self.publish
+                        and str(node) in self.board.power_nets):
+                    continue
+                self._power_tap(pin, node, self._device_port_outward(dev, pin))
+                self._device_power_done.add((dev["name"], pidx))
 
         for dev in self.devices:
             for pidx, (pin, node) in enumerate(zip(dev["pins"],
@@ -2789,15 +2913,10 @@ class _State:
                         self._add_run(path, node, dev["name"])
                     continue
                 if self.publish and str(node) in self.board.power_nets:
-                    bc = dev.get("body_center") or (
-                        (dev["pins"][0][0] + dev["pins"][-1][0]) / 2.0,
-                        (dev["pins"][0][1] + dev["pins"][-1][1]) / 2.0)
-                    dx, dy = pin[0] - bc[0], pin[1] - bc[1]
-                    if abs(dx) >= abs(dy) and abs(dx) > EPS:
-                        out = (1.0 if dx > 0 else -1.0, 0.0)
-                    else:
-                        out = (0.0, 1.0 if dy > 0 else -1.0)
-                    self._power_tap(pin, node, out)
+                    if (dev["name"], pidx) in self._device_power_done:
+                        continue
+                    self._power_tap(pin, node,
+                                    self._device_port_outward(dev, pin))
                     continue
                 if node in self.rail_rows:
                     rrow = self.rail_rows[node]
@@ -2845,44 +2964,28 @@ class _State:
                 if node is None:
                     continue
                 if self.publish and str(node) in self.board.power_nets:
+                    if (blk["name"], tname) in self._block_power_done:
+                        continue
                     # S4：块端子（IC/运放/门）的电源端口必须沿**所在边的
-                    # 外法向**出线。按"端子→块中心"取主轴会在顶/底边端子
-                    # 上误判成左右，1 格引线正好压在块边框上，把 VCC 与
-                    # GND 短成一条边（G25 的 555：vcc/gnd 被拉到左上/左下角）。
-                    _bx0, _by0, _bx1, _by1 = blk["rect"]
-                    if (abs(tpos[1] - _by0) <= EPS
-                            and _bx0 + EPS < tpos[0] < _bx1 - EPS):
-                        out = (0.0, -1.0)
-                    elif (abs(tpos[1] - _by1) <= EPS
-                            and _bx0 + EPS < tpos[0] < _bx1 - EPS):
-                        out = (0.0, 1.0)
-                    elif (abs(tpos[0] - _bx0) <= EPS
-                            and _by0 + EPS < tpos[1] < _by1 - EPS):
-                        out = (-1.0, 0.0)
-                    elif (abs(tpos[0] - _bx1) <= EPS
-                            and _by0 + EPS < tpos[1] < _by1 - EPS):
-                        out = (1.0, 0.0)
-                    else:
-                        _bc = blk.get("glyph_center") or (
-                            (_bx0 + _bx1) / 2.0, (_by0 + _by1) / 2.0)
-                        dx, dy = tpos[0] - _bc[0], tpos[1] - _bc[1]
-                        if abs(dx) >= abs(dy) and abs(dx) > EPS:
-                            out = (1.0 if dx > 0 else -1.0, 0.0)
-                        else:
-                            out = (0.0, 1.0 if dy > 0 else -1.0)
-                    self._power_tap(tpos, node, out)
+                    # 外法向**出线（见 _block_port_outward）。
+                    self._power_tap(tpos, node,
+                                    self._block_port_outward(blk, tpos))
                     continue
                 target = self.nodes_pos[node]
+                # 轨节点的落点列取**通道点**（escape）列，不取引脚锚点列：
+                # 锚点 x 带 .4/.7 尾数，轨落点会留下非半格折点（G15 的
+                # gnd_tap (3.4,8.0)，off-halfgrid=1）。
+                _rail_from = (blk.get("escape_nodes") or {}).get(tname) or tpos
                 # 轨节点与器件同规则：引线垂直落到轨行（避免长绕行围死端子）
                 if node in self.rail_rows:
                     rrow = self.rail_rows[node]
-                    target = self._rail_target(tpos, node, rrow)
+                    target = self._rail_target(_rail_from, node, rrow)
                 elif node == self.ground and self.gnd_row is not None:
                     rrow = self.gnd_row
-                    target = self._rail_target(tpos, node, rrow)
+                    target = self._rail_target(_rail_from, node, rrow)
                 elif node == self.supply and self.supply_row is not None:
                     rrow = self.supply_row
-                    target = self._rail_target(tpos, node, rrow)
+                    target = self._rail_target(_rail_from, node, rrow)
                 else:
                     rrow = None
                     target = self.nodes_pos[node]
@@ -2892,7 +2995,22 @@ class _State:
                     if target[1] == self.gnd_row:
                         self.gnd_taps.append(target)
                     continue
-                path, target, force = self._lead_route(tpos, target, node, rrow)
+                # S5.3b：先画「锚点 → 1 格 escape 通道点」，再从通道点走线。
+                # 引脚锚点带 .85/.65/.35 尾数，直接从锚点 BFS 因非半格差失败，
+                # `_lead_route` 会退化成穿字形的 L 形（G8 的运放输出横穿三角）。
+                esc = (blk.get("escape_nodes") or {}).get(tname)
+                if esc is not None and not _eq(esc, tpos):
+                    tail, target, force = self._lead_route(esc, target,
+                                                           node, rrow)
+                    if tail is None:
+                        raise EmbedError(
+                            "块 %s 端子 %s 走线不通：%s→%s（net %s）"
+                            % (blk["name"], tname, esc, target, node))
+                    path = [tpos, esc] + (tail[1:] if _eq(tail[0], esc)
+                                          else tail)
+                else:
+                    path, target, force = self._lead_route(tpos, target,
+                                                           node, rrow)
                 if path is None:
                     raise EmbedError("块 %s 端子 %s 走线不通：%s→%s（net %s）"
                                      % (blk["name"], tname, tpos, target, node))
@@ -2906,7 +3024,12 @@ class _State:
                     self.gnd_taps.append(path[-1])
 
     def _add_run(self, points, net, owner, force=False):
-        pts = [_norm_point(p) for p in points]
+        pts = []
+        for p in points:
+            q = _norm_point(p)
+            if pts and _eq(pts[-1], q):
+                continue          # 连续重合点：零长引线不得进 wires（G22 报错）
+            pts.append(q)
         # 登记按半格步长展开（与 BFS/本体哨兵同一粒度），画线仍用简化后的折线
         for idx in range(len(pts) - 1):
             p1, p2 = pts[idx], pts[idx + 1]
@@ -3004,7 +3127,17 @@ def _canonicalize_wires(drawing):
                 run.append(b)
         if len(run) >= 2:
             out.append((run, net, owner))
-    drawing["wires"] = out
+    # 连续重合点清零（_aspect_widen 的端点吸附可能把首/尾重合）
+    cleaned = []
+    for pts, net, owner in out:
+        run = []
+        for p in pts:
+            if run and _eq(run[-1], p):
+                continue
+            run.append(p)
+        if len(run) >= 2:
+            cleaned.append((run, net, owner))
+    drawing["wires"] = cleaned
 
 
 def _body_thick(kind):
@@ -3080,7 +3213,9 @@ def _route(board, start, goal, net):
         return [_norm_point(start)]
     start, goal = _norm_point(start), _norm_point(goal)
 
-    # 复现原版浮点终止判据：任一维 delta 非 0.5 整数倍 → 原版必耗尽返回 None
+    # 复现原版浮点终止判据：任一维 delta 非 0.5 整数倍 → 原版必耗尽返回 None。
+    # 缺这条时 BFS 会把 goal 的整数键当终点，返回的坐标是 gki*0.5+残差 ≠ goal，
+    # 调用方再 `path + [goal]` 收尾 → 斜线段（G8：走线 (3.5,1.65)→(4.5,4.0)）。
     for d in (0, 1):
         q = (goal[d] - start[d]) * 2.0
         if abs(q - round(q)) > 1e-6:
@@ -3234,6 +3369,16 @@ def _aspect_widen(drawing, min_ratio=None):
     # 「端子 == 锚点」失效（G8/G26 的 finalize 自洽断言就是这条）。
     gaps = [(w, x) for w, x in gaps
             if not in_block(x) and (w >= 1.0 or not in_body(x))]
+    # S5.3b：插列点不得与器件引脚/块端子同列——该列左侧的引脚不随本体
+    # 位移，右侧折点整体 +1，_shift_wire 又不会补折点 → 斜线段
+    # （G8 实测 (3.5,1.65)→(4.5,4.0)）。同列直接跳过，换下一个间隙。
+    pin_cols = {round(p[0], 6) for dev in drawing["devices"]
+                for p in dev.get("pins") or []}
+    for blk in drawing["blocks"]:
+        pin_cols.update(round(p[0], 6)
+                        for p in (blk.get("terminals") or {}).values())
+    gaps = [(w, x) for w, x in gaps
+            if round(x, 6) not in pin_cols]
     gaps.sort(reverse=True)
     add = {}
     gi = 0
@@ -3290,6 +3435,9 @@ def _aspect_widen(drawing, min_ratio=None):
             blk["glyph_center"] = rp(blk["glyph_center"])
         if blk.get("anchor_pins"):
             blk["anchor_pins"] = [rp(p) for p in blk["anchor_pins"]]
+        if blk.get("escape_nodes"):
+            blk["escape_nodes"] = {k: rp(p)
+                                   for k, p in blk["escape_nodes"].items()}
     post_pins = {}
     for dev in drawing["devices"]:
         for idx, p in enumerate(dev["pins"]):
@@ -3313,8 +3461,19 @@ def _aspect_widen(drawing, min_ratio=None):
     def _shift_wire(pts, net, owner):
         if len(pts) <= 1:
             return ([rp(p) for p in pts], net, owner)
-        return ([wp(pts[0], net)] + [rp(p) for p in pts[1:-1]]
-                + [wp(pts[-1], net)], net, owner)
+        out = ([wp(pts[0], net)] + [rp(p) for p in pts[1:-1]]
+               + [wp(pts[-1], net)])
+
+        def _diag(a, b):
+            return abs(a[0] - b[0]) > 1e-6 and abs(a[1] - b[1]) > 1e-6
+
+        # 引脚端点按本体位移、邻近折点按 shift() 位移，两者移量不同时
+        # 首/尾段会变成斜线（G8 实测）。补一个直角折点保持正交。
+        if len(out) >= 2 and _diag(out[0], out[1]):
+            out.insert(1, (out[0][0], out[1][1]))
+        if len(out) >= 2 and _diag(out[-2], out[-1]):
+            out.insert(len(out) - 1, (out[-1][0], out[-2][1]))
+        return (out, net, owner)
 
     drawing["wires"] = [_shift_wire(pts, net, owner)
                         for pts, net, owner in drawing["wires"]]
@@ -3380,6 +3539,19 @@ def _finalize_block_anchors(drawing):
                        [round(v, 4) for v in cys]))
             blk["glyph_center"] = (cxs[0], cys[0])
             blk["anchor_pins"] = [terms[k] for k in need]
+            # S5.3b：escape 通道点随端子重算（端子若因插列位移，节点同源跟随）
+            _new_esc = {k: _escape_node(terms[k], (cxs[0], cys[0]))
+                        for k in need}
+            _old_esc = blk.get("escape_nodes") or {}
+            _mp = {}
+            for _nm, _nw in _new_esc.items():
+                _o = _old_esc.get(_nm)
+                if _o is not None and not _eq(_o, _nw):
+                    _mp[(round(_o[0], 6), round(_o[1], 6))] = _nw
+            if _mp:
+                snap(_mp)
+            blk["escape_nodes"] = _new_esc
+            blk["anchor_pins"] += list(_new_esc.values())
             continue
         if t in ("Q", "M", "J"):
             gc = blk.get("glyph_center")
@@ -3402,6 +3574,18 @@ def _finalize_block_anchors(drawing):
                 snap(mapping)
                 blk["terminals"] = new
             blk["anchor_pins"] = list(new.values())
+            _new_esc = {name: _escape_node(pos, gc)
+                        for name, pos in new.items()}
+            _old_esc = blk.get("escape_nodes") or {}
+            _mp2 = {}
+            for _nm, _nw in _new_esc.items():
+                _o = _old_esc.get(_nm) if isinstance(_old_esc, dict) else None
+                if _o is not None and not _eq(_o, _nw):
+                    _mp2[(round(_o[0], 6), round(_o[1], 6))] = _nw
+            if _mp2:
+                snap(_mp2)
+            blk["escape_nodes"] = _new_esc
+            blk["anchor_pins"] += list(_new_esc.values())
 
 
 def _verify(drawing):

@@ -347,8 +347,31 @@ def build_connectivity(segments, dots):
 
     v1.14.0 S5.2b：退化段（<0.2pt）整体剔除——它没有方向，任何容差
     匹配都是噪声，会把无关网络并成一个分量。
+
+    v1.14.0 S5.3b（lead）：端点先按 0.02pt 容差归一（canonical）。SVG 回读
+    会把同一交点写成 (91.7193,121.5230) 与 (91.7195,121.5232)，3 位量化
+    后落成两个键 → 同一节点被拆成两个分量（G8/G26 的假"断网"）。
     """
     segments = [s for s in segments if _seg_len(s) >= MIN_SEG_PT]
+    # 端点归一：0.02pt 内视为同一点（远小于 1pt 引脚容差，不会并错网）
+    _buckets = {}
+    _snap_tol = 0.02
+
+    def _canon(p):
+        bx = int(math.floor(p[0] / 0.05))
+        by = int(math.floor(p[1] / 0.05))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for q in _buckets.get((bx + dx, by + dy), ()):
+                    if (abs(p[0] - q[0]) <= _snap_tol
+                            and abs(p[1] - q[1]) <= _snap_tol):
+                        return q
+        _buckets.setdefault((bx, by), []).append(p)
+        return p
+
+    for seg in segments:
+        seg["p1"] = _canon(seg["p1"])
+        seg["p2"] = _canon(seg["p2"])
     dsu = DSU()
     for seg in segments:
         dsu.union(_quant(seg["p1"]), _quant(seg["p2"]))
@@ -572,15 +595,37 @@ def compare(spec, svg_data, geometry):
     # ≤0.02 格）→ 红。口径与"两网并分量"不同：即使那条线没有把两网的
     # 引脚都接上，压在别人脚上也是电学错（G7/G17 的 Q2.E/Q3.E 就是 0.00 格）。
     if geometry.get("wire_polys") and geometry.get("wire_nets"):
-        _seg_net = {}
-        for poly, net in zip(geometry["wire_polys"], geometry["wire_nets"]):
-            for a, b in zip(poly, poly[1:]):
-                _seg_net.setdefault((_quant(a), _quant(b)), str(net))
-                _seg_net.setdefault((_quant(b), _quant(a)), str(net))
+        # S5.3b：段→声明网按**端点距离**匹配，不用 3 位量化键。
+        # 渲染端 SVG 端点与侧车折线端点会差 ~0.001pt（量化/回读），
+        # 旧口径 `(quant(p1),quant(p2))` 因此整段匹配不到 → I16 对
+        # G13 的"网2 竖干压在 gnd 脚上"完全失明（lead 实测实短）。
+        _seg_index = {}
+        _bucket = 0.5
+        for _poly, _net in zip(geometry["wire_polys"], geometry["wire_nets"]):
+            for _a, _b in zip(_poly, _poly[1:]):
+                for _key in ((_quant(_a), _quant(_b)), (_quant(_b), _quant(_a))):
+                    _bk = (int(math.floor(_key[0][0] / _bucket)),
+                           int(math.floor(_key[0][1] / _bucket)))
+                    _seg_index.setdefault(_bk, []).append((_key, str(_net)))
+
+        def _seg_net_of(seg):
+            p1, p2 = _quant(seg["p1"]), _quant(seg["p2"])
+            bk = (int(math.floor(p1[0] / _bucket)),
+                  int(math.floor(p1[1] / _bucket)))
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    for (ka, kb), net in _seg_index.get(
+                            (bk[0] + dx, bk[1] + dy), ()):
+                        if (math.hypot(p1[0] - ka[0], p1[1] - ka[1]) <= 0.05
+                                and math.hypot(p2[0] - kb[0],
+                                               p2[1] - kb[1]) <= 0.05):
+                            return net
+            return None
+
         _i16 = 0.02 * cell_pt
         _seen = set()
         for seg in segments:
-            net = _seg_net.get((_quant(seg["p1"]), _quant(seg["p2"])))
+            net = _seg_net_of(seg)
             if net is None:
                 continue
             for pin in pins:
@@ -611,9 +656,10 @@ def compare(spec, svg_data, geometry):
     for pin in pins:
         key = _quant((pin["x"], pin["y"]))
         point_pins.setdefault(key, []).append(pin)
-        if key in dsu.parent:
-            point_comp.setdefault(key, dsu.find(key))
-            continue
+        # S5.3b（lead）：引脚先**吸附到最近段端点**再查分量键。
+        # 渲染回读的端点与侧车引脚坐标可差 0.001pt（(91.718,121.524) vs
+        # (91.719,121.523)），按 3 位键查会得到两个 root → 假"断成两分量"
+        # （G8/G26/G9）。端点距离 ≤ TOL 即视为同一节点。
         nearest, best = None, 1e9
         for seg in segments:
             for endpoint in (seg["p1"], seg["p2"]):
@@ -622,6 +668,9 @@ def compare(spec, svg_data, geometry):
                     nearest, best = endpoint, dist
         if nearest is not None and best <= TOL:
             point_comp.setdefault(key, dsu.find(_quant(nearest)))
+            continue
+        if key in dsu.parent:
+            point_comp.setdefault(key, dsu.find(key))
     for key, group in point_pins.items():
         if key in point_comp:
             continue

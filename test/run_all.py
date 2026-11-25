@@ -476,6 +476,10 @@ add("schematic_ink_gates.py（v1.13.0 EDA S1：墨迹三门 + MUT-N1/R1/P1）",
 # 导线穿引脚（I16）。CLEAN 必须 0 假红。
 add("oracle_short_cases.py（v1.14.0：MUT-S1 并分量 / MUT-S2 I16）",
     [PY, os.path.join(HERE, "cases", "oracle_short_cases.py")])
+# v1.14.0 S5.3b（lead）：真实产物短路扫描——42 张 sidecar 上 并分量 + I16
+# 逐张 0 命中才绿；合成 fixture 只证明判据自身会红，证明不了产品。
+add("oracle_short_sweep.py（v1.14.0：42 张真实产物 0 短路 / I16）",
+    [PY, os.path.join(PLUGIN, "tools", "oracle_short_sweep.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

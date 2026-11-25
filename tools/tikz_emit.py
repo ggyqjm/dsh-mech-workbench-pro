@@ -572,6 +572,10 @@ def emit_tikz(drawing, spec=None, faults=None):
         elif btype in ("U", "OPAMP"):
             node_type = "op amp"
             term_anchor = {"in1": "-", "in2": "+", "out": "out"}
+            # S5.2：字形中心 = 布局定型后由锚点端子反推的中心（唯一真值），
+            # 不再用块框中心——插列把块拉宽时两者会差 0.5 格以上。
+            if blk.get("glyph_center"):
+                bc = blk["glyph_center"]
 
         # ---- v1.7.6 §3.5：半导体族（SCR/TRIAC/IGBT/光电三极管/耗尽 MOS）----
         # 复用 Q/M 的 B/C/E 端子几何（grid 已验证的正交布局），字形自绘；
@@ -718,6 +722,12 @@ def emit_tikz(drawing, spec=None, faults=None):
             # 会纵贯三角（G24 的"框"就是这两条引线）。现在引线由布局器作为
             # **声明导线**下发（schematic_grid 的 anchor_leads：先平移到真实
             # 锚点列、再落到 -/+ 锚点），这里不再重复画，避免双墨迹。
+            if blk.get("anchor_exact"):
+                # S5.2：布局端子已经落在字形锚点上（Q/M/J/U），引线终点就是
+                # 端子本身，无需再发 `\draw (tpos) -- (node.anchor)`——那会变成
+                # 零长线段，oracle 的 1pt 容差会把它当成"任意共线点都在段上"，
+                # 例如 G1 的 Q1.C 与顶部走线就会被误并成同一分量。
+                continue
             if node_type == "op amp" and not blk.get("exact_anchors"):
                 continue
             for tname, tpos in terminals.items():

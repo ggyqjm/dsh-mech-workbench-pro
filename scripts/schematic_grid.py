@@ -60,6 +60,11 @@ def _eq(p, q):
     return abs(p[0] - q[0]) < EPS and abs(p[1] - q[1]) < EPS
 
 
+def _half(v):
+    """最近半格（0.5 倍数）。引脚锚点可落在 .35/.65 等位置，节点必须回半格。"""
+    return round(float(v) * 2.0) / 2.0
+
+
 def _norm_point(p):
     return (float(p[0]), float(p[1]))
 
@@ -238,8 +243,8 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # _verify 要求本体定长 1.0 格；插线只平移整件，不拉伸本体。
     _insert_lines(drawing, spec.get("column_inserts"), 0)
     _insert_lines(drawing, spec.get("row_inserts"), 1)
-    # D10：运放锚点按**最终**块中心生成（插列可能把块拉宽，布局期中心已过期）。
-    _materialize_anchor_leads(drawing)
+    # S5.2：端子钉回字形锚点（运放由端子反推中心；Q/M/J 由中心重算端子）
+    _finalize_block_anchors(drawing)
     # v1.13.0 EDA S1：端口/riser 在布局定型之后补（否则改变宽高比与插列）。
     # 只给 v2 出版通道（42 金标准 / schematic.py CLI）加——符号夹具
     # （P1/symbol_spec/tikz 几何变异）测的是"符号本身"，加电源端口会改变
@@ -1787,7 +1792,9 @@ class _State:
                         # （-0.98 格），行位回到基线 cy。x 与端子一致，BFS
                         # 起点/终点同残差；y 留在整数行，oracle 的节点归属
                         # 与既有行位不搬家（jfet G 的 0.2695 只体现在引线）。
-                        node_hint[_nd] = (_tp[0], cy)
+                        # S5.2：锚点 x 可能是非半格（npn B=-0.6、MOS G=-0.7），
+                        # 节点吸附到最近半格；端子→节点由声明引线补 ≤0.1 格。
+                        node_hint[_nd] = (_half(_tp[0]), cy)
                     elif _oy < 0:
                         node_hint[_nd] = (cx, self.ROW["C"])
                     else:
@@ -1796,30 +1803,29 @@ class _State:
                 next_col = bx + 4
             elif t in ("U", "OPAMP"):
                 ns = e["nodes"]
-                # 运放不在 S1 范围（任务书只点名三端管）：端子维持矩形槽位，
-                # 字形包络单独登记，避免牵动 U 族布局。
+                # v1.14.0 S5.2（D3/D10 真修）：端子 = 字形锚点（symbols_anchors.json
+                # 实测 in1/in2/out），不是分配框角点。块框只做碰撞/标签避让，
+                # 不再产端子——旧口径"框角 + 桥引线"把 24 个运放脚留在三角形外
+                # 1.31~1.45 格，引线是遮症状。
                 cx, cy = bx + 1.0, self.ROW["B"]
                 rect = (bx, self.ROW["C"], bx + 2, self.ROW["E"])
-                terminals = {"in1": (bx, self.ROW["C"]),
-                             "in2": (bx, self.ROW["E"]),
-                             "out": (bx + 2, self.ROW["B"])}
+                _kind = kind if kind in sym.OPAMP_KINDS else "U"
+                terminals = {p["name"]: (cx + p["pos"][0], cy - p["pos"][1])
+                             for p in sym.terminal_pins(
+                                 _kind, e.get("params"), "h")}
                 node_map = {"in1": ns[0], "in2": ns[1], "out": ns[2]}
+                # S5.2：网表节点落在块外半格（引脚锚点本身不一定是半格，
+                # 例如 in1.y=cy-0.35）；端子→节点由声明引线补齐，端子仍是
+                # 锚点本身（I14/墨迹级判据量的是端子，不是节点）。
                 node_hint = {}
-                # v1.13.0 S1+：端子在分配框角点，真实锚点在三角左侧外
-                # （in1/in2 = (-1.19, ±0.49)、out = (1.19, 0)）。引线以
-                # **声明导线**下发：先沿端子行平移到锚点列（框外），再落到
-                # 锚点行——不经过三角墨迹，且 sidecar 会把它当导线从字形盒
-                # 排除（旧版由 tikz_emit 画 L 形，穿三角还撑大字形盒）。
-                for _t, _tp in terminals.items():
-                    _a = sym.OPAMP_ANCHORS.get(_t)
-                    _nd = node_map.get(_t)
-                    if _a is None or _nd is None:
-                        continue
-                    # D10：锚点必须按**最终块中心**算（宽高比插列会把块拉宽，
-                    # 字形跟着块中心走；布局期的 cx 会过期）。这里只登记
-                    # (块名, 节点, 端子, 局部偏移)，插列/插行后再生成引线。
-                    self.anchor_specs.append(
-                        (e["name"], _nd, _t, (_a[0], _a[1])))
+                if "in1" in terminals and "in2" in terminals:
+                    node_hint[node_map["in1"]] = (rect[0] - 1.0,
+                                                  _half(terminals["in1"][1]))
+                    node_hint[node_map["in2"]] = (rect[0] - 1.0,
+                                                  _half(terminals["in2"][1]))
+                if "out" in terminals:
+                    node_hint[node_map["out"]] = (rect[2] + 1.0,
+                                                  terminals["out"][1])
                 next_col = bx + 4
             elif t in GLYPH_BLOCK_KINDS:
                 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
@@ -1973,7 +1979,20 @@ class _State:
                                 "rect": rect, "terminals": terminals,
                                 "node_map": node_map, "nodes": e["nodes"],
                                 "params": dict(e["params"]), "element": e,
-                                "glyph_center": (cx, cy) if t in ("Q", "M", "J") else None,
+                                "glyph_center": ((cx, cy)
+                                                 if t in ("Q", "M", "J",
+                                                          "U", "OPAMP")
+                                                 else None),
+                                "anchor_orient": ("h" if t in ("U", "OPAMP")
+                                                  else orient
+                                                  if t in ("Q", "M", "J")
+                                                  else None),
+                                # S5.2：端子已在字形锚点上 → 渲染端不再补锚点引线。
+                                # 旧路径的 `\draw (tpos) -- (Q1.C)` 在这里会退化成
+                                # 零长线段；oracle 的 1pt 容差会把远端点判成"落在
+                                # 零长段上"，进而把两个网并成一个（G1 C/E 假短）。
+                                "anchor_exact": t in ("Q", "M", "J", "U",
+                                                      "OPAMP"),
                                 "anchor_pins": anchor_pins,
                                 "flip": self._flip_blocks.get(e["name"], False)})
 
@@ -3203,11 +3222,18 @@ def _aspect_widen(drawing, min_ratio=None):
     for blk in drawing["blocks"]:
         r = blk["rect"]
         body_spans.append((r[0], r[2]))
+    block_spans = [(b["rect"][0], b["rect"][2]) for b in drawing["blocks"]]
 
     def in_body(x):
         return any(x >= lo - 0.15 and x <= hi + 0.15 for lo, hi in body_spans)
 
-    gaps = [(w, x) for w, x in gaps if w >= 1.0 or not in_body(x)]
+    def in_block(x):
+        return any(x >= lo - 0.15 and x <= hi + 0.15 for lo, hi in block_spans)
+
+    # S5.2：块内不插空列——运放端子=锚点后，块宽被插列改变会让
+    # 「端子 == 锚点」失效（G8/G26 的 finalize 自洽断言就是这条）。
+    gaps = [(w, x) for w, x in gaps
+            if not in_block(x) and (w >= 1.0 or not in_body(x))]
     gaps.sort(reverse=True)
     add = {}
     gi = 0
@@ -3311,35 +3337,71 @@ def _aspect_widen(drawing, min_ratio=None):
         op["pos"] = rp(op["pos"])
 
 
-def _materialize_anchor_leads(drawing):
-    """D10：按**最终块中心**生成运放锚点引线 + anchor_pins。
+def _finalize_block_anchors(drawing):
+    """S5.2：布局定型后把端子钉回字形锚点（插列/插行会改变块中心）。
 
-    布局期的 cx/cy 会被 `_aspect_widen` 的插列改掉（块被拉宽后字形中心右移），
-    若还用旧中心，锚点会落在三角形外 0.5 格以上。这里统一用最终 rect 中心。
+    * U/OPAMP：端子是布局真值（导线已接上），由三只端子反推字形中心；
+      三处反推不一致（>1e-6）→ EmbedError，不许静默歪字形。
+    * Q/M/J：字形中心是渲染真值，端子由「中心 + 锚点」重算；若相对布局期
+      有位移，把同坐标的导线端点/节点一起吸附，保持"端子 == 引线终点"。
     """
-    specs = drawing.pop("anchor_specs", None) or []
-    if not specs:
-        return
-    byname = {b["name"]: b for b in drawing.get("blocks") or []}
-    pins = {}
-    for name, node, tname, off in specs:
-        blk = byname.get(name)
-        if not blk:
+    drawing.pop("anchor_specs", None)
+
+    def snap(mapping):
+        if not mapping:
+            return
+
+        def mp(p):
+            return mapping.get((round(p[0], 6), round(p[1], 6)), p)
+
+        for node, pos in drawing["nodes"].items():
+            drawing["nodes"][node] = mp(pos)
+        drawing["wires"] = [([mp(p) for p in pts], net, owner)
+                            for pts, net, owner in drawing["wires"]]
+        for port in drawing.get("ports") or []:
+            port["pos"] = mp(port["pos"])
+        for op in drawing.get("opens") or []:
+            op["pos"] = mp(op["pos"])
+
+    for blk in drawing.get("blocks") or []:
+        t = blk.get("type")
+        if t in ("U", "OPAMP"):
+            terms = blk.get("terminals") or {}
+            need = ("in1", "in2", "out")
+            if not all(k in terms for k in need):
+                continue
+            a = sym.OPAMP_ANCHORS
+            cxs = [terms[k][0] - a[k][0] for k in need]
+            cys = [terms[k][1] + a[k][1] for k in need]
+            if max(cxs) - min(cxs) > 1e-6 or max(cys) - min(cys) > 1e-6:
+                raise EmbedError(
+                    "块 %s 端子与运放锚点不自洽：cx=%s cy=%s"
+                    % (blk.get("name"), [round(v, 4) for v in cxs],
+                       [round(v, 4) for v in cys]))
+            blk["glyph_center"] = (cxs[0], cys[0])
+            blk["anchor_pins"] = [terms[k] for k in need]
             continue
-        r = blk["rect"]
-        cx, cy = (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0
-        ax, ay = cx + off[0], cy - off[1]
-        pins.setdefault(name, []).append((ax, ay))
-        tpos = (blk.get("terminals") or {}).get(tname)
-        if tpos is None:
-            continue
-        if tname == "out":
-            pts = [tpos, (ax, ay)]
-        else:
-            pts = [tpos, (tpos[0], ay), (ax, ay)]
-        drawing["wires"].append((pts, node, name))
-    for name, ps in pins.items():
-        byname[name]["anchor_pins"] = ps
+        if t in ("Q", "M", "J"):
+            gc = blk.get("glyph_center")
+            if not gc:
+                continue
+            try:
+                pins = sym.terminal_pins(blk["kind"], blk.get("params"),
+                                         blk.get("anchor_orient") or "h")
+            except Exception:
+                continue
+            new = {p["name"]: (gc[0] + p["pos"][0], gc[1] - p["pos"][1])
+                   for p in pins}
+            old = blk.get("terminals") or {}
+            mapping = {}
+            for name, pos in new.items():
+                if name in old and not _eq(old[name], pos):
+                    mapping[(round(old[name][0], 6),
+                             round(old[name][1], 6))] = pos
+            if mapping:
+                snap(mapping)
+                blk["terminals"] = new
+            blk["anchor_pins"] = list(new.values())
 
 
 def _verify(drawing):

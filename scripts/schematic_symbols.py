@@ -13,7 +13,9 @@
 别名 h/v/h_flip/v_flip 便于布局层直接使用。
 """
 
+import json
 import math
+import os
 
 # ---------------------------------------------------------------------------
 # 基础几何
@@ -170,20 +172,49 @@ def node_pin_names(kind):
     return PIN_NODE_ORDER.get(kind)
 
 
-# v1.13.0 S1+（能力 A 返工）：circuitikz 字形**实测锚点**（cm，节点局部系，
-# y 向上；european 样式）。只登记走 circuitikz 节点、且引线按锚点落墨的
-# 四类（M/J）。数值来源 = tools/anchor_probe.tex 真编译 + \pgfpointanchor，
-# 由 test/cases/tikz_anchor_cases.py 逐值复测（容差 0.01pt）；circuitikz
-# 升级导致锚点漂移时该门先红，引线不会静默歪。
+# v1.14.0 S5.1：circuitikz 字形锚点的**唯一真源** = scripts/symbols_anchors.json，
+# 由 tools/measure_anchors.py 真编译 `\pgfpointanchor` 生成（带 probe sha）。
+# 手填常数到此为止：v1.13.0 的表是在 bipoles/length 默认 1.4cm 下量的，
+# 而 emit_tikz 发射时设的是 1cm —— 表比真实字形大 1.4 倍（G −0.98 vs −0.7、
+# D/S 0.7701 vs 0.55、npn C/E 1.0 vs 0.55），布局端子因此一直漂在脚外。
 # 注意：M_nmos_d/M_pmos_d/SCR/TRIAC/IGBT/Q_photo 是自绘字形，不在表里
 # （它们的引脚端点就是绘制端点，注册表 pins() 即真值）。
-TIKZ_ANCHORS = {
-    "M_nmos": {"G": (-0.9800, 0.0000), "D": (0.0, 0.7701), "S": (0.0, -0.7701)},
-    # p 型字形在 circuitikz 里上下镜像：D 在下、S 在上（探针实测）。
-    "M_pmos": {"G": (-0.9800, 0.0000), "D": (0.0, -0.7701), "S": (0.0, 0.7701)},
-    "J_njfet": {"G": (-0.9800, -0.2695), "D": (0.0, 0.7701), "S": (0.0, -0.7701)},
-    "J_pjfet": {"G": (-0.9800, 0.2695), "D": (0.0, -0.7701), "S": (0.0, 0.7701)},
+_ANCHOR_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "symbols_anchors.json")
+_ANCHOR_KIND_SHAPE = {
+    "Q_npn": "npn", "Q_pnp": "pnp",
+    "M_nmos": "nmos", "M_pmos": "pmos",
+    "J_njfet": "njfet", "J_pjfet": "pjfet",
 }
+
+
+def _load_anchors(path=_ANCHOR_JSON):
+    """读锚点 JSON；缺文件/缺形状直接 raise（绝不静默回退到手填表）。"""
+    with open(path, "r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    shapes = data.get("shapes") or {}
+    table = {}
+    for kind, shape in _ANCHOR_KIND_SHAPE.items():
+        entry = shapes.get(shape)
+        if not entry:
+            raise RuntimeError("symbols_anchors.json 缺形状 %r（kind=%s）"
+                               % (shape, kind))
+        table[kind] = {pin: tuple(vals["native"])
+                       for pin, vals in entry.items()}
+    op = shapes.get("op amp")
+    if not op:
+        raise RuntimeError("symbols_anchors.json 缺形状 'op amp'")
+    opamp = {pin: tuple(vals["native"]) for pin, vals in op.items()}
+    meta = {"probe_sha256": data.get("probe_sha256"),
+            "anchors_sha256": data.get("anchors_sha256"),
+            "cm_to_pt": data.get("cm_to_pt")}
+    return table, opamp, meta
+
+
+TIKZ_ANCHORS, OPAMP_ANCHORS, ANCHOR_META = _load_anchors()
+
+# 运放族（同一个 circuitikz `op amp` 节点，锚点 in1/in2/out 单源）。
+OPAMP_KINDS = frozenset(("U", "OPAMP", "Diff", "CMP", "MULT"))
 
 
 def glyph_pins(kind, params=None, orient="h"):
@@ -191,6 +222,9 @@ def glyph_pins(kind, params=None, orient="h"):
 
     与渲染器同源——布局端子、几何门、引线终点都读这一张表。
     """
+    if kind in OPAMP_KINDS:
+        return [(name, *_tr(orient, *OPAMP_ANCHORS[name]))
+                for name, _x, _y in get(kind).pins if name in OPAMP_ANCHORS]
     table = TIKZ_ANCHORS.get(kind)
     if not table:
         return pins(kind, params, orient)
@@ -199,17 +233,8 @@ def glyph_pins(kind, params=None, orient="h"):
 
 
 # v1.13.0 S1+：circuitikz op amp 锚点（cm，节点局部系，y 向上）。
-# 与 TIKZ_ANCHORS 分开：U 的**布局端子**仍是分配框角点（动它会牵动 6 张
-# 运放图的走线），这里只供渲染器把引线落到真实锚点、绕开三角墨迹。
-# v1.14.0 S4/D10：旧表 (−1.19,±0.49) 是在 circuitikz **默认**
-# bipoles/length=1.4cm 下量的；emit_tikz 已把 bipoles/length 设成 1cm，
-# 运放整体缩到 1/1.4 → 真锚点 = (−0.85,±0.35)/(0.85,0)。旧值让 18 个
-# 运放脚漂在三角形外约 0.34cm（实测 G8：声明 57.5pt vs 真脚 79.0pt）。
-OPAMP_ANCHORS = {
-    "in1": (-0.8500, 0.3500),
-    "in2": (-0.8500, -0.3500),
-    "out": (0.8500, 0.0000),
-}
+# v1.14.0 S5.1：改由 symbols_anchors.json 提供（op amp 三锚点 in1/in2/out），
+# 不再手填；布局端子 = 这三个锚点（见 schematic_grid.place_blocks）。
 
 # v1.13.0 S1+：circuitikz 各形状的**原生朝向**——C（MOS/JFET 的 D）是否在下。
 # npn/nmos/njfet 原生 C/D 在上、E/S 在下；pnp/pmos/pjfet 原生相反。

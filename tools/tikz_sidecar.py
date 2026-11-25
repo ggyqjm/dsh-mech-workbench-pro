@@ -221,7 +221,21 @@ def build_sidecar(drawing, td, svg_data, scale):
                 best_inl, cands = inl, [(ox, oy)]
             elif inl == best_inl:
                 cands.append((ox, oy))
-    ox, oy = _pick_offset(cands)
+    # v1.14.0 S4：engine→tex 的平移是**确定量**（emit_tikz 用同一函数取
+    # min x / min y），不是待猜量。多数表决在多张 1 格引线图上会出现
+    # "整体错 1 格"的同分候选（本文档 G14：oy=1.5 vs 真值 2.5），
+    # 器件引脚恰好落到同一引线另一端而"看起来都连上"，电源端口却落到
+    # 页外（PWR 悬空）。以渲染端 frame 为准，表决只在 frame 不可得时兜底。
+    try:
+        from schematic_labels import engine_to_tikz_frame as _frame
+        _fx, _fy = _frame(drawing)
+        _near = min(cands, key=lambda c: (abs(c[0] - _fx) + abs(c[1] - _fy)))
+        if abs(_near[0] - _fx) <= 0.05 and abs(_near[1] - _fy) <= 0.05:
+            ox, oy = _fx, _fy
+        else:
+            ox, oy = _pick_offset(cands)
+    except Exception:                       # pragma: no cover - 路径未挂时降级
+        ox, oy = _pick_offset(cands)
 
     def E(q):
         """engine 坐标 → 渲染 tex 坐标（经多数表决偏移）。"""
@@ -266,6 +280,18 @@ def build_sidecar(drawing, td, svg_data, scale):
 
     def _on_wires(pt):
         return any(_on_poly(pt, poly) for poly in wire_polys)
+
+    def _seg_on_wires(seg):
+        """整段都压在声明导线上（含中点）才算导轨段。
+
+        v1.14.0 S4：偏移修正后 wire_polys 与块边框**角点精确重合**，
+        只看两端会把 IC 的整条边框当成导线排除 → 块本体盒缺失 →
+        边框墨迹当导线，VCC/GND 假短接（G25）。中点也命中才排除。
+        """
+        mid = ((seg["p1"][0] + seg["p2"][0]) / 2.0,
+               (seg["p1"][1] + seg["p2"][1]) / 2.0)
+        return (_on_wires(seg["p1"]) and _on_wires(seg["p2"])
+                and _on_wires(mid))
 
     body_rects_raw = []
     for dev in drawing.get("devices", []):
@@ -389,6 +415,14 @@ def build_sidecar(drawing, td, svg_data, scale):
         # 口径，又让 oracle 把引线当符号笔画剔除（G4 节点 5 开路）。
         _bt = blk.get("type")
         _gc = blk.get("glyph_center")
+        # v1.14.0 S4：IC（矩形边框块）的本体就是 block_borders 矩形。
+        # 实测盒会把块上方/下方的**电源端口符号**一起圈进来（G25 的 VCC
+        # 箭头把 IC 盒抬到 y=97.4），随后合法 VCC 引线被判 I2 穿体。
+        if _bt == "IC":
+            glyph_boxes.append({"owner": str(blk.get("name")),
+                                "kind": "glyph", "rect": box})
+            block_inks.append(box)
+            continue
         # J（JFET）本体不是圆，±0.5 兜底会漏掉栅条（G16 oracle short），
         # 保留其实测盒；I13 的 10 张红本来也不含 G16。
         if _bt in ("Q", "M", "U", "OPAMP") and _gc:
@@ -405,7 +439,7 @@ def build_sidecar(drawing, td, svg_data, scale):
             for p in (seg["p1"], seg["p2"]):
                 if (x0 - 1.0 <= p[0] <= x0 + w + 1.0
                         and y0 - 1.0 <= p[1] <= y0 + h + 1.0):
-                    if not _on_wires(seg["p1"]) and not _on_wires(seg["p2"]):
+                    if not _seg_on_wires(seg):
                         cand.append(seg)
                     break
         _bxs, _bys = _arc_pts(x0, y0, w, h)

@@ -521,6 +521,12 @@ def compare(spec, svg_data, geometry):
                                 seg["p2"][0], seg["p2"][1]))
 
     pins = geometry.get("pins") or []
+    # v1.14.0 S4：电源端口化后，同一电源/地网的各引脚不再由一条全局轨
+    # 连成单块墨迹，而是各挂一个同名电源符号（VCC 上箭头 / GND 三横线）。
+    # 画法语义 = "同名电源符号全局等电位"（KiCad 同款）：这些节点不做
+    # 墨迹连通性检查，改由"每个 P/G 引脚都有 1 格引线 + 端口"保证。
+    power_nodes = {str(p["node"]) for p in pins
+                   if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
     mismatch = []
     if not pins:
         return {
@@ -630,6 +636,8 @@ def compare(spec, svg_data, geometry):
                                    % (pin["name"], pin["pin"], TOL),
                          "where": [pin["x"], pin["y"]]})
     for node, comps in comp_of_node.items():
+        if str(node) in power_nodes:
+            continue          # S4：电源符号全局等电位，不要求墨迹同块
         if len(comps) > 1:
             mismatch.append({"kind": "open",
                              "detail": "节点 %s 的引脚分布在 %d 个互不连通的走线分量里"
@@ -665,14 +673,16 @@ def compare(spec, svg_data, geometry):
     all_comps = {comp for comps in comp_of_node.values() for comp in comps}
     # B21-4：分母改为"必须画成走线的节点数"（≥2 引脚），度 1 开路端不计。
     # 否则 L4 这类 4 个开路输出的图会被"分量 2 < 节点 6"误判成短接。
-    expected_components = expected.get("wire_nodes", len(expected["nodes"]))
+    _refs = expected.get("pin_refs") or {}
+    expected_components = len([n for n, r in _refs.items()
+                               if len(r) >= 2 and str(n) not in power_nodes])
     drawn_components = len({dsu.find(_quant(s["p1"])) for s in segments})
     if drawn_components < expected_components and not mismatch:
         mismatch.append({"kind": "short",
                          "detail": "走线连通分量 %d < 需连线节点数 %d（疑似短接）"
                                    % (drawn_components, expected_components),
                          "where": None})
-    if expected["ground"] is not None:
+    if expected["ground"] is not None and str(expected["ground"]) not in power_nodes:
         ground_comps = comp_of_node.get(str(expected["ground"]), set())
         if len(ground_comps) > 1:
             mismatch.append({"kind": "open", "detail": "地节点不唯一/不连通", "where": None})

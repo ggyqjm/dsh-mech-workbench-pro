@@ -96,9 +96,22 @@ def case_d1_three_backends(failures):
         if label == "circuitikz" and out.get("ok"):
             page = out.get("page_cm") or {}
             long_e = max(page.get("w", 0), page.get("h", 0))
-            _check(8.7 <= long_e <= 9.3,
-                   "D1 circuitikz page_cm 长边 %.3f 在 [8.7,9.3]（page=%s）"
-                   % (long_e, page), failures)
+            cell = out.get("cell_cm")
+            # v1.14.0 S4/S-7：size_cm 从"目标页宽"改为**上限**（缺省 9cm）。
+            # 页面随内容定尺，cell 固定 0.90；不许靠缩 cell 去凑页宽。
+            _lim = float(spec.get("size_cm") or 9.0) + 0.05
+            _check(long_e <= _lim,
+                   "D1 circuitikz page_cm 长边 %.3f ≤ size_cm+0.05（%.2f，page=%s）"
+                   % (long_e, _lim, page), failures)
+            _check(cell is not None and 0.79 <= float(cell) <= 0.90,
+                   "D1 circuitikz cell_cm %.3f ∈ [0.79,0.90]" % float(cell or 0),
+                   failures)
+    # v1.14.0 S4：size_cm=3 必须显式拒答（too_dense），不许静默超限出图
+    _mut = _g1_spec("d1_size3.png", backend="circuitikz", size_cm=3)
+    _out = _run_cli(_mut, env=env)
+    _check(_out.get("ok") is False and _out.get("error_code") == "too_dense",
+           "D1 size_cm=3 必须 too_dense 拒答（got ok=%s code=%s）"
+           % (_out.get("ok"), _out.get("error_code")), failures)
     return failures
 
 

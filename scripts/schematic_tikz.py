@@ -57,6 +57,12 @@ DIGITAL_PNG_DPI = 750
 DIGITAL_PAGE_MIN_CM = 3.3
 DIGITAL_PAGE_MAX_CM = 10.0
 DIGITAL_PAGE_FIT = True      # 变异钩子：False 时不自动适配（MUT-G15）
+# v1.14.0 S4/S6（S-7）：模拟族也改为"墨迹定尺"。cell 固定 0.90cm/格，
+# 页面 = 内容跨度 × cell + 白边；只有 >10cm 才整体缩，<3.3cm 才补白边。
+# 旧口径"固定 9cm 页宽再反算 cell"是 M3：去轨后内容变小，cell 反被顶到
+# 1.0+，34 张里 30 张出带。
+ANALOG_CELL_CM = 0.90
+ANALOG_PAGE_MIN_CM = 5.0
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
                "Q1", "Q2", "C1", "C2", "C3", "RL"}),                # G7
@@ -305,10 +311,28 @@ def render(spec):
                 % (_size_requested, target, DIGITAL_CELL_CM,
                    DIGITAL_PNG_DPI))
     else:
-        info = compile_tex(tex, "schematic", target)
+        # S-7：cell 固定，页面随内容缩。>10cm 才整体缩；短边 <4cm 补白边
+        # （白边不改变 cell，只在页面上留白，避免窄条图 PNG 过小/贴边）。
+        info = compile_tex(tex, "schematic", target,
+                           ink_scale=ANALOG_CELL_CM)
+        _big = max(info["page_cm"]["w"], info["page_cm"]["h"])
+        if _big > SIZE_CEIL_CM:
+            # 留 0.12cm 余量：标定页含固定 2pt 白边，按 10.00 反算会得到
+            # 10.01~10.02（dirty 02/12、real P3 实测）。
+            _target_cm = SIZE_CEIL_CM - 0.12
+            _ink2 = info["scale"] * _target_cm / _big
+            info = compile_tex(tex, "schematic", target, ink_scale=_ink2)
+        _short = min(info["page_cm"]["w"], info["page_cm"]["h"])
+        if _short < ANALOG_PAGE_MIN_CM:
+            _pad_cm = (ANALOG_PAGE_MIN_CM - _short) / 2.0
+            info = compile_tex(tex, "schematic", target,
+                               ink_scale=info["scale"],
+                               border_pt=2.0 + _pad_cm * 28.4528)
+        target = round(max(info["page_cm"]["w"], info["page_cm"]["h"]), 3)
     # 可读性下限在**校准后的最终页宽**上判（脏测试 #10 口径；pass-1 是
     # scale=1 尺度，判不了校准后的密度——tikz_cases 同样在 final 后判）
-    cell_cm = info["page_cm"]["w"] / max(span_x + 0.4, 1e-6)
+    # S-7：cell_cm 取真实墨迹尺度（info["scale"]），不再用页宽反算。
+    cell_cm = float(info["scale"])
     if cell_cm < CELL_FLOOR_CM:
         raise V2Error(
             "too-dense：cell_cm=%.3f 低于 %.2f（%.2fcm 宽装不下 %.1f 格跨度的可读标签）"

@@ -74,6 +74,7 @@ class _Board:
         self.glyphs = []    # 块等近似包络
         self.inner = {}     # 块内部点 -> 块名（任何走线不得穿）
         self.outline = {}   # 块描边周界点 -> 块名（B21-4：回线不得贴块框跑）
+        self.power_nets = set()
 
     def claim_point(self, p, net, tag):
         k = _k(p)
@@ -237,6 +238,8 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # _verify 要求本体定长 1.0 格；插线只平移整件，不拉伸本体。
     _insert_lines(drawing, spec.get("column_inserts"), 0)
     _insert_lines(drawing, spec.get("row_inserts"), 1)
+    # D10：运放锚点按**最终**块中心生成（插列可能把块拉宽，布局期中心已过期）。
+    _materialize_anchor_leads(drawing)
     # v1.13.0 EDA S1：端口/riser 在布局定型之后补（否则改变宽高比与插列）。
     # 只给 v2 出版通道（42 金标准 / schematic.py CLI）加——符号夹具
     # （P1/symbol_spec/tikz 几何变异）测的是"符号本身"，加电源端口会改变
@@ -1529,6 +1532,8 @@ def _insert_lines(drawing, cuts, axis=0):
                             for k, v in (blk.get("terminals") or {}).items()}
         if blk.get("glyph_center"):
             blk["glyph_center"] = mp(blk["glyph_center"])
+        if blk.get("anchor_pins"):
+            blk["anchor_pins"] = [mp(p) for p in blk["anchor_pins"]]
     post_pins = {}
     for dev in drawing["devices"]:
         for idx, p in enumerate(dev["pins"]):
@@ -1550,6 +1555,14 @@ def _insert_lines(drawing, cuts, axis=0):
     drawing["nodes"] = {k: wp(v) for k, v in drawing["nodes"].items()}
     for port in drawing.get("ports") or []:
         port["pos"] = wp(port["pos"])
+    # v1.14.0 S4：电源端口符号的位置也必须跟随插行/插列——旧版只平移了
+    # ports/taps，power_ports 留在原位，导线端点被拉走 1 格后端口悬空
+    # （G19 的 GND 端口 pin 落在引线中点，I4 成批误报）。
+    for pp in drawing.get("power_ports") or []:
+        if pp.get("pos"):
+            pp["pos"] = mp(pp["pos"])
+    if drawing.get("power_dots"):
+        drawing["power_dots"] = [mp(p) for p in drawing["power_dots"]]
     for op in drawing.get("opens") or []:
         op["pos"] = wp(op["pos"])
     for key in ("supply_taps", "gnd_taps"):
@@ -1560,18 +1573,19 @@ def _insert_lines(drawing, cuts, axis=0):
 
 
 def _add_power_ports(drawing):
-    """v1.13.0 EDA S1（RULE-1/3）：在**布局定型之后**补电源端口。
+    """v1.14.0 S4：电源端口化——每个电源/地抽头各挂一个端口，**不画全局轨**。
 
-    必须在 `_aspect_widen` / `_verify` / `_insert_lines` 之后调用——riser
-    会改变 ink bbox 的高宽比，若在定型前加入，会改变插列数量、整体平移
-    图形（实测：P1-3a 出现 45° 引线、MUT-GEOM-b/c 与半格门连锁失败）。
+    旧版把同一轨的所有抽头用一条横贯页面的干道连起来，再在中间放一个
+    端口；那条干道就是用户看到的"三边框"（左竖 + 顶横 + 底横）。S4 起
+    取消干道：每个抽头竖 **1.0 格** 引线（工作令 §2.1 的硬要求），末端落
+    VCC（上箭头+网名）/GND（三横线）。同网靠"同名电源符号"等电位。
 
-    做法：在每根轨的内侧抽头竖 1.2 格 riser（0.5 格整），末端落
-    VCC（上箭头+网名）/GND（三横线）端口符号。轨因此退到 bbox 内 >1 格，
-    单条折线不再横贯/纵贯整页；同网仍是一整块墨迹（E2 不分裂）。
+    必须在布局定型之后调用（riser 会改 ink bbox）。
     """
     if not drawing.get("wires"):
         return
+    if drawing.get("power_ports"):
+        return          # S4：每脚直挂端口已在 finish() 里生成，不再补轨端口
     supply = drawing.get("supply")
     ground = drawing.get("ground")
     supply_name = "VCC"
@@ -1585,28 +1599,16 @@ def _add_power_ports(drawing):
             (supply, drawing.get("supply_taps"), drawing.get("supply_row"),
              True, "vcc", supply_name),
             (ground, drawing.get("gnd_taps"), drawing.get("gnd_row"),
-             False, "gnd", "")):
+             False, "gnd", "GND")):
         if net is None or row is None or not taps:
             continue
-        xs = sorted({_norm_point(t)[0] for t in taps})
-        x = ((xs[0] + xs[-1]) / 2.0) if len(xs) >= 2 else xs[0] + 1.0
-        _xs_all = [p[0] for p in (drawing.get("nodes") or {}).values()]
-        for _d in drawing.get("devices") or []:
-            _xs_all.extend((_d["body_rect"][0], _d["body_rect"][2]))
-        for _b in drawing.get("blocks") or []:
-            _xs_all.extend((_b["rect"][0], _b["rect"][2]))
-        for _pts, _n, _o in drawing.get("wires") or []:
-            _xs_all.extend(p[0] for p in _pts)
-        if _xs_all:
-            _lo, _hi = min(_xs_all), max(_xs_all)
-            if _hi - _lo >= 3.0:
-                x = max(_lo + 1.5, min(_hi - 1.5, x))
-        x = round(x * 2.0) / 2.0
-        end = (x, row - 1.2) if up else (x, row + 1.2)
-        drawing["wires"].append(([(x, row), _norm_point(end)], net, "power"))
-        dots.append(_norm_point((x, row)))
-        ports.append({"net": str(net), "pos": _norm_point(end),
-                      "kind": kind, "label": label})
+        xs = sorted({round(_norm_point(t)[0] * 2.0) / 2.0 for t in taps})
+        for x in xs:
+            end = (x, row - 1.0) if up else (x, row + 1.0)
+            drawing["wires"].append(([(x, row), _norm_point(end)], net, "power"))
+            dots.append(_norm_point((x, row)))
+            ports.append({"net": str(net), "pos": _norm_point(end),
+                          "kind": kind, "label": label})
     if ports:
         drawing["power_ports"] = ports
         drawing["power_dots"] = dots
@@ -1619,6 +1621,10 @@ class _State:
         self.v2 = v2
         self.elements = elements
         self.spec = spec
+        # v1.14.0 S4：电源端口化只作用于**出版通道**（circuitikz / engine=v2）。
+        # mpl 兼容通道与符号夹具有自己的轨表示，给它们塞端口会丢轨、
+        # 把墨迹改形（P1 单体形状表、p1 集成样例）。
+        self.publish = str(spec.get("engine") or "").lower() == "v2"
         self.ground = ground
         self.supply = supply
         self.degree = degree
@@ -1646,7 +1652,10 @@ class _State:
         self.block_corridors = []  # 块端子出线走廊 (rect, net, owner, pin)
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
+        self.direct_ports = []  # S4：每脚直挂的电源/地端口（1 格引线）
+        self.supply_label = "VCC"
         self._anchor_leads = []  # v1.13.0 S1+：运放"端子→实测锚点"引线（声明导线）
+        self.anchor_specs = []   # D10：插列/插行后再按最终块中心生成锚点引线
         self.supply_row = self.ROW["RAIL"]
         self.gnd_row = self.ROW["GND"]
 
@@ -1806,15 +1815,11 @@ class _State:
                     _nd = node_map.get(_t)
                     if _a is None or _nd is None:
                         continue
-                    _ax, _ay = cx + _a[0], cy - _a[1]
-                    anchor_pins.append((_ax, _ay))
-                    if _t == "out":
-                        _pts = [_tp, (_ax, _ay)]
-                    else:
-                        # 竖直段压在本体左边界（x=端子列）上，只把最后 0.19
-                        # 格水平短头伸到锚点——新增墨迹不进入标签可放区。
-                        _pts = [_tp, (_tp[0], _ay), (_ax, _ay)]
-                    self._anchor_leads.append((_pts, _nd, e["name"]))
+                    # D10：锚点必须按**最终块中心**算（宽高比插列会把块拉宽，
+                    # 字形跟着块中心走；布局期的 cx 会过期）。这里只登记
+                    # (块名, 节点, 端子, 局部偏移)，插列/插行后再生成引线。
+                    self.anchor_specs.append(
+                        (e["name"], _nd, _t, (_a[0], _a[1])))
                 next_col = bx + 4
             elif t in GLYPH_BLOCK_KINDS:
                 # v1.8.6：自带固定引脚的块级符号（4/5 脚）。端子坐标不是
@@ -2488,9 +2493,7 @@ class _State:
         self.board.block_body(rect, orient_axis, (a_node, b_node))
         self.board.claim_point(pin_a, a_node, "pin")
         self.board.claim_point(pin_b, b_node, "pin")
-        # 轨引线走廊预留：轨侧引脚→轨行的竖直半格边提前占住
-        self._reserve_rail_corridor(pin_a, a_node, rail_row_a)
-        self._reserve_rail_corridor(pin_b, b_node, rail_row_b)
+        # S4：电源脚改为"每脚直挂端口 + 1 格引线"，不再预留到轨行的竖直走廊。
         self.devices.append({
             "name": name, "kind": e["kind"], "type": e["type"],
             "orient": orient, "a_node": a_node, "b_node": b_node,
@@ -2580,6 +2583,45 @@ class _State:
         return pos
 
     # ---- 走线 ----
+    def _power_tap(self, pin, node, outward):
+        """S4：电源/地脚直挂端口——从引脚沿"背离本体"方向拉 1 格引线，
+        末端放 VCC/GND 符号。首选外法向；该侧被外网占住时依次换另三向，
+        保证引线不穿他网（G19 的端口贴脚曾被 U 输出点占住）。"""
+        snet = str(node)
+        ox, oy = _norm_point(outward)
+        dirs = [(ox, oy)]
+        for d in ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)):
+            if d != (ox, oy):
+                dirs.append(d)
+        for dx, dy in dirs:
+            end = _norm_point((pin[0] + dx, pin[1] + dy))
+            if not self._pos_free(end, snet):
+                continue
+            try:
+                self._add_run([pin, end], snet, "power")
+            except EmbedError:
+                continue
+            kind = "vcc" if snet == str(self.supply) else "gnd"
+            label = self.supply_label if kind == "vcc" else "GND"
+            self.direct_ports.append({"net": snet, "pos": end,
+                                      "kind": kind, "label": label})
+            if kind == "vcc":
+                self.supply_taps.append(end)
+            else:
+                self.gnd_taps.append(end)
+            return
+        # 四向都占：仍然按外法向强制落一个端口（电力连通优先，lint 兜底）
+        end = _norm_point((pin[0] + ox, pin[1] + oy))
+        self._add_run([pin, end], snet, "power", force=True)
+        kind = "vcc" if snet == str(self.supply) else "gnd"
+        label = self.supply_label if kind == "vcc" else "GND"
+        self.direct_ports.append({"net": snet, "pos": end,
+                                  "kind": kind, "label": label})
+        if kind == "vcc":
+            self.supply_taps.append(end)
+        else:
+            self.gnd_taps.append(end)
+
     def _rail_target(self, pin, node, rrow):
         """轨行上的引线落点：目标点被外网占了就沿轨行爬行找空位。"""
         base = (pin[0], rrow)
@@ -2602,6 +2644,45 @@ class _State:
                 if not blocked:
                     return cand
         return base
+
+    def _axial_stub(self, dev, pin):
+        """器件引脚轴向坐标带 .25 尾数时，返回"沿轴走到最近半格"的点。
+
+        只在引脚确实偏离半格时给值；返回点用于 BFS 起点（避免在 .25 行/
+        列上横走产生非半格自由折点）。"""
+        def _quarter_tail(v):
+            """v 恰好落在 x.25 / x.75（偏离半格 ~0.25）才需要轴向让位。
+
+            0.02 这类微小尾数是摆位精度问题，不该靠"拉 0.5 格引线"绕，
+            否则会横穿邻网（实测 G2 假短路）。"""
+            f = abs(v * 2.0 - round(v * 2.0))
+            return 0.35 < f < 0.65
+        pins = dev.get("pins") or []
+        if len(pins) < 2:
+            return None
+        bc = dev.get("body_center") or (0.0, 0.0)
+        same_x = abs(pins[0][0] - pins[1][0]) < 1e-6
+        same_y = abs(pins[0][1] - pins[1][1]) < 1e-6
+        if same_x:
+            if not _quarter_tail(pin[1]):
+                return None
+            up = pin[1] >= bc[1]
+            h = (math.ceil(pin[1] * 2.0 - 1e-9) if up
+                 else math.floor(pin[1] * 2.0 + 1e-9)) / 2.0
+            cand = (pin[0], h)
+        elif same_y:
+            if not _quarter_tail(pin[0]):
+                return None
+            right = pin[0] >= bc[0]
+            h = (math.ceil(pin[0] * 2.0 - 1e-9) if right
+                 else math.floor(pin[0] * 2.0 + 1e-9)) / 2.0
+            cand = (h, pin[1])
+        else:
+            return None
+        if not self._pos_free(cand, str(dev.get("a_node"))
+                              if _eq(pin, pins[0]) else str(dev.get("b_node"))):
+            return None
+        return cand
 
     def _lead_route(self, pin, target, node, rrow=None):
         """BFS 到 target；轨连接失败时沿轨行爬行重试；再不行 L 形强制连。
@@ -2635,10 +2716,48 @@ class _State:
             corner = (pin[0], target[1])
         return [pin, corner, target], target, True
 
+    def _nodes_off_bodies(self):
+        """节点代表点落在某器件**体内**（非引脚）时，挪到最近的空格点。
+
+        典型：G24 的 node5=(0,7) 恰好是 Rp 本体中心，三条引线都汇到体内
+        → I2 穿体。节点只表示"网的代表坐标"，不要求固定格点；挪半格即可。
+        """
+        rects = [d["body_rect"] for d in self.devices]
+        rects += [b["rect"] for b in self.blocks]
+        pin_pts = {(_k(p)) for d in self.devices for p in d["pins"]}
+        for node, pos in list(self.nodes_pos.items()):
+            if _k(pos) in pin_pts:
+                continue
+            def inside(p):
+                return any(r[0] + 0.01 < p[0] < r[2] - 0.01
+                           and r[1] + 0.01 < p[1] < r[3] - 0.01
+                           for r in rects)
+            if not inside(pos):
+                continue
+            for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5),
+                           (1.0, 0), (-1.0, 0), (0, 1.0), (0, -1.0)):
+                cand = _norm_point((pos[0] + dx, pos[1] + dy))
+                if not inside(cand) and self._pos_free(cand, node):
+                    self.nodes_pos[node] = cand
+                    break
+
     def route_all(self):
+        self._nodes_off_bodies()
         # 节点格点登记（此后 BFS 知道节点属于哪个网）
         for node, pos in self.nodes_pos.items():
             self.board.claim_point(pos, node, "node")
+        # S4：电源端口化后不再有"全局轨行"，端口跟着各自引脚走；
+        # 旧"纵向端口带"（按轨行裁剪非电源网）会把排版挤到绕块远行
+        # （G19 的 Rg 被迫改走顶部，堵死 R3b → 贴 opamp 左边拉 L 假短接），
+        # 已删除。异网相触由点/边占用（claim_*）与端口直挂保证。
+        self.board.power_nets = {str(n) for n in (self.supply, self.ground)
+                                 if n is not None}
+        for d in self.devices:
+            e = d.get("element") or {}
+            if (e.get("type") in ("V", "VAC", "I")
+                    and self.supply in (e.get("nodes") or [])):
+                self.supply_label = str(d.get("name") or "VCC")
+                break
         self.supply_taps = []
         self.gnd_taps = []
 
@@ -2649,6 +2768,17 @@ class _State:
                 if manual:
                     for path in manual:
                         self._add_run(path, node, dev["name"])
+                    continue
+                if self.publish and str(node) in self.board.power_nets:
+                    bc = dev.get("body_center") or (
+                        (dev["pins"][0][0] + dev["pins"][-1][0]) / 2.0,
+                        (dev["pins"][0][1] + dev["pins"][-1][1]) / 2.0)
+                    dx, dy = pin[0] - bc[0], pin[1] - bc[1]
+                    if abs(dx) >= abs(dy) and abs(dx) > EPS:
+                        out = (1.0 if dx > 0 else -1.0, 0.0)
+                    else:
+                        out = (0.0, 1.0 if dy > 0 else -1.0)
+                    self._power_tap(pin, node, out)
                     continue
                 if node in self.rail_rows:
                     rrow = self.rail_rows[node]
@@ -2668,7 +2798,16 @@ class _State:
                     if target[1] == self.gnd_row:
                         self.gnd_taps.append(target)
                     continue
-                path, target, force = self._lead_route(pin, target, node, rrow)
+                # G18：引脚轴向坐标带 .25 尾数（器件轴长 1.5，本体居中在 1.25）
+                # 时，引线必须先沿**器件轴**走到半格行/列，再拐弯；否则在
+                # 0.25 行上横走，留下非半格自由折点（layout-rule off-halfgrid）。
+                _stub = self._axial_stub(dev, pin)
+                if _stub is not None and not _eq(_stub, pin):
+                    path, target, force = self._lead_route(_stub, target, node, rrow)
+                    if path is not None:
+                        path = [pin] + path
+                else:
+                    path, target, force = self._lead_route(pin, target, node, rrow)
                 if path is None:
                     raise EmbedError("元件 %s 引线走不通：%s→%s（net %s）"
                                      % (dev["name"], pin, target, node))
@@ -2685,6 +2824,34 @@ class _State:
             for tname, tpos in blk["terminals"].items():
                 node = blk["node_map"].get(tname)
                 if node is None:
+                    continue
+                if self.publish and str(node) in self.board.power_nets:
+                    # S4：块端子（IC/运放/门）的电源端口必须沿**所在边的
+                    # 外法向**出线。按"端子→块中心"取主轴会在顶/底边端子
+                    # 上误判成左右，1 格引线正好压在块边框上，把 VCC 与
+                    # GND 短成一条边（G25 的 555：vcc/gnd 被拉到左上/左下角）。
+                    _bx0, _by0, _bx1, _by1 = blk["rect"]
+                    if (abs(tpos[1] - _by0) <= EPS
+                            and _bx0 + EPS < tpos[0] < _bx1 - EPS):
+                        out = (0.0, -1.0)
+                    elif (abs(tpos[1] - _by1) <= EPS
+                            and _bx0 + EPS < tpos[0] < _bx1 - EPS):
+                        out = (0.0, 1.0)
+                    elif (abs(tpos[0] - _bx0) <= EPS
+                            and _by0 + EPS < tpos[1] < _by1 - EPS):
+                        out = (-1.0, 0.0)
+                    elif (abs(tpos[0] - _bx1) <= EPS
+                            and _by0 + EPS < tpos[1] < _by1 - EPS):
+                        out = (1.0, 0.0)
+                    else:
+                        _bc = blk.get("glyph_center") or (
+                            (_bx0 + _bx1) / 2.0, (_by0 + _by1) / 2.0)
+                        dx, dy = tpos[0] - _bc[0], tpos[1] - _bc[1]
+                        if abs(dx) >= abs(dy) and abs(dx) > EPS:
+                            out = (1.0 if dx > 0 else -1.0, 0.0)
+                        else:
+                            out = (0.0, 1.0 if dy > 0 else -1.0)
+                    self._power_tap(tpos, node, out)
                     continue
                 target = self.nodes_pos[node]
                 # 轨节点与器件同规则：引线垂直落到轨行（避免长绕行围死端子）
@@ -2744,6 +2911,17 @@ class _State:
 
     # ---- 组装 ----
     def finish(self):
+        # S4：电源/地已按"每脚一端口"直挂；GROUND 元件若与某电源网重复，
+        # 不再额外画一个悬空的 gnd 符号（它没有引线，I4 会判悬空）。
+        if self.direct_ports:
+            _pnets = {str(p["net"]) for p in self.direct_ports}
+            self.ports = [p for p in self.ports
+                          if not (p.get("ground")
+                                  and str(p.get("node")) in _pnets)]
+            for _n in _pnets:
+                _hit = [p for p in self.direct_ports if p["net"] == _n]
+                if _hit:
+                    self.nodes_pos[_n] = _hit[0]["pos"]
         # 轨节点代表坐标：geom nodes 需要包含网表全部节点（oracle/R07 的 node_key）
         if self.ground is not None and self.ground not in self.nodes_pos \
                 and self.gnd_taps:
@@ -2755,7 +2933,8 @@ class _State:
             "nodes": {k: _norm_point(v) for k, v in self.nodes_pos.items()},
             "devices": self.devices,
             "blocks": self.blocks,
-            "wires": self.wires + self._anchor_leads,
+            "wires": self.wires,
+            "anchor_specs": self.anchor_specs,
             "ports": self.ports,
             "opens": self.opens,
             "supply": self.supply,
@@ -2765,6 +2944,7 @@ class _State:
             "gnd_row": self.gnd_row,
             "supply_taps": sorted(set(self.supply_taps)),
             "gnd_taps": sorted(set(self.gnd_taps)),
+            "power_ports": self.direct_ports,
             "bridge": None,
         }
 
@@ -3082,6 +3262,8 @@ def _aspect_widen(drawing, min_ratio=None):
         blk["terminals"] = {k: rp(p) for k, p in blk["terminals"].items()}
         if blk.get("glyph_center"):
             blk["glyph_center"] = rp(blk["glyph_center"])
+        if blk.get("anchor_pins"):
+            blk["anchor_pins"] = [rp(p) for p in blk["anchor_pins"]]
     post_pins = {}
     for dev in drawing["devices"]:
         for idx, p in enumerate(dev["pins"]):
@@ -3118,8 +3300,46 @@ def _aspect_widen(drawing, min_ratio=None):
         b["taps_d"] = sorted(shift(x) for x in b.get("taps_d") or [])
     for port in drawing["ports"]:
         port["pos"] = rp(port["pos"])
+    # v1.14.0 S4：插空列同样要平移电源端口符号（否则端口与引线端点错 1 格，
+    # G20/G21 的 GND/VCC 端口 pin 悬空）。
+    for pp in drawing.get("power_ports") or []:
+        if pp.get("pos"):
+            pp["pos"] = rp(pp["pos"])
+    if drawing.get("power_dots"):
+        drawing["power_dots"] = [rp(p) for p in drawing["power_dots"]]
     for op in drawing["opens"]:
         op["pos"] = rp(op["pos"])
+
+
+def _materialize_anchor_leads(drawing):
+    """D10：按**最终块中心**生成运放锚点引线 + anchor_pins。
+
+    布局期的 cx/cy 会被 `_aspect_widen` 的插列改掉（块被拉宽后字形中心右移），
+    若还用旧中心，锚点会落在三角形外 0.5 格以上。这里统一用最终 rect 中心。
+    """
+    specs = drawing.pop("anchor_specs", None) or []
+    if not specs:
+        return
+    byname = {b["name"]: b for b in drawing.get("blocks") or []}
+    pins = {}
+    for name, node, tname, off in specs:
+        blk = byname.get(name)
+        if not blk:
+            continue
+        r = blk["rect"]
+        cx, cy = (r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0
+        ax, ay = cx + off[0], cy - off[1]
+        pins.setdefault(name, []).append((ax, ay))
+        tpos = (blk.get("terminals") or {}).get(tname)
+        if tpos is None:
+            continue
+        if tname == "out":
+            pts = [tpos, (ax, ay)]
+        else:
+            pts = [tpos, (tpos[0], ay), (ax, ay)]
+        drawing["wires"].append((pts, node, name))
+    for name, ps in pins.items():
+        byname[name]["anchor_pins"] = ps
 
 
 def _verify(drawing):
@@ -3653,6 +3873,17 @@ def draw(ax, drawing, style, labels=None):
             rec["pins"].append({"name": "gnd", "pin": "1",
                                 "node": drawing["ground"],
                                 "x": gx, "y": Y(grow)})
+    elif drawing.get("power_ports"):
+        # S4：网格族已端口化——不再画 supply_row/gnd_row 横干道（否则与
+        # 各脚 1 格引线脱节，同一网在墨迹上裂成多块）。端口符号落墨，
+        # 并登记 PWR 引脚（同名电源符号等电位）。
+        for pp in drawing["power_ports"]:
+            px, py = pp["pos"]
+            if pp.get("kind") == "gnd":
+                sym.draw(ax, "ground", px, Y(py), orient="h", style=style)
+            rec["pins"].append({"name": "PWR", "pin": "1",
+                                "node": str(pp["net"]),
+                                "x": px, "y": Y(py)})
     else:
         srow = drawing.get("supply_row")
         if drawing.get("supply") and srow is not None and drawing.get("supply_taps"):

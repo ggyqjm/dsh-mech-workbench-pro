@@ -65,8 +65,14 @@ def _ensure_render(ids, do_render):
             rg.render_one(i)
         SIDE_DIR = RENDER_DIR
         return
-    if all(os.path.isfile(os.path.join(RENDER_DIR, i + ".geom.json"))
-           for i in ids):
+    def _fresh(path):
+        try:
+            import json
+            d = json.load(open(path, encoding="utf-8"))
+            return bool(d.get("page_cm"))
+        except Exception:
+            return False
+    if all(_fresh(os.path.join(RENDER_DIR, i + ".geom.json")) for i in ids):
         SIDE_DIR = RENDER_DIR
     else:
         SIDE_DIR = FALLBACK_DIR
@@ -90,8 +96,11 @@ def run_gates(ids, do_render=False):
         if not pg.get("ok"):
             check("%s page-width" % i, False, pg.get("reason"))
         else:
-            ok = 4.0 <= pg["width_cm"] <= 10.0 and pg["cell_cm"] >= 0.79
-            check("%s page-width 4–10cm & cell≥0.79" % i, ok,
+            # v1.14.0 S4/S-7：可见性 = 纸宽 ≥3cm（真 page_cm）+ 一格 0.79–0.90；
+            # 不再要求"墨迹占纸 ≥4cm"（那是量错对象；去轨后小图应当缩小）。
+            ok = (3.0 <= pg["width_cm"] <= 10.0
+                  and 0.79 <= pg["cell_cm"] <= 0.90)
+            check("%s page-width 3–10cm & cell∈[0.79,0.90]" % i, ok,
                   "W=%.2f H=%.2f cell=%.3f"
                   % (pg["width_cm"], pg["height_cm"], pg["cell_cm"]))
 
@@ -116,21 +125,28 @@ def mutations():
           "E1=%d E2=%d（net2=%s）" % (len(nk["E1"]), len(nk["E2"]),
                                      e1_named or e2_named))
 
-    # MUT-R1：加一条横贯整页的折线（同时贴左右对边）→ 必红
+    # MUT-R1：原样注回"三边框"轨（左竖 + 顶横 + 右竖，贴三条边）→ 必红
     d = copy.deepcopy(base)
     xs = [q[0] for poly in d["wire_polys"] for q in poly]
     ys = [q[1] for poly in d["wire_polys"] for q in poly]
-    d["wire_polys"].append([[min(xs), min(ys)], [max(xs), min(ys)]])
+    bx0, bx1, by0 = min(xs), max(xs), min(ys)
+    d["wire_polys"].append([[bx0, by0], [bx1, by0], [bx1, max(ys)],
+                            [bx0, max(ys)]])
     d["wire_nets"].append("MUT-R1")
     hits = A.no_ring(d)["hits"]
     named = any(h["net"] == "MUT-R1" for h in hits)
-    check("MUT-R1 沿边横贯线被 no-ring 抓住", bool(hits) and named,
+    check("MUT-R1 三边轨（左/上/右）被 no-ring 抓住并点名",
+          bool(hits) and named,
           "; ".join("%s:%s" % (h["net"], "/".join(h["sides"]))
                     for h in hits[:3]) or "未抓住")
 
-    # MUT-P1：cell_cm 放大 1.6 倍 → 页宽超 10cm
+    # MUT-P1：页宽放大 2 倍（有真 page_cm 时改 page_cm，否则改 cell）→ 超 10cm
     d = copy.deepcopy(base)
-    d["cell_cm"] = float(d.get("cell_cm") or 1.0) * 2.0
+    if d.get("page_cm", {}).get("w"):
+        d["page_cm"] = {"w": float(d["page_cm"]["w"]) * 2.0,
+                        "h": float(d["page_cm"]["h"]) * 2.0}
+    else:
+        d["cell_cm"] = float(d.get("cell_cm") or 1.0) * 2.0
     pg = A.page_width(d)
     check("MUT-P1 页宽放大被 page-width 抓住",
           bool(pg.get("ok")) and pg["width_cm"] > 10.0,

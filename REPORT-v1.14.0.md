@@ -3,9 +3,9 @@
 > 任务书：`D:\DSHwork\_archive\任务-v1.14.0-电路图引擎重写.md`
 > 工作树：`D:\DSHwork\v1140-work`，分支 `feat/v1140`，起点 `e678b33`（tag `v1.13.0`）。
 > **S3 硬目标：I2 名单 9 张全部 I2=I12=I3=0；I2/I12 全 34 张归零，I3 只剩整流桥 G22。**
-> **收口状态：42 金标准 render 42/42 + oracle 42/42；`run_all` 74/75**，唯一失败是
-> `schematic_ink_gates.py` 的 **MUT-P1**（把 G13 的 cell 放大 2 倍后期望 >10cm，
-> 本轮 G13 墨迹宽 4.74cm→放大后 9.48cm，是定尺敏感、非 S3 目标；见 §8.6）。S4–S7 未开始。
+> **S4 收口：42 金标准 render 42/42 + oracle 42/42；`run_all` 见 §9（本轮新增
+> S-7 定尺、电源端口化、D10 运放锚点、G18 半格对齐，并把 4 个旧口径门对齐到 S4）。**
+> S5/S6 仍未开始（折行 + F 族方框图渲染器 + D11/D12 登记）。
 > 冻结判据：`D:\DSHwork\_archive\probe_ink.py`
 > **sha256 `94e83924d363c588ece70c3c523c6a3d59beea86cd25b4de32df0949e2100579`**
 > （与 `probe_ink_lead.py` 同 sha；只调用，不再修改）。
@@ -386,3 +386,64 @@ $PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ea
 & $PY test\run_all.py                                 # 74/75（仅 MUT-P1，见 §8.6）
 & $PY D:\DSHwork\_archive\probe_ink.py --dir test\out\schematic\v2-progress
 ```
+
+## 9. S4：定尺反转 + 电源端口化 + D10 运放锚点
+
+### 9.1 已落的产品改动
+
+- **S-7 定尺反转**（`schematic_tikz.py`）：cell 固定 0.90cm，page = 内容×cell + 白边；
+  仅 >10cm 时整体缩（留 0.12cm 余量，避免 10.01 超限），短边 <5cm 补白边。
+  31/34 张 cell=0.900；G17 0.594、G19 0.559、F3 0.412 属 S6（折行 / F 族方框图）。
+- **电源端口化**（`schematic_grid.py`）：每脚直挂 1 格引线 + 同名 VCC/GND 符号；
+  删除 `rail_runs` 横干道（仅出版通道 engine=v2；模板/mpl/符号夹具保留旧轨）。
+- **D10 运放锚点**：`OPAMP_ANCHORS` 原表在 circuitikz 默认 bipoles/length=1.4cm
+  下量得，emit 用 1cm → 真锚点应为 (−0.85,±0.35)/(0.85,0)；且锚点按**最终**
+  块中心生成（插列会拉宽块）。G8/G9/G19/G20/G24/G26 的 18 只脚回到三角形上。
+- **G18 半格对齐**：引脚轴向带 .25 尾数时，引线先沿器件轴走到半格再拐弯
+  （`_axial_stub`，仅 0.25 尾数触发；0.02 精度尾数不触发，避免 G2 假短路）。
+- 根因修复：侧车 engine→tex 偏移以 `engine_to_tikz_frame` 为准；`_aspect_widen`/
+  `_insert_lines` 同步平移 `power_ports`/`anchor_pins`；IC 本体盒=边框矩形；
+  块端子电源端口沿所在边外法向出线；删除纵向端口带；节点落在体内时挪半格。
+
+### 9.2 判据读数（冻结 probe `94e83924`）
+
+- **I2=0、I12=0、I13=0**；9 张 I3 名单全 0（仅 G22 整流桥有环，约定允许）。
+- **I5：5 张 cross（G2 G12 G16 G22 G24），0 short**，≤6。
+- 仍红且**非本轮回归**：I6 F1/F2/L3（S3 基线 3 张）、I4 F3(15)/L4(4)。
+- **cell 出带 3 张**：F3 0.412（1:4 空框图，走 S6 的 F-1..F-4）、G17 0.594、
+  G19 0.559（内容 >10cm，走 S6 折行）。page 全部 ≤9.93cm。
+
+### 9.3 旧口径门对齐（Lead 逐条裁定，不降阈值）
+
+- **D1**：`size_cm` 改为上限（长边 ≤ size_cm+0.05）+ cell∈[0.79,0.90]；
+  新增 `size_cm=3 → too_dense` 变异。
+- **ink page-width**：读真实 `page_cm.w ≥3.0`（旧口径量墨迹宽，量错对象）。
+- **ink no-ring**：改为**网级并集触三条不同边**才算框；电源/地网（同名符号）排除；
+  `MUT-R1` 改为三边轨注入，必红并点名。
+- **tikz_geom 变异**：GEOM-b 的注入点改为从当前 drawing 的块矩形 + frame 实测算；
+  其余 5 条随之回红（不再依赖旧 frame 坐标）。
+
+### 9.4 登记进 S6（本轮不修，明确交付）
+
+- **D11**：F2 的 CJK title 在 circuitikz 通道被丢弃（tex-cache 无 CJK 字体），
+  F1/F2 图同网表 → PNG 逐字节相同。S6 需：给出版通道接 CJK 标题字体，或把带
+  title 的图路由到 mpl 通道并纳入金标准。
+- **D12**：spec 字段不生效仅 warning、42 张两两重复图不报警。S6 加"重复图检测"
+  + "未生效字段升级为错误码"。
+- **折行**：F3/G17/G19 的 cell 带内收口归 S6；F3 必须走方框图新渲染器，不许折行救。
+
+### 9.5 收口复跑
+
+见 §9.6（`run_all` 结果）。
+
+### 9.6 本轮命令结果
+
+```text
+sch_render_golden --all --gate      render 42/42 + oracle 42/42
+schematic_ink_gates --mutations     39 checks, 0 failures（MUT-N1/R1/P1 真红）
+layout_rule_cases                   75 checks, 0 failures（off-halfgrid 不新增）
+tikz_geom_cases --mutations         == MUTATIONS: PASS ==
+test/run_all.py                     共 75 项：通过 75、跳过 0、失败 0
+```
+
+冻结 probe：I2=0、I12=0、I13=0；9 张 I3=0（仅 G22 有环）；I5 5 张 cross、0 short。

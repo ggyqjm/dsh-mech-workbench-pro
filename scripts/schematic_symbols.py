@@ -198,14 +198,17 @@ def glyph_pins(kind, params=None, orient="h"):
             for name, _x, _y in get(kind).pins if name in table]
 
 
-# v1.13.0 S1+：circuitikz op amp 实测锚点（cm，节点局部系，y 向上）。
+# v1.13.0 S1+：circuitikz op amp 锚点（cm，节点局部系，y 向上）。
 # 与 TIKZ_ANCHORS 分开：U 的**布局端子**仍是分配框角点（动它会牵动 6 张
 # 运放图的走线），这里只供渲染器把引线落到真实锚点、绕开三角墨迹。
-# 来源同 tools/anchor_probe.tex（真编译 \pgfpointanchor）。
+# v1.14.0 S4/D10：旧表 (−1.19,±0.49) 是在 circuitikz **默认**
+# bipoles/length=1.4cm 下量的；emit_tikz 已把 bipoles/length 设成 1cm，
+# 运放整体缩到 1/1.4 → 真锚点 = (−0.85,±0.35)/(0.85,0)。旧值让 18 个
+# 运放脚漂在三角形外约 0.34cm（实测 G8：声明 57.5pt vs 真脚 79.0pt）。
 OPAMP_ANCHORS = {
-    "in1": (-1.1900, 0.4900),
-    "in2": (-1.1900, -0.4900),
-    "out": (1.1900, 0.0000),
+    "in1": (-0.8500, 0.3500),
+    "in2": (-0.8500, -0.3500),
+    "out": (0.8500, 0.0000),
 }
 
 # v1.13.0 S1+：circuitikz 各形状的**原生朝向**——C（MOS/JFET 的 D）是否在下。

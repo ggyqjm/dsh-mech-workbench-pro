@@ -1504,13 +1504,24 @@ def run_mutations():
     spec, _el, drawing = tc.build_drawing("G25", pitch=2.0,
                                           bridge_style="diamond")
     tex = tc.emit_tikz(drawing, spec)
-    # G25 块中心 tex (4.5,-4)，上边框 y=-3.0；把标签钉在边框线上。
-    # 必须插在 \end{tikzpicture} 之前。
-    inj = "\n  \\node[font=\\small] at (4.5000, -3.0000) {BORDERLABEL};\n"
-    mutated = tex.replace("\\end{circuitikz}", inj + "\\end{circuitikz}")
-    r = scan_tex(drawing, spec, mutated, "mut_lborder")
-    res["MUT-GEOM-b"] = {"ok": len(r.get("label_border", [])) > 0,
-                         "label_border": r.get("label_border")}
+    # 注入点从当前 drawing 实测算（不写死旧 frame）：取 G25 的块矩形上边框
+    # 中点，落一条小字标签 → label-on-border 必红并点名。
+    _blk = next((b for b in drawing.get("blocks", [])
+                 if b.get("rect")), None)
+    if _blk is None:
+        res["MUT-GEOM-b"] = {"ok": False, "note": "G25 无块矩形"}
+    else:
+        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+        _r = _blk["rect"]
+        _cx = (_r[0] + _r[2]) / 2.0
+        _txy = (_cx - _x0, -(_r[1] - _y0))
+        inj = ("\n  \\node[font=\\small] at (%.4f, %.4f) {BORDERLABEL};\n"
+               % _txy)
+        mutated = tex.replace("\\end{circuitikz}", inj + "\\end{circuitikz}")
+        r = scan_tex(drawing, spec, mutated, "mut_lborder")
+        res["MUT-GEOM-b"] = {"ok": len(r.get("label_border", [])) > 0,
+                             "label_border": r.get("label_border"),
+                             "at": [round(_txy[0], 2), round(_txy[1], 2)]}
     # ---- v1.7.1 A：三条新 lint 变异（合成式注入，不依赖 drawing 坐标）----
     # 变异注入的额外 \draw/\node 不在引擎 drawing 里，scan_tex 已改用引擎坐标，
     # 所以这里直接走**完整 SVG 检查**（compile → parse → check），绕过 scan_tex。

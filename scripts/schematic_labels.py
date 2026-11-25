@@ -327,30 +327,25 @@ def rail_runs(drawing):
         if drawing.get("ground") and drawing["ground"] == br.get("j0"):
             hook = (0.0, row_d + 0.5, 0.0, row_d + 1.0)
         return runs, hook
-    def _port_xs(net):
-        return {pp["pos"][0] for pp in (drawing.get("power_ports") or [])
-                if str(pp.get("net")) == str(net)}
-
+    # v1.14.0 S4：电源端口化——网格族（drawing 带 power_ports）不再补
+    # "横贯页面的轨干道"；每个抽头各挂一个同名电源符号。
+    if drawing.get("power_ports"):
+        return runs, hook
+    # 模板/手工 drawing（inverting_amp 等）仍用**轨**表示：没有 power_ports，
+    # 若也删干道，三个地符号会各自独立 → oracle 判地网分裂。保留旧口径。
     srow = drawing.get("supply_row")
     if drawing.get("supply") and srow is not None:
-        xs = sorted({p[0] for p in drawing.get("supply_taps") or []}
-                    | _port_xs(drawing.get("supply")))
+        xs = sorted({p[0] for p in drawing.get("supply_taps") or []})
         for idx in range(len(xs) - 1):
             runs.append(([(xs[idx], srow), (xs[idx + 1], srow)],
                          drawing["supply"], "rail"))
     grow = drawing.get("gnd_row")
     if drawing.get("gnd_taps") and grow is not None:
-        xs = sorted({p[0] for p in drawing["gnd_taps"]}
-                    | _port_xs(drawing.get("ground")))
+        xs = sorted({p[0] for p in drawing["gnd_taps"]})
         for idx in range(len(xs) - 1):
             runs.append(([(xs[idx], grow), (xs[idx + 1], grow)],
                          drawing["ground"], "rail"))
-        # v1.13.0 EDA S1：GND 已由电源端口（riser 末端的三横线）落墨时，
-        # 不再补"挂线 + 第二个地符号"——两个地符号会让同一个节点出现
-        # 两个连接点，且旧挂线端点离新底边只有 0.5 格（贴边判据误报）。
-        _has_power_gnd = any(pp.get("kind") == "gnd"
-                             for pp in (drawing.get("power_ports") or []))
-        if drawing.get("ground") and not _has_power_gnd:
+        if drawing.get("ground"):
             hook = (xs[0], grow, xs[0], grow + 0.5)
     return runs, hook
 

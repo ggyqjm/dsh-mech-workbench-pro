@@ -117,6 +117,10 @@ def netlist_ink(d, tol=DEFAULT_TOL):
     net_pins = {}
     for p in pins:
         net_pins.setdefault(str(p.get("node")), []).append(p)
+    # v1.14.0 S4：电源端口化后同一电源/地网由**同名符号**表示（KiCad 同款），
+    # 不再要求墨迹单块——E2 按名字等电位放行（判据只放行，不放宽它网）。
+    power_nets = {str(p.get("node")) for p in pins
+                  if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
 
     e1, e2, e3, e4, e5 = [], [], [], [], []
     for net, ps in sorted(net_pins.items()):
@@ -139,7 +143,7 @@ def netlist_ink(d, tol=DEFAULT_TOL):
                 for i in foreign:
                     e3.append({"net": net, "pin": '%s.%s' % (p.get("name"), p.get("pin")),
                                "why": "on_foreign_ink", "foreign_net": nets[i]})
-        if len(comps) > 1:
+        if len(comps) > 1 and net not in power_nets:
             e2.append({"net": net, "pieces": [sorted(v) for v in comps.values()]})
 
     by_net = {}
@@ -176,30 +180,37 @@ def no_ring(d, edge_grid=1.0):
     k = float(d.get("scale_x") or 1.0)          # SVG 单位 / 格
     eps = edge_grid * k
     cell = float(d.get("cell_cm") or 1.0)
-    # 口径：**逐条折线**判"整页干线"——一条折线同时贴 ink bbox 的
-    # 左右（横贯）或上下（纵贯）两条**对边**，才算把页面切开的框边。
-    # 只贴相邻边（L 形引线、端口 riser、拐角接点）不是框：那是接点。
-    # 依据：D1 的病灶是"一根线绕到页面顶端横过整页 / 沿页面外缘走一圈"，
-    # 其特征就是单条折线跨过整页；G13 旧图的顶轨与底轨都命中。
+    # v1.14.0 S4 口径（Lead 裁定）：**网级并集**同时触碰 bbox 三条不同边
+    # 才算"框"。旧口径"单条折线贴左右对边"会把合法宽网（G14 的 net2 一条
+    # 横贯集电极网）误判成框——两条边是宽网，三条边才是框。
+    # 电源/地网（同名符号等电位）天然会在多处落符号、并集贴三边，不是"框"。
+    pins = d.get("pins") or []
+    power_nets = {str(p.get("node")) for p in pins
+                  if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
     hits = []
+    by_net = {}
     for poly, net in zip(polys, nets):
-        sides = set()
+        if str(net) in power_nets:
+            continue
+        ent = by_net.setdefault(net, {"sides": set(), "len": 0.0,
+                                      "pts": [[round(a, 1), round(b, 1)]
+                                              for a, b in poly[:4]]})
         for x, y in poly:
             if x - x0 <= eps:
-                sides.add("left")
+                ent["sides"].add("left")
             if x1 - x <= eps:
-                sides.add("right")
+                ent["sides"].add("right")
             if y - y0 <= eps:
-                sides.add("top")
+                ent["sides"].add("top")
             if y1 - y <= eps:
-                sides.add("bottom")
-        if ("left" in sides and "right" in sides) or \
-                ("top" in sides and "bottom" in sides):
-            length = sum(math.hypot(b[0] - a[0], b[1] - a[1])
-                         for a, b in zip(poly, poly[1:]))
-            hits.append({"net": net, "sides": sorted(sides),
-                         "len_cm": round(length / k * cell, 2),
-                         "pts": [[round(a, 1), round(b, 1)] for a, b in poly[:4]]})
+                ent["sides"].add("bottom")
+        ent["len"] += sum(math.hypot(b[0] - a[0], b[1] - a[1])
+                          for a, b in zip(poly, poly[1:]))
+    for net, ent in by_net.items():
+        if len(ent["sides"]) >= 3:
+            hits.append({"net": net, "sides": sorted(ent["sides"]),
+                         "len_cm": round(ent["len"] / k * cell, 2),
+                         "pts": ent["pts"]})
     return {"hits": hits, "bbox": [round(v, 1) for v in (x0, y0, x1, y1)]}
 
 
@@ -208,12 +219,23 @@ def no_ring(d, edge_grid=1.0):
 # ---------------------------------------------------------------------------
 def page_width(d):
     polys, _nets = _polys(d)
+    cell = d.get("cell_cm")
+    # v1.14.0 S4 口径（Lead 裁定）：可见性由"纸多大 + 一格多大"决定，
+    # 不是墨迹占纸多少。S-7 起 sidecar 带真实 page_cm（含白边），优先读它。
+    page = d.get("page_cm")
+    if page and page.get("w") and page.get("h"):
+        if cell is None:
+            return {"ok": False, "reason": "sidecar 缺 cell_cm（无法换算 cm）"}
+        return {"ok": True,
+                "width_cm": round(float(page["w"]), 3),
+                "height_cm": round(float(page["h"]), 3),
+                "cell_cm": round(float(cell), 3),
+                "source": "page_cm"}
     if not polys:
-        return {"ok": None, "reason": "no wire_polys"}
+        return {"ok": None, "reason": "no wire_polys / page_cm"}
     xs = [p[0] for poly in polys for p in poly]
     ys = [p[1] for poly in polys for p in poly]
     k = float(d.get("scale_x") or 1.0)
-    cell = d.get("cell_cm")
     span = {"x": (max(xs) - min(xs)) / k, "y": (max(ys) - min(ys)) / k}
     if cell is None:
         return {"ok": False, "reason": "sidecar 缺 cell_cm（无法换算 cm）",
@@ -222,6 +244,7 @@ def page_width(d):
             "width_cm": round(span["x"] * float(cell), 3),
             "height_cm": round(span["y"] * float(cell), 3),
             "cell_cm": round(float(cell), 3),
+            "source": "ink",
             "span_grid": {kk: round(v, 3) for kk, v in span.items()}}
 
 
@@ -268,7 +291,7 @@ def main(argv):
         tot["ring"] += len(ring)
         pw = ""
         if page.get("ok"):
-            if not (4.0 <= page["width_cm"] <= 10.0):
+            if not (3.0 <= page["width_cm"] <= 10.0):
                 tot["pw"] += 1
                 pw = "W=%.2fcm 超限" % page["width_cm"]
             else:

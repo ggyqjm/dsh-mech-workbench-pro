@@ -1,133 +1,117 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""v1.13.0 S1+：锚点表 vs circuitikz 真锚点（真编译、真读 \\pgfpointanchor）。
+"""v1.14.0 S5.1：锚点门——`scripts/symbols_anchors.json` vs circuitikz 真锚点。
 
     python test/cases/tikz_anchor_cases.py
 
-做什么：
-  1) 用随包 tectonic 编译 tools/anchor_probe.tex（离线缓存 -C 不强制，交给
-     引擎按 cache 命中）；
-  2) 从编译输出里解析 `ANCHOR <shape>.<pin> <x>pt <y>pt` 与
-     `FLIP ...` 行；
-  3) 与 scripts/schematic_symbols.py:TIKZ_ANCHORS 逐值比对（容差 0.01pt），
-     并验证 yscale=-1 时锚点 y 取反。
+判据（全部写死，不许放宽）：
+  1 probe 同步：JSON.probe_sha256 == 用 tools/measure_anchors.build_probe_tex()
+    现生成的 tex sha（JSON 由旧探针生成 → 红，要求重跑测量工具）；
+  2 真编译：tectonic 真编译该 tex，解析 `ANCHOR/FLIP` 行；
+  3 逐值比对：六型（npn/pnp/nmos/pmos/njfet/pjfet）× 原生/翻转 + 运放
+    in1/in2/out，JSON 值 vs 实测，容差 0.01pt；
+  4 翻转事实：yscale=-1 必须是 (x, -y)；
+  5 payload 自校验：anchors_sha256 与重算值一致（JSON 被手改必红）。
 
-为什么要这条门：circuitikz 升级/换样式会让锚点漂移；若表不跟着重测，
-引线会静默变斜（v1.13.0 前的 0.5573 常数就是这么来的）。此门先红，
-渲染端不再允许补常数。
+为什么不再读 tools/anchor_probe.tex：那份探针没设 `bipoles/length=1cm`，
+量的是 circuitikz 默认 1.4cm 字形——比 emit_tikz 实际发射的字形大 1.4 倍，
+是 v1.13.0 表（G −0.98 / D,S 0.7701）漂在脚外的根因。探针口径必须与
+发射口径同源（1cm），否则门在测一个不存在的形状。
 """
+import hashlib
+import json
 import os
-import re
-import subprocess
 import sys
-import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "scripts"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-import schematic_symbols as syms  # noqa: E402
-import tikz_toolchain as tt  # noqa: E402
+import measure_anchors as ma  # noqa: E402
 
-CM_TO_PT = 72.27 / 2.54          # TeX pt（1cm = 28.4527...pt）
 TOL_PT = 0.01
 
-SHAPE_OF_KIND = {
-    "Q_npn": "npn", "Q_pnp": "pnp",
-    "M_nmos": "nmos", "M_pmos": "pmos",
-    "J_njfet": "njfet", "J_pjfet": "pjfet",
-}
 
-
-def _compile_probe():
-    engine = tt.find_tectonic()
-    if not engine.get("path"):
-        raise RuntimeError("找不到 tectonic（来源 %s）；锚点门无法测真值"
-                           % engine.get("source"))
-    cache = tt.find_tex_cache()
-    if not cache.get("path") or not cache.get("has_bundles"):
-        raise RuntimeError("TeX 缓存不可用（%r）" % (cache.get("path"),))
-    repo_tmp = os.path.join(ROOT, "tools", "tex-cache", "tmp")
-    os.makedirs(repo_tmp, exist_ok=True)
-    workdir = tempfile.mkdtemp(prefix="anchor-probe-", dir=repo_tmp)
-    env = dict(os.environ,
-               TECTONIC_CACHE_DIR=os.path.join(ROOT, "tools", "tex-cache"),
-               TEMP=repo_tmp, TMP=repo_tmp)
-    probe = os.path.join(ROOT, "tools", "anchor_probe.tex")
-    proc = subprocess.run([engine["path"], "-X", "compile", "--keep-logs",
-                           probe, "--outdir", workdir],
-                          cwd=workdir, env=env, capture_output=True,
-                          timeout=300, shell=False)
-    out = ((proc.stdout or b"") + (proc.stderr or b"")).decode(
-        "utf-8", errors="replace")
-    log_path = os.path.join(workdir, "anchor_probe.log")
-    if os.path.isfile(log_path):
-        with open(log_path, "r", encoding="utf-8", errors="replace") as fh:
-            out += "\n" + fh.read()
-    pdf = os.path.join(workdir, "anchor_probe.pdf")
-    if not os.path.isfile(pdf) or os.path.getsize(pdf) <= 0:
-        raise RuntimeError("探针编译失败：%s" % out[-1500:])
-    return out
-
-
-def _parse(out):
-    rows = {}
-    pat = re.compile(r"^\s*(ANCHOR|FLIP)\s+([A-Za-z]+)\.([A-Za-z0-9]+)\s+"
-                     r"(-?\d+(?:\.\d+)?)pt\s+(-?\d+(?:\.\d+)?)pt\s*$")
-    for line in out.splitlines():
-        m = pat.match(line)
-        if m:
-            rows[(m.group(1), m.group(2), m.group(3))] = (
-                float(m.group(4)), float(m.group(5)))
-    return rows
+def _sha(payload):
+    blob = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                      separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
 
 
 def main():
-    out = _compile_probe()
-    rows = _parse(out)
+    tex = ma.build_probe_tex()
+    out, _version = ma._compile(tex)
+    rows = ma.parse(out)
+    with open(ma.ANCHOR_JSON, "r", encoding="utf-8") as fh:
+        data = json.load(fh)
+
     problems = []
+    probe_sha = hashlib.sha256(tex.encode("utf-8")).hexdigest()
+    if data.get("probe_sha256") != probe_sha:
+        problems.append("JSON.probe_sha256=%r ≠ 现探针 %s——JSON 由旧探针生成，"
+                        "请重跑 tools/measure_anchors.py"
+                        % (data.get("probe_sha256"), probe_sha))
+    payload = dict(data)
+    claimed = payload.pop("anchors_sha256", None)
+    if claimed != _sha(payload):
+        problems.append("JSON.anchors_sha256 与重算不一致（JSON 被手改或损坏）")
+
+    shapes = data.get("shapes") or {}
     checked = 0
-    for kind, table in sorted(syms.TIKZ_ANCHORS.items()):
-        shape = SHAPE_OF_KIND.get(kind)
-        if shape is None:
-            problems.append("%s 没有对应的 circuitikz 形状名" % kind)
+    for key, _shape, pins, _flip in ma.SHAPES:
+        entry = shapes.get(key)
+        if not entry:
+            problems.append("JSON 缺形状 %r" % key)
             continue
-        for pin, (dx, dy) in sorted(table.items()):
-            got = rows.get(("ANCHOR", shape, pin))
-            if got is None:
-                problems.append("探针没输出 %s.%s" % (shape, pin))
-                continue
-            want = (dx * CM_TO_PT, dy * CM_TO_PT)
-            if (abs(got[0] - want[0]) > TOL_PT
-                    or abs(got[1] - want[1]) > TOL_PT):
-                problems.append(
-                    "%s.%s 表 (%.4f, %.4f)pt / 实测 (%.4f, %.4f)pt 差 (%.4f, %.4f)pt"
-                    % (shape, pin, want[0], want[1], got[0], got[1],
-                       got[0] - want[0], got[1] - want[1]))
-            checked += 1
-    # yscale=-1：锚点 y 取反（flip 的高侧管）
-    for shape in ("nmos", "njfet"):
-        for pin in ("G", "D", "S"):
-            base = rows.get(("ANCHOR", shape, pin))
-            flip = rows.get(("FLIP", shape, pin))
-            if base is None or flip is None:
-                problems.append("探针缺 %s.%s 的 ANCHOR/FLIP" % (shape, pin))
-                continue
-            if (abs(flip[0] - base[0]) > TOL_PT
-                    or abs(flip[1] + base[1]) > TOL_PT):
-                problems.append("%s.%s flip=(%.4f, %.4f) 不是 (%.4f, -%.4f)"
-                                % (shape, pin, flip[0], flip[1],
-                                   base[0], base[1]))
-            checked += 1
+        for pin_name, _anchor in pins:
+            vals = entry.get(pin_name) or {}
+            for tag, row_key in (("native", "ANCHOR"), ("flip", "FLIP")):
+                want = vals.get(tag)
+                got = rows.get((row_key, key, pin_name))
+                if want is None:
+                    problems.append("JSON 缺 %s.%s.%s" % (key, pin_name, tag))
+                    continue
+                if got is None:
+                    problems.append("探针没输出 %s.%s.%s"
+                                    % (row_key, key, pin_name))
+                    continue
+                wpt = (want[0] * ma.CM_TO_PT, want[1] * ma.CM_TO_PT)
+                if (abs(got[0] - wpt[0]) > TOL_PT
+                        or abs(got[1] - wpt[1]) > TOL_PT):
+                    problems.append(
+                        "%s.%s.%s JSON (%.4f,%.4f)pt / 实测 (%.4f,%.4f)pt"
+                        % (key, pin_name, tag, wpt[0], wpt[1], got[0], got[1]))
+                checked += 1
+            nat = vals.get("native")
+            flp = vals.get("flip")
+            if nat and flp and (abs(flp[0] - nat[0]) > 0.02 / ma.CM_TO_PT
+                                or abs(flp[1] + nat[1]) > 0.01 / ma.CM_TO_PT):
+                problems.append("%s.%s flip %r 不是 (x,-y)（native=%r）"
+                                % (key, pin_name, flp, nat))
+    op = shapes.get("op amp") or {}
+    for pin_name, _anchor in ma.OPAMP[1]:
+        vals = op.get(pin_name) or {}
+        want = vals.get("native")
+        got = rows.get(("ANCHOR", "opamp", pin_name))
+        if want is None or got is None:
+            problems.append("运放 %s 缺 JSON 或实测" % pin_name)
+            continue
+        wpt = (want[0] * ma.CM_TO_PT, want[1] * ma.CM_TO_PT)
+        if abs(got[0] - wpt[0]) > TOL_PT or abs(got[1] - wpt[1]) > TOL_PT:
+            problems.append("op amp.%s JSON (%.4f,%.4f)pt / 实测 (%.4f,%.4f)pt"
+                            % (pin_name, wpt[0], wpt[1], got[0], got[1]))
+        checked += 1
+
     if problems:
         print("== ANCHOR GATE: FAIL ==")
         for p in problems:
             print("  -", p)
         return 1
-    print("== ANCHOR GATE: PASS（%d 项，容差 %.2fpt）==" % (checked, TOL_PT))
-    for kind, table in sorted(syms.TIKZ_ANCHORS.items()):
-        print("  %-8s %s" % (kind, {k: tuple(v) for k, v in table.items()}))
+    print("== ANCHOR GATE: PASS（%d 项，容差 %.2fpt，probe %s）=="
+          % (checked, TOL_PT, probe_sha[:12]))
+    for key in sorted(shapes):
+        print("  %-7s %s" % (key, {k: v["native"] for k, v in shapes[key].items()}))
     return 0
 
 

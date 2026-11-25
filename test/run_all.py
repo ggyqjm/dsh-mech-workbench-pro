@@ -472,6 +472,10 @@ add("tikz_tex_flip_cases.py（v1.13.0 S1+：翻转镜像反侧 0 条 + MUT QP）
 add("schematic_ink_gates.py（v1.13.0 EDA S1：墨迹三门 + MUT-N1/R1/P1）",
     [PY, os.path.join(HERE, "cases", "schematic_ink_gates.py"),
      "--render", "--mutations"])
+# v1.14.0 S5.3（lead 裁定）：oracle 短路判据两条变异——两网并分量 / 异网
+# 导线穿引脚（I16）。CLEAN 必须 0 假红。
+add("oracle_short_cases.py（v1.14.0：MUT-S1 并分量 / MUT-S2 I16）",
+    [PY, os.path.join(HERE, "cases", "oracle_short_cases.py")])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

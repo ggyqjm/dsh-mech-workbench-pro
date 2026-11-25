@@ -329,6 +329,19 @@ def _seg_len(seg):
                       seg["p2"][1] - seg["p1"][1])
 
 
+def _orth_dist(px, py, a, b):
+    """点 (px,py) 到线段 a→b 的正交距离与投影参数 t（0..1 外为延长线）。"""
+    ax, ay = a[0], a[1]
+    bx, by = b[0], b[1]
+    dx, dy = bx - ax, by - ay
+    l2 = dx * dx + dy * dy
+    if l2 <= 1e-12:
+        return math.hypot(px - ax, py - ay), 0.0
+    t = ((px - ax) * dx + (py - ay) * dy) / l2
+    tc = max(0.0, min(1.0, t))
+    return math.hypot(px - (ax + tc * dx), py - (ay + tc * dy)), t
+
+
 def build_connectivity(segments, dots):
     """返回 (DSU, 交点列表)。连通规则：共享端点，或交点处有实心圆。
 
@@ -555,6 +568,40 @@ def compare(spec, svg_data, geometry):
                       "labels": svg_data["texts"], "crossings": len(intersections)},
         }
 
+    # v1.14.0 S5.3（lead 新立 I16）：异网导线**穿过**他人引脚（正交距离
+    # ≤0.02 格）→ 红。口径与"两网并分量"不同：即使那条线没有把两网的
+    # 引脚都接上，压在别人脚上也是电学错（G7/G17 的 Q2.E/Q3.E 就是 0.00 格）。
+    if geometry.get("wire_polys") and geometry.get("wire_nets"):
+        _seg_net = {}
+        for poly, net in zip(geometry["wire_polys"], geometry["wire_nets"]):
+            for a, b in zip(poly, poly[1:]):
+                _seg_net.setdefault((_quant(a), _quant(b)), str(net))
+                _seg_net.setdefault((_quant(b), _quant(a)), str(net))
+        _i16 = 0.02 * cell_pt
+        _seen = set()
+        for seg in segments:
+            net = _seg_net.get((_quant(seg["p1"]), _quant(seg["p2"])))
+            if net is None:
+                continue
+            for pin in pins:
+                if str(pin.get("node")) == net:
+                    continue
+                d, t = _orth_dist(pin["x"], pin["y"], seg["p1"], seg["p2"])
+                if d > _i16 or not (0.02 < t < 0.98):
+                    continue
+                key = (net, str(pin.get("node")), str(pin.get("name")),
+                       str(pin.get("pin")))
+                if key in _seen:
+                    continue
+                _seen.add(key)
+                mismatch.append({
+                    "id": "I16",
+                    "kind": "short",
+                    "detail": "异网导线穿过引脚：net %s 的段压在 %s.%s"
+                              "(node %s) 上，正交距离 %.4f 格"
+                              % (net, pin.get("name"), pin.get("pin"),
+                                 pin.get("node"), d / cell_pt),
+                    "where": [pin["x"], pin["y"]]})
     # 每个引脚找最近的导线端点/交点（容差 1e-3）；
     # 规则补充：同一坐标上的共节点引脚属于“贴合”，不画线也算连通（§4.3）
     comp_of_node = {}

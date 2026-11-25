@@ -587,7 +587,7 @@ def compare(spec, svg_data, geometry):
                 if str(pin.get("node")) == net:
                     continue
                 d, t = _orth_dist(pin["x"], pin["y"], seg["p1"], seg["p2"])
-                if d > _i16 or not (0.02 < t < 0.98):
+                if d > _i16:
                     continue
                 key = (net, str(pin.get("node")), str(pin.get("name")),
                        str(pin.get("pin")))

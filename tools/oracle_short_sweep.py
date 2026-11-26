@@ -53,6 +53,11 @@ def sweep(out_dir=DEFAULT_DIR, ids=None):
         report = so.compare(spec, svg_data, geometry)
         hits = ["%s %s" % (m.get("id") or "-", m.get("detail"))
                 for m in report["mismatch"] if m.get("kind") == "short"]
+        for ov in so.trunk_overlaps(geometry):
+            hits.append(
+                "I21 异网干道重叠：net %s × net %s %s=%s 格，重叠 %.3f 格（%s~%s）"
+                % (ov["nets"][0], ov["nets"][1], ov["orient"], ov["coord"],
+                   ov["overlap"], ov["span"][0], ov["span"][1]))
         if hits:
             reds.append((gid, hits))
     return reds

@@ -82,6 +82,19 @@ def main():
     elif "R1" not in hit[0]["detail"] or "R1" in ("",):
         pass
 
+    # MUT-TRUNK-1（S5.3d）：两网竖干同列重叠 → I21 必须红并点名网对。
+    clean = {"wire_polys": [[[0, 0], [0, 10]], [[10, 0], [10, 10]]],
+             "wire_nets": ["2", "3"], "scale_x": 100.0}
+    if so.trunk_overlaps(clean):
+        fails.append("MUT-TRUNK-1 CLEAN 假红：%s" % so.trunk_overlaps(clean))
+    mut = {"wire_polys": [[[0, 0], [0, 10]], [[0, 2], [0, 12]]],
+           "wire_nets": ["2", "3"], "scale_x": 100.0}
+    ov = so.trunk_overlaps(mut)
+    if not ov:
+        fails.append("MUT-TRUNK-1 未被 I21 抓住（两网同列重叠）")
+    elif set(ov[0]["nets"]) != {"2", "3"}:
+        fails.append("MUT-TRUNK-1 未点名网对：%s" % ov[0]["nets"])
+
     if fails:
         print("== ORACLE SHORT GATE: FAIL ==")
         for f in fails:

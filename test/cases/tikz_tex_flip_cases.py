@@ -60,8 +60,13 @@ def _native_dy(shape, pin):
     return sign * (0.7701 if pin == "C" else -0.7701)
 
 
-def scan_tex_flip(tex):
-    """tex → 反侧引线列表 [(block, pin, sign_term, sign_anchor)]。"""
+def scan_tex_flip(tex, terminals=None):
+    """tex → 反侧引线列表 [(block, pin, sign_term, sign_anchor)]。
+
+    `terminals`：{块名: {脚名: (tikz_x, tikz_y)}}（由 drawing 的端子算）。
+    P0 之后 Q/M/J/U 的 `\\draw (x,y) -- (QP.C)` 声明引线已被删（端子=锚点），
+    反侧判据改量"布局端子 vs 由 tex 的 `yscale=-1` 推出的字形锚点"。
+    """
     nodes = {}
     for m in _NODE.finditer(tex):
         opts, name, x, y = m.groups()
@@ -84,13 +89,41 @@ def scan_tex_flip(tex):
         if (tdy > 0) != (ady > 0):
             hits.append((bname, pin, 1 if tdy > 0 else -1,
                          1 if ady > 0 else -1))
+    for bname, pins in (terminals or {}).items():
+        if bname not in nodes:
+            continue
+        shape, mirror, nx, ny = nodes[bname]
+        for pin, (tx, ty) in pins.items():
+            if pin not in TB_PINS:
+                continue
+            ndy = _native_dy(shape, pin)
+            if ndy is None:
+                continue
+            ady = -ndy if mirror else ndy
+            tdy = ty - ny
+            if abs(tdy) < 1e-6 or abs(ady) < 1e-6:
+                continue
+            if (tdy > 0) != (ady > 0):
+                hits.append((bname, pin, 1 if tdy > 0 else -1,
+                             1 if ady > 0 else -1))
     return hits
+
+
+def _terminals_tikz(drawing):
+    """块端子 → tikz 坐标（与 emit 的 engine→tikz 同一帧）。"""
+    x0, y0 = tc.labels_layer.engine_to_tikz_frame(drawing)
+    out = {}
+    for blk in drawing.get("blocks") or []:
+        out[str(blk.get("name"))] = {
+            str(k): (p[0] - x0, -(p[1] - y0))
+            for k, p in (blk.get("terminals") or {}).items()}
+    return out
 
 
 def _emit(cid):
     spec, _el, drawing = tc.build_drawing(
         cid, pitch=2.0, bridge_style=("diamond" if cid == "G12" else None))
-    return tc.emit_tikz(drawing, spec)
+    return tc.emit_tikz(drawing, spec), _terminals_tikz(drawing), drawing
 
 
 def main():
@@ -98,26 +131,31 @@ def main():
     checked = 0
     for cid in SCHEMATIC_IDS:
         try:
-            tex = _emit(cid)
+            tex, terms, _drawing = _emit(cid)
         except Exception as exc:  # noqa: BLE001
             if "netlist 为空" in str(exc):
                 continue
             problems.append("%s 建图/发射失败：%s" % (cid, str(exc)[:120]))
             continue
         checked += 1
-        hits = scan_tex_flip(tex)
+        hits = scan_tex_flip(tex, terms)
         if hits:
             problems.append("%s 反侧引线 %d 条：%s" % (cid, len(hits), hits[:4]))
-    # MUT：把 pnp 原生朝向改错（等价旧代码无条件 yscale=-1）
-    _old = syms.NATIVE_C_DOWN["pnp"]
+    # MUT-A4'：只改发射端 mirror（不动锚点表）；注入必须真的改变 tex。
+    import tikz_emit as _te
+    clean_tex, _t18, _d18 = _emit("G18")
+    _old_flag = _te._MUT_MIRROR_FLIP
     try:
-        syms.NATIVE_C_DOWN["pnp"] = False
-        mut_hits = scan_tex_flip(_emit("G18"))
+        _te._MUT_MIRROR_FLIP = True
+        mut_tex, _t18b, _d18b = _emit("G18")
     finally:
-        syms.NATIVE_C_DOWN["pnp"] = _old
+        _te._MUT_MIRROR_FLIP = _old_flag
+    if mut_tex == clean_tex:
+        raise AssertionError("MUT-A4' 注入未改变 tex（死变异）")
+    mut_hits = scan_tex_flip(mut_tex, _t18b)
     mut_ok = any(h[0] == "QP" for h in mut_hits)
     if not mut_ok:
-        problems.append("MUT 未命中：pnp 原生朝向改错后 G18 报 %d 条" % len(mut_hits))
+        problems.append("MUT 未命中：发射端 mirror 取反后 G18 报 %d 条" % len(mut_hits))
 
     if problems:
         print("== TEX-FLIP GATE: FAIL ==")

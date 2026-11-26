@@ -1786,13 +1786,15 @@ class _State:
                 # pmos 的 D 在下、S 在上）。flip 只表示"布局要求 E/S 到上方"，
                 # 是否要翻端子 = flip != 原生是否已经 S 在上（同一张
                 # NATIVE_C_DOWN 表，与渲染器的 yscale 判定同源）。
-                _shape = kind.partition("_")[2] if kind.count("_") >= 2 else kind
+                _shape = (kind.partition("_")[2] if "_" in kind else kind)
                 _native_c_down = sym.NATIVE_C_DOWN.get(_shape)
-                if t in ("M", "J") and _native_c_down is not None:
+                # v1.14.0 S5.3d（lead flip 门）：Q 的端子朝向与渲染端 mirror
+                # 必须同源。pnp 原生 C 在下；e_up（E 到上）时 pnp 应保持原生
+                # "h"，旧口径一律 "my" 把 pnp 的 C/E 锚点对调，字形与端子
+                # 反侧（G18 QP 的 C 线落到字形 E 脚上）。
+                if _native_c_down is not None:
                     orient = "my" if (e_up != _native_c_down) else "h"
                 else:
-                    # Q 的注册表引脚按 npn 口径（C 上/E 下）供 mpl 复用，
-                    # 布局仍按 e_up 翻；镜像由渲染器按原生朝向单独决定。
                     orient = "my" if e_up else "h"
                 # 字形中心 = C/E 引脚所在列 ce_col（块框右缘），与基线一致：
                 # 左半格留给轨侧器件，C/E 出线列不会被器件占死。
@@ -2828,6 +2830,142 @@ class _State:
             corner = (pin[0], target[1])
         return [pin, corner, target], target, True
 
+    def _trunk_clear(self, pts, net, min_len=1.0, margin=1.0):
+        """长干道不得沿"异网引脚列/行"走（S5.3d 硬约束）。
+
+        只查长度 ≥ min_len 的段：短引线（≤1 格）本来就贴着本引脚列走，
+        不构成干道。异网引脚与段端点的距离 ≤ margin 即视为"同线预留"
+        （G7/G17：net3 竖干到 4.5，net2 的 R2 引脚在 5.5，收回 1.0 后
+        后画引线必然与干道重叠 12.76/8.97px）。
+        """
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) >= min_len:
+                y0, y1 = sorted((a[1], b[1]))
+                for py, other in self.board.pin_col_pts.get(
+                        round(a[0], 6), ()):
+                    if (str(other) != str(net)
+                            and y0 - margin <= py <= y1 + margin):
+                        return False
+            elif abs(a[1] - b[1]) < EPS and abs(a[0] - b[0]) >= min_len:
+                x0, x1 = sorted((a[0], b[0]))
+                for px, other in self.board.pin_row_pts.get(
+                        round(a[1], 6), ()):
+                    if (str(other) != str(net)
+                            and x0 - margin <= px <= x1 + margin):
+                        return False
+        return True
+
+    def _net_has_pin_line(self, net, orient, coord):
+        """该网是否有引脚落在指定列（v）/行（h）上。"""
+        table = (self.board.pin_col_pts if orient == "v"
+                 else self.board.pin_row_pts)
+        for _c, other in table.get(round(coord, 6), ()):
+            if str(other) == str(net):
+                return True
+        return False
+
+    def _line_free_of_bodies(self, orient, coord, lo, hi):
+        for body in self.board.bodies:
+            r = body["rect"]
+            if orient == "v":
+                if (r[0] + 0.01 < coord < r[2] - 0.01
+                        and min(hi, r[3]) - max(lo, r[1]) > 1e-6):
+                    return False
+            else:
+                if (r[1] + 0.01 < coord < r[3] - 0.01
+                        and min(hi, r[2]) - max(lo, r[0]) > 1e-6):
+                    return False
+        return True
+
+    def _resolve_trunk_conflicts(self, rounds=8):
+        """同列/同行两网段重叠 → 把"非引脚侧"的干道平移 0.5/1 格。
+
+        G7/G17 的 net3 竖干与 net2 的 R2 引脚列重合：优先平移不含引脚
+        的那条网（RC1 的绕行干道），而不是挪引脚本身。
+        """
+        for _ in range(rounds):
+            segs = []
+            for wi, (pts, net, _owner) in enumerate(self.wires):
+                for a, b in zip(pts, pts[1:]):
+                    if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) > 0.05:
+                        segs.append(("v", round(a[0], 6),
+                                     min(a[1], b[1]), max(a[1], b[1]),
+                                     str(net), wi))
+                    elif abs(a[1] - b[1]) < EPS and abs(a[0] - b[0]) > 0.05:
+                        segs.append(("h", round(a[1], 6),
+                                     min(a[0], b[0]), max(a[0], b[0]),
+                                     str(net), wi))
+            conflict = None
+            for i in range(len(segs)):
+                for j in range(i + 1, len(segs)):
+                    if (segs[i][0] != segs[j][0]
+                            or segs[i][1] != segs[j][1]
+                            or segs[i][4] == segs[j][4]):
+                        continue
+                    lo = max(segs[i][2], segs[j][2])
+                    hi = min(segs[i][3], segs[j][3])
+                    if hi - lo > 0.05:
+                        conflict = (segs[i][0], segs[i][1], lo, hi,
+                                    segs[i][4], segs[j][4])
+                        break
+                if conflict:
+                    break
+            if conflict is None:
+                return
+            orient, coord, lo, hi, n1, n2 = conflict
+            moved = False
+            for net in (n1, n2):
+                if self._net_has_pin_line(net, orient, coord):
+                    continue
+                for delta in (0.5, -0.5, 1.0, -1.0):
+                    if self._shift_net_line(net, orient, coord, delta):
+                        moved = True
+                        break
+                if moved:
+                    break
+            if not moved:
+                return
+
+    def _shift_net_line(self, net, orient, coord, delta):
+        """把某网在该列/行上的整段干道平移 delta（保持折线正交）。"""
+        idx = 0 if orient == "v" else 1
+        spans = []
+        for pts, wnet, _owner in self.wires:
+            if str(wnet) != str(net):
+                continue
+            for a, b in zip(pts, pts[1:]):
+                if (abs(a[idx] - coord) < EPS
+                        and abs(b[idx] - coord) < EPS):
+                    spans.append((min(a[1 - idx], b[1 - idx]),
+                                  max(a[1 - idx], b[1 - idx])))
+        if not spans:
+            return False
+        lo = min(s[0] for s in spans)
+        hi = max(s[1] for s in spans)
+        new_line = round(coord + delta, 6)
+        if not self._line_free_of_bodies(orient, new_line, lo, hi):
+            return False
+        table = (self.board.pin_col_pts if orient == "v"
+                 else self.board.pin_row_pts)
+        for pos, other in table.get(new_line, ()):
+            if (str(other) != str(net)
+                    and lo - 0.05 <= pos <= hi + 0.05):
+                return False
+        new_wires = []
+        for pts, wnet, owner in self.wires:
+            if str(wnet) != str(net):
+                new_wires.append((pts, wnet, owner))
+                continue
+            new_pts = []
+            for p in pts:
+                q = list(p)
+                if abs(q[idx] - coord) < EPS:
+                    q[idx] = new_line
+                new_pts.append(tuple(q))
+            new_wires.append((new_pts, wnet, owner))
+        self.wires = new_wires
+        return True
+
     def _claims_clear(self, pts, net):
         """折线不得占用异网已登记的格点/格边（绕行候选的占用检查）。
 
@@ -2994,6 +3132,34 @@ class _State:
         # 已删除。异网相触由点/边占用（claim_*）与端口直挂保证。
         self.board.power_nets = {str(n) for n in (self.supply, self.ground)
                                  if n is not None}
+        # S5.3d（lead 硬约束）：任一网的干道列/行不得与**异网引脚**的列/行
+        # 重合。G7/G17 的 net3 竖干 x=62.42 落在 net2 的 R2 引脚列上，
+        # 后画的 net2 引线无处可走 → 两网同线重叠（12.76/8.97px）。
+        # 这里把每条引脚列/行登记到网，BFS 沿异物网引脚列/行走即拒。
+        self.board.pin_col_nets = {}
+        self.board.pin_row_nets = {}
+        self.board.pin_col_pts = {}
+        self.board.pin_row_pts = {}
+
+        def _pin_line(px, py, node):
+            self.board.pin_col_nets.setdefault(
+                round(px, 6), set()).add(str(node))
+            self.board.pin_row_nets.setdefault(
+                round(py, 6), set()).add(str(node))
+            self.board.pin_col_pts.setdefault(
+                round(px, 6), []).append((round(py, 6), str(node)))
+            self.board.pin_row_pts.setdefault(
+                round(py, 6), []).append((round(px, 6), str(node)))
+
+        for _dev in self.devices:
+            for _pi, _pin in enumerate(_dev["pins"]):
+                _pin_line(_pin[0], _pin[1],
+                          _dev["a_node"] if _pi == 0 else _dev["b_node"])
+        for _blk in self.blocks:
+            for _tn, _tp in _blk["terminals"].items():
+                _nd = _blk["node_map"].get(_tn)
+                if _nd is not None:
+                    _pin_line(_tp[0], _tp[1], _nd)
         for d in self.devices:
             e = d.get("element") or {}
             if (e.get("type") in ("V", "VAC", "I")
@@ -3156,6 +3322,8 @@ class _State:
                     self.supply_taps.append(path[-1])
                 if path[-1][1] == self.gnd_row:
                     self.gnd_taps.append(path[-1])
+        # S5.3d：收口前消解"两网同列/同行重叠"的干道（G7/G17）。
+        self._resolve_trunk_conflicts()
 
     def _add_run(self, points, net, owner, force=False):
         pts = []

@@ -1902,46 +1902,64 @@ def run_mutations():
             "clean": len(_clean),
             "mutated": [x["detail"] for x in _mut2]}
 
-    # ---- v1.13.0 S1+：MUT-A3 锚点表把 D 取负 → glyph-ink-lead 必红并点名 ----
-    # 只改布局侧读的锚点表；circuitikz 节点自己的 (M1.D) 仍是实测正锚点，
-    # 于是引线从错误端子横贯字形 → 墨迹判据必须红并点名 M1。
-    _old_d = syms.TIKZ_ANCHORS["M_nmos"]["D"]
-    try:
-        syms.TIKZ_ANCHORS["M_nmos"]["D"] = (0.0, -0.7701)
-        _a3spec, _a3el, _a3draw = tc.build_drawing("G2", pitch=2.0,
-                                                   bridge_style=None)
-        _r3 = scan_tex(_a3draw, _a3spec, tc.emit_tikz(_a3draw, _a3spec),
-                       "mut_a3")
-    finally:
-        syms.TIKZ_ANCHORS["M_nmos"]["D"] = _old_d
-    _ink3 = _r3.get("glyph_ink") or []
-    res["MUT-A3"] = {"ok": any(str(x.get("designator", "")).startswith("M")
-                               for x in _ink3), "glyph_ink": _ink3}
+    # ---- v1.14.0 S5.3d：MUT-A3' 墨迹级注入（P0 后锚点表单一真源，
+    # 改表会 grid/emit 一起动 → 旧变异构造上无法复现）。改为从 G2 的
+    # 字形盒算出坐标，直接往 tex 注入一条穿过盒的 \draw；注入必须真的
+    # 改变 tex（相同即 raise，不许死变异伪装绿）。
+    _a3spec, _a3el, _a3draw = tc.build_drawing("G2", pitch=2.0,
+                                               bridge_style=None)
+    _a3blk = next((b for b in _a3draw.get("blocks", [])
+                   if str(b.get("name", "")).startswith("M")), None)
+    _a3clean = tc.emit_tikz(_a3draw, _a3spec)
+    if _a3blk is None or not _a3blk.get("glyph_center"):
+        res["MUT-A3"] = {"ok": False, "note": "G2 无 M 块字形"}
+    else:
+        _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(_a3draw)
+        _gc = _a3blk["glyph_center"]
+        _cxy = (_gc[0] - _x0, -(_gc[1] - _y0))
+        _inj3 = ("\n  \\draw (%.4f, %.4f) -- (%.4f, %.4f);\n"
+                 % (_cxy[0] - 0.8, _cxy[1], _cxy[0] + 0.8, _cxy[1]))
+        _a3mut = _a3clean.replace("\\end{circuitikz}",
+                                  _inj3 + "\\end{circuitikz}")
+        if _a3mut == _a3clean:
+            raise AssertionError("MUT-A3' 注入未改变 tex（死变异）")
+        _r3 = scan_tex(_a3draw, _a3spec, _a3mut, "mut_a3")
+        _ink3 = _r3.get("glyph_ink") or []
+        res["MUT-A3"] = {
+            "ok": any(str(x.get("designator", "")).startswith("M")
+                      for x in _ink3), "glyph_ink": _ink3}
 
-    # ---- v1.13.0 S1+：MUT-A4 把 pnp 的原生朝向改错（镜像开关打开）----
-    # 复现 G18 QP 历史病灶：yscale=-1 让 C/E 锚点对调，两条引线叠成一条
-    # 纵贯线。关掉镜像（正确朝向）时同一张图必须绿。
+    # ---- v1.14.0 S5.3d：MUT-A4' 只改发射端 mirror（不动锚点表）----
+    # 表单一真源后，"改 NATIVE_C_DOWN"会 grid 一起翻，端子跟着动 → 永远绿。
+    # 这里只翻 emit 的 mirror：tex 多出 yscale=-1，端子坐标一字不动。
     _c18spec, _c18el, _c18draw = tc.build_drawing("G18", pitch=2.0,
-                                                  bridge_style=None)
-    _clean18 = scan_tex(_c18draw, _c18spec,
-                        tc.emit_tikz(_c18draw, _c18spec), "mut_a4_clean")
-    _old_native = syms.NATIVE_C_DOWN["pnp"]
+                                                 bridge_style=None)
+    _clean18tex = tc.emit_tikz(_c18draw, _c18spec)
+    _clean18 = scan_tex(_c18draw, _c18spec, _clean18tex, "mut_a4_clean")
+    _a4mut_tex = None
+    import tikz_emit as _te
     try:
-        syms.NATIVE_C_DOWN["pnp"] = False      # 错：pnp 被当成 npn 原生
-        _a4spec, _a4el, _a4draw = tc.build_drawing("G18", pitch=2.0,
-                                                   bridge_style=None)
-        _r4 = scan_tex(_a4draw, _a4spec, tc.emit_tikz(_a4draw, _a4spec),
-                       "mut_a4")
+        _te._MUT_MIRROR_FLIP = True
+        _a4mut_tex = tc.emit_tikz(_c18draw, _c18spec)
     finally:
-        syms.NATIVE_C_DOWN["pnp"] = _old_native
+        _te._MUT_MIRROR_FLIP = False
+    if _a4mut_tex == _clean18tex:
+        raise AssertionError("MUT-A4' 注入未改变 tex（死变异）")
+    _r4 = scan_tex(_c18draw, _c18spec, _a4mut_tex, "mut_a4")
     _ink4 = _r4.get("glyph_ink") or []
+    import tikz_tex_flip_cases as _flip
+    _x0, _y0 = tc.labels_layer.engine_to_tikz_frame(_c18draw)
+    _terms = {str(b.get("name")): {
+        str(k): (p[0] - _x0, -(p[1] - _y0))
+        for k, p in (b.get("terminals") or {}).items()}
+        for b in _c18draw.get("blocks") or []}
+    _flip_hits = _flip.scan_tex_flip(_a4mut_tex, _terms)
+    _flip_clean = _flip.scan_tex_flip(_clean18tex, _terms)
     res["MUT-A4"] = {
-        "ok": not (_clean18.get("glyph_ink") or []) and
-               any(x.get("designator") == "QP" and x.get("why") == "through"
-                   for x in _ink4),
-        "clean": _clean18.get("glyph_ink"),
-        "glyph_ink": _ink4}
-
+        "ok": not _flip_clean and any(h[0] == "QP" for h in _flip_hits),
+        "clean": _flip_clean,
+        "glyph_ink": _ink4,
+        "flip": _flip_hits}
     # ---- v1.13.0 S1：MUT-L11（原编号 L9 已被 pair_order 占用）
     # PAIR_GAP_PT=0（对内间距归零）→ P3 的 des|val 渲染框必须相压转红。
     # 这条钉住"间距是物理契约"这个前提：把配额拆回去（0 格）门必须响。

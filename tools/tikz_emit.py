@@ -258,6 +258,9 @@ def _seq_bubble_positions(blk, spec, terminals):
     return out
 
 
+_MUT_MIRROR_FLIP = False    # 仅测试用：翻转发射端 mirror（不动锚点表）
+
+
 def emit_tikz(drawing, spec=None, faults=None):
     """从 embed() 的 drawing dict 生成 TikZ 源码（标签全部来自共享计划）。"""
     spec = spec or {}
@@ -675,6 +678,11 @@ def emit_tikz(drawing, spec=None, faults=None):
             #   npn flip=T → 翻；pnp flip=T → 不翻；pnp flip=F → 翻。
             flip = bool(blk.get("flip"))
             mirror = bool(flip != _syms.NATIVE_C_DOWN.get(node_type, False))
+            # v1.14.0 S5.3d：仅发射端镜像取反的变异开关（MUT-A4'）。
+            # 不改锚点表——否则 grid 与 emit 同读一张表，变异会两边一起动，
+            # 死变异伪装成绿（lead 实测）。
+            if _MUT_MIRROR_FLIP:
+                mirror = not mirror
             lines.append("  \\node[%s%s] (%s) at %s {};"
                          % (node_type, ", yscale=-1" if mirror else "",
                             bname, PT(bc)))

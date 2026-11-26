@@ -832,9 +832,41 @@ def compare(spec, svg_data, geometry):
     }
 
 
+def trunk_overlaps(geometry, min_cells=0.05):
+    """S5.3d/I21：异网干道同列/同行重叠（两网并成一条线）→ 逐条返回。
+
+    G7/G17 的 net3 竖干与 net2 引脚列重合，重叠 12.76/8.97px。判据只看
+    **几何重叠**，不看是否画了点：两条异网段压在同一像素带上就是短路。
+    """
+    K = float(geometry.get("scale_x") or 1.0)
+    segs = []
+    for poly, net in zip(geometry.get("wire_polys") or [],
+                         geometry.get("wire_nets") or []):
+        for a, b in zip(poly, poly[1:]):
+            if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) > 1e-9:
+                segs.append(("v", round(a[0], 3),
+                             min(a[1], b[1]), max(a[1], b[1]), str(net)))
+            elif abs(a[1] - b[1]) < 1e-9 and abs(a[0] - b[0]) > 1e-9:
+                segs.append(("h", round(a[1], 3),
+                             min(a[0], b[0]), max(a[0], b[0]), str(net)))
+    out = []
+    for i in range(len(segs)):
+        for j in range(i + 1, len(segs)):
+            a, b = segs[i], segs[j]
+            if a[0] != b[0] or a[1] != b[1] or a[4] == b[4]:
+                continue
+            lo, hi = max(a[2], b[2]), min(a[3], b[3])
+            overlap = (hi - lo) / K
+            if overlap > min_cells:
+                out.append({
+                    "orient": a[0], "coord": a[1], "overlap": round(overlap, 4),
+                    "nets": [a[4], b[4]],
+                    "span": (round(lo / K, 3), round(hi / K, 3))})
+    return out
+
+
 def _mid(seg):
     return ((seg["p1"][0] + seg["p2"][0]) / 2.0, (seg["p1"][1] + seg["p2"][1]) / 2.0)
-
 
 def _inside_bbox(point, bboxes):
     for box in bboxes or []:

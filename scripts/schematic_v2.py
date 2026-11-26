@@ -1139,6 +1139,31 @@ def render(spec, drawing=None):
             "owner": body["owner"], "kind": body["kind"], "orient": body["orient"],
             "rect": [bx, by, rw * scale_x, rh * scale_y],
             "axis": axis_pt, "pins": pins_pt, "nets": list(body["nets"])})
+    geom_bboxes = []
+    # F-1（lead）：块字形真源 glyph_rect + mpl bodies 非空（此前 F3 的
+    # bodies 是 []，I7/块族判据对 mpl 全盲）。
+    _block_glyph_map = {}
+    for blk in drawing.get("blocks") or []:
+        t = str(blk.get("type") or "").upper()
+        if t == "SUM":
+            _cx = (blk["rect"][0] + blk["rect"][2]) / 2.0
+            _cy = (blk["rect"][1] + blk["rect"][3]) / 2.0
+            _g = (_cx - 0.6, _cy - 0.6, _cx + 0.6, _cy + 0.6)
+        elif t in ("Q", "M", "U", "OPAMP", "J") and blk.get("glyph_center"):
+            _h = 0.7 if t == "J" else 0.5
+            _gx, _gy = blk["glyph_center"]
+            _g = (_gx - _h, _gy - _h, _gx + _h, _gy + _h)
+        else:
+            _g = tuple(blk["rect"])
+        _c1 = _to_pt(_g[0], -_g[1])
+        _c2 = _to_pt(_g[2], -_g[3])
+        _gr = [min(_c1[0], _c2[0]), min(_c1[1], _c2[1]),
+               abs(_c2[0] - _c1[0]), abs(_c2[1] - _c1[1])]
+        _bn = str(blk.get("name"))
+        _block_glyph_map[_bn] = _gr
+        geom_bodies.append({"owner": _bn, "kind": "glyph", "orient": "h",
+                            "rect": _gr, "axis": [], "pins": [],
+                            "nets": [str(n) for n in blk.get("nodes") or []]})
     geom_bboxes = [[b["rect"][0], b["rect"][1], b["rect"][2], b["rect"][3]]
                    for b in geom_bodies]
     bbox_owners = [b["owner"] for b in geom_bodies]
@@ -1242,6 +1267,7 @@ def render(spec, drawing=None):
             "rect": [bx, by, _pw, _ph],
             "aspect": round((rx1 - rx0) / max(ry1 - ry0, 1e-9), 3),
             "ports": _ports,
+            "glyph_rect": _block_glyph_map.get(str(blk.get("name"))),
             "name_rect": _name_rect.get(str(blk.get("name"))),
         })
     geom_block_rects = []

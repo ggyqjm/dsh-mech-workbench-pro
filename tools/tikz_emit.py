@@ -1113,7 +1113,8 @@ def emit_tikz(drawing, spec=None, faults=None):
         if btype == "SUM":
             r = 0.6
             bcx, bcy = bc
-            lines.append("  \\node[circle, draw, minimum size=%.2fcm] (%s) "
+            lines.append("  \\node[circle, draw, minimum size=%.2fcm, "
+                         "inner sep=0pt] (%s) "
                          "at %s {$\\Sigma$};" % (2 * r, bname, PT(bc)))
             sign = (blk.get("params", {}).get("sign") or "")
             for idx, tname in enumerate(sorted(
@@ -1186,8 +1187,11 @@ def emit_tikz(drawing, spec=None, faults=None):
                              % (anchor, PT((lx, ly)), tname.upper()))
             continue
         # Block 与其余：矩形 + 增益名写在块内（任务书 §2.3）
+        # inner sep=0pt：TikZ 默认 inner sep=0.3333em≈3.3pt 会把画出的框
+        # 比分配框放大一圈，引线端点（在分配框边）就"穿进框内 1.5mm"，
+        # 侧车与墨迹差 4pt（lead 本轮 L4 实测）。钉死 0 后框=分配框。
         lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
-                     "minimum height=%.2fcm] (%s) at %s {%s};"
+                     "minimum height=%.2fcm, inner sep=0pt] (%s) at %s {%s};"
                      % ((rect[2] - rect[0]), (rect[3] - rect[1]),
                         bname, PT(bc), _tex_escape(blk["name"])))
         _emit_rect_leads()

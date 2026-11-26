@@ -562,7 +562,7 @@ def build_sidecar(drawing, td, svg_data, scale):
     block_rects = []
     # F-1..F-4（lead）：块族契约 blocks[{id,rect,aspect,ports,name_rect}]
     blocks_contract = []
-    for blk in drawing.get("blocks", []):
+    for _bi, blk in enumerate(drawing.get("blocks", [])):
         r = blk["rect"]
         ports = []
         for tname, tpos in (blk.get("terminals") or {}).items():
@@ -577,7 +577,10 @@ def build_sidecar(drawing, td, svg_data, scale):
             "id": str(blk.get("name")),
             "rect": rect((r[0] - ox, oy - r[3], r[2] - ox, oy - r[1])),
             "aspect": round((r[2] - r[0]) / max(r[3] - r[1], 1e-9), 3),
-            "ports": ports, "name_rect": None,
+            "ports": ports,
+            "glyph_rect": (glyph_boxes[_bi]["rect"]
+                           if _bi < len(glyph_boxes) else None),
+            "name_rect": None,
         })
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,

@@ -1517,13 +1517,16 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                   % (owner, des, val, best[3]))
         return best[1], best[2], best[3]
 
-    def emit(owner, kind, text, box, face, rotate=0.0, repick=None):
+    def emit(owner, kind, text, box, face, rotate=0.0, repick=None,
+             size_scale=None):
         entry = {"owner": owner, "kind": kind, "text": text,
                  "vis": vis_text(text),
                  "pos": ((box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0),
                  "anchor": face, "box": list(box)}
         if rotate:
             entry["rotate"] = rotate
+        if size_scale:
+            entry["size_scale"] = float(size_scale)
         labels.append(entry)
         repick_info.append(repick)
         ctx.place(box, text, owner)
@@ -1668,6 +1671,16 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         # 发一次 des 就是"名字印两遍"。Sum 不同：腔体内是 Σ，名字 S1 必须
         # 留在外面（继续走 des）。
         if str(btype or "").upper() == "BLOCK":
+            continue
+        # F-2（lead）：Sum / COUNTER 的位号进体——放在块内名称下方一行
+        # （小字号 0.85×），不再漂在体外或落进端口/走线走廊。
+        if str(btype or "").upper() in ("SUM", "COUNTER"):
+            _bw = min(0.6, max(0.3, (rect[2] - rect[0]) * 0.45))
+            _bh = 0.28
+            _top = bc[1] + 0.32
+            emit(name, "des", des_tex(name),
+                 [bc[0] - _bw / 2.0, _top, bc[0] + _bw / 2.0, _top + _bh],
+                 "south", size_scale=0.85)
             continue
         # own_block 与 glyph_obstacles 同值才能在障碍表里按值排除自身：
         # Q/M/J 用 `_glyph_rect`（与障碍表一致）；U 用 `_u_glyph_rect`。

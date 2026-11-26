@@ -1133,9 +1133,12 @@ def emit_tikz(drawing, spec=None, faults=None):
                 on_right = abs(tpos[0] - rect[2]) <= EPS
                 if (on_left or on_right) \
                         and abs(tpos[1] - bcy) <= r + EPS:
-                    # 圆边水平可达：直接水平接到圆上该高度的点（H5）
-                    # 目标点必须过 to_tikz 换算（引擎/tikz 系不能混用）
-                    tt = to_tikz(bcx - r if on_left else bcx + r, tpos[1])
+                    # 圆边水平可达：落到圆周同高度的点（不是块边的 cx±r），
+                    # 否则引线停在圆外 0.2+ 格（lead F-4：脚必须落圆周）
+                    _dyc = tpos[1] - bcy
+                    _hx = math.sqrt(max(r * r - _dyc * _dyc, 0.0))
+                    tt = to_tikz(bcx - _hx if on_left else bcx + _hx,
+                                 tpos[1])
                     lines.append("  \\draw %s -- (%.4f, %.4f);"
                                  % (PT(tpos), tt[0], tt[1]))
                 elif on_left or on_right:
@@ -1291,11 +1294,14 @@ def emit_tikz(drawing, spec=None, faults=None):
             continue
         t = to_tikz(lb["pos"][0], lb["pos"][1])
         rot = ", rotate=%.1f" % lb["rotate"] if lb.get("rotate") else ""
+        _lbpt = _label_pt * float(lb.get("size_scale") or 1.0)
+        _lbfont = _font if abs(_lbpt - _label_pt) < 1e-9 else \
+            ",font=\\fontsize{%g}{%g}\\selectfont" % (_lbpt, _lbpt * 1.2)
         meta = "%% B20L owner=%s kind=%s anchor=%s" % (lb["owner"],
                                                        lb["kind"],
                                                        lb["anchor"])
         lines.append("  \\node[anchor=center%s%s] at (%.4f, %.4f) {%s};  %s"
-                     % (rot, _font, t[0], t[1], lb["text"], meta))
+                     % (rot, _lbfont, t[0], t[1], lb["text"], meta))
 
     # S6（lead D12）：标题在 circuitikz 画面内渲染（ASCII；离线缓存无 CJK）。
     # 之前 title 被静默丢弃 → F1/F2 逐字节相同（42 个文件只有 41 张图）。
@@ -1392,6 +1398,34 @@ def parse_labels(tex, drawing):
             "pos": (float(tx) + x0, y0 - float(ty)),
             "text": text,
         })
+    # F-2/F-4：块内字形也进 labels（BLOCK 名 / Sum 的 Σ 与 ±），供块族契约验。
+    for m in re.finditer(
+            r"\\node\[rectangle, draw[^\]]*\]\s*\((\w+)\)\s*at\s*"
+            r"\(([-\d.]+), ([-\d.]+)\)\s*\{(.*?)\};", tex):
+        owner, tx, ty, text = m.groups()
+        out.append({"owner": owner, "kind": "name", "anchor": "center",
+                    "rotate": 0.0, "pos": (float(tx) + x0, y0 - float(ty)),
+                    "text": text})
+    _last_sum = None
+    for line in tex.splitlines():
+        m = re.search(r"\\node\[circle, draw[^\]]*\]\s*\((\w+)\)\s*at\s*"
+                      r"\(([-\d.]+), ([-\d.]+)\)\s*\{\$\\Sigma", line)
+        if m:
+            owner, tx, ty = m.groups()
+            _last_sum = owner
+            out.append({"owner": owner, "kind": "sum", "anchor": "center",
+                        "rotate": 0.0,
+                        "pos": (float(tx) + x0, y0 - float(ty)),
+                        "text": "$\\Sigma$"})
+            continue
+        m = re.search(r"\\node at \(([-\d.]+), ([-\d.]+)\)\s*\{\$([+-])\$\};",
+                      line)
+        if m and _last_sum:
+            tx, ty, ch = m.groups()
+            out.append({"owner": _last_sum, "kind": "sign",
+                        "anchor": "center", "rotate": 0.0,
+                        "pos": (float(tx) + x0, y0 - float(ty)),
+                        "text": "$%s$" % ch})
     return out
 
 

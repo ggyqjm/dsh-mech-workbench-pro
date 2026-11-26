@@ -1186,15 +1186,64 @@ def render(spec, drawing=None):
                             else 3 if _anchor.startswith(("west", "left"))
                             else 0)
         geom_labels.append(item)
+    # F-2/F-4：块内字形（BLOCK 名 / Σ / ±）并入 labels（实测墨迹框）
+    for g in rec.get("glyph_labels") or []:
+        _gi = g.get("ink")
+        if not _gi:
+            continue
+        _gx0 = _gi[0] * 72.0 / base_dpi
+        _gx1 = _gi[2] * 72.0 / base_dpi
+        _gytop = fig_h_pt - _gi[3] * 72.0 / base_dpi
+        _gybot = fig_h_pt - _gi[1] * 72.0 / base_dpi
+        geom_labels.append({
+            "rect": [min(_gx0, _gx1), min(_gytop, _gybot),
+                     abs(_gx1 - _gx0), abs(_gybot - _gytop)],
+            "owner": str(g.get("owner") or ""),
+            "kind": str(g.get("kind") or ""),
+            "text": str(g.get("text") or ""),
+            "side": 0,
+        })
     geom_texts = []
     for pos, text in rec["text_items"]:
         tx, ty = _to_pt(*pos)
         geom_texts.append({"text": str(text), "x": tx, "y": ty})
-    geom_blocks = []
+    geom_block_pins = []
     for blk in rec["block_pins"]:
         px, py = _to_pt(blk["x"], blk["y"])
-        geom_blocks.append({"owner": blk["owner"], "term": blk["term"],
-                            "x": px, "y": py})
+        geom_block_pins.append({"owner": blk["owner"], "term": blk["term"],
+                                "x": px, "y": py})
+    # F-1..F-4（lead）：块族侧车契约 blocks[{id,rect,aspect,ports,name_rect}]
+    _name_rect = {lb["owner"]: lb["rect"] for lb in geom_labels
+                  if lb.get("kind") == "name"}
+    for _lb in geom_labels:
+        if _lb.get("kind") == "sum":
+            _name_rect.setdefault(_lb["owner"], _lb["rect"])
+    geom_blocks = []
+    for blk in drawing.get("blocks") or []:
+        r = blk["rect"]
+        rx0, ry0, rx1, ry1 = r[0], r[1], r[2], r[3]
+        _c1 = _to_pt(rx0, -ry0)
+        _c2 = _to_pt(rx1, -ry1)
+        bx = min(_c1[0], _c2[0])
+        by = min(_c1[1], _c2[1])
+        _pw = abs(_c2[0] - _c1[0])
+        _ph = abs(_c2[1] - _c1[1])
+        _ports = []
+        for _tn, _tp in (blk.get("terminals") or {}).items():
+            _px, _py = _to_pt(_tp[0], _Y(_tp[1]))
+            _dx = _tp[0] - (rx0 + rx1) / 2.0
+            _dy = _tp[1] - (ry0 + ry1) / 2.0
+            _side = (1 if _dx > 0 else 3) if abs(_dx) >= abs(_dy) \
+                else (2 if _dy > 0 else 0)
+            _ports.append({"name": str(_tn), "side": _side,
+                           "x": _px, "y": _py})
+        geom_blocks.append({
+            "id": str(blk.get("name")),
+            "rect": [bx, by, _pw, _ph],
+            "aspect": round((rx1 - rx0) / max(ry1 - ry0, 1e-9), 3),
+            "ports": _ports,
+            "name_rect": _name_rect.get(str(blk.get("name"))),
+        })
     geom_block_rects = []
     for rect in rec["block_rects"]:
         rx, ry, rw, rh = rect
@@ -1254,6 +1303,14 @@ def render(spec, drawing=None):
                "labels": geom_labels,
          "texts": geom_texts,
          "blocks": geom_blocks,
+         "block_pins": geom_block_pins,
+         "block_types": [str(b.get("type")) for b in
+                         drawing.get("blocks") or []],
+         "block_borders": [{"rect": b,
+                            "type": str(blk.get("type")),
+                            "name": str(blk.get("name"))}
+                           for b, blk in zip(geom_block_rects,
+                                             drawing.get("blocks") or [])],
          "block_rects": geom_block_rects,
                "dot_max_r": max(2.2, 0.12 * scale_x),
                "cell_cm": cell_cm, "width": fig_w * 72.0,

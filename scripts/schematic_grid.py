@@ -1856,9 +1856,19 @@ class _State:
             # 宽高比 ≤1:2 只在脚数容得下时生效（MUX 6 脚必须 7 行，
             # 夹到 2×宽会把 d1/d2、d3/s0 坍缩到同一行 → I16 假短路）。
             h = max(_h_need, min(h, max(2, 2 * w)))
-            if t == "BLOCK":
-                # F-1：块宽由名字长度定（1 字 1 格、2 字 2 格），不再一律 2 格
-                w = max(1, int(math.ceil(0.22 * len(str(e["name"])) + 0.6)))
+            if t == "SUM":
+                # Sum：圆（r=0.6）+Σ+±；宽固定 2，高按左右脚数（≥3）——
+                # 2 个输入脚在 h=2 时会坍缩成同一行（in1/in2 短接）。
+                w = 2
+                h = max(3, len(groups["left"]) + 1, len(groups["right"]) + 1)
+            else:
+                # F-1：宽高比 ≤2（高/宽），脚多的高块加宽而不是压高
+                w = max(w, int(math.ceil(h / 2.0)))
+                if t == "BLOCK":
+                    # BLOCK 宽只由名字与宽高比定（不吃 params 的默认 2 格）：
+                    # A/H 这类单字块 1 格即可，2 格会把三块横排顶出 10cm。
+                    w = max(int(math.ceil(h / 2.0)),
+                            int(math.ceil(0.22 * len(str(e["name"])) + 0.6)))
         w = max(w, len(groups["top"]) + 1, len(groups["bottom"]) + 1)
         return w, h
 
@@ -4954,15 +4964,71 @@ def draw(ax, drawing, style, labels=None):
             # 边框块：边框 + 内部字形（仅非盒子类门形状）；
             # IC/Block/DFF 等 painter 本身画盒子，叠画会出现双框错位。
             # 名字标签同样由共享决策层决定（旧"固定写框下方"已删）。
+            if str(t).upper() == "SUM":
+                # F-4（lead）：Sum 与 circuitikz 同源——圆 + Σ + ±，
+                # 脚由引线接到圆周（mpl 旧口径画成矩形空框，两后端不同源）。
+                import matplotlib.patches as _mp
+                _r = 0.6
+                ax.add_patch(_mp.Circle((cx, Y(cy)), _r, fill=False,
+                                        edgecolor=style["color"],
+                                        lw=style["wire_lw"]))
+                _t = ax.text(cx, Y(cy), "$\\Sigma$",
+                             fontsize=style.get("glyph_fs", 8),
+                             color=style["color"], ha="center", va="center",
+                             family="sans-serif")
+                rec.setdefault("glyph_texts", []).append(
+                    {"owner": str(blk["name"]), "kind": "sum",
+                     "text": "$\\Sigma$", "txt": _t, "pos": (cx, cy)})
+                _sign = str((blk.get("params") or {}).get("sign") or "")
+                _ins = sorted(k for k in (blk.get("terminals") or {})
+                              if str(k).startswith("in"))
+                for _idx, _tn in enumerate(_ins):
+                    _ch = _sign[_idx] if _idx < len(_sign) else ""
+                    if not _ch:
+                        continue
+                    _tp = blk["terminals"][_tn]
+                    _dx, _dy = _tp[0] - cx, _tp[1] - cy
+                    _dl = math.hypot(_dx, _dy) or 1.0
+                    _sx = cx + _dx / _dl * (_r - 0.15)
+                    _sy = cy + _dy / _dl * (_r - 0.15)
+                    _st = ax.text(_sx, Y(_sy), "$+$" if _ch == "+" else "$-$",
+                                  fontsize=max(5.0, style.get("glyph_fs", 8) * 0.9),
+                                  color=style["color"], ha="center",
+                                  va="center", family="sans-serif")
+                    rec.setdefault("glyph_texts", []).append(
+                        {"owner": str(blk["name"]), "kind": "sign",
+                         "text": "$+$" if _ch == "+" else "$-$",
+                         "txt": _st, "pos": (_sx, _sy)})
+                for _tn, _tp in (blk.get("terminals") or {}).items():
+                    _dx, _dy = _tp[0] - cx, _tp[1] - cy
+                    # 正交引线：先水平到圆周同高度的点（|dy|≤r），否则走 L。
+                    if abs(_dy) <= _r - 1e-9:
+                        _ex = cx - math.sqrt(max(_r * _r - _dy * _dy, 0.0)) \
+                            if _dx < 0 else cx + math.sqrt(
+                                max(_r * _r - _dy * _dy, 0.0))
+                        ax.plot([_tp[0], _ex], [Y(_tp[1]), Y(_tp[1])],
+                                color=style["color"], lw=style["wire_lw"])
+                    else:
+                        _ey = cy + (math.copysign(_r, _dy))
+                        ax.plot([_tp[0], _tp[0], cx],
+                                [Y(_tp[1]), Y(_ey), Y(_ey)],
+                                color=style["color"], lw=style["wire_lw"])
+                        ax.plot([cx, cx], [Y(_ey), Y(cy)],
+                                color=style["color"], lw=style["wire_lw"])
+                rec["block_rects"].append((cx - _r, Y(cy) - _r, 2 * _r, 2 * _r))
+                continue
             ax.plot([x0, x1, x1, x0, x0], [Y(y0), Y(y0), Y(y1), Y(y1), Y(y0)],
                     color=style["color"], lw=style["wire_lw"])
             # F-2（lead）：BLOCK 名在块内居中写**一次**（与 circuitikz 的
             # \node{...} 同源）；标注层不再为 BLOCK 发 des，避免名字印两遍。
             if str(t).upper() == "BLOCK":
-                ax.text(cx, Y(cy), str(blk["name"]),
-                        fontsize=style.get("label_fs", 8),
-                        color=style["color"], ha="center", va="center",
-                        family="sans-serif")
+                _bt = ax.text(cx, Y(cy), str(blk["name"]),
+                              fontsize=style.get("label_fs", 8),
+                              color=style["color"], ha="center", va="center",
+                              family="sans-serif")
+                rec.setdefault("glyph_texts", []).append(
+                    {"owner": str(blk["name"]), "kind": "name",
+                     "text": str(blk["name"]), "txt": _bt, "pos": (cx, cy)})
             if blk["kind"] in ("AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR",
                                "BUFFER", "TRI", "SCHMITT"):
                 scale = min(x1 - x0, y1 - y0) / 1.2
@@ -5031,7 +5097,9 @@ def draw(ax, drawing, style, labels=None):
     for lb in (labels or []):
         pos = list(lb["pos"])
         _txt = ax.text(pos[0], Y(pos[1]), lb["text"],
-                       fontsize=style.get("label_fs", 8), color=style["color"],
+                       fontsize=style.get("label_fs", 8)
+                       * float(lb.get("size_scale") or 1.0),
+                       color=style["color"],
                        ha="center", va="center", family="sans-serif",
                        rotation=lb.get("rotate", 0.0))
         _ink = None
@@ -5055,6 +5123,21 @@ def draw(ax, drawing, style, labels=None):
     except Exception:
         pass
     rec["label_ink_px"] = [it["ink"] for it in _items]
+    # F-2/F-4（lead）：块内字形（BLOCK 名 / Σ / ±）也进 labels 表——块族
+    # 契约必须能验"块名只一次、Σ/± 落圆周"。墨迹框同样实测（非计划坐标）。
+    rec["glyph_labels"] = []
+    for _g in rec.get("glyph_texts") or []:
+        _gink = None
+        if _ink_renderer is not None:
+            try:
+                _gbb = _g["txt"].get_window_extent(renderer=_ink_renderer)
+                _gink = (_gbb.x0, _gbb.y0, _gbb.x1, _gbb.y1)
+            except Exception:
+                _gink = None
+        rec["glyph_labels"].append({
+            "owner": _g["owner"], "kind": _g["kind"], "text": _g["text"],
+            "pos": _g["pos"], "ink": _gink,
+        })
     for it in _items:
         lb = it["lb"]
         rec["text_items"].append((it["pos"], lb["text"]))

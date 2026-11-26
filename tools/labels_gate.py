@@ -66,30 +66,47 @@ def analyse(path):
         _r = _r4(b["rect"])
         if (_r[2] - _r[0]) <= 40.0 and (_r[3] - _r[1]) <= 40.0:
             ink_rects.append(_r)
-    # 块边框：只有**画矩形框**的块（BLOCK/SUM/IC）边框是墨迹；Q/M/J/U 的
-    # block_border 是分配区（圆/三角只占其中一部分），不能当"符号体内"。
-    for b in d.get("block_borders") or []:
-        if not isinstance(b, dict):
-            continue
-        if str(b.get("type") or "").upper() not in ("BLOCK", "SUM", "IC", "E", "F"):
-            continue
-        if b.get("rect"):
-            ink_rects.append(_r4(b["rect"]))
+    # 块边框在下面用 (rect, owner) 形式并入（本块自己的名字/Σ 豁免 I7），
+    # 这里不再重复登记。
     # I7 字压符号体内
     #   只认"紧凑符号本体"：0.3–2.5 格见方。低于 0.3 格是引脚桩/细线
     #   （G1 的端口桩 25×9pt），高于 2.5 格是桥式/块的字形包络（G12 的
     #   72×72pt 大方盒）——两者都不是"符号体内"。
     _scale = float(d.get("scale_x") or 25.5)
-    _body = [r for r in ink_rects
+    _body = []
+    for r in ink_rects:
+        _body.append((r, None))
+    for b in d.get("block_borders") or []:
+        if not isinstance(b, dict) or not b.get("rect"):
+            continue
+        if str(b.get("type") or "").upper() not in ("BLOCK", "SUM", "IC", "E", "F"):
+            continue
+        r = _r4(b["rect"])
+        _body.append((r, str(b.get("name") or "")))
+    _body = [(r, o) for r, o in _body
              if (0.3 * _scale <= (r[2] - r[0]) <= 2.5 * _scale
                  and 0.3 * _scale <= (r[3] - r[1]) <= 2.5 * _scale)]
+    _owner_block = {}
+    for b in d.get("block_borders") or []:
+        if isinstance(b, dict) and b.get("rect"):
+            _owner_block[str(b.get("name") or "")] = _r4(b["rect"])
     for lb in labels:
         # 端口名按惯例贴在端口符号上（lead M5 口径），不参与"字压符号体内"
         if str(lb.get("kind")) == "port":
             continue
         lr = _r4(lb["rect"])
         lc = _center(lr)
-        for br in _body:
+        _ob = _owner_block.get(str(lb.get("owner")))
+        if _ob is not None and (lr[0] >= _ob[0] - 0.2
+                                and lr[1] >= _ob[1] - 0.2
+                                and lr[2] <= _ob[2] + 0.2
+                                and lr[3] <= _ob[3] + 0.2):
+            # 本块自己的名字/Σ/±/位号就是画在块内的，不算"字压符号"
+            continue
+        for br, bown in _body:
+            # 本块自己的名字/Σ/± 就是画在块内的，不算"字压符号"
+            if bown is not None and bown == str(lb.get("owner")):
+                continue
             # 必须**整块**落在本体盒内（只压角/贴边不算"字压体内"）；
             # 中心判据会把 1.4 格的字形包络误当本体（G16 J1 实测）。
             if (lr[0] >= br[0] - 0.2 and lr[1] >= br[1] - 0.2

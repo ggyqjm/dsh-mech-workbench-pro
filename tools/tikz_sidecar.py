@@ -560,9 +560,29 @@ def build_sidecar(drawing, td, svg_data, scale):
                                           [str(b.get("name"))
                                            for b in drawing.get("blocks", [])])]
     block_rects = []
+    # F-1..F-4（lead）：块族契约 blocks[{id,rect,aspect,ports,name_rect}]
+    blocks_contract = []
+    for blk in drawing.get("blocks", []):
+        r = blk["rect"]
+        ports = []
+        for tname, tpos in (blk.get("terminals") or {}).items():
+            px, py = M(E(tpos))
+            dx = tpos[0] - (r[0] + r[2]) / 2.0
+            dy = tpos[1] - (r[1] + r[3]) / 2.0
+            side = ((1 if dx > 0 else 3) if abs(dx) >= abs(dy)
+                    else (2 if dy > 0 else 0))
+            ports.append({"name": str(tname), "side": side,
+                          "x": round(px, 3), "y": round(py, 3)})
+        blocks_contract.append({
+            "id": str(blk.get("name")),
+            "rect": rect((r[0] - ox, oy - r[3], r[2] - ox, oy - r[1])),
+            "aspect": round((r[2] - r[0]) / max(r[3] - r[1], 1e-9), 3),
+            "ports": ports, "name_rect": None,
+        })
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,
         "block_types": block_types, "block_borders": block_borders,
+        "blocks": blocks_contract,
         "body_ink": body_ink,       # v1.14.0 S2：去引脚本体盒，与 bodies 对齐
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
@@ -774,6 +794,14 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale,
     if pdf_path and label_plan:
         sidecar["labels"] = _labels_from_pdf(
             pdf_path, label_plan, sidecar.get("affine") or {})
+    # 块族契约：name_rect 取块内名（kind=name；Sum 取 Σ 的 sum 框）
+    _nr = {str(lb.get("owner")): lb["rect"]
+           for lb in sidecar.get("labels") or [] if lb.get("kind") == "name"}
+    for lb in sidecar.get("labels") or []:
+        if lb.get("kind") == "sum":
+            _nr.setdefault(str(lb.get("owner")), lb["rect"])
+    for _b in sidecar.get("blocks") or []:
+        _b["name_rect"] = _nr.get(str(_b.get("id")))
     # lead ac66b078：真墨迹外接框（含文字/本体/引脚/导线），供页边判据统一口径。
     _pts = []
     for p in sidecar.get("pins") or []:

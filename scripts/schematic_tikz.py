@@ -63,6 +63,12 @@ DIGITAL_PAGE_FIT = True      # 变异钩子：False 时不自动适配（MUT-G15
 # 1.0+，34 张里 30 张出带。
 ANALOG_CELL_CM = 0.90
 ANALOG_PAGE_MIN_CM = 5.0
+# v1.14.0 S6 变异钩子（仅测试注入）：MUT-L9 把页边白归零 → I26 必红。
+_MUT_L9_TIGHT = False
+
+
+def _border_pt(extra_pt=0.0):
+    return (0.0 if _MUT_L9_TIGHT else 2.0) + extra_pt
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
                "Q1", "Q2", "C1", "C2", "C3", "RL"}),                # G7
@@ -287,7 +293,7 @@ def render(spec):
         # 750dpi 导出保证小图 PNG 仍 ≥900px。跨图门体尺寸由此落在同一把尺上。
         info = compile_tex(tex, "schematic", target,
                            ink_scale=DIGITAL_CELL_CM,
-                           png_dpi=DIGITAL_PNG_DPI)
+                           png_dpi=DIGITAL_PNG_DPI, border_pt=_border_pt())
         # v1.11.0 S7b/S11：0.90cm/格守教材门体宽；内容 >10cm 才整体缩到
         # 10cm（cell = 10.0 / 内容格数）；<3.3cm 时**不缩门**，加白边补到
         # 3.3cm（否则 IEC NOT 会被放大到 0.929cm/格，parity 破 1.15）。
@@ -296,13 +302,13 @@ def render(spec):
             _ink2 = info["scale"] * DIGITAL_PAGE_MAX_CM / _w1
             info = compile_tex(tex, "schematic", target,
                                ink_scale=_ink2,
-                               png_dpi=DIGITAL_PNG_DPI)
+                               png_dpi=DIGITAL_PNG_DPI, border_pt=_border_pt())
         elif DIGITAL_PAGE_FIT and _w1 < DIGITAL_PAGE_MIN_CM:
             _pad_cm = (DIGITAL_PAGE_MIN_CM - _w1) / 2.0
             info = compile_tex(tex, "schematic", target,
                                ink_scale=info["scale"],
                                png_dpi=DIGITAL_PNG_DPI,
-                               border_pt=2.0 + _pad_cm * 28.4528)
+                               border_pt=_border_pt(_pad_cm * 28.4528))
         target = round(max(info["page_cm"]["w"], info["page_cm"]["h"]), 3)
         if raw_size is not None:
             _clamp_note = (
@@ -314,20 +320,21 @@ def render(spec):
         # S-7：cell 固定，页面随内容缩。>10cm 才整体缩；短边 <4cm 补白边
         # （白边不改变 cell，只在页面上留白，避免窄条图 PNG 过小/贴边）。
         info = compile_tex(tex, "schematic", target,
-                           ink_scale=ANALOG_CELL_CM)
+                           ink_scale=ANALOG_CELL_CM, border_pt=_border_pt())
         _big = max(info["page_cm"]["w"], info["page_cm"]["h"])
         if _big > SIZE_CEIL_CM:
             # 留 0.12cm 余量：标定页含固定 2pt 白边，按 10.00 反算会得到
             # 10.01~10.02（dirty 02/12、real P3 实测）。
             _target_cm = SIZE_CEIL_CM - 0.12
             _ink2 = info["scale"] * _target_cm / _big
-            info = compile_tex(tex, "schematic", target, ink_scale=_ink2)
+            info = compile_tex(tex, "schematic", target, ink_scale=_ink2,
+                               border_pt=_border_pt())
         _short = min(info["page_cm"]["w"], info["page_cm"]["h"])
         if _short < ANALOG_PAGE_MIN_CM:
             _pad_cm = (ANALOG_PAGE_MIN_CM - _short) / 2.0
             info = compile_tex(tex, "schematic", target,
                                ink_scale=info["scale"],
-                               border_pt=2.0 + _pad_cm * 28.4528)
+                               border_pt=_border_pt(_pad_cm * 28.4528))
         target = round(max(info["page_cm"]["w"], info["page_cm"]["h"]), 3)
     # 可读性下限在**校准后的最终页宽**上判（脏测试 #10 口径；pass-1 是
     # scale=1 尺度，判不了校准后的密度——tikz_cases 同样在 final 后判）
@@ -347,9 +354,15 @@ def render(spec):
     # 生产者只有 mpl 通道，circuitikz 通道从没写过。标定失败大声报错，
     # 绝不静默跳过（静默不写 = 预言机失明）。
     from tikz_sidecar import SidecarError, write_sidecar
+    import tikz_emit as _emit_mod
+    try:
+        _label_plan = _emit_mod.parse_labels(tex, drawing)
+    except Exception:
+        _label_plan = []
     try:
         write_sidecar(str(out), drawing, tex, svg_path, info["scale"],
-                      cell_cm=cell_cm, page_cm=info["page_cm"])
+                      cell_cm=cell_cm, page_cm=info["page_cm"],
+                      pdf_path=info.get("pdf"), label_plan=_label_plan)
     except SidecarError as exc:
         raise V2Error(str(exc), code="sidecar_calib_failed")
 

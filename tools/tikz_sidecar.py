@@ -593,8 +593,106 @@ def sidecar_path_for(out_png):
     return stem + ".geom.json"
 
 
+def _label_side(anchor, rect, owner_rect=None):
+    """标签所在面 → 0=上 1=右 2=下 3=左（lead S6 labels.side 口径）。"""
+    a = str(anchor or "").lower()
+    if a.startswith("north") or a.startswith("above") or a.startswith("top"):
+        return 0
+    if a.startswith("east") or a.startswith("right"):
+        return 1
+    if a.startswith("south") or a.startswith("below") or a.startswith("bottom"):
+        return 2
+    if a.startswith("west") or a.startswith("left"):
+        return 3
+    if owner_rect:
+        cx = rect[0] + rect[2] / 2.0
+        cy = rect[1] + rect[3] / 2.0
+        bx = owner_rect[0] + owner_rect[2] / 2.0
+        by = owner_rect[1] + owner_rect[3] / 2.0
+        if abs(cx - bx) >= abs(cy - by):
+            return 1 if cx >= bx else 3
+        return 2 if cy >= by else 0
+    return 0
+
+
+def _pdf_text_spans(pdf_path):
+    """PDF → [(rect[x0,y0,w,h], text, center)]（pt，y 向下，与 SVG 同页空间）。"""
+    try:
+        from tikz_toolchain import _import_pymupdf
+        pymupdf = _import_pymupdf()
+    except Exception:
+        return []
+    spans = []
+    try:
+        doc = pymupdf.open(pdf_path)
+        page = doc[0]
+        for block in page.get_text("dict").get("blocks", []):
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    x0, y0, x1, y1 = span.get("bbox") or (0, 0, 0, 0)
+                    text = str(span.get("text") or "")
+                    if not text.strip():
+                        continue
+                    spans.append(([x0, y0, x1 - x0, y1 - y0], text,
+                                  ((x0 + x1) / 2.0, (y0 + y1) / 2.0),
+                                  (y1 - y0)))
+        doc.close()
+    except Exception:
+        return []
+    return spans
+
+
+def _labels_from_pdf(pdf_path, label_plan, affine):
+    """按 place_labels 的计划点，在 PDF 里量**渲染后字形框**并聚簇。
+
+    lead 硬要求：rect 必须从渲染产物量（不许用计划坐标）。这里用 PDF 文本
+    span 的 bbox；同一标签的上下标可能是多个 span，按最近 span 的 1.2×字高
+    聚簇取并集。affine 来自 build_sidecar（engine → SVG pt 的实测仿射）。
+    """
+    spans = _pdf_text_spans(pdf_path)
+    if not spans or not label_plan:
+        return []
+    ex, ey = float(affine["ex"]), float(affine["ey"])
+    sign, k = float(affine["sign"]), float(affine["k"])
+    ox, oy = float(affine["ox"]), float(affine["oy"])
+    out = []
+    for lb in label_plan:
+        gx, gy = lb["pos"]
+        px = ex + k * (gx - ox)
+        py = ey + sign * k * (oy - gy)
+        best, bd = None, None
+        for sp in spans:
+            d = ((sp[2][0] - px) ** 2 + (sp[2][1] - py) ** 2) ** 0.5
+            if bd is None or d < bd:
+                best, bd = sp, d
+        if best is None or bd > 24.0:
+            continue
+        x0, y0 = best[0][0], best[0][1]
+        x1, y1 = best[0][0] + best[0][2], best[0][1] + best[0][3]
+        tol = max(6.0, 1.2 * best[3])
+        for sp in spans:
+            if sp is best:
+                continue
+            if abs(sp[2][0] - best[2][0]) > tol or abs(sp[2][1] - best[2][1]) > tol:
+                continue
+            x0 = min(x0, sp[0][0])
+            y0 = min(y0, sp[0][1])
+            x1 = max(x1, sp[0][0] + sp[0][2])
+            y1 = max(y1, sp[0][1] + sp[0][3])
+        rect = [round(x0, 3), round(y0, 3), round(x1 - x0, 3), round(y1 - y0, 3)]
+        out.append({
+            "text": str(lb.get("text") or ""),
+            "owner": str(lb.get("owner") or ""),
+            "kind": str(lb.get("kind") or ""),
+            "rect": rect,
+            "side": _label_side(lb.get("anchor"), rect),
+        })
+    return out
+
+
 def write_sidecar(out_png, drawing, tex, svg_path, scale,
-                  cell_cm=None, page_cm=None):
+                  cell_cm=None, page_cm=None, pdf_path=None,
+                  label_plan=None):
     """circuitikz 通道落盘 oracle 侧车文件（引脚级比对的输入）。
 
     out_png：最终 png 路径（sidecar 写到同名 .geom.json）。
@@ -633,6 +731,10 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale,
         sidecar["cell_cm"] = round(float(cell_cm), 6)
     if page_cm is not None:
         sidecar["page_cm"] = {k: round(float(v), 4) for k, v in page_cm.items()}
+    # S6 第一优先（lead）：文字墨迹框表 —— 从渲染后的 PDF 字形量，不用计划坐标。
+    if pdf_path and label_plan:
+        sidecar["labels"] = _labels_from_pdf(
+            pdf_path, label_plan, sidecar.get("affine") or {})
     with open(geom_path, "w", encoding="utf-8") as handle:
         json.dump(sidecar, handle, ensure_ascii=False, indent=2)
     return geom_path

@@ -34,6 +34,9 @@ import re
 import sys
 
 _DEBUG_PICK = os.environ.get("B20_DEBUG_PICK")   # 临时：pick 轨迹（调试用）
+# v1.14.0 S6 变异钩子（测试注入；生产恒为 None）：
+_MUT_L7_OWNER = None      # 位号名：把它塞进自己的符号本体
+_MUT_L8_PAIR = None       # (ownerA, ownerB)：把 B 挪到 A 的中心
 
 EPS = 1e-6
 GAP = 0.28            # 候选面内缘距本体边（B19-4 口径；B21-5 由 0.15 上调至
@@ -1942,6 +1945,38 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             print("    FINAL %-6s %-10s face=%-12s flags=%s"
                   % (_lb["owner"], _lb["vis"], _lb["anchor"],
                      lint_state(_lb["box"], _lb["owner"])[:4]))
+    # v1.14.0 S6 变异钩子（仅测试注入，默认关闭）：
+    #   MUT-L7：把指定位号的墨迹框中心塞进它自己的符号本体（I7 必红）；
+    #   MUT-L8：把第二个标签挪到第一个标签中心（I8 必红）。
+    if _MUT_L7_OWNER:
+        _owner_rects = {}
+        for _d in drawing.get("devices") or []:
+            _owner_rects[str(_d.get("name"))] = _rect_xy(_d["body_rect"])
+        for _b in drawing.get("blocks") or []:
+            _owner_rects[str(_b.get("name"))] = _glyph_rect(_b)
+        _oc = _owner_rects.get(str(_MUT_L7_OWNER))
+        if _oc:
+            _cc = ((_oc[0] + _oc[2]) / 2.0, (_oc[1] + _oc[3]) / 2.0)
+            for _lb in labels:
+                if str(_lb.get("owner")) == str(_MUT_L7_OWNER):
+                    _w = _lb["box"][2] - _lb["box"][0]
+                    _h = _lb["box"][3] - _lb["box"][1]
+                    _lb["pos"] = _cc
+                    _lb["box"] = [_cc[0] - _w / 2.0, _cc[1] - _h / 2.0,
+                                  _cc[0] + _w / 2.0, _cc[1] + _h / 2.0]
+    if _MUT_L8_PAIR:
+        _a, _b = _MUT_L8_PAIR
+        _la = next((x for x in labels if str(x.get("owner")) == str(_a)), None)
+        if _la is not None:
+            for _lb in labels:
+                if str(_lb.get("owner")) == str(_b):
+                    _lb["pos"] = tuple(_la["pos"])
+                    _w = _lb["box"][2] - _lb["box"][0]
+                    _h = _lb["box"][3] - _lb["box"][1]
+                    _lb["box"] = [_la["pos"][0] - _w / 2.0,
+                                  _la["pos"][1] - _h / 2.0,
+                                  _la["pos"][0] + _w / 2.0,
+                                  _la["pos"][1] + _h / 2.0]
     return labels
 
 

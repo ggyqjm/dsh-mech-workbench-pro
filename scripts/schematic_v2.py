@@ -1151,6 +1151,7 @@ def render(spec, drawing=None):
         geom_wires.append([q1, q2, owner])
     geom_labels = []
     _ink_px = rec.get("label_ink_px") or []
+    _drawn = rec.get("labels_drawn") or []
     for idx, box in enumerate(rec["label_boxes"]):
         lx, ly = _to_pt(box[0] + box[2] / 2.0, box[1] + box[3] / 2.0)
         owner = rec["label_owners"][idx] if idx < len(rec["label_owners"]) else ""
@@ -1168,6 +1169,20 @@ def render(spec, drawing=None):
             _ybot = fig_h_pt - _ip[1] * 72.0 / base_dpi
             item["ink_rect"] = [min(_x0, _x1), min(_ytop, _ybot),
                                 abs(_x1 - _x0), abs(_ybot - _ytop)]
+        # v1.14.0 S6（lead）：labels 表补 text/kind/side；rect 取渲染后墨迹框
+        if idx < len(_drawn):
+            _d = _drawn[idx]
+            item["text"] = str(_d.get("text") or "")
+            item["kind"] = str(_d.get("kind") or "")
+            if item.get("ink_rect"):
+                item["rect"] = list(item["ink_rect"])
+            _anchor = str(_d.get("anchor") or "").lower()
+            item["side"] = (0 if _anchor.startswith(("north", "above", "top"))
+                            else 1 if _anchor.startswith(("east", "right"))
+                            else 2 if _anchor.startswith(("south", "below",
+                                                          "bottom"))
+                            else 3 if _anchor.startswith(("west", "left"))
+                            else 0)
         geom_labels.append(item)
     geom_texts = []
     for pos, text in rec["text_items"]:
@@ -1208,6 +1223,9 @@ def render(spec, drawing=None):
                "dot_max_r": max(2.2, 0.12 * scale_x),
                "cell_cm": cell_cm, "width": fig_w * 72.0,
                "height": fig_h_pt,
+               # S6（lead I27）：mpl 侧车同样下发页尺寸（cm）。
+               "page_cm": {"w": round(fig_w * 2.54, 4),
+                           "h": round(fig_h * 2.54, 4)},
                "scale_x": scale_x, "scale_y": scale_y,
                "origin": [ax.get_xlim()[0], ax.get_ylim()[1]]}
     Path(geom_path).write_text(json.dumps(payload, ensure_ascii=False, indent=2),

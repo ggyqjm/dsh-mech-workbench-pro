@@ -1243,6 +1243,8 @@ def render(spec, drawing=None):
     for _lb in geom_labels:
         if _lb.get("kind") == "sum":
             _name_rect.setdefault(_lb["owner"], _lb["rect"])
+    _wire_polys_pt = [[_to_pt(px, _Y(py)) for px, py in _pts]
+                      for _pts, _n, _o in drawing.get("wires") or []]
     geom_blocks = []
     for blk in drawing.get("blocks") or []:
         r = blk["rect"]
@@ -1262,12 +1264,24 @@ def render(spec, drawing=None):
                 else (2 if _dy > 0 else 0)
             _ports.append({"name": str(_tn), "side": _side,
                            "x": _px, "y": _py})
+        _gr = _block_glyph_map.get(str(blk.get("name")))
+        _gap = 0.0
+        if _gr:
+            for _poly in _wire_polys_pt:
+                for _p in _poly:
+                    if (_gr[0] + 0.05 < _p[0] < _gr[0] + _gr[2] - 0.05
+                            and _gr[1] + 0.05 < _p[1] < _gr[1] + _gr[3] - 0.05):
+                        _gap = max(_gap, min(
+                            _p[0] - _gr[0], _gr[0] + _gr[2] - _p[0],
+                            _p[1] - _gr[1], _gr[1] + _gr[3] - _p[1]))
         geom_blocks.append({
             "id": str(blk.get("name")),
             "rect": [bx, by, _pw, _ph],
-            "aspect": round((rx1 - rx0) / max(ry1 - ry0, 1e-9), 3),
+            "aspect": (round(_gr[2] / _gr[3], 3)
+                       if _gr and _gr[3] > 1e-9 else None),
             "ports": _ports,
-            "glyph_rect": _block_glyph_map.get(str(blk.get("name"))),
+            "glyph_rect": _gr,
+            "port_lead_gap": round(_gap / max(scale_x, 1e-9), 4),
             "name_rect": _name_rect.get(str(blk.get("name"))),
         })
     geom_block_rects = []
@@ -1316,12 +1330,22 @@ def render(spec, drawing=None):
         _iy1 = max(p[1] for p in _ink_pts)
         _ink_bbox = [round(_ix0, 3), round(_iy0, 3),
                      round(_ix1 - _ix0, 3), round(_iy1 - _iy0, 3)]
+    # 单位诚实：ink_bbox 原生是 pt（sidecar 统一坐标）；另给真 px 版本
+    _ink_bbox_px = None
+    if _ink_bbox:
+        _sx = width_px / max(fig_w * 72.0, 1e-9)
+        _sy = height_px / max(fig_h_pt, 1e-9)
+        _ink_bbox_px = [round(_ink_bbox[0] * _sx, 2),
+                        round(_ink_bbox[1] * _sy, 2),
+                        round(_ink_bbox[2] * _sx, 2),
+                        round(_ink_bbox[3] * _sy, 2)]
     payload = {"pins": geom_pins, "bboxes": geom_bboxes,
                "bbox_owners": bbox_owners,
                "bodies": geom_bodies,
                "body_ink": geom_body_ink,
                "backend": "mpl",
-               "ink_bbox_px": _ink_bbox,
+               "ink_bbox_pt": _ink_bbox,
+               "ink_bbox_px": _ink_bbox_px,
                "nodes": geom_nodes,
                "wires": geom_wires,
                "wire_polys": geom_wire_polys,

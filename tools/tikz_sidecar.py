@@ -564,6 +564,36 @@ def build_sidecar(drawing, td, svg_data, scale):
     blocks_contract = []
     for _bi, blk in enumerate(drawing.get("blocks", [])):
         r = blk["rect"]
+        _gb = (glyph_boxes[_bi]["rect"] if _bi < len(glyph_boxes) else None)
+        # ① port_lead_gap：从**渲染墨迹**（SVG 段端点）量穿框深度（格）。
+        # 用 glyph_rect 当框线（Sum 的框是圆，不是分配框）；≤0.02 为达标。
+        _gap = 0.0
+        if _gb and str(blk.get("type") or "").upper() != "SUM":
+            # 只量"从端口出发、沿法向、正交"的引线穿框深度；时钟三角/反相泡
+            # 等引脚记号（斜边/短弧）不参与（lead：量的是引线，不是符号记号）。
+            _prt = []
+            for _tn, _tp in (blk.get("terminals") or {}).items():
+                _pp = M(E(_tp))
+                _ddx = _tp[0] - (r[0] + r[2]) / 2.0
+                _ddy = _tp[1] - (r[1] + r[3]) / 2.0
+                _sd = ((1 if _ddx > 0 else 3) if abs(_ddx) >= abs(_ddy)
+                       else (2 if _ddy > 0 else 0))
+                _prt.append((_pp, _sd))
+            for _seg in svg_data["segments"]:
+                for _port, _sd in _prt:
+                    _a, _b = _seg["p1"], _seg["p2"]
+                    _da = abs(_a[0] - _port[0]) + abs(_a[1] - _port[1])
+                    _db = abs(_b[0] - _port[0]) + abs(_b[1] - _port[1])
+                    if _da > 1.5 and _db > 1.5:
+                        continue
+                    _q = _b if _da <= 1.5 else _a
+                    _dx, _dy = _q[0] - _port[0], _q[1] - _port[1]
+                    _inward = ((_sd == 3 and _dx > 0.05 and abs(_dy) < 0.05)
+                               or (_sd == 1 and _dx < -0.05 and abs(_dy) < 0.05)
+                               or (_sd == 0 and _dy > 0.05 and abs(_dx) < 0.05)
+                               or (_sd == 2 and _dy < -0.05 and abs(_dx) < 0.05))
+                    if _inward:
+                        _gap = max(_gap, abs(_dx) + abs(_dy))
         ports = []
         for tname, tpos in (blk.get("terminals") or {}).items():
             px, py = M(E(tpos))
@@ -573,13 +603,18 @@ def build_sidecar(drawing, td, svg_data, scale):
                     else (2 if dy > 0 else 0))
             ports.append({"name": str(tname), "side": side,
                           "x": round(px, 3), "y": round(py, 3)})
+        _asp = None
+        if _gb and _gb[3] > 1e-9:
+            _asp = round(_gb[2] / _gb[3], 3)
+        _bb = next((b["rect"] for b in block_borders
+                    if str(b.get("name")) == str(blk.get("name"))), None)
         blocks_contract.append({
             "id": str(blk.get("name")),
-            "rect": rect((r[0] - ox, oy - r[3], r[2] - ox, oy - r[1])),
-            "aspect": round((r[2] - r[0]) / max(r[3] - r[1], 1e-9), 3),
+            "rect": _bb or rect((r[0] - ox, oy - r[3], r[2] - ox, oy - r[1])),
+            "aspect": _asp,
             "ports": ports,
-            "glyph_rect": (glyph_boxes[_bi]["rect"]
-                           if _bi < len(glyph_boxes) else None),
+            "glyph_rect": _gb,
+            "port_lead_gap": round(_gap / K, 4),
             "name_rect": None,
         })
     return {
@@ -830,8 +865,24 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale,
         _y0 = min(p[1] for p in _pts)
         _x1 = max(p[0] for p in _pts)
         _y1 = max(p[1] for p in _pts)
-        sidecar["ink_bbox_px"] = [round(_x0, 3), round(_y0, 3),
+        # 单位诚实：sidecar 统一坐标是 **pt**（旧名 ink_bbox_px 误导）。
+        sidecar["ink_bbox_pt"] = [round(_x0, 3), round(_y0, 3),
                                   round(_x1 - _x0, 3), round(_y1 - _y0, 3)]
+        _ibpx = None
+        try:
+            from PIL import Image as _Image
+            _w_px, _h_px = _Image.open(out_png).size
+            if page_cm and page_cm.get("w"):
+                _pw_pt = float(page_cm["w"]) / 2.54 * 72.0
+                _ph_pt = float(page_cm["h"]) / 2.54 * 72.0
+                _sx = _w_px / max(_pw_pt, 1e-9)
+                _sy = _h_px / max(_ph_pt, 1e-9)
+                _ibpx = [round(_x0 * _sx, 2), round(_y0 * _sy, 2),
+                         round((_x1 - _x0) * _sx, 2),
+                         round((_y1 - _y0) * _sy, 2)]
+        except Exception:
+            _ibpx = None
+        sidecar["ink_bbox_px"] = _ibpx
     with open(geom_path, "w", encoding="utf-8") as handle:
         json.dump(sidecar, handle, ensure_ascii=False, indent=2)
     return geom_path

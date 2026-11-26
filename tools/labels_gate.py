@@ -175,8 +175,8 @@ def analyse(path):
         pw = float(page["w"]) * PT_PER_CM
         ph = float(page["h"]) * PT_PER_CM
         pts = []
-        if d.get("ink_bbox_px"):
-            _ib = d["ink_bbox_px"]
+        if d.get("ink_bbox_pt"):
+            _ib = d["ink_bbox_pt"]
             pts = [(_ib[0], _ib[1]), (_ib[0] + _ib[2], _ib[1] + _ib[3])]
         else:
             for lb in labels:

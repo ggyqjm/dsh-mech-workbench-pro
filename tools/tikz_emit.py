@@ -981,19 +981,17 @@ def emit_tikz(drawing, spec=None, faults=None):
             for _tname, _bpos in _seq_bubble_positions(blk, spec, terminals):
                 lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
                              "minimum size=0.12cm]{};" % PT(_bpos))
-            # 端子真实短引线（向块内 0.16 格、垂直于块边=正交）：端子墨迹进
-            # tex 端点集供 sidecar 标定；墨迹在体矩形内，oracle 按体墨迹排除，
-            # 不会复现 B21-4 的"沿边共锚点假短接"（各端子引线互不接触）。
+            # 端子短引线**朝外 0.16 格**（lead：旧口径朝内，墨迹穿框 0.15 格）。
             for tname, tpos in terminals.items():
                 side = _rect_anchor(tpos, rect)
                 if side == "west":
-                    inset = (tpos[0] + 0.16, tpos[1])
-                elif side == "east":
                     inset = (tpos[0] - 0.16, tpos[1])
+                elif side == "east":
+                    inset = (tpos[0] + 0.16, tpos[1])
                 elif side == "north":
-                    inset = (tpos[0], tpos[1] + 0.16)
-                else:
                     inset = (tpos[0], tpos[1] - 0.16)
+                else:
+                    inset = (tpos[0], tpos[1] + 0.16)
                 lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(inset)))
             continue
 
@@ -1097,17 +1095,19 @@ def emit_tikz(drawing, spec=None, faults=None):
                 lines.append("  \\draw %s node[circle, draw, inner sep=0pt, "
                              "minimum size=0.12cm]{};" % PT(_bpos))
             _emit_rect_leads()
-            # 端子真实短引线（向块内 0.16 格）：sidecar 标定端点来源
+            # 端子短引线**朝外 0.16 格**（lead 本轮：旧口径朝内，墨迹穿过框线
+            # 0.15 格，属"线穿过笔画"）。朝外仍给 sidecar 一个端点来源，
+            # 墨迹止于框线（框=分配框，inner sep=0）。
             for tname, tpos in terminals.items():
                 side = _rect_anchor(tpos, rect)
                 if side == "west":
-                    inset = (tpos[0] + 0.16, tpos[1])
-                elif side == "east":
                     inset = (tpos[0] - 0.16, tpos[1])
+                elif side == "east":
+                    inset = (tpos[0] + 0.16, tpos[1])
                 elif side == "north":
-                    inset = (tpos[0], tpos[1] + 0.16)
-                else:
                     inset = (tpos[0], tpos[1] - 0.16)
+                else:
+                    inset = (tpos[0], tpos[1] + 0.16)
                 lines.append("  \\draw %s -- %s;" % (PT(tpos), PT(inset)))
             continue
         if btype == "SUM":

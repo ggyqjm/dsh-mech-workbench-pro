@@ -93,18 +93,22 @@ def main():
            str(c0["red"])[:160])
 
     # ---- MUT-L9：页边白归零 → 页尺寸收缩、页边读数下降 ----
+    # 用 L4（页尺寸由内容 + 白边决定，不被 10cm 宽夹住）；F1 会被宽度重标定
+    # 吃掉白边差，不适合做这条变异。
+    geom_l4 = _render("L4", "clean")
+    c4 = labels_gate.analyse(geom_l4)
     import schematic_tikz
     try:
         schematic_tikz._MUT_L9_TIGHT = True
-        geom9 = _render("F1", "l9")
+        geom9 = _render("L4", "l9")
     finally:
         schematic_tikz._MUT_L9_TIGHT = False
     r9 = labels_gate.analyse(geom9)
     _check("MUT-L9 页尺寸收缩（页边变窄可检出）",
-           (r9["page_cm"]["w"] < c0["page_cm"]["w"] - 0.08
-            and r9["page_cm"]["h"] < c0["page_cm"]["h"] - 0.08)
+           (r9["page_cm"]["w"] < c4["page_cm"]["w"] - 0.08
+            and r9["page_cm"]["h"] < c4["page_cm"]["h"] - 0.08)
            or any(m.startswith(("I25", "I26")) for m in r9["info"] + r9["red"]),
-           "clean=%s mut=%s info=%s" % (c0["page_cm"], r9["page_cm"],
+           "clean=%s mut=%s info=%s" % (c4["page_cm"], r9["page_cm"],
                                         r9["info"][:2]))
 
     print("\n== LABELS-INK: %s（%d 项失败）=="

@@ -68,7 +68,8 @@ _MUT_L9_TIGHT = False
 
 
 def _border_pt(extra_pt=0.0):
-    return (0.0 if _MUT_L9_TIGHT else 2.0) + extra_pt
+    # lead G1：standalone 白边 2mm（5.6693pt）；MUT-L9 归零。
+    return (0.0 if _MUT_L9_TIGHT else 5.6693) + extra_pt
 DENSE_PAGE_WHITELIST = (
     frozenset({"VCC", "R1", "R2", "R3", "R4", "RC1", "RC2", "RE1", "RE2",
                "Q1", "Q2", "C1", "C2", "C3", "RL"}),                # G7
@@ -325,13 +326,18 @@ def render(spec):
         if _big > SIZE_CEIL_CM:
             # 留 0.12cm 余量：标定页含固定 2pt 白边，按 10.00 反算会得到
             # 10.01~10.02（dirty 02/12、real P3 实测）。
-            _target_cm = SIZE_CEIL_CM - 0.12
+            _target_cm = SIZE_CEIL_CM - 0.02
             _ink2 = info["scale"] * _target_cm / _big
             info = compile_tex(tex, "schematic", target, ink_scale=_ink2,
                                border_pt=_border_pt())
         _short = min(info["page_cm"]["w"], info["page_cm"]["h"])
         if _short < ANALOG_PAGE_MIN_CM:
             _pad_cm = (ANALOG_PAGE_MIN_CM - _short) / 2.0
+            # v1.14.0 S6：补短边白边不得把页宽顶破 10cm 硬上限（F1/F2 三块
+            # 横排：内容 9.5×2.6，补到短边 5 会让页宽 11.9）。按宽度余量夹住。
+            _w_room = (SIZE_CEIL_CM - 0.02
+                       - max(info["page_cm"]["w"], info["page_cm"]["h"])) / 2.0
+            _pad_cm = max(0.0, min(_pad_cm, _w_room))
             info = compile_tex(tex, "schematic", target,
                                ink_scale=info["scale"],
                                border_pt=_border_pt(_pad_cm * 28.4528))

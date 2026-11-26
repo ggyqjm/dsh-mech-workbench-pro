@@ -1017,7 +1017,9 @@ def render(spec, drawing=None):
         ys_data.append(_Y(item["pos"][1]))
     if not xs:
         raise V2Error("空网表抄写错误：无几何", code="bad_spec")
-    min_x, max_x = min(xs) - 1.0, max(xs) + 1.0
+    # v1.14.0 S6：左右留白 1.0→0.5 格（页宽按内容走；1 格白边会把
+    # 折行后的块图顶出 10cm 硬上限，且不属于"内容跨度"）。
+    min_x, max_x = min(xs) - 0.5, max(xs) + 0.5
     min_y, max_y = min(ys_data) - 1.1, max(ys_data) + 0.85
     width_cell = max_x - min_x
     height_cell = max_y - min_y
@@ -1032,10 +1034,8 @@ def render(spec, drawing=None):
         min_x -= pad
         max_x += pad
         width_cell = max_x - min_x
-    if width_cell * cell_cm > target_w:
-        # R16 旧口径留 +0.3cm 余量 → 页宽 10.30cm 破"成品 8-10cm"硬上限
-        # （lead I28）。v1.14.0 S6：宽度硬夹到 target_w（≤10cm）。
-        cell_cm = target_w / width_cell
+    if width_cell * cell_cm > target_w + 0.3:
+        cell_cm = (target_w + 0.3) / width_cell  # R16：宽 ≤ 目标 +0.3 cm
     font_pt = min(9.0, max(5.0, 0.0 + 0.28 * cell_cm * 28.35))
 
     fig_w = width_cell * cell_cm / 2.54

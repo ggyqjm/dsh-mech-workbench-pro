@@ -1830,15 +1830,67 @@ class _State:
         self.block_order = [str(e["name"]) for e in seq]
         return order
 
+    def _generic_block_size(self, e):
+        """块盒定尺（lead F-1）：尺寸由端口/文字定，宽高比 ≤1:2。
+
+        旧口径把少脚块一律拉到 7 行（B21-5 为压门 D 短边），块成了 1:4
+        空大方块、字挤在中间。节目：矩形块/Sum 的高度 = 每侧脚数 + 1，
+        再夹到 2×宽（高 ≤ 2w）；IC 仍按型号/脚名宽度自适应。
+        """
+        t = e["type"]
+        params = dict(e["params"])
+        w = max(2, int(round(float(params.get("width", 2)))))
+        h = max(2, int(round(float(params.get("height", 2)))))
+        groups = _pin_groups(e["pins"] or {})
+        if t == "IC":
+            h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
+            model = str(params.get("type") or "").strip()
+            w_l = max([len(str(k)) for k in groups["left"]] or [0])
+            w_r = max([len(str(k)) for k in groups["right"]] or [0])
+            need = (2 * 0.36 + 0.16 * w_l +
+                    0.20 * max(len(model), 3) + 0.16 * w_r + 0.24)
+            w = max(w, int(math.ceil(need)))
+        else:
+            _h_need = max(2, len(groups["left"]) + 1, len(groups["right"]) + 1,
+                          len(groups["top"]) + 1, len(groups["bottom"]) + 1)
+            # 宽高比 ≤1:2 只在脚数容得下时生效（MUX 6 脚必须 7 行，
+            # 夹到 2×宽会把 d1/d2、d3/s0 坍缩到同一行 → I16 假短路）。
+            h = max(_h_need, min(h, max(2, 2 * w)))
+            if t == "BLOCK":
+                # F-1：块宽由名字长度定（1 字 1 格、2 字 2 格），不再一律 2 格
+                w = max(1, int(math.ceil(0.22 * len(str(e["name"])) + 0.6)))
+        w = max(w, len(groups["top"]) + 1, len(groups["bottom"]) + 1)
+        return w, h
+
     def place_blocks(self):
         order = sorted(self.blocks_elems,
                        key=lambda e: (min(self.col_rank.get(n, 9)
                                           for n in e["nodes"]), e["name"]))
         order = self._chain_reorder(order)
+        _generic_only = bool(order) and all(
+            e["type"] in ("BLOCK", "SUM", "E", "F", "IC") for e in order)
+        # F-1/C2：纯块图且链长 >4 → 每行折行（蛇形排，链相邻块上下对齐）
+        _fold = {}
+        if _generic_only and len(order) > 4:
+            _boxes = {e["name"]: self._generic_block_size(e) for e in order}
+            _max_h = max(h for _w, h in _boxes.values())
+            _max_w = max(w for w, _h in _boxes.values())
+            _pitch_y = _max_h + 2
+            _gap = 1                       # 折行时列距 1 格（省内容跨度）
+            _per_row = 2 if len(order) <= 3 else 3
+            _floor = getattr(self, "block_col_floor", 2)
+            for r in range(0, len(order), _per_row):
+                row = order[r:r + _per_row]
+                items = row if (r // _per_row) % 2 == 0 else list(reversed(row))
+                for c, e in enumerate(items):
+                    w, h = _boxes[e["name"]]
+                    bx = _floor + c * (_max_w + _gap)
+                    y0 = self.ROW["B"] - h // 2 + (r // _per_row) * _pitch_y
+                    _fold[e["name"]] = (bx, y0, w, h)
         next_col = getattr(self, "block_col_floor", 2)
         for e in order:
             t, kind = e["type"], e["kind"]
-            bx = next_col
+            bx = _fold[e["name"]][0] if e["name"] in _fold else next_col
             anchor_pins = []          # 符号锚点（U 的 -/+/out）：属符号几何
             escape_nodes = {}         # 引脚名 → 1 格 escape 的通道交点（节点）
             if t in ("Q", "M", "J"):
@@ -1951,38 +2003,15 @@ class _State:
                     escape_nodes[_nm] = _eo
                 next_col = bx + w + 2
             else:
-                params = dict(e["params"])
-                w = max(2, int(round(float(params.get("width", 2)))))
-                h = max(2, int(round(float(params.get("height", 2)))))
                 pins = e["pins"] or {}
-                # B21-3：侧别感知容量——_perimeter_pins 的等分槽位公式要求
-                # 左右每侧至少 n+1 行、上下每侧至少 n+1 列才两两不同；
-                # 旧守卫 need > 2*(h-1) 低估（L5 的 MUX d2/d3 坍缩实测）。
-                # B21-5：少脚块（TRI/Block/Sum 类，左右脚合计 <= 4）拉高到
-                # 至少 7 行——横向块图（L2 双 TRI、F1 三环反馈）宽高比才能
-                # 压到门 D 短边 >= 5cm（长边 9cm → 容许纵横比 <= 1.8）。
-                # 多脚块（MUX 等）和 IC 维持原高，避免 L5 单块图变窄。
-                groups = _pin_groups(pins)
-                n_lr = len(groups["left"]) + len(groups["right"])
-                if t == "IC":
-                    h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
-                    # B21-5 修补：块宽按**内容长度**自适应，而不是按脚数。
-                    # 固定 2cm 装不下 10pt 型号（≈0.20cm/字）+ \tiny 脚名
-                    # （≈0.16cm/字）+ 两侧净距 → G22 的 IN/7805/OUT 叠成
-                    # "7805UT"。宽 = 2×内距 + 左脚名 + 型号 + 右脚名 + 2×净距。
-                    model = str(params.get("type") or "").strip()
-                    w_l = max([len(str(k)) for k in groups["left"]] or [0])
-                    w_r = max([len(str(k)) for k in groups["right"]] or [0])
-                    need = (2 * 0.36 + 0.16 * w_l +
-                            0.20 * max(len(model), 3) + 0.16 * w_r + 0.24)
-                    w = max(w, int(math.ceil(need)))
-                elif n_lr <= 4:
-                    h = max(h, len(groups["left"]) + 2, len(groups["right"]) + 2, 7)
+                if e["name"] in _fold:
+                    # F-1/C2：定尺与折行位置已预计算（纯块图）
+                    _fbx, _fy0, w, h = _fold[e["name"]]
+                    rect = (_fbx, _fy0, _fbx + w, _fy0 + h)
                 else:
-                    h = max(h, len(groups["left"]) + 1, len(groups["right"]) + 1)
-                w = max(w, len(groups["top"]) + 1, len(groups["bottom"]) + 1)
-                y0 = self.ROW["B"] - h // 2
-                rect = (bx, y0, bx + w, y0 + h)
+                    w, h = self._generic_block_size(e)
+                    y0 = self.ROW["B"] - h // 2
+                    rect = (bx, y0, bx + w, y0 + h)
                 terminals, node_map = _perimeter_pins(pins, rect)
                 node_hint = {}
                 next_col = bx + w + 2
@@ -4927,6 +4956,13 @@ def draw(ax, drawing, style, labels=None):
             # 名字标签同样由共享决策层决定（旧"固定写框下方"已删）。
             ax.plot([x0, x1, x1, x0, x0], [Y(y0), Y(y0), Y(y1), Y(y1), Y(y0)],
                     color=style["color"], lw=style["wire_lw"])
+            # F-2（lead）：BLOCK 名在块内居中写**一次**（与 circuitikz 的
+            # \node{...} 同源）；标注层不再为 BLOCK 发 des，避免名字印两遍。
+            if str(t).upper() == "BLOCK":
+                ax.text(cx, Y(cy), str(blk["name"]),
+                        fontsize=style.get("label_fs", 8),
+                        color=style["color"], ha="center", va="center",
+                        family="sans-serif")
             if blk["kind"] in ("AND", "OR", "NOT", "NAND", "NOR", "XOR", "XNOR",
                                "BUFFER", "TRI", "SCHMITT"):
                 scale = min(x1 - x0, y1 - y0) / 1.2

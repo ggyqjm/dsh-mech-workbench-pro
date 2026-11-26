@@ -300,7 +300,7 @@ def emit_tikz(drawing, spec=None, faults=None):
         return "(%.4f, %.4f)" % t
 
     lines = []
-    lines.append("\\documentclass[border=2pt]{standalone}")
+    lines.append("\\documentclass[border=2mm]{standalone}")
     lines.append("\\usepackage[european]{circuitikz}")
     lines.append("\\begin{document}")
     lines.append("\\scalebox{1.0000}{%%")

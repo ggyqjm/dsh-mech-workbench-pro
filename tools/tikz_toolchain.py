@@ -395,11 +395,14 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     def _compile(scale, border_pt=2.0):
         """一个编译回合：写 tex → tectonic -C（失败退一次联网）。
 
-        border_pt：standalone 白边（窄条图加白边用；>2pt 时替换 documentclass）。"""
+        border_pt：standalone 白边（窄条图加白边用；≠2pt 时替换 documentclass）。
+        源模板是 `border=2mm`（lead G1：页边 2mm），所以两种写法都要能替换。"""
         nonlocal fetched
         content = tex.replace(SCALE_PLACEHOLDER, "\\scalebox{%.4f}" % scale)
         if abs(border_pt - 2.0) > 1e-6:
-            content = content.replace("border=2pt", "border=%.2fpt" % border_pt)
+            _bt = "border=%.2fpt" % border_pt
+            content = content.replace("border=2pt", _bt)
+            content = content.replace("border=2mm", _bt)
         _write_text_file(workdir, stem, ".tex", content)
         # Z7：预置 aux，省掉一次纯重复的 TeX 趟（等价性见 AUX_SEED 注释）
         try:
@@ -438,7 +441,9 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     # 推导：终像 (short0+2B)/(long0+2B)*T ≥ 5.05 → B ≥ (5.05*long0 - short0*T)/(2(T-5.05))
     cal_target = target_cm if target_cm < 10.0 - 1e-9 else target_cm - 0.05
     CM_PER_PT = 1.0 / 28.4528
-    P1_cm = 2.0 * CM_PER_PT                      # pass-1 自带的 border=2pt
+    # 源模板默认 border=2mm（lead G1）；调用方显式给 border_pt 时才替换。
+    _base_bpt = 5.6693 if abs(float(border_pt) - 2.0) < 1e-6 else float(border_pt)
+    P1_cm = _base_bpt * CM_PER_PT                # pass-1 自带白边
     w0 = max(w1 - 2 * P1_cm, 1e-6)
     h0 = max(h1 - 2 * P1_cm, 1e-6)
     long0, short0 = max(w0, h0), min(w0, h0)
@@ -449,7 +454,7 @@ def compile_tex(tex, name, target_cm, out_dir=None, out_png=None, out_svg=None,
     # 在"页宽低于下限但不能再缩放"时加白边用（S11：NOT 的 3.3cm 下限）。
     if ink_scale is not None:
         scale = float(ink_scale)
-        _bpt = float(border_pt)
+        _bpt = _base_bpt
         _bcm = _bpt / 28.4528
         if min_width_cm:
             scale = max(scale, (float(min_width_cm) - 2 * P1_cm) / w0)

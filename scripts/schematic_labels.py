@@ -1664,6 +1664,11 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                     bc[0] + 0.20, rect[1] - 0.35]
             emit(name, "des", des_tex(name), dbox, "north")
             continue
+        # F-2（lead）：BLOCK 的块名由块内居中写出（两后端同源），再让标注层
+        # 发一次 des 就是"名字印两遍"。Sum 不同：腔体内是 Σ，名字 S1 必须
+        # 留在外面（继续走 des）。
+        if str(btype or "").upper() == "BLOCK":
+            continue
         # own_block 与 glyph_obstacles 同值才能在障碍表里按值排除自身：
         # Q/M/J 用 `_glyph_rect`（与障碍表一致）；U 用 `_u_glyph_rect`。
         own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") \

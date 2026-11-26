@@ -359,11 +359,12 @@ GOLDEN["L3"] = {
                 GATE("NOT", "G2", **{"in": 3, "out": 1}), PORT("CLK", 2), PORT("QN", 4)],
 }
 GOLDEN["L4"] = {
-    # 四位计数器：q0..q3 是开路输出（图上就该是悬空引脚），
-    # 因此显式声明 open_ports——否则防呆规则会按"悬空节点"拒答。
-    "open_ports": True,
+    # 四位计数器：q0..q3 是**输出端口**（lead 裁定：教材上四位计数器就是
+    # 带标签的端口短线，不是空心圆悬空脚）。原先 open_ports + 悬空四脚
+    # 被 I4 判"无导线"，改用 PORT 后端口短线即本网墨迹。
     "netlist": [GATE("COUNTER", "G1", clk=1, clr=2, q0=3, q1=4, q2=5, q3=6),
-                PORT("CLK", 1), PORT("CLR", 2)],
+                PORT("CLK", 1), PORT("CLR", 2),
+                PORT("Q0", 3), PORT("Q1", 4), PORT("Q2", 5), PORT("Q3", 6)],
 }
 GOLDEN["L5"] = {
     "netlist": [GATE("MUX", "G1", d0=1, d1=2, d2=3, d3=4, s0=5, s1=6, y=7),

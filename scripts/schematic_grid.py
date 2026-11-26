@@ -1873,6 +1873,14 @@ class _State:
                                 in zip(local_pins, e["nodes"])}
                 node_map = {name: pins_map.get(name) for name in terminals}
                 node_hint = {}
+                escape_nodes = {}
+                for _nm, _tp in terminals.items():
+                    _nd = node_map.get(_nm)
+                    if _nd is None:
+                        continue
+                    _eo = _escape_node(_tp, (cx, cy))
+                    node_hint[_nd] = _eo
+                    escape_nodes[_nm] = _eo
                 next_col = bx + w + 2
             else:
                 params = dict(e["params"])
@@ -2505,6 +2513,31 @@ class _State:
             pin_b = (axis_a[0], mid + sign * 0.5)
             # 行号向下增大：a 在上（sign>0）→ 引脚 1 在数据坐标上方 → orient "270"
             orient = "270" if sign > 0 else "v"
+        # S5.3e：本体居中会让"贴块节点"的引脚停在 .175 等非半格（G19 R2a
+        # 的 4.175），pin→node 只剩 0.175 短桩（I19）。把本体沿轴微移，
+        # 让这个引脚正好落在节点上（移动量 <0.25，且本体须仍空闲）。
+        if bend is None:
+            for _idx, (_near, _nd, _far) in enumerate(
+                    ((pin_a, a_node, pin_b), (pin_b, b_node, pin_a))):
+                if _nd not in self.pinned_nodes:
+                    continue
+                _np = self.nodes_pos.get(_nd)
+                if _np is None:
+                    continue
+                _dd = math.hypot(_near[0] - _np[0], _near[1] - _np[1])
+                if not (1e-6 < _dd < 0.25):
+                    continue
+                _dx, _dy = _np[0] - _near[0], _np[1] - _near[1]
+                _rect2 = (rect[0] + _dx, rect[1] + _dy,
+                          rect[2] + _dx, rect[3] + _dy)
+                if not self.board.rect_free(_rect2, name):
+                    continue
+                rect = _rect2
+                pin_a = (pin_a[0] + _dx, pin_a[1] + _dy)
+                pin_b = (pin_b[0] + _dx, pin_b[1] + _dy)
+                axis_a = (axis_a[0] + _dx, axis_a[1] + _dy)
+                axis_b = (axis_b[0] + _dx, axis_b[1] + _dy)
+                break
         rect = tuple(round(v, 6) for v in rect)
         if not self.board.rect_free(rect, name):
             raise EmbedError("元件 %s 本体与已有符号重叠：%s" % (name, rect))
@@ -2717,10 +2750,17 @@ class _State:
         if same_x:
             if abs(pin[1] * 2.0 - round(pin[1] * 2.0)) < 1e-6:
                 return None
+            # 目标同列 → 直连即可（端点就是节点/通道点），不必先出 escape：
+            # 出 escape 会越过目标行，留下 0.15 短桩（G26 R1 的
+            # (1.5,4.5)→(1.5,4.35)）。
+            if abs(target[0] - pin[0]) < EPS:
+                return None
             step = 1.0 if target[1] >= pin[1] else -1.0
             cand = (pin[0], _pick(pin[1], step))
         elif same_y:
             if abs(pin[0] * 2.0 - round(pin[0] * 2.0)) < 1e-6:
+                return None
+            if abs(target[1] - pin[1]) < EPS:
                 return None
             step = 1.0 if target[0] >= pin[0] else -1.0
             cand = (_pick(pin[0], step), pin[1])
@@ -2854,6 +2894,32 @@ class _State:
                             and x0 - margin <= px <= x1 + margin):
                         return False
         return True
+
+    def _register_channel_points(self):
+        """把"引脚行/列 + 节点 hub"上的折点登记为通道点（符号几何）。
+
+        例：G19 的 (2.5,5.675) 是 Vin2 引脚行上的绕行折点，不是自由折点；
+        (10,3.65) 是节点 hub。off-halfgrid 只数自由折点。
+        """
+        pin_rows = {}
+        pin_cols = {}
+        for _dev in self.devices:
+            for _pi, _pin in enumerate(_dev["pins"]):
+                _nd = str(_dev["a_node"] if _pi == 0 else _dev["b_node"])
+                pin_rows.setdefault(_nd, set()).add(round(_pin[1], 6))
+                pin_cols.setdefault(_nd, set()).add(round(_pin[0], 6))
+        for _nd, _pos in self.nodes_pos.items():
+            self.channel_points.add((round(_pos[0], 6), round(_pos[1], 6)))
+        for pts, net, _owner in self.wires:
+            _rows = pin_rows.get(str(net), ())
+            _cols = pin_cols.get(str(net), ())
+            for p in pts:
+                if (abs(p[0] * 2.0 - round(p[0] * 2.0)) < 1e-6
+                        and abs(p[1] * 2.0 - round(p[1] * 2.0)) < 1e-6):
+                    continue
+                if round(p[1], 6) in _rows or round(p[0], 6) in _cols:
+                    self.channel_points.add((round(p[0], 6),
+                                             round(p[1], 6)))
 
     def _net_has_pin_line(self, net, orient, coord):
         """该网是否有引脚落在指定列（v）/行（h）上。"""
@@ -3324,6 +3390,9 @@ class _State:
                     self.gnd_taps.append(path[-1])
         # S5.3d：收口前消解"两网同列/同行重叠"的干道（G7/G17）。
         self._resolve_trunk_conflicts()
+        # S5.3e：引脚/节点派生通道点登记（escape、绕行折点、节点hub），
+        # off-halfgrid 只数真正的自由折点。
+        self._register_channel_points()
 
     def _add_run(self, points, net, owner, force=False):
         pts = []
@@ -3409,6 +3478,7 @@ def _repair_orthogonal_wires(drawing):
     仍会 raise 兜底）。
     """
     out = []
+    _chan = list(drawing.get("channel_points") or [])
     for pts, net, owner in drawing.get("wires") or []:
         if not pts:
             continue
@@ -3417,7 +3487,9 @@ def _repair_orthogonal_wires(drawing):
             a = run[-1]
             b = _norm_point(b)
             if abs(a[0] - b[0]) > EPS and abs(a[1] - b[1]) > EPS:
-                run.append((b[0], a[1]))
+                _corner = (b[0], a[1])
+                run.append(_corner)
+                _chan.append(_corner)   # 吸附派生折点：符号几何，非自由折点
                 a = run[-1]
                 if _eq(a, b):
                     continue
@@ -3426,6 +3498,7 @@ def _repair_orthogonal_wires(drawing):
         if len(run) >= 2:
             out.append((run, net, owner))
     drawing["wires"] = out
+    drawing["channel_points"] = _chan
 
 
 def _canonicalize_wires(drawing):
@@ -3787,6 +3860,8 @@ def _aspect_widen(drawing, min_ratio=None):
                 % (key, net, [entry["name"] for entry in cand]))
         return targets[0]
 
+    _extra_chan = []
+
     def _shift_wire(pts, net, owner):
         if len(pts) <= 1:
             return ([rp(p) for p in pts], net, owner)
@@ -3799,15 +3874,20 @@ def _aspect_widen(drawing, min_ratio=None):
         # 引脚端点按本体位移、邻近折点按 shift() 位移，两者移量不同时
         # 首/尾段会变成斜线（G8 实测）。补一个直角折点保持正交。
         if len(out) >= 2 and _diag(out[0], out[1]):
-            out.insert(1, (out[0][0], out[1][1]))
+            _c = (out[0][0], out[1][1])
+            out.insert(1, _c)
+            _extra_chan.append(_c)
         if len(out) >= 2 and _diag(out[-2], out[-1]):
-            out.insert(len(out) - 1, (out[-1][0], out[-2][1]))
+            _c = (out[-1][0], out[-2][1])
+            out.insert(len(out) - 1, _c)
+            _extra_chan.append(_c)
         return (out, net, owner)
 
     drawing["wires"] = [_shift_wire(pts, net, owner)
                         for pts, net, owner in drawing["wires"]]
-    drawing["channel_points"] = [rp(p) for p in
-                                 drawing.get("channel_points") or []]
+    drawing["channel_points"] = ([rp(p) for p in
+                                  drawing.get("channel_points") or []]
+                                 + _extra_chan)
     drawing["supply_taps"] = [rp(p) for p in drawing.get("supply_taps") or []]
     drawing["gnd_taps"] = [rp(p) for p in drawing.get("gnd_taps") or []]
     if drawing.get("bridge"):

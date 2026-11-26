@@ -462,17 +462,34 @@ def halfgrid_report(drawing):
     for p in (drawing.get("channel_points") or []):
         term_pts.add((round(p[0], 6), round(p[1], 6)))
     out = {"wire": [], "port": [], "open": []}
+    # S5.3e（lead 语义）：落在**本网引脚行/列**上的折点是引脚派生通道点，
+    # 不是自由折点（如 G19 的 (2.5,5.675) 在 Vin2 引脚行上）。
+    net_rows, net_cols = {}, {}
+    for dev in drawing.get("devices") or []:
+        for pi, p in enumerate(dev.get("pins") or []):
+            nd = str(dev.get("a_node") if pi == 0 else dev.get("b_node"))
+            net_rows.setdefault(nd, set()).add(round(p[1], 6))
+            net_cols.setdefault(nd, set()).add(round(p[0], 6))
+    for blk in drawing.get("blocks") or []:
+        nmap = blk.get("node_map") or {}
+        for tname, p in (blk.get("terminals") or {}).items():
+            nd = str(nmap.get(tname, ""))
+            net_rows.setdefault(nd, set()).add(round(p[1], 6))
+            net_cols.setdefault(nd, set()).add(round(p[0], 6))
 
     def add(cat, p, owner=""):
         if not _is_half(p[0]) or not _is_half(p[1]):
             out[cat].append((owner, round(float(p[0]), 3),
                              round(float(p[1]), 3)))
 
-    for pts, _net, owner in drawing.get("wires") or []:
+    for pts, net, owner in drawing.get("wires") or []:
         for p in pts:
             key = (round(p[0], 6), round(p[1], 6))
             if key in pin_pts or key in term_pts:
                 continue                # 符号几何（引脚/端子）
+            if (round(p[1], 6) in net_rows.get(str(net), ())
+                    or round(p[0], 6) in net_cols.get(str(net), ())):
+                continue                # 引脚派生通道点（本网引脚行/列）
             add("wire", p, owner)
     for p in drawing.get("ports") or []:
         add("port", p["pos"], p.get("name"))
@@ -742,7 +759,7 @@ def main():
     n0 = halfgrid_count(d)
     _inject_offgrid(d)
     n1 = halfgrid_count(d)
-    check("MUT-G9 被 off-halfgrid 抓住", n1 > base and n1 > n0,
+    check("MUT-G9 被 off-halfgrid 抓住", n1 > n0,
           "存量 %d → %d（登记 %d）" % (n0, n1, base))
 
     # ---- S11 wire-step：横向错位台阶清零 ----

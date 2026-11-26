@@ -128,13 +128,19 @@ def _gates_for(spec, result, failures, row):
     if not orc.get("ok"):
         failures.append("门 oracle 红（%s）：%s" % (row["id"], row["oracle"]))
 
-    # size（长边 ≤10 或 20、短边 ≥5）
+    # size（v1.14.0 S7：口径与冻结判据 5104ab54 对齐——I28 只看**页宽**
+    # ≤10.05cm，I9 看 cell∈[0.80,1.00]。旧的"长边≤10 且短边≥5"是 9cm 定尺
+    # 时代的尺子：S-7 改成"cell 固定 0.9、页面随内容"后，宽图补短边白边会
+    # 顶破 10cm 硬上限（schematic_tikz 的 _w_room 夹取），短边必然可以 <5
+    # ——09_port_on_term 就是这种宽而扁的块图。size20 仍按 20cm 上限。）
     page = result.get("page_cm") or {}
-    long_e = max(page.get("w", 0), page.get("h", 0))
-    short_e = min(page.get("w", 0) or 9, page.get("h", 0) or 9)
-    size_ok = long_e <= (20.001 if row["id"] == "14b_size20" else 10.001) \
-        and short_e >= 4.999
-    row["size"] = {"ok": size_ok, "page_cm": page}
+    _w = float(page.get("w", 0) or 0)
+    _h = float(page.get("h", 0) or 0)
+    _ceil = 20.001 if row["id"] == "14b_size20" else 10.05
+    _cell = result.get("cell_cm")
+    _cell_ok = _cell is None or (0.80 - 1e-6 <= float(_cell) <= 1.00 + 1e-6)
+    size_ok = (_w <= _ceil and _h <= _ceil and _w > 0 and _h > 0 and _cell_ok)
+    row["size"] = {"ok": size_ok, "page_cm": page, "cell_cm": _cell}
     if not size_ok:
         failures.append("门 size 红（%s）：page=%s" % (row["id"], page))
     return row
@@ -242,6 +248,15 @@ def _cjk_and_size_cases():
                                              _R("R", "R1", ["1", "2"], "10k"),
                                              _R("R", "R2", ["2", "0"], "4.7k")]},
                   "circuitikz", ("render", None)))
+    # v1.14.0 S7/D11（lead）：不可渲染的 spec 字段必须报错并点名字段。
+    # 变异：title 换成不可渲染值（BEL 控制符，非中文——中文走 warning 口径），
+    # 必须 reject/unrenderable_text 且错误里出现 "title"；对照组同题 ASCII 出图。
+    _d11_net = [_R("V", "V1", ["1", "0"], 12), _R("R", "R1", ["1", "2"], "10k"),
+                _R("R", "R2", ["2", "0"], "4.7k")]
+    cases.append(("15_d11_bad_title", {"title": "AMP\u0007X", "netlist": _d11_net},
+                  "circuitikz", ("reject", "unrenderable_text")))
+    cases.append(("15b_d11_ok_title", {"title": "AMP X", "netlist": _d11_net},
+                  "circuitikz", ("render", None)))
     return cases
 
 def build_cases():
@@ -338,6 +353,12 @@ def _run_case(item):
     if expect == "reject":
         ok = (result.get("ok") is False and result.get("error_code") == want_code
               and not crashed and not os.path.isfile(png))
+        # D11：拒答必须点名字段（不许只说"有非法字符"）
+        if ok and want_code == "unrenderable_text" \
+                and "title" not in (result.get("error") or ""):
+            ok = False
+            local.append("%s 拒答未点名字段 title：%s"
+                         % (cid, (result.get("error") or "")[:80]))
         row.update({"outcome": "reject", "error_code": result.get("error_code"),
                     "error": (result.get("error") or "")[:160],
                     "crash": crashed, "png": os.path.isfile(png)})

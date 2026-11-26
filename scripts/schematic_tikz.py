@@ -98,6 +98,41 @@ def _pure_two_terminal(elements):
     return all(len(e.get("nodes") or []) == 2 and not e.get("pins")
                for e in elements)
 
+def _unrenderable_char(text):
+    """返回第一个不可渲染字符（C0/C1 控制符、孤立代理项）；没有则 None。
+
+    v1.14.0 S7/D11（lead）：不可渲染的 spec 字段必须大声报错并**点名字段**，
+    不许静默丢字——XeTeX 遇到控制符会静默吞掉整行，图上少字却 ok=true。
+    中文属于"能渲染但缺字体"的另一类（title → warning、位号 → cjk_unsupported）。
+    """
+    for ch in str(text):
+        cp = ord(ch)
+        if cp < 0x20 or 0x7F <= cp <= 0x9F or 0xD800 <= cp <= 0xDFFF:
+            return ch
+    return None
+
+
+def _assert_renderable(spec, elements):
+    """D11 守门：遍历所有会落墨的 spec 文本字段，发现不可渲染字符即报错。"""
+    fields = [("title", spec.get("title"))]
+    for key, val in (spec.get("port_names") or {}).items():
+        fields.append(("port_names[%s]" % key, val))
+    for idx, e in enumerate(elements):
+        fields.append(("netlist[%d].name" % idx, e.get("name")))
+        if e.get("value") is not None:
+            fields.append(("netlist[%d].value" % idx, e.get("value")))
+    for name, val in fields:
+        if val is None:
+            continue
+        bad = _unrenderable_char(val)
+        if bad is not None:
+            raise V2Error(
+                "spec 字段 %s 含不可渲染字符 U+%04X（circuitikz 通道会静默丢字）"
+                "——换掉该字符，或改用 backend=\"mpl\"" % (name, ord(bad)),
+                code="unrenderable_text",
+                patch={"field": name, "char": "U+%04X" % ord(bad)})
+
+
 def render(spec):
     """circuitikz 通道渲染。错误全部 V2Error（带 code/patch）或 ToolchainError
     （上层 main() 转可读 JSON）；成功返回与 mpl 通道同构的 summary。"""
@@ -124,6 +159,7 @@ def render(spec):
             code="annotate_unsupported")
 
     elements = v2.parse_netlist(spec)          # 网表防呆（可读 V2Error）
+    _assert_renderable(spec, elements)         # v1.14.0 D11：不可渲染字段拒答
     # v1.7.6：单节点标记（Rail/TP/Probe/NC）不进 grid 布局，embed 后按节点
     # 坐标落墨（§3.5 #17/#18）。标记引用的节点必须存在于其余网表中——
     # check_topology 的连通性判定已经兜住（孤岛报错）。
@@ -322,7 +358,11 @@ def render(spec):
         # （白边不改变 cell，只在页面上留白，避免窄条图 PNG 过小/贴边）。
         info = compile_tex(tex, "schematic", target,
                            ink_scale=ANALOG_CELL_CM, border_pt=_border_pt())
-        _big = max(info["page_cm"]["w"], info["page_cm"]["h"])
+        # v1.14.0 S7（lead ③）：折两架的图，页高 = 两架高度之和必然 >10cm；
+        # 定尺上限改按**页宽**判（lead 口径"page ≤10.05cm"指页宽，I28 也只查
+        # 页宽）。未折行的图仍按长边判，行为与旧版逐字节一致。
+        _big = (info["page_cm"]["w"] if drawing.get("fold")
+                else max(info["page_cm"]["w"], info["page_cm"]["h"]))
         if _big > SIZE_CEIL_CM:
             # 留 0.12cm 余量：标定页含固定 2pt 白边，按 10.00 反算会得到
             # 10.01~10.02（dirty 02/12、real P3 实测）。

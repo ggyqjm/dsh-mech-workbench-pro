@@ -273,6 +273,7 @@ def emit_tikz(drawing, spec=None, faults=None):
     if ground_hook:
         x_t, y_t, x_s, y_s = ground_hook
         all_runs.append(([(x_t, y_t), (x_s, y_s)], ground, "gnd"))
+    _assert_wire_runs_orthogonal(all_runs)
 
     plan = labels_layer.place_labels(drawing, spec, faults=faults)
     x0, y0 = labels_layer.engine_to_tikz_frame(drawing)
@@ -1298,6 +1299,21 @@ def emit_tikz(drawing, spec=None, faults=None):
 _ZERO_DRAW_PT = 0.05
 _PT_PER_CM = 72.27 / 2.54
 _DRAW_PAIR = re.compile(r"\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)")
+
+
+def _assert_wire_runs_orthogonal(runs):
+    """导线折线的每一段必须水平或竖直；斜段 → raise（点名 net/owner/坐标）。
+
+    S5.3b（lead）：G26 的 net3 出现 `(164.43,168.72)→(138.92,130.45)` 斜线，
+    布局阶段没能保证（_finalize_block_anchors 吸附单个端点造成）。发射端
+    兜底，任何非轴段都是编译错误，不许靠布局阶段"应该不会"。
+    """
+    for pts, net, owner in runs:
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) > 1e-6 and abs(a[1] - b[1]) > 1e-6:
+                raise ValueError(
+                    "非轴对齐导线段（net %s / %s）：(%.4f,%.4f)→(%.4f,%.4f)"
+                    % (net, owner, a[0], a[1], b[0], b[1]))
 
 
 def _assert_no_degenerate_draws(lines):

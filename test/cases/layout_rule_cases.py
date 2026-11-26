@@ -457,6 +457,10 @@ def halfgrid_report(drawing):
         p = pp.get("pos")
         if p:
             term_pts.add((round(p[0], 6), round(p[1], 6)))
+    # S5.3b（lead 裁定）：引脚派生通道点（escape/绕行折点）按符号几何登记，
+    # 不是自由折点——它们落在引脚行/列上（.19/.35/.65），属"几何导出"。
+    for p in (drawing.get("channel_points") or []):
+        term_pts.add((round(p[0], 6), round(p[1], 6)))
     out = {"wire": [], "port": [], "open": []}
 
     def add(cat, p, owner=""):

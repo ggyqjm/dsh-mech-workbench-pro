@@ -68,16 +68,21 @@ def _half(v):
 def _escape_node(tp, center):
     """块引脚锚点 → 通道交点（S5.3b 单坐标）。
 
-    方向 = 背离本体质心的主轴（左右脚水平、上下脚竖直），长度 ≈1 格并
-    吸附到半格：escape 从锚点出发，终点是通道交点（节点坐标）。锚点与
-    通道点之间就是这条 escape 引线，不再有第二套"节点坐标"。
+    方向 = 背离本体质心的主轴（左右脚水平、上下脚竖直）；沿该轴取最近的
+    半格行/列，**距离 ∈ [0.4, 1.1] 格**——最近那条 <0.4 时取再远一条
+    （lead 裁定；避免 0.15/0.19 尾数短桩触发 I19）。垂直坐标保持锚点值
+    （属符号几何，按引脚/通道点登记，不参与 off-halfgrid 计数）。
     """
+    def _pick(v, step):
+        cand = _half(v + step)
+        if abs(cand - v) < 0.4 - 1e-9:
+            cand = _half(cand + step)
+        return cand
+
     dx, dy = tp[0] - center[0], tp[1] - center[1]
     if abs(dx) >= abs(dy) and abs(dx) > EPS:
-        nx = 1.0 if dx > 0 else -1.0
-        return (_half(tp[0] + nx), tp[1])
-    ny = 1.0 if dy > 0 else -1.0
-    return (tp[0], _half(tp[1] + ny))
+        return (_pick(tp[0], 1.0 if dx > 0 else -1.0), tp[1])
+    return (tp[0], _pick(tp[1], 1.0 if dy > 0 else -1.0))
 
 
 def _norm_point(p):
@@ -266,6 +271,10 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # 页面尺度与标定点，属夹具口径，不该被出版装饰污染。
     if str(spec.get("engine") or "").lower() == "v2":
         _add_power_ports(drawing)
+    # v1.14.0 S5.3b：端子锚点吸附（finalize）只移动折线上的**单个端点**，
+    # 相邻折点不动 → 末段变斜（G26 的 net3）。这里统一补直角折点，之后
+    # 发射端 `_assert_wire_runs_orthogonal` 再兜底。
+    _repair_orthogonal_wires(drawing)
     # v1.14.0 S3：逐引脚布线会把共享干道重复登记；同网重复段去重，
     # 让每网墨迹的边缘数不再被重复边虚增（I3）。
     _canonicalize_wires(drawing)
@@ -1664,6 +1673,7 @@ class _State:
         self.ports = []
         self.opens = []
         self.wires = []          # (points, net, owner)
+        self.channel_points = set()   # 引脚派生通道折点（符号几何，非自由折点）
         self.col_rank = {}
         self._node_claims = {}
         self.pinned_nodes = set()  # 块端子钉死的节点：坐标不随候选搬移
@@ -2328,11 +2338,12 @@ class _State:
         # 靠 _align_candidates 的 ±1 候选找合法列，BFS 从脚横出接器件。
         if (self.pitch >= 2.0 and thick <= 0.6
                 and pa[0] == pb[0]
-                and not self._vertical_column_ok(pa[0], name)):
+                and not self._vertical_column_ok(pa[0], name,
+                                                 (a_node, b_node))):
             return False
         return self.board.rect_free(rect, name)
 
-    def _vertical_column_ok(self, col, owner, cy=None):
+    def _vertical_column_ok(self, col, owner, nets=None, cy=None):
         """C3：竖直薄器件列 col 须满足列距约束。
 
         与 assert_pitch 同口径：
@@ -2683,6 +2694,44 @@ class _State:
                     return cand
         return base
 
+    def _device_pin_escape(self, dev, pin, target, node=None):
+        """器件引脚沿轴出 escape 到半格（长度 ∈[0.4,1.1]）；轴坐标已半格 → None。
+
+        若 escape 段穿过异网本体（R3b 的 5.33→4.5 会落进 R2a 体内），
+        返回 None，交给 `_lead_route` 的 ±0.5 绕行按空闲列处理。
+        """
+        pins = dev.get("pins") or []
+        if len(pins) < 2:
+            return None
+        same_x = abs(pins[0][0] - pins[1][0]) < 1e-6
+        same_y = abs(pins[0][1] - pins[1][1]) < 1e-6
+
+        def _pick(v, step):
+            cand = _half(v + step)
+            if abs(cand - v) < 0.4 - 1e-9:
+                cand = _half(cand + step)
+            return cand
+
+        if same_x:
+            if abs(pin[1] * 2.0 - round(pin[1] * 2.0)) < 1e-6:
+                return None
+            step = 1.0 if target[1] >= pin[1] else -1.0
+            cand = (pin[0], _pick(pin[1], step))
+        elif same_y:
+            if abs(pin[0] * 2.0 - round(pin[0] * 2.0)) < 1e-6:
+                return None
+            step = 1.0 if target[0] >= pin[0] else -1.0
+            cand = (_pick(pin[0], step), pin[1])
+        else:
+            return None
+        if node is not None:
+            if not self._forced_path_clear([pin, cand], node,
+                                           blocks=False, any_body=True):
+                return None
+            if not self._claims_clear([pin, cand], node):
+                return None
+        return cand
+
     def _axial_stub(self, dev, pin):
         """器件引脚轴向坐标带 .25 尾数时，返回"沿轴走到最近半格"的点。
 
@@ -2754,13 +2803,57 @@ class _State:
         for corner in corners:
             if _eq(corner, pin) or _eq(corner, target):
                 continue
-            if self._forced_path_clear([pin, corner, target], node):
-                return [pin, corner, target], target, True
+            _pts = [pin, corner, target]
+            if (self._forced_path_clear(_pts, node, any_body=True)
+                    and self._claims_clear(_pts, node)):
+                return _pts, target, True
+        # 两折绕行：在 ±0.5/±1.0 的平行线上绕过本体/异网占用
+        # （G19 的 R3b→node8 要从 R2a 旁边过；G24 的 Rp→node3 要绕开 Cp）。
+        for d in (0.5, -0.5, 1.0, -1.0):
+            for pts in (
+                    [pin, (pin[0] + d, pin[1]),
+                     (pin[0] + d, target[1]), target],
+                    [pin, (pin[0], pin[1] + d),
+                     (target[0], pin[1] + d), target]):
+                if (not _eq(pts[1], pin) and not _eq(pts[2], target)
+                        and self._forced_path_clear(pts, node, any_body=True)
+                        and self._claims_clear(pts, node)):
+                    for q in pts[1:-1]:
+                        self.channel_points.add((round(q[0], 6),
+                                                 round(q[1], 6)))
+                    return pts, target, True
         if abs(target[0] - pin[0]) > abs(target[1] - pin[1]):
             corner = (target[0], pin[1])
         else:
             corner = (pin[0], target[1])
         return [pin, corner, target], target, True
+
+    def _claims_clear(self, pts, net):
+        """折线不得占用异网已登记的格点/格边（绕行候选的占用检查）。
+
+        首/末点豁免：它们是本网引脚/节点，格点可能被同网多段共享或
+        被“先画的同网线”以等价键登记（G20 的 esc 点即此）。
+        """
+        _all = []
+        for a, b in zip(pts, pts[1:]):
+            steps = int(round(max(abs(b[0] - a[0]),
+                                  abs(b[1] - a[1])) / 0.5)) or 1
+            seg = [(a[0] + (b[0] - a[0]) * s / steps,
+                    a[1] + (b[1] - a[1]) * s / steps)
+                   for s in range(steps + 1)]
+            _all.extend(seg if not _all else seg[1:])
+        for idx, p in enumerate(_all):
+            if idx in (0, len(_all) - 1):
+                continue
+            held = self.board.point.get(_k(p))
+            if held is not None and not _net_ok(held[0], net):
+                return False
+            if idx > 0:
+                eheld = self.board.edge.get(
+                    frozenset((_k(_all[idx - 1]), _k(p))))
+                if eheld is not None and not _net_ok(eheld[0], net):
+                    return False
+        return True
 
     def _forced_path_clear(self, pts, net, blocks=True, any_body=False):
         """强制 L 形前的净空检查：不穿块内部禁区/异网本体（0.5 步采样）。
@@ -2823,6 +2916,37 @@ class _State:
                 if not inside(cand) and self._pos_free(cand, node):
                     self.nodes_pos[node] = cand
                     break
+
+    def _block_cross_detour(self, blk, esc, target, net):
+        """块体两侧的同行脚 → 从块顶/底绕行（G20 运放输入横穿三角）。
+
+        返回从 esc 起的折线（含 esc/target），无绕行候选时 None。
+        """
+        r = blk["rect"]
+        left = esc[0] < r[0] - EPS and target[0] > r[2] + EPS
+        right = esc[0] > r[2] + EPS and target[0] < r[0] - EPS
+        if not (left or right):
+            return None
+        _colA = esc[0] + (-0.5 if left else 0.5)
+        _colsB = [round(target[0] + s * k, 6)
+                  for k in (0.5, 1.0, 1.5, 2.0)
+                  for s in ((1.0, -1.0)
+                            if target[0] >= r[2] else (-1.0, 1.0))]
+        _rows = ([round(r[1] - 0.5 * k, 6) for k in range(1, 7)]
+                 + [round(r[3] + 0.5 * k, 6) for k in range(1, 7)])
+        for row in sorted(_rows, key=lambda v: abs(v - esc[1])):
+            for _colB in _colsB:
+                for pts in (
+                        [esc, (esc[0], row), (target[0], row), target],
+                        [esc, (_colA, esc[1]), (_colA, row), (_colB, row),
+                         (_colB, target[1]), target]):
+                    if (self._forced_path_clear(pts, net)
+                            and self._claims_clear(pts, net)):
+                        for q in pts[1:-1]:
+                            self.channel_points.add((round(q[0], 6),
+                                                     round(q[1], 6)))
+                        return pts
+        return None
 
     def _device_port_outward(self, dev, pin):
         """器件电源脚的外法向：背离本体中心的主轴方向（S4 每脚直挂）。"""
@@ -2936,10 +3060,12 @@ class _State:
                     if target[1] == self.gnd_row:
                         self.gnd_taps.append(target)
                     continue
-                # G18：引脚轴向坐标带 .25 尾数（器件轴长 1.5，本体居中在 1.25）
-                # 时，引线必须先沿**器件轴**走到半格行/列，再拐弯；否则在
-                # 0.25 行上横走，留下非半格自由折点（layout-rule off-halfgrid）。
-                _stub = self._axial_stub(dev, pin)
+                # G18/S5.3b：引脚轴向坐标带非半格尾数（器件轴长 1.5、本体
+                # 居中在 .25；或引脚在 .33/.67）时，引线必须先沿**器件轴**
+                # 出 escape 到半格行/列（长度 ∈[0.4,1.1]），再拐弯；否则
+                # 拐点继承尾数（off-halfgrid）且短段 <0.25（I19）。
+                _stub = (self._device_pin_escape(dev, pin, target, node)
+                         or self._axial_stub(dev, pin))
                 if _stub is not None and not _eq(_stub, pin):
                     path, target, force = self._lead_route(_stub, target, node, rrow)
                     if path is not None:
@@ -2999,7 +3125,15 @@ class _State:
                 # 引脚锚点带 .85/.65/.35 尾数，直接从锚点 BFS 因非半格差失败，
                 # `_lead_route` 会退化成穿字形的 L 形（G8 的运放输出横穿三角）。
                 esc = (blk.get("escape_nodes") or {}).get(tname)
-                if esc is not None and not _eq(esc, tpos):
+                # S5.3b：输入脚与目标在块体两侧（G20 跟随器：in2 在左、out
+                # 在右）时，直连会横穿三角（I2）。先试从块顶/底绕行。
+                _cross = None
+                if esc is not None:
+                    _cross = self._block_cross_detour(blk, esc, target, node)
+                if _cross is not None:
+                    path = [tpos] + _cross
+                    target, force = _cross[-1], False
+                elif esc is not None and not _eq(esc, tpos):
                     tail, target, force = self._lead_route(esc, target,
                                                            node, rrow)
                     if tail is None:
@@ -3087,6 +3221,7 @@ class _State:
             "supply_taps": sorted(set(self.supply_taps)),
             "gnd_taps": sorted(set(self.gnd_taps)),
             "power_ports": self.direct_ports,
+            "channel_points": sorted(self.channel_points),
             "bridge": None,
         }
 
@@ -3097,6 +3232,32 @@ def _dangling(degree, node, ground):
 
 def _pad(rect, d):
     return (rect[0] - d, rect[1] - d, rect[2] + d, rect[3] + d)
+
+
+def _repair_orthogonal_wires(drawing):
+    """把所有导线折线修成正交：斜段处补一个直角折点（竖后横）。
+
+    只用于"单个端点被吸附/平移"造成的斜段；修复后不得再有斜段（发射端
+    仍会 raise 兜底）。
+    """
+    out = []
+    for pts, net, owner in drawing.get("wires") or []:
+        if not pts:
+            continue
+        run = [_norm_point(pts[0])]
+        for b in pts[1:]:
+            a = run[-1]
+            b = _norm_point(b)
+            if abs(a[0] - b[0]) > EPS and abs(a[1] - b[1]) > EPS:
+                run.append((b[0], a[1]))
+                a = run[-1]
+                if _eq(a, b):
+                    continue
+            if not _eq(run[-1], b):
+                run.append(b)
+        if len(run) >= 2:
+            out.append((run, net, owner))
+    drawing["wires"] = out
 
 
 def _canonicalize_wires(drawing):
@@ -3477,6 +3638,8 @@ def _aspect_widen(drawing, min_ratio=None):
 
     drawing["wires"] = [_shift_wire(pts, net, owner)
                         for pts, net, owner in drawing["wires"]]
+    drawing["channel_points"] = [rp(p) for p in
+                                 drawing.get("channel_points") or []]
     drawing["supply_taps"] = [rp(p) for p in drawing.get("supply_taps") or []]
     drawing["gnd_taps"] = [rp(p) for p in drawing.get("gnd_taps") or []]
     if drawing.get("bridge"):
@@ -3517,6 +3680,8 @@ def _finalize_block_anchors(drawing):
             drawing["nodes"][node] = mp(pos)
         drawing["wires"] = [([mp(p) for p in pts], net, owner)
                             for pts, net, owner in drawing["wires"]]
+        drawing["channel_points"] = [mp(p) for p in
+                                     drawing.get("channel_points") or []]
         for port in drawing.get("ports") or []:
             port["pos"] = mp(port["pos"])
         for op in drawing.get("opens") or []:

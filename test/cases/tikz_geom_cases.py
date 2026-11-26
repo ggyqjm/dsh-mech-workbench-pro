@@ -1469,6 +1469,39 @@ def run_mutations():
     r = scan_tex(drawing, spec, mutated, "mut_diag")
     res["MUT-GEOM-a"] = {"ok": len(r.get("diagonal", [])) > 0,
                          "diagonal": len(r.get("diagonal", []))}
+    # ---- MUT-ORTH：把一条真实导线的端点 y 挪 0.3 格 → 发射端必 raise ----
+    # S5.3b（lead）：G26 的 net3 斜线是真实回归；布局端修复之外，发射端
+    # `_assert_wire_runs_orthogonal` 必须把它当编译错误（点名 net 与坐标）。
+    try:
+        _ospec, _oel, _odraw = tc.build_drawing("G26", pitch=2.0,
+                                                bridge_style=None)
+        _ow = None
+        for _i, (_pts, _net, _own) in enumerate(_odraw.get("wires") or []):
+            if len(_pts) >= 3:
+                _ow = (_i, _net, _own)
+                break
+        if _ow is None:
+            res["MUT-ORTH"] = {"ok": False, "note": "G26 无 3 点以上导线"}
+        else:
+            _i, _net, _own = _ow
+            _pts = [list(p) for p in _odraw["wires"][_i][0]]
+            _a, _b = _pts[-2], _pts[-1]
+            if abs(_a[1] - _b[1]) < 1e-6:      # 末段水平 → 挪 y
+                _pts[-1][1] += 0.3
+            else:                              # 末段竖直 → 挪 x
+                _pts[-1][0] += 0.3
+            _odraw["wires"][_i] = ([tuple(p) for p in _pts], _net, _own)
+            try:
+                tc.emit_tikz(_odraw, _ospec)
+                res["MUT-ORTH"] = {"ok": False,
+                                   "note": "非轴段未被发射端抓住（net %s）"
+                                           % _net}
+            except ValueError as _exc:
+                res["MUT-ORTH"] = {
+                    "ok": "非轴对齐" in str(_exc),
+                    "detail": str(_exc)[:120]}
+    except Exception as _exc:              # 变异自身出错也必须红
+        res["MUT-ORTH"] = {"ok": False, "error": str(_exc)[:120]}
     # ---- MUT-GEOM-c：锚点式斜线（真实病态形态）----
     spec, _el, drawing = tc.build_drawing("G1", pitch=2.0,
                                           bridge_style=None)

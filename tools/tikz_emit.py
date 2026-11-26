@@ -276,7 +276,9 @@ def emit_tikz(drawing, spec=None, faults=None):
     if ground_hook:
         x_t, y_t, x_s, y_s = ground_hook
         all_runs.append(([(x_t, y_t), (x_s, y_s)], ground, "gnd"))
+    # S5.3f：先验正交（注入的斜段必须在合并前被抓住），再按 (net,行/列) 合并
     _assert_wire_runs_orthogonal(all_runs)
+    all_runs = labels_layer.merge_runs(all_runs)
 
     plan = labels_layer.place_labels(drawing, spec, faults=faults)
     x0, y0 = labels_layer.engine_to_tikz_frame(drawing)

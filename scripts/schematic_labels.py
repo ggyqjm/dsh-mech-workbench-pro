@@ -400,6 +400,52 @@ def wire_segments(drawing, merge=False):
     return segs
 
 
+def merge_runs(runs):
+    """S5.3f（lead I22）：同网同行/列覆盖求并集，并在所有原点处切段。
+
+    导线 + 电源/地轨一起合并：轨若已被导线覆盖，不再重复发射一次
+    （G22 net0 多出 5.0 格就是 rail 与导线各发一次）。
+    """
+    groups = {}
+    eps = 1e-6
+    for pts, net, owner in runs or []:
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) < eps and abs(a[1] - b[1]) > eps:
+                key = (str(net), "v", round(a[0], 6))
+                lo, hi = sorted((a[1], b[1]))
+            elif abs(a[1] - b[1]) < eps and abs(a[0] - b[0]) > eps:
+                key = (str(net), "h", round(a[1], 6))
+                lo, hi = sorted((a[0], b[0]))
+            else:
+                continue
+            g = groups.setdefault(key, {"iv": [], "sp": set(),
+                                        "owner": owner})
+            g["iv"].append((lo, hi))
+            g["sp"].update((round(lo, 6), round(hi, 6)))
+    out = []
+    for (net, orient, coord), g in groups.items():
+        iv = sorted(g["iv"])
+        merged = []
+        for lo, hi in iv:
+            if merged and lo <= merged[-1][1] + eps:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+            else:
+                merged.append((lo, hi))
+        sp = sorted(g["sp"])
+        for lo, hi in merged:
+            pts = [s for s in sp if lo - eps <= s <= hi + eps]
+            if not pts or pts[0] > lo + eps:
+                pts.insert(0, lo)
+            if pts[-1] < hi - eps:
+                pts.append(hi)
+            chain = ([(coord, s) for s in pts] if orient == "v"
+                     else [(s, coord) for s in pts])
+            for a, b in zip(chain, chain[1:]):
+                if abs(a[0] - b[0]) > eps or abs(a[1] - b[1]) > eps:
+                    out.append(([a, b], net, g["owner"]))
+    return out
+
+
 def junction_dots(drawing, segs=None):
     """分支数 ≥3 的结点圆点（引擎坐标）。"""
     segs = wire_segments(drawing) if segs is None else segs

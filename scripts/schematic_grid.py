@@ -228,10 +228,16 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     bridge = _detect_bridge(elements, supply, ground)
     if bridge:
         if bridge_style == "diamond":
-            return _embed_bridge_diamond(elements, spec, ground, supply,
-                                         degree, nodes, bridge)
-        return _embed_core(elements, spec, ground, supply, degree, nodes,
-                           bridge=bridge)
+            _bd = _embed_bridge_diamond(elements, spec, ground, supply,
+                                        degree, nodes, bridge)
+        else:
+            _bd = _embed_core(elements, spec, ground, supply, degree, nodes,
+                              bridge=bridge)
+        # 桥式路径同样收口：正交修复 + 干线合并（I22 在 G22 上多出 5.0 格）
+        _repair_orthogonal_wires(_bd)
+        _merge_net_coverage(_bd)
+        _break_cycles(_bd)
+        return _bd
 
     # v1.9.0 D1（任务书 §3/§4）：纯门电路（基础门 + Port）走国标门级图
     # 专用嵌入——分级布局 + 确定性正交走线，与模拟通道彻底分道。
@@ -275,9 +281,10 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # 相邻折点不动 → 末段变斜（G26 的 net3）。这里统一补直角折点，之后
     # 发射端 `_assert_wire_runs_orthogonal` 再兜底。
     _repair_orthogonal_wires(drawing)
-    # v1.14.0 S3：逐引脚布线会把共享干道重复登记；同网重复段去重，
-    # 让每网墨迹的边缘数不再被重复边虚增（I3）。
-    _canonicalize_wires(drawing)
+    # v1.14.0 S5.3f（lead I22）：同网同线覆盖合并 → 干线只发一次（引线止于干线）。
+    _merge_net_coverage(drawing)
+    # S5.3f（lead I3）：合并后仍成环的冗余绕行 → 生成森林保留一份。
+    _break_cycles(drawing)
     return drawing
 
 
@@ -3469,6 +3476,95 @@ def _dangling(degree, node, ground):
 
 def _pad(rect, d):
     return (rect[0] - d, rect[1] - d, rect[2] + d, rect[3] + d)
+
+
+def _merge_net_coverage(drawing):
+    """S5.3f（lead I22）：同网同一条行/列的覆盖区间合并后只发一次。
+
+    旧管线每条连接各发一次干线（per-edge emit）：三个引脚都沿同一列走到
+    同一节点 → 同一段被叠 3 笔（G1 多 2.0 格、G5 2.5、G18 3.0）。这里按
+    (net, 行/列) 求并集，再在**所有原始端点（引脚/节点/拐点）**处切段：
+    合并后的线只发一次，且每个原端点仍是段端点（oracle 的共享端点连通性
+    不被破坏）。
+    """
+    groups = {}
+    for pts, net, owner in drawing.get("wires") or []:
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) > EPS:
+                key = (str(net), "v", round(a[0], 6))
+                lo, hi = sorted((a[1], b[1]))
+            elif abs(a[1] - b[1]) < EPS and abs(a[0] - b[0]) > EPS:
+                key = (str(net), "h", round(a[1], 6))
+                lo, hi = sorted((a[0], b[0]))
+            else:
+                continue
+            g = groups.setdefault(key, {"iv": [], "sp": set(),
+                                        "owner": owner})
+            g["iv"].append((lo, hi))
+            g["sp"].update((round(lo, 6), round(hi, 6)))
+    out = []
+    for (net, orient, coord), g in groups.items():
+        iv = sorted(g["iv"])
+        merged = []
+        for lo, hi in iv:
+            if merged and lo <= merged[-1][1] + 1e-6:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+            else:
+                merged.append((lo, hi))
+        sp = sorted(g["sp"])
+        for lo, hi in merged:
+            pts = [s for s in sp if lo - 1e-6 <= s <= hi + 1e-6]
+            if not pts or pts[0] > lo + 1e-6:
+                pts.insert(0, lo)
+            if pts[-1] < hi - 1e-6:
+                pts.append(hi)
+            chain = ([(coord, s) for s in pts] if orient == "v"
+                     else [(s, coord) for s in pts])
+            for a, b in zip(chain, chain[1:]):
+                if not _eq(a, b):
+                    out.append(([a, b], net, g["owner"]))
+    drawing["wires"] = out
+
+
+def _break_cycles(drawing):
+    """S5.3f（lead I3）：同网冗余回路 → 保留生成树，删掉成环段。
+
+    G8 net2 有两条并列竖支路（x=1.5 / x=2.0）连到同一行再回来 → 一个
+    真实四边形回路。合并覆盖后按"长边优先"建生成森林：端点已连通的新边
+    是冗余绕行，删掉即可（所有引脚仍是图节点，连通性不变）。
+    """
+    by_net = {}
+    for w in drawing.get("wires") or []:
+        pts, net, _owner = w
+        if len(pts) == 2:
+            by_net.setdefault(str(net), []).append(w)
+    drop = set()
+    for net, edges in by_net.items():
+        parent = {}
+
+        def find(x):
+            parent.setdefault(x, x)
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        edges = sorted(
+            edges,
+            key=lambda e: -math.hypot(e[0][1][0] - e[0][0][0],
+                                      e[0][1][1] - e[0][0][1]))
+        keep = []
+        for e in edges:
+            a = (round(e[0][0][0], 6), round(e[0][0][1], 6))
+            b = (round(e[0][1][0], 6), round(e[0][1][1], 6))
+            ra, rb = find(a), find(b)
+            if ra == rb:
+                continue                    # 成环 → 丢
+            parent[rb] = ra
+            keep.append(e)
+        drop.update(id(e) for e in edges if e not in keep)
+    drawing["wires"] = [w for w in (drawing.get("wires") or [])
+                        if not (len(w[0]) == 2 and id(w) in drop)]
 
 
 def _repair_orthogonal_wires(drawing):

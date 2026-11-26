@@ -58,6 +58,11 @@ def sweep(out_dir=DEFAULT_DIR, ids=None):
                 "I21 异网干道重叠：net %s × net %s %s=%s 格，重叠 %.3f 格（%s~%s）"
                 % (ov["nets"][0], ov["nets"][1], ov["orient"], ov["coord"],
                    ov["overlap"], ov["span"][0], ov["span"][1]))
+        for oc in so.over_cover(geometry):
+            hits.append(
+                "I22 重复描线：net %s %s=%s，%d 段多出 %.3f 格"
+                % (oc["net"], oc["orient"], oc["coord"],
+                   oc["segments"], oc["extra"]))
         if hits:
             reds.append((gid, hits))
     return reds

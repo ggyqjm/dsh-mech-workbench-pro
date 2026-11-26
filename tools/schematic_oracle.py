@@ -865,6 +865,41 @@ def trunk_overlaps(geometry, min_cells=0.05):
     return out
 
 
+def over_cover(geometry, min_cells=0.5):
+    """S5.3f/I22：同网同行/列"原始覆盖总长 − 合并覆盖长" > min_cells 即重复描线。"""
+    K = float(geometry.get("scale_x") or 1.0)
+    groups = {}
+    for poly, net in zip(geometry.get("wire_polys") or [],
+                         geometry.get("wire_nets") or []):
+        for a, b in zip(poly, poly[1:]):
+            if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) > 1e-9:
+                key = (str(net), "v", round(a[0], 3))
+                lo, hi = sorted((a[1], b[1]))
+            elif abs(a[1] - b[1]) < 1e-9 and abs(a[0] - b[0]) > 1e-9:
+                key = (str(net), "h", round(a[1], 3))
+                lo, hi = sorted((a[0], b[0]))
+            else:
+                continue
+            groups.setdefault(key, []).append((lo, hi))
+    out = []
+    for (net, orient, coord), iv in groups.items():
+        iv.sort()
+        total = sum(hi - lo for lo, hi in iv)
+        merged = []
+        for lo, hi in iv:
+            if merged and lo <= merged[-1][1] + 1e-6:
+                merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+            else:
+                merged.append((lo, hi))
+        covered = sum(hi - lo for lo, hi in merged)
+        extra = (total - covered) / K
+        if extra > min_cells:
+            out.append({"net": net, "orient": orient, "coord": coord,
+                        "extra": round(extra, 4),
+                        "segments": len(iv)})
+    return out
+
+
 def _mid(seg):
     return ((seg["p1"][0] + seg["p2"][0]) / 2.0, (seg["p1"][1] + seg["p2"][1]) / 2.0)
 

@@ -1477,11 +1477,11 @@ def run_mutations():
                                                 bridge_style=None)
         _ow = None
         for _i, (_pts, _net, _own) in enumerate(_odraw.get("wires") or []):
-            if len(_pts) >= 3:
+            if len(_pts) >= 2:
                 _ow = (_i, _net, _own)
                 break
         if _ow is None:
-            res["MUT-ORTH"] = {"ok": False, "note": "G26 无 3 点以上导线"}
+            res["MUT-ORTH"] = {"ok": False, "note": "G26 无导线"}
         else:
             _i, _net, _own = _ow
             _pts = [list(p) for p in _odraw["wires"][_i][0]]

@@ -74,7 +74,12 @@ def parse_tex(tex):
 # SVG 仿射标定（test/cases/tikz_cases 同链路）
 # ---------------------------------------------------------------------------
 def _calibrate_by_dots(tex_dots_raw, svg_dots, K):
-    """圆点锚点 + 最近邻最大残差。返回 (res, sign, ex, ey)。"""
+    """圆点锚点 + 最近邻最大残差。返回 (res, sign, ex, ey)。
+
+    S5.3f：对称点阵（合并覆盖后结点变多）会让 sign=+1/-1 出现同分，
+    旧版取 min 会偶发选中 +1（G2 实测），整张侧车错位 → 全脚悬空。
+    pymupdf 导出固定 y 向下（tikz y 向上）→ sign=-1；同分时优先 -1。
+    """
     tex_dots = sorted(tex_dots_raw, key=lambda p: (p[1], p[0]))
     sols = []
     for t0 in tex_dots:
@@ -89,7 +94,10 @@ def _calibrate_by_dots(tex_dots_raw, svg_dots, K):
                     res = max(res, min(math.hypot(px - sx, py - sy)
                                        for sx, sy in svg_dots))
                 sols.append((res, sign, ex, ey))
-    return min(sols)
+    best_res = min(s[0] for s in sols)
+    near = [s for s in sols if s[0] <= best_res + 0.25 * K]
+    neg = [s for s in near if s[1] < 0]
+    return min(neg) if neg else min(sols)
 
 
 def _calibrate_by_ends(td, svg_data, K, tol=0.08):
@@ -255,6 +263,9 @@ def build_sidecar(drawing, td, svg_data, scale):
     if _hook:
         _declared_runs.append(([_hook[0:2], _hook[2:4]],
                                drawing.get("ground"), "gnd"))
+    # S5.3f：导线 + 轨合并（干线只发一次），wire_polys 与实际墨迹同口径
+    from schematic_labels import merge_runs as _merge_runs
+    _declared_runs = _merge_runs(_declared_runs)
     wire_polys = [[M(E(p)) for p in pts]
                   for pts, _net, _owner in _declared_runs]
     # v1.11.0 M2：与 wire_polys 逐条对齐的网络名——"异网平行干道净距 ≥0.5 格"

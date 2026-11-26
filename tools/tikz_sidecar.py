@@ -642,12 +642,22 @@ def _pdf_text_spans(pdf_path):
     return spans
 
 
-def _labels_from_pdf(pdf_path, label_plan, affine):
-    """按 place_labels 的计划点，在 PDF 里量**渲染后字形框**并聚簇。
+def _norm_text(s):
+    """标签/span 文本归一（去 TeX 命令与标点，保留字母数字）用于配对。"""
+    import re as _re
+    s = str(s or "")
+    s = _re.sub(r"\\\\[a-zA-Z]+", "", s)      # \Omega / \mathrm...
+    s = _re.sub(r"[^0-9A-Za-z]+", "", s)
+    return s.lower()
 
-    lead 硬要求：rect 必须从渲染产物量（不许用计划坐标）。这里用 PDF 文本
-    span 的 bbox；同一标签的上下标可能是多个 span，按最近 span 的 1.2×字高
-    聚簇取并集。affine 来自 build_sidecar（engine → SVG pt 的实测仿射）。
+
+def _labels_from_pdf(pdf_path, label_plan, affine):
+    """按 place_labels 的计划点，在 PDF 里量**渲染后字形框**。
+
+    lead ac66b078 三条硬约束：
+      1. 每个 glyph span 只归一个 label（1-NN 分配，不重复聚簇）；
+      2. 单行标签 rect 高必须落在同 owner des 框高 0.8–1.4 倍；
+      3. 两行（des+val）需要合并时另立 cluster_rect，rect 只给单行。
     """
     spans = _pdf_text_spans(pdf_path)
     if not spans or not label_plan:
@@ -655,38 +665,67 @@ def _labels_from_pdf(pdf_path, label_plan, affine):
     ex, ey = float(affine["ex"]), float(affine["ey"])
     sign, k = float(affine["sign"]), float(affine["k"])
     ox, oy = float(affine["ox"]), float(affine["oy"])
-    out = []
+    pred = []
     for lb in label_plan:
         gx, gy = lb["pos"]
-        px = ex + k * (gx - ox)
-        py = ey + sign * k * (oy - gy)
-        best, bd = None, None
-        for sp in spans:
-            d = ((sp[2][0] - px) ** 2 + (sp[2][1] - py) ** 2) ** 0.5
-            if bd is None or d < bd:
-                best, bd = sp, d
-        if best is None or bd > 24.0:
+        pred.append((ex + k * (gx - ox), ey + sign * k * (oy - gy)))
+    # ---- 1-NN：每个 span 只归一个 label（文本兼容 + 24pt 半径）----
+    assigned = [[] for _ in label_plan]
+    for sp in spans:
+        ns = _norm_text(sp[1])
+        best = None
+        for i, lb in enumerate(label_plan):
+            nl = _norm_text(lb.get("text"))
+            if ns and nl and ns not in nl and nl not in ns:
+                continue
+            d = ((sp[2][0] - pred[i][0]) ** 2
+                 + (sp[2][1] - pred[i][1]) ** 2) ** 0.5
+            if d > 24.0:
+                continue
+            if best is None or d < best[0]:
+                best = (d, i)
+        if best is not None:
+            assigned[best[1]].append(sp)
+    out = []
+    for i, lb in enumerate(label_plan):
+        group = assigned[i]
+        if not group:
             continue
-        x0, y0 = best[0][0], best[0][1]
-        x1, y1 = best[0][0] + best[0][2], best[0][1] + best[0][3]
-        tol = max(6.0, 1.2 * best[3])
-        for sp in spans:
-            if sp is best:
-                continue
-            if abs(sp[2][0] - best[2][0]) > tol or abs(sp[2][1] - best[2][1]) > tol:
-                continue
-            x0 = min(x0, sp[0][0])
-            y0 = min(y0, sp[0][1])
-            x1 = max(x1, sp[0][0] + sp[0][2])
-            y1 = max(y1, sp[0][1] + sp[0][3])
-        rect = [round(x0, 3), round(y0, 3), round(x1 - x0, 3), round(y1 - y0, 3)]
-        out.append({
+        # ---- 按 y 分行（上下标/多行拆开）----
+        group = sorted(group, key=lambda s: s[2][1])
+        lines = []
+        for sp in group:
+            if lines and abs(sp[2][1] - lines[-1][0]) <= 0.7 * max(
+                    sp[3], lines[-1][1]):
+                lines[-1][2].append(sp)
+                lines[-1][0] = (lines[-1][0] * (len(lines[-1][2]) - 1)
+                                + sp[2][1]) / len(lines[-1][2])
+                lines[-1][1] = max(lines[-1][1], sp[3])
+            else:
+                lines.append([sp[2][1], sp[3], [sp]])
+
+        def _union(items):
+            x0 = min(s[0][0] for s in items)
+            y0 = min(s[0][1] for s in items)
+            x1 = max(s[0][0] + s[0][2] for s in items)
+            y1 = max(s[0][1] + s[0][3] for s in items)
+            return [round(x0, 3), round(y0, 3), round(x1 - x0, 3),
+                    round(y1 - y0, 3)]
+
+        # 取离计划点最近的那一行作为单行 rect
+        best_line = min(lines, key=lambda ln: abs(
+            (ln[2][0][2][1]) - pred[i][1]))
+        rect = _union(best_line[2])
+        item = {
             "text": str(lb.get("text") or ""),
             "owner": str(lb.get("owner") or ""),
             "kind": str(lb.get("kind") or ""),
             "rect": rect,
             "side": _label_side(lb.get("anchor"), rect),
-        })
+        }
+        if len(lines) > 1:
+            item["cluster_rect"] = _union([s for ln in lines for s in ln[2]])
+        out.append(item)
     return out
 
 
@@ -735,6 +774,33 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale,
     if pdf_path and label_plan:
         sidecar["labels"] = _labels_from_pdf(
             pdf_path, label_plan, sidecar.get("affine") or {})
+    # lead ac66b078：真墨迹外接框（含文字/本体/引脚/导线），供页边判据统一口径。
+    _pts = []
+    for p in sidecar.get("pins") or []:
+        _pts.append((float(p["x"]), float(p["y"])))
+    for b in sidecar.get("body_ink") or []:
+        if isinstance(b, (list, tuple)) and len(b) >= 4:
+            _pts.extend([(b[0], b[1]), (b[0] + b[2], b[1] + b[3])])
+        elif isinstance(b, dict) and b.get("rect"):
+            r = b["rect"]
+            _pts.extend([(r[0], r[1]), (r[0] + r[2], r[1] + r[3])])
+    for b in sidecar.get("block_borders") or []:
+        r = b.get("rect") if isinstance(b, dict) else None
+        if r:
+            _pts.extend([(r[0], r[1]), (r[0] + r[2], r[1] + r[3])])
+    for lb in sidecar.get("labels") or []:
+        r = lb["rect"]
+        _pts.extend([(r[0], r[1]), (r[0] + r[2], r[1] + r[3])])
+    for poly in sidecar.get("wire_polys") or []:
+        for p in poly:
+            _pts.append((float(p[0]), float(p[1])))
+    if _pts:
+        _x0 = min(p[0] for p in _pts)
+        _y0 = min(p[1] for p in _pts)
+        _x1 = max(p[0] for p in _pts)
+        _y1 = max(p[1] for p in _pts)
+        sidecar["ink_bbox_px"] = [round(_x0, 3), round(_y0, 3),
+                                  round(_x1 - _x0, 3), round(_y1 - _y0, 3)]
     with open(geom_path, "w", encoding="utf-8") as handle:
         json.dump(sidecar, handle, ensure_ascii=False, indent=2)
     return geom_path

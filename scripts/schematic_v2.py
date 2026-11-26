@@ -1032,8 +1032,10 @@ def render(spec, drawing=None):
         min_x -= pad
         max_x += pad
         width_cell = max_x - min_x
-    if width_cell * cell_cm > target_w + 0.3:
-        cell_cm = (target_w + 0.3) / width_cell  # R16：宽 ≤ 目标 +0.3 cm
+    if width_cell * cell_cm > target_w:
+        # R16 旧口径留 +0.3cm 余量 → 页宽 10.30cm 破"成品 8-10cm"硬上限
+        # （lead I28）。v1.14.0 S6：宽度硬夹到 target_w（≤10cm）。
+        cell_cm = target_w / width_cell
     font_pt = min(9.0, max(5.0, 0.0 + 0.28 * cell_cm * 28.35))
 
     fig_w = width_cell * cell_cm / 2.54
@@ -1209,9 +1211,42 @@ def render(spec, drawing=None):
     for _pts, _net, _own in drawing.get("wires") or []:
         geom_wire_polys.append([_to_pt(px, _Y(py)) for px, py in _pts])
         geom_wire_nets.append(str(_net))
+    # v1.14.0 S6（lead）：mpl 侧车补 body_ink（与 bodies 逐项对齐、去引脚）与
+    # backend；I7 才能对 F3/L2-L5 这些 mpl 图生效。矩形块（BLOCK/SUM/IC/E/F）
+    # 的框就是墨迹；Q/M/J 的小字形盒也是墨迹；U 的分配区不是（三角画在里面）。
+    geom_body_ink = [[b["rect"][0], b["rect"][1], b["rect"][2], b["rect"][3]]
+                     for b in geom_bodies]
+    for rect, blk in zip(rec.get("block_rects") or [], drawing.get("blocks") or []):
+        if str(blk.get("type") or "").upper() in ("U", "OPAMP"):
+            continue
+        rx, ry, rw, rh = rect
+        bx, by = _to_pt(rx, ry + rh)
+        geom_body_ink.append([bx, by, rw * scale_x, rh * scale_y])
+    _ink_pts = []
+    for p in geom_pins:
+        _ink_pts.append((p["x"], p["y"]))
+    for b in geom_body_ink:
+        _ink_pts.extend([(b[0], b[1]), (b[0] + b[2], b[1] + b[3])])
+    for lb in geom_labels:
+        r = lb["rect"]
+        _ink_pts.extend([(r[0], r[1]), (r[0] + r[2], r[1] + r[3])])
+    for poly in geom_wire_polys:
+        for p in poly:
+            _ink_pts.append((p[0], p[1]))
+    _ink_bbox = None
+    if _ink_pts:
+        _ix0 = min(p[0] for p in _ink_pts)
+        _iy0 = min(p[1] for p in _ink_pts)
+        _ix1 = max(p[0] for p in _ink_pts)
+        _iy1 = max(p[1] for p in _ink_pts)
+        _ink_bbox = [round(_ix0, 3), round(_iy0, 3),
+                     round(_ix1 - _ix0, 3), round(_iy1 - _iy0, 3)]
     payload = {"pins": geom_pins, "bboxes": geom_bboxes,
                "bbox_owners": bbox_owners,
                "bodies": geom_bodies,
+               "body_ink": geom_body_ink,
+               "backend": "mpl",
+               "ink_bbox_px": _ink_bbox,
                "nodes": geom_nodes,
                "wires": geom_wires,
                "wire_polys": geom_wire_polys,

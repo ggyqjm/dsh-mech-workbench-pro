@@ -1770,10 +1770,71 @@ class _State:
                          "lo": self.ROW["E"]}
 
     # ---- 块 ----
+    _OUT_PIN_KEYS = ("out", "y", "q", "qn", "dout", "z")
+    _PWR_PIN_KEYS = ("vcc", "vdd", "vee", "vss", "gnd", "vref", "vbb", "vgg")
+
+    def _pin_flow(self, e):
+        """块引脚 → (输入网集合, 输出网集合)。电源脚不参与信号链。"""
+        ins, outs = set(), set()
+        for key, val in (e.get("pins") or {}).items():
+            lk = str(key).lower()
+            if lk in self._PWR_PIN_KEYS:
+                continue
+            if lk in self._OUT_PIN_KEYS or lk.startswith("q"):
+                outs.add(str(val))
+            else:
+                ins.add(str(val))
+        return ins, outs
+
+    def _chain_reorder(self, order):
+        """块图按信号链排列（v1.14.0 S6/C1，lead 裁定）。
+
+        触发条件（lead 原话）：**含 BLOCK/Sum 且块数 ≥2**。其余图原样返回。
+
+        排序规则：输入端口 = PORT 节点 − 所有块输出节点；从"吃输入端口"的
+        块起步（netlist 声明序最小），随后只沿"上一块输出 → 消费块"推进
+        （声明序最小）；断链时按声明序补。结果写回原 slot，非块元素不动。
+        """
+        kinds = ("BLOCK", "SUM", "E", "F", "IC")
+        slots = [i for i, e in enumerate(order) if e["type"] in kinds]
+        if len(slots) < 2 or not any(order[i]["type"] in ("BLOCK", "SUM")
+                                     for i in slots):
+            return order
+        decl = {str(e["name"]): k for k, e in enumerate(self.elements)}
+        blocks = [order[i] for i in slots]
+        info, all_outs = {}, set()
+        for e in blocks:
+            ins, outs = self._pin_flow(e)
+            info[str(e["name"])] = (ins, outs,
+                                    decl.get(str(e["name"]), 1 << 30))
+            all_outs |= outs
+        port_nodes = set()
+        for e in self.elements:
+            if e["type"] == "PORT":
+                port_nodes.update(str(n) for n in e["nodes"])
+        input_ports = port_nodes - all_outs
+        remaining, seq = list(blocks), []
+        while remaining:
+            if not seq:
+                cands = [b for b in remaining
+                         if info[str(b["name"])][0] & input_ports] or remaining
+            else:
+                last_outs = info[str(seq[-1]["name"])][1]
+                cands = [b for b in remaining
+                         if info[str(b["name"])][0] & last_outs] or remaining
+            pick = min(cands, key=lambda b: info[str(b["name"])][2])
+            seq.append(pick)
+            remaining.remove(pick)
+        for slot, e in zip(slots, seq):
+            order[slot] = e
+        self.block_order = [str(e["name"]) for e in seq]
+        return order
+
     def place_blocks(self):
         order = sorted(self.blocks_elems,
                        key=lambda e: (min(self.col_rank.get(n, 9)
                                           for n in e["nodes"]), e["name"]))
+        order = self._chain_reorder(order)
         next_col = getattr(self, "block_col_floor", 2)
         for e in order:
             t, kind = e["type"], e["kind"]
@@ -2856,9 +2917,11 @@ class _State:
             if (self._forced_path_clear(_pts, node, any_body=True)
                     and self._claims_clear(_pts, node)):
                 return _pts, target, True
-        # 两折绕行：在 ±0.5/±1.0 的平行线上绕过本体/异网占用
-        # （G19 的 R3b→node8 要从 R2a 旁边过；G24 的 Rp→node3 要绕开 Cp）。
-        for d in (0.5, -0.5, 1.0, -1.0):
+        # 两折绕行：在 ±0.5..±12 的平行线上绕过本体/异网占用（块图反馈
+        # 长线必须从块行外侧的专用通道回带，±2 格不够跨过 7 行高的块）。
+        _ds = [0.5 * k for k in range(1, 25)]
+        _ds += [-d for d in _ds]
+        for d in _ds:
             for pts in (
                     [pin, (pin[0] + d, pin[1]),
                      (pin[0] + d, target[1]), target],
@@ -2871,11 +2934,80 @@ class _State:
                         self.channel_points.add((round(q[0], 6),
                                                  round(q[1], 6)))
                     return pts, target, True
-        if abs(target[0] - pin[0]) > abs(target[1] - pin[1]):
-            corner = (target[0], pin[1])
-        else:
-            corner = (pin[0], target[1])
-        return [pin, corner, target], target, True
+        # v1.14.0 S6/C1：三折"专用通道"绕行。块图的反馈长线不能沿本引脚列
+        # 上下（那是异网引脚列，`_claims_clear` 必拒），也不能在块行内横穿；
+        # 正确形状是：横移半格离开引脚列 → 纵移到块行外的空闲通道 → 横穿到
+        # 目标列旁 → 回到目标行 → 收进目标。通道按"离引脚行由近到远"试，
+        # 已被先画的网占用就往后排（天然实现多网分道）。
+        _rows = sorted((self.ROW["B"] + 0.5 * k for k in range(-26, 27)),
+                       key=lambda y: (abs(y - pin[1]), y))
+        for row in _rows:
+            if abs(row - pin[1]) < 0.25 or abs(row - target[1]) < 0.25:
+                continue
+            for sx0 in (0.5, -0.5, 1.5, -1.5, 2.5, -2.5):
+                for sx1 in (0.5, -0.5, 1.5, -1.5, 2.5, -2.5):
+                    _x0, _x1 = pin[0] + sx0, target[0] + sx1
+                    pts = [pin, (_x0, pin[1]), (_x0, row), (_x1, row),
+                           (_x1, target[1]), target]
+                    if (self._forced_path_clear(pts, node, any_body=True)
+                            and (self._claims_clear(pts, node)
+                                 or self._cross_ok(pts, node))):
+                        for q in pts[1:-1]:
+                            self.channel_points.add((round(q[0], 6),
+                                                     round(q[1], 6)))
+                        return pts, target, True
+        # 列通道（目标在竖直方向、需要绕开横排块时）
+        _cols = sorted((pin[0] + 0.5 * k for k in range(-26, 27)),
+                       key=lambda x: (abs(x - pin[0]), x))
+        _sy = 0.5 if target[1] >= pin[1] else -0.5
+        for colcur in _cols:
+            if abs(colcur - pin[0]) < 0.25 or abs(colcur - target[0]) < 0.25:
+                continue
+            for sy0 in (0.5, -0.5, 1.5, -1.5):
+                for sy1 in (0.5, -0.5, 1.5, -1.5):
+                    pts = [pin, (pin[0], pin[1] + sy0),
+                           (colcur, pin[1] + sy0),
+                           (colcur, target[1] + sy1),
+                           (target[0], target[1] + sy1), target]
+                    if (self._forced_path_clear(pts, node, any_body=True)
+                            and (self._claims_clear(pts, node)
+                                 or self._cross_ok(pts, node))):
+                        for q in pts[1:-1]:
+                            self.channel_points.add((round(q[0], 6),
+                                                     round(q[1], 6)))
+                        return pts, target, True
+        # 最后一道：只允许"穿过本网自己的本体"的折线（引脚出线沿自身符号轴）。
+        # 异网本体/块内部仍然硬拒——这是 lead 的"线穿笔画"红线；但对 opamp
+        # 输出脚这类"引线必须沿自身三角尖出线"的几何，any_body=False 是唯一
+        # 合法解（G19 的 (5,4.35)→(5,0) 在 GOLDEN 键序下 BFS 死锁）。
+        for pts in ([pin, (target[0], pin[1]), target],
+                    [pin, (pin[0], target[1]), target],
+                    [pin, (pin[0], pin[1] + 0.5),
+                     (target[0], pin[1] + 0.5), target],
+                    [pin, (pin[0], pin[1] - 0.5),
+                     (target[0], pin[1] - 0.5), target]):
+            if (self._forced_path_clear(pts, node, any_body=False)
+                    and (self._claims_clear(pts, node)
+                         or self._cross_ok(pts, node))):
+                for q in pts[1:-1]:
+                    self.channel_points.add((round(q[0], 6),
+                                             round(q[1], 6)))
+                return pts, target, True
+        # v1.14.0 S6/C1（lead 裁定）：**出版通道禁止盲 L 直连**。旧实现
+        # `[pin, corner, target]` 不查净空，直接把 net 从 (24,2) 拉到 (18,2)
+        # 横穿两块（F3 的 I16/I21）。宁可不出图，不出一张错的图。
+        # 夹具口径（engine != v2：符号/几何变异测试）保留旧兜底，避免改变
+        # 符号本身的可达性口径；出版图（schematic.py CLI / 42 金标准）一律
+        # 走上面的硬失败。
+        if not self.publish:
+            if abs(target[0] - pin[0]) > abs(target[1] - pin[1]):
+                corner = (target[0], pin[1])
+            else:
+                corner = (pin[0], target[1])
+            return [pin, corner, target], target, True
+        raise EmbedError("块/器件走线无净空绕行：%s→%s（net %s，"
+                         "两折/三折/同网折线候选全部压异网本体或块内部）"
+                         % (pin, target, node))
 
     def _trunk_clear(self, pts, net, min_len=1.0, margin=1.0):
         """长干道不得沿"异网引脚列/行"走（S5.3d 硬约束）。
@@ -3065,6 +3197,72 @@ class _State:
                 if eheld is not None and not _net_ok(eheld[0], net):
                     return False
         return True
+
+    def _cross_ok(self, pts, net):
+        """候选折线允许“净空穿越”：正交穿过异网导线的**中段**。
+
+        lead 冻结判据（probe_ink_lead I5）：异网“无点穿越”只是 info，不是红；
+        只有 T 形相触才是短路。这里只放行“候选段中段 × 异网段中段”的正交
+        穿越；端点/引脚/节点/拐点处一律不放行（那是 T）。每次至多 2 处。
+        """
+        pin_pts = set()
+        for dev in self.devices:
+            for p in dev["pins"]:
+                pin_pts.add(_k(p))
+        for blk in self.blocks:
+            for p in (blk.get("terminals") or {}).values():
+                pin_pts.add(_k(p))
+        for p in self.nodes_pos.values():
+            pin_pts.add(_k(p))
+        samples = []
+        for a, b in zip(pts, pts[1:]):
+            steps = int(round(max(abs(b[0] - a[0]),
+                                  abs(b[1] - a[1])) / 0.5)) or 1
+            d = ((b[0] - a[0]) / steps, (b[1] - a[1]) / steps)
+            for s in range(steps + 1):
+                samples.append(((a[0] + d[0] * s, a[1] + d[1] * s), d))
+        total = 0
+        for idx, (q, d) in enumerate(samples):
+            if idx in (0, len(samples) - 1):
+                continue
+            k = _k(q)
+            held = self.board.point.get(k)
+            if held is None or _net_ok(held[0], net):
+                continue
+            if k in pin_pts:
+                return False
+            if (idx > 0 and samples[idx - 1][1] != d) or \
+                    (idx + 1 < len(samples) and samples[idx + 1][1] != d):
+                return False          # 候选在拐点/端点处相触 → T
+            if held[1] != "wire":
+                return False          # 节点/端子/短桩处相触 → T
+            ok = False
+            for wpts, wnet, _owner in self.wires:
+                if str(wnet) != str(held[0]):
+                    continue
+                for a, b in zip(wpts, wpts[1:]):
+                    if abs(a[0] - b[0]) < EPS:      # 竖段
+                        if (abs(q[0] - a[0]) > EPS
+                                or not (min(a[1], b[1]) + EPS < q[1]
+                                        < max(a[1], b[1]) - EPS)):
+                            continue
+                        if abs(d[1]) < EPS:
+                            ok = True
+                    elif abs(a[1] - b[1]) < EPS:    # 横段
+                        if (abs(q[1] - a[1]) > EPS
+                                or not (min(a[0], b[0]) + EPS < q[0]
+                                        < max(a[0], b[0]) - EPS)):
+                            continue
+                        if abs(d[0]) < EPS:
+                            ok = True
+                    if ok:
+                        break
+                if ok:
+                    break
+            if not ok:
+                return False
+            total += 1
+        return total <= 2
 
     def _forced_path_clear(self, pts, net, blocks=True, any_body=False):
         """强制 L 形前的净空检查：不穿块内部禁区/异网本体（0.5 步采样）。
@@ -3466,6 +3664,7 @@ class _State:
             "gnd_taps": sorted(set(self.gnd_taps)),
             "power_ports": self.direct_ports,
             "channel_points": sorted(self.channel_points),
+            "block_order": list(getattr(self, "block_order", []) or []),
             "bridge": None,
         }
 

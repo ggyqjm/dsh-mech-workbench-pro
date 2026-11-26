@@ -76,6 +76,48 @@ def main(argv):
     ids = [arg for arg in argv if not arg.startswith("--")]
     if "--all" in argv or not ids:
         ids = specs.all_ids()
+    if "--block-order" in argv:
+        # v1.14.0 S6/C1：块序表（图号 → 声明链 → 实际块序 → 一致?）
+        import schematic_v2 as _v2
+        import schematic_grid as _grid
+        for cid in ids:
+            spec = dict(specs.GOLDEN[cid])
+            if not isinstance(spec.get("netlist"), list) or not spec["netlist"]:
+                continue
+            spec["engine"] = "v2"
+            try:
+                elements = _v2.parse_netlist(spec)
+                drawing = _grid.embed(elements, spec)
+            except Exception as exc:
+                print("%-4s ERR %s" % (cid, exc))
+                continue
+            placed = drawing.get("block_order") or []
+            if not placed:
+                continue
+            declared = [str(e["name"]) for e in elements
+                        if str(e.get("type", "")).upper() in
+                        ("BLOCK", "SUM", "E", "F", "IC")]
+            # 链一致 = 相邻两块存在"上一块输出 → 下一块输入"
+            by_name = {str(e["name"]): e for e in elements}
+            links = 0
+            for a, b in zip(placed, placed[1:]):
+                pins_a = (by_name[a].get("pins") or {})
+                out_a = {str(v) for k, v in pins_a.items()
+                         if str(k).lower() in ("out", "y", "q", "qn",
+                                               "dout", "z")
+                         or str(k).lower().startswith("q")}
+                ins_b = {str(v) for k, v in
+                         (by_name[b].get("pins") or {}).items()
+                         if str(k).lower() not in ("out", "y", "q", "qn",
+                                                   "dout", "z", "vcc", "vdd",
+                                                   "gnd", "vss", "vee")
+                         and not str(k).lower().startswith("q")}
+                if out_a & ins_b:
+                    links += 1
+            print("%-4s declared=%s placed=%s chain=%d/%d"
+                  % (cid, "->".join(declared), "->".join(placed),
+                     links, max(1, len(placed) - 1)))
+        return 0
     rows = []
     debug = "--dump" in argv
     if "--gate" in argv and len(ids) > 6:

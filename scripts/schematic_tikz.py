@@ -368,8 +368,10 @@ def render(spec):
             digital_findings = [{"id": "E-err", "level": "info", "gate": "-",
                                  "note": "%s: %s" % (type(exc).__name__, exc)}]
 
-    if spec.get("title"):
-        warnings.append("circuitikz 通道暂不渲染 title（要标题请用 mpl 通道）")
+    if spec.get("title") and any(ord(c) > 127 for c in str(spec["title"])):
+        # S6：ASCII 标题已在 tikz_emit 内渲染；非 ASCII 需要 CJK 字体，
+        # 离线 TeX 缓存没有（只有 lmroman）→ 明确警告而不是静默。
+        warnings.append("circuitikz 通道不渲染非 ASCII 标题（离线缓存无 CJK 字体）")
     if info.get("fetched"):
         warnings.append("本次编译用了联网取包（本地缓存缺件，fetched=true）——"
                         "离线机器上会改走 tex_compile_failed")

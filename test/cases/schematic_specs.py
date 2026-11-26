@@ -389,7 +389,9 @@ GOLDEN["F2"] = {
                 {"type": "Sum", "name": "S1", "pins": {"in1": "1", "in2": "4", "out": "2"},
                  "params": {"sign": "+-"}},
                 PORT("Xi", 1), PORT("Xo", 3)],
-    "title": "电流串联负反馈放大器",
+    # S6（lead D12）：离线 TeX 缓存无 CJK 字体，标题改 ASCII 才能真正渲染；
+    # 否则 F1/F2 逐字节相同（42 个文件只有 41 张图）。
+    "title": "Current-series feedback amplifier",
 }
 GOLDEN["F3"] = {
     "size_cm": 10,   # v1.7.4：规格回退——稠密图统一 10cm

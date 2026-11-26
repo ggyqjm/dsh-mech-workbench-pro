@@ -1297,6 +1297,35 @@ def emit_tikz(drawing, spec=None, faults=None):
         lines.append("  \\node[anchor=center%s%s] at (%.4f, %.4f) {%s};  %s"
                      % (rot, _font, t[0], t[1], lb["text"], meta))
 
+    # S6（lead D12）：标题在 circuitikz 画面内渲染（ASCII；离线缓存无 CJK）。
+    # 之前 title 被静默丢弃 → F1/F2 逐字节相同（42 个文件只有 41 张图）。
+    _title = str(spec.get("title") or "").strip()
+    if _title:
+        _xs, _ys = [], []
+        for dev in devices:
+            for p in dev.get("pins") or []:
+                _xs.append(p[0])
+                _ys.append(p[1])
+        for blk in blocks:
+            r = blk["rect"]
+            _xs.extend((r[0], r[2]))
+            _ys.extend((r[1], r[3]))
+            for p in (blk.get("terminals") or {}).values():
+                _xs.append(p[0])
+                _ys.append(p[1])
+        for pts, _n, _o in all_runs:
+            for p in pts:
+                _xs.append(p[0])
+                _ys.append(p[1])
+        if _xs and _ys:
+            _mid = (min(_xs) + max(_xs)) / 2.0 - x0
+            _bot = -(max(_ys) - y0) - 0.9
+            _safe = (_title.replace("\\", "\\textbackslash{}")
+                     .replace("{", "\\{").replace("}", "\\}")
+                     .replace("&", "\\&").replace("%", "\\%")
+                     .replace("_", "\\_").replace("#", "\\#"))
+            lines.append("  \\node[font=\\small] at (%.4f, %.4f) {%s};"
+                         "  %% TITLE" % (_mid, _bot, _safe))
     lines.append("\\end{circuitikz}}")
     lines.append("\\end{document}")
     _assert_no_degenerate_draws(lines)

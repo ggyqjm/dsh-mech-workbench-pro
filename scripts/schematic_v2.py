@@ -1186,11 +1186,21 @@ def render(spec, drawing=None):
     base_stem = out[:-4]
     geom_path = base_stem + ".geom.json"
     from pathlib import Path
+    # S6：mpl 侧车补 wire_polys/wire_nets（与 circuitikz 侧车同契约）。
+    # 旧侧车只有 wires（无网名），探针读不到"哪条线属于哪个网"→ F3 被判
+    # 0 条导线、15 脚全悬空（实际 PNG 有 52 条线段）。
+    geom_wire_polys = []
+    geom_wire_nets = []
+    for _pts, _net, _own in drawing.get("wires") or []:
+        geom_wire_polys.append([_to_pt(px, _Y(py)) for px, py in _pts])
+        geom_wire_nets.append(str(_net))
     payload = {"pins": geom_pins, "bboxes": geom_bboxes,
                "bbox_owners": bbox_owners,
                "bodies": geom_bodies,
                "nodes": geom_nodes,
                "wires": geom_wires,
+               "wire_polys": geom_wire_polys,
+               "wire_nets": geom_wire_nets,
                "labels": geom_labels,
          "texts": geom_texts,
          "blocks": geom_blocks,

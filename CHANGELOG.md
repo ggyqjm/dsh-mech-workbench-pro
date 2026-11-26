@@ -3,6 +3,50 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.14.1] - 2026-11-26
+
+**一句话**：lead 复核轮三项不签全修——G20 反馈环收成运放旁局部闭环、折行
+跨架改**同名网标**（不再有横贯整幅的干道）、数字 NAND_HA 端口走廊按**实占
+车道**重排（cell 0.772→0.879，parity 1.17→1.03）；另修四处口径（I31 长单段
+门 + 变异、P1 门改"无红判据"并逐处打印、P3 叠字按 >50% 重叠率、MUT-O2 注入
+正交化、reasoning stdout 编码）。
+
+### Added
+- v1.14.1 S8（lead ②）：`schematic_ink_audit.long_seg`（I31）——单段导线
+  >0.6×内容跨度或 >60% 页宽即红；`schematic_ink_gates` 增加 G17/G19 两图
+  与变异 `MUT-S1`（向 G17 侧车注入整幅干道 → 必红并点名）。
+- v1.14.1 S8（lead ②）：折行跨架改**同名网标**——`drawing["net_labels"]`
+  → `tikz_emit` 发 `\node` 小字（N7/N8，朝架内）、`tikz_sidecar` 写
+  `pins[{name:"NET"}]`；`schematic_oracle` / `schematic_ink_audit` 把 NET
+  标签按**电源符号同级**等电位豁免（E2 分裂、no-ring 两侧并集都不算红）。
+  新增 `_fold_split_poly` 的残桩吸附（切点离折点 <0.10 格时该侧吸附到折点）
+  与 `_fold_pick_cut` 的"竖干/残桩"评分（离折点 ≥0.10 或切在无竖干折点上）。
+
+### Changed
+- v1.14.1 S8（lead ③）：`_embed_digital_gates` 端口走廊按**实占车道**两遍
+  排版——首轮把 demand+bridge 上界全预留，桥上未用车道归还；若实占 < 预留
+  则按实占重排一次。NAND_HA 13.0→11.0 格：cell 0.772/0.777 → 0.873/0.879，
+  parity 1.166 → 1.031，页宽 10.055/10.05 → 10.010/10.012。
+- v1.14.1（lead ③）：数字页宽门上界 10.0 → **10.05cm**（与模拟族 I28
+  同口径）；内部 `schematic_ink_gates` 页宽上限同步 10.05。
+- v1.14.1（lead ④）：`p1_symbols_cases` 门槛由"几何 5 判据全 0"改为
+  **无 red 判据**；`sch_lint` 的 R13/R26 逐处打印（标签/归属/深入量），
+  只有"墨迹盒被本体覆盖 <55% 且深入 >15% 短边"（R13）与"导线进字墨盒
+  >0.5pt"（R26）升 high；贴边/浅压保持 info。
+- v1.14.1（lead ④）：`check_label_overlap` 按**重叠率 >50%** 判红（标签对
+  与行级 runs 同口径），逐对打印；行级叠字的"同基线"由 0.6×fs 收紧到
+  0.20×fs（位号/数值两行、下标不再误判）。
+
+### Fixed
+- v1.14.1 S8（lead ①）：G20 跟随器 net4 不再绕整幅——新增
+  `_block_self_feedback`：同块 out/in 同网时贴字形上/下 0.5 格画 ≤3 格
+  局部闭环（分配框不参与净空，异网本体仍硬拒），仅 G20 PNG 变化。
+- v1.14.1：MUT-O2 注入线改正交 L 形（出版通道禁止斜线，旧注入先被
+  `_assert_wire_runs_orthogonal` 抛 ValueError）。
+- v1.14.1：`reasoning_cases` 与 `run_all` 子进程统一
+  `PYTHONIOENCODING=utf-8`（Windows GBK 下 `−`(U+2212) 会 UnicodeEncodeError，
+  0 秒稳定失败，不是 flaky）。
+
 ## [1.14.0] - 2026-11-26
 
 **一句话**：电路图引擎 S1–S7 收口——冻结判据（sha256 `5104ab54…`）下

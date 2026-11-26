@@ -105,6 +105,29 @@ def _box_seg_clear(box, p1, p2):
     return best
 
 
+def _box_seg_pen(box, p1, p2):
+    """线段穿进轴对齐矩形的**深度**（pt；未穿入 = 0）。
+
+    v1.14.1（lead 裁定）：R26 只把"真的压线"升红——导线进到字墨盒内部
+    >0.5pt；贴边（净距 0..2pt）保持 info。
+    """
+    x0, y0, w, h = box
+    X0, Y0, X1, Y1 = x0, y0, x0 + w, y0 + h
+    ax, ay = float(p1[0]), float(p1[1])
+    bx, by = float(p2[0]), float(p2[1])
+    if abs(ay - by) < 1e-9:                       # 水平段
+        xa, xb = min(ax, bx), max(ax, bx)
+        if xb <= X0 or xa >= X1 or ay <= Y0 or ay >= Y1:
+            return 0.0
+        return min(ay - Y0, Y1 - ay)
+    if abs(ax - bx) < 1e-9:                       # 垂直段
+        ya, yb = min(ay, by), max(ay, by)
+        if yb <= Y0 or ya >= Y1 or ax <= X0 or ax >= X1:
+            return 0.0
+        return min(ax - X0, X1 - ax)
+    return 0.0                                    # 斜线不参与（R10 已拦）
+
+
 def _r26_hits(label_ink, label_owners, wires, thresh=2.0):
     """R26：返回墨迹离线 <thresh(pt) 的标签 [(owner, 净距)]。"""
     hits = []
@@ -423,16 +446,48 @@ def lint_one(item_id, row, out_dir):
     add(rule("R12"), label_hits == 0, "%d 对（墨迹>50%%）" % label_hits)
 
     # ---- R13：标注不压**他人**本体（擦到自己所属符号不算）----
+    # v1.14.1（lead 裁定）：R13 是 info 软门，只把"字真的压进符号"升红——
+    # 伸进本体 >15% 短边。贴边/擦到 1mm 逐处打印（标签、归属、深入量）但
+    # 不分级。这样"擦边"与"字压进符号"不再混为一个 0/1 计数。
     label_symbol = 0
+    deep_hits = 0
+    r13_hits = []
     for idx, box in enumerate(label_rects):
         for b in boxes:
             if label_owners[idx] and b.get("owner") == label_owners[idx]:
                 continue
-            if _rect_overlap(box, b["rect"], pad=0.0):
-                label_symbol += 1
-                break
+            br = b["rect"]
+            ox = min(box[0] + box[2], br[0] + br[2]) - max(box[0], br[0])
+            oy = min(box[1] + box[3], br[1] + br[3]) - max(box[1], br[1])
+            if ox <= 0 or oy <= 0:
+                continue
+            depth = min(ox, oy)
+            short = min(br[2], br[3])
+            pct = (100.0 * depth / short) if short > 0 else 0.0
+            # "字压进符号"= 标签主体在外、只有一角戳进本体（与"整体落在
+            # 中空符号框内"的排版位区分开：继电器 K1 的 V2/R2 位号整块在
+            # 框内，框里没有墨迹）。判据：墨迹盒被本体覆盖 <55% 且深入
+            # >15% 短边。
+            inside = (ox * oy / (box[2] * box[3])
+                      if box[2] > 0 and box[3] > 0 else 1.0)
+            label_symbol += 1
+            r13_hits.append({
+                "label": (labels[idx].get("text")
+                          if isinstance(labels[idx], dict) else ""),
+                "owner": b.get("owner"),
+                "depth_pt": round(depth, 2), "depth_pct": round(pct, 1),
+                "inside_ratio": round(inside, 2)})
+            if inside < 0.55 and pct > 15.0:
+                deep_hits += 1
+            break
     measured["label_over_body"] = label_symbol
-    add(rule("R13"), label_symbol == 0, "%d 处" % label_symbol)
+    measured["label_over_body_deep"] = deep_hits
+    measured["label_over_body_hits"] = r13_hits
+    add(rule("R13"), deep_hits == 0,
+        "%d 处接触（深压 %d，>15%% 短边）；%s"
+        % (label_symbol, deep_hits,
+           json.dumps(r13_hits[:4], ensure_ascii=False)),
+        severity_fail="high" if deep_hits else None)
 
     ground = (oracle.get("netlist") or {}).get("ground")
     drawn = oracle.get("drawn") or {}
@@ -552,18 +607,38 @@ def lint_one(item_id, row, out_dir):
         measured["label_detached"] = detached
         add(rule("R25"), detached == 0, "标注离本体 >1.4 格 %d 处" % detached)
 
-        # R26: 标注**渲染后字形墨迹**与导线段的最小净距 ≥ 2.0pt
-        # （v1.8.8 S3 裁定：旧口径"名义盒 + 0.12 格≈3.4pt"改吃墨迹；
-        #   门槛固定 2.0pt——墨迹净距 <2pt 即"字贴到线/压线"）。
+        # R26: 标注**渲染后字形墨迹**与导线的净距。
+        # v1.14.1（lead 裁定）：只把"压线"升红——导线进到字墨盒内部
+        # >0.5pt；净距 0..2pt（贴边/擦边）逐处打印但保持 info。
         on_wire = 0
+        pressed = 0
         clear_worst = []
-        for owner, gap in _r26_hits(label_ink, label_owners, wires, 2.0):
+        for idx, box in enumerate(label_ink):
+            mind = min((_box_seg_clear(box, s[0], s[1]) for s in wires),
+                       default=1e9)
+            if round(mind, 2) >= 2.0:
+                continue
             on_wire += 1
-            clear_worst.append([owner, gap])
+            # "压线"按字形主体量：墨迹盒含上下留白/左右边距，线擦过留白
+            # 不算压字。按 0.22×高 / 0.10×宽 内缩后再量穿入深度。
+            _b = [box[0] + 0.10 * box[2], box[1] + 0.22 * box[3],
+                  box[2] * 0.80, box[3] * 0.56]
+            pen = max((_box_seg_pen(_b, s[0], s[1]) for s in wires),
+                      default=0.0)
+            clear_worst.append({
+                "label": (labels[idx].get("text")
+                          if isinstance(labels[idx], dict) else ""),
+                "owner": label_owners[idx] if idx < len(label_owners) else "",
+                "gap_pt": round(mind, 2), "press_pt": round(pen, 2)})
+            if pen > 0.5:
+                pressed += 1
         measured["label_on_wire"] = on_wire
+        measured["label_on_wire_pressed"] = pressed
         measured["label_on_wire_clear"] = clear_worst
-        add(rule("R26"), on_wire == 0,
-            "标注墨迹离线 <2pt %d 处" % on_wire)
+        add(rule("R26"), pressed == 0,
+            "贴线 %d 处（压线 %d，>0.5pt）；%s"
+            % (on_wire, pressed, json.dumps(clear_worst[:4], ensure_ascii=False)),
+            severity_fail="high" if pressed else None)
 
         # R27: 标注中心到最近本体与次近本体的距离差 ≥0.6 格
         # （B20：恢复 0.6——B17 提交 f07d16a 把代码写成 0.3，与本文档串/

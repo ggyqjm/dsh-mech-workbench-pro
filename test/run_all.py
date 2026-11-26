@@ -512,6 +512,9 @@ def _execute(item):
         return "SKIP", 2, 0.0, ["（%s）" % item["skip"]]
     env = dict(os.environ)
     env.update(item["env"])
+    # Windows 默认 stdout 是 GBK：用例里的 '−'(U+2212)/中文注释式输出会直接
+    # UnicodeEncodeError（reasoning_cases 实测 0 秒稳定失败）。统一按 UTF-8 输出。
+    env["PYTHONIOENCODING"] = "utf-8"
     # 用「无 matplotlib」解释器当主解释器的项（--expect-no-mpl / 强制 Pillow
     # 后端）必须剥掉带 matplotlib 的 PYTHONPATH，否则降级断言在入口就失真。
     if PY_NOMPL and os.path.normcase(item["command"][0]) == os.path.normcase(PY_NOMPL):

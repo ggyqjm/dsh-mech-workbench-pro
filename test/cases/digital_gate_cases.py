@@ -353,7 +353,7 @@ def d6_span(fig):
 
 
 def page_findings(page_cm, n_gates=None):
-    """v1.11.0 S11：页宽单一口径 3.3–10.0cm。
+    """v1.11.0 S11：页宽单一口径 3.3–10.05cm（lead：与模拟族 I28 一致）。
 
     S7b 撤掉"多门 8–10 / 单双门 5–10"双轨；S11 再把下限 4.0→3.3：单门
     NOT 内容 3.66 格 × 0.9 = 3.29cm，不应被下限放大到 cell 1.09。n_gates
@@ -364,9 +364,10 @@ def page_findings(page_cm, n_gates=None):
     if w < 3.3 - 0.05:     # 像素测量尾差（缩放到 3.3 实测 3.297）
         out.append({"id": "page-too-narrow", "level": "blocker", "gate": "-",
                     "note": "页面宽 %.2fcm < 3.3cm（成图下限）" % w})
-    elif w > 10.0 + 0.05:
+    elif w > 10.05 + 1e-9:
         out.append({"id": "page-too-wide", "level": "blocker", "gate": "-",
-                    "note": "页面宽 %.2fcm > 10.0cm（成图尺寸上限）" % w})
+                    "note": "页面宽 %.3fcm > 10.05cm（成图尺寸上限，I28 同口径）"
+                            % w})
     return out
 
 
@@ -810,7 +811,7 @@ def main(argv):
               par["note"] if par else
               "cell %.3f..%.3fcm/格（比值 %.3f）"
               % (min(_cs), max(_cs), max(_cs) / max(min(_cs), 1e-9)))
-        check("%s 全部成图页宽 3.3–10.0cm" % style,
+        check("%s 全部成图页宽 3.3–10.05cm" % style,
               not page_findings({"w": min(pages[style].values())})
               and not page_findings({"w": max(pages[style].values())}),
               "%.2f..%.2fcm" % (min(pages[style].values()),

@@ -18,6 +18,14 @@ import os
 import sys
 import tempfile
 
+# Windows 控制台默认 GBK：题面里有 '−'(U+2212) 等字符，print 会直接
+# UnicodeEncodeError（0 秒稳定失败，不是 flaky）。统一 UTF-8。
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SCRIPTS = os.path.join(ROOT, "scripts")

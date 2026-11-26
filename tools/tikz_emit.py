@@ -1218,6 +1218,17 @@ def emit_tikz(drawing, spec=None, faults=None):
         else:
             lines.append("  \\draw %s node[ground]{};" % PT(_pos))
 
+    # ---- S8（lead ②）：折行同名网标（两架靠名字等电位，不画跨架干线）----
+    for _nl in drawing.get("net_labels") or []:
+        _pos = _nl.get("pos")
+        if not _pos:
+            continue
+        _anc = "south east" if _nl.get("src") == "L" else "south west"
+        lines.append("  \\node[anchor=%s, font=\\scriptsize, inner sep=1pt] "
+                     "at %s {%s};  %% net-label %s"
+                     % (_anc, PT(_pos), _tex_escape(str(_nl["text"])),
+                        _tex_escape(str(_nl.get("net")))))
+
     # ---- v1.7.6 §3.5：标记类（Rail/TP/Probe/NC）——按节点坐标落墨 ----
     for mk in drawing.get("markers") or []:
         pos = (drawing.get("nodes") or {}).get(mk["node"])

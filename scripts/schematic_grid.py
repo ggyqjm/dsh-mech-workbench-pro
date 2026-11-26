@@ -337,8 +337,12 @@ def _gate_split(elements):
     return (gate_list, port_list) if gate_list else (None, None)
 
 
-def _embed_digital_gates(gates, ports, spec):
-    """国标门级图专用嵌入（v1.9.0 A1/A2）。见段注释。"""
+def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
+    """国标门级图专用嵌入（v1.9.0 A1/A2）。见段注释。
+
+    `_corr_lanes`：内部二次排版用（首轮排出后按**实际用到的走廊车道数**
+    收窄端口走廊，见函数末尾）。外部调用不传。
+    """
     # ---- 1. 引脚规范化与网表整理 ----
     ginfo = {}
     order = []
@@ -672,6 +676,8 @@ def _embed_digital_gates(gates, ports, spec):
     # 比结点半径 0.078 格还小 —— 两条不同的网在视觉上糊成一根。
     lane_pitch = 0.5
     n_corr = max(1, demand.get(0, 0) + bridge_demand[0])
+    if _corr_lanes is not None:
+        n_corr = max(1, int(_corr_lanes))
     corridor_w = lane_pitch * n_corr + 0.5          # 末车道 + 0.5 边距
     # 层间隙：d 条干道从 0.25 起、每条 0.5 一格排开（0.25/0.75/1.25…）——
     # d=2 只需 1.0 宽就满足 ≥0.5 净距；与旧的 1.0 基准取大（引线净距不缩）。
@@ -1144,6 +1150,10 @@ def _embed_digital_gates(gates, ports, spec):
                     wires.append(([(x_t, ya), (x_t, yb)], node, owner))
             if len(c_stops) >= 1 and len(gap_stops) >= 1:
                 tap_runs.append([(x_c, y_f), (x_t, y_f)])
+            if not c_stops:
+                # 预留的走廊车道没被真正用上（全部端点并到 x_t）→ 归还，
+                # 否则 corridor 宽度被虚占（NAND_HA 5 条只用 1 条）。
+                slot_used[0] = max(0, slot_used.get(0, 0) - 1)
         else:
             stops = set(ys)
             for ry in sorted(by_row):
@@ -1503,13 +1513,25 @@ def _embed_digital_gates(gates, ports, spec):
     for pname, node in port_items:
         ports_out.append({"name": pname, "node": node,
                           "pos": port_pos[pname], "ground": False, "pin": True})
-    return {
+    drawing = {
         "nodes": nodes_pos, "devices": [], "blocks": blocks, "wires": wires,
         "ports": ports_out, "opens": [], "supply": None, "ground": None,
         "use_top_rail": False, "supply_row": None, "gnd_row": None,
         "supply_taps": [], "gnd_taps": [], "bridge": None,
         "layout_kind": "digital_gates",
     }
+    # ---- 端口走廊收窄（lead ③）：预留车道 = demand+bridge 上界，实排后
+    # 可能只用一两条（未用车道已在桥上归还），页面白白变宽 → 定尺把 cell
+    # 压到 0.80 以下（NAND_HA 0.772）、parity 破 1.15。按实占车道数重排。
+    if _corr_lanes is None:
+        _used = max(1, min(n_corr, int(slot_used.get(0, 0) or 1)))
+        if _used < n_corr:
+            try:
+                drawing = _embed_digital_gates(
+                    gates, ports, spec, _corr_lanes=_used)
+            except EmbedError:
+                pass                    # 重排挤爆车道：保留首轮（响亮失败前的兜底）
+    return drawing
 
 
 def _insert_lines(drawing, cuts, axis=0):
@@ -1735,20 +1757,40 @@ def _fold_cut_gaps(drawing):
             if merged[i + 1][0] - merged[i][1] >= 0.02]
 
 
-def _fold_pick_cut(lo, hi, vx):
-    """在空隙里取一个离所有折点最远的位置。"""
+def _fold_pick_cut(lo, hi, vx, vvert=()):
+    """在空隙里取切面：离折点 ≥0.10 格最好；不行则切在折点上（无残桩）。
+
+    切在折点上虽不产生残桩，但若该 x 上有**竖干**，这条竖干会整条被判到
+    一侧（min/max(wx) == cut），另一侧切出的线端落到它上面 → T 形假短
+    （G19 实测）。所以带竖干的 x 只作最后兜底。
+    """
     inner_lo, inner_hi = lo + 0.01, hi - 0.01
     if inner_hi <= inner_lo:
         return None
-    best, best_d = None, -1.0
-    for frac in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9):
-        cut = inner_lo + (inner_hi - inner_lo) * frac
-        d = min(abs(cut - x) for x in vx) if vx else 1.0
-        if d > best_d:
-            best, best_d = cut, d
-        if d >= 0.05:
-            return cut
-    return best if best_d >= 0.01 else None
+    center = (inner_lo + inner_hi) / 2.0
+    cands = [inner_lo + (inner_hi - inner_lo) * frac
+             for frac in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9)]
+    cands += [v for v in sorted(vx) if inner_lo <= v <= inner_hi]
+    # 缝隙两端是器件/端子的边界线：切在边界上不会切断任何器件本体，
+    # 且边界常正好落在线端上（无残桩）。G17 的 (8.55,8.75) 只有这样做。
+    cands += [lo, hi]
+    vvert = {round(v, 6) for v in vvert}
+    best = None
+    for c in cands:
+        d = min((abs(c - v) for v in vx), default=1.0)
+        has_v = any(abs(c - v) < 1e-6 for v in vvert)
+        if d >= 0.10:
+            rank = (3.0 + d, 0)           # 安全净空（首选）
+        elif d < 1e-6 and not has_v:
+            rank = (2.0, 0)               # 切在无竖干的折点上
+        elif d < 1e-6:
+            rank = (1.0, 0)               # 折点但有竖干：兜底
+        else:
+            rank = (d, 0)                 # 会留残桩
+        key = (rank, -abs(c - center))
+        if best is None or key > best[0]:
+            best = (key, c)
+    return best[1] if best and best[0][0][0] > 0.5 else None
 
 
 def _fold_cross(drawing, cut):
@@ -1765,8 +1807,13 @@ def _fold_cross(drawing, cut):
 
 
 def _fold_split_poly(pts, cut):
-    """折线在 x=cut 处切成左右两段（切面保证落在水平段内）。"""
-    left_runs, right_runs, cuts = [], [], []
+    """折线在 x=cut 处切成左右两段（切面保证落在水平段内）。
+
+    切点离既有折点 <0.10 格时，该侧端点**吸附到折点**：否则切出的残段
+    只有 0.0x 格（I19 短桩）。左右两侧各自吸附，互不影响（折行后两段
+    本来就不再同坐标连续，靠同名网标等电位）。
+    """
+    left_runs, right_runs, lcuts, rcuts = [], [], [], []
     side = "L" if pts[0][0] < cut else "R"
     cur = [pts[0]]
     for a, b in zip(pts, pts[1:]):
@@ -1774,14 +1821,30 @@ def _fold_split_poly(pts, cut):
         if sb == side:
             cur.append(b)
             continue
-        p = (cut, a[1])
-        cur.append(p)
-        cuts.append(p)
-        (left_runs if side == "L" else right_runs).append(cur)
-        cur, side = [p, b], sb
+        # 离开侧取 a（<0.10 时吸附 a），进入侧取 b（<0.10 时吸附 b）——
+        # 折线可能是右→左画的，不能把两端写死成左右。
+        p_leave = a if abs(a[0] - cut) < 0.10 else (cut, a[1])
+        p_enter = b if abs(b[0] - cut) < 0.10 else (cut, b[1])
+        if side == "L":
+            p_l, p_r = p_leave, p_enter
+            if not _eq(cur[-1], p_l):
+                cur.append(p_l)
+            lcuts.append(p_l)
+            left_runs.append(cur)
+            cur = [p_r, b] if not _eq(p_r, b) else [p_r]
+            rcuts.append(p_r)
+        else:
+            p_r, p_l = p_leave, p_enter
+            if not _eq(cur[-1], p_r):
+                cur.append(p_r)
+            rcuts.append(p_r)
+            right_runs.append(cur)
+            cur = [p_l, b] if not _eq(p_l, b) else [p_l]
+            lcuts.append(p_l)
+        side = sb
     (left_runs if side == "L" else right_runs).append(cur)
     return ([r for r in left_runs if len(r) > 1],
-            [r for r in right_runs if len(r) > 1], cuts)
+            [r for r in right_runs if len(r) > 1], lcuts, rcuts)
 
 
 def _fold_clean_path(path):
@@ -1851,9 +1914,14 @@ def _fold_two_shelves(drawing):
     if not gaps:
         return False
     vx = _fold_vertex_x(drawing)
+    vvert = set()
+    for wpts, _n, _o in drawing.get("wires") or []:
+        for a, b in zip(wpts, wpts[1:]):
+            if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) > EPS:
+                vvert.add(round(a[0], 6))
     best = None
     for lo, hi in gaps:
-        cut = _fold_pick_cut(lo, hi, vx)
+        cut = _fold_pick_cut(lo, hi, vx, vvert)
         if cut is None:
             continue
         pwr, nets = _fold_cross(drawing, cut)
@@ -1889,7 +1957,7 @@ def _fold_two_shelves(drawing):
         return (p[0] + dx, p[1] + dy)
 
     # ---- 导线：跨面折线按切面切分，记录每个网的切点与两侧残段 ----
-    new_wires, cuts_by_net = [], {}
+    new_wires, left_cuts_by_net, right_cuts_by_net = [], {}, {}
     left_runs_by_net, right_runs_by_net = {}, {}
     for wpts, net, owner in drawing.get("wires") or []:
         wx = [p[0] for p in wpts]
@@ -1901,7 +1969,7 @@ def _fold_two_shelves(drawing):
             new_wires.append((list(wpts), net, owner))
             left_runs_by_net.setdefault(str(net), []).append(list(wpts))
         else:
-            lr, rr, cs = _fold_split_poly(wpts, cut)
+            lr, rr, lcs, rcs = _fold_split_poly(wpts, cut)
             for run in lr:
                 new_wires.append((run, net, owner))
                 left_runs_by_net.setdefault(str(net), []).append(run)
@@ -1909,7 +1977,9 @@ def _fold_two_shelves(drawing):
                 moved = [mv(p) for p in run]
                 new_wires.append((moved, net, owner))
                 right_runs_by_net.setdefault(str(net), []).append(moved)
-            cuts_by_net.setdefault(str(net), []).extend(cs)
+            left_cuts_by_net.setdefault(str(net), []).extend(lcs)
+            right_cuts_by_net.setdefault(str(net), []).extend(
+                [mv(p) for p in rcs])
 
     # ---- 器件 ----
     for dev in drawing.get("devices") or []:
@@ -1948,46 +2018,24 @@ def _fold_two_shelves(drawing):
         drawing[key] = [mv(p) if p[0] > cut else tuple(p)
                         for p in drawing.get(key) or []]
 
-    # ---- 跨面桥：每个"已连通的切点组"只出一根竖管（同侧已连通的切点
-    #      不能再由干道连一次，否则成环 → _break_cycles 拆边后留悬空残段）----
-    _nets = sorted(cuts_by_net,
-                   key=lambda n: min(p[1] for p in cuts_by_net[n]))
-    if len(_nets) == 1:
-        # 只有一条跨面网：竖管就落在切面上（零长横档，不产生 <0.1 格碎段）
-        _lanes = [cut]
-    else:
-        # 多条：竖管错开（同 x 会穿过别网的切点 → 判据读成 T 形短接）；
-        # 离既有折点 ≥0.08 格，避免结点圆落在交点上（G19 实测 0.03 格就假红）
-        _cand = []
-        x = lo + 0.04
-        while x <= hi - 0.04 + 1e-9:
-            if abs(x - cut) >= 0.06 and all(abs(x - v) >= 0.08 for v in vx):
-                _cand.append(round(x, 6))
-            x += 0.01
-        _cand.sort(key=lambda x: abs(x - cut))
-        _lanes = []
-        for x in _cand:
-            if all(abs(x - p) >= 0.10 for p in _lanes):
-                _lanes.append(x)
-        for k in range(len(_nets) - len(_lanes)):
-            _lanes.append(round(cut + 0.10 * (k + 1), 6))
-    for k, net in enumerate(_nets):
-        bus_y = ay1 + FOLD_LANE_Y + FOLD_LANE_STEP * k
-        xl = _lanes[k]
-        xr = xl + dx
-        left_reps = _fold_side_reps(left_runs_by_net.get(net) or [],
-                                    cuts_by_net[net])
-        right_reps = _fold_side_reps(right_runs_by_net.get(net) or [],
-                                     [mv(p) for p in cuts_by_net[net]])
-        xs_span = [xl, xr]
-        for p in left_reps:
-            new_wires.append((_fold_clean_path(
-                [p, (xl, p[1]), (xl, bus_y)]), net, "fold"))
-        for p in right_reps:
-            new_wires.append((_fold_clean_path(
-                [p, (xr, p[1]), (xr, bus_y)]), net, "fold"))
-        new_wires.append((_fold_clean_path(
-            [(min(xs_span), bus_y), (max(xs_span), bus_y)]), net, "fold"))
+    # ---- 跨面连接：同名网标（lead ②：不许干道横跨整幅，I31）----
+    # 旧"竖管 + 干道"桥在切面处拉一条横跨整架的干线（G17 95% 页宽、
+    # G19 两网各 94%）。改为两架各自在切面收线，端点上放同名网标
+    # （KiCad/RULE 同名等电位语义）；oracle 把 NET 标签当电源符号一级的
+    # 等电位豁免。
+    for net in sorted(set(left_cuts_by_net) | set(right_cuts_by_net)):
+        text = "N" + str(net)
+        _lruns = left_runs_by_net.get(net) or []
+        _rruns = right_runs_by_net.get(net) or []
+        # 网标只落在**保留下来**的线端上（切点被吸附吞掉的残段不产生孤立标签）
+        _lends = [max(r, key=lambda p: p[0]) for r in _lruns if len(r) > 1]
+        _rends = [min(r, key=lambda p: p[0]) for r in _rruns if len(r) > 1]
+        for p in _fold_side_reps(_lruns, _lends):
+            drawing.setdefault("net_labels", []).append(
+                {"net": str(net), "text": text, "pos": p, "src": "L"})
+        for p in _fold_side_reps(_rruns, _rends):
+            drawing.setdefault("net_labels", []).append(
+                {"net": str(net), "text": text, "pos": p, "src": "R"})
     drawing["wires"] = [w for w in new_wires if len(w[0]) > 1]
     drawing["fold"] = {"cut": round(cut, 4), "dx": round(dx, 4),
                       "dy": round(dy, 4), "shelves": 2}
@@ -3740,6 +3788,93 @@ class _State:
                         return pts
         return None
 
+    def _local_fb_clear(self, pts, blk, net):
+        """局部回线净空：只避字形本体（1×1）与异网本体/字形，不走块分配框禁区。
+
+        `board.inner` 对运放登记的是 ±1 符号单位 = 2×2 格（罩住三角与两条
+        0.85 格引脚臂），分配框外的反馈槽都被它封死；而真正有墨的只有中间
+        1×1 的字形。这里按细步长几何判定：字形/异网本体/异网字形不可进，
+        异网导线只许**正交中段穿越**（≤2 处，与 lead I5 同口径），不许共线
+        重叠、不许在端点/拐点相触。
+        """
+        gc = blk.get("glyph_center")
+        g = (gc[0] - 0.56, gc[1] - 0.56, gc[0] + 0.56, gc[1] + 0.56)
+        boxes = [g]
+        for gl in self.board.glyphs:
+            if gl.get("owner") == blk.get("name"):
+                continue
+            boxes.append(tuple(gl["rect"]))
+        for body in self.board.bodies:
+            nets = body["nets"]
+            own = (net in nets if isinstance(nets, tuple) else net == nets)
+            if not own:
+                boxes.append(tuple(body["rect"]))
+        for a, b in zip(pts, pts[1:]):
+            steps = int(round(max(abs(b[0] - a[0]),
+                                  abs(b[1] - a[1])) / 0.1)) or 1
+            for s in range(steps + 1):
+                p = (a[0] + (b[0] - a[0]) * s / steps,
+                     a[1] + (b[1] - a[1]) * s / steps)
+                for r in boxes:
+                    if (r[0] + 0.01 < p[0] < r[2] - 0.01
+                            and r[1] + 0.01 < p[1] < r[3] - 0.01):
+                        return False
+        crosses = 0
+        for wpts, wnet, _owner in self.wires:
+            if str(wnet) == str(net):
+                continue
+            for c, d in zip(wpts, wpts[1:]):
+                for a, b in zip(pts, pts[1:]):
+                    xing = _seg_cross(a, b, c, d)
+                    if xing is None:
+                        continue
+                    if xing == "touch":
+                        return False
+                    crosses += 1
+        return crosses <= 2
+
+    def _block_self_feedback(self, blk, tname, node):
+        """S8（lead ①）：同一运放的 out 与 in 同网（跟随器）→ 贴着三角局部闭环。
+
+        G20 的 net4 = out + in2。分配框是 2×4 格（字形只有中间 1×1），通用
+        绕行只能从分配框外侧走，回线被迫沿框底/页边绕成整幅大环（触 L+B+R）。
+        这里只绕**字形本体**：输入侧 escape → 字形上/下 0.5 格的短槽 →
+        输出脚，闭环 ≤3 格宽。分配框不是墨迹，不参与净空判定；仍逐点查
+        异网本体/占用（_forced_path_clear + _claims_clear）。
+        """
+        if blk.get("type") not in ("U", "OPAMP"):
+            return None
+        terms = blk.get("terminals") or {}
+        if tname == "out" or "out" not in terms:
+            return None
+        if node != (blk.get("node_map") or {}).get("out"):
+            return None
+        gc = blk.get("glyph_center")
+        tp_in, tp_out = terms.get(tname), terms.get("out")
+        if gc is None or tp_in is None or tp_out is None:
+            return None
+        gx0, gy0 = gc[0] - 0.5, gc[1] - 0.5
+        gx1, gy1 = gc[0] + 0.5, gc[1] + 0.5
+        if not ((tp_in[0] < gx0 - EPS and tp_out[0] > gx1 + EPS)
+                or (tp_in[0] > gx1 + EPS and tp_out[0] < gx0 - EPS)):
+            return None
+        esc = (blk.get("escape_nodes") or {}).get(tname)
+        if esc is None or abs(esc[0] - tp_in[0]) > 1.2:
+            return None
+        near = (0.0, 1.0) if tp_in[1] >= gc[1] else (0.0, -1.0)
+        for dy in (near, (-near[0], -near[1])):
+            loop_y = round(gy1 + 0.5 if dy[1] > 0 else gy0 - 0.5, 6)
+            pts = [tp_in, (esc[0], tp_in[1]), (esc[0], loop_y),
+                   (tp_out[0], loop_y), tp_out]
+            if any(_eq(a, b) for a, b in zip(pts, pts[1:])):
+                continue
+            if not self._local_fb_clear(pts, blk, node):
+                continue
+            for q in pts[1:-1]:
+                self.channel_points.add((round(q[0], 6), round(q[1], 6)))
+            return pts
+        return None
+
     def _device_port_outward(self, dev, pin):
         """器件电源脚的外法向：背离本体中心的主轴方向（S4 每脚直挂）。"""
         bc = dev.get("body_center") or (
@@ -3947,6 +4082,20 @@ class _State:
                 esc = (blk.get("escape_nodes") or {}).get(tname)
                 # S5.3b：输入脚与目标在块体两侧（G20 跟随器：in2 在左、out
                 # 在右）时，直连会横穿三角（I2）。先试从块顶/底绕行。
+                _self_fb = self._block_self_feedback(blk, tname, node)
+                if _self_fb is not None:
+                    # 局部回线允许≤2 处正交中段穿越（lead I5：穿越是 info，
+                    # 只有 T 形相触才红）；穿越点可能正落在异网的半格格点上，
+                    # 常规 claim 会拒，故强制登记。
+                    try:
+                        self._add_run(_self_fb, node, blk["name"])
+                    except EmbedError:
+                        self._add_run(_self_fb, node, blk["name"], force=True)
+                    if _self_fb[-1][1] == self.supply_row:
+                        self.supply_taps.append(_self_fb[-1])
+                    if _self_fb[-1][1] == self.gnd_row:
+                        self.gnd_taps.append(_self_fb[-1])
+                    continue
                 _cross = None
                 if esc is not None:
                     _cross = self._block_cross_detour(blk, esc, target, node)
@@ -4360,6 +4509,44 @@ def _route(board, start, goal, net):
         cur_ki = prev[cur_ki]
     path.reverse()
     return _simplify(path)
+
+
+def _seg_cross(a, b, c, d):
+    """两轴对齐线段的相交关系：None / "cross"（正交中段穿越）/ "touch"。
+
+    "touch" 含共线重叠、端点相触、T 形相触——都按短路处理（lead I5）。
+    """
+    ah = abs(a[1] - b[1]) < EPS
+    bh = abs(c[1] - d[1]) < EPS
+    ax0, ax1 = min(a[0], b[0]), max(a[0], b[0])
+    ay0, ay1 = min(a[1], b[1]), max(a[1], b[1])
+    cx0, cx1 = min(c[0], d[0]), max(c[0], d[0])
+    cy0, cy1 = min(c[1], d[1]), max(c[1], d[1])
+    if ah and bh:
+        if abs(a[1] - c[1]) > EPS:
+            return None
+        if min(ax1, cx1) - max(ax0, cx0) > EPS:
+            return "touch"
+        return None
+    if not ah and not bh:
+        if abs(a[0] - c[0]) > EPS:
+            return None
+        if min(ay1, cy1) - max(ay0, cy0) > EPS:
+            return "touch"
+        return None
+    if ah:
+        x, y = c[0], a[1]
+        if not (ax0 - EPS <= x <= ax1 + EPS and cy0 - EPS <= y <= cy1 + EPS):
+            return None
+        strict_h = ax0 + EPS < x < ax1 - EPS
+        strict_v = cy0 + EPS < y < cy1 - EPS
+    else:
+        x, y = a[0], c[1]
+        if not (cx0 - EPS <= x <= cx1 + EPS and ay0 - EPS <= y <= ay1 + EPS):
+            return None
+        strict_h = cx0 + EPS < x < cx1 - EPS
+        strict_v = ay0 + EPS < y < ay1 - EPS
+    return "cross" if (strict_h and strict_v) else "touch"
 
 
 def _simplify(points):

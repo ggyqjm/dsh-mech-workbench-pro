@@ -157,7 +157,10 @@ def run_o2():
             continue
         pa, na, nodea, pina, pb, nb, nodeb, pinb = pick
         before = list(drawing["wires"])
-        drawing["wires"].append(([pa, pb], "MUT-O2", "mut-o2"))
+        # 出版通道禁止斜线（emit_tikz 的 _assert_wire_runs_orthogonal 会先抛），
+        # 变异桥也必须是正交折线：L 形在目标引脚处并到一点。
+        drawing["wires"].append(
+            ([pa, (pb[0], pa[1]), pb], "MUT-O2", "mut-o2"))
         out = oracle_of(drawing, spec, item_id + "-o2-mut")
         drawing["wires"] = before
         shorts = [m for m in out.get("mismatch") or [] if m.get("kind") == "short"]

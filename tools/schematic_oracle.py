@@ -579,6 +579,10 @@ def compare(spec, svg_data, geometry):
     # 墨迹连通性检查，改由"每个 P/G 引脚都有 1 格引线 + 端口"保证。
     power_nodes = {str(p["node"]) for p in pins
                    if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
+    # S8（lead ②）：折行同名网标（name == "NET"）= 同名等电位，与电源符号
+    # 同口径：不要求两架墨迹同块（跨架连接由网标名字保证）。
+    power_nodes |= {str(p["node"]) for p in pins
+                    if str(p.get("name")) == "NET"}
     mismatch = []
     if not pins:
         return {

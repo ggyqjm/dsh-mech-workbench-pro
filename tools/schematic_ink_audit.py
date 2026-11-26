@@ -121,6 +121,10 @@ def netlist_ink(d, tol=DEFAULT_TOL):
     # 不再要求墨迹单块——E2 按名字等电位放行（判据只放行，不放宽它网）。
     power_nets = {str(p.get("node")) for p in pins
                   if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
+    # S8（lead ②）：折行同名网标（NET）与电源符号同级——两架靠名字等电位，
+    # 墨迹天然分成两块，不算 E2 分裂。
+    power_nets |= {str(p.get("node")) for p in pins
+                   if str(p.get("name")) == "NET"}
 
     e1, e2, e3, e4, e5 = [], [], [], [], []
     for net, ps in sorted(net_pins.items()):
@@ -187,6 +191,9 @@ def no_ring(d, edge_grid=1.0):
     pins = d.get("pins") or []
     power_nets = {str(p.get("node")) for p in pins
                   if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
+    # S8：折行同名网标网在两架各有一段墨迹，并集天然贴左右两侧 → 不是"框"。
+    power_nets |= {str(p.get("node")) for p in pins
+                   if str(p.get("name")) == "NET"}
     hits = []
     by_net = {}
     for poly, net in zip(polys, nets):
@@ -215,8 +222,41 @@ def no_ring(d, edge_grid=1.0):
 
 
 # ---------------------------------------------------------------------------
-# page-width / cell
+# long-seg（I31）/ page-width / cell
 # ---------------------------------------------------------------------------
+def long_seg(d, frac_span=0.6, frac_page=0.6):
+    """I31：单段导线过长（折行跨架干线 / 整幅绕行）。
+
+    lead ② 口径：单段 > 0.6×内容跨度 **或** > 60% 页宽即红（取二者的
+    较小阈值）。单位 cm；缺 cell_cm 时按格数比（内容跨度=1）。
+    """
+    polys, nets = _polys(d)
+    if not polys:
+        return {"ok": None, "hits": []}
+    xs = [p[0] for poly in polys for p in poly]
+    ys = [p[1] for poly in polys for p in poly]
+    k = float(d.get("scale_x") or 1.0)
+    cell = float(d.get("cell_cm") or 1.0)
+    span = max(max(xs) - min(xs), max(ys) - min(ys)) / k * cell
+    page = d.get("page_cm") or {}
+    page_w = float(page.get("w") or 0.0) or span
+    limit = min(frac_span * span, frac_page * page_w)
+    hits = []
+    for poly, net in zip(polys, nets):
+        for a, b in zip(poly, poly[1:]):
+            length = math.hypot(b[0] - a[0], b[1] - a[1]) / k * cell
+            if length > limit + 1e-9:
+                hits.append({"net": str(net), "len_cm": round(length, 2),
+                             "p0": [round(a[0], 1), round(a[1], 1)],
+                             "p1": [round(b[0], 1), round(b[1], 1)]})
+    # 同一网的同一条覆盖合并只报一次
+    uniq = {}
+    for h in hits:
+        uniq.setdefault((h["net"], round(h["len_cm"], 1)), h)
+    return {"ok": not uniq, "limit_cm": round(limit, 2),
+            "hits": list(uniq.values())}
+
+
 def page_width(d):
     polys, _nets = _polys(d)
     cell = d.get("cell_cm")
@@ -253,6 +293,7 @@ def audit(path, tol=DEFAULT_TOL):
     return {"file": os.path.basename(path),
             "netlist_ink": netlist_ink(d, tol),
             "no_ring": no_ring(d),
+            "long_seg": long_seg(d),
             "page": page_width(d)}
 
 

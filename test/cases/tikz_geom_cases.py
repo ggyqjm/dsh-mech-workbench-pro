@@ -544,7 +544,8 @@ def _runs_overlap(lb):
 
     G22 的 `IN` + `7805` + `OUT` 是三个独立 <text>，逐字形盒修复后被合并成
     一条标签（`I7ON8U0T5`），仅比较合并盒抓不到；必须看行级元数据：
-      - 同一基线（|dy| < 0.6*fs）；
+      - 同一基线（|dy| < 0.20*fs；旧 0.6*fs 会把"位号/数值两行"和下标
+        误判成叠字——P3 的 3kΩ 与 Vin 下标、10kΩ 与 RE 实测 0.59em）；
       - x 墨迹区间交叠超过 1/3 em（逐字形原点 + 一个字宽，单位 SVG px）。
     阈值取 1/3 em 而不是 1px：真叠字是两行字挤在同一位置（MUT-GEOM-d 的
     ZZ 压 7805 交叠 5.53px），而 `V_{in1}` 这类下标与主文本只交叠约
@@ -562,8 +563,8 @@ def _runs_overlap(lb):
             fs = max(a["fs"], b["fs"])
             if fs <= 0:
                 continue
-            if abs(a["y"] - b["y"]) > 0.6 * fs:
-                continue
+            if abs(a["y"] - b["y"]) > 0.20 * fs:
+                continue      # 不同基线（下标 / 位号-数值两行）不是叠字
             # 纯标点行（小数点/逗号）之间不算叠字——它们本来就紧贴相邻字形
             if (a.get("text") or "").strip(".,-·'") == "":
                 continue
@@ -574,11 +575,16 @@ def _runs_overlap(lb):
                 continue
             ta = a.get("text") or "?"
             tb = b.get("text") or "?"
-            out.append("%s|%s" % (ta, tb))
+            # lead 裁定：按重叠率（交叠宽 / 较窄字行宽）判，>50% 才红；
+            # 其余（下标侧边距这类 1.3~3px 交叠）逐对打印为 info。
+            wa = max(a["x1"] - a["x0"], 1e-6)
+            wb = max(b["x1"] - b["x0"], 1e-6)
+            ratio = max(0.0, min(1.0, ov / min(wa, wb)))
+            out.append({"pair": "%s|%s" % (ta, tb), "ratio": round(ratio, 3)})
     return out
 
 
-def check_label_overlap(labels, sidecar):
+def check_label_overlap(labels, sidecar, info=None):
     """B21-5 新增两条判据（G22 的 IN/7805/OUT 叠字就是它抓的）：
       - label-label-overlap：任意两标签盒相交，或同一标签内两行文字叠字 → 红；
       - block-text-overlap：上述叠字发生在矩形块内 → 红
@@ -612,6 +618,15 @@ def check_label_overlap(labels, sidecar):
             if min(wa, wb) < 6.0 or min(ha, hb) < 6.0:
                 continue
             pair = "%s|%s" % (a.get("text", "?"), b.get("text", "?"))
+            # lead 裁定：按**重叠率**（交叠面积 / 较小标签面积）判，>50% 才
+            # 红；其余逐对打印（标签对、重叠率）保持 info。名义盒比实测宽
+            # 15%~30%，"任意相交"会把仅贴边判成叠字。
+            small = min(wa * ha, wb * hb)
+            ratio = (ox * oy / small) if small > 0 else 1.0
+            if info is not None:
+                info.append({"pair": pair, "ratio": round(ratio, 3)})
+            if ratio <= 0.50:
+                continue
             ll.append(pair)
             for r in rects:
                 if _label_center_in(a, r) and _label_center_in(b, r):
@@ -623,8 +638,13 @@ def check_label_overlap(labels, sidecar):
         if not pairs:
             continue
         inside = any(_label_center_in(lb, r) for r in rects)
-        for pair in pairs:
-            (bt if inside else ll).append(pair)
+        for it in pairs:
+            if info is not None:
+                info.append({"label": lb.get("text"), "pair": it["pair"],
+                             "ratio": it["ratio"], "runs": True})
+            if it["ratio"] <= 0.50:
+                continue
+            (bt if inside else ll).append(it["pair"])
     return ll, bt
 
 
@@ -1972,13 +1992,16 @@ def run_mutations():
                           pitch=2.0, bridge_style=None)
     _old_gap_pt = _ll.PAIR_GAP_PT
     try:
-        _ll.PAIR_GAP_PT = 0.0
+        # v1.14.1（lead 裁定）：叠字判据改成"重叠率 >50% 才红"。间距归零
+        # 只是贴边（重叠率 <50%，info）；要证明门有牙，必须造真叠字——
+        # 把对内间距压成 -20pt，val 整行压进 des → 重叠率必 >50%。
+        _ll.PAIR_GAP_PT = -20.0
         _r11 = scan_tex(_p3draw, _p3spec, tc.emit_tikz(_p3draw, _p3spec), "mut_l11")
     finally:
         _ll.PAIR_GAP_PT = _old_gap_pt
     _ov11 = _r11.get("label_overlap") or []
     res["MUT-L11"] = {"ok": len(_ov11) > 0, "label_overlap": _ov11,
-                      "note": "PAIR_GAP_PT=0 → P3 des|val 相压必红"}
+                      "note": "PAIR_GAP_PT=-20pt（val 压进 des >50%）→ 必红"}
     return res
 
 

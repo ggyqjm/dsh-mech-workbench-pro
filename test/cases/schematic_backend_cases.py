@@ -99,12 +99,15 @@ def case_d1_three_backends(failures):
             cell = out.get("cell_cm")
             # v1.14.0 S4/S-7：size_cm 从"目标页宽"改为**上限**（缺省 9cm）。
             # 页面随内容定尺，cell 固定 0.90；不许靠缩 cell 去凑页宽。
-            _lim = float(spec.get("size_cm") or 9.0) + 0.05
+            # v1.14.1（lead ③）：上限与模拟族 I28/数字族统一为 **10.05cm**
+            # ——cell 固定时竖长内容（P1 分压 9 级 6.96×9.34）可以超请求的
+            # 9cm，但撞 10.05 硬顶时必须整体缩。
+            _lim = 10.05
             _check(long_e <= _lim,
-                   "D1 circuitikz page_cm 长边 %.3f ≤ size_cm+0.05（%.2f，page=%s）"
-                   % (long_e, _lim, page), failures)
-            _check(cell is not None and 0.79 <= float(cell) <= 0.90,
-                   "D1 circuitikz cell_cm %.3f ∈ [0.79,0.90]" % float(cell or 0),
+                   "D1 circuitikz page_cm 长边 %.3f ≤ 10.05cm（请求 %.1f，page=%s）"
+                   % (long_e, float(spec.get("size_cm") or 9.0), page), failures)
+            _check(cell is not None and 0.80 <= float(cell) <= 1.00,
+                   "D1 circuitikz cell_cm %.3f ∈ [0.80,1.00]" % float(cell or 0),
                    failures)
     # v1.14.0 S4：size_cm=3 必须显式拒答（too_dense），不许静默超限出图
     _mut = _g1_spec("d1_size3.png", backend="circuitikz", size_cm=3)

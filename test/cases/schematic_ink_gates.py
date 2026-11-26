@@ -40,7 +40,7 @@ import schematic_ink_audit as A            # noqa: E402
 RENDER_DIR = os.path.join(PLUGIN, "test", "out", "schematic", "ink-gates")
 FALLBACK_DIR = os.path.join(PLUGIN, "test", "out", "schematic", "v2-progress")
 IDS = ("G1", "G2", "G3", "G8", "G9", "G10", "G11",
-       "G13", "G14", "G16", "G20", "G21")
+       "G13", "G14", "G16", "G17", "G19", "G20", "G21")
 SIDE_DIR = FALLBACK_DIR
 CHECKS = 0
 FAILS = []
@@ -92,15 +92,23 @@ def run_gates(ids, do_render=False):
         check("%s no-ring=0" % i, not ring,
               "; ".join("%s:%s %.1fcm" % (h["net"], "/".join(h["sides"]),
                                           h["len_cm"]) for h in ring) or "0")
+        # v1.14.1 S8（lead ②）：I31 单段 >0.6×内容跨度或 >60% 页宽即红。
+        # 折行图以前用"竖管+干道"跨架，干道横贯整幅（G17 95%/G19 94% 页宽）。
+        ls = r["long_seg"]
+        check("%s long-seg I31=0（单段≤%.1fcm）" % (i, ls.get("limit_cm", 0)),
+              not ls["hits"],
+              "; ".join("%s %.1fcm" % (h["net"], h["len_cm"])
+                        for h in ls["hits"][:3]) or "0")
         pg = r["page"]
         if not pg.get("ok"):
             check("%s page-width" % i, False, pg.get("reason"))
         else:
             # v1.14.0 S4/S-7：可见性 = 纸宽 ≥3cm（真 page_cm）+ 一格 0.79–0.90；
             # 不再要求"墨迹占纸 ≥4cm"（那是量错对象；去轨后小图应当缩小）。
-            ok = (3.0 <= pg["width_cm"] <= 10.0
+            # v1.14.1（lead ③）：页宽上限与模拟族 I28 统一到 10.05cm。
+            ok = (3.0 <= pg["width_cm"] <= 10.05
                   and 0.79 <= pg["cell_cm"] <= 0.90)
-            check("%s page-width 3–10cm & cell∈[0.79,0.90]" % i, ok,
+            check("%s page-width 3–10.05cm & cell∈[0.79,0.90]" % i, ok,
                   "W=%.2f H=%.2f cell=%.3f"
                   % (pg["width_cm"], pg["height_cm"], pg["cell_cm"]))
 
@@ -139,6 +147,23 @@ def mutations():
           bool(hits) and named,
           "; ".join("%s:%s" % (h["net"], "/".join(h["sides"]))
                     for h in hits[:3]) or "未抓住")
+
+    # MUT-S1（I31）：在 G17 侧车注入一条横贯整幅的干道 → long-seg 必红
+    p17 = os.path.join(SIDE_DIR, "G17.geom.json")
+    if os.path.isfile(p17):
+        d = copy.deepcopy(json.load(open(p17, encoding="utf-8")))
+        xs = [q[0] for poly in d["wire_polys"] for q in poly]
+        ys = [q[1] for poly in d["wire_polys"] for q in poly]
+        d["wire_polys"].append([[min(xs), max(ys)], [max(xs), max(ys)]])
+        d["wire_nets"].append("MUT-S1")
+        hit = [h for h in A.long_seg(d)["hits"] if h["net"] == "MUT-S1"]
+        check("MUT-S1 整幅干道被 long-seg(I31) 抓住并点名",
+              bool(hit), "limit=%.1fcm hit=%s"
+              % (A.long_seg(d)["limit_cm"],
+                 [(h["net"], h["len_cm"]) for h in hit[:2]]))
+    else:
+        check("MUT-S1 整幅干道被 long-seg(I31) 抓住并点名", False,
+              "缺 G17 侧车")
 
     # MUT-P1：页宽放大 2 倍（有真 page_cm 时改 page_cm，否则改 cell）→ 超 10cm
     d = copy.deepcopy(base)

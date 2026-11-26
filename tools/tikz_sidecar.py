@@ -515,6 +515,13 @@ def build_sidecar(drawing, td, svg_data, scale):
         q = M(E(pp["pos"]))
         pins.append({"name": "PWR", "pin": "1", "node": str(pp["net"]),
                      "x": q[0], "y": q[1]})
+    # S8（lead ②）：折行同名网标 = 等电位连接点（oracle 按 power 同级豁免）。
+    for _nl in drawing.get("net_labels") or []:
+        if not _nl.get("pos") or "net" not in _nl:
+            continue
+        q = M(E(_nl["pos"]))
+        pins.append({"name": "NET", "pin": str(_nl.get("text")),
+                     "node": str(_nl["net"]), "x": q[0], "y": q[1]})
     # v1.14.0 S5.3b（lead）：每引脚 `pin_ink_gap`（格）= 引脚坐标到最近墨迹
     # 线段的距离。由渲染前的 SVG 几何实测（不是计划坐标互比）——J1.G 的
     # 1.35mm 悬空、锚点 0.05 格量化差都靠它区分（门槛 ≤0.08 格）。

@@ -104,9 +104,14 @@ def lint(item_id, res):
         with Image.open(png) as im:
             row["width"], row["height"] = im.size
     findings, measured = sch_lint.lint_one(item_id, row, OUT)
-    bad = {f["code"]: f for f in findings if not f["ok"]}
+    # v1.14.1（lead 裁定）：门槛改"无 red 判据"——R13/R26 是 info 软门，
+    # 只有"深压 >15% 短边"/"压线 >0.5pt"才升 high（红）。
     targets = ("R10", "R11", "R12", "R13", "R26")
-    return {c: bad.get(c) for c in targets}, measured
+    flags = {f["code"]: f for f in findings if not f["ok"]}
+    red = {c: flags[c] for c in targets
+           if c in flags and flags[c].get("severity") in ("blocker", "high",
+                                                          "medium")}
+    return red, measured, flags
 
 
 def shape_ok(kind, out_dir=None):
@@ -207,10 +212,17 @@ def run_case(item_id, spec, kind, group_a=None, group_b=None):
     res["oracle"] = oracle_row(item_id, spec_path)
     check("%s 预言机同构" % item_id, bool(res["oracle"].get("ok")),
           str(res["oracle"].get("error") or res["oracle"].get("mismatch"))[:90])
-    bad, _measured = lint(item_id, res)
-    check("%s 几何 5 判据全 0" % item_id, not any(bad.values()),
+    bad, _measured, flags = lint(item_id, res)
+    check("%s 几何判据无红" % item_id, not bad,
           json.dumps({k: v.get("note") for k, v in bad.items() if v},
-                     ensure_ascii=False)[:110])
+                      ensure_ascii=False)[:110])
+    # lead 裁定：R13/R26 的每处接触都要打印（标签、归属、深入量），
+    # 贴边/浅压不算红，但必须可见。
+    for _code in ("R13", "R26"):
+        _f = flags.get(_code)
+        if _f is not None:
+            print("      %s[%s] %s" % (_code, _f.get("severity"),
+                                       _f.get("note")))
     ok, note = shape_ok(kind)
     check("%s 符号形状断言" % item_id, ok, note)
     if group_a and group_b:

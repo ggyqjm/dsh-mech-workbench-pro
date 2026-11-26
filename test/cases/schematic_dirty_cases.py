@@ -111,12 +111,14 @@ def _gates_for(spec, result, failures, row):
     diag = check_diagonal(wires)
     wbody = check_wire_through_body(wires, sidecar)
     lborder = check_label_on_border(labels, sidecar)
-    ll_over, bt_over = check_label_overlap(labels, sidecar)
+    _ll_info = []
+    ll_over, bt_over = check_label_overlap(labels, sidecar, info=_ll_info)
     geom_ok = not (diag or wbody or lborder or ll_over or bt_over)
     row["geom"] = {"ok": geom_ok,
                    "diagonal": len(diag), "wire_body": len(wbody),
                    "label_border": len(lborder),
                    "label_overlap": len(ll_over),
+                   "label_overlap_pairs": _ll_info,
                    "block_text_overlap": len(bt_over)}
     if not geom_ok:
         failures.append("门 geom 红（%s）：%s" % (row["id"], row["geom"]))
@@ -403,6 +405,9 @@ def _run_case(item):
     line = ("%-16s %-16s backend=%-20s png=%-5s code=%s"
             % (cid, row.get("outcome"), result.get("backend"),
                os.path.isfile(png), result.get("error_code")))
+    _pairs = (row.get("geom") or {}).get("label_overlap_pairs") or []
+    if _pairs:
+        line += "  label-pairs=%s" % _pairs[:4]
     return row, local, line
 
 

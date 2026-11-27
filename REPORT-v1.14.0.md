@@ -783,8 +783,8 @@ cell 带 / parity 1.15 一个字未动。
 
 ### 12.9 run_all 幂等
 - run1（`test/out/runall-s9-1.log`）：**77/77、跳过 0、失败 0、10.9 分钟**。
-- run2（`test/out/runall-s9-2.log`）：**77/77、跳过 0、失败 0**（逐项集合与
-  状态与 run1 一致；`[FAIL]` 0 条）。
+- run2（`test/out/runall-s9-2.log`）：**77/77、跳过 0、失败 0、11.0 分钟**
+  （逐项集合与状态与 run1 一致；`[FAIL]` 0 条）。
 - 任一 FAIL 标题写"未完成"；本轮无 FAIL。
 
 ### 12.10 交付边界

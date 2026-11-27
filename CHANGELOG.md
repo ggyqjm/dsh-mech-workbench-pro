@@ -3,6 +3,38 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.14.1-S9] - 2026-11-27
+
+**一句话**：复判轮 6 条整改——运放反馈输入改画在 `−`（上）侧、L3 贴顶
+横贯改「1 格短管 + 信号名网标」、G26 的 `Vin 1 V` 让开地符号；R12 升
+blocker、R13 补中空条件、D1 改判页宽、I32 只留 detour 报告；sidecar 增
+`net_fold` / `power_ports`，oracle 增网标↔网双射。交付物不带 tag、不部署。
+
+### Added
+- v1.14.1 S9：`_net_fold_postprocess`（`embed()` 唯一出口）——长网折行，
+  只在 tikz 通道、非 `digital_gates` 生效；网标文字只取 `spec["net_names"]`
+  （L3 = D/CLK/Q/QN，禁 `N<net>`）；短管 1.0 格朝外；`drawing["_net_fold"]`
+  与 sidecar `net_fold{count,nets,span_cm,limit_cm,page_w_est}` 供门断言。
+- v1.14.1 S9：`schematic_ink_audit.opamp_polarity`——只读 sidecar pins，
+  y 方向由 `affine.sign` 决定；反馈输入必须在 −（上），双反馈记红。
+- v1.14.1 S9：`schematic_labels.power_port_boxes` + 标注障碍集；sidecar
+  增 `power_ports:[{net,kind,x,y,rect}]`（lead I33 依赖）。
+- v1.14.1 S9：`schematic_oracle` 网标↔网双射（同名不得指多网、同网不得多标）。
+- v1.14.1 S9：`tools/geom_diff.py`——两轮/两树 PNG sha + page_cm + cell_cm
+  的变化图清单（脚本化，禁手写）。
+
+### Changed
+- v1.14.1 S9：运放极性——`opamp_feedback_side` 显式声明优先；双反馈未声明
+  `raise`；仅交换 in1/in2 的 y（行距/字形比例不动），`anchor_table` 下传，
+  `tikz_emit.term_anchor` 同源反向；`_block_self_feedback` 不再依赖 escape 列。
+- v1.14.1 S9：L3 net1 由整幅绕行改为 `G1.d`/`G2.out` 各 1 格短管 + 网标 D
+  （net3 标 Q）；I31=0，冻结判据 34/34。
+- v1.14.1 S9：`sch_lint` R12 `info→blocker`；R13 仅在 `body_ink` 不越界
+  （中空框）时保留 inside≥0.55 降级。
+- v1.14.1 S9：`schematic_backend_cases` D1 改判**页宽** ≤10.05cm、页高不限。
+- v1.14.1 S9：`schematic_ink_audit.detour` 逐网 `ink_len / 曼哈顿 MST`，
+  ≥2.0 全列，仅报告不升门（I32(a)(b) 撤回）。
+
 ## [1.14.1] - 2026-11-26
 
 **一句话**：lead 复核轮三项不签全修——G20 反馈环收成运放旁局部闭环、折行

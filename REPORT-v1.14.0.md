@@ -663,3 +663,130 @@ lead 对 `29b70fc` 的复核结论：签 34/34、折行网表逐网相等、`run
 > 冻结判据仍是 `probe_ink_lead.py`（sha256 `5104ab54…`，只调用不修改）；
 > 本轮**只改**口径门（R13/R26 分级、叠字 >50%、页宽 10.05、P1 门）与
 > 引擎的三处几何（G20 局部闭环 / 折行网标 / 数字走廊），未放宽任何冻结项。
+
+## 12. v1.14.1-S9：复判修订（Lead 6 条 + 评审 8 项）
+
+**判据 sha**：`69b6d134751d008ef37088d9e5de02021f1cf9d44fd90edbdc8c942036ebf7b3`
+（`probe_ink.py` = `probe_ink_lead.py`，本轮未改尺）。
+
+### 12.1 结果总览
+- 42/42 渲染 + oracle 42/42（`tools/sch_render_golden.py --all --gate`）。
+- 冻结判据 **34/34，0 红**（含 L3、L1、G26）。
+- 几何门 42 张：XX 集合与 `49b7576` 基线逐项相同
+  （G1/G7/G11/G16/G17/G18/F2），无新增红。
+- `schematic_ink_gates --mutations`：77 checks / 0 failures；
+  `digital_gate_cases`：211 / 0；`p1_symbols`：39 / 0；
+  `schematic_backend_cases`：ALL PASS；`schematic_real_problems`：ALL PASS；
+  `labels_ink_cases`：PASS。
+- `run_all` 两遍：77/77 ×2（见 §12.9）。
+
+### 12.2 运放极性（功能错）
+判定：某输入网与自身 `out` 直连或经两脚件同网 → 该输入必须在 **−（上）**。
+本轮交换 **G19-U3 / G20-U1 / G26-U1** 的 in1/in2 纵坐标（只动 y，
+行距/字形比例不变），`anchor_table` 下传，`tikz_emit.term_anchor` 同步反向。
+
+| 图 | 运放 | 反馈网 | 交换前上脚 | 交换后上脚 | 判定 |
+|---|---|---|---|---|---|
+| G19 | U3 | net7（R3a→out） | in1=8 | **in2=7（−）** | 修 |
+| G20 | U1 | net4（直连 out） | in1=3 | **in2=4（−）** | 修 |
+| G26 | U1 | net4（R2→out） | in1=2 | **in2=4（−）** | 修 |
+| G8/G9/G19-U1/U2/G24 | — | 反馈在 in1 | 不变 | 不变 | 保持 |
+
+- 新判据 `schematic_ink_audit.opamp_polarity`：只读 sidecar `pins`，
+  y 方向由 `affine.sign`（缺省 SVG 向下）；42 张无命中。
+- MUT-A6：`keep` → G26.U1 红且 tex 真变（y 互换）；`swap` → G8 红。
+  两路均 PASS。
+- G20 跟随器局部回线：`_block_self_feedback` 不再依赖 escape 列
+  （in2 escape 曾落到 R2 的 x=1.0），改为本体旁 0.5 格净空列，
+  回线 ≤2.2 格；G20 no-ring/I31 全 0。
+
+### 12.3 L3 贴顶横贯 → 短管 + 信号名网标
+- `embed()` 唯一出口新增 `_net_fold_postprocess`（mpl / `digital_gates` 跳过；
+  门断言 42 张中 `net_fold.count>0` 的集合 == `{L3}`）。
+- 触发与 I31 同口径：`limit=min(0.6×内容跨度, 0.6×页宽估计)` + 距页边 ≤1.0 格。
+- L3 net1 原折线 `(41.8,44.1)→(41.8,5.8)→(220.4,5.8)→(220.4,44.1)`（6.28cm），
+  改为 `G1.d` / `G2.out` 各 **1.0 格朝外短管 + 网标 `D`**（net3 标 `Q`，
+  `net_names` 四网全覆盖并校验引脚集合）。
+
+| 项 | 49b7576 | S9 |
+|---|---|---|
+| page_cm | 7.979 × 3.561 | 8.683 × 3.111 |
+| I31 | net1 6.28cm 红 | 0 |
+| net_fold | 无 | count=1, nets=['1'] |
+| 网标 | — | `D`（两处 NET pin，同网 1） |
+
+- MUT-FOLD：关闭后处理重渲 L3 → I31 重新点名 net1（6.3cm），证明确实生效。
+- **known issue**：L3 仍走 `_State`（DFF 不在 `DIGITAL_GATES`），本轮的
+  "网标折"是临时桥；图族分家留 v1.15。
+
+### 12.4 G26 标注压地符号（用户缺陷①）
+- 新增 `schematic_labels.power_port_boxes`（GND 三横 / VCC 箭头字形盒），
+  标注放置后**只对真正相交的标签**做 0.5 格级最小让位（避端口/本体/块框/导线），
+  不参与全局重排。
+- sidecar 增 `power_ports:[{net,kind,x,y,rect}]`（42 张全有；mpl 侧车补空字段）。
+- G26 `$V_{in}$ / 1 V`：`[35.1,229.9]` → `[22.3,229.9]`，与地符号盒
+  `[33.9,219.4,13.3,12.8]` 无相交（肉眼截图已复核）。
+- 全量断言：标注 × `power_ports` 相交 = 0。
+
+### 12.5 R12/R13/D1/I32
+- `sch_lint` R12：`info → blocker`（用户第②类缺陷，34 张实测 0 对）。
+- R13：`inside≥0.55` 仅当 `body_ink` 不越界（中空框）才降 info；否则深压仍红。
+  `r13_hits` 增 `hollow`/`body_ink`。
+- D1：改判**页宽** ≤10.05cm，页高不限（G19 14.5cm 高不再被"长边"误杀）。
+- I32：撤回 (a)(b)；仅保留 (c) detour 报告指标（`ink_len / 曼哈顿 MST`，
+  ≥2.0 全列，不升门）。
+- oracle：新增网标↔网双射（同名不得指多网、同网不得多标）；
+  G17/G19/L3 的 NET 标签全部通过。
+
+### 12.6 几何变化图（脚本化对账）
+脚本：`tools/geom_diff.py`；数据：`test/out/geom-diff-s8.json`、
+`test/out/geom-diff-s9.json`。
+
+**S8（29b70fc → 49b7576）**：G17、G19、G20、**L1**（4 张）。
+L1：`7.362×2.838 / eb256962bd3f` → `6.768×2.838 / 84a2fd2f737c`
+（数字走廊实占重排，内容横向缩短 5.94mm）。
+
+**S9（49b7576 → S9）**：11 张——G4/G7/G9/G14/G15/G17/G25（标签×端口墨迹
+的最小让位）、G19/G20/G26（运放极性交换）、L3（网标折）。
+- **G8 / G24 整图像素不变**；G19 的 U1/U2 与 G8/G9/G24 的运放块几何未动。
+- G9 整图有变化：其 `$V_{in}$` 基准位与地符号墨迹相交（≈2px，>I33 的 15%
+  面积阈值），按"任何标注不得与符号墨迹相交"的通用规则微移 0.5 格；
+  这不是运放交换导致，特此说明。
+
+### 12.7 数字族两版（29b70fc → 49b7576）
+
+| 图 | 旧 cell / 页宽 | 新 cell / 页宽 |
+|---|---|---|
+| NAND_HA ansi | 0.777 / 10.055 | 0.879 / 10.010 |
+| NAND_HA iec | 0.772 / 10.056 | 0.873 / 10.012 |
+| FA ansi | 0.824 / 10.034 | 0.900 / 9.875 |
+| FA iec | 0.814 / 10.038 | 0.898 / 10.001 |
+| NOT ansi/iec | 0.900 / 3.578 / 3.455 | 同左 |
+| parity ansi / iec | 1.158 / 1.166（红） | **1.024 / 1.031** |
+
+**MUT-P1 证据**：`29b70fc` 旧树用**新渲出的侧车**（有 `page_cm`）跑
+`schematic_ink_gates --mutations` → PASS `W=12.27cm`；此前失败是
+FALLBACK 侧车缺 `cell_cm/page_cm`，不是门槛变化。页宽门 10.05 与
+cell 带 / parity 1.15 一个字未动。
+
+### 12.8 detour（I32(c)，仅报告）
+| 图 | net | 比值 | 引脚 |
+|---|---|---|---|
+| G17 | 3 | 7.59× | C2.1, RC1.2, Q1.C |
+| G13 | 3 | 3.09× | RC.2, RL.1, Q1.C |
+| G20 | 4 | 2.73× | C1.2, RL.1, U1.in2, U1.out |
+| G1 | 3 | 2.69× | C2.1, RC.2, Q1.C |
+| G2 | 2 | 2.69× | C2.1, RD.2, M1.D |
+| G16 | 2 | 2.69× | C2.1, RD.2, J1.D |
+| G19 | 5 | 2.27× | R1b.1, Rg.2, U2.in1 |
+| G14 | 2 | 2.00× | G1.1, RC.1, rce.1 |
+
+### 12.9 run_all 幂等
+- run1（`test/out/runall-s9-1.log`）：**77/77、跳过 0、失败 0、10.9 分钟**。
+- run2（`test/out/runall-s9-2.log`）：**77/77、跳过 0、失败 0**（逐项集合与
+  状态与 run1 一致；`[FAIL]` 0 条）。
+- 任一 FAIL 标题写"未完成"；本轮无 FAIL。
+
+### 12.10 交付边界
+- 本轮**不 tag、不部署**；等 Lead 复判 + 用户签字后执行 `tag v1.14.1`
+  与部署副本 `verify_installed`。

@@ -95,17 +95,16 @@ def case_d1_three_backends(failures):
                % (label, out.get("backend"), out.get("error")), failures)
         if label == "circuitikz" and out.get("ok"):
             page = out.get("page_cm") or {}
-            long_e = max(page.get("w", 0), page.get("h", 0))
             cell = out.get("cell_cm")
             # v1.14.0 S4/S-7：size_cm 从"目标页宽"改为**上限**（缺省 9cm）。
             # 页面随内容定尺，cell 固定 0.90；不许靠缩 cell 去凑页宽。
-            # v1.14.1（lead ③）：上限与模拟族 I28/数字族统一为 **10.05cm**
-            # ——cell 固定时竖长内容（P1 分压 9 级 6.96×9.34）可以超请求的
-            # 9cm，但撞 10.05 硬顶时必须整体缩。
+            # v1.14.1 S9（lead ⑤）：判**页宽** ≤10.05cm，页高不设限——
+            # 折行图竖长内容（G19 约 14.5cm 高）不得被"长边"误杀。
             _lim = 10.05
-            _check(long_e <= _lim,
-                   "D1 circuitikz page_cm 长边 %.3f ≤ 10.05cm（请求 %.1f，page=%s）"
-                   % (long_e, float(spec.get("size_cm") or 9.0), page), failures)
+            _page_w = float(page.get("w") or 0.0)
+            _check(0 < _page_w <= _lim,
+                   "D1 circuitikz page_cm 页宽 %.3f ≤ 10.05cm（页高不限，请求 %.1f，page=%s）"
+                   % (_page_w, float(spec.get("size_cm") or 9.0), page), failures)
             _check(cell is not None and 0.80 <= float(cell) <= 1.00,
                    "D1 circuitikz cell_cm %.3f ∈ [0.80,1.00]" % float(cell or 0),
                    failures)

@@ -255,7 +255,10 @@ def render(spec):
             raise V2Error(exc.message, code=exc.code, patch=exc.patch)
     try:
         if drawing is None:
-            drawing = grid.embed(elements, spec, pitch=2.0,
+            # S9：只有 tikz 通道允许长网折行（mpl 渲染器不认 net_labels）。
+            _gspec = dict(spec)
+            _gspec["_tikz_channel"] = True
+            drawing = grid.embed(elements, _gspec, pitch=2.0,
                                  bridge_style=bridge_style)
         else:
             grid._verify(drawing)

@@ -40,7 +40,8 @@ import schematic_ink_audit as A            # noqa: E402
 RENDER_DIR = os.path.join(PLUGIN, "test", "out", "schematic", "ink-gates")
 FALLBACK_DIR = os.path.join(PLUGIN, "test", "out", "schematic", "v2-progress")
 IDS = ("G1", "G2", "G3", "G8", "G9", "G10", "G11",
-       "G13", "G14", "G16", "G17", "G19", "G20", "G21")
+       "G13", "G14", "G16", "G17", "G19", "G20", "G21",
+       "G26", "L3")
 SIDE_DIR = FALLBACK_DIR
 CHECKS = 0
 FAILS = []
@@ -111,6 +112,47 @@ def run_gates(ids, do_render=False):
             check("%s page-width 3–10.05cm & cell∈[0.79,0.90]" % i, ok,
                   "W=%.2f H=%.2f cell=%.3f"
                   % (pg["width_cm"], pg["height_cm"], pg["cell_cm"]))
+        # v1.14.1 S9：长网折行必须真的执行过（L3）；并做 limit 对账。
+        nf = r.get("net_fold") or {}
+        if i == "L3":
+            check("L3 net_fold 执行（count≥1 且含 net1）",
+                  int(nf.get("count") or 0) >= 1
+                  and "1" in [str(x) for x in (nf.get("nets") or [])],
+                  "count=%s nets=%s" % (nf.get("count"), nf.get("nets")))
+        if int(nf.get("count") or 0) > 0 and pg.get("ok"):
+            _lim_actual = min(0.60 * float(nf.get("span_cm") or 0.0),
+                              0.60 * float(pg["width_cm"]))
+            _lim_est = float(nf.get("limit_cm") or 0.0)
+            check("%s net_fold limit 对账（|est-actual|≤0.05cm）" % i,
+                  abs(_lim_est - _lim_actual) <= 0.05,
+                  "est=%.3f actual=%.3f page_est=%.2f page_actual=%.2f"
+                  % (_lim_est, _lim_actual,
+                     float(nf.get("page_w_est") or 0.0), pg["width_cm"]))
+        # I32(c)：detour 仅报告指标（≥2.0 全列，不升门）
+        dt = (r.get("detour") or {}).get("hits") or []
+        if dt:
+            print("     detour≥2.0 %s: %s" % (
+                i, "; ".join("%s %.2fx (%s)" % (h["net"], h["ratio"],
+                                                ",".join(h["pins"]))
+                             for h in dt)))
+
+
+def check_fold_scope():
+    """42 张里只允许 L3 触发长网折行（其余图不得被误折）。"""
+    import glob
+    got, n = set(), 0
+    for f in glob.glob(os.path.join(FALLBACK_DIR, "*.geom.json")):
+        try:
+            import json
+            d = json.load(open(f, encoding="utf-8"))
+        except Exception:
+            continue
+        n += 1
+        nf = d.get("net_fold") or {}
+        if int(nf.get("count") or 0) > 0:
+            got.add(os.path.basename(f).split(".")[0])
+    check("42 张 net_fold 集合 == {L3}", n >= 34 and got == {"L3"},
+          "n=%d got=%s" % (n, sorted(got)))
 
 
 def mutations():
@@ -178,10 +220,104 @@ def mutations():
           "W=%.2fcm" % pg.get("width_cm", -1) if pg.get("ok") else
           str(pg.get("reason")))
 
+    # ---- v1.14.1 S9：mpl 不折 / net_names 校验 / MUT-FOLD 真渲染 ----
+    import schematic_grid as _grid
+    import tikz_cases as _tc
+    _spec, _el, _dw = _tc.build_drawing("L3", pitch=2.0)
+    _n0 = len(_dw.get("wires") or [])
+    _d_mpl = copy.deepcopy(_dw)
+    _grid._net_fold_postprocess(
+        _d_mpl, {"_tikz_channel": True, "backend": "mpl"})
+    check("mpl backend 不折（线仍在、无 net_labels）",
+          "_net_fold" not in _d_mpl
+          and len(_d_mpl.get("wires") or []) == _n0
+          and not (_d_mpl.get("net_labels") or []),
+          "wires=%d" % len(_d_mpl.get("wires") or []))
+    _bad = dict(_spec)
+    _bad["net_name_pins"] = {"1": [["G1", "q"]]}
+    _bad["_tikz_channel"] = True
+    _bad["backend"] = "circuitikz"
+    try:
+        _grid._net_fold_postprocess(copy.deepcopy(_dw), _bad)
+        _raised = False
+    except _grid.EmbedError as _exc:
+        _raised = "net_names[1]" in str(_exc)
+    check("net_names 引脚集合不符 → raise 点名", _raised,
+          "未 raise" if not _raised else "ok")
+    _d_ok = copy.deepcopy(_dw)
+    _sp_ok = dict(_spec)
+    _sp_ok["_tikz_channel"] = True
+    _sp_ok["backend"] = "circuitikz"
+    _grid._net_fold_postprocess(_d_ok, _sp_ok)
+    check("tikz 通道 L3 折行执行（count=1，网标=D）",
+          int((_d_ok.get("_net_fold") or {}).get("count") or 0) == 1
+          and [n["text"] for n in _d_ok.get("net_labels") or []] == ["D", "D"],
+          str(_d_ok.get("_net_fold")))
+
+    # MUT-FOLD：真渲染 L3（关闭后处理）→ I31 必须重新点名 net1
+    import sch_render_golden as _rg
+    _old_dir = _rg.OUT_DIR
+    _old_e = os.environ.get("SCHEMATIC_MUT_NET_FOLD")
+    try:
+        _rg.OUT_DIR = RENDER_DIR
+        os.makedirs(RENDER_DIR, exist_ok=True)
+        os.environ["SCHEMATIC_MUT_NET_FOLD"] = "off"
+        _rg.render_one("L3")
+    finally:
+        _rg.OUT_DIR = _old_dir
+        if _old_e is None:
+            os.environ.pop("SCHEMATIC_MUT_NET_FOLD", None)
+        else:
+            os.environ["SCHEMATIC_MUT_NET_FOLD"] = _old_e
+    try:
+        _dm = json.load(open(os.path.join(RENDER_DIR, "L3.geom.json"),
+                             encoding="utf-8"))
+        _hit = [h for h in A.long_seg(_dm)["hits"] if h["net"] == "1"]
+        check("MUT-FOLD 关闭后处理 → L3 I31 复红并点名 net1",
+              bool(_hit), str([(h["net"], h["len_cm"]) for h in _hit[:2]]))
+    except Exception as _exc:                       # noqa: BLE001
+        check("MUT-FOLD 关闭后处理 → L3 I31 复红并点名 net1", False,
+              str(_exc)[:120])
+
+
+def check_power_ports():
+    """sidecar power_ports 全量存在；任何标注不得与端口字形相交（I33 依赖）。"""
+    import glob
+    import json
+    n, missing, overlaps = 0, [], 0
+    for f in glob.glob(os.path.join(FALLBACK_DIR, "*.geom.json")):
+        cid = os.path.basename(f).split(".")[0]
+        try:
+            d = json.load(open(f, encoding="utf-8"))
+        except Exception:
+            continue
+        n += 1
+        if "power_ports" not in d:
+            missing.append(cid)
+            continue
+        pps = d.get("power_ports") or []
+        for lb in d.get("labels") or []:
+            a = lb.get("rect")
+            if not a:
+                continue
+            for pp in pps:
+                b = pp.get("rect")
+                if not b:
+                    continue
+                ox = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
+                oy = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+                if ox > 0 and oy > 0:
+                    overlaps += 1
+    check("sidecar power_ports 全量存在", n >= 34 and not missing,
+          "n=%d missing=%s" % (n, missing[:5]))
+    check("标注 × power_ports 墨迹相交=0", overlaps == 0, "overlaps=%d" % overlaps)
+
 
 def main(argv):
     do_render = "--render" in argv
     run_gates(IDS, do_render)
+    check_fold_scope()
+    check_power_ports()
     if "--mutations" in argv:
         print("== 变异（门必须有牙）==")
         mutations()

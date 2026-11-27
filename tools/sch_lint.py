@@ -41,7 +41,7 @@ RULES = [
     ("R09", "本体轮廓互不重叠", "high"),
     ("R10", "走线全部正交", "blocker"),               # B21-2：H5 无斜线
     ("R11", "走线不穿本体内部", "high"),
-    ("R12", "标注盒互不重叠", "info"),                # H3 精判在 sch_readable（0.5 面积比）
+    ("R12", "标注盒互不重叠", "blocker"),            # H3 精判在 sch_readable（0.5 面积比）
     ("R13", "标注不压本体轮廓", "info"),              # B21-2：软门——文字×图元允许
     ("R14", "地符号/地轨存在", "medium"),
     ("R15", "字号 ≥ 6 pt", "info"),                  # B21-2：字号硬门改 5pt（导出参数夹取），旧 6pt 阈值降 info
@@ -59,13 +59,14 @@ RULES = [
     ("R27", "label-ambiguous：最近本体与次近本体距离差 ≥0.6 格", "info"),
 ]
 # B21-2 严重度重映射说明（任务书 §3，逐条依据见 REPORT-B21.md）：
-#   blocker = H1–H7 对应判据（R01/R02/R03/R04/R05/R06/R07/R10/R18/R19/R20/R21/R24）；
+#   blocker = H1–H7 对应判据（R01/R02/R03/R04/R05/R06/R07/R10/R18/R19/R20/R21/R24）
+#             + R12（v1.14.1 S9：用户第②类缺陷"两字重叠 >50%"，实测 34 张 = 0）；
 #   info    = R25/R26/R27（任务书点名降级）+ R13/R15/R16/R17/R23（软门/构图/风格）；
 #   high    = 影响可读但不属 H1–H7 精确定义的 R08/R09/R11/R14/R22（重判理由见报告）。
-# v1.8.1 T3（mpl 通道收口）：R12/R13/R26/R27 这四条**排版类**判据统一为 info。
-#   依据：mpl 是 legacy 兼容通道，只保证拓扑与符号正确，不保证排版（README 已知问题 1）；
-#   circuitikz 主通道的排版由 test/cases/tikz_geom_cases.py 的 lover/lborder/lwire/
-#   lglyph/lpair 独立把关，阈值一个字未动。**除这四条外，任何判据的严重度都不许动。**
+# v1.8.1 T3（mpl 通道收口）：R13/R26/R27 这四条**排版类**判据原统一 info。
+#   v1.14.1 S9：R12 升 blocker；R13 保持 info，但"深压（>15% 短边）且非中空框"
+#   仍升 high（severity_fail 分支）。依据：mpl 是 legacy 兼容通道，只保证拓扑与
+#   符号正确；circuitikz 主通道排版由 test/cases/tikz_geom_cases.py 独立把关。
 
 TEMPLATE_KINDS = ("struct", "curve", "waveform")
 
@@ -452,8 +453,32 @@ def lint_one(item_id, row, out_dir):
     label_symbol = 0
     deep_hits = 0
     r13_hits = []
+    _ink_list = geom.get("body_ink") or []
+
+    def _hollow_at(bi, b):
+        """中空框才允许按面积比降 info；本体墨迹超出框（>5%）算 solid。
+
+        `body_ink` 是逐本体墨迹**外包框**，无法分辨框内填充；继电器 K1 的
+        位号/数值整块在框内且框里无墨，仍按中空处理（旧签字口径）。
+        G26 的地符号不在 `bodies`，由 power_ports 障碍与 I33 兜底。
+        """
+        if bi >= len(_ink_list):
+            return True
+        ink = _ink_list[bi]
+        if isinstance(ink, dict):
+            ink = ink.get("rect")
+        if not ink or len(ink) < 4:
+            return True
+        r = b["rect"]
+        tol = 0.05 * max(r[2], r[3], 1e-9)
+        if (ink[0] < r[0] - tol or ink[1] < r[1] - tol
+                or ink[0] + ink[2] > r[0] + r[2] + tol
+                or ink[1] + ink[3] > r[1] + r[3] + tol):
+            return False
+        return True
+
     for idx, box in enumerate(label_rects):
-        for b in boxes:
+        for bi, b in enumerate(boxes):
             if label_owners[idx] and b.get("owner") == label_owners[idx]:
                 continue
             br = b["rect"]
@@ -470,14 +495,18 @@ def lint_one(item_id, row, out_dir):
             # >15% 短边。
             inside = (ox * oy / (box[2] * box[3])
                       if box[2] > 0 and box[3] > 0 else 1.0)
+            hollow = _hollow_at(bi, b)
             label_symbol += 1
             r13_hits.append({
                 "label": (labels[idx].get("text")
                           if isinstance(labels[idx], dict) else ""),
                 "owner": b.get("owner"),
                 "depth_pt": round(depth, 2), "depth_pct": round(pct, 1),
-                "inside_ratio": round(inside, 2)})
-            if inside < 0.55 and pct > 15.0:
+                "inside_ratio": round(inside, 2), "hollow": hollow,
+                "body_ink": (_ink_list[bi] if bi < len(_ink_list) else None)})
+            # v1.14.1 S9：inside≥0.55 只有在**中空框**（该处本体 ink≈0）
+            # 时才降 info；压进实体符号（箭杆/极板/线圈/字形）仍须红。
+            if pct > 15.0 and (inside < 0.55 or not hollow):
                 deep_hits += 1
             break
     measured["label_over_body"] = label_symbol

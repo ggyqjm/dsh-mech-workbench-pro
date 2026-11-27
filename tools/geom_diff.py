@@ -1,0 +1,99 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""v1.14.1 S9：两棵树/两轮渲染的「几何变化图」清单（脚本化，禁手写）。
+
+用法：
+  python tools/geom_diff.py --old <dir> --new <dir> [--out test/out/geom-diff.json]
+
+判据（lead 对账口径）：PNG sha256 / page_cm / cell_cm 任一变化 → 列入清单。
+输出：JSON（全量）+ Markdown 表（stdout 与 .md 同名文件）。
+"""
+import argparse
+import glob
+import hashlib
+import json
+import os
+
+
+def _sha(path):
+    if not path or not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()[:12]
+
+
+def _load(d):
+    out = {}
+    for f in glob.glob(os.path.join(d, "*.geom.json")):
+        cid = os.path.basename(f).split(".")[0]
+        try:
+            with open(f, encoding="utf-8") as fh:
+                g = json.load(fh)
+        except Exception:
+            continue
+        png = os.path.join(d, cid + ".png")
+        out[cid] = {
+            "page_cm": g.get("page_cm"),
+            "cell_cm": g.get("cell_cm"),
+            "png_sha": _sha(png),
+            "png": png,
+        }
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--old", required=True)
+    ap.add_argument("--new", required=True)
+    ap.add_argument("--out", default=os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "test", "out", "geom-diff.json"))
+    a = ap.parse_args(argv)
+    old, new = _load(a.old), _load(a.new)
+    rows = []
+    for cid in sorted(set(old) | set(new)):
+        o, n = old.get(cid), new.get(cid)
+        if not o or not n:
+            rows.append({"id": cid, "changed": True,
+                         "note": "仅一侧存在"})
+            continue
+        reasons = []
+        if o.get("png_sha") != n.get("png_sha"):
+            reasons.append("png")
+        if o.get("page_cm") != n.get("page_cm"):
+            reasons.append("page")
+        if o.get("cell_cm") != n.get("cell_cm"):
+            reasons.append("cell")
+        rows.append({"id": cid, "changed": bool(reasons),
+                     "reasons": reasons,
+                     "old": o, "new": n})
+    changed = [r for r in rows if r["changed"]]
+    res = {"old": os.path.abspath(a.old), "new": os.path.abspath(a.new),
+           "n_old": len(old), "n_new": len(new),
+           "n_changed": len(changed),
+           "changed": changed, "all": rows}
+    os.makedirs(os.path.dirname(a.out), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as fh:
+        json.dump(res, fh, ensure_ascii=False, indent=2)
+    print("| 图 | 变化 | page_cm old → new | cell old → new | PNG sha old → new |")
+    print("|---|---|---|---|---|")
+    for r in changed:
+        if "old" not in r:
+            print("| %s | %s | - | - | - |" % (r["id"], r.get("note")))
+            continue
+        o, n = r["old"], r["new"]
+        print("| %s | %s | %s → %s | %s → %s | %s → %s |"
+              % (r["id"], ",".join(r["reasons"]),
+                 o.get("page_cm"), n.get("page_cm"),
+                 o.get("cell_cm"), n.get("cell_cm"),
+                 o.get("png_sha"), n.get("png_sha")))
+    print("\n%d 图对比，%d 张变化（%s）"
+          % (len(rows), len(changed), a.out))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

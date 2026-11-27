@@ -1343,6 +1343,9 @@ def render(spec, drawing=None):
                "bbox_owners": bbox_owners,
                "bodies": geom_bodies,
                "body_ink": geom_body_ink,
+               # v1.14.1 S9：字段与 tikz 侧车对齐（mpl 不折行、无端口字形项）
+               "net_fold": {"count": 0, "nets": []},
+               "power_ports": [],
                "backend": "mpl",
                "ink_bbox_pt": _ink_bbox,
                "ink_bbox_px": _ink_bbox_px,

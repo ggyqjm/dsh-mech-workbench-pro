@@ -558,6 +558,24 @@ def build_sidecar(drawing, td, svg_data, scale):
     # v1.14.0 S2：body_ink 与 bodies 逐项对齐（2 端器件本体 + 块本体），
     # 已去引脚引线。band_place 只认这个字段，不许拿含引线的字形盒当障碍。
     body_ink = list(body_rects_raw) + block_inks
+    # v1.14.1 S9：电源/地端口字形墨迹盒（lead I33 的唯一依赖）。
+    try:
+        from schematic_labels import power_port_boxes as _pp_boxes
+        _pp_eng = _pp_boxes(drawing)
+    except Exception:                       # pragma: no cover - 路径未挂时降级
+        _pp_eng = []
+    power_ports_svg = []
+    for _pp in _pp_eng:
+        _q = M(E((_pp["x"], _pp["y"])))
+        _r = _pp["rect"]
+        _c1 = M(E((_r[0], _r[1])))
+        _c2 = M(E((_r[2], _r[3])))
+        power_ports_svg.append({"net": _pp["net"], "kind": _pp["kind"],
+                                "x": _q[0], "y": _q[1],
+                                "rect": [min(_c1[0], _c2[0]),
+                                         min(_c1[1], _c2[1]),
+                                         abs(_c2[0] - _c1[0]),
+                                         abs(_c2[1] - _c1[1])]})
     # v1.7.3 B3：块可见边框仍要留给 label-on-border 判据（MUT-GEOM-b）。
     # 分配区 rect 对 IC/逻辑块就是 TikZ 画出的矩形边线本身，故另存一份
     # block_borders 专供该判据；block_rects 依旧为空，oracle 契约不变。
@@ -629,6 +647,9 @@ def build_sidecar(drawing, td, svg_data, scale):
         "block_types": block_types, "block_borders": block_borders,
         "blocks": blocks_contract,
         "body_ink": body_ink,       # v1.14.0 S2：去引脚本体盒，与 bodies 对齐
+        "power_ports": power_ports_svg,   # v1.14.1 S9：端口字形盒（I33）
+        # v1.14.1 S9：长网折行执行凭据（count==0 也要有键，门才能断言"跑没跑"）
+        "net_fold": drawing.get("_net_fold") or {"count": 0, "nets": []},
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
         "wire_nets": wire_nets,     # v1.11.0 M2：与 wire_polys 对齐的网络名

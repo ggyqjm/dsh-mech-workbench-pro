@@ -578,6 +578,9 @@ def emit_tikz(drawing, spec=None, faults=None):
         elif btype in ("U", "OPAMP"):
             node_type = "op amp"
             term_anchor = {"in1": "-", "in2": "+", "out": "out"}
+            # v1.14.1 S9：布局交换了反馈输入到 −（上）侧时，锚点名同步反向。
+            if blk.get("anchor_table"):
+                term_anchor = {"in1": "+", "in2": "-", "out": "out"}
             # S5.2：字形中心 = 布局定型后由锚点端子反推的中心（唯一真值），
             # 不再用块框中心——插列把块拉宽时两者会差 0.5 格以上。
             if blk.get("glyph_center"):

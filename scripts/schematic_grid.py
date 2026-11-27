@@ -207,10 +207,166 @@ def _net_ok(held, net):
     return False
 
 
+def _net_fold_pin_index(drawing):
+    idx = {}
+    for b in drawing.get("blocks") or []:
+        nmap = b.get("node_map") or {}
+        for tname in (b.get("terminals") or {}):
+            nd = nmap.get(tname)
+            if nd is not None:
+                idx.setdefault(str(nd), set()).add("%s.%s" % (b.get("name"), tname))
+    for p in drawing.get("ports") or []:
+        if p.get("node") is not None:
+            idx.setdefault(str(p["node"]), set()).add("%s.1" % p.get("name"))
+    return idx
+
+
+def _net_fold_postprocess(drawing, spec):
+    """v1.14.1 S9：长网折行（同名网标 + ≤1 格短管），只在 tikz 通道生效。
+
+    触发与 I31 同口径：`limit=min(0.6×内容跨度, 0.6×页宽估计)`，且长段
+    距页边 ≤1.0 格（页边 = 内容 bbox 边 + 2mm 白边）。mpl 渲染器不认
+    net_labels —— 对 mpl 必须原样返回，绝不许"删线不画标"。
+    """
+    backend = str((spec or {}).get("backend") or "").strip().lower()
+    if backend in ("mpl", "schemdraw-matplotlib"):
+        sys.stderr.write("net-fold skip (backend=%s)\n" % backend)
+        return drawing
+    if not (spec or {}).get("_tikz_channel"):
+        return drawing
+    # 纯门级图（HA/FA/计数器）自带端口圆与实线拓扑，门判据按"圆在最外列/
+    # 线到端口"验收；折行会删线换标，直接破坏 D7/D8。L3 走 _State，不受此限。
+    if drawing.get("layout_kind") == "digital_gates":
+        sys.stderr.write("net-fold skip (digital_gates)\n")
+        return drawing
+    if str(os.environ.get("SCHEMATIC_MUT_NET_FOLD", "")).lower() == "off":
+        return drawing
+    wires = drawing.get("wires") or []
+    if not wires:
+        return drawing
+    cell = 0.90
+    xs, ys = [], []
+    for pts, _net, _own in wires:
+        for q in pts:
+            xs.append(float(q[0]))
+            ys.append(float(q[1]))
+    if not xs:
+        return drawing
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    dx, dy = x1 - x0, y1 - y0
+    span = max(dx, dy) * cell
+    page_w_est = dx * cell + 0.4
+    limit = min(0.60 * span, 0.60 * page_w_est)
+    edge = 1.0        # 距页边 ≤1.0 格
+
+    rails = {str(drawing.get("supply")), str(drawing.get("ground"))}
+    flagged = []
+    for pts, net, _own in wires:
+        ns = str(net)
+        if ns in ("None", "", "0") or ns in rails:
+            continue
+        for a, b in zip(pts, pts[1:]):
+            ln = math.hypot(b[0] - a[0], b[1] - a[1]) * cell
+            if ln <= limit + 1e-9:
+                continue
+            if abs(b[1] - a[1]) <= 1e-9:          # 横段：距上/下页边
+                de = min(abs(a[1] - y0), abs(y1 - a[1])) + 0.22
+            elif abs(b[0] - a[0]) <= 1e-9:        # 竖段：距左/右页边
+                de = min(abs(a[0] - x0), abs(x1 - a[0])) + 0.22
+            else:
+                continue
+            if de <= edge + 1e-9:
+                flagged.append(ns)
+                break
+
+    names = dict((spec or {}).get("net_names") or {})
+    name_pins = dict((spec or {}).get("net_name_pins") or {})
+    pin_index = _net_fold_pin_index(drawing)
+    signal_nets = {str(net) for _p, net, _o in wires
+                   if str(net) not in ("None", "", "0") and str(net) not in rails}
+    if names:
+        missing = [k for k in names if str(k) not in signal_nets]
+        if missing:
+            raise EmbedError("net_names 指向不存在的网：%s（信号网=%s）"
+                             % (missing, sorted(signal_nets)))
+        if name_pins:
+            extra = [k for k in signal_nets if k not in {str(x) for x in names}]
+            if extra:
+                raise EmbedError("net_names 未覆盖信号网：%s（已知=%s）"
+                                 % (extra, sorted(names)))
+        for k, pins in name_pins.items():
+            sk = str(k)
+            want = {"%s.%s" % (a, b) for a, b in pins}
+            have = pin_index.get(sk, set())
+            if want != have:
+                raise EmbedError(
+                    "net_names[%s] 引脚集合不符：期望 %s，实际 %s"
+                    % (sk, sorted(want), sorted(have)))
+    flagged = sorted(set(flagged))
+    folded = []
+    skipped = []
+    for ns in flagged:
+        text = names.get(ns) or names.get(int(ns)) if ns.isdigit() else names.get(ns)
+        if not text:
+            port = next((p for p in drawing.get("ports") or []
+                         if str(p.get("node")) == ns and p.get("name")), None)
+            if port:
+                text = str(port["name"])
+        if not text:
+            skipped.append(ns)
+            sys.stderr.write("net-fold skip %s (no signal name)\n" % ns)
+            continue
+        # 删该网全部导线，按引脚朝外生成 1.0 格短管 + 同名网标
+        drawing["wires"] = [w for w in drawing["wires"]
+                            if str(w[1]) != ns]
+        drops = []
+        for b in drawing.get("blocks") or []:
+            nmap = b.get("node_map") or {}
+            rect = b.get("rect") or (0, 0, 0, 0)
+            bcx = (rect[0] + rect[2]) / 2.0
+            bcy = (rect[1] + rect[3]) / 2.0
+            for tname, tpos in (b.get("terminals") or {}).items():
+                if str(nmap.get(tname)) != ns:
+                    continue
+                ddx, ddy = tpos[0] - bcx, tpos[1] - bcy
+                if abs(ddx) >= abs(ddy):
+                    step = (1.0 if ddx > 0 else -1.0, 0.0)
+                else:
+                    step = (0.0, 1.0 if ddy > 0 else -1.0)
+                drops.append((tpos, (tpos[0] + step[0], tpos[1] + step[1])))
+        for p in drawing.get("ports") or []:
+            if str(p.get("node")) != ns or not p.get("pos"):
+                continue
+            tpos = p["pos"]
+            ddx, ddy = tpos[0] - (x0 + x1) / 2.0, tpos[1] - (y0 + y1) / 2.0
+            if abs(ddx) >= abs(ddy):
+                step = (1.0 if ddx > 0 else -1.0, 0.0)
+            else:
+                step = (0.0, 1.0 if ddy > 0 else -1.0)
+            drops.append((tpos, (tpos[0] + step[0], tpos[1] + step[1])))
+        for a, b in drops:
+            drawing["wires"].append(([tuple(a), tuple(b)], ns, "net_fold"))
+            drawing.setdefault("net_labels", []).append(
+                {"net": ns, "text": str(text), "pos": tuple(b),
+                 "src": "L" if b[0] < a[0] else "R"})
+        folded.append(ns)
+    if folded:
+        drawing["_net_fold"] = {"count": len(folded), "nets": folded,
+                                "skipped": skipped,
+                                "span_cm": round(span, 4),
+                                "limit_cm": round(limit, 4),
+                                "page_w_est": round(page_w_est, 4),
+                                "cell": cell}
+        print("net-fold %s -> %s" % (folded,
+              [n["text"] for n in drawing.get("net_labels") or []]),
+              file=sys.stderr)
+    return drawing
+
+
 # ---------------------------------------------------------------------------
 # 通用嵌入
 # ---------------------------------------------------------------------------
-def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
+def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     """嵌入布局。
 
     pitch: 三端块 C/E 端子列距（格）。1 = 现状（matplotlib 路线冻结）；
@@ -290,6 +446,13 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     # S5.3f（lead I3）：合并后仍成环的冗余绕行 → 生成森林保留一份。
     _break_cycles(drawing)
     return drawing
+
+
+def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
+    """唯一出口：三条布局分支统一收口后做长网折行（S9）。"""
+    drawing = _embed_impl(elements, spec, pitch=pitch,
+                          bridge_style=bridge_style)
+    return _net_fold_postprocess(drawing, spec)
 
 
 # ---------------------------------------------------------------------------
@@ -2042,6 +2205,21 @@ def _fold_two_shelves(drawing):
     return True
 
 
+def _opamp_feedback_pair(n1, n2, out, two_term, ground=None, supply=None):
+    """(fb1, fb2)：输入网是否经直连/两脚器件回到自身 out。
+
+    地/电源网上的两脚件是**负载**不是反馈（G8 的 RL 接 out↔0，不能把
+    in2=0 误判成反馈）——落在 ground/supply 上的输入直接不算反馈。
+    """
+    def _fb(nd):
+        if nd is None or nd == ground or nd == supply:
+            return False
+        if nd == out:
+            return True
+        return any(set(t.get("nodes") or []) == {nd, out} for t in two_term)
+    return _fb(n1), _fb(n2)
+
+
 class _State:
     def __init__(self, elements, spec, ground, supply, degree, nodes,
                  pitch=1.0):
@@ -2265,6 +2443,20 @@ class _State:
         return w, h
 
     def place_blocks(self):
+        _pf_hint = set((self.spec or {}).get("opamp_positive_feedback") or [])
+        _fb_decl = dict((self.spec or {}).get("opamp_feedback_side") or {})
+        _pol_force = str(os.environ.get(
+            "SCHEMATIC_MUT_OPAMP_POLARITY", "")).strip().lower()
+
+        def _declared_side(name):
+            if name in _fb_decl:
+                return str(_fb_decl[name]).strip().lower()
+            _sid = (self.spec or {}).get("id") or (self.spec or {}).get("name")
+            key = "%s.%s" % (_sid, name) if _sid else ""
+            if key and key in _fb_decl:
+                return str(_fb_decl[key]).strip().lower()
+            return ""
+
         order = sorted(self.blocks_elems,
                        key=lambda e: (min(self.col_rank.get(n, 9)
                                           for n in e["nodes"]), e["name"]))
@@ -2360,6 +2552,46 @@ class _State:
                              for p in sym.terminal_pins(
                                  _kind, e.get("params"), "h")}
                 node_map = {"in1": ns[0], "in2": ns[1], "out": ns[2]}
+                # v1.14.1 S9：反馈输入必须画在 −（上）侧。默认字形上=−、
+                # 下=+；若反馈在 in2，只交换两只端子的 y（不动行距/字形比例），
+                # 并下传 anchor_table 供 _finalize_block_anchors 反推中心。
+                anchor_table = None
+                _side = _declared_side(e["name"])
+                if _side and _side not in ("in1", "in2"):
+                    raise EmbedError(
+                        "运放 %s 的 opamp_feedback_side=%r 非法（只认 in1/in2）"
+                        % (e["name"], _side))
+                if not _side:
+                    _fb1, _fb2 = _opamp_feedback_pair(
+                        ns[0], ns[1], ns[2], self.two_term,
+                        ground=self.ground, supply=self.supply)
+                    if _fb1 and _fb2:
+                        raise EmbedError(
+                            "运放 %s 双反馈（in1=%s / in2=%s），不猜极性："
+                            "请用 spec 的 opamp_feedback_side 显式声明"
+                            % (e["name"], ns[0], ns[1]))
+                    if _fb2 and not _fb1:
+                        _side = "in2"
+                    elif _fb1 and not _fb2:
+                        _side = "in1"
+                    else:
+                        sys.stderr.write(
+                            "opamp no-feedback, kept default, %s\n" % e["name"])
+                _swap = (_side == "in2")
+                if _pol_force == "keep":
+                    _swap = False
+                elif _pol_force == "swap":
+                    _swap = True
+                elif e["name"] in _pf_hint:
+                    _swap = False
+                if _swap and "in1" in terminals and "in2" in terminals:
+                    _t1, _t2 = terminals["in1"], terminals["in2"]
+                    terminals["in1"] = (_t1[0], _t2[1])
+                    terminals["in2"] = (_t2[0], _t1[1])
+                    anchor_table = {
+                        "in1": sym.OPAMP_ANCHORS["in2"],
+                        "in2": sym.OPAMP_ANCHORS["in1"],
+                        "out": sym.OPAMP_ANCHORS["out"]}
                 # S5.2：网表节点落在块外半格（引脚锚点本身不一定是半格，
                 # 例如 in1.y=cy-0.35）；端子→节点由声明引线补齐，端子仍是
                 # 锚点本身（I14/墨迹级判据量的是端子，不是节点）。
@@ -2528,6 +2760,9 @@ class _State:
                                                       "OPAMP"),
                                 "anchor_pins": anchor_pins,
                                 "escape_nodes": dict(escape_nodes),
+                                "anchor_table": (anchor_table
+                                                 if t in ("U", "OPAMP")
+                                                 else None),
                                 "flip": self._flip_blocks.get(e["name"], False)})
 
     # ---- 2 端器件 ----
@@ -3858,21 +4093,24 @@ class _State:
         if not ((tp_in[0] < gx0 - EPS and tp_out[0] > gx1 + EPS)
                 or (tp_in[0] > gx1 + EPS and tp_out[0] < gx0 - EPS)):
             return None
-        esc = (blk.get("escape_nodes") or {}).get(tname)
-        if esc is None or abs(esc[0] - tp_in[0]) > 1.2:
-            return None
+        # v1.14.1 S9：交换极性后 escape 可能被半格吸附推到器件列（G20 的
+        # in2 escape 落到 R2 的 x=1.0），局部回线被自己的异网件挡死。这里
+        # 不再依赖 escape，直接取"本体左/右 0.5 格"的净空列。
+        _sx = -1.0 if tp_in[0] < gx0 else 1.0
+        _ex = round(tp_in[0] + _sx * 0.5, 6)
         near = (0.0, 1.0) if tp_in[1] >= gc[1] else (0.0, -1.0)
-        for dy in (near, (-near[0], -near[1])):
-            loop_y = round(gy1 + 0.5 if dy[1] > 0 else gy0 - 0.5, 6)
-            pts = [tp_in, (esc[0], tp_in[1]), (esc[0], loop_y),
-                   (tp_out[0], loop_y), tp_out]
-            if any(_eq(a, b) for a, b in zip(pts, pts[1:])):
-                continue
-            if not self._local_fb_clear(pts, blk, node):
-                continue
-            for q in pts[1:-1]:
-                self.channel_points.add((round(q[0], 6), round(q[1], 6)))
-            return pts
+        for _lx in (_ex, round(_ex + _sx * 0.5, 6)):
+            for dy in (near, (-near[0], -near[1])):
+                loop_y = round(gy1 + 0.5 if dy[1] > 0 else gy0 - 0.5, 6)
+                pts = [tp_in, (_lx, tp_in[1]), (_lx, loop_y),
+                       (tp_out[0], loop_y), tp_out]
+                if any(_eq(a, b) for a, b in zip(pts, pts[1:])):
+                    continue
+                if not self._local_fb_clear(pts, blk, node):
+                    continue
+                for q in pts[1:-1]:
+                    self.channel_points.add((round(q[0], 6), round(q[1], 6)))
+                return pts
         return None
 
     def _device_port_outward(self, dev, pin):
@@ -4807,7 +5045,7 @@ def _finalize_block_anchors(drawing):
             need = ("in1", "in2", "out")
             if not all(k in terms for k in need):
                 continue
-            a = sym.OPAMP_ANCHORS
+            a = blk.get("anchor_table") or sym.OPAMP_ANCHORS
             cxs = [terms[k][0] - a[k][0] for k in need]
             cys = [terms[k][1] + a[k][1] for k in need]
             if max(cxs) - min(cxs) > 1e-6 or max(cys) - min(cys) > 1e-6:

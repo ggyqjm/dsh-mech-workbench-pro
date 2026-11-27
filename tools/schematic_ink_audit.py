@@ -288,12 +288,132 @@ def page_width(d):
             "span_grid": {kk: round(v, 3) for kk, v in span.items()}}
 
 
+def opamp_polarity(d):
+    """运放极性：反馈输入必须画在字形 ``−``（上）侧。
+
+    只读**渲染侧车**的 ``pins``（x/y/node），不读 ``blocks[].ports``——
+    否则等于用布局计划量自己。上下方向由 sidecar ``affine.sign`` 决定
+    （sign<0 → y 越小越上；缺省按 SVG 向下）。
+    """
+    groups = {}
+    for p in d.get("pins") or []:
+        groups.setdefault(str(p.get("name")), []).append(p)
+    aff = d.get("affine") or {}
+    sign = aff.get("sign")
+    if sign is None:
+        sy = d.get("scale_y")
+        sign = -1.0 if (sy is None or float(sy) >= 0) else 1.0
+    upper_smaller = float(sign) < 0
+    # 地/电源网：落在其上的两脚件是负载，不是反馈（与布局端同口径）
+    rails = {str(p.get("node")) for p in (d.get("pins") or [])
+             if str(p.get("name", "")).lower() in ("gnd", "pwr", "vcc", "vee")}
+    # 两脚器件（节点对）——用于判反馈是否经 R/C 回到输入
+    two = []
+    for nm, ps in groups.items():
+        if nm.upper() in ("GND", "PWR", "NET", "VCC"):
+            continue
+        pnames = {str(p.get("pin")) for p in ps}
+        if len(ps) == 2 and pnames <= {"1", "2"}:
+            two.append({str(p.get("node")) for p in ps})
+    hits = []
+    checked = 0
+    for nm, ps in groups.items():
+        by_pin = {str(p.get("pin")): p for p in ps}
+        if not {"in1", "in2", "out"} <= set(by_pin):
+            continue
+        checked += 1
+        n1 = str(by_pin["in1"].get("node"))
+        n2 = str(by_pin["in2"].get("node"))
+        no = str(by_pin["out"].get("node"))
+
+        def _fb(nd):
+            if nd in rails:
+                return False
+            return nd == no or {nd, no} in two
+
+        fb1, fb2 = _fb(n1), _fb(n2)
+        if fb1 and fb2:
+            hits.append({"block": nm, "rule": "double-feedback",
+                         "feedback_net": "%s/%s" % (n1, n2)})
+            continue
+        if fb2 and not fb1:
+            fb_net = n2
+        elif fb1 and not fb2:
+            fb_net = n1
+        else:
+            continue
+        y1 = float(by_pin["in1"]["y"])
+        y2 = float(by_pin["in2"]["y"])
+        in1_upper = (y1 < y2) if upper_smaller else (y1 > y2)
+        want_in1_upper = (fb_net == n1)
+        if in1_upper != want_in1_upper:
+            hits.append({"block": nm, "rule": "polarity",
+                         "feedback_net": fb_net,
+                         "upper_net": n1 if in1_upper else n2,
+                         "y_in1": round(y1, 3), "y_in2": round(y2, 3)})
+    return {"ok": not hits, "checked": checked, "hits": hits}
+
+
+def detour(d, min_ratio=2.0):
+    """报告指标（不升门）：逐网 `ink_len / Manhattan_MST(引脚)`。"""
+    pins = {}
+    for p in d.get("pins") or []:
+        pins.setdefault(str(p.get("node")), []).append(p)
+    rails = {str(p.get("node")) for p in (d.get("pins") or [])
+             if str(p.get("name", "")).lower() in ("gnd", "pwr", "vcc", "vee")}
+    cell = float(d.get("cell_cm") or 1.0)
+    k = float(d.get("scale_x") or 1.0)
+    ink = {}
+    for poly, net in zip(d.get("wire_polys") or [], d.get("wire_nets") or []):
+        s = 0.0
+        for a, b in zip(poly, poly[1:]):
+            s += math.hypot(b[0] - a[0], b[1] - a[1])
+        ink[str(net)] = ink.get(str(net), 0.0) + s / k * cell
+    out = []
+    for net, ps in pins.items():
+        if net in rails or str(net) in ("", "0", "None"):
+            continue
+        if any(str(p.get("name")).upper() == "NET" for p in ps):
+            continue
+        pts = [(float(p["x"]) / k, float(p["y"]) / k) for p in ps]
+        if len(pts) < 2:
+            continue
+        used = [0]
+        rem = set(range(1, len(pts)))
+        mst = 0.0
+        while rem:
+            best = None
+            for i in used:
+                for j in rem:
+                    dd = abs(pts[i][0] - pts[j][0]) + abs(pts[i][1] - pts[j][1])
+                    if best is None or dd < best[0]:
+                        best = (dd, j)
+            mst += best[0]
+            used.append(best[1])
+            rem.remove(best[1])
+        mst_cm = mst * cell
+        if mst_cm <= 1e-9:
+            continue
+        ratio = ink.get(net, 0.0) / mst_cm
+        if ratio >= min_ratio:
+            out.append({"net": net, "ratio": round(ratio, 2),
+                        "ink_cm": round(ink.get(net, 0.0), 2),
+                        "mst_cm": round(mst_cm, 2),
+                        "pins": ["%s.%s" % (p.get("name"), p.get("pin"))
+                                 for p in ps]})
+    out.sort(key=lambda r: -r["ratio"])
+    return {"ok": not out, "hits": out}
+
+
 def audit(path, tol=DEFAULT_TOL):
     d = json.load(open(path, encoding="utf-8"))
     return {"file": os.path.basename(path),
             "netlist_ink": netlist_ink(d, tol),
             "no_ring": no_ring(d),
             "long_seg": long_seg(d),
+            "opamp_polarity": opamp_polarity(d),
+            "detour": detour(d),
+            "net_fold": d.get("net_fold") or {"count": 0},
             "page": page_width(d)}
 
 

@@ -581,9 +581,29 @@ def compare(spec, svg_data, geometry):
                    if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC")}
     # S8（lead ②）：折行同名网标（name == "NET"）= 同名等电位，与电源符号
     # 同口径：不要求两架墨迹同块（跨架连接由网标名字保证）。
+    # v1.14.1 S9（lead C）：同名网标必须与网**双射**——同名不得指多网、
+    # 同网不得有两个名字；否则"标错也连得通"（G17/G19/L3 的折行前提）。
+    mismatch = []
+    _net_text_to_nodes = {}
+    _node_to_texts = {}
+    for p in pins:
+        if str(p.get("name")) != "NET":
+            continue
+        _txt, _nd = str(p.get("pin")), str(p.get("node"))
+        _net_text_to_nodes.setdefault(_txt, set()).add(_nd)
+        _node_to_texts.setdefault(_nd, set()).add(_txt)
+    for _t, _ns in _net_text_to_nodes.items():
+        if len(_ns) > 1:
+            mismatch.append({"kind": "net_label_conflict",
+                             "detail": "同名网标指向多网：%s -> %s"
+                                       % (_t, sorted(_ns)), "where": None})
+    for _nd, _ts in _node_to_texts.items():
+        if len(_ts) > 1:
+            mismatch.append({"kind": "net_label_duplicate",
+                             "detail": "同网出现多个网标名：%s -> %s"
+                                       % (_nd, sorted(_ts)), "where": None})
     power_nodes |= {str(p["node"]) for p in pins
                     if str(p.get("name")) == "NET"}
-    mismatch = []
     if not pins:
         return {
             "ok": False,

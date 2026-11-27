@@ -753,6 +753,31 @@ def _pin_corridor(term, glyph_c, glyph_rect=None, half_band=0.21):
 # ---------------------------------------------------------------------------
 # place_labels：唯一决策入口
 # ---------------------------------------------------------------------------
+def power_port_boxes(drawing):
+    """电源/地端口字形墨迹盒（引擎坐标，y 向上）。
+
+    GND = 三横线在锚点下方；VCC = 上箭头在锚点上方。标注盒与这些盒相交
+    即"文字压符号墨迹"——G26 的 $V_{in}$ 压地符号就是此病（通用规则）。
+    """
+    out = []
+    for pp in drawing.get("power_ports") or []:
+        pos = pp.get("pos")
+        if not pos:
+            continue
+        x, y = float(pos[0]), float(pos[1])
+        kind = str(pp.get("kind") or "gnd").lower()
+        if kind == "vcc":
+            # 引擎 y 向下：VCC 箭头在锚点上方（y 减小）
+            r = [x - 0.16, y - 0.52, x + 0.16, y - 0.02]
+        else:
+            # GND 三横在锚点下方（y 增大）；盒紧贴真实字形，避免把
+            # 只是"靠近"的合法标签全局挤走。
+            r = [x - 0.26, y + 0.02, x + 0.26, y + 0.52]
+        out.append({"net": str(pp.get("net")), "kind": kind,
+                    "x": x, "y": y, "rect": r})
+    return out
+
+
 def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     """输入 embed() 的共享坐标层，输出唯一的标签决定。
 
@@ -1957,6 +1982,53 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         _d["box"], _v["box"] = _nd, _nb
         _d["pos"] = ((_nd[0] + _nd[2]) / 2.0, (_nd[1] + _nd[3]) / 2.0)
         _v["pos"] = ((_nb[0] + _nb[2]) / 2.0, (_nb[1] + _nb[3]) / 2.0)
+
+    # v1.14.1 S9：只对**真的压到电源/地端口字形**的标签做最小让位，
+    # 不参与全局重排（全局障碍会把 G1/G7/G14 等无关图的标签挤红）。
+    _pp_rects = [p["rect"] for p in power_port_boxes(drawing)]
+    if _pp_rects:
+        _offs = [(0, -0.5), (0, 0.5), (-0.5, 0), (0.5, 0),
+                 (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5),
+                 (0, -1.0), (0, 1.0), (-1.0, 0), (1.0, 0),
+                 (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0),
+                 (0, -1.5), (0, 1.5), (-1.5, 0), (1.5, 0)]
+        for _i, _lb in enumerate(labels):
+            if not any(_boxes_overlap(_lb["box"], _r) for _r in _pp_rects):
+                continue
+            _w = _lb["box"][2] - _lb["box"][0]
+            _h = _lb["box"][3] - _lb["box"][1]
+            _cx = (_lb["box"][0] + _lb["box"][2]) / 2.0
+            _cy = (_lb["box"][1] + _lb["box"][3]) / 2.0
+            for _dx, _dy in _offs:
+                _nb = [_cx + _dx - _w / 2.0, _cy + _dy - _h / 2.0,
+                       _cx + _dx + _w / 2.0, _cy + _dy + _h / 2.0]
+                if (_nb[0] < frame[0] or _nb[1] < frame[1]
+                        or _nb[2] > frame[2] or _nb[3] > frame[3]):
+                    continue
+                if any(_boxes_overlap(_nb, _r) for _r in _pp_rects):
+                    continue
+                if any(_boxes_overlap(_nb, _g) for _g in glyph_obstacles):
+                    continue
+                if any(_boxes_overlap(_nb, _r) for _r in block_rects):
+                    continue
+                if any(_boxes_overlap(_nb, _o["box"])
+                       for _j, _o in enumerate(labels) if _j != _i):
+                    continue
+                _wire_hit = False
+                for _pts, _n, _ow in drawing.get("wires") or []:
+                    for _a, _b in zip(_pts, _pts[1:]):
+                        if _seg_rect_hit(_a, _b, _nb[0], _nb[1],
+                                         _nb[2], _nb[3]):
+                            _wire_hit = True
+                            break
+                    if _wire_hit:
+                        break
+                if _wire_hit:
+                    continue
+                _lb["box"] = _nb
+                _lb["pos"] = ((_nb[0] + _nb[2]) / 2.0,
+                              (_nb[1] + _nb[3]) / 2.0)
+                break
 
     if _DEBUG_PICK:
         for _lb in labels:

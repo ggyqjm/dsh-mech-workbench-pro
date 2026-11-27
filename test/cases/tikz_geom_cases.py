@@ -35,6 +35,7 @@ import schematic_oracle as oracle  # noqa: E402
 import schematic_symbols as syms  # noqa: E402  (v1.13.0 S1：字形引脚真源)
 import tikz_cases as tc  # noqa: E402
 import tikz_emit  # noqa: E402  (v1.7.8 A1/A4：parse_labels 读 B20L 计划标签)
+import schematic_ink_audit as _ink  # noqa: E402  (S9：运放极性判据)
 
 PT_PER_CM = tc.PT_PER_CM
 
@@ -1366,10 +1367,13 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
     tpin_bad = check_terminal_pin_coincident(drawing)
     # v1.13.0 S1+：墨迹级判据——字形窗口内的真实笔迹必须轴向、不得穿字形。
     ink_bad = check_glyph_ink_lead(svg_data, sidecar, drawing)
+    # v1.14.1 S9：运放极性——反馈输入必须画在 −（上）侧。只读侧车 pins。
+    opolar = _ink.opamp_polarity(sidecar)
     return {"ok": not (diag or wbody or lborder or ll_over or bt_over
                        or ldot or lwire or ldetach
                        or lglyph or lpair or porder or ptex or lanchor
-                       or lead_bad or tpin_bad or ink_bad),
+                       or lead_bad or tpin_bad or ink_bad
+                       or opolar["hits"]),
             "diagonal": [list(s["p1"]) + list(s["p2"]) for s in diag],
             "wire_body": len(wbody),
             "wire_body_2t_warning": len(wbody_2t),
@@ -1387,6 +1391,7 @@ def scan_tex(drawing, spec, tex, tag="gscan", diagram_id=None):
             "des_anchor": lanchor, "cell_pt": _cell_pt,
             "lead_orthogonal": lead_bad, "terminal_pin": tpin_bad,
             "glyph_ink": ink_bad,
+            "opamp_polarity": opolar["hits"],
             "b20l": b20l, "affine": sidecar.get("affine"),
             "n_wire_segs": len(wires), "n_labels": len(pdf_labels)}
 
@@ -1426,7 +1431,7 @@ def scan_all(out_path=None, ids=None):
 
     口径边界（v1.8.1 T3）：本文件量的是 **circuitikz 主通道** 的排版
     （diag/wbody/lborder/lover/btov/dot/wire/detach/glyph/pair），阈值不变。
-    `tools/sch_lint.py` 里的 **R12/R13/R26/R27 是 mpl 兼容通道的旧排版存量**
+    `tools/sch_lint.py` 里的 **R13/R26/R27 是 mpl 兼容通道的旧排版存量**
     （标注互叠/压本体/压导线/密度），已在 lint 侧降为 info——**仅 mpl 通道**，
     不参与本门；mpl 只保证拓扑与符号正确，不保证排版（README 已知问题 1）。
     """
@@ -2002,6 +2007,46 @@ def run_mutations():
     _ov11 = _r11.get("label_overlap") or []
     res["MUT-L11"] = {"ok": len(_ov11) > 0, "label_overlap": _ov11,
                       "note": "PAIR_GAP_PT=-20pt（val 压进 des >50%）→ 必红"}
+    # ---- v1.14.1 S9：MUT-A6 运放极性（死变异防护：tex 必须真的变）----
+    _env_key = "SCHEMATIC_MUT_OPAMP_POLARITY"
+    _old_env = os.environ.get(_env_key)
+    try:
+        _sp0, _el0, _d0 = tc.build_drawing("G26", pitch=2.0)
+        _tex0 = tc.emit_tikz(_d0, _sp0)
+        _b0 = next((b for b in _d0.get("blocks") or []
+                    if b.get("name") == "U1"), {})
+        os.environ[_env_key] = "keep"
+        _sp1, _el1, _d1 = tc.build_drawing("G26", pitch=2.0)
+        _tex1 = tc.emit_tikz(_d1, _sp1)
+        _b1 = next((b for b in _d1.get("blocks") or []
+                    if b.get("name") == "U1"), {})
+        _r26 = scan_one("G26")
+        _h26 = _r26.get("opamp_polarity") or []
+        _t0 = _b0.get("terminals") or {}
+        _t1 = _b1.get("terminals") or {}
+        _yswapped = bool(
+            _t0 and _t1
+            and _t0["in1"][1] > _t0["in2"][1]
+            and _t1["in1"][1] < _t1["in2"][1])
+        res["MUT-A6-keep-G26"] = {
+            "ok": bool(_h26) and any("U1" in str(h.get("block")) for h in _h26)
+                  and (_tex1 != _tex0) and _yswapped,
+            "hits": _h26, "tex_changed": _tex1 != _tex0,
+            "y_swapped": _yswapped,
+            "note": "keep 必须让 G26.U1 红且 tex 真变（防 MUT-A3/A4 死变异）"}
+        os.environ[_env_key] = "swap"
+        _r8 = scan_one("G8")
+        _h8 = _r8.get("opamp_polarity") or []
+        res["MUT-A6-swap-G8"] = {
+            "ok": bool(_h8),
+            "hits": _h8,
+            "note": "强制 swap 必须让 G8（反馈在 in1）变红"}
+    finally:
+        if _old_env is None:
+            os.environ.pop(_env_key, None)
+        else:
+            os.environ[_env_key] = _old_env
+
     return res
 
 

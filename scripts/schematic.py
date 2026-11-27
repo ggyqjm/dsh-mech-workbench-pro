@@ -1248,7 +1248,7 @@ def main(argv):
     if (result.get("backend_fallback") or _bk.startswith("mpl")
             or _bk in ("mpl-grid", "schemdraw-matplotlib")):
         result["backend_note"] = (
-            "legacy-mpl: 只保证拓扑与符号，不保证排版（R12/R13/R26/R27 为 info）")
+            "legacy-mpl: 只保证拓扑与符号，不保证排版（R12=blocker；R13/R26/R27 为 info）")
     else:
         result["backend_note"] = None
     sys.stdout.write(json.dumps(result, ensure_ascii=False))

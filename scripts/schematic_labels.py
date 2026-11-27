@@ -1983,52 +1983,119 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         _d["pos"] = ((_nd[0] + _nd[2]) / 2.0, (_nd[1] + _nd[3]) / 2.0)
         _v["pos"] = ((_nb[0] + _nb[2]) / 2.0, (_nb[1] + _nb[3]) / 2.0)
 
-    # v1.14.1 S9：只对**真的压到电源/地端口字形**的标签做最小让位，
-    # 不参与全局重排（全局障碍会把 G1/G7/G14 等无关图的标签挤红）。
+    # v1.14.1 S9：标注不得被**符号墨迹/导线**贯穿（I34 的本体侧镜像）。
+    # 只对已经相交的标签做最小让位，不参与全局重排（避免无关图被挤红）。
     _pp_rects = [p["rect"] for p in power_port_boxes(drawing)]
-    if _pp_rects:
-        _offs = [(0, -0.5), (0, 0.5), (-0.5, 0), (0.5, 0),
-                 (-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5),
-                 (0, -1.0), (0, 1.0), (-1.0, 0), (1.0, 0),
-                 (-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0),
-                 (0, -1.5), (0, 1.5), (-1.5, 0), (1.5, 0)]
-        for _i, _lb in enumerate(labels):
-            if not any(_boxes_overlap(_lb["box"], _r) for _r in _pp_rects):
+    _dev_boxes = [(_rect_xy(dv["body_rect"]), str(dv.get("name")))
+                  for dv in devices]
+    _dev_pad = 0.12
+    if os.environ.get("DSH_DEBUG_LABEL"):
+        print("NUDGE start pp=%d dev=%d labels=%d"
+              % (len(_pp_rects), len(_dev_boxes), len(labels)),
+              file=sys.stderr)
+        for _lb0 in labels:
+            if str(_lb0.get("owner")) in ("Vin", "Vout"):
+                print("  LAB %s %s box=%s" % (_lb0.get("owner"),
+                                              _lb0.get("kind"),
+                                              [round(_v, 2) for _v in _lb0["box"]]),
+                      file=sys.stderr)
+        for _r in _pp_rects:
+            print("  PP %s" % [round(_v, 2) for _v in _r], file=sys.stderr)
+
+    def _dev_hit(box, owner):
+        for _r, _nm in _dev_boxes:
+            if _nm == owner:
                 continue
-            _w = _lb["box"][2] - _lb["box"][0]
-            _h = _lb["box"][3] - _lb["box"][1]
-            _cx = (_lb["box"][0] + _lb["box"][2]) / 2.0
-            _cy = (_lb["box"][1] + _lb["box"][3]) / 2.0
+            if _boxes_overlap([_r[0] - _dev_pad, _r[1] - _dev_pad,
+                               _r[2] + _dev_pad, _r[3] + _dev_pad], box):
+                return True
+        return False
+
+    def _wire_hit(box):
+        for _pts, _n, _ow in drawing.get("wires") or []:
+            for _a, _b in zip(_pts, _pts[1:]):
+                if _seg_rect_hit(_a, _b, box[0], box[1], box[2], box[3]):
+                    return True
+        return False
+
+    _by_owner = {}
+    for _i0, _lb0 in enumerate(labels):
+        _by_owner.setdefault(str(_lb0.get("owner") or ""), []).append(_i0)
+    _units, _seen_owner = [], set()
+    for _i0, _lb0 in enumerate(labels):
+        _o0 = str(_lb0.get("owner") or "")
+        if _o0 in _seen_owner:
+            continue
+        _idxs = _by_owner.get(_o0) or [_i0]
+        _kk = {str(labels[_j].get("kind") or "") for _j in _idxs}
+        _units.append(_idxs if {"des", "val"} <= _kk else [_i0])
+        _seen_owner.add(_o0)
+    if (os.environ.get("SCHEMATIC_MUT_LABEL_INK") != "keep"
+            and not (spec or {}).get("_template_info")
+            and (_pp_rects or _dev_boxes)):
+        _offs = []
+        for _rr in (0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0,
+                    4.5, 5.0, 5.5, 6.0):
+            for _ux, _uy in ((0, -1), (0, 1), (-1, 0), (1, 0),
+                             (-1, -1), (1, -1), (-1, 1), (1, 1)):
+                _offs.append((round(_ux * _rr, 2), round(_uy * _rr, 2)))
+
+        def _bad_box(_bx, _own):
+            return (any(_boxes_overlap(_bx, _r) for _r in _pp_rects)
+                    or _dev_hit(_bx, _own) or _wire_hit(_bx))
+
+        def _clear_box(_bx, _own, _skip):
+            if (_bx[0] < frame[0] or _bx[1] < frame[1]
+                    or _bx[2] > frame[2] or _bx[3] > frame[3]):
+                return False
+            if any(_boxes_overlap(_bx, _r) for _r in _pp_rects):
+                return False
+            if _dev_hit(_bx, _own):
+                return False
+            if any(_boxes_overlap(_bx, _g) for _g in glyph_obstacles):
+                return False
+            if any(_boxes_overlap(_bx, _r) for _r in block_rects):
+                return False
+            if any(_boxes_overlap(_bx, labels[_j]["box"])
+                   for _j in range(len(labels)) if _j not in _skip):
+                return False
+            return not _wire_hit(_bx)
+
+        for _idxs in _units:
+            # des/val 成对时只处理**压到电源/地端口**的那一只：单独微移可
+            # 保持 pair 相对位置（S9 已验证）；压本体/导线交给初始 pick。
+            if len(_idxs) > 1:
+                _pp_bad = [j for j in _idxs
+                           if any(_boxes_overlap(labels[j]["box"], _r)
+                                  for _r in _pp_rects)]
+                if not _pp_bad:
+                    continue
+                _idxs = _pp_bad[:1]
+            _own = str(labels[_idxs[0]].get("owner") or "")
+            if not any(_bad_box(labels[_j]["box"], _own) for _j in _idxs):
+                continue
+            if os.environ.get("DSH_DEBUG_LABEL"):
+                print("NUDGE bad %s" % _own, file=sys.stderr)
+            _skip = set(_idxs)
+            _max_r = 1.2 if str(labels[_idxs[0]].get("kind")) == "port" else 6.0
+            _moved = False
             for _dx, _dy in _offs:
-                _nb = [_cx + _dx - _w / 2.0, _cy + _dy - _h / 2.0,
-                       _cx + _dx + _w / 2.0, _cy + _dy + _h / 2.0]
-                if (_nb[0] < frame[0] or _nb[1] < frame[1]
-                        or _nb[2] > frame[2] or _nb[3] > frame[3]):
+                if (_dx * _dx + _dy * _dy) ** 0.5 > _max_r + 1e-9:
                     continue
-                if any(_boxes_overlap(_nb, _r) for _r in _pp_rects):
-                    continue
-                if any(_boxes_overlap(_nb, _g) for _g in glyph_obstacles):
-                    continue
-                if any(_boxes_overlap(_nb, _r) for _r in block_rects):
-                    continue
-                if any(_boxes_overlap(_nb, _o["box"])
-                       for _j, _o in enumerate(labels) if _j != _i):
-                    continue
-                _wire_hit = False
-                for _pts, _n, _ow in drawing.get("wires") or []:
-                    for _a, _b in zip(_pts, _pts[1:]):
-                        if _seg_rect_hit(_a, _b, _nb[0], _nb[1],
-                                         _nb[2], _nb[3]):
-                            _wire_hit = True
-                            break
-                    if _wire_hit:
-                        break
-                if _wire_hit:
-                    continue
-                _lb["box"] = _nb
-                _lb["pos"] = ((_nb[0] + _nb[2]) / 2.0,
-                              (_nb[1] + _nb[3]) / 2.0)
-                break
+                _nbs = []
+                for _j in _idxs:
+                    _b0 = labels[_j]["box"]
+                    _nbs.append([_b0[0] + _dx, _b0[1] + _dy,
+                                 _b0[2] + _dx, _b0[3] + _dy])
+                if all(_clear_box(_nb, _own, _skip) for _nb in _nbs):
+                    for _j, _nb in zip(_idxs, _nbs):
+                        labels[_j]["box"] = _nb
+                        labels[_j]["pos"] = ((_nb[0] + _nb[2]) / 2.0,
+                                             (_nb[1] + _nb[3]) / 2.0)
+                    _moved = True
+                    break
+            if (not _moved) and os.environ.get("DSH_DEBUG_LABEL"):
+                print("NUDGE fail %s" % _own, file=sys.stderr)
 
     if _DEBUG_PICK:
         for _lb in labels:

@@ -56,7 +56,11 @@ def check(name, ok, note=""):
 
 
 def _ensure_render(ids, do_render):
-    """--render 时把 12 张渲到独立目录（不与 golden 门并发写同一批 sidecar）。"""
+    """--render 时把图渲到独立目录；否则只读 v2-progress。
+
+    不再复用 RENDER_DIR 的旧产物——变异会往里写"故意坏"的 G1/L3，
+    复用会让下一轮门静默读到坏图（G1/L3 假红或假绿）。
+    """
     global SIDE_DIR
     if do_render:
         import sch_render_golden as rg
@@ -66,17 +70,7 @@ def _ensure_render(ids, do_render):
             rg.render_one(i)
         SIDE_DIR = RENDER_DIR
         return
-    def _fresh(path):
-        try:
-            import json
-            d = json.load(open(path, encoding="utf-8"))
-            return bool(d.get("page_cm"))
-        except Exception:
-            return False
-    if all(_fresh(os.path.join(RENDER_DIR, i + ".geom.json")) for i in ids):
-        SIDE_DIR = RENDER_DIR
-    else:
-        SIDE_DIR = FALLBACK_DIR
+    SIDE_DIR = FALLBACK_DIR
 
 
 def run_gates(ids, do_render=False):
@@ -112,7 +106,18 @@ def run_gates(ids, do_render=False):
             check("%s page-width 3–10.05cm & cell∈[0.79,0.90]" % i, ok,
                   "W=%.2f H=%.2f cell=%.3f"
                   % (pg["width_cm"], pg["height_cm"], pg["cell_cm"]))
-        # v1.14.1 S9：长网折行必须真的执行过（L3）；并做 limit 对账。
+        # v1.14.1 S9+（lead I34）：标注框内不得有贯穿式墨迹（像素级）。
+        iol = r.get("ink_over_label")
+        if iol is not None:
+            check("%s I34 ink-over-label=0" % i, not iol["hits"],
+                  "; ".join("%s[%s]列%dpx/行%dpx"
+                            % (h["text"], h["owner"], h["col_px"],
+                               h["row_px"]) for h in iol["hits"][:3]) or "0")
+            if iol.get("skipped"):
+                print("     I34 skip（块内符号）%s: %s"
+                      % (i, ", ".join("%s[%s]" % (s["text"], s["owner"])
+                                     for s in iol["skipped"][:3])))
+
         nf = r.get("net_fold") or {}
         if i == "L3":
             check("L3 net_fold 执行（count≥1 且含 net1）",
@@ -313,11 +318,118 @@ def check_power_ports():
     check("标注 × power_ports 墨迹相交=0", overlaps == 0, "overlaps=%d" % overlaps)
 
 
+    # ---- v1.14.1 S9+（lead I34）：像素级标注贯穿的变异 ----
+    p2 = os.path.join(SIDE_DIR, "G2.geom.json")
+    if os.path.isfile(p2):
+        try:
+            from PIL import Image, ImageDraw
+            import sch_render_golden as _rg
+            _d2 = json.load(open(p2, encoding="utf-8"))
+            _png2 = p2.replace(".geom.json", ".png")
+            _lab = next((l for l in _d2.get("labels") or []
+                         if l.get("text") == "$C_{1}$"), None)
+            _p0, _p1 = _d2.get("ink_bbox_pt") or [], _d2.get("ink_bbox_px") or []
+            if _lab and os.path.isfile(_png2) and len(_p0) == 4 and len(_p1) == 4:
+                _sx, _sy = _p1[2] / _p0[2], _p1[3] / _p0[3]
+                _cx = int(round(_p1[0] + (_lab["rect"][0]
+                                          + _lab["rect"][2] / 2 - _p0[0]) * _sx))
+                _y0 = int(round(_p1[1] + (_lab["rect"][1] - _p0[1]) * _sy))
+                _y1 = int(round(_y0 + _lab["rect"][3] * _sy))
+                _im = Image.open(_png2).convert("L")
+                ImageDraw.Draw(_im).line([(_cx, _y0), (_cx, _y1)],
+                                         fill=0, width=3)
+                _tmp = os.path.join(RENDER_DIR, "G2_mut_i34a.png")
+                os.makedirs(RENDER_DIR, exist_ok=True)
+                _im.save(_tmp)
+                _hit = A.ink_over_label(_d2, _tmp)
+                _named = any(h["owner"] == "C1" and h["col_px"] >= 3
+                             for h in (_hit or {}).get("hits") or [])
+                check("MUT-I34a 导线压字 → I34 红并点名 C1", _named,
+                      str((_hit or {}).get("hits", [])[:2]))
+                # 负对照：空白区同样注入 3px 线 → 不红
+                _im2 = Image.open(_png2).convert("L")
+                _W, _H = _im2.size
+                ImageDraw.Draw(_im2).line([(_W - 6, _H - 30),
+                                           (_W - 6, _H - 12)], fill=0, width=3)
+                _tmp2 = os.path.join(RENDER_DIR, "G2_mut_i34a_neg.png")
+                _im2.save(_tmp2)
+                _hit2 = A.ink_over_label(_d2, _tmp2)
+                check("MUT-I34a 负对照（空白区线不红）",
+                      not (_hit2 or {}).get("hits"),
+                      str((_hit2 or {}).get("hits", [])[:2]))
+            else:
+                check("MUT-I34a 导线压字 → I34 红并点名 C1", False,
+                      "缺 G2 $C_1$ 标签/PNG")
+        except Exception as _exc:                   # noqa: BLE001
+            check("MUT-I34a 导线压字 → I34 红并点名 C1", False,
+                  str(_exc)[:120])
+
+        # MUT-I34b：关闭标注让位 → G1 的 V_in 回压电容 → I34 必红点名
+        _old_lab = os.environ.get("SCHEMATIC_MUT_LABEL_INK")
+        _old_dir = None
+        try:
+            import sch_render_golden as _rg
+            _old_dir = _rg.OUT_DIR
+            _rg.OUT_DIR = RENDER_DIR
+            os.environ["SCHEMATIC_MUT_LABEL_INK"] = "keep"
+            _rg.render_one("G1")
+        finally:
+            try:
+                _rg.OUT_DIR = _old_dir
+            except Exception:
+                pass
+            if _old_lab is None:
+                os.environ.pop("SCHEMATIC_MUT_LABEL_INK", None)
+            else:
+                os.environ["SCHEMATIC_MUT_LABEL_INK"] = _old_lab
+        _pg = os.path.join(RENDER_DIR, "G1.geom.json")
+        try:
+            _dg = json.load(open(_pg, encoding="utf-8"))
+            _hg = A.ink_over_label(_dg, _pg.replace(".geom.json", ".png"))
+            _named_g = any(h["owner"] == "Vin"
+                           for h in (_hg or {}).get("hits") or [])
+            check("MUT-I34b V_in 强制压电容 → I34 红并点名 Vin", _named_g,
+                  str((_hg or {}).get("hits", [])[:2]))
+        except Exception as _exc:                   # noqa: BLE001
+            check("MUT-I34b V_in 强制压电容 → I34 红并点名 Vin", False,
+                  str(_exc)[:120])
+    else:
+        check("MUT-I34a 导线压字 → I34 红并点名 C1", False, "缺 G2 侧车")
+
+
+def check_i34_all():
+    """34 张全量 I34（像素级标注贯穿）——lead 新尺 3fd67409 的本体侧镜像。"""
+    import glob
+    import json
+    n, hits, skips = 0, [], []
+    for f in glob.glob(os.path.join(FALLBACK_DIR, "*.geom.json")):
+        cid = os.path.basename(f).split(".")[0]
+        try:
+            d = json.load(open(f, encoding="utf-8"))
+        except Exception:
+            continue
+        r = A.ink_over_label(d, f.replace(".geom.json", ".png"))
+        if r is None:
+            continue
+        n += 1
+        for h in r["hits"]:
+            hits.append((cid, h))
+        if r.get("skipped"):
+            skips.append(cid)
+    check("34 张 I34 ink-over-label=0", n >= 34 and not hits,
+          "; ".join("%s %s[%s]列%dpx"
+                    % (c, h["text"], h["owner"], h["col_px"])
+                    for c, h in hits[:3]) or "n=%d" % n)
+    if skips:
+        print("     I34 块内符号排除：%s" % ", ".join(sorted(skips)))
+
+
 def main(argv):
     do_render = "--render" in argv
     run_gates(IDS, do_render)
     check_fold_scope()
     check_power_ports()
+    check_i34_all()
     if "--mutations" in argv:
         print("== 变异（门必须有牙）==")
         mutations()

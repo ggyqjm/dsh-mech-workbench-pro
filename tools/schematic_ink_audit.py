@@ -405,6 +405,78 @@ def detour(d, min_ratio=2.0):
     return {"ok": not out, "hits": out}
 
 
+def ink_over_label(d, png_path):
+    """I34（lead 3fd67409）：标注框内不得有贯穿式墨迹（像素级）。
+
+    列：宽 ≥3px 且纵向覆盖 ≥85% 框高；行：高 ≥3px 且横向覆盖 ≥85% 框宽。
+    排除：标注框完整落在**自己所属块**框内（块名居中/块内符号属约定）。
+    返回 {"hits":[...], "skipped":[...]}；缺 PNG/依赖时返回 None。
+    """
+    try:
+        from PIL import Image
+        import numpy as np
+    except Exception:
+        return None
+    if not png_path or not os.path.isfile(png_path):
+        return None
+    p0 = d.get("ink_bbox_pt") or []
+    p1 = d.get("ink_bbox_px") or []
+    if len(p0) != 4 or len(p1) != 4 or not p0[2] or not p0[3]:
+        return None
+    sx, sy = p1[2] / p0[2], p1[3] / p0[3]
+    a = np.array(Image.open(png_path).convert("L"))
+    h, w = a.shape
+    blocks = []
+    for b in d.get("blocks") or []:
+        if isinstance(b, dict) and b.get("rect"):
+            blocks.append((str(b.get("id") or b.get("name") or ""), b["rect"]))
+    for b in d.get("block_rects") or []:
+        if isinstance(b, (list, tuple)) and len(b) >= 4:
+            blocks.append(("", list(b[:4])))
+    hits, skip = [], []
+    for lb in d.get("labels") or []:
+        r = lb.get("rect")
+        if not r or len(r) != 4 or r[2] <= 0 or r[3] <= 0:
+            continue
+        own = str(lb.get("owner") or "")
+        inside_own = False
+        for bid, br in blocks:
+            if bid and bid != own:
+                continue
+            if (br[0] - 0.6 <= r[0] and br[1] - 0.6 <= r[1]
+                    and br[0] + br[2] + 0.6 >= r[0] + r[2]
+                    and br[1] + br[3] + 0.6 >= r[1] + r[3]):
+                inside_own = True
+                break
+        x0 = int(round(p1[0] + (r[0] - p0[0]) * sx))
+        y0 = int(round(p1[1] + (r[1] - p0[1]) * sy))
+        x1 = int(round(x0 + r[2] * sx))
+        y1 = int(round(y0 + r[3] * sy))
+        x0, y0 = max(0, x0), max(0, y0)
+        x1, y1 = min(w, x1), min(h, y1)
+        if x1 - x0 < 8 or y1 - y0 < 8:
+            continue
+        m = a[y0:y1, x0:x1] < 120
+
+        def _maxrun(flags):
+            best = cur = 0
+            for f in flags:
+                cur = cur + 1 if f else 0
+                best = max(best, cur)
+            return best
+
+        colw = _maxrun([bool(m[:, j].mean() >= 0.85)
+                        for j in range(m.shape[1])])
+        roww = _maxrun([bool(m[i, :].mean() >= 0.85)
+                        for i in range(m.shape[0])])
+        if colw < 3 and roww < 3:
+            continue
+        item = {"text": str(lb.get("text") or ""), "owner": own,
+                "col_px": int(colw), "row_px": int(roww)}
+        (skip if inside_own else hits).append(item)
+    return {"hits": hits, "skipped": skip}
+
+
 def audit(path, tol=DEFAULT_TOL):
     d = json.load(open(path, encoding="utf-8"))
     return {"file": os.path.basename(path),
@@ -413,6 +485,8 @@ def audit(path, tol=DEFAULT_TOL):
             "long_seg": long_seg(d),
             "opamp_polarity": opamp_polarity(d),
             "detour": detour(d),
+            "ink_over_label": ink_over_label(
+                d, path.replace(".geom.json", ".png")),
             "net_fold": d.get("net_fold") or {"count": 0},
             "page": page_width(d)}
 

@@ -3,6 +3,29 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.14.1-S9+] - 2026-11-27
+
+**一句话**：新增像素级 I34（标注贯穿）后 G1 归零——`V_in` 移出电容极板、
+`V_out` 移出竖线；标注后处理障碍集并入器件本体墨迹与导线，成对标签只动
+压到电源端口的那一只；补 MUT-I34a/b 与 34 张全量 I34 门。冻结尺
+`3fd67409…` 34/34。
+
+### Added
+- `schematic_ink_audit.ink_over_label`（I34 像素镜像：列/行 ≥3px 且覆盖
+  ≥85% 框高/宽；块内符号排除）。
+- `schematic_ink_gates`：34 张全量 I34 检查、MUT-I34a（导线压字 → 点名 C1）
+  与负对照、MUT-I34b（关让位 → G1 的 Vin/Vout 复红点名）。
+- `SCHEMATIC_MUT_LABEL_INK=keep` 变异钩子（关闭标注让位）。
+
+### Changed
+- `place_labels` 后处理：障碍集 = 电源端口 + 全部器件 `body_rect+0.12` + 导线；
+  独立标签/端口名按 0.5 格径向让位；des/val 成对仅移动压到电源端口的一只。
+- G1：`V_in` [136.1,93.9]→[136.1,119.4]、`V_out` [172.7,97.7]→[160.0,84.9]，
+  PNG `0e236b4cf3bc→72fef7f85aaa`，page 6.963→6.587cm（宽）。
+- 连带让位：G14/G17/G20（见 `test/out/geom-diff-i34.json`），I34 全绿。
+- `schematic_ink_gates` 不再复用 `RENDER_DIR` 旧产物（变异写入的坏图会污染
+  下一轮门），无 `--render` 时只读 `v2-progress`。
+
 ## [1.14.1-S9] - 2026-11-27
 
 **一句话**：复判轮 6 条整改——运放反馈输入改画在 `−`（上）侧、L3 贴顶

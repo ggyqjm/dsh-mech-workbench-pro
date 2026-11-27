@@ -790,3 +790,78 @@ cell 带 / parity 1.15 一个字未动。
 ### 12.10 交付边界
 - 本轮**不 tag、不部署**；等 Lead 复判 + 用户签字后执行 `tag v1.14.1`
   与部署副本 `verify_installed`。
+
+## 13. v1.14.1-S9+：I34（标注贯穿）与 G1 修复
+
+**冻结尺**：`3fd6740923060b10cb6af250957716618e736844a6d8847b8ac230c45650ce0e`
+（lead 新增 I34；本报告不再使用"判据全绿 = 图对"的表述，见 §13.6）。
+
+### 13.1 结果
+- 冻结尺：**34/34，0 红**（G1 归零；L2 的两个 `∇` 进 `ink_over_label_skip`）。
+- 42/42 渲染 + oracle 42/42。
+- 几何门 42 张：XX 集合与基线相同（G7/G11/G16/G17/G18/F2），无新增；
+  G1、G4 由 XX 转 OK。
+- `schematic_ink_gates --mutations`：**97 checks / 0 failures**（含 I34 全量
+  与 MUT-I34a/b）。
+- `run_all` ×2：见 §13.5。
+
+### 13.2 G1 两处修复（既存缺陷，非本轮引入）
+| 项 | 1ecbda2 | 本轮 | 说明 |
+|---|---|---|---|
+| PNG sha | `0e236b4cf3bc` | `72fef7f85aaa` | |
+| page_cm | 6.963 × 9.581 | 6.587 × 9.581 | 标签内收，页宽 −0.376cm |
+| `$V_{in}$` rect | [136.1, 93.9] | [136.1, 119.4] | 移出 C2 极板 |
+| `$V_{out}$` rect | [172.7, 97.7] | [160.0, 84.9] | 移出竖线 |
+| I34 | 列 6px / 列 3px | 0 | 冻结尺归零 |
+
+- **定性证据**：`1ecbda2` 的 G1 不在其 S9 变化清单（`geom-diff-s9.json`），
+  且 `29b70fc → 49b7576` 的 `geom-diff-s8.json` 也没有 G1 → G1 PNG sha 在
+  `29b70fc / 49b7576 / 1ecbda2` 三处相同（`0e236b4cf3bc`）。
+- 修法（通用）：`place_labels` 后处理障碍集并入**全部器件本体墨迹**
+  （`devices[].body_rect + 0.12 格`）与**导线**；端口名/独立标签按 0.5 格
+  步长径向让位；成对 des/val 只移动"压到电源/地端口"的那一只，保持对位。
+- 本轮变化图（脚本 `tools/geom_diff.py`，`test/out/geom-diff-i34.json`）：
+  G1（上表）、G14（`b6e059cdc4a0 → 93f0a192d1e0`）、G17（`52c31a4cad44 →
+  3a1e669322ed`）、G20（`0823353f3c7f → da26c5513afa`，页高 9.811→9.803）。
+  均为同一通用规则的连带让位，I34/冻结尺全绿。
+
+### 13.3 MUT-I34a/b（门有牙）
+- `MUT-I34a`：在 G2 的 `$C_1$` 框中心注入 3px 竖线 → **红并点名
+  `$C_1$[C1] 列 3px`**；同图空白区注入同线 → **绿**（负对照）。
+- `MUT-I34b`：`SCHEMATIC_MUT_LABEL_INK=keep` 关闭让位后重渲 G1 →
+  **红并点名 `$V_{\mathrm{in}}$[Vin] 列 6px`、`$V_{\mathrm{out}}$[Vout] 列 3px`**。
+- 两条均接入 `schematic_ink_gates.py --mutations`，97/0。
+
+### 13.4 上一轮 5 条（落点 + 验证命令）
+| 项 | 落点 | 验证 |
+|---|---|---|
+| `net_names` 校验 | `_net_fold_postprocess`：id 存在 + `net_name_pins` 引脚集合一致，不匹配 `raise` 点名；L3 四网全覆盖 | `schematic_ink_gates.py --mutations`（"net_names 引脚集合不符 → raise 点名"） |
+| oracle 网标双射 | `schematic_oracle.py`：同名→同网、同网→同名；冲突进 `mismatch` | `sch_render_golden.py --all --gate`（G17/G19/L3 oracle 绿） |
+| `page_w_est` 对账 | `net_fold` 记 `span_cm/limit_cm/page_w_est`；门按真实 `page_cm.w` 重算 `limit_actual`，偏差 >0.05cm 红 | `schematic_ink_gates.py`（"L3 net_fold limit 对账"） |
+| 双反馈 hint | `opamp_feedback_side`（`<块>` 或 `<图号>.<块>`）优先；未声明双反馈 `raise` 并提示该键 | `tikz_geom_cases.py --mutations`（MUT-A6）+ 代码路径 |
+| `opamp_polarity` y 方向 | 从 sidecar `affine.sign` 取；缺省 SVG 向下；G19-U1 必绿、G19-U3 默认红 | `tikz_geom_cases.py`（42 张 `opamp_polarity` 命中 0） |
+
+### 13.5 run_all 幂等
+- run1（`test/out/runall-s10-1.log`）：**77/77、跳过 0、失败 0、10.7 分钟**。
+- run2（`test/out/runall-s10-2.log`）：**77/77、跳过 0、失败 0、11.0 分钟**
+  （逐项集合与 run1 一致；`[FAIL]` 0）。
+- 两遍 item 集合逐项一致；`[FAIL]` 0。
+
+### 13.6 判据覆盖范围 + 已知未覆盖项（替代"判据全绿 = 图对"）
+- **已覆盖**：导线连通/分裂（E1–E5）、环（I3）、长段（I31）、页宽/cell、
+  运放极性（只读 sidecar pins）、网标↔网双射、标注×电源端口墨迹（I33 数据）、
+  标注贯穿（I34 像素）、R12/R13/R26/R27、数字门 D1–D8、块几何。
+- **未覆盖/已知缺口**：
+  1. `I7/I8` 在 lead 冻结尺仍未实现；本仓库以 `tikz_geom_cases` 的
+     label-on-glyph / label-on-wire 分别覆盖，口径不等价。
+  2. `I33` 只覆盖 `power_ports`；地符号之外的普通符号墨迹仍靠 R13/I34。
+  3. I34 只抓"贯穿式"（≥85%），擦边/小面积相交不红（G9 的 2px 属此类，
+     已由通用规则移开但判据本身不报）。
+  4. mpl 侧车 `power_ports=[]`（mpl 通道无端口字形项），I33 对 mpl 不适用。
+  5. L3 仍走 `_State`（DFF 不在 `DIGITAL_GATES`），网标折是临时桥；
+     图族分家留 v1.15。
+  6. 几何门仍有 6 张 XX（G7/G11/G16/G17/G18/F2），是已签字的存量，
+     不与"34/34"混算。
+
+### 13.7 交付边界
+- 本轮**不 tag、不部署**；等 Lead 用 `3fd67409…` 复判 + 用户签字。

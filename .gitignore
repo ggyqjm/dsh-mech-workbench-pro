@@ -44,3 +44,7 @@ tools/tex-cache/tmp/
 tools/tex-cache/**/*.lock
 tools/tex-cache/**/*.prefetch
 tools/tex-cache/pdfcache/
+# v1.14.1 证据卫生：tectonic 解包时按需落盘的字体副本，属运行期缓存，
+# 不再入库（已入库的核心字体保持跟踪，避免离线包失效）。
+tools/tex-cache/bundles/data/**/*.otf
+tools/tex-cache/bundles/data/**/*.ttf

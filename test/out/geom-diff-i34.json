@@ -1,0 +1,907 @@
+{
+  "old": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress",
+  "new": "D:\\DSHwork\\v1140-work\\test\\out\\schematic\\v2-progress",
+  "old_sha": "1ecbda2",
+  "new_sha": "6cd02cd",
+  "n_old": 34,
+  "n_new": 34,
+  "n_changed": 4,
+  "changed": [
+    {
+      "id": "G1",
+      "changed": true,
+      "reasons": [
+        "png",
+        "page"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 6.963,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "0e236b4cf3bc",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G1.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.587,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "72fef7f85aaa",
+        "png": "test\\out\\schematic\\v2-progress\\G1.png"
+      }
+    },
+    {
+      "id": "G14",
+      "changed": true,
+      "reasons": [
+        "png"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 6.228,
+          "h": 6.88
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b6e059cdc4a0",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G14.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.228,
+          "h": 6.88
+        },
+        "cell_cm": 0.9,
+        "png_sha": "93f0a192d1e0",
+        "png": "test\\out\\schematic\\v2-progress\\G14.png"
+      }
+    },
+    {
+      "id": "G17",
+      "changed": true,
+      "reasons": [
+        "png"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 8.511,
+          "h": 18.671
+        },
+        "cell_cm": 0.9,
+        "png_sha": "52c31a4cad44",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G17.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 8.511,
+          "h": 18.671
+        },
+        "cell_cm": 0.9,
+        "png_sha": "3a1e669322ed",
+        "png": "test\\out\\schematic\\v2-progress\\G17.png"
+      }
+    },
+    {
+      "id": "G20",
+      "changed": true,
+      "reasons": [
+        "png",
+        "page"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 5.376,
+          "h": 9.811
+        },
+        "cell_cm": 0.9,
+        "png_sha": "0823353f3c7f",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G20.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 5.376,
+          "h": 9.803
+        },
+        "cell_cm": 0.9,
+        "png_sha": "da26c5513afa",
+        "png": "test\\out\\schematic\\v2-progress\\G20.png"
+      }
+    }
+  ],
+  "all": [
+    {
+      "id": "F1",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 9.98,
+          "h": 3.908
+        },
+        "cell_cm": 0.9,
+        "png_sha": "22bda7925f7d",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\F1.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 9.98,
+          "h": 3.908
+        },
+        "cell_cm": 0.9,
+        "png_sha": "22bda7925f7d",
+        "png": "test\\out\\schematic\\v2-progress\\F1.png"
+      }
+    },
+    {
+      "id": "F2",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 9.98,
+          "h": 4.946
+        },
+        "cell_cm": 0.9,
+        "png_sha": "46c6043a20e5",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\F2.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 9.98,
+          "h": 4.946
+        },
+        "cell_cm": 0.9,
+        "png_sha": "46c6043a20e5",
+        "png": "test\\out\\schematic\\v2-progress\\F2.png"
+      }
+    },
+    {
+      "id": "F3",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 10.0,
+          "h": 8.0
+        },
+        "cell_cm": 0.8465608465608466,
+        "png_sha": "260996c77f9a",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\F3.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 10.0,
+          "h": 8.0
+        },
+        "cell_cm": 0.8465608465608466,
+        "png_sha": "260996c77f9a",
+        "png": "test\\out\\schematic\\v2-progress\\F3.png"
+      }
+    },
+    {
+      "id": "G1",
+      "changed": true,
+      "reasons": [
+        "png",
+        "page"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 6.963,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "0e236b4cf3bc",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G1.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.587,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "72fef7f85aaa",
+        "png": "test\\out\\schematic\\v2-progress\\G1.png"
+      }
+    },
+    {
+      "id": "G10",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.411,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "6786158e22d2",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G10.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.411,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "6786158e22d2",
+        "png": "test\\out\\schematic\\v2-progress\\G10.png"
+      }
+    },
+    {
+      "id": "G11",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "47c789c72485",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G11.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "47c789c72485",
+        "png": "test\\out\\schematic\\v2-progress\\G11.png"
+      }
+    },
+    {
+      "id": "G12",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 8.929,
+          "h": 6.858
+        },
+        "cell_cm": 0.9,
+        "png_sha": "f284d24e7d86",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G12.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 8.929,
+          "h": 6.858
+        },
+        "cell_cm": 0.9,
+        "png_sha": "f284d24e7d86",
+        "png": "test\\out\\schematic\\v2-progress\\G12.png"
+      }
+    },
+    {
+      "id": "G13",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.137,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "58b536eaf9d3",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G13.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.137,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "58b536eaf9d3",
+        "png": "test\\out\\schematic\\v2-progress\\G13.png"
+      }
+    },
+    {
+      "id": "G14",
+      "changed": true,
+      "reasons": [
+        "png"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 6.228,
+          "h": 6.88
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b6e059cdc4a0",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G14.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.228,
+          "h": 6.88
+        },
+        "cell_cm": 0.9,
+        "png_sha": "93f0a192d1e0",
+        "png": "test\\out\\schematic\\v2-progress\\G14.png"
+      }
+    },
+    {
+      "id": "G15",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.587,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "7cbcf7ec6e1e",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G15.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.587,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "7cbcf7ec6e1e",
+        "png": "test\\out\\schematic\\v2-progress\\G15.png"
+      }
+    },
+    {
+      "id": "G16",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.597,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "8ec3f2daef2f",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G16.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.597,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "8ec3f2daef2f",
+        "png": "test\\out\\schematic\\v2-progress\\G16.png"
+      }
+    },
+    {
+      "id": "G17",
+      "changed": true,
+      "reasons": [
+        "png"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 8.511,
+          "h": 18.671
+        },
+        "cell_cm": 0.9,
+        "png_sha": "52c31a4cad44",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G17.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 8.511,
+          "h": 18.671
+        },
+        "cell_cm": 0.9,
+        "png_sha": "3a1e669322ed",
+        "png": "test\\out\\schematic\\v2-progress\\G17.png"
+      }
+    },
+    {
+      "id": "G18",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 10.002,
+          "h": 8.837
+        },
+        "cell_cm": 0.847838,
+        "png_sha": "e3df9182d049",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G18.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 10.002,
+          "h": 8.837
+        },
+        "cell_cm": 0.847838,
+        "png_sha": "e3df9182d049",
+        "png": "test\\out\\schematic\\v2-progress\\G18.png"
+      }
+    },
+    {
+      "id": "G19",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 10.017,
+          "h": 14.498
+        },
+        "cell_cm": 0.8161,
+        "png_sha": "8afaad71f5e1",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G19.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 10.017,
+          "h": 14.498
+        },
+        "cell_cm": 0.8161,
+        "png_sha": "8afaad71f5e1",
+        "png": "test\\out\\schematic\\v2-progress\\G19.png"
+      }
+    },
+    {
+      "id": "G2",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.597,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "686234a9959d",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G2.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.597,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "686234a9959d",
+        "png": "test\\out\\schematic\\v2-progress\\G2.png"
+      }
+    },
+    {
+      "id": "G20",
+      "changed": true,
+      "reasons": [
+        "png",
+        "page"
+      ],
+      "old": {
+        "page_cm": {
+          "w": 5.376,
+          "h": 9.811
+        },
+        "cell_cm": 0.9,
+        "png_sha": "0823353f3c7f",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G20.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 5.376,
+          "h": 9.803
+        },
+        "cell_cm": 0.9,
+        "png_sha": "da26c5513afa",
+        "png": "test\\out\\schematic\\v2-progress\\G20.png"
+      }
+    },
+    {
+      "id": "G21",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "57a7553ba5da",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G21.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.578
+        },
+        "cell_cm": 0.9,
+        "png_sha": "57a7553ba5da",
+        "png": "test\\out\\schematic\\v2-progress\\G21.png"
+      }
+    },
+    {
+      "id": "G22",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 10.022,
+          "h": 5.677
+        },
+        "cell_cm": 0.807153,
+        "png_sha": "81cfe84f4d67",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G22.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 10.022,
+          "h": 5.677
+        },
+        "cell_cm": 0.807153,
+        "png_sha": "81cfe84f4d67",
+        "png": "test\\out\\schematic\\v2-progress\\G22.png"
+      }
+    },
+    {
+      "id": "G23",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.269,
+          "h": 9.583
+        },
+        "cell_cm": 0.9,
+        "png_sha": "d27a8d01c156",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G23.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.269,
+          "h": 9.583
+        },
+        "cell_cm": 0.9,
+        "png_sha": "d27a8d01c156",
+        "png": "test\\out\\schematic\\v2-progress\\G23.png"
+      }
+    },
+    {
+      "id": "G24",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 7.303,
+          "h": 8.569
+        },
+        "cell_cm": 0.9,
+        "png_sha": "73cd6afea0d3",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G24.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 7.303,
+          "h": 8.569
+        },
+        "cell_cm": 0.9,
+        "png_sha": "73cd6afea0d3",
+        "png": "test\\out\\schematic\\v2-progress\\G24.png"
+      }
+    },
+    {
+      "id": "G25",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 8.339,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "9e03ea9da939",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G25.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 8.339,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "9e03ea9da939",
+        "png": "test\\out\\schematic\\v2-progress\\G25.png"
+      }
+    },
+    {
+      "id": "G26",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.353
+        },
+        "cell_cm": 0.9,
+        "png_sha": "22e6ba173963",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G26.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.353
+        },
+        "cell_cm": 0.9,
+        "png_sha": "22e6ba173963",
+        "png": "test\\out\\schematic\\v2-progress\\G26.png"
+      }
+    },
+    {
+      "id": "G3",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.278,
+          "h": 8.681
+        },
+        "cell_cm": 0.9,
+        "png_sha": "753c5e104dc6",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G3.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.278,
+          "h": 8.681
+        },
+        "cell_cm": 0.9,
+        "png_sha": "753c5e104dc6",
+        "png": "test\\out\\schematic\\v2-progress\\G3.png"
+      }
+    },
+    {
+      "id": "G4",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 8.547,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "4eccfcb51c18",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G4.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 8.547,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "4eccfcb51c18",
+        "png": "test\\out\\schematic\\v2-progress\\G4.png"
+      }
+    },
+    {
+      "id": "G5",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 9.085,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "2e9611ae4d6a",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G5.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 9.085,
+          "h": 9.356
+        },
+        "cell_cm": 0.9,
+        "png_sha": "2e9611ae4d6a",
+        "png": "test\\out\\schematic\\v2-progress\\G5.png"
+      }
+    },
+    {
+      "id": "G6",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 9.095,
+          "h": 9.353
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b280f0bb3661",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G6.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 9.095,
+          "h": 9.353
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b280f0bb3661",
+        "png": "test\\out\\schematic\\v2-progress\\G6.png"
+      }
+    },
+    {
+      "id": "G7",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 9.878,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "ebb5414a3e47",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G7.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 9.878,
+          "h": 9.581
+        },
+        "cell_cm": 0.9,
+        "png_sha": "ebb5414a3e47",
+        "png": "test\\out\\schematic\\v2-progress\\G7.png"
+      }
+    },
+    {
+      "id": "G8",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.353
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b04fb198aa19",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G8.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.277,
+          "h": 9.353
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b04fb198aa19",
+        "png": "test\\out\\schematic\\v2-progress\\G8.png"
+      }
+    },
+    {
+      "id": "G9",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 5.376,
+          "h": 7.219
+        },
+        "cell_cm": 0.9,
+        "png_sha": "491f54951048",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\G9.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 5.376,
+          "h": 7.219
+        },
+        "cell_cm": 0.9,
+        "png_sha": "491f54951048",
+        "png": "test\\out\\schematic\\v2-progress\\G9.png"
+      }
+    },
+    {
+      "id": "L1",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.768,
+          "h": 2.838
+        },
+        "cell_cm": 0.9,
+        "png_sha": "84a2fd2f737c",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\L1.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.768,
+          "h": 2.838
+        },
+        "cell_cm": 0.9,
+        "png_sha": "84a2fd2f737c",
+        "png": "test\\out\\schematic\\v2-progress\\L1.png"
+      }
+    },
+    {
+      "id": "L2",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 9.725,
+          "h": 5.0
+        },
+        "cell_cm": 0.9,
+        "png_sha": "249dadf9f82b",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\L2.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 9.725,
+          "h": 5.0
+        },
+        "cell_cm": 0.9,
+        "png_sha": "249dadf9f82b",
+        "png": "test\\out\\schematic\\v2-progress\\L2.png"
+      }
+    },
+    {
+      "id": "L3",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 8.683,
+          "h": 3.111
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b0b3141f85d2",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\L3.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 8.683,
+          "h": 3.111
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b0b3141f85d2",
+        "png": "test\\out\\schematic\\v2-progress\\L3.png"
+      }
+    },
+    {
+      "id": "L4",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 6.451,
+          "h": 4.911
+        },
+        "cell_cm": 0.9,
+        "png_sha": "1fa6f0b87cb5",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\L4.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 6.451,
+          "h": 4.911
+        },
+        "cell_cm": 0.9,
+        "png_sha": "1fa6f0b87cb5",
+        "png": "test\\out\\schematic\\v2-progress\\L4.png"
+      }
+    },
+    {
+      "id": "L5",
+      "changed": false,
+      "reasons": [],
+      "old": {
+        "page_cm": {
+          "w": 7.101,
+          "h": 6.711
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b32e1dfe02b0",
+        "png": "D:\\DSHwork\\v1141-1ecb\\test\\out\\schematic\\v2-progress\\L5.png"
+      },
+      "new": {
+        "page_cm": {
+          "w": 7.101,
+          "h": 6.711
+        },
+        "cell_cm": 0.9,
+        "png_sha": "b32e1dfe02b0",
+        "png": "test\\out\\schematic\\v2-progress\\L5.png"
+      }
+    }
+  ]
+}

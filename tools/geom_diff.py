@@ -13,6 +13,18 @@ import glob
 import hashlib
 import json
 import os
+import subprocess
+
+
+def _git_sha(path):
+    """从目录所在 git 树取 commit；取不到返回空串（不猜）。"""
+    try:
+        out = subprocess.run(
+            ["git", "-C", path, "rev-parse", "--short", "HEAD"],
+            capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except Exception:
+        return ""
 
 
 def _sha(path):
@@ -48,10 +60,19 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--old", required=True)
     ap.add_argument("--new", required=True)
+    ap.add_argument("--old-sha", default=os.environ.get("GEOM_DIFF_OLD_SHA", ""))
+    ap.add_argument("--new-sha", default=os.environ.get("GEOM_DIFF_NEW_SHA", ""))
     ap.add_argument("--out", default=os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "test", "out", "geom-diff.json"))
     a = ap.parse_args(argv)
+    if not a.old_sha:
+        a.old_sha = _git_sha(a.old)
+    if not a.new_sha:
+        a.new_sha = _git_sha(a.new)
+    if not a.old_sha:
+        print("WARN: old_sha 未提供且无法从旧树取 HEAD——历史基线必须来自旧 "
+              "commit 的 worktree/产物，禁止用当前产物冒充。")
     old, new = _load(a.old), _load(a.new)
     rows = []
     for cid in sorted(set(old) | set(new)):
@@ -72,6 +93,7 @@ def main(argv=None):
                      "old": o, "new": n})
     changed = [r for r in rows if r["changed"]]
     res = {"old": os.path.abspath(a.old), "new": os.path.abspath(a.new),
+           "old_sha": a.old_sha or None, "new_sha": a.new_sha or None,
            "n_old": len(old), "n_new": len(new),
            "n_changed": len(changed),
            "changed": changed, "all": rows}
@@ -80,6 +102,7 @@ def main(argv=None):
         json.dump(res, fh, ensure_ascii=False, indent=2)
     print("| 图 | 变化 | page_cm old → new | cell old → new | PNG sha old → new |")
     print("|---|---|---|---|---|")
+    print("<!-- old_sha=%s new_sha=%s -->" % (res["old_sha"], res["new_sha"]))
     for r in changed:
         if "old" not in r:
             print("| %s | %s | - | - | - |" % (r["id"], r.get("note")))

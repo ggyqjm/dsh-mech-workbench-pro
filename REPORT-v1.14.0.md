@@ -820,10 +820,19 @@ cell 带 / parity 1.15 一个字未动。
 - 修法（通用）：`place_labels` 后处理障碍集并入**全部器件本体墨迹**
   （`devices[].body_rect + 0.12 格`）与**导线**；端口名/独立标签按 0.5 格
   步长径向让位；成对 des/val 只移动"压到电源/地端口"的那一只，保持对位。
-- 本轮变化图（脚本 `tools/geom_diff.py`，`test/out/geom-diff-i34.json`）：
-  G1（上表）、G14（`b6e059cdc4a0 → 93f0a192d1e0`）、G17（`52c31a4cad44 →
-  3a1e669322ed`）、G20（`0823353f3c7f → da26c5513afa`，页高 9.811→9.803）。
-  均为同一通用规则的连带让位，I34/冻结尺全绿。
+- 本轮变化图（脚本 `tools/geom_diff.py`；`test/out/geom-diff-i34.json`；
+  **old 基线来自 `git worktree add 1ecbda2` 的旧树渲染**，`old_sha=1ecbda2`、
+  `new_sha=6cd02cd`，不是当前产物冒充）：
+
+| 图 | 变化 | page_cm old → new | cell | PNG sha old → new |
+|---|---|---|---|---|
+| G1 | png,page | 6.963×9.581 → 6.587×9.581 | 0.9 | `0e236b4cf3bc → 72fef7f85aaa` |
+| G14 | png | 6.228×6.880 → 6.228×6.880 | 0.9 | `b6e059cdc4a0 → 93f0a192d1e0` |
+| G17 | png | 8.511×18.671 → 8.511×18.671 | 0.9 | `52c31a4cad44 → 3a1e669322ed` |
+| G20 | png,page | 5.376×9.811 → 5.376×9.803 | 0.9 | `0823353f3c7f → da26c5513afa` |
+
+  4 张均为同一通用规则的连带让位；I34/冻结尺全绿。Lead 独立复算的 4 张
+  清单与 sha 与此逐项一致。
 
 ### 13.3 MUT-I34a/b（门有牙）
 - `MUT-I34a`：在 G2 的 `$C_1$` 框中心注入 3px 竖线 → **红并点名

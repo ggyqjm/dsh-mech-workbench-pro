@@ -7,8 +7,10 @@
 
 **一句话**：新增像素级 I34（标注贯穿）后 G1 归零——`V_in` 移出电容极板、
 `V_out` 移出竖线；标注后处理障碍集并入器件本体墨迹与导线，成对标签只动
-压到电源端口的那一只；补 MUT-I34a/b 与 34 张全量 I34 门。冻结尺
-`3fd67409…` 34/34。
+压到电源端口的那一只；补 MUT-I34a/b 与 34 张全量 I34 门。
+**冻结判据 sha**：`3fd6740923060b10cb6af250957716618e736844a6d8847b8ac230c45650ce0e`
+→ 34/34；**几何变化 4 张**：G1 / G14 / G17 / G20（`test/out/geom-diff-i34.json`，
+`old_sha=1ecbda2`、`new_sha=6cd02cd`，逐张 PNG sha 见 REPORT §13.2）。
 
 ### Added
 - `schematic_ink_audit.ink_over_label`（I34 像素镜像：列/行 ≥3px 且覆盖
@@ -22,7 +24,9 @@
   独立标签/端口名按 0.5 格径向让位；des/val 成对仅移动压到电源端口的一只。
 - G1：`V_in` [136.1,93.9]→[136.1,119.4]、`V_out` [172.7,97.7]→[160.0,84.9]，
   PNG `0e236b4cf3bc→72fef7f85aaa`，page 6.963→6.587cm（宽）。
-- 连带让位：G14/G17/G20（见 `test/out/geom-diff-i34.json`），I34 全绿。
+- 连带让位 3 张：G14 `b6e059cdc4a0→93f0a192d1e0`、G17 `52c31a4cad44→3a1e669322ed`、
+  G20 `0823353f3c7f→da26c5513afa`（加 G1 共 4 张，见 `test/out/geom-diff-i34.json`），
+  I34 全绿。
 - `schematic_ink_gates` 不再复用 `RENDER_DIR` 旧产物（变异写入的坏图会污染
   下一轮门），无 `--render` 时只读 `v2-progress`。
 

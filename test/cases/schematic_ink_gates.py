@@ -22,6 +22,7 @@ sidecar）。判据只读墨迹（wire_polys / pins / cell_cm），不读引擎�
 用法：python test/cases/schematic_ink_gates.py [--render] [--mutations]
 """
 import os
+import json
 import sys
 
 try:
@@ -139,6 +140,46 @@ def run_gates(ids, do_render=False):
             check("L3 layout_kind==digital_seq",
                   str(r.get("layout_kind") or "") == "digital_seq",
                   str(r.get("layout_kind")))
+            # v1.15.0 A1 复核：回路水平段单一 y + 位号不在回路包围盒内
+            try:
+                _dj = json.load(open(p, encoding="utf-8"))
+                _k = float(_dj.get("scale_x") or 1.0)
+                _roof = []
+                _loop = []
+                for _poly, _net in zip(_dj.get("wire_polys") or [],
+                                       _dj.get("wire_nets") or []):
+                    if str(_net) != "1":
+                        continue
+                    _loop.extend(_poly)
+                    for _a, _b in zip(_poly, _poly[1:]):
+                        if abs(_a[1] - _b[1]) <= 1e-6 \
+                                and abs(_a[0] - _b[0]) > 1.0 * _k:
+                            _roof.append(round(_a[1], 3))
+                check("L3 回路水平段单一 y（无中段台阶）",
+                      len(set(_roof)) == 1,
+                      "roof_y=%s" % sorted(set(_roof)))
+                if _loop:
+                    _lx0, _lx1 = min(q[0] for q in _loop), \
+                        max(q[0] for q in _loop)
+                    _ly0, _ly1 = min(q[1] for q in _loop), \
+                        max(q[1] for q in _loop)
+                    _bad = []
+                    for _L in _dj.get("labels") or []:
+                        if str(_L.get("kind")) != "des":
+                            continue
+                        _r = _L.get("rect") or []
+                        if len(_r) < 4:
+                            continue
+                        _ox = min(_r[0] + _r[2], _lx1) - max(_r[0], _lx0)
+                        _oy = min(_r[1] + _r[3], _ly1) - max(_r[1], _ly0)
+                        if _ox > 0 and _oy > 0:
+                            _bad.append("%s/%s" % (_L.get("owner"),
+                                                   _L.get("text")))
+                    check("L3 位号不在回路包围盒内", not _bad, str(_bad))
+            except Exception as _exc:              # noqa: BLE001
+                check("L3 回路水平段单一 y（无中段台阶）", False,
+                      str(_exc)[:120])
+                check("L3 位号不在回路包围盒内", False, str(_exc)[:120])
         if int(nf.get("count") or 0) > 0 and pg.get("ok"):
             _lim_actual = min(0.60 * float(nf.get("span_cm") or 0.0),
                               0.60 * float(pg["width_cm"]))

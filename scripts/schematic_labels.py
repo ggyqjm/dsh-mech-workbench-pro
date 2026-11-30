@@ -1703,10 +1703,17 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                 and str(btype or "").upper() in ("AND", "NAND", "OR", "NOR",
                                                  "XOR", "XNOR", "NOT", "BUFFER",
                                                  "DFF"):
-            _h = metrics[2]
-            dbox = [bc[0] - 0.20, rect[1] - 0.35 - _h,
-                    bc[0] + 0.20, rect[1] - 0.35]
-            emit(name, "des", des_tex(name), dbox, "north")
+            if drawing.get("layout_kind") == "digital_seq":
+                # v1.15.0 A1 复核：位号放块下方 0.3 格，禁回路与符号之间。
+                _dbox = _est_box(bc[0], rect[3] + 0.30, des_tex(name),
+                                 metrics=metrics)
+                emit(name, "des", des_tex(name), _dbox, "south",
+                     size_scale=0.85)
+            else:
+                _h = metrics[2]
+                dbox = [bc[0] - 0.20, rect[1] - 0.35 - _h,
+                        bc[0] + 0.20, rect[1] - 0.35]
+                emit(name, "des", des_tex(name), dbox, "north")
             continue
         # F-2（lead）：BLOCK 的块名由块内居中写出（两后端同源），再让标注层
         # 发一次 des 就是"名字印两遍"。Sum 不同：腔体内是 Σ，名字 S1 必须
@@ -1753,6 +1760,15 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         if text is None:
             continue
         x, row = port["pos"]
+        if str(port.get("label_side") or "") == "south":
+            _pbox = _est_box(float(x), float(row) + 0.35, text,
+                             metrics=metrics)
+            emit(pname, "port", text, _pbox, "south",
+                 size_scale=port.get("label_scale"),
+                 repick={"owner": pname, "bc": (x, row),
+                         "rect": (x, row, x, row), "text": text,
+                         "order": ("south",)})
+            continue
         if _port_xs and abs(float(x) - _px_lo) < 1e-6 and len(_named_ports) > 1:
             _order = ("left",)
         elif _port_xs and abs(float(x) - _px_hi) < 1e-6:

@@ -225,36 +225,63 @@ def no_ring(d, edge_grid=1.0):
 # long-seg（I31）/ page-width / cell
 # ---------------------------------------------------------------------------
 def long_seg(d, frac_span=0.6, frac_page=0.6):
-    """I31：单段导线过长（折行跨架干线 / 整幅绕行）。
+    """I31（v1.15.0 lead 修尺）：量**合并后的共线覆盖**，不量原始段。
 
-    lead ② 口径：单段 > 0.6×内容跨度 **或** > 60% 页宽即红（取二者的
-    较小阈值）。单位 cm；缺 cell_cm 时按格数比（内容跨度=1）。
+    a) 贴边横贯：H 段 ≥0.60×页宽 且 距最近页边 ≤1.0 格；
+                  V 段 ≥0.70×页高 且同条件；
+    b) 整幅横贯：H 段 ≥0.80×页宽（不论位置）；V 段 ≥0.85×页高。
     """
-    polys, nets = _polys(d)
-    if not polys:
-        return {"ok": None, "hits": []}
-    xs = [p[0] for poly in polys for p in poly]
-    ys = [p[1] for poly in polys for p in poly]
+    page = d.get("page_cm") or {}
+    w_cm = float(page.get("w") or 0.0)
+    h_cm = float(page.get("h") or 0.0)
     k = float(d.get("scale_x") or 1.0)
     cell = float(d.get("cell_cm") or 1.0)
-    span = max(max(xs) - min(xs), max(ys) - min(ys)) / k * cell
-    page = d.get("page_cm") or {}
-    page_w = float(page.get("w") or 0.0) or span
-    limit = min(frac_span * span, frac_page * page_w)
-    hits = []
-    for poly, net in zip(polys, nets):
+    pt2cm = 1.0 / 28.4528
+    polys, nets = _polys(d)
+    if not polys:
+        return {"ok": None, "hits": [], "limit_cm": None}
+    if w_cm <= 0 or h_cm <= 0:
+        # 无 page_cm 时退回"0.6×内容跨度"旧口径（只用于缺数据的辅助图）
+        xs = [p[0] for poly in polys for p in poly]
+        ys = [p[1] for poly in polys for p in poly]
+        span = max(max(xs) - min(xs), max(ys) - min(ys)) / k * cell
+        limit = frac_span * span
+        hits = [{"net": str(net),
+                 "len_cm": round(math.hypot(b[0] - a[0], b[1] - a[1])
+                                 / k * cell, 2)}
+                for poly, net in zip(polys, nets)
+                for a, b in zip(poly, poly[1:])
+                if math.hypot(b[0] - a[0], b[1] - a[1]) / k * cell > limit]
+        return {"ok": not hits, "limit_cm": round(limit, 2), "hits": hits}
+    edge = 1.0 * k
+    w_pt, h_pt = w_cm / pt2cm, h_cm / pt2cm
+    hmap, vmap = {}, {}
+    for i, poly in enumerate(polys):
+        net = str(nets[i]) if i < len(nets) else ""
         for a, b in zip(poly, poly[1:]):
-            length = math.hypot(b[0] - a[0], b[1] - a[1]) / k * cell
-            if length > limit + 1e-9:
-                hits.append({"net": str(net), "len_cm": round(length, 2),
-                             "p0": [round(a[0], 1), round(a[1], 1)],
-                             "p1": [round(b[0], 1), round(b[1], 1)]})
-    # 同一网的同一条覆盖合并只报一次
-    uniq = {}
-    for h in hits:
-        uniq.setdefault((h["net"], round(h["len_cm"], 1)), h)
-    return {"ok": not uniq, "limit_cm": round(limit, 2),
-            "hits": list(uniq.values())}
+            if abs(a[1] - b[1]) <= 1e-6:
+                hmap.setdefault((net, round(a[1], 6)), []).append((a[0], b[0]))
+            elif abs(a[0] - b[0]) <= 1e-6:
+                vmap.setdefault((net, round(a[0], 6)), []).append((a[1], b[1]))
+    hits = []
+    for (net, y), ivs in hmap.items():
+        for x0, x1 in _merge_intervals(ivs):
+            dx = x1 - x0
+            fr = dx * pt2cm / w_cm
+            dist = min(y, h_pt - y)
+            if fr >= 0.80 or (fr >= 0.60 and dist <= edge):
+                hits.append({"net": net, "axis": "H", "frac": round(fr, 3),
+                             "len_cm": round(dx * pt2cm, 2)})
+    for (net, x), ivs in vmap.items():
+        for y0, y1 in _merge_intervals(ivs):
+            dy = y1 - y0
+            fr = dy * pt2cm / h_cm
+            dist = min(x, w_pt - x)
+            if fr >= 0.85 or (fr >= 0.70 and dist <= edge):
+                hits.append({"net": net, "axis": "V", "frac": round(fr, 3),
+                             "len_cm": round(dy * pt2cm, 2)})
+    return {"ok": not hits, "limit_cm": round(frac_page * w_cm, 2),
+            "hits": hits}
 
 
 def _merge_intervals(ivs):

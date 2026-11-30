@@ -529,8 +529,8 @@ SEQ_GATE_PITCH = 3.0
 SEQ_ROW_PITCH = 2.0
 SEQ_Y0 = 4.0
 SEQ_FB_STUB = 0.4
-SEQ_FB_LANE = 0.3
-SEQ_FB_CLEAR = 1.4          # 反馈车道离最上块体的净空（给位号留 0.35+字高）
+SEQ_FB_ROW = 0.5           # 回路行 = 相关符号最高顶边上方 0.5 格（单一 y）
+SEQ_OUT_DROP = 0.3         # 输出端口下沉，给块下方位号让净空
 
 
 def _seq_split(elements):
@@ -1938,7 +1938,8 @@ def _embed_seq_gates(cells, gates, ports, spec):
         drv = driver.get(net)
         if drv is not None:
             tp = term[drv[0]][drv[1]]
-            port_pos[pname] = (tp[0] + SEQ_PORT_STUB, tp[1])
+            port_pos[pname] = (tp[0] + SEQ_PORT_STUB,
+                               tp[1] + SEQ_OUT_DROP)
         else:
             loads = all_loads.get(net) or []
             if not loads:
@@ -1964,9 +1965,7 @@ def _embed_seq_gates(cells, gates, ports, spec):
         seen.add(key)
         wires.append((clean, str(net), "seq"))
 
-    top = min(r[1] for r in rect.values()) - SEQ_FB_CLEAR
-    fb_idx = 0
-    out_port_nets = {net for _p, net in port_items if net in driver}
+    top = min(r[1] for r in rect.values()) - SEQ_FB_ROW
     for net, (dname, dpin) in sorted(driver.items()):
         dp = term[dname][dpin]
         targets = [term[g][pin] for g, pin in all_loads.get(net) or []]
@@ -1978,14 +1977,9 @@ def _embed_seq_gates(cells, gates, ports, spec):
                 xm = tp[0] - 0.5
                 _add([dp, (xm, dp[1]), (xm, tp[1]), tp], net)
             else:
-                lane = top - SEQ_FB_LANE * fb_idx
-                fb_idx += 1
-                xr = dp[0]                 # 从输出脚直接上翻，不再右探（省页宽）
+                # 反馈：水平段只用一个 y，折点只在两端转角（禁中段台阶）
                 xl = tp[0] - SEQ_FB_STUB
-                mid = (xr + xl) / 2.0
-                _add([dp, (xr, dp[1]), (xr, lane), (mid, lane),
-                      (mid, lane + SEQ_FB_LANE), (xl, lane + SEQ_FB_LANE),
-                      (xl, tp[1]), tp], net)
+                _add([dp, (dp[0], top), (xl, top), (xl, tp[1]), tp], net)
     for pname, net in port_items:
         if net in driver:
             continue
@@ -2019,7 +2013,8 @@ def _embed_seq_gates(cells, gates, ports, spec):
                              (rect[name][1] + rect[name][3]) / 2.0),
         })
     ports_out = [{"name": pn, "node": net, "pos": port_pos[pn],
-                  "ground": False, "pin": True, "label_scale": 0.75}
+                  "ground": False, "pin": True, "label_scale": 0.75,
+                  "label_side": "south" if net in driver else None}
                  for pn, net in port_items]
     return {
         "nodes": nodes, "devices": [], "blocks": blocks, "wires": wires,

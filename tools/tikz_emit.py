@@ -1351,6 +1351,18 @@ def emit_tikz(drawing, spec=None, faults=None):
                      .replace("_", "\\_").replace("#", "\\#"))
             lines.append("  \\node[font=\\small] at (%.4f, %.4f) {%s};"
                          "  %% TITLE" % (_mid, _bot, _safe))
+    # v1.15.0 A1 复核：digital_seq 页顶留白 ≥0.3cm（standalone 边框 0.2cm）。
+    # 用零墨迹 \path 把画面 bbox 上抬 0.11 格；不改任何判据、不增可见墨迹。
+    if drawing.get("layout_kind") == "digital_seq":
+        _wys = [q[1] for _pts, _n, _o in drawing.get("wires") or []
+                for q in _pts]
+        _wxs = [q[0] for _pts, _n, _o in drawing.get("wires") or []
+                for q in _pts]
+        if _wys:
+            _py = min(_wys) - 0.13
+            _px = min(_wxs)
+            lines.append("  \\path %s -- %s;"
+                         % (PT((_px, _py)), PT((_px + 0.002, _py))))
     lines.append("\\end{circuitikz}}")
     lines.append("\\end{document}")
     _assert_no_degenerate_draws(lines)

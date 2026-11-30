@@ -36,6 +36,8 @@
   `pinname`；单一回路 y（水平段只有一个 y）；位号在块下方且不在回路包围盒；
   页顶留白 0.316cm；块 2.00×2.00（aspect 1.00）、`q→NOT.in=0.5` 格。
 - 42 张：`render 42/42`、`oracle 42/42`；冻结尺 **34/34**。
+- `run_all`：**78/78 ×2**（10.2 / 10.3 分钟）。本单基线为 77 项；第 78 项
+  `verify_workspace_patch.mjs` 由并行提交引入，不属 v1.15.0 改动。
 - mpl 电源端口：F3 `[]/0` 合法；G1 mpl 实测 `expected=7 / len=7`。
 - A3：F1/F3 两后端三键集合相等；L4 差异 1 条（CTR）在 allowlist 内。
 - B2：`port_glyph_boxes` 与 `power_ports` 逐项 ≤1pt。

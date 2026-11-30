@@ -207,7 +207,7 @@ const workspace = TMP
 // ---- 1) mech_analyze：简支梁解析解 ----
 try {
   const value = await run('mech_analyze', {
-    workspace,
+
     spec: {
       kind: 'beam',
       length: 4,
@@ -262,7 +262,7 @@ try {
 // 固定端 + 辊支座的梁，跨中集中力 P：多余反力 R_B = 5P/16 = 3.125 kN（手算）。
 try {
   const value = await run('mech_analyze', {
-    workspace,
+
     spec: {
       kind: 'beam',
       length: 4,
@@ -285,7 +285,7 @@ try {
 // ---- 2.5) mech_analyze 概念题路由（v1.3 B3） ----
 try {
   const value = await run('mech_analyze', {
-    workspace,
+
     spec: { op: 'claim_judge', claim: '2DPSK 误码率与 2PSK 相同', course: 'comm' },
   })
   record('mech_analyze 概念题路由：claim_judge → verdict=false',
@@ -591,7 +591,7 @@ try {
 // ---- 11) solve_math：通用求解内核（符号优先，含独立复核） ----
 try {
   const value = await run('solve_math', {
-    workspace,
+
     spec: {
       op: 'solve',
       equations: ['U-12=0', 'U-R1*I-R2*I=0', 'R1-100=0', 'R2-200=0'],
@@ -653,7 +653,7 @@ try {
 // ---- 14) M2.5/M3 新内核的工具层冒烟（走插件 execute 全链路，不只是内核单测） ----
 try {
   const value = await run('signal_analyze', {
-    workspace,
+
     spec: { op: 'dft', x: [1, 2, 3, 4] },
   })
   record(
@@ -669,7 +669,7 @@ try {
 
 try {
   const value = await run('rf_analyze', {
-    workspace,
+
     spec: { op: 'resonator', kind: 'series', L: 100e-6, C: 100e-12, R: 10 },
   })
   record(
@@ -686,7 +686,7 @@ try {
 
 try {
   const value = await run('comm_analyze', {
-    workspace,
+
     spec: { op: 'digital_mod', scheme: 'bpsk', eb_n0_db: 10 },
   })
   record(
@@ -702,7 +702,7 @@ try {
 
 try {
   const value = await run('mcu_analyze', {
-    workspace,
+
     spec: { op: 'uart_baud', f_osc_hz: 16000000, baud: 9600 },
   })
   record(

@@ -1347,6 +1347,7 @@ def render(spec, drawing=None):
                "net_fold": {"count": 0, "nets": []},
                "power_ports": [],
                "backend": "mpl",
+               "layout_kind": drawing.get("layout_kind"),
                "ink_bbox_pt": _ink_bbox,
                "ink_bbox_px": _ink_bbox_px,
                "nodes": geom_nodes,

@@ -650,6 +650,8 @@ def build_sidecar(drawing, td, svg_data, scale):
         "power_ports": power_ports_svg,   # v1.14.1 S9：端口字形盒（I33）
         # v1.14.1 S9：长网折行执行凭据（count==0 也要有键，门才能断言"跑没跑"）
         "net_fold": drawing.get("_net_fold") or {"count": 0, "nets": []},
+        # v1.15.0 A1：图族判据（digital_gates / digital_seq / None）
+        "layout_kind": drawing.get("layout_kind"),
         "bboxes": [],       # 字形包络：tikz 侧不剔除（与 mpl 侧车字段对齐）
         "wire_polys": wire_polys,   # v1.7.4：声明导线+轨（SVG px 折线）
         "wire_nets": wire_nets,     # v1.11.0 M2：与 wire_polys 对齐的网络名

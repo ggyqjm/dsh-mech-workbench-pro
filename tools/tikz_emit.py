@@ -1000,7 +1000,8 @@ def emit_tikz(drawing, spec=None, faults=None):
 
         gate_op = _GATE_OP_TEX.get(btype)
         if gate_op:
-            if drawing.get("layout_kind") == "digital_gates":
+            if drawing.get("layout_kind") in ("digital_gates",
+                                              "digital_seq"):
                 # v1.10.0 T8：门形由皮肤表决定（默认 ANSI/IEEE 异形，
                 # gate_style="iec" 退回矩形+体内运算符）。一处开关、一张表，
                 # 不写两套发射逻辑。所有轮廓由本发射器画成折线——

@@ -1684,9 +1684,10 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         # 不进框内、不走候选面搜索（行距 2 格保证门上方净面）。
         # v1.11.0 M5：离门体上沿固定 0.35 格（旧值 0.02 骑在框上）；
         # 盒高取当前字号全高，位号/数值同侧同列。
-        if drawing.get("layout_kind") == "digital_gates" \
+        if drawing.get("layout_kind") in ("digital_gates", "digital_seq") \
                 and str(btype or "").upper() in ("AND", "NAND", "OR", "NOR",
-                                                 "XOR", "XNOR", "NOT", "BUFFER"):
+                                                 "XOR", "XNOR", "NOT", "BUFFER",
+                                                 "DFF"):
             _h = metrics[2]
             dbox = [bc[0] - 0.20, rect[1] - 0.35 - _h,
                     bc[0] + 0.20, rect[1] - 0.35]

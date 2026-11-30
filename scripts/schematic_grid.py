@@ -235,9 +235,11 @@ def _net_fold_postprocess(drawing, spec):
     if not (spec or {}).get("_tikz_channel"):
         return drawing
     # 纯门级图（HA/FA/计数器）自带端口圆与实线拓扑，门判据按"圆在最外列/
-    # 线到端口"验收；折行会删线换标，直接破坏 D7/D8。L3 走 _State，不受此限。
-    if drawing.get("layout_kind") == "digital_gates":
-        sys.stderr.write("net-fold skip (digital_gates)\n")
+    # 线到端口"验收；折行会删线换标，直接破坏 D7/D8。v1.15.0 A1：L3 走
+    # digital_seq，不再借 _State + net_names 折行。
+    if drawing.get("layout_kind") in ("digital_gates", "digital_seq"):
+        sys.stderr.write("net-fold skip (%s)\n"
+                         % drawing.get("layout_kind"))
         return drawing
     if str(os.environ.get("SCHEMATIC_MUT_NET_FOLD", "")).lower() == "off":
         return drawing
@@ -397,6 +399,10 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
 
     # v1.9.0 D1（任务书 §3/§4）：纯门电路（基础门 + Port）走国标门级图
     # 专用嵌入——分级布局 + 确定性正交走线，与模拟通道彻底分道。
+    # v1.15.0 A1：DFF 时序族走独立调度器，不再借 _State。
+    _scells, _sgates, _sports = _seq_split(elements)
+    if _scells is not None:
+        return _embed_seq_gates(_scells, _sgates, _sports, spec)
     _gates, _gports = _gate_split(elements)
     if _gates is not None:
         return _embed_digital_gates(_gates, _gports, spec)
@@ -498,6 +504,61 @@ def _gate_split(elements):
         else:
             return None, None
     return (gate_list, port_list) if gate_list else (None, None)
+
+
+# ---------------------------------------------------------------------------
+# v1.15.0 A1：时序图族独立调度器（DFF + 组合门）。
+#
+# 与模拟族 `_State` 互不借用：DFF 的 q/qn 视为**状态边界/源**（rank 0），
+# 反馈边（q→NOT→d）不参与分级，因此不会再落到 `_State` + `net_names` 折行。
+# 本版只实现 spec 实际出现的 DFF；其余时序类型显式 raise，不保留未测分支。
+# ---------------------------------------------------------------------------
+SEQ_CELL_TYPES = frozenset(("DFF",))
+UNSUPPORTED_SEQ_TYPES = frozenset(("DFFR", "DFFS", "DFF_NEG", "DLATCH",
+                                   "LATCH", "JKFF", "TFF", "SRG"))
+SEQ_CELL_W = 1.4
+SEQ_CELL_H = 1.6
+SEQ_CELL_PINS = {"d": (-0.7, 0.42), "clk": (-0.7, -0.45),
+                 "q": (0.7, 0.42), "qn": (0.7, -0.42)}
+SEQ_PORT_STUB = 1.0
+SEQ_IN_PORT_X = -0.5        # 输入端口再左退半格：避免反馈网贴 ink bbox 左边
+SEQ_IN_PORT_DROP = 0.4      # 输入端口下沉：避免反馈网贴 bbox 下边（I6 三边成框）
+SEQ_COL_GAP = 1.8
+SEQ_GATE_PITCH = 3.0
+SEQ_ROW_PITCH = 2.0
+SEQ_Y0 = 4.0
+SEQ_FB_STUB = 0.4
+SEQ_FB_LANE = 0.3
+SEQ_FB_CLEAR = 1.4          # 反馈车道离最上块体的净空（给位号留 0.35+字高）
+
+
+def _seq_split(elements):
+    """时序族判定：DFF + 基础门 + Port/GROUND → (cells, gates, ports)。
+
+    `SCHEMATIC_MUT_FAMILY=state` 是 MUT-FAMILY 钩子：强制打回 `_State`，
+    让"L3 必须走 digital_seq"的门复红。未实现的时序类型立即 raise。
+    """
+    if str(os.environ.get("SCHEMATIC_MUT_FAMILY", "")).strip().lower() \
+            == "state":
+        return None, None, None
+    cells, gates, ports = [], [], []
+    for e in elements:
+        t = str(e.get("type") or "").upper()
+        if t in ("PORT", "GROUND"):
+            ports.append(e)
+        elif t in UNSUPPORTED_SEQ_TYPES:
+            raise EmbedError(
+                "unsupported seq type: %s（v1.15.0 只实现 DFF，"
+                "其余时序类型显式拒答）" % t)
+        elif t in SEQ_CELL_TYPES:
+            cells.append(e)
+        elif t in DIGITAL_GATES:
+            gates.append(e)
+        else:
+            return None, None, None
+    if not cells:
+        return None, None, None
+    return cells, gates, ports
 
 
 def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
@@ -1695,6 +1756,276 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
             except EmbedError:
                 pass                    # 重排挤爆车道：保留首轮（响亮失败前的兜底）
     return drawing
+
+
+def _embed_seq_gates(cells, gates, ports, spec):
+    """时序族专用嵌入（v1.15.0 A1）：DFF 为状态源，组合门按 rank 右排。
+
+    产出与门级/模拟通道同构的 drawing（blocks/wires/ports/nodes），
+    `layout_kind="digital_seq"` 供折行后处理跳过与判据断言。
+    """
+    import gate_skins
+
+    order_cells = [str(c["name"]) for c in cells]
+    order_gates = [str(g["name"]) for g in gates]
+    ginfo = {}
+    for c in cells:
+        name = str(c["name"])
+        t = str(c.get("type") or "").upper()
+        pins = {str(k): str(v) for k, v in (c.get("pins") or {}).items()}
+        if set(pins) != set(SEQ_CELL_PINS):
+            raise EmbedError(
+                "DFF %s 必须恰有 d/clk/q/qn 四脚，收到 %s"
+                % (name, sorted(pins)))
+        ginfo[name] = {"kind": "cell", "type": t, "pins": pins,
+                       "ins": ["d", "clk"], "outs": ["q", "qn"], "elem": c}
+    for g in gates:
+        name = str(g["name"])
+        t = str(g.get("type") or "").upper()
+        pins = {str(k): str(v) for k, v in (g.get("pins") or {}).items()}
+        ins = [k for k in ("in1", "in2", "in") if k in pins]
+        out = "out" if "out" in pins else ("y" if "y" in pins else None)
+        if out is None or not ins or len(ins) > 2:
+            raise EmbedError(
+                "门 %s（%s）需要 1~2 个输入脚 + 1 个输出脚，收到 %s/%s"
+                % (name, t, ins, out))
+        geo = gate_skins.geometry(spec.get("gate_style"), t)
+        skin = gate_skins.normalize_skin(spec.get("gate_style"))
+        slot_w = (0.6 if (t in ("NOT", "BUFFER") and skin == "ansi")
+                  else (0.5 if t in ("NOT", "BUFFER") else 1.0))
+        ginfo[name] = {"kind": "gate", "type": t, "pins": pins,
+                       "ins": ins, "out": out, "geo": geo,
+                       "slot_w": slot_w, "elem": g}
+
+    # ---- 驱动 / 负载 / 端口 ----
+    driver = {}
+    for name in order_cells:
+        for pin in ("q", "qn"):
+            net = ginfo[name]["pins"][pin]
+            if net in driver:
+                raise EmbedError("节点 %s 被两个输出驱动（%s.%s 与 %s.%s）"
+                                 % (net, driver[net][0], driver[net][1],
+                                    name, pin))
+            driver[net] = (name, pin)
+    for name in order_gates:
+        net = ginfo[name]["pins"][ginfo[name]["out"]]
+        if net in driver:
+            raise EmbedError("节点 %s 被两个输出驱动（%s.%s 与 %s.%s）"
+                             % (net, driver[net][0], driver[net][1],
+                                name, ginfo[name]["out"]))
+        driver[net] = (name, ginfo[name]["out"])
+    port_items = []
+    for p in ports:
+        pnodes = [str(v) for v in (p.get("nodes") or [])]
+        if len(pnodes) != 1:
+            raise EmbedError("端口 %s 必须恰 1 个节点，收到 %r"
+                             % (p.get("name"), pnodes))
+        port_items.append((str(p.get("name") or ""), pnodes[0]))
+
+    all_loads = {}
+    for name in order_cells:
+        for pin in ("d", "clk"):
+            all_loads.setdefault(ginfo[name]["pins"][pin], []).append(
+                (name, pin))
+    for name in order_gates:
+        for pin in ginfo[name]["ins"]:
+            all_loads.setdefault(ginfo[name]["pins"][pin], []).append(
+                (name, pin))
+
+    # ---- 分级：DFF 输出 = rank 0 的源；DFF 的 d/clk 不参与回灌 ----
+    rank = {n: 0 for n in order_cells}
+    pending = list(order_gates)
+    for _round in range(len(pending) + 1):
+        moved = False
+        for name in list(pending):
+            srcs, ok = [], True
+            for pin in ginfo[name]["ins"]:
+                net = ginfo[name]["pins"][pin]
+                drv = driver.get(net)
+                if drv is None:
+                    if any(pn == net for _p, pn in port_items):
+                        srcs.append(-1)
+                        continue
+                    raise EmbedError(
+                        "节点 %s（%s.%s 的输入）无驱动" % (net, name, pin))
+                if drv[0] in rank:
+                    srcs.append(rank[drv[0]])
+                else:
+                    ok = False
+                    break
+            if ok:
+                rank[name] = (1 + max(srcs)) if srcs else 0
+                pending.remove(name)
+                moved = True
+        if not moved:
+            break
+    if pending:
+        raise EmbedError("组合门无法分级（反馈环）：%s"
+                         % "、".join(pending))
+
+    # ---- 列 / 行 ----
+    pos = {}
+    for idx, name in enumerate(order_cells):
+        pos[name] = {"col": 0, "cy": SEQ_Y0 + SEQ_ROW_PITCH * idx}
+    rows_by_col = {0: [pos[n]["cy"] for n in order_cells]}
+    max_col = max([max(1, rank[n]) for n in order_gates] or [0])
+    x0_by_col = {0: SEQ_PORT_STUB}
+    for c in range(1, max_col + 1):
+        x0_by_col[c] = x0_by_col[0] + SEQ_CELL_W + SEQ_COL_GAP \
+            + SEQ_GATE_PITCH * (c - 1)
+
+    def _pin_y(name, pin):
+        info = ginfo[name]
+        if info["kind"] == "cell":
+            return pos[name]["cy"] - SEQ_CELL_PINS[pin][1]
+        geo = info["geo"]
+        sy0 = pos[name]["cy"] - geo["h"] / 2.0
+        if pin == info["out"]:
+            return sy0 + geo["pins"]["out"][1]
+        lp = geo["pins"].get(pin) or geo["pins"].get("in")
+        return sy0 + lp[1]
+
+    def _uniq_row(base, used):
+        y = round(float(base), 6)
+        k = 0
+        while any(abs(y - u) < 1.2 for u in used):
+            k += 1
+            y = round(base + SEQ_ROW_PITCH * ((k + 1) // 2)
+                      * (1.0 if k % 2 else -1.0), 6)
+        used.append(y)
+        return y
+
+    for name in sorted(order_gates,
+                       key=lambda n: (rank[n], order_gates.index(n))):
+        ys = []
+        for pin in ginfo[name]["ins"]:
+            drv = driver.get(ginfo[name]["pins"][pin])
+            if drv is not None:
+                ys.append(_pin_y(drv[0], drv[1]))
+        col = max(1, rank[name])
+        cy = sum(ys) / len(ys) if ys else SEQ_Y0
+        pos[name] = {"col": col, "cy": _uniq_row(cy, rows_by_col.setdefault(
+            col, []))}
+
+    # ---- 几何（端子落位）----
+    rect = {}
+    term = {}
+    for name in order_cells:
+        cy = pos[name]["cy"]
+        x0, x1 = SEQ_PORT_STUB, SEQ_PORT_STUB + SEQ_CELL_W
+        rect[name] = (x0, cy - SEQ_CELL_H / 2.0, x1, cy + SEQ_CELL_H / 2.0)
+        term[name] = {pin: ((x0 if dx < 0 else x1), cy - dy)
+                      for pin, (dx, dy) in SEQ_CELL_PINS.items()}
+    for name in order_gates:
+        info = ginfo[name]
+        geo = info["geo"]
+        cy = pos[name]["cy"]
+        x0 = x0_by_col[pos[name]["col"]]
+        rect[name] = (x0, cy - 0.35, x0 + info["slot_w"], cy + 0.35)
+        sy0 = cy - geo["h"] / 2.0
+        t = {}
+        for pin in info["ins"]:
+            lp = geo["pins"].get(pin) or geo["pins"].get("in")
+            t[pin] = (x0, sy0 + lp[1])
+        t[info["out"]] = (x0 + geo["pins"]["out"][0],
+                          sy0 + geo["pins"]["out"][1])
+        term[name] = t
+
+    # ---- 端口位置（输入 = 负载脚左 1 格；输出 = 驱动脚右 1 格）----
+    port_pos = {}
+    for pname, net in port_items:
+        drv = driver.get(net)
+        if drv is not None:
+            tp = term[drv[0]][drv[1]]
+            port_pos[pname] = (tp[0] + SEQ_PORT_STUB, tp[1])
+        else:
+            loads = all_loads.get(net) or []
+            if not loads:
+                raise EmbedError("端口 %s 挂在空网上" % pname)
+            tp = term[loads[0][0]][loads[0][1]]
+            port_pos[pname] = (SEQ_IN_PORT_X, tp[1] + SEQ_IN_PORT_DROP)
+
+    # ---- 布线（正交；正向直连/L，反馈走顶部双车道）----
+    wires = []
+    seen = set()
+
+    def _add(pts, net):
+        clean = []
+        for q in pts:
+            q = (round(float(q[0]), 6), round(float(q[1]), 6))
+            if not clean or clean[-1] != q:
+                clean.append(q)
+        if len(clean) < 2:
+            return
+        key = (tuple(clean), str(net))
+        if key in seen:
+            return
+        seen.add(key)
+        wires.append((clean, str(net), "seq"))
+
+    top = min(r[1] for r in rect.values()) - SEQ_FB_CLEAR
+    fb_idx = 0
+    out_port_nets = {net for _p, net in port_items if net in driver}
+    for net, (dname, dpin) in sorted(driver.items()):
+        dp = term[dname][dpin]
+        targets = [term[g][pin] for g, pin in all_loads.get(net) or []]
+        targets += [port_pos[p] for p, n2 in port_items if n2 == net]
+        for tp in targets:
+            if tp[0] > dp[0] and abs(tp[1] - dp[1]) < 1e-6:
+                _add([dp, tp], net)
+            elif tp[0] > dp[0]:
+                xm = tp[0] - 0.5
+                _add([dp, (xm, dp[1]), (xm, tp[1]), tp], net)
+            else:
+                lane = top - SEQ_FB_LANE * fb_idx
+                fb_idx += 1
+                xr = dp[0] + SEQ_FB_STUB
+                xl = tp[0] - SEQ_FB_STUB
+                mid = (xr + xl) / 2.0
+                _add([dp, (xr, dp[1]), (xr, lane), (mid, lane),
+                      (mid, lane + SEQ_FB_LANE), (xl, lane + SEQ_FB_LANE),
+                      (xl, tp[1]), tp], net)
+    for pname, net in port_items:
+        if net in driver:
+            continue
+        for g, pin in all_loads.get(net) or []:
+            _tp = term[g][pin]
+            _pp = port_pos[pname]
+            if abs(_pp[1] - _tp[1]) < 1e-6:
+                _add([_pp, _tp], net)
+            else:
+                _add([_pp, (_pp[0], _tp[1]), _tp], net)
+
+    nodes = {}
+    for net, (dname, dpin) in driver.items():
+        nodes.setdefault(net, term[dname][dpin])
+    for pname, net in port_items:
+        nodes.setdefault(net, port_pos[pname])
+
+    blocks = []
+    for name in order_cells + order_gates:
+        info = ginfo[name]
+        node_map = {pin: info["pins"][pin] for pin in term[name]}
+        blocks.append({
+            "name": name, "kind": info["type"], "type": info["type"],
+            "rect": rect[name], "terminals": term[name],
+            "node_map": node_map,
+            "nodes": sorted(set(node_map.values())),
+            "params": {}, "element": info["elem"], "flip": False,
+            "level": 0 if info["kind"] == "cell" else rank[name],
+            "col": pos[name]["col"],
+            "glyph_center": ((rect[name][0] + rect[name][2]) / 2.0,
+                             (rect[name][1] + rect[name][3]) / 2.0),
+        })
+    ports_out = [{"name": pn, "node": net, "pos": port_pos[pn],
+                  "ground": False, "pin": True} for pn, net in port_items]
+    return {
+        "nodes": nodes, "devices": [], "blocks": blocks, "wires": wires,
+        "ports": ports_out, "opens": [], "supply": None, "ground": None,
+        "use_top_rail": False, "supply_row": None, "gnd_row": None,
+        "supply_taps": [], "gnd_taps": [], "bridge": None,
+        "layout_kind": "digital_seq",
+    }
 
 
 def _insert_lines(drawing, cuts, axis=0):

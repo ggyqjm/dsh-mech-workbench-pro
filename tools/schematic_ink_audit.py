@@ -488,6 +488,7 @@ def audit(path, tol=DEFAULT_TOL):
             "ink_over_label": ink_over_label(
                 d, path.replace(".geom.json", ".png")),
             "net_fold": d.get("net_fold") or {"count": 0},
+            "layout_kind": d.get("layout_kind"),
             "page": page_width(d)}
 
 

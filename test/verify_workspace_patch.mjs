@@ -138,8 +138,39 @@ if (withWorkspaceArg.length === 0) {
   console.log(`PASS 注册 ${registered.length} 个工具，其中 ${withWorkspaceArg.length} 个带 workspace 参数`)
 }
 
+// 双向不变量：`workspace` 参数与 `workspaceOf` 调用必须一一对应。
+// 反例（本次修掉的）：7 个纯计算内核（solve_math / *_analyze）声明了 workspace 却从不读，
+// 调用方以为结果会落到该目录 —— 声明了就要用，不用就别声明。
+const blocks = []
+let cur = null
+for (let i = 0; i < source.length; i += 1) {
+  const m = source[i].match(/^\s{4}name: '([^']+)',$/)
+  if (m) {
+    cur = { name: m[1], from: i, to: source.length, body: '' }
+    if (blocks.length) blocks[blocks.length - 1].to = i
+    blocks.push(cur)
+  }
+}
+for (const b of blocks) b.body = source.slice(b.from, b.to).join('\n')
+
+const DECLARE = /^\s+workspace: \{/m
+const declaresOnly = blocks.filter((b) => DECLARE.test(b.body) && !b.body.includes('workspaceOf(args, ctx, exec)'))
+const usesOnly = blocks.filter((b) => b.body.includes('workspaceOf(args, ctx, exec)') && !DECLARE.test(b.body))
+for (const b of declaresOnly) {
+  failed += 1
+  console.log(`FAIL ${b.name} 声明了 workspace 参数却从不使用（死参数）`)
+}
+for (const b of usesOnly) {
+  failed += 1
+  console.log(`FAIL ${b.name} 使用了 workspaceOf 却没声明 workspace 参数（调用方无法指定）`)
+}
+if (!declaresOnly.length && !usesOnly.length) {
+  const paired = blocks.filter((b) => b.body.includes('workspaceOf(args, ctx, exec)'))
+  console.log(`PASS workspace 参数与 workspaceOf 一一对应（${paired.map((b) => b.name).join(' / ')}）`)
+}
+
 if (failed) {
   console.error(`\n== ${failed} 项失败 ==`)
   process.exit(1)
 }
-console.log(`\n== ${cases.length + 1} 项全部通过 ==`)
+console.log(`\n== ${cases.length + 3} 项全部通过 ==`)

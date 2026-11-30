@@ -356,7 +356,7 @@ function registerTools(ctx) {
       '读法有疑问时再用 mech_verify_reading 出对照图核对。',
     parameters: {
       image: { type: 'string', required: true, description: '题目图片的绝对路径' },
-      workspace: { type: 'string', description: '工作区根目录；缺省用进程当前目录' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
       out_dir: { type: 'string', description: '预处理结果目录；缺省 <workspace>/mech-images' },
       ops: {
         type: 'json',
@@ -470,7 +470,7 @@ function registerTools(ctx) {
       original: { type: 'string', required: true, description: '原始题目图片路径（通常用 mech_read_problem 的 main）' },
       transcription: { type: 'string', required: true, description: '你读出来的题面文字，公式可用 LaTeX（$...$）；可分块写"已知/求/图中要素/存疑"' },
       out: { type: 'string', description: '对照图输出路径；缺省 <workspace>/mech-images/compare-<时间戳>.png' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
       crop_original: { type: 'json', description: '对原图裁切区域 [l,t,r,b]（0–1 归一化）' },
       font_size: { type: 'number', description: '转写面板字号，缺省 22' },
     },
@@ -529,7 +529,6 @@ function registerTools(ctx) {
           '{op:"dsp:fft_butterfly",x:[1,2,3,4]}、{op:"analog:bode_stability",poles_hz:[1000,1e6,1e8],dc_gain:1e4}' +
           '（em:/dsp:/analog:/process:/digital:/ic:/hf: 前缀分别路由到对应内核）。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 180000,
     output: {
@@ -634,7 +633,7 @@ function registerTools(ctx) {
           '{"panels":[{"preset":"shear",...},{"preset":"moment",...}],"title":"剪力图与弯矩图"}。',
       },
       out: { type: 'string', description: 'PNG 输出路径；缺省 <workspace>/mech-diagrams/<preset>-<时间戳>.png' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
     },
     timeoutMs: 240000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
@@ -701,7 +700,7 @@ function registerTools(ctx) {
       '题目卡片持久化：把一个题的图片路径、转写、假设、步骤、答案、校核结果、存疑点存成 JSON，之后（包括图片被上下文压缩省略之后）可按 id 取回。多轮追问、错题复习、批量刷题时使用。',
     parameters: {
       action: { type: 'string', required: true, description: 'save | get | list | append' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
       id: { type: 'string', description: '卡片 id（save 时可省，按 title 生成）' },
       card: { type: 'json', description: 'save 时的卡片字段：{id,title,source_images,transcription,given,find,assumptions,answers,doubts}' },
       field: { type: 'string', description: 'append 时的数组字段名，如 steps / doubts / checks / answers' },
@@ -767,7 +766,7 @@ function registerTools(ctx) {
       python: { type: 'string', description: '显式指定解释器路径（缺省自动探测带 matplotlib 的解释器，再用带 numpy+Pillow 的）' },
       check: { type: 'boolean', description: '出图后自动调用独立视觉模型质检图面（文字重叠/裁切/自洽性），结论一并返回' },
       qa_provider: { type: 'string', description: '质检引擎：zhipu-glm / deepseek / siliconflow / sensenova / gemini（缺省按引擎链故障转移）' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
     },
     timeoutMs: 300000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
@@ -851,7 +850,7 @@ function registerTools(ctx) {
       image: { type: 'string', required: true, description: '待检查图片路径（相对工作区或绝对路径）' },
       prompt: { type: 'string', description: '自定义提问（需自行要求模型只输出 JSON）；缺省用内置图面质检清单' },
       provider: { type: 'string', description: '视觉引擎：zhipu-glm / deepseek / siliconflow / sensenova / gemini' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
     },
     timeoutMs: 300000,
     output: {
@@ -910,7 +909,7 @@ function registerTools(ctx) {
       },
       out: { type: 'string', description: '输出 PNG 路径；缺省 <workspace>/mech-images/annotated-<时间戳>.png' },
       note: { type: 'json', description: '底部说明文字数组（最多 4 行）' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
     },
     timeoutMs: 180000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
@@ -991,7 +990,7 @@ function registerTools(ctx) {
       },
       out: { type: 'string', description: '输出路径；缺省 <workspace>/figures/schematic-<时间戳>.png（同名 .svg 一并生成）' },
       python: { type: 'string', description: '显式指定解释器路径（缺省自动探测带 matplotlib 的解释器；电路图没有 Pillow 降级路径，没有 matplotlib 会明确报错）' },
-      workspace: { type: 'string' },
+      workspace: { type: 'string', description: '工作区根目录；缺省取会话工作目录，取不到再退回进程当前目录' },
     },
     timeoutMs: 300000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
@@ -1100,7 +1099,6 @@ function registerTools(ctx) {
           '{"op":"regulator","vin_v":12,"vout_v":5,"i_load_a":0.5}；' +
           '{"op":"power_amp","class":"b","vcc_v":12,"rl_ohm":8}。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 120000,
     output: {
@@ -1176,7 +1174,6 @@ function registerTools(ctx) {
           '{"op":"opamp_design","gbw_hz":1e6,"pm_deg":60,"cl_f":1e-12,"sr_v_us":10,"vdd_v":3.3}。' +
           '各 op 必填/可选参数见 scripts/semi.py 的 OP_PARAMS 注释；缺参/错值给可读中文错误。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 120000,
     output: {
@@ -1256,7 +1253,6 @@ function registerTools(ctx) {
           '表达式求值用受限数学语法（sin/cos/exp/abs/sign/pi…）；fs/fc/T 单位 Hz/秒；' +
           '缺参/错值给可读中文错误。各 op 参数详见 scripts/signal.py 的 OP_PARAMS。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 120000,
     output: {
@@ -1334,7 +1330,6 @@ function registerTools(ctx) {
           '单位：L 亨利、C 法拉、R/Z0 欧姆、f Hz、length/尺寸 米、sigma S/m。' +
           '各 op 必填/可选参数见 scripts/rf.py 的 OP_PARAMS；缺参/错值给可读中文错误。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 120000,
     output: {
@@ -1391,7 +1386,6 @@ function registerTools(ctx) {
           '{"op":"link_budget","pt_dbm":0,"gt_dbi":0,"gr_dbi":0,"f_mhz":2400,"d_km":0.1}。' +
           '各 op 必填/可选参数见 scripts/comm.py 的 OP_PARAMS 注释；缺参/错值给可读中文错误。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 120000,
     output: {
@@ -1452,7 +1446,6 @@ function registerTools(ctx) {
           '{"name":"sleep","current_ua":5,"time_ms":4990}],"battery_mah":2000}。' +
           '各 op 必填/可选参数见 scripts/mcu.py 的 OP_PARAMS 注释；缺参/错值给可读中文错误。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 120000,
     output: {
@@ -1511,7 +1504,6 @@ function registerTools(ctx) {
           '结果超出常见量级窗 3 个数量级会写 warning，如把 43 nm 算成 43 m 时）。' +
           '通信原理类题目请用 comm_analyze；单片机/嵌入式时序、寄存器值与功耗类请用 mcu_analyze。',
       },
-      workspace: { type: 'string' },
     },
     timeoutMs: 300000,
     output: {

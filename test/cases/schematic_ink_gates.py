@@ -119,6 +119,19 @@ def run_gates(ids, do_render=False):
                                      for s in iol["skipped"][:3])))
 
         nf = r.get("net_fold") or {}
+        # v1.15.0 lead 新尺：I31 贴边双车道 + I35 块脚名
+        band = r.get("i31_band") or {"hits": []}
+        check("%s I31 贴边双车道=0" % i, not band["hits"],
+              "; ".join("net%s %s %.0f%%" % (h["net"], h["band"],
+                                             100 * h["frac"])
+                        for h in band["hits"][:3]) or "0")
+        bp = r.get("block_pin_names") or {}
+        if i == "L3":
+            check("L3 I35 四脚 pinname 齐全且在块内",
+                  int(bp.get("npin") or 0) == 4
+                  and not (bp.get("missing") or []),
+                  "npin=%s nlabel=%s missing=%s"
+                  % (bp.get("npin"), bp.get("nlabel"), bp.get("missing")))
         if i == "L3":
             check("L3 net_fold 为空（count==0）",
                   int(nf.get("count") or 0) == 0,
@@ -151,7 +164,11 @@ def check_fold_scope():
     for f in glob.glob(os.path.join(FALLBACK_DIR, "*.geom.json")):
         try:
             import json
-            d = json.load(open(f, encoding="utf-8"))
+            _p = f
+            _rp = os.path.join(RENDER_DIR, os.path.basename(f))
+            if SIDE_DIR == RENDER_DIR and os.path.isfile(_rp):
+                _p = _rp
+            d = json.load(open(_p, encoding="utf-8"))
         except Exception:
             continue
         n += 1
@@ -165,6 +182,13 @@ def check_fold_scope():
 def mutations():
     import json
     import copy
+    import hashlib
+
+    def _sc_sha(obj):
+        return hashlib.sha256(
+            json.dumps(obj, sort_keys=True, ensure_ascii=False)
+            .encode("utf-8")).hexdigest()
+
     p = os.path.join(SIDE_DIR, "G13.geom.json")
     base = json.load(open(p, encoding="utf-8"))
 
@@ -213,6 +237,25 @@ def mutations():
     else:
         check("MUT-S1 整幅干道被 long-seg(I31) 抓住并点名", False,
               "缺 G17 侧车")
+
+    # MUT-I31BAND：贴页顶注入两条共线短跑，并集 ≥60% 页宽 → I31 双车道必红
+    d = copy.deepcopy(base)
+    _polys = d.get("wire_polys") or []
+    _xs = [q[0] for poly in _polys for q in poly]
+    _ys = [q[1] for poly in _polys for q in poly]
+    _k = float(d.get("scale_x") or 1.0)
+    _l, _r, _t = min(_xs), max(_xs), min(_ys)
+    _mid = (_l + _r) / 2.0
+    d["wire_polys"] = _polys + [
+        [[_l, 0.2 * _k], [_mid + 0.1 * _k, 0.2 * _k]],
+        [[_mid - 0.1 * _k, 0.5 * _k], [_r, 0.5 * _k]]]
+    d["wire_nets"] = list(d.get("wire_nets") or []) + [
+        "MUT-I31BAND", "MUT-I31BAND"]
+    _band = A.i31_band(d)["hits"]
+    _named_band = any(h["net"] == "MUT-I31BAND" for h in _band)
+    check("MUT-I31BAND 贴边双车道 → I31 红并点名",
+          _named_band and _sc_sha(d) != _sc_sha(base),
+          str(_band[:2]))
 
     # MUT-P1：页宽放大 2 倍（有真 page_cm 时改 page_cm，否则改 cell）→ 超 10cm
     d = copy.deepcopy(base)
@@ -267,6 +310,11 @@ def mutations():
 
     # MUT-FAMILY：强制打回 _State → L3 net_fold 复发、族别改变。
     # 上面 "L3 net_fold 为空 + layout_kind==digital_seq" 两条门因此必红点名 L3。
+    # 先缓存正常 L3 侧车：MUT-FAMILY 会把 RENDER_DIR/L3 覆盖成 _State 产物。
+    _p3 = os.path.join(RENDER_DIR, "L3.geom.json")
+    if not os.path.isfile(_p3):
+        _p3 = os.path.join(FALLBACK_DIR, "L3.geom.json")
+    _l3_good = json.load(open(_p3, encoding="utf-8"))
     import sch_render_golden as _rg
     _old_dir = _rg.OUT_DIR
     _old_f = os.environ.get("SCHEMATIC_MUT_FAMILY")
@@ -294,6 +342,27 @@ def mutations():
         check("MUT-FAMILY 打回 _State → L3 net_fold 复发（count≥1）", False,
               str(_exc)[:120])
         check("MUT-FAMILY layout_kind 真的变了（≠digital_seq）", False,
+              str(_exc)[:120])
+
+    # MUT-I35：删掉 L3 的 clk 脚名 → I35 必红并精确点名 G1.clk
+    try:
+        _d3 = _l3_good
+        _pre = A.block_pin_names(_d3)
+        _d3m = copy.deepcopy(_d3)
+        _idx = next(i for i, _L in enumerate(_d3m.get("labels") or [])
+                    if str(_L.get("owner")) == "G1"
+                    and str(_L.get("kind")) == "pinname"
+                    and "clk" in str(_L.get("text")))
+        _d3m["labels"].pop(_idx)
+        _post = A.block_pin_names(_d3m)
+        _named35 = "G1.clk" in (_post.get("missing") or [])
+        check("MUT-I35 删 clk 脚名 → I35 红并点名",
+              not (_pre.get("missing") or []) and _named35
+              and _sc_sha(_d3m) != _sc_sha(_d3),
+              "pre=%s post=%s" % (_pre.get("missing"),
+                                  _post.get("missing")))
+    except Exception as _exc:                       # noqa: BLE001
+        check("MUT-I35 删 clk 脚名 → I35 红并点名", False,
               str(_exc)[:120])
 
 

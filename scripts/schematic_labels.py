@@ -1680,6 +1680,21 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             order = _ORIENT_ORDER["vert"]
         if faults.get(name) == "nodes":
             continue
+        # v1.15.0 A1/R35：digital_seq 的 DFF 必须在块内写四个脚名
+        # （d/clk/q/qn），与 blocks[].ports 同名同数；门级图元不适用。
+        if drawing.get("layout_kind") == "digital_seq" \
+                and str(btype or "").upper() == "DFF":
+            _midx = (rect[0] + rect[2]) / 2.0
+            _midy = (rect[1] + rect[3]) / 2.0
+            for _pin, _tp in (blk.get("terminals") or {}).items():
+                _ptxt = "$\\mathrm{%s}$" % _pin
+                _inset = 0.55 if _tp[0] <= _midx else -0.55
+                # 上下行各向块心收 0.08 格：避免块边框横线穿过字形墨迹（I34）
+                _vy = 0.08 if _tp[1] <= _midy else -0.08
+                _pbox = _est_box(_tp[0] + _inset, _tp[1] + _vy, _ptxt,
+                                 metrics=metrics)
+                emit(name, "pinname", _ptxt, _pbox,
+                     "west" if _inset > 0 else "east", size_scale=0.9)
         # v1.9.0 D1（任务书 §3）：国标门位号钉死在门上沿外侧居中，
         # 不进框内、不走候选面搜索（行距 2 格保证门上方净面）。
         # v1.11.0 M5：离门体上沿固定 0.35 格（旧值 0.02 骑在框上）；
@@ -1746,6 +1761,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             _order = _FACE_ORDER_BASE
         box, face = pick(pname, (x, row), (x, row, x, row), text, _order)
         emit(pname, "port", text, box, face,
+             size_scale=port.get("label_scale"),
              repick={"owner": pname, "bc": (x, row),
                      "rect": (x, row, x, row), "text": text,
                      "order": _order})

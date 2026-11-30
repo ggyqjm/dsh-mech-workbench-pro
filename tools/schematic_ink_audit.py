@@ -257,6 +257,132 @@ def long_seg(d, frac_span=0.6, frac_page=0.6):
             "hits": list(uniq.values())}
 
 
+def _merge_intervals(ivs):
+    out = []
+    for a, b in sorted((min(x, y), max(x, y)) for x, y in ivs):
+        if out and a <= out[-1][1] + 1e-9:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def i31_band(d, frac=0.60, edge_grid=1.0):
+    """I31 贴边双车道（v1.15.0 lead 新尺）：同网在同一贴边带内
+    （距该页边 ≤1.0 格）的所有共线 run 的区间并集 ≥60% 页宽/高 → 红。
+    """
+    page = d.get("page_cm") or {}
+    w_cm = float(page.get("w") or 0.0)
+    h_cm = float(page.get("h") or 0.0)
+    if w_cm <= 0 or h_cm <= 0:
+        return {"hits": []}
+    k = float(d.get("scale_x") or 1.0)
+    edge = edge_grid * k
+    pt2cm = 1.0 / 28.4528
+    w_pt, h_pt = w_cm / pt2cm, h_cm / pt2cm
+    polys, nets = _polys(d)
+    hmap, vmap = {}, {}
+    for i, poly in enumerate(polys):
+        net = str(nets[i]) if i < len(nets) else ""
+        for a, b in zip(poly, poly[1:]):
+            if abs(a[1] - b[1]) <= 1e-6:
+                hmap.setdefault((net, round(a[1], 6)), []).append((a[0], b[0]))
+            elif abs(a[0] - b[0]) <= 1e-6:
+                vmap.setdefault((net, round(a[0], 6)), []).append((a[1], b[1]))
+    hits = []
+    for net in {n for n, _y in hmap}:
+        for side in ("T", "B"):
+            rows = []
+            for (n, y), ivs in hmap.items():
+                if n != net:
+                    continue
+                dist = y if side == "T" else (h_pt - y)
+                if dist <= edge:
+                    rows.extend(ivs)
+            if len(rows) < 2:
+                continue
+            merged = _merge_intervals(rows)
+            span = merged[-1][1] - merged[0][0]
+            fr = span * pt2cm / w_cm
+            if fr >= frac:
+                hits.append({"net": net, "band": "H" + side,
+                             "frac": round(fr, 2)})
+    for net in {n for n, _x in vmap}:
+        for side in ("L", "R"):
+            cols = []
+            for (n, x), ivs in vmap.items():
+                if n != net:
+                    continue
+                dist = x if side == "L" else (w_pt - x)
+                if dist <= edge:
+                    cols.extend(ivs)
+            if len(cols) < 2:
+                continue
+            merged = _merge_intervals(cols)
+            span = merged[-1][1] - merged[0][0]
+            fr = span * pt2cm / h_cm
+            if fr >= frac:
+                hits.append({"net": net, "band": "V" + side,
+                             "frac": round(fr, 2)})
+    return {"hits": hits}
+
+
+_GATE_TYPES = frozenset(("AND", "NAND", "OR", "NOR", "NOT", "XOR",
+                         "XNOR", "BUFFER"))
+
+
+def block_pin_names(d):
+    """I35（v1.15.0 lead 新尺）：digital_seq 的块脚必须有块内 pinname 标签。"""
+    if str(d.get("layout_kind") or "") != "digital_seq":
+        return {"missing": [], "npin": 0, "nlabel": 0}
+    cell = float(d.get("scale_x") or 1.0)
+    blocks = d.get("blocks") or []
+    labels = d.get("labels") or []
+    types = d.get("block_types") or []
+    missing = []
+    npin = 0
+    for i, b in enumerate(blocks):
+        br = b.get("rect")
+        if not br or len(br) < 4:
+            continue
+        bx0, by0 = float(br[0]), float(br[1])
+        bx1, by1 = bx0 + float(br[2]), by0 + float(br[3])
+        btype = str(types[i]).upper() if i < len(types) else ""
+        if btype in _GATE_TYPES:
+            continue
+        for p in b.get("ports") or []:
+            npin += 1
+            nm = str(p.get("name") or "").strip().lower()
+            px, py = float(p.get("x")), float(p.get("y"))
+            hit = False
+            for lb in labels:
+                if str(lb.get("owner")) != str(b.get("id")):
+                    continue
+                if str(lb.get("kind")) != "pinname":
+                    continue
+                text = str(lb.get("text") or "")
+                for ch in ("$", "{", "}", "\\"):
+                    text = text.replace(ch, "")
+                text = text.replace("mathrm", "").strip().lower()
+                if text != nm:
+                    continue
+                r = lb.get("rect") or []
+                if len(r) < 4:
+                    continue
+                cx = float(r[0]) + float(r[2]) / 2.0
+                cy = float(r[1]) + float(r[3]) / 2.0
+                if not (bx0 <= cx <= bx1 and by0 <= cy <= by1):
+                    continue
+                if ((cx - px) ** 2 + (cy - py) ** 2) ** 0.5 > 1.6 * cell:
+                    continue
+                hit = True
+                break
+            if not hit:
+                missing.append("%s.%s" % (b.get("id"), p.get("name")))
+    nlabel = sum(1 for lb in labels if str(lb.get("kind")) == "pinname")
+    return {"missing": missing, "npin": npin, "nlabel": nlabel}
+
+
 def page_width(d):
     polys, _nets = _polys(d)
     cell = d.get("cell_cm")
@@ -483,6 +609,8 @@ def audit(path, tol=DEFAULT_TOL):
             "netlist_ink": netlist_ink(d, tol),
             "no_ring": no_ring(d),
             "long_seg": long_seg(d),
+            "i31_band": i31_band(d),
+            "block_pin_names": block_pin_names(d),
             "opamp_polarity": opamp_polarity(d),
             "detour": detour(d),
             "ink_over_label": ink_over_label(

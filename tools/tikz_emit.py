@@ -1084,7 +1084,7 @@ def emit_tikz(drawing, spec=None, faults=None):
             _emit_rect_leads()
             continue
         if btype in ("TRI", "DFF", "COUNTER", "MUX"):
-            inner = {"TRI": "$\\nabla$", "DFF": "D",
+            inner = {"TRI": "$\\nabla$", "DFF": "",
                      "COUNTER": "CTR", "MUX": "MUX"}[btype]
             lines.append("  \\node[rectangle, draw, minimum width=%.2fcm, "
                          "minimum height=%.2fcm] (%s) at %s {%s};"
@@ -1422,6 +1422,8 @@ def parse_labels(tex, drawing):
             r"\\node\[rectangle, draw[^\]]*\]\s*\((\w+)\)\s*at\s*"
             r"\(([-\d.]+), ([-\d.]+)\)\s*\{(.*?)\};", tex):
         owner, tx, ty, text = m.groups()
+        if not str(text).strip():
+            continue
         out.append({"owner": owner, "kind": "name", "anchor": "center",
                     "rotate": 0.0, "pos": (float(tx) + x0, y0 - float(ty)),
                     "text": text})

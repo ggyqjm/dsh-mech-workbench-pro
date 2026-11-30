@@ -48,3 +48,6 @@ tools/tex-cache/pdfcache/
 # 不再入库（已入库的核心字体保持跟踪，避免离线包失效）。
 tools/tex-cache/bundles/data/**/*.otf
 tools/tex-cache/bundles/data/**/*.ttf
+# v1.15.0 A1：pinname 渲染触发的 9pt 字体度量/字模缓存，同样属运行期产物。
+tools/tex-cache/bundles/data/**/*.tfm
+tools/tex-cache/bundles/data/**/*.pfb

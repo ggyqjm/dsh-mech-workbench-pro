@@ -516,14 +516,15 @@ def _gate_split(elements):
 SEQ_CELL_TYPES = frozenset(("DFF",))
 UNSUPPORTED_SEQ_TYPES = frozenset(("DFFR", "DFFS", "DFF_NEG", "DLATCH",
                                    "LATCH", "JKFF", "TFF", "SRG"))
-SEQ_CELL_W = 1.4
+SEQ_CELL_W = 1.7
 SEQ_CELL_H = 1.6
-SEQ_CELL_PINS = {"d": (-0.7, 0.42), "clk": (-0.7, -0.45),
-                 "q": (0.7, 0.42), "qn": (0.7, -0.42)}
-SEQ_PORT_STUB = 1.0
+SEQ_CELL_PINS = {"d": (-0.85, 0.42), "clk": (-0.85, -0.45),
+                 "q": (0.85, 0.42), "qn": (0.85, -0.42)}
+SEQ_CELL_X = 1.0           # DFF 左边界（输入端口在其左侧 1.5 格）
+SEQ_PORT_STUB = 1.4
 SEQ_IN_PORT_X = -0.5        # 输入端口再左退半格：避免反馈网贴 ink bbox 左边
 SEQ_IN_PORT_DROP = 0.4      # 输入端口下沉：避免反馈网贴 bbox 下边（I6 三边成框）
-SEQ_COL_GAP = 1.8
+SEQ_GATE_GAP = 0.9          # q 到 NOT.in 的净空（≤1.0 格，lead 放行条件）
 SEQ_GATE_PITCH = 3.0
 SEQ_ROW_PITCH = 2.0
 SEQ_Y0 = 4.0
@@ -1869,10 +1870,10 @@ def _embed_seq_gates(cells, gates, ports, spec):
         pos[name] = {"col": 0, "cy": SEQ_Y0 + SEQ_ROW_PITCH * idx}
     rows_by_col = {0: [pos[n]["cy"] for n in order_cells]}
     max_col = max([max(1, rank[n]) for n in order_gates] or [0])
-    x0_by_col = {0: SEQ_PORT_STUB}
+    x0_by_col = {0: SEQ_CELL_X}
     for c in range(1, max_col + 1):
-        x0_by_col[c] = x0_by_col[0] + SEQ_CELL_W + SEQ_COL_GAP \
-            + SEQ_GATE_PITCH * (c - 1)
+        x0_by_col[c] = (x0_by_col[0] + SEQ_CELL_W + SEQ_GATE_GAP
+                        + SEQ_GATE_PITCH * (c - 1))
 
     def _pin_y(name, pin):
         info = ginfo[name]
@@ -1912,7 +1913,7 @@ def _embed_seq_gates(cells, gates, ports, spec):
     term = {}
     for name in order_cells:
         cy = pos[name]["cy"]
-        x0, x1 = SEQ_PORT_STUB, SEQ_PORT_STUB + SEQ_CELL_W
+        x0, x1 = SEQ_CELL_X, SEQ_CELL_X + SEQ_CELL_W
         rect[name] = (x0, cy - SEQ_CELL_H / 2.0, x1, cy + SEQ_CELL_H / 2.0)
         term[name] = {pin: ((x0 if dx < 0 else x1), cy - dy)
                       for pin, (dx, dy) in SEQ_CELL_PINS.items()}
@@ -1979,7 +1980,7 @@ def _embed_seq_gates(cells, gates, ports, spec):
             else:
                 lane = top - SEQ_FB_LANE * fb_idx
                 fb_idx += 1
-                xr = dp[0] + SEQ_FB_STUB
+                xr = dp[0]                 # 从输出脚直接上翻，不再右探（省页宽）
                 xl = tp[0] - SEQ_FB_STUB
                 mid = (xr + xl) / 2.0
                 _add([dp, (xr, dp[1]), (xr, lane), (mid, lane),
@@ -2018,7 +2019,8 @@ def _embed_seq_gates(cells, gates, ports, spec):
                              (rect[name][1] + rect[name][3]) / 2.0),
         })
     ports_out = [{"name": pn, "node": net, "pos": port_pos[pn],
-                  "ground": False, "pin": True} for pn, net in port_items]
+                  "ground": False, "pin": True, "label_scale": 0.75}
+                 for pn, net in port_items]
     return {
         "nodes": nodes, "devices": [], "blocks": blocks, "wires": wires,
         "ports": ports_out, "opens": [], "supply": None, "ground": None,

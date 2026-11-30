@@ -1,0 +1,173 @@
+{
+  "_meta": "v1.15.0 A2/R10；改数字必须写理由并经 --regen 重算",
+  "figures": {
+    "C1": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "C2": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "C3": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "F1": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "F2": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "F3": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "G1": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 7
+    },
+    "G10": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 4
+    },
+    "G11": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G12": {
+      "derived_from": "bridge diamond 通道不生成 power_ports（产品实测；R1 期望取 drawing 侧）",
+      "expected": 0
+    },
+    "G13": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G14": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 7
+    },
+    "G15": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G16": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G17": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 15
+    },
+    "G18": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 8
+    },
+    "G19": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G2": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 7
+    },
+    "G20": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 5
+    },
+    "G21": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 5
+    },
+    "G22": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G23": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 5
+    },
+    "G24": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 4
+    },
+    "G25": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 9
+    },
+    "G26": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 5
+    },
+    "G3": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 7
+    },
+    "G4": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 7
+    },
+    "G5": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G6": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 6
+    },
+    "G7": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 11
+    },
+    "G8": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 5
+    },
+    "G9": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 5
+    },
+    "L1": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "L2": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "L3": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "L4": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "L5": {
+      "derived_from": "spec.netlist supply/gnd taps → drawing.power_ports (engine=v2, 端口数=抽头数)",
+      "expected": 0
+    },
+    "L6": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "S1": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "S2": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "S3": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    },
+    "S4": {
+      "derived_from": "no netlist（template/struct/curve/waveform）",
+      "expected": 0
+    }
+  }
+}

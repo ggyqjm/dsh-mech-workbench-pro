@@ -15,6 +15,36 @@ import json
 import os
 import subprocess
 
+PROBE_DEFAULT = r"D:/DSHwork/_archive/probe_ink_lead.py"
+
+
+def _sha256(path):
+    if not path or not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def validate(path, probe_path=None):
+    """D1：校验 baseline_commit/probe_sha；当前尺不符只 WARN（R3）。"""
+    data = json.load(open(path, encoding="utf-8"))
+    errors, warns = [], []
+    for k in ("baseline_commit", "probe_sha"):
+        if not str(data.get(k) or "").strip():
+            errors.append("缺少字段 %s" % k)
+    if data.get("old") and _git_sha(data["old"]) \
+            and str(data.get("baseline_commit")) != _git_sha(data["old"]):
+        errors.append("baseline_commit=%s 与旧树 HEAD=%s 不符"
+                      % (data.get("baseline_commit"), _git_sha(data["old"])))
+    cur = _sha256(probe_path or PROBE_DEFAULT)
+    if cur and data.get("probe_sha") and cur != data.get("probe_sha"):
+        warns.append("该 json 由旧尺生成（记录 %s… 当前 %s…）"
+                     % (str(data["probe_sha"])[:12], cur[:12]))
+    return {"ok": not errors, "errors": errors, "warns": warns}
+
 
 def _git_sha(path):
     """从目录所在 git 树取 commit；取不到返回空串（不猜）。"""
@@ -58,18 +88,34 @@ def _load(d):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--old", required=True)
-    ap.add_argument("--new", required=True)
+    ap.add_argument("--old", default="")
+    ap.add_argument("--new", default="")
     ap.add_argument("--old-sha", default=os.environ.get("GEOM_DIFF_OLD_SHA", ""))
     ap.add_argument("--new-sha", default=os.environ.get("GEOM_DIFF_NEW_SHA", ""))
+    ap.add_argument("--baseline-commit", default="")
+    ap.add_argument("--probe", default=os.environ.get("PROBE_INK_PATH",
+                                                      PROBE_DEFAULT))
+    ap.add_argument("--validate", default="")
     ap.add_argument("--out", default=os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "test", "out", "geom-diff.json"))
     a = ap.parse_args(argv)
+    if a.validate:
+        r = validate(a.validate, a.probe)
+        for w in r["warns"]:
+            print("WARN: " + w)
+        for e in r["errors"]:
+            print("FAIL: " + e)
+        print("validate %s：%s" % (a.validate,
+                                   "OK" if r["ok"] else "RED"))
+        return 0 if r["ok"] else 1
     if not a.old_sha:
         a.old_sha = _git_sha(a.old)
     if not a.new_sha:
         a.new_sha = _git_sha(a.new)
+    if not a.baseline_commit:
+        a.baseline_commit = a.old_sha or os.environ.get(
+            "GEOM_DIFF_BASELINE", "")
     if not a.old_sha:
         print("WARN: old_sha 未提供且无法从旧树取 HEAD——历史基线必须来自旧 "
               "commit 的 worktree/产物，禁止用当前产物冒充。")
@@ -94,6 +140,8 @@ def main(argv=None):
     changed = [r for r in rows if r["changed"]]
     res = {"old": os.path.abspath(a.old), "new": os.path.abspath(a.new),
            "old_sha": a.old_sha or None, "new_sha": a.new_sha or None,
+           "baseline_commit": a.baseline_commit or None,
+           "probe_sha": _sha256(a.probe),
            "n_old": len(old), "n_new": len(new),
            "n_changed": len(changed),
            "changed": changed, "all": rows}

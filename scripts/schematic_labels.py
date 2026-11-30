@@ -1707,7 +1707,7 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                 # v1.15.0 A1 复核：位号放块下方 0.3 格，禁回路与符号之间。
                 _dbox = _est_box(bc[0], rect[3] + 0.30, des_tex(name),
                                  metrics=metrics)
-                emit(name, "des", des_tex(name), _dbox, "south",
+                emit(name, "des", des_tex(name), _dbox, "below",
                      size_scale=0.85)
             else:
                 _h = metrics[2]
@@ -1763,11 +1763,11 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         if str(port.get("label_side") or "") == "south":
             _pbox = _est_box(float(x), float(row) + 0.35, text,
                              metrics=metrics)
-            emit(pname, "port", text, _pbox, "south",
+            emit(pname, "port", text, _pbox, "below",
                  size_scale=port.get("label_scale"),
                  repick={"owner": pname, "bc": (x, row),
                          "rect": (x, row, x, row), "text": text,
-                         "order": ("south",)})
+                         "order": ("below",)})
             continue
         if _port_xs and abs(float(x) - _px_lo) < 1e-6 and len(_named_ports) > 1:
             _order = ("left",)

@@ -1164,6 +1164,28 @@ def render(spec, drawing=None):
         geom_bodies.append({"owner": _bn, "kind": "glyph", "orient": "h",
                             "rect": _gr, "axis": [], "pins": [],
                             "nets": [str(n) for n in blk.get("nodes") or []]})
+    # v1.15.0 B1：bodies 增 block/gate 分类条目（owner 与 blocks 对齐）。
+    _GATE_BODY_KINDS = frozenset((
+        "AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER",
+        "TRI", "DFF", "COUNTER", "MUX"))
+    _BLOCK_BODY_KINDS = frozenset(("BLOCK", "SUM", "IC", "E", "F", "H", "G"))
+    for _blk in drawing.get("blocks") or []:
+        _bn = str(_blk.get("name"))
+        _gr = _block_glyph_map.get(_bn)
+        if not _gr:
+            continue
+        _bt = str(_blk.get("type") or "").upper()
+        if _bt in _GATE_BODY_KINDS:
+            _kind = "gate"
+        elif _bt in _BLOCK_BODY_KINDS:
+            _kind = "block"
+        else:
+            continue
+        geom_bodies.append({
+            "owner": _bn, "kind": _kind, "orient": "h",
+            "rect": list(_gr), "axis": [], "pins": [],
+            "nets": [str(n) for n in _blk.get("nodes") or []],
+            "backend": "mpl"})
     geom_bboxes = [[b["rect"][0], b["rect"][1], b["rect"][2], b["rect"][3]]
                    for b in geom_bodies]
     bbox_owners = [b["owner"] for b in geom_bodies]
@@ -1289,6 +1311,27 @@ def render(spec, drawing=None):
         rx, ry, rw, rh = rect
         bx, by = _to_pt(rx, ry + rh)
         geom_block_rects.append([bx, by, rw * scale_x, rh * scale_y])
+    # v1.15.0 A2：mpl 通道电源/地端口（与 circuitikz 同契约，rect=[x,y,w,h]）。
+    # expected 取 drawing 侧端口数（转换前），不由输出列表反算。
+    _pp_eng = schematic_labels.power_port_boxes(drawing)
+    geom_power_ports = []
+    for _pp in _pp_eng:
+        _qx, _qy = _to_pt(float(_pp["x"]), -float(_pp["y"]))
+        _r = _pp["rect"]
+        _c1 = _to_pt(float(_r[0]), -float(_r[1]))
+        _c2 = _to_pt(float(_r[2]), -float(_r[3]))
+        geom_power_ports.append({
+            "net": str(_pp["net"]), "kind": str(_pp["kind"]),
+            "x": _qx, "y": _qy,
+            "rect": [min(_c1[0], _c2[0]), min(_c1[1], _c2[1]),
+                     abs(_c2[0] - _c1[0]), abs(_c2[1] - _c1[1])],
+            "backend": "mpl"})
+    for _pp in geom_power_ports:
+        geom_bodies.append({
+            "owner": "PWR:%s" % _pp["net"], "kind": "port",
+            "orient": "h", "rect": list(_pp["rect"]),
+            "axis": [], "pins": [], "nets": [_pp["net"]],
+            "backend": "mpl"})
     base_stem = out[:-4]
     geom_path = base_stem + ".geom.json"
     from pathlib import Path
@@ -1339,13 +1382,22 @@ def render(spec, drawing=None):
                         round(_ink_bbox[1] * _sy, 2),
                         round(_ink_bbox[2] * _sx, 2),
                         round(_ink_bbox[3] * _sy, 2)]
+    # v1.15.0 A3/R2：kind 只在侧车序列化最后一步归一为五类
+    # （内部 place_labels/name_rect 仍用 port/sum，不改判断）。
+    _kind_map = {"port": "name", "sum": "glyph"}
+    for _lb in geom_labels:
+        _lb["kind"] = _kind_map.get(str(_lb.get("kind")), _lb.get("kind"))
     payload = {"pins": geom_pins, "bboxes": geom_bboxes,
                "bbox_owners": bbox_owners,
                "bodies": geom_bodies,
                "body_ink": geom_body_ink,
                # v1.14.1 S9：字段与 tikz 侧车对齐（mpl 不折行、无端口字形项）
                "net_fold": {"count": 0, "nets": []},
-               "power_ports": [],
+               "power_ports": geom_power_ports,
+               "port_glyph_boxes": [{"owner": "PWR:%s" % _pp["net"],
+                                     "rect": list(_pp["rect"])}
+                                    for _pp in geom_power_ports],
+               "power_ports_expected": len(drawing.get("power_ports") or []),
                "backend": "mpl",
                "layout_kind": drawing.get("layout_kind"),
                "ink_bbox_pt": _ink_bbox,

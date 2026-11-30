@@ -575,7 +575,20 @@ def build_sidecar(drawing, td, svg_data, scale):
                                 "rect": [min(_c1[0], _c2[0]),
                                          min(_c1[1], _c2[1]),
                                          abs(_c2[0] - _c1[0]),
-                                         abs(_c2[1] - _c1[1])]})
+                                         abs(_c2[1] - _c1[1])],
+                                "backend": "circuitikz"})
+    # v1.15.0 B1：bodies 增 port/block/gate 三类（kind 明确，供 I7/I8）。
+    _GATE_BODY_KINDS = frozenset((
+        "AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER",
+        "TRI", "DFF", "COUNTER", "MUX"))
+    _BLOCK_BODY_KINDS = frozenset(("BLOCK", "SUM", "IC", "E", "F", "H", "G"))
+    _extra_bodies = []
+    # v1.15.0 B1：port 条目只登记在 port_glyph_boxes（冻结尺 I2 仍把 bodies
+    # 全量当器件本体，直接并入会让 VCC/GND 符号旁的真导线 4 张误红）。
+    for _pp in []:
+        _extra_bodies.append({"owner": "PWR:%s" % _pp["net"],
+                              "kind": "port", "rect": list(_pp["rect"]),
+                              "backend": "circuitikz"})
     # v1.7.3 B3：块可见边框仍要留给 label-on-border 判据（MUT-GEOM-b）。
     # 分配区 rect 对 IC/逻辑块就是 TikZ 画出的矩形边线本身，故另存一份
     # block_borders 专供该判据；block_rects 依旧为空，oracle 契约不变。
@@ -584,6 +597,17 @@ def build_sidecar(drawing, td, svg_data, scale):
                      for r, bt, bn in zip(block_rects, block_types,
                                           [str(b.get("name"))
                                            for b in drawing.get("blocks", [])])]
+    for _bb in block_borders:
+        _bt = str(_bb.get("type") or "").upper()
+        if _bt in _GATE_BODY_KINDS:
+            _kind = "gate"
+        elif _bt in _BLOCK_BODY_KINDS:
+            _kind = "block"
+        else:
+            continue
+        _extra_bodies.append({
+            "owner": str(_bb.get("name")), "kind": _kind,
+            "rect": list(_bb["rect"]), "backend": "circuitikz"})
     block_rects = []
     # F-1..F-4（lead）：块族契约 blocks[{id,rect,aspect,ports,name_rect}]
     blocks_contract = []
@@ -642,12 +666,19 @@ def build_sidecar(drawing, td, svg_data, scale):
             "port_lead_gap": round(_gap / K, 4),
             "name_rect": None,
         })
+    bodies = list(bodies) + _extra_bodies
+    port_glyph_boxes = [{"owner": "PWR:%s" % _pp["net"],
+                         "rect": list(_pp["rect"])}
+                        for _pp in power_ports_svg]
     return {
         "pins": pins, "bodies": bodies, "block_rects": block_rects,
         "block_types": block_types, "block_borders": block_borders,
         "blocks": blocks_contract,
         "body_ink": body_ink,       # v1.14.0 S2：去引脚本体盒，与 bodies 对齐
         "power_ports": power_ports_svg,   # v1.14.1 S9：端口字形盒（I33）
+        "port_glyph_boxes": port_glyph_boxes,   # v1.15.0 B2：与 power_ports 同源
+        # v1.15.0 A2：端口数期望取 drawing 侧（转换前），不由输出列表反算
+        "power_ports_expected": len(drawing.get("power_ports") or []),
         # v1.14.1 S9：长网折行执行凭据（count==0 也要有键，门才能断言"跑没跑"）
         "net_fold": drawing.get("_net_fold") or {"count": 0, "nets": []},
         # v1.15.0 A1：图族判据（digital_gates / digital_seq / None）
@@ -870,6 +901,10 @@ def write_sidecar(out_png, drawing, tex, svg_path, scale,
             _nr.setdefault(str(lb.get("owner")), lb["rect"])
     for _b in sidecar.get("blocks") or []:
         _b["name_rect"] = _nr.get(str(_b.get("id")))
+    # v1.15.0 A3/R2：在 name_rect 计算之后，才把 labels.kind 归一为五类
+    _kind_map = {"port": "name", "sum": "glyph"}
+    for _lb in sidecar.get("labels") or []:
+        _lb["kind"] = _kind_map.get(str(_lb.get("kind")), _lb.get("kind"))
     # lead ac66b078：真墨迹外接框（含文字/本体/引脚/导线），供页边判据统一口径。
     _pts = []
     for p in sidecar.get("pins") or []:

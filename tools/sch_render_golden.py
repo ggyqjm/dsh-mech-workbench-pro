@@ -73,6 +73,13 @@ def render_one(item_id, run_oracle=True, debug=False):
 
 
 def main(argv):
+    global OUT_DIR
+    if "--out" in argv:
+        _i = argv.index("--out")
+        if _i + 1 < len(argv):
+            OUT_DIR = os.path.abspath(argv[_i + 1])
+            argv = [a for _j, a in enumerate(argv)
+                    if _j not in (_i, _i + 1)]
     ids = [arg for arg in argv if not arg.startswith("--")]
     if "--all" in argv or not ids:
         ids = specs.all_ids()

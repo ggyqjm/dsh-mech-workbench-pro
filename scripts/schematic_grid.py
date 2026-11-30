@@ -516,21 +516,21 @@ def _gate_split(elements):
 SEQ_CELL_TYPES = frozenset(("DFF",))
 UNSUPPORTED_SEQ_TYPES = frozenset(("DFFR", "DFFS", "DFF_NEG", "DLATCH",
                                    "LATCH", "JKFF", "TFF", "SRG"))
-SEQ_CELL_W = 1.7
-SEQ_CELL_H = 1.6
-SEQ_CELL_PINS = {"d": (-0.85, 0.42), "clk": (-0.85, -0.45),
-                 "q": (0.85, 0.42), "qn": (0.85, -0.42)}
-SEQ_CELL_X = 1.0           # DFF 左边界（输入端口在其左侧 1.5 格）
-SEQ_PORT_STUB = 1.4
-SEQ_IN_PORT_X = -0.5        # 输入端口再左退半格：避免反馈网贴 ink bbox 左边
-SEQ_IN_PORT_DROP = 0.4      # 输入端口下沉：避免反馈网贴 bbox 下边（I6 三边成框）
-SEQ_GATE_GAP = 0.9          # q 到 NOT.in 的净空（≤1.0 格，lead 放行条件）
+SEQ_CELL_W = 2.0
+SEQ_CELL_H = 2.0
+SEQ_CELL_PINS = {"d": (-1.0, 0.5), "clk": (-1.0, -0.5),
+                 "q": (1.0, 0.5), "qn": (1.0, -0.5)}
+SEQ_CELL_X = 1.0           # DFF 左边界（输入端口在其左侧 2 格）
+SEQ_PORT_STUB = 1.0
+SEQ_IN_PORT_X = -1.0        # 输入端口左退 1 格：避免反馈网贴 ink bbox 左边
+SEQ_IN_PORT_DROP = 0.5      # 输入端口下沉：避免反馈网贴 bbox 下边（I6 三边成框）
+SEQ_GATE_GAP = 0.5          # q 到 NOT.in 的净空（≤1.0 格，lead 放行条件）
 SEQ_GATE_PITCH = 3.0
 SEQ_ROW_PITCH = 2.0
 SEQ_Y0 = 4.0
-SEQ_FB_STUB = 0.4
+SEQ_FB_STUB = 0.5
 SEQ_FB_ROW = 0.5           # 回路行 = 相关符号最高顶边上方 0.5 格（单一 y）
-SEQ_OUT_DROP = 0.3         # 输出端口下沉，给块下方位号让净空
+SEQ_OUT_DROP = 0.5         # 输出端口下沉，给块下方位号让净空
 
 
 def _seq_split(elements):
@@ -543,14 +543,13 @@ def _seq_split(elements):
             == "state":
         return None, None, None
     cells, gates, ports = [], [], []
+    _unsupported = []
     for e in elements:
         t = str(e.get("type") or "").upper()
         if t in ("PORT", "GROUND"):
             ports.append(e)
         elif t in UNSUPPORTED_SEQ_TYPES:
-            raise EmbedError(
-                "unsupported seq type: %s（v1.15.0 只实现 DFF，"
-                "其余时序类型显式拒答）" % t)
+            _unsupported.append(t)
         elif t in SEQ_CELL_TYPES:
             cells.append(e)
         elif t in DIGITAL_GATES:
@@ -558,7 +557,12 @@ def _seq_split(elements):
         else:
             return None, None, None
     if not cells:
+        # 没有 DFF：交回原通道（DLATCH/JKFF 等符号夹具仍走 _State/符号画法）
         return None, None, None
+    if _unsupported:
+        raise EmbedError(
+            "unsupported seq type: %s（v1.15.0 seq 调度器只实现 DFF）"
+            % "、".join(sorted(set(_unsupported))))
     return cells, gates, ports
 
 
@@ -1979,7 +1983,9 @@ def _embed_seq_gates(cells, gates, ports, spec):
             else:
                 # 反馈：水平段只用一个 y，折点只在两端转角（禁中段台阶）
                 xl = tp[0] - SEQ_FB_STUB
-                _add([dp, (dp[0], top), (xl, top), (xl, tp[1]), tp], net)
+                xr = math.ceil(dp[0] * 2.0) / 2.0
+                _add([dp, (xr, dp[1]), (xr, top), (xl, top),
+                      (xl, tp[1]), tp], net)
     for pname, net in port_items:
         if net in driver:
             continue
@@ -5971,6 +5977,14 @@ def draw(ax, drawing, style, labels=None):
             px, py = pp["pos"]
             if pp.get("kind") == "gnd":
                 sym.draw(ax, "ground", px, Y(py), orient="h", style=style)
+            elif pp.get("kind") == "vcc":
+                # v1.15.0 A2：mpl 的 VCC 上箭头（不新增注册表符号，符号门计数不变）
+                _y0 = Y(py)
+                ax.plot([px, px], [_y0, _y0 + 0.42],
+                        color=style["color"], lw=style["wire_lw"])
+                ax.plot([px - 0.14, px, px + 0.14],
+                        [_y0 + 0.26, _y0 + 0.42, _y0 + 0.26],
+                        color=style["color"], lw=style["wire_lw"])
             rec["pins"].append({"name": "PWR", "pin": "1",
                                 "node": str(pp["net"]),
                                 "x": px, "y": Y(py)})

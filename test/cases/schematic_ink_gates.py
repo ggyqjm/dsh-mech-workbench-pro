@@ -62,11 +62,15 @@ def _ensure_render(ids, do_render):
     不再复用 RENDER_DIR 的旧产物——变异会往里写"故意坏"的 G1/L3，
     复用会让下一轮门静默读到坏图（G1/L3 假红或假绿）。
     """
-    global SIDE_DIR
+    global SIDE_DIR, RENDER_DIR
     if do_render:
+        import tempfile
         import sch_render_golden as rg
+        _root = os.path.join(PLUGIN, "test", "out", "schematic")
+        os.makedirs(_root, exist_ok=True)
+        RENDER_DIR = tempfile.mkdtemp(prefix="ink-gates-", dir=_root)
+        print("     render dir = %s（全新空目录）" % RENDER_DIR)
         rg.OUT_DIR = RENDER_DIR
-        os.makedirs(RENDER_DIR, exist_ok=True)
         for i in ids:
             rg.render_one(i)
         SIDE_DIR = RENDER_DIR
@@ -133,6 +137,16 @@ def run_gates(ids, do_render=False):
                   and not (bp.get("missing") or []),
                   "npin=%s nlabel=%s missing=%s"
                   % (bp.get("npin"), bp.get("nlabel"), bp.get("missing")))
+            _h7 = (r.get("label_on_glyph") or {}).get("hits") or []
+            _h8 = (r.get("label_over_wire") or {}).get("hits") or []
+            check("L3 I7 字压符号（产品自查）=0", not _h7, str(_h7[:2]))
+            check("L3 I8 字压线（产品自查）=0", not _h8, str(_h8[:2]))
+        else:
+            _h7 = (r.get("label_on_glyph") or {}).get("hits") or []
+            _h8 = (r.get("label_over_wire") or {}).get("hits") or []
+            if _h7 or _h8:
+                print("     I7/I8 自查 info %s: I7=%s I8=%s"
+                      % (i, _h7[:2], _h8[:2]))
         if i == "L3":
             check("L3 net_fold 为空（count==0）",
                   int(nf.get("count") or 0) == 0,
@@ -298,6 +312,52 @@ def mutations():
           _named_band and _sc_sha(d) != _sc_sha(base),
           str(_band[:2]))
 
+    # MUT-I7 / MUT-I8：把 G2 的 C1 标注压到异体墨迹 / 导线上 → 自查必红
+    _p2 = os.path.join(SIDE_DIR, "G2.geom.json")
+    try:
+        _d2 = json.load(open(_p2, encoding="utf-8"))
+        _i_lab = next(i for i, l in enumerate(_d2.get("labels") or [])
+                      if str(l.get("text")) == "$C_{1}$")
+        _own = {tuple(round(float(v), 3) for v in l["rect"])
+                for l in _d2.get("labels") or []
+                if str(l.get("owner")) == "C1"}   # 仅占位，下面用 bodies 排除
+        _own_b = {tuple(round(float(v), 3) for v in b["rect"])
+                  for b in _d2.get("bodies") or []
+                  if isinstance(b, dict) and str(b.get("owner")) == "C1"}
+        _ink = None
+        for r in _d2.get("body_ink") or []:
+            if tuple(round(float(v), 3) for v in r) not in _own_b:
+                _ink = r
+                break
+        _m7 = copy.deepcopy(_d2)
+        if _ink:
+            _m7["labels"][_i_lab]["rect"] = list(_ink)
+        _h7 = A.label_on_glyph(_m7)["hits"]
+        _n7 = any(h["owner"] == "C1" for h in _h7)
+        check("MUT-I7 C1 压异体墨迹 → I7 红并点名",
+              _n7 and _sc_sha(_m7) != _sc_sha(_d2), str(_h7[:2]))
+        _seg = None
+        for _poly in _d2.get("wire_polys") or []:
+            if len(_poly) >= 2:
+                _a, _b = _poly[0], _poly[1]
+                if abs(_a[0] - _b[0]) + abs(_a[1] - _b[1]) >= 2.0:
+                    _seg = (_a, _b)
+                    break
+        _m8 = copy.deepcopy(_d2)
+        if _seg:
+            _lab = _m8["labels"][_i_lab]
+            _w, _h = float(_lab["rect"][2]), float(_lab["rect"][3])
+            _cx = (_seg[0][0] + _seg[1][0]) / 2.0
+            _cy = (_seg[0][1] + _seg[1][1]) / 2.0
+            _lab["rect"] = [_cx - _w / 2.0, _cy - _h / 2.0, _w, _h]
+        _h8 = A.label_over_wire(_m8)["hits"]
+        _n8 = any(h["owner"] == "C1" for h in _h8)
+        check("MUT-I8 C1 压导线 → I8 红并点名",
+              _n8 and _sc_sha(_m8) != _sc_sha(_d2), str(_h8[:2]))
+    except Exception as _exc:                       # noqa: BLE001
+        check("MUT-I7 C1 压异体墨迹 → I7 红并点名", False, str(_exc)[:120])
+        check("MUT-I8 C1 压导线 → I8 红并点名", False, str(_exc)[:120])
+
     # MUT-P1：页宽放大 2 倍（有真 page_cm 时改 page_cm，否则改 cell）→ 超 10cm
     d = copy.deepcopy(base)
     if d.get("page_cm", {}).get("w"):
@@ -352,7 +412,7 @@ def mutations():
     # MUT-FAMILY：强制打回 _State → L3 net_fold 复发、族别改变。
     # 上面 "L3 net_fold 为空 + layout_kind==digital_seq" 两条门因此必红点名 L3。
     # 先缓存正常 L3 侧车：MUT-FAMILY 会把 RENDER_DIR/L3 覆盖成 _State 产物。
-    _p3 = os.path.join(RENDER_DIR, "L3.geom.json")
+    _p3 = os.path.join(SIDE_DIR, "L3.geom.json")
     if not os.path.isfile(_p3):
         _p3 = os.path.join(FALLBACK_DIR, "L3.geom.json")
     _l3_good = json.load(open(_p3, encoding="utf-8"))
@@ -406,12 +466,63 @@ def mutations():
         check("MUT-I35 删 clk 脚名 → I35 红并点名", False,
               str(_exc)[:120])
 
+    # MUT-LABELPAR：删 F3 mpl 侧一条 name 标签 → 三键集合差异必点名
+    try:
+        _plp = os.path.join(FALLBACK_DIR, "F3.geom.json")
+        if not os.path.isfile(_plp):
+            _plp = os.path.join(RENDER_DIR, "parity", "F3_mpl.geom.json")
+        _dlp = json.load(open(_plp, encoding="utf-8"))
+        _dlm = copy.deepcopy(_dlp)
+        _nl = [i for i, _L in enumerate(_dlm.get("labels") or [])
+               if str(_L.get("kind")) == "name"
+               and str(_L.get("text") or "").strip()]
+        _gone = None
+        if _nl:
+            _gone = _dlm["labels"].pop(_nl[0])
+        _oc, _om = _parity_diff(_dlp, _dlm)
+        _named_lp = bool(_gone) and any(
+            it[0] == str(_gone.get("owner"))
+            and it[2] == _norm_label(_gone.get("text"))
+            for it in (_oc + _om))
+        check("MUT-LABELPAR 删一条 name → 差异集点名",
+              _named_lp and _sc_sha(_dlm) != _sc_sha(_dlp),
+              "%s / %s" % (_gone and _gone.get("text"), _om[:2]))
+    except Exception as _exc:                       # noqa: BLE001
+        check("MUT-LABELPAR 删一条 name → 差异集点名", False,
+              str(_exc)[:120])
+
+    # MUT-BASELINE：改错 baseline_commit → validate 必红（D1）
+    try:
+        import geom_diff as _gd
+        _wt = r"C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench"
+        if not os.path.isdir(_wt):
+            raise RuntimeError("缺 git 基线 worktree: %s" % _wt)
+        _oj = os.path.join(RENDER_DIR, "geom-diff-smoke.json")
+        _gd.main(["--old", _wt, "--new", RENDER_DIR, "--out", _oj])
+        _ok = _gd.validate(_oj)
+        _bad = json.load(open(_oj, encoding="utf-8"))
+        _bad["baseline_commit"] = "deadbee"
+        _bj = os.path.join(RENDER_DIR, "geom-diff-bad.json")
+        with open(_bj, "w", encoding="utf-8") as _fh:
+            json.dump(_bad, _fh)
+        _rb = _gd.validate(_bj)
+        check("MUT-BASELINE 改错 baseline_commit → 门红",
+              _ok["ok"] and not _rb["ok"]
+              and any("baseline_commit" in e for e in _rb["errors"]),
+              str(_rb["errors"][:2]))
+    except Exception as _exc:                       # noqa: BLE001
+        check("MUT-BASELINE 改错 baseline_commit → 门红", False,
+              str(_exc)[:120])
+
 
 def check_power_ports():
     """sidecar power_ports 全量存在；任何标注不得与端口字形相交（I33 依赖）。"""
     import glob
     import json
-    n, missing, overlaps = 0, [], 0
+    _exp_path = os.path.join(HERE, "power_port_expected.json")
+    _exp = (json.load(open(_exp_path, encoding="utf-8")) or
+            {}).get("figures") if os.path.isfile(_exp_path) else {}
+    n, missing, overlaps, bad_exp = 0, [], 0, []
     for f in glob.glob(os.path.join(FALLBACK_DIR, "*.geom.json")):
         cid = os.path.basename(f).split(".")[0]
         try:
@@ -423,6 +534,11 @@ def check_power_ports():
             missing.append(cid)
             continue
         pps = d.get("power_ports") or []
+        _e = (_exp.get(cid) or {}).get("expected")
+        _pe = d.get("power_ports_expected")
+        if _e is None or _pe != _e or len(pps) != _e:
+            bad_exp.append("%s:spec=%s/expected=%s/len=%s"
+                           % (cid, _e, _pe, len(pps)))
         for lb in d.get("labels") or []:
             a = lb.get("rect")
             if not a:
@@ -437,7 +553,36 @@ def check_power_ports():
                     overlaps += 1
     check("sidecar power_ports 全量存在", n >= 34 and not missing,
           "n=%d missing=%s" % (n, missing[:5]))
+    check("power_ports 三方等值（spec 表/expected/len）", not bad_exp,
+          str(bad_exp[:5]))
     check("标注 × power_ports 墨迹相交=0", overlaps == 0, "overlaps=%d" % overlaps)
+    _bad_meta = [k for k, v in (_exp or {}).items()
+                 if not str((v or {}).get("derived_from") or "").strip()]
+    check("power_port_expected 每条带 derived_from（R10）", not _bad_meta,
+          str(_bad_meta[:5]))
+    # R1：mpl 非空路径真渲一张（G1），证明不是只对 F3 的空数组成立
+    try:
+        import schematic_specs as _sp
+        import schematic_grid as _grid
+        import schematic_v2 as _v2
+        _s = dict(_sp.GOLDEN["G1"])
+        _s["engine"] = "v2"
+        _out = os.path.join(RENDER_DIR, "_a2_mpl_G1.png")
+        os.makedirs(RENDER_DIR, exist_ok=True)
+        _el = _v2.parse_netlist(_s)
+        _dr = _grid.embed(_el, _s)
+        _s["backend"] = "mpl"
+        _s["out"] = _out
+        _v2.render(_s, drawing=_dr)
+        _md = json.load(open(_out[:-4] + ".geom.json", encoding="utf-8"))
+        _me = _md.get("power_ports_expected")
+        _ml = len(_md.get("power_ports") or [])
+        check("mpl power_ports 非空且 len==expected",
+              int(_me or 0) >= 1 and _ml == _me,
+              "expected=%s len=%s" % (_me, _ml))
+    except Exception as _exc:                       # noqa: BLE001
+        check("mpl power_ports 非空且 len==expected", False,
+              str(_exc)[:120])
 
 
     # ---- v1.14.1 S9+（lead I34）：像素级标注贯穿的变异 ----
@@ -519,6 +664,155 @@ def check_power_ports():
         check("MUT-I34a 导线压字 → I34 红并点名 C1", False, "缺 G2 侧车")
 
 
+def _norm_label(text):
+    t = str(text or "")
+    t = t.replace("\\Sigma", "Σ").replace("\\pm", "±").replace("\\mp", "∓")
+    for ch in ("$", "{", "}", "\\"):
+        t = t.replace(ch, "")
+    t = t.replace("mathrm", "").replace("mathit", "")
+    return "".join(t.split()).lower()
+
+
+def _label_set(d):
+    return {(str(lb.get("owner")), str(lb.get("kind")),
+             _norm_label(lb.get("text")))
+            for lb in d.get("labels") or []}
+
+
+def _parity_diff(cside, mside):
+    a, b = _label_set(cside), _label_set(mside)
+    return sorted(a - b), sorted(b - a)
+
+
+def _render_backend(cid, backend, outdir):
+    import schematic_specs as _sp
+    spec = dict(_sp.GOLDEN[cid])
+    spec["engine"] = "v2"
+    spec["backend"] = backend
+    spec["out"] = os.path.join(outdir, "%s_%s.png" % (cid, backend))
+    if backend == "mpl":
+        import schematic_v2 as _v2
+        _v2.render(spec)
+    else:
+        import schematic_tikz as _tz
+        _tz.render(spec)
+    return json.load(open(spec["out"][:-4] + ".geom.json", encoding="utf-8"))
+
+
+def check_label_parity():
+    """A3：F1/F3/L4 两后端 labels 三元组集合一致，差异只能进 allowlist。"""
+    _al_path = os.path.join(HERE, "label_parity_allowlist.json")
+    _al = []
+    if os.path.isfile(_al_path):
+        _al = (json.load(open(_al_path, encoding="utf-8")) or {}).get(
+            "entries") or []
+    _od = os.path.join(RENDER_DIR, "parity")
+    os.makedirs(_od, exist_ok=True)
+    problems, notes, skipped = [], [], []
+    for cid in ("F1", "F3", "L4"):
+        side = {}
+        for be in ("circuitikz", "mpl"):
+            try:
+                side[be] = _render_backend(cid, be, _od)
+            except Exception as exc:                # noqa: BLE001
+                side[be] = None
+                if cid == "F3":
+                    skipped.append("F3: backend_unavailable (%s: %s)"
+                                   % (be, str(exc)[:80]))
+                else:
+                    problems.append("%s/%s unavailable: %s"
+                                    % (cid, be, str(exc)[:100]))
+        if not side.get("circuitikz") or not side.get("mpl"):
+            continue
+        only_c, only_m = _parity_diff(side["circuitikz"], side["mpl"])
+        _alw = 0
+        for _side, items in (("circuitikz", only_c), ("mpl", only_m)):
+            for it in items:
+                ok = False
+                for e in _al:
+                    if str(e.get("id")) != cid or str(e.get("side")) != _side:
+                        continue
+                    if e.get("owner") and str(e.get("owner")) != it[0]:
+                        continue
+                    if e.get("kind") and str(e.get("kind")) != it[1]:
+                        continue
+                    if e.get("text") and _norm_label(e.get("text")) != it[2]:
+                        continue
+                    ok = True
+                    break
+                if ok:
+                    _alw += 1
+                else:
+                    problems.append("%s/%s %s" % (cid, _side, it))
+        notes.append("%s C=%d M=%d diff=%d/%d allowed=%d"
+                     % (cid, len(_label_set(side["circuitikz"])),
+                        len(_label_set(side["mpl"])), len(only_c),
+                        len(only_m), _alw))
+    for s in skipped:
+        print("     " + s)
+    check("A3 labels 三键集合 parity（allowlist 外=0）", not problems,
+          " | ".join(notes + problems[:4]))
+    if skipped:
+        print("     A3 未覆盖：F3 跨后端 parity 不在 v1.15.0 范围（mpl-only 图族）")
+
+
+def check_bodies():
+    """B1/B2：bodies 三类计数对 spec 期望；port_glyph_boxes 与 power_ports 同源。"""
+    import glob
+    import schematic_specs as _sp
+    _exp_path = os.path.join(HERE, "power_port_expected.json")
+    _exp = (json.load(open(_exp_path, encoding="utf-8")) or {}).get(
+        "figures", {}) if os.path.isfile(_exp_path) else {}
+    _GATES = {"AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER",
+              "TRI", "DFF", "COUNTER", "MUX"}
+    _BLOCKS = {"BLOCK", "SUM", "IC", "E", "F", "H"}
+    bad, rows, gaps = [], [], []
+    n = 0
+    for f in glob.glob(os.path.join(FALLBACK_DIR, "*.geom.json")):
+        cid = os.path.basename(f).split(".")[0]
+        d = json.load(open(f, encoding="utf-8"))
+        n += 1
+        spec = dict(_sp.GOLDEN.get(cid) or {})
+        nl = spec.get("netlist") or []
+        e_gate = sum(1 for e in nl if str(e.get("type", "")).upper() in _GATES)
+        e_block = sum(1 for e in nl if str(e.get("type", "")).upper() in _BLOCKS)
+        e_port = int((_exp.get(cid) or {}).get("expected") or 0)
+        cnt = {"port": 0, "block": 0, "gate": 0}
+        for b in d.get("bodies") or []:
+            if isinstance(b, dict) and str(b.get("kind")) in cnt:
+                cnt[str(b.get("kind"))] += 1
+        # 冻结尺 I2 仍把 bodies 全量当器件本体；circuitikz 的 port 条目改由
+        # port_glyph_boxes 提供（B2 同源），计数时取二者中非零者。
+        if not cnt["port"]:
+            cnt["port"] = len(d.get("port_glyph_boxes") or [])
+        rows.append("%s p%d/%d b%d/%d g%d/%d"
+                    % (cid, cnt["port"], e_port, cnt["block"], e_block,
+                       cnt["gate"], e_gate))
+        if (cnt["port"], cnt["block"], cnt["gate"]) != (e_port, e_block,
+                                                        e_gate):
+            bad.append("%s actual=%s expected=%s"
+                       % (cid, cnt, {"port": e_port, "block": e_block,
+                                     "gate": e_gate}))
+        pgb = d.get("port_glyph_boxes") or []
+        pps = d.get("power_ports") or []
+        if len(pgb) != len(pps):
+            gaps.append("%s len %d/%d" % (cid, len(pgb), len(pps)))
+        else:
+            for a, b in zip(pgb, pps):
+                ra, rb = a.get("rect"), b.get("rect")
+                if not ra or not rb:
+                    gaps.append("%s missing rect" % cid)
+                    break
+                if max(abs(float(ra[i]) - float(rb[i])) for i in range(4)) > 1.0:
+                    gaps.append("%s delta>1pt" % cid)
+                    break
+    check("B1 bodies 三类计数 == spec 期望（42 张）", n >= 34 and not bad,
+          " | ".join(bad[:4]))
+    check("B2 port_glyph_boxes 与 power_ports 同源（≤1pt）", not gaps,
+          str(gaps[:4]))
+    print("     B1 期望表：%s" % " | ".join(rows[:6]))
+
+
 def check_i34_all():
     """34 张全量 I34（像素级标注贯穿）——lead 新尺 3fd67409 的本体侧镜像。"""
     import glob
@@ -551,6 +845,8 @@ def main(argv):
     run_gates(IDS, do_render)
     check_fold_scope()
     check_power_ports()
+    check_bodies()
+    check_label_parity()
     check_i34_all()
     if "--mutations" in argv:
         print("== 变异（门必须有牙）==")

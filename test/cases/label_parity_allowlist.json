@@ -1,0 +1,13 @@
+{
+  "entries": [
+    {
+      "id": "L4",
+      "side": "circuitikz",
+      "owner": "G1",
+      "kind": "name",
+      "text": "CTR",
+      "reason": "mpl COUNTER 不画块内 CTR 字形；两后端字形差异，非端口/位号缺失",
+      "expires_version": "1.16.0"
+    }
+  ]
+}

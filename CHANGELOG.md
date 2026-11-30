@@ -3,6 +3,27 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.15.0] - 2026-11-30
+
+**一句话**：DFF 走独立 seq 调度器，L3 拆掉 `_State`+`net_fold` 临时桥；
+mpl 侧车补电源端口与五类标签，bodies 增 block/gate（circuitikz port 受 I2
+口径暂缓，明细见 REPORT §2）。
+**冻结判据**：`623ebe0dda6d7d2c…`；L3 单张 0 红、42 张 render/oracle
+42/42、34 张冻结尺 34/34；几何变化仅 L3（`test/out/geom-diff-v1150.json`）。
+
+### Added
+- `_seq_split` / `_embed_seq_gates`（DFF 状态源、单一回路 y、四脚 pinname）。
+- mpl `power_ports` / `power_ports_expected` / `port_glyph_boxes`。
+- `power_port_expected.py --regen`、`label_parity_allowlist.json`。
+- I31 贴边双车道、I35 块脚名、I7/I8 产品自查与对应变异。
+- geom_diff `baseline_commit`/`probe_sha`/`--validate`、MUT-BASELINE。
+
+### Changed
+- `net_fold` 跳过 `digital_seq`；`labels[].kind` 出口归一五类。
+- L3：`page 6.397×3.283`、`net_fold=0`、`layout_kind=digital_seq`；
+  块 2.00×2.00（aspect 1.00）、`q→NOT.in=0.5`、QN 端口距右缘 0.656cm。
+- 符号注册表保持 104 类（VCC 由 mpl `draw()` 直绘，不改符号门计数）。
+
 ## [1.14.1-S9+] - 2026-11-27
 
 **一句话**：新增像素级 I34（标注贯穿）后 G1 归零——`V_in` 移出电容极板、

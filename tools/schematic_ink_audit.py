@@ -630,6 +630,99 @@ def ink_over_label(d, png_path):
     return {"hits": hits, "skipped": skip}
 
 
+def _ink_rects(d):
+    out = []
+    for b in d.get("body_ink") or []:
+        r = b.get("rect") if isinstance(b, dict) else b
+        if isinstance(r, (list, tuple)) and len(r) >= 4:
+            out.append([float(r[0]), float(r[1]), float(r[2]), float(r[3])])
+    return out
+
+
+def _own_ink_rects(d, owner):
+    out = set()
+    for b in d.get("bodies") or []:
+        if not isinstance(b, dict) or str(b.get("owner")) != str(owner):
+            continue
+        r = b.get("rect")
+        if isinstance(r, (list, tuple)) and len(r) >= 4:
+            out.add(tuple(round(float(v), 3) for v in r[:4]))
+    return out
+
+
+def label_on_glyph(d, min_frac=0.15):
+    """I7 产品自查（R5 口径）：label rect 内非本符号 body_ink 覆盖 ≥15%。"""
+    blocks = []
+    for b in d.get("blocks") or []:
+        if isinstance(b, dict) and b.get("rect"):
+            blocks.append((str(b.get("id") or b.get("name") or ""),
+                           list(b["rect"])))
+    inks = _ink_rects(d)
+    hits = []
+    for lb in d.get("labels") or []:
+        r = lb.get("rect")
+        if not r or len(r) < 4 or r[2] <= 0 or r[3] <= 0:
+            continue
+        own = str(lb.get("owner") or "")
+        inside_own = False
+        for bid, br in blocks:
+            if bid and bid != own:
+                continue
+            if (br[0] - 0.6 <= r[0] and br[1] - 0.6 <= r[1]
+                    and br[0] + br[2] + 0.6 >= r[0] + r[2]
+                    and br[1] + br[3] + 0.6 >= r[1] + r[3]):
+                inside_own = True
+                break
+        if inside_own:
+            continue
+        own_rt = _own_ink_rects(d, own)
+        area = float(r[2]) * float(r[3])
+        cover = 0.0
+        for ir in inks:
+            if tuple(round(float(v), 3) for v in ir) in own_rt:
+                continue
+            ox = min(r[0] + r[2], ir[0] + ir[2]) - max(r[0], ir[0])
+            oy = min(r[1] + r[3], ir[1] + ir[3]) - max(r[1], ir[1])
+            if ox > 0 and oy > 0:
+                cover += ox * oy
+        if area > 0 and cover / area >= min_frac:
+            hits.append({"text": str(lb.get("text") or ""), "owner": own,
+                         "frac": round(cover / area, 3)})
+    return {"hits": hits}
+
+
+def _seg_in_rect_len(a, b, r):
+    n = 120
+    ln = math.hypot(b[0] - a[0], b[1] - a[1])
+    cnt = 0
+    for i in range(n + 1):
+        t = i / float(n)
+        x = a[0] + (b[0] - a[0]) * t
+        y = a[1] + (b[1] - a[1]) * t
+        if r[0] <= x <= r[0] + r[2] and r[1] <= y <= r[1] + r[3]:
+            cnt += 1
+    return ln * cnt / float(n + 1)
+
+
+def label_over_wire(d, min_pt=2.0):
+    """I8 产品自查：label rect 内导线墨迹长度 ≥2pt。"""
+    polys, nets = _polys(d)
+    hits = []
+    for lb in d.get("labels") or []:
+        r = lb.get("rect")
+        if not r or len(r) < 4:
+            continue
+        total = 0.0
+        for poly in polys:
+            for a, b in zip(poly, poly[1:]):
+                total += _seg_in_rect_len(a, b, r)
+        if total >= min_pt:
+            hits.append({"text": str(lb.get("text") or ""),
+                         "owner": str(lb.get("owner") or ""),
+                         "len_pt": round(total, 2)})
+    return {"hits": hits}
+
+
 def audit(path, tol=DEFAULT_TOL):
     d = json.load(open(path, encoding="utf-8"))
     return {"file": os.path.basename(path),
@@ -642,6 +735,8 @@ def audit(path, tol=DEFAULT_TOL):
             "detour": detour(d),
             "ink_over_label": ink_over_label(
                 d, path.replace(".geom.json", ".png")),
+            "label_on_glyph": label_on_glyph(d),
+            "label_over_wire": label_over_wire(d),
             "net_fold": d.get("net_fold") or {"count": 0},
             "layout_kind": d.get("layout_kind"),
             "page": page_width(d)}

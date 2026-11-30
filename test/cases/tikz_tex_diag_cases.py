@@ -44,6 +44,8 @@ def scan_tex_slants(tex, min_len=MIN_LEN_CM):
             continue
         if " to[" in s:
             continue          # 旋转两端件（桥臂），不是数值停点
+        if "line width=0.90pt" in s:
+            continue          # 门体轮廓（ANSI 三角/弧），符号几何不是数值停点
         pts = [(float(a), float(b)) for a, b in PT.findall(s)]
         for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
             dx, dy = x2 - x1, y2 - y1

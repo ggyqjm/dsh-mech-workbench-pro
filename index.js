@@ -85,8 +85,47 @@ function stamp() {
   return new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')
 }
 
-function workspaceOf(args) {
-  return resolve(args?.workspace ?? process.cwd())
+/**
+ * 会话工作目录（与上游一致）。
+ *
+ * 宿主用 `workingDirectory` 服务记录每个 Session 的当前目录：用户在 GUI 里切了工作区，
+ * 工具的文件读写就该跟着走，而不是永远落在进程启动目录。取不到服务、服务抛错、或该
+ * 会话没有记录时退回 `process.cwd()` —— **不许因为拿不到目录就让工具整体失败**。
+ *
+ * @param ctx - 插件上下文（可为 undefined，供独立自测直接调用）。
+ * @param session - Session 对象；缺省时只走 cwd 兜底。
+ * @returns {string} 绝对目录。
+ */
+function sessionWorkingDirectory(ctx, session) {
+  try {
+    const service = typeof ctx?.get === 'function' ? ctx.get('workingDirectory') : ctx?.workingDirectory
+    if (service && typeof service.get === 'function' && session) {
+      const dir = service.get(session)
+      if (typeof dir === 'string' && dir.trim()) return dir
+    }
+  } catch {
+    // 服务缺失，或实现对非本宿主的 Session 不认 —— 一律降级 cwd，不打断工具。
+  }
+  return process.cwd()
+}
+
+/** 工具 execute 的第二参数在不同宿主版本里形状不同，按可能的位置取 Session。 */
+function sessionFromExec(exec) {
+  return exec?.session ?? exec?.agent?.session ?? exec?.ctx?.session ?? null
+}
+
+/**
+ * 解析工具的工作目录：显式 `workspace` 参数 > 会话工作目录 > 进程 cwd。
+ *
+ * @param args - 工具入参。
+ * @param ctx - 插件上下文（取 workingDirectory 服务用）。
+ * @param exec - 工具执行上下文（取 session 用）。
+ * @returns {string} 绝对目录。
+ */
+function workspaceOf(args, ctx, exec) {
+  const explicit = args?.workspace
+  if (typeof explicit === 'string' && explicit.trim()) return resolve(explicit)
+  return resolve(sessionWorkingDirectory(ctx, sessionFromExec(exec)))
 }
 
 /** 把极值对象拼成一句人能读的话。 */
@@ -334,7 +373,7 @@ function registerTools(ctx) {
     timeoutMs: 300000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
     async execute(args, exec) {
-      const workspace = workspaceOf(args)
+      const workspace = workspaceOf(args, ctx, exec)
       const outDir = args.out_dir ? resolve(args.out_dir) : join(workspace, 'mech-images')
       const base = basenameNoExt(args.image)
       const processed = join(outDir, `${base}-processed.png`)
@@ -437,8 +476,8 @@ function registerTools(ctx) {
     },
     timeoutMs: 180000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
-    async execute(args) {
-      const workspace = workspaceOf(args)
+    async execute(args, exec) {
+      const workspace = workspaceOf(args, ctx, exec)
       const out = args.out ? resolve(args.out) : join(workspace, 'mech-images', `compare-${stamp()}.png`)
       const spec = {
         original: resolve(args.original),
@@ -599,8 +638,8 @@ function registerTools(ctx) {
     },
     timeoutMs: 240000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
-    async execute(args) {
-      const workspace = workspaceOf(args)
+    async execute(args, exec) {
+      const workspace = workspaceOf(args, ctx, exec)
       // 深拷贝：translateDiagramKeys 会把 kind 改写为 preset，不能side-effect 改到调用方传进来的对象
       const spec = translateDiagramKeys(JSON.parse(JSON.stringify(args.spec ?? {})))
       const kinds = diagramKinds(spec)
@@ -673,8 +712,8 @@ function registerTools(ctx) {
       schema: { type: 'json' },
       render: (_args, value) => [{ type: 'text', text: value.summary }],
     },
-    async execute(args) {
-      const options = { workspace: workspaceOf(args) }
+    async execute(args, exec) {
+      const options = { workspace: workspaceOf(args, ctx, exec) }
       const action = String(args.action ?? '').toLowerCase()
       if (action === 'save') {
         const saved = await saveCard(args.card ?? {}, options)
@@ -732,8 +771,8 @@ function registerTools(ctx) {
     },
     timeoutMs: 300000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
-    async execute(args) {
-      const workspace = workspaceOf(args)
+    async execute(args, exec) {
+      const workspace = workspaceOf(args, ctx, exec)
       const spec = { ...(args.spec ?? {}) }
       if (!spec.out) {
         spec.out = args.out
@@ -819,8 +858,8 @@ function registerTools(ctx) {
       schema: { type: 'json' },
       render: (_args, value) => [{ type: 'text', text: value.summary }],
     },
-    async execute(args) {
-      const workspace = workspaceOf(args)
+    async execute(args, exec) {
+      const workspace = workspaceOf(args, ctx, exec)
       const path = resolve(workspace, args.image)
       if (!existsSync(path)) throw new Error(`图片不存在：${path}`)
       const review = await visionReview(path, { provider: args.provider, prompt: args.prompt })
@@ -875,8 +914,8 @@ function registerTools(ctx) {
     },
     timeoutMs: 180000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
-    async execute(args) {
-      const workspace = workspaceOf(args)
+    async execute(args, exec) {
+      const workspace = workspaceOf(args, ctx, exec)
       if (!args.src || typeof args.src !== 'string') {
         throw new Error('viz_annotate 需要 src（原图路径，绝对路径或相对 workspace）')
       }
@@ -956,8 +995,8 @@ function registerTools(ctx) {
     },
     timeoutMs: 300000,
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
-    async execute(args) {
-      const workspace = workspaceOf(args)
+    async execute(args, exec) {
+      const workspace = workspaceOf(args, ctx, exec)
       const spec = { ...(args.spec ?? {}) }
       if (!spec.out) {
         spec.out = args.out
@@ -1537,6 +1576,9 @@ function registerTools(ctx) {
 
 /** Cordis 插件名。 */
 export const name = PROVIDER_NAME
+
+/** 供 `test/verify_workspace_patch.mjs` 直接校验目录解析（不对外承诺语义）。 */
+export const __test = { sessionWorkingDirectory, workspaceOf }
 /** 工具注册表是本插件唯一的硬依赖；attachments 与 skills 都按可选取用。 */
 export const inject = ['tools']
 

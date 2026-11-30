@@ -246,6 +246,7 @@ def node_script(name):
 
 if NODE:
     add("selftest.mjs（插件契约 + 无损 JSON 校验）", node_script("selftest.mjs"))
+    add("verify_workspace_patch.mjs（会话工作目录解析 + exec 形参）", node_script("verify_workspace_patch.mjs"))
     # 本机安装副本回退：file: 依赖的 pnpm 布局（~/.dsh/profiles/desktop/node_modules/<pkg>）。
     pnpm_copy = os.path.join(os.path.expanduser("~"), ".dsh", "profiles", "desktop",
                              "node_modules", "dsh-mech-workbench")

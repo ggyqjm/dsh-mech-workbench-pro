@@ -93,8 +93,14 @@
 geom_cases: PASS
 schematic_cases: 28/28
 golden_check: 0
-page: G1 6.59 x 9.58
+page: G1 6.35 x 9.00
+page: G12 9.00 x 6.91
+page: G17 9.95 x 6.42
 designators: G1 9
+designators: G12 7
+designators: G17 21
 label_lint: G1 0
+label_lint: G12 0
+label_lint: G17 3
 oracle_mutations: MUT-O1 red; MUT-O2 red
 ```

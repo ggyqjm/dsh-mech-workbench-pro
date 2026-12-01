@@ -642,7 +642,11 @@ def _ink_rects(d):
 def _own_ink_rects(d, owner):
     out = set()
     for b in d.get("bodies") or []:
-        if not isinstance(b, dict) or str(b.get("owner")) != str(owner):
+        if not isinstance(b, dict):
+            continue
+        if str(b.get("kind")) == "port":      # B1：port 条目只进 port_glyph_boxes
+            continue
+        if str(b.get("owner")) != str(owner):
             continue
         r = b.get("rect")
         if isinstance(r, (list, tuple)) and len(r) >= 4:

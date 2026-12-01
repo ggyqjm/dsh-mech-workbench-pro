@@ -580,6 +580,25 @@ def check_power_ports():
         check("mpl power_ports 非空且 len==expected",
               int(_me or 0) >= 1 and _ml == _me,
               "expected=%s len=%s" % (_me, _ml))
+        # v1.15.0 B1（D-003）：两后端 bodies 契约一致——port 条目只进
+        # port_glyph_boxes，bodies 只放器件/块/门；与 circuitikz G1 对账。
+        _mb = _md.get("bodies") or []
+        _mport = sum(1 for _b in _mb
+                     if isinstance(_b, dict) and str(_b.get("kind")) == "port")
+        _mpgb = len(_md.get("port_glyph_boxes") or [])
+        _mpp = len(_md.get("power_ports") or [])
+        _cp = os.path.join(FALLBACK_DIR, "G1.geom.json")
+        _cd = (json.load(open(_cp, encoding="utf-8"))
+               if os.path.isfile(_cp) else {})
+        _cb = _cd.get("bodies") or []
+        check("B1 mpl bodies 无 port 条目（与 circuitikz 同契约）",
+              _mport == 0, "mpl port_in_bodies=%d" % _mport)
+        check("B1 mpl/circuitikz bodies 数一致（器件/块/门）",
+              len(_mb) == len(_cb) and len(_cb) > 0,
+              "mpl=%d circuitikz=%d" % (len(_mb), len(_cb)))
+        check("B1 mpl port_glyph_boxes 与 power_ports 同源",
+              _mpgb == _mpp and _mpp >= 1,
+              "pgb=%d pp=%d" % (_mpgb, _mpp))
     except Exception as _exc:                       # noqa: BLE001
         check("mpl power_ports 非空且 len==expected", False,
               str(_exc)[:120])

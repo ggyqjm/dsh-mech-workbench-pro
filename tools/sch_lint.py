@@ -329,6 +329,9 @@ def lint_one(item_id, row, out_dir):
              "orient": "", "axis": [], "pins": [], "nets": []}
             for i, b in enumerate(bodies)
         ]
+    # v1.15.0 B1（D-003）：port 条目只进 port_glyph_boxes，不作为器件本体
+    # 参与 R08/R09/R11/R13 轮廓判据；防御旧侧车仍把 port 混进 bodies。
+    bodies = [b for b in bodies if str(b.get("kind")) != "port"]
     boxes = bodies if bodies else [
         {"owner": o, "rect": b, "kind": "", "orient": "",
          "axis": [], "pins": [], "nets": []}

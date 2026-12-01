@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python
+#!/usr/bin/env python
 # -*- coding: utf-8 -*-
 """B1：电路图电气预言机（读最终 SVG，不读内部模型）。
 
@@ -494,6 +494,8 @@ def compare(spec, svg_data, geometry):
         drop_rects = []
         raw_rects = []
         for b in geometry.get("bodies") or []:
+            if isinstance(b, dict) and str(b.get("kind")) == "port":
+                continue      # B1：port 条目只进 port_glyph_boxes
             r = b["rect"] if isinstance(b, dict) else b
             raw_rects.append([r[0], r[1], r[2], r[3]])
             drop_rects.append([r[0] - pad, r[1] - pad, r[2] + 2 * pad,

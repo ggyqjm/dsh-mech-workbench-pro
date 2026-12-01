@@ -1326,12 +1326,10 @@ def render(spec, drawing=None):
             "rect": [min(_c1[0], _c2[0]), min(_c1[1], _c2[1]),
                      abs(_c2[0] - _c1[0]), abs(_c2[1] - _c1[1])],
             "backend": "mpl"})
-    for _pp in geom_power_ports:
-        geom_bodies.append({
-            "owner": "PWR:%s" % _pp["net"], "kind": "port",
-            "orient": "h", "rect": list(_pp["rect"]),
-            "axis": [], "pins": [], "nets": [_pp["net"]],
-            "backend": "mpl"})
+    # v1.15.0 B1（D-003）：port 条目只登记在 port_glyph_boxes（与 circuitikz
+    # 侧车同契约）；bodies 只放器件/块/门。若并入 bodies，冻结尺 I2 会把
+    # VCC/GND 字形当器件本体，端口旁的真导线误红。此循环故意留空（同
+    # tools/tikz_sidecar.py 的 for _pp in []: 口径）。
     base_stem = out[:-4]
     geom_path = base_stem + ".geom.json"
     from pathlib import Path

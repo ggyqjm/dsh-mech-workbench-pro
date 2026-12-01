@@ -61,6 +61,8 @@ def analyse(path):
     for b in d.get("bodies") or []:
         # bodies 里既有真本体盒，也有桥式/块的字形**包络**（G12/G16 的
         # 70pt 大方盒）；I7 只认 body_ink（去引脚、去包络的实测本体）。
+        if isinstance(b, dict) and str(b.get("kind")) == "port":
+            continue      # B1：port 条目只进 port_glyph_boxes
         if not isinstance(b, dict) or not b.get("rect"):
             continue
         _r = _r4(b["rect"])

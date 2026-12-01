@@ -1883,6 +1883,85 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         emit("PWR:%s" % _pp.get("net"), "portname", _lab,
              _chosen[0], _chosen[1], size_scale=0.42)
 
+    # v1.15.0 D-002：口袋隔断网的"同名网标"（src=D）作为一等标签
+    # （kind=netname）进 labels[]——参与避让，并被 I8/I34 看见；不再压在
+    # 值/位号/字形上。仅 D-002 生成的网标走这里（折行 L/R 网标保持原状，
+    # 不牵动其它图）。锚点仍是导线端点（oracle 的 NET 引脚用 net_labels.pos）。
+    _nl_boxes = []
+    for _nl in drawing.get("net_labels") or []:
+        if str(_nl.get("src")) != "D":
+            continue
+        _ap = _nl.get("pos")
+        _txt = str(_nl.get("text") or "").strip()
+        if not _ap or not _txt:
+            continue
+        _ax, _ay = float(_ap[0]), float(_ap[1])
+        _eh = _est_box(_ax, _ay, _txt, metrics=metrics)
+        _w = _eh[2] - _eh[0]
+        _h = _eh[3] - _eh[1]
+        _GAP = 0.30          # 与导线/标签的最小净空（格），抵实测盒偏大
+
+        def _pad(_b, _d):
+            return [_b[0] - _d, _b[1] - _d, _b[2] + _d, _b[3] + _d]
+
+        _cands = []
+        for _k in (1.0, 1.9, 2.8):
+            _cands.append((_ax, _ay - (_h / 2 + _GAP) * _k))
+            _cands.append((_ax, _ay + (_h / 2 + _GAP) * _k))
+            _cands.append((_ax - (_w / 2 + _GAP) * _k, _ay))
+            _cands.append((_ax + (_w / 2 + _GAP) * _k, _ay))
+        for _sx in (-1.0, 1.0):
+            for _sy in (-1.0, 1.0):
+                _cands.append((_ax + _sx * (_w / 2 + _GAP),
+                               _ay + _sy * (_h / 2 + _GAP)))
+        _cands.append((_ax, _ay))
+
+        def _hit(_b, _rr):
+            return (min(_b[2], _rr[2]) - max(_b[0], _rr[0]) > 0.0
+                    and min(_b[3], _rr[3]) - max(_b[1], _rr[1]) > 0.0)
+
+        _chosen = None
+        _best = None
+        for _cx, _cy in _cands:
+            _b = _est_box(_cx, _cy, _txt, metrics=metrics)
+            # 导线净空：把盒外扩 GAP 仍不得碰到任何导线（实测盒略大）
+            _wl = _wire_len_in_box(_pad(_b, _GAP))
+            if _wl > 0.02:
+                if _best is None or _wl < _best[0]:
+                    _best = (_wl, _b)
+                continue
+            _bad = False
+            for _dv in drawing.get("devices") or []:
+                _rr = _dv.get("body_rect")
+                if _rr and _hit(_pad(_b, 0.06), _rr):
+                    _bad = True
+                    break
+            if not _bad:
+                for _blk in drawing.get("blocks") or []:
+                    _rr = _blk.get("rect")
+                    if _rr and _hit(_pad(_b, 0.06), _rr):
+                        _bad = True
+                        break
+            if not _bad:
+                for _lb in labels:
+                    _bb = _lb.get("box")
+                    if _bb and _hit(_pad(_b, 0.04), _bb):
+                        _bad = True
+                        break
+            if not _bad:
+                for _nb in _nl_boxes:
+                    if _hit(_pad(_b, 0.04), _nb):
+                        _bad = True
+                        break
+            if _bad:
+                continue
+            _chosen = _b
+            break
+        if _chosen is None:
+            _chosen = _best[1] if _best is not None else _eh
+        _nl_boxes.append(_chosen)
+        emit("NET:%s" % _nl.get("net"), "netname", _txt, _chosen, "center")
+
     # ---- 4. B21-4 标签盒相交的有界消解 ----
     # 贪心顺序放置下，后放的标签若所有候选面都不净，兜底按
     # (R26,R25,R12,...) 择少，可能选中与他人标签盒相交的面（G17 实测

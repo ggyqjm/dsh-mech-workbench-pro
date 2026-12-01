@@ -366,6 +366,162 @@ def _net_fold_postprocess(drawing, spec):
 
 
 # ---------------------------------------------------------------------------
+# v1.15.0 D-002（lead 方案2）：口袋隔断网 → 每脚短桩 + 端点同名网标
+# ---------------------------------------------------------------------------
+DETOUR_STUB_R = 0.5      # 短桩半径（格）：线段两端都须落在某脚此半径内才保留
+DETOUR_RATIO = 3.0       # 墨迹/MST 超过即视为口袋绕行（与 K-06/I32c 同口径）
+DETOUR_MIN_INK = 10.0    # 且墨迹下限（格）
+
+
+def _mst_len(points):
+    """点集欧氏最小生成树长度（Prim，格）。"""
+    pts = [(float(p[0]), float(p[1])) for p in points]
+    n = len(pts)
+    if n < 2:
+        return 0.0
+    in_tree = [False] * n
+    best = [float("inf")] * n
+    best[0] = 0.0
+    total = 0.0
+    for _ in range(n):
+        u = -1
+        for i in range(n):
+            if not in_tree[i] and (u < 0 or best[i] < best[u]):
+                u = i
+        in_tree[u] = True
+        total += best[u]
+        ux, uy = pts[u]
+        for v in range(n):
+            if not in_tree[v]:
+                d = ((ux - pts[v][0]) ** 2 + (uy - pts[v][1]) ** 2) ** 0.5
+                if d < best[v]:
+                    best[v] = d
+    return total
+
+
+def _near_any(p, pts, r):
+    for q in pts:
+        if ((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** 0.5 <= r:
+            return True
+    return False
+
+
+def _split_detour_nets(drawing):
+    """对"墨迹/MST>3 且墨迹>10 格"的网（口袋隔断、布线必然绕整页）裁成
+    「每脚短桩 + 端点同名网标」。属发布层等电位表示，沿用 `_fold_two_shelves`
+    的 `net_labels` 先例（oracle/netlist-ink 把 name=NET 当电源级等电位）。
+    不改放置/布线内核；天然只命中 I32c 红的极少数网（G7/G13/G17 的 net3）。"""
+    wires = drawing.get("wires") or []
+    if not wires:
+        return
+    pin_pts = {}
+    for dev in drawing.get("devices") or []:
+        pins = dev.get("pins") or []
+        nodes = (dev.get("a_node"), dev.get("b_node"))
+        for pi in range(min(2, len(pins))):
+            nd = nodes[pi] if pi < len(nodes) else None
+            if nd is not None and pins[pi]:
+                pin_pts.setdefault(str(nd), []).append(
+                    (float(pins[pi][0]), float(pins[pi][1])))
+    for blk in drawing.get("blocks") or []:
+        nmap = blk.get("node_map") or {}
+        for tn, tp in (blk.get("terminals") or {}).items():
+            nd = nmap.get(tn)
+            if nd is not None and tp:
+                pin_pts.setdefault(str(nd), []).append(
+                    (float(tp[0]), float(tp[1])))
+    skip = {str(x) for x in (drawing.get("supply"), drawing.get("ground"))
+            if x is not None}
+    by_net = {}
+    for pts, net, _owner in wires:
+        for a, b in zip(pts, pts[1:]):
+            by_net.setdefault(str(net), []).append(
+                ((float(a[0]), float(a[1])), (float(b[0]), float(b[1]))))
+    split_nets = set()
+    for net, segs in by_net.items():
+        if net in skip:
+            continue
+        pins = pin_pts.get(net) or []
+        if len(pins) < 2:
+            continue
+        ink = sum(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in segs)
+        mst = _mst_len(pins)
+        if mst <= 0.0 or ink <= DETOUR_MIN_INK or ink <= DETOUR_RATIO * mst:
+            continue
+        split_nets.add(net)
+    if not split_nets:
+        return
+    R = DETOUR_STUB_R
+    new_wires = []
+    kept = {n: [] for n in split_nets}
+    for pts, net, owner in wires:
+        ns = str(net)
+        if ns not in split_nets:
+            new_wires.append((pts, net, owner))
+            continue
+        pins = pin_pts.get(ns) or []
+        for a, b in zip(pts, pts[1:]):
+            a = (float(a[0]), float(a[1]))
+            b = (float(b[0]), float(b[1]))
+            if _near_any(a, pins, R) and _near_any(b, pins, R):
+                kept[ns].append((a, b, owner))
+    # 保证每脚至少一段短桩：未覆盖的脚（最近入线段另一端 >R，整段会被丢）
+    # 把其最短入线段裁到半径内做桩，否则 I4 报"引脚无导线"、oracle 同因失败。
+    for ns in split_nets:
+        pins = pin_pts.get(ns) or []
+        segs = by_net.get(ns) or []
+        covered = set()
+        for a, b, _o in kept[ns]:
+            for i, p in enumerate(pins):
+                if _near_any(a, [p], 1e-6) or _near_any(b, [p], 1e-6):
+                    covered.add(i)
+        for i, p in enumerate(pins):
+            if i in covered:
+                continue
+            best = None
+            for a, b in segs:
+                for u, v in ((a, b), (b, a)):
+                    if _near_any(u, [p], 1e-6):
+                        ln = ((v[0] - u[0]) ** 2 + (v[1] - u[1]) ** 2) ** 0.5
+                        if ln > 1e-9 and (best is None or ln < best[0]):
+                            best = (ln, u, v)
+            if best is None:
+                continue
+            ln, u, v = best
+            d = min(ln, R)
+            ex = (u[0] + (v[0] - u[0]) / ln * d, u[1] + (v[1] - u[1]) / ln * d)
+            kept[ns].append((u, ex, "detour-stub"))
+    for ns in split_nets:
+        for a, b, owner in kept[ns]:
+            new_wires.append(([[a[0], a[1]], [b[0], b[1]]], ns, owner))
+    deg = {}
+    for net in split_nets:
+        for pts, n, _o in new_wires:
+            if str(n) != net:
+                continue
+            for p in (pts[0], pts[-1]):
+                k = (round(float(p[0]), 3), round(float(p[1]), 3))
+                deg[k] = deg.get(k, 0) + 1
+    for net in split_nets:
+        pins = pin_pts.get(net) or []
+        placed = set()
+        for pts, n, _o in new_wires:
+            if str(n) != net:
+                continue
+            for p in (pts[0], pts[-1]):
+                k = (round(float(p[0]), 3), round(float(p[1]), 3))
+                if deg.get(k) != 1 or k in placed:
+                    continue
+                if _near_any(p, pins, 1e-6):
+                    continue
+                placed.add(k)
+                drawing.setdefault("net_labels", []).append(
+                    {"net": str(net), "text": "N" + str(net),
+                     "pos": (float(p[0]), float(p[1])), "src": "D"})
+    drawing["wires"] = new_wires
+
+
+# ---------------------------------------------------------------------------
 # 通用嵌入
 # ---------------------------------------------------------------------------
 def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
@@ -451,6 +607,10 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     _merge_net_coverage(drawing)
     # S5.3f（lead I3）：合并后仍成环的冗余绕行 → 生成森林保留一份。
     _break_cycles(drawing)
+    # v1.15.0 D-002（lead 方案2）：口袋隔断网裁成短桩 + 端点同名网标（发布层，
+    # 不动放置/布线）。仅命中墨迹/MST>3 且 >10 格的网（G7/G13/G17 的 net3）。
+    if str(spec.get("engine") or "").lower() == "v2":
+        _split_detour_nets(drawing)
     return drawing
 
 

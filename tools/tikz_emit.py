@@ -1223,6 +1223,10 @@ def emit_tikz(drawing, spec=None, faults=None):
         _pos = _nl.get("pos")
         if not _pos:
             continue
+        # v1.15.0 D-002：src=D 的口袋隔断网标已由 place_labels 作一等标签
+        # （kind=netname）统一绘制并参与避让/判据，这里不再重复画。
+        if str(_nl.get("src")) == "D":
+            continue
         _anc = "south east" if _nl.get("src") == "L" else "south west"
         lines.append("  \\node[anchor=%s, font=\\scriptsize, inner sep=1pt] "
                      "at %s {%s};  %% net-label %s"

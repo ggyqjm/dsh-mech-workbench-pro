@@ -77,6 +77,8 @@ def check_fig(path, whitelist):
     for poly, net in zip(d.get("wire_polys") or [], d.get("wire_nets") or []):
         bynet.setdefault(str(net), []).append(poly)
     for net in lab_nets:
+        if net in whitelist:
+            continue
         polys = bynet.get(net) or []
         if polys:
             c = _components(polys)

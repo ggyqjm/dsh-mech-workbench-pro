@@ -1215,10 +1215,6 @@ def emit_tikz(drawing, spec=None, faults=None):
             continue
         if _pp.get("kind") == "vcc":
             lines.append("  \\draw %s node[vcc]{};" % PT(_pos))
-            if _pp.get("label"):
-                lines.append("  \\node[anchor=south, font=\\tiny] at %s {%s};"
-                             % (PT((_pos[0], _pos[1] - 0.42)),
-                                _tex_escape(str(_pp["label"]))))
         else:
             lines.append("  \\draw %s node[ground]{};" % PT(_pos))
 

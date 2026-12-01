@@ -1782,6 +1782,107 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
                      "rect": (x, row, x, row), "text": text,
                      "order": _order})
 
+    # v1.15.0 D-001：电源/地端口名作为一等标签（kind=portname）。
+    # VCC 名在箭头上方、GND 名在三横下方；水平偏移避开端口竖引线。
+    def _wire_len_in_box(box):
+        n, tot = 16, 0.0
+        for _item in drawing.get("wires") or []:
+            if (isinstance(_item, (tuple, list)) and len(_item) >= 2
+                    and isinstance(_item[0], (tuple, list))
+                    and _item[0] and isinstance(_item[0][0], (tuple, list))):
+                _pts = _item[0]
+            else:
+                _pts = _item
+            for _a, _b in zip(_pts or [], (_pts or [])[1:]):
+                _ln = ((_b[0] - _a[0]) ** 2 + (_b[1] - _a[1]) ** 2) ** 0.5
+                _c = 0
+                for _i in range(n + 1):
+                    _t = _i / float(n)
+                    _x = _a[0] + (_b[0] - _a[0]) * _t
+                    _y = _a[1] + (_b[1] - _a[1]) * _t
+                    if (box[0] <= _x <= box[2]
+                            and box[1] <= _y <= box[3]):
+                        _c += 1
+                tot += _ln * _c / float(n + 1)
+        return tot
+
+    _glyphs = power_port_boxes(drawing)
+    _pn_boxes = []
+    _pp_all = list(drawing.get("power_ports") or [])
+    _mid_x = (sum(float(p.get("pos", (0, 0))[0]) for p in _pp_all)
+              / max(1, len(_pp_all)))
+    for _pp in _pp_all:
+        _lab = str(_pp.get("label") or "").strip()
+        _pos = _pp.get("pos")
+        if not _lab or not _pos:
+            continue
+        _px, _py = float(_pos[0]), float(_pos[1])
+        _is_vcc = str(_pp.get("kind") or "").lower() == "vcc"
+        _ew = _est_box(_px, _py, _lab, metrics=metrics)
+        _w = _ew[2] - _ew[0]
+        _dx = _w / 2.0 + 0.05
+        _in = 1.0 if _px <= _mid_x else -1.0
+        if _is_vcc:
+            _cands = []
+            for _yy in (-0.78, -1.06, -1.34, -1.62, -2.00, -2.40):
+                _cands.append((_px + _in * _dx, _py + _yy,
+                               "right" if _in > 0 else "left"))
+                _cands.append((_px - _in * _dx, _py + _yy,
+                               "left" if _in > 0 else "right"))
+        else:
+            _cands = []
+            for _yy in (0.72, 1.00, 1.30, 1.60, 2.00, 2.50):
+                _cands.append((_px + _in * _dx, _py + _yy,
+                               "right" if _in > 0 else "left"))
+                _cands.append((_px - _in * _dx, _py + _yy,
+                               "left" if _in > 0 else "right"))
+            _cands.append((_px, _py + 0.78, "below"))
+        _chosen = None
+        _best = None
+        for _cx, _cy, _face in _cands:
+            _b = _est_box(_cx, _cy, _lab, metrics=metrics)
+            _wl = _wire_len_in_box(_b)
+            _bad = False
+            for _r in _glyphs:
+                _rr = _r["rect"]
+                _ox = min(_b[2], _rr[2]) - max(_b[0], _rr[0])
+                _oy = min(_b[3], _rr[3]) - max(_b[1], _rr[1])
+                if _ox > 0 and _oy > 0:
+                    _bad = True
+                    break
+            if not _bad:
+                for _blk in drawing.get("blocks") or []:
+                    _rr = _blk.get("rect")
+                    if not _rr:
+                        continue
+                    _ox = min(_b[2], _rr[2]) - max(_b[0], _rr[0])
+                    _oy = min(_b[3], _rr[3]) - max(_b[1], _rr[1])
+                    if _ox > -0.05 and _oy > -0.05:
+                        _bad = True
+                        break
+            if not _bad:
+                for _ob in _pn_boxes:
+                    _ox = min(_b[2], _ob[2]) - max(_b[0], _ob[0])
+                    _oy = min(_b[3], _ob[3]) - max(_b[1], _ob[1])
+                    if _ox > 0 and _oy > 0:
+                        _bad = True
+                        break
+            if _bad:
+                continue
+            if _wl <= 0.05:
+                _chosen = (_b, _face)
+                break
+            if _best is None or _wl < _best[0]:
+                _best = (_wl, _b, _face)
+        if _chosen is None and _best is not None:
+            _chosen = (_best[1], _best[2])
+        if _chosen is None:
+            _chosen = (_est_box(_cands[0][0], _cands[0][1], _lab,
+                                metrics=metrics), _cands[0][2])
+        _pn_boxes.append(_chosen[0])
+        emit("PWR:%s" % _pp.get("net"), "portname", _lab,
+             _chosen[0], _chosen[1], size_scale=0.42)
+
     # ---- 4. B21-4 标签盒相交的有界消解 ----
     # 贪心顺序放置下，后放的标签若所有候选面都不净，兜底按
     # (R26,R25,R12,...) 择少，可能选中与他人标签盒相交的面（G17 实测

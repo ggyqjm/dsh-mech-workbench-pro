@@ -358,6 +358,44 @@ def mutations():
         check("MUT-I7 C1 压异体墨迹 → I7 红并点名", False, str(_exc)[:120])
         check("MUT-I8 C1 压导线 → I8 红并点名", False, str(_exc)[:120])
 
+    # MUT-PORTNAME：把 G22 的一条 portname 标签压到导线上 → I8 必红并
+    # 点名 PWR:<net>（证"登记进 labels[] 后，标注×导线判据能看见端口名"）。
+    _p22 = os.path.join(SIDE_DIR, "G22.geom.json")
+    if not os.path.isfile(_p22):
+        # --render 时 SIDE_DIR 是临时目录、IDS 不含 G22；回落到 v2-progress
+        # （同 MUT-L3 的既有兜底），v2-progress 必有 G22 侧车。
+        _p22 = os.path.join(FALLBACK_DIR, "G22.geom.json")
+    try:
+        _d22 = json.load(open(_p22, encoding="utf-8"))
+        _pidx = next(i for i, l in enumerate(_d22.get("labels") or [])
+                     if str(l.get("kind")) == "portname")
+        _own22 = str(_d22["labels"][_pidx].get("owner") or "")
+        _seg = None
+        for _poly in _d22.get("wire_polys") or []:
+            for _a, _b in zip(_poly, _poly[1:]):
+                if abs(_a[0] - _b[0]) + abs(_a[1] - _b[1]) >= 2.0:
+                    _seg = (_a, _b)
+                    break
+            if _seg:
+                break
+        _m22 = copy.deepcopy(_d22)
+        if _seg:                                    # sidecar rect=[x,y,w,h]
+            _lab22 = _m22["labels"][_pidx]
+            _w22, _h22 = float(_lab22["rect"][2]), float(_lab22["rect"][3])
+            _cx22 = (_seg[0][0] + _seg[1][0]) / 2.0
+            _cy22 = (_seg[0][1] + _seg[1][1]) / 2.0
+            _lab22["rect"] = [_cx22 - _w22 / 2.0, _cy22 - _h22 / 2.0,
+                              _w22, _h22]
+        _h8p = A.label_over_wire(_m22)["hits"]
+        _named_pn = any(str(h["owner"]) == _own22 for h in _h8p) \
+            and _own22.startswith("PWR:")
+        check("MUT-PORTNAME 压 portname 到导线 → I8 红并点名 PWR:<net>",
+              _named_pn and _sc_sha(_m22) != _sc_sha(_d22),
+              "own=%s hits=%s" % (_own22, _h8p[:2]))
+    except Exception as _exc:                       # noqa: BLE001
+        check("MUT-PORTNAME 压 portname 到导线 → I8 红并点名 PWR:<net>",
+              False, str(_exc)[:120])
+
     # MUT-P1：页宽放大 2 倍（有真 page_cm 时改 page_cm，否则改 cell）→ 超 10cm
     d = copy.deepcopy(base)
     if d.get("page_cm", {}).get("w"):

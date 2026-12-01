@@ -1888,8 +1888,13 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     # 值/位号/字形上。仅 D-002 生成的网标走这里（折行 L/R 网标保持原状，
     # 不牵动其它图）。锚点仍是导线端点（oracle 的 NET 引脚用 net_labels.pos）。
     _nl_boxes = []
+    # v1.16：只有白名单网（clock/reset/bus）的拆袋网标才作为一等标签绘制；
+    # 信号网（含 net3）禁止同名网标断线（与 V-CHK 同口径）。
+    from schematic_grid import NETLABEL_SPLIT_NETS as _split_wl
     for _nl in drawing.get("net_labels") or []:
         if str(_nl.get("src")) != "D":
+            continue
+        if str(_nl.get("net")) not in _split_wl:
             continue
         _ap = _nl.get("pos")
         _txt = str(_nl.get("text") or "").strip()

@@ -371,6 +371,9 @@ def _net_fold_postprocess(drawing, spec):
 DETOUR_STUB_R = 0.5      # 短桩半径（格）：线段两端都须落在某脚此半径内才保留
 DETOUR_RATIO = 3.0       # 墨迹/MST 超过即视为口袋绕行（与 K-06/I32c 同口径）
 DETOUR_MIN_INK = 10.0    # 且墨迹下限（格）
+# v1.16：同名网标断线只允许用于时钟/复位/总线这类"同名等电位"网；
+# 信号网（含 net3）必须真实连线，禁止拆袋（V-CHK 硬门）。
+NETLABEL_SPLIT_NETS = frozenset(("clock", "reset", "bus"))
 
 
 def _mst_len(points):
@@ -440,6 +443,10 @@ def _split_detour_nets(drawing):
     split_nets = set()
     for net, segs in by_net.items():
         if net in skip:
+            continue
+        # v1.16：仅白名单网（clock/reset/bus）允许同名网标拆袋；信号网
+        # （含 net3）一律交给放置/布线，用真实正交实线连通（V-CHK）。
+        if net not in NETLABEL_SPLIT_NETS:
             continue
         pins = pin_pts.get(net) or []
         if len(pins) < 2:
@@ -521,6 +528,79 @@ def _split_detour_nets(drawing):
     drawing["wires"] = new_wires
 
 
+def _net_pins_and_detours(devices, blocks, wires, skip=()):
+    """返回 (绕行网集合, 网→脚点表)。判据与 I32c/_split_detour_nets 同口径：
+    墨迹/MST 超 DETOUR_RATIO 且墨迹超 DETOUR_MIN_INK。"""
+    skip = {str(x) for x in skip if x is not None}
+    pin_pts = {}
+    for dev in devices or []:
+        pins = dev.get("pins") or []
+        nodes = (dev.get("a_node"), dev.get("b_node"))
+        for pi in range(min(2, len(pins))):
+            nd = nodes[pi] if pi < len(nodes) else None
+            if nd is not None and pins[pi]:
+                pin_pts.setdefault(str(nd), []).append(
+                    (float(pins[pi][0]), float(pins[pi][1])))
+    for blk in blocks or []:
+        nmap = blk.get("node_map") or {}
+        for tn, tp in (blk.get("terminals") or {}).items():
+            nd = nmap.get(tn)
+            if nd is not None and tp:
+                pin_pts.setdefault(str(nd), []).append(
+                    (float(tp[0]), float(tp[1])))
+    by_net = {}
+    for wpts, net, _owner in wires or []:
+        for a, b in zip(wpts, wpts[1:]):
+            by_net.setdefault(str(net), []).append(
+                ((float(a[0]), float(a[1])), (float(b[0]), float(b[1]))))
+    bad = set()
+    for net, segs in by_net.items():
+        if net in skip:
+            continue
+        pins = pin_pts.get(net) or []
+        if len(pins) < 2:
+            continue
+        ink = sum(abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in segs)
+        mst = _mst_len(pins)
+        if mst <= 0.0 or ink <= DETOUR_MIN_INK or ink <= DETOUR_RATIO * mst:
+            continue
+        bad.add(net)
+    return bad, pin_pts
+
+
+def _severed_cap_shift(devices, pin_pts, bad_nets):
+    """找到"从中间掐断绕行网"的水平二端件，返回 {件名: 平移量}（格）。
+
+    几何特征：绕行网 N 在本体左右边界之间有一条竖列，列上 N 的两个脚点
+    分别位于本体上/下方——本体把 N 的同列直连一刀两断。把该件沿行平移
+    一格让出走廊即可（同层重排，不改本体定长）。"""
+    if not bad_nets:
+        return None
+    for dev in devices or []:
+        kind = str(dev.get("kind") or dev.get("type") or "").upper()
+        if kind not in ("C", "R", "L"):
+            continue
+        rect = dev.get("body_rect")
+        if not rect:
+            continue
+        x0, y0, x1, y1 = (float(v) for v in rect)
+        if x1 - x0 <= y1 - y0 + EPS:
+            continue                        # 只处理水平本体
+        mine = {str(dev.get("a_node")), str(dev.get("b_node"))}
+        for net in bad_nets:
+            if net in mine:
+                continue
+            cols = {}
+            for px, py in pin_pts.get(net) or []:
+                if x0 + 1e-6 < px < x1 - 1e-6:
+                    cols.setdefault(round(px, 6), []).append(py)
+            for ys in cols.values():
+                if (any(y < y0 - 1e-6 for y in ys)
+                        and any(y > y1 + 1e-6 for y in ys)):
+                    return {str(dev.get("name")): -BODY_LEN}
+    return None
+
+
 # ---------------------------------------------------------------------------
 # 通用嵌入
 # ---------------------------------------------------------------------------
@@ -563,13 +643,38 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     if _gates is not None:
         return _embed_digital_gates(_gates, _gports, spec)
 
-    st = _State(elements, spec, ground, supply, degree, nodes, pitch=pitch)
-    st.classify()
-    st.rank_columns()
-    st.place_blocks()
-    st.place_two_term()
-    st.assign_opens()
-    st.route_all()
+    def _build_state(cap_shift=None):
+        _st = _State(elements, spec, ground, supply, degree, nodes,
+                     pitch=pitch, cap_shift=cap_shift)
+        _st.classify()
+        _st.rank_columns()
+        _st.place_blocks()
+        _st.place_two_term()
+        _st.assign_opens()
+        _st.route_all()
+        return _st
+
+    st = _build_state()
+    # v1.16：信号网禁止"同名网标断线"（V-CHK 硬门），口袋隔断必须真实开走廊。
+    # 只在 v2 出版通道、布线确实出现口袋绕行（墨迹/MST 超阈）且该绕行被
+    # 一个异网水平二端件本体从中间掐断时，把该件沿行平移一格重排/重路由。
+    # 触发是纯几何条件（同列上下有同网脚点、中间夹异网水平本体），不认图号。
+    if pitch >= 2.0 and str(spec.get("engine") or "").lower() == "v2":
+        _bad, _pins = _net_pins_and_detours(
+            st.devices, st.blocks, st.wires, skip=(supply, ground))
+        _hint = _severed_cap_shift(st.devices, _pins, _bad)
+        if _hint:
+            for _dx in (-BODY_LEN, BODY_LEN):
+                try:
+                    _st2 = _build_state({_k: _dx for _k in _hint})
+                except EmbedError:
+                    continue
+                _bad2, _ = _net_pins_and_detours(
+                    _st2.devices, _st2.blocks, _st2.wires,
+                    skip=(supply, ground))
+                if not _bad2:
+                    st = _st2
+                    break
     drawing = st.finish()
     if pitch < 2.0:
         # 行距 2 的排版基准下宽高比天然达标；且 _aspect_widen 的
@@ -2716,11 +2821,13 @@ def _opamp_feedback_pair(n1, n2, out, two_term, ground=None, supply=None):
 
 class _State:
     def __init__(self, elements, spec, ground, supply, degree, nodes,
-                 pitch=1.0):
+                 pitch=1.0, cap_shift=None):
         import schematic_v2 as v2
         self.v2 = v2
         self.elements = elements
         self.spec = spec
+        # v1.16：net3 口袋修复的放置提示（件名 → 沿行平移量，格）。
+        self._cap_shift = dict(cap_shift or {})
         # v1.14.0 S4：电源端口化只作用于**出版通道**（circuitikz / engine=v2）。
         # mpl 兼容通道与符号夹具有自己的轨表示，给它们塞端口会丢轨、
         # 把墨迹改形（P1 单体形状表、p1 集成样例）。
@@ -3335,6 +3442,11 @@ class _State:
         # 块端子钉死的节点坐标不随候选移动——引脚由 BFS 引线接到节点。
         rail_nodes = {self.supply, self.ground}
         pinned = set(self.pinned_nodes)
+        # v1.16：口袋修复提示——该件沿行整体平移，让出被掐断的同列走廊。
+        _shift = self._cap_shift.get(e["name"])
+        if _shift:
+            pa = (pa[0] + _shift, pa[1])
+            pb = (pb[0] + _shift, pb[1])
         last_err = None
         for pa2, pb2, bend in self._align_candidates(pa, pb, a_node, b_node,
                                                      e, thick):

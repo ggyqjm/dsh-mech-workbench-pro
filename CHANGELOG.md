@@ -8,8 +8,9 @@
 **一句话**：DFF 走独立 seq 调度器，L3 拆掉 `_State`+`net_fold` 临时桥；
 mpl 侧车补电源端口与五类标签，bodies 增 block/gate（circuitikz port 受 I2
 口径暂缓，明细见 REPORT §2）。
-**冻结判据**：`623ebe0dda6d7d2c…`；L3 单张 0 红、42 张 render/oracle
-42/42、34 张冻结尺 34/34；几何变化仅 L3（`test/out/geom-diff-v1150.json`）。
+**冻结判据（收口终态 2026-12-01）**：`d65a5f9e…`（probe_ink）；34 张冻结尺
+34/34、42 张 render/oracle 42/42、run_all 78/78；几何变化：L3（初版）+
+G22（端口名标签）+ G7/G13/G17（net3 同名网标）。
 
 ### Added
 - `_seq_split` / `_embed_seq_gates`（DFF 状态源、单一回路 y、四脚 pinname）。
@@ -23,6 +24,15 @@ mpl 侧车补电源端口与五类标签，bodies 增 block/gate（circuitikz po
 - L3：`page 6.397×3.283`、`net_fold=0`、`layout_kind=digital_seq`；
   块 2.00×2.00（aspect 1.00）、`q→NOT.in=0.5`、QN 端口距右缘 0.656cm。
 - 符号注册表保持 104 类（VCC 由 mpl `draw()` 直绘，不改符号门计数）。
+
+### Fixed
+- D-003（B1）：bodies/port_glyph_boxes 两后端契约统一，mpl 端口只登
+  `port_glyph_boxes`；B1 三断言入 `schematic_ink_gates`（`ea2dc3d`）。
+- D-001（G22）：电源/地端口名进 `labels[]`（kind=portname，两后端同源）；
+  修正 `_est_box` 返回语义 `[x0,y0,x1,y1]`；G22 I8=0/I34=0、cell 0.810/page 10.02（`16ee58d`）。
+- D-002（G7/G13/G17）：net3 绕行改同名网标拆袋（`_split_detour_nets`，仅 engine=v2；
+  网标作 kind=netname 一等标签并避让）；net3 26.2/26.2/16.2 → 1.20 格（`f5454fb`）。
+- K-09：K-01 页宽验收面=circuitikz 侧车；mpl 为 legacy 预览不计。
 
 ## [1.14.1-S9+] - 2026-11-27
 

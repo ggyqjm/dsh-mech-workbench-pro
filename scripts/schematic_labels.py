@@ -1812,6 +1812,9 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
     _mid_x = (sum(float(p.get("pos", (0, 0))[0]) for p in _pp_all)
               / max(1, len(_pp_all)))
     for _pp in _pp_all:
+        # v1.16 Step1b：真横轨只保留一个可视符号，其余端口不再发端口名标注。
+        if _pp.get("vis") is False:
+            continue
         _lab = str(_pp.get("label") or "").strip()
         _pos = _pp.get("pos")
         if not _lab or not _pos:

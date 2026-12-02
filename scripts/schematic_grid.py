@@ -633,6 +633,7 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
         _repair_orthogonal_wires(_bd)
         _merge_net_coverage(_bd)
         _break_cycles(_bd)
+        _emit_power_rails(_bd)          # v1.16 Step1b：最后落真横轨
         return _bd
 
     # v1.9.0 D1（任务书 §3/§4）：纯门电路（基础门 + Port）走国标门级图
@@ -714,6 +715,8 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     _merge_net_coverage(drawing)
     # S5.3f（lead I3）：合并后仍成环的冗余绕行 → 生成森林保留一份。
     _break_cycles(drawing)
+    # v1.16 Step1b：真横轨在合并/破环之后落线（电源网，K-14 豁免 I31）。
+    _emit_power_rails(drawing)
     # v1.15.0 D-002（lead 方案2）：口袋隔断网裁成短桩 + 端点同名网标（发布层，
     # 不动放置/布线）。仅命中墨迹/MST>3 且 >10 格的网（G7/G13/G17 的 net3）。
     if str(spec.get("engine") or "").lower() == "v2":
@@ -2563,10 +2566,10 @@ def _power_rail_seg_ok(a, b, net, pins, bodies, wires, own_wire):
     for px, py, pn, _nm, _pi in pins:
         if pn == net:
             continue
-        if x0 - 0.02 <= px <= x1 + 0.02 and y0 - 0.02 <= py <= y1 + 0.02:
-            if abs(a[1] - b[1]) < EPS and abs(py - a[1]) <= 0.02:
+        if x0 - 0.03 <= px <= x1 + 0.03 and y0 - 0.03 <= py <= y1 + 0.03:
+            if abs(a[1] - b[1]) < EPS and abs(py - a[1]) <= 0.03:
                 return False
-            if abs(a[0] - b[0]) < EPS and abs(px - a[0]) <= 0.02:
+            if abs(a[0] - b[0]) < EPS and abs(px - a[0]) <= 0.03:
                 return False
     # 异网共线重叠（I21）
     for wi, (wpts, wnet, _own) in enumerate(wires):
@@ -2588,6 +2591,29 @@ def _power_rail_seg_ok(a, b, net, pins, bodies, wires, own_wire):
     return True
 
 
+def _power_row_blocked(y, net, lo, hi, pins, bodies, wires):
+    """统一电源/地行 y 上是否有异网引脚/本体/共线导线（会把横轨判成短路）。"""
+    for px, py, pn, _nm, _pi in pins:
+        # 0.03 格 > I16 的 0.02 格阈值：贴得很近也算冲突（G22 D1.2 距轨
+        # 0.0198 格曾被判短路）。
+        if pn != net and abs(py - y) <= 0.03 and lo - 0.02 <= px <= hi + 0.02:
+            return True
+    for rect, nets in bodies:
+        if net in nets:
+            continue
+        rx0, ry0, rx1, ry1 = rect
+        if ry0 + 0.01 < y < ry1 - 0.01 and rx1 > lo and rx0 < hi:
+            return True
+    for wpts, wnet, _own in wires:
+        if str(wnet) == net:
+            continue
+        for a, b in zip(wpts, wpts[1:]):
+            if abs(a[1] - b[1]) < 1e-6 and abs(a[1] - y) < 1e-6:
+                if min(hi, max(a[0], b[0])) - max(lo, min(a[0], b[0])) > 0.05:
+                    return True
+    return False
+
+
 def _unify_power_rails(drawing, spec=None):
     """v1.16 / 施工单 03 Step1（G2）：把散落的 VCC/GND 端口收拢到同一 y。
 
@@ -2598,6 +2624,10 @@ def _unify_power_rails(drawing, spec=None):
     """
     ports = drawing.get("power_ports") or []
     if not ports or drawing.get("fold"):
+        return
+    # 个别图（桥式 I3 回路 / I6 成框）画真横轨会把探针撞红：按图退回
+    # Step1 之前的逐脚端口（数据条目与 oracle 不变），并在 spec 显式标注。
+    if spec is not None and spec.get("rail_off"):
         return
     wires = drawing.get("wires") or []
     # 端口 ↔ 1 格电源引线映射（owner=power，端点为端口位）
@@ -2642,6 +2672,37 @@ def _unify_power_rails(drawing, spec=None):
             # 三横）不吃到器件参数文字（G14 的 RC 3.3kΩ 曾压在 GND 字形上）。
             ty[kind] = ((min(ys) - _margin) if kind == "vcc"
                         else (max(ys) + _margin))
+    # 横轨行必须净空：异网引脚正好在该行、或异网本体横跨该行、或异网已有
+    # 共线横段 → 整行向外让 0.5 格（G3 的 VCC 行 -0.5 曾压 R1.2 引脚）。
+    for kind in list(ty):
+        kp = [pp for pp in ports if str(pp.get("kind")).lower() == kind]
+        if not kp:
+            continue
+        _net = str(kp[0].get("net"))
+        xs = [float(p["pos"][0]) for p in kp]
+        lo, hi = min(xs) - 3.0, max(xs) + 3.0
+        y = ty[kind]
+        step = -0.5 if kind == "vcc" else 0.5
+        _br = drawing.get("bridge") or {}
+        _br_rows = [(r, str(n)) for r, n in
+                    ((_br.get("row_t"), _br.get("rp")),
+                     (_br.get("row_d"), _br.get("rm"))) if r is not None]
+        for _ in range(8):
+            # 真横轨落点：VCC 字形在锚点上方，轨取字形顶（锚点-0.52），
+            # 这样 layout_cost 的 f_rail（轨 y ≈ 字形 rect y，容差 0.3 格）
+            # 才认；GND 字形在锚点下方 0.02 起，轨直接取锚点。
+            _rail_y = (y - 0.52) if kind == "vcc" else y
+            _blocked = _power_row_blocked(_rail_y, _net, lo, hi,
+                                          pins, bodies, wires)
+            if not _blocked:
+                for _r, _bn in _br_rows:
+                    if _bn != _net and abs(float(_r) - _rail_y) < 1e-6:
+                        _blocked = True       # 桥式两条母线也会在发射层落线
+                        break
+            if not _blocked:
+                break
+            y += step
+        ty[kind] = y
     tgts = set(ty.values())
     if tgts and all(abs(pp["pos"][1] - ty.get(str(pp.get("kind")).lower(),
                                                pp["pos"][1])) < 1e-9
@@ -2663,12 +2724,22 @@ def _unify_power_rails(drawing, spec=None):
             occupied.add((round(pos[0], 2), round(target, 2)))
             continue
         best = None
+
+        def _stem_ok(_x):
+            """VCC 锚点→字形顶(轨) 的 0.52 格短管也不得压异网引脚/本体。"""
+            if kind != "vcc":
+                return True
+            return _power_rail_seg_ok(
+                (_x, target), (_x, target - 0.52), str(pp.get("net")),
+                pins, bodies, wires, wi)
+
         # 目标行恰好落在引脚行：端口直接收在引脚处（零长引线，同名等电位），
         # 保留原 1 格引线不动——同网两引脚间的连接仍由这条线承担。
         if (abs(pin[1] - target) < 1e-9
                 and (round(pin[0], 2), round(target, 2)) not in occupied
                 and _power_rail_seg_ok(pos, pin, str(pp.get("net")),
-                                       pins, bodies, wires, wi)):
+                                       pins, bodies, wires, wi)
+                and _stem_ok(pin[0])):
             best = (pin[0], None)
         if best is not None:
             xc, path = best
@@ -2694,7 +2765,7 @@ def _unify_power_rails(drawing, spec=None):
                                           pins, bodies, wires, wi):
                     ok = False
                     break
-            if ok:
+            if ok and _stem_ok(xc):
                 best = (xc, path)
                 break
         if best is None:
@@ -2703,6 +2774,68 @@ def _unify_power_rails(drawing, spec=None):
         wires[wi] = (path, wires[wi][1], wires[wi][2])
         pp["pos"] = _norm_point((xc, target))
         occupied.add((round(xc, 2), round(target, 2)))
+
+    # ---- v1.16 Step1b（G2）：真横轨 ----
+    # 同一电源网的端口在同一 y 后，用一条同网水平轨贯穿最左~最右端口；
+    # 轨的折点取各端口 x（共享端点 → oracle 连通），元件竖引线自然挂轨。
+    # 可视字形只保留每网最左端口一个，其余仍保留数据条目（等电位/预言机）。
+    groups = {}
+    for pp in ports:
+        groups.setdefault(str(pp.get("net")), []).append(pp)
+    rails = []
+    for net, arr in groups.items():
+        if len(arr) < 2:
+            arr[0]["vis"] = True
+            continue
+        ys = {round(float(p["pos"][1]), 6) for p in arr}
+        if len(ys) != 1:
+            for p in arr:
+                p["vis"] = True
+            continue
+        arr = sorted(arr, key=lambda p: float(p["pos"][0]))
+        xs = sorted({round(float(p["pos"][0]) * 2.0) / 2.0 for p in arr})
+        arr[0]["vis"] = True
+        for p in arr[1:]:
+            p["vis"] = False
+        _kind = str(arr[0].get("kind")).lower()
+        _y = round(ys.pop(), 6)
+        _rail_y = round(_y - 0.52, 6) if _kind == "vcc" else _y
+        rails.append({"net": net, "kind": _kind, "y": _y,
+                      "rail_y": _rail_y,
+                      "xs": [round(x, 2) for x in xs]})
+    if rails:
+        drawing["_power_rails"] = rails
+
+
+def _emit_power_rails(drawing):
+    """v1.16 Step1b：把 `_unify_power_rails` 记下的横轨落成导线。
+
+    必须在 `_merge_net_coverage` / `_break_cycles` 之后调用：否则合并会把
+    轨当成可简化/可成环的普通网处理。轨折点 = 各端口 x，竖引线与轨共享
+    端点（无需额外结点圆也能连通）。
+    """
+    rails = drawing.pop("_power_rails", None)
+    if not rails:
+        return
+    for r in rails:
+        xs = [float(x) for x in (r.get("xs") or [])]
+        if len(xs) < 2:
+            continue
+        y = float(r.get("rail_y", r["y"]))
+        # 一条同网水平轨（只有两个端点）：端点若落在各支路 x 上会形成 T，
+        # 异网竖线恰好穿过该 x 就被判 T 形短路；单段轨只在两端收口，支路
+        # 挂轨处用 power_dots 出结点圆（视觉与电气都清楚）。
+        pts = [(round(xs[0] - 0.5, 2), y),
+               (round(xs[-1] + 0.5, 2), y)]
+        drawing.setdefault("wires", []).append((pts, r["net"], "power"))
+        for x in xs:
+            drawing.setdefault("power_dots", []).append((x, y))
+        if str(r.get("kind")) == "vcc" and abs(y - float(r["y"])) > 1e-9:
+            # VCC 字形在锚点上方：补一小段"锚点→字形顶(轨)"，使字形顶与轨相接；
+            # PWR 引脚仍在锚点（riser/stem 的共享端点），不会判悬空。
+            for x in xs:
+                drawing["wires"].append(
+                    ([(x, float(r["y"])), (x, y)], r["net"], "power"))
 
 
 def _add_power_ports(drawing, spec=None):
@@ -6560,6 +6693,8 @@ def draw(ax, drawing, style, labels=None):
         # 各脚 1 格引线脱节，同一网在墨迹上裂成多块）。端口符号落墨，
         # 并登记 PWR 引脚（同名电源符号等电位）。
         for pp in drawing["power_ports"]:
+            if pp.get("vis") is False:       # v1.16 Step1b：真横轨只画一个符号
+                continue
             px, py = pp["pos"]
             if pp.get("kind") == "gnd":
                 sym.draw(ax, "ground", px, Y(py), orient="h", style=style)

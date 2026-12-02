@@ -224,6 +224,21 @@ def no_ring(d, edge_grid=1.0):
 # ---------------------------------------------------------------------------
 # long-seg（I31）/ page-width / cell
 # ---------------------------------------------------------------------------
+def _power_net_names(d):
+    """电源/地网名（K-14）：侧车 pins 的 PWR/gnd/GND/VCC + power_ports.net。"""
+    names = set()
+    for p in d.get("pins") or []:
+        if not isinstance(p, dict):
+            continue
+        if str(p.get("name")) in ("PWR", "gnd", "GND", "VCC") \
+                and p.get("node") is not None:
+            names.add(str(p.get("node")))
+    for pp in d.get("power_ports") or []:
+        if isinstance(pp, dict) and pp.get("net") is not None:
+            names.add(str(pp.get("net")))
+    return names
+
+
 def long_seg(d, frac_span=0.6, frac_page=0.6):
     """I31（v1.15.0 lead 修尺）：量**合并后的共线覆盖**，不量原始段。
 
@@ -240,6 +255,9 @@ def long_seg(d, frac_span=0.6, frac_page=0.6):
     polys, nets = _polys(d)
     if not polys:
         return {"ok": None, "hits": [], "limit_cm": None}
+    # K-14（v1.16，lead 授权）：电源/地横轨是教材式汇流母线，I31 只豁免
+    # supply/ground/power 网；信号/时钟网照旧严格。
+    _power_nets = _power_net_names(d)
     if w_cm <= 0 or h_cm <= 0:
         # 无 page_cm 时退回"0.6×内容跨度"旧口径（只用于缺数据的辅助图）
         xs = [p[0] for poly in polys for p in poly]
@@ -265,6 +283,8 @@ def long_seg(d, frac_span=0.6, frac_page=0.6):
                 vmap.setdefault((net, round(a[0], 6)), []).append((a[1], b[1]))
     hits = []
     for (net, y), ivs in hmap.items():
+        if net in _power_nets:          # K-14：电源/地轨豁免
+            continue
         for x0, x1 in _merge_intervals(ivs):
             dx = x1 - x0
             fr = dx * pt2cm / w_cm
@@ -273,6 +293,8 @@ def long_seg(d, frac_span=0.6, frac_page=0.6):
                 hits.append({"net": net, "axis": "H", "frac": round(fr, 3),
                              "len_cm": round(dx * pt2cm, 2)})
     for (net, x), ivs in vmap.items():
+        if net in _power_nets:          # K-14：电源/地轨豁免
+            continue
         for y0, y1 in _merge_intervals(ivs):
             dy = y1 - y0
             fr = dy * pt2cm / h_cm
@@ -316,8 +338,11 @@ def i31_band(d, frac=0.60, edge_grid=1.0):
                 hmap.setdefault((net, round(a[1], 6)), []).append((a[0], b[0]))
             elif abs(a[0] - b[0]) <= 1e-6:
                 vmap.setdefault((net, round(a[0], 6)), []).append((a[1], b[1]))
+    _power_nets = _power_net_names(d)      # K-14：电源/地轨豁免
     hits = []
     for net in {n for n, _y in hmap}:
+        if net in _power_nets:
+            continue
         for side in ("T", "B"):
             rows = []
             for (n, y), ivs in hmap.items():
@@ -335,6 +360,8 @@ def i31_band(d, frac=0.60, edge_grid=1.0):
                 hits.append({"net": net, "band": "H" + side,
                              "frac": round(fr, 2)})
     for net in {n for n, _x in vmap}:
+        if net in _power_nets:
+            continue
         for side in ("L", "R"):
             cols = []
             for (n, x), ivs in vmap.items():

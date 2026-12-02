@@ -1213,6 +1213,10 @@ def emit_tikz(drawing, spec=None, faults=None):
         _pos = _pp.get("pos")
         if not _pos:
             continue
+        # v1.16 Step1b：真横轨已画，数据条目全保留但可视字形只画 vis=True
+        # 的一个（每电源网最左端口），避免支路顶端密布 VCC/GND 符号。
+        if _pp.get("vis") is False:
+            continue
         if _pp.get("kind") == "vcc":
             lines.append("  \\draw %s node[vcc]{};" % PT(_pos))
         else:

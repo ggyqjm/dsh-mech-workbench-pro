@@ -83,24 +83,45 @@ def metrics(d):
     labels = d.get("labels") or []
     pps = d.get("power_ports") or []
 
-    # --- f_rail ---
-    vcc_y, gnd_y = set(), set()
-    nv_sym = ng_sym = 0
+    # --- f_rail：电源/地"真横轨"连续性（同一网相邻电源符号须被同网水平轨连通）---
+    segs_by_net = {}
+    for poly, net in zip(wps, wns):
+        if not poly:
+            continue
+        for a, b in zip(poly, poly[1:]):
+            segs_by_net.setdefault(str(net), []).append((a, b))
+    scale = float(d.get("scale_x") or 1.0)
+    groups = {}
     for p in pps:
-        if not isinstance(p, dict):
+        if isinstance(p, dict) and p.get("rect") and len(p["rect"]) >= 4:
+            groups.setdefault(str(p.get("net")), []).append(p)
+    need = joined = 0
+    for net, arr in groups.items():
+        arr = sorted(arr, key=lambda q: float(q.get("x", q["rect"][0])))
+        n = len(arr)
+        if n < 2:
             continue
-        r = p.get("rect") or []
-        if len(r) < 4:
-            continue
-        kind = str(p.get("kind") or "").lower()
-        y = round(float(r[1]), 2)
-        if kind == "vcc":
-            vcc_y.add(y); nv_sym += 1
-        elif kind == "gnd":
-            gnd_y.add(y); ng_sym += 1
-    rail_raw = max(0, len(vcc_y) - 1) + max(0, len(gnd_y) - 1)
-    rail_den = max(1, max(0, nv_sym - 1) + max(0, ng_sym - 1))
-    f_rail = round(min(1.0, rail_raw / rail_den), 3) if pps else 0.0
+        for i in range(n - 1):
+            need += 1
+            p1, p2 = arr[i], arr[i + 1]
+            x1 = float(p1.get("x", p1["rect"][0]))
+            x2 = float(p2.get("x", p2["rect"][0]))
+            gy = float(p1["rect"][1])
+            ok = False
+            for a, b in segs_by_net.get(net, []):
+                if abs(a[1] - b[1]) < 1e-6:
+                    y = float(a[1])
+                    lo, hi = sorted([float(a[0]), float(b[0])])
+                    if lo - 2.0 <= x1 and hi + 2.0 >= x2 and abs(y - gy) <= 0.3 * max(scale, 1e-9):
+                        ok = True
+                        break
+            joined += 1 if ok else 0
+    f_rail = round(1.0 - (joined / need if need else 1.0), 3) if need else 0.0
+    # 参考量：同极性 y 是否已收拢（Step1 式"同 y"）
+    vcc_y = {round(float(p["rect"][1]), 2) for p in pps
+             if isinstance(p, dict) and str(p.get("kind")).lower() == "vcc" and p.get("rect")}
+    gnd_y = {round(float(p["rect"][1]), 2) for p in pps
+             if isinstance(p, dict) and str(p.get("kind")).lower() == "gnd" and p.get("rect")}
 
     # --- 线段集合 ---
     segs = []

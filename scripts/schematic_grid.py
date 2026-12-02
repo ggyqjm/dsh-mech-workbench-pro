@@ -605,6 +605,46 @@ def _severed_cap_shift(devices, pin_pts, bad_nets):
 # ---------------------------------------------------------------------------
 # 通用嵌入
 # ---------------------------------------------------------------------------
+def _drawing_cost(drawing):
+    """施工单 05：用 layout_cost.metrics 给“未出版”的 drawing 打分。
+
+    只做候选间的相对比较：wire/block 用引擎坐标（scale_x=1）、无标签，
+    因此 f_label 不参与；f_rail 按引擎坐标。任何异常返回 None（不采纳）。
+    """
+    try:
+        import sys as _sys
+        import os as _os
+        _tools = _os.path.join(
+            _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+            "tools")
+        if _tools not in _sys.path:
+            _sys.path.append(_tools)
+        import layout_cost as _lc
+        _wps, _wns = [], []
+        for _pts, _net, _owner in drawing.get("wires") or []:
+            _wps.append([list(p) for p in _pts])
+            _wns.append(str(_net))
+        _pps = []
+        try:
+            from schematic_labels import power_port_boxes
+            for _p in power_port_boxes(drawing):
+                _r = _p["rect"]
+                _pps.append({"net": _p["net"], "kind": _p["kind"],
+                             "x": _p["x"], "y": _p["y"],
+                             "rect": [_r[0], _r[1], _r[2] - _r[0],
+                                      _r[3] - _r[1]]})
+        except Exception:
+            _pps = []
+        _side = {"wire_polys": _wps, "wire_nets": _wns,
+                 "power_ports": _pps,
+                 "blocks": [{"id": b.get("name"), "rect": list(b["rect"])}
+                            for b in drawing.get("blocks") or []],
+                 "labels": [], "scale_x": 1.0, "cell_cm": 1.0}
+        return float(_lc.metrics(_side)["C"])
+    except Exception:
+        return None
+
+
 def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     """嵌入布局。
 
@@ -664,15 +704,18 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
         return _st
 
     st = _build_state()
-    # v1.16：信号网禁止"同名网标断线"（V-CHK 硬门），口袋隔断必须真实开走廊。
-    # 只在 v2 出版通道、布线确实出现口袋绕行（墨迹/MST 超阈）且该绕行被
-    # 一个异网水平二端件本体从中间掐断时，把该件沿行平移一格重排/重路由。
-    # 触发是纯几何条件（同列上下有同网脚点、中间夹异网水平本体），不认图号。
+    # v1.16 施工单 05：把 layout_cost 的 C 接进“已有的候选重排”选择处。
+    # hard_ok = 无口袋绕行（_net_pins_and_detours 为空）；硬约束优先。
+    # 候选间取 C 最小；只有 C 严格下降才替换，确定性 tie-break（先 -dx）。
     if pitch >= 2.0 and str(spec.get("engine") or "").lower() == "v2":
         _bad, _pins = _net_pins_and_detours(
             st.devices, st.blocks, st.wires, skip=(supply, ground))
         _hint = _severed_cap_shift(st.devices, _pins, _bad)
         if _hint:
+            _orig_ok = not _bad
+            _best = st
+            _best_c = _drawing_cost(st.finish())
+            _adopted_ok = _orig_ok
             for _dx in (-BODY_LEN, BODY_LEN):
                 try:
                     _st2 = _build_state({_k: _dx for _k in _hint})
@@ -681,9 +724,16 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
                 _bad2, _ = _net_pins_and_detours(
                     _st2.devices, _st2.blocks, _st2.wires,
                     skip=(supply, ground))
-                if not _bad2:
-                    st = _st2
-                    break
+                if _bad2:
+                    continue                      # 硬约束不满足，不参与打分
+                _c2 = _drawing_cost(_st2.finish())
+                if not _adopted_ok:
+                    # 原候选硬约束不满足：首个 hard_ok 候选强制采纳（修缺陷）
+                    _best, _best_c, _adopted_ok = _st2, _c2, True
+                elif (_c2 is not None and _best_c is not None
+                      and _c2 < _best_c - 1e-9):
+                    _best, _best_c = _st2, _c2     # 仅 C 严格下降才替换
+            st = _best
     drawing = st.finish()
     if _two_column_enabled(spec):
         # P2a：把两条数据模型挂到 drawing 供 P2b 使用；默认关闭时不加键。

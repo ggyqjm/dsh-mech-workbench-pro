@@ -751,6 +751,11 @@ GATE_IN_OFF = 0.15                 # 两输入偏离左边界中线
 GATE_BUBBLE_D = 0.12               # 反相泡直径（格）
 GATE_FIRST_X = 0.5                 # level-1 门左边界（端口列 0 + 引线 0.5）
 GATE_Y0 = 3.0                      # 首行（engine y 向下；无轨，框由内容撑出）
+# v1.16/T02：间距三件套（ELK spacing 精简移植）。数值=现状基线，纯参数化，
+# 改这里即可整体调层距/线距/体距，不必翻布线器里的散落字面量。
+DIGITAL_LAYER_GAP = 1.0            # 层间距基准（层间隙最小宽度，格）
+DIGITAL_EDGE_EDGE_GAP = 0.5        # 异网平行干线净距 = 车道宽（格）
+DIGITAL_EDGE_NODE_GAP = 0.5        # 导线/端点离门体净距（格）
 # 端口走廊（0~0.5）干道槽位（绝对 x）。v1.10.0 T8：ANSI 输入脚间距
 # 0.42 格（5u/20u）使首层多行网的干道需求涨到 4~5 条，原 3 槽会响亮报错。
 GATE_CORRIDOR_SLOTS = (0.06, 0.12, 0.18, 0.24, 0.30, 0.36, 0.42, 0.48)
@@ -1168,14 +1173,14 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
     # 每条平行干线独占一条 0.5 格车道，异网净距恒 ≥0.5 格。
     # 旧实现走廊槽位是 0.06/0.12/…/0.48（间距 0.06 格 = 0.84mm），
     # 比结点半径 0.078 格还小 —— 两条不同的网在视觉上糊成一根。
-    lane_pitch = 0.5
+    lane_pitch = DIGITAL_EDGE_EDGE_GAP
     n_corr = max(1, demand.get(0, 0) + bridge_demand[0])
     if _corr_lanes is not None:
         n_corr = max(1, int(_corr_lanes))
     corridor_w = lane_pitch * n_corr + 0.5          # 末车道 + 0.5 边距
     # 层间隙：d 条干道从 0.25 起、每条 0.5 一格排开（0.25/0.75/1.25…）——
     # d=2 只需 1.0 宽就满足 ≥0.5 净距；与旧的 1.0 基准取大（引线净距不缩）。
-    gap_w = {k: max(1.0, lane_pitch * max(1, demand.get(k, 0)))
+    gap_w = {k: max(DIGITAL_LAYER_GAP, lane_pitch * max(1, demand.get(k, 0)))
              for k in range(1, ncols + 1)}
     x_by_col = {1: corridor_w}
     for k in range(1, ncols + 1):
@@ -1683,8 +1688,8 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
     # 对每条网在 Hanan 网格上求正交最短连接树（门体为障碍），只有当新
     # 总长 < 旧总长 × 0.98 且每段都不穿门体时才替换。确定性、只缩短，
     # 保证"3 段折线可被 1–2 段替代且不撞障碍 → 替换"。
-    _MARGIN = 0.5           # v1.11.0 S6：导线离门体 ≥0.5 格（wire-near-body）
-    _LANE_GAP = 0.5         # 与既有异网竖直干线的净距下限（M2 车道制）
+    _MARGIN = DIGITAL_EDGE_NODE_GAP    # 导线离门体净距（wire-near-body）
+    _LANE_GAP = DIGITAL_EDGE_EDGE_GAP  # 与既有异网竖直干线的净距下限
 
     def _obstacles():
         obs = [(r[0] - _MARGIN, r[1] - _MARGIN,
@@ -1904,6 +1909,114 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
         wires[:] = [(pts, n2, o) for (pts, n2, o) in wires if n2 != node]
         for run in new:
             wires.append((run, node, owner))
+
+    # ---- 6.65 层间通道竖轨重排（v1.16/T02：轨道顺序，仅降交叉）----
+    # 每条跨行网在层间通道（端口走廊/层间隙）占一条竖轨；轨道的相对
+    # 顺序决定它与水平抽头的交叉。教材口径=区间着色定轨后再做"仅降
+    # 交叉"的轨道排序：只在**同一通道内**交换各网竖轨位置（连同贴合
+    # 该轨的同网水平端点一起平移），不挪门、不改列、不改行、不改页宽。
+    # 通道内轨道数 ≤5 时穷举全排列（>5 条直接跳过，避免阶乘爆炸）；只有
+    # 交叉数严格下降才采纳（否则保留原几何，保证任何图不会因本步变差）。
+    _segs = []
+    for _pts, _net, _own in wires:
+        for _a, _b in zip(_pts, _pts[1:]):
+            if _eq(_a, _b):
+                continue
+            _segs.append([tuple(_a), tuple(_b), str(_net), _own])
+
+    def _cross_in(a, b, c, d):
+        """两正交线段是否在**内部**相交（十字，排除共享端点）。"""
+        if abs(a[1] - b[1]) < 1e-9 and abs(c[0] - d[0]) < 1e-9:
+            h0, h1, v0, v1 = a, b, c, d
+        elif abs(a[0] - b[0]) < 1e-9 and abs(c[1] - d[1]) < 1e-9:
+            h0, h1, v0, v1 = c, d, a, b
+        else:
+            return False
+        hy = h0[1]
+        hx0, hx1 = min(h0[0], h1[0]), max(h0[0], h1[0])
+        vx = v0[0]
+        vy0, vy1 = min(v0[1], v1[1]), max(v0[1], v1[1])
+        return (hx0 + 1e-6 < vx < hx1 - 1e-6) \
+            and (vy0 + 1e-6 < hy < vy1 - 1e-6)
+
+    def _xcount(ss):
+        n = 0
+        for i in range(len(ss)):
+            ni, A, B = ss[i][2], ss[i][0], ss[i][1]
+            for j in range(i + 1, len(ss)):
+                if ss[j][2] == ni:
+                    continue
+                if _cross_in(A, B, ss[j][0], ss[j][1]):
+                    n += 1
+        return n
+
+    _channels = [(0.0, corridor_w)]
+    for _k in sorted(gap_lo):
+        if _k >= 1 and gap_hi.get(_k, 0.0) > gap_lo[_k]:
+            _channels.append((gap_lo[_k], gap_hi[_k]))
+    import itertools
+
+    for _clo, _chi in _channels:
+        _vx = {}                                  # 轨 x -> 占轨网集合
+        for _a, _b, _net, _own in _segs:
+            if abs(_a[0] - _b[0]) < 1e-9 and _clo - 0.05 < _a[0] < _chi + 0.05:
+                _vx.setdefault(round(_a[0], 6), set()).add(_net)
+        _net_x = {}
+        for _x, _nets in _vx.items():
+            for _net in _nets:
+                _net_x.setdefault(_net, set()).add(_x)
+        if len(_net_x) < 2 or any(len(v) != 1 for v in _net_x.values()):
+            continue                              # 共用轨/一网多轨：不冒险
+        _pos = sorted({x for v in _net_x.values() for x in v})
+        _nets = sorted(_net_x)
+        if len(_pos) != len(_nets):
+            continue
+        _spans = {}
+        for _a, _b, _net, _own in _segs:
+            if abs(_a[0] - _b[0]) < 1e-9 and round(_a[0], 6) in _pos:
+                _spans.setdefault(_net, []).append(
+                    (min(_a[1], _b[1]), max(_a[1], _b[1])))
+
+        def _apply(_assign):
+            """按 网->新轨 x 平移竖轨与贴合端点的同网水平段。"""
+            out = []
+            for _a, _b, _net, _own in _segs:
+                _ox = (next(iter(_net_x[_net])) if _net in _assign else None)
+                if (_ox is not None and abs(_a[0] - _b[0]) < 1e-9
+                        and abs(_a[0] - _ox) < 1e-9):
+                    _nx = _assign[_net]
+                    out.append([(_nx, _a[1]), (_nx, _b[1]), _net, _own])
+                    continue
+                _a2, _b2 = _a, _b
+                if _ox is not None:
+                    _nx = _assign[_net]
+                    for _pt in (0, 1):
+                        _p = _a2 if _pt == 0 else _b2
+                        if abs(_p[0] - _ox) > 1e-9:
+                            continue
+                        if any(_lo - 1e-6 <= _p[1] <= _hi + 1e-6
+                               for _lo, _hi in _spans.get(_net, ())):
+                            if _pt == 0:
+                                _a2 = (_nx, _p[1])
+                            else:
+                                _b2 = (_nx, _p[1])
+                out.append([_a2, _b2, _net, _own])
+            return out
+
+        _base = {n: next(iter(_net_x[n])) for n in _nets}
+        _best = _base
+        _best_cnt = _xcount(_apply(_base))
+        if len(_nets) <= 5:
+            for _perm in itertools.permutations(range(len(_nets))):
+                _as = {_nets[i]: _pos[_perm[i]] for i in range(len(_nets))}
+                if _as == _base:
+                    continue
+                _cnt = _xcount(_apply(_as))
+                if _cnt < _best_cnt:
+                    _best, _best_cnt = _as, _cnt
+        if _best != _base:
+            _segs = _apply(_best)
+    wires = [([_a, _b], _net, _own) for _a, _b, _net, _own in _segs]
 
     # ---- 6.7 合并同网共线碎段（v1.11.0 S11）----
     # 布线器把一条干线拆成 0.05/0.15 的多段（车道停靠点/让位点），几何上

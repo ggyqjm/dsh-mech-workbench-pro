@@ -627,6 +627,8 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
         else:
             _bd = _embed_core(elements, spec, ground, supply, degree, nodes,
                               bridge=bridge)
+        # v1.16 / 施工单 03 Step1：桥式图（G22）的散点供电同样收拢到统一行。
+        _unify_power_rails(_bd, spec)
         # 桥式路径同样收口：正交修复 + 干线合并（I22 在 G22 上多出 5.0 格）
         _repair_orthogonal_wires(_bd)
         _merge_net_coverage(_bd)
@@ -703,7 +705,7 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     # （P1/symbol_spec/tikz 几何变异）测的是"符号本身"，加电源端口会改变
     # 页面尺度与标定点，属夹具口径，不该被出版装饰污染。
     if str(spec.get("engine") or "").lower() == "v2":
-        _add_power_ports(drawing)
+        _add_power_ports(drawing, spec)
     # v1.14.0 S5.3b：端子锚点吸附（finalize）只移动折线上的**单个端点**，
     # 相邻折点不动 → 末段变斜（G26 的 net3）。这里统一补直角折点，之后
     # 发射端 `_assert_wire_runs_orthogonal` 再兜底。
@@ -2509,7 +2511,201 @@ def _insert_lines(drawing, cuts, axis=0):
             drawing[key] += shift(drawing[key])
 
 
-def _add_power_ports(drawing):
+POWER_RAIL_MARGIN = 0.0   # 统一电源/地行相对最高/最低端口的外让格数（spec.rail_margin 可覆盖）
+
+
+def _power_pins_bodies(drawing):
+    """端口统轨用的引脚/本体清单（引擎坐标，只读）。"""
+    pins = []
+    for dev in drawing.get("devices") or []:
+        for pi, (pin, nd) in enumerate(zip(dev.get("pins") or [],
+                                           (dev.get("a_node"), dev.get("b_node")))):
+            pins.append((float(pin[0]), float(pin[1]), str(nd),
+                         dev.get("name"), pi))
+    for blk in drawing.get("blocks") or []:
+        nmap = blk.get("node_map") or {}
+        for tn, tp in (blk.get("terminals") or {}).items():
+            pins.append((float(tp[0]), float(tp[1]), str(nmap.get(tn)),
+                         blk.get("name"), tn))
+    bodies = []
+    for dev in drawing.get("devices") or []:
+        r = dev["body_rect"]
+        bodies.append((r, {str(dev.get("a_node")), str(dev.get("b_node"))}))
+    for blk in drawing.get("blocks") or []:
+        r = blk["rect"]
+        bodies.append((r, {str(v) for v in (blk.get("node_map") or {}).values()}))
+    return pins, bodies
+
+
+def _power_rail_seg_ok(a, b, net, pins, bodies, wires, own_wire):
+    """统轨引线段 a→b 是否可用：正交、不穿异网本体、不压异网引脚、
+    不与异网共线重叠（I16/I21）。"""
+    if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) < EPS:
+        return False
+    if abs(a[0] - b[0]) > EPS and abs(a[1] - b[1]) > EPS:
+        return False
+    x0, x1 = sorted((a[0], b[0]))
+    y0, y1 = sorted((a[1], b[1]))
+    # 异网本体
+    for rect, nets in bodies:
+        if net in nets:
+            continue
+        rx0, ry0, rx1, ry1 = rect
+        if x1 > rx0 + 0.01 and x0 < rx1 - 0.01 and \
+                y1 > ry0 + 0.01 and y0 < ry1 - 0.01:
+            if abs(a[1] - b[1]) < EPS:
+                if ry0 + 0.01 < a[1] < ry1 - 0.01:
+                    return False
+            else:
+                if rx0 + 0.01 < a[0] < rx1 - 0.01:
+                    return False
+    # 异网引脚（I16：正交距离 ≤0.02 格）
+    for px, py, pn, _nm, _pi in pins:
+        if pn == net:
+            continue
+        if x0 - 0.02 <= px <= x1 + 0.02 and y0 - 0.02 <= py <= y1 + 0.02:
+            if abs(a[1] - b[1]) < EPS and abs(py - a[1]) <= 0.02:
+                return False
+            if abs(a[0] - b[0]) < EPS and abs(px - a[0]) <= 0.02:
+                return False
+    # 异网共线重叠（I21）
+    for wi, (wpts, wnet, _own) in enumerate(wires):
+        if wi == own_wire or str(wnet) == net:
+            continue
+        for c, d in zip(wpts, wpts[1:]):
+            if abs(a[1] - b[1]) < EPS and abs(c[1] - d[1]) < EPS \
+                    and abs(a[1] - c[1]) < 1e-6:
+                lo = max(x0, min(c[0], d[0]))
+                hi = min(x1, max(c[0], d[0]))
+                if hi - lo > 0.05:
+                    return False
+            if abs(a[0] - b[0]) < EPS and abs(c[0] - d[0]) < EPS \
+                    and abs(a[0] - c[0]) < 1e-6:
+                lo = max(y0, min(c[1], d[1]))
+                hi = min(y1, max(c[1], d[1]))
+                if hi - lo > 0.05:
+                    return False
+    return True
+
+
+def _unify_power_rails(drawing, spec=None):
+    """v1.16 / 施工单 03 Step1（G2）：把散落的 VCC/GND 端口收拢到同一 y。
+
+    不画横贯整页的干道（I31 会判整幅横线；页宽仅 10.05cm）。每个电源/地脚
+    的竖引线延长到**本图统一的 VCC 行 / GND 行**，端口落在该行上：全图只有
+    一个 VCC y 与一个 GND y，f_rail→0；同网仍由同名电源符号等电位。
+    折行两架的图暂不统轨（跨架会拉出穿架长引线），留待 Step3 去折行后再做。
+    """
+    ports = drawing.get("power_ports") or []
+    if not ports or drawing.get("fold"):
+        return
+    wires = drawing.get("wires") or []
+    # 端口 ↔ 1 格电源引线映射（owner=power，端点为端口位）
+    wire_idx = []
+    for wi, (pts, net, owner) in enumerate(wires):
+        if owner == "power" and len(pts) >= 2:
+            wire_idx.append(wi)
+    pmap = {}
+    used = set()
+    for pi, pp in enumerate(ports):
+        pos = _norm_point(pp.get("pos"))
+        for wi in wire_idx:
+            if wi in used:
+                continue
+            pts, net, _owner = wires[wi]
+            if str(net) != str(pp.get("net")):
+                continue
+            if _eq(_norm_point(pts[-1]), pos):
+                pmap[pi] = (wi, _norm_point(pts[0]))
+                used.add(wi)
+                break
+            if _eq(_norm_point(pts[0]), pos):
+                pmap[pi] = (wi, _norm_point(pts[-1]))
+                used.add(wi)
+                break
+    if not pmap:
+        return
+    pins, bodies = _power_pins_bodies(drawing)
+    _margin = POWER_RAIL_MARGIN
+    try:
+        if spec is not None and spec.get("rail_margin") is not None:
+            _margin = float(spec["rail_margin"])
+    except (TypeError, ValueError):
+        _margin = POWER_RAIL_MARGIN
+    # 统一行：VCC 取最高（y 最小）端口行，GND 取最低（y 最大）端口行
+    ty = {}
+    for kind in ("vcc", "gnd"):
+        ys = [float(pp["pos"][1]) for pp in ports
+              if str(pp.get("kind")).lower() == kind]
+        if ys:
+            # 统一行再向外让 POWER_RAIL_MARGIN 格：端口字形（VCC 上箭头/GND
+            # 三横）不吃到器件参数文字（G14 的 RC 3.3kΩ 曾压在 GND 字形上）。
+            ty[kind] = ((min(ys) - _margin) if kind == "vcc"
+                        else (max(ys) + _margin))
+    tgts = set(ty.values())
+    if tgts and all(abs(pp["pos"][1] - ty.get(str(pp.get("kind")).lower(),
+                                               pp["pos"][1])) < 1e-9
+                    for pp in ports):
+        return          # 已经全对齐（无需改动）
+    occupied = set()
+    order = sorted(pmap, key=lambda i: (str(ports[i].get("kind")),
+                                        float(ports[i]["pos"][1]),
+                                        float(ports[i]["pos"][0])))
+    for pi in order:
+        pp = ports[pi]
+        kind = str(pp.get("kind")).lower()
+        if kind not in ty:
+            continue
+        wi, pin = pmap[pi]
+        pos = _norm_point(pp.get("pos"))
+        target = ty[kind]
+        if abs(pos[1] - target) < 1e-9:
+            occupied.add((round(pos[0], 2), round(target, 2)))
+            continue
+        best = None
+        # 目标行恰好落在引脚行：端口直接收在引脚处（零长引线，同名等电位），
+        # 保留原 1 格引线不动——同网两引脚间的连接仍由这条线承担。
+        if (abs(pin[1] - target) < 1e-9
+                and (round(pin[0], 2), round(target, 2)) not in occupied
+                and _power_rail_seg_ok(pos, pin, str(pp.get("net")),
+                                       pins, bodies, wires, wi)):
+            best = (pin[0], None)
+        if best is not None:
+            xc, path = best
+            if path is not None:
+                wires[wi] = (path, wires[wi][1], wires[wi][2])
+            pp["pos"] = _norm_point((xc, target))
+            occupied.add((round(xc, 2), round(target, 2)))
+            continue
+        for off in (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0):
+            xc = round((pos[0] + off) * 2.0) / 2.0
+            if (round(xc, 2), round(target, 2)) in occupied:
+                continue
+            raw = [pin]
+            if not _eq(pin, pos):
+                raw.append(pos)
+            if abs(xc - pos[0]) > 1e-9:
+                raw.append((xc, pos[1]))
+            raw.append((xc, target))
+            path = _simplify(raw)
+            ok = True
+            for a, b in zip(path, path[1:]):
+                if not _power_rail_seg_ok(a, b, str(pp.get("net")),
+                                          pins, bodies, wires, wi):
+                    ok = False
+                    break
+            if ok:
+                best = (xc, path)
+                break
+        if best is None:
+            continue
+        xc, path = best
+        wires[wi] = (path, wires[wi][1], wires[wi][2])
+        pp["pos"] = _norm_point((xc, target))
+        occupied.add((round(xc, 2), round(target, 2)))
+
+
+def _add_power_ports(drawing, spec=None):
     """v1.14.0 S4：电源端口化——每个电源/地抽头各挂一个端口，**不画全局轨**。
 
     旧版把同一轨的所有抽头用一条横贯页面的干道连起来，再在中间放一个
@@ -2517,12 +2713,17 @@ def _add_power_ports(drawing):
     取消干道：每个抽头竖 **1.0 格** 引线（工作令 §2.1 的硬要求），末端落
     VCC（上箭头+网名）/GND（三横线）。同网靠"同名电源符号"等电位。
 
+    v1.16 / 施工单 03 Step1：端口已在 finish() 里逐脚生成后，这里把它们
+    的竖引线延长到**全图统一的 VCC/GND 行**（G2：散点供电 → 统一行），
+    见 `_unify_power_rails`。
+
     必须在布局定型之后调用（riser 会改 ink bbox）。
     """
     if not drawing.get("wires"):
         return
     if drawing.get("power_ports"):
-        return          # S4：每脚直挂端口已在 finish() 里生成，不再补轨端口
+        _unify_power_rails(drawing, spec)
+        return
     supply = drawing.get("supply")
     ground = drawing.get("ground")
     supply_name = "VCC"

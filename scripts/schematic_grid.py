@@ -26,6 +26,7 @@ import math
 import os
 import sys
 from collections import deque
+import itertools
 
 import schematic_symbols as sym     # v1.13.0 S1：端子表真源（SymbolSpec.pins）
 
@@ -851,11 +852,14 @@ def _seq_split(elements):
     return cells, gates, ports
 
 
-def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
+def _embed_digital_gates_impl(gates, ports, spec, _corr_lanes=None,
+                              _pin_swap=None, _port_alt=None):
     """国标门级图专用嵌入（v1.9.0 A1/A2）。见段注释。
 
     `_corr_lanes`：内部二次排版用（首轮排出后按**实际用到的走廊车道数**
     收窄端口走廊，见函数末尾）。外部调用不传。
+    `_pin_swap`：v1.16/T04 门内引脚置换——集合里的门把 in1/in2 的**连网**
+    对调（AND/NAND/OR/NOR/XOR/XNOR 输入可换；几何槽位不变，只换网络）。
     """
     # ---- 1. 引脚规范化与网表整理 ----
     ginfo = {}
@@ -867,6 +871,8 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
         pins = {str(k): str(v) for k, v in (g.get("pins") or {}).items()}
         t = str(g.get("type") or "").upper()
         ins = [k for k in ("in1", "in2", "in") if k in pins]
+        if _pin_swap and name in _pin_swap and len(ins) == 2:
+            pins[ins[0]], pins[ins[1]] = pins[ins[1]], pins[ins[0]]
         out = "out" if "out" in pins else ("y" if "y" in pins else None)
         if out is None or not ins or len(ins) > 2:
             raise EmbedError(
@@ -1095,8 +1101,13 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
                 raise EmbedError(
                     "端口 %s 挂在空网上（没连任何门脚）——门级图端口必须"
                     "接到门输入或门输出" % pname)
-            best = min(loads, key=lambda gl: (row_y[gl[0]],
-                                              0 if gl[1] == "in1" else 1))
+            if _port_alt and pname in _port_alt:
+                # 端口槽位重排：改接"最下"负载行（默认取最上），给交叉让路
+                best = max(loads, key=lambda gl: (row_y[gl[0]],
+                                                  0 if gl[1] == "in1" else 1))
+            else:
+                best = min(loads, key=lambda gl: (row_y[gl[0]],
+                                                  0 if gl[1] == "in1" else 1))
             port_best_load[pname] = best
             port_row[pname] = _uniq_row(pin_row[best],
                                         _used_port_rows)
@@ -2149,11 +2160,215 @@ def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
         _used = max(1, min(n_corr, int(slot_used.get(0, 0) or 1)))
         if _used < n_corr:
             try:
-                drawing = _embed_digital_gates(
-                    gates, ports, spec, _corr_lanes=_used)
+                drawing = _embed_digital_gates_impl(
+                    gates, ports, spec, _corr_lanes=_used,
+                    _pin_swap=_pin_swap, _port_alt=_port_alt)
             except EmbedError:
                 pass                    # 重排挤爆车道：保留首轮（响亮失败前的兜底）
     return drawing
+
+
+# v1.16/T04：可换输入的门型（输入对称，换 in1/in2 不改变逻辑真值）。
+DIGITAL_COMMUTATIVE = frozenset(("AND", "NAND", "OR", "NOR", "XOR", "XNOR"))
+
+
+def _digital_segments(drawing):
+    segs = []
+    for pts, net, _owner in drawing.get("wires") or []:
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) < 1e-9:
+                continue
+            segs.append((str(net), a, b))
+    return segs
+
+
+def _digital_crossings(drawing):
+    """异网正交线段**内部**十字计数（与 tools/layout_cost.py 同口径）。"""
+    def _cross(a, b, c, d):
+        if abs(a[1] - b[1]) < 1e-9 and abs(c[0] - d[0]) < 1e-9:
+            h, v = (a, b), (c, d)
+        elif abs(a[0] - b[0]) < 1e-9 and abs(c[1] - d[1]) < 1e-9:
+            h, v = (c, d), (a, b)
+        else:
+            return False
+        hy = h[0][1]
+        hx0, hx1 = min(h[0][0], h[1][0]), max(h[0][0], h[1][0])
+        vx = v[0][0]
+        vy0, vy1 = min(v[0][1], v[1][1]), max(v[0][1], v[1][1])
+        return (hx0 + 1e-6 < vx < hx1 - 1e-6) and (vy0 + 1e-6 < hy < vy1 - 1e-6)
+
+    segs = _digital_segments(drawing)
+    n = 0
+    for i in range(len(segs)):
+        ni, A, B = segs[i]
+        for j in range(i + 1, len(segs)):
+            if segs[j][0] == ni:
+                continue
+            if _cross(A, B, segs[j][1], segs[j][2]):
+                n += 1
+    return n
+
+
+def _digital_extent(drawing):
+    xs, ys = [], []
+    for b in drawing.get("blocks") or []:
+        r = b.get("rect")
+        if r:
+            xs += [r[0], r[2]]
+            ys += [r[1], r[3]]
+    for p in drawing.get("ports") or []:
+        pos = p.get("pos")
+        if pos:
+            xs.append(pos[0])
+            ys.append(pos[1])
+    segs = _digital_segments(drawing)
+    for _n, a, b in segs:
+        xs += [a[0], b[0]]
+        ys += [a[1], b[1]]
+    if not xs:
+        return 0.0, 0.0
+    return max(xs) - min(xs), max(ys) - min(ys)
+
+
+def _digital_order_variants(gates):
+    """同型连续段的层内顺序候选（层内 barycenter/中位重排的搜索空间）。
+
+    只重排**相邻同型**门（不跨功能族），保证列分配/族序不变；段长 2–4 时
+    全排列，更大段只给原序/逆序；总候选 >24 时退化为每段原序/逆序。
+    """
+    groups = []
+    i = 0
+    while i < len(gates):
+        t = str(gates[i].get("type") or "").upper()
+        j = i + 1
+        while j < len(gates) and str(gates[j].get("type") or "").upper() == t:
+            j += 1
+        groups.append((i, j))
+        i = j
+    choices = []
+    for (a, b) in groups:
+        n = b - a
+        choices.append(list(itertools.permutations(range(a, b)))
+                       if 2 <= n <= 4 else [tuple(range(a, b))])
+    total = 1
+    for c in choices:
+        total *= len(c)
+    if total > 24:
+        choices = [[tuple(range(a, b)), tuple(range(b - 1, a - 1, -1))]
+                   for (a, b) in groups]
+        total = 1
+        for c in choices:
+            total *= len(c)
+        if total > 24:
+            yield list(gates)
+            return
+    for combo in itertools.product(*choices):
+        out = list(gates)
+        for (a, b), perm in zip(groups, combo):
+            for dst, src in zip(range(a, b), perm):
+                out[dst] = gates[src]
+        yield out
+
+
+def _embed_digital_gates(gates, ports, spec, _corr_lanes=None):
+    """v1.16/T04 外层：层内重排 + 端口槽位 + 门内引脚置换的联合搜索。
+
+    搜索三项（均以**实际布线后的交叉数**为目标，与 layout_cost 同口径）：
+      ① 层内顺序：相邻同型门重排（barycenter/中位候选空间，小段穷举）；
+      ② 端口槽位：输入端口改接"最下"负载行（默认最上）；
+      ③ 引脚置换：AND/NAND/OR/NOR/XOR/XNOR 的 in1/in2 连网对调。
+    **仅当交叉数严格下降且版面宽高不增加**才采纳；0 交叉图（L1）原样返回。
+    """
+    if _corr_lanes is not None:
+        return _embed_digital_gates_impl(gates, ports, spec,
+                                         _corr_lanes=_corr_lanes)
+    base = _embed_digital_gates_impl(gates, ports, spec)
+    best = base
+    best_c = _digital_crossings(base)
+    if best_c == 0:
+        return base
+    bw, bh = _digital_extent(base)
+    out_ports = set()
+    for g in gates:
+        pins = g.get("pins") or {}
+        for key in ("out", "y"):
+            if key in pins:
+                out_ports.add(str(pins[key]))
+    in_ports = []
+    for p in ports:
+        pn = str(p.get("name"))
+        pnodes = [str(v) for v in (p.get("nodes") or [])]
+        if pnodes and pnodes[0] not in out_ports:
+            in_ports.append(pn)
+
+    def _eval(glist, swap, alt):
+        try:
+            cand = _embed_digital_gates_impl(
+                glist, ports, spec, _pin_swap=swap or None,
+                _port_alt=alt or None)
+        except EmbedError:
+            return None
+        cw, ch = _digital_extent(cand)
+        if cw > bw + 1e-6 or ch > bh + 1e-6:
+            return None                       # 版面只许不变或变小
+        return cand, _digital_crossings(cand)
+
+    best_gates = list(gates)
+    best_alt = set()
+    best_swap = set()
+
+    def _consider(glist, alt, swap):
+        nonlocal best, best_c, best_gates, best_alt, best_swap
+        r = _eval(glist, swap, alt)
+        if r is None:
+            return False
+        cand, c = r
+        if c < best_c:
+            best, best_c = cand, c
+            best_gates, best_alt, best_swap = list(glist), set(alt), set(swap)
+            return True
+        return False
+
+    # ① 层内顺序
+    for glist in _digital_order_variants(gates):
+        _consider(glist, set(), set())
+        if best_c == 0:
+            return best
+
+    # ② 端口槽位（输入端口子集）
+    if in_ports:
+        subsets = []
+        if len(in_ports) <= 4:
+            for r in range(1, len(in_ports) + 1):
+                subsets += [set(c) for c in
+                            itertools.combinations(in_ports, r)]
+        else:
+            subsets = [{p} for p in in_ports]
+        for alt in subsets:
+            _consider(best_gates, alt, best_swap)
+            if best_c == 0:
+                return best
+
+    # ③ 门内引脚置换
+    elig = []
+    for g in best_gates:
+        name = str(g.get("name"))
+        pins = g.get("pins") or {}
+        if str(g.get("type") or "").upper() in DIGITAL_COMMUTATIVE \
+                and "in1" in pins and "in2" in pins:
+            elig.append(name)
+    if elig:
+        subsets = []
+        if len(elig) <= 5:
+            for r in range(1, len(elig) + 1):
+                subsets += [set(c) for c in itertools.combinations(elig, r)]
+        else:
+            subsets = [{n} for n in elig]
+        for swap in subsets:
+            _consider(best_gates, best_alt, swap)
+            if best_c == 0:
+                return best
+    return best
 
 
 def _embed_seq_gates(cells, gates, ports, spec):

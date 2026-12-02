@@ -2866,7 +2866,7 @@ def _power_rail_seg_ok(a, b, net, pins, bodies, wires, own_wire):
     return True
 
 
-def _power_row_blocked(y, net, lo, hi, pins, bodies, wires):
+def _power_row_blocked(y, net, lo, hi, pins, bodies, wires, near=1e-6):
     """统一电源/地行 y 上是否有异网引脚/本体/共线导线（会把横轨判成短路）。"""
     for px, py, pn, _nm, _pi in pins:
         # 0.03 格 > I16 的 0.02 格阈值：贴得很近也算冲突（G22 D1.2 距轨
@@ -2883,10 +2883,393 @@ def _power_row_blocked(y, net, lo, hi, pins, bodies, wires):
         if str(wnet) == net:
             continue
         for a, b in zip(wpts, wpts[1:]):
-            if abs(a[1] - b[1]) < 1e-6 and abs(a[1] - y) < 1e-6:
+            if abs(a[1] - b[1]) < 1e-6 and abs(a[1] - y) <= near:
                 if min(hi, max(a[0], b[0])) - max(lo, min(a[0], b[0])) > 0.05:
                     return True
     return False
+
+
+POWER_ROW_NEAR = 0.08      # 横轨行与异网共线导线的最小净距（格）
+POWER_FRAME_MIN = 2.0      # 与 I6 的 min_len 一致（格）
+POWER_FRAME_TOL = 1.2      # 与 I6 的贴边容差一致（格）
+
+
+def _power_cycle_rank(segments):
+    """同网正交墨迹的环数 E-V+C（合并共线、在所有交点/端点处切段）。
+
+    与 probe I3 的口径一致：直接拿原始段当边会把“一条段+它的两半”算成
+    假环，必须先合并覆盖区间再切。
+    """
+    H, V = {}, {}
+    for a, b in segments:
+        if abs(a[1] - b[1]) <= 1e-6:
+            H.setdefault(round(a[1], 4), []).append(sorted((a[0], b[0])))
+        elif abs(a[0] - b[0]) <= 1e-6:
+            V.setdefault(round(a[0], 4), []).append(sorted((a[1], b[1])))
+
+    def _merge(iv):
+        out = []
+        for s, e in sorted(iv):
+            if out and s <= out[-1][1] + 1e-6:
+                out[-1][1] = max(out[-1][1], e)
+            else:
+                out.append([s, e])
+        return out
+
+    H = {k: _merge(v) for k, v in H.items()}
+    V = {k: _merge(v) for k, v in V.items()}
+    pts = set()
+    for y, ivs in H.items():
+        for x0, x1 in ivs:
+            pts.add((round(x0, 4), y))
+            pts.add((round(x1, 4), y))
+    for x, ivs in V.items():
+        for y0, y1 in ivs:
+            pts.add((x, round(y0, 4)))
+            pts.add((x, round(y1, 4)))
+    for y, ivs in H.items():
+        for x, ivs2 in V.items():
+            for x0, x1 in ivs:
+                if x0 - 1e-6 <= x <= x1 + 1e-6:
+                    for y0, y1 in ivs2:
+                        if y0 - 1e-6 <= y <= y1 + 1e-6:
+                            pts.add((x, y))
+    edges = set()
+    for y, ivs in H.items():
+        xs = sorted({p[0] for p in pts if abs(p[1] - y) <= 1e-6})
+        for x0, x1 in ivs:
+            inner = [x for x in xs if x0 - 1e-6 <= x <= x1 + 1e-6]
+            for u, v in zip(inner, inner[1:]):
+                if v - u > 1e-6:
+                    edges.add(((round(u, 4), y), (round(v, 4), y)))
+    for x, ivs in V.items():
+        ys = sorted({p[1] for p in pts if abs(p[0] - x) <= 1e-6})
+        for y0, y1 in ivs:
+            inner = [y for y in ys if y0 - 1e-6 <= y <= y1 + 1e-6]
+            for u, v in zip(inner, inner[1:]):
+                if v - u > 1e-6:
+                    edges.add(((x, round(u, 4)), (x, round(v, 4))))
+    nodes = set()
+    for a, b in edges:
+        nodes.add(a)
+        nodes.add(b)
+    if not edges:
+        return 0
+    parent = {n: n for n in nodes}
+
+    def _find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for u, v in edges:
+        parent[_find(u)] = _find(v)
+    comps = len({_find(n) for n in nodes})
+    return max(0, len(edges) - len(nodes) + comps)
+
+
+def _power_cycle_delta(net, path, wires, own_wire):
+    """把 path 并进同网既有导线后环数是否增加（>0 = 会成环，拒绝）。"""
+    segs = []
+    for i, (pts, wnet, _o) in enumerate(wires):
+        if i == own_wire or str(wnet) != str(net):
+            continue
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) < EPS:
+                continue
+            segs.append((_norm_point(a), _norm_point(b)))
+    base = _power_cycle_rank(segs)
+    extra = list(segs)
+    for a, b in zip(path, path[1:]):
+        if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) < EPS:
+            continue
+        extra.append((_norm_point(a), _norm_point(b)))
+    return _power_cycle_rank(extra) - base
+
+
+def _power_seg_rect_hit(a, b, rect, inset=0.02):
+    """正交段是否穿入矩形内部（贴边走不算；引脚根部短桩由调用方另判）。"""
+    x0, y0 = rect[0] + inset, rect[1] + inset
+    x1, y1 = rect[2] - inset, rect[3] - inset
+    if x0 >= x1 or y0 >= y1:
+        return False
+    ax, ay = float(a[0]), float(a[1])
+    bx, by = float(b[0]), float(b[1])
+    dx, dy = bx - ax, by - ay
+    t0, t1 = 0.0, 1.0
+    for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
+        if abs(p) < 1e-12:
+            if q < 0:
+                return False
+            continue
+        t = q / p
+        if p < 0:
+            if t > t1:
+                return False
+            if t > t0:
+                t0 = t
+        else:
+            if t < t0:
+                return False
+            if t < t1:
+                t1 = t
+    return t1 - t0 > 1e-6
+
+
+def _power_seg_body_hit(a, b, bodies):
+    for rect, _nets in bodies:
+        if _power_seg_rect_hit(a, b, rect):
+            return True
+    return False
+
+
+def _power_crosses_foreign(a, b, net, wires, own_wire, tol=0.06):
+    """正交段是否与异网导线**成 T**（任一端点落在对方身上）。
+
+    普通“无点穿越”（两段内部相交）是教科书常态，probe 只记 info，oracle
+    也只在交点处有实心圆时才并网；这里只拦真正会短路的端点接触。"""
+    ax, ay = float(a[0]), float(a[1])
+    bx, by = float(b[0]), float(b[1])
+    for wi, (pts, wnet, _o) in enumerate(wires):
+        if wi == own_wire or str(wnet) == str(net):
+            continue
+        for c, d in zip(pts, pts[1:]):
+            cx, cy = float(c[0]), float(c[1])
+            dx, dy = float(d[0]), float(d[1])
+            if abs(ay - by) < EPS and abs(cy - dy) < EPS:
+                if abs(ay - cy) < 1e-6:
+                    lo = max(min(ax, bx), min(cx, dx) - tol)
+                    hi = min(max(ax, bx), max(cx, dx) + tol)
+                    if hi - lo > 1e-6:
+                        # 共线：端点落进对方区间（含容差）即 T
+                        for e in (ax, bx):
+                            if min(cx, dx) - tol <= e <= max(cx, dx) + tol:
+                                return True
+                        for e in (cx, dx):
+                            if min(ax, bx) - tol <= e <= max(ax, bx) + tol:
+                                return True
+            elif abs(ax - bx) < EPS and abs(cx - dx) < EPS:
+                if abs(ax - cx) < 1e-6:
+                    for e in (ay, by):
+                        if min(cy, dy) - tol <= e <= max(cy, dy) + tol:
+                            return True
+                    for e in (cy, dy):
+                        if min(ay, by) - tol <= e <= max(ay, by) + tol:
+                            return True
+            elif abs(ay - by) < EPS and abs(cx - dx) < EPS:
+                hy = ay
+                hx0, hx1 = sorted((ax, bx))
+                vx = cx
+                vy0, vy1 = sorted((cy, dy))
+                if hx0 - tol <= vx <= hx1 + tol and \
+                        vy0 - tol <= hy <= vy1 + tol:
+                    # 竖段端点落在横段上，或横段端点落在竖段上 → T
+                    if min(abs(vy0 - hy), abs(vy1 - hy),
+                           abs(vx - hx0), abs(vx - hx1)) <= tol:
+                        return True
+            elif abs(ax - bx) < EPS and abs(cy - dy) < EPS:
+                vx = ax
+                vy0, vy1 = sorted((ay, by))
+                hy = cy
+                hx0, hx1 = sorted((cx, dx))
+                if hx0 - tol <= vx <= hx1 + tol and \
+                        vy0 - tol <= hy <= vy1 + tol:
+                    # 横段端点落在竖段上，或竖段端点落在横段上 → T
+                    if min(abs(hx0 - vx), abs(hx1 - vx),
+                           abs(vy0 - hy), abs(vy1 - hy)) <= tol:
+                        return True
+    return False
+
+
+def _power_frame_sides(net, path, wires, own_wire, bbox):
+    """I6 同口径：本网墨迹（既有导线 + 候选路径）贴住内容 bbox 的哪几条边。
+    长段判定：两端都在该边 1.2 格内且段长 ≥2 格。"""
+    bx0, bx1, by0, by1 = bbox
+    segs = []
+    for i, (pts, wnet, _o) in enumerate(wires):
+        if i == own_wire or str(wnet) != str(net):
+            continue
+        for a, b in zip(pts, pts[1:]):
+            if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) < EPS:
+                continue
+            segs.append((_norm_point(a), _norm_point(b)))
+    for a, b in zip(path, path[1:]):
+        if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) < EPS:
+            continue
+        segs.append((_norm_point(a), _norm_point(b)))
+    sides = set()
+    for a, b in segs:
+        if abs(a[1] - b[1]) < EPS and abs(b[0] - a[0]) >= POWER_FRAME_MIN:
+            # 横段 → 顶 / 底
+            if abs(a[1] - by0) <= POWER_FRAME_TOL and \
+                    abs(b[1] - by0) <= POWER_FRAME_TOL:
+                sides.add("T")
+            if abs(a[1] - by1) <= POWER_FRAME_TOL and \
+                    abs(b[1] - by1) <= POWER_FRAME_TOL:
+                sides.add("B")
+        if abs(a[0] - b[0]) < EPS and abs(b[1] - a[1]) >= POWER_FRAME_MIN:
+            # 竖段 → 左 / 右
+            if abs(a[0] - bx0) <= POWER_FRAME_TOL and \
+                    abs(b[0] - bx0) <= POWER_FRAME_TOL:
+                sides.add("L")
+            if abs(a[0] - bx1) <= POWER_FRAME_TOL and \
+                    abs(b[0] - bx1) <= POWER_FRAME_TOL:
+                sides.add("R")
+    return sides
+
+
+def _power_bbox_xy(drawing, cur_pp=None, cur_x=None, skip_wire=None,
+                   path=None, extend=True):
+    """统轨后内容 bbox（x 含轨端 ±0.5；y 含电源字形上下 0.52）。"""
+    xs, ys = [], []
+    for dv in drawing.get("devices") or []:
+        r = dv["body_rect"]
+        xs += [float(r[0]), float(r[2])]
+        ys += [float(r[1]), float(r[3])]
+    for blk in drawing.get("blocks") or []:
+        r = blk["rect"]
+        xs += [float(r[0]), float(r[2])]
+        ys += [float(r[1]), float(r[3])]
+    for _wi, (pts, _n, _o) in enumerate(drawing.get("wires") or []):
+        if skip_wire is not None and _wi == skip_wire:
+            continue
+        for p in pts:
+            xs.append(float(p[0]))
+            ys.append(float(p[1]))
+    pxs, pys = [], []
+    for pp in drawing.get("power_ports") or []:
+        if cur_pp is not None and pp is cur_pp:
+            x = float(cur_x)
+            y = float(pp["pos"][1])
+        else:
+            x = float(pp["pos"][0])
+            y = float(pp["pos"][1])
+        pxs.append(x)
+        pys.append(y)
+        xs.append(x)
+        # 电源字形：VCC 箭头在锚点上方 0.52，GND 三横在下方 0.52
+        ys += [y - 0.52, y + 0.52]
+    if path:
+        for p in path:
+            xs.append(float(p[0]))
+            ys.append(float(p[1]))
+    if not xs:
+        return (-3.0, 3.0, -3.0, 3.0)
+    bx0, bx1, by0, by1 = min(xs), max(xs), min(ys), max(ys)
+    if extend and pxs:
+        bx0 = min(bx0, min(pxs) - 0.5)
+        bx1 = max(bx1, max(pxs) + 0.5)
+    return (bx0, bx1, by0, by1)
+
+
+def _power_path_safe(path, end_x, net, pins, bodies, wires, own_wire,
+                     drawing, cur_pp, seed_sides=None):
+    """riser 候选安全校验：正交/合法（seg_ok）+ 不穿任意本体 +
+    不触异网导线 + 不新增 I6 边框（同网贴边 ≥3 条）+ 不新增环（I3）。"""
+    if not path or len(path) < 2:
+        return False
+    for a, b in zip(path, path[1:]):
+        if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) < EPS:
+            return False
+        if not _power_rail_seg_ok(a, b, net, pins, bodies, wires, own_wire):
+            return False
+        if _power_seg_body_hit(a, b, bodies):
+            return False
+        if _power_crosses_foreign(a, b, net, wires, own_wire):
+            return False
+    # 端口不许把内容往外撑（否则页宽/定尺被拉低）：end_x 必须落在统轨前的
+    # 内容 x 范围（含原有端口）内。
+    _ox0, _ox1, _oy0, _oy1 = _power_bbox_xy(drawing, extend=False)
+    if end_x < _ox0 - 1e-9 or end_x > _ox1 + 1e-9:
+        return False
+    bbox = _power_bbox_xy(drawing, cur_pp, end_x, skip_wire=own_wire,
+                          path=path)
+    _sides = _power_frame_sides(net, path, wires, own_wire, bbox)
+    if seed_sides:
+        _sides |= set(seed_sides)
+    if len(_sides) >= 3:
+        return False
+    return _power_cycle_delta(net, path, wires, own_wire) <= 0
+
+
+def _power_new_ink(path, net, wires, own_wire):
+    """路径相对既有同网共线覆盖的“新墨迹”长度（越小越优先复用母线）。"""
+    total = 0.0
+    for a, b in zip(path, path[1:]):
+        seg = abs(b[0] - a[0]) + abs(b[1] - a[1])
+        covered = 0.0
+        for i, (pts, wnet, _o) in enumerate(wires):
+            if i == own_wire or str(wnet) != str(net):
+                continue
+            for c, d in zip(pts, pts[1:]):
+                if abs(a[1] - b[1]) < EPS and abs(c[1] - d[1]) < EPS \
+                        and abs(a[1] - c[1]) < 1e-6:
+                    covered += max(0.0, min(max(a[0], b[0]), max(c[0], d[0]))
+                                   - max(min(a[0], b[0]), min(c[0], d[0])))
+                elif abs(a[0] - b[0]) < EPS and abs(c[0] - d[0]) < EPS \
+                        and abs(a[0] - c[0]) < 1e-6:
+                    covered += max(0.0, min(max(a[1], b[1]), max(c[1], d[1]))
+                                   - max(min(a[1], b[1]), min(c[1], d[1])))
+        total += max(0.0, seg - covered)
+    return total
+
+
+def _route_power_riser(pin, rail_y, net, pins, bodies, wires, own_wire,
+                       port_pos, drawing, cur_pp, xcap=None, seed_sides=None):
+    """带障碍的电源引线：从 pin 绕到 rail_y，允许 1–2 折点 Z/L，端部抽头
+    可用短水平 jog 挂轨（端口 x 不动，长竖引线内收）。返回 (end_x, path)。"""
+    net = str(net)
+    pin = (float(pin[0]), float(pin[1]))
+    px, py = pin
+    port_x = float(port_pos[0])
+    ylo, yhi = sorted((py, float(rail_y)))
+    xs = set()
+    for off in (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0):
+        xs.add(round((port_x + off) * 2.0) / 2.0)
+    xs.add(round(px * 2.0) / 2.0)
+    ys = {round(py, 6), round(float(rail_y), 6), round(float(port_pos[1]), 6)}
+    for pts, wnet, _o in wires:
+        if str(wnet) != net:
+            continue
+        for p in pts:
+            if ylo - 0.6 <= p[1] <= yhi + 0.6:
+                xs.add(round(p[0] * 2.0) / 2.0)
+                ys.add(round(p[1], 6))
+    for off in (0.5, 1.0, 1.5, 2.0):
+        ys.add(round((py + off) * 2.0) / 2.0)
+        ys.add(round((py - off) * 2.0) / 2.0)
+    jog_ys = [round(float(rail_y) - 0.5, 6), round(float(rail_y) + 0.5, 6)]
+    best = None
+    for xc in sorted(xs):
+        if xcap and ((xcap[0] is not None and xc < xcap[0] - 1e-9) or
+                     (xcap[1] is not None and xc > xcap[1] + 1e-9)):
+            continue
+        cands = []
+        if abs(xc - px) < 1e-9:
+            cands.append(([pin, (xc, float(rail_y))], xc))
+        else:
+            for ym in sorted(ys):
+                cands.append(([pin, (px, ym), (xc, ym), (xc, float(rail_y))], xc))
+            if abs(xc - port_x) > 1e-9:
+                for jy in jog_ys:
+                    cands.append(([pin, (px, py), (xc, py), (xc, jy),
+                                   (port_x, jy), (port_x, float(rail_y))],
+                                  port_x))
+        for raw, end_x in cands:
+            path = _simplify([_norm_point(p) for p in raw])
+            if not _power_path_safe(path, end_x, net, pins, bodies, wires,
+                                    own_wire, drawing, cur_pp,
+                                    seed_sides=seed_sides):
+                continue
+            score = (_power_new_ink(path, net, wires, own_wire),
+                     sum(abs(b[0] - a[0]) + abs(b[1] - a[1])
+                         for a, b in zip(path, path[1:])))
+            if best is None or score < best[0]:
+                best = (score, end_x, path)
+    if best is None:
+        return None
+    return (best[1], best[2])
 
 
 def _route_power_bus(drawing, bus):
@@ -2985,6 +3368,7 @@ def _unify_power_rails(drawing, spec=None):
     # Step1 之前的逐脚端口（数据条目与 oracle 不变），并在 spec 显式标注。
     if spec is not None and spec.get("rail_off"):
         return
+    _pr = bool(spec is not None and spec.get("power_riser"))
     # P2a/P2b：两列图优先走“每列侧边母线”分支（P2a 占位返回 False，
     # 未启用 two_column 的图永不进入）。
     if _two_column_enabled(spec):
@@ -3055,7 +3439,8 @@ def _unify_power_rails(drawing, spec=None):
             # 才认；GND 字形在锚点下方 0.02 起，轨直接取锚点。
             _rail_y = (y - 0.52) if kind == "vcc" else y
             _blocked = _power_row_blocked(_rail_y, _net, lo, hi,
-                                          pins, bodies, wires)
+                                          pins, bodies, wires,
+                                          near=(POWER_ROW_NEAR if _pr else 1e-6))
             if not _blocked:
                 for _r, _bn in _br_rows:
                     if _bn != _net and abs(float(_r) - _rail_y) < 1e-6:
@@ -3065,6 +3450,80 @@ def _unify_power_rails(drawing, spec=None):
                 break
             y += step
         ty[kind] = y
+    # 复用既有同网母线：本网若已有一条水平母线覆盖全部抽头 x，且该行净空，
+    # 就把统一行落到这条母线上（不新拉第二条轨）。G22 的桥式 net0 母线即此。
+    for kind in (list(ty) if _pr else []):
+        kp = [pp for pp in ports if str(pp.get("kind")).lower() == kind]
+        if len(kp) < 2:
+            continue
+        _net = str(kp[0].get("net"))
+        _pxs = [float(p["pos"][0]) for p in kp]
+        _lo, _hi = min(_pxs), max(_pxs)
+        _bus_y = None
+        for wpts, wnet, _own in wires:
+            if str(wnet) != _net:
+                continue
+            for a, b in zip(wpts, wpts[1:]):
+                if abs(a[1] - b[1]) < EPS and abs(b[0] - a[0]) > EPS:
+                    _x0, _x1 = sorted((float(a[0]), float(b[0])))
+                    if _x0 <= _lo + 1e-6 and _x1 >= _hi - 1e-6:
+                        _cand = float(a[1])
+                        if abs(_cand - ty[kind]) <= 2.0:
+                            _bus_y = _cand
+        if _bus_y is not None and abs(_bus_y - ty[kind]) > 1e-9 and \
+                not _power_row_blocked(_bus_y, _net, _lo - 3.0, _hi + 3.0,
+                                       pins, bodies, wires):
+            ty[kind] = _bus_y + 0.52 if kind == "vcc" else _bus_y
+    # 轨端禁入列：与轨行相邻（同侧 ≤0.7 格）的异网引脚/竖线，会在后续合并
+    # 中长成同排水平线；轨端（端口 x ±0.5）必须落在同一空档里（G22 的 vcc
+    # 轨在 net2 tap 行上方 0.02 格，端部压到 net2 的 y=0 横段就是短路）。
+    _xcap = {}
+    for kind in (list(ty) if _pr else []):
+        kp = [pp for pp in ports if str(pp.get("kind")).lower() == kind]
+        if len(kp) < 2:
+            continue
+        _net = str(kp[0].get("net"))
+        _rail_y = ty[kind] - 0.52 if kind == "vcc" else ty[kind]
+        _cols = []
+        for px, py, pn, _nm, _pi in pins:
+            if str(pn) == _net:
+                continue
+            if _rail_y + 1e-6 < py <= _rail_y + 0.7:
+                _cols.append(float(px))
+        for wpts, wnet, _own in wires:
+            if str(wnet) == _net:
+                continue
+            for a, b in zip(wpts, wpts[1:]):
+                if abs(a[0] - b[0]) < EPS and abs(a[1] - b[1]) > EPS:
+                    _y0, _y1 = sorted((float(a[1]), float(b[1])))
+                    if _rail_y + 1e-6 < _y0 <= _rail_y + 0.7:
+                        _cols.append(float(a[0]))
+        if not _cols:
+            continue
+        _cols = sorted({round(c, 6) for c in _cols})
+        _pxs = sorted(float(p["pos"][0]) for p in kp)
+        _bounds = [None] + _cols + [None]
+        _bins = []
+        for _i in range(len(_bounds) - 1):
+            _bl, _bh = _bounds[_i], _bounds[_i + 1]
+            _cnt = sum(1 for x in _pxs
+                       if (_bl is None or x > _bl + 1e-6)
+                       and (_bh is None or x < _bh - 1e-6))
+            _bins.append((_cnt, _bl, _bh))
+        _bb = max(_bins, key=lambda t: t[0])
+        _xcap[kind] = ((_bb[1] + 0.6) if _bb[1] is not None else None,
+                       (_bb[2] - 0.6) if _bb[2] is not None else None)
+    # 发射层还会补一条贯穿各端口的真横轨（GND 在底边、VCC 在顶边），
+    # 预判 I6 时先把这条边计入，否则逐端口看永远只有 2 条边。
+    _rail_seed = {}
+    for kind in (list(ty) if _pr else []):
+        for _net in {str(p.get("net")) for p in ports
+                     if str(p.get("kind")).lower() == kind}:
+            _cnt = sum(1 for p in ports
+                       if str(p.get("net")) == _net
+                       and str(p.get("kind")).lower() == kind)
+            if _cnt >= 2:
+                _rail_seed[(kind, _net)] = ({"B"} if kind == "gnd" else {"T"})
     tgts = set(ty.values())
     if tgts and all(abs(pp["pos"][1] - ty.get(str(pp.get("kind")).lower(),
                                                pp["pos"][1])) < 1e-9
@@ -3074,6 +3533,7 @@ def _unify_power_rails(drawing, spec=None):
     order = sorted(pmap, key=lambda i: (str(ports[i].get("kind")),
                                         float(ports[i]["pos"][1]),
                                         float(ports[i]["pos"][0])))
+    _drop_wires = set()
     for pi in order:
         pp = ports[pi]
         kind = str(pp.get("kind")).lower()
@@ -3107,11 +3567,29 @@ def _unify_power_rails(drawing, spec=None):
             xc, path = best
             if path is not None:
                 wires[wi] = (path, wires[wi][1], wires[wi][2])
+            elif _pr and not _eq(pos, pin):
+                # 端口收到引脚处后，原 1 格引线成了悬空短桩；若该引脚已是
+                # 别的同网导线端点（已并在母线上），直接删掉这段短桩。
+                _hit_other = False
+                for _k, (_wpts, _wnet, _own) in enumerate(wires):
+                    if _k == wi or str(_wnet) != str(pp.get("net")):
+                        continue
+                    if _eq(_norm_point(_wpts[0]), pin) or \
+                            _eq(_norm_point(_wpts[-1]), pin):
+                        _hit_other = True
+                        break
+                if _hit_other:
+                    _drop_wires.add(wi)
             pp["pos"] = _norm_point((xc, target))
             occupied.add((round(xc, 2), round(target, 2)))
             continue
+        _seed = _rail_seed.get((kind, str(pp.get("net"))))
+        _cap = _xcap.get(kind)
         for off in (0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.0, -2.0):
             xc = round((pos[0] + off) * 2.0) / 2.0
+            if _cap and ((_cap[0] is not None and xc < _cap[0] - 1e-9) or
+                         (_cap[1] is not None and xc > _cap[1] + 1e-9)):
+                continue
             if (round(xc, 2), round(target, 2)) in occupied:
                 continue
             raw = [pin]
@@ -3130,12 +3608,29 @@ def _unify_power_rails(drawing, spec=None):
             if ok and _stem_ok(xc):
                 best = (xc, path)
                 break
+        if _pr and best is not None:
+            _net = str(pp.get("net"))
+            if not _power_path_safe(best[1], best[0], _net, pins, bodies,
+                                    wires, wi, drawing, pp,
+                                    seed_sides=_seed):
+                best = None
+        if _pr and best is None:
+            # 直/横 jog 候选都不合法（穿本体/触异网/贴边/成环）→ 带障碍绕行
+            _r = _route_power_riser(pin, target, pp.get("net"), pins, bodies,
+                                    wires, wi, pos, drawing, pp, xcap=_cap,
+                                    seed_sides=_seed)
+            if _r is not None:
+                best = (_r[0], _r[1])
         if best is None:
             continue
         xc, path = best
         wires[wi] = (path, wires[wi][1], wires[wi][2])
         pp["pos"] = _norm_point((xc, target))
         occupied.add((round(xc, 2), round(target, 2)))
+
+    if _drop_wires:
+        drawing["wires"] = [w for i, w in enumerate(drawing.get("wires") or [])
+                            if i not in _drop_wires]
 
     # ---- v1.16 Step1b（G2）：真横轨 ----
     # 同一电源网的端口在同一 y 后，用一条同网水平轨贯穿最左~最右端口；
@@ -3164,6 +3659,7 @@ def _unify_power_rails(drawing, spec=None):
         _rail_y = round(_y - 0.52, 6) if _kind == "vcc" else _y
         rails.append({"net": net, "kind": _kind, "y": _y,
                       "rail_y": _rail_y,
+                      "trim": bool(spec is not None and spec.get("rail_trim")),
                       "xs": [round(x, 2) for x in xs]})
     if rails:
         drawing["_power_rails"] = rails
@@ -3184,11 +3680,29 @@ def _emit_power_rails(drawing):
         if len(xs) < 2:
             continue
         y = float(r.get("rail_y", r["y"]))
+        # 复用既有母线：所有端口 x 都落在既有同网水平段的端点上 → 母线已经
+        # 把它们连好，不再重复发一条平行轨（否则 I22 重描 + 视觉双轨）。
+        _existing = []
+        for _pts, _net, _own in drawing.get("wires") or []:
+            if str(_net) != str(r["net"]):
+                continue
+            for _a, _b in zip(_pts, _pts[1:]):
+                if abs(_a[1] - _b[1]) < EPS and abs(float(_a[1]) - y) < 1e-6:
+                    _existing.append(sorted((float(_a[0]), float(_b[0]))))
+        if r.get("trim") and _existing and all(
+                any(abs(x - lo) < 1e-6 or abs(x - hi) < 1e-6
+                    for lo, hi in _existing) for x in xs):
+            continue
         # 一条同网水平轨（只有两个端点）：端点若落在各支路 x 上会形成 T，
         # 异网竖线恰好穿过该 x 就被判 T 形短路；单段轨只在两端收口，支路
         # 挂轨处用 power_dots 出结点圆（视觉与电气都清楚）。
-        pts = [(round(xs[0] - 0.5, 2), y),
-               (round(xs[-1] + 0.5, 2), y)]
+        # spec.rail_trim：轨端点内收到最左/最右抽头本身（不再外让 0.5 格），
+        # 端部抽头已用 riser 竖落，可省下这半格页宽（G18/G22 的定尺需要）。
+        if r.get("trim"):
+            pts = [(round(xs[0], 2), y), (round(xs[-1], 2), y)]
+        else:
+            pts = [(round(xs[0] - 0.5, 2), y),
+                   (round(xs[-1] + 0.5, 2), y)]
         drawing.setdefault("wires", []).append((pts, r["net"], "power"))
         for x in xs:
             drawing.setdefault("power_dots", []).append((x, y))

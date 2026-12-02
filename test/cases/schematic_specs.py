@@ -131,9 +131,11 @@ GOLDEN["G17"] = {
 GOLDEN["G18"] = {
     "size_cm": 10,   # v1.7.4：规格回退——稠密图统一 10cm
     "label_pt": 8,   # v1.7.3 T1（Route B）：稠密图标签 8pt
-    # v1.16 / T03-Step1b：GND 网左右两端竖引线贴内容左右边（probe I6 成框
-    # LRB）；加宽轨会让 cell 掉到 0.80 以下（I9）。此图暂退回逐脚端口。
-    "rail_off": True,
+    # v1.16 / K-20：已由 power-riser 解决（原 rail_off 回退已撤）。x=-2 的
+    # GND 引线绕行内收、端部抽头短水平 jog 挂轨；轨端点内收到抽头（rail_trim），
+    # 不再外让 0.5 格 → I6 不成框、cell≥0.80。
+    "rail_trim": True,
+    "power_riser": True,
     "open_ports": True,
     "netlist": [C("V", "VCC", ["1", "0"], 12), C("R", "Rref", ["1", "2"], "10k"),
                 C("Q", "QP", ["3", "2", "1"], polarity="pnp"),
@@ -245,9 +247,11 @@ GOLDEN["G22"] = {
     # 9cm 时长边够但短边只有 4.6cm（门 D 要求 ≥5）。放到门 D 允许的上限
     # 10cm，短边 5.06cm，既不清空也不缩字。
     "size_cm": 10,
-    # v1.16 / T03-Step1b：桥式的 net0 已有回绕母线，再加 GND 横轨成环
-    # （probe I3），且加宽后 cell=0.797 <0.80（I9）。此图暂退回逐脚端口。
-    "rail_off": True,
+    # v1.16 / K-20：已由 power-riser 解决（原 rail_off 回退已撤）。x=4 的 GND
+    # 引线绕开 D3 后并入既有 y=4.5 的 net0 母线（不新增第二轨）；VCC 轨端内
+    # 收到抽头（rail_trim）保 cell≥0.80。
+    "rail_trim": True,
+    "power_riser": True,
     # B16：同 G12，桥的下方两只二极管翻正
     "netlist": [C("VAC", "VAC", ["1", "0"], "15V"), C("D", "D1", ["1", "2"]),
                 C("D", "D2", ["0", "2"]), C("D", "D3", ["3", "0"]),

@@ -652,6 +652,9 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
         _st.classify()
         _st.rank_columns()
         _st.place_blocks()
+        if _two_column_enabled(spec):
+            # P1：只建阶段列数据模型；P2/P3 才据此改放置并 _rebuild_board。
+            _st.stage_bands = _st.build_stage_bands()
         _st.place_two_term()
         _st.assign_opens()
         _st.route_all()
@@ -3251,6 +3254,20 @@ def _fold_two_shelves(drawing):
     return True
 
 
+# ---------------------------------------------------------------------------
+# v1.16 / T03-Step3-B / K-18 P1：两列通路基础设施（默认关，零变更）
+# ---------------------------------------------------------------------------
+TWO_COLUMN_DEFAULT = False
+
+
+def _two_column_enabled(spec):
+    """两列通路总开关：缺省/假 → 现有布局逐字节不变（P1 红线）。"""
+    try:
+        return bool((spec or {}).get("two_column", TWO_COLUMN_DEFAULT))
+    except Exception:                                   # noqa: BLE001
+        return TWO_COLUMN_DEFAULT
+
+
 def _opamp_feedback_pair(n1, n2, out, two_term, ground=None, supply=None):
     """(fb1, fb2)：输入网是否经直连/两脚器件回到自身 out。
 
@@ -3308,11 +3325,87 @@ class _State:
         self.rail_rows = {}     # 桥式轨节点 → 轨行（引线垂直落轨）
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
         self.direct_ports = []  # S4：每脚直挂的电源/地端口（1 格引线）
+        self.stage_bands = []   # v1.16 Step3-B P1：阶段→(col,y_band) 数据模型
         self.supply_label = "VCC"
         self._anchor_leads = []  # v1.13.0 S1+：运放"端子→实测锚点"引线（声明导线）
         self.anchor_specs = []   # D10：插列/插行后再按最终块中心生成锚点引线
         self.supply_row = self.ROW["RAIL"]
         self.gnd_row = self.ROW["GND"]
+
+    # ---- v1.16 Step3-B / K-18 P1：两列通路基础设施（默认关，不接线）----
+    def build_stage_bands(self):
+        """阶段→(col, y_band) 数据模型（P1 只建结构，P2/P3 才落位）。
+
+        spec.two_column_stages: [[块名,...], ...] 显式阶段分组；
+        spec.two_column_split : 前 N 个阶段进 col0，其余 col1。
+        未启用返回 []；启用时也只返回结构，不改变几何/布线。
+        """
+        if not _two_column_enabled(self.spec):
+            return []
+        stages = (self.spec or {}).get("two_column_stages")
+        try:
+            split = int((self.spec or {}).get("two_column_split", 0) or 0)
+        except (TypeError, ValueError):
+            split = 0
+        order = [str(n) for n in (getattr(self, "block_order", []) or [])]
+        groups = ([[str(x) for x in g] for g in stages] if stages
+                  else [[n] for n in order])
+        bands = []
+        for idx, names in enumerate(groups):
+            bands.append({"index": idx,
+                          "col": 0 if idx < split else 1,
+                          "blocks": names,
+                          "y_band": None})
+        return bands
+
+    def _rebuild_board(self):
+        """清空占用并按最终 devices/blocks/nodes_pos 重建，供 P2/P3 复用
+        “先放置、后全量重布线”（随后调用 route_all）。P1 默认不调用。"""
+        self.board = _Board()
+        self.board.power_nets = {str(n) for n in (self.supply, self.ground)
+                                 if n is not None}
+        for node, pos in self.nodes_pos.items():
+            self.board.claim_point(pos, node, "node")
+        for dev in self.devices:
+            a, b = dev.get("a_node"), dev.get("b_node")
+            rect = tuple(dev["body_rect"])
+            axis = "h" if str(dev.get("orient")) in ("h", "180") else "v"
+            self.board.bodies.append({"rect": rect, "owner": dev.get("name"),
+                                      "nets": (a, b)})
+            self.board.block_body(rect, axis, (a, b))
+            for idx, pin in enumerate(dev.get("pins") or []):
+                self.board.claim_point(tuple(pin), a if idx == 0 else b,
+                                       "pin")
+        for blk in self.blocks:
+            rect = tuple(blk["rect"])
+            name = blk.get("name")
+            t = str(blk.get("type") or "")
+            gc = blk.get("glyph_center")
+            if t in ("Q", "M", "J") and gc:
+                glyph = (gc[0] - 0.7, gc[1] - 0.7, gc[0] + 0.7, gc[1] + 0.7)
+                inner = glyph
+            elif t in ("U", "OPAMP") and gc:
+                glyph = (rect[0] + 0.08, self.ROW["C"] + 0.12,
+                         rect[2] - 0.08, self.ROW["E"] - 0.12)
+                _ub = sym.bbox("U")
+                inner = (gc[0] + _ub[0], gc[1] - _ub[3],
+                         gc[0] + _ub[2], gc[1] - _ub[1])
+            else:
+                glyph = rect
+                inner = _pad(rect, -0.5)
+            self.board.glyphs.append({"rect": _pad(glyph, 0.06),
+                                      "owner": name})
+            self.board.block_glyph(inner, name)
+            if t not in ("Q", "M", "J"):
+                self.board.block_outline(rect, name)
+            nmap = blk.get("node_map") or {}
+            for tn, tp in (blk.get("terminals") or {}).items():
+                self.board.outline.pop(_k(tp), None)
+                self.board.inner.pop(_k(tp), None)
+                nd = nmap.get(tn)
+                if nd is not None:
+                    self.board.claim_point(tuple(tp), nd, "term")
+        return self.board
 
     # ---- 分类与分级 ----
     def classify(self):

@@ -653,8 +653,10 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
         _st.rank_columns()
         _st.place_blocks()
         if _two_column_enabled(spec):
-            # P1：只建阶段列数据模型；P2/P3 才据此改放置并 _rebuild_board。
+            # P1/P2a：只建阶段列/母线/桥 数据模型；P2b 才据此改放置并重布线。
             _st.stage_bands = _st.build_stage_bands()
+            _st.power_bus = _st.build_power_bus(_st.stage_bands)
+            _st.bridges = _st.build_bridges(_st.stage_bands)
         _st.place_two_term()
         _st.assign_opens()
         _st.route_all()
@@ -682,6 +684,11 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
                     st = _st2
                     break
     drawing = st.finish()
+    if _two_column_enabled(spec):
+        # P2a：把两条数据模型挂到 drawing 供 P2b 使用；默认关闭时不加键。
+        drawing["stage_bands"] = list(getattr(st, "stage_bands", []) or [])
+        drawing["power_bus"] = list(getattr(st, "power_bus", []) or [])
+        drawing["bridges"] = list(getattr(st, "bridges", []) or [])
     if pitch < 2.0:
         # 行距 2 的排版基准下宽高比天然达标；且 _aspect_widen 的
         # "A 端位移"约定会把 mark 右侧的引线从引脚上扯开（已知病），
@@ -2617,6 +2624,15 @@ def _power_row_blocked(y, net, lo, hi, pins, bodies, wires):
     return False
 
 
+def _unify_power_bus(drawing, bus):
+    """P2a 占位：按列侧边母线落电源轨（P2b 实现）。
+
+    返回 True 表示已按 bus 完成电源落线（调用方直接返回）；P2a 返回 False，
+    继续走现有统一全局轨路径。默认 two_column 关闭时不会被调用。
+    """
+    return False
+
+
 def _unify_power_rails(drawing, spec=None):
     """v1.16 / 施工单 03 Step1（G2）：把散落的 VCC/GND 端口收拢到同一 y。
 
@@ -2632,6 +2648,12 @@ def _unify_power_rails(drawing, spec=None):
     # Step1 之前的逐脚端口（数据条目与 oracle 不变），并在 spec 显式标注。
     if spec is not None and spec.get("rail_off"):
         return
+    # P2a/P2b：两列图优先走“每列侧边母线”分支（P2a 占位返回 False，
+    # 未启用 two_column 的图永不进入）。
+    if _two_column_enabled(spec):
+        _bus = drawing.get("power_bus") or []
+        if _bus and _unify_power_bus(drawing, _bus):
+            return
     wires = drawing.get("wires") or []
     # 端口 ↔ 1 格电源引线映射（owner=power，端点为端口位）
     wire_idx = []
@@ -3326,6 +3348,8 @@ class _State:
         self.manual_leads = {}  # (dev_name, pin_idx) → [折线, ...]（跳过 BFS）
         self.direct_ports = []  # S4：每脚直挂的电源/地端口（1 格引线）
         self.stage_bands = []   # v1.16 Step3-B P1：阶段→(col,y_band) 数据模型
+        self.power_bus = []     # P2a：每列侧边 VCC/GND 母线规划（默认空）
+        self.bridges = []       # P2a：相邻阶段共享端桥件（C2/C3）规划
         self.supply_label = "VCC"
         self._anchor_leads = []  # v1.13.0 S1+：运放"端子→实测锚点"引线（声明导线）
         self.anchor_specs = []   # D10：插列/插行后再按最终块中心生成锚点引线
@@ -3357,6 +3381,69 @@ class _State:
                           "blocks": names,
                           "y_band": None})
         return bands
+
+    def build_power_bus(self, bands=None):
+        """P2a：每列侧边电源母线规划（不落线、不改几何）。
+
+        结构：每列 {col, vcc_side='left', gnd_side='right', vcc_x, gnd_x,
+        y_top, y_bottom, local_rails:[{stage, vcc_y, gnd_y}]}。
+        vcc_x/gnd_x/y_* 由 P2b 的 y_band 落位后填；P2a 只返回占位结构。
+        """
+        if not _two_column_enabled(self.spec):
+            return []
+        bands = bands if bands is not None else self.stage_bands
+        if not bands:
+            return []
+        buses = []
+        for col in sorted({int(b.get("col", 0)) for b in bands}):
+            buses.append({
+                "col": col,
+                "vcc_side": "left",
+                "gnd_side": "right",
+                "vcc_x": None,       # P2b: 列左缘 - 1.0 格
+                "gnd_x": None,       # P2b: 列右缘 + 1.0 格
+                "y_top": None,       # P2b: 本列 VCC 顶（接全局顶轨）
+                "y_bottom": None,    # P2b: 本列 GND 底（接全局底轨）
+                "local_rails": [],   # P2b: 每阶段本地短轨
+            })
+        return buses
+
+    def build_bridges(self, bands=None):
+        """P2a：识别相邻阶段共享端的两端件桥（如 C2/C3），指定 hub 脚。
+
+        返回 [{name, stage_a, stage_b, hub_a, hub_b}]；hub 坐标由 P2b 落位后填。
+        只依赖块 node_map 与两端件 nodes，不改几何。
+        """
+        if not _two_column_enabled(self.spec):
+            return []
+        bands = bands if bands is not None else self.stage_bands
+        if not bands:
+            return []
+        stage_of = {}
+        for b in bands:
+            for nm in (b.get("blocks") or []):
+                stage_of[str(nm)] = int(b.get("index", 0))
+        node_stage = {}
+        for blk in self.blocks:
+            st = stage_of.get(str(blk.get("name")))
+            if st is None:
+                continue
+            for nd in (blk.get("node_map") or {}).values():
+                if nd is not None:
+                    node_stage.setdefault(str(nd), st)
+        out = []
+        for e in self.elements:
+            ns = e.get("nodes") or []
+            if len(ns) != 2:
+                continue
+            sts = sorted({node_stage.get(str(n))
+                          for n in ns if str(n) in node_stage})
+            if len(sts) != 2:
+                continue
+            out.append({"name": str(e.get("name")),
+                        "stage_a": sts[0], "stage_b": sts[1],
+                        "hub_a": None, "hub_b": None})
+        return out
 
     def _rebuild_board(self):
         """清空占用并按最终 devices/blocks/nodes_pos 重建，供 P2/P3 复用

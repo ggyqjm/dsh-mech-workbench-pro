@@ -2624,13 +2624,85 @@ def _power_row_blocked(y, net, lo, hi, pins, bodies, wires):
     return False
 
 
-def _unify_power_bus(drawing, bus):
-    """P2a 占位：按列侧边母线落电源轨（P2b 实现）。
+def _route_power_bus(drawing, bus):
+    """P2b-1：两列电源落线（本地短轨 → 侧边竖母线 → 全局 VCC/GND 横轨）。
 
-    返回 True 表示已按 bus 完成电源落线（调用方直接返回）；P2a 返回 False，
-    继续走现有统一全局轨路径。默认 two_column 关闭时不会被调用。
+    - 电源数据端口统一搬到**每网一条全局横轨 y**（VCC 取字形顶锚点−0.52，
+      GND 取锚点），让 f_rail 能按“同 y 水平线”判连；
+    - 母线/轨都是电源网导线（K-14 豁免 I31），信号网不受影响；
+    - 默认 two_column 关闭时不进入本函数，输出零变化。
+    返回 True 表示已接管电源落线。
     """
-    return False
+    ports = list(drawing.get("power_ports") or [])
+    if not ports:
+        # P2b-2 会在 route_all 里跳过 _power_tap；这里从电源脚合成数据端口。
+        supply, ground = drawing.get("supply"), drawing.get("ground")
+        pnets = {str(n) for n in (supply, ground) if n is not None}
+        built = []
+        if pnets:
+            for dev in drawing.get("devices") or []:
+                for pin, nd in zip(dev.get("pins") or [],
+                                   (dev.get("a_node"), dev.get("b_node"))):
+                    if nd is None or str(nd) not in pnets:
+                        continue
+                    built.append({"net": str(nd), "pos": tuple(pin),
+                                  "kind": "vcc" if str(nd) == str(supply)
+                                  else "gnd", "vis": False})
+            for blk in drawing.get("blocks") or []:
+                nmap = blk.get("node_map") or {}
+                for _tn, tp in (blk.get("terminals") or {}).items():
+                    nd = nmap.get(_tn)
+                    if nd is None or str(nd) not in pnets:
+                        continue
+                    built.append({"net": str(nd), "pos": tuple(tp),
+                                  "kind": "vcc" if str(nd) == str(supply)
+                                  else "gnd", "vis": False})
+        if not built:
+            return False
+        drawing["power_ports"] = built
+        ports = built
+    groups = {}
+    for pp in ports:
+        groups.setdefault(str(pp.get("net")), []).append(pp)
+    rail = {}
+    for net, arr in groups.items():
+        kinds = {str(p.get("kind")).lower() for p in arr}
+        ys = [float(p["pos"][1]) for p in arr]
+        if "vcc" in kinds:
+            rail[net] = ("vcc", round(min(ys) - 0.52, 6))
+        elif "gnd" in kinds:
+            rail[net] = ("gnd", round(max(ys), 6))
+    for net, (_kind, ry) in rail.items():
+        arr = sorted(groups[net], key=lambda p: float(p["pos"][0]))
+        for idx, pp in enumerate(arr):
+            pp["pos"] = (float(pp["pos"][0]), ry)
+            pp["vis"] = (idx == 0)      # 每网只画一个可视符号
+    for net, (_kind, ry) in rail.items():
+        xs = sorted({round(float(p["pos"][0]) * 2.0) / 2.0 for p in groups[net]})
+        if len(xs) < 2:
+            continue
+        drawing.setdefault("wires", []).append(
+            ([(round(xs[0] - 0.5, 2), ry),
+              (round(xs[-1] + 0.5, 2), ry)], net, "power"))
+        for x in xs:
+            drawing.setdefault("power_dots", []).append((x, ry))
+    # 列侧边竖母线：仅当 P2b-2 填了 vcc_x/gnd_x/y_top/y_bottom 才落线
+    for b in bus or []:
+        for side, want in (("vcc_x", "vcc"), ("gnd_x", "gnd")):
+            x = b.get(side)
+            y0, y1 = b.get("y_top"), b.get("y_bottom")
+            net = next((n for n, (k, _y) in rail.items() if k == want), None)
+            if x is None or y0 is None or y1 is None or net is None:
+                continue
+            drawing.setdefault("wires", []).append(
+                ([(float(x), float(y0)), (float(x), float(y1))],
+                 net, "power"))
+    return True
+
+
+def _unify_power_bus(drawing, bus):
+    """按列侧边母线落电源轨；返回 True 表示已接管（P2b-1 已实现）。"""
+    return _route_power_bus(drawing, bus)
 
 
 def _unify_power_rails(drawing, spec=None):
@@ -3318,6 +3390,8 @@ class _State:
         # mpl 兼容通道与符号夹具有自己的轨表示，给它们塞端口会丢轨、
         # 把墨迹改形（P1 单体形状表、p1 集成样例）。
         self.publish = str(spec.get("engine") or "").lower() == "v2"
+        # P2b-1：两列图跳过逐脚 _power_tap，由 _route_power_bus 统一落线。
+        self.skip_power_taps = _two_column_enabled(self.spec)
         self.ground = ground
         self.supply = supply
         self.degree = degree
@@ -5438,6 +5512,7 @@ class _State:
             for tname, tpos in blk["terminals"].items():
                 node = blk["node_map"].get(tname)
                 if node is None or not (self.publish
+                                        and not self.skip_power_taps
                                         and str(node) in self.board.power_nets):
                     continue
                 self._power_tap(tpos, node, self._block_port_outward(blk, tpos))
@@ -5448,7 +5523,7 @@ class _State:
             for pidx, (pin, node) in enumerate(zip(dev["pins"],
                                                    (dev["a_node"],
                                                     dev["b_node"]))):
-                if not (self.publish
+                if not (self.publish and not self.skip_power_taps
                         and str(node) in self.board.power_nets):
                     continue
                 self._power_tap(pin, node, self._device_port_outward(dev, pin))
@@ -5462,7 +5537,8 @@ class _State:
                     for path in manual:
                         self._add_run(path, node, dev["name"])
                     continue
-                if self.publish and str(node) in self.board.power_nets:
+                if (self.publish and not self.skip_power_taps
+                        and str(node) in self.board.power_nets):
                     if (dev["name"], pidx) in self._device_power_done:
                         continue
                     self._power_tap(pin, node,
@@ -5515,7 +5591,8 @@ class _State:
                 node = blk["node_map"].get(tname)
                 if node is None:
                     continue
-                if self.publish and str(node) in self.board.power_nets:
+                if (self.publish and not self.skip_power_taps
+                        and str(node) in self.board.power_nets):
                     if (blk["name"], tname) in self._block_power_done:
                         continue
                     # S4：块端子（IC/运放/门）的电源端口必须沿**所在边的

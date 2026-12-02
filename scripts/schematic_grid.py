@@ -3519,9 +3519,62 @@ class _State:
                         "hub_a": None, "hub_b": None})
         return out
 
+    def rebuild_model_anchors(self):
+        """P2b-2a：按最终几何全量重建 nodes_pos / 块 escape / 桥 hub。
+
+        唯一真源：不再依赖放置期残留的节点坐标。
+        - 块 escape：端子沿“块心→端子”外推半格（与 place_blocks 同式）；
+        - 桥 hub：跨阶段两端件的两脚作为相邻网的代表点；
+        - 其余网：块 escape 优先，其次两端件引脚，最后保留旧值。
+        默认不调用（只在 two_column 放置后由 _rebuild_board 触发）。
+        """
+        power = {str(n) for n in (self.supply, self.ground) if n is not None}
+        for blk in self.blocks:
+            tp_map = blk.get("terminals") or {}
+            if not tp_map:
+                continue
+            gc = blk.get("glyph_center")
+            if gc is None:
+                r = blk["rect"]
+                gc = ((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)
+            blk["escape_nodes"] = {
+                tn: tuple(_escape_node(tuple(tp), (gc[0], gc[1])))
+                for tn, tp in tp_map.items()}
+        pos = {}
+        for br in (getattr(self, "bridges", None) or []):
+            dev = next((d for d in self.devices
+                        if str(d.get("name")) == str(br.get("name"))), None)
+            if dev is None:
+                continue
+            for pin, nd in zip(dev["pins"],
+                               (dev.get("a_node"), dev.get("b_node"))):
+                if nd is not None and str(nd) not in power:
+                    pos[str(nd)] = tuple(pin)
+        for blk in self.blocks:
+            nmap = blk.get("node_map") or {}
+            esc = blk.get("escape_nodes") or {}
+            for tn, nd in nmap.items():
+                if nd is None or str(nd) in power:
+                    continue
+                p = esc.get(tn) or (blk.get("terminals") or {}).get(tn)
+                if p is not None:
+                    pos.setdefault(str(nd), tuple(p))
+        for dev in self.devices:
+            for pin, nd in zip(dev["pins"],
+                               (dev.get("a_node"), dev.get("b_node"))):
+                if nd is None or str(nd) in power:
+                    continue
+                pos.setdefault(str(nd), tuple(pin))
+        for n, p in self.nodes_pos.items():
+            if str(n) not in power:
+                pos.setdefault(str(n), tuple(p))
+        self.nodes_pos.update(pos)
+        return pos
+
     def _rebuild_board(self):
         """清空占用并按最终 devices/blocks/nodes_pos 重建，供 P2/P3 复用
         “先放置、后全量重布线”（随后调用 route_all）。P1 默认不调用。"""
+        self.rebuild_model_anchors()
         self.board = _Board()
         self.board.power_nets = {str(n) for n in (self.supply, self.ground)
                                  if n is not None}

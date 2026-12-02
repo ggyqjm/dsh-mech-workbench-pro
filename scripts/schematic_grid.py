@@ -3330,9 +3330,9 @@ def _route_power_bus(drawing, bus):
         if len(xs) < 2:
             continue
         drawing.setdefault("wires", []).append(
-            ([(round(xs[0] - 0.5, 2), ry),
-              (round(xs[-1] + 0.5, 2), ry)], net, "power"))
-        for x in xs:
+            ([(round(xs[0], 2), ry),
+              (round(xs[-1], 2), ry)], net, "power"))
+        for x in xs[1:-1]:          # 端点是轨与 riser 的 L 角，不画结点
             drawing.setdefault("power_dots", []).append((x, ry))
     # 列侧边竖母线：仅当 P2b-2 填了 vcc_x/gnd_x/y_top/y_bottom 才落线
     for b in bus or []:
@@ -3660,6 +3660,7 @@ def _unify_power_rails(drawing, spec=None):
         rails.append({"net": net, "kind": _kind, "y": _y,
                       "rail_y": _rail_y,
                       "trim": bool(spec is not None and spec.get("rail_trim")),
+                      "ext": bool(spec is not None and spec.get("rail_extend")),
                       "xs": [round(x, 2) for x in xs]})
     if rails:
         drawing["_power_rails"] = rails
@@ -3698,13 +3699,17 @@ def _emit_power_rails(drawing):
         # 挂轨处用 power_dots 出结点圆（视觉与电气都清楚）。
         # spec.rail_trim：轨端点内收到最左/最右抽头本身（不再外让 0.5 格），
         # 端部抽头已用 riser 竖落，可省下这半格页宽（G18/G22 的定尺需要）。
-        if r.get("trim"):
-            pts = [(round(xs[0], 2), y), (round(xs[-1], 2), y)]
-        else:
+        # 轨端点默认内收到最左/最右抽头（不外让，去掉两端"突出线"）；
+        # 个别图（如 G3 会因 net1 贴三边成 I6 框）可用 spec.rail_extend 恢复旧外扩。
+        if r.get("ext"):
             pts = [(round(xs[0] - 0.5, 2), y),
                    (round(xs[-1] + 0.5, 2), y)]
+            _dots = xs
+        else:
+            pts = [(round(xs[0], 2), y), (round(xs[-1], 2), y)]
+            _dots = xs[1:-1]
         drawing.setdefault("wires", []).append((pts, r["net"], "power"))
-        for x in xs:
+        for x in _dots:
             drawing.setdefault("power_dots", []).append((x, y))
         if str(r.get("kind")) == "vcc" and abs(y - float(r["y"])) > 1e-9:
             # VCC 字形在锚点上方：补一小段"锚点→字形顶(轨)"，使字形顶与轨相接；

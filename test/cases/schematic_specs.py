@@ -63,6 +63,7 @@ GOLDEN["G3"] = {
     # v1.12.0 M9：删除 label_gap=0.54。上述是旧标签算法结论；现行算法
     # 默认档重扫（探针见 REPORT §8.2）。
     "open_ports": True,
+    "rail_extend": True,
     "netlist": [C("V", "VCC", ["1", "0"], 12), C("R", "R1", ["1", "2"], "100k"),
                 C("R", "R2", ["2", "0"], "50k"),
                 C("Q", "Q1", ["1", "2", "3"], polarity="npn"),
@@ -97,6 +98,7 @@ GOLDEN["G7"] = {
     "size_cm": 10,   # v1.7.4：规格回退——稠密图统一 10cm（14cm 是 v1.7.3 临时授权）
     "label_pt": 8,   # v1.7.3 T1（Route B）：稠密图标签 8pt
     "open_ports": True,
+    "port_names": {"5": "Vin"},
     "netlist": [C("V", "VCC", ["1", "0"], 12), C("R", "R1", ["1", "2"], "47k"),
                 C("R", "R2", ["2", "0"], "10k"), C("R", "RC1", ["1", "3"], "3.3k"),
                 C("R", "RE1", ["4", "0"], "1k"),
@@ -137,6 +139,7 @@ GOLDEN["G18"] = {
     "rail_trim": True,
     "power_riser": True,
     "open_ports": True,
+    "port_names": {"6": "Vin1", "4": "Vin2"},
     "netlist": [C("V", "VCC", ["1", "0"], 12), C("R", "Rref", ["1", "2"], "10k"),
                 C("Q", "QP", ["3", "2", "1"], polarity="pnp"),
                 C("Q", "QN", ["3", "4", "0"], polarity="npn"),

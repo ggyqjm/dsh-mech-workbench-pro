@@ -3,6 +3,29 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [1.16.0] - 2026-12-02
+
+**一句话**：v1.16 布局可读性收口——V-CHK 防作弊门、K-14 电源轨 I31 豁免、
+layout_cost 真横轨量化、roundtrip 电气校验、模拟族统一电源/地横轨、
+数字族降交叉、G18/G22 power-riser reroute 全落地。
+**状态**：`probe_ink_v116` 34/34、render/oracle 42/42、run_all 78/78；
+V-CHK/roundtrip 34/2（G17/G19 折行网标，Step3 两列折返移至 v1.17）。
+
+### Added
+- **V-CHK 防作弊门**（V1 无合成断点 / V2 网标白名单 clock·reset·bus / V3 Buffer 真实 / V4 交叉记账）+ 自测 5/0。
+- **K-14**：I31 对电源/地网豁免；v1.16 尺 `_archive/probe_ink_v116.py`（sha `ef0a1ae2…`），v1.15 尺 `d65a5f9e` 冻结不动。
+- `tools/layout_cost.py`：`f_rail`（真横轨连续性）/`f_bend`/`f_row_pitch`/`f_gate_h`/`f_stage_align`/C。
+- `tools/roundtrip.py`：F 悬空 / O 断路 / S 短路（内部十字不算）。
+
+### Changed
+- **模拟族统一电源/地横轨（G2）**：顶部 VCC 轨 + 底部 GND 轨、元件竖引线挂轨、每网单符号；`f_rail` 由 0.4–1.0 → 0（G18/G22 经 power-riser reroute 后亦 0；G9 用 `rail_margin=-1.0`）。
+- **数字族**：层间竖轨顺序优化（只降交叉）+ 层内重排/端口槽位/门内引脚置换；交叉 7→5（NAND_HA 1→0、VOTER 3→2、FA 2 为架构下界）。
+- **T05**：`layout_cost` C 接入候选重排选择（硬约束优先、仅严格下降替换）。
+- 工程：`two_column`/`stage_bands`/`power_bus`/`bridges`/`_rebuild_board` 默认关基础设施（零变更）入仓，供 v1.17 Step3 复用。
+
+### Known issues（v1.17）
+- G17/G19 仍为折行两架 + `L/R` 同名网标（V-CHK/roundtrip 34/2）。Step3 两列折返（K-16/K-18）为结构性放置重写，需在 v1.17 专项完成。
+
 ## [1.15.0] - 2026-11-30
 
 **一句话**：DFF 走独立 seq 调度器，L3 拆掉 `_State`+`net_fold` 临时桥；

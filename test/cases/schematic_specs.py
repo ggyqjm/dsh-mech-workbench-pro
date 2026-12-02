@@ -326,6 +326,7 @@ GOLDEN["G13"] = {
                 C("C", "C1", ["4", "2"], "10u"), C("R", "RL", ["3", "0"], "10k")],
 }
 GOLDEN["G14"] = {
+    "label_gap": 0.30,   # v1.17: separate R_C 3.3k from G1/38.5m labels
     "netlist": [C("V", "Vbe", ["1", "0"], "10mV"), C("R", "rbe", ["1", "0"], "2.6k"),
                 {"type": "G", "name": "G1", "nodes": ["2", "0"], "nc1": "1", "nc2": "0",
                  "ctrl": "VCCS", "value": "38.5m"},

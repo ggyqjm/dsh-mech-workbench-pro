@@ -1297,9 +1297,15 @@ def emit_tikz(drawing, spec=None, faults=None):
         lines.append("  \\filldraw %s circle[radius=%s];" % (PT(k), _dot_radius))
 
     # ---- 开路端子 / 端口（标记；名字标签属于计划）----
+    # 有 port_names 的开放端不再画无名 ocirc（避免"小圆圈+短线"看不出含义）
+    _named_open = {str(p.get("node")) for p in ports if not p.get("pin")}
     for op in opens:
+        if str(op.get("node")) in _named_open:
+            continue
         lines.append("  \\draw %s node[ocirc]{};" % PT(op["pos"]))
     for port in ports:
+        if not port.get("pin") and port.get("name"):
+            continue
         lines.append("  \\draw %s node[ocirc]{};" % PT(port["pos"]))
 
     # ---- 标签（共享计划逐条发射；正交两端件的 des/val 已由 to[] 的

@@ -68,7 +68,13 @@ def _arc(ax, cx, cy, rx, ry, a1, a2, color, lw, samples=20):
 def _circle(ax, cx, cy, r, color, lw, fill=False):
     _arc(ax, cx, cy, r, r, 0, 360, color, lw, samples=40)
     if fill:
-        ax.fill([cx], [cy], markersize=0, color=color)
+        # v1.18.3：旧实现把 markersize 传给 Polygon.fill → mpl+Probe 直接
+        # AttributeError（符号审计复现）。用 _poly 的 fill 通道画实心圆
+        # （_Ax 包装器只代理 plot/fill/text，不暴露 add_patch）。
+        pts = [(cx + r * math.cos(2 * math.pi * i / 40),
+                cy + r * math.sin(2 * math.pi * i / 40))
+               for i in range(41)]
+        _poly(ax, pts, color, lw, fill=True)
 
 
 def _text(ax, x, y, text, color, fs, rotation=0, weight="normal", ha="center"):

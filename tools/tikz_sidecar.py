@@ -679,6 +679,27 @@ def build_sidecar(drawing, td, svg_data, scale):
         "port_glyph_boxes": port_glyph_boxes,   # v1.15.0 B2：与 power_ports 同源
         # v1.15.0 A2：端口数期望取 drawing 侧（转换前），不由输出列表反算
         "power_ports_expected": len(drawing.get("power_ports") or []),
+        # v1.18：开点/命名端口必须进侧车——否则"悬浮端点"无法区分
+        # "设计上的开路端口"与"多余残段"，所有下游尺只能靠猜。
+        "opens": [{"node": str(o.get("node")),
+                   "x": round(M(E(o["pos"]))[0], 3),
+                   "y": round(M(E(o["pos"]))[1], 3),
+                   "named": bool(o.get("name"))}
+                  for o in (drawing.get("opens") or [])],
+        "ports": [{"name": str(p.get("name") or ""),
+                   "node": str(p.get("node") or ""),
+                   "x": round(M(E(p["pos"]))[0], 3),
+                   "y": round(M(E(p["pos"]))[1], 3),
+                   "kind": str(p.get("kind") or "")}
+                  for p in (drawing.get("ports") or [])],
+        # v1.18：折行同名网标也是"线端"，侧车必须给出——卷面门才能把
+        # "故意断线续接"与"多余残段"分开（V-CHK 仍单独判是否允许这种断线）。
+        "net_labels": [{"net": str(nl.get("net") or ""),
+                        "text": str(nl.get("text") or ""),
+                        "x": round(M(E(nl["pos"]))[0], 3),
+                        "y": round(M(E(nl["pos"]))[1], 3),
+                        "src": str(nl.get("src") or "")}
+                       for nl in (drawing.get("net_labels") or [])],
         # v1.14.1 S9：长网折行执行凭据（count==0 也要有键，门才能断言"跑没跑"）
         "net_fold": drawing.get("_net_fold") or {"count": 0, "nets": []},
         # v1.15.0 A1：图族判据（digital_gates / digital_seq / None）

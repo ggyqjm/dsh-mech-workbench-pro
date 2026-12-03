@@ -789,7 +789,15 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     """唯一出口：三条布局分支统一收口后做长网折行（S9）。"""
     drawing = _embed_impl(elements, spec, pitch=pitch,
                           bridge_style=bridge_style)
-    return _net_fold_postprocess(drawing, spec)
+    # v1.18 R3：出版通道才做后处理（mpl legacy 逐字节冻结）。
+    if str(spec.get("engine") or "").lower() == "v2":
+        _postroute_cleanup(drawing)
+    drawing = _net_fold_postprocess(drawing, spec)
+    # 折行后处理也会产生线端；再跑一遍只在出版通道的裁死端（net_labels
+    # 已被 cleanup 当作锚点，不会把"同名网标续接"误删）。
+    if str(spec.get("engine") or "").lower() == "v2":
+        _postroute_cleanup(drawing)
+    return drawing
 
 
 # ---------------------------------------------------------------------------
@@ -6681,6 +6689,190 @@ def _break_cycles(drawing):
         drop.update(id(e) for e in edges if e not in keep)
     drawing["wires"] = [w for w in (drawing.get("wires") or [])
                         if not (len(w[0]) == 2 and id(w) in drop)]
+
+
+def _sync_opens_to_wire_ends(drawing):
+    """v1.18：开点标记必须落在**本网真实线端**上。
+
+    `assign_opens` 用的是节点坐标；若后续布线把该节点的引线拉到别处
+    （G15 的 C1 输出端被绕到 (6.5,6.5)，开点还停在 RL 体内 (6.0,5.5)），
+    空心端子就会画进器件本体。这里把开点吸附到本网唯一的悬空线端。
+    """
+    wires = drawing.get("wires") or []
+    if not wires:
+        return
+    def key(p): return (round(float(p[0]), 3), round(float(p[1]), 3))
+    anchors = set()
+    for d in drawing.get("devices") or []:
+        for p in d.get("pins") or []: anchors.add(key(p))
+    for b in drawing.get("blocks") or []:
+        for p in (b.get("terminals") or {}).values(): anchors.add(key(p))
+    for it in (drawing.get("ports") or []) + (drawing.get("power_ports") or []):
+        anchors.add(key(it["pos"]))
+    def seg_dist(p, a, b):
+        ax, ay = float(a[0]), float(a[1]); bx, by = float(b[0]), float(b[1])
+        px, py = float(p[0]), float(p[1]); dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy
+        if L2 < 1e-12: return math.hypot(px - ax, py - ay)
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / L2))
+        return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+    def anchored(p, self_i):
+        if key(p) in anchors: return True
+        for j, (pts2, _n2, _o2) in enumerate(wires):
+            if j == self_i: continue
+            if any(seg_dist(p, a, b) <= 0.05 for a, b in zip(pts2, pts2[1:])):
+                return True
+        return False
+    for op in drawing.get("opens") or []:
+        pos = tuple(op["pos"])
+        # 已经在线端上就不动
+        on_end = False
+        for pts, net, _own in wires:
+            if str(net) != str(op["node"]):
+                continue
+            if any(math.hypot(pos[0] - p[0], pos[1] - p[1]) <= 0.05
+                   for p in (pts[0], pts[-1])):
+                on_end = True; break
+        if on_end:
+            continue
+        cands = []
+        for i, (pts, net, _own) in enumerate(wires):
+            if str(net) != str(op["node"]):
+                continue
+            for p in (pts[0], pts[-1]):
+                if not anchored(p, i):
+                    cands.append(p)
+        if len(cands) == 1:
+            op["pos"] = (round(cands[0][0], 3), round(cands[0][1], 3))
+
+
+def _postroute_cleanup(drawing):
+    """v1.18 R3 后处理（Freerouting postroute 的最小集）：
+
+    1) **裁死端**：导线端点不落在引脚/端子/端口/开点/网标/其它导线上，
+       且该端只有本条线段 → 从折线尾端裁掉，直到最后一个有落点的折点。
+       这是"多余残段"的机械判据，不是按图号打补丁。
+    2) **去共线中点**：折线中三点共线的中间点删除（pull tight 的退化版）。
+    3) **删长度 < 0.02 格的退化段**。
+
+    只改 `drawing["wires"]`，不动物件/端口；调用方保证已跑完布线。
+    """
+    wires = drawing.get("wires") or []
+    if not wires:
+        return
+    if drawing.get("bridge"):
+        # 桥式（二极管桥/IC 桥）的引线是桥臂几何的一部分，端点不一定落在
+        # blocks 的端子上；保守跳过，避免误删桥臂（G22 oracle 实测）。
+        return
+    _sync_opens_to_wire_ends(drawing)
+    anchors = set()
+
+    def _key(p):
+        return (round(float(p[0]), 3), round(float(p[1]), 3))
+
+    for d in drawing.get("devices") or []:
+        for p in d.get("pins") or []:
+            anchors.add(_key(p))
+    for b in drawing.get("blocks") or []:
+        for p in (b.get("terminals") or {}).values():
+            anchors.add(_key(p))
+    for key in ("ports", "opens", "power_ports"):
+        for it in drawing.get(key) or []:
+            anchors.add(_key(it["pos"]))
+    for nl in drawing.get("net_labels") or []:
+        anchors.add(_key(nl["pos"]))
+
+    def _seg_dist(p, a, b):
+        ax, ay = float(a[0]), float(a[1])
+        bx, by = float(b[0]), float(b[1])
+        px, py = float(p[0]), float(p[1])
+        dx, dy = bx - ax, by - ay
+        L2 = dx * dx + dy * dy
+        if L2 < 1e-12:
+            return math.hypot(px - ax, py - ay)
+        t = ((px - ax) * dx + (py - ay) * dy) / L2
+        t = max(0.0, min(1.0, t))
+        return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+    def _anchored(pt, self_i):
+        if _key(pt) in anchors:
+            return True
+        for j, (ppts, _n, _o) in enumerate(wires):
+            if j == self_i:
+                continue
+            for a, b in zip(ppts, ppts[1:]):
+                if _seg_dist(pt, a, b) <= 0.02:
+                    return True
+        return False
+
+    # 端点被其他导线搭接的次数（判断"锚点端是否另有连接"）
+    def _wire_touch_count(pt, self_i):
+        n = 0
+        for j, (ppts, _n, _o) in enumerate(wires):
+            if j == self_i:
+                continue
+            for a, b in zip(ppts, ppts[1:]):
+                if _seg_dist(pt, a, b) <= 0.02:
+                    n += 1
+                    break
+        return n
+
+    # 先标出"两点死支线"（一端无落点、另一端靠其它导线搭接）
+    spur = []
+    for i, (pts, _n, _o) in enumerate(wires):
+        pts = [tuple(p) for p in pts]
+        s = False
+        if len(pts) == 2:
+            d0 = not _anchored(pts[0], i)
+            d1 = not _anchored(pts[1], i)
+            s = (d1 != d0)
+        spur.append(s)
+
+    cleaned = []
+    for i, (pts, net, owner) in enumerate(wires):
+        pts = [tuple(p) for p in pts]
+        # 1a) 两点支线：死端在一边、活端另有**非支线**导线搭接 → 删整条
+        if spur[i]:
+            d0 = not _anchored(pts[0], i)
+            # d0=True 表示起点是死端 → 活端是终点；反之活端是起点
+            live = pts[1] if d0 else pts[0]
+            support = 0
+            for j, (ppts, _n2, _o2) in enumerate(wires):
+                if j == i or spur[j]:
+                    continue
+                if any(_seg_dist(live, a, b) <= 0.02
+                       for a, b in zip(ppts, ppts[1:])):
+                    support += 1
+            if support >= 1:
+                continue
+        # 1b) 从两端裁死端（保留 ≥2 点）
+        changed = True
+        while changed and len(pts) >= 3:
+            changed = False
+            if not _anchored(pts[-1], i):
+                pts.pop()
+                changed = True
+            elif not _anchored(pts[0], i):
+                pts.pop(0)
+                changed = True
+        # 2) 去共线中点
+        out = [pts[0]] if pts else []
+        for p in pts[1:]:
+            if len(out) >= 2:
+                a, b = out[-2], out[-1]
+                if (abs(a[0] - b[0]) < 1e-9 and abs(b[0] - p[0]) < 1e-9) or \
+                        (abs(a[1] - b[1]) < 1e-9 and abs(b[1] - p[1]) < 1e-9):
+                    out[-1] = p
+                    continue
+            out.append(p)
+        # 3) 退化段过滤
+        ded = [out[0]] if out else []
+        for p in out[1:]:
+            if math.hypot(p[0] - ded[-1][0], p[1] - ded[-1][1]) >= 0.02:
+                ded.append(p)
+        if len(ded) >= 2:
+            cleaned.append((ded, net, owner))
+    drawing["wires"] = cleaned
 
 
 def _repair_orthogonal_wires(drawing):

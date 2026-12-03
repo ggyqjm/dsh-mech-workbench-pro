@@ -63,7 +63,7 @@ GOLDEN["G3"] = {
     # v1.12.0 M9：删除 label_gap=0.54。上述是旧标签算法结论；现行算法
     # 默认档重扫（探针见 REPORT §8.2）。
     "open_ports": True,
-    "rail_extend": True,
+    "rail_extend": True,  # v1.19 复测：去 extend 会触发 I6 成框（G3 仍是登记例外）
     "netlist": [C("V", "VCC", ["1", "0"], 12), C("R", "R1", ["1", "2"], "100k"),
                 C("R", "R2", ["2", "0"], "50k"),
                 C("Q", "Q1", ["1", "2", "3"], polarity="npn"),
@@ -327,6 +327,10 @@ GOLDEN["G13"] = {
 }
 GOLDEN["G14"] = {
     "label_gap": 0.30,   # v1.17: separate R_C 3.3k from G1/38.5m labels
+    # v1.18：G1 菱形与 RC 只隔 1 格，两组标签都只能落在上方 1 格带内，
+    # 面枚举/平移都无净面（labels_gate I8 实测重叠）。在 G1 左侧插 1 列，
+    # 给 RC 的右侧标签让出空间——与 G19 的 column_inserts 同一机制。
+    "column_inserts": [1.5],
     "netlist": [C("V", "Vbe", ["1", "0"], "10mV"), C("R", "rbe", ["1", "0"], "2.6k"),
                 {"type": "G", "name": "G1", "nodes": ["2", "0"], "nc1": "1", "nc2": "0",
                  "ctrl": "VCCS", "value": "38.5m"},

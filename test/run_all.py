@@ -481,6 +481,13 @@ add("oracle_short_cases.py（v1.14.0：MUT-S1 并分量 / MUT-S2 I16）",
 # 逐张 0 命中才绿；合成 fixture 只证明判据自身会红，证明不了产品。
 add("oracle_short_sweep.py（v1.14.0：42 张真实产物 0 短路 / I16）",
     [PY, os.path.join(PLUGIN, "tools", "oracle_short_sweep.py")])
+# v1.18：卷面硬伤门（考试扣分项：悬浮端/引脚脱线/标签叠字/压线/压本体/
+# 页宽格尺）。G3 rail_extend 是已登记例外（K-15），G22/G19 是桥式/折行
+# 已知缺陷（下一轮 Step3 收口），只登记不隐藏。
+add("exam_score.py（v1.18：34 图卷面硬伤 0；已知例外 G3/G22/G19）",
+    [PY, os.path.join(PLUGIN, "tools", "exam_score.py"),
+     "--dir", os.path.join(PLUGIN, "test", "out", "schematic", "v2-progress"),
+     "--allow", "G3,G22,G19"])
 
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")

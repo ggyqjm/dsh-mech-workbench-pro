@@ -67,22 +67,29 @@ def analyse(path):
     for i, pl in enumerate(polys):
         for a, b in zip(pl, pl[1:]):
             segs.append((nets[i] if i < len(nets) else "?", tuple(a), tuple(b)))
-    anchors = [(p["x"], p["y"]) for p in pins]
-    anchors += [(q["x"], q["y"]) for b in blocks for q in b.get("ports") or []]
-    anchors += [(p["x"], p["y"]) for p in opens]
-    anchors += [(p["x"], p["y"]) for p in ports]
-    anchors += [(p["x"], p["y"]) for p in power]
-    anchors += [(p["x"], p["y"]) for p in (d.get("net_labels") or [])]
+    # 锚点带网名：端点只认同网锚点；跨网搭接不算"有落点"（那是短路，
+    # 由 oracle/I16 判，卷面门不能把它当合法落点）。
+    anchors = [(p["x"], p["y"], str(p.get("node")))
+               for p in pins]
+    anchors += [(q["x"], q["y"], None)
+                for b in blocks for q in b.get("ports") or []]
+    anchors += [(p["x"], p["y"], str(p.get("node"))) for p in opens]
+    anchors += [(p["x"], p["y"], str(p.get("node"))) for p in ports]
+    anchors += [(p["x"], p["y"], str(p.get("net"))) for p in power]
+    anchors += [(p["x"], p["y"], str(p.get("net")))
+                for p in (d.get("net_labels") or [])]
     tol = max(2.0, 0.06 * k)
     # D1 dangling
     dangling = []
     for i, (net, a, b) in enumerate(segs):
         for pt in (a, b):
-            if any(math.hypot(pt[0] - x, pt[1] - y) <= tol for x, y in anchors):
+            if any((an is None or an == net)
+                   and math.hypot(pt[0] - x, pt[1] - y) <= tol
+                   for x, y, an in anchors):
                 continue
             ok = False
-            for j, (_n2, a2, b2) in enumerate(segs):
-                if j == i:
+            for j, (n2, a2, b2) in enumerate(segs):
+                if j == i or n2 != net:
                     continue
                 if _dist_seg(pt, a2, b2) <= tol:
                     ok = True
@@ -121,17 +128,30 @@ def analyse(path):
             continue
         sw, sh = bw * 0.15, bh * 0.15
         ix0, iy0, ix1, iy1 = r[0] + sw, r[1] + sh, r[2] - sw, r[3] - sh
-        hit = False
-        for _n, a, b in segs:
-            # 采样 + 快速包围盒
-            for t in (k / 10.0 for k in range(11)):
-                x = a[0] + (b[0] - a[0]) * t
-                y = a[1] + (b[1] - a[1]) * t
-                if ix0 < x < ix1 and iy0 < y < iy1:
-                    hit = True
-                    break
-            if hit:
-                break
+        def _seg_rect(a, b):
+            # Liang–Barsky：线段与标签核心矩形的正长相交（替代 11 点采样，
+            # 长段直穿窄标签不再漏检）。
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            t0, t1 = 0.0, 1.0
+            for pp, qq in ((-dx, a[0] - ix0), (dx, ix1 - a[0]),
+                           (-dy, a[1] - iy0), (dy, iy1 - a[1])):
+                if abs(pp) < 1e-12:
+                    if qq < 0:
+                        return False
+                    continue
+                tt = qq / pp
+                if pp < 0:
+                    if tt > t1:
+                        return False
+                    if tt > t0:
+                        t0 = tt
+                else:
+                    if tt < t0:
+                        return False
+                    if tt < t1:
+                        t1 = tt
+            return t1 > t0
+        hit = any(_seg_rect(a, b) for _n, a, b in segs)
         if hit:
             label_on_wire.append("%s.%s" % (lb.get("owner"), lb.get("kind")))
     # D5 label on body
@@ -167,7 +187,9 @@ def analyse(path):
     off = []
     for _n, a, b in segs:
         for pt in (a, b):
-            if any(math.hypot(pt[0] - x, pt[1] - y) <= tol for x, y in anchors):
+            if any((an is None or an == net)
+                   and math.hypot(pt[0] - x, pt[1] - y) <= tol
+                   for x, y, an in anchors):
                 continue
             if abs(pt[0] / k * 2 - round(pt[0] / k * 2)) > 0.05 \
                     or abs(pt[1] / k * 2 - round(pt[1] / k * 2)) > 0.05:
@@ -210,7 +232,7 @@ def analyse(path):
         hard.append("D7 cell=%.2fcm" % cell)
     score = 100 - 18 * len(dangling) - 18 * len(pin_gaps) \
         - 10 * len(label_overlaps) - 4 * len(label_on_wire) \
-        - 4 * len(label_on_body) - 1 * len(off) - 0.2 * crossings
+        - 4 * len(label_on_body) - min(len(off), 10) - 0.2 * crossings
     if page and (page.get("w") or 0) > 10.05:
         score -= 10
     if cell and cell < 0.55:

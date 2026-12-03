@@ -789,13 +789,15 @@ def embed(elements, spec, pitch=1.0, bridge_style="ladder"):
     """唯一出口：三条布局分支统一收口后做长网折行（S9）。"""
     drawing = _embed_impl(elements, spec, pitch=pitch,
                           bridge_style=bridge_style)
-    # v1.18 R3：出版通道才做后处理（mpl legacy 逐字节冻结）。
-    if str(spec.get("engine") or "").lower() == "v2":
+    # v1.18 R3：出版通道（engine=v2 且非显式 mpl）才做后处理。
+    _publish = (str(spec.get("engine") or "").lower() == "v2"
+                and str(spec.get("backend") or "").lower() != "mpl")
+    if _publish:
         _postroute_cleanup(drawing)
     drawing = _net_fold_postprocess(drawing, spec)
     # 折行后处理也会产生线端；再跑一遍只在出版通道的裁死端（net_labels
     # 已被 cleanup 当作锚点，不会把"同名网标续接"误删）。
-    if str(spec.get("engine") or "").lower() == "v2":
+    if _publish:
         _postroute_cleanup(drawing)
     return drawing
 

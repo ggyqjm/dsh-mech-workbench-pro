@@ -6748,6 +6748,141 @@ def _sync_opens_to_wire_ends(drawing):
             op["pos"] = (round(cands[0][0], 3), round(cands[0][1], 3))
 
 
+def _bridge_rail_taps(wires, net, row):
+    """桥式轨行的**真实抽头**：只认有竖引线落到轨行（y==row）的 x。
+
+    旧口径按 `board.point` 收抽头，会把"沿轨行跑过的导线折点"也算抽头
+    （G22 的 (6.5..8.5,4)），轨被拖到没有竖引线的 x 上 → 横轨死端。
+    """
+    xs = set()
+    for pts, n2, _o in wires:
+        if str(n2) != str(net):
+            continue
+        for a, b in zip(pts, pts[1:]):
+            if abs(float(a[0]) - float(b[0])) > EPS \
+                    or abs(float(a[1]) - float(b[1])) < EPS:
+                continue
+            if abs(float(a[1]) - row) < EPS:
+                xs.add(round(float(a[0]), 3))
+            elif abs(float(b[1]) - row) < EPS:
+                xs.add(round(float(b[0]), 3))
+    return xs
+
+
+def _bridge_rail_close(drawing):
+    """桥式横轨收口（v1.18.2 / G22）：横轨只保留有竖引线的抽头。
+
+    评审定位：G22 的轨下死端来自"轨被沿轨行跑的导线折点拖长"。这里在
+    出版后处理里做三件事（纯几何，不按图号打补丁）：
+
+    1) 沿轨行跑的导线**水平段** = 轨的重复描线（轨由 `rail_runs` 按抽头
+       另画）→ 从 wires 里剔掉，否则这些折点会把横轨拖出无竖引线的死端；
+    2) 轨网端子/引脚离轨行 ≤1.05 格、却没有竖线落轨 → 补"端子→轨行"
+       竖引线（G22：IC1.gnd (9,3) → y=4 的下轨）。离轨更远的端子是器件
+       正常的横向引线，不在收口范围（G22 的 IC1.in 在 y=2，不补）；
+    3) 该端子原有的**横向**引线删掉：竖引线已接管连接，留着会与竖引线
+       成环（I3）；
+    4) 重算 `taps_t/taps_d`：只收有竖引线落轨的 x + 轨节点代表列。
+    """
+    b = drawing.get("bridge") or {}
+    if not b:
+        return
+    wires = [(list(pts), net, owner)
+             for pts, net, owner in drawing.get("wires") or []]
+    for net_key, row_key, tap_key in (("rp", "row_t", "taps_t"),
+                                      ("rm", "row_d", "taps_d")):
+        net = str(b.get(net_key) or "")
+        row_v = b.get(row_key)
+        if not net or row_v is None:
+            continue
+        row = float(row_v)
+        # 1) 剔掉沿轨行的水平段（轨另画，导线里的重复描线会污染抽头）
+        runs = []
+        for pts, n2, owner in wires:
+            cur = []
+            for a, c in zip(pts, pts[1:]):
+                if abs(float(a[1]) - row) < EPS \
+                        and abs(float(c[1]) - row) < EPS:
+                    if len(cur) >= 2:
+                        runs.append((cur, n2, owner))
+                    cur = []
+                    continue
+                if not cur:
+                    cur = [a, c]
+                else:
+                    cur.append(c)
+            if len(cur) >= 2:
+                runs.append((cur, n2, owner))
+        wires = runs
+
+        def _has_riser(tx, ty):
+            for pts, n2, _o in wires:
+                if str(n2) != net:
+                    continue
+                for a, c in zip(pts, pts[1:]):
+                    if abs(float(a[0]) - tx) > EPS \
+                            or abs(float(c[0]) - tx) > EPS:
+                        continue
+                    lo, hi = sorted((float(a[1]), float(c[1])))
+                    if lo <= min(ty, row) + EPS and hi >= max(ty, row) - EPS:
+                        return True
+            return False
+
+        # 2) 轨网端子/引脚贴轨行 ≤1.05 格且无竖线 → 补竖引线
+        cand = []
+        for blk in drawing.get("blocks") or []:
+            node_map = blk.get("node_map") or {}
+            for tname, tpos in (blk.get("terminals") or {}).items():
+                if str(node_map.get(tname)) == net:
+                    cand.append((float(tpos[0]), float(tpos[1])))
+        for dev in drawing.get("devices") or []:
+            for pidx, pin in enumerate(dev.get("pins") or []):
+                node = dev.get("a_node") if pidx == 0 else dev.get("b_node")
+                if str(node) == net:
+                    cand.append((float(pin[0]), float(pin[1])))
+        risers = []
+        for tx, ty in cand:
+            key = (round(tx, 3), round(ty, 3))
+            if key in risers:
+                continue
+            dy = abs(ty - row)
+            if dy < EPS or dy > 1.0 + 0.05:
+                continue
+            if _has_riser(tx, ty):
+                continue
+            risers.append(key)
+        for tx, ty in risers:
+            wires.append(([(tx, ty), (tx, round(row, 3))], net, "rail"))
+        # 3) 端子原有的横引线删掉（竖引线已接管；留着与竖引线成环）
+        if risers:
+            keep = []
+            for pts, n2, owner in wires:
+                drop = False
+                if str(n2) == net and len(pts) >= 2:
+                    for tx, ty in risers:
+                        if (abs(float(pts[0][0]) - tx) < EPS
+                                and abs(float(pts[0][1]) - ty) < EPS
+                                and abs(float(pts[1][1]) - ty) < EPS):
+                            drop = True
+                            break
+                        if (abs(float(pts[-1][0]) - tx) < EPS
+                                and abs(float(pts[-1][1]) - ty) < EPS
+                                and abs(float(pts[-2][1]) - ty) < EPS):
+                            drop = True
+                            break
+                if not drop:
+                    keep.append((pts, n2, owner))
+            wires = keep
+        # 4) taps 只收有竖引线落轨的 x（+ 轨节点代表列）
+        xs = _bridge_rail_taps(wires, net, row)
+        node = (drawing.get("nodes") or {}).get(b.get(net_key))
+        if node is not None and abs(float(node[1]) - row) < EPS:
+            xs.add(round(float(node[0]), 3))
+        if xs:
+            b[tap_key] = sorted(xs)
+    drawing["wires"] = wires
+
+
 def _postroute_cleanup(drawing):
     """v1.18 R3 后处理（Freerouting postroute 的最小集）：
 
@@ -6763,9 +6898,15 @@ def _postroute_cleanup(drawing):
     if not wires:
         return
     if drawing.get("bridge"):
-        # 桥式（二极管桥/IC 桥）的引线是桥臂几何的一部分，端点不一定落在
-        # blocks 的端子上；保守跳过，避免误删桥臂（G22 oracle 实测）。
-        return
+        # 桥式（二极管桥/IC 桥）不再整体跳过：先补齐"端子→轨行"竖引线并
+        # 把轨抽头收窄到真有竖引线的 x；之后照常裁死端（轨抽头点已并入
+        # 锚点，所以落在横轨上的桥臂端不会误删）。
+        _bridge_rail_close(drawing)
+        # _bridge_rail_close 换了新列表——必须重取，否则下面的裁死端会把
+        # 旧折线原样写回（收口白做）。
+        wires = drawing.get("wires") or []
+        if not wires:
+            return
     _sync_opens_to_wire_ends(drawing)
     anchors = set()
 
@@ -6783,6 +6924,15 @@ def _postroute_cleanup(drawing):
             anchors.add(_key(it["pos"]))
     for nl in drawing.get("net_labels") or []:
         anchors.add(_key(nl["pos"]))
+    # 桥式：横轨不在 wires 里（由 rail_runs 按抽头另画），抽头点必须并入
+    # 锚点——否则落在横轨上的桥臂/IC 引线端会被当成死端裁掉（G22）。
+    _br = drawing.get("bridge") or {}
+    for _row, _tkey in ((_br.get("row_t"), "taps_t"),
+                        (_br.get("row_d"), "taps_d")):
+        if _row is None:
+            continue
+        for _x in (_br.get(_tkey) or []):
+            anchors.add(_key((float(_x), float(_row))))
 
     def _seg_dist(p, a, b):
         ax, ay = float(a[0]), float(a[1])

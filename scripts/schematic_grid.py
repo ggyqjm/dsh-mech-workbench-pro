@@ -761,7 +761,10 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
     # v1.14.0 S7（lead ③）：超宽模拟图折两架。只在出版通道生效——
     # 符号夹具/几何变异测的是布局内核本身，折行会改坐标面（同电源端口口径）。
     if str(spec.get("engine") or "").lower() == "v2":
-        _fold_two_shelves(drawing)
+        # v1.18 Step3-B P2：显式声明 two_column_stages 的图优先走两列折返；
+        # 未声明/失败仍回落旧的两架折行（默认零变更）。
+        if not _reflow_two_columns(drawing, spec):
+            _fold_two_shelves(drawing)
     # v1.13.0 EDA S1：端口/riser 在布局定型之后补（否则改变宽高比与插列）。
     # 只给 v2 出版通道（42 金标准 / schematic.py CLI）加——符号夹具
     # （P1/symbol_spec/tikz 几何变异）测的是"符号本身"，加电源端口会改变
@@ -4156,6 +4159,403 @@ def _two_column_enabled(spec):
         return TWO_COLUMN_DEFAULT
 
 
+# ---------------------------------------------------------------------------
+# v1.18 / Step3-B P2 原型：两列折返（阶段簇刚性搬迁 + 跨阶段网重布线）
+# ---------------------------------------------------------------------------
+TWO_COLUMN_GAP_X = 0.6
+TWO_COLUMN_GAP_Y = 1.6
+TWO_COLUMN_EDGE = 0.6
+
+
+def _tc_stage_items(drawing, spec):
+    """two_column_stages: 每阶段可列块名与两端件名（显式归属，避免几何歧义）。"""
+    raw = (spec or {}).get("two_column_stages")
+    if not raw:
+        return []
+    blocks = {str(b.get("name")): b for b in drawing.get("blocks") or []}
+    devices = {str(d.get("name")): d for d in drawing.get("devices") or []}
+    groups = []
+    for names in raw:
+        g = {"blocks": [], "devices": []}
+        for n in names or []:
+            n = str(n)
+            if n in blocks:
+                g["blocks"].append(blocks[n])
+            elif n in devices:
+                g["devices"].append(devices[n])
+            else:
+                return []
+        if not g["blocks"] and not g["devices"]:
+            return []
+        groups.append(g)
+    return groups if len(groups) >= 2 else []
+
+
+def _tc_snap(p):
+    return (round(float(p[0]) * 2.0) / 2.0, round(float(p[1]) * 2.0) / 2.0)
+
+
+def _tc_stub_path(p, q):
+    """p 到半格点 q 的正交小引线（I19 最短段 ≥0.10 格）。"""
+    p = (float(p[0]), float(p[1]))
+    if abs(p[0] - q[0]) < 1e-9:
+        return [p, q] if abs(p[1] - q[1]) > 1e-9 else []
+    if abs(p[1] - q[1]) < 1e-9:
+        return [p, q]
+    return [p, (q[0], p[1]), q]
+
+
+def _tc_route_cross(drawing, cross_nets, node_stages):
+    """跨阶段网：从最终引脚坐标重布（半格 BFS + 本体重障碍）。"""
+    board = _Board()
+    for dev in drawing.get("devices") or []:
+        rect = tuple(dev["body_rect"])
+        a, b = dev.get("a_node"), dev.get("b_node")
+        board.bodies.append({"rect": rect, "owner": dev.get("name"),
+                             "nets": (a, b)})
+        for idx, pin in enumerate(dev.get("pins") or []):
+            board.claim_point(tuple(pin), a if idx == 0 else b, "pin")
+    for blk in drawing.get("blocks") or []:
+        rect = tuple(blk["rect"])
+        nmap = blk.get("node_map") or {}
+        t = str(blk.get("type") or "")
+        gc = blk.get("glyph_center")
+        if t in ("Q", "M", "J") and gc:
+            inner = (gc[0] - 0.7, gc[1] - 0.7, gc[0] + 0.7, gc[1] + 0.7)
+        elif t in ("U", "OPAMP") and gc:
+            _ub = sym.bbox("U")
+            inner = (gc[0] + _ub[0], gc[1] - _ub[3],
+                     gc[0] + _ub[2], gc[1] - _ub[1])
+        else:
+            inner = _pad(rect, -0.5)
+        board.block_glyph(inner, blk.get("name"))
+        if t not in ("Q", "M", "J"):
+            board.block_outline(rect, blk.get("name"))
+        for tn, tp in (blk.get("terminals") or {}).items():
+            board.outline.pop(_k(tp), None)
+            board.inner.pop(_k(tp), None)
+            nd = nmap.get(tn)
+            if nd is not None:
+                board.claim_point(tuple(tp), nd, "term")
+    for item in (drawing.get("ports") or []) + (drawing.get("opens") or []):
+        nd = item.get("node")
+        if nd is not None:
+            board.claim_point(tuple(item["pos"]), str(nd), "port")
+    for pp in drawing.get("power_ports") or []:
+        board.claim_point(tuple(pp["pos"]), str(pp.get("net")), "pwr")
+
+    block_rects = [tuple(b["rect"]) for b in drawing.get("blocks") or []]
+
+    def _in_block(p):
+        for r in block_rects:
+            if (r[0] - 0.01 < p[0] < r[2] + 0.01
+                    and r[1] - 0.01 < p[1] < r[3] + 0.01):
+                return True
+        return False
+
+    def _blocked_point(p, net):
+        k = _k(p)
+        if board.inner.get(k) or board.outline.get(k):
+            return True
+        held = board.point.get(k)
+        if held is not None and not _net_ok(held[0], net):
+            return True
+        for b in board.bodies:
+            r = b["rect"]
+            if (r[0] + 1e-6 < p[0] < r[2] - 1e-6
+                    and r[1] + 1e-6 < p[1] < r[3] - 1e-6):
+                return True
+        return False
+
+    def _target(pin, net):
+        px, py = float(pin[0]), float(pin[1])
+        cands = [_tc_snap(pin)]
+        for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5),
+                       (1, 0), (-1, 0), (0, 1), (0, -1),
+                       (0.5, 0.5), (-0.5, 0.5), (0.5, -0.5), (-0.5, -0.5)):
+            cands.append((round((px + dx) * 2.0) / 2.0,
+                          round((py + dy) * 2.0) / 2.0))
+        for c in cands:
+            if _in_block(c):
+                continue
+            if _blocked_point(c, net):
+                continue
+            return c
+        return _tc_snap(pin)
+
+    new_wires, routed, failed = [], {}, []
+    for net in sorted(cross_nets):
+        entries = []
+        for dev in drawing.get("devices") or []:
+            for idx, nd in enumerate((dev.get("a_node"), dev.get("b_node"))):
+                if nd is not None and str(nd) == net and idx < len(dev["pins"]):
+                    p = tuple(dev["pins"][idx])
+                    entries.append((p, _target(p, net)))
+        for blk in drawing.get("blocks") or []:
+            esc = blk.get("escape_nodes") or {}
+            for tn, tp in (blk.get("terminals") or {}).items():
+                if str((blk.get("node_map") or {}).get(tn)) != net:
+                    continue
+                p = tuple(tp)
+                q = esc.get(tn)
+                entries.append((p, tuple(q) if q is not None
+                                else _target(p, net)))
+        for item in (drawing.get("ports") or []) + (drawing.get("opens") or []):
+            if item.get("node") is not None and str(item["node"]) == net:
+                p = tuple(item["pos"])
+                entries.append((p, _target(p, net)))
+        uniq = []
+        for p, q in entries:
+            key = (round(p[0], 6), round(p[1], 6))
+            if all(key != (round(u[0], 6), round(u[1], 6)) for u, _ in uniq):
+                uniq.append((p, q))
+        if len(uniq) < 2:
+            continue
+        uniq.sort(key=lambda v: (v[0][0], v[0][1]))
+        tree = []
+        wires = []
+        for k, (p, q) in enumerate(uniq):
+            q = _tc_snap(q)
+            stub = _tc_stub_path(p, q)
+            if stub:
+                wires.append((stub, net, "two_column"))
+                board.claim_point(stub[0], net, "pin")
+                board.claim_point(stub[-1], net, "route")
+            if k == 0:
+                tree.append(tuple(q))
+                continue
+            q = tuple(q)
+            start = min(tree, key=lambda t: abs(t[0] - q[0]) + abs(t[1] - q[1]))
+            path = _route(board, start, q, net)
+            if path is None:
+                path = [start, (q[0], start[1]), q]
+                failed.append(net)
+            wires.append((path, net, "two_column"))
+            for pt in path:
+                board.claim_point(pt, net, "route")
+            for a, b in zip(path, path[1:]):
+                board.claim_edge(a, b, net, "route")
+            tree.extend(path)
+        routed[net] = wires
+    for net in routed:
+        new_wires.extend(routed[net])
+    return new_wires, failed
+
+
+def _reflow_two_columns(drawing, spec):
+    """按 two_column_stages 把阶段簇排成两列（列1 上→下，列2 下→上）。
+
+    - 阶段簇内部走线随体刚性平移（保持原始避让/标签几何）；
+    - 跨阶段网整网丢弃、按最终引脚坐标重布（真实正交实线，无网标/假节点）；
+    - 电源网按逐脚电源桩随器件平移（不拉跨列全局轨）。
+    默认关；失败返回 False 由旧折行兜底。
+    """
+    if not _two_column_enabled(spec):
+        return False
+    groups = _tc_stage_items(drawing, spec)
+    if not groups:
+        return False
+    try:
+        split = int((spec or {}).get("two_column_split", len(groups) - 1) or 0)
+    except (TypeError, ValueError):
+        split = len(groups) - 1
+    split = max(1, min(len(groups) - 1, split))
+
+    name_stage = {}
+    for i, g in enumerate(groups):
+        for b in g["blocks"]:
+            name_stage[str(b["name"])] = i
+        for d in g["devices"]:
+            name_stage[str(d["name"])] = i
+
+    devices = list(drawing.get("devices") or [])
+    blocks = list(drawing.get("blocks") or [])
+    dev_stage = [name_stage.get(str(d.get("name")), 0) for d in devices]
+    blk_stage = [name_stage.get(str(b.get("name")), 0) for b in blocks]
+
+    node_stages = {}
+    for dev, i in zip(devices, dev_stage):
+        for nd in (dev.get("a_node"), dev.get("b_node")):
+            if nd is not None:
+                node_stages.setdefault(str(nd), set()).add(i)
+    for blk, i in zip(blocks, blk_stage):
+        for nd in (blk.get("node_map") or {}).values():
+            if nd is not None:
+                node_stages.setdefault(str(nd), set()).add(i)
+
+    power = {str(x) for x in (drawing.get("supply"), drawing.get("ground"))
+             if x is not None}
+    pin_stage = {}
+    for dev, i in zip(devices, dev_stage):
+        for pin, nd in zip(dev.get("pins") or [],
+                           (dev.get("a_node"), dev.get("b_node"))):
+            if nd is not None:
+                pin_stage[(round(float(pin[0]), 6),
+                           round(float(pin[1]), 6))] = i
+
+    def _wire_stage(pts, net, owner):
+        if owner and str(owner) in name_stage:
+            return name_stage[str(owner)]
+        ns = str(net)
+        if ns in power:
+            for p in (pts[0], pts[-1]):
+                k = (round(float(p[0]), 6), round(float(p[1]), 6))
+                if k in pin_stage:
+                    return pin_stage[k]
+            return 0
+        st = node_stages.get(ns) or set()
+        return min(st) if st else 0
+
+    # ---- 1. 导线分类：单阶段网随簇平移；跨阶段网整体重布 ----
+    kept_wires = []
+    for wpts, net, owner in drawing.get("wires") or []:
+        ns = str(net)
+        st = node_stages.get(ns) or set()
+        if ns not in power and len(st) > 1:
+            continue                       # 跨阶段网：稍后整网重布
+        ci = _wire_stage(wpts, net, owner)
+        kept_wires.append(([(float(p[0]), float(p[1])) for p in wpts],
+                           net, owner, ci))
+
+    # ---- 2. 簇包围盒（器件/块/端口/开点/保留线） ----
+    ncl = len(groups)
+    bb = [[1e18, 1e18, -1e18, -1e18] for _ in range(ncl)]
+
+    def _add(ci, p):
+        bb[ci][0] = min(bb[ci][0], float(p[0]))
+        bb[ci][1] = min(bb[ci][1], float(p[1]))
+        bb[ci][2] = max(bb[ci][2], float(p[0]))
+        bb[ci][3] = max(bb[ci][3], float(p[1]))
+
+    for dev, ci in zip(devices, dev_stage):
+        r = dev["body_rect"]
+        for p in ((r[0], r[1]), (r[2], r[3])):
+            _add(ci, p)
+        for p in dev.get("pins") or []:
+            _add(ci, p)
+    for blk, ci in zip(blocks, blk_stage):
+        r = blk["rect"]
+        for p in ((r[0], r[1]), (r[2], r[3])):
+            _add(ci, p)
+        for p in (blk.get("terminals") or {}).values():
+            _add(ci, p)
+        if blk.get("glyph_center"):
+            _add(ci, blk["glyph_center"])
+    for pts, _n, _o, ci in kept_wires:
+        for p in pts:
+            _add(ci, p)
+    for item in (drawing.get("ports") or []) + (drawing.get("opens") or []):
+        nd = item.get("node")
+        st = node_stages.get(str(nd)) if nd is not None else None
+        ci = min(st) if st else 0
+        _add(ci, item["pos"])
+    for net, p in (drawing.get("nodes") or {}).items():
+        st = node_stages.get(str(net)) or set()
+        _add(min(st) if st else 0, p)
+    for i in range(ncl):
+        if bb[i][0] > bb[i][2]:
+            return False
+    # ---- 3. 目标位置：列1 上→下；列2 首簇与列1 末簇顶对齐、再向上排 ----
+    trans = [[0.0, 0.0] for _ in range(ncl)]
+    col0 = [i for i in range(ncl) if i < split]
+    col1 = [i for i in range(split, ncl)]
+    left0 = bb[col0[0]][0]
+    prev_bottom = bb[col0[0]][3]
+    for k, i in enumerate(col0):
+        dy = 0.0 if k == 0 else prev_bottom + TWO_COLUMN_GAP_Y - bb[i][1]
+        trans[i][0] = left0 - bb[i][0]
+        trans[i][1] = dy
+        prev_bottom = bb[i][3] + dy
+    last = col0[-1]
+    top_ref = bb[last][1] + trans[last][1]
+    left1 = max(bb[i][2] + trans[i][0] for i in col0) + TWO_COLUMN_GAP_X
+    for k, i in enumerate(col1):
+        if k == 0:
+            dy = top_ref - bb[i][1]
+        else:
+            prev = col1[k - 1]
+            dy = (bb[prev][1] + trans[prev][1]) - TWO_COLUMN_GAP_Y - bb[i][3]
+        trans[i][0] = left1 - bb[i][0]
+        trans[i][1] = dy
+
+    def mv(p, ci):
+        return (round(float(p[0]) + trans[ci][0], 6),
+                round(float(p[1]) + trans[ci][1], 6))
+
+    port_stage = {}
+    for pp in drawing.get("power_ports") or []:
+        best = None
+        for dev, ci in zip(devices, dev_stage):
+            for idx, pin in enumerate(dev.get("pins") or []):
+                nd = (dev.get("a_node"), dev.get("b_node"))[0 if idx == 0 else 1]
+                if nd is None or str(nd) != str(pp.get("net")):
+                    continue
+                d = (abs(float(pin[0]) - float(pp["pos"][0]))
+                     + abs(float(pin[1]) - float(pp["pos"][1])))
+                if d <= 1.6 and (best is None or d < best[0]):
+                    best = (d, ci)
+        port_stage[id(pp)] = best[1] if best else 0
+
+    for dev, ci in zip(devices, dev_stage):
+        dx, dy = trans[ci]
+        dev["pins"] = [mv(p, ci) for p in dev.get("pins") or []]
+        dev["axis"] = [mv(p, ci) for p in dev.get("axis") or []]
+        dev["body_center"] = mv(dev["body_center"], ci)
+        r = dev["body_rect"]
+        dev["body_rect"] = (float(r[0]) + dx, float(r[1]) + dy,
+                            float(r[2]) + dx, float(r[3]) + dy)
+    for blk, ci in zip(blocks, blk_stage):
+        dx, dy = trans[ci]
+        r = blk["rect"]
+        blk["rect"] = [float(r[0]) + dx, float(r[1]) + dy,
+                       float(r[2]) + dx, float(r[3]) + dy]
+        blk["terminals"] = {k: mv(p, ci)
+                            for k, p in (blk.get("terminals") or {}).items()}
+        if blk.get("glyph_center"):
+            blk["glyph_center"] = mv(blk["glyph_center"], ci)
+        if blk.get("anchor_pins"):
+            blk["anchor_pins"] = [mv(p, ci) for p in blk["anchor_pins"]]
+        if isinstance(blk.get("escape_nodes"), dict):
+            blk["escape_nodes"] = {k: mv(p, ci) for k, p in
+                                   blk["escape_nodes"].items()}
+    for item in (drawing.get("ports") or []) + (drawing.get("opens") or []):
+        nd = item.get("node")
+        st = node_stages.get(str(nd)) if nd is not None else None
+        ci = min(st) if st else 0
+        item["pos"] = mv(item["pos"], ci)
+    tap_stage = {}
+    for pp in drawing.get("power_ports") or []:
+        k = (round(float(pp["pos"][0]), 6), round(float(pp["pos"][1]), 6))
+        tap_stage[k] = port_stage.get(id(pp), 0)
+    for pp in drawing.get("power_ports") or []:
+        ci = port_stage.get(id(pp), 0)
+        pp["pos"] = mv(pp["pos"], ci)
+    for key in ("supply_taps", "gnd_taps"):
+        arr = []
+        for p in drawing.get(key) or []:
+            k = (round(float(p[0]), 6), round(float(p[1]), 6))
+            arr.append(mv(p, tap_stage.get(k, 0)))
+        drawing[key] = arr
+    for key in ("channel_points", "power_dots"):
+        drawing[key] = [tuple(p) for p in (drawing.get(key) or [])]
+    for net, p in list((drawing.get("nodes") or {}).items()):
+        st = node_stages.get(str(net)) or set()
+        drawing["nodes"][net] = mv(p, min(st) if st else 0)
+
+    new_wires = [([mv(p, ci) for p in pts], net, owner)
+                 for pts, net, owner, ci in kept_wires]
+
+    # ---- 4. 跨阶段网重布 ----
+    cross = sorted({str(n) for n, st in node_stages.items()
+                    if str(n) not in power and len(st) > 1})
+    rerouted, failed = _tc_route_cross(drawing, cross, node_stages)
+    new_wires.extend(rerouted)
+    drawing["wires"] = new_wires
+    drawing["fold"] = {"kind": "two_column", "cols": 2,
+                      "split": split, "shelves": 2}
+    return True
+
+
 def _opamp_feedback_pair(n1, n2, out, two_term, ground=None, supply=None):
     """(fb1, fb2)：输入网是否经直连/两脚器件回到自身 out。
 
@@ -4185,7 +4585,11 @@ class _State:
         # 把墨迹改形（P1 单体形状表、p1 集成样例）。
         self.publish = str(spec.get("engine") or "").lower() == "v2"
         # P2b-1：两列图跳过逐脚 _power_tap，由 _route_power_bus 统一落线。
-        self.skip_power_taps = _two_column_enabled(self.spec)
+        # P2 原型（阶段簇刚性搬迁）保留逐脚电源端口：每簇自带 1 格电源桩，
+        # 不依赖全局轨（否则 net1 要跨两列绕行，实测无净空）。
+        self.skip_power_taps = (_two_column_enabled(self.spec)
+                                and bool((self.spec or {}).get(
+                                    "two_column_power_bus")))
         self.ground = ground
         self.supply = supply
         self.degree = degree

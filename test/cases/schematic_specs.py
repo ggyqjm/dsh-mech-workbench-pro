@@ -112,6 +112,13 @@ GOLDEN["G7"] = {
 GOLDEN["G17"] = {
     # v1.7.4：规格回退——稠密图统一 10cm（14cm 是 v1.7.3 临时授权）
     "open_ports": True, "size_cm": 10,
+    # v1.18 Step3-B P2 原型：三阶段两列折返（列1=Q1/Q2，列2=Q3）
+    "two_column": True,
+    "two_column_stages": [
+        ["Q1", "C1", "C2", "R11", "R12", "RC1", "RE1"],
+        ["Q2", "C3", "R21", "R22", "RC2", "RE2"],
+        ["Q3", "C4", "R31", "R32", "RC3", "RE3", "RL"]],
+    "two_column_split": 2,
     "label_pt": 8,   # v1.7.3 T1（Route B）：稠密图标签 8pt
     # B19-5 §3：同 G1——port_names 不进 netlist，布局零扰动。
     # 输入挂在 C1 左端的悬空节点 5，输出挂在 C4/RL 相接的输出节点 12。

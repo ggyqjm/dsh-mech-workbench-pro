@@ -764,7 +764,7 @@ def _embed_impl(elements, spec, pitch=1.0, bridge_style="ladder"):
         # v1.18 Step3-B P2：显式声明 two_column_stages 的图优先走两列折返；
         # 未声明/失败仍回落旧的两架折行（默认零变更）。
         if not _reflow_two_columns(drawing, spec):
-            _fold_two_shelves(drawing)
+            _fold_two_shelves(drawing, spec)
     # v1.13.0 EDA S1：端口/riser 在布局定型之后补（否则改变宽高比与插列）。
     # 只给 v2 出版通道（42 金标准 / schematic.py CLI）加——符号夹具
     # （P1/symbol_spec/tikz 几何变异）测的是"符号本身"，加电源端口会改变
@@ -3999,11 +3999,13 @@ def _fold_side_reps(runs, cut_points):
     return reps
 
 
-def _fold_two_shelves(drawing):
+def _fold_two_shelves(drawing, spec=None):
     """把超宽模拟图折成上下两架（信号左→右，折行后从下行左端继续）。
 
     只在**出版通道**（engine=v2）生效；切面必须落在器件本体空隙、且不切断
-    任何电源端口引线。跨面网在空隙里走"竖管 + 干道"的树形正交桥。
+    任何电源端口引线。跨面网默认在两架切点放同名网标；spec.fold_bridge=True
+    时（G19）改走真实正交折线桥（禁同名网标），桥在上下架空隙的专用车道里
+    分两段横走，避开 I31 的 ≥80% 页宽长段。
     """
     if drawing.get("bridge") or drawing.get("layout_kind"):
         return False
@@ -4054,7 +4056,9 @@ def _fold_two_shelves(drawing):
     bx0 = min(bx0, cut)
     by0 = min(p[1] for p in right)
     dx = ax0 - bx0                # 左缘对齐：下行与上行同一条左边线
-    dy = (ay1 + FOLD_GAP_Y) - by0
+    _bridge = bool(spec is not None and (spec or {}).get("fold_bridge"))
+    _gap_y = max(FOLD_GAP_Y, 3.2) if _bridge else FOLD_GAP_Y
+    dy = (ay1 + _gap_y) - by0
 
     def mv(p):
         return (p[0] + dx, p[1] + dy)
@@ -4142,6 +4146,105 @@ def _fold_two_shelves(drawing):
     drawing["wires"] = [w for w in new_wires if len(w[0]) > 1]
     drawing["fold"] = {"cut": round(cut, 4), "dx": round(dx, 4),
                       "dy": round(dy, 4), "shelves": 2}
+    if _bridge:
+        drawing["fold"]["gap"] = [round(ay1, 4), round(by0 + dy, 4)]
+        _fold_labels_to_wires(drawing)
+    return True
+
+
+def _fold_clear_x(drawing, x0, y0, y1, x1=None):
+    """竖直走廊 x∈[x0,x1] × y∈[y0,y1] 是否避开所有器件/块本体（含 0.06 余量）。"""
+    x1 = x0 if x1 is None else x1
+    lo, hi = min(y0, y1), max(y0, y1)
+    for dev in drawing.get("devices") or []:
+        r = dev["body_rect"]
+        if r[2] + 0.06 < x0 or r[0] - 0.06 > x1:
+            continue
+        if r[3] + 0.06 < lo or r[1] - 0.06 > hi:
+            continue
+        return False
+    for blk in drawing.get("blocks") or []:
+        r = blk["rect"]
+        if r[2] + 0.06 < x0 or r[0] - 0.06 > x1:
+            continue
+        if r[3] + 0.06 < lo or r[1] - 0.06 > hi:
+            continue
+        return False
+    return True
+
+
+def _fold_pick_corridor(drawing, x, y0, y1, inward):
+    """在 x 附近挑一条竖直走廊：先 x 本身，再按 inward 方向 0.25/0.5/... 挪。"""
+    for step in range(0, 9):
+        xc = round(x + inward * 0.25 * step, 6)
+        if _fold_clear_x(drawing, xc, y0, y1):
+            return xc
+    return x
+
+
+def _fold_labels_to_wires(drawing):
+    """把折行两侧的同名网标替换成真实正交折线桥（G19）。
+
+    每个跨面网：同侧同名端点先竖线并联，再从左架切点出发，经上下架空隙的
+    专用车道（两段横走 + 中间 0.4 格错层）接入右架切点。禁同名网标/假节点。
+    """
+    labels = [l for l in (drawing.get("net_labels") or [])
+              if isinstance(l, dict)]
+    if not labels:
+        return False
+    by_net = {}
+    for l in labels:
+        by_net.setdefault(str(l.get("net")), []).append(l)
+    fold = drawing.get("fold") or {}
+    gap = fold.get("gap") or []
+    if len(gap) < 2:
+        return False
+    gap0, gap1 = float(gap[0]), float(gap[1])
+    new_wires = []
+    for idx, net in enumerate(sorted(by_net, key=lambda n: (len(n), n))):
+        items = by_net[net]
+        lefts = [tuple(float(v) for v in l["pos"])
+                 for l in items if str(l.get("src")) == "L"]
+        rights = [tuple(float(v) for v in l["pos"])
+                  for l in items if str(l.get("src")) == "R"]
+        if not lefts or not rights:
+            continue
+        # 同侧端点并联：同一 x 的竖直段（不同 x 的暂不支持，保持标签则报错）
+        for side in (lefts, rights):
+            side.sort(key=lambda p: (round(p[0], 6), p[1]))
+            for a, b in zip(side, side[1:]):
+                if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) > 1e-9:
+                    new_wires.append(([a, b], net, "fold_bridge"))
+        xl, yl = lefts[0]
+        xr, yr = rights[0]
+        # 起点/终点若竖直方向撞本体，先横让半格找空列；左架切点在右缘，
+        # 各网再向外错开 0.25 格，避免共用同一竖廊与邻网切点成 T。
+        lane = round(gap0 + 1.2 + 0.7 * idx, 6)
+        lane2 = round(lane + 0.35, 6)
+        if lane2 > gap1 - 0.3:
+            lane2 = round(gap1 - 0.3, 6)
+            lane = round(lane2 - 0.35, 6)
+        _xl0 = round(xl + (0.25 * (idx + 1) if xl >= xr
+                           else -0.25 * (idx + 1)), 6)
+        xl_c = _fold_pick_corridor(drawing, _xl0, yl, lane,
+                                   +0.25 if xl >= xr else -0.25)
+        _xr0 = round(xr + (0.25 * (idx + 1) if xr < xl
+                           else -0.25 * (idx + 1)), 6)
+        xr_c = _fold_pick_corridor(drawing, _xr0, yr, lane2,
+                                   +0.25 if xr < xl else -0.25)
+        xmid = round(((xl_c + xr_c) / 2.0) * 2.0) / 2.0
+        pts = [(xl, yl)]
+        if abs(xl_c - xl) > 1e-9:
+            pts.append((xl_c, yl))
+        pts += [(xl_c, lane), (xmid, lane), (xmid, lane2),
+                (xr_c, lane2), (xr_c, yr)]
+        if abs(xr_c - xr) > 1e-9:
+            pts.append((xr, yr))
+        new_wires.append((pts, net, "fold_bridge"))
+    if not new_wires:
+        return False
+    drawing.setdefault("wires", []).extend(new_wires)
+    drawing["net_labels"] = []
     return True
 
 
@@ -4162,7 +4265,7 @@ def _two_column_enabled(spec):
 # ---------------------------------------------------------------------------
 # v1.18 / Step3-B P2 原型：两列折返（阶段簇刚性搬迁 + 跨阶段网重布线）
 # ---------------------------------------------------------------------------
-TWO_COLUMN_GAP_X = 0.6
+TWO_COLUMN_GAP_X = 0.3
 TWO_COLUMN_GAP_Y = 1.6
 TWO_COLUMN_EDGE = 0.6
 
@@ -4342,6 +4445,72 @@ def _tc_route_cross(drawing, cross_nets, node_stages):
     return new_wires, failed
 
 
+def _tc_shift_global_sources(drawing, spec, name_stage):
+    """未归属阶段簇的电源源整体平移，贴紧列1左缘（G17 省半格页宽）。
+
+    只动该源器件自身几何、它的 1 格电源桩导线、对应的 supply/gnd 抽头
+    与节点；不碰任何其他网。spec.two_column_source_dx 给位移量（格）。
+    """
+    try:
+        dx = float((spec or {}).get("two_column_source_dx") or 0.0)
+    except (TypeError, ValueError):
+        return
+    if abs(dx) < 1e-9:
+        return
+    supply = drawing.get("supply")
+    old_pin_keys = set()
+    for dev in drawing.get("devices") or []:
+        if str(dev.get("name")) in name_stage:
+            continue
+        el = dev.get("element") or {}
+        if str(el.get("type") or "").upper() not in ("V", "VAC", "I"):
+            continue
+        if supply is None or str(supply) not in [str(n) for n in el.get("nodes") or []]:
+            continue
+        for p in dev.get("pins") or []:
+            old_pin_keys.add(_k(p))
+        dev["pins"] = [(float(p[0]) + dx, float(p[1]))
+                       for p in dev.get("pins") or []]
+        dev["axis"] = [(float(p[0]) + dx, float(p[1]))
+                       for p in dev.get("axis") or []]
+        dev["body_center"] = (float(dev["body_center"][0]) + dx,
+                              float(dev["body_center"][1]))
+        r = dev["body_rect"]
+        dev["body_rect"] = (float(r[0]) + dx, float(r[1]),
+                            float(r[2]) + dx, float(r[3]))
+    if not old_pin_keys:
+        return
+    moved_pts = set()
+    new_wires = []
+    for pts, net, owner in drawing.get("wires") or []:
+        p0, p1 = pts[0], pts[-1]
+        short_stub = (abs(float(p0[0]) - float(p1[0])) < 1e-9
+                      and abs(float(p0[1]) - float(p1[1])) <= 1.5)
+        if short_stub and (_k(p0) in old_pin_keys or _k(p1) in old_pin_keys):
+            for q in (p0, p1):
+                moved_pts.add((round(float(q[0]), 6), round(float(q[1]), 6)))
+            q = [(float(x) + dx, float(y)) for x, y in pts]
+            new_wires.append((q, net, owner))
+        else:
+            new_wires.append((pts, net, owner))
+    drawing["wires"] = new_wires
+    for key in ("supply_taps", "gnd_taps"):
+        arr = []
+        for p in drawing.get(key) or []:
+            k = (round(float(p[0]), 6), round(float(p[1]), 6))
+            arr.append((float(p[0]) + dx, float(p[1]))
+                       if k in moved_pts else p)
+        drawing[key] = arr
+    for net, p in list((drawing.get("nodes") or {}).items()):
+        k = (round(float(p[0]), 6), round(float(p[1]), 6))
+        if k in moved_pts:
+            drawing["nodes"][net] = (float(p[0]) + dx, float(p[1]))
+    for pp in drawing.get("power_ports") or []:
+        k = (round(float(pp["pos"][0]), 6), round(float(pp["pos"][1]), 6))
+        if k in moved_pts:
+            pp["pos"] = (float(pp["pos"][0]) + dx, float(pp["pos"][1]))
+
+
 def _reflow_two_columns(drawing, spec):
     """按 two_column_stages 把阶段簇排成两列（列1 上→下，列2 下→上）。
 
@@ -4367,6 +4536,8 @@ def _reflow_two_columns(drawing, spec):
             name_stage[str(b["name"])] = i
         for d in g["devices"]:
             name_stage[str(d["name"])] = i
+
+    _tc_shift_global_sources(drawing, spec, name_stage)
 
     devices = list(drawing.get("devices") or [])
     blocks = list(drawing.get("blocks") or [])
@@ -4469,6 +4640,11 @@ def _reflow_two_columns(drawing, spec):
     last = col0[-1]
     top_ref = bb[last][1] + trans[last][1]
     left1 = max(bb[i][2] + trans[i][0] for i in col0) + TWO_COLUMN_GAP_X
+    try:
+        col1_dx = float((spec or {}).get("two_column_col1_dx") or 0.0)
+    except (TypeError, ValueError):
+        col1_dx = 0.0
+    left1 += col1_dx
     for k, i in enumerate(col1):
         if k == 0:
             dy = top_ref - bb[i][1]
@@ -4540,6 +4716,12 @@ def _reflow_two_columns(drawing, spec):
         drawing[key] = [tuple(p) for p in (drawing.get(key) or [])]
     for net, p in list((drawing.get("nodes") or {}).items()):
         st = node_stages.get(str(net)) or set()
+        if str(net) not in power and len(st) > 1:
+            # 跨阶段网的结点标记留在原坐标会成"悬空黑点"并把列宽撑大
+            # （G17 net6 在 x=5.5 多撑 0.75 格）；整网已重布，标记删掉，
+            # 结点圆由 junction_dots 按最终导线重算。
+            del drawing["nodes"][net]
+            continue
         drawing["nodes"][net] = mv(p, min(st) if st else 0)
 
     new_wires = [([mv(p, ci) for p in pts], net, owner)

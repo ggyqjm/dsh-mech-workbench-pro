@@ -1665,6 +1665,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
             order = _ORIENT_ORDER["vert"]
         if faults.get(name) == "nodes":
             continue
+        if name in (spec.get("hide_designators") or []):
+            continue
         # v1.15.0 A1/R35：digital_seq 的 DFF 必须在块内写四个脚名
         # （d/clk/q/qn），与 blocks[].ports 同名同数；门级图元不适用。
         if drawing.get("layout_kind") == "digital_seq" \
@@ -1719,6 +1721,8 @@ def place_labels(drawing, spec=None, faults=None, dense_char_w=None):
         # Q/M/J 用 `_glyph_rect`（与障碍表一致）；U 用 `_u_glyph_rect`。
         own_glyph = _glyph_rect(blk) if btype in ("Q", "M", "J") \
             else (_u_glyph_rect(blk) if btype == "U" else None)
+        if name in (spec.get("hide_designators") or []):
+            continue
         box, face = pick(name, bc, face_rect, des_tex(name), order,
                          own_block=own_glyph)
         rotate = 45.0 if faults.get(name) == "rot45" else 0.0

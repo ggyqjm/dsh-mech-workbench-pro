@@ -101,7 +101,8 @@ SEQ_FIGURES = {
     # 时序图都带一只 NOT（打破上下行墨迹对称——端点标定在完全对称的
     # 图上会平票拿错行，L3 金标准同款结构）。E6/E7 只判时序块本体。
     "DFF_NEG": {
-        "spec": {"size_cm": 9, "clock": "negedge", "netlist": [
+        "spec": {"size_cm": 9, "clock": "negedge",
+                 "hide_designators": ["U2"], "netlist": [
             GATE("DFF", "U1", d=1, clk=2, q=3, qn=4),
             GATE("NOT", "U2", **{"in": 4, "out": 5}),
             PORT("D", 1), PORT("CLK", 2), PORT("Q", 3), PORT("QN", 4),

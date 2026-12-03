@@ -140,7 +140,12 @@ def run():
 
     # ---- G2/G16：nmos/njfet ----
     check("G2 M1 发 \\node[nmos]", "\\node[nmos] (M1)" in texs["G2"][0])
-    check("G16 J1 发 \\node[njfet]", "\\node[njfet] (J1)" in texs["G16"][0])
+    # v1.17：JFET 改自绘（circuitikz 的 njfet 默认单栅条、D/S 接在栅条上，
+    # 不是国标 JFET）。判据：不再发 node[njfet]，且沟道加粗 + 极性箭头在场。
+    _t16 = texs["G16"][0]
+    check("G16 J1 无 \\node[njfet]（改自绘）", "\\node[njfet]" not in _t16)
+    check("G16 J1 自绘 JFET（沟道 1.6× + 极性箭头）",
+          "line width=0.64pt" in _t16 and "\\draw[->,>=stealth]" in _t16)
 
     # ---- L1：NAND 矩形+&+输出小圆；无 ieeestd ----
     t = texs["L1"][0]

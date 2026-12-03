@@ -712,6 +712,24 @@ def s1_pred(kind, ink, pdf_text, K, svg_texts=None):
         # 发射极/沟道/栅极箭头 = 黑填充小 poly（隐式 L 修复后成 poly；
         # 栅极黑点是 50 点圆，不进 4–6 点窗）。
         arrows = _filled_arrowheads(ink)
+        if kind in ("J_njfet", "J_pjfet"):
+            # v1.17：JFET 必须画出「沟道 + 栅条」两条平行竖线。circuitikz
+            # 的 njfet/pjfet 把栅条与沟道画在同一条 x 上（视觉=单根粗杠），
+            # 这条判据把旧字形咬住；只数圆内、长度 ≥0.30K 的竖段。
+            (ccx, ccy), cr = tcirc[0], tcirc[1]
+            vbars = []
+            for a, b in ink["segs"]:
+                if abs(a[0] - b[0]) <= 0.08 * cr \
+                        and abs(a[1] - b[1]) >= 0.30 * K:
+                    mx = (a[0] + b[0]) / 2.0
+                    my = (a[1] + b[1]) / 2.0
+                    if math.hypot(mx - ccx, my - ccy) <= 0.85 * cr:
+                        vbars.append((a, b))
+            if len(vbars) < 2:
+                return False, ("JFET 需沟道/栅条两条平行竖线（测得 %d，"
+                               "外圆 r=%.1fpt）" % (len(vbars), tcirc[1]))
+            return True, ("外圆 r=%.1fpt 平行竖线=%d 黑填充箭头=%d"
+                          % (tcirc[1], len(vbars), len(arrows)))
         return len(arrows) >= 1, "外圆 r=%.1fpt 黑填充箭头=%d" % (
             tcirc[1], len(arrows))
     if kind in ("M_nmos_d", "M_pmos_d", "Q_photo"):

@@ -674,6 +674,49 @@ def emit_tikz(drawing, spec=None, faults=None):
                 seg_(P_(-0.04, 0), P_(0.22, 0), arrow=True)
             continue
 
+        if btype == "J":
+            # v1.17：JFET 自绘（GB/T 4728.5）——circuitikz 的 njfet/pjfet 默认
+            # 只有一条栅条，D/S 直接接在栅条上、栅极箭头压在圆边上，不是
+            # 国标 JFET。自绘：沟道竖线 + 平行栅条（留缝）+ D 上/S 下 +
+            # 极性箭头（N 指向栅条 / P 背离）。字形局部坐标恒为 D 上；
+            # 需要镜像时用 NATIVE_C_DOWN 同源开关翻 y。
+            _pol = (blk.get("params", {}).get("polarity")
+                    or ("pjfet" if kind_name == "J_pjfet" else "njfet"))
+            _jshape = "pjfet" if _pol == "pjfet" else "njfet"
+            flip = bool(blk.get("flip"))
+            _native_down = bool(_syms.NATIVE_C_DOWN.get(_jshape, False))
+            mirror = bool(flip != _native_down)
+            if _MUT_MIRROR_FLIP:
+                mirror = not mirror
+            # 字形局部坐标恒为 D 上；pjfet 原生 D 在下，先按原生符号翻一次，
+            # 再按 yscale 镜像翻一次——两次异或才是最终方向（与锚点表同源）。
+            sgn = -1.0 if (_native_down != mirror) else 1.0
+
+            def PJ(dx, dy):
+                return PT((bc[0] + dx, bc[1] - sgn * dy))
+
+            lines.append("  \\draw %s circle (0.5);" % PT(bc))
+            # 沟道 1.6× 加粗（与 mpl 字形同口径）
+            lines.append("  \\draw[line width=0.64pt] %s -- %s;"
+                         % (PJ(0.0, -0.42), PJ(0.0, 0.42)))
+            lines.append("  \\draw %s -- %s;"
+                         % (PJ(-0.28, -0.28), PJ(-0.28, 0.28)))
+            lines.append("  \\draw %s -- %s;"
+                         % (PJ(-0.70, 0.0), PJ(-0.28, 0.0)))
+            lines.append("  \\draw %s -- %s;"
+                         % (PJ(0.0, 0.42), PJ(0.0, 0.55)))
+            lines.append("  \\draw %s -- %s;"
+                         % (PJ(0.0, -0.42), PJ(0.0, -0.55)))
+            if _jshape == "pjfet":
+                # P：箭头尖端朝左（背离沟道）
+                lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                             % (PJ(-0.34, 0.0), PJ(-0.54, 0.0)))
+            else:
+                # N：箭头尖端朝右（指向栅条）
+                lines.append("  \\draw[->,>=stealth] %s -- %s;"
+                             % (PJ(-0.54, 0.0), PJ(-0.32, 0.0)))
+            continue
+
         if node_type:
             # v1.7.2 T2：高侧管翻转（grid place_blocks 的 e_up）必须落实到
             # 符号。v1.13.0 S1+ 修正：不能无条件 `yscale=-1`——circuitikz 的

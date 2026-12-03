@@ -217,6 +217,15 @@ TIKZ_ANCHORS, OPAMP_ANCHORS, ANCHOR_META = _load_anchors()
 OPAMP_KINDS = frozenset(("U", "OPAMP", "Diff", "CMP", "MULT"))
 
 
+# v1.17：JFET 改为自绘字形（circuitikz 的 njfet/pjfet 默认是单条栅条、
+# D/S 直接接在栅条上，不是国标 JFET）。字形端子沿用块内 0.55 格半径
+# （与旧锚点同尺寸，布局不重排），原生朝向仍是 N 沟道 D 上、P 沟道 D 下。
+_JFET_GLYPH_PINS = {
+    "J_njfet": {"G": (-0.7, 0.0), "D": (0.0, 0.55), "S": (0.0, -0.55)},
+    "J_pjfet": {"G": (-0.7, 0.0), "D": (0.0, -0.55), "S": (0.0, 0.55)},
+}
+
+
 def glyph_pins(kind, params=None, orient="h"):
     """字形引脚真实偏移：circuitikz 节点走实测锚点表，其余走注册表 pins()。
 
@@ -225,6 +234,10 @@ def glyph_pins(kind, params=None, orient="h"):
     if kind in OPAMP_KINDS:
         return [(name, *_tr(orient, *OPAMP_ANCHORS[name]))
                 for name, _x, _y in get(kind).pins if name in OPAMP_ANCHORS]
+    if kind in _JFET_GLYPH_PINS:
+        table = _JFET_GLYPH_PINS[kind]
+        return [(name, *_tr(orient, table[name][0], table[name][1]))
+                for name, _x, _y in get(kind).pins if name in table]
     table = TIKZ_ANCHORS.get(kind)
     if not table:
         return pins(kind, params, orient)
@@ -662,17 +675,23 @@ def paint_mos_pmos(ax, style, params=None):
 
 
 def paint_jfet(ax, style, params=None, pjfet=False):
+    # GB/T 4728.5 结型场效应管：沟道实线在上，栅条与沟道**平行且留缝**。
+    # v1.17 修：旧字形栅条压到 x=-0.5（离沟道半格）、N/P 箭头同向且指向
+    # 沟道外侧——不是 JFET 符号。现栅条贴沟道（缝 0.28），箭头按极性：
+    # N 沟道指向栅条（朝内），P 沟道背离栅条（朝外）。
     _line(ax, 0.0, -0.42, 0.0, 0.42, style["color"], style["lw"] * 1.6)    # 沟道
-    _line(ax, -0.5, -0.30, -0.5, 0.30, style["color"], style["lw"])        # 栅极
-    _line(ax, -1.0, 0.0, -0.5, 0.0, style["color"], style["lw"])
+    _line(ax, -0.28, -0.28, -0.28, 0.28, style["color"], style["lw"])      # 栅条
+    _line(ax, -1.0, 0.0, -0.28, 0.0, style["color"], style["lw"])          # 栅极引线
     _line(ax, 0.0, 0.42, 0.0, 1.0, style["color"], style["lw"])            # D → 上
     _line(ax, 0.0, -0.42, 0.0, -1.0, style["color"], style["lw"])          # S → 下
     if pjfet:
-        _arrow_head(ax, (0.0, 0.0), (-0.5, 0.0), style["color"],
-                    style["lw"], size=0.15, fill=False, at=0.3)
+        # P 沟道：箭头尖端朝左（背离沟道/指向栅极引线）
+        _poly(ax, [(-0.52, 0.0), (-0.34, 0.075), (-0.34, -0.075)],
+              style["color"], style["lw"], fill=True)
     else:
-        _arrow_head(ax, (0.0, 0.0), (-0.5, 0.0), style["color"],
-                    style["lw"], size=0.15, fill=False, at=0.3)
+        # N 沟道：箭头尖端朝右（指向栅条）
+        _poly(ax, [(-0.32, 0.0), (-0.50, 0.075), (-0.50, -0.075)],
+              style["color"], style["lw"], fill=True)
 
 
 def paint_jfet_pjfet(ax, style, params=None):

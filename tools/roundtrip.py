@@ -98,8 +98,22 @@ def _seg_touch(a, b, c, d, tol=1e-6):
     return h_end or v_end
 
 
+def _fold_continuation_nets(d):
+    """K-21：同网同时有 L/R 折行网标 → 两架是"标注续接"，不算开路。"""
+    sides = {}
+    for nl in d.get("net_labels") or []:
+        if not isinstance(nl, dict):
+            continue
+        net = str(nl.get("net") or "")
+        if not net:
+            continue
+        sides.setdefault(net, set()).add(str(nl.get("src") or ""))
+    return {n for n, ss in sides.items() if "L" in ss and "R" in ss}
+
+
 def check(d, tol=1.5):
     pins = [p for p in (d.get("pins") or []) if isinstance(p, dict)]
+    fold_ok = _fold_continuation_nets(d)
     wps = d.get("wire_polys") or []
     wns = [str(n) for n in (d.get("wire_nets") or [])]
     pps = [p for p in (d.get("power_ports") or []) if isinstance(p, dict)]
@@ -132,7 +146,7 @@ def check(d, tol=1.5):
     # open：信号网（无电源符号）引脚落在多个不连通分量
     opens = []
     for net, polys in bynet.items():
-        if net in power_nets:
+        if net in power_nets or net in fold_ok:
             continue
         comps = _components(polys)
         if len(comps) <= 1:

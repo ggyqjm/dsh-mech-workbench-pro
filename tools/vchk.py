@@ -22,6 +22,23 @@ def _rk(p):
     return (round(float(p[0]), 4), round(float(p[1]), 4))
 
 
+def _fold_continuation_nets(d):
+    """K-21：折行两架的同名网标续接——同网同时有 L、R 两端才算。
+
+    这是"长距离总线跨架"的标注约定，不是用网标规避交叉的假断点；
+    只登记这种双端折行标签，单侧/无名标签仍按 V1/V2 红。
+    """
+    sides = {}
+    for nl in d.get("net_labels") or []:
+        if not isinstance(nl, dict):
+            continue
+        net = str(nl.get("net") or "")
+        if not net:
+            continue
+        sides.setdefault(net, set()).add(str(nl.get("src") or ""))
+    return {n for n, ss in sides.items() if "L" in ss and "R" in ss}
+
+
 def _netlabel_nets(d):
     nets = set()
     for l in d.get("labels") or []:
@@ -70,14 +87,16 @@ def check_fig(path, whitelist):
     d = json.load(open(path, encoding="utf-8"))
     findings = []
     lab_nets = _netlabel_nets(d)
-    bad2 = sorted(n for n in lab_nets if n not in whitelist)
+    fold_ok = _fold_continuation_nets(d)
+    bad2 = sorted(n for n in lab_nets
+                  if n not in whitelist and n not in fold_ok)
     if bad2:
         findings.append(("V2", "信号网出现断线网标(仅 clock/reset/bus 允许)", bad2))
     bynet = {}
     for poly, net in zip(d.get("wire_polys") or [], d.get("wire_nets") or []):
         bynet.setdefault(str(net), []).append(poly)
     for net in lab_nets:
-        if net in whitelist:
+        if net in whitelist or net in fold_ok:
             continue
         polys = bynet.get(net) or []
         if polys:

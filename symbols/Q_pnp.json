@@ -1,0 +1,165 @@
+{
+  "kind": "Q_pnp",
+  "class": "transistor",
+  "pins": [
+    {
+      "name": "B",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -1.0,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "C",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        1.0
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "E",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.0,
+        -1.0
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0.15,
+        0.0
+      ],
+      "r": 0.42,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.25,
+          -0.3
+        ],
+        [
+          -0.25,
+          0.3
+        ]
+      ],
+      "width": 1.96
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          0.0
+        ],
+        [
+          -0.25,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.25,
+          0.18
+        ],
+        [
+          0.0,
+          0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          0.42
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.25,
+          -0.18
+        ],
+        [
+          0.0,
+          -0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.42
+        ],
+        [
+          0.0,
+          -1.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          0.0,
+          -0.6045
+        ],
+        [
+          -0.088,
+          -0.7645
+        ],
+        [
+          0.088,
+          -0.7645
+        ]
+      ],
+      "fill": false,
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center",
+    "c_down": true
+  },
+  "bbox": [
+    -1.0,
+    -1.0,
+    0.57,
+    1.0
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "三极管 pnp｜GB/T 4728.5（pnp 三极管）"
+}

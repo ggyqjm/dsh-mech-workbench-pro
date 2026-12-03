@@ -1,0 +1,188 @@
+{
+  "kind": "HA",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "a",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "s",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "cout",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.3
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          -0.8
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "text": "HA",
+      "size": 0.7
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        0.3
+      ],
+      "text": "A",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        -0.8
+      ],
+      "text": "B",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        0.3
+      ],
+      "text": "S",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        -0.8
+      ],
+      "text": "C$_o$",
+      "size": 0.6
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.3
+        ],
+        [
+          -0.6,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          -0.3
+        ],
+        [
+          -0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          0.3
+        ],
+        [
+          0.6,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          -0.3
+        ],
+        [
+          0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.8,
+    0.7,
+    0.8
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "半加器｜阎石《数字电子技术基础》半加器"
+}

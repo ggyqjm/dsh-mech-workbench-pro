@@ -1,0 +1,11 @@
+{
+  "id": "SYN02",
+  "title": "一阶 RC 低通",
+  "netlist": [
+    {"type": "V", "name": "V1", "nodes": ["VIN", "0"], "value": 5},
+    {"type": "R", "name": "R1", "nodes": ["VIN", "OUT"], "value": "1k"},
+    {"type": "C", "name": "C1", "nodes": ["OUT", "0"], "value": "100n"}
+  ],
+  "port_names": {"VIN": "Vin", "OUT": "Vout"},
+  "open_ports": true
+}

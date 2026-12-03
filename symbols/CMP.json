@@ -1,0 +1,127 @@
+{
+  "kind": "CMP",
+  "class": "amplifier",
+  "pins": [
+    {
+      "name": "in1",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -1.0,
+        1.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "in2",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -1.0,
+        -1.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        1.0,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -1.0,
+          1.0
+        ],
+        [
+          -1.0,
+          -1.0
+        ],
+        [
+          0.85,
+          0.0
+        ],
+        [
+          -1.0,
+          1.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.85,
+          0.0
+        ],
+        [
+          1.0,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          0.28,
+          -0.14
+        ],
+        [
+          0.52,
+          0.0
+        ],
+        [
+          0.28,
+          0.14
+        ],
+        [
+          0.28,
+          -0.14
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.55,
+        0.4
+      ],
+      "text": "−",
+      "size": 1.0
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.55,
+        -0.4
+      ],
+      "text": "+",
+      "size": 1.0
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -1.0,
+    -1.0,
+    1.0,
+    1.0
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "比较器｜GB/T 4728.13（比较器）"
+}

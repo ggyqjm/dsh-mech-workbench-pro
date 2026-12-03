@@ -1,0 +1,93 @@
+{
+  "kind": "V",
+  "class": "source",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0,
+        0
+      ],
+      "r": 0.5,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.38,
+          0.0
+        ],
+        [
+          -0.22,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.3,
+          -0.08
+        ],
+        [
+          -0.3,
+          0.08
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.22,
+          0.0
+        ],
+        [
+          0.38,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.5,
+    0.5,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "直流电压源｜GB/T 4728.3（理想电压源）"
+}

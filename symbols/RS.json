@@ -1,0 +1,197 @@
+{
+  "kind": "RS",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "s",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.3
+      ],
+      "dir": "left",
+      "flags": [
+        "invert"
+      ]
+    },
+    {
+      "name": "r",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.3
+      ],
+      "dir": "left",
+      "flags": [
+        "invert"
+      ]
+    },
+    {
+      "name": "q",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "qn",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.3
+      ],
+      "dir": "right",
+      "flags": [
+        "invert"
+      ]
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          -0.8
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "text": "RS",
+      "size": 0.7
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        0.3
+      ],
+      "text": "S*",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        -0.8
+      ],
+      "text": "R*",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        0.3
+      ],
+      "text": "Q",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        -0.8
+      ],
+      "text": "Q̄",
+      "size": 0.6
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.3
+        ],
+        [
+          -0.6,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          -0.3
+        ],
+        [
+          -0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          0.3
+        ],
+        [
+          0.6,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          -0.3
+        ],
+        [
+          0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.8,
+    0.7,
+    0.8
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "RS 锁存器｜阎石《数字电子技术基础》基本 RS 锁存"
+}

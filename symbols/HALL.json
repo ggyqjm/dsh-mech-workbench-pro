@@ -1,0 +1,209 @@
+{
+  "kind": "HALL",
+  "class": "transducer",
+  "pins": [
+    {
+      "name": "vcc",
+      "number": "1",
+      "etype": "power_in",
+      "at": [
+        -1.0,
+        0.5
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "gnd",
+      "number": "2",
+      "etype": "power_in",
+      "at": [
+        -1.0,
+        -0.5
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out+",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        1.0,
+        0.5
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "out-",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        1.0,
+        -0.5
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.35
+        ],
+        [
+          0.6,
+          -0.35
+        ],
+        [
+          0.6,
+          0.35
+        ],
+        [
+          -0.6,
+          0.35
+        ],
+        [
+          -0.6,
+          -0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          0.5
+        ],
+        [
+          -0.6,
+          0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.6,
+          0.5
+        ],
+        [
+          -0.6,
+          0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.6,
+          0.35
+        ],
+        [
+          0.6,
+          0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.6,
+          0.5
+        ],
+        [
+          1.0,
+          0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          -0.5
+        ],
+        [
+          -0.6,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.6,
+          -0.5
+        ],
+        [
+          -0.6,
+          -0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.6,
+          -0.35
+        ],
+        [
+          0.6,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.6,
+          -0.5
+        ],
+        [
+          1.0,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "H",
+      "size": 1.15,
+      "weight": "bold"
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -1.0,
+    -0.5,
+    1.0,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "霍尔元件｜GB/T 4728.6（霍尔元件）"
+}

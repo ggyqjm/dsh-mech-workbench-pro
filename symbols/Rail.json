@@ -1,0 +1,59 @@
+{
+  "kind": "Rail",
+  "class": "power",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        -0.5
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.5
+        ],
+        [
+          0.0,
+          0.18
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.3,
+          0.18
+        ],
+        [
+          0.3,
+          0.18
+        ]
+      ],
+      "width": 1.96
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.3,
+    -0.5,
+    0.3,
+    0.18
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "电源轨标记｜GB/T 4728.3（电源标记）"
+}

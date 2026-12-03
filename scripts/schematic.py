@@ -1096,10 +1096,17 @@ def main(argv):
             import schematic_templates
             spec = schematic_templates.expand(spec)
         backend = _requested_backend(spec)
+        _engine = str(spec.get("engine") or "").strip().lower()
         special = (isinstance(spec.get("struct"), dict)
                    or isinstance(spec.get("curve"), dict)
                    or isinstance(spec.get("waveform"), dict))
-        if special:
+        if _engine in ("schc", "schc-native", "v2-schc"):
+            # Schematic Compiler v2 (feat/v2-schc). "schc" uses the v1 TikZ
+            # compatibility backend until the native renderer is promoted;
+            # "schc-native" exercises the new place/route/label/render path.
+            import schc.api
+            result = schc.api.render(spec, engine=_engine)
+        elif special:
             # 专用渲染器不受 backend 影响（任务书 Z1-B）；请求过就明说
             if isinstance(spec.get("struct"), dict):
                 import schematic_struct

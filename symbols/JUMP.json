@@ -1,0 +1,99 @@
+{
+  "kind": "JUMP",
+  "class": "passive",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.16,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "arc",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.16,
+      "ry": 0.16,
+      "start": 0.0,
+      "end": 180.0,
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.16,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.16,
+        0.0
+      ],
+      "r": 0.025,
+      "fill": true
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.16,
+        0.0
+      ],
+      "r": 0.025,
+      "fill": true
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.025,
+    0.5,
+    0.16
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "短路跳线｜GB/T 4728.13（跳线/短接）"
+}

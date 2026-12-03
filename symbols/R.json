@@ -1,0 +1,67 @@
+{
+  "kind": "R",
+  "class": "passive",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.175
+        ],
+        [
+          0.5,
+          -0.175
+        ],
+        [
+          0.5,
+          0.175
+        ],
+        [
+          -0.5,
+          0.175
+        ],
+        [
+          -0.5,
+          -0.175
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.175,
+    0.5,
+    0.175
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "电阻｜GB/T 4728.4（电阻器一般符号）"
+}

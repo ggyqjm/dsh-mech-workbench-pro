@@ -1,0 +1,184 @@
+{
+  "kind": "COUNTER",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "clk",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.55
+      ],
+      "dir": "left",
+      "flags": [
+        "clk"
+      ]
+    },
+    {
+      "name": "clr",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.55
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "q0",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.8,
+        0.6
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "q1",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.8,
+        0.2
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "q2",
+      "number": "5",
+      "etype": "output",
+      "at": [
+        0.8,
+        -0.2
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "q3",
+      "number": "6",
+      "etype": "output",
+      "at": [
+        0.8,
+        -0.6
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.75,
+          -0.9
+        ],
+        [
+          0.75,
+          -0.9
+        ],
+        [
+          0.75,
+          0.9
+        ],
+        [
+          -0.75,
+          0.9
+        ],
+        [
+          -0.75,
+          -0.9
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "text": "CTR",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.42,
+        -0.55
+      ],
+      "text": "CLK",
+      "size": 0.5
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.8,
+          0.6
+        ],
+        [
+          0.75,
+          0.6
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.8,
+          0.2
+        ],
+        [
+          0.75,
+          0.2
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.8,
+          -0.2
+        ],
+        [
+          0.75,
+          -0.2
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.8,
+          -0.6
+        ],
+        [
+          0.75,
+          -0.6
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.75,
+    -0.9,
+    0.8,
+    0.9
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "计数器｜GB/T 4728.12（计数器 CTR）"
+}

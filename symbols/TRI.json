@@ -1,0 +1,137 @@
+{
+  "kind": "TRI",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "in",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.25
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "en",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        0.7,
+        -0.25
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          -0.45
+        ],
+        [
+          0.55,
+          -0.45
+        ],
+        [
+          0.55,
+          0.45
+        ],
+        [
+          -0.55,
+          0.45
+        ],
+        [
+          -0.55,
+          -0.45
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.05
+      ],
+      "text": "▽",
+      "size": 1.1
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        -0.3
+      ],
+      "text": "EN",
+      "size": 0.6
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.0
+        ],
+        [
+          -0.55,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          0.25
+        ],
+        [
+          0.55,
+          0.25
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          -0.25
+        ],
+        [
+          0.55,
+          -0.25
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.45,
+    0.7,
+    0.45
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "三态缓冲｜GB/T 4728.12（三态输出）"
+}

@@ -1,0 +1,92 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Schematic Compiler v2 — 公共 API / 编译流水线入口。
+
+对外只暴露：
+
+    compile_spec(spec, engine="schc") -> summary dict
+    render(spec, engine="schc")       -> summary dict（写文件）
+    validate(spec)                    -> DesignIR
+
+`engine="schc"` 当前走 v1 TikZ 兼容后端（保证 42+7 黄金图质量）；
+`engine="schc-native"` 走 v2 原生 place/route/label/render 管线。
+"""
+from __future__ import annotations
+
+import os
+from typing import Any
+
+from .frontend import elaborate
+from .ir import Design, validate_design
+
+
+def validate(spec: dict[str, Any]) -> Design:
+    design = elaborate(spec)
+    errors = validate_design(design)
+    if errors:
+        raise ValueError("; ".join(errors))
+    return design
+
+
+def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
+    """v2 原生编译：place → route → label → TikZ（SVG fallback）。"""
+    from .symbols import LIBRARY_DIR, load_library
+    from .place import solve as solve_placement
+    from .route.router import solve as solve_route
+    from .label.solve import solve as solve_labels
+
+    symbols = load_library(LIBRARY_DIR)
+    placement = solve_placement(design, symbols)
+    routed = solve_route(design, placement, symbols)
+    labeled = solve_labels(design, routed, symbols)
+    out = str(spec["out"])
+    try:
+        from .render import sidecar as render_sidecar
+        from .render import tikz as render_tikz
+        from .verify.report import build as build_report
+
+        result = render_tikz.write(labeled, out)
+        result["backend"] = "schc-tikz"
+        result["label_stats"] = labeled.get("label_stats")
+        sidecar_path = out[:-4] + ".geom.json" if out.lower().endswith(".png") else out + ".geom.json"
+        render_sidecar.write(labeled, sidecar_path)
+        result["geom"] = sidecar_path
+        result["report"] = build_report(design, routed=routed, labeled=labeled,
+                                        symbols=symbols)
+        return result
+    except Exception as tikz_exc:  # noqa: BLE001 - SVG path is a deliberate fallback
+        from .render import svg as render_svg
+
+        svg_path = out[:-4] + ".svg" if out.lower().endswith(".png") else out
+        render_svg.write(labeled, svg_path)
+        return {"ok": True, "backend": "schc-svg", "out": out,
+                "svg": svg_path, "page_cm": labeled.get("page"),
+                "label_stats": labeled.get("label_stats"),
+                "tikz_error": "%s: %s" % (type(tikz_exc).__name__, tikz_exc)}
+
+
+def render(spec: dict[str, Any], engine: str | None = None) -> dict[str, Any]:
+    """Compile a spec to files. `out` must be a .png path (sidecar/SVG derived)."""
+    if not isinstance(spec, dict):
+        raise ValueError("spec 必须是对象")
+    if not spec.get("out"):
+        raise ValueError("spec.out 必填")
+    design = validate(spec)
+    chosen = str(engine or spec.get("engine") or "schc").strip().lower()
+    if chosen in ("native", "schc-native", "v2-native"):
+        result = _native_pipeline(spec, design)
+        result["engine"] = "schc-native"
+    else:
+        from .legacy.tikz_backend import render_tikz_compat
+
+        result = render_tikz_compat(spec)
+        result["engine"] = "schc"
+    result["design"] = {
+        "components": len(design.sheet().components),
+        "nets": len(design.sheet().nets),
+        "ports": len(design.sheet().ports),
+    }
+    return result
+
+
+__all__ = ["validate", "render"]

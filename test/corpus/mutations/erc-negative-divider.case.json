@@ -1,0 +1,47 @@
+{
+  "id": "erc-negative-divider",
+  "stage": "erc",
+  "description": "Clean voltage divider — negative control: ERC must stay green.",
+  "design": {
+    "version": 2,
+    "sheets": [
+      {
+        "id": "main",
+        "components": [
+          {"ref": "V1", "kind": "V", "pose": {"x": 0, "y": 0, "rot": 0, "mirror": 0}, "params": {}},
+          {"ref": "R1", "kind": "R", "pose": {"x": 1, "y": 0, "rot": 0, "mirror": 0}, "params": {"value": "10k"}},
+          {"ref": "R2", "kind": "R", "pose": {"x": 2, "y": 0, "rot": 0, "mirror": 0}, "params": {"value": "10k"}}
+        ],
+        "nets": [
+          {"name": "VIN", "class": "power", "pins": ["V1.1", "R1.1"], "constraints": {}},
+          {"name": "MID", "class": "analog", "pins": ["R1.2", "R2.1"], "constraints": {}},
+          {"name": "GND", "class": "ground", "pins": ["V1.2", "R2.2"], "constraints": {}}
+        ],
+        "ports": [{"name": "IN", "direction": "in", "net": "VIN"}],
+        "constraints": []
+      }
+    ],
+    "styles": {"theme": "exam"}
+  },
+  "symbols": [
+    {
+      "kind": "R", "class": "passive",
+      "pins": [
+        {"name": "1", "number": "1", "etype": "passive", "at": [-0.5, 0.0], "dir": "left"},
+        {"name": "2", "number": "2", "etype": "passive", "at": [0.5, 0.0], "dir": "right"}
+      ],
+      "body": [{"op": "rect", "rect": [-0.4, -0.15, 0.4, 0.15]}],
+      "bbox": [-0.5, -0.2, 0.5, 0.2], "capability": "both"
+    },
+    {
+      "kind": "V", "class": "passive",
+      "pins": [
+        {"name": "1", "number": "1", "etype": "passive", "at": [0.0, 0.5], "dir": "up"},
+        {"name": "2", "number": "2", "etype": "passive", "at": [0.0, -0.5], "dir": "down"}
+      ],
+      "body": [{"op": "circle", "c": [0.0, 0.0], "r": 0.3}],
+      "bbox": [-0.4, -0.5, 0.4, 0.5], "capability": "both"
+    }
+  ],
+  "expect": {"status": "pass", "rules": []}
+}

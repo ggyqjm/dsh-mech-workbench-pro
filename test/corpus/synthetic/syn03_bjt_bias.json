@@ -1,0 +1,16 @@
+{
+  "id": "SYN03",
+  "title": "分压偏置共射放大器",
+  "netlist": [
+    {"type": "V", "name": "VCC", "nodes": ["VCC", "0"], "value": 12},
+    {"type": "V", "name": "VIN", "nodes": ["IN", "0"], "value": 0.02},
+    {"type": "R", "name": "R1", "nodes": ["VCC", "B"], "value": "47k"},
+    {"type": "R", "name": "R2", "nodes": ["B", "0"], "value": "10k"},
+    {"type": "R", "name": "RC", "nodes": ["VCC", "C"], "value": "3.3k"},
+    {"type": "R", "name": "RE", "nodes": ["E", "0"], "value": "1k"},
+    {"type": "C", "name": "C1", "nodes": ["IN", "B"], "value": "10u"},
+    {"type": "Q", "name": "Q1", "nodes": ["C", "B", "E"], "polarity": "npn"}
+  ],
+  "port_names": {"IN": "Vin", "C": "Vout"},
+  "open_ports": true
+}

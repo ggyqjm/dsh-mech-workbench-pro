@@ -1,0 +1,87 @@
+{
+  "kind": "Bus",
+  "class": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "bidirectional",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "bidirectional",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "width": 2.52
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.22,
+          0.16
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.16
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    0.0,
+    0.5,
+    0.16
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "总线｜GB/T 4728.3（总线）"
+}

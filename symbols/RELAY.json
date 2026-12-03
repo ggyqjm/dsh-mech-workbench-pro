@@ -1,0 +1,254 @@
+{
+  "kind": "RELAY",
+  "class": "transducer",
+  "pins": [
+    {
+      "name": "coil+",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -1.0,
+        0.5
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "coil-",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -1.0,
+        -0.5
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "com",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        1.005,
+        -0.5
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "no",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        1.005,
+        0.5
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "nc",
+      "number": "5",
+      "etype": "passive",
+      "at": [
+        1.005,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.95,
+          -0.5
+        ],
+        [
+          -0.55,
+          -0.5
+        ],
+        [
+          -0.55,
+          0.5
+        ],
+        [
+          -0.95,
+          0.5
+        ],
+        [
+          -0.95,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          0.5
+        ],
+        [
+          -0.95,
+          0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          -0.5
+        ],
+        [
+          -0.95,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.55,
+          0.0
+        ],
+        [
+          0.55,
+          0.0
+        ]
+      ],
+      "width": 1.4,
+      "dash": [
+        3.0,
+        2.0
+      ]
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          1.0,
+          -0.5
+        ],
+        [
+          0.72,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.72,
+          -0.5
+        ],
+        [
+          0.95,
+          0.14
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.72,
+        -0.5
+      ],
+      "r": 0.025,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          1.0,
+          0.5
+        ],
+        [
+          0.98,
+          0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.98,
+          0.5
+        ],
+        [
+          0.86,
+          0.38
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.98,
+        0.5
+      ],
+      "r": 0.025,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.94,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.94,
+          0.0
+        ],
+        [
+          0.86,
+          0.14
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.94,
+        0.0
+      ],
+      "r": 0.025,
+      "fill": true
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -1.0,
+    -0.525,
+    1.005,
+    0.525
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "继电器｜GB/T 4728.7（继电器）"
+}

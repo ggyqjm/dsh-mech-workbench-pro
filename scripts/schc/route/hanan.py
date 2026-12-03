@@ -1,0 +1,156 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+"""Schematic Compiler v2 — Hanan 网格 / 可见性图。
+
+候选坐标集合 = 全部引脚坐标 ∪ 逃离点坐标 ∪ 器件本体外扩矩形的边界坐标
+∪ 图纸边界 ∪ 均匀栅格。这正是正交布线理论中的 **Hanan 网格**：条带内任意
+拐点都可以平移到这些关键坐标而不劣化目标，因此在其上求最短路径是完备的。
+
+图中只连接同一行/列上相邻的候选点（两点之间若没有器件本体阻挡即为一条
+「可见」边），所以本结构同时是 Hanan 网格与正交可见性图。
+"""
+from __future__ import annotations
+
+from typing import Iterable, Sequence
+
+from ..geometry import EPS, Point, Rect, segment_rect_intersects
+
+
+def _round(v: float) -> float:
+    return round(float(v), 6)
+
+
+def _unique(values: Iterable[float]) -> list[float]:
+    seen: set[float] = set()
+    out: list[float] = []
+    for value in values:
+        key = _round(value)
+        if key not in seen:
+            seen.add(key)
+            out.append(key)
+    out.sort()
+    return out
+
+
+def _point_strictly_inside(point: Point, rect: Rect) -> bool:
+    return (rect.x0 + EPS < point.x < rect.x1 - EPS
+            and rect.y0 + EPS < point.y < rect.y1 - EPS)
+
+
+def _segment_hits_interior(a: Point, b: Point, rect: Rect) -> bool:
+    inner = Rect(rect.x0 + EPS, rect.y0 + EPS, rect.x1 - EPS, rect.y1 - EPS)
+    if inner.width <= 0.0 or inner.height <= 0.0:
+        return False
+    return segment_rect_intersects(a, b, inner)
+
+
+class HananGrid:
+    """Sparse orthogonal visibility graph over a Hanan candidate grid."""
+
+    def __init__(self, xs: Sequence[float], ys: Sequence[float],
+                 obstacles: Sequence[Rect] = ()) -> None:
+        self.xs = _unique(xs)
+        self.ys = _unique(ys)
+        if len(self.xs) < 2 or len(self.ys) < 2:
+            raise ValueError("HananGrid needs at least 2 distinct x and y coordinates")
+        self.nx = len(self.xs)
+        self.ny = len(self.ys)
+        self.obstacles = [Rect(r.x0, r.y0, r.x1, r.y1) for r in obstacles]
+        self._node_ids: dict[tuple[float, float], int] = {}
+        for j, y in enumerate(self.ys):
+            for i, x in enumerate(self.xs):
+                self._node_ids[(x, y)] = j * self.nx + i
+        self._build_passability()
+        self._build_edges()
+
+    # -- construction -----------------------------------------------------
+    def _build_passability(self) -> None:
+        blocked = bytearray(self.nx * self.ny)
+        for j, y in enumerate(self.ys):
+            for i, x in enumerate(self.xs):
+                point = Point(x, y)
+                for rect in self.obstacles:
+                    if _point_strictly_inside(point, rect):
+                        blocked[j * self.nx + i] = 1
+                        break
+        self._blocked = blocked
+
+    def _build_edges(self) -> None:
+        nx, ny = self.nx, self.ny
+        self.h_open: list[list[bool]] = [[False] * ny for _ in range(nx - 1)]
+        for j, y in enumerate(self.ys):
+            for i in range(nx - 1):
+                if self._blocked[j * nx + i] or self._blocked[j * nx + i + 1]:
+                    continue
+                a = Point(self.xs[i], y)
+                b = Point(self.xs[i + 1], y)
+                if not any(_segment_hits_interior(a, b, rect) for rect in self.obstacles):
+                    self.h_open[i][j] = True
+        self.v_open: list[list[bool]] = [[False] * (ny - 1) for _ in range(nx)]
+        for j in range(ny - 1):
+            for i, x in enumerate(self.xs):
+                if self._blocked[j * nx + i] or self._blocked[(j + 1) * nx + i]:
+                    continue
+                a = Point(x, self.ys[j])
+                b = Point(x, self.ys[j + 1])
+                if not any(_segment_hits_interior(a, b, rect) for rect in self.obstacles):
+                    self.v_open[i][j] = True
+
+    # -- queries ------------------------------------------------------------
+    def point_of(self, node: int) -> Point:
+        return Point(self.xs[node % self.nx], self.ys[node // self.nx])
+
+    def node_at(self, point: Point) -> int | None:
+        key = (_round(point.x), _round(point.y))
+        node = self._node_ids.get(key)
+        if node is not None:
+            return node
+        # Tolerant lookup for coordinates produced by float arithmetic.
+        i = self._nearest_index(self.xs, point.x)
+        j = self._nearest_index(self.ys, point.y)
+        if i is None or j is None:
+            return None
+        if abs(self.xs[i] - point.x) <= 1e-6 and abs(self.ys[j] - point.y) <= 1e-6:
+            return j * self.nx + i
+        return None
+
+    @staticmethod
+    def _nearest_index(values: Sequence[float], target: float) -> int | None:
+        import bisect
+
+        if not values:
+            return None
+        pos = bisect.bisect_left(values, target)
+        candidates = [k for k in (pos - 1, pos) if 0 <= k < len(values)]
+        if not candidates:
+            return None
+        return min(candidates, key=lambda k: abs(values[k] - target))
+
+    def is_blocked(self, node: int) -> bool:
+        return bool(self._blocked[node])
+
+    def neighbors(self, node: int) -> list[tuple[int, int, float]]:
+        """Return (neighbour_node, direction, length); direction 0=H, 1=V."""
+        nx, ny = self.nx, self.ny
+        i = node % nx
+        j = node // nx
+        out: list[tuple[int, int, float]] = []
+        if i > 0 and self.h_open[i - 1][j]:
+            out.append((node - 1, 0, self.xs[i] - self.xs[i - 1]))
+        if i < nx - 1 and self.h_open[i][j]:
+            out.append((node + 1, 0, self.xs[i + 1] - self.xs[i]))
+        if j > 0 and self.v_open[i][j - 1]:
+            out.append((node - nx, 1, self.ys[j] - self.ys[j - 1]))
+        if j < ny - 1 and self.v_open[i][j]:
+            out.append((node + nx, 1, self.ys[j + 1] - self.ys[j]))
+        return out
+
+    def path_points(self, path: Sequence[int]) -> list[Point]:
+        return [self.point_of(node) for node in path]
+
+    @property
+    def node_count(self) -> int:
+        return self.nx * self.ny
+
+
+__all__ = ["HananGrid"]

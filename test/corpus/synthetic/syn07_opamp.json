@@ -1,0 +1,13 @@
+{
+  "id": "SYN07",
+  "title": "运放反相放大器",
+  "netlist": [
+    {"type": "V", "name": "VIN", "nodes": ["IN", "0"], "value": 0.1},
+    {"type": "OPAMP", "name": "U1", "nodes": ["SUM", "0", "OUT"]},
+    {"type": "R", "name": "R1", "nodes": ["IN", "SUM"], "value": "1k"},
+    {"type": "R", "name": "RF", "nodes": ["OUT", "SUM"], "value": "10k"},
+    {"type": "R", "name": "RL", "nodes": ["OUT", "0"], "value": "10k"}
+  ],
+  "port_names": {"IN": "Vin", "OUT": "Vout"},
+  "open_ports": true
+}

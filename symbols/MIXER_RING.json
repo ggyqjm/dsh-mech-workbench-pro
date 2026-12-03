@@ -1,0 +1,112 @@
+{
+  "kind": "MIXER_RING",
+  "class": "block",
+  "pins": [
+    {
+      "name": "rf",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "lo",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.24
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "if",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.3,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.3,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.24
+        ],
+        [
+          -0.3,
+          0.1
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.3,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "×",
+      "size": 1.0
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.3,
+    0.5,
+    0.3
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "环形混频器｜教材高频章节（环形混频器）"
+}

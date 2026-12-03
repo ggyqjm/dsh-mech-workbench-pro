@@ -1,0 +1,81 @@
+{
+  "kind": "NC",
+  "class": "connector",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "no_connect",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.1,
+          0.0
+        ],
+        [
+          -0.01,
+          0.0
+        ],
+        [
+          -0.01,
+          -0.09
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.1,
+          -0.18
+        ],
+        [
+          0.26,
+          0.18
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.1,
+          0.18
+        ],
+        [
+          0.26,
+          -0.18
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.18,
+    0.26,
+    0.18
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "不连接(NC)｜GB/T 4728.2（不连接限定符号）"
+}

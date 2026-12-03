@@ -1,0 +1,194 @@
+{
+  "kind": "DFF",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "d",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.42
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "clk",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.45
+      ],
+      "dir": "left",
+      "flags": [
+        "clk"
+      ]
+    },
+    {
+      "name": "q",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.42
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "qn",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.42
+      ],
+      "dir": "right",
+      "flags": [
+        "invert"
+      ]
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          -0.8
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.6,
+          -0.55
+        ],
+        [
+          -0.44,
+          -0.48
+        ],
+        [
+          -0.6,
+          -0.41
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.3,
+        0.42
+      ],
+      "text": "D",
+      "size": 0.8
+    },
+    {
+      "op": "text",
+      "at": [
+        0.32,
+        0.42
+      ],
+      "text": "Q",
+      "size": 0.8
+    },
+    {
+      "op": "text",
+      "at": [
+        0.32,
+        -0.42
+      ],
+      "text": "Q̄",
+      "size": 0.8
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.42
+        ],
+        [
+          -0.6,
+          0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          -0.45
+        ],
+        [
+          -0.6,
+          -0.45
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          0.42
+        ],
+        [
+          0.6,
+          0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          -0.42
+        ],
+        [
+          0.6,
+          -0.42
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.8,
+    0.7,
+    0.8
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "D 触发器｜GB/T 4728.12（边沿触发 D）"
+}

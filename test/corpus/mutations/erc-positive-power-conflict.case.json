@@ -1,0 +1,32 @@
+{
+  "id": "erc-positive-power-conflict",
+  "stage": "erc",
+  "description": "Two power rail markers on the same net — ERC-012 must fire.",
+  "design": {
+    "version": 2,
+    "sheets": [
+      {
+        "id": "main",
+        "components": [
+          {"ref": "VCC5", "kind": "Rail", "pose": {"x": 0, "y": 0, "rot": 0, "mirror": 0}, "params": {}},
+          {"ref": "VCC12", "kind": "Rail", "pose": {"x": 1, "y": 0, "rot": 0, "mirror": 0}, "params": {}}
+        ],
+        "nets": [
+          {"name": "P", "class": "power", "pins": ["VCC5.1", "VCC12.1"], "constraints": {}}
+        ],
+        "ports": [],
+        "constraints": []
+      }
+    ],
+    "styles": {}
+  },
+  "symbols": [
+    {
+      "kind": "Rail", "class": "marker",
+      "pins": [{"name": "1", "number": "1", "etype": "power_in", "at": [0.0, -0.3], "dir": "down"}],
+      "body": [{"op": "line", "pts": [[-0.3, 0.0], [0.3, 0.0]]}],
+      "bbox": [-0.3, -0.3, 0.3, 0.1], "capability": "both"
+    }
+  ],
+  "expect": {"status": "fail", "rules": ["ERC-012"]}
+}

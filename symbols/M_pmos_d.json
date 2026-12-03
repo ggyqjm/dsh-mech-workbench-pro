@@ -1,0 +1,169 @@
+{
+  "kind": "M_pmos_d",
+  "class": "transistor",
+  "pins": [
+    {
+      "name": "G",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -1.0,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "D",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        1.0
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "S",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.0,
+        -1.0
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          0.0
+        ],
+        [
+          -0.45,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.45,
+          -0.42
+        ],
+        [
+          -0.45,
+          0.42
+        ]
+      ],
+      "width": 1.68
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          -0.42
+        ],
+        [
+          -0.2,
+          0.42
+        ]
+      ],
+      "width": 1.96
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          0.28
+        ],
+        [
+          0.0,
+          0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -1.0
+        ],
+        [
+          0.0,
+          -0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          -0.28
+        ],
+        [
+          0.0,
+          -0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.01,
+          0.0
+        ],
+        [
+          -0.16,
+          0.0825
+        ],
+        [
+          -0.16,
+          -0.0825
+        ]
+      ],
+      "fill": false,
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center",
+    "c_down": true
+  },
+  "bbox": [
+    -1.0,
+    -1.0,
+    0.0,
+    1.0
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "PMOS(耗尽)｜GB/T 4728.5（P 沟道耗尽型 MOS）"
+}

@@ -1,0 +1,6 @@
+#!/usr/bin/env python
+# -*- coding: utf-8 -*-
+from .cli import main
+
+if __name__ == "__main__":
+    raise SystemExit(main(__import__("sys").argv[1:]))

@@ -1,0 +1,117 @@
+{
+  "kind": "MIC",
+  "class": "transducer",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.24,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.24,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.22,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.22
+        ],
+        [
+          0.0,
+          0.22
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "arc",
+      "c": [
+        -0.24,
+        0.0
+      ],
+      "r": 0.1,
+      "ry": 0.2,
+      "start": 125.0,
+      "end": 235.0,
+      "width": 1.4
+    },
+    {
+      "op": "arc",
+      "c": [
+        -0.24,
+        0.0
+      ],
+      "r": 0.16,
+      "ry": 0.3,
+      "start": 125.0,
+      "end": 235.0,
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.245746,
+    0.5,
+    0.245746
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "传声器｜GB/T 4728.10（传声器）"
+}

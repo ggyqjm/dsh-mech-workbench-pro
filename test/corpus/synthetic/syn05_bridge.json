@@ -1,0 +1,13 @@
+{
+  "id": "SYN05",
+  "title": "惠斯通电桥",
+  "netlist": [
+    {"type": "V", "name": "V1", "nodes": ["VIN", "0"], "value": 9},
+    {"type": "R", "name": "R1", "nodes": ["VIN", "A"], "value": "10k"},
+    {"type": "R", "name": "R2", "nodes": ["A", "0"], "value": "10k"},
+    {"type": "R", "name": "R3", "nodes": ["VIN", "B"], "value": "10k"},
+    {"type": "R", "name": "R4", "nodes": ["B", "0"], "value": "12k"}
+  ],
+  "port_names": {"VIN": "Vin", "A": "OUT+", "B": "OUT-"},
+  "open_ports": true
+}

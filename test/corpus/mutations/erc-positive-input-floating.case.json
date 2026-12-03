@@ -1,0 +1,48 @@
+{
+  "id": "erc-positive-input-floating",
+  "stage": "erc",
+  "description": "A NAND input is left without any driver — ERC-011 must warn.",
+  "design": {
+    "version": 2,
+    "sheets": [
+      {
+        "id": "main",
+        "components": [
+          {"ref": "G1", "kind": "NAND", "pose": {"x": 0, "y": 0, "rot": 0, "mirror": 0}, "params": {}},
+          {"ref": "R1", "kind": "R", "pose": {"x": 2, "y": 0, "rot": 0, "mirror": 0}, "params": {}}
+        ],
+        "nets": [
+          {"name": "FLOAT", "class": "digital", "pins": ["G1.in1"], "constraints": {}},
+          {"name": "IN2", "class": "digital", "pins": ["G1.in2"], "constraints": {}},
+          {"name": "OUT", "class": "digital", "pins": ["G1.out", "R1.1"], "constraints": {}},
+          {"name": "GND", "class": "ground", "pins": ["R1.2"], "constraints": {}}
+        ],
+        "ports": [{"name": "B", "direction": "in", "net": "IN2"}],
+        "constraints": []
+      }
+    ],
+    "styles": {}
+  },
+  "symbols": [
+    {
+      "kind": "NAND", "class": "digital",
+      "pins": [
+        {"name": "in1", "number": "1", "etype": "input", "at": [-0.6, -0.15], "dir": "left"},
+        {"name": "in2", "number": "2", "etype": "input", "at": [-0.6, 0.15], "dir": "left"},
+        {"name": "out", "number": "3", "etype": "output", "at": [0.6, 0.0], "dir": "right"}
+      ],
+      "body": [{"op": "rect", "rect": [-0.45, -0.35, 0.45, 0.35]}],
+      "bbox": [-0.6, -0.35, 0.6, 0.35], "capability": "both"
+    },
+    {
+      "kind": "R", "class": "passive",
+      "pins": [
+        {"name": "1", "number": "1", "etype": "passive", "at": [-0.5, 0.0], "dir": "left"},
+        {"name": "2", "number": "2", "etype": "passive", "at": [0.5, 0.0], "dir": "right"}
+      ],
+      "body": [{"op": "rect", "rect": [-0.4, -0.15, 0.4, 0.15]}],
+      "bbox": [-0.5, -0.2, 0.5, 0.2], "capability": "both"
+    }
+  ],
+  "expect": {"status": "pass", "rules": ["ERC-011"]}
+}

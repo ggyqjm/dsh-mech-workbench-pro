@@ -1,0 +1,71 @@
+{
+  "kind": "port",
+  "class": "connector",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "bidirectional",
+      "at": [
+        0.3,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.28,
+          -0.2
+        ],
+        [
+          0.1,
+          -0.2
+        ],
+        [
+          0.1,
+          0.2
+        ],
+        [
+          -0.28,
+          0.2
+        ],
+        [
+          -0.28,
+          -0.2
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.1,
+          0.0
+        ],
+        [
+          0.3,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.28,
+    -0.2,
+    0.3,
+    0.2
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "端口｜GB/T 4728.13（端口标记）"
+}

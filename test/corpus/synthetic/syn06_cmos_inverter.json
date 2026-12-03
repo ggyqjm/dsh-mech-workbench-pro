@@ -1,0 +1,14 @@
+{
+  "id": "SYN06",
+  "title": "CMOS 反相器链（两级）",
+  "netlist": [
+    {"type": "V", "name": "VDD", "nodes": ["VDD", "0"], "value": 5},
+    {"type": "V", "name": "VIN", "nodes": ["IN", "0"], "value": 0},
+    {"type": "M", "name": "MP1", "nodes": ["OUT1", "IN", "VDD"], "polarity": "pmos"},
+    {"type": "M", "name": "MN1", "nodes": ["OUT1", "IN", "0"], "polarity": "nmos"},
+    {"type": "M", "name": "MP2", "nodes": ["OUT2", "OUT1", "VDD"], "polarity": "pmos"},
+    {"type": "M", "name": "MN2", "nodes": ["OUT2", "OUT1", "0"], "polarity": "nmos"}
+  ],
+  "port_names": {"IN": "Vin", "OUT2": "Vout"},
+  "open_ports": true
+}

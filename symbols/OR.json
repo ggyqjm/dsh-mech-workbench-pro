@@ -1,0 +1,129 @@
+{
+  "kind": "OR",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "in1",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.25
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "in2",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.25
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.05,
+        0.0
+      ],
+      "text": "≥1",
+      "size": 1.0,
+      "weight": "bold"
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.25
+        ],
+        [
+          -0.55,
+          0.25
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          -0.25
+        ],
+        [
+          -0.55,
+          -0.25
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          0.0
+        ],
+        [
+          0.55,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.4,
+    0.7,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "或门｜GB/T 4728.12（或）"
+}

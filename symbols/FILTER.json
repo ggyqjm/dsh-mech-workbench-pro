@@ -1,0 +1,104 @@
+{
+  "kind": "FILTER",
+  "class": "amplifier",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.34,
+          -0.26
+        ],
+        [
+          0.34,
+          -0.26
+        ],
+        [
+          0.34,
+          0.26
+        ],
+        [
+          -0.34,
+          0.26
+        ],
+        [
+          -0.34,
+          -0.26
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.34,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.34,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "LP",
+      "size": 0.7
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.26,
+    0.5,
+    0.26
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "有源滤波单元｜GB/T 4728.13（滤波单元）"
+}

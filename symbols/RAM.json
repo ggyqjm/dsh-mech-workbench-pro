@@ -1,0 +1,114 @@
+{
+  "kind": "RAM",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "addr",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "we",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "din",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        0.7,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "dout",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.3
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -0.9
+        ],
+        [
+          0.7,
+          -0.9
+        ],
+        [
+          0.7,
+          0.9
+        ],
+        [
+          -0.7,
+          0.9
+        ],
+        [
+          -0.7,
+          -0.9
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "text": "RAM",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.35,
+        0.05
+      ],
+      "text": "A",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.35,
+        0.05
+      ],
+      "text": "D",
+      "size": 0.6
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.9,
+    0.7,
+    0.9
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "存储器(SRAM)｜GB/T 4728.12（存储器 RAM）"
+}

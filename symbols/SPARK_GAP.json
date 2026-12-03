@@ -1,0 +1,113 @@
+{
+  "kind": "SPARK_GAP",
+  "class": "passive",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.28,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.28,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.28,
+          -0.2
+        ],
+        [
+          -0.28,
+          0.2
+        ],
+        [
+          -0.04,
+          0.0
+        ],
+        [
+          -0.28,
+          -0.2
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          0.28,
+          -0.2
+        ],
+        [
+          0.28,
+          0.2
+        ],
+        [
+          0.04,
+          0.0
+        ],
+        [
+          0.28,
+          -0.2
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.2,
+    0.5,
+    0.2
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "放电间隙｜GB/T 4728.7（放电间隙）"
+}

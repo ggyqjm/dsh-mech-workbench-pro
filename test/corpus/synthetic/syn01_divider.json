@@ -1,0 +1,11 @@
+{
+  "id": "SYN01",
+  "title": "电阻分压器",
+  "netlist": [
+    {"type": "V", "name": "V1", "nodes": ["VIN", "0"], "value": 12},
+    {"type": "R", "name": "R1", "nodes": ["VIN", "MID"], "value": "47k"},
+    {"type": "R", "name": "R2", "nodes": ["MID", "0"], "value": "10k"}
+  ],
+  "port_names": {"VIN": "Vin", "MID": "Vout"},
+  "open_ports": true
+}

@@ -1,0 +1,16 @@
+{
+  "id": "SYN04",
+  "title": "MOS 差分对",
+  "netlist": [
+    {"type": "V", "name": "V1", "nodes": ["VCC", "0"], "value": 15},
+    {"type": "I", "name": "I1", "nodes": ["TAIL", "0"], "value": "1m"},
+    {"type": "M", "name": "M1", "nodes": ["D1", "G1", "TAIL"], "polarity": "nmos"},
+    {"type": "M", "name": "M2", "nodes": ["D2", "G2", "TAIL"], "polarity": "nmos"},
+    {"type": "R", "name": "RD1", "nodes": ["VCC", "D1"], "value": "10k"},
+    {"type": "R", "name": "RD2", "nodes": ["VCC", "D2"], "value": "10k"},
+    {"type": "R", "name": "RG1", "nodes": ["G1", "0"], "value": "100k"},
+    {"type": "R", "name": "RG2", "nodes": ["G2", "0"], "value": "100k"}
+  ],
+  "port_names": {"G1": "IN+", "G2": "IN-", "D1": "OUT+", "D2": "OUT-"},
+  "open_ports": true
+}

@@ -1,0 +1,224 @@
+{
+  "kind": "SRG",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "ser",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.45
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "clk",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.0
+      ],
+      "dir": "left",
+      "flags": [
+        "clk"
+      ]
+    },
+    {
+      "name": "clr",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.45
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "qa",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.8,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "qb",
+      "number": "5",
+      "etype": "output",
+      "at": [
+        0.8,
+        -0.3
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          -0.8
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "text": "SRG",
+      "size": 0.7
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        0.3
+      ],
+      "text": "SER",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        -0.25
+      ],
+      "text": "CLK",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        -0.8
+      ],
+      "text": "CLR",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        0.3
+      ],
+      "text": "Q$_A$",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        -0.25
+      ],
+      "text": "Q$_B$",
+      "size": 0.6
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.45
+        ],
+        [
+          -0.6,
+          0.45
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.0
+        ],
+        [
+          -0.6,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          -0.45
+        ],
+        [
+          -0.6,
+          -0.45
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.8,
+          0.3
+        ],
+        [
+          0.6,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.8,
+          -0.3
+        ],
+        [
+          0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.8,
+    0.8,
+    0.8
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "移位寄存器｜GB/T 4728.12（移位寄存器 SRG）"
+}

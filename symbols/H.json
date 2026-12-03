@@ -1,0 +1,161 @@
+{
+  "kind": "H",
+  "class": "source",
+  "pins": [
+    {
+      "name": "out1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        0.0,
+        0.5
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "out2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        -0.5
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "ctrl1",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "ctrl2",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          0.0,
+          0.42
+        ],
+        [
+          0.42,
+          0.0
+        ],
+        [
+          0.0,
+          -0.42
+        ],
+        [
+          -0.42,
+          0.0
+        ],
+        [
+          0.0,
+          0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.42,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.42,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          0.42
+        ],
+        [
+          0.0,
+          0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.42
+        ],
+        [
+          0.0,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.1
+      ],
+      "text": "+",
+      "size": 0.8
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        -0.14
+      ],
+      "text": "−",
+      "size": 0.8
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.5,
+    0.5,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "受控电压源(流控 CCVS)｜GB/T 4728.3（受控电压源·流控）"
+}

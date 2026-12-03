@@ -1,0 +1,1289 @@
+{
+  "format": "schc-verify-golden-v1",
+  "version": 2,
+  "count": 49,
+  "entries": [
+    {
+      "id": "C1",
+      "kind": "template",
+      "spec_hash": "c0a6583ac567c2405ea76439376e1d8b5dd285730a188933d0d93f45cadfd6c7"
+    },
+    {
+      "id": "C2",
+      "kind": "template",
+      "spec_hash": "b85726a5cd923a2fdf4be9d65968516fe3b1c39621c22c94bc6b7678192499b2"
+    },
+    {
+      "id": "C3",
+      "kind": "template",
+      "spec_hash": "51e8a244f60305bc751baa234a7b2dbf0f3b5d50a4aa20b6164fc77692e42124"
+    },
+    {
+      "id": "F1",
+      "kind": "schematic",
+      "design_hash": "8f3c9310804c866c166d3d090d09259d62ebdb77f4525fd1754c6fc154c4ac07",
+      "stats": {
+        "sheets": 1,
+        "components": 3,
+        "nets": 4,
+        "pins": 7,
+        "ports": 2,
+        "kinds": {
+          "Block": 2,
+          "Sum": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "F2",
+      "kind": "schematic",
+      "design_hash": "8f3c9310804c866c166d3d090d09259d62ebdb77f4525fd1754c6fc154c4ac07",
+      "stats": {
+        "sheets": 1,
+        "components": 3,
+        "nets": 4,
+        "pins": 7,
+        "ports": 2,
+        "kinds": {
+          "Block": 2,
+          "Sum": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "F3",
+      "kind": "schematic",
+      "design_hash": "fde4308103e5ff8c07cdfe46a8bb54c5dc953a5fea751fb1aae9853a6ad8d97a",
+      "stats": {
+        "sheets": 1,
+        "components": 6,
+        "nets": 6,
+        "pins": 13,
+        "ports": 2,
+        "kinds": {
+          "Block": 5,
+          "Sum": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G1",
+      "kind": "schematic",
+      "design_hash": "37f5f96e0d3f0f41d14341d8ae37e60e4e05d7e74894f2bc0b76c041bbde6949",
+      "stats": {
+        "sheets": 1,
+        "components": 9,
+        "nets": 7,
+        "pins": 19,
+        "ports": 2,
+        "kinds": {
+          "C": 2,
+          "Q_npn": 1,
+          "R": 5,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G10",
+      "kind": "schematic",
+      "design_hash": "4f4f89e7d98acc778b8ea8e8cf2e1317adde7a3ce8bc2c39fd1ccf91157acfc8",
+      "stats": {
+        "sheets": 1,
+        "components": 4,
+        "nets": 4,
+        "pins": 8,
+        "ports": 0,
+        "kinds": {
+          "C": 1,
+          "L": 1,
+          "R": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G11",
+      "kind": "schematic",
+      "design_hash": "ec8798426511583a8d62e65ca5524d92d43b1c50ecbd0f2d7b1498c800389cb5",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 3,
+        "pins": 10,
+        "ports": 0,
+        "kinds": {
+          "C": 1,
+          "L": 1,
+          "R": 2,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G12",
+      "kind": "schematic",
+      "design_hash": "4c1c9f9fe95e010711ceb4b09b655e137a14d472c1a5482dabca51006ff37a3c",
+      "stats": {
+        "sheets": 1,
+        "components": 7,
+        "nets": 4,
+        "pins": 14,
+        "ports": 0,
+        "kinds": {
+          "C": 1,
+          "D": 4,
+          "R": 1,
+          "VAC": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G13",
+      "kind": "schematic",
+      "design_hash": "6648bce1516e69fb05eebdf8e54531f8a1c64e5ae6119ebacc5dd4121e3d0a4a",
+      "stats": {
+        "sheets": 1,
+        "components": 6,
+        "nets": 5,
+        "pins": 13,
+        "ports": 0,
+        "kinds": {
+          "C": 1,
+          "I": 1,
+          "Q_npn": 1,
+          "R": 2,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G14",
+      "kind": "schematic",
+      "design_hash": "c1cbbf8d5b0193874e5f35066e58d4540810f286c888d1a509120c84377308df",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 3,
+        "pins": 10,
+        "ports": 0,
+        "kinds": {
+          "G": 1,
+          "R": 3,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G15",
+      "kind": "schematic",
+      "design_hash": "1b4bf2fac301310105a5cdb0f66e596524bbaf72c9f751043133aa0a39ff83a8",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 7,
+        "pins": 17,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "Q_npn": 1,
+          "R": 3,
+          "V": 2
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G16",
+      "kind": "schematic",
+      "design_hash": "943a9b0d540950c060974b9e9e55f737ff0d35006c83679bf482a1ba7f843fd1",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 7,
+        "pins": 17,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "J_njfet": 1,
+          "R": 4,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G17",
+      "kind": "schematic",
+      "design_hash": "2b3a1595764d9b687f6a8fa58d25d09c50d18c94f3d0cc86b4de6e418c3f5bf7",
+      "stats": {
+        "sheets": 1,
+        "components": 21,
+        "nets": 13,
+        "pins": 45,
+        "ports": 2,
+        "kinds": {
+          "C": 4,
+          "Q_npn": 3,
+          "R": 13,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G18",
+      "kind": "schematic",
+      "design_hash": "6493b95a437d71cd4530ce8b379c4ae4961ac74ace9e5a98afc9fac771280a4c",
+      "stats": {
+        "sheets": 1,
+        "components": 9,
+        "nets": 8,
+        "pins": 20,
+        "ports": 2,
+        "kinds": {
+          "C": 2,
+          "Q_npn": 1,
+          "Q_pnp": 1,
+          "R": 4,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G19",
+      "kind": "schematic",
+      "design_hash": "2622065c39f97d8c0429ff03627a275e42cfb142f8ad0f221abd853fce6fb64e",
+      "stats": {
+        "sheets": 1,
+        "components": 13,
+        "nets": 10,
+        "pins": 29,
+        "ports": 0,
+        "kinds": {
+          "R": 8,
+          "U": 3,
+          "V": 2
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G2",
+      "kind": "schematic",
+      "design_hash": "6491ac3fb413f3802adeb69bea0e62dfde9efaf36bbe6d08e3330e8f784e6831",
+      "stats": {
+        "sheets": 1,
+        "components": 9,
+        "nets": 7,
+        "pins": 19,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "M_nmos": 1,
+          "R": 5,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G20",
+      "kind": "schematic",
+      "design_hash": "686e58cc8dc7803c1c438fba21fec3cb3616478d5f079da7583f7e2f2b553aa4",
+      "stats": {
+        "sheets": 1,
+        "components": 7,
+        "nets": 5,
+        "pins": 15,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "R": 3,
+          "U": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G21",
+      "kind": "schematic",
+      "design_hash": "9844641afe4fdfce87da68cb39a4364c2ddd6698450712b2ec1e36d7170f899f",
+      "stats": {
+        "sheets": 1,
+        "components": 4,
+        "nets": 3,
+        "pins": 8,
+        "ports": 0,
+        "kinds": {
+          "C": 1,
+          "R": 2,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G22",
+      "kind": "schematic",
+      "design_hash": "8f84c70873a6367ab7138b12593883997fb9b8b215df421f1c252656740d5b17",
+      "stats": {
+        "sheets": 1,
+        "components": 9,
+        "nets": 5,
+        "pins": 19,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "D": 4,
+          "IC": 1,
+          "R": 1,
+          "VAC": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G23",
+      "kind": "schematic",
+      "design_hash": "c333b0d236f488e999a0f8c8e31d44640b8a8c88532277a6541048686a71bb06",
+      "stats": {
+        "sheets": 1,
+        "components": 4,
+        "nets": 3,
+        "pins": 8,
+        "ports": 0,
+        "kinds": {
+          "C": 1,
+          "D": 1,
+          "R": 1,
+          "VAC": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G24",
+      "kind": "schematic",
+      "design_hash": "ca51327fda9e99d013213fa4542007710aaa911e2d1873c6625450c7a4e228c5",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 5,
+        "pins": 17,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "R": 5,
+          "U": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G25",
+      "kind": "schematic",
+      "design_hash": "2dc70842bf36e36619806e55cbefd72bec6b735c80e9ffc162712dcd22bb0f7c",
+      "stats": {
+        "sheets": 1,
+        "components": 7,
+        "nets": 6,
+        "pins": 20,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "IC": 1,
+          "R": 3,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G26",
+      "kind": "schematic",
+      "design_hash": "c8f419e0f372abae5c37c47db6d3ddee8902f16afed78b5930c1af9e1cdbe697",
+      "stats": {
+        "sheets": 1,
+        "components": 6,
+        "nets": 5,
+        "pins": 13,
+        "ports": 0,
+        "kinds": {
+          "R": 4,
+          "U": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G3",
+      "kind": "schematic",
+      "design_hash": "44d6476af8ebee5ab68b9fd451ed7eab23a0347c2c154357a2d90cdabcb528e9",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 6,
+        "pins": 17,
+        "ports": 0,
+        "kinds": {
+          "C": 2,
+          "Q_npn": 1,
+          "R": 4,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G4",
+      "kind": "schematic",
+      "design_hash": "ae974e47857ad32591c66516168261c979b59a9cbe09516f59c80f30568188eb",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 7,
+        "pins": 18,
+        "ports": 0,
+        "kinds": {
+          "Q_npn": 2,
+          "R": 3,
+          "V": 3
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G5",
+      "kind": "schematic",
+      "design_hash": "46ac61b93f4c713b80e62635c5b8856eccae0a11ffed9933562ad7ede4c945e9",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 4,
+        "pins": 12,
+        "ports": 0,
+        "kinds": {
+          "Q_npn": 2,
+          "R": 2,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G6",
+      "kind": "schematic",
+      "design_hash": "18e086c0a25901a82ea84db2d7f5257689990dace60106c0e1b01c2faa141ca8",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 4,
+        "pins": 12,
+        "ports": 0,
+        "kinds": {
+          "M_nmos": 2,
+          "R": 2,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G7",
+      "kind": "schematic",
+      "design_hash": "9280233f037fd38ada2b1c5ae747036bdec886a2a8ed4df4ddbdbd5d0861b539",
+      "stats": {
+        "sheets": 1,
+        "components": 15,
+        "nets": 10,
+        "pins": 32,
+        "ports": 1,
+        "kinds": {
+          "C": 3,
+          "Q_npn": 2,
+          "R": 9,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G8",
+      "kind": "schematic",
+      "design_hash": "fc60fce6a4e10df59541df0130cbda6271fa7d50634a32b81a7744b05d6c42f3",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 4,
+        "pins": 11,
+        "ports": 0,
+        "kinds": {
+          "R": 3,
+          "U": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "G9",
+      "kind": "schematic",
+      "design_hash": "1384be20c0c93b8499951b329b3066c2dd862b8e4f936b5fcbd03a7bac77bcbb",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 4,
+        "pins": 11,
+        "ports": 0,
+        "kinds": {
+          "R": 3,
+          "U": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "L1",
+      "kind": "schematic",
+      "design_hash": "a38ef8076da967892c975d976fc24e81cb1cedd199d3536ab00510b3dea816da",
+      "stats": {
+        "sheets": 1,
+        "components": 2,
+        "nets": 5,
+        "pins": 6,
+        "ports": 4,
+        "kinds": {
+          "NAND": 2
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "L2",
+      "kind": "schematic",
+      "design_hash": "113f1575e44e5233f230423d9282dd2966f2aafb295f2b090d8fcf64bd0afede",
+      "stats": {
+        "sheets": 1,
+        "components": 2,
+        "nets": 5,
+        "pins": 6,
+        "ports": 4,
+        "kinds": {
+          "TRI": 2
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "L3",
+      "kind": "schematic",
+      "design_hash": "3b9717aaf588d2d5b3b478092ccbc0892e58627ae825869055512edea54a7bde",
+      "stats": {
+        "sheets": 1,
+        "components": 2,
+        "nets": 4,
+        "pins": 6,
+        "ports": 2,
+        "kinds": {
+          "DFF": 1,
+          "NOT": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "L4",
+      "kind": "schematic",
+      "design_hash": "a417ac0d1a0976431d310dad5315393c5e5457cdbc7c7d2b60bfd6d101f81a3e",
+      "stats": {
+        "sheets": 1,
+        "components": 1,
+        "nets": 6,
+        "pins": 6,
+        "ports": 6,
+        "kinds": {
+          "COUNTER": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "L5",
+      "kind": "schematic",
+      "design_hash": "c305703ee6ae1aa12447ff789a92276ac659019de8edf2e11b0f7b7ddfe31f1e",
+      "stats": {
+        "sheets": 1,
+        "components": 1,
+        "nets": 7,
+        "pins": 7,
+        "ports": 7,
+        "kinds": {
+          "MUX": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "L6",
+      "kind": "template",
+      "spec_hash": "875c66d01f399c2cb1b00064ca518a10d6e95715fb52a2559fd0027a241aa713"
+    },
+    {
+      "id": "S1",
+      "kind": "template",
+      "spec_hash": "5e4bf1b7f96c16035e0ed8d318c727b2a1eb4fc856febe4a8271ca3f2e652449"
+    },
+    {
+      "id": "S2",
+      "kind": "template",
+      "spec_hash": "8f0f1a95e0fe9f1b7819370887ed0f150284104e9a312581d5d63591225e6577"
+    },
+    {
+      "id": "S3",
+      "kind": "template",
+      "spec_hash": "41bad470481f261a102e86311886ecacdfe23f102e098bdaede52e5ea48e5a31"
+    },
+    {
+      "id": "S4",
+      "kind": "template",
+      "spec_hash": "47bef7aec5b1181de0e7475860465ae9480a203ef742a2ce9927ec12478c63c5"
+    },
+    {
+      "id": "SYN01",
+      "kind": "schematic",
+      "design_hash": "70cb5808c1d06cc84f1fa3da9ced69f9952bd21d1cd3d21f2ade6cd47d2abda3",
+      "stats": {
+        "sheets": 1,
+        "components": 3,
+        "nets": 3,
+        "pins": 6,
+        "ports": 2,
+        "kinds": {
+          "R": 2,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "SYN02",
+      "kind": "schematic",
+      "design_hash": "aa6d76da1b8a2f66f0c601a9892eaa9a695ebf680b3355a7853796734e4738ce",
+      "stats": {
+        "sheets": 1,
+        "components": 3,
+        "nets": 3,
+        "pins": 6,
+        "ports": 2,
+        "kinds": {
+          "C": 1,
+          "R": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "SYN03",
+      "kind": "schematic",
+      "design_hash": "6c53bd6103a963ebffab46624cb33e6c61ec05cd89ab58c9594c3dbd3cddfdf8",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 6,
+        "pins": 17,
+        "ports": 2,
+        "kinds": {
+          "C": 1,
+          "Q_npn": 1,
+          "R": 4,
+          "V": 2
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "SYN04",
+      "kind": "schematic",
+      "design_hash": "8312432b2c837cc5220e9dba6d5a2afecd162baf3aef96cbbbfac2151451de59",
+      "stats": {
+        "sheets": 1,
+        "components": 8,
+        "nets": 7,
+        "pins": 18,
+        "ports": 4,
+        "kinds": {
+          "I": 1,
+          "M_nmos": 2,
+          "R": 4,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "SYN05",
+      "kind": "schematic",
+      "design_hash": "406b6c65c354abc00206cac57c9e29e357aa84b50c36c9dab622c9884b0cdb80",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 4,
+        "pins": 10,
+        "ports": 3,
+        "kinds": {
+          "R": 4,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "SYN06",
+      "kind": "schematic",
+      "design_hash": "177fa17811bec62eda7d58d5b7b6964c30b702f71051bc2dcc3c247f80329c23",
+      "stats": {
+        "sheets": 1,
+        "components": 6,
+        "nets": 5,
+        "pins": 16,
+        "ports": 2,
+        "kinds": {
+          "M_nmos": 2,
+          "M_pmos": 2,
+          "V": 2
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    },
+    {
+      "id": "SYN07",
+      "kind": "schematic",
+      "design_hash": "313e474da0a8a192ff497d6d2e00a55b3f35e0f5aedda5d02a2f6aa72779cfe9",
+      "stats": {
+        "sheets": 1,
+        "components": 5,
+        "nets": 4,
+        "pins": 11,
+        "ports": 2,
+        "kinds": {
+          "R": 3,
+          "U": 1,
+          "V": 1
+        }
+      },
+      "summary": {
+        "erc_errors": 0,
+        "erc_warnings": 0,
+        "drc_errors": 0,
+        "drc_warnings": 0,
+        "drc_status": "skipped",
+        "readability_score": 100,
+        "label_overlap": 0,
+        "label_on_wire": 0,
+        "crossings": 0,
+        "wire_length": 0.0,
+        "exam_score": 100
+      }
+    }
+  ],
+  "meta": {
+    "stage": "design",
+    "symbols": 104,
+    "generator": "tools/schc_verify.py --update-golden"
+  }
+}

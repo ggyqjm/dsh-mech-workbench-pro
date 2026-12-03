@@ -1,0 +1,191 @@
+{
+  "kind": "DLatch",
+  "class": "logic",
+  "pins": [
+    {
+      "name": "d",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.42
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "en",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "q",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.42
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "qn",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.42
+      ],
+      "dir": "right",
+      "flags": [
+        "invert"
+      ]
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          -0.8
+        ],
+        [
+          0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          0.8
+        ],
+        [
+          -0.6,
+          -0.8
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "text": "DL",
+      "size": 0.7
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        0.3
+      ],
+      "text": "D",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        -0.34,
+        -0.8
+      ],
+      "text": "EN",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        0.3
+      ],
+      "text": "Q",
+      "size": 0.6
+    },
+    {
+      "op": "text",
+      "at": [
+        0.34,
+        -0.8
+      ],
+      "text": "Q̄",
+      "size": 0.6
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          0.42
+        ],
+        [
+          -0.6,
+          0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.7,
+          -0.1
+        ],
+        [
+          -0.6,
+          -0.1
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          0.42
+        ],
+        [
+          0.6,
+          0.42
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.7,
+          -0.42
+        ],
+        [
+          0.6,
+          -0.42
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.8,
+    0.7,
+    0.8
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "D 锁存器｜阎石《数字电子技术基础》锁存器"
+}

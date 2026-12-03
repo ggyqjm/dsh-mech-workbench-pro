@@ -1,0 +1,89 @@
+{
+  "kind": "Sum",
+  "class": "block",
+  "pins": [
+    {
+      "name": "in1",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.36,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "in2",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        0.0,
+        -0.36
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "out",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.36,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0,
+        0
+      ],
+      "r": 0.34,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          0.0
+        ],
+        [
+          0.2,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.2
+        ],
+        [
+          0.0,
+          0.2
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.36,
+    -0.36,
+    0.36,
+    0.34
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "求和点｜GB/T 4728.13（求和点）"
+}

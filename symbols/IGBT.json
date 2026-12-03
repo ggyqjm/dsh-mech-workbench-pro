@@ -1,0 +1,168 @@
+{
+  "kind": "IGBT",
+  "class": "transistor",
+  "pins": [
+    {
+      "name": "G",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -1.0,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "C",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        1.0
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "E",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.0,
+        -1.0
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -1.0,
+          0.0
+        ],
+        [
+          -0.45,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.45,
+          -0.42
+        ],
+        [
+          -0.45,
+          0.42
+        ]
+      ],
+      "width": 1.68
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          -0.42
+        ],
+        [
+          -0.2,
+          0.42
+        ]
+      ],
+      "width": 1.96
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          0.28
+        ],
+        [
+          0.0,
+          0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -1.0
+        ],
+        [
+          0.0,
+          -0.34
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.2,
+          -0.34
+        ],
+        [
+          0.0,
+          -0.34
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          0.05,
+          -0.16
+        ],
+        [
+          -0.1,
+          -0.0775
+        ],
+        [
+          -0.1,
+          -0.2425
+        ]
+      ],
+      "fill": false,
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -1.0,
+    -1.0,
+    0.05,
+    1.0
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "IGBT｜GB/T 4728.5（绝缘栅双极晶体管）"
+}

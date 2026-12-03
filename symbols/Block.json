@@ -1,0 +1,71 @@
+{
+  "kind": "Block",
+  "class": "block",
+  "pins": [
+    {
+      "name": "in",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -1.1,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        1.1,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -1.1,
+          -1.0
+        ],
+        [
+          1.1,
+          -1.0
+        ],
+        [
+          1.1,
+          1.0
+        ],
+        [
+          -1.1,
+          1.0
+        ],
+        [
+          -1.1,
+          -1.0
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center",
+    "defaults": {
+      "width": 1.1,
+      "height": 1.0
+    }
+  },
+  "bbox": [
+    -1.1,
+    -1.0,
+    1.1,
+    1.0
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "功能块｜GB/T 4728.13（方框单元）"
+}

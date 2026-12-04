@@ -147,7 +147,7 @@ def main() -> int:
         stages.append(("verify-perf", perf_args, False))
     if not args.skip_golden:
         stages.append(("golden-compat", [os.path.join(HERE, "schc_golden.py"),
-                                         "--engine", "schc",
+                                         "--engine", "schc-compat",
                                          "--out", os.path.join(ROOT, "test", "out",
                                                                "schc-golden")], False))
 

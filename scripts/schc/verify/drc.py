@@ -308,43 +308,93 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                         location=geom.bbox_rect.center.as_tuple(),
                         data={"page": group["id"]}))
 
-    # Wire checks run on the first page (wires do not carry a page id in the
-    # frozen RoutedIR; single-page designs are exact, multi-page is flagged in
-    # stats["wire_scope"]).
-    first = groups[0]
-    if first["refs"] is None:
-        geoms = dict(all_geoms)
-    else:
-        geoms = {ref: all_geoms[ref] for ref in first["refs"] if ref in all_geoms}
-    sheet0 = next((s for s in placed.sheets if s.id == first["sheet"]),
-                  placed.sheets[0] if placed.sheets else ir.Sheet())
-    page = (first["w"], first["h"]) if first["w"] > 0 and first["h"] > 0 else None
-    page_margin = float(first.get("margin", 0.3) or 0.3)
-    port_nets = frozenset(str(p.net) for s in d.sheets for p in s.ports)
-    stats["wire_scope"] = first["id"]
-
-    # ---- wires ----------------------------------------------------------
+    # ---- wires (page-aware) ---------------------------------------------
+    # v3 multi-page RoutedIR carries a page id on every wire/junction/open.
+    # Each page is checked in its own coordinate space; comparing wires/nets
+    # across pages produced phantom DRC-004/005/006/011 on G17/G19.
     has_routing = bool(route.get("wires") is not None or route.get("opens")
                        or 'wires' in route)
-    wires = _wires(route) if has_routing else []
-    # v3 multi-page RoutedIR carries a page id on every wire.  DRC checks one
-    # page at a time; mixing page-local coordinates from another page creates
-    # phantom danglers/shorts (G17 was the first victim).
-    page_id = str(first.get("id") or "")
-    if page_id:
-        wires = [w for w in wires
-                 if not w.get("page") or str(w["page"]) == page_id]
-    segments = segments_of(wires)
-    stats["wires"] = len(wires)
-    stats["segments"] = len(segments)
-    stats["wire_length"] = wire_length(segments)
-    stats["crossings"] = count_crossings(segments)
+    raw_wires = _wires(route) if has_routing else []
+    stats["wire_scope"] = str(groups[0]["id"])
+    stats["pages_scope"] = [str(group["id"]) for group in groups]
+    stats["unpaged_wires"] = []
+    stats["wires"] = 0
+    stats["segments"] = 0
+    stats["junctions"] = 0
+    stats["crossings"] = 0
+    stats["wire_length"] = 0.0
+    port_nets = frozenset(str(p.net) for s in d.sheets for p in s.ports)
 
-    pin_pos = _pin_positions(geoms, placed)
-    pin_net = {key: net for key, (_point, net) in pin_pos.items()}
-    pin_point = {key: point for key, (point, _net) in pin_pos.items()}
+    def _page_items(key: str, group: Mapping[str, Any], multi: bool
+                    ) -> list[dict[str, Any]]:
+        """route[key] items belonging to *group* (page-less items = first page)."""
+        rows: list[dict[str, Any]] = []
+        for item in route.get(key) or []:
+            if not isinstance(item, Mapping):
+                continue
+            raw_page = item.get("page")
+            if multi:
+                if raw_page and str(raw_page) != str(group["id"]):
+                    continue
+                if not raw_page and group is not groups[0]:
+                    continue
+            rows.append(dict(item))
+        return rows
 
-    if has_routing:
+    for group in groups:
+        page_id = str(group["id"])
+        multi = len(groups) > 1
+        if multi:
+            page_wires = [w for w in raw_wires
+                          if str(w.get("page") or "") == page_id]
+            if group is groups[0]:
+                # Legacy page-less wires belong to the first page only; copying
+                # them into every page recreates cross-page phantom shorts.
+                for wire in raw_wires:
+                    if not wire.get("page"):
+                        page_wires.append(wire)
+                        stats["unpaged_wires"].append(int(wire["index"]))
+        else:
+            page_wires = list(raw_wires)
+        if group["refs"] is None:
+            page_geoms = dict(all_geoms)
+        else:
+            page_geoms = {ref: all_geoms[ref] for ref in sorted(group["refs"])
+                          if ref in all_geoms}
+        segments = segments_of(page_wires)
+        page = ((group["w"], group["h"])
+                if group["w"] > 0 and group["h"] > 0 else None)
+        page_margin = float(group.get("margin", 0.3) or 0.3)
+        page_bands = dict(group.get("bands") or {})
+        sheet_page = next((s for s in placed.sheets if s.id == group["sheet"]),
+                          placed.sheets[0] if placed.sheets else ir.Sheet())
+        page_open_items = _page_items("opens", group, multi)
+        page_junction_items = _page_items("junctions", group, multi)
+        junctions: list[Point] = []
+        for item in page_junction_items:
+            try:
+                junctions.append(Point(float(item.get("x", 0.0)),
+                                       float(item.get("y", 0.0))))
+            except (TypeError, ValueError):
+                continue
+        stats["wires"] += len(page_wires)
+        stats["segments"] += len(segments)
+        stats["junctions"] += len(junctions)
+        stats["wire_length"] = round(
+            stats["wire_length"] + wire_length(segments), 6)
+        page_route = dict(route)
+        page_route["opens"] = page_open_items
+        page_refs = set(page_geoms)
+        page_nets = [net for net in sheet_page.nets
+                     if any(pin.component in page_refs for pin in net.pins)]
+        pin_pos = _pin_positions(page_geoms, placed)
+        pin_net = {key: net for key, (_point, net) in pin_pos.items()}
+        pin_point = {key: point for key, (point, _net) in pin_pos.items()}
+
+        if not has_routing:
+            continue
+        stats["crossings"] += count_crossings(segments)
+
         # per segment checks
         for seg in segments:
             if seg.length <= EPS:
@@ -367,7 +417,7 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                             "wire on net %r leaves the %.2fx%.2f cell sheet"
                             % (seg.net, w, h), nets=[seg.net], location=p.as_tuple()))
                         break
-            for geom in geoms.values():
+            for geom in page_geoms.values():
                 body = geom.body_rect
                 if body is None:
                     continue
@@ -416,15 +466,7 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                         "different nets %r and %r touch/overlap — electrical short"
                         % (s1.net, s2.net), nets=[s1.net, s2.net]))
 
-        # junction handling
-        junctions = []
-        for item in route.get("junctions") or []:
-            if isinstance(item, Mapping):
-                junctions.append(Point(float(item.get("x", 0.0)),
-                                       float(item.get("y", 0.0))))
-            elif isinstance(item, (list, tuple)) and len(item) >= 2:
-                junctions.append(Point(float(item[0]), float(item[1])))
-        stats["junctions"] = len(junctions)
+        # junction handling (page-local)
         for point in junctions:
             nets_touching = {s.net for s in segments
                              if _point_on(s, point, cfg["junction_tol"])}
@@ -452,14 +494,10 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                                       cfg["junction_tol"]), point.x, point.y),
                 nets=[net], location=point.as_tuple()))
 
-        # off-grid free vertices (D6 of the v1 exam gate): a bend that is not
-        # anchored to a pin/junction must sit on the half-cell grid.  Placement
-        # page coordinates are offset by the page band margin, so the grid
-        # phase is taken from bands.left/bottom (0 when absent).
+        # off-grid free vertices (D6 of the v1 exam gate)
         grid = float(cfg["grid"])
-        bands = first.get("bands") or {}
-        grid_x0 = float(bands.get("left", 0.0))
-        grid_y0 = float(bands.get("bottom", 0.0))
+        grid_x0 = float(page_bands.get("left", 0.0))
+        grid_y0 = float(page_bands.get("bottom", 0.0))
         seen_off: set[tuple[float, float]] = set()
         pin_points = list(pin_point.values())
         if stats["pin_checks"]:
@@ -489,7 +527,7 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
             for seg in segments:
                 for point in (seg.a, seg.b):
                     if _endpoint_connected(seg, point, segments, pin_pos, pin_net,
-                                           junctions, route, cfg,
+                                           junctions, page_route, cfg,
                                            port_nets=port_nets, page=page,
                                            margin=page_margin):
                         continue
@@ -499,10 +537,10 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                         % (seg.net, point.x, point.y), nets=[seg.net],
                         location=point.as_tuple()))
 
-        # pin connectivity
+        # pin connectivity (page-local pins and page-local wires)
         if stats["pin_checks"]:
             for key, (point, net) in pin_pos.items():
-                if not _net_has_wire(net, wires):
+                if not _net_has_wire(net, page_wires):
                     continue
                 if any(s.net == net and point_segment_distance(point, s.a, s.b)
                        <= cfg["pin_tol"] for s in segments):
@@ -513,29 +551,27 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                     % (key, net), nets=[net], refs=[key],
                     location=point.as_tuple()))
 
-        # unrouted nets / explicit opens
-        open_nets = {str(item.get("net")) for item in route.get("opens") or []
-                     if isinstance(item, Mapping)}
-        for net in sheet0.nets:
+        # unrouted nets / explicit opens (only nets with pins on this page)
+        open_nets = {str(item.get("net")) for item in page_open_items}
+        for net in page_nets:
             if net.klass == "nc" or len(net.pins) < 2:
                 continue
             if net.name in open_nets:
                 continue  # reported once per explicit open below
-            if not _net_has_wire(net.name, wires):
+            if not _net_has_wire(net.name, page_wires):
                 findings.append(model.violation(
                     "DRC-011", "error",
                     "net %r has %d pins but no wire (unrouted)"
                     % (net.name, len(net.pins)), nets=[net.name]))
-        for item in route.get("opens") or []:
-            if not isinstance(item, Mapping):
-                continue
+        for item in page_open_items:
             findings.append(model.violation(
                 "DRC-011", "error",
                 "router left net %r open at (%s, %s)"
                 % (item.get("net"), item.get("x"), item.get("y")),
                 nets=[str(item.get("net"))],
                 location=[float(item.get("x", 0.0)), float(item.get("y", 0.0))]))
-    else:
+
+    if not has_routing:
         stats["pin_checks"] = False
 
     findings.sort(key=model.finding_sort_key)

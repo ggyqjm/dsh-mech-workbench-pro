@@ -1100,10 +1100,10 @@ def main(argv):
         special = (isinstance(spec.get("struct"), dict)
                    or isinstance(spec.get("curve"), dict)
                    or isinstance(spec.get("waveform"), dict))
-        if _engine in ("schc", "schc-native", "v2-schc"):
-            # Schematic Compiler v2 (feat/v2-schc). "schc" uses the v1 TikZ
-            # compatibility backend until the native renderer is promoted;
-            # "schc-native" exercises the new place/route/label/render path.
+        if _engine in ("schc", "v3", "schc-native", "v2-schc",
+                       "schc-compat", "schc-v1", "compat"):
+            # Schematic Compiler v3.  "schc" is the native compiler;
+            # "schc-compat" keeps the v1 TikZ emitter as a fallback.
             import schc.api
             result = schc.api.render(spec, engine=_engine)
         elif special:

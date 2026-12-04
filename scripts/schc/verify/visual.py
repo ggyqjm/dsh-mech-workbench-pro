@@ -329,7 +329,9 @@ def run(root: str | None = None, update: bool = False,
     baseline_dir = os.path.join(root, BASELINE_DIR)
     manifest_path = os.path.join(root, MANIFEST)
     baseline_manifest: dict[str, Any] = {}
-    if not update and os.path.isfile(manifest_path):
+    if os.path.isfile(manifest_path):
+        # Load even for --update: a partial update (``--only``) must merge into
+        # the existing manifest instead of dropping every other entry.
         baseline_manifest = _load_json(manifest_path)
 
     import tempfile

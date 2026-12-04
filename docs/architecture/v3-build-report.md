@@ -1,0 +1,75 @@
+# Schematic Compiler v3 — Build Report
+
+> 分支：`feat/v3-schc`（worktree `D:/DSHwork/v3-schc`），基线 `feat/v117@eaa7060`。
+> 状态：**v3 终态门全绿；`engine="schc"` 已是 native 编译器，`engine="schc-compat"` 仅作 v1 回退。**
+
+## 1. 终态实现
+
+### 1.1 canonical 符号（200 类）
+
+- `symbols/`：**200 类** `SymbolSpec` JSON（旧 104 类 + 96 新增）；`generate --check` 可复现。
+- Q/M/J/U 的 pins 使用 `scripts/symbols_anchors.json` 实测锚点（npn B=-0.60、C/E=±0.55；nmos G=-0.70、D/S=±0.55；op amp in1/in2=(-0.85,±0.35)/out=(0.85,0)）。
+- 门类（AND/NAND/OR/NOR/XOR/XNOR/NOT/BUFFER/TRI/SCHMITT）带 ANSI 默认 + IEC 完整 `variants`。
+- `IC/Block/HEADER/R_array/MIXER_RING` 支持 `dynamic_pins`；frontend/place/label/route/verify 全链路展开。
+- `tools/schc_anchor_gate.py`：200/200，0 problems；TikZ/SVG bbox parity worst ≤0.0001。
+
+### 1.2 PageIR / 多页 / 层次
+
+- `scripts/schc/pages.py`：PageIR、PagePort（external/interpage/inter-sheet/rail，peers）、自动分页、pages_from_placement、marker/port 索引、PageIR 校验。
+- `frontend` 保留 `Rail/TP/Probe/NC` marker；`Sheet.markers`、`Sheet.page`、`Design.pages`。
+- `label.solve` 对 `routed["pages"] > 1` 逐页求解，标签带 `page` id；G17 两页 33+6 标签、page gate 0 error。
+- 30 链 5 页、48 件 2 页、多 sheet 端口 peers 互指；所有页坐标独立。
+
+### 1.3 布局 / 布线 / 标注
+
+- `place`：约束 schema（align/symmetry/keepout/proximity/page）硬约束、确定性退火+局部搜索、`edge_clearance=0.2`、严格分页（F3 10.3cm 问题消除，G17 cell 0.693→0.966）。
+- `route`：页感知、方向 A* + Steiner + 完整 rip-up/多起点、真差分对平行/等长、总线 trunk、失败引脚 stitch、`wire_clearance=0.12`。
+- `label`：真实 TikZ `fontprobe` 度量缓存、每页全局求解、leader line、designator 必保、net/value 不可放时降级而不是 solver=none。
+
+### 1.4 渲染 / 风格
+
+- `render.tikz` 与 `render.svg` 从同一 `render.scene` 生成；TikZ 失败直接抛错，不再静默降级。
+- `StyleSpec`：exam/textbook/datasheet；页框、标题栏、页眉/页脚带、端口箭头、页码。
+- Sidecar 升级 `schc.sidecar.v3`，每页一条；TikZ/SVG/sidecar 同页 `scene_hash` 一致。
+
+### 1.5 验证
+
+- `scripts/schc/verify/`：ERC、DRC（page-aware）、readability、exam_gate（D1–D9）、golden、visual（SSIM）、determinism、perf、random1000、native_golden。
+- `native_golden` 49 账目（41 电气 native + 8 模板 v1 路径），**0 allowlist 双断言**。
+
+## 2. 终态证据
+
+| 门 | 结果 |
+|---|---|
+| `tools/schc_gate.py`（18 stages） | **PASS** |
+| canonical anchor gate | **PASS**（200 类） |
+| symbols gate | **PASS**（17 checks，TikZ/SVG parity） |
+| place probe | **PASS**（34/34 黄金图、约束 8/8、多页） |
+| route probe | **PASS**（8/8，含差分/总线/多页） |
+| render probe | **PASS**（3/3 scenes + 8/8 v3 checks） |
+| page gate | **PASS 41/41，0 error** |
+| native golden | **PASS 41/41，0 hard，0 allowlist** |
+| visual regression | **PASS 41/41，SSIM 1.0000** |
+| determinism | **PASS 41/41**（TikZ/SVG/sidecar 字节一致） |
+| perf | **PASS**：50 元件 geometry 0.18s / 全链 2.8s；41 图 41.4s（<60s） |
+| random1000 | **PASS** 1000/1000 legal/frontend/ERC + 25/25 native sample |
+| verify mutation | **PASS** fixtures 8/8 + mutation 19/19 killed |
+| golden report | **0 diff**（49 entries） |
+
+## 3. 产品接入
+
+- `scripts/schematic.py` 的 `engine` 路由：
+  - `engine="schc"`：v3 native（默认 v3 路径）。
+  - `engine="schc-native"` / `"v2-native"`：native 别名。
+  - `engine="schc-compat"` / `"schc-v1"`：v1 TikZ 兼容后端（仅回退）。
+- `viz_schematic` 的 spec 直接透传 `engine`；G1 产品 CLI 实测 `engine="schc"` → `schc-tikz` + native 报告。
+
+## 4. 已知边界（非阻塞）
+
+1. 8 张模板图（C1-C3/L6/S1-S4）无 netlist，仍由 v1 专用渲染器绘制；v3 账目把它们单列为 template。
+2. `backend="mpl"` 继续由 v1 兼容层提供；v3 不维护 mpl 画笔。
+3. `schc-compat` 仍依赖 v1 `schematic_tikz`，这是刻意保留的回退路径；native 主路径不依赖它。
+
+## 5. 结论
+
+v3 已达到契约终态：**canonical 符号单源、PageIR 多页、约束布局、页感知布线、真实字体度量、TikZ/SVG 同源、page-aware 验证、native 黄金图 0 allowlist**。`engine="schc"` 已切 native，v1 只作为兼容回退。

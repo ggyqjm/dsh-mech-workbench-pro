@@ -507,13 +507,37 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
         if not feasible:
             continue
         margin = float(cfg.get("label_gap", 0.08))
-        assignment, steps = _search(attempt_tasks, candidates, margin,
-                                    int(cfg.get("max_steps", 40000)))
-        solver_name = "exact"
-        if assignment is None:
-            assignment = _local_search(attempt_tasks, candidates, margin,
-                                       iterations=int(cfg.get("local_search_iters", 500)))
+        # Exact DFS is exponential on dense pages (50-component RC ladder:
+        # 97 labels took >100s).  Above the threshold use the deterministic
+        # local search directly; it still yields 0-overlap or reports a
+        # residual, and keeps the one-command perf budget.
+        exact_max = int(cfg.get("exact_max_tasks", 45))
+        assignment = None
+        steps = 0
+        solver_name = "greedy"
+        if len(attempt_tasks) <= exact_max:
+            assignment, steps = _search(attempt_tasks, candidates, margin,
+                                        int(cfg.get("max_steps", 40000)))
+            solver_name = "exact"
+        if assignment is None and len(attempt_tasks) <= exact_max:
+            assignment = _local_search(
+                attempt_tasks, candidates, margin,
+                iterations=int(cfg.get("local_search_iters", 500)))
             solver_name = "local"
+        if assignment is None and len(attempt_tasks) > exact_max:
+            # Greedy conflict-free assignment.  Dense 50-component pages have
+            # ~100 labels; both exact DFS and the O(n²) local search are far
+            # too slow there.  Greedy is O(tasks × candidates × assigned) and
+            # is deterministic.
+            assigned: dict[str, LabelCandidate] = {}
+            for task in sorted(attempt_tasks,
+                               key=lambda item: (-int(item.priority), item.id)):
+                for cand in candidates.get(task.id) or []:
+                    if all(not candidates_conflict(cand, other, margin)
+                           for other in assigned.values()):
+                        assigned[task.id] = cand
+                        break
+            assignment = assigned
         probe = _build_labeled(routed, attempt_tasks, assignment, page, {},
                                attempt_style, cfg, components_payload,
                                symbols_payload, ports_payload)

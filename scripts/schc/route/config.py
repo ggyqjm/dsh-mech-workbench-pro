@@ -50,10 +50,10 @@ class RouteConfig:
     bend_cost: float = 2.0
     cross_cost: float = 8.0
     length_cost: float = 1.0
-    wire_clearance: float = 0.04
+    wire_clearance: float = 0.12
     pin_clearance: float = 0.0
-    max_ripup: int = 8
-    max_rounds: int = 120
+    max_ripup: int = 3
+    max_rounds: int = 40
     allow_crossings: bool = True
     bus_spacing: float = 0.5
     differential_spacing: float = 0.5
@@ -61,10 +61,10 @@ class RouteConfig:
     net_order: tuple[str, ...] | None = None
     sheet_id: str | None = None
     optimize: bool = True
-    max_expansions: int = 250_000
+    max_expansions: int = 60_000
     page_aware: bool = True
     ripup_batch: int = 4
-    max_order_restarts: int = 5
+    max_order_restarts: int = 2
     bundle_parallel: bool = True
     bundle_equal_length: bool = True
     bundle_length_tolerance: float = 0.12

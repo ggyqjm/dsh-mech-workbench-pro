@@ -1,0 +1,732 @@
+{
+ "format": "schc.native-visual.v1",
+ "version": 1,
+ "width": 320,
+ "ssim_min": 0.99,
+ "pixel_mismatch_max": 0.005,
+ "window": 8,
+ "generated_by": "python -m schc.verify visual --update",
+ "entries": {
+  "F1": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "F1/main__320.png",
+     "w": 320,
+     "h": 188,
+     "sha256": "6aef9dc4c6fb6149a8754208eb5abb16188c22ae1b5031fd2e988b2d609a8074",
+     "page_cm": {
+      "w": 9.115,
+      "h": 5.348
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "F2": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "F2/main__320.png",
+     "w": 320,
+     "h": 188,
+     "sha256": "c6e010ed10d1e0e418b5df34d1b7d3fa84e7008c0879f212a81cfc51b90b14a0",
+     "page_cm": {
+      "w": 9.115,
+      "h": 5.348
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "F3": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "F3/main__320.png",
+     "w": 320,
+     "h": 385,
+     "sha256": "e6b398c56565a81f4acba81993590bb3601e262fb493240b03614f26a5273ee7",
+     "page_cm": {
+      "w": 8.202,
+      "h": 9.854
+     },
+     "cell_cm": 0.863512
+    }
+   ]
+  },
+  "G1": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G1/main__320.png",
+     "w": 320,
+     "h": 206,
+     "sha256": "ce149c749caa976bd9ecfcb59e4e7d05917d037f2e99ec3f7e16794e22ca14e4",
+     "page_cm": {
+      "w": 9.811,
+      "h": 6.289
+     },
+     "cell_cm": 0.973671
+    }
+   ]
+  },
+  "G10": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G10/main__320.png",
+     "w": 320,
+     "h": 240,
+     "sha256": "22355980bee762db328ae4ab02908ebd0cd3074c52628227bb9d8fc8f8bc7957",
+     "page_cm": {
+      "w": 7.391,
+      "h": 5.523
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G11": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G11/main__320.png",
+     "w": 320,
+     "h": 310,
+     "sha256": "0b972a14f028f3f6dc31e1e35ad976161412c4d10b5f4d8c782fcfcf754191f6",
+     "page_cm": {
+      "w": 6.566,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G12": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G12/main__320.png",
+     "w": 320,
+     "h": 238,
+     "sha256": "846eea911d099310b0a112e71412ad28250ebdf496269aee470a451a01591332",
+     "page_cm": {
+      "w": 8.565,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G13": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G13/main__320.png",
+     "w": 320,
+     "h": 248,
+     "sha256": "363161cc395936ff22a7806af0b48e53e551ce563215339cfcd3b9fac9f917d8",
+     "page_cm": {
+      "w": 9.715,
+      "h": 7.524
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G14": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G14/main__320.png",
+     "w": 320,
+     "h": 310,
+     "sha256": "cafe288e4d199b9761937da9ebcfcfed95b0c35d10322b68e620dad23822d0c9",
+     "page_cm": {
+      "w": 6.556,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G15": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G15/main__320.png",
+     "w": 320,
+     "h": 280,
+     "sha256": "3c30be47af43e221540d5705a11e66dacd4482fb15dfe1369a23422051a448c9",
+     "page_cm": {
+      "w": 9.566,
+      "h": 8.348
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G16": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G16/main__320.png",
+     "w": 320,
+     "h": 256,
+     "sha256": "2d8943251206af9096308a3f349b7ca7131c17db30dbd366234aeac47e2fbba7",
+     "page_cm": {
+      "w": 8.066,
+      "h": 6.448
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G17": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G17/main_p1__320.png",
+     "w": 320,
+     "h": 360,
+     "sha256": "404d5ed9724639c6c732e2844e5807cdb33395445afbff58f9c2ef9c8648df5d",
+     "page_cm": {
+      "w": 8.748,
+      "h": 9.821
+     },
+     "cell_cm": 0.947043
+    },
+    {
+     "page": 2,
+     "file": "G17/main_p2__320.png",
+     "w": 320,
+     "h": 261,
+     "sha256": "9a8eb57d08009e2747db27bf29c49b2967f81f310f8d59fdc17d806ddd2d781a",
+     "page_cm": {
+      "w": 7.916,
+      "h": 6.448
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G18": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G18/main__320.png",
+     "w": 320,
+     "h": 363,
+     "sha256": "bf3d2d533f29c6a3344b3c748e20db953106bef99db87aaef1320016700c66c6",
+     "page_cm": {
+      "w": 8.668,
+      "h": 9.825
+     },
+     "cell_cm": 0.937889
+    }
+   ]
+  },
+  "G19": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G19/main_p1__320.png",
+     "w": 320,
+     "h": 334,
+     "sha256": "118ae07287a19574a179792369291b6c0fc06a819c785b29770ba598b2af2613",
+     "page_cm": {
+      "w": 9.411,
+      "h": 9.821
+     },
+     "cell_cm": 0.947043
+    },
+    {
+     "page": 2,
+     "file": "G19/main_p2__320.png",
+     "w": 320,
+     "h": 314,
+     "sha256": "0696c3d55ad1a15d7e0a86ef5bb151fce618b04e69118e6c7c84872038969cdc",
+     "page_cm": {
+      "w": 5.916,
+      "h": 5.799
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G2": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G2/main__320.png",
+     "w": 320,
+     "h": 216,
+     "sha256": "106989b5b59cd62316aac654752ef3be8218b245911f1da4bda548ea0f2337a1",
+     "page_cm": {
+      "w": 9.566,
+      "h": 6.448
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G20": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G20/main__320.png",
+     "w": 320,
+     "h": 191,
+     "sha256": "24ca67455dfb9874704181455249bdff135bfe562baaf6bd16ac58160fa8069e",
+     "page_cm": {
+      "w": 9.715,
+      "h": 5.799
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G21": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G21/main__320.png",
+     "w": 320,
+     "h": 402,
+     "sha256": "cf9c83bfdbe08e1827f5def91eed7ded6abcbd7770d82cc8fc2d346aae11f149",
+     "page_cm": {
+      "w": 5.066,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G22": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G22/main__320.png",
+     "w": 320,
+     "h": 236,
+     "sha256": "09303a1428931ac6e08dcb3a3612b5c6f4c350ac0657bba2750e7b1e6e1aedea",
+     "page_cm": {
+      "w": 9.816,
+      "h": 7.234
+     },
+     "cell_cm": 0.95928
+    }
+   ]
+  },
+  "G23": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G23/main__320.png",
+     "w": 320,
+     "h": 402,
+     "sha256": "2656cd637146595d650625e5f9d040c13b9cb4d6ef65c9434297f73a451491e0",
+     "page_cm": {
+      "w": 5.066,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G24": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G24/main__320.png",
+     "w": 320,
+     "h": 565,
+     "sha256": "2d98a9c56e709c02d4a759a27a2687cd42d16e22101fe6ffebb45101b6febb69",
+     "page_cm": {
+      "w": 5.573,
+      "h": 9.825
+     },
+     "cell_cm": 0.937889
+    }
+   ]
+  },
+  "G25": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G25/main__320.png",
+     "w": 320,
+     "h": 234,
+     "sha256": "406d34759407e92fb7b04f507c4c45b8cd0dec0ab20099efb102b8cb983c84ca",
+     "page_cm": {
+      "w": 9.816,
+      "h": 7.162
+     },
+     "cell_cm": 0.95928
+    }
+   ]
+  },
+  "G26": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G26/main__320.png",
+     "w": 320,
+     "h": 260,
+     "sha256": "e009784aceae1e3cd5d8c4dcb4af722065773af28cbdab9b073bac5249a73716",
+     "page_cm": {
+      "w": 7.916,
+      "h": 6.423
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G3": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G3/main__320.png",
+     "w": 320,
+     "h": 206,
+     "sha256": "281c072be95e47603d5fd718b5352cd709f05c485f40c756ae6736b7f4c3b5fe",
+     "page_cm": {
+      "w": 9.811,
+      "h": 6.289
+     },
+     "cell_cm": 0.973671
+    }
+   ]
+  },
+  "G4": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G4/main__320.png",
+     "w": 320,
+     "h": 332,
+     "sha256": "03480e0aeeb44aa49190002006a3c8a5a7f3d42e028eb21a05c8dc8f6ed00b93",
+     "page_cm": {
+      "w": 9.616,
+      "h": 9.949
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G5": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G5/main__320.png",
+     "w": 320,
+     "h": 179,
+     "sha256": "f9c663b3597c9e4a75b99731b4459531e9a3bc4c941a75ff8ae8580f50a49a52",
+     "page_cm": {
+      "w": 9.916,
+      "h": 5.523
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G6": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G6/main__320.png",
+     "w": 320,
+     "h": 179,
+     "sha256": "a378065213d3d07379caa6d3d3c105ed64f5e12214b2f83ad2d7f34ba9104665",
+     "page_cm": {
+      "w": 9.916,
+      "h": 5.523
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G7": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G7/main__320.png",
+     "w": 320,
+     "h": 341,
+     "sha256": "23560544e1adebb3b90fa97169ee1effb89caef7d06da35e53dc1930578e1acc",
+     "page_cm": {
+      "w": 9.222,
+      "h": 9.821
+     },
+     "cell_cm": 0.947043
+    }
+   ]
+  },
+  "G8": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G8/main__320.png",
+     "w": 320,
+     "h": 202,
+     "sha256": "07930eca276d6804a4d7f2639c843e9c7235eea07c31c4dbb516fcfcf53ca8d3",
+     "page_cm": {
+      "w": 9.216,
+      "h": 5.799
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "G9": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "G9/main__320.png",
+     "w": 320,
+     "h": 235,
+     "sha256": "0040195ad367af7e12fc90e0ed4d45601d284ba3a32ab2b2058a262fc0b9f374",
+     "page_cm": {
+      "w": 7.916,
+      "h": 5.799
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "L1": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "L1/main__320.png",
+     "w": 320,
+     "h": 243,
+     "sha256": "844a192e549f621e85a26c5923986426e67e921cd192ab2b56b11ffd6094440b",
+     "page_cm": {
+      "w": 5.352,
+      "h": 4.048
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "L2": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "L2/main__320.png",
+     "w": 320,
+     "h": 297,
+     "sha256": "d67ae971c901e217a7f953948c458b0e40eed6a9312856719d360c4a14c7aa87",
+     "page_cm": {
+      "w": 4.376,
+      "h": 4.048
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "L3": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "L3/main__320.png",
+     "w": 320,
+     "h": 285,
+     "sha256": "62c6b9e2b0b8b89f0caa111a66f3840d5e2f476cb9aab9722ea91e948213721d",
+     "page_cm": {
+      "w": 5.571,
+      "h": 4.948
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "L4": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "L4/main__320.png",
+     "w": 320,
+     "h": 438,
+     "sha256": "d5adf7505bbe83802ee7a6c79eb5a7e4d818fa8a7bbdea3fefab97de72bb3d96",
+     "page_cm": {
+      "w": 3.766,
+      "h": 5.148
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "L5": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "L5/main__320.png",
+     "w": 320,
+     "h": 438,
+     "sha256": "738dded1e133e672102ca44b949d677d9c32c9ad88d4a4b67374e3e0bfed909d",
+     "page_cm": {
+      "w": 3.766,
+      "h": 5.148
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN01": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN01/SYN01__320.png",
+     "w": 320,
+     "h": 445,
+     "sha256": "1caf3ca39e5447090f794b4f79de8afde42e95bf50c7426d0c7892f2b775343f",
+     "page_cm": {
+      "w": 4.566,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN02": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN02/SYN02__320.png",
+     "w": 320,
+     "h": 328,
+     "sha256": "fb81d4e9a9d344070200c691905eb0f974de8b4715312278cf9651cbace35f93",
+     "page_cm": {
+      "w": 5.39,
+      "h": 5.523
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN03": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN03/SYN03__320.png",
+     "w": 320,
+     "h": 299,
+     "sha256": "9d7ce8db87634a0933d4d958fbd3ead6c30fd69d899092ab69760abd699f3c0f",
+     "page_cm": {
+      "w": 9.066,
+      "h": 8.449
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN04": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN04/SYN04__320.png",
+     "w": 320,
+     "h": 299,
+     "sha256": "1009bcab4648f69906e17ccaa800eb6c04ef3490f3b12e72e2316d62661b1870",
+     "page_cm": {
+      "w": 9.066,
+      "h": 8.449
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN05": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN05/SYN05__320.png",
+     "w": 320,
+     "h": 335,
+     "sha256": "57d669766f2e32c2c452975a5e2e843e1c97ff30171742ece37c1f184f9864b4",
+     "page_cm": {
+      "w": 6.066,
+      "h": 6.349
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN06": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN06/SYN06__320.png",
+     "w": 320,
+     "h": 263,
+     "sha256": "c88e2f7533fe4f14e0200f35898202b6f10fbe39a8b4762d36e449a81773ffa7",
+     "page_cm": {
+      "w": 8.666,
+      "h": 7.099
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  },
+  "SYN07": {
+   "kind": "schematic",
+   "pages": [
+    {
+     "page": 1,
+     "file": "SYN07/SYN07__320.png",
+     "w": 320,
+     "h": 202,
+     "sha256": "420e1525f64304c22f44cd069760fe3e686a8e2c94c269c4bba3481ff3d57ac9",
+     "page_cm": {
+      "w": 9.216,
+      "h": 5.799
+     },
+     "cell_cm": 1.0
+    }
+   ]
+  }
+ }
+}

@@ -100,14 +100,16 @@ def render(spec: dict[str, Any], engine: str | None = None) -> dict[str, Any]:
         raise ValueError("spec.out 必填")
     design = validate(spec)
     chosen = str(engine or spec.get("engine") or "schc").strip().lower()
-    if chosen in ("native", "schc-native", "v2-native"):
+    if chosen in ("native", "schc", "v3", "schc-native", "v2-native"):
         result = _native_pipeline(spec, design)
-        result["engine"] = "schc-native"
-    else:
+        result["engine"] = "schc"
+    elif chosen in ("schc-compat", "schc-v1", "v1", "compat"):
         from .legacy.tikz_backend import render_tikz_compat
 
         result = render_tikz_compat(spec)
-        result["engine"] = "schc"
+        result["engine"] = "schc-compat"
+    else:
+        raise ValueError("unknown engine %r (use schc or schc-compat)" % chosen)
     result["design"] = {
         "components": len(design.sheet().components),
         "nets": len(design.sheet().nets),

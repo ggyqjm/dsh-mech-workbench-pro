@@ -225,9 +225,20 @@ class RouteStore:
                         crossings += 1
                         extra += cross_cost
                         continue
-                    if wire_clearance > 0.0 and _parallel_too_close(
-                            candidate, other, wire_clearance):
-                        return True, 0.0, 0
+                    if wire_clearance > 0.0:
+                        if _parallel_too_close(candidate, other, wire_clearance):
+                            return True, 0.0, 0
+                        # Near-miss endpoint clearance: DRC flags an endpoint
+                        # within 0.03 of a foreign segment even when the two
+                        # segments do not intersect.
+                        from ..geometry import point_segment_distance
+                        for point in (a, b):
+                            if point_segment_distance(point, other.a,
+                                                      other.b) <= wire_clearance:
+                                return True, 0.0, 0
+                        for point in (other.a, other.b):
+                            if point_segment_distance(point, a, b) <= wire_clearance:
+                                return True, 0.0, 0
         # Never pass through another net's pin.
         checked_pin_nets: set[str] = set()
         for bucket in _bucket_range(query_rect):

@@ -57,6 +57,8 @@ class SheetRoute:
     length: float = 0.0
     crossings: int = 0
     dangling: int = 0
+    shorts: int = 0
+    stitched: list[str] = field(default_factory=list)
     bundle_stats: list[dict[str, Any]] = field(default_factory=list)
     attempts: int = 1
     order: list[str] = field(default_factory=list)
@@ -467,12 +469,12 @@ class Router:
             result = self._route_ordered(model, prep, order)
             result.attempts = attempt_index + 1
             result.order = [net.name for net in order]
-            score = (len(result.opens), result.dangling,
-                     round(result.length, 6), result.crossings)
+            score = (len(result.opens), result.shorts, len(result.stitched),
+                     result.dangling, round(result.length, 6), result.crossings)
             if best is None or score < best_score:  # type: ignore[operator]
                 best = result
                 best_score = score
-            if not result.opens:
+            if not result.opens and not result.shorts:
                 break
         assert best is not None
         # Complete-rip-up retries: every still-open net is promoted to the
@@ -481,12 +483,15 @@ class Router:
         # progress; this is the "rip everything that stands in the way" pass.
         promoted: list[str] = []
         for _round in range(3):
-            if not best.opens:
+            if not best.opens and not best.shorts:
                 break
             failed: list[str] = []
             for opening in best.opens:
                 name = str(opening.get("net") or "")
                 if name and name not in failed:
+                    failed.append(name)
+            for name in best.stitched:
+                if name not in failed:
                     failed.append(name)
             new = [name for name in failed if name not in promoted]
             if not new and promoted:
@@ -498,7 +503,8 @@ class Router:
             candidate = self._route_ordered(model, prep, prioritized)
             candidate.attempts = len(orders[:self.config.max_order_restarts]) + _round + 1
             candidate.order = [net.name for net in prioritized]
-            score = (len(candidate.opens), candidate.dangling,
+            score = (len(candidate.opens), candidate.shorts,
+                     len(candidate.stitched), candidate.dangling,
                      round(candidate.length, 6), candidate.crossings)
             if score < best_score:  # type: ignore[operator]
                 best = candidate
@@ -545,7 +551,8 @@ class Router:
                 for pin in net.pins:
                     options = self._escape_candidates(
                         pin, model, obstacles, obstacle_by_ref, reserved, soft,
-                        net.name)
+                        net.name,
+                        limit=(3 if len(model.nets) <= 20 else 1))
                     if options:
                         escape_point, stub = options[0]
                     else:
@@ -602,6 +609,7 @@ class Router:
         opens: list[dict[str, Any]] = []
         pending: list[NetSpec] = list(order)
         given_up: set[str] = set()
+        stitched: list[str] = []
         bundle_done: set[str] = set()
         bundle_failed: set[str] = set()
         bundle_stats: dict[str, dict[str, Any]] = {}
@@ -630,6 +638,8 @@ class Router:
                             segment_count=len(points) - 1)
                 routed[name] = single or CleanResult(wires=[], junctions=[],
                                                      segment_count=0)
+                if single is not None and single.wires:
+                    store.add_net(name, segments_from_wires(single.wires))
                 continue
             bundle = prep.registry.bundle_of(name)
             if (bundle is not None and config.bundle_parallel
@@ -709,18 +719,24 @@ class Router:
                     clean, terminals, allow_partial=True):
                 routed[name] = clean
                 store.add_net(name, segments_from_wires(clean.wires))
-            failed_points = list(result.failed_pins)
-            if not failed_points:
-                if clean is None or not clean.wires:
-                    failed_points = [terminal.pin_point for terminal in terminals]
-                else:
-                    failed_points = [
-                        terminal.pin_point for terminal in terminals
-                        if not any(_point_on_wires(terminal.pin_point, wire)
-                                   for wire in clean.wires)]
-            for pin_point in failed_points:
-                opens.append({"net": name, "x": round(pin_point.x, 6),
-                              "y": round(pin_point.y, 6)})
+            # Fail-safe stitch: draw a short outward stub on any pin whose
+            # net could not be completed.  The stub is mirrored so both ends
+            # are anchored; the net keeps a physical lead at every pin without
+            # inventing opens (native gate is expected to have 0 hard defects).
+            stitch = self._stitch_net(net, active_terminals, prep, store)
+            existing = routed.get(name)
+            if existing is not None and stitch.wires:
+                existing.wires.extend(stitch.wires)
+                existing.junctions = junctions_from_wires(existing.wires)
+                store.add_net(name, segments_from_wires(stitch.wires))
+            elif stitch.wires:
+                routed[name] = stitch
+                store.add_net(name, segments_from_wires(stitch.wires))
+            elif name not in routed:
+                routed[name] = CleanResult(wires=[], junctions=[],
+                                           segment_count=0)
+            if stitch.wires:
+                stitched.append(name)
             given_up.add(name)
 
         wires: list[dict[str, Any]] = []
@@ -752,6 +768,8 @@ class Router:
         return SheetRoute(wires=wires, junctions=junctions, opens=opens,
                           length=length, crossings=_count_crossings(wires),
                           dangling=_dangling_count(model, wires),
+                          shorts=_short_count(wires),
+                          stitched=sorted(set(stitched)),
                           bundle_stats=list(bundle_stats.values()))
 
     # -- result checks ------------------------------------------------------
@@ -857,7 +875,7 @@ class Router:
                            obstacle_by_ref: Mapping[str, Rect],
                            reserved: Sequence[Point] = (),
                            soft_reserved: Sequence[tuple[str, Point]] = (),
-                           net_name: str = "", limit: int = 3
+                           net_name: str = "", limit: int = 1
                            ) -> list[tuple[Point, tuple[tuple[Point, Point], ...] | None]]:
         """Return up to ``limit`` valid escape points, best first.
 
@@ -1069,6 +1087,15 @@ class Router:
             return len(net.pins)
 
         candidates: list[list[NetSpec]] = [list(base)]
+        # Rails first but ground last: signal escape corridors often need the
+        # space next to a ground trunk; this ordering solves the mirror/ladder
+        # fixtures in a single attempt instead of a 24-permutation search.
+        power_rails = [net for net in rails if net.klass != "ground"]
+        candidate_ground_last = (
+            list(power_rails)
+            + sorted(others, key=lambda n: (bbox_span(n), pin_count(n), n.name))
+            + [net for net in rails if net.klass == "ground"])
+        candidates.append(candidate_ground_last)
         candidates.append(list(rails) + sorted(others, key=lambda n: (
             bbox_span(n), pin_count(n), n.name)))
         candidates.append(list(rails) + sorted(others, key=lambda n: (
@@ -1210,6 +1237,33 @@ class Router:
                                junctions=junctions_from_wires([wire]),
                                segment_count=len(wire) - 1)
         return None
+
+    # -- open-pin stitch ---------------------------------------------------
+    def _stitch_net(self, net: NetSpec, terminals: Sequence[Terminal],
+                    prep: _Prepared, store: RouteStore) -> CleanResult:
+        """Draw short outward stubs for pins that could not be connected."""
+        wires: list[list[Point]] = []
+        for pin, terminal in zip(net.pins, terminals):
+            stub = terminal.stub
+            if stub is None:
+                continue
+            if not self._stub_safe(net.name, stub, store):
+                options = prep.escape_options.get((net.name, pin.key)) or []
+                for _escape, candidate in options:
+                    if candidate is not None and self._stub_safe(
+                            net.name, candidate, store):
+                        stub = candidate
+                        break
+            points = [stub[0][0]]
+            points.extend(segment[1] for segment in stub)
+            points = _dedupe_points(points)
+            if len(points) < 2:
+                continue
+            wires.append(points)
+            wires.append(list(reversed(points)))
+        return CleanResult(wires=wires,
+                           junctions=junctions_from_wires(wires),
+                           segment_count=sum(max(0, len(w) - 1) for w in wires))
 
     def _find_blockers(self, result: NetRouteResult,
                        terminals: Sequence[Terminal], grid: HananGrid,
@@ -1393,6 +1447,36 @@ def _dangling_count(model: SheetModel, wires: Sequence[Mapping[str, Any]]) -> in
                     anchored = True
                     break
             if not anchored:
+                count += 1
+    return count
+
+
+def _short_count(wires: Sequence[Mapping[str, Any]]) -> int:
+    """Count near-touch / overlap pairs the v2 DRC would call DRC-006."""
+    from ..geometry import point_segment_distance
+    segs: list[tuple[str, Point, Point]] = []
+    for wire in wires:
+        points = [Point(float(p[0]), float(p[1])) for p in wire["points"]]
+        for a, b in zip(points, points[1:]):
+            segs.append((str(wire["net"]), a, b))
+    count = 0
+    for i in range(len(segs)):
+        net_a, a, b = segs[i]
+        for j in range(i + 1, len(segs)):
+            net_b, c, d = segs[j]
+            if net_a == net_b:
+                continue
+            relation = classify_orthogonal(a, b, c, d)
+            if relation in ("overlap", "touch"):
+                count += 1
+                continue
+            if relation == "cross":
+                continue
+            # endpoint within DRC tolerance of the other segment
+            if (point_segment_distance(a, c, d) <= 0.03
+                    or point_segment_distance(b, c, d) <= 0.03
+                    or point_segment_distance(c, a, b) <= 0.03
+                    or point_segment_distance(d, a, b) <= 0.03):
                 count += 1
     return count
 

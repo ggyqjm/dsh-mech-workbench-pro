@@ -1,0 +1,90 @@
+{
+  "kind": "BNC",
+  "class": "connector",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        -0.5
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.32,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.04,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.32,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.5
+        ],
+        [
+          0.0,
+          -0.32
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.5,
+    0.32,
+    0.32
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "BNC 同轴连接器"
+}

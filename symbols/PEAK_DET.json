@@ -1,0 +1,87 @@
+{
+  "kind": "PEAK_DET",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "in",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "gnd",
+      "number": "3",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        -0.35
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.35
+        ],
+        [
+          0.5,
+          -0.35
+        ],
+        [
+          0.5,
+          0.35
+        ],
+        [
+          -0.5,
+          0.35
+        ],
+        [
+          -0.5,
+          -0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "PKD",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.35,
+    0.5,
+    0.35
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "峰值检波器"
+}

@@ -1,0 +1,254 @@
+{
+  "kind": "SW_DPDT",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.57
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.03
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "4",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        -0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "5",
+      "number": "5",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.12
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "6",
+      "number": "6",
+      "etype": "passive",
+      "at": [
+        0.5,
+        -0.42
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.3
+        ],
+        [
+          -0.18,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.18,
+        0.3
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.18,
+          0.3
+        ],
+        [
+          0.35,
+          0.55
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.38,
+        0.57
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.38,
+        0.03
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          0.57
+        ],
+        [
+          0.38,
+          0.57
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          0.03
+        ],
+        [
+          0.38,
+          0.03
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          -0.15
+        ],
+        [
+          -0.18,
+          -0.15
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.18,
+        -0.15
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.18,
+          -0.15
+        ],
+        [
+          0.35,
+          0.1
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.38,
+        0.12
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.38,
+        -0.42
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          0.12
+        ],
+        [
+          0.38,
+          0.12
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          -0.42
+        ],
+        [
+          0.38,
+          -0.42
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.445,
+    0.5,
+    0.595
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "双刀双掷开关"
+}

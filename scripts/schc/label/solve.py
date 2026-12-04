@@ -1,6 +1,15 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Global label solver for schematic v2 (contract §4).
+"""Global label solver for schematic v3 (contract §3/§4).
+
+Two entry points:
+
+* ``solve(design, routed, symbols, config)`` — single page, unchanged v2
+  behaviour; if ``routed["pages"]`` carries a multi-page PageIR list it
+  dispatches to :func:`solve_pages`.
+* ``solve_pages(...)`` — solve each PageIR page independently with that page's
+  poses/wires/junctions/ports, attach ``page=<id>`` to every label and merge
+  the per-page results into ``LabeledIR["pages"]``.
 
 Pipeline::
 
@@ -19,13 +28,15 @@ import random
 from typing import Any, Iterable
 
 from ..geometry import Point, Rect
+from .annotations import build_page_annotations, content_rect
 from .candidates import (build_component_candidates, build_net_candidates,
                          face_order_for)
 from .conflicts import (Obstacles, candidate_conflicts, candidates_conflict,
                         junction_points, validate_labeled, wire_segments_from_routed)
 from .metrics import TextStyle, resolve_text_style, scaled_style
 from .model import LabelCandidate, LabelTask
-from .transform import attr, pose_dict, world_bbox, world_ink_bbox
+from .transform import (attr, pose_dict, spec_with_params, world_bbox,
+                        world_ink_bbox)
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "font_size_pt": None,
@@ -43,6 +54,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "page": None,
     "auto_page": True,
     "page_growth": (0.0, 2.0),
+    "theme": None,
+    "page_annotations": True,
+    "page_number_format": None,
+    "page_index": 1,
+    "page_total": 1,
 }
 
 
@@ -75,8 +91,18 @@ def _sheet_of(design: object, sheet_id: str | None = None) -> object:
 
 def _styles_of(design: object) -> dict[str, Any]:
     if isinstance(design, dict):
-        return dict(design.get("styles") or {})
-    return dict(getattr(design, "styles", {}) or {})
+        raw = design.get("styles")
+    else:
+        raw = getattr(design, "styles", None)
+    if isinstance(raw, dict):
+        return dict(raw)
+    if raw is None:
+        return {}
+    return {key: getattr(raw, key) for key in
+            ("theme", "page", "grid", "font_family", "font_size_pt", "cell_cm",
+             "wire_width_pt", "symbol_width_pt", "frame", "margin",
+             "font_metrics", "title_block")
+            if getattr(raw, key, None) is not None}
 
 
 def _components(sheet: object) -> list[object]:
@@ -113,6 +139,15 @@ def _get_symbol(symbols: object, kind: str) -> object | None:
     return None
 
 
+def _component_spec(symbols: object, comp: object) -> object | None:
+    """SymbolSpec for one component, with dynamic-pin params applied."""
+    spec = _get_symbol(symbols, str(attr(comp, "kind", "")))
+    if spec is None:
+        return None
+    params = attr(comp, "params", {}) or {}
+    return spec_with_params(spec, params if isinstance(params, dict) else {})
+
+
 def _fmt_value(value: object) -> str:
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
@@ -146,9 +181,12 @@ def _page_from_mapping(raw: object) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
     if "w" in raw and "h" in raw:
-        return {"w": float(raw["w"]), "h": float(raw["h"]),
-                "unit": str(raw.get("unit", "cell")),
-                "margin": float(raw.get("margin", 0.30))}
+        out = dict(raw)
+        out["w"] = float(raw["w"])
+        out["h"] = float(raw["h"])
+        out["unit"] = str(raw.get("unit", "cell"))
+        out["margin"] = float(raw.get("margin", 0.30))
+        return out
     return None
 
 
@@ -169,7 +207,7 @@ def _infer_page(routed: dict, sheet: object, symbols: object,
         p = pose_dict(pose)
         xs.append(p["x"])
         ys.append(p["y"])
-        spec = _get_symbol(symbols, str(attr(comp, "kind", "")))
+        spec = _component_spec(symbols, comp)
         if spec is not None:
             box = world_bbox(spec, p, page_y_axis)
             xs.extend([box.x0, box.x1])
@@ -217,7 +255,7 @@ def _build_tasks(sheet: object, routed: dict, symbols: object,
     for comp in _components(sheet):
         ref = str(attr(comp, "ref", ""))
         kind = str(attr(comp, "kind", ""))
-        spec = _get_symbol(symbols, kind)
+        spec = _component_spec(symbols, comp)
         pose = poses.get(ref) if isinstance(poses, dict) else None
         if pose is None:
             pose = attr(comp, "pose", None)
@@ -309,15 +347,15 @@ def _build_obstacles(sheet: object, routed: dict, symbols: object,
     symbol_rects: list[tuple[str, Rect]] = []
     for comp in _components(sheet):
         ref = str(attr(comp, "ref", ""))
-        spec = _get_symbol(symbols, str(attr(comp, "kind", "")))
+        spec = _component_spec(symbols, comp)
         if spec is None:
             continue
         pose = poses.get(ref) if isinstance(poses, dict) else None
         if pose is None:
             pose = attr(comp, "pose", None)
         symbol_rects.append((ref, world_ink_bbox(spec, pose, page_y_axis)))
-    margin = float(page.get("margin", cfg.get("page_margin", 0.30)))
-    page_rect = Rect(margin, margin, float(page["w"]) - margin, float(page["h"]) - margin)
+    theme = str(page.get("frame") or cfg.get("theme") or "").strip().lower() or None
+    page_rect = content_rect(page, style, theme=theme)
     return Obstacles(symbol_rects=symbol_rects,
                      wire_segments=wire_segments_from_routed(routed),
                      junctions=junction_points(routed),
@@ -451,26 +489,32 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
     for scale in tuple(cfg.get("font_scales") or (1.0,)):
         attempt_style = scaled_style(style, float(scale))
         candidates: dict[str, list[LabelCandidate]] = {}
+        attempt_tasks: list[LabelTask] = []
         feasible = True
         for task in tasks:
             raw = _candidates_for(task, attempt_style, cfg)
             owner = None if task.kind == "net" else task.owner
             good = _filter_unary(raw, obstacles, owner)
             if not good:
-                feasible = False
-                break
+                # Designators are mandatory.  Value/net labels are optional
+                # and must never collapse the whole page to solver="none".
+                if task.kind == "designator":
+                    feasible = False
+                    break
+                continue
             candidates[task.id] = good
+            attempt_tasks.append(task)
         if not feasible:
             continue
         margin = float(cfg.get("label_gap", 0.08))
-        assignment, steps = _search(tasks, candidates, margin,
+        assignment, steps = _search(attempt_tasks, candidates, margin,
                                     int(cfg.get("max_steps", 40000)))
         solver_name = "exact"
         if assignment is None:
-            assignment = _local_search(tasks, candidates, margin,
+            assignment = _local_search(attempt_tasks, candidates, margin,
                                        iterations=int(cfg.get("local_search_iters", 500)))
             solver_name = "local"
-        probe = _build_labeled(routed, tasks, assignment, page, {},
+        probe = _build_labeled(routed, attempt_tasks, assignment, page, {},
                                attempt_style, cfg, components_payload,
                                symbols_payload, ports_payload)
         stats = validate_labeled(probe, attempt_style,
@@ -489,9 +533,9 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
     return best
 
 
-def solve(design: object, routed: dict, symbols: object,
-          config: dict | None = None) -> dict:
-    """Place every component designator/value and requested net label.
+def _solve_single(design: object, routed: dict, symbols: object,
+                  config: dict | None = None) -> dict:
+    """Place labels on one page (the historical v2 path).
 
     Returns a new LabeledIR dictionary; *routed* is never mutated.  If the
     full label set cannot be placed without overlap, optional value labels are
@@ -499,6 +543,8 @@ def solve(design: object, routed: dict, symbols: object,
     """
     cfg = _cfg(config)
     styles = _styles_of(design)
+    if not cfg.get("theme"):
+        cfg["theme"] = styles.get("theme") or None
     style = resolve_text_style(cfg, styles)
     sheet_id = routed.get("sheet_id")
     sheet = _sheet_of(design, str(sheet_id) if sheet_id else None)
@@ -517,6 +563,17 @@ def solve(design: object, routed: dict, symbols: object,
     components_payload = _components_payload(sheet, routed)
     symbols_payload = _symbols_payload(sheet, symbols)
     ports_payload = _ports_payload(sheet)
+    # Page-level decoration inputs (ports, title block, theme) must reach the
+    # annotation builder and the content-rect calculation on every variant.
+    for variant in page_variants:
+        if ports_payload and not variant.get("ports"):
+            variant["ports"] = list(ports_payload)
+        if styles.get("title_block") and not variant.get("title_block"):
+            variant["title_block"] = dict(styles.get("title_block") or {})
+        if styles.get("theme") and not variant.get("theme"):
+            variant["theme"] = styles.get("theme")
+        if not variant.get("sheet"):
+            variant["sheet"] = str(routed.get("sheet_id") or "main")
     designators = [task for task in tasks if task.kind == "designator"]
     nets = [task for task in tasks if task.kind == "net"]
     values_by_owner = {task.owner: task for task in tasks if task.kind == "value"}
@@ -563,6 +620,12 @@ def solve(design: object, routed: dict, symbols: object,
             elif len(designators) + len(nets) < len(partial_tasks):
                 attempt_tier("no-values", designators + nets)
 
+    # Last-resort label tier: net labels are optional.  If the full/partial
+    # attempts still have overlap/on-wire defects, keep mandatory designators
+    # and drop the optional net labels instead of shipping a D3/D4 hard issue.
+    if best is not None and best["score"] > 0 and nets:
+        attempt_tier("designators-only", designators)
+
     if best is None:
         best = {"score": 10 ** 9, "assignment": {}, "style": style,
                 "stats": {"label_overlap": 0, "label_on_wire": 0,
@@ -574,6 +637,15 @@ def solve(design: object, routed: dict, symbols: object,
     labeled = _build_labeled(routed, used_tasks, best["assignment"], page, styles,
                              attempt_style, cfg, components_payload,
                              symbols_payload, ports_payload)
+    if cfg.get("page_annotations", True):
+        labeled["page_annotations"] = build_page_annotations(
+            page, attempt_style, cfg,
+            index=int(cfg.get("page_index", 1) or 1),
+            total=int(cfg.get("page_total", 1) or 1),
+            theme=str(cfg.get("theme") or "") or None)
+        labeled["page_annotations_page"] = str(page.get("id") or "")
+        labeled["page_annotations_index"] = int(cfg.get("page_index", 1) or 1)
+        labeled["page_annotations_total"] = int(cfg.get("page_total", 1) or 1)
     obstacles = _build_obstacles(sheet, routed, symbols, page, style, cfg)
     stats = validate_labeled(labeled, attempt_style,
                              wire_segments_from_routed(routed),
@@ -605,6 +677,165 @@ def solve(design: object, routed: dict, symbols: object,
         "warnings": warnings,
     }
     return labeled
+
+
+# ---------------------------------------------------------------------------
+# PageIR-aware label solving (v3 contract §3)
+# ---------------------------------------------------------------------------
+def _page_mapping(page: object) -> dict[str, Any]:
+    """Normalise a PageIR dict / dataclass into a plain mapping."""
+    if isinstance(page, dict):
+        return dict(page)
+    as_dict = getattr(page, "as_dict", None)
+    if callable(as_dict):
+        return dict(as_dict())
+    keys = ("id", "sheet", "w", "h", "margin", "frame", "title_block",
+            "number", "total", "poses", "wires", "junctions", "labels",
+            "net_labels", "ports", "refs", "opens", "page_y_axis")
+    return {key: getattr(page, key) for key in keys if hasattr(page, key)}
+
+
+def _routed_pages(routed: dict) -> list[dict[str, Any]]:
+    """Return the PageIR list carried by a routed/placement dict."""
+    raw = routed.get("pages") if isinstance(routed, dict) else None
+    if not isinstance(raw, (list, tuple)) or not raw:
+        return []
+    return [_page_mapping(page) for page in raw]
+
+
+def _page_design(design: object, page: dict[str, Any]) -> dict[str, Any]:
+    """A one-sheet DesignIR view containing only the components of *page*."""
+    sheet_id = str(page.get("sheet") or "main")
+    source = _sheet_of(design, sheet_id)
+    refs = {str(ref) for ref in (page.get("refs") or [])}
+    if not refs:
+        refs = {str(ref) for ref in (page.get("poses") or {})}
+    components = [comp for comp in _components(source)
+                  if not refs or str(attr(comp, "ref", "")) in refs]
+    page_sheet = {
+        "id": sheet_id,
+        "components": components,
+        "nets": list(_nets(source)),
+        "ports": list(page.get("ports") or []),
+    }
+    return {"version": 3, "sheets": [page_sheet],
+            "styles": _styles_of(design)}
+
+
+def _page_routed(page: dict[str, Any]) -> dict[str, Any]:
+    """One PageIR page as a page-local RoutedIR input for the label solver."""
+    page_id = str(page.get("id") or page.get("page_id") or "main")
+    width = float(page.get("w", 0.0) or 0.0)
+    height = float(page.get("h", 0.0) or 0.0)
+    margin = float(page.get("margin", 0.30) or 0.30)
+    return {
+        "sheet_id": str(page.get("sheet") or "main"),
+        "poses": dict(page.get("poses") or {}),
+        "wires": list(page.get("wires") or []),
+        "junctions": list(page.get("junctions") or []),
+        "opens": list(page.get("opens") or []),
+        "sheet_sizes": {page_id: {"w": width, "h": height,
+                                  "margin": margin}},
+    }
+
+
+def _page_label_config(config: dict | None, page: dict[str, Any],
+                       index: int, total: int) -> dict[str, Any]:
+    cfg = dict(config or {})
+    cfg["page"] = dict(page)
+    cfg["auto_page"] = False
+    cfg["page_index"] = int(page.get("number") or page.get("index") or index + 1)
+    cfg["page_total"] = int(page.get("total") or total)
+    cfg["page_y_axis"] = str(page.get("page_y_axis") or cfg.get("page_y_axis", "up"))
+    return cfg
+
+
+def solve_pages(design: object, routed: dict, symbols: object,
+                config: dict | None = None) -> dict:
+    """Solve labels independently on every PageIR page and merge the result.
+
+    Each page is solved in its own coordinate space with that page's poses,
+    wires, junctions and ports; every label/net label carries ``page=<id>``.
+    The returned LabeledIR keeps the single-page shape at the top level (all
+    labels concatenated) and adds ``pages[i].labels/net_labels`` per page.
+    """
+    pages = _routed_pages(routed)
+    if not pages:
+        return _solve_single(design, routed, symbols, config)
+    page_labels: list[dict[str, Any]] = []
+    page_entries: list[dict[str, Any]] = []
+    for index, page in enumerate(pages):
+        page = dict(page)
+        page_id = str(page.get("id") or page.get("page_id") or "main:p%d" % (index + 1))
+        page["id"] = page_id
+        page["total"] = int(page.get("total") or len(pages))
+        page["number"] = int(page.get("number") or page.get("index") or index + 1)
+        page_design = _page_design(design, page)
+        page_routed = _page_routed(page)
+        page_config = _page_label_config(config, page, index, len(pages))
+        labeled = _solve_single(page_design, page_routed, symbols, page_config)
+        for item in labeled.get("labels", []):
+            item["page"] = page_id
+        for item in labeled.get("net_labels", []):
+            item["page"] = page_id
+        for port in labeled.get("ports", []):
+            if isinstance(port, dict) and not port.get("page"):
+                port["page"] = page_id
+        labeled["page_id"] = page_id
+        labeled["sheet_id"] = str(page.get("sheet") or "main")
+        page_labels.append(labeled)
+        entry = dict(page)
+        entry["page_id"] = page_id
+        for key in ("components", "symbols", "wires", "junctions", "opens",
+                    "labels", "net_labels", "ports", "page_annotations",
+                    "page_annotations_page", "page_annotations_index",
+                    "page_annotations_total", "page_y_axis", "label_style",
+                    "label_stats"):
+            if key in labeled:
+                entry[key] = labeled[key]
+        page_entries.append(entry)
+
+    first = page_labels[0]
+    result: dict[str, Any] = dict(first)
+    result["sheet_id"] = str(first.get("sheet_id") or routed.get("sheet_id") or "main")
+    result["page"] = dict(page_entries[0])
+    result["pages"] = page_entries
+    for key in ("components", "wires", "junctions", "opens",
+                "labels", "net_labels", "ports"):
+        merged: list[Any] = []
+        for labeled in page_labels:
+            merged.extend(labeled.get(key) or [])
+        result[key] = merged
+    result["symbols"] = {}
+    for labeled in page_labels:
+        result["symbols"].update(dict(labeled.get("symbols") or {}))
+    result.pop("page_annotations", None)
+    result.pop("page_annotations_page", None)
+    result.pop("page_annotations_index", None)
+    result.pop("page_annotations_total", None)
+    stats_keys = ("labels", "net_labels", "leader", "overlap", "on_wire",
+                  "out_of_page", "search_steps")
+    agg: dict[str, Any] = {}
+    for key in stats_keys:
+        agg[key] = sum(int((labeled.get("label_stats") or {}).get(key, 0))
+                       for labeled in page_labels)
+    agg["font_size_pt"] = first.get("label_stats", {}).get("font_size_pt", 10.0)
+    agg["font_scale"] = first.get("label_stats", {}).get("font_scale", 1.0)
+    agg["solver"] = "multi-page"
+    agg["tier"] = "full"
+    agg["pages"] = len(page_labels)
+    agg["warnings"] = [str(w) for labeled in page_labels
+                       for w in ((labeled.get("label_stats") or {}).get("warnings") or [])]
+    result["label_stats"] = agg
+    return result
+
+
+def solve(design: object, routed: dict, symbols: object,
+          config: dict | None = None) -> dict:
+    """Label a single page, or every page when *routed* carries a PageIR list."""
+    if len(_routed_pages(routed)) > 1:
+        return solve_pages(design, routed, symbols, config)
+    return _solve_single(design, routed, symbols, config)
 
 
 def _build_labeled(routed: dict, tasks: list[LabelTask],
@@ -645,6 +876,24 @@ def _build_labeled(routed: dict, tasks: list[LabelTask],
 
 def validate(labeled: dict, config: dict | None = None) -> dict:
     """Re-check a LabeledIR with the same metrics used by the solver."""
+    pages = labeled.get("pages") if isinstance(labeled, dict) else None
+    if isinstance(pages, list) and len(pages) > 1:
+        aggregate: dict[str, Any] = {
+            "label_overlap": 0, "label_on_wire": 0, "out_of_page": 0,
+            "details": [], "label_count": 0, "pages": len(pages),
+        }
+        for page in pages:
+            view = dict(labeled)
+            view.update(page)
+            view["page"] = dict(page)
+            view.pop("pages", None)
+            result = validate(view, config)
+            for key in ("label_overlap", "label_on_wire", "out_of_page",
+                        "label_count"):
+                aggregate[key] += int(result.get(key, 0) or 0)
+            aggregate["details"].extend("%s: %s" % (page.get("id", ""), detail)
+                                        for detail in (result.get("details") or []))
+        return aggregate
     cfg = _cfg(config)
     style_info = dict(labeled.get("label_style") or {})
     style = TextStyle(family=str(style_info.get("family", "serif")),
@@ -653,12 +902,13 @@ def validate(labeled: dict, config: dict | None = None) -> dict:
     page = _page_from_mapping(labeled.get("page"))
     page_rect = None
     if page is not None:
-        margin = float(page.get("margin", cfg.get("page_margin", 0.30)))
-        page_rect = Rect(margin, margin, page["w"] - margin, page["h"] - margin)
+        styles = dict(labeled.get("styles") or {})
+        theme = str(page.get("frame") or styles.get("theme") or "").strip().lower() or None
+        page_rect = content_rect(page, style, theme=theme)
     return validate_labeled(labeled, style,
                             wire_segments_from_routed(labeled),
                             page_rect=page_rect,
                             clearance=float(cfg.get("clearance", 0.045)))
 
 
-__all__ = ["DEFAULT_CONFIG", "solve", "validate", "resolve_page"]
+__all__ = ["DEFAULT_CONFIG", "solve", "solve_pages", "validate", "resolve_page"]

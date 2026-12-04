@@ -1,10 +1,16 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Schematic Compiler v2 — 布局引擎探针（place probe）。
+"""Schematic Compiler v3 — 布局引擎探针（place probe）。
 
-验收口径（t2）：
-  * 分压 / RC / 差分对 / 电桥 / 反相器链 —— 五个电路都产出
-    无重叠（bbox 两两不相交）、无越界（bbox 全在页内）的布局；
+验收口径（t3）：
+  * 五个基础电路 + 14 个扩展用例无重叠（bbox 两两不相交）、无越界；
+  * **v3 约束**：align / symmetry / keepout / proximity / page 逐项实测生效，
+    不可满足的约束必须抛可读的 ``EmbedError``（不许静默忽略）；
+  * **复杂黄金图**：42 个黄金 spec 中所有含网表的图跑 frontend→place，
+    0 重叠 / 0 越界 / 0 页溢出；
+  * **多页每页独立**：页 id/refs 互斥、每页 poses 是页内坐标且全部落在该页
+    bounds 内、page_of 与页 refs 一致；
+  * 模拟退火/局部搜索不劣于初始排布（确定性种子）；
   * 纯 Python：place 包只 import 标准库与 schc 相对模块；
   * 确定性：同一输入两次求解结果完全一致；
   * 只读：求解前后 Design.as_dict() 不变。
@@ -13,6 +19,7 @@
     python tools/schc_place_probe.py                 # 跑全部用例（人读文本）
     python tools/schc_place_probe.py --json out.json # 同时落 JSON 报告
     python tools/schc_place_probe.py --symbols auto|none|DIR
+    python tools/schc_place_probe.py --skip-golden    # 跳过 42 黄金图回归
     python tools/schc_place_probe.py --stress 40     # 附加随机梯形语料压力测试
     python tools/schc_place_probe.py --fuzz 60       # 附加全符号库随机网表测试
     python tools/schc_place_probe.py --corpus test/corpus/synthetic
@@ -38,8 +45,10 @@ if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
 from schc.geometry import Rect, rects_overlap  # noqa: E402
-from schc.ir import Component, Design, Net, PinRef, Port, Sheet, Pose  # noqa: E402
-from schc.place import normalize_config, solve  # noqa: E402
+from schc.ir import (Component, Design, Net, PageSpec, PinRef, Port,  # noqa: E402
+                     Sheet, Pose)
+from schc.place import normalize_config, solve, solve_pages  # noqa: E402
+from schc.place.constraints import EmbedError  # noqa: E402
 from schc.place.graph import build_graph, world_shape  # noqa: E402
 
 DEFAULT_SYMBOLS = os.path.join(ROOT, "symbols")
@@ -442,24 +451,474 @@ CASES = [
 
 
 # ---------------------------------------------------------------------------
+# v3 约束用例（align / symmetry / keepout / proximity / page / 不可满足）
+# ---------------------------------------------------------------------------
+def with_place_constraints(design: Design,
+                           constraints: Sequence[dict[str, Any]]) -> Design:
+    design.sheets[0].constraints = [dict(item) for item in constraints]
+    return design
+
+
+def circuit_constraint_align() -> Design:
+    return with_place_constraints(circuit_rc_parallel_bank(), [
+        {"type": "align", "refs": ["C1", "C2", "C3", "C4"], "axis": "y"},
+    ])
+
+
+def circuit_constraint_symmetry() -> Design:
+    return with_place_constraints(circuit_diff_pair(), [
+        {"type": "symmetry", "refs": ["Q1", "Q2"], "axis": "x"},
+    ])
+
+
+def circuit_constraint_proximity() -> Design:
+    return with_place_constraints(circuit_rc_parallel_bank(), [
+        {"type": "proximity", "refs": ["C1", "C4"], "max": 4.0},
+    ])
+
+
+def circuit_constraint_page() -> Design:
+    comps = [comp("R1", "R"), comp("R2", "R"), comp("V1", "V"),
+             comp("R3", "R"), comp("R4", "R"), comp("V2", "V")]
+    nets = [net("A", "analog", ["V1.1", "R1.1"]),
+            net("B", "analog", ["R1.2", "R2.1"]),
+            net("G1", "ground", ["V1.2", "R2.2"]),
+            net("C", "analog", ["V2.1", "R3.1"]),
+            net("D", "analog", ["R3.2", "R4.1"]),
+            net("G2", "ground", ["V2.2", "R4.2"])]
+    design = make_design([Sheet(id="main", components=comps, nets=nets,
+                                ports=[])])
+    return with_place_constraints(design, [
+        {"type": "page", "refs": ["R1", "R2", "V1"], "page": 1},
+        {"type": "page", "refs": ["R3", "R4", "V2"], "page": 2},
+    ])
+
+
+def circuit_constraint_page_split() -> Design:
+    """page 约束落在同一个链块内部：必须按页拆块、每页独立。"""
+    design = circuit_divider()
+    return with_place_constraints(design, [
+        {"type": "page", "refs": ["R1"], "page": 1},
+        {"type": "page", "refs": ["R2", "V1"], "page": 2},
+    ])
+
+
+def circuit_constraint_pagespec() -> Design:
+    """固定 PageSpec：页尺寸/页框/标题栏必须原样进入 PageIR。"""
+    design = circuit_divider()
+    design.sheets[0].page = PageSpec(id="main", sheet="main", w=12.0, h=14.0,
+                                     margin=0.5, frame="exam",
+                                     title_block={"title": "约束页"})
+    return design
+
+
+def _center_of(graph: Any, poses: dict[str, Any], ref: str,
+               config: dict[str, Any]) -> Any:
+    pose = poses[ref]
+    return world_shape(graph.shape(ref), float(pose["x"]), float(pose["y"]),
+                       int(pose["rot"]), int(pose["mirror"]),
+                       str(config["mirror_axis"])).bbox.center
+
+
+def _box_of(graph: Any, poses: dict[str, Any], ref: str,
+            config: dict[str, Any]) -> Rect:
+    pose = poses[ref]
+    return world_shape(graph.shape(ref), float(pose["x"]), float(pose["y"]),
+                       int(pose["rot"]), int(pose["mirror"]),
+                       str(config["mirror_axis"])).bbox
+
+
+def check_constraint_effects(design: Design, placement: dict[str, Any],
+                             symbols: dict[str, Any],
+                             config: dict[str, Any] | None = None) -> list[str]:
+    """独立复测每条 place 约束（不用 place 的 constraint_report 结论）。"""
+    cfg = normalize_config(config)
+    problems: list[str] = []
+    poses = placement["poses"]
+    page_of = placement.get("page_of") or {}
+    for sheet in design.sheets:
+        raw = getattr(sheet, "constraints", None)
+        if isinstance(raw, dict):
+            entries = list(raw.get("place") or [])
+        elif isinstance(raw, (list, tuple)):
+            entries = list(raw)
+        else:
+            entries = []
+        if not entries:
+            continue
+        graph = build_graph(sheet, symbols, cfg)
+        for entry in entries:
+            ctype = str(entry.get("type") or "")
+            refs = [str(ref) for ref in entry.get("refs") or []]
+            if ctype == "align":
+                values = [_center_of(graph, poses, ref, cfg) for ref in refs]
+                coords = [point.x if entry.get("axis") == "x" else point.y
+                          for point in values]
+                if max(coords) - min(coords) > 1e-6:
+                    problems.append("align %r violated: %r"
+                                    % (refs, [round(v, 6) for v in coords]))
+            elif ctype == "symmetry":
+                report = None
+                for page in placement.get("pages", []):
+                    for row in page.get("constraint_report") or []:
+                        if row.get("type") == "symmetry" and \
+                                list(row.get("refs") or []) == refs:
+                            report = row
+                axis = (report or {}).get("axis_value")
+                for index in range(0, len(refs), 2):
+                    left, right = refs[index], refs[index + 1]
+                    ca = _center_of(graph, poses, left, cfg)
+                    cb = _center_of(graph, poses, right, cfg)
+                    if entry.get("axis") == "x":
+                        mid = (ca.x + cb.x) / 2.0
+                        orth = abs(ca.y - cb.y)
+                    else:
+                        mid = (ca.y + cb.y) / 2.0
+                        orth = abs(ca.x - cb.x)
+                    if axis is None or abs(mid - float(axis)) > 1e-6 or orth > 1e-6:
+                        problems.append(
+                            "symmetry %r violated: mid=%r axis=%r orth=%r"
+                            % ([left, right], round(mid, 6), axis, round(orth, 6)))
+            elif ctype == "proximity":
+                ca = _center_of(graph, poses, refs[0], cfg)
+                cb = _center_of(graph, poses, refs[1], cfg)
+                distance = ca.distance_to(cb)
+                if distance > float(entry.get("max", 0)) + 1e-6:
+                    problems.append("proximity %r violated: %.6f > %r"
+                                    % (refs, distance, entry.get("max")))
+            elif ctype == "keepout":
+                rect = Rect(*[float(v) for v in entry.get("rect") or []])
+                for page in placement.get("pages", []):
+                    page_refs = [ref for ref in refs if ref] or \
+                        list(page.get("refs") or [])
+                    for ref in page_refs:
+                        if ref not in poses:
+                            continue
+                        box = _box_of(graph, poses, ref, cfg)
+                        ox = min(box.x1, rect.x1) - max(box.x0, rect.x0)
+                        oy = min(box.y1, rect.y1) - max(box.y0, rect.y0)
+                        if ox > 1e-9 and oy > 1e-9:
+                            problems.append("keepout %r hit by %s on page %s"
+                                            % (list(rect.as_tuple()), ref,
+                                               page.get("id")))
+            elif ctype == "page":
+                pages = sorted({page_of.get(ref, "?") for ref in refs})
+                if len(pages) != 1 or pages[0] == "?":
+                    problems.append("page constraint %r violated: pages=%r"
+                                    % (refs, pages))
+    diagnostics = placement.get("diagnostics") or {}
+    for row in diagnostics.get("constraint_violations") or []:
+        problems.append("place self-report constraint violation: %r" % (row,))
+    return problems
+
+
+def validate_page_independence(design: Design, placement: dict[str, Any],
+                               symbols: dict[str, Any],
+                               config: dict[str, Any] | None = None) -> list[str]:
+    """多页每页独立：refs 互斥覆盖、poses 页内、bounds 内、page_of 一致。"""
+    cfg = normalize_config(config)
+    problems: list[str] = []
+    pages = list(placement.get("pages") or [])
+    if not pages:
+        return ["placement has no pages"]
+    seen: dict[str, str] = {}
+    page_ids = set()
+    all_refs = {component.ref for sheet in design.sheets
+                for component in sheet.components}
+    for page in pages:
+        page_id = str(page.get("id"))
+        if page_id in page_ids:
+            problems.append("duplicate page id %r" % page_id)
+        page_ids.add(page_id)
+        refs = [str(ref) for ref in page.get("refs") or []]
+        page_poses = page.get("poses") or {}
+        if set(page_poses) != set(refs):
+            problems.append("page %s: poses keys mismatch refs" % page_id)
+        for ref in refs:
+            if ref in seen:
+                problems.append("ref %s appears on pages %s and %s"
+                                % (ref, seen[ref], page_id))
+            seen[ref] = page_id
+            if placement["page_of"].get(ref) != page_id:
+                problems.append("page_of mismatch for %s (%r != %r)"
+                                % (ref, placement["page_of"].get(ref), page_id))
+        if float(page.get("w", 0)) <= 0 or float(page.get("h", 0)) <= 0:
+            problems.append("page %s has non-positive size" % page_id)
+        bounds_raw = page.get("bounds")
+        if not bounds_raw:
+            problems.append("page %s has no bounds" % page_id)
+            continue
+        bounds = Rect(*[float(value) for value in bounds_raw])
+        sheet = next((item for item in design.sheets
+                      if item.id == page.get("sheet")), None)
+        if sheet is None:
+            problems.append("page %s references unknown sheet" % page_id)
+            continue
+        graph = build_graph(sheet, symbols, cfg)
+        for ref in refs:
+            if ref not in page_poses:
+                continue
+            box = _box_of(graph, page_poses, ref, cfg)
+            if (box.x0 < bounds.x0 - 1e-6 or box.x1 > bounds.x1 + 1e-6
+                    or box.y0 < bounds.y0 - 1e-6 or box.y1 > bounds.y1 + 1e-6):
+                problems.append("page %s: %s outside page bounds" % (page_id, ref))
+    if set(seen) != all_refs:
+        problems.append("pages do not cover all components: missing=%r extra=%r"
+                        % (sorted(all_refs - set(seen))[:6],
+                           sorted(set(seen) - all_refs)[:6]))
+    # 每页的 sheet 尺寸与 placement.sheet_sizes 一致
+    for page in pages:
+        size = (placement.get("sheet_sizes") or {}).get(str(page.get("id")))
+        if size is None:
+            problems.append("sheet_sizes missing page %r" % page.get("id"))
+        elif (abs(float(size["w"]) - float(page["w"])) > 1e-6
+              or abs(float(size["h"]) - float(page["h"])) > 1e-6):
+            problems.append("sheet_sizes mismatch for page %r" % page.get("id"))
+    return problems
+
+
+def check_anneal_improvement(design: Design, symbols: dict[str, Any],
+                             config: dict[str, Any] | None = None) -> list[str]:
+    """退火/局部搜索不得让代价变差（同输入、确定性种子）。"""
+    from schc.place.anneal import optimise
+    from schc.place.cost import page_cost, score
+
+    cfg = normalize_config(config)
+    plain = solve(design, symbols, dict(cfg, anneal_steps=0,
+                                       local_search_passes=0))
+    graph = build_graph(design.sheets[0], symbols, cfg)
+    poses = {ref: dict(pose) for ref, pose in plain["poses"].items()}
+    before = dict(page_cost(poses, graph, cfg))
+    before["area"] = plain["cost"]["area"]
+    before_score = score(before, cfg)
+    result = optimise(poses, graph, [], cfg)
+    after = dict(page_cost(result["poses"], graph, cfg))
+    after["area"] = plain["cost"]["area"]
+    after_score = score(after, cfg)
+    if after_score > before_score + 1e-6:
+        return ["anneal worsened cost: %.6f -> %.6f" % (before_score, after_score)]
+    return []
+
+
+def run_constraint_cases(symbols: dict[str, Any]) -> list[dict[str, Any]]:
+    """v3 约束用例：逐条实测 + 不可满足约束的可读报错。"""
+    reports: list[dict[str, Any]] = []
+    builders = [
+        ("constraint_align", circuit_constraint_align),
+        ("constraint_symmetry", circuit_constraint_symmetry),
+        ("constraint_proximity", circuit_constraint_proximity),
+        ("constraint_page", circuit_constraint_page),
+        ("constraint_page_split", circuit_constraint_page_split),
+        ("constraint_pagespec", circuit_constraint_pagespec),
+    ]
+    for name, builder in builders:
+        design = builder()
+        try:
+            placement = solve(design, symbols, None)
+            problems = check_constraint_effects(design, placement, symbols)
+            problems.extend(validate_page_independence(design, placement,
+                                                       symbols))
+            problems.extend(check_determinism(design, symbols))
+            if name in ("constraint_page", "constraint_page_split"):
+                problems.extend(validate_solve_pages(design, symbols))
+            if name == "constraint_page":
+                pages = placement["pages"]
+                if len(pages) != 2:
+                    problems.append("expected 2 pages, got %d" % len(pages))
+                if {ref for page in pages for ref in page["refs"]} != \
+                        {component.ref for component in design.sheets[0].components}:
+                    problems.append("page refs do not cover all components")
+            if name == "constraint_page_split":
+                if len(placement["pages"]) != 2:
+                    problems.append("page split expected 2 pages, got %d"
+                                    % len(placement["pages"]))
+                if any(len(block["refs"]) == len(design.sheets[0].components)
+                       for block in placement["blocks"]):
+                    problems.append("page constraint did not split the chain block")
+            if name == "constraint_pagespec":
+                page = placement["pages"][0]
+                if (abs(page["w"] - 12.0) > 1e-6
+                        or abs(page["h"] - 14.0) > 1e-6):
+                    problems.append("fixed PageSpec size not honored: %rx%r"
+                                    % (page["w"], page["h"]))
+                if page["frame"] != "exam":
+                    problems.append("PageSpec frame not carried: %r"
+                                    % page.get("frame"))
+                if page.get("title_block", {}).get("title") != "约束页":
+                    problems.append("PageSpec title_block not carried")
+            reports.append({"case": name, "ok": not problems,
+                            "problems": problems, "constraint": True,
+                            "pages": [page["id"] for page in placement["pages"]]})
+        except Exception as exc:  # noqa: BLE001
+            reports.append({"case": name, "ok": False,
+                            "problems": ["exception: %s: %s"
+                                         % (type(exc).__name__, exc)],
+                            "constraint": True})
+    # keepout 用基线布局里的真实位置构造，确保它本来会压到器件
+    try:
+        fixed = {"page_mode": "fixed",
+                 "page_spec": {"w": 10.0, "h": 14.0, "margin": 0.5}}
+        base_design = circuit_divider()
+        base = solve(base_design, symbols, fixed)
+        graph = build_graph(base_design.sheets[0], symbols,
+                            normalize_config())
+        box = _box_of(graph, base["poses"], "R1", normalize_config())
+        rect = [round(box.x0 + 0.1, 3), round(box.y0 + 0.1, 3),
+                round(box.x1 - 0.1, 3), round(box.y1 - 0.1, 3)]
+        design = with_place_constraints(circuit_divider(), [
+            {"type": "keepout", "rect": rect},
+        ])
+        placement = solve(design, symbols, fixed)
+        problems = check_constraint_effects(design, placement, symbols, fixed)
+        moved = placement["poses"]["R1"] != base["poses"]["R1"]
+        if not moved:
+            problems.append("keepout did not move R1 (constraint ineffective)")
+        reports.append({"case": "constraint_keepout", "ok": not problems,
+                        "problems": problems, "constraint": True,
+                        "keepout": rect})
+    except Exception as exc:  # noqa: BLE001
+        reports.append({"case": "constraint_keepout", "ok": False,
+                        "problems": ["exception: %s: %s"
+                                     % (type(exc).__name__, exc)],
+                        "constraint": True})
+    # 不可满足：引用不存在的器件必须抛可读 EmbedError（不许静默忽略）
+    try:
+        design = with_place_constraints(circuit_divider(), [
+            {"type": "align", "refs": ["R1", "R404"], "axis": "y"},
+        ])
+        solve(design, symbols, None)
+        reports.append({"case": "constraint_unsatisfiable", "ok": False,
+                        "problems": ["missing component constraint was not "
+                                     "rejected"], "constraint": True})
+    except EmbedError as exc:
+        ok = "R404" in str(exc) or "unknown" in str(exc)
+        reports.append({"case": "constraint_unsatisfiable", "ok": ok,
+                        "problems": [] if ok else ["EmbedError message not "
+                                                   "readable: %s" % exc],
+                        "constraint": True, "error": str(exc)})
+    except Exception as exc:  # noqa: BLE001
+        reports.append({"case": "constraint_unsatisfiable", "ok": False,
+                        "problems": ["expected EmbedError, got %s: %s"
+                                     % (type(exc).__name__, exc)],
+                        "constraint": True})
+    return reports
+
+
+def validate_solve_pages(design: Design, symbols: dict[str, Any]) -> list[str]:
+    """solve_pages 的 PageIR 字段/页号/每页 poses 必须与 placement 一致。"""
+    problems: list[str] = []
+    result = solve_pages(design, symbols, None)
+    pages = result.get("pages") or []
+    if not pages:
+        return ["solve_pages returned no pages"]
+    by_sheet: dict[str, list[dict[str, Any]]] = {}
+    for entry in pages:
+        by_sheet.setdefault(str(entry.get("sheet")), []).append(entry)
+    for index, page in enumerate(pages):
+        for key in ("id", "sheet", "w", "h", "margin", "frame",
+                    "title_block", "poses", "wires", "junctions", "labels",
+                    "net_labels", "ports", "components", "symbols"):
+            if key not in page:
+                problems.append("PageIR missing %r on page %s"
+                                % (key, page.get("id")))
+        seq = by_sheet.get(str(page.get("sheet")), [])
+        expected = seq.index(page) + 1 if page in seq else index + 1
+        if int(page.get("number", 0)) != expected:
+            problems.append("PageIR number mismatch on page %s" % page.get("id"))
+        if int(page.get("total", 0)) != len(seq):
+            problems.append("PageIR total mismatch on page %s" % page.get("id"))
+        refs = {str(item.get("ref")) for item in page.get("components") or []}
+        if refs != set(page.get("poses") or {}):
+            problems.append("PageIR components/poses mismatch on page %s"
+                            % page.get("id"))
+        if page.get("wires") or page.get("labels") or page.get("net_labels"):
+            problems.append("place-stage PageIR must keep wires/labels empty")
+    return problems
+
+
+# ---------------------------------------------------------------------------
+# 复杂黄金图（42 spec 中所有含网表的图）
+# ---------------------------------------------------------------------------
+def run_golden_cases(symbols: dict[str, Any],
+                     reports: list[dict[str, Any]]) -> dict[str, int]:
+    """42 黄金 spec → frontend.elaborate → place，统计 0 重叠/0 越界。"""
+    try:
+        cases_dir = os.path.join(ROOT, "test", "cases")
+        if cases_dir not in sys.path:
+            sys.path.insert(0, cases_dir)
+        import schematic_specs  # noqa: E402
+        from schc import frontend  # noqa: E402
+    except Exception as exc:  # noqa: BLE001
+        reports.append({"case": "golden", "ok": False,
+                        "problems": ["golden corpus unavailable: %s: %s"
+                                     % (type(exc).__name__, exc)]})
+        return {"total": 0, "passed": 0, "failed": 1, "overlaps": 0,
+                "out_of_bounds": 0, "page_overflow": 0}
+    total = passed = failed = 0
+    overlaps = out_of_bounds = page_overflow = 0
+    for name in sorted(schematic_specs.GOLDEN):
+        spec = dict(schematic_specs.GOLDEN[name])
+        netlist = spec.get("netlist")
+        if not isinstance(netlist, list) or not netlist:
+            continue
+        total += 1
+        try:
+            design = frontend.elaborate(spec)
+            placement = solve(design, symbols, None)
+            report = validate_layout(design, placement, symbols)
+            problems = list(report.get("problems") or [])
+            problems.extend(validate_page_independence(design, placement,
+                                                       symbols))
+            diagnostics = placement.get("diagnostics") or {}
+            overlap_count = len(diagnostics.get("overlaps") or [])
+            out_count = len(diagnostics.get("out_of_bounds") or [])
+            overflow_count = len(diagnostics.get("page_overflow") or [])
+            overlaps += overlap_count
+            out_of_bounds += out_count
+            page_overflow += overflow_count
+            if overlap_count:
+                problems.append("%d overlap(s)" % overlap_count)
+            if out_count:
+                problems.append("%d out-of-bounds" % out_count)
+            if overflow_count:
+                problems.append("%d page overflow(s)" % overflow_count)
+            if problems:
+                failed += 1
+                reports.append({"case": "golden_" + name, "ok": False,
+                                "problems": problems[:8]})
+            else:
+                passed += 1
+        except Exception as exc:  # noqa: BLE001
+            failed += 1
+            reports.append({"case": "golden_" + name, "ok": False,
+                            "problems": ["exception: %s: %s"
+                                         % (type(exc).__name__, exc)]})
+    return {"total": total, "passed": passed, "failed": failed,
+            "overlaps": overlaps, "out_of_bounds": out_of_bounds,
+            "page_overflow": page_overflow}
+
+
+# ---------------------------------------------------------------------------
 # 确定性 / 只读 / 纯 Python
 # ---------------------------------------------------------------------------
 def _jsonable(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
 
 
-def check_determinism(design: Design, symbols: dict[str, Any]) -> list[str]:
-    first = solve(design, symbols, None)
-    second = solve(design, symbols, None)
+def check_determinism(design: Design, symbols: dict[str, Any],
+                      config: dict[str, Any] | None = None) -> list[str]:
+    first = solve(design, symbols, config)
+    second = solve(design, symbols, config)
     problems = []
     if _jsonable(first) != _jsonable(second):
         problems.append("solve() is not deterministic")
     return problems
 
 
-def check_readonly(design: Design, symbols: dict[str, Any]) -> list[str]:
+def check_readonly(design: Design, symbols: dict[str, Any],
+                   config: dict[str, Any] | None = None) -> list[str]:
     before = _jsonable(design.as_dict())
-    solve(design, symbols, None)
+    solve(design, symbols, config)
     after = _jsonable(design.as_dict())
     return [] if before == after else ["solve() mutated DesignIR"]
 
@@ -613,9 +1072,10 @@ def random_netlist(rng: random.Random, trial: int,
 # 主流程
 # ---------------------------------------------------------------------------
 def run_case(name: str, design: Design, symbols: dict[str, Any],
-             stress: bool = False) -> dict[str, Any]:
-    placement = solve(design, symbols, None)
-    report = validate_layout(design, placement, symbols)
+             stress: bool = False, config: dict[str, Any] | None = None,
+             quick: bool = False) -> dict[str, Any]:
+    placement = solve(design, symbols, config)
+    report = validate_layout(design, placement, symbols, config)
     report["case"] = name
     report["blocks"] = [{"kind": b["kind"], "refs": b["refs"]}
                         for b in placement["blocks"]]
@@ -630,7 +1090,24 @@ def run_case(name: str, design: Design, symbols: dict[str, Any],
         "out_of_bounds": placement["diagnostics"]["out_of_bounds"],
         "page_overflow": placement["diagnostics"]["page_overflow"],
         "warnings": placement["diagnostics"]["warnings"][:6],
+        "constraint_violations": placement["diagnostics"].get(
+            "constraint_violations", []),
     }
+    constraint_problems = check_constraint_effects(design, placement, symbols,
+                                                   config)
+    if constraint_problems:
+        report["problems"].extend(constraint_problems)
+        report["ok"] = False
+    page_problems = validate_page_independence(design, placement, symbols,
+                                               config)
+    if page_problems:
+        report["problems"].extend(page_problems)
+        report["ok"] = False
+    if not quick and len(placement["pages"]) > 1:
+        page_ir_problems = validate_solve_pages(design, symbols)
+        if page_ir_problems:
+            report["problems"].extend(page_ir_problems)
+            report["ok"] = False
     if not report["ok"]:
         return report
     # 结构一致性：每个块恰好覆盖一次、rank 单调
@@ -645,8 +1122,10 @@ def run_case(name: str, design: Design, symbols: dict[str, Any],
             if placement["page_of"].get(ref) != page["id"]:
                 report["problems"].append("page_of mismatch for %s" % ref)
                 report["ok"] = False
-    report["determinism_problems"] = check_determinism(design, symbols)
-    report["readonly_problems"] = check_readonly(design, symbols)
+    if quick:
+        return report
+    report["determinism_problems"] = check_determinism(design, symbols, config)
+    report["readonly_problems"] = check_readonly(design, symbols, config)
     if report["determinism_problems"] or report["readonly_problems"]:
         report["ok"] = False
     return report
@@ -657,6 +1136,8 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("--json", default="")
     parser.add_argument("--symbols", default="auto",
                         help="auto | none | <dir>")
+    parser.add_argument("--skip-golden", action="store_true",
+                        help="跳过 42 黄金图回归")
     parser.add_argument("--stress", type=int, default=0)
     parser.add_argument("--fuzz", type=int, default=0)
     parser.add_argument("--corpus", default="",
@@ -690,6 +1171,41 @@ def main(argv: Sequence[str]) -> int:
                  _sizes(report.get("sheet_sizes"))))
         for problem in (report.get("problems") or [])[:8]:
             print("    - %s" % problem)
+
+    print("-" * 78)
+    print("v3 place constraints:")
+    constraint_reports = run_constraint_cases(symbols)
+    for report in constraint_reports:
+        status = "PASS" if report.get("ok") else "FAIL"
+        if not report.get("ok"):
+            failures += 1
+        print("%-24s %s%s" % (report.get("case"), status,
+                              "" if report.get("ok") else
+                              "  " + str((report.get("problems") or ["?"])[0])))
+        for problem in (report.get("problems") or [])[1:6]:
+            print("    - %s" % problem)
+    reports.extend(constraint_reports)
+
+    anneal_problems = check_anneal_improvement(circuit_rc_parallel_bank(),
+                                               symbols)
+    print("anneal non-regression: %s"
+          % ("PASS" if not anneal_problems else "FAIL"))
+    for problem in anneal_problems:
+        print("    - %s" % problem)
+    failures += 1 if anneal_problems else 0
+    reports.append({"case": "anneal_non_regression",
+                    "ok": not anneal_problems,
+                    "problems": anneal_problems})
+
+    golden: dict[str, int] | None = None
+    if not args.skip_golden:
+        print("-" * 78)
+        golden = run_golden_cases(symbols, reports)
+        print("golden: %d/%d passed  overlaps=%d out_of_bounds=%d "
+              "page_overflow=%d"
+              % (golden["passed"], golden["total"], golden["overlaps"],
+                 golden["out_of_bounds"], golden["page_overflow"]))
+        failures += golden["failed"]
 
     pure_problems = check_pure_python()
     print("-" * 78)
@@ -769,9 +1285,11 @@ def main(argv: Sequence[str]) -> int:
 
     report_doc = {
         "ok": failures == 0,
+        "place_version": 3,
         "symbols_source": source,
         "symbols_kinds": len(symbols),
         "pure_python": not pure_problems,
+        "golden": golden,
         "cases": reports,
     }
     if args.json:

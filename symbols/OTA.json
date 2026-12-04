@@ -1,6 +1,7 @@
 {
   "kind": "OTA",
   "class": "amplifier",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "inp",

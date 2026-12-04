@@ -28,6 +28,27 @@ def attr(obj: object, name: str, default: object = None) -> object:
     return getattr(obj, name, default)
 
 
+def spec_with_params(spec: object, params: object = None) -> object:
+    """Expand parameterised symbols (IC/Block/Header/R_array/MIXER_RING).
+
+    A SymbolSpec with ``dynamic_pins`` is only a template: the instance
+    geometry (pin names/sides/bbox) lives in ``Component.params``.  Label
+    placement must see the expanded shape, otherwise an IC with explicit
+    netlist pins is measured as the static default and labels/obstacles land
+    on the wrong box.  Non-dynamic specs pass through unchanged.
+    """
+    if spec is None:
+        return None
+    dynamic = attr(spec, "dynamic_pins", None)
+    if not dynamic:
+        return spec
+    from ..symbols.dynamic import expand_dynamic
+    if isinstance(spec, dict):
+        from ..symbols.spec import SymbolSpec
+        spec = SymbolSpec.from_dict(dict(spec))
+    return expand_dynamic(spec, dict(params or {}))
+
+
 def spec_pin_points(spec: object) -> list[tuple[str, Point]]:
     """Return ``[(pin_name, local_point), ...]`` for a SymbolSpec."""
     out: list[tuple[str, Point]] = []
@@ -147,6 +168,7 @@ def transform_polyline(points: list[Point], pose: object, page_y_axis: str = "up
     return [transform_point(p, pose, page_y_axis) for p in points]
 
 
-__all__ = ["attr", "spec_pin_points", "spec_pin_numbers", "spec_bbox", "spec_body",
-           "spec_texts", "pose_dict", "transform_point", "transform_rect",
-           "world_bbox", "world_pins", "world_ink_bbox", "transform_polyline"]
+__all__ = ["attr", "spec_with_params", "spec_pin_points", "spec_pin_numbers",
+           "spec_bbox", "spec_body", "spec_texts", "pose_dict",
+           "transform_point", "transform_rect", "world_bbox", "world_pins",
+           "world_ink_bbox", "transform_polyline"]

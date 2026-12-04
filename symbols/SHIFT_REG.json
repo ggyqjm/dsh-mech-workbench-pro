@@ -1,0 +1,127 @@
+{
+  "kind": "SHIFT_REG",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "din",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.65,
+        0.42
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "clk",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.65,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "clr",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.65,
+        -0.42
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "q0",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.65,
+        0.42
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "q1",
+      "number": "5",
+      "etype": "output",
+      "at": [
+        0.65,
+        0.15
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "q2",
+      "number": "6",
+      "etype": "output",
+      "at": [
+        0.65,
+        -0.15
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "q3",
+      "number": "7",
+      "etype": "output",
+      "at": [
+        0.65,
+        -0.42
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.65,
+          -0.6
+        ],
+        [
+          0.65,
+          -0.6
+        ],
+        [
+          0.65,
+          0.6
+        ],
+        [
+          -0.65,
+          0.6
+        ],
+        [
+          -0.65,
+          -0.6
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "SRG4",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.65,
+    -0.6,
+    0.65,
+    0.6
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "四位移位寄存器"
+}

@@ -1,0 +1,97 @@
+{
+  "kind": "LEVEL_SHIFTER",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "in",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.55,
+        0.0675
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.55,
+        0.0675
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "vcca",
+      "number": "3",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        0.45
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "vccb",
+      "number": "4",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        -0.45
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          -0.45
+        ],
+        [
+          0.55,
+          -0.45
+        ],
+        [
+          0.55,
+          0.45
+        ],
+        [
+          -0.55,
+          0.45
+        ],
+        [
+          -0.55,
+          -0.45
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "LS",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.55,
+    -0.45,
+    0.55,
+    0.45
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "电平转换器"
+}

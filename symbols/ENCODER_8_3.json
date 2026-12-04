@@ -1,0 +1,167 @@
+{
+  "kind": "ENCODER_8_3",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "i0",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.72
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i1",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.514286
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i2",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.308571
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i3",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.102857
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i4",
+      "number": "5",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.102857
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i5",
+      "number": "6",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.308571
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i6",
+      "number": "7",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.514286
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "i7",
+      "number": "8",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.72
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "y0",
+      "number": "9",
+      "etype": "output",
+      "at": [
+        0.75,
+        0.36
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y1",
+      "number": "10",
+      "etype": "output",
+      "at": [
+        0.75,
+        0.0
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y2",
+      "number": "11",
+      "etype": "output",
+      "at": [
+        0.75,
+        -0.36
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.75,
+          -0.9
+        ],
+        [
+          0.75,
+          -0.9
+        ],
+        [
+          0.75,
+          0.9
+        ],
+        [
+          -0.75,
+          0.9
+        ],
+        [
+          -0.75,
+          -0.9
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "8/3",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.75,
+    -0.9,
+    0.75,
+    0.9
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "八线三线编码器"
+}

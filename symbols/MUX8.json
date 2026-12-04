@@ -1,0 +1,177 @@
+{
+  "kind": "MUX8",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "d0",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.675
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d1",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.482143
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d2",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.289286
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d3",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.096429
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d4",
+      "number": "5",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.096429
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d5",
+      "number": "6",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.289286
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d6",
+      "number": "7",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.482143
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "d7",
+      "number": "8",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.675
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "s0",
+      "number": "9",
+      "etype": "input",
+      "at": [
+        -0.28,
+        -0.9
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "s1",
+      "number": "10",
+      "etype": "input",
+      "at": [
+        0.0,
+        -0.9
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "s2",
+      "number": "11",
+      "etype": "input",
+      "at": [
+        0.28,
+        -0.9
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "y",
+      "number": "12",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -0.9
+        ],
+        [
+          0.7,
+          -0.9
+        ],
+        [
+          0.7,
+          0.9
+        ],
+        [
+          -0.7,
+          0.9
+        ],
+        [
+          -0.7,
+          -0.9
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "MUX8",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.9,
+    0.7,
+    0.9
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "八选一多路器"
+}

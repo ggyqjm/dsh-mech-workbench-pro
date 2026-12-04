@@ -1,6 +1,7 @@
 {
   "kind": "MUX",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "d0",

@@ -1,0 +1,97 @@
+{
+  "kind": "CONN_4P",
+  "class": "connector",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.45,
+        0.14
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -0.45,
+        -0.14
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.45,
+        0.14
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "4",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        0.45,
+        -0.14
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.45,
+          -0.28
+        ],
+        [
+          0.45,
+          -0.28
+        ],
+        [
+          0.45,
+          0.28
+        ],
+        [
+          -0.45,
+          0.28
+        ],
+        [
+          -0.45,
+          -0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "4P",
+      "size": 0.42
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.45,
+    -0.28,
+    0.45,
+    0.28
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "四芯连接器"
+}

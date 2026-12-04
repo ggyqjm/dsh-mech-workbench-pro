@@ -149,8 +149,12 @@ def _chain_order(block: Block) -> tuple[list[str], list[str], dict[str, str]]:
     order = [ref for ref in (block.info.get("order") or block.refs)
              if block.roles.get(ref) not in _NON_CHAIN_ROLES]
     nodes = list(block.info.get("nodes") or [])
-    entries = {ref: nodes[index] for index, ref in enumerate(order)
-               if index < len(nodes)}
+    entries = dict(block.info.get("entries") or {})
+    if not entries:
+        entries = {ref: nodes[index] for index, ref in enumerate(order)
+                   if index < len(nodes)}
+    else:
+        entries = {ref: entries[ref] for ref in order if ref in entries}
     return order, nodes, entries
 
 
@@ -531,19 +535,30 @@ def _opamp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
         hw, hh = _half_extents(graph, ref, rot, config)
         _place(grid, ref, rot, cursor_x + hw, opamp_box.y1 + gap + hh)
         cursor_x += hw * 2.0 + gap
-    for ref in inputs:
-        nets = {net for _, net in graph.pins.get(ref, {}).items()}
-        target_net = sorted(nets & opamp_nets)
+    # 输入侧件（反馈网络里的串/并件）竖直成列，避免多件共用同一锚点重叠
+    if inputs:
         anchor_y = opamp_box.center.y
-        for pin, net in graph.pins.get(opamp, {}).items():
-            if target_net and net == target_net[0]:
-                offsets = _pin_offsets(graph, opamp, int(grid[opamp]["rot"]), 0,
-                                       config)
-                anchor_y = float(grid[opamp]["y"]) + offsets[pin].y
-                break
-        rot = _horizontal_rot(graph, ref, None, config)
-        hw, _ = _half_extents(graph, ref, rot, config)
-        _place(grid, ref, rot, opamp_box.x0 - gap - hw, anchor_y)
+        target = sorted({net for ref in inputs
+                         for _, net in graph.pins.get(ref, {}).items()} & opamp_nets)
+        if target:
+            for pin, net in graph.pins.get(opamp, {}).items():
+                if net == target[0]:
+                    offsets = _pin_offsets(graph, opamp,
+                                           int(grid[opamp]["rot"]), 0, config)
+                    anchor_y = float(grid[opamp]["y"]) + offsets[pin].y
+                    break
+        entries = []
+        for ref in inputs:
+            rot = _horizontal_rot(graph, ref, None, config)
+            hw, hh = _half_extents(graph, ref, rot, config)
+            entries.append((ref, rot, hw, hh))
+        total = sum(2.0 * item[3] for item in entries) + gap * (len(entries) - 1)
+        cursor = anchor_y + total / 2.0
+        edge_x = opamp_box.x0 - gap
+        for ref, rot, hw, hh in entries:
+            cy = cursor - hh
+            _place(grid, ref, rot, edge_x - hw, cy)
+            cursor = cy - hh - gap
 
 
 # ---------------------------------------------------------------------------

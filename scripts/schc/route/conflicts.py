@@ -196,7 +196,8 @@ class RouteStore:
 
     # -- queries ------------------------------------------------------------
     def check_edge(self, net: str, a: Point, b: Point, cross_cost: float,
-                   allow_crossings: bool, wire_clearance: float = 0.0
+                   allow_crossings: bool, wire_clearance: float = 0.0,
+                   pin_clearance: float = 0.0
                    ) -> tuple[bool, float, int]:
         """Check a candidate segment against all other nets.
 
@@ -237,6 +238,10 @@ class RouteStore:
                 for point in self._pin_points.get(pin_net, []):
                     if on_segment(a, b, point):
                         return True, 0.0, 0
+                    if pin_clearance > 0.0:
+                        from ..geometry import point_segment_distance
+                        if point_segment_distance(point, a, b) <= pin_clearance + EPS:
+                            return True, 0.0, 0
         return False, extra, crossings
 
 

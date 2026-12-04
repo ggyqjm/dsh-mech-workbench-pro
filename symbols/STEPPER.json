@@ -1,6 +1,7 @@
 {
   "kind": "STEPPER",
   "class": "transducer",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "a",

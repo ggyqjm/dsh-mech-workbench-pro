@@ -1,6 +1,7 @@
 {
   "kind": "ATTENUATOR",
   "class": "passive",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

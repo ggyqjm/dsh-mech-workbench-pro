@@ -1,6 +1,7 @@
 {
   "kind": "DEC",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "a0",

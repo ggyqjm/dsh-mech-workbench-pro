@@ -1,0 +1,97 @@
+{
+  "kind": "D_bridge",
+  "class": "diode",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "ac1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.22
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "ac2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        -0.22
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "vp",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.22
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "vm",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        0.5,
+        -0.22
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.4
+        ],
+        [
+          0.5,
+          -0.4
+        ],
+        [
+          0.5,
+          0.4
+        ],
+        [
+          -0.5,
+          0.4
+        ],
+        [
+          -0.5,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "BR",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.4,
+    0.5,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "桥式整流器"
+}

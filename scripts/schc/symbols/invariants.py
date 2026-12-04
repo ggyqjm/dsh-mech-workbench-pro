@@ -184,6 +184,22 @@ def check_symbol(spec: SymbolSpec, *, tol: float = 0.03) -> list[Issue]:
         if op == "text" and not str(prim.get("text", "")):
             issues.append(Issue(spec.kind, "TEXT_EMPTY",
                                 "body[%d] text primitive has empty text" % idx))
+    # v3：变体几何逐套跑同一组不变量（门皮肤 ANSI/IEC 不许有死引脚）
+    for name in sorted(spec.variants):
+        try:
+            variant = spec.variant_spec(name)
+        except Exception as exc:  # noqa: BLE001
+            issues.append(Issue(spec.kind, "VARIANT_BROKEN",
+                                "variant %s cannot expand: %r" % (name, exc)))
+            continue
+        for issue in check_symbol(variant):
+            issues.append(Issue(spec.kind, issue.code,
+                                "variant[%s]: %s" % (name, issue.message)))
+    # v3：动态模板默认展开必须等于静态 pins
+    if spec.dynamic_pins:
+        from .dynamic import check_dynamic
+        for message in check_dynamic(spec):
+            issues.append(Issue(spec.kind, "DYNAMIC_MISMATCH", message))
     return issues
 
 

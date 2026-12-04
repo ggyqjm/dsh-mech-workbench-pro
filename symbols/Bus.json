@@ -1,6 +1,7 @@
 {
   "kind": "Bus",
   "class": "block",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

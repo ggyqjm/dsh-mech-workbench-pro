@@ -1,0 +1,117 @@
+{
+  "kind": "Q_npn_array",
+  "class": "transistor",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "b1",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.6,
+        0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b2",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.6,
+        -0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "c1",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.6,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "c2",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        0.6,
+        -0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "e1",
+      "number": "5",
+      "etype": "passive",
+      "at": [
+        -0.3,
+        -0.5
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "e2",
+      "number": "6",
+      "etype": "passive",
+      "at": [
+        0.3,
+        -0.5
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.5
+        ],
+        [
+          0.6,
+          -0.5
+        ],
+        [
+          0.6,
+          0.5
+        ],
+        [
+          -0.6,
+          0.5
+        ],
+        [
+          -0.6,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "NPNx2",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.6,
+    -0.5,
+    0.6,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "双 NPN 晶体管"
+}

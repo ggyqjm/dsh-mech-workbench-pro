@@ -1,0 +1,87 @@
+{
+  "kind": "M_gan",
+  "class": "transistor",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "G",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "D",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.125,
+        0.4
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "S",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.125,
+        -0.4
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.4
+        ],
+        [
+          0.5,
+          -0.4
+        ],
+        [
+          0.5,
+          0.4
+        ],
+        [
+          -0.5,
+          0.4
+        ],
+        [
+          -0.5,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "GaN",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.4,
+    0.5,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "GaN HEMT"
+}

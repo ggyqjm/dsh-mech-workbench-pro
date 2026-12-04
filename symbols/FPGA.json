@@ -1,0 +1,157 @@
+{
+  "kind": "FPGA",
+  "class": "block",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "vcc",
+      "number": "1",
+      "etype": "power_in",
+      "at": [
+        -0.375,
+        0.65
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "gnd",
+      "number": "2",
+      "etype": "power_in",
+      "at": [
+        -0.375,
+        -0.65
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "clk",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.52
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "din",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.26
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "dout",
+      "number": "5",
+      "etype": "output",
+      "at": [
+        0.75,
+        0.52
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "io0",
+      "number": "6",
+      "etype": "bidirectional",
+      "at": [
+        0.75,
+        0.26
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "io1",
+      "number": "7",
+      "etype": "bidirectional",
+      "at": [
+        0.75,
+        0.0
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "io2",
+      "number": "8",
+      "etype": "bidirectional",
+      "at": [
+        0.75,
+        -0.26
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "cfg",
+      "number": "9",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.26
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "done",
+      "number": "10",
+      "etype": "output",
+      "at": [
+        0.75,
+        -0.52
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.75,
+          -0.65
+        ],
+        [
+          0.75,
+          -0.65
+        ],
+        [
+          0.75,
+          0.65
+        ],
+        [
+          -0.75,
+          0.65
+        ],
+        [
+          -0.75,
+          -0.65
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "FPGA",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.75,
+    -0.65,
+    0.75,
+    0.65
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "现场可编程门阵列"
+}

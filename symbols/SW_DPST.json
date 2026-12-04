@@ -1,0 +1,186 @@
+{
+  "kind": "SW_DPST",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.25
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.25
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        -0.25
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "4",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        0.5,
+        -0.25
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.25
+        ],
+        [
+          -0.18,
+          0.25
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.18,
+        0.25
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.18,
+          0.25
+        ],
+        [
+          0.3,
+          0.43
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.34,
+        0.31
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          0.25
+        ],
+        [
+          0.34,
+          0.31
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          -0.25
+        ],
+        [
+          -0.18,
+          -0.25
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.18,
+        -0.25
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.18,
+          -0.25
+        ],
+        [
+          0.3,
+          -0.07
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.34,
+        -0.19
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          -0.25
+        ],
+        [
+          0.34,
+          -0.19
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.275,
+    0.5,
+    0.43
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "双刀单掷开关"
+}

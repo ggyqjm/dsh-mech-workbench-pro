@@ -1,6 +1,7 @@
 {
   "kind": "Sum",
   "class": "block",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "in1",

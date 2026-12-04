@@ -1,0 +1,94 @@
+{
+  "kind": "IAC",
+  "class": "source",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.5,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.34,
+          0.0
+        ],
+        [
+          -0.26,
+          0.1
+        ],
+        [
+          -0.18,
+          0.14
+        ],
+        [
+          -0.1,
+          0.1
+        ],
+        [
+          -0.02,
+          0.0
+        ],
+        [
+          0.06,
+          -0.1
+        ],
+        [
+          0.14,
+          -0.14
+        ],
+        [
+          0.22,
+          -0.1
+        ],
+        [
+          0.3,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.5,
+    0.5,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "交流电流源"
+}

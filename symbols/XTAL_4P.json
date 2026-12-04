@@ -1,0 +1,144 @@
+{
+  "kind": "XTAL_4P",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        -0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.1
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "4",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        0.5,
+        -0.1
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.22,
+          -0.18
+        ],
+        [
+          0.22,
+          -0.18
+        ],
+        [
+          0.22,
+          0.18
+        ],
+        [
+          -0.22,
+          0.18
+        ],
+        [
+          -0.22,
+          -0.18
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          -0.1
+        ],
+        [
+          -0.22,
+          -0.1
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.1
+        ],
+        [
+          -0.22,
+          0.1
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.22,
+          0.1
+        ],
+        [
+          0.5,
+          0.1
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.22,
+          -0.1
+        ],
+        [
+          0.5,
+          -0.1
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.18,
+    0.5,
+    0.18
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "四脚晶振"
+}

@@ -221,6 +221,9 @@ def component_geometry_sheet(sheet: ir.Sheet, symbols: Mapping[str, SymbolSpec],
     out: dict[str, ComponentGeom] = {}
     for comp in sheet.components:
         spec = symbols.get(comp.kind)
+        if spec is not None and getattr(spec, "dynamic_pins", None):
+            from ..symbols.dynamic import expand_dynamic
+            spec = expand_dynamic(spec, dict(comp.params or {}))
         pose = pose_dict(poses.get(comp.ref, comp.pose) if poses else comp.pose)
         if spec is None:
             # No symbol: keep the declared pose as a point bbox; DRC body

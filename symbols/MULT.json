@@ -1,6 +1,7 @@
 {
   "kind": "MULT",
   "class": "amplifier",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "in1",

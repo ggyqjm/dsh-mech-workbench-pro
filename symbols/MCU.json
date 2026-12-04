@@ -1,0 +1,137 @@
+{
+  "kind": "MCU",
+  "class": "block",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "vdd",
+      "number": "1",
+      "etype": "power_in",
+      "at": [
+        -0.28,
+        0.6
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "gnd",
+      "number": "2",
+      "etype": "power_in",
+      "at": [
+        -0.28,
+        -0.6
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "reset",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.42
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "xtal",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.12
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "rxd",
+      "number": "5",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.24
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "txd",
+      "number": "6",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.42
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "p0",
+      "number": "7",
+      "etype": "bidirectional",
+      "at": [
+        0.7,
+        0.12
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "p1",
+      "number": "8",
+      "etype": "bidirectional",
+      "at": [
+        0.7,
+        -0.24
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -0.6
+        ],
+        [
+          0.7,
+          -0.6
+        ],
+        [
+          0.7,
+          0.6
+        ],
+        [
+          -0.7,
+          0.6
+        ],
+        [
+          -0.7,
+          -0.6
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "MCU",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.6,
+    0.7,
+    0.6
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "微控制器"
+}

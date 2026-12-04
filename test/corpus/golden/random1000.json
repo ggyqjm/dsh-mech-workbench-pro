@@ -1,0 +1,23 @@
+{
+ "format": "schc.random1000.v1",
+ "version": 1,
+ "count": 1000,
+ "seed": 20261203,
+ "digest": "0f0b5076361f499c7c5a09710984fb585cd9e76f7b510e561959ce1a952c7528",
+ "archetypes": {
+  "bjt": 125,
+  "bridge": 125,
+  "diff": 125,
+  "divider": 125,
+  "ladder": 125,
+  "parallel": 125,
+  "switch": 125,
+  "twostage": 125
+ },
+ "generator": "schc.verify.random_specs.generate(1000, seed=20261203)",
+ "verified": {
+  "structural_legal": 1000,
+  "frontend_ok": 1000,
+  "erc_clean": 1000
+ }
+}

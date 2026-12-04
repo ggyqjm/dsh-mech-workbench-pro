@@ -1,14 +1,19 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""从旧 `schematic_symbols.REGISTRY` 自动生成 `symbols/*.json`。
+"""生成 `symbols/*.json`（v3 canonical 库）。
+
+生成链（确定性、可重复）：
+    build_canonical_library()
+      ├─ 旧 104 类：capture（旧 REGISTRY 画笔 → 声明式图元）→ calibrate
+      ├─ Q/M/J/U + 10 门：canonical.py 按实测锚点 / gate_skins 重画
+      ├─ IC/Block/HEADER/R_array/MIXER_RING：挂 dynamic_pins 元数据
+      └─ extras.py：v3 新增类（104 → 200）
+    → validate → save（每类一个 JSON）+ anchors/manifest.json + SYMBOL_TABLE.md
 
 用法:
     python -m schc.symbols.generate --out symbols          # 生成/覆盖
     python -m schc.symbols.generate --check                # 只校验可复现
     python -m schc.symbols.generate --out symbols --table  # 同时写 SYMBOL_TABLE.md
-
-生成链：capture（旧画笔 → 声明式图元）→ calibrate（引脚吸附 + 补引线 +
-bbox 收紧）→ validate → save（每类一个 JSON）+ anchors/manifest.json。
 """
 from __future__ import annotations
 
@@ -18,9 +23,9 @@ import os
 import sys
 
 from .calibrate import write_manifest
-from .capture import capture_library
+from .canonical import build_canonical_library
 from .spec import SymbolSpec, load_library, save_library, validate_symbol
-from .table import write_table
+from .table import write_catalog, write_table
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SCRIPTS = os.path.dirname(os.path.dirname(_HERE))
@@ -32,10 +37,8 @@ def default_out_dir() -> str:
 
 
 def generate_library() -> dict[str, SymbolSpec]:
-    """捕获 + 校准整库；任何 validate 错误都直接抛出。"""
-    from .calibrate import calibrate_library
-    raw = capture_library()
-    specs = {spec.kind: spec for spec in calibrate_library(raw.values())}
+    """构建 v3 canonical 整库；任何 validate 错误都直接抛出。"""
+    specs = build_canonical_library()
     problems = []
     for kind in sorted(specs):
         for message in validate_symbol(specs[kind]):
@@ -55,11 +58,13 @@ def write_library(out_dir: str | None = None, *, table: bool = True) -> dict[str
     if table:
         write_table([specs[k] for k in sorted(specs)],
                     os.path.join(out, "SYMBOL_TABLE.md"))
+        write_catalog([specs[k] for k in sorted(specs)],
+                      os.path.join(out, "SYMBOL_CATALOG.md"))
     return specs
 
 
 def check_library(out_dir: str | None = None) -> list[str]:
-    """重生成到临时目录并与现有库逐符号比对；返回差异列表。"""
+    """重生成到内存并与现有库逐符号比对；返回差异列表。"""
     out = os.path.abspath(out_dir or default_out_dir())
     expected = generate_library()
     actual = load_library(out)
@@ -85,11 +90,14 @@ def check_library(out_dir: str | None = None) -> list[str]:
     table = os.path.join(out, "SYMBOL_TABLE.md")
     if not os.path.isfile(table):
         errors.append("missing SYMBOL_TABLE.md")
+    catalog = os.path.join(out, "SYMBOL_CATALOG.md")
+    if not os.path.isfile(catalog):
+        errors.append("missing SYMBOL_CATALOG.md")
     return errors
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Generate SymbolSpec library from v1 REGISTRY")
+    parser = argparse.ArgumentParser(description="Generate v3 canonical SymbolSpec library")
     parser.add_argument("--out", default=None, help="output directory (default: symbols/)")
     parser.add_argument("--check", action="store_true", help="verify library is reproducible")
     parser.add_argument("--no-table", action="store_true", help="skip SYMBOL_TABLE.md")

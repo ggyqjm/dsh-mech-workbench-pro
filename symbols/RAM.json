@@ -1,6 +1,7 @@
 {
   "kind": "RAM",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "addr",

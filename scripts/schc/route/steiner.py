@@ -68,7 +68,7 @@ def route_net(net: NetSpec, terminals: Sequence[Terminal], grid: HananGrid,
         b = grid.point_of(to_node)
         blocked, extra, _crossings = store.check_edge(
             net.name, a, b, config.cross_cost, config.allow_crossings,
-            config.wire_clearance)
+            config.wire_clearance, getattr(config, "pin_clearance", 0.0))
         if blocked:
             return None
         reward = bundles.reward(net.name, a, b, config.grid, store,

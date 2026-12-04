@@ -1,0 +1,97 @@
+{
+  "kind": "OSCILLATOR",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "en",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.55,
+        0.16
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "vcc",
+      "number": "2",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        0.4
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "gnd",
+      "number": "3",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        -0.4
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "out",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.55,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "OSC",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.55,
+    -0.4,
+    0.55,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "振荡器"
+}

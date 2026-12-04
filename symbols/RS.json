@@ -1,6 +1,7 @@
 {
   "kind": "RS",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "s",

@@ -1,6 +1,7 @@
 {
   "kind": "RELAY",
   "class": "transducer",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "coil+",

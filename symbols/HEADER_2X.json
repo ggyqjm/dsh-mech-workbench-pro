@@ -1,0 +1,249 @@
+{
+  "kind": "HEADER_2X",
+  "class": "connector",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "p1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.45,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -0.321429,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        -0.192857,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p4",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        -0.064286,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p5",
+      "number": "5",
+      "etype": "passive",
+      "at": [
+        0.064286,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p6",
+      "number": "6",
+      "etype": "passive",
+      "at": [
+        0.192857,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p7",
+      "number": "7",
+      "etype": "passive",
+      "at": [
+        0.321429,
+        -0.3
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "p8",
+      "number": "8",
+      "etype": "passive",
+      "at": [
+        0.45,
+        -0.3
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.3
+        ],
+        [
+          0.6,
+          -0.3
+        ],
+        [
+          0.6,
+          0.3
+        ],
+        [
+          -0.6,
+          0.3
+        ],
+        [
+          -0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "2x4",
+      "size": 0.62
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.45,
+          -0.3
+        ],
+        [
+          -0.45,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.321429,
+          -0.3
+        ],
+        [
+          -0.321429,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.192857,
+          -0.3
+        ],
+        [
+          -0.192857,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.064286,
+          -0.3
+        ],
+        [
+          -0.064286,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.064286,
+          -0.3
+        ],
+        [
+          0.064286,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.192857,
+          -0.3
+        ],
+        [
+          0.192857,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.321429,
+          -0.3
+        ],
+        [
+          0.321429,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.45,
+          -0.3
+        ],
+        [
+          0.45,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.6,
+    -0.3,
+    0.6,
+    0.3
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "双排排针"
+}

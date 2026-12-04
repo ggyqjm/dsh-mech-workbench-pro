@@ -4,40 +4,288 @@
   "units": {
     "geometry": "cell"
   },
-  "count": 104,
-  "library_sha256": "962feefab84990d97251eea7c7f2ba332c0d194b1235a661276793da2fcda673",
+  "count": 200,
+  "library_sha256": "5388e68b654b77126caaedf5e8ba4d8bfcd7846656aede41d360241231bc3424",
   "symbols": {
-    "AND": {
-      "class": "logic",
+    "ADC": {
+      "class": "block",
       "bbox": [
-        -0.7,
+        -0.55,
         -0.4,
-        0.7,
+        0.55,
         0.4
       ],
       "ink_bbox": [
-        -0.7,
+        -0.55,
         -0.4,
-        0.7,
+        0.55,
         0.4
       ],
       "pins": {
-        "in1": [
-          -0.7,
-          0.25
+        "in": [
+          -0.55,
+          0.0
         ],
-        "in2": [
-          -0.7,
-          -0.25
+        "clk": [
+          0.0,
+          -0.4
         ],
         "out": [
+          0.55,
+          0.0
+        ],
+        "ref": [
+          0.0,
+          0.4
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "c3baf591504651399b2f96d43a1fc6d95ae0ad4fd2d4c387e100b18b9ba18ae5"
+    },
+    "ADD4": {
+      "class": "logic",
+      "bbox": [
+        -0.7,
+        -1.0,
+        0.7,
+        1.0
+      ],
+      "ink_bbox": [
+        -0.7,
+        -1.0,
+        0.7,
+        1.0
+      ],
+      "pins": {
+        "a0": [
+          -0.7,
+          0.85
+        ],
+        "a1": [
+          -0.7,
+          0.6
+        ],
+        "a2": [
+          -0.7,
+          0.35
+        ],
+        "a3": [
+          -0.7,
+          0.1
+        ],
+        "b0": [
+          -0.7,
+          -0.1
+        ],
+        "b1": [
+          -0.7,
+          -0.35
+        ],
+        "b2": [
+          -0.7,
+          -0.6
+        ],
+        "b3": [
+          -0.7,
+          -0.85
+        ],
+        "cin": [
+          -0.28,
+          -1.0
+        ],
+        "cout": [
+          0.28,
+          -1.0
+        ],
+        "s0": [
           0.7,
+          0.6
+        ],
+        "s1": [
+          0.7,
+          0.2
+        ],
+        "s2": [
+          0.7,
+          -0.2
+        ],
+        "s3": [
+          0.7,
+          -0.6
+        ]
+      },
+      "pin_count": 14,
+      "body_prims": 2,
+      "checksum": "6baecf67441d20ab0788680391c7e71f52ed1b1b07ada7892c278a918cdc62e2"
+    },
+    "AGC": {
+      "class": "amplifier",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "in": [
+          -0.55,
+          0.16
+        ],
+        "ctrl": [
+          -0.55,
+          -0.16
+        ],
+        "out": [
+          0.55,
+          0.16
+        ],
+        "gnd": [
+          0.0,
+          -0.4
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "2b1c99f33e94be18d761ac0056e85db7052a954eb657f71678ec6a21ac91fa15"
+    },
+    "AGND": {
+      "class": "power",
+      "bbox": [
+        -0.3,
+        -0.26,
+        0.3,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.3,
+        -0.26,
+        0.3,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 5,
+      "checksum": "7e746dfd9538e07690f4e13174b39b31e4f9b5012d9f8c43fa3763d276ec5e19"
+    },
+    "AND": {
+      "class": "logic",
+      "bbox": [
+        -0.1,
+        -0.35,
+        0.84,
+        0.35
+      ],
+      "ink_bbox": [
+        -0.1,
+        -0.35,
+        0.84,
+        0.35
+      ],
+      "pins": {
+        "in1": [
+          -0.1,
+          0.175
+        ],
+        "in2": [
+          -0.1,
+          -0.175
+        ],
+        "out": [
+          0.84,
           0.0
         ]
       },
       "pin_count": 3,
-      "body_prims": 5,
-      "checksum": "5fb9c0b5ccd6e087235a42f37515e8be50ecdb00d1af5f85fbc155ae84455592"
+      "body_prims": 3,
+      "checksum": "7ad0d6b87fb07ab151c43ed12a206a3ee1baef3167fd2407edc03811ef36f7c7"
+    },
+    "AND3": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          0.0
+        ],
+        "in3": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.65,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "725acd3c5564e9baafbb540b51ab867532d1eda4a143e4f02e1494ad0b309cdb"
+    },
+    "AOI": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          -0.125
+        ],
+        "in3": [
+          -0.65,
+          0.125
+        ],
+        "in4": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.65,
+          0.0
+        ]
+      },
+      "pin_count": 5,
+      "body_prims": 2,
+      "checksum": "e3747d13c2500c94d4ac9ff08371f98f6c2c3949c20ac033aac4a690e4ecd3fd"
     },
     "ATTENUATOR": {
       "class": "passive",
@@ -65,7 +313,31 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "258e405630fee27c19f1d03a6e5ae770ec76ae015611791133d303859f33da66"
+      "checksum": "e6e18ab35623331f5b4bffaa16a2eaa795b9e0593de227f79d00c40fed2db81d"
+    },
+    "BANANA": {
+      "class": "connector",
+      "bbox": [
+        -0.5,
+        -0.18,
+        0.18,
+        0.18
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.18,
+        0.18,
+        0.18
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 2,
+      "checksum": "dff25330e11abd2b91db2ec48d1f1ed1846658fd60c067afe1e7ac1bf5017346"
     },
     "BATTERY": {
       "class": "source",
@@ -93,35 +365,151 @@
       },
       "pin_count": 2,
       "body_prims": 8,
-      "checksum": "6eb1196f7779429a3b8510c4dbdb5c0a35efebabe13e5e4335f81860f1a4a110"
+      "checksum": "d77be84d1c57714d156cf705727689a65d9b9c065815d8d8079d9f1270923c93"
+    },
+    "BNC": {
+      "class": "connector",
+      "bbox": [
+        -0.5,
+        -0.5,
+        0.32,
+        0.32
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.5,
+        0.32,
+        0.32
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.0,
+          -0.5
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 4,
+      "checksum": "4e7686015d51deedbd021338c64383be9c0e07e5902bbc1b53930bd4c2db2c3b"
     },
     "BUFFER": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.28,
+        0.56,
+        0.28
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.28,
+        0.56,
+        0.28
       ],
       "pins": {
         "in": [
-          -0.7,
+          -0.1,
           0.0
         ],
         "out": [
+          0.56,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "5bc46b54c0345c394955b4b92e4ed2b486e06638ae3f35ce75c02788f699227d"
+    },
+    "BUS_XCVR": {
+      "class": "logic",
+      "bbox": [
+        -0.7,
+        -0.7,
+        0.7,
+        0.7
+      ],
+      "ink_bbox": [
+        -0.7,
+        -0.7,
+        0.7,
+        0.7
+      ],
+      "pins": {
+        "a0": [
+          -0.7,
+          0.525
+        ],
+        "a1": [
+          -0.7,
+          0.175
+        ],
+        "a2": [
+          -0.7,
+          -0.175
+        ],
+        "a3": [
+          -0.7,
+          -0.525
+        ],
+        "b0": [
           0.7,
+          0.525
+        ],
+        "b1": [
+          0.7,
+          0.175
+        ],
+        "b2": [
+          0.7,
+          -0.175
+        ],
+        "b3": [
+          0.7,
+          -0.525
+        ],
+        "dir": [
+          -0.28,
+          -0.7
+        ],
+        "oe": [
+          0.28,
+          -0.7
+        ]
+      },
+      "pin_count": 10,
+      "body_prims": 2,
+      "checksum": "0c2b4e1374425cc264396d9af6987eb5439a86384455b789cb38669a73b432e8"
+    },
+    "BUZZER": {
+      "class": "transducer",
+      "bbox": [
+        -0.5,
+        -0.35,
+        0.5,
+        0.35
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.35,
+        0.5,
+        0.35
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
           0.0
         ]
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "659d785feb9be7ede2eb4243da59b0d8b13f7a38d00de6e6e9ac430e40466667"
+      "checksum": "b9963f4b12d9f0a29ab6a57b3c4240df32bbf0802e3c3ac0b0de15019a6ddba4"
     },
     "Block": {
       "class": "block",
@@ -149,7 +537,7 @@
       },
       "pin_count": 2,
       "body_prims": 1,
-      "checksum": "80f992a9e5e5c976efa35c084a2f79a29f1f4cdb532764d081e03dd4c3841bb7"
+      "checksum": "96c6254224e57e05196589b5606b2f560c90833677afef8204863d770e6f7d1c"
     },
     "Bus": {
       "class": "block",
@@ -177,7 +565,7 @@
       },
       "pin_count": 2,
       "body_prims": 3,
-      "checksum": "974a398b1299f6ac27594e88512cf54dfd259d82e4f79053850b7043a15de288"
+      "checksum": "ac2811ba41ddc3387c5abc0e12165a86bbc904ccd71eda16f5fb5061e4d36512"
     },
     "C": {
       "class": "passive",
@@ -205,7 +593,39 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "e25bf527ec871720576b6f33e07e90f1c21eceffa6870bb081c7267c14c63876"
+      "checksum": "febb36be869be6076f9b692279c8dfebfddbfea1e3d54429d3c6912ac232773c"
+    },
+    "CLK_DIV": {
+      "class": "logic",
+      "bbox": [
+        -0.45,
+        -0.35,
+        0.45,
+        0.35
+      ],
+      "ink_bbox": [
+        -0.45,
+        -0.35,
+        0.45,
+        0.35
+      ],
+      "pins": {
+        "clk": [
+          -0.45,
+          0.0
+        ],
+        "q": [
+          0.45,
+          0.0
+        ],
+        "rst": [
+          0.0,
+          -0.35
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 2,
+      "checksum": "db2eff7025fc0c85b0f64fc2f6bb2290aafcbb9ec85453f67de070f3e9625379"
     },
     "CMP": {
       "class": "amplifier",
@@ -237,7 +657,123 @@
       },
       "pin_count": 3,
       "body_prims": 5,
-      "checksum": "a8e837226acf928a503cf60d1f40779fe6d6b252e2f2be73c66e8c6ac3f1c04c"
+      "checksum": "2f7eaf17ee4c3235f8002ec008119214c346d66e13188697367cc69170285f5f"
+    },
+    "CONN_2P": {
+      "class": "connector",
+      "bbox": [
+        -0.35,
+        -0.22,
+        0.35,
+        0.22
+      ],
+      "ink_bbox": [
+        -0.35,
+        -0.22,
+        0.35,
+        0.22
+      ],
+      "pins": {
+        "1": [
+          -0.35,
+          0.0
+        ],
+        "2": [
+          0.35,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "b85fd1800428f672c80f04d4a7ea6b69e66df6de49e52841104439b3de5281f0"
+    },
+    "CONN_4P": {
+      "class": "connector",
+      "bbox": [
+        -0.45,
+        -0.28,
+        0.45,
+        0.28
+      ],
+      "ink_bbox": [
+        -0.45,
+        -0.28,
+        0.45,
+        0.28
+      ],
+      "pins": {
+        "1": [
+          -0.45,
+          0.14
+        ],
+        "2": [
+          -0.45,
+          -0.14
+        ],
+        "3": [
+          0.45,
+          0.14
+        ],
+        "4": [
+          0.45,
+          -0.14
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "976613c1338c2076806fe0435242ff0dba68f223e5318ad6a5feaad1ed3eb52b"
+    },
+    "CONN_8P": {
+      "class": "connector",
+      "bbox": [
+        -0.5,
+        -0.35,
+        0.5,
+        0.35
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.35,
+        0.5,
+        0.35
+      ],
+      "pins": {
+        "p1": [
+          -0.375,
+          -0.35
+        ],
+        "p2": [
+          -0.267857,
+          -0.35
+        ],
+        "p3": [
+          -0.160714,
+          -0.35
+        ],
+        "p4": [
+          -0.053571,
+          -0.35
+        ],
+        "p5": [
+          0.053571,
+          -0.35
+        ],
+        "p6": [
+          0.160714,
+          -0.35
+        ],
+        "p7": [
+          0.267857,
+          -0.35
+        ],
+        "p8": [
+          0.375,
+          -0.35
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 10,
+      "checksum": "444a083e453f28d7749fa0697160bc0d907b5ccb8bb11b5bc20350f2d5d7d415"
     },
     "COUNTER": {
       "class": "logic",
@@ -281,7 +817,31 @@
       },
       "pin_count": 6,
       "body_prims": 7,
-      "checksum": "0e78a23fec78c8ddf4e22c5a5a920d102525ff31bdaf60c563fbef34652db9b3"
+      "checksum": "04cc322a6b04f99b88dae75337479eca1ae56ad5d9a0cdad44d400a4b3cfcd16"
+    },
+    "CROC_CLIP": {
+      "class": "connector",
+      "bbox": [
+        -0.5,
+        -0.18,
+        0.3,
+        0.18
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.18,
+        0.3,
+        0.18
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 3,
+      "checksum": "4c2003bc3ed06b774285360cd58409dd5531944f249d6d6001ed6755ec8d611e"
     },
     "C_pol": {
       "class": "passive",
@@ -309,7 +869,91 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "ba0e9f1b14f570e2c909aef61a69510a6c91825421b3136343bfe5a3ef0c848c"
+      "checksum": "0b6ce8b93dd08ee83cf0daf22b72465c150524a6a031ca38c34be95aca6b9545"
+    },
+    "C_super": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.18,
+        0.5,
+        0.18
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.18,
+        0.5,
+        0.18
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 6,
+      "checksum": "1bdab6eadcd806b400cf018a9a7d11ec538c854477c36c81580361f4e140a43b"
+    },
+    "C_trim": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 7,
+      "checksum": "8d4563b6864507c508364e5b76fb23b6b283c8e3d24cf94d0fdc45cd6cdd0be3"
+    },
+    "C_var": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 6,
+      "checksum": "391114fe3604381bb7306e923059c972ea2c1719a0c844a46b7205451e2f8e5f"
     },
     "D": {
       "class": "diode",
@@ -337,7 +981,43 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "95585ec78f2fdb83f44af67f8050d8b930439371a8018cdf23ddce28ff7858a8"
+      "checksum": "5ca07811dc2705659821a30977aa0cda5a35a1ca6428b7966d59ec6d936298f9"
+    },
+    "DAC": {
+      "class": "block",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "in": [
+          -0.55,
+          0.0
+        ],
+        "clk": [
+          0.0,
+          -0.4
+        ],
+        "out": [
+          0.55,
+          0.0
+        ],
+        "ref": [
+          0.0,
+          0.4
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "27af4a2a12087a8d187e0f75ae6f4b7b992b13466750d38485b21588908d94cd"
     },
     "DEC": {
       "class": "logic",
@@ -385,7 +1065,71 @@
       },
       "pin_count": 7,
       "body_prims": 16,
-      "checksum": "f4eb2613f94403225610caa0dec68db6f12ab16bdc392bbcc0df562a7dd9ee1c"
+      "checksum": "591d4d03e3f7715aa295ce0db618f097a4eb5982cd25c79653c9d81900c12fa8"
+    },
+    "DECODER_3_8": {
+      "class": "logic",
+      "bbox": [
+        -0.75,
+        -0.9,
+        0.75,
+        0.9
+      ],
+      "ink_bbox": [
+        -0.75,
+        -0.9,
+        0.75,
+        0.9
+      ],
+      "pins": {
+        "a0": [
+          -0.75,
+          0.54
+        ],
+        "a1": [
+          -0.75,
+          0.0
+        ],
+        "a2": [
+          -0.75,
+          -0.54
+        ],
+        "y0": [
+          0.75,
+          0.72
+        ],
+        "y1": [
+          0.75,
+          0.514286
+        ],
+        "y2": [
+          0.75,
+          0.308571
+        ],
+        "y3": [
+          0.75,
+          0.102857
+        ],
+        "y4": [
+          0.75,
+          -0.102857
+        ],
+        "y5": [
+          0.75,
+          -0.308571
+        ],
+        "y6": [
+          0.75,
+          -0.514286
+        ],
+        "y7": [
+          0.75,
+          -0.72
+        ]
+      },
+      "pin_count": 11,
+      "body_prims": 2,
+      "checksum": "a7f988c03551d42807490d224cdc8c8abac0af17a8a1915b5f046d93bb37a531"
     },
     "DELAY_LINE": {
       "class": "passive",
@@ -413,7 +1157,75 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "4f818b35282e3fb53b45a254bd295806648c0ef71d6bb8216d61c15ed94af141"
+      "checksum": "53cb75af84b99a625b6c4e8cc9e7a21abe1724deef13e652de62d0ddf61e2d3a"
+    },
+    "DEMUX": {
+      "class": "logic",
+      "bbox": [
+        -0.7,
+        -0.9,
+        0.7,
+        0.9
+      ],
+      "ink_bbox": [
+        -0.7,
+        -0.9,
+        0.7,
+        0.9
+      ],
+      "pins": {
+        "y0": [
+          0.7,
+          0.675
+        ],
+        "y1": [
+          0.7,
+          0.482143
+        ],
+        "y2": [
+          0.7,
+          0.289286
+        ],
+        "y3": [
+          0.7,
+          0.096429
+        ],
+        "y4": [
+          0.7,
+          -0.096429
+        ],
+        "y5": [
+          0.7,
+          -0.289286
+        ],
+        "y6": [
+          0.7,
+          -0.482143
+        ],
+        "y7": [
+          0.7,
+          -0.675
+        ],
+        "s0": [
+          -0.28,
+          -0.9
+        ],
+        "s1": [
+          0.0,
+          -0.9
+        ],
+        "s2": [
+          0.28,
+          -0.9
+        ],
+        "x": [
+          -0.7,
+          0.0
+        ]
+      },
+      "pin_count": 12,
+      "body_prims": 2,
+      "checksum": "b103c0dff539b65ebe362e4c19426836bc69e511bc702db27bbdddbd80a06c18"
     },
     "DFF": {
       "class": "logic",
@@ -449,7 +1261,107 @@
       },
       "pin_count": 4,
       "body_prims": 9,
-      "checksum": "9f612d84e3d99767219b2de2fc130d5ca8b8359de8f59fe4013ba2004a9ec1f8"
+      "checksum": "3241108102e273bf9c377aef6e97d015d6d9465a27428a3ed8354f01dfc7faa4"
+    },
+    "DFF_EN": {
+      "class": "logic",
+      "bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "d": [
+          -0.5,
+          0.25
+        ],
+        "en": [
+          -0.5,
+          0.0
+        ],
+        "clk": [
+          -0.5,
+          -0.25
+        ],
+        "q": [
+          0.5,
+          0.2
+        ],
+        "qn": [
+          0.5,
+          -0.2
+        ]
+      },
+      "pin_count": 5,
+      "body_prims": 2,
+      "checksum": "a8f31d738d645ff1d88aa3ecd1f32076780bb7da08809a4d2fc515f1db8ea427"
+    },
+    "DFF_NEG": {
+      "class": "logic",
+      "bbox": [
+        -0.75,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.75,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "d": [
+          -0.75,
+          0.2
+        ],
+        "clk": [
+          -0.75,
+          -0.2
+        ],
+        "q": [
+          0.5,
+          0.2
+        ],
+        "qn": [
+          0.5,
+          -0.2
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 5,
+      "checksum": "cb01199c09431bf855c520786ee0b1843e8fdcab4e80fd635f8a411d39ada0c3"
+    },
+    "DGND": {
+      "class": "power",
+      "bbox": [
+        -0.3,
+        -0.26,
+        0.3,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.3,
+        -0.26,
+        0.3,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 5,
+      "checksum": "bea74123828a88d73d3b2ef02dc7f0928fb9b38a9243e00c93eb522283f64d5f"
     },
     "DIAC": {
       "class": "diode",
@@ -477,7 +1389,7 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "8efd36eb464d5b342fdfdddf2174d9d0ab0b64bb876c233dd791dc44513ca0fd"
+      "checksum": "e79aae060beb55d5b5624bc5bb9ac84c463cdbc958a2d8f22971740097cd8a5e"
     },
     "DLatch": {
       "class": "logic",
@@ -513,7 +1425,207 @@
       },
       "pin_count": 4,
       "body_prims": 10,
-      "checksum": "959a9882c2698831b1213a1962381bc78a0e1335361b8aa46581bce924ce2d03"
+      "checksum": "c3606ef8c699985a3c3fbd2f302d371a1269e2953a17b4013810e77584fc2bad"
+    },
+    "D_array": {
+      "class": "diode",
+      "bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "pins": {
+        "a1": [
+          -0.6,
+          0.3
+        ],
+        "a2": [
+          -0.6,
+          0.1
+        ],
+        "a3": [
+          -0.6,
+          -0.1
+        ],
+        "a4": [
+          -0.6,
+          -0.3
+        ],
+        "k1": [
+          0.6,
+          0.3
+        ],
+        "k2": [
+          0.6,
+          0.1
+        ],
+        "k3": [
+          0.6,
+          -0.1
+        ],
+        "k4": [
+          0.6,
+          -0.3
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 2,
+      "checksum": "4e57c9bcc8b6bcef08d277a25ad93b62adcc8f6bea0cca6207692d4ac1aba0d7"
+    },
+    "D_avalanche": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.17
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.17
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 6,
+      "checksum": "1d19f733b174b63d7f8df271f9ec8a60135e4b7b817f4990b3236437af445275"
+    },
+    "D_bridge": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.4,
+        0.5,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.4,
+        0.5,
+        0.4
+      ],
+      "pins": {
+        "ac1": [
+          -0.5,
+          0.22
+        ],
+        "ac2": [
+          -0.5,
+          -0.22
+        ],
+        "vp": [
+          0.5,
+          0.22
+        ],
+        "vm": [
+          0.5,
+          -0.22
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "e7ae89b937016bc5f0d46629de2c8b89744d47495d1451b7729f3be891719d6b"
+    },
+    "D_current_reg": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.26
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.26
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "b245dcb5839f2166f426f79b1b21e7c62f3cbbe5c10f3402698b8c9311a6dd53"
+    },
+    "D_fast": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.26
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.26
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "78f6fd3f202d480f3132eac985dffe29801b844de3dd7910c00828f07600235d"
+    },
+    "D_laser": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.324
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.324
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 8,
+      "checksum": "9cea61f099a9109c2aa871b7ee8bc84449dd2778a328336edbdd4d74cc2a9cdd"
     },
     "D_led": {
       "class": "diode",
@@ -541,7 +1653,35 @@
       },
       "pin_count": 2,
       "body_prims": 10,
-      "checksum": "6f2e2adb01f5280105d5dcf83a5f92a6a3f0047e6028b6ed11f83cb074715f27"
+      "checksum": "9aa57e16d1550fdc19cb1ac337333c1fa1ece94bba69727cb0bb8589929b02ef"
+    },
+    "D_led_bi": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.38
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.38
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 9,
+      "checksum": "e53fd45123f0e184a342463c973bd5b9d187226bd0650f2fddf83c6d64869dbe"
     },
     "D_photo": {
       "class": "diode",
@@ -569,7 +1709,63 @@
       },
       "pin_count": 2,
       "body_prims": 10,
-      "checksum": "b4ea08d484cc202840ed89983d0dfb8a441c03ce0a0ef1182214b3555a72eff4"
+      "checksum": "a5217eec8b190fd596ff6c284394de06889782716599a32055d5b18e42a2606d"
+    },
+    "D_photovoltaic": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.38
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.38
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 8,
+      "checksum": "62cff39c10622d7b54f8455d1e85ae8ca29da8ddf9ff9cf548f598c64d483492"
+    },
+    "D_pin": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.26
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.26
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "497cd9971b6f16b28d47f66f1c7d345c2893ce6d6626eb9c1c8fdbbcb0b8e01a"
     },
     "D_schottky": {
       "class": "diode",
@@ -597,7 +1793,35 @@
       },
       "pin_count": 2,
       "body_prims": 8,
-      "checksum": "ab31df135aeab9eb128dfd080e8f05beb4cbe8af514f2aada8167237e4caf675"
+      "checksum": "0e9fceb0f1db0b0670302670d3d970a01282175cc2ae5226fbba471a32d6b8fe"
+    },
+    "D_tunnel": {
+      "class": "diode",
+      "bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.17
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.17,
+        0.5,
+        0.17
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 7,
+      "checksum": "5a5aee9820aad61dde7df4b1dd2af4c5a189607178e11fcffdb5a36ca1632a0f"
     },
     "D_tvs": {
       "class": "diode",
@@ -625,7 +1849,7 @@
       },
       "pin_count": 2,
       "body_prims": 8,
-      "checksum": "d3f8a2a0ddfae56d04e700ebbd4ac65d5e052c37e4b2d653cc426d25966492ac"
+      "checksum": "bfa915d303ee968f047769fa0a8706ee221c1dec2dc18852160bd719ae38d1b4"
     },
     "D_var": {
       "class": "diode",
@@ -653,7 +1877,7 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "f819f6adf54dc1f29f2ef5a6afa59c70a4dd5c71c5858d299c6b4b51b535c373"
+      "checksum": "35af5eed4684753eb62bd158d0252a08cc57c4a48c46c0a690ecd1170f6fba2a"
     },
     "D_zener": {
       "class": "diode",
@@ -681,7 +1905,7 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "67d2b1fa532e8be6f5faf6355ec3fd36cb3b9e65b27e513272b9b3e9223d9f8a"
+      "checksum": "429419a1d35cbe621272f4afe7f3c11163de278f3bee50bed81eb9a530c6689c"
     },
     "Diff": {
       "class": "amplifier",
@@ -713,7 +1937,7 @@
       },
       "pin_count": 3,
       "body_prims": 5,
-      "checksum": "364d69dcb7bed2dc7795c3b89c5366ae68329012a0d84ee384b15bd552f9b7e4"
+      "checksum": "16c5c3a84842e36bab1fabb96e82c4fa7542c760add540a8acdf72e13c320bf4"
     },
     "E": {
       "class": "source",
@@ -749,7 +1973,31 @@
       },
       "pin_count": 4,
       "body_prims": 7,
-      "checksum": "bc64aa340976a4089bbacd26cb23e62d2030cae3f2332a7576dafd8692ebfd05"
+      "checksum": "bf267cce38da55edf0c266959eb925c7f5c60b6f4105dfda84818f078b20465d"
+    },
+    "EARTH": {
+      "class": "power",
+      "bbox": [
+        -0.3,
+        -0.26,
+        0.3,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.3,
+        -0.26,
+        0.3,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 5,
+      "checksum": "ca875f4e64c87c5fb17c83fd9bf6b729b5b5a9ef600f5a5f7af8cd28dd6c4199"
     },
     "ENC": {
       "class": "logic",
@@ -793,7 +2041,71 @@
       },
       "pin_count": 6,
       "body_prims": 14,
-      "checksum": "2a2d38e192267153eb439ab8252a946177b0817c3b7527ee1638de76ed4a2817"
+      "checksum": "be127a8b4ea2c46affe45ad4e4ec4a419dc4163df0caa987aa64dfd6599064c4"
+    },
+    "ENCODER_8_3": {
+      "class": "logic",
+      "bbox": [
+        -0.75,
+        -0.9,
+        0.75,
+        0.9
+      ],
+      "ink_bbox": [
+        -0.75,
+        -0.9,
+        0.75,
+        0.9
+      ],
+      "pins": {
+        "i0": [
+          -0.75,
+          0.72
+        ],
+        "i1": [
+          -0.75,
+          0.514286
+        ],
+        "i2": [
+          -0.75,
+          0.308571
+        ],
+        "i3": [
+          -0.75,
+          0.102857
+        ],
+        "i4": [
+          -0.75,
+          -0.102857
+        ],
+        "i5": [
+          -0.75,
+          -0.308571
+        ],
+        "i6": [
+          -0.75,
+          -0.514286
+        ],
+        "i7": [
+          -0.75,
+          -0.72
+        ],
+        "y0": [
+          0.75,
+          0.36
+        ],
+        "y1": [
+          0.75,
+          0.0
+        ],
+        "y2": [
+          0.75,
+          -0.36
+        ]
+      },
+      "pin_count": 11,
+      "body_prims": 2,
+      "checksum": "93d4fc94f340c654e046c17cf48bd7b049f86bea3ae1ef69ab3695f9a75bc136"
     },
     "F": {
       "class": "source",
@@ -829,7 +2141,7 @@
       },
       "pin_count": 4,
       "body_prims": 8,
-      "checksum": "97af32218f5c3db3030f4f0a44e40c825900c262572042b331e55e2108ef7189"
+      "checksum": "17144eb23485fe7b4eaa03da597e4c232276020301c44625c223824783b14992"
     },
     "FA": {
       "class": "logic",
@@ -869,7 +2181,35 @@
       },
       "pin_count": 5,
       "body_prims": 12,
-      "checksum": "34f6f879404c81aab8a5e3f9dba678839404eb89e55f6f6cb48b318248752b8a"
+      "checksum": "e8e93b9e7634f43c9ca3aa344c9946660a7db0443d50ea4cf2e63c6b05745784"
+    },
+    "FERRITE_BEAD": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.2,
+        0.5,
+        0.2
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.2,
+        0.5,
+        0.2
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 4,
+      "checksum": "687db89ea29e1eb1e49e2461b7ff5fb15dce958996eb37b3601a9072ec6c1319"
     },
     "FILTER": {
       "class": "amplifier",
@@ -897,7 +2237,67 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "0d639fb8f4b178b3627746466a840316dff8f52a376aab730f60396857b4345c"
+      "checksum": "d90579c4511fa902a46fa35f54d92e7ad1687966b72e1762792063578fedbe07"
+    },
+    "FPGA": {
+      "class": "block",
+      "bbox": [
+        -0.75,
+        -0.65,
+        0.75,
+        0.65
+      ],
+      "ink_bbox": [
+        -0.75,
+        -0.65,
+        0.75,
+        0.65
+      ],
+      "pins": {
+        "vcc": [
+          -0.375,
+          0.65
+        ],
+        "gnd": [
+          -0.375,
+          -0.65
+        ],
+        "clk": [
+          -0.75,
+          0.52
+        ],
+        "din": [
+          -0.75,
+          0.26
+        ],
+        "dout": [
+          0.75,
+          0.52
+        ],
+        "io0": [
+          0.75,
+          0.26
+        ],
+        "io1": [
+          0.75,
+          0.0
+        ],
+        "io2": [
+          0.75,
+          -0.26
+        ],
+        "cfg": [
+          -0.75,
+          -0.26
+        ],
+        "done": [
+          0.75,
+          -0.52
+        ]
+      },
+      "pin_count": 10,
+      "body_prims": 2,
+      "checksum": "5a47f066f84b76e5adb972954b6ea42513969892093ffef5252ef0d7e214f3a1"
     },
     "FUSE": {
       "class": "passive",
@@ -925,7 +2325,35 @@
       },
       "pin_count": 2,
       "body_prims": 2,
-      "checksum": "59c534fa6f8a5a3ed8d543fb2e43edf1e9c743036903f4400493e3e22507e4c9"
+      "checksum": "c5a8994adc2947f82f1398f953ef9f195ea6304e0ed713f5efed083471bf1295"
+    },
+    "FUSE_PTC": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.12,
+        0.5,
+        0.12
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.12,
+        0.5,
+        0.12
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 4,
+      "checksum": "ee4ae11cb71c324797c4632e4330f4f711876b80c05ab0c1971f9c5a809021ea"
     },
     "G": {
       "class": "source",
@@ -953,7 +2381,7 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "0400738845152da16c9de2b8bcea86d06ab0e04e4295d17df9ef83e6fbcddd5c"
+      "checksum": "bff49c7104c3ee8ba032aa18959bf1ced50ed5f1e18a75882e6b9401be0bb812"
     },
     "H": {
       "class": "source",
@@ -989,7 +2417,7 @@
       },
       "pin_count": 4,
       "body_prims": 7,
-      "checksum": "91cb51493a2625e624a7871862d612076cc263b0920c8106fd2beab7d3bdaae8"
+      "checksum": "8752acb0817f4e037c2171869a6461948eefc2d13a5c464108230e8985a7a8c5"
     },
     "HA": {
       "class": "logic",
@@ -1025,7 +2453,7 @@
       },
       "pin_count": 4,
       "body_prims": 10,
-      "checksum": "3e0203f8ffa6b96b0517bad2eb7534b72e5591af144e263e89b10c3c25c7efef"
+      "checksum": "db11e76b2604ee4fbb1125655ab8759f80071e373f9fa523d381e27a9403a25d"
     },
     "HALL": {
       "class": "transducer",
@@ -1061,7 +2489,7 @@
       },
       "pin_count": 4,
       "body_prims": 10,
-      "checksum": "b21eada799850cb747164e3805da1dfc45c21fb6d77486935f3358fb46b057d0"
+      "checksum": "24ecff9dbc43c3fb47bfc945813c1b90d9db3dd4f79793dd29b23c8fb6a413df"
     },
     "HEADER": {
       "class": "connector",
@@ -1097,7 +2525,59 @@
       },
       "pin_count": 4,
       "body_prims": 9,
-      "checksum": "3f9bc4a519f47789743e3f754c4b33b7b576c8049f38dda85bb8df427b9091c1"
+      "checksum": "b88b4ffc49d67d7c3bed79ca01fd8e6d9c3d65364017744488652348fbec360a"
+    },
+    "HEADER_2X": {
+      "class": "connector",
+      "bbox": [
+        -0.6,
+        -0.3,
+        0.6,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.3,
+        0.6,
+        0.3
+      ],
+      "pins": {
+        "p1": [
+          -0.45,
+          -0.3
+        ],
+        "p2": [
+          -0.321429,
+          -0.3
+        ],
+        "p3": [
+          -0.192857,
+          -0.3
+        ],
+        "p4": [
+          -0.064286,
+          -0.3
+        ],
+        "p5": [
+          0.064286,
+          -0.3
+        ],
+        "p6": [
+          0.192857,
+          -0.3
+        ],
+        "p7": [
+          0.321429,
+          -0.3
+        ],
+        "p8": [
+          0.45,
+          -0.3
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 10,
+      "checksum": "0174cbc00cd9bcb61b2a4e8fcd012c742f424207419a3fafde0150c1979c2325"
     },
     "I": {
       "class": "source",
@@ -1125,7 +2605,35 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "5822e7c92ea77c3f741f0cfb62b3650560549c32b9b5ff524087a5137f049166"
+      "checksum": "20a51942d9b855bbfa62254c001a6cf743e68740738aa380fea673431758acbb"
+    },
+    "IAC": {
+      "class": "source",
+      "bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "ca4c6bbe0784e6830dce08ab0b6bd4337cee5c5ad25dda1a97e7751a4ba2b6ca"
     },
     "IC": {
       "class": "block",
@@ -1157,7 +2665,59 @@
       },
       "pin_count": 3,
       "body_prims": 1,
-      "checksum": "e2213cf0ab5a5e2aa132d945a8397e747b0e05f2070d890001547174276110e6"
+      "checksum": "45099f3e7c5c859804a8b6eb2566787e5b5b206da8c9896c0bff9b66c1376a2f"
+    },
+    "IC_SOCKET": {
+      "class": "connector",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.32
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.32
+      ],
+      "pins": {
+        "p1": [
+          -0.45,
+          -0.4
+        ],
+        "p2": [
+          -0.321429,
+          -0.4
+        ],
+        "p3": [
+          -0.192857,
+          -0.4
+        ],
+        "p4": [
+          -0.064286,
+          -0.4
+        ],
+        "p5": [
+          0.064286,
+          -0.4
+        ],
+        "p6": [
+          0.192857,
+          -0.4
+        ],
+        "p7": [
+          0.321429,
+          -0.4
+        ],
+        "p8": [
+          0.45,
+          -0.4
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 10,
+      "checksum": "98ba8faebb5c315d5c535ff0b08c0548aeeae2b9e035fcae8f93b1c5922d3cf7"
     },
     "IGBT": {
       "class": "transistor",
@@ -1189,7 +2749,71 @@
       },
       "pin_count": 3,
       "body_prims": 8,
-      "checksum": "04b6123b9a2218d754502cc2a784145781f199cb3e3dc52d7caf86297e39e81e"
+      "checksum": "9271ab3d45795a3ac698ee2ef524baba43ed2520df3fe298307d250e4580c3ea"
+    },
+    "INA": {
+      "class": "amplifier",
+      "bbox": [
+        -0.8,
+        -0.55,
+        0.8,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.8,
+        -0.55,
+        0.8,
+        0.55
+      ],
+      "pins": {
+        "inp": [
+          -0.8,
+          0.35
+        ],
+        "inn": [
+          -0.8,
+          -0.35
+        ],
+        "out": [
+          0.8,
+          0.0
+        ],
+        "ref": [
+          0.0,
+          -0.55
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 8,
+      "checksum": "ce3a2b16f1832a72bddcc7ddb925813ed5de05545bcca4dd4221e57565fd90d4"
+    },
+    "JACK": {
+      "class": "passive",
+      "bbox": [
+        -0.4,
+        -0.3,
+        0.4,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.4,
+        -0.3,
+        0.4,
+        0.3
+      ],
+      "pins": {
+        "1": [
+          -0.4,
+          0.0
+        ],
+        "2": [
+          0.4,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "bc47495942ed7de77fcc0958ec51c1db5976acb86028868cfe395a880efea9ad"
     },
     "JKFF": {
       "class": "logic",
@@ -1229,7 +2853,47 @@
       },
       "pin_count": 5,
       "body_prims": 12,
-      "checksum": "ea5321df20d96dc7078f413034dc41692e33c942a942db3fd7723921e71d59b0"
+      "checksum": "d3bf309a793b8214a5f5d4507285e9954b41a4d0184c0d1f5ad5c11ab1f246e4"
+    },
+    "JKFF_NEG": {
+      "class": "logic",
+      "bbox": [
+        -0.75,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.75,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "j": [
+          -0.75,
+          0.3
+        ],
+        "k": [
+          -0.75,
+          0.1
+        ],
+        "clk": [
+          -0.75,
+          -0.1
+        ],
+        "q": [
+          0.5,
+          0.2
+        ],
+        "qn": [
+          0.5,
+          -0.2
+        ]
+      },
+      "pin_count": 5,
+      "body_prims": 6,
+      "checksum": "0c2d28913fe2f5744b760f8f75c36a25e0a2693722fc61648d6d9001928a3082"
     },
     "JUMP": {
       "class": "passive",
@@ -1257,71 +2921,71 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "b2de9e2590a7b094c3fd69297068ce2aadbc658bcb5fa5d465f9d2c1b8052946"
+      "checksum": "d57d314615ede4481cb12f1681d803f3df2309588effa03dc3ad61f4627f4921"
     },
     "J_njfet": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "pins": {
         "G": [
-          -1.0,
+          -0.7,
           0.0
         ],
         "D": [
           0.0,
-          1.0
+          0.55
         ],
         "S": [
           0.0,
-          -1.0
+          -0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 7,
-      "checksum": "9e3a373110f34974ac350f51543532edd2ebbfaff044ec31af7527c355e0dde2"
+      "body_prims": 6,
+      "checksum": "60d3e07a0cbe064ef2cdab8c0ef092ca092993f9b135f2a1127dea2e70052e79"
     },
     "J_pjfet": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "pins": {
         "G": [
-          -1.0,
+          -0.7,
           0.0
         ],
         "D": [
           0.0,
-          1.0
+          -0.55
         ],
         "S": [
           0.0,
-          -1.0
+          0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 7,
-      "checksum": "6783e084f2073745967d2e2be4e9c4cd5591f0cf7013b9ded7b1c14778b92295"
+      "body_prims": 6,
+      "checksum": "ad581b8667ed88e38d1990918cd63b13e88be93ced3a9356b2ba17eed303c55f"
     },
     "L": {
       "class": "passive",
@@ -1349,7 +3013,7 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "d91dbb18d8874f402c741aea09d5244412f83334c0a1219b8d5a02d250a9ce11"
+      "checksum": "535b52de38415e0ceed53cbabbbaef001d15f6809cbdee36fe9e5676ee77dbff"
     },
     "LAMP": {
       "class": "passive",
@@ -1377,7 +3041,71 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "77d9ff2a363d7e7232c3eb78c5e5dcce3774b5da45cee047f871cb4c4519723c"
+      "checksum": "2d9d337cfb713f93a547668e0b6564a8b50be590fbaf99d9b0f4b18531875a4c"
+    },
+    "LEVEL_SHIFTER": {
+      "class": "logic",
+      "bbox": [
+        -0.55,
+        -0.45,
+        0.55,
+        0.45
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.45,
+        0.55,
+        0.45
+      ],
+      "pins": {
+        "in": [
+          -0.55,
+          0.0675
+        ],
+        "out": [
+          0.55,
+          0.0675
+        ],
+        "vcca": [
+          0.0,
+          0.45
+        ],
+        "vccb": [
+          0.0,
+          -0.45
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "7bff6d9ee814df76695a9f235c994d281673fe719e03cbdcecd6e8ebb869e405"
+    },
+    "LOGAMP": {
+      "class": "amplifier",
+      "bbox": [
+        -0.8,
+        -0.55,
+        0.8,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.8,
+        -0.55,
+        0.8,
+        0.55
+      ],
+      "pins": {
+        "in": [
+          -0.8,
+          0.0
+        ],
+        "out": [
+          0.8,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "33e570f5b35b70e043746d383b42edd5634ed4ad22f2c87ea3fcc998c6f0c401"
     },
     "L_core": {
       "class": "passive",
@@ -1405,7 +3133,43 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "53e3062bc927ac62ff09c1ce74d834c1cd2522ad0287d011497cb9a1219f6b01"
+      "checksum": "de6215a49ed931593b80dfcdf0d6f41b436a3325697491f381e079bde3f93e6d"
+    },
+    "L_coupled": {
+      "class": "passive",
+      "bbox": [
+        -0.6,
+        -0.15,
+        0.6,
+        0.25
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.15,
+        0.6,
+        0.25
+      ],
+      "pins": {
+        "p1": [
+          -0.6,
+          0.15
+        ],
+        "p2": [
+          -0.6,
+          -0.15
+        ],
+        "s1": [
+          0.6,
+          0.15
+        ],
+        "s2": [
+          0.6,
+          -0.15
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 14,
+      "checksum": "0bb925ee86e7d7f791d18955455b9c01cbef2a7ac27a07bc2723081734cc1c9b"
     },
     "L_var": {
       "class": "passive",
@@ -1433,7 +3197,59 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "76f6a633e8532b73b34b770d9e6fb8627c3a5864d2842101e79543f46c1e5cbc"
+      "checksum": "505cc326a091db151d66768ad3cc18823d01aa228a5a7cf0795eb4e81b57b6a0"
+    },
+    "MCU": {
+      "class": "block",
+      "bbox": [
+        -0.7,
+        -0.6,
+        0.7,
+        0.6
+      ],
+      "ink_bbox": [
+        -0.7,
+        -0.6,
+        0.7,
+        0.6
+      ],
+      "pins": {
+        "vdd": [
+          -0.28,
+          0.6
+        ],
+        "gnd": [
+          -0.28,
+          -0.6
+        ],
+        "reset": [
+          -0.7,
+          0.42
+        ],
+        "xtal": [
+          -0.7,
+          0.12
+        ],
+        "rxd": [
+          -0.7,
+          -0.24
+        ],
+        "txd": [
+          0.7,
+          0.42
+        ],
+        "p0": [
+          0.7,
+          0.12
+        ],
+        "p1": [
+          0.7,
+          -0.24
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 2,
+      "checksum": "c306c24c8bfa7cbe0adf0deb4cb55220b48e80909556167d559262aa2cf8b217"
     },
     "MEM": {
       "class": "logic",
@@ -1469,7 +3285,7 @@
       },
       "pin_count": 4,
       "body_prims": 4,
-      "checksum": "d4ccb8b7d2d5ca5423d0c8884bc89750e5d68a94782203018398be46d2ae9345"
+      "checksum": "4841ab4e7ecc4c3dd24c8fdaa3de585d21d5dc5fb4e0b75fd976133e87caa1bc"
     },
     "MIC": {
       "class": "transducer",
@@ -1497,7 +3313,39 @@
       },
       "pin_count": 2,
       "body_prims": 6,
-      "checksum": "0fab75a8d00eabd4eaf2499574cb684a1446721e111a44b26c807b526a5ee99f"
+      "checksum": "dbe70da603a62378fcc27b0729a879011506da54f81d33fb302416441ce2bcef"
+    },
+    "MIXER": {
+      "class": "amplifier",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.55
+      ],
+      "pins": {
+        "rf": [
+          -0.55,
+          0.0
+        ],
+        "lo": [
+          0.0,
+          0.55
+        ],
+        "if": [
+          0.55,
+          0.0
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 6,
+      "checksum": "83e2e93c60eda43a3ff20432a786247978c966bbf46279da2d0767bb416e4bd5"
     },
     "MIXER_RING": {
       "class": "block",
@@ -1529,7 +3377,7 @@
       },
       "pin_count": 3,
       "body_prims": 5,
-      "checksum": "bc790da90965d68672fd36f7dbad4b99c5cccc6e8883063cdda6a7d3bd1c0aa3"
+      "checksum": "6ce99307d9f637eeba948ffe09ff40fe576055f23068434bdc54d1d5c8db457e"
     },
     "MOTOR": {
       "class": "transducer",
@@ -1557,7 +3405,7 @@
       },
       "pin_count": 2,
       "body_prims": 7,
-      "checksum": "4c8e224177dc84790e2246d8a9cc06753ded7241776b1bd107b9c2e7894296c6"
+      "checksum": "8702a22b2735778be8ca60d315e687b7fc248de3fcc47a1fd445e04b6b8d9428"
     },
     "MULT": {
       "class": "amplifier",
@@ -1589,7 +3437,7 @@
       },
       "pin_count": 3,
       "body_prims": 8,
-      "checksum": "69e0b325685555fb51d702534fa3514ffa2e82ca1d42ea915366ef63abc8f932"
+      "checksum": "26e50c9e41ec928dcefea5cae1961e83f7baa4608e9045521ce2fa7dd5c20ee3"
     },
     "MUX": {
       "class": "logic",
@@ -1637,167 +3485,391 @@
       },
       "pin_count": 7,
       "body_prims": 7,
-      "checksum": "6c6ba1d936766921ca65d8f0d355b07099ff75e12905b6a5539334ce91f9b548"
+      "checksum": "fda48e966cf883e477943b762e822e87c034ca1015769418f9e229f4f125f251"
+    },
+    "MUX8": {
+      "class": "logic",
+      "bbox": [
+        -0.7,
+        -0.9,
+        0.7,
+        0.9
+      ],
+      "ink_bbox": [
+        -0.7,
+        -0.9,
+        0.7,
+        0.9
+      ],
+      "pins": {
+        "d0": [
+          -0.7,
+          0.675
+        ],
+        "d1": [
+          -0.7,
+          0.482143
+        ],
+        "d2": [
+          -0.7,
+          0.289286
+        ],
+        "d3": [
+          -0.7,
+          0.096429
+        ],
+        "d4": [
+          -0.7,
+          -0.096429
+        ],
+        "d5": [
+          -0.7,
+          -0.289286
+        ],
+        "d6": [
+          -0.7,
+          -0.482143
+        ],
+        "d7": [
+          -0.7,
+          -0.675
+        ],
+        "s0": [
+          -0.28,
+          -0.9
+        ],
+        "s1": [
+          0.0,
+          -0.9
+        ],
+        "s2": [
+          0.28,
+          -0.9
+        ],
+        "y": [
+          0.7,
+          0.0
+        ]
+      },
+      "pin_count": 12,
+      "body_prims": 2,
+      "checksum": "9b4372cb2ced6c2f6d59567de47660923441ef45bbba195e332eb5eca035a5e3"
+    },
+    "M_dual_n": {
+      "class": "transistor",
+      "bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "pins": {
+        "g1": [
+          -0.6,
+          0.3
+        ],
+        "g2": [
+          -0.6,
+          -0.3
+        ],
+        "d1": [
+          0.6,
+          0.3
+        ],
+        "d2": [
+          0.6,
+          -0.3
+        ],
+        "s1": [
+          -0.3,
+          -0.5
+        ],
+        "s2": [
+          0.3,
+          -0.5
+        ]
+      },
+      "pin_count": 6,
+      "body_prims": 2,
+      "checksum": "b78b8fcd28e7c0dbb5323dbc696f0da517bd97f1989910fdb8d9eb78f426c2cc"
+    },
+    "M_dual_p": {
+      "class": "transistor",
+      "bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "pins": {
+        "g1": [
+          -0.6,
+          0.3
+        ],
+        "g2": [
+          -0.6,
+          -0.3
+        ],
+        "d1": [
+          0.6,
+          0.3
+        ],
+        "d2": [
+          0.6,
+          -0.3
+        ],
+        "s1": [
+          -0.3,
+          -0.5
+        ],
+        "s2": [
+          0.3,
+          -0.5
+        ]
+      },
+      "pin_count": 6,
+      "body_prims": 2,
+      "checksum": "32e51178f4165a0c780d5ceb6b70bb213a602c6605bdafd08c9f0b3318977929"
+    },
+    "M_gan": {
+      "class": "transistor",
+      "bbox": [
+        -0.5,
+        -0.4,
+        0.5,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.4,
+        0.5,
+        0.4
+      ],
+      "pins": {
+        "G": [
+          -0.5,
+          0.0
+        ],
+        "D": [
+          0.125,
+          0.4
+        ],
+        "S": [
+          0.125,
+          -0.4
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 2,
+      "checksum": "61477a465f2096f05783056c25974a7eb093bab5946d4d2736dfffff2efc2280"
     },
     "M_nmos": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "pins": {
         "G": [
-          -1.0,
+          -0.7,
           0.0
         ],
         "D": [
           0.0,
-          1.0
+          0.55
         ],
         "S": [
           0.0,
-          -1.0
+          -0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 11,
-      "checksum": "8700993d94248d77eff5f7a24d3b9a28bce1593aef55359f2bbdc86969d6d7a0"
+      "body_prims": 8,
+      "checksum": "73c10a3da325b93426c87c3c02e3033db8f94bab74ec8b796deaf0750cb78bec"
     },
     "M_nmos_d": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "pins": {
         "G": [
-          -1.0,
+          -0.7,
           0.0
         ],
         "D": [
           0.0,
-          1.0
+          0.55
         ],
         "S": [
           0.0,
-          -1.0
+          -0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 8,
-      "checksum": "6e2c227d116437451f9e22bfa6c27a45f77d2743e4e5ae1fc4edda59d8668362"
+      "body_prims": 6,
+      "checksum": "6a73a23fe212e41ab960f2eb287b3572b71866bad0827971ba72f4dca9dc4e6f"
     },
     "M_pmos": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
+        -0.7,
+        -0.55,
         0.0,
-        1.0
+        0.55
       ],
       "pins": {
         "G": [
-          -1.0,
+          -0.7,
           0.0
         ],
         "D": [
           0.0,
-          1.0
+          -0.55
         ],
         "S": [
           0.0,
-          -1.0
-        ]
-      },
-      "pin_count": 3,
-      "body_prims": 11,
-      "checksum": "a30559f2d28cc7be4168f46362e75b7f4d620e1bd12fe2800d2ff69554c543c8"
-    },
-    "M_pmos_d": {
-      "class": "transistor",
-      "bbox": [
-        -1.0,
-        -1.0,
-        0.0,
-        1.0
-      ],
-      "ink_bbox": [
-        -1.0,
-        -1.0,
-        0.0,
-        1.0
-      ],
-      "pins": {
-        "G": [
-          -1.0,
-          0.0
-        ],
-        "D": [
-          0.0,
-          1.0
-        ],
-        "S": [
-          0.0,
-          -1.0
+          0.55
         ]
       },
       "pin_count": 3,
       "body_prims": 8,
-      "checksum": "27b249e6764bdb8a61ae63e6f2504fa83a480766e8ea27ccf3087e5a81cd979c"
+      "checksum": "dc7f2208fe0312202b68e8b401352d91839168c0b319c077b76b27c5cb0e6a3b"
+    },
+    "M_pmos_d": {
+      "class": "transistor",
+      "bbox": [
+        -0.7,
+        -0.55,
+        0.0,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.7,
+        -0.55,
+        0.0,
+        0.55
+      ],
+      "pins": {
+        "G": [
+          -0.7,
+          0.0
+        ],
+        "D": [
+          0.0,
+          -0.55
+        ],
+        "S": [
+          0.0,
+          0.55
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 6,
+      "checksum": "8aaa4e878b8142ee11b9af11bd9b1ec42bd68039c172c5f7a6834f8fbb3afaf6"
     },
     "NAND": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.35,
+        1.036,
+        0.35
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.35,
+        1.036,
+        0.35
       ],
       "pins": {
         "in1": [
-          -0.7,
-          0.25
+          -0.1,
+          0.175
         ],
         "in2": [
-          -0.7,
-          -0.25
+          -0.1,
+          -0.175
         ],
         "out": [
-          0.73,
+          1.036,
           0.0
         ]
       },
       "pin_count": 3,
       "body_prims": 5,
-      "checksum": "ec7afcb7cf32d22bdb732b2e5387f3ace2f33562cc5a75260e475bb651623ab7"
+      "checksum": "00f2003c6066110b2a73fb6cdfc86145f0874c20451845db5f9128d4f3cd4b91"
+    },
+    "NAND3": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.81,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.81,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          0.0
+        ],
+        "in3": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.81,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 4,
+      "checksum": "4beb54c34a3383c54b3e9f03df396fff63ad343ba636df6091a52d2d6c1d15cb"
     },
     "NC": {
       "class": "connector",
@@ -1821,67 +3893,143 @@
       },
       "pin_count": 1,
       "body_prims": 3,
-      "checksum": "56620353b24517cfea6750a3bf49cd413e10f99bc48ec632515afd0b04671bee"
+      "checksum": "e4fe708b00f3a2804ddca41b075f7d1d1e295f22215ad1227d316660d24ced0c"
     },
     "NOR": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.355743,
+        1.036,
+        0.355743
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.355743,
+        1.036,
+        0.355743
       ],
       "pins": {
         "in1": [
-          -0.7,
-          0.25
+          -0.1,
+          0.175
         ],
         "in2": [
-          -0.7,
-          -0.25
+          -0.1,
+          -0.175
         ],
         "out": [
-          0.73,
+          1.036,
           0.0
         ]
       },
       "pin_count": 3,
       "body_prims": 5,
-      "checksum": "2e8dce5d9df8bec8b8818518d857356826bff351aa15baccf7210cb8179b1b62"
+      "checksum": "f3923686e07b8bd67cb1e4e71e64cb0d9f1721d2e12e00f91d5ca3cf98b3dc8c"
+    },
+    "NOR3": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.81,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.81,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          0.0
+        ],
+        "in3": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.81,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 4,
+      "checksum": "42ec635ebc018e0989850dbcd3b2f2ddc5d8721ed6337490885bf6a78a208149"
     },
     "NOT": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.28,
+        0.756,
+        0.28
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.28,
+        0.756,
+        0.28
       ],
       "pins": {
         "in": [
-          -0.7,
+          -0.1,
           0.0
         ],
         "out": [
-          0.73,
+          0.756,
           0.0
         ]
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "364ec1f396b9a0899f08cf5c10acc6767940fbb0209d19d2837fe282c09e1b6f"
+      "checksum": "3b11d4e612b4bd49abd7a8f038f1394b59b0589755b3e4cf4e38224a86bcf5d8"
+    },
+    "OAI": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          -0.125
+        ],
+        "in3": [
+          -0.65,
+          0.125
+        ],
+        "in4": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.65,
+          0.0
+        ]
+      },
+      "pin_count": 5,
+      "body_prims": 2,
+      "checksum": "92036f3e51da2dca5d0bd440135f1b34152a6db24e05e792a40fed4003cb9c11"
     },
     "OPTO": {
       "class": "transducer",
@@ -1917,39 +4065,111 @@
       },
       "pin_count": 4,
       "body_prims": 20,
-      "checksum": "ad57c567f8a212d59012ced6f19fd525c91ba164d7cb5a267bda954c93e2c854"
+      "checksum": "770b87d3088874646712210f292b83e2e9eb5fbada397d7ce781da422f37d41f"
     },
     "OR": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.355743,
+        0.84,
+        0.355743
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.355743,
+        0.84,
+        0.355743
       ],
       "pins": {
         "in1": [
-          -0.7,
-          0.25
+          -0.1,
+          0.175
         ],
         "in2": [
-          -0.7,
-          -0.25
+          -0.1,
+          -0.175
         ],
         "out": [
-          0.7,
+          0.84,
           0.0
         ]
       },
       "pin_count": 3,
-      "body_prims": 5,
-      "checksum": "2d3be533e8592b5840d12d022262a13a5786627bbbc752825c2e9ebc50cbe1dd"
+      "body_prims": 3,
+      "checksum": "2afaee920b7a2a721df4f261256a97ba7ca3d41d16b087d3dd352ca346e5f372"
+    },
+    "OR3": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          0.0
+        ],
+        "in3": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.65,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "5486e6c65c66ef8db8e597239bc6922f9e280390015296111856470522831c6a"
+    },
+    "OSCILLATOR": {
+      "class": "passive",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "en": [
+          -0.55,
+          0.16
+        ],
+        "vcc": [
+          0.0,
+          0.4
+        ],
+        "gnd": [
+          0.0,
+          -0.4
+        ],
+        "out": [
+          0.55,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "c45e7aa58ecbb4ea1dacd21b2b64dc3d2888ad17b9f56430f06a973d16a907ad"
     },
     "OTA": {
       "class": "amplifier",
@@ -1985,7 +4205,39 @@
       },
       "pin_count": 4,
       "body_prims": 9,
-      "checksum": "999b26305c01c6404487140b4e28e49b85766b5873506a1ec319759ca7bd453c"
+      "checksum": "bdf005df87e5a8d8ac4c412fbc844daa14ea8aa144e2b83b8af1e33fb94a8006"
+    },
+    "PEAK_DET": {
+      "class": "amplifier",
+      "bbox": [
+        -0.5,
+        -0.35,
+        0.5,
+        0.35
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.35,
+        0.5,
+        0.35
+      ],
+      "pins": {
+        "in": [
+          -0.5,
+          0.0
+        ],
+        "out": [
+          0.5,
+          0.0
+        ],
+        "gnd": [
+          0.0,
+          -0.35
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 2,
+      "checksum": "1d823b210905c1c41a5f76d6e0678e3530b67993ab3c857e80f25c386f38fc97"
     },
     "PHOTORESISTOR": {
       "class": "passive",
@@ -2013,7 +4265,139 @@
       },
       "pin_count": 2,
       "body_prims": 7,
-      "checksum": "7a8700e197bd24e0b2acfab84aa6b65a6250d3337058213c3a206e789c35b247"
+      "checksum": "17179abff5385f690811421990cffcd3da979324fa0969deb09d16f41e5cb48c"
+    },
+    "PHOTOTRANSISTOR": {
+      "class": "transducer",
+      "bbox": [
+        -0.5,
+        -0.4,
+        0.5,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.4,
+        0.5,
+        0.4
+      ],
+      "pins": {
+        "B": [
+          -0.5,
+          0.0
+        ],
+        "C": [
+          0.15,
+          0.4
+        ],
+        "E": [
+          0.15,
+          -0.4
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 2,
+      "checksum": "1f84757f034ef278395fbe33aa8ae40cac8338200e00b5303308ad5a80d06dfc"
+    },
+    "PLL": {
+      "class": "amplifier",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "ref": [
+          -0.55,
+          0.16
+        ],
+        "fb": [
+          -0.55,
+          -0.16
+        ],
+        "out": [
+          0.55,
+          0.0
+        ],
+        "vtune": [
+          0.0,
+          0.4
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "de26a3df4b92230a68979803c99e07e3cc879706e1d461ad1fe09f63155cd3fe"
+    },
+    "PLUG": {
+      "class": "passive",
+      "bbox": [
+        -0.4,
+        -0.3,
+        0.4,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.4,
+        -0.3,
+        0.4,
+        0.3
+      ],
+      "pins": {
+        "1": [
+          -0.4,
+          0.0
+        ],
+        "2": [
+          0.4,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "8542723999520fb12eb82dfeb5cad341d6de558703594df97f1e1f76b8fd5eea"
+    },
+    "PUT": {
+      "class": "transistor",
+      "bbox": [
+        -0.5,
+        -0.55,
+        0.5,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.55,
+        0.5,
+        0.55
+      ],
+      "pins": {
+        "A": [
+          -0.5,
+          0.0
+        ],
+        "B2": [
+          0.0,
+          0.55
+        ],
+        "B1": [
+          0.0,
+          -0.55
+        ],
+        "G": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 6,
+      "checksum": "50179fd3811afc62e3b69be06da6638545bff1942e12f09854711e3233b927cc"
     },
     "Probe": {
       "class": "connector",
@@ -2037,103 +4421,223 @@
       },
       "pin_count": 1,
       "body_prims": 3,
-      "checksum": "227ca05daf48dce325970f0fa8d609242de7091ed024fe975e51adfb14d55534"
+      "checksum": "715b57928fd72dad5ba1d3f5a362f45c372cdcaed1993561f58070f0aa6ab9dc"
+    },
+    "Q_darlington": {
+      "class": "transistor",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "B": [
+          -0.55,
+          0.0
+        ],
+        "C": [
+          0.165,
+          0.4
+        ],
+        "E": [
+          0.165,
+          -0.4
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 2,
+      "checksum": "dcd63054040a2c7a291a07e402058d4600f35f9874d296182fecc991a69a1137"
     },
     "Q_npn": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
-        0.57,
-        1.0
+        -0.6,
+        -0.55,
+        0.6,
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
-        0.57,
-        1.0
+        -0.6,
+        -0.55,
+        0.513,
+        0.55
       ],
       "pins": {
         "B": [
-          -1.0,
+          -0.6,
           0.0
         ],
         "C": [
           0.0,
-          1.0
+          0.55
         ],
         "E": [
           0.0,
-          -1.0
+          -0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 8,
-      "checksum": "3974e613c5e1909fff072d7945b7be33947dda16b4e927a1c92448abe18c73c1"
+      "body_prims": 6,
+      "checksum": "a4c4840e3bed43c1d3cd7926fdb4af3f8d27611f78d117703c39ea426b45f5e5"
+    },
+    "Q_npn_array": {
+      "class": "transistor",
+      "bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "pins": {
+        "b1": [
+          -0.6,
+          0.3
+        ],
+        "b2": [
+          -0.6,
+          -0.3
+        ],
+        "c1": [
+          0.6,
+          0.3
+        ],
+        "c2": [
+          0.6,
+          -0.3
+        ],
+        "e1": [
+          -0.3,
+          -0.5
+        ],
+        "e2": [
+          0.3,
+          -0.5
+        ]
+      },
+      "pin_count": 6,
+      "body_prims": 2,
+      "checksum": "7e457775d8c61db240256077561b4a921b803aff8db4e4267f1057fd178d3977"
     },
     "Q_photo": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
-        0.57,
-        1.0
+        -0.6,
+        -0.55,
+        0.6,
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
-        0.57,
-        1.0
+        -0.6,
+        -0.55,
+        0.513,
+        0.55
       ],
       "pins": {
         "B": [
-          -1.0,
+          -0.6,
           0.0
         ],
         "C": [
           0.0,
-          1.0
+          0.55
         ],
         "E": [
           0.0,
-          -1.0
+          -0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 12,
-      "checksum": "2e6751195a7126d50b09e25603cecf48f7a0d94513eb6c21bd3ee501a4599315"
+      "body_prims": 10,
+      "checksum": "79b0a7236352cfc0ca362df205bd73354c0d8eb9d89af051f8492542b2eecf02"
     },
     "Q_pnp": {
       "class": "transistor",
       "bbox": [
-        -1.0,
-        -1.0,
-        0.57,
-        1.0
+        -0.6,
+        -0.55,
+        0.6,
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
-        0.57,
-        1.0
+        -0.6,
+        -0.55,
+        0.513,
+        0.55
       ],
       "pins": {
         "B": [
-          -1.0,
+          -0.6,
           0.0
         ],
         "C": [
           0.0,
-          1.0
+          -0.55
         ],
         "E": [
           0.0,
-          -1.0
+          0.55
         ]
       },
       "pin_count": 3,
-      "body_prims": 8,
-      "checksum": "b156cd2ee79cdeb7e281252116b46b3e0c0ac38549bafa559f7c2cf8395d3d00"
+      "body_prims": 6,
+      "checksum": "c7a0938e7cd0e67cc8d184b0f6137fde0a7f7c5e32d5b98e682916504983347f"
+    },
+    "Q_pnp_array": {
+      "class": "transistor",
+      "bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.5,
+        0.6,
+        0.5
+      ],
+      "pins": {
+        "b1": [
+          -0.6,
+          0.3
+        ],
+        "b2": [
+          -0.6,
+          -0.3
+        ],
+        "c1": [
+          0.6,
+          0.3
+        ],
+        "c2": [
+          0.6,
+          -0.3
+        ],
+        "e1": [
+          -0.3,
+          -0.5
+        ],
+        "e2": [
+          0.3,
+          -0.5
+        ]
+      },
+      "pin_count": 6,
+      "body_prims": 2,
+      "checksum": "a222b19f09981a39a8a5783ff21506b66509788a7d74246f68c788f6351dafb3"
     },
     "R": {
       "class": "passive",
@@ -2161,7 +4665,7 @@
       },
       "pin_count": 2,
       "body_prims": 1,
-      "checksum": "740b1d5916056a8293fe9db53589588509e5364d99bf721eeb1532e62d5d2d35"
+      "checksum": "233acd3ad3c063638fa30d6c58c71507d9a00f108cc7660b9571dbe5a34f0e18"
     },
     "RAM": {
       "class": "logic",
@@ -2197,7 +4701,7 @@
       },
       "pin_count": 4,
       "body_prims": 4,
-      "checksum": "4926695926e55020d0fd28ee55d298b6726f908c06cc4f5531e40f80d252e33f"
+      "checksum": "fb36da3e44f4e71ad97ed5b7b1e713f9330967b54468068010c14b16e06e8754"
     },
     "RELAY": {
       "class": "transducer",
@@ -2237,7 +4741,7 @@
       },
       "pin_count": 5,
       "body_prims": 13,
-      "checksum": "f772c8ba6dab3793b0ef999e2c6a4712dd885e7e5bbdceda14d9b38d756d2352"
+      "checksum": "a3ff5af841cfee76a2d1ef7c40f77e8b719e52f24a059acb4d3eb13c9fa81b78"
     },
     "RESONATOR": {
       "class": "passive",
@@ -2265,7 +4769,7 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "73273bf937900ac4cc2ae0e59fa4d1e4bf8ba6ddb74653321dea209062543bf1"
+      "checksum": "1f949ec90562ed7572b6cd7081fae4409393d8b4160f4d1dcd4f78a67c41f17d"
     },
     "RES_LC": {
       "class": "passive",
@@ -2293,7 +4797,59 @@
       },
       "pin_count": 2,
       "body_prims": 9,
-      "checksum": "77482d48d04cc5dc7b57a9f9162b5b2b23b391f1e4e83a30bfe4af97695f6133"
+      "checksum": "519f98b14517d676977a06bf9288d757d69f2c196ad2436ad558e8de56124e41"
+    },
+    "RJ45": {
+      "class": "passive",
+      "bbox": [
+        -0.55,
+        -0.3,
+        0.55,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.3,
+        0.55,
+        0.3
+      ],
+      "pins": {
+        "p1": [
+          -0.4125,
+          -0.3
+        ],
+        "p2": [
+          -0.294643,
+          -0.3
+        ],
+        "p3": [
+          -0.176786,
+          -0.3
+        ],
+        "p4": [
+          -0.058929,
+          -0.3
+        ],
+        "p5": [
+          0.058929,
+          -0.3
+        ],
+        "p6": [
+          0.176786,
+          -0.3
+        ],
+        "p7": [
+          0.294643,
+          -0.3
+        ],
+        "p8": [
+          0.4125,
+          -0.3
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 10,
+      "checksum": "9a7fcf2ec07d6103fd9055f6d34705619f7841cca0fb73bc1733fdddf216663e"
     },
     "RS": {
       "class": "logic",
@@ -2329,7 +4885,7 @@
       },
       "pin_count": 4,
       "body_prims": 10,
-      "checksum": "0c86ae8cb21a965b694a06185cc60dd7e9d53803e56c1ac1fb4d1b54b748c479"
+      "checksum": "9de1cd6c186b104f508c802487a12643dbbec06bf14a3f58fcc3f1df70f689fd"
     },
     "R_array": {
       "class": "passive",
@@ -2381,7 +4937,7 @@
       },
       "pin_count": 8,
       "body_prims": 13,
-      "checksum": "77fb1e2454f8f87695ede9bb9fe4a028c98a6e81d55a45fcad9d25ff17b50d65"
+      "checksum": "8b2921dcbada3deb2252451442e0cca3114229c1a0d2df5b96d4cad713b3c0f8"
     },
     "R_pot": {
       "class": "passive",
@@ -2409,7 +4965,63 @@
       },
       "pin_count": 2,
       "body_prims": 3,
-      "checksum": "712fb215f46a8871ab714433ce758370380e62580d83931c35ca5f42f5783985"
+      "checksum": "22661ad4753b34c7307f1eb7c365342af1a2e71b90c876a04f383de46ff2fead"
+    },
+    "R_shunt": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.12,
+        0.5,
+        0.12
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.12,
+        0.5,
+        0.12
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 4,
+      "checksum": "8d4d49f85a44e0cc5c03f5c8d5b3b2c0a8476cae18903f4f9a0d5673c1d7f211"
+    },
+    "R_var": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "e106b4d760a24a1f7dc5354acf170ac1d1abd40ff06a8b34e8b4632830077733"
     },
     "Rail": {
       "class": "power",
@@ -2433,7 +5045,43 @@
       },
       "pin_count": 1,
       "body_prims": 2,
-      "checksum": "84bdeb750868373228e54457555358516121e9ed7ca66e2f94ba7839a94779f9"
+      "checksum": "e9e7e7785a8a9d28d2b5d62263f8af59b0168a38249f515dab888d262d95f8a0"
+    },
+    "SAMPLE_HOLD": {
+      "class": "amplifier",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "in": [
+          -0.55,
+          0.16
+        ],
+        "clk": [
+          -0.55,
+          -0.16
+        ],
+        "out": [
+          0.55,
+          0.16
+        ],
+        "gnd": [
+          0.0,
+          -0.4
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "b25cc8ab7951f76dec1a6e04b68089040c51cd6bf5ad9eefbe4a881508619299"
     },
     "SAW": {
       "class": "passive",
@@ -2461,35 +5109,35 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "60174b26714f466e08c095dfea670c23d1ffde747e5a982792b5f8d8339d571b"
+      "checksum": "81cb36631be4b7bab11bec7fc8c911df5f490532219f66e024fffddc58297aff"
     },
     "SCHMITT": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.28,
+        0.56,
+        0.28
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.28,
+        0.56,
+        0.28
       ],
       "pins": {
         "in": [
-          -0.7,
+          -0.1,
           0.0
         ],
         "out": [
-          0.7,
+          0.56,
           0.0
         ]
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "4ab179775c19fd7bef11917be8d63a80a2fdd6c116162ac97f4d6f659e8e1730"
+      "checksum": "017763c2d80bb0f6f16de8357b610c9ecc55a444f506ddf6d4d5387384991460"
     },
     "SCR": {
       "class": "transistor",
@@ -2521,7 +5169,111 @@
       },
       "pin_count": 3,
       "body_prims": 9,
-      "checksum": "16d44fbf0e7c0e375f70b629b6474ff73f7be308fac6abd079e0012107fa43b7"
+      "checksum": "2f4fad75fbfa7841a2b59a0702705967195a41eee2d805236facba0f11947738"
+    },
+    "SHIFT_REG": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.6,
+        0.65,
+        0.6
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.6,
+        0.65,
+        0.6
+      ],
+      "pins": {
+        "din": [
+          -0.65,
+          0.42
+        ],
+        "clk": [
+          -0.65,
+          0.0
+        ],
+        "clr": [
+          -0.65,
+          -0.42
+        ],
+        "q0": [
+          0.65,
+          0.42
+        ],
+        "q1": [
+          0.65,
+          0.15
+        ],
+        "q2": [
+          0.65,
+          -0.15
+        ],
+        "q3": [
+          0.65,
+          -0.42
+        ]
+      },
+      "pin_count": 7,
+      "body_prims": 2,
+      "checksum": "5497782bfe9d53bd6bca27d588e422190d547c05cdf565786a61e39e1482f693"
+    },
+    "SMA": {
+      "class": "connector",
+      "bbox": [
+        -0.5,
+        -0.5,
+        0.32,
+        0.32
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.5,
+        0.32,
+        0.32
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.0,
+          -0.5
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 4,
+      "checksum": "f525063a06233aa20d001fb4c7966cda1a73bf5da907b57a7b41a94b21cb81b1"
+    },
+    "SOLAR_CELL": {
+      "class": "transducer",
+      "bbox": [
+        -0.5,
+        -0.2,
+        0.5,
+        0.42
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.2,
+        0.5,
+        0.42
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 8,
+      "checksum": "0e032d59d40a66ff10a46f599669e730f741e31c02e391747c932851324253fa"
     },
     "SPARK_GAP": {
       "class": "passive",
@@ -2549,7 +5301,7 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "fd00a77442c4e572e73dbf14b7f3937662008c6d994196dd505846b0857d8cd2"
+      "checksum": "91f7b4418b88f5d1360d53ac3debac6fa8e16bc2c0b1641300132f95ede6c8f0"
     },
     "SPEAKER": {
       "class": "transducer",
@@ -2577,7 +5329,7 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "aa99f9146a7602073a59014a204ca41cbdba7babacef54d211b6c74c953a7d3f"
+      "checksum": "77fdbc1847833b60d7f84f378e84c6d49008ec9c083cfa432d40da608424f5fc"
     },
     "SRG": {
       "class": "logic",
@@ -2617,7 +5369,7 @@
       },
       "pin_count": 5,
       "body_prims": 12,
-      "checksum": "0bd75e8e2a560fe771c6f7ffd268dd676c45996fa8b22e3193e347072893e81b"
+      "checksum": "f97a089d8eca3266f20ff80f3e110cce9ff75a806d849e0eb3ef84e66614735c"
     },
     "STEPPER": {
       "class": "transducer",
@@ -2653,7 +5405,35 @@
       },
       "pin_count": 4,
       "body_prims": 16,
-      "checksum": "de963ef36d8513773dbeaf28db718d773b5c0c91e0b5ddf64bdd726603806dcb"
+      "checksum": "2d8f3774caa4ba24561c9ed5518bfe21fb748cffa8b351a196df65fad3e24ff6"
+    },
+    "STRAIN_GAUGE": {
+      "class": "transducer",
+      "bbox": [
+        -0.5,
+        -0.24,
+        0.5,
+        0.24
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.24,
+        0.5,
+        0.24
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "6d7935e05aa720348d34b5883f0010996077518bab306174c9138f66330d9a49"
     },
     "SW": {
       "class": "passive",
@@ -2681,7 +5461,147 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "c66821115d847e38ddfbaddce6a55d8b4c96e877365aab4043d2eef01ee7b795"
+      "checksum": "1f4515519ea48104a78022c99cd1cc1c8b52e9a6346173db1e27404b80cc9b04"
+    },
+    "SW_DPDT": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.445,
+        0.5,
+        0.595
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.445,
+        0.5,
+        0.595
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.3
+        ],
+        "2": [
+          0.5,
+          0.57
+        ],
+        "3": [
+          0.5,
+          0.03
+        ],
+        "4": [
+          -0.5,
+          -0.15
+        ],
+        "5": [
+          0.5,
+          0.12
+        ],
+        "6": [
+          0.5,
+          -0.42
+        ]
+      },
+      "pin_count": 6,
+      "body_prims": 14,
+      "checksum": "72221fad7514f08968a40ed2973be9907fe5b1d6e480d11e4f69a1e5aa8e362c"
+    },
+    "SW_DPST": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.275,
+        0.5,
+        0.43
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.275,
+        0.5,
+        0.43
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.25
+        ],
+        "2": [
+          0.5,
+          0.25
+        ],
+        "3": [
+          -0.5,
+          -0.25
+        ],
+        "4": [
+          0.5,
+          -0.25
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 10,
+      "checksum": "686346b5c4fc3f31b4f2b20b53bc4d41df773def602bfba87bdfc1c6deb9f505"
+    },
+    "SW_REED": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.12,
+        0.5,
+        0.12
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.12,
+        0.5,
+        0.12
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 6,
+      "checksum": "5fba634d03f8f1c71ffed144f27b551ad4d4b41225df7849185516c9cfea7f68"
+    },
+    "SW_SPDT": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.325,
+        0.5,
+        0.325
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.325,
+        0.5,
+        0.325
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.3
+        ],
+        "3": [
+          0.5,
+          -0.3
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 7,
+      "checksum": "4bc536108c9c0fb64a509ee65d1019283418956d339c9f5435336f85bb0d1d1c"
     },
     "SW_push": {
       "class": "passive",
@@ -2709,7 +5629,7 @@
       },
       "pin_count": 2,
       "body_prims": 7,
-      "checksum": "8d936e655dd3d8a766b4e4523fcc312d75b4029471ef26b7d53492befaebe699"
+      "checksum": "0f156951cab12baae4deb071a3147b37919edf05015a49b0dcfb624af151338e"
     },
     "Sum": {
       "class": "block",
@@ -2741,7 +5661,59 @@
       },
       "pin_count": 3,
       "body_prims": 3,
-      "checksum": "15d0c01d6e9455a1ad6438bea6405bcbc7feb44f09dddc9d7f4337ac42d50b74"
+      "checksum": "f269064cb3f4dd8e2371d04a9cb26810ee30ec467d59c002dc9ca9a6a7c02dc3"
+    },
+    "TERMINAL": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.2,
+        0.5,
+        0.2
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.2,
+        0.5,
+        0.2
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "5403e96dcb3734f431a03b022fa52ef1e8db89ba0a9b0a8fc1f2cd931a9c1bd1"
+    },
+    "TEST_LOOP": {
+      "class": "connector",
+      "bbox": [
+        -0.12,
+        -0.5,
+        0.12,
+        0.37
+      ],
+      "ink_bbox": [
+        -0.12,
+        -0.5,
+        0.12,
+        0.37
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          -0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 2,
+      "checksum": "1e06f24294db4035c230bbdf6c547556e2e6ab0d1242fd8a362799b433758f94"
     },
     "TFF": {
       "class": "logic",
@@ -2777,7 +5749,43 @@
       },
       "pin_count": 4,
       "body_prims": 10,
-      "checksum": "a2bec0aa7e605f232e05f1d142952d329e40982005e34728aab5bd4773d23e1a"
+      "checksum": "c20c79725dcc7e5c60fec5badb895e90bc0f047d75e8505a3668e43a53e4fcae"
+    },
+    "TFF_NEG": {
+      "class": "logic",
+      "bbox": [
+        -0.75,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.75,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "t": [
+          -0.75,
+          0.15
+        ],
+        "clk": [
+          -0.75,
+          -0.15
+        ],
+        "q": [
+          0.5,
+          0.15
+        ],
+        "qn": [
+          0.5,
+          -0.15
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 5,
+      "checksum": "3218cc6678f6e42445bb8d7b3fc9f90be988ac45b68f545820dc198b37bcdd05"
     },
     "TG": {
       "class": "logic",
@@ -2805,7 +5813,7 @@
       },
       "pin_count": 2,
       "body_prims": 8,
-      "checksum": "cf8bedf66fb67b9c95835ea9510d6b797f3e96270421c2dc4bbd2176ea9ab8d3"
+      "checksum": "84b034655160282c39c8400af4b42364a3f1b7c94f1a85cc6969e126cc5bf46a"
     },
     "THERMISTOR": {
       "class": "passive",
@@ -2833,7 +5841,7 @@
       },
       "pin_count": 2,
       "body_prims": 7,
-      "checksum": "5e01d2df470af8c1466b6f1b6d6cf2e875b6dcce2b4eb72b1862862012b53440"
+      "checksum": "9dce043d47e6296ed7cd0447214be6f5059d160b630a8eeb092d6b1d230038c8"
     },
     "THERMOCOUPLE": {
       "class": "transducer",
@@ -2861,7 +5869,59 @@
       },
       "pin_count": 2,
       "body_prims": 8,
-      "checksum": "e8fe08eb3468c2831e46508f4230bccd910e182d6e2b326945466db41b54579c"
+      "checksum": "6f9c92d9f361c9c7ea9812b5d02551400440d5521f4409a5a72c0ba491b669f5"
+    },
+    "TIMER555": {
+      "class": "amplifier",
+      "bbox": [
+        -0.7,
+        -0.6,
+        0.7,
+        0.6
+      ],
+      "ink_bbox": [
+        -0.7,
+        -0.6,
+        0.7,
+        0.6
+      ],
+      "pins": {
+        "trig": [
+          -0.7,
+          0.45
+        ],
+        "thr": [
+          -0.7,
+          0.15
+        ],
+        "reset": [
+          -0.7,
+          -0.15
+        ],
+        "ctrl": [
+          -0.7,
+          -0.45
+        ],
+        "out": [
+          0.7,
+          0.45
+        ],
+        "disch": [
+          0.7,
+          0.15
+        ],
+        "vcc": [
+          0.7,
+          -0.15
+        ],
+        "gnd": [
+          0.7,
+          -0.45
+        ]
+      },
+      "pin_count": 8,
+      "body_prims": 2,
+      "checksum": "c23fbd52f704724039d7ea2c57e814924c2fe410f8a7ab34851dbd480201101d"
     },
     "TP": {
       "class": "connector",
@@ -2885,7 +5945,7 @@
       },
       "pin_count": 1,
       "body_prims": 2,
-      "checksum": "1493ea19bf797a599364b2147bdea4d46f9b83c56d701b83d2bfc4762cbf7852"
+      "checksum": "98231c85188b27eff44c5a22bc933b51470c4cd369d54398f5fd467c383857ed"
     },
     "TRANSFORMER": {
       "class": "transducer",
@@ -2921,7 +5981,7 @@
       },
       "pin_count": 4,
       "body_prims": 12,
-      "checksum": "93fd444af3d21dbeb3692bf8ff50fa1617e8e1ae1fff1a01e8eb8d2bb1da6081"
+      "checksum": "c2ed06765fa95f962661142f9b5a2784d83f4e3057f6cd2c92b27fd8c4b47d9f"
     },
     "TRANSFORMER_RF": {
       "class": "transducer",
@@ -2957,39 +6017,39 @@
       },
       "pin_count": 4,
       "body_prims": 10,
-      "checksum": "50f72923355364f0478c3929073eed08ee035b60a63aa833978ee36e1c95bc8b"
+      "checksum": "a02aa2831809938b56dd24d9926326f2a93446cdda42779005cdc1f1b50dc746"
     },
     "TRI": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.45,
-        0.7,
-        0.45
+        -0.1,
+        -0.42,
+        0.56,
+        0.28
       ],
       "ink_bbox": [
-        -0.7,
-        -0.45,
-        0.7,
-        0.45
+        -0.1,
+        -0.42,
+        0.56,
+        0.28
       ],
       "pins": {
         "in": [
-          -0.7,
+          -0.1,
           0.0
         ],
-        "out": [
-          0.7,
-          0.25
-        ],
         "en": [
-          0.7,
-          -0.25
+          0.28,
+          -0.42
+        ],
+        "out": [
+          0.56,
+          0.0
         ]
       },
       "pin_count": 3,
-      "body_prims": 6,
-      "checksum": "af1c8c9611b9911d7c3b1b69ea58bc73698d933de0e174686b1bca8ad4901b34"
+      "body_prims": 4,
+      "checksum": "68d5160f9dc599a2d67a9541081fb3b97ea8a3de6a76d2ae80a171bcea833aa8"
     },
     "TRIAC": {
       "class": "transistor",
@@ -3021,39 +6081,107 @@
       },
       "pin_count": 3,
       "body_prims": 11,
-      "checksum": "be166803965b5c26835351bb24bdae122fbe89440ca1105a641eda2b25643b4a"
+      "checksum": "c25a92eb85d2cb3f7e668d898e5be52e6bc5d64cec66258683502206041669b0"
     },
     "U": {
       "class": "amplifier",
       "bbox": [
-        -1.0,
-        -1.0,
-        1.0,
-        1.0
+        -0.85,
+        -0.55,
+        0.85,
+        0.55
       ],
       "ink_bbox": [
-        -1.0,
-        -1.0,
-        1.0,
-        1.0
+        -0.85,
+        -0.55,
+        0.85,
+        0.55
       ],
       "pins": {
         "in1": [
-          -1.0,
-          1.0
+          -0.85,
+          0.35
         ],
         "in2": [
-          -1.0,
-          -1.0
+          -0.85,
+          -0.35
         ],
         "out": [
-          1.0,
+          0.85,
           0.0
         ]
       },
       "pin_count": 3,
-      "body_prims": 4,
-      "checksum": "39e38bade842adefecb08d3874673414b403836962a294e97d3b9cca5680dbfe"
+      "body_prims": 6,
+      "checksum": "855efa28f5eff72139d85842db3473a9990148ef462a7576b373765781e16a6c"
+    },
+    "UJT": {
+      "class": "transistor",
+      "bbox": [
+        -0.5,
+        -0.55,
+        0.0,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.55,
+        0.0,
+        0.55
+      ],
+      "pins": {
+        "A": [
+          -0.5,
+          0.0
+        ],
+        "B2": [
+          0.0,
+          0.55
+        ],
+        "B1": [
+          0.0,
+          -0.55
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 5,
+      "checksum": "c89dee51fd5635c9acbfc798b0832a2a855b9b75bec2814ee269fd22aad6ca7a"
+    },
+    "USB_CONN": {
+      "class": "passive",
+      "bbox": [
+        -0.6,
+        -0.3,
+        0.6,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.6,
+        -0.3,
+        0.6,
+        0.3
+      ],
+      "pins": {
+        "vbus": [
+          -0.6,
+          0.15
+        ],
+        "dm": [
+          -0.6,
+          -0.15
+        ],
+        "dp": [
+          0.6,
+          0.15
+        ],
+        "gnd": [
+          0.6,
+          -0.15
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "55ba83aea8a7c215aff6894ccada1b5b191aae0325bcecc7d12d774b01f8a12a"
     },
     "V": {
       "class": "source",
@@ -3081,7 +6209,7 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "dd6bf6bba6ccbcd9dc830a1fa266817177e8e772f39dc713c9d5d90e71fd3f72"
+      "checksum": "feb33263b781fd1fde93a7a577f1407fce7a7fc49f2abfb8da0ff59a2d6f0e1b"
     },
     "VAC": {
       "class": "source",
@@ -3109,7 +6237,175 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "9d522cde9d1b37610891aee5549337c851a8ae2ab6655a6964e076873c17e36a"
+      "checksum": "30cd1bedf72db404534848c01636344ee9900c9723ecadb6f1648b3217b18ef2"
+    },
+    "VARISTOR": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.3,
+        0.5,
+        0.3
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 5,
+      "checksum": "80b642e616178d1941ac17bb14ac9b69b6619b610d8e853fa04a0bfa4abd2e6e"
+    },
+    "VCC": {
+      "class": "power",
+      "bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 3,
+      "checksum": "566367976b705bb7828ca8977bae5226af8be16a8a31eb68dffc1de7eaf661c6"
+    },
+    "VCO": {
+      "class": "amplifier",
+      "bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "ink_bbox": [
+        -0.55,
+        -0.4,
+        0.55,
+        0.4
+      ],
+      "pins": {
+        "vin": [
+          -0.55,
+          0.0
+        ],
+        "out": [
+          0.55,
+          0.0
+        ],
+        "vcc": [
+          0.0,
+          0.4
+        ],
+        "gnd": [
+          0.0,
+          -0.4
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "02ff19af4b7211150e29cf07ab98813d85d384fea022021c62469e0d7259d1cf"
+    },
+    "VDD": {
+      "class": "power",
+      "bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 3,
+      "checksum": "2dd577133e12440c13721ecd42c50bb128585bdfe1bf26a7702effe5bbbce6df"
+    },
+    "VEE": {
+      "class": "power",
+      "bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 3,
+      "checksum": "0020aa6d56fddc77909fd19c11b4158e5cb7a347cf32b7163c8db4ded62b0e29"
+    },
+    "VGA": {
+      "class": "amplifier",
+      "bbox": [
+        -0.8,
+        -0.55,
+        0.8,
+        0.55
+      ],
+      "ink_bbox": [
+        -0.8,
+        -0.55,
+        0.8,
+        0.55
+      ],
+      "pins": {
+        "inp": [
+          -0.8,
+          0.35
+        ],
+        "inn": [
+          -0.8,
+          -0.35
+        ],
+        "out": [
+          0.8,
+          0.0
+        ]
+      },
+      "pin_count": 3,
+      "body_prims": 7,
+      "checksum": "4d01dd1300d8f7c4fb819662fe5a9667f32176a6ce1de1d85157b07eef4d5a06"
     },
     "VREF": {
       "class": "source",
@@ -3137,71 +6433,187 @@
       },
       "pin_count": 2,
       "body_prims": 4,
-      "checksum": "8403b79aade46ad48c49f9a2d10ebbe4b818622cf6b1c72cac732372b7bbd761"
+      "checksum": "612424738f6b3eee835275ca652a60b1031fc1271a9822e29a656dfdac5024ef"
+    },
+    "VSS": {
+      "class": "power",
+      "bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.16,
+        0.18,
+        0.16,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          0.0,
+          0.5
+        ]
+      },
+      "pin_count": 1,
+      "body_prims": 3,
+      "checksum": "e6d2e3ab9e6c16de416d106917810971ce766a1c7cdb87badab3180913884474"
+    },
+    "V_NOISE": {
+      "class": "source",
+      "bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "21597325803b20b3da012224002123a52a12b02a6e14af3af526292ef2156186"
+    },
+    "V_PULSE": {
+      "class": "source",
+      "bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.5,
+        0.5,
+        0.5
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          0.0
+        ],
+        "2": [
+          0.5,
+          0.0
+        ]
+      },
+      "pin_count": 2,
+      "body_prims": 2,
+      "checksum": "b5a8df51c2743ba5aa0aba5a52484324adae0e6a3083cbf9471829e274df2a85"
     },
     "XNOR": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.355743,
+        1.12,
+        0.355743
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.73,
-        0.4
+        -0.1,
+        -0.355743,
+        1.12,
+        0.355743
       ],
       "pins": {
         "in1": [
-          -0.7,
-          0.25
+          -0.1,
+          0.175
         ],
         "in2": [
-          -0.7,
-          -0.25
+          -0.1,
+          -0.175
         ],
         "out": [
-          0.73,
+          1.12,
           0.0
         ]
       },
       "pin_count": 3,
       "body_prims": 6,
-      "checksum": "1ad485ece17f1a1419805a6273eb38ba99504ca6b268308addb07cefd62417e3"
+      "checksum": "47d80fb551fe6029f9df851fc11d1367e7f56b2b6cfcc5e9178dedcc044c315e"
     },
     "XOR": {
       "class": "logic",
       "bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.355743,
+        0.924,
+        0.355743
       ],
       "ink_bbox": [
-        -0.7,
-        -0.4,
-        0.7,
-        0.4
+        -0.1,
+        -0.355743,
+        0.924,
+        0.355743
       ],
       "pins": {
         "in1": [
-          -0.7,
-          0.25
+          -0.1,
+          0.175
         ],
         "in2": [
-          -0.7,
-          -0.25
+          -0.1,
+          -0.175
         ],
         "out": [
-          0.7,
+          0.924,
           0.0
         ]
       },
       "pin_count": 3,
-      "body_prims": 6,
-      "checksum": "4be4a5ef03acbf6523ff6889782ee3bbd017db9f367e26f55c027af275a3ad01"
+      "body_prims": 4,
+      "checksum": "71e4c74f34ea06ca93f7331fcff7c7744469f1803bb7a3fb5c16304932bba23a"
+    },
+    "XOR3": {
+      "class": "logic",
+      "bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "ink_bbox": [
+        -0.65,
+        -0.5,
+        0.65,
+        0.5
+      ],
+      "pins": {
+        "in1": [
+          -0.65,
+          -0.375
+        ],
+        "in2": [
+          -0.65,
+          0.0
+        ],
+        "in3": [
+          -0.65,
+          0.375
+        ],
+        "out": [
+          0.65,
+          0.0
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 2,
+      "checksum": "1d77d83b38c27c5cd9e9b7aa9b5b2a16f8e236b1b7a19fbb9fac4b35e38a9df9"
     },
     "XTAL": {
       "class": "passive",
@@ -3229,7 +6641,43 @@
       },
       "pin_count": 2,
       "body_prims": 5,
-      "checksum": "e2dd58f8f7253701b2be361dc357579f3215b8bee433faf0473d03242f754dbe"
+      "checksum": "96e9a98b446f0c40f256d48987474e93cfb0f83be8fa813f40fdb4589a63db82"
+    },
+    "XTAL_4P": {
+      "class": "passive",
+      "bbox": [
+        -0.5,
+        -0.18,
+        0.5,
+        0.18
+      ],
+      "ink_bbox": [
+        -0.5,
+        -0.18,
+        0.5,
+        0.18
+      ],
+      "pins": {
+        "1": [
+          -0.5,
+          -0.1
+        ],
+        "2": [
+          -0.5,
+          0.1
+        ],
+        "3": [
+          0.5,
+          0.1
+        ],
+        "4": [
+          0.5,
+          -0.1
+        ]
+      },
+      "pin_count": 4,
+      "body_prims": 5,
+      "checksum": "03247f11162fabec01a022a58b466608948a439e9ac39d9495eedb378895d583"
     },
     "ground": {
       "class": "power",
@@ -3253,7 +6701,7 @@
       },
       "pin_count": 1,
       "body_prims": 4,
-      "checksum": "6d12114bd79ed71e48d28dd30303fd51e61f428ace30016cc9c0c352be5796f8"
+      "checksum": "7c826e2603e4ec993ada2d98e252fe21aaf1736380d8a015037ce90265ada81f"
     },
     "port": {
       "class": "connector",
@@ -3277,7 +6725,7 @@
       },
       "pin_count": 1,
       "body_prims": 2,
-      "checksum": "a5f9bf6c6a99697039fa2636a3d68cb5b571d008128180d412cf90cf844d68ca"
+      "checksum": "43214a429262fbfa741c76fd6ec68f13a0cf1b78604678924a5f2308d6c4cb2c"
     }
   }
 }

@@ -1,0 +1,138 @@
+{
+  "kind": "SW_SPDT",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.5,
+        -0.3
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.18,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.18,
+        0.0
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.18,
+          0.0
+        ],
+        [
+          0.35,
+          0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.38,
+        0.3
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.38,
+        -0.3
+      ],
+      "r": 0.025,
+      "width": 1.0,
+      "fill": true
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          0.3
+        ],
+        [
+          0.38,
+          0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.5,
+          -0.3
+        ],
+        [
+          0.38,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.325,
+    0.5,
+    0.325
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "单刀双掷开关"
+}

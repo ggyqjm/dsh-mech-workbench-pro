@@ -1,0 +1,77 @@
+{
+  "kind": "PLUG",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.4,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.4,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.4,
+          -0.3
+        ],
+        [
+          0.4,
+          -0.3
+        ],
+        [
+          0.4,
+          0.3
+        ],
+        [
+          -0.4,
+          0.3
+        ],
+        [
+          -0.4,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "PLUG",
+      "size": 0.45
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.4,
+    -0.3,
+    0.4,
+    0.3
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "插头"
+}

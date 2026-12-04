@@ -1,0 +1,135 @@
+{
+  "kind": "DFF_NEG",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "d",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.2
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "clk",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.2
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "q",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.5,
+        0.2
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "qn",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.5,
+        -0.2
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.5
+        ],
+        [
+          0.5,
+          -0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "D",
+      "size": 0.55
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.75,
+          0.2
+        ],
+        [
+          -0.5,
+          0.2
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.58,
+        -0.2
+      ],
+      "r": 0.08,
+      "width": 1.2,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.75,
+          -0.2
+        ],
+        [
+          -0.66,
+          -0.2
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.75,
+    -0.5,
+    0.5,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "下降沿 D 触发器"
+}

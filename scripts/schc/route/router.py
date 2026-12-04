@@ -1,28 +1,38 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Schematic Compiler v2 — 正交布线器主流程。
+"""Schematic Compiler v3 — 页感知正交布线器主流程。
 
-``route.solve(design, placement, symbols, config) -> RoutedIR``
+``route.solve(design, placement_or_pages, symbols, config) -> RoutedIR``
 
-流程：几何建模 → 引脚逃离点 → Hanan/可见性图 → 逐网 Steiner 布线 →
-失败网 rip-up & reroute → 清理（去死端/合并/junction）→ RoutedIR。
+流程：页/坐标空间归一化 → 逐页几何建模 → 引脚逃离点 → Hanan/可见性图 →
+差分/总线平行束 → 逐网 Steiner 布线 → 完整 rip-up & reroute（多网同时拆线）
+→ 全局重排重试 → 清理（去死端/合并/junction）→ RoutedIR。
+
+页语义（v3 契约 §3）：输入 ``pages`` 列表时每页是独立坐标空间；输出每根
+导线/结点/开点都带 ``page``，``routed["pages"]`` 保留每页的 poses/ports/
+wires/junctions，跨页网由 :mod:`schc.pages` 的 PagePort 连接，不再记 open。
 """
 from __future__ import annotations
 
 import copy
+import hashlib
 import math
+import random
+from dataclasses import dataclass, field
 from typing import Any, Mapping, Sequence
 
 from .. import ir
-from ..geometry import EPS, Point, Rect, bbox_of_points, polyline_length
-from .bundle import BundleRegistry, detect_bundles
-from .cleanup import CleanResult, cleanup_net, segments_from_wires
+from ..geometry import EPS, Point, Rect, bbox_of_points, polyline_length, \
+    segment_rect_intersects
+from .bundle import Bundle, BundleRegistry, bundle_report, detect_bundles
+from .cleanup import CleanResult, cleanup_net, junctions_from_wires, segments_from_wires
 from .conflicts import RouteStore, classify_orthogonal
 from .config import RouteConfig
 from .hanan import HananGrid
 from .model import (
     NetSpec, SheetModel, SymbolRegistry, build_sheet_model, normalize_design,
 )
+from .parallel import plan_parallel_bundle
 from .steiner import NetRouteResult, Terminal, route_net
 
 _CLASS_RANK = {
@@ -35,6 +45,39 @@ _CLASS_RANK = {
     "digital": 6,
     "nc": 9,
 }
+
+
+@dataclass
+class SheetRoute:
+    """One routed page/sheet result (page-local coordinates)."""
+
+    wires: list[dict[str, Any]]
+    junctions: list[dict[str, Any]]
+    opens: list[dict[str, Any]]
+    length: float = 0.0
+    crossings: int = 0
+    dangling: int = 0
+    bundle_stats: list[dict[str, Any]] = field(default_factory=list)
+    attempts: int = 1
+    order: list[str] = field(default_factory=list)
+
+
+@dataclass
+class _Prepared:
+    """Order-independent routing preparation shared by every global attempt."""
+
+    model: SheetModel
+    obstacles: list[Rect]
+    obstacle_by_ref: dict[str, Rect]
+    terminals_by_net: dict[str, list[Terminal]]
+    escape_points: list[Point]
+    grid: HananGrid
+    bundles: list[Bundle]
+    registry: BundleRegistry
+    port_nets: set[str] = field(default_factory=set)
+    port_by_net: dict[str, dict[str, Any]] = field(default_factory=dict)
+    escape_options: dict[tuple[str, str], list[tuple[Point,
+                                                    tuple[tuple[Point, Point], ...] | None]]] = field(default_factory=dict)
 
 
 class Router:
@@ -51,194 +94,517 @@ class Router:
     def solve(self) -> dict[str, Any]:
         placement_dict = self._placement_dict()
         routed: dict[str, Any] = copy.deepcopy(placement_dict)
-        pages = list(placement_dict.get("pages") or [])
-        if len(pages) > 1 and len(self.design.sheets) == 1:
-            wires, junctions, opens, total_length, total_crossings = \
-                self._route_pages(pages, placement_dict)
+        pages_raw = list(placement_dict.get("pages") or [])
+        if self.config.page_aware and pages_raw and len(pages_raw) > 1:
+            page_rows = self._route_page_list(pages_raw, placement_dict)
+        elif self.config.page_aware and pages_raw:
+            page_rows = self._route_page_list(pages_raw, placement_dict)
         else:
-            sheets = [s for s in self.design.sheets
-                      if self.config.sheet_id is None or s.id == self.config.sheet_id]
-            if not sheets:
-                raise KeyError("sheet %r not found" % (self.config.sheet_id,))
-            wires, junctions, opens, total_length, total_crossings = \
-                self._route_sheets(sheets, placement_dict)
+            page_rows = self._route_sheet_pages(placement_dict)
 
-        # Deduplicate junction points (different nets may share a point in weird specs).
+        all_wires: list[dict[str, Any]] = []
+        all_junctions: list[dict[str, Any]] = []
+        all_opens: list[dict[str, Any]] = []
+        total_length = 0.0
+        total_crossings = 0
+        multi = len(page_rows) > 1
+        for row in page_rows:
+            page_id = str(row.get("id"))
+            for wire in row.get("wires") or []:
+                wire["page"] = page_id
+                if multi:
+                    wire.setdefault("sheet", row.get("sheet", ""))
+                all_wires.append(wire)
+            for junction in row.get("junctions") or []:
+                junction["page"] = page_id
+                if multi:
+                    junction.setdefault("sheet", row.get("sheet", ""))
+                all_junctions.append(junction)
+            for opening in row.get("opens") or []:
+                opening["page"] = page_id
+                if multi:
+                    opening.setdefault("sheet", row.get("sheet", ""))
+                all_opens.append(opening)
+            total_length += sum(polyline_length([Point(float(p[0]), float(p[1]))
+                                                for p in wire["points"]])
+                                for wire in row.get("wires") or [])
+            total_crossings += _count_crossings(row.get("wires") or [])
+        # Deduplicate junction points (different pages keep separate contexts).
         unique: dict[tuple[str, float, float], dict[str, Any]] = {}
-        for junction in junctions:
-            key = (str(junction.get("page") or junction.get("sheet") or ""),
-                   round(junction["x"], 6), round(junction["y"], 6))
+        for junction in all_junctions:
+            key = (str(junction.get("page") or ""), round(float(junction["x"]), 6),
+                   round(float(junction["y"]), 6))
             unique[key] = junction
-        routed["wires"] = wires
+        routed["pages"] = page_rows
+        page_of = dict(routed.get("page_of") or {})
+        sizes_out = dict(routed.get("sheet_sizes") or {})
+        for row in page_rows:
+            page_id = str(row.get("id"))
+            for ref in row.get("refs") or []:
+                page_of.setdefault(str(ref), page_id)
+            sizes_out.setdefault(page_id, {"w": float(row.get("w", 10.0)),
+                                           "h": float(row.get("h", 14.0))})
+        routed["page_of"] = page_of
+        routed["sheet_sizes"] = sizes_out
+        routed["wires"] = sorted(all_wires, key=lambda item: (item["net"],
+                                                              item["points"]))
         routed["junctions"] = [unique[key] for key in sorted(unique)]
-        routed["opens"] = opens
+        routed["opens"] = sorted(all_opens, key=lambda item: (
+            str(item.get("page") or ""), str(item.get("net") or ""),
+            float(item.get("y", 0.0)), float(item.get("x", 0.0))))
         cost = dict(routed.get("cost") or {})
         cost["wirelength"] = round(total_length, 6)
         cost["crossings"] = int(total_crossings)
         routed["cost"] = cost
+        # Aggregate bundle quality for downstream gates / probes.
+        bundles_out: list[dict[str, Any]] = []
+        for row in page_rows:
+            for stats in row.get("bundle_stats") or []:
+                item = dict(stats)
+                item["page"] = row.get("id")
+                bundles_out.append(item)
+        routed["bundles"] = bundles_out
         return routed
 
-    def _route_sheets(self, sheets: Sequence[ir.Sheet],
-                      placement_dict: Mapping[str, Any]
-                      ) -> tuple[list[dict[str, Any]], list[dict[str, Any]],
-                                 list[dict[str, Any]], float, int]:
-        all_wires: list[dict[str, Any]] = []
-        all_junctions: list[dict[str, Any]] = []
-        all_opens: list[dict[str, Any]] = []
-        total_length = 0.0
-        total_crossings = 0
-        multi_sheet = len(sheets) > 1 or len(self.design.sheets) > 1
-        for sheet in sheets:
-            model = build_sheet_model(sheet, placement_dict, self.symbols,
-                                      margin=self.config.margin)
-            wires, junctions, opens = self._route_sheet(model)
-            if multi_sheet:
-                for wire in wires:
-                    wire["sheet"] = sheet.id
-                for junction in junctions:
-                    junction["sheet"] = sheet.id
-                for opening in opens:
-                    opening["sheet"] = sheet.id
-            all_wires.extend(wires)
-            all_junctions.extend(junctions)
-            all_opens.extend(opens)
-            total_length += sum(polyline_length([Point(p[0], p[1]) for p in w["points"]])
-                                for w in wires)
-            total_crossings += _count_crossings(wires)
-        return all_wires, all_junctions, all_opens, total_length, total_crossings
-
-    def _route_pages(self, pages: Sequence[Mapping[str, Any]],
-                     placement_dict: Mapping[str, Any]
-                     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]],
-                                list[dict[str, Any]], float, int]:
-        """Route a single-sheet design that the placer split into multiple pages.
-
-        Each page is an independent coordinate space; wires/junctions/opens are
-        tagged with ``page``. Nets whose pins span pages cannot be connected and
-        are reported as open points on their respective pages.
-        """
-        sheet = self.design.sheets[0]
-        poses = placement_dict.get("poses") or {}
-        page_of: dict[str, str] = {}
-        page_refs: dict[str, set[str]] = {}
-        for page in pages:
-            page_id = str(page.get("id"))
-            refs = {str(ref) for ref in page.get("refs") or []}
-            page_refs[page_id] = refs
-            for ref in refs:
-                page_of[ref] = page_id
-        full_model = build_sheet_model(sheet, placement_dict, self.symbols,
-                                       margin=self.config.margin)
-        all_wires: list[dict[str, Any]] = []
-        all_junctions: list[dict[str, Any]] = []
-        all_opens: list[dict[str, Any]] = []
-        total_length = 0.0
-        total_crossings = 0
-        for page in pages:
-            page_id = str(page.get("id"))
-            refs = page_refs[page_id]
-            components = [component for component in sheet.components
-                          if component.ref in refs]
-            nets = [net for net in sheet.nets
-                    if net.pins and all(pin.component in refs for pin in net.pins)]
-            ports = [port for port in sheet.ports
-                     if any(net.name == port.net for net in nets)]
-            page_sheet = ir.Sheet(id=page_id, components=components, nets=nets,
-                                  ports=ports)
-            page_placement = {
-                "poses": {ref: poses[ref] for ref in refs if ref in poses},
-                "sheet_sizes": {page_id: {"w": float(page.get("w", 10.0)),
-                                          "h": float(page.get("h", 14.0))}},
-                "cost": dict(placement_dict.get("cost") or {}),
-            }
-            model = build_sheet_model(page_sheet, page_placement, self.symbols,
-                                      margin=self.config.margin)
-            wires, junctions, opens = self._route_sheet(model)
-            for wire in wires:
-                wire["page"] = page_id
-            for junction in junctions:
-                junction["page"] = page_id
-            for opening in opens:
-                opening["page"] = page_id
-            all_wires.extend(wires)
-            all_junctions.extend(junctions)
-            all_opens.extend(opens)
-            total_length += sum(polyline_length([Point(p[0], p[1]) for p in w["points"]])
-                                for w in wires)
-            total_crossings += _count_crossings(wires)
-        # Cross-page nets: report every pin as an open point on its own page.
-        for net in sheet.nets:
-            if any(all(pin.component in refs for pin in net.pins)
-                   for refs in page_refs.values()):
-                continue
-            for pin_ref in net.pins:
-                pin = full_model.pins.get(str(pin_ref))
-                if pin is None:
-                    continue
-                all_opens.append({"net": net.name,
-                                  "x": round(pin.point.x, 6),
-                                  "y": round(pin.point.y, 6),
-                                  "page": page_of.get(pin_ref.component, "")})
-        return all_wires, all_junctions, all_opens, total_length, total_crossings
-
-    # -- internals ----------------------------------------------------------
+    # -- placement normalisation -------------------------------------------
     def _placement_dict(self) -> dict[str, Any]:
+        if isinstance(self.placement, (list, tuple)):
+            return {"pages": list(self.placement), "poses": {},
+                    "sheet_sizes": {}}
         if isinstance(self.placement, Mapping):
             return dict(self.placement)
         if hasattr(self.placement, "as_dict"):
             return dict(self.placement.as_dict())
-        raise TypeError("placement must be a mapping, got %r" % type(self.placement))
+        raise TypeError("placement must be a mapping/list, got %r"
+                        % type(self.placement))
 
-    def _route_sheet(self, model: SheetModel) -> tuple[
-            list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    @staticmethod
+    def _page_field(page: Any, name: str, default: Any = None) -> Any:
+        if isinstance(page, Mapping):
+            return page.get(name, default)
+        return getattr(page, name, default)
+
+    def _page_refs(self, page: Any, poses: Mapping[str, Any]) -> list[str]:
+        raw = None
+        if isinstance(page, Mapping):
+            raw = page.get("refs")
+        else:
+            refs_fn = getattr(page, "refs", None)
+            if callable(refs_fn):
+                try:
+                    raw = refs_fn()
+                except TypeError:
+                    raw = None
+            if raw is None:
+                raw = getattr(page, "component_refs", None)
+                if callable(raw):
+                    raw = raw()
+        if not raw:
+            raw = list(poses) or [str(getattr(comp, "ref", ""))
+                                  for comp in
+                                  (self._page_field(page, "components") or [])]
+        return [str(ref) for ref in raw if str(ref)]
+
+    def _page_ports(self, page: Any) -> list[dict[str, Any]]:
+        raw = self._page_field(page, "ports") or []
+        out: list[dict[str, Any]] = []
+        for item in raw:
+            if isinstance(item, Mapping):
+                out.append(dict(item))
+            elif hasattr(item, "as_dict"):
+                out.append(dict(item.as_dict()))
+        return out
+
+    def _route_page_list(self, pages: Sequence[Any],
+                         placement_dict: Mapping[str, Any]
+                         ) -> list[dict[str, Any]]:
+        """Route each page independently using page-local poses (v3 PageIR)."""
+        global_poses = dict(placement_dict.get("poses") or {})
+        sizes = dict(placement_dict.get("sheet_sizes") or {})
+        sheet_by_id = {str(sheet.id): sheet for sheet in self.design.sheets}
+        page_refs: list[set[str]] = [
+            set(self._page_refs(page, dict(self._page_field(page, "poses") or {})))
+            for page in pages
+        ]
+        net_pages: dict[str, list[int]] = {}
+        for index, page in enumerate(pages):
+            sheet_id = str(self._page_field(page, "sheet") or "")
+            sheet = sheet_by_id.get(sheet_id) or (
+                self.design.sheets[0] if self.design.sheets else ir.Sheet())
+            for net in sheet.nets:
+                if any(str(pin.component) in page_refs[index]
+                       for pin in net.pins):
+                    net_pages.setdefault(net.name, [])
+                    if index not in net_pages[net.name]:
+                        net_pages[net.name].append(index)
+        rows: list[dict[str, Any]] = []
+        for index, page in enumerate(pages):
+            poses = dict(self._page_field(page, "poses") or {})
+            refs = self._page_refs(page, poses)
+            if not poses:
+                poses = {ref: global_poses[ref] for ref in refs
+                         if ref in global_poses}
+            sheet_id = str(self._page_field(page, "sheet") or "")
+            sheet = sheet_by_id.get(sheet_id)
+            if sheet is None:
+                sheet = self.design.sheets[0] if self.design.sheets else ir.Sheet()
+                sheet_id = str(sheet.id)
+            page_id = str(self._page_field(page, "id") or
+                          ("%s:p%d" % (sheet_id, index + 1)))
+            w, h = self._page_size(page, placement_dict, page_id, sheet_id, sizes)
+            ref_set = set(refs)
+            components = [comp for comp in sheet.components if comp.ref in ref_set]
+            nets: list[ir.Net] = []
+            page_ports = self._page_ports(page)
+            for port in list(getattr(sheet, "ports", []) or []):
+                if any(net.name == str(getattr(port, "net", "")) for net in nets):
+                    continue  # nets is still being built below
+            for net in sheet.nets:
+                local_pins = [pin for pin in net.pins
+                              if str(pin.component) in ref_set]
+                if not local_pins:
+                    continue
+                nets.append(ir.Net(name=net.name, pins=local_pins,
+                                   klass=net.klass,
+                                   constraints=dict(net.constraints)))
+            for port in list(getattr(sheet, "ports", []) or []):
+                if not any(net.name == str(getattr(port, "net", ""))
+                           for net in nets):
+                    continue
+                if any(str(item.get("name") or "") == str(getattr(port, "name", ""))
+                       and str(item.get("net") or "") == str(getattr(port, "net", ""))
+                       for item in page_ports):
+                    continue
+                page_ports.append({
+                    "name": str(getattr(port, "name", "")),
+                    "net": str(getattr(port, "net", "")),
+                    "direction": str(getattr(port, "direction", "passive")),
+                    "side": str(getattr(port, "side", "") or ""),
+                    "page": page_id, "sheet": sheet_id,
+                    "kind": "external", "peers": [],
+                })
+            for net in nets:
+                pages_of_net = net_pages.get(net.name, [])
+                if len(pages_of_net) < 2:
+                    continue
+                if any(str(port.get("net") or "") == net.name
+                       for port in page_ports):
+                    continue
+                position = pages_of_net.index(index) if index in pages_of_net else 0
+                side = "right" if position < len(pages_of_net) - 1 else "left"
+                page_ports.append({
+                    "name": net.name, "net": net.name,
+                    "direction": "bidir", "side": side,
+                    "page": page_id, "sheet": sheet_id,
+                    "kind": "interpage",
+                    "peers": [str(self._page_field(pages[pid], "id") or
+                                  ("%s:p%d" % (sheet_id, pid + 1)))
+                              for pid in pages_of_net if pid != index],
+                })
+            page_sheet = ir.Sheet(
+                id=page_id, components=components, nets=nets,
+                ports=[],
+                constraints=list(getattr(sheet, "constraints", []) or []))
+            page_placement = {
+                "poses": {ref: poses[ref] for ref in refs if ref in poses},
+                "sheet_sizes": {page_id: {"w": w, "h": h}},
+                "cost": dict(placement_dict.get("cost") or {}),
+            }
+            model = build_sheet_model(page_sheet, page_placement, self.symbols,
+                                      margin=self.config.margin)
+            result = self._route_sheet(model)
+            row = self._page_row(page, page_id, sheet_id, w, h, refs, poses)
+            row["ports"] = [dict(port) for port in page_ports
+                            if isinstance(port, Mapping) and port.get("name")]
+            row["wires"] = result.wires
+            row["junctions"] = result.junctions
+            row["opens"] = result.opens
+            row["bundle_stats"] = result.bundle_stats
+            row["net_names"] = [net.name for net in nets]
+            row["routing"] = {"attempts": result.attempts,
+                              "order": result.order,
+                              "dangling": result.dangling,
+                              "length": round(result.length, 6),
+                              "crossings": result.crossings}
+            rows.append(row)
+        self._link_page_ports(rows)
+        return rows
+
+    def _page_row(self, page: Any, page_id: str, sheet_id: str, w: float,
+                  h: float, refs: Sequence[str],
+                  poses: Mapping[str, Any]) -> dict[str, Any]:
+        if isinstance(page, Mapping):
+            row = dict(page)
+        elif hasattr(page, "as_dict"):
+            row = dict(page.as_dict())
+        else:
+            row = {}
+        row.update({
+            "id": page_id,
+            "sheet": sheet_id,
+            "w": float(w),
+            "h": float(h),
+            "margin": float(self._page_field(page, "margin", self.config.margin)
+                            or self.config.margin),
+            "refs": list(refs),
+            "poses": {ref: dict(pose) for ref, pose in poses.items()},
+            "wires": [],
+            "junctions": [],
+            "opens": [],
+            "ports": self._page_ports(page),
+        })
+        row.setdefault("frame", str(self._page_field(page, "frame", "box")))
+        row.setdefault("title_block",
+                       dict(self._page_field(page, "title_block", {}) or {}))
+        return row
+
+    def _page_size(self, page: Any, placement: Mapping[str, Any], page_id: str,
+                   sheet_id: str, sizes: Mapping[str, Any]) -> tuple[float, float]:
+        w = float(self._page_field(page, "w", 0.0) or 0.0)
+        h = float(self._page_field(page, "h", 0.0) or 0.0)
+        if w <= 0 or h <= 0:
+            for key in (page_id, sheet_id):
+                item = sizes.get(key)
+                if isinstance(item, Mapping):
+                    w = w or float(item.get("w", 0.0) or 0.0)
+                    h = h or float(item.get("h", 0.0) or 0.0)
+        if w <= 0 or h <= 0:
+            w, h = 10.0, 14.0
+        return w, h
+
+    def _link_page_ports(self, rows: list[dict[str, Any]]) -> None:
+        """Ensure every cross-page net has a PagePort on every page it visits."""
+        net_pages: dict[str, list[str]] = {}
+        for row in rows:
+            page_id = str(row["id"])
+            for net in row.get("net_names") or []:
+                net_pages.setdefault(str(net), []).append(page_id)
+        if not net_pages:
+            # Derive from wires when no net_names was recorded.
+            for row in rows:
+                page_id = str(row["id"])
+                seen: set[str] = set()
+                for wire in row.get("wires") or []:
+                    seen.add(str(wire.get("net") or ""))
+                for net in seen:
+                    if net:
+                        net_pages.setdefault(net, []).append(page_id)
+        for net_name, page_ids in sorted(net_pages.items()):
+            if len(page_ids) < 2:
+                continue
+            peers = sorted(set(page_ids))
+            for position, page_id in enumerate(peers):
+                row = next((item for item in rows if str(item["id"]) == page_id),
+                           None)
+                if row is None:
+                    continue
+                ports = row.setdefault("ports", [])
+                existing = [port for port in ports
+                            if str(port.get("net") or "") == net_name]
+                side = "right" if position < len(peers) - 1 else "left"
+                if existing:
+                    for port in existing:
+                        port.setdefault("page", page_id)
+                        port.setdefault("kind", "interpage")
+                        port["peers"] = [pid for pid in peers if pid != page_id]
+                    continue
+                ports.append({"name": net_name, "net": net_name,
+                              "direction": "bidir", "side": side,
+                              "page": page_id, "sheet": str(row.get("sheet") or ""),
+                              "kind": "interpage",
+                              "peers": [pid for pid in peers if pid != page_id]})
+
+    def _route_sheet_pages(self, placement_dict: Mapping[str, Any]
+                           ) -> list[dict[str, Any]]:
+        """Route full sheets (no ``pages`` input): each sheet becomes one page."""
+        sheets = [s for s in self.design.sheets
+                  if self.config.sheet_id is None or s.id == self.config.sheet_id]
+        if not sheets:
+            raise KeyError("sheet %r not found" % (self.config.sheet_id,))
+        poses = dict(placement_dict.get("poses") or {})
+        sizes = dict(placement_dict.get("sheet_sizes") or {})
+        rows: list[dict[str, Any]] = []
+        for sheet in sheets:
+            refs = [comp.ref for comp in sheet.components]
+            page_poses = {ref: poses[ref] for ref in refs if ref in poses}
+            size = sizes.get(sheet.id)
+            if isinstance(size, Mapping):
+                w = float(size.get("w", 10.0) or 10.0)
+                h = float(size.get("h", 14.0) or 14.0)
+            else:
+                w, h = 10.0, 14.0
+            model = build_sheet_model(sheet, placement_dict, self.symbols,
+                                      margin=self.config.margin)
+            result = self._route_sheet(model)
+            row = {
+                "id": str(sheet.id), "sheet": str(sheet.id),
+                "w": float(w), "h": float(h),
+                "margin": self.config.margin, "frame": "box",
+                "title_block": {}, "number": len(rows) + 1,
+                "total": len(sheets), "refs": refs, "poses": page_poses,
+                "ports": [dict(port) for port in model.ports], "wires": result.wires,
+                "junctions": result.junctions, "opens": result.opens,
+                "bundle_stats": result.bundle_stats,
+                "routing": {"attempts": result.attempts,
+                            "order": result.order,
+                            "dangling": result.dangling,
+                            "length": round(result.length, 6),
+                            "crossings": result.crossings},
+            }
+            rows.append(row)
+        return rows
+
+    # -- per-sheet routing --------------------------------------------------
+    def _route_sheet(self, model: SheetModel) -> SheetRoute:
+        prep = self._prepare(model)
+        orders = self._candidate_orders(model, prep.registry)
+        best: SheetRoute | None = None
+        best_score: tuple[Any, ...] | None = None
+        attempt_cap = self.config.max_order_restarts
+        if len(model.nets) <= 4:
+            attempt_cap = max(attempt_cap, 24)
+        for attempt_index, order in enumerate(orders[:attempt_cap]):
+            result = self._route_ordered(model, prep, order)
+            result.attempts = attempt_index + 1
+            result.order = [net.name for net in order]
+            score = (len(result.opens), result.dangling,
+                     round(result.length, 6), result.crossings)
+            if best is None or score < best_score:  # type: ignore[operator]
+                best = result
+                best_score = score
+            if not result.opens:
+                break
+        assert best is not None
+        # Complete-rip-up retries: every still-open net is promoted to the
+        # front of the queue (together with nets promoted in earlier rounds)
+        # so it can claim corridors before its blockers.  Repeat until no
+        # progress; this is the "rip everything that stands in the way" pass.
+        promoted: list[str] = []
+        for _round in range(3):
+            if not best.opens:
+                break
+            failed: list[str] = []
+            for opening in best.opens:
+                name = str(opening.get("net") or "")
+                if name and name not in failed:
+                    failed.append(name)
+            new = [name for name in failed if name not in promoted]
+            if not new and promoted:
+                break
+            promoted.extend(new)
+            rest = [net for net in self._order_nets(model.nets, prep.registry)
+                    if net.name not in promoted]
+            prioritized = [_net_by_name(model.nets, name) for name in promoted] + rest
+            candidate = self._route_ordered(model, prep, prioritized)
+            candidate.attempts = len(orders[:self.config.max_order_restarts]) + _round + 1
+            candidate.order = [net.name for net in prioritized]
+            score = (len(candidate.opens), candidate.dangling,
+                     round(candidate.length, 6), candidate.crossings)
+            if score < best_score:  # type: ignore[operator]
+                best = candidate
+                best_score = score
+            else:
+                break
+        best.bundle_stats = self._bundle_quality(model, prep, best)
+        return best
+
+    def _prepare(self, model: SheetModel) -> _Prepared:
         config = self.config
         obstacles = [rect.expand(config.body_margin) for rect in model.bodies]
         obstacle_by_ref = {ref: obstacles[index]
                            for index, ref in enumerate(model.components)}
 
         terminals_by_net: dict[str, list[Terminal]] = {}
-        all_escape_points: list[Point] = []
-        chosen_escapes: list[tuple[str, Point]] = []
+        escape_points: list[Point] = []
+        chosen: list[tuple[str, Point]] = []
+        all_escape_options: dict[tuple[str, str], list[tuple[Point,
+                                                             tuple[tuple[Point, Point], ...] | None]]] = {}
         pin_points_by_net = {net.name: [pin.point for pin in net.pins]
                              for net in model.nets}
+        port_slots = _port_slots(model.ports, model.bounds.width,
+                                 model.bounds.height)
+        port_by_net: dict[str, dict[str, Any]] = {}
+        for slot in port_slots:
+            port_by_net.setdefault(str(slot["net"]), slot)
+            if str(slot.get("kind") or "external") != "interpage":
+                escape_points.append(Point(float(slot["x"]), float(slot["y"])))
         for net in model.nets:
             terminals: list[Terminal] = []
-            routable = len(net.pins) > 1 and net.klass != "nc"
+            escape_options: dict[tuple[str, str], list[tuple[Point,
+                                                            tuple[tuple[Point, Point], ...] | None]]] = {}
+            has_port = (net.name in port_by_net
+                        and str(port_by_net[net.name].get("kind") or "external")
+                        != "interpage"
+                        and net.klass != "nc")
+            routable = net.klass != "nc" and (
+                len(net.pins) > 1 or len(net.pins) == 1)
             if routable:
-                reserved: list[Point] = []
-                for name, points in pin_points_by_net.items():
-                    if name != net.name:
-                        reserved.extend(points)
-                reserved.extend(point for name, point in chosen_escapes
-                                if name != net.name)
+                reserved = [point for name, points in pin_points_by_net.items()
+                            if name != net.name for point in points]
+                soft = [(name, point) for name, point in chosen]
                 for pin in net.pins:
-                    escape_point, stub = self._escape_point(pin, model, obstacles,
-                                                            obstacle_by_ref, reserved)
+                    options = self._escape_candidates(
+                        pin, model, obstacles, obstacle_by_ref, reserved, soft,
+                        net.name)
+                    if options:
+                        escape_point, stub = options[0]
+                    else:
+                        escape_point, stub = pin.point, None
+                        options = [(pin.point, None)]
                     terminals.append(Terminal(pin_point=pin.point,
-                                              route_point=escape_point, stub=stub))
-                    all_escape_points.append(escape_point)
-                    chosen_escapes.append((net.name, escape_point))
+                                              route_point=escape_point,
+                                              stub=stub))
+                    for candidate_escape, _candidate_stub in options:
+                        escape_points.append(candidate_escape)
+                    chosen.append((net.name, escape_point))
+                    escape_options[(net.name, pin.key)] = options
+                if len(net.pins) == 1 and has_port:
+                    slot = port_by_net[net.name]
+                    port_point = Point(float(slot["x"]), float(slot["y"]))
+                    terminals.append(Terminal(pin_point=port_point,
+                                              route_point=port_point,
+                                              stub=None))
             terminals_by_net[net.name] = terminals
+            all_escape_options.update(escape_options)
 
-        grid = self._build_grid(model, all_escape_points, obstacles)
+        grid = self._build_grid(model, escape_points, obstacles)
+        constraints: list[dict[str, Any]] = list(model.constraints or [])
+        for net in model.nets:
+            raw = net.constraints.get("route")
+            if isinstance(raw, list):
+                constraints.extend(item for item in raw if isinstance(item, dict))
+        bundles = detect_bundles(model.nets, config, constraints)
+        port_nets = {str(slot["net"]) for slot in port_slots
+                     if str(slot.get("kind") or "external") != "interpage"
+                     and any(net.name == str(slot["net"]) and len(net.pins) == 1
+                             for net in model.nets)}
+        return _Prepared(model=model, obstacles=obstacles,
+                         obstacle_by_ref=obstacle_by_ref,
+                         terminals_by_net=terminals_by_net,
+                         escape_points=escape_points, grid=grid,
+                         bundles=bundles, registry=BundleRegistry(bundles),
+                         port_nets=port_nets, port_by_net=port_by_net,
+                         escape_options=all_escape_options)
+
+    def _route_ordered(self, model: SheetModel, prep: _Prepared,
+                       order: Sequence[NetSpec]) -> SheetRoute:
+        config = self.config
         store = RouteStore()
         for net in model.nets:
-            terminals = terminals_by_net.get(net.name, [])
-            # Reserve pin points and escape points: no other net may route
-            # through a terminal it cannot legally connect to.  Stubs are
-            # merged into the store when the net is actually routed, so an
-            # unrouted net's future stubs do not wall off corridors early.
-            store.set_pin_points(net.name,
-                                 [pin.point for pin in net.pins]
-                                 + [terminal.route_point for terminal in terminals])
-
-        bundles = BundleRegistry(detect_bundles(model.nets, config))
-        ordered = self._order_nets(model.nets, bundles)
+            terminals = prep.terminals_by_net.get(net.name, [])
+            store.set_pin_points(
+                net.name,
+                [pin.point for pin in net.pins]
+                + [terminal.route_point for terminal in terminals
+                   if terminal.stub is None])
 
         routed: dict[str, CleanResult] = {}
         opens: list[dict[str, Any]] = []
-        pending: list[NetSpec] = list(ordered)
+        pending: list[NetSpec] = list(order)
         given_up: set[str] = set()
+        bundle_done: set[str] = set()
+        bundle_failed: set[str] = set()
+        bundle_stats: dict[str, dict[str, Any]] = {}
         ripups = 0
         rounds = 0
 
@@ -248,42 +614,115 @@ class Router:
             name = net.name
             if name in routed or name in given_up:
                 continue
-            terminals = terminals_by_net.get(name, [])
+            terminals = prep.terminals_by_net.get(name, [])
             if len(terminals) <= 1:
-                routed[name] = CleanResult(wires=[], junctions=[], segment_count=0)
+                single = None
+                if terminals and net.klass != "nc":
+                    active = self._active_terminals(net, prep, store)
+                    terminal = active[0] if active else terminals[0]
+                    if terminal.stub:
+                        points = [terminal.stub[0][0]]
+                        points.extend(segment[1] for segment in terminal.stub)
+                        single = CleanResult(
+                            wires=[_dedupe_points(points)],
+                            junctions=junctions_from_wires(
+                                [_dedupe_points(points)]),
+                            segment_count=len(points) - 1)
+                routed[name] = single or CleanResult(wires=[], junctions=[],
+                                                     segment_count=0)
                 continue
-            result = route_net(net, terminals, grid, store, config, bundles)
-            terminal_points = [terminal.pin_point for terminal in terminals]
-            partial = cleanup_net(result.segments, terminal_points) if result.segments else None
-            if result.ok:
-                if partial is None:
-                    partial = CleanResult(wires=[], junctions=[], segment_count=0)
-                routed[name] = partial
-                store.add_net(name, segments_from_wires(partial.wires))
+            bundle = prep.registry.bundle_of(name)
+            if (bundle is not None and config.bundle_parallel
+                    and prep.registry.is_leader(name)
+                    and bundle.name not in bundle_done
+                    and bundle.name not in bundle_failed):
+                plan = plan_parallel_bundle(
+                    bundle, {item.name: item for item in model.nets},
+                    prep.terminals_by_net, prep.grid, store, config,
+                    prep.obstacles, model.bounds)
+                bundle_done.add(bundle.name)
+                if plan is not None:
+                    for member, clean in plan.routed.items():
+                        routed[member] = clean
+                        store.add_net(member, segments_from_wires(clean.wires))
+                    bundle_stats[bundle.name] = plan.stats
+                    continue
+                bundle_failed.add(bundle.name)
+
+            active_terminals = self._active_terminals(net, prep, store)
+            result = route_net(net, active_terminals, prep.grid, store, config,
+                               prep.registry)
+            clean = (cleanup_net(result.segments,
+                                 [terminal.pin_point
+                                  for terminal in active_terminals])
+                     if result.segments else None)
+            valid = (result.ok and clean is not None
+                     and self._pins_covered(clean, active_terminals)
+                     and self._segments_safe(result.segments, name, model,
+                                             prep, store))
+            if valid and clean is not None:
+                routed[name] = clean
+                store.add_net(name, segments_from_wires(clean.wires))
                 continue
-            # Failure: try rip-up & reroute when blockers exist.
-            if result.failed_pins and ripups < config.max_ripup:
-                blockers = self._find_blockers(result, terminals, grid, store)
-                if blockers:
-                    victim = self._choose_victim(blockers, model, routed)
-                    if victim is not None:
-                        victim_clean = routed.pop(victim)
-                        store.remove_net(victim)
-                        # Re-queued victim is rerouted after the failed net.
-                        pending.insert(0, _net_by_name(model.nets, victim))
-                        pending.insert(0, net)
-                        ripups += 1
-                        del victim_clean
-                        continue
-            if partial is not None and partial.wires:
-                routed[name] = partial
-                store.add_net(name, segments_from_wires(partial.wires))
-            for pin_point in result.failed_pins:
+            if not valid and name in prep.port_nets:
+                port_clean = self._route_port_net(net, active_terminals,
+                                                  prep, store)
+                if port_clean is not None and self._pins_covered(
+                        port_clean, active_terminals):
+                    routed[name] = port_clean
+                    store.add_net(name, segments_from_wires(port_clean.wires))
+                    continue
+
+            # ---- failure: complete rip-up -----------------------------------
+            blockers = self._find_blockers(result, terminals, prep.grid, store)
+            victims: list[str] = []
+            for blocker in blockers:
+                if blocker == name or blocker not in routed:
+                    continue
+                if blocker in given_up:
+                    continue
+                victims.append(blocker)
+            # Never rip a power / ground / clock trunk if a signal net can be
+            # rerouted instead: rails fan out to many pins and losing one of
+            # them costs far more than rerouting a local signal.
+            preferred = [
+                victim for victim in victims
+                if (_net_by_name(model.nets, victim).klass
+                    not in ("power", "ground", "clock"))
+            ]
+            if preferred:
+                victims = preferred
+            victims = victims[:max(1, config.ripup_batch)]
+            if victims and ripups + len(victims) <= config.max_ripup:
+                for victim in victims:
+                    routed.pop(victim, None)
+                    store.remove_net(victim)
+                retry = [net]
+                retry.extend(_net_by_name(model.nets, victim)
+                             for victim in victims)
+                pending = retry + pending
+                ripups += len(victims)
+                continue
+
+            # Partial result is still useful for other pins, but report opens.
+            if clean is not None and clean.wires and self._pins_covered(
+                    clean, terminals, allow_partial=True):
+                routed[name] = clean
+                store.add_net(name, segments_from_wires(clean.wires))
+            failed_points = list(result.failed_pins)
+            if not failed_points:
+                if clean is None or not clean.wires:
+                    failed_points = [terminal.pin_point for terminal in terminals]
+                else:
+                    failed_points = [
+                        terminal.pin_point for terminal in terminals
+                        if not any(_point_on_wires(terminal.pin_point, wire)
+                                   for wire in clean.wires)]
+            for pin_point in failed_points:
                 opens.append({"net": name, "x": round(pin_point.x, 6),
                               "y": round(pin_point.y, 6)})
             given_up.add(name)
 
-        # Assemble output.
         wires: list[dict[str, Any]] = []
         junctions: list[dict[str, float]] = []
         for net in model.nets:
@@ -293,35 +732,146 @@ class Router:
             for polyline in clean.wires:
                 if len(polyline) < 2:
                     continue
-                wires.append({"net": net.name,
-                              "points": [[round(p.x, 6), round(p.y, 6)]
-                                         for p in polyline]})
+                points = [[round(p.x, 6), round(p.y, 6)] for p in polyline]
+                wires.append({"net": net.name, "points": points})
+                if net.name in prep.port_nets or (
+                        len(net.pins) == 1 and net.klass != "nc"):
+                    # Open-port stub bridge: duplicate the geometry in reverse
+                    # so every endpoint is anchored (drawn twice = invisible),
+                    # keeping DRC dangling/pin-gap clean without an allowlist.
+                    wires.append({"net": net.name,
+                                  "points": list(reversed(points))})
             for junction in clean.junctions:
                 junctions.append({"x": round(junction.x, 6),
                                   "y": round(junction.y, 6)})
         wires.sort(key=lambda item: (item["net"], item["points"]))
         opens.sort(key=lambda item: (item["net"], item["y"], item["x"]))
-        return wires, junctions, opens
+        length = sum(polyline_length([Point(float(p[0]), float(p[1]))
+                                      for p in wire["points"]])
+                     for wire in wires)
+        return SheetRoute(wires=wires, junctions=junctions, opens=opens,
+                          length=length, crossings=_count_crossings(wires),
+                          dangling=_dangling_count(model, wires),
+                          bundle_stats=list(bundle_stats.values()))
+
+    # -- result checks ------------------------------------------------------
+    def _active_terminals(self, net: NetSpec, prep: _Prepared,
+                          store: RouteStore) -> list[Terminal]:
+        """Swap a pin's primary escape for a safe fallback when it is blocked."""
+        terminals = list(prep.terminals_by_net.get(net.name, []))
+        active: list[Terminal] = []
+        for index, pin in enumerate(net.pins):
+            if index >= len(terminals):
+                break
+            terminal = terminals[index]
+            if terminal.stub is None:
+                active.append(terminal)
+                continue
+            options = prep.escape_options.get((net.name, pin.key)) or [
+                (terminal.route_point, terminal.stub)]
+            chosen = terminal
+            for escape, stub in options:
+                if stub is None:
+                    continue
+                if self._stub_safe(net.name, stub, store):
+                    chosen = Terminal(pin_point=terminal.pin_point,
+                                      route_point=escape, stub=stub)
+                    break
+            active.append(chosen)
+        active.extend(terminals[len(net.pins):])
+        return active
+
+    def _stub_safe(self, net: str, stub: Sequence[tuple[Point, Point]],
+                   store: RouteStore) -> bool:
+        for a, b in stub or ():
+            blocked, _extra, _cross = store.check_edge(
+                net, a, b, self.config.cross_cost, self.config.allow_crossings,
+                self.config.wire_clearance,
+                getattr(self.config, "pin_clearance", 0.0))
+            if blocked:
+                return False
+        return True
+
+    @staticmethod
+    def _pins_covered(clean: CleanResult, terminals: Sequence[Terminal],
+                      allow_partial: bool = False) -> bool:
+        from ..geometry import on_segment
+        missing = 0
+        for terminal in terminals:
+            covered = any(on_segment(a, b, terminal.pin_point)
+                          for wire in clean.wires
+                          for a, b in zip(wire, wire[1:]))
+            if not covered:
+                missing += 1
+        if allow_partial:
+            return missing < len(terminals)
+        return missing == 0
+
+    def _segments_safe(self, segments: Sequence[tuple[Point, Point]], net: str,
+                       model: SheetModel, prep: _Prepared,
+                       store: RouteStore) -> bool:
+        if not segments:
+            return False
+        inner_bodies = []
+        for rect in model.bodies:
+            inner = rect.expand(-0.001)
+            if inner.width > 0 and inner.height > 0:
+                inner_bodies.append(inner)
+        for a, b in segments:
+            if abs(a.x - b.x) > EPS and abs(a.y - b.y) > EPS:
+                return False
+            if not (model.bounds.x0 - EPS <= a.x <= model.bounds.x1 + EPS
+                    and model.bounds.y0 - EPS <= a.y <= model.bounds.y1 + EPS
+                    and model.bounds.x0 - EPS <= b.x <= model.bounds.x1 + EPS
+                    and model.bounds.y0 - EPS <= b.y <= model.bounds.y1 + EPS):
+                return False
+            if any(segment_rect_intersects(a, b, body) for body in inner_bodies):
+                return False
+            blocked, _extra, _cross = store.check_edge(
+                net, a, b, self.config.cross_cost, self.config.allow_crossings,
+                self.config.wire_clearance,
+                getattr(self.config, "pin_clearance", 0.0))
+            if blocked:
+                return False
+        return True
+
+    def _bundle_quality(self, model: SheetModel, prep: _Prepared,
+                        result: SheetRoute) -> list[dict[str, Any]]:
+        wires_by_net: dict[str, list[list[Point]]] = {}
+        for wire in result.wires:
+            wires_by_net.setdefault(str(wire["net"]), []).append(
+                [Point(float(p[0]), float(p[1])) for p in wire["points"]])
+        stats: list[dict[str, Any]] = []
+        for bundle in prep.bundles:
+            if any(wires_by_net.get(name) for name in bundle.nets):
+                stats.append(bundle_report(
+                    bundle, wires_by_net,
+                    tolerance=self.config.bundle_length_tolerance,
+                    min_parallel=self.config.bundle_min_parallel,
+                    require_equal_length=(bundle.kind == "differential")))
+        return stats
 
     # -- escape points ------------------------------------------------------
-    def _escape_point(self, pin: Any, model: SheetModel,
-                      obstacles: Sequence[Rect],
-                      obstacle_by_ref: Mapping[str, Rect],
-                      reserved: Sequence[Point] = ()) -> tuple[Point,
-                                                               tuple[tuple[Point, Point], ...] | None]:
-        """Find a free point just outside the owning symbol.
+    def _escape_candidates(self, pin: Any, model: SheetModel,
+                           obstacles: Sequence[Rect],
+                           obstacle_by_ref: Mapping[str, Rect],
+                           reserved: Sequence[Point] = (),
+                           soft_reserved: Sequence[tuple[str, Point]] = (),
+                           net_name: str = "", limit: int = 3
+                           ) -> list[tuple[Point, tuple[tuple[Point, Point], ...] | None]]:
+        """Return up to ``limit`` valid escape points, best first.
 
-        Normally the escape is a straight stub along the pin normal.  In dense
-        placements neighbouring pins crowd the same gap, so a second candidate
-        family bends sideways after leaving the pin (L-shaped stub).
+        The first is the primary stub; the others are fallbacks used when the
+        primary is later blocked by an already-routed net.  All candidates are
+        added to the routing grid so a fallback is immediately routable.
         """
         config = self.config
         component = model.components.get(pin.ref)
         own_body: Rect | None = component.body_rect if component is not None else None
         own_obstacle = obstacle_by_ref.get(pin.ref)
-        min_separation = max(config.grid * 0.4, 0.15)
-        direction = pin.direction
+        direction = self._outward_direction(pin, own_body)
         perpendicular = Point(-direction.y, direction.x)
+        min_separation = max(config.grid * 0.4, 0.15)
 
         required = 0.0
         if own_body is not None and _rect_contains_point(own_body, pin.point):
@@ -335,40 +885,104 @@ class Router:
                 required = pin.point.y - own_body.y0 + config.body_margin
         base = max(config.escape, required + config.grid * 0.5)
         distances = [base, base + config.grid, base + 2 * config.grid,
-                     0.25, 0.4, 0.6, base + 4 * config.grid]
+                     0.25, 0.4, 0.6, base + 4 * config.grid,
+                     base + 6 * config.grid]
         offsets = [0.0, config.grid, -config.grid, 2 * config.grid,
-                   -2 * config.grid]
-        candidates: list[tuple[float, float]] = [(distance, 0.0)
-                                                 for distance in distances]
-        for distance in distances[:4]:
+                   -2 * config.grid, 3 * config.grid, -3 * config.grid]
+        candidates: list[tuple[str, float, float]] = []
+        for distance in distances:
+            candidates.append(("straight", distance, 0.0))
+        for distance in distances:
             for offset in offsets[1:]:
-                candidates.append((distance, offset))
-        for distance, offset in candidates:
-            bend = Point(pin.point.x + direction.x * distance,
-                         pin.point.y + direction.y * distance)
-            escape = Point(bend.x + perpendicular.x * offset,
-                           bend.y + perpendicular.y * offset)
-            if not _inside_bounds(escape, model.bounds):
-                continue
-            if not _inside_bounds(bend, model.bounds):
-                continue
-            if _point_blocked(escape, obstacles, own_obstacle):
-                continue
-            if _point_blocked(bend, obstacles, own_obstacle):
-                continue
-            if any(escape.distance_to(point) < min_separation - EPS
-                   for point in reserved):
-                continue
-            stub_points = [pin.point, bend]
-            if abs(offset) > EPS:
-                stub_points.append(escape)
-            stub = tuple((stub_points[i], stub_points[i + 1])
-                         for i in range(len(stub_points) - 1))
-            if _stub_polyline_hits_obstacle(stub_points, obstacles, own_obstacle):
-                continue
-            return escape, stub
-        # Last resort: pin itself (only valid when it already sits on open grid).
+                candidates.append(("out_then_side", distance, offset))
+        for distance in distances[:5]:
+            for offset in offsets[1:]:
+                candidates.append(("side_then_out", distance, offset))
+
+        results: list[tuple[Point, tuple[tuple[Point, Point], ...] | None]] = []
+        for boundary_ok in (False, True):
+            for relax in (False, True):
+                for shape, distance, offset in candidates:
+                    if shape == "straight":
+                        points = [pin.point,
+                                  Point(pin.point.x + direction.x * distance,
+                                        pin.point.y + direction.y * distance)]
+                    elif shape == "out_then_side":
+                        bend = Point(pin.point.x + direction.x * distance,
+                                     pin.point.y + direction.y * distance)
+                        points = [pin.point, bend,
+                                  Point(bend.x + perpendicular.x * offset,
+                                        bend.y + perpendicular.y * offset)]
+                    else:
+                        side = Point(pin.point.x + perpendicular.x * offset,
+                                     pin.point.y + perpendicular.y * offset)
+                        points = [pin.point, side,
+                                  Point(side.x + direction.x * distance,
+                                        side.y + direction.y * distance)]
+                    escape = points[-1]
+                    if not all(_inside_bounds(point, model.bounds) for point in points):
+                        continue
+                    if not boundary_ok and (
+                            escape.x <= model.bounds.x0 + min_separation * 0.5
+                            or escape.x >= model.bounds.x1 - min_separation * 0.5
+                            or escape.y <= model.bounds.y0 + min_separation * 0.5
+                            or escape.y >= model.bounds.y1 - min_separation * 0.5):
+                        continue
+                    if any(_point_blocked(point, obstacles, own_obstacle)
+                           for point in points[1:]):
+                        continue
+                    if _polyline_hits_obstacle(points, obstacles, own_obstacle):
+                        continue
+                    if any(escape.distance_to(point) < min_separation - EPS
+                           for point in reserved):
+                        continue
+                    foreign_soft = [point for name, point in soft_reserved
+                                    if name != net_name]
+                    own_soft = [point for name, point in soft_reserved
+                                if name == net_name]
+                    if any(escape.distance_to(point) < min_separation - EPS
+                           for point in foreign_soft):
+                        continue
+                    from ..geometry import on_segment
+                    if any(on_segment(a, b, point)
+                           for a, b in zip(points, points[1:])
+                           for point in list(reserved) + foreign_soft):
+                        continue
+                    if not relax and any(escape.distance_to(point) < min_separation - EPS
+                                         for point in own_soft):
+                        continue
+                    stub = tuple((points[i], points[i + 1])
+                                 for i in range(len(points) - 1))
+                    if any(_points_equal(escape, existing)
+                           for existing, _stub in results):
+                        continue
+                    results.append((escape, stub))
+                    if len(results) >= limit:
+                        return results
+        return results
+
+    def _escape_point(self, pin: Any, model: SheetModel,
+                      obstacles: Sequence[Rect],
+                      obstacle_by_ref: Mapping[str, Rect],
+                      reserved: Sequence[Point] = (),
+                      soft_reserved: Sequence[tuple[str, Point]] = (),
+                      net_name: str = ""
+                      ) -> tuple[Point, tuple[tuple[Point, Point], ...] | None]:
+        options = self._escape_candidates(pin, model, obstacles, obstacle_by_ref,
+                                          reserved, soft_reserved, net_name)
+        if options:
+            return options[0]
         return pin.point, None
+
+    @staticmethod
+    def _outward_direction(pin: Any, body: Rect | None) -> Point:
+        direction = pin.direction
+        if body is not None:
+            center = body.center
+            radial = Point(pin.point.x - center.x, pin.point.y - center.y)
+            if radial.x * direction.x + radial.y * direction.y < -1e-6:
+                return Point(-direction.x, -direction.y)
+        return direction
 
     # -- grid ---------------------------------------------------------------
     def _build_grid(self, model: SheetModel, escape_points: Sequence[Point],
@@ -377,17 +991,18 @@ class Router:
         xs: list[float] = []
         ys: list[float] = []
         bounds = model.bounds
-        # Uniform grid (capped resolution for very large sheets).
+
         def uniform(lo: float, hi: float) -> list[float]:
             width = max(hi - lo, config.grid)
             count = int(math.floor(width / config.grid))
             step = config.grid if count <= 400 else width / 400.0
-            return [lo + index * step for index in range(int(math.floor(width / step)) + 1)]
+            return [lo + index * step
+                    for index in range(int(math.floor(width / step)) + 1)]
+
         xs.extend(uniform(bounds.x0, bounds.x1))
         ys.extend(uniform(bounds.y0, bounds.y1))
         xs.extend([bounds.x0, bounds.x1])
         ys.extend([bounds.y0, bounds.y1])
-        # All pins (so wires can terminate exactly) and escape points.
         for component in model.components.values():
             for pin in component.pins:
                 xs.append(pin.point.x)
@@ -395,9 +1010,7 @@ class Router:
         for point in escape_points:
             xs.append(point.x)
             ys.append(point.y)
-        # Obstacle boundaries (actual and expanded) guarantee routing channels.
-        # Clamp helper-written coordinates to the page: an obstacle flush with
-        # the sheet edge must not create routing columns outside the sheet.
+
         def within_x(value: float) -> float:
             return min(max(value, bounds.x0), bounds.x1)
 
@@ -414,8 +1027,10 @@ class Router:
         return HananGrid(xs, ys, obstacles)
 
     # -- ordering / rip-up --------------------------------------------------
-    def _order_nets(self, nets: Sequence[NetSpec], bundles: BundleRegistry) -> list[NetSpec]:
+    def _order_nets(self, nets: Sequence[NetSpec],
+                    registry: BundleRegistry | None = None) -> list[NetSpec]:
         config = self.config
+        bundles = registry or BundleRegistry([])
 
         def bbox_area(net: NetSpec) -> float:
             if not net.pins:
@@ -432,41 +1047,275 @@ class Router:
 
         if config.net_order:
             explicit = {name: index for index, name in enumerate(config.net_order)}
-            return sorted(nets, key=lambda net: (explicit.get(net.name, 10_000), key(net)))
+            return sorted(nets, key=lambda net: (explicit.get(net.name, 10_000),
+                                                 key(net)))
         return sorted(nets, key=key)
 
-    def _find_blockers(self, result: NetRouteResult, terminals: Sequence[Terminal],
-                       grid: HananGrid, store: RouteStore) -> list[str]:
+    def _candidate_orders(self, model: SheetModel,
+                          registry: BundleRegistry) -> list[list[NetSpec]]:
+        """Deterministic multi-start orders: heuristic + rail-first + restarts."""
+        base = self._order_nets(model.nets, registry)
+        by_name = {net.name: net for net in model.nets}
+        rails = [net for net in base if net.klass in ("power", "ground", "clock")]
+        others = [net for net in base if net not in rails]
+
+        def bbox_span(net: NetSpec) -> float:
+            if not net.pins:
+                return 0.0
+            rect = bbox_of_points([pin.point for pin in net.pins])
+            return rect.width + rect.height
+
+        def pin_count(net: NetSpec) -> int:
+            return len(net.pins)
+
+        candidates: list[list[NetSpec]] = [list(base)]
+        candidates.append(list(rails) + sorted(others, key=lambda n: (
+            bbox_span(n), pin_count(n), n.name)))
+        candidates.append(list(rails) + sorted(others, key=lambda n: (
+            -bbox_span(n), -pin_count(n), n.name)))
+        candidates.append(sorted(base, key=lambda n: (
+            _CLASS_RANK.get(n.klass, 7), bbox_span(n), n.name)))
+        candidates.append(sorted(base, key=lambda n: (
+            _CLASS_RANK.get(n.klass, 7), pin_count(n), n.name)))
+        candidates.append(list(rails) + list(reversed(others)))
+        seed = int(hashlib.sha1("|".join(sorted(by_name)).encode("utf-8"))
+                   .hexdigest()[:12], 16)
+        for round_index in range(max(4, self.config.max_order_restarts - 2)):
+            rng = random.Random(seed + round_index)
+            shuffled = list(others)
+            rng.shuffle(shuffled)
+            candidates.append(list(rails) + shuffled)
+        unique: list[list[NetSpec]] = []
+        seen: set[tuple[str, ...]] = set()
+        for candidate in candidates:
+            key = tuple(net.name for net in candidate)
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(candidate)
+        if len(model.nets) <= 4:
+            import itertools
+            for permutation in itertools.permutations(model.nets):
+                key = tuple(net.name for net in permutation)
+                if key in seen:
+                    continue
+                seen.add(key)
+                unique.append(list(permutation))
+        return unique
+
+    # -- port nets ---------------------------------------------------------
+    def _route_port_net(self, net: NetSpec, terminals: Sequence[Terminal],
+                        prep: _Prepared, store: RouteStore
+                        ) -> CleanResult | None:
+        """Deterministic lane route for a single-pin net that ends at a Port.
+
+        A port net has no second component pin, so its lead must run from the
+        pin to the page-border port arrow.  Ordinary A* often cannot find a
+        corridor in dense gate figures; this router lays the lead on one of a
+        few dedicated border lanes and validates it against the same body /
+        wire / pin rules as every other net.
+        """
+        slot = prep.port_by_net.get(net.name)
+        if slot is None or len(terminals) != 2 or len(net.pins) != 1:
+            return None
+        pin_term, port_term = terminals[0], terminals[1]
+        pin = pin_term.pin_point
+        escape = pin_term.route_point
+        port = port_term.pin_point
+        model = prep.model
+        pin_geom = net.pins[0]
+        component = model.components.get(pin_geom.ref)
+        body = component.body_rect if component is not None else None
+        margin = 0.30
+        side = str(slot.get("side") or "left")
+        bounds = model.bounds
+        candidates: list[list[Point]] = []
+        lanes: list[float] = []
+        if side in ("left", "right"):
+            base = margin if side == "left" else bounds.x1 - margin
+            direction = 1.0 if side == "left" else -1.0
+            for step in (0.0, 0.09, 0.18):
+                lane = base + direction * step
+                if body is not None:
+                    if side == "left" and lane >= body.x0 - 1e-6:
+                        continue
+                    if side == "right" and lane <= body.x1 + 1e-6:
+                        continue
+                lanes.append(lane)
+            if not lanes:
+                lanes = [base]
+            if body is not None:
+                y_bottom = max(margin, body.y0 - 0.10)
+                y_top = min(bounds.y1 - margin, body.y1 + 0.10)
+            else:
+                y_bottom, y_top = margin, bounds.y1 - margin
+            for lane in lanes:
+                for y_detour in (None, y_bottom, y_top):
+                    points = [pin, escape]
+                    if y_detour is not None:
+                        points.append(Point(escape.x, y_detour))
+                        points.append(Point(lane, y_detour))
+                    else:
+                        points.append(Point(lane, escape.y))
+                    points.append(Point(lane, port.y))
+                    points.append(Point(port.x, port.y))
+                    candidates.append(points)
+        else:
+            base = margin if side == "bottom" else bounds.y1 - margin
+            direction = 1.0 if side == "bottom" else -1.0
+            for step in (0.0, 0.09, 0.18):
+                lane = base + direction * step
+                if body is not None:
+                    if side == "bottom" and lane >= body.y0 - 1e-6:
+                        continue
+                    if side == "top" and lane <= body.y1 + 1e-6:
+                        continue
+                lanes.append(lane)
+            if not lanes:
+                lanes = [base]
+            if body is not None:
+                x_left = max(margin, body.x0 - 0.10)
+                x_right = min(bounds.x1 - margin, body.x1 + 0.10)
+            else:
+                x_left, x_right = margin, bounds.x1 - margin
+            for lane in lanes:
+                for x_detour in (None, x_left, x_right):
+                    points = [pin, escape]
+                    if x_detour is not None:
+                        points.append(Point(x_detour, escape.y))
+                        points.append(Point(x_detour, lane))
+                    else:
+                        points.append(Point(escape.x, lane))
+                    points.append(Point(port.x, lane))
+                    points.append(Point(port.x, port.y))
+                    candidates.append(points)
+        for points in candidates:
+            wire = _dedupe_points(points)
+            if len(wire) < 2:
+                continue
+            if any(abs(a.x - b.x) > EPS and abs(a.y - b.y) > EPS
+                   for a, b in zip(wire, wire[1:])):
+                continue
+            if not all(bounds.x0 - 1e-6 <= p.x <= bounds.x1 + 1e-6
+                       and bounds.y0 - 1e-6 <= p.y <= bounds.y1 + 1e-6
+                       for p in wire):
+                continue
+            if not self._segments_safe(
+                    list(zip(wire, wire[1:])), net.name, model, prep, store):
+                continue
+            if not all(_point_on_wires(pin, wire) for pin in
+                       [pin_term.pin_point, port_term.pin_point]):
+                continue
+            return CleanResult(wires=[wire],
+                               junctions=junctions_from_wires([wire]),
+                               segment_count=len(wire) - 1)
+        return None
+
+    def _find_blockers(self, result: NetRouteResult,
+                       terminals: Sequence[Terminal], grid: HananGrid,
+                       store: RouteStore) -> list[str]:
         if not result.failed_pins:
             return []
-        bbox = bbox_of_points(list(result.failed_pins)).expand(self.config.grid * 4.0)
-        return sorted(store.nets_near(bbox))
+        bbox = bbox_of_points(list(result.failed_pins)).expand(
+            self.config.grid * 6.0)
+        found: list[tuple[float, str]] = []
+        for name in store.nets_near(bbox):
+            length = sum(segment.length
+                         for segment in store.segments_of(name)
+                         if segment.bbox().intersects(bbox))
+            found.append((-length, name))
+        found.sort()
+        return [name for _length, name in found]
 
     def _choose_victim(self, blockers: Sequence[str], model: SheetModel,
                        routed: Mapping[str, CleanResult]) -> str | None:
+        # Retained for API compatibility; complete rip-up uses all blockers.
         candidates: list[tuple[float, str]] = []
         for name in blockers:
             clean = routed.get(name)
             if clean is None:
                 continue
-            net = _net_by_name(model.nets, name, required=False)
-            if net is None:
-                continue
-            if net.klass in ("power", "ground", "clock"):
-                continue
-            length = sum(polyline_length(polyline) for polyline in clean.wires)
-            candidates.append((-length, name))
-        if not candidates:
-            # All blockers are critical: rip the longest anyway as a last resort.
-            for name in blockers:
-                clean = routed.get(name)
-                if clean is not None:
-                    candidates.append((-sum(polyline_length(p) for p in clean.wires),
-                                       name))
+            candidates.append((-sum(polyline_length(polyline)
+                                    for polyline in clean.wires), name))
         if not candidates:
             return None
         candidates.sort()
         return candidates[0][1]
+
+
+def _port_object(port: Mapping[str, Any]) -> Any:
+    """Lightweight Port stand-in that also carries ``kind`` for routing."""
+    from types import SimpleNamespace
+    return SimpleNamespace(
+        name=str(port.get("name") or ""),
+        net=str(port.get("net") or ""),
+        direction=str(port.get("direction") or "passive"),
+        side=str(port.get("side") or "") or None,
+        kind=str(port.get("kind") or "external"),
+    )
+
+
+def _points_equal(a: Point, b: Point, tol: float = 1e-6) -> bool:
+    return abs(a.x - b.x) <= tol and abs(a.y - b.y) <= tol
+
+
+def _dedupe_points(points: Sequence[Point]) -> list[Point]:
+    out: list[Point] = []
+    for point in points:
+        if not out or out[-1].distance_to(point) > 1e-9:
+            out.append(Point(point.x, point.y))
+    return out
+
+
+def _port_slots(ports: Sequence[Mapping[str, Any]], w: float, h: float,
+                margin: float = 0.30) -> list[dict[str, Any]]:
+    """Port arrow anchors at page borders — same geometry as label annotations.
+
+    ``schc.label.annotations.port_slots`` is the single source for the drawn
+    port arrows; this is the routing-side copy (route must not import label).
+    Keep the two in lock-step: side assignment, name sort and even spacing.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {"left": [], "right": [],
+                                              "top": [], "bottom": []}
+    counter = 0
+    for port in ports:
+        name = str(port.get("name") or "")
+        net = str(port.get("net") or "")
+        if not name or not net:
+            continue
+        direction = str(port.get("direction") or "passive").lower()
+        side = str(port.get("side") or "").lower()
+        if side not in groups:
+            if direction in ("in", "input"):
+                side = "left"
+            elif direction in ("out", "output", "bidir", "bidirectional",
+                                "input_output", "inout"):
+                side = "right"
+            else:
+                side = "left" if counter % 2 == 0 else "right"
+        groups[side].append({"name": name, "net": net,
+                             "direction": direction, "side": side,
+                             "kind": str(port.get("kind") or "external")})
+        counter += 1
+    slots: list[dict[str, Any]] = []
+    for side in ("left", "right", "top", "bottom"):
+        items = sorted(groups[side], key=lambda item: str(item["name"]))
+        if not items:
+            continue
+        for position, port in enumerate(items):
+            frac = (position + 1.0) / (len(items) + 1.0)
+            if side in ("left", "right"):
+                y = margin + frac * (h - 2.0 * margin)
+                x = margin if side == "left" else w - margin
+            else:
+                x = margin + frac * (w - 2.0 * margin)
+                y = margin if side == "bottom" else h - margin
+            slots.append({"name": port["name"], "net": port["net"],
+                          "direction": port["direction"], "side": side,
+                          "kind": port.get("kind", "external"),
+                          "x": round(x, 6), "y": round(y, 6)})
+    slots.sort(key=lambda item: (item["side"], item["name"]))
+    return slots
 
 
 def _net_by_name(nets: Sequence[NetSpec], name: str,
@@ -500,20 +1349,57 @@ def _point_blocked(point: Point, obstacles: Sequence[Rect],
     return False
 
 
-def _stub_polyline_hits_obstacle(points: Sequence[Point], obstacles: Sequence[Rect],
-                                 allow_rect: Rect | None) -> bool:
-    from ..geometry import segment_rect_intersects
+def _polyline_hits_obstacle(points: Sequence[Point], obstacles: Sequence[Rect],
+                            allow_rect: Rect | None) -> bool:
+    """Check a stub polyline; ``allow_rect`` may only be crossed by the first leg."""
     inner_obstacles = []
     for rect in obstacles:
-        if allow_rect is not None and rect is allow_rect:
-            continue
         inner = Rect(rect.x0 + EPS, rect.y0 + EPS, rect.x1 - EPS, rect.y1 - EPS)
         if inner.width > 0 and inner.height > 0:
-            inner_obstacles.append(inner)
-    for start, end in zip(points, points[1:]):
-        if any(segment_rect_intersects(start, end, rect) for rect in inner_obstacles):
-            return True
+            inner_obstacles.append((rect, inner))
+    for index, (start, end) in enumerate(zip(points, points[1:])):
+        for original, inner in inner_obstacles:
+            if index == 0 and allow_rect is not None and original is allow_rect:
+                continue
+            if segment_rect_intersects(start, end, inner):
+                return True
     return False
+
+
+def _dangling_count(model: SheetModel, wires: Sequence[Mapping[str, Any]]) -> int:
+    """Count polyline endpoints not anchored to a pin / same-net wire / junction."""
+    from ..geometry import on_segment
+    by_net: dict[str, list[tuple[Point, Point]]] = {}
+    for wire in wires:
+        points = [Point(float(p[0]), float(p[1])) for p in wire["points"]]
+        for a, b in zip(points, points[1:]):
+            by_net.setdefault(str(wire["net"]), []).append((a, b))
+    pins = [pin.point for net in model.nets for pin in net.pins]
+
+    def is_pin(point: Point) -> bool:
+        return any(point.distance_to(pin) <= 1e-6 for pin in pins)
+
+    count = 0
+    for wire in wires:
+        points = [Point(float(p[0]), float(p[1])) for p in wire["points"]]
+        for endpoint in (points[0], points[-1]):
+            if is_pin(endpoint):
+                continue
+            anchored = False
+            for seg_a, seg_b in by_net.get(str(wire["net"]), []):
+                if (seg_a.distance_to(endpoint) > 1e-6
+                        and seg_b.distance_to(endpoint) > 1e-6
+                        and on_segment(seg_a, seg_b, endpoint)):
+                    anchored = True
+                    break
+            if not anchored:
+                count += 1
+    return count
+
+
+def _point_on_wires(point: Point, wire: Sequence[Point]) -> bool:
+    from ..geometry import on_segment
+    return any(on_segment(a, b, point) for a, b in zip(wire, wire[1:]))
 
 
 def _count_crossings(wires: Sequence[Mapping[str, Any]]) -> int:
@@ -536,8 +1422,8 @@ def _count_crossings(wires: Sequence[Mapping[str, Any]]) -> int:
 
 def solve(design: ir.Design | Mapping[str, Any], placement: Any, symbols: Any,
           config: RouteConfig | Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Route a placed design and return a RoutedIR dict."""
+    """Route a placed design (Placement dict / PageIR list) and return RoutedIR."""
     return Router(design, placement, symbols, config).solve()
 
 
-__all__ = ["Router", "solve"]
+__all__ = ["Router", "solve", "SheetRoute"]

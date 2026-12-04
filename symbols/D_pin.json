@@ -1,0 +1,115 @@
+{
+  "kind": "D_pin",
+  "class": "diode",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.5,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.18,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.18,
+          0.17
+        ],
+        [
+          -0.18,
+          -0.17
+        ],
+        [
+          0.15,
+          0.0
+        ],
+        [
+          -0.18,
+          0.17
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.15,
+          -0.17
+        ],
+        [
+          0.15,
+          0.17
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.15,
+          0.0
+        ],
+        [
+          0.5,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.26
+      ],
+      "text": "PIN",
+      "size": 0.42
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.17,
+    0.5,
+    0.26
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "PIN 二极管"
+}

@@ -1,6 +1,7 @@
 {
   "kind": "DIAC",
   "class": "diode",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

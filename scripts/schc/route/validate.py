@@ -67,25 +67,70 @@ def _junction_keys(junctions: Sequence[Mapping[str, Any]]
              round(float(junction["y"]), 6)) for junction in junctions}
 
 
-def _validation_sheets(design_obj: ir.Design, routed: Mapping[str, Any]
-                       ) -> list[ir.Sheet]:
-    """Expand place's multi-page placement into per-page virtual sheets."""
+def _page_field(page: Any, name: str, default: Any = None) -> Any:
+    if isinstance(page, Mapping):
+        return page.get(name, default)
+    return getattr(page, name, default)
+
+
+def _page_refs(page: Any) -> list[str]:
+    if isinstance(page, Mapping):
+        raw = page.get("refs")
+    else:
+        raw = None
+        fn = getattr(page, "refs", None)
+        if callable(fn):
+            try:
+                raw = fn()
+            except TypeError:
+                raw = None
+        if raw is None:
+            fn = getattr(page, "component_refs", None)
+            if callable(fn):
+                raw = fn()
+    if not raw:
+        raw = list(_page_field(page, "poses") or {})
+    return [str(ref) for ref in raw]
+
+
+def _validation_pages(design_obj: ir.Design, routed: Mapping[str, Any]
+                      ) -> list[tuple[ir.Sheet, dict[str, Any], str]]:
+    """Expand PageIR / multi-page placement into page-local validation sheets."""
     pages = list(routed.get("pages") or [])
-    if len(pages) > 1 and len(design_obj.sheets) == 1:
-        sheet = design_obj.sheets[0]
-        out: list[ir.Sheet] = []
-        for page in pages:
-            refs = {str(ref) for ref in page.get("refs") or []}
-            components = [component for component in sheet.components
-                          if component.ref in refs]
-            nets = [net for net in sheet.nets
-                    if net.pins and all(pin.component in refs for pin in net.pins)]
-            ports = [port for port in sheet.ports
-                     if any(net.name == port.net for net in nets)]
-            out.append(ir.Sheet(id=str(page.get("id")), components=components,
-                                nets=nets, ports=ports))
-        return out
-    return list(design_obj.sheets)
+    if not pages:
+        return [(sheet, dict(routed), str(sheet.id))
+                for sheet in design_obj.sheets]
+    sheet_by_id = {str(sheet.id): sheet for sheet in design_obj.sheets}
+    out: list[tuple[ir.Sheet, dict[str, Any], str]] = []
+    for index, page in enumerate(pages):
+        page_id = str(_page_field(page, "id") or "p%d" % (index + 1))
+        sheet_id = str(_page_field(page, "sheet") or "")
+        sheet = sheet_by_id.get(sheet_id)
+        if sheet is None:
+            sheet = design_obj.sheets[0] if design_obj.sheets else ir.Sheet()
+            sheet_id = str(sheet.id)
+        refs = set(_page_refs(page))
+        components = [component for component in sheet.components
+                      if component.ref in refs]
+        nets = []
+        for net in sheet.nets:
+            local_pins = [pin for pin in net.pins
+                          if str(pin.component) in refs]
+            if not local_pins:
+                continue
+            nets.append(ir.Net(name=net.name, pins=local_pins,
+                               klass=net.klass,
+                               constraints=dict(net.constraints)))
+        page_sheet = ir.Sheet(id=page_id, components=components, nets=nets,
+                              ports=[], constraints=[])
+        poses = dict(_page_field(page, "poses") or {})
+        placement = {"poses": poses,
+                     "sheet_sizes": {page_id: {
+                         "w": float(_page_field(page, "w", 10.0) or 10.0),
+                         "h": float(_page_field(page, "h", 14.0) or 14.0)}},
+                     "cost": dict(routed.get("cost") or {})}
+        out.append((page_sheet, placement, page_id))
+    return out
 
 
 def validate_routed(design: ir.Design | Mapping[str, Any], routed: Mapping[str, Any],
@@ -108,22 +153,22 @@ def validate_routed(design: ir.Design | Mapping[str, Any], routed: Mapping[str, 
     all_wires = list(routed.get("wires") or [])
     all_junctions = list(routed.get("junctions") or [])
     all_opens = list(routed.get("opens") or [])
-    sheets = _validation_sheets(design_obj, routed)
-    multi_sheet = len(sheets) > 1 or len(design_obj.sheets) > 1
+    pages = _validation_pages(design_obj, routed)
+    multi_sheet = len(pages) > 1 or len(design_obj.sheets) > 1
 
     total_nets = 0
     routable_nets = 0
     expected_junctions: list[dict[str, Any]] = []
     actual_junctions = _junction_keys(all_junctions)
 
-    for sheet in sheets:
-        model = build_sheet_model(sheet, routed, symbols, margin=1.0)
+    for sheet, page_placement, page_id in pages:
+        model = build_sheet_model(sheet, page_placement, symbols, margin=1.0)
         sheet_wires = [w for w in all_wires
-                       if not multi_sheet or w.get("sheet") == sheet.id
-                       or w.get("page") == sheet.id]
+                       if not multi_sheet or str(w.get("page") or w.get("sheet") or "")
+                       == page_id]
         sheet_opens = [o for o in all_opens
-                       if not multi_sheet or o.get("sheet") == sheet.id
-                       or o.get("page") == sheet.id]
+                       if not multi_sheet or str(o.get("page") or o.get("sheet") or "")
+                       == page_id]
         segment_records = _segments_of(sheet_wires)
         segments_by_net: dict[str, list[tuple[int, Point, Point]]] = {}
         for wire_index, net_name, a, b in segment_records:
@@ -200,7 +245,7 @@ def validate_routed(design: ir.Design | Mapping[str, Any], routed: Mapping[str, 
             # -- expected junctions for this net ---------------------------------
             net_wires = [_wire_points(sheet_wires[i])
                          for i in sorted(net_wire_indexes)]
-            context = sheet.id if multi_sheet else ""
+            context = page_id
             for junction in junctions_from_wires(net_wires):
                 expected_junctions.append({"x": round(junction.x, 6),
                                            "y": round(junction.y, 6),

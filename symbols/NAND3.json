@@ -1,0 +1,121 @@
+{
+  "kind": "NAND3",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "in1",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.65,
+        -0.375
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "in2",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.65,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "in3",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.65,
+        0.375
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.81,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.65,
+          -0.5
+        ],
+        [
+          0.65,
+          -0.5
+        ],
+        [
+          0.65,
+          0.5
+        ],
+        [
+          -0.65,
+          0.5
+        ],
+        [
+          -0.65,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        0.73,
+        0.0
+      ],
+      "r": 0.08,
+      "width": 1.2,
+      "fill": false
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "&",
+      "size": 0.55
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.65,
+          0.0
+        ],
+        [
+          0.81,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.65,
+    -0.5,
+    0.81,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "三输入与非门"
+}

@@ -1,0 +1,158 @@
+{
+  "kind": "VGA",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "inp",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.8,
+        0.35
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "inn",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.8,
+        -0.35
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.8,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          0.55
+        ],
+        [
+          -0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          0.0
+        ],
+        [
+          -0.55,
+          0.55
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.8,
+          0.35
+        ],
+        [
+          -0.55,
+          0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.8,
+          -0.35
+        ],
+        [
+          -0.55,
+          -0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.55,
+          0.0
+        ],
+        [
+          0.8,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.35,
+          -0.45
+        ],
+        [
+          0.35,
+          0.45
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          0.35,
+          0.45
+        ],
+        [
+          0.245192,
+          0.404832
+        ],
+        [
+          0.33202,
+          0.337298
+        ]
+      ],
+      "width": 1.4,
+      "fill": true
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.3
+      ],
+      "text": "VGA",
+      "size": 0.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.8,
+    -0.55,
+    0.8,
+    0.55
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "可变增益放大器"
+}

@@ -1,0 +1,87 @@
+{
+  "kind": "PHOTOTRANSISTOR",
+  "class": "transducer",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "B",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "C",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.15,
+        0.4
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "E",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.15,
+        -0.4
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.4
+        ],
+        [
+          0.5,
+          -0.4
+        ],
+        [
+          0.5,
+          0.4
+        ],
+        [
+          -0.5,
+          0.4
+        ],
+        [
+          -0.5,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "PT",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.4,
+    0.5,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "光电晶体管"
+}

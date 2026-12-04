@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Schematic Compiler v2 — 布线器配置。
+"""Schematic Compiler v3 — 布线器配置。
 
 ``route.solve`` 的 ``config`` 既可以是 :class:`RouteConfig`，也可以是普通 dict
 （便于从 JSON 工程文件直接传入）。未知键被忽略，保证向前兼容。
@@ -34,6 +34,13 @@ class RouteConfig:
         sheet_id: 只布某一张 sheet；None 表示全部。
         optimize: 是否在布通后做一轮交叉优化。
         max_expansions: 单次 A* 最大展开节点数。
+        page_aware: 是否按 ``pages`` 列表逐页独立布线（单页是 ``pages`` 长度 1）。
+        ripup_batch: 一次失败最多同时拆掉的阻挡网数（完整 rip-up）。
+        max_order_restarts: 布通失败时尝试的全局重排次数（含首次）。
+        bundle_parallel: 是否为差分对/总线生成真正的平行几何。
+        bundle_equal_length: 是否要求同束成员等长（超出容差时补蛇形）。
+        bundle_length_tolerance: 等长/间距检查容差（格）。
+        bundle_min_parallel: 平行覆盖率下限（0..1）。
     """
 
     grid: float = 0.5
@@ -43,7 +50,8 @@ class RouteConfig:
     bend_cost: float = 2.0
     cross_cost: float = 8.0
     length_cost: float = 1.0
-    wire_clearance: float = 0.0
+    wire_clearance: float = 0.04
+    pin_clearance: float = 0.0
     max_ripup: int = 8
     max_rounds: int = 120
     allow_crossings: bool = True
@@ -54,6 +62,13 @@ class RouteConfig:
     sheet_id: str | None = None
     optimize: bool = True
     max_expansions: int = 250_000
+    page_aware: bool = True
+    ripup_batch: int = 4
+    max_order_restarts: int = 5
+    bundle_parallel: bool = True
+    bundle_equal_length: bool = True
+    bundle_length_tolerance: float = 0.12
+    bundle_min_parallel: float = 0.6
 
     def __post_init__(self) -> None:
         if self.grid <= 0:
@@ -62,6 +77,10 @@ class RouteConfig:
             raise ValueError("RouteConfig.bundle_discount must be in [0, 1)")
         if self.max_ripup < 0:
             raise ValueError("RouteConfig.max_ripup must be >= 0")
+        if self.ripup_batch < 1:
+            raise ValueError("RouteConfig.ripup_batch must be >= 1")
+        if self.max_order_restarts < 1:
+            raise ValueError("RouteConfig.max_order_restarts must be >= 1")
 
     @classmethod
     def from_mapping(cls, config: "RouteConfig | Mapping[str, Any] | None") -> "RouteConfig":

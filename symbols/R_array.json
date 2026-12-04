@@ -1,6 +1,7 @@
 {
   "kind": "R_array",
   "class": "passive",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "a1",
@@ -355,5 +356,12 @@
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "排阻｜GB/T 4728.4（电阻阵列）"
+  "description": "排阻｜GB/T 4728.4（电阻阵列）",
+  "dynamic_pins": {
+    "template": "r_array",
+    "names_from": "params.pins",
+    "defaults": {
+      "count": 4
+    }
+  }
 }

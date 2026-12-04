@@ -1,10 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Schematic Compiler v2 — 布线的几何模型。
+"""Schematic Compiler v3 — 布线的几何模型。
 
-把 :class:`schc.ir.Design`、Placement dict 与 SymbolSpec registry 归一化成
-布线器内部使用的 ``SheetModel``：绝对坐标下的引脚、器件本体矩形、网表与图纸
-边界。本模块只依赖 ``schc.ir`` / ``schc.geometry`` / ``schc.symbols.spec``。
+把 :class:`schc.ir.Design`、Placement/PageIR dict 与 SymbolSpec registry 归一化成
+布线器内部使用的 ``SheetModel``：绝对坐标下的引脚、器件本体矩形、网表、图页
+约束与图纸边界。本模块只依赖 ``schc.ir`` / ``schc.geometry`` / ``schc.symbols.spec``。
 """
 from __future__ import annotations
 
@@ -195,6 +195,8 @@ class SheetModel:
     nets: list[NetSpec]
     bodies: list[Rect]
     bounds: Rect
+    constraints: list[dict[str, Any]] = field(default_factory=list)
+    ports: list[dict[str, Any]] = field(default_factory=list)
 
     def net(self, name: str) -> NetSpec | None:
         for net in self.nets:
@@ -327,6 +329,16 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
 
     for comp in sheet.components:
         spec = registry.get(comp.kind)
+        if getattr(spec, "dynamic_pins", None):
+            # Parameterised symbols (IC/Block/HEADER/R_array/MIXER_RING) must
+            # expand their pins from Component.params before routing; otherwise
+            # every dynamic pin collapses to the body centre and the router
+            # cannot distinguish the nets.
+            try:
+                from ..symbols.dynamic import expand_dynamic
+                spec = expand_dynamic(spec, dict(comp.params or {}))
+            except Exception:
+                spec = registry.get(comp.kind)
         pose_value = poses_raw.get(comp.ref, comp.pose)
         pose = _pose_from_value(pose_value)
         local_body = _body_rect(spec)
@@ -408,7 +420,15 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
                                    max(bounds.height, 4.0)))
 
     return SheetModel(sheet_id=sheet.id, components=components, pins=pins,
-                      nets=nets, bodies=bodies, bounds=bounds)
+                      nets=nets, bodies=bodies, bounds=bounds,
+                      constraints=[dict(item) for item in
+                                   (getattr(sheet, "constraints", None) or [])],
+                      ports=[{
+                          "name": str(getattr(port, "name", "")),
+                          "net": str(getattr(port, "net", "")),
+                          "direction": str(getattr(port, "direction", "passive")),
+                          "side": str(getattr(port, "side", "") or ""),
+                      } for port in (getattr(sheet, "ports", None) or [])])
 
 
 __all__ = [

@@ -1,6 +1,7 @@
 {
   "kind": "Block",
   "class": "block",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "in",
@@ -67,5 +68,13 @@
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "功能块｜GB/T 4728.13（方框单元）"
+  "description": "功能块｜GB/T 4728.13（方框单元）",
+  "dynamic_pins": {
+    "template": "block",
+    "names_from": "params.pins",
+    "defaults": {
+      "width": 1.1,
+      "height": 1.0
+    }
+  }
 }

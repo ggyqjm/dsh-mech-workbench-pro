@@ -1,6 +1,7 @@
 {
   "kind": "L_core",
   "class": "passive",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

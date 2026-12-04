@@ -1,6 +1,7 @@
 {
   "kind": "DLatch",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "d",

@@ -1,6 +1,7 @@
 {
   "kind": "R_pot",
   "class": "passive",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

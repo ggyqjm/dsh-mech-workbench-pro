@@ -1,0 +1,137 @@
+{
+  "kind": "D_array",
+  "class": "diode",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "a1",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.6,
+        0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        -0.6,
+        0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a3",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        -0.6,
+        -0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a4",
+      "number": "4",
+      "etype": "passive",
+      "at": [
+        -0.6,
+        -0.3
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "k1",
+      "number": "5",
+      "etype": "passive",
+      "at": [
+        0.6,
+        0.3
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "k2",
+      "number": "6",
+      "etype": "passive",
+      "at": [
+        0.6,
+        0.1
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "k3",
+      "number": "7",
+      "etype": "passive",
+      "at": [
+        0.6,
+        -0.1
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "k4",
+      "number": "8",
+      "etype": "passive",
+      "at": [
+        0.6,
+        -0.3
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.5
+        ],
+        [
+          0.6,
+          -0.5
+        ],
+        [
+          0.6,
+          0.5
+        ],
+        [
+          -0.6,
+          0.5
+        ],
+        [
+          -0.6,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "DA",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.6,
+    -0.5,
+    0.6,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "二极管阵列"
+}

@@ -155,6 +155,10 @@ def _align_rail_blocks(arr: Arrangement, block_list: list[Block],
             continue
         target = max(candidates) if power_side else min(candidates)
         dy = target - current
+        # 轨对齐只按网格步长平移，保证块原点始终落在网格上（可复现布局）
+        grid = float(config.get("grid", 0.0) or 0.0)
+        if grid > 0:
+            dy = round(dy / grid) * grid
         if abs(dy) < 1e-9:
             continue
         moved = {ref: {"x": arr.poses[ref]["x"],

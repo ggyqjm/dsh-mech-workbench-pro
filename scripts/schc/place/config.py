@@ -21,6 +21,7 @@ DEFAULTS: dict[str, Any] = {
     "pitch": 2.0,             # 器件中心间距基准（格）：器件 bbox ~1 格 + 1 格走线
     "gap": 1.0,               # 任意两个器件 bbox 之间的最小净空（格）
     "margin": 0.5,            # 页内容到页边的留白（格）
+    "edge_clearance": 0.2,    # 器件 bbox/引脚到页内容边界的额外净空（格）
     "rail_band": 0.75,        # 页顶/页底预留给电源轨与端口的带宽（格）
     # ---- 页面 -----------------------------------------------------------
     "page": {"w": 10.0, "h": 14.0},     # 单页容量（格）——超出即分页
@@ -29,10 +30,25 @@ DEFAULTS: dict[str, Any] = {
     "max_pages": 8,
     "pagination_min_blocks": 4,   # 块数少于此值不拆页（小图拆页破坏读图）
     "page_tolerance": 0.5,        # 单页判定允许的超出量（格）
+    "publish_max_extent": 12.0,   # 出版上限：页长边 ≤12 格 ≈ 10cm/0.8 格·cm⁻¹
     # ---- 求解 -----------------------------------------------------------
     "variants": 2,            # 候选排布数（1 = 只出按流向的 shelf 排布）
     "max_legalize_rounds": 200,
-    "strict": False,          # True：仍有重叠/越界时直接抛错
+    "strict": False,          # True：仍有重叠/越界/约束违规时直接抛错
+    # ---- 约束（v3 契约 §5）---------------------------------------------
+    "constraint_max_rounds": 40,   # 投影/修复循环上限
+    "constraint_tolerance": 1e-6,  # align/symmetry/proximity 数值容差（格）
+    # ---- 局部搜索 / 模拟退火 -------------------------------------------
+    "anneal_steps": 96,            # 0 = 关闭退火（仍可跑贪心局部搜索）
+    "anneal_seed": 20261204,       # 固定种子：布局必须可复现
+    "anneal_start_temp": 0.8,      # 初始温度（代价单位）
+    "anneal_cooling": 0.96,        # 每步降温系数
+    "anneal_max_step": 2,          # 单步最大平移（格）
+    "local_search_passes": 1,      # 退火后的贪心局部搜索轮数
+    "anneal_min_clearance": 1.0,   # 搜索中器件 bbox 最小净空（格，与 gap 一致）
+    # ---- 页面 -----------------------------------------------------------
+    "page_mode": "auto",      # auto = 画布随内容收缩；fixed = 用 PageSpec 尺寸
+    "page_spec": None,        # {"w","h","margin","frame","title_block"}
     # ---- 语义取向 -------------------------------------------------------
     "mirror_axis": "x",       # 契约 §1：x 轴镜像（y 取反）
     "power_names": ("VCC", "VDD", "VBAT", "V+", "AVDD", "DVDD"),
@@ -70,7 +86,7 @@ def _validate(cfg: dict[str, Any]) -> None:
     grid = float(cfg["grid"])
     if grid < 0:
         raise ValueError("config.grid must be >= 0, got %r" % (grid,))
-    for key in ("pitch", "gap", "margin", "rail_band"):
+    for key in ("pitch", "gap", "margin", "rail_band", "edge_clearance"):
         if float(cfg[key]) < 0:
             raise ValueError("config.%s must be >= 0, got %r" % (key, cfg[key]))
     if float(cfg["pitch"]) <= 0:
@@ -87,6 +103,8 @@ def _validate(cfg: dict[str, Any]) -> None:
         raise ValueError("config.pagination_min_blocks must be >= 1")
     if float(cfg["page_tolerance"]) < 0:
         raise ValueError("config.page_tolerance must be >= 0")
+    if float(cfg.get("publish_max_extent", 0.0)) <= 0:
+        raise ValueError("config.publish_max_extent must be > 0")
     if str(cfg["mirror_axis"]) not in ("x", "y"):
         raise ValueError("config.mirror_axis must be 'x' or 'y'")
     size = cfg["fallback_size"]

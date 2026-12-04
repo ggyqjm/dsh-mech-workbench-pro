@@ -1,6 +1,7 @@
 {
   "kind": "BATTERY",
   "class": "source",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

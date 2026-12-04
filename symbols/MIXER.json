@@ -1,0 +1,132 @@
+{
+  "kind": "MIXER",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "rf",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.55,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "lo",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "if",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.55,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "circle",
+      "c": [
+        0.0,
+        0.0
+      ],
+      "r": 0.4,
+      "width": 1.4,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.28,
+          -0.28
+        ],
+        [
+          0.28,
+          0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.28,
+          0.28
+        ],
+        [
+          0.28,
+          -0.28
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.55,
+          0.0
+        ],
+        [
+          -0.4,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.4,
+          0.0
+        ],
+        [
+          0.55,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          0.4
+        ],
+        [
+          0.0,
+          0.55
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.55,
+    -0.4,
+    0.55,
+    0.55
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "混频器"
+}

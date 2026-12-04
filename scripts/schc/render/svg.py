@@ -1,11 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""SVG serializer for schematic v2.
+"""SVG serializer for schematic v3.
 
 The serializer consumes the shared :func:`schc.render.scene.build_scene`
-output.  It never recomputes symbol/label geometry, so the SVG and the sidecar
-are guaranteed to be two views of one scene (``data-scene-hash`` on the root
-matches ``sidecar["scene_hash"]``).
+output.  It never recomputes symbol/label geometry, so the SVG, the sidecar
+and the TikZ source are three views of one scene (``data-scene-hash`` on the
+root matches ``sidecar["scene_hash"]`` and the TikZ ``scene_hash``).
 """
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ from .scene import build_scene
 
 _STYLE = """
 .page { fill: #ffffff; }
+.frame { fill: none; stroke: #111111; stroke-linecap: square; }
+.titleblock { fill: none; stroke: #111111; }
+.port { fill: #111111; stroke: none; }
 .symbol { fill: none; stroke: #111111; stroke-linecap: round; stroke-linejoin: round; }
 .symbol-fill { fill: #111111; stroke: none; }
 .wire { fill: none; stroke: #111111; stroke-linecap: round; stroke-linejoin: round; }
@@ -25,6 +28,8 @@ _STYLE = """
 .label { fill: #111111; }
 .symbol-text { fill: #111111; }
 .netlabel { fill: #111111; }
+.annotation { fill: #111111; }
+.titleblock-text { fill: #111111; }
 """.strip()
 
 
@@ -71,6 +76,13 @@ def _element_svg(element: dict[str, Any], default_font_size: float,
             css, fill_attr, stroke_attr = "leader", "none", "#111111"
         elif layer == "wire":
             css, fill_attr, stroke_attr = "wire", "none", "#111111"
+        elif layer in ("frame", "titleblock"):
+            css = "frame" if layer == "frame" else "titleblock"
+            fill_attr, stroke_attr = "none", "#111111"
+        elif layer == "port":
+            css = "port"
+            fill_attr = "#111111" if fill else "none"
+            stroke_attr = "none" if fill else "#111111"
         elif fill:
             css, fill_attr, stroke_attr = "symbol-fill", "#111111", "none"
         else:
@@ -102,6 +114,8 @@ def _element_svg(element: dict[str, Any], default_font_size: float,
             css = "symbol-text"
         elif layer == "netlabel":
             css = "netlabel"
+        elif layer == "annotation":
+            css = "titleblock-text" if str(element.get("role", "")).startswith("titleblock") else "annotation"
         else:
             css = "label"
         rotate = float(element.get("rotate", 0.0) or 0.0)
@@ -136,10 +150,14 @@ def render_from_scene(scene: dict[str, Any]) -> str:
     lines = [
         '<?xml version="1.0" encoding="UTF-8"?>',
         ('<svg xmlns="http://www.w3.org/2000/svg" width="%scm" height="%scm" '
-         'viewBox="0 0 %s %s" data-scene-hash=%s data-element-count="%d">'
+         'viewBox="0 0 %s %s" data-scene-hash=%s data-element-count="%d" '
+         'data-page-id=%s data-theme=%s data-sheet=%s>'
          % (_fmt(width_cm), _fmt(height_cm), _fmt(width_cells), _fmt(height_cells),
-            quoteattr(str(scene.get("scene_hash", ""))), int(scene.get("element_count", 0)))),
-        '  <title>schematic-v2</title>',
+            quoteattr(str(scene.get("scene_hash", ""))), int(scene.get("element_count", 0)),
+            quoteattr(str(page.get("id", ""))),
+            quoteattr(str((scene.get("style") or {}).get("theme", ""))),
+            quoteattr(str(page.get("sheet", ""))))),
+        '  <title>schematic-v3</title>',
         '  <defs><style><![CDATA[%s]]></style></defs>' % _STYLE,
         ('  <rect class="page" x="0" y="0" width="%s" height="%s" '
          'fill="#ffffff" stroke="none"/>'
@@ -149,7 +167,8 @@ def render_from_scene(scene: dict[str, Any]) -> str:
     for element in scene.get("elements") or []:
         grouped.setdefault(str(element.get("layer", "symbol")), []).append(element)
     flip = str((scene.get("coordinate_space") or {}).get("y_axis", "up")) == "up"
-    for layer in ("symbol", "wire", "junction", "leader", "label", "netlabel"):
+    for layer in ("frame", "titleblock", "symbol", "wire", "junction", "port",
+                  "leader", "label", "netlabel", "annotation"):
         items = grouped.get(layer) or []
         if not items:
             continue
@@ -174,7 +193,11 @@ def render(labeled: dict, page: dict | None = None,
 def write(labeled: dict, path: str, page: dict | None = None,
           coordinate_space: dict | None = None,
           config: dict | None = None) -> str:
-    """Render and write an SVG file; returns the path."""
+    """Render and write an SVG file; multi-page writes ``.p1/.p2`` and returns first."""
+    raw_pages = labeled.get("pages") if isinstance(labeled, dict) else None
+    if page is None and isinstance(raw_pages, list) and len(raw_pages) > 1:
+        return write_pages(labeled, path, pages=raw_pages,
+                           coordinate_space=coordinate_space, config=config)[0]
     svg = render(labeled, page=page, coordinate_space=coordinate_space, config=config)
     directory = os.path.dirname(os.path.abspath(path))
     if directory:
@@ -184,4 +207,44 @@ def write(labeled: dict, path: str, page: dict | None = None,
     return path
 
 
-__all__ = ["render", "render_from_scene", "write"]
+# ---------------------------------------------------------------------------
+# Multi-page (PageIR) rendering
+# ---------------------------------------------------------------------------
+def render_pages(labeled: dict, pages: list[dict] | None = None,
+                 coordinate_space: dict | None = None,
+                 config: dict | None = None) -> list[str]:
+    """Render every PageIR page to its own SVG document (same order as pages)."""
+    from .scene import build_pages
+
+    return [render_from_scene(scene)
+            for scene in build_pages(labeled, pages=pages,
+                                     coordinate_space=coordinate_space,
+                                     config=config)]
+
+
+def page_paths(path: str, count: int) -> list[str]:
+    """Stable per-page file names: ``<stem>.p1.svg`` ... ``<stem>.pN.svg``."""
+    base, ext = os.path.splitext(str(path))
+    if not ext:
+        ext = ".svg"
+    return ["%s.p%d%s" % (base, index + 1, ext) for index in range(count)]
+
+
+def write_pages(labeled: dict, path: str, pages: list[dict] | None = None,
+                coordinate_space: dict | None = None,
+                config: dict | None = None) -> list[str]:
+    """Render all pages and write one SVG per page; returns the written paths."""
+    documents = render_pages(labeled, pages=pages,
+                             coordinate_space=coordinate_space, config=config)
+    paths = page_paths(path, len(documents))
+    directory = os.path.dirname(os.path.abspath(path))
+    if directory:
+        os.makedirs(directory, exist_ok=True)
+    for target, document in zip(paths, documents):
+        with open(target, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(document)
+    return paths
+
+
+__all__ = ["render", "render_from_scene", "render_pages", "write", "write_pages",
+           "page_paths"]

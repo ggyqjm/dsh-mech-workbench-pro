@@ -120,7 +120,9 @@ def transform_spec(spec: SymbolSpec, *, rot: int = 0, mirror: int = 0,
     return SymbolSpec(kind=spec.kind, klass=spec.klass, pins=pins, body=body,
                       native=dict(spec.native), bbox=bbox, texts=texts,
                       variants=dict(spec.variants), capability=spec.capability,
-                      description=spec.description)
+                      description=spec.description,
+                      anchor_frame=spec.anchor_frame,
+                      dynamic_pins=dict(spec.dynamic_pins))
 
 
 def transform_dir(direction: str, rot: int = 0, mirror: int = 0) -> str:

@@ -1,6 +1,7 @@
 {
   "kind": "SPEAKER",
   "class": "transducer",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

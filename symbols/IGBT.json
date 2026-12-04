@@ -1,6 +1,7 @@
 {
   "kind": "IGBT",
   "class": "transistor",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "G",

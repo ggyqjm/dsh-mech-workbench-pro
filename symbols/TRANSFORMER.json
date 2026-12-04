@@ -1,6 +1,7 @@
 {
   "kind": "TRANSFORMER",
   "class": "transducer",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "p1",

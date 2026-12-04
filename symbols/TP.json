@@ -1,6 +1,7 @@
 {
   "kind": "TP",
   "class": "connector",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

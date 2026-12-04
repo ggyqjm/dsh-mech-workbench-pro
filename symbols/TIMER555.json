@@ -1,0 +1,137 @@
+{
+  "kind": "TIMER555",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "trig",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.45
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "thr",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "reset",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "ctrl",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.45
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "5",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.45
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "disch",
+      "number": "6",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.15
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "vcc",
+      "number": "7",
+      "etype": "power_in",
+      "at": [
+        0.7,
+        -0.15
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "gnd",
+      "number": "8",
+      "etype": "power_in",
+      "at": [
+        0.7,
+        -0.45
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -0.6
+        ],
+        [
+          0.7,
+          -0.6
+        ],
+        [
+          0.7,
+          0.6
+        ],
+        [
+          -0.7,
+          0.6
+        ],
+        [
+          -0.7,
+          -0.6
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "555",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.6,
+    0.7,
+    0.6
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "555 定时器"
+}

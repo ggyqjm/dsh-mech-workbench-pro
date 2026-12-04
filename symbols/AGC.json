@@ -1,0 +1,97 @@
+{
+  "kind": "AGC",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "in",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.55,
+        0.16
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "ctrl",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.55,
+        -0.16
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.55,
+        0.16
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "gnd",
+      "number": "4",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        -0.4
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "AGC",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.55,
+    -0.4,
+    0.55,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "自动增益控制"
+}

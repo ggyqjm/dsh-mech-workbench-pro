@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Schematic Compiler v2 — 出版落盘：TikZ → PDF / PNG / SVG。
+"""Schematic Compiler v3 — 出版落盘：TikZ → PDF / PNG / SVG。
 
 ``render.tikz.build_tikz()`` 产出 FinalIR（TikZ 源 + page_cells + cell_cm），
 本模块调用现有 ``tools/tikz_toolchain.compile_tex``（tectonic + TeX 缓存 +
@@ -161,6 +161,8 @@ def publish(final: Mapping[str, Any], out: str,
                 info = _compile(float(info["scale"]), border_pt + pad_cm * 28.4528)
 
     assert info is not None
+    if not info.get("pdf") or not os.path.isfile(str(info["pdf"])):
+        raise RuntimeError("TikZ 出版失败：toolchain 未产出 PDF（info=%r）" % (info,))
     # ---- 把工具链产物复制到最终路径（校验与复制同函数收口）----
     source = {"pdf": info["pdf"], "png": info.get("png"), "svg": info.get("svg"),
               "tex": info.get("tex")}
@@ -181,7 +183,11 @@ def publish(final: Mapping[str, Any], out: str,
     for ext in formats:
         src = source.get(ext)
         if not src or not os.path.isfile(str(src)):
-            continue
+            # v3 fail-loud: a requested artifact that the toolchain did not
+            # produce is a hard error, never a silent partial success.
+            raise RuntimeError(
+                "TikZ 出版失败：请求的 %s 产物缺失（toolchain 未生成 %r）"
+                % (ext, src))
         dest = paths[ext]
         if os.path.abspath(str(src)) != os.path.abspath(dest):
             shutil.copyfile(str(src), dest)

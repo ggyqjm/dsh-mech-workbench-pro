@@ -1,6 +1,7 @@
 {
   "kind": "HALL",
   "class": "transducer",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "vcc",

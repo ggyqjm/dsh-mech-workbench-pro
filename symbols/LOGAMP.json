@@ -1,0 +1,127 @@
+{
+  "kind": "LOGAMP",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "in",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.8,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.8,
+        0.0
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          0.55
+        ],
+        [
+          -0.55,
+          -0.55
+        ],
+        [
+          0.55,
+          0.0
+        ],
+        [
+          -0.55,
+          0.55
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.8,
+          0.0
+        ],
+        [
+          -0.55,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.55,
+          0.0
+        ],
+        [
+          0.8,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.3,
+          -0.3
+        ],
+        [
+          -0.15,
+          -0.1
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          0.15,
+          0.06
+        ],
+        [
+          0.3,
+          0.08
+        ]
+      ],
+      "width": 1.2
+    },
+    {
+      "op": "text",
+      "at": [
+        0.05,
+        0.28
+      ],
+      "text": "LOG",
+      "size": 0.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.8,
+    -0.55,
+    0.8,
+    0.55
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "对数放大器"
+}

@@ -1,0 +1,97 @@
+{
+  "kind": "VCO",
+  "class": "amplifier",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "vin",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.55,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "out",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.55,
+        0.0
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "vcc",
+      "number": "3",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        0.4
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "gnd",
+      "number": "4",
+      "etype": "power_in",
+      "at": [
+        0.0,
+        -0.4
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          -0.4
+        ],
+        [
+          0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          0.4
+        ],
+        [
+          -0.55,
+          -0.4
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "VCO",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.55,
+    -0.4,
+    0.55,
+    0.4
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "压控振荡器"
+}

@@ -1,6 +1,7 @@
 {
   "kind": "MIXER_RING",
   "class": "block",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "rf",
@@ -108,5 +109,29 @@
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "环形混频器｜教材高频章节（环形混频器）"
+  "description": "环形混频器｜教材高频章节（环形混频器）",
+  "dynamic_pins": {
+    "template": "mixer_ring",
+    "names_from": "params.ports",
+    "defaults": {
+      "radius": 0.3,
+      "ports": [
+        [
+          "rf",
+          "left",
+          0.0
+        ],
+        [
+          "lo",
+          "left",
+          1.0
+        ],
+        [
+          "if",
+          "right",
+          0.0
+        ]
+      ]
+    }
+  }
 }

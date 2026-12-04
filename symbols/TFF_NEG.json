@@ -1,0 +1,135 @@
+{
+  "kind": "TFF_NEG",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "t",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.75,
+        0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "clk",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.75,
+        -0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "q",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.5,
+        0.15
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "qn",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.5,
+        -0.15
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.5,
+          -0.5
+        ],
+        [
+          0.5,
+          -0.5
+        ],
+        [
+          0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          0.5
+        ],
+        [
+          -0.5,
+          -0.5
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "T",
+      "size": 0.55
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.75,
+          0.15
+        ],
+        [
+          -0.5,
+          0.15
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "circle",
+      "c": [
+        -0.58,
+        -0.15
+      ],
+      "r": 0.08,
+      "width": 1.2,
+      "fill": false
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.75,
+          -0.15
+        ],
+        [
+          -0.66,
+          -0.15
+        ]
+      ],
+      "width": 1.4
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.75,
+    -0.5,
+    0.5,
+    0.5
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "下降沿 T 触发器"
+}

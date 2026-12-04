@@ -1,6 +1,7 @@
 {
   "kind": "IC",
   "class": "block",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "in",
@@ -77,5 +78,13 @@
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "集成电路框｜GB/T 4728.13（集成电路框）"
+  "description": "集成电路框｜GB/T 4728.13（集成电路框）",
+  "dynamic_pins": {
+    "template": "ic",
+    "names_from": "params.pins",
+    "defaults": {
+      "width": 1.0,
+      "height": 0.8
+    }
+  }
 }

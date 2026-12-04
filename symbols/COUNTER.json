@@ -1,6 +1,7 @@
 {
   "kind": "COUNTER",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "clk",

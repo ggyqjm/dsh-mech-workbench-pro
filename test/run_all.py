@@ -303,8 +303,12 @@ add("semi_cases.py（M2 半导体内核：semiconductor）",
 add("schematic_cases.py（M2.5 电路原理图：网表→schemdraw + MNA 红色标注）",
     [PY, os.path.join(HERE, "cases", "schematic_cases.py")])
 # v2.0：Schematic Compiler v2 产品冒烟（104 符号库 + native IR 全链）
-add("schc_v2_cases.py（v2.0：SymbolSpec 104 + native place/route/label/tikz）",
+add("schc_v2_cases.py（v3.0：SymbolSpec 200 + native place/route/label/tikz）",
     [PY, os.path.join(HERE, "cases", "schc_v2_cases.py")])
+add("schc_v3_pages_cases.py（v3.0：PageIR/自动分页/跨页端口/marker）",
+    [PY, os.path.join(HERE, "cases", "schc_v3_pages_cases.py")])
+add("schc_anchor_gate.py（v3.0：200 类 canonical 锚点/变体/动态引脚）",
+    [PY, os.path.join(PLUGIN, "tools", "schc_anchor_gate.py")])
 add("signal_cases.py（M3 信号/DSP：fourier/z/conv/sampling/dft/filter_design）",
     [PY, os.path.join(HERE, "cases", "signal_cases.py")])
 add("rf_cases.py（M3 高频/电磁：resonator/matching/tline/plane_wave/waveguide/antenna）",

@@ -109,7 +109,7 @@ def _wires(routed: Mapping[str, Any]) -> list[dict[str, Any]]:
                                         % (idx, p))
             pts.append(Point(float(p[0]), float(p[1])))
         out.append({"net": net, "points": pts, "sheet": item.get("sheet"),
-                    "index": idx})
+                    "page": item.get("page"), "index": idx})
     return out
 
 
@@ -216,9 +216,13 @@ def _page_groups(design: ir.Design, place: Mapping[str, Any],
                 w, h = float(raw[0]), float(raw[1])
             except (TypeError, ValueError):
                 w = h = 0.0
+            try:
+                margin = float(item.get("margin", 0.3) or 0.3)
+            except (TypeError, ValueError):
+                margin = 0.3
             groups.append({"id": str(item.get("id") or "main"),
                            "refs": set(str(r) for r in item.get("refs") or []),
-                           "w": w, "h": h,
+                           "w": w, "h": h, "margin": margin,
                            "bands": dict(item.get("bands") or {}),
                            "sheet": str(item.get("sheet") or "main")})
         if groups:
@@ -230,7 +234,7 @@ def _page_groups(design: ir.Design, place: Mapping[str, Any],
                             sheet.id)
     bands_all = dict(route.get("bands") or place.get("bands") or {})
     groups.append({"id": sheet.id, "refs": None, "sheet": sheet.id,
-                   "bands": dict(bands_all.get(sheet.id) or {}),
+                   "bands": dict(bands_all.get(sheet.id) or {}), "margin": 0.3,
                    "w": size[0] if size else 0.0,
                    "h": size[1] if size else 0.0})
     return groups
@@ -315,12 +319,21 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
     sheet0 = next((s for s in placed.sheets if s.id == first["sheet"]),
                   placed.sheets[0] if placed.sheets else ir.Sheet())
     page = (first["w"], first["h"]) if first["w"] > 0 and first["h"] > 0 else None
+    page_margin = float(first.get("margin", 0.3) or 0.3)
+    port_nets = frozenset(str(p.net) for s in d.sheets for p in s.ports)
     stats["wire_scope"] = first["id"]
 
     # ---- wires ----------------------------------------------------------
     has_routing = bool(route.get("wires") is not None or route.get("opens")
                        or 'wires' in route)
     wires = _wires(route) if has_routing else []
+    # v3 multi-page RoutedIR carries a page id on every wire.  DRC checks one
+    # page at a time; mixing page-local coordinates from another page creates
+    # phantom danglers/shorts (G17 was the first victim).
+    page_id = str(first.get("id") or "")
+    if page_id:
+        wires = [w for w in wires
+                 if not w.get("page") or str(w["page"]) == page_id]
     segments = segments_of(wires)
     stats["wires"] = len(wires)
     stats["segments"] = len(segments)
@@ -476,7 +489,9 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
             for seg in segments:
                 for point in (seg.a, seg.b):
                     if _endpoint_connected(seg, point, segments, pin_pos, pin_net,
-                                           junctions, route, cfg):
+                                           junctions, route, cfg,
+                                           port_nets=port_nets, page=page,
+                                           margin=page_margin):
                         continue
                     findings.append(model.violation(
                         "DRC-004", "error",
@@ -588,7 +603,10 @@ def _branch_points(segments: Sequence[Segment], junctions: Sequence[Point],
 def _endpoint_connected(seg: Segment, point: Point, segments: Sequence[Segment],
                         pin_pos: Mapping[str, tuple[Point, str]],
                         pin_net: Mapping[str, str], junctions: Sequence[Point],
-                        route: Mapping[str, Any], cfg: Mapping[str, Any]) -> bool:
+                        route: Mapping[str, Any], cfg: Mapping[str, Any],
+                        port_nets: frozenset[str] = frozenset(),
+                        page: tuple[float, float] | None = None,
+                        margin: float = 0.3) -> bool:
     # pin of the same net
     for key, (pin_point, net) in pin_pos.items():
         if net == seg.net and point.distance_to(pin_point) <= cfg["pin_tol"]:
@@ -601,6 +619,18 @@ def _endpoint_connected(seg: Segment, point: Point, segments: Sequence[Segment],
         if other is seg or other.net != seg.net:
             continue
         if _point_on(other, point, cfg["endpoint_tol"]):
+            return True
+    # page port terminal: the router ends a port net exactly on the page edge
+    # (the arrow glyph is drawn there).  Without this, every Port<>gate net
+    # would be reported as a dangling endpoint although it is a legal terminal.
+    if seg.net in port_nets and page is not None:
+        w, h = page
+        tol = max(float(cfg.get("pin_tol", 0.06)), 0.06)
+        on_edge = (abs(point.x - margin) <= tol
+                   or abs(point.x - (w - margin)) <= tol
+                   or abs(point.y - margin) <= tol
+                   or abs(point.y - (h - margin)) <= tol)
+        if on_edge and -tol <= point.x <= w + tol and -tol <= point.y <= h + tol:
             return True
     # explicit open marker
     for item in route.get("opens") or []:

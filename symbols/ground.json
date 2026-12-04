@@ -1,6 +1,7 @@
 {
   "kind": "ground",
   "class": "power",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "1",

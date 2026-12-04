@@ -1,6 +1,7 @@
 {
   "kind": "HEADER",
   "class": "connector",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "p1",
@@ -195,5 +196,14 @@
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "排针｜GB/T 4728.13（连接器件）"
+  "description": "排针｜GB/T 4728.13（连接器件）",
+  "dynamic_pins": {
+    "template": "header",
+    "names_from": "params.pins",
+    "defaults": {
+      "cols": 4,
+      "rows": 1,
+      "pitch": 0.2
+    }
+  }
 }

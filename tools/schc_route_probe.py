@@ -108,9 +108,12 @@ def _net(name: str, pins: Sequence[str], klass: str = "analog",
                   klass=klass, constraints=dict(constraints or {}))
 
 
-def _design(components: Sequence[ir.Component], nets: Sequence[ir.Net]) -> ir.Design:
+def _design(components: Sequence[ir.Component], nets: Sequence[ir.Net],
+            constraints: Sequence[Mapping[str, Any]] | None = None) -> ir.Design:
     return ir.Design(sheets=[ir.Sheet(id="main", components=list(components),
-                                     nets=list(nets))],
+                                     nets=list(nets),
+                                     constraints=[dict(item) for item in
+                                                  (constraints or [])])],
                      styles={"theme": "exam", "grid": 0.5})
 
 
@@ -120,6 +123,13 @@ def _placement_from_design(design: ir.Design, width: float = 16.0,
              for component in design.sheets[0].components}
     return {"poses": poses, "sheet_sizes": {"main": {"w": width, "h": height}},
             "cost": {"wirelength": 0.0, "crossings": 0, "area": width * height}}
+
+
+def _page_placement(pages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    return {"pages": [dict(page) for page in pages], "poses": {},
+            "sheet_sizes": {str(page["id"]): {"w": page["w"], "h": page["h"]}
+                            for page in pages},
+            "cost": {"wirelength": 0.0, "crossings": 0, "area": 0.0}}
 
 
 # ---------------------------------------------------------------------------
@@ -206,11 +216,11 @@ def case_differential() -> tuple[ir.Design, dict[str, Any]]:
 def case_bus() -> tuple[ir.Design, dict[str, Any]]:
     components = [
         _comp("R1", "R", 2.0, 8.0),
-        _comp("R2", "R", 2.0, 6.5),
-        _comp("R3", "R", 2.0, 5.0),
+        _comp("R2", "R", 2.0, 7.5),
+        _comp("R3", "R", 2.0, 7.0),
         _comp("R4", "R", 7.0, 8.0),
-        _comp("R5", "R", 7.0, 6.5),
-        _comp("R6", "R", 7.0, 5.0),
+        _comp("R5", "R", 7.0, 7.5),
+        _comp("R6", "R", 7.0, 7.0),
     ]
     nets = [
         _net("DATA[0]", ["R1.1", "R4.1"], klass="bus",
@@ -222,6 +232,80 @@ def case_bus() -> tuple[ir.Design, dict[str, Any]]:
     ]
     design = _design(components, nets)
     return design, _placement_from_design(design)
+
+
+def case_diff_bundle() -> tuple[ir.Design, dict[str, Any]]:
+    """真差分对：显式 spacing=0.5，两网引脚位移严格一致。"""
+    components = [
+        _comp("R1", "R", 2.0, 8.0),
+        _comp("R2", "R", 2.0, 7.5),
+        _comp("R3", "R", 6.0, 6.5),
+        _comp("R4", "R", 6.0, 6.0),
+    ]
+    nets = [
+        _net("USB_P", ["R1.2", "R3.1"], klass="differential"),
+        _net("USB_N", ["R2.2", "R4.1"], klass="differential"),
+    ]
+    constraints = [{"type": "differential", "nets": ["USB_P", "USB_N"],
+                    "spacing": 0.5}]
+    design = _design(components, nets, constraints)
+    return design, _placement_from_design(design, width=9.0, height=9.5)
+
+
+def case_bus_bundle() -> tuple[ir.Design, dict[str, Any]]:
+    """真总线：三网严格 0.5 间距、同弯折、等长。"""
+    components = [
+        _comp("R1", "R", 2.0, 8.0),
+        _comp("R2", "R", 2.0, 7.5),
+        _comp("R3", "R", 2.0, 7.0),
+        _comp("R4", "R", 7.0, 6.5),
+        _comp("R5", "R", 7.0, 6.0),
+        _comp("R6", "R", 7.0, 5.5),
+    ]
+    nets = [
+        _net("DATA[0]", ["R1.2", "R4.1"], klass="bus",
+             constraints={"bus_group": "DATA"}),
+        _net("DATA[1]", ["R2.2", "R5.1"], klass="bus",
+             constraints={"bus_group": "DATA"}),
+        _net("DATA[2]", ["R3.2", "R6.1"], klass="bus",
+             constraints={"bus_group": "DATA"}),
+    ]
+    constraints = [{"type": "bus", "nets": ["DATA[0]", "DATA[1]", "DATA[2]"],
+                    "spacing": 0.5}]
+    design = _design(components, nets, constraints)
+    return design, _placement_from_design(design, width=9.0, height=9.5)
+
+
+def case_multipage() -> tuple[ir.Design, dict[str, Any]]:
+    """两页独立坐标空间 + 跨页网端口（MID/GND 必须进 ports）。"""
+    components = [
+        _comp("V1", "V", 1.5, 4.5),
+        _comp("R1", "R", 4.0, 5.5),
+        _comp("R2", "R", 4.0, 3.0),
+        _comp("GND1", "GND", 1.5, 1.5),
+        _comp("R3", "R", 2.0, 3.0),
+        _comp("RL", "R", 4.5, 1.5),
+    ]
+    nets = [
+        _net("VIN", ["V1.1", "R1.1"], klass="power"),
+        _net("MID", ["R1.2", "R2.1", "R3.1"]),
+        _net("GND", ["V1.2", "R2.2", "GND1.1", "RL.2"], klass="ground"),
+        _net("OUT", ["R3.2", "RL.1"]),
+    ]
+    design = _design(components, nets)
+    pages = [
+        {"id": "main:p1", "sheet": "main", "w": 8.0, "h": 7.0,
+         "refs": ["V1", "R1", "R2", "GND1"],
+         "poses": {"V1": {"x": 1.5, "y": 4.5, "rot": 0, "mirror": 0},
+                   "R1": {"x": 4.0, "y": 5.5, "rot": 0, "mirror": 0},
+                   "R2": {"x": 4.0, "y": 3.0, "rot": 90, "mirror": 0},
+                   "GND1": {"x": 1.5, "y": 1.5, "rot": 0, "mirror": 0}}},
+        {"id": "main:p2", "sheet": "main", "w": 6.0, "h": 5.0,
+         "refs": ["R3", "RL"],
+         "poses": {"R3": {"x": 2.0, "y": 3.0, "rot": 0, "mirror": 0},
+                   "RL": {"x": 4.5, "y": 1.5, "rot": 90, "mirror": 0}}},
+    ]
+    return design, _page_placement(pages)
 
 
 def case_dense() -> tuple[ir.Design, dict[str, Any]]:
@@ -249,8 +333,10 @@ BUILTIN_CASES = {
     "ladder": case_ladder,
     "multiterm": case_multiterm,
     "differential": case_differential,
-    "bus": case_bus,
     "dense": case_dense,
+    "diff_bundle": case_diff_bundle,
+    "bus_bundle": case_bus_bundle,
+    "multipage": case_multipage,
 }
 
 
@@ -272,14 +358,73 @@ def run_case(name: str, design: ir.Design, placement: Mapping[str, Any],
     return report
 
 
+def _geometry_checks(name: str, report: Mapping[str, Any]) -> list[str]:
+    """Case-specific geometry assertions (bundle spacing/equal length; pages)."""
+    errors: list[str] = []
+    routed = report["routed"]
+    bundles = list(routed.get("bundles") or [])
+    if name in ("diff_bundle", "bus_bundle"):
+        kind = "differential" if name == "diff_bundle" else "bus"
+        found = [item for item in bundles if item.get("kind") == kind]
+        if not found:
+            errors.append("bundle geometry: no %s bundle report" % kind)
+        for bundle in found:
+            if not bundle.get("ok"):
+                errors.append("bundle %s not ok: %r" % (bundle.get("name"), bundle))
+            skew = float(bundle.get("length_skew", 1.0))
+            if kind == "differential" and skew > 0.05:
+                errors.append("bundle %s length skew %.3f > 0.05"
+                              % (bundle.get("name"), skew))
+            if not bundle.get("spacing_consistent", False):
+                errors.append("bundle %s spacing not consistent"
+                              % (bundle.get("name"),))
+            spacing = bundle.get("measured_spacing")
+            if spacing is None or abs(float(spacing) - 0.5) > 0.05:
+                errors.append("bundle %s measured spacing %r != 0.5"
+                              % (bundle.get("name"), spacing))
+            if float(bundle.get("parallel_ratio", 0.0)) < 0.6:
+                errors.append("bundle %s parallel ratio %.3f < 0.60"
+                              % (bundle.get("name"),
+                                 float(bundle.get("parallel_ratio", 0.0))))
+    if name == "multipage":
+        pages = list(routed.get("pages") or [])
+        if len(pages) != 2:
+            errors.append("multipage: expected 2 pages, got %d" % len(pages))
+        port_nets = set()
+        for page in pages:
+            pid = page.get("id")
+            for port in page.get("ports") or []:
+                port_nets.add(str(port.get("net") or ""))
+            for wire in page.get("wires") or []:
+                for point in wire.get("points") or []:
+                    x, y = float(point[0]), float(point[1])
+                    if not (-1e-6 <= x <= float(page["w"]) + 1e-6
+                            and -1e-6 <= y <= float(page["h"]) + 1e-6):
+                        errors.append(
+                            "multipage: wire %r point (%.3f,%.3f) outside page %r"
+                            % (wire.get("net"), x, y, pid))
+        for expected in ("MID", "GND"):
+            if expected not in port_nets:
+                errors.append("multipage: cross-page net %r missing PagePort"
+                              % expected)
+    return errors
+
+
 def _print_case(report: Mapping[str, Any], verbose: bool = False) -> None:
     stats = report["stats"]
     status = "PASS" if report["ok"] else "FAIL"
+    extra = ""
+    bundles = report["routed"].get("bundles") or []
+    if bundles:
+        extra = " bundles=" + ",".join(
+            "%s:%s" % (item.get("name"), "ok" if item.get("ok") else "BAD")
+            for item in bundles)
     print("[%s] %-12s routability=%5.1f%% wires=%d junctions=%d "
-          "dangling=%d body_hits=%d crossings=%d opens=%d"
+          "dangling=%d body_hits=%d crossings=%d opens=%d pages=%d%s"
           % (status, report["case"], 100.0 * report["routability"],
              stats["wires"], stats["junctions"], stats["dangling"],
-             stats["body_hits"], stats["crossings"], stats["opens"]))
+             stats["body_hits"], stats["crossings"], stats["opens"],
+             len(report["routed"].get("pages") or []), extra))
     if not report["ok"] or verbose:
         for error in report["errors"][:40]:
             print("    - %s" % error)
@@ -302,7 +447,10 @@ def run_selftest(verbose: bool = False) -> int:
             failures += 1
             continue
         _print_case(report, verbose=verbose)
-        if not report["ok"]:
+        geometry_errors = _geometry_checks(name, report)
+        for error in geometry_errors[:20]:
+            print("    - %s" % error)
+        if not report["ok"] or geometry_errors:
             failures += 1
     print("selftest: %d case(s), %d failure(s)" % (len(BUILTIN_CASES), failures))
     return 0 if failures == 0 else 1

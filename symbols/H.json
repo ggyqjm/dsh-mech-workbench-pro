@@ -1,6 +1,7 @@
 {
   "kind": "H",
   "class": "source",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "out1",

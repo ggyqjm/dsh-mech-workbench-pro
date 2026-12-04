@@ -1,0 +1,87 @@
+{
+  "kind": "CLK_DIV",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "clk",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.45,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "q",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.45,
+        0.0
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "rst",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        0.0,
+        -0.35
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.45,
+          -0.35
+        ],
+        [
+          0.45,
+          -0.35
+        ],
+        [
+          0.45,
+          0.35
+        ],
+        [
+          -0.45,
+          0.35
+        ],
+        [
+          -0.45,
+          -0.35
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "/2",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.45,
+    -0.35,
+    0.45,
+    0.35
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "二分频器"
+}

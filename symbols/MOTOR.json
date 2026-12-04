@@ -1,6 +1,7 @@
 {
   "kind": "MOTOR",
   "class": "transducer",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "+",

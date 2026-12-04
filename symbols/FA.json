@@ -1,6 +1,7 @@
 {
   "kind": "FA",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "a",

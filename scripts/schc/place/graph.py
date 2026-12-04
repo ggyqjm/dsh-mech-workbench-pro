@@ -281,6 +281,9 @@ def build_graph(sheet: Sheet, symbols: Mapping[str, Any] | None,
                              % (sheet.id, comp.ref))
         components[comp.ref] = comp
         spec = registry.get(comp.kind)
+        if spec is not None and getattr(spec, "dynamic_pins", None):
+            from ..symbols.dynamic import expand_dynamic
+            spec = expand_dynamic(spec, dict(comp.params or {}))
         if spec is not None:
             shapes[comp.ref] = shape_from_spec(comp.ref, spec,
                                                config["fallback_size"])

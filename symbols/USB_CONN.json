@@ -1,0 +1,97 @@
+{
+  "kind": "USB_CONN",
+  "class": "passive",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "vbus",
+      "number": "1",
+      "etype": "power_in",
+      "at": [
+        -0.6,
+        0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "dm",
+      "number": "2",
+      "etype": "bidirectional",
+      "at": [
+        -0.6,
+        -0.15
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "dp",
+      "number": "3",
+      "etype": "bidirectional",
+      "at": [
+        0.6,
+        0.15
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "gnd",
+      "number": "4",
+      "etype": "power_in",
+      "at": [
+        0.6,
+        -0.15
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.6,
+          -0.3
+        ],
+        [
+          0.6,
+          -0.3
+        ],
+        [
+          0.6,
+          0.3
+        ],
+        [
+          -0.6,
+          0.3
+        ],
+        [
+          -0.6,
+          -0.3
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "USB",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.6,
+    -0.3,
+    0.6,
+    0.3
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "USB 连接器"
+}

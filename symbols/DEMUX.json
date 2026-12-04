@@ -1,0 +1,177 @@
+{
+  "kind": "DEMUX",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "y0",
+      "number": "1",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.675
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y1",
+      "number": "2",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.482143
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y2",
+      "number": "3",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.289286
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y3",
+      "number": "4",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.096429
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y4",
+      "number": "5",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.096429
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y5",
+      "number": "6",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.289286
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y6",
+      "number": "7",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.482143
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "y7",
+      "number": "8",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.675
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "s0",
+      "number": "9",
+      "etype": "input",
+      "at": [
+        -0.28,
+        -0.9
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "s1",
+      "number": "10",
+      "etype": "input",
+      "at": [
+        0.0,
+        -0.9
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "s2",
+      "number": "11",
+      "etype": "input",
+      "at": [
+        0.28,
+        -0.9
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "x",
+      "number": "12",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.0
+      ],
+      "dir": "left"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -0.9
+        ],
+        [
+          0.7,
+          -0.9
+        ],
+        [
+          0.7,
+          0.9
+        ],
+        [
+          -0.7,
+          0.9
+        ],
+        [
+          -0.7,
+          -0.9
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "DEMUX",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.9,
+    0.7,
+    0.9
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "解复用器"
+}

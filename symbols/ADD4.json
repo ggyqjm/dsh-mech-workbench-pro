@@ -1,0 +1,197 @@
+{
+  "kind": "ADD4",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "a0",
+      "number": "1",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.85
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a1",
+      "number": "2",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.6
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a2",
+      "number": "3",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.35
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a3",
+      "number": "4",
+      "etype": "input",
+      "at": [
+        -0.7,
+        0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b0",
+      "number": "5",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.1
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b1",
+      "number": "6",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.35
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b2",
+      "number": "7",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.6
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b3",
+      "number": "8",
+      "etype": "input",
+      "at": [
+        -0.7,
+        -0.85
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "cin",
+      "number": "9",
+      "etype": "input",
+      "at": [
+        -0.28,
+        -1.0
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "cout",
+      "number": "10",
+      "etype": "output",
+      "at": [
+        0.28,
+        -1.0
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "s0",
+      "number": "11",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.6
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "s1",
+      "number": "12",
+      "etype": "output",
+      "at": [
+        0.7,
+        0.2
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "s2",
+      "number": "13",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.2
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "s3",
+      "number": "14",
+      "etype": "output",
+      "at": [
+        0.7,
+        -0.6
+      ],
+      "dir": "right"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -1.0
+        ],
+        [
+          0.7,
+          -1.0
+        ],
+        [
+          0.7,
+          1.0
+        ],
+        [
+          -0.7,
+          1.0
+        ],
+        [
+          -0.7,
+          -1.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "+",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -1.0,
+    0.7,
+    1.0
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "四位加法器"
+}

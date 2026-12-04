@@ -35,7 +35,7 @@ def check(name, cond, note=""):
 
 def main() -> int:
     registry = load_library(LIBRARY_DIR)
-    check("symbol library 104 kinds", len(registry) == 104, len(registry))
+    check("symbol library >=200 kinds", len(registry) >= 200, len(registry))
     check("R symbol pins", [p["name"] for p in registry["R"].pins] == ["1", "2"])
     spec = {
         "engine": "schc-native", "size_cm": 9,

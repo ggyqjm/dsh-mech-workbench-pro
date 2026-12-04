@@ -55,11 +55,37 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     from .render import tikz as render_tikz
     from .verify.report import build as build_report
 
-    result = render_tikz.write(labeled, out)
+    raw = render_tikz.write(labeled, out)
+    sidecar_path = out[:-4] + ".geom.json" if out.lower().endswith(".png") else out + ".geom.json"
+    page_ir = labeled.get("pages")
+    if isinstance(page_ir, list) and page_ir:
+        render_sidecar.write_pages(labeled, sidecar_path, pages=page_ir)
+    else:
+        render_sidecar.write(labeled, sidecar_path)
+    pages = raw.get("pages") if isinstance(raw.get("pages"), list) else None
+    if pages:
+        # Aggregate while keeping every per-page artifact reachable.
+        first = pages[0]
+        result = {
+            "ok": all(bool(p.get("ok")) for p in pages),
+            "backend": "schc-tikz",
+            "page_count": len(pages),
+            "pages": pages,
+            "out": out,
+            "png": first.get("png"),
+            "pdf": first.get("pdf"),
+            "svg": first.get("svg"),
+            "tex": first.get("tex"),
+            "page_cm": first.get("page_cm"),
+            "cell_cm": first.get("cell_cm"),
+            "png_files": [p.get("png") for p in pages],
+            "pdf_files": [p.get("pdf") for p in pages],
+            "svg_files": [p.get("svg") for p in pages],
+        }
+    else:
+        result = dict(raw)
     result["backend"] = "schc-tikz"
     result["label_stats"] = labeled.get("label_stats")
-    sidecar_path = out[:-4] + ".geom.json" if out.lower().endswith(".png") else out + ".geom.json"
-    render_sidecar.write(labeled, sidecar_path)
     result["geom"] = sidecar_path
     result["report"] = build_report(design, routed=routed, labeled=labeled,
                                     symbols=symbols)

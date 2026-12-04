@@ -1,0 +1,127 @@
+{
+  "kind": "UJT",
+  "class": "transistor",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "A",
+      "number": "1",
+      "etype": "passive",
+      "at": [
+        -0.5,
+        0.0
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "B2",
+      "number": "2",
+      "etype": "passive",
+      "at": [
+        0.0,
+        0.55
+      ],
+      "dir": "up"
+    },
+    {
+      "name": "B1",
+      "number": "3",
+      "etype": "passive",
+      "at": [
+        0.0,
+        -0.55
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.35
+        ],
+        [
+          0.0,
+          0.35
+        ]
+      ],
+      "width": 1.8
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          0.35
+        ],
+        [
+          0.0,
+          0.55
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          0.0,
+          -0.35
+        ],
+        [
+          0.0,
+          -0.55
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polyline",
+      "pts": [
+        [
+          -0.5,
+          0.0
+        ],
+        [
+          -0.1,
+          0.0
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.005,
+          0.057
+        ],
+        [
+          -0.119047,
+          0.052713
+        ],
+        [
+          -0.062452,
+          -0.041612
+        ]
+      ],
+      "width": 1.4,
+      "fill": true
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.5,
+    -0.55,
+    0.0,
+    0.55
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "单结晶体管"
+}

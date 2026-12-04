@@ -1,6 +1,7 @@
 {
   "kind": "ENC",
   "class": "logic",
+  "anchor_frame": "block",
   "pins": [
     {
       "name": "i0",

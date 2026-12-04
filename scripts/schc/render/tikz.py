@@ -1,6 +1,10 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""Schematic Compiler v2 — LabeledIR → circuitikz/TikZ 出版渲染器。
+"""Schematic Compiler v3 — LabeledIR → circuitikz/TikZ 出版渲染器。
+
+v3 几何唯一源：:func:`schc.render.scene.build_scene`。TikZ 与 SVG 序列化同一
+element 列表（每个 element id 以 ``% schc-id:`` 注释写入 TeX），因此二者
+逐 element 同源；TikZ 编译失败抛异常，绝不静默回退 SVG。
 
 职责边界（contract §4）：
 
@@ -35,6 +39,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from ..geometry import Rect
 from ..symbols.spec import SymbolSpec
 from ..symbols.transform import transform_spec
+from .scene import build_pages, build_scene
 
 # ---------------------------------------------------------------------------
 # 默认配置
@@ -418,61 +423,150 @@ def _pose_origin(pose: Mapping[str, Any], frame: Mapping[str, Any],
 
 
 # ---------------------------------------------------------------------------
-# TikZ 文档构建
 # ---------------------------------------------------------------------------
+# Scene → TikZ (the single source is render.scene.build_scene)
+# ---------------------------------------------------------------------------
+# 1 cell = 1 cm in the TikZ coordinate system; publish() scales the whole
+# picture by cell_cm.  Stroke widths / font sizes stored in scene cells are
+# therefore converted to pre-scale points with PT_PER_CELL.
+PT_PER_CELL = 72.27 / 2.54
+
+_LAYER_ORDER = ("frame", "titleblock", "symbol", "wire", "junction", "port",
+                "leader", "label", "netlabel", "annotation")
+
+
+class TikzRenderError(RuntimeError):
+    """Loud TikZ render failure (no silent TikZ→SVG downgrade)."""
+
+    def __init__(self, message: str, *, scene_hash: str = "") -> None:
+        super().__init__(message)
+        self.scene_hash = scene_hash
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"error": "tikz_render_failed", "message": str(self),
+                "scene_hash": self.scene_hash}
+
+
 def _is_orthogonal(points: Sequence[tuple[float, float]]) -> bool:
-    for i in range(len(points) - 1):
-        if abs(points[i][0] - points[i + 1][0]) > 1e-9 and \
-           abs(points[i][1] - points[i + 1][1]) > 1e-9:
+    for index in range(len(points) - 1):
+        if (abs(points[index][0] - points[index + 1][0]) > 1e-9
+                and abs(points[index][1] - points[index + 1][1]) > 1e-9):
             return False
     return True
 
 
-def build_tikz(labeled: Mapping[str, Any], symbols: Any = None,
-               config: Mapping[str, Any] | None = None,
-               page: Mapping[str, Any] | None = None,
-               coordinate_space: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """LabeledIR → FinalIR（TikZ 源 + 页面尺寸 + 统计），纯函数、确定性。
+def _tikz_y(y: float, page_h: float, axis: str) -> float:
+    return float(y) if axis == "up" else page_h - float(y)
 
-    ``page`` / ``coordinate_space`` 显式给出时优先于 LabeledIR 自带值，签名与
-    ``render.svg.render(labeled, page, coordinate_space, config)`` 对齐。
 
-    返回 dict：
-        tex          : str，standalone circuitikz 源码（含 \\scalebox{1.0000} 占位符）
-        page_cells   : {"w","h"}（格）
-        page_y_axis  : "up" | "down"（输入 LabeledIR 的页面轴）
-        coordinate_space : {"y_axis","unit","x0","y0"}
-        cell_cm      : 1 格对应厘米数（来自 label_style / styles / 配置）
-        font_size_pt : 标签字号（pt）
-        stats        : 计数与告警
-    """
-    if not isinstance(labeled, Mapping):
-        raise TypeError("labeled must be a mapping, got %r" % (type(labeled),))
+def _element_family(element: Mapping[str, Any], scene: Mapping[str, Any]) -> str:
+    stack = str(element.get("font_family") or "").lower()
+    if "mono" in stack or "consolas" in stack:
+        return "mono"
+    if "sans" in stack or "arial" in stack:
+        return "sans"
+    return str((scene.get("font") or {}).get("family") or "serif")
+
+
+def _canonical_closed(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Canonical winding/start for closed paths (y-up vs y-down parity)."""
+    pts = list(points)
+    if len(pts) > 1 and abs(pts[0][0] - pts[-1][0]) < 1e-9 \
+            and abs(pts[0][1] - pts[-1][1]) < 1e-9:
+        pts = pts[:-1]
+    if len(pts) < 3:
+        return points
+    start = min(range(len(pts)),
+                key=lambda index: (round(pts[index][0], 9), round(pts[index][1], 9)))
+    pts = pts[start:] + pts[:start]
+    area = 0.0
+    for index in range(len(pts)):
+        x0, y0 = pts[index]
+        x1, y1 = pts[(index + 1) % len(pts)]
+        area += x0 * y1 - x1 * y0
+    if area < 0:
+        pts = [pts[0]] + list(reversed(pts[1:]))
+    return pts + [pts[0]]
+
+
+def _emit_element(element: Mapping[str, Any], scene: Mapping[str, Any]) -> list[str]:
+    """One scene element → one TikZ statement (prefixed by its stable id)."""
+    etype = str(element.get("type", ""))
+    element_id = str(element.get("id", ""))
+    layer = str(element.get("layer", ""))
+    page = scene.get("page") or {}
+    page_h = float(page.get("h", 0.0))
+    axis = str((scene.get("coordinate_space") or {}).get("y_axis", "up"))
+    width_pt = float(element.get("stroke_width", 0.02) or 0.0) * PT_PER_CELL
+    out: list[str] = ["  %% schc-id:%s" % element_id]
+    if etype == "path":
+        pts = element.get("points") or []
+        if len(pts) < 2:
+            return []
+        mapped = [(float(p[0]), _tikz_y(p[1], page_h, axis)) for p in pts]
+        closed = bool(element.get("closed"))
+        if closed:
+            mapped = _canonical_closed(mapped)
+        elif len(mapped) == 2:
+            # Segment direction is irrelevant to the drawing; canonicalising it
+            # keeps y-up and y-down inputs byte-identical.
+            mapped = sorted(mapped, key=lambda point: (round(point[0], 9),
+                                                       round(point[1], 9)))
+        body = " -- ".join(_point(x, y) for x, y in mapped)
+        fill = bool(element.get("fill"))
+        if closed:
+            body += " -- cycle"
+        options = ["line width=%spt" % _num(width_pt)]
+        if fill:
+            options.append("fill=black")
+            command = "\\filldraw"
+        else:
+            command = "\\draw"
+        out.append("  %s[%s] %s;" % (command, ",".join(options), body))
+        return out
+    if etype == "circle":
+        cx = float(element.get("cx", 0.0))
+        cy = _tikz_y(element.get("cy", 0.0), page_h, axis)
+        radius = float(element.get("r", 0.0))
+        if bool(element.get("fill")):
+            out.append("  \\fill %s circle[radius=%s];"
+                       % (_point(cx, cy), _num(radius)))
+        else:
+            out.append("  \\draw[line width=%spt] %s circle[radius=%s];"
+                       % (_num(width_pt), _point(cx, cy), _num(radius)))
+        return out
+    if etype == "text":
+        x = float(element.get("x", 0.0))
+        y = _tikz_y(element.get("y", 0.0), page_h, axis)
+        anchor = {"middle": "center", "center": "center",
+                  "start": "west", "end": "east"}.get(
+                      str(element.get("anchor", "middle")), "center")
+        size_pt = float(element.get("font_size") or 0.35) * PT_PER_CELL
+        family = _element_family(element, scene)
+        weight = str(element.get("font_weight", "") or "")
+        rotate = float(element.get("rotate", 0.0) or 0.0)
+        extra = ", rotate=%s" % _num(rotate) if abs(rotate) > 1e-9 else ""
+        out.append("  \\node[anchor=%s, inner sep=0pt, font=%s%s] at %s {%s};"
+                   % (anchor, _font_command(size_pt, family, weight), extra,
+                      _point(x, y), _tex_text(element.get("text", ""))))
+        return out
+    return []
+
+
+def build_from_scene(scene: Mapping[str, Any],
+                     labeled: Mapping[str, Any] | None = None,
+                     config: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Serialize one backend-neutral scene to a standalone circuitikz FinalIR."""
     cfg = _cfg(config)
-    axis = _page_axis(labeled, cfg, coordinate_space)
-    specs = _symbol_registry(symbols if symbols is not None else labeled.get("symbols"))
-    components = _components_of(labeled)
+    page = scene.get("page") or {}
+    width = float(page.get("w", 12.0))
+    height = float(page.get("h", 16.0))
+    axis = str((scene.get("coordinate_space") or {}).get("y_axis", "up"))
+    font = scene.get("font") or {}
+    size_pt = float(font.get("size_pt", 10.0))
+    family = str(font.get("family", "serif"))
+    cell_cm = float((scene.get("coordinate_space") or {}).get("cell_cm", 1.0))
 
-    style = dict(labeled.get("label_style") or {})
-    styles = dict(labeled.get("styles") or {})
-    cs = dict(coordinate_space or {})
-    family = cfg.get("font_family") or style.get("family") or styles.get("font_family") or "serif"
-    size_pt = cfg.get("font_size_pt") or style.get("size_pt") or styles.get("font_size_pt") or 10.0
-    cell_cm = (cfg.get("cell_cm") or cs.get("cell_cm") or style.get("cell_cm")
-               or styles.get("cell_cm") or 1.0)
-    size_pt = float(size_pt)
-    cell_cm = float(cell_cm)
-    if cell_cm <= 0:
-        raise ValueError("cell_cm must be positive, got %r" % (cell_cm,))
-    frame = _resolve_frame(labeled, components, specs, cfg, axis,
-                           page=page, cell_cm=cell_cm)
-    # LabeledIR 的标签字号按 cell_cm 折算成格；TikZ 坐标 1 格 = 1cm（publish
-    # 再整体 scale 到 cell_cm cm/格），所以图内字号 = size_pt / cell_cm。
-    node_size = size_pt / cell_cm
-    node_font = _font_command(node_size, family)
-
-    width = float(frame["w"])
-    height = float(frame["h"])
     lines: list[str] = [
         "\\documentclass[border=2mm]{standalone}",
         "\\usepackage[european]{circuitikz}",
@@ -481,129 +575,126 @@ def build_tikz(labeled: Mapping[str, Any], symbols: Any = None,
         "\\begin{circuitikz}[x=1cm,y=1cm,line cap=round,line join=round]",
         "  \\path[use as bounding box] (0,0) rectangle %s;" % _point(width, height),
     ]
-
-    stats = {"components": len(components), "wires": 0, "wire_points": 0,
-             "junctions": 0, "labels": 0, "net_labels": 0, "primitives": 0,
-             "non_orthogonal_wires": 0}
-    warnings: list[str] = []
-
-    # ---- 导线（正交折线）------------------------------------------------
-    wires = sorted((dict(w) for w in (labeled.get("wires") or [])),
-                   key=lambda w: (str(w.get("net", "")),
-                                  tuple((round(float(p[0]), 6), round(float(p[1]), 6))
-                                        for p in (w.get("points") or []))))
-    wire_width = _num(float(cfg.get("wire_width", 0.70)))
-    for wire in wires:
-        raw = [(float(p[0]), float(p[1])) for p in (wire.get("points") or [])]
-        if len(raw) < 2:
-            continue
-        pts = [_map_point(x, y, frame, axis) for x, y in raw]
-        if not _is_orthogonal(raw):
-            stats["non_orthogonal_wires"] += 1
-            if cfg.get("strict_orthogonal"):
-                raise ValueError("wire %r has a non-orthogonal segment: %r"
-                                 % (wire.get("net"), raw))
-            warnings.append("wire %r non-orthogonal" % wire.get("net", ""))
-        body = " -- ".join(_point(x, y) for x, y in pts)
-        lines.append("  \\draw[line width=%spt] %s;" % (wire_width, body))
-        stats["wires"] += 1
-        stats["wire_points"] += len(pts)
-
-    # ---- 悬空端 open：小空心圆 ------------------------------------------
-    opens = sorted(((float(o.get("x", 0.0)), float(o.get("y", 0.0)))
-                    for o in (labeled.get("opens") or [])), key=lambda p: (p[0], p[1]))
-    for x, y in opens:
-        px, py = _map_point(x, y, frame, axis)
-        lines.append("  \\draw[line width=0.5pt] %s circle[radius=%s];"
-                     % (_point(px, py), _num(float(cfg.get("open_radius", 0.06)))))
-
-    # ---- 元件：SymbolSpec body + texts ----------------------------------
-    for comp in components:
-        spec = _spec_for(specs, comp["kind"], comp["ref"])
-        origin = _pose_origin(comp["pose"], frame, axis)
-        target = transform_spec(spec, rot=int(comp["pose"]["rot"]),
-                               mirror=int(comp["pose"]["mirror"]), origin=origin)
-        lines.append("  %% %s %s" % (comp["ref"], comp["kind"]))
-        emitted = 0
-        for prim in list(target.body) + list(target.texts):
-            code = render_primitive(prim, family=family)
-            if code:
-                lines.append("  " + code)
+    elements = list(scene.get("elements") or [])
+    by_layer: dict[str, list[Mapping[str, Any]]] = {}
+    for element in elements:
+        by_layer.setdefault(str(element.get("layer", "")), []).append(element)
+    emitted = 0
+    for layer in _LAYER_ORDER:
+        for element in sorted(by_layer.get(layer) or [],
+                              key=lambda item: str(item.get("id", ""))):
+            statement = _emit_element(element, scene)
+            if statement:
+                lines.extend(statement)
                 emitted += 1
-        stats["primitives"] += emitted
-
-    # ---- junction 圆点 ---------------------------------------------------
-    junctions = sorted({(round(float(j.get("x", 0.0)), 6),
-                         round(float(j.get("y", 0.0)), 6))
-                        for j in (labeled.get("junctions") or [])})
-    for x, y in junctions:
-        px, py = _map_point(x, y, frame, axis)
-        lines.append("  \\fill %s circle[radius=%s];"
-                     % (_point(px, py), _num(float(cfg.get("junction_radius", 0.045)))))
-        stats["junctions"] += 1
-
-    # ---- 元件标签（designator / value）---------------------------------
-    labels = sorted((dict(item) for item in (labeled.get("labels") or [])),
-                    key=lambda it: (str(it.get("owner", "")), str(it.get("kind", "")),
-                                    str(it.get("text", "")),
-                                    float(it.get("x", 0.0)), float(it.get("y", 0.0))))
-    for item in labels:
-        x, y = _map_point(float(item.get("x", 0.0)), float(item.get("y", 0.0)),
-                          frame, axis)
-        anchor = {"center": "center", "left": "west", "right": "east",
-                  "west": "west", "east": "east"}.get(
-                      str(item.get("anchor", "center")), "center")
-        lines.append("  \\node[anchor=%s, inner sep=0pt, font=%s] at %s {%s};"
-                     % (anchor, node_font, _point(x, y), _tex_text(item.get("text", ""))))
-        leader = item.get("leader")
-        if leader:
-            pts = [_map_point(float(p[0]), float(p[1]), frame, axis) for p in leader]
-            if len(pts) >= 2:
-                lines.append("  \\draw[line width=%spt] %s;"
-                             % (_num(float(cfg.get("leader_width", 0.35))),
-                                " -- ".join(_point(px, py) for px, py in pts)))
-        stats["labels"] += 1
-
-    # ---- 网络标签 --------------------------------------------------------
-    net_labels = sorted((dict(item) for item in (labeled.get("net_labels") or [])),
-                        key=lambda it: (str(it.get("net", "")), str(it.get("text", "")),
-                                        float(it.get("x", 0.0)), float(it.get("y", 0.0))))
-    for item in net_labels:
-        x, y = _map_point(float(item.get("x", 0.0)), float(item.get("y", 0.0)),
-                          frame, axis)
-        lines.append("  \\node[anchor=center, inner sep=0pt, font=%s] at %s {%s};"
-                     % (node_font, _point(x, y), _tex_text(item.get("text", ""))))
-        stats["net_labels"] += 1
-
     lines += ["\\end{circuitikz}", "}%", "\\end{document}", ""]
     tex = "\n".join(lines)
-    stats["warnings"] = warnings
-    stats["tex_bytes"] = len(tex.encode("utf-8"))
-    stats["tex_sha256"] = hashlib.sha256(tex.encode("utf-8")).hexdigest()
 
+    raw = dict(labeled or {})
+    wire_warnings: list[str] = []
+    non_orthogonal = 0
+    for wire in raw.get("wires") or []:
+        points = [(float(p[0]), float(p[1])) for p in (wire.get("points") or [])]
+        if not _is_orthogonal(points):
+            non_orthogonal += 1
+            wire_warnings.append("wire %r non-orthogonal" % wire.get("net", ""))
+            if cfg.get("strict_orthogonal"):
+                raise ValueError("wire %r has a non-orthogonal segment: %r"
+                                 % (wire.get("net"), points))
+    stats = {
+        "components": len(scene.get("symbols") or []),
+        "wires": len(scene.get("wires") or []),
+        "wire_points": sum(len(item.get("points") or [])
+                           for item in scene.get("wires") or []),
+        "junctions": len(scene.get("junctions") or []),
+        "labels": len(scene.get("labels") or []),
+        "net_labels": len(scene.get("net_labels") or []),
+        "annotations": len(scene.get("annotations") or []),
+        "ports": len(scene.get("ports") or []),
+        "primitives": sum(1 for element in elements
+                          if str(element.get("layer")) == "symbol"),
+        "elements": len(elements),
+        "non_orthogonal_wires": non_orthogonal,
+        "warnings": wire_warnings,
+        "tex_bytes": len(tex.encode("utf-8")),
+        "tex_sha256": hashlib.sha256(tex.encode("utf-8")).hexdigest(),
+    }
     return {
         "tex": tex,
         "page_cells": {"w": round(width, 6), "h": round(height, 6)},
-        "page_rect": [round(float(frame["x0"]), 6), round(float(frame["y0"]), 6),
-                      round(float(frame["x1"]), 6), round(float(frame["y1"]), 6)],
+        "page_rect": [0.0, 0.0, round(width, 6), round(height, 6)],
         "page_y_axis": axis,
-        "coordinate_space": {"y_axis": axis, "unit": "cell",
-                             "origin": "bottom-left" if axis == "up" else "top-left",
-                             "cell_cm": cell_cm,
-                             "x0": round(float(frame["x0"]), 6),
-                             "y0": round(float(frame["y0"]), 6)},
+        "coordinate_space": dict(scene.get("coordinate_space") or {}),
         "cell_cm": cell_cm,
         "font_size_pt": size_pt,
         "font_family": family,
+        "scene": scene,
+        "scene_hash": str(scene.get("scene_hash", "")),
+        "element_count": int(scene.get("element_count", len(elements))),
+        "layout": dict(scene.get("layout") or {}),
+        "style": dict(scene.get("style") or {}),
         "stats": stats,
     }
+
+
+def _symbols_dict(symbols: Any) -> dict[str, Any]:
+    """Normalise a symbol registry argument to plain dicts for LabeledIR."""
+    if isinstance(symbols, Mapping):
+        out: dict[str, Any] = {}
+        for key, value in symbols.items():
+            as_dict = getattr(value, "as_dict", None)
+            out[str(key)] = as_dict() if callable(as_dict) else value
+        return out
+    registry = _symbol_registry(symbols)
+    return {key: spec.as_dict() for key, spec in registry.items()}
+
+
+def build_tikz(labeled: Mapping[str, Any], symbols: Any = None,
+               config: Mapping[str, Any] | None = None,
+               page: Mapping[str, Any] | None = None,
+               coordinate_space: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """LabeledIR → FinalIR（TikZ 源 + 页面尺寸 + 统计），纯函数、确定性。
+
+    v3: all geometry comes from :func:`schc.render.scene.build_scene`, i.e. the
+    exact same element list the SVG backend serializes ("TikZ/SVG 同源").
+    ``page`` / ``coordinate_space`` override LabeledIR values, matching the
+    ``render.svg.render(labeled, page, coordinate_space, config)`` signature.
+    """
+    if not isinstance(labeled, Mapping):
+        raise TypeError("labeled must be a mapping, got %r" % (type(labeled),))
+    data = dict(labeled)
+    if symbols is not None:
+        data["symbols"] = _symbols_dict(symbols)
+    scene = build_scene(data, page=dict(page) if isinstance(page, Mapping) else page,
+                        coordinate_space=dict(coordinate_space)
+                        if isinstance(coordinate_space, Mapping) else coordinate_space,
+                        config=dict(config or {}))
+    return build_from_scene(scene, labeled=data, config=config)
+
+
+def build_tikz_pages(labeled: Mapping[str, Any],
+                     pages: list[Mapping[str, Any]] | None = None,
+                     symbols: Any = None,
+                     config: Mapping[str, Any] | None = None,
+                     coordinate_space: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """LabeledIR + PageIR pages → one FinalIR per page."""
+    data = dict(labeled)
+    if symbols is not None:
+        data["symbols"] = _symbols_dict(symbols)
+    finals: list[dict[str, Any]] = []
+    for scene in build_pages(data, pages=pages,
+                             coordinate_space=dict(coordinate_space)
+                             if isinstance(coordinate_space, Mapping) else coordinate_space,
+                             config=dict(config or {})):
+        finals.append(build_from_scene(scene, labeled=data, config=config))
+    return finals
 
 
 def write_tex(final: Mapping[str, Any], path: str) -> str:
     """把 FinalIR 的 TikZ 源写到 path（UTF-8，LF 行尾）。"""
     text = str(final.get("tex", ""))
     if not text:
-        raise ValueError("FinalIR has no 'tex'")
+        raise TikzRenderError("FinalIR has no 'tex'")
     directory = os.path.dirname(os.path.abspath(path))
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -616,15 +707,40 @@ def render(labeled: Mapping[str, Any], page: Mapping[str, Any] | None = None,
            coordinate_space: Mapping[str, Any] | None = None,
            config: Mapping[str, Any] | None = None, *,
            out: str | None = None, symbols: Any = None) -> dict[str, Any]:
-    """LabeledIR → FinalIR；给 ``out``（.png/.pdf/... 基名）时继续编译落盘。
+    """LabeledIR → FinalIR；给 ``out`` 时继续编译落盘。
 
-    与 ``render.svg.render(labeled, page, coordinate_space, config)`` 同签名；
-    返回 FinalIR（out 为空）或 publish 结果（out 非空，含 pdf/png/svg/tex）。
-    兼容 ``render(labeled, "out.png")`` 的旧式调用（第二个位置参数是路径时
-    视为 out）。
+    Multi-page: when ``labeled['pages']`` is present (v3 PageIR), every page is
+    compiled to its own artifact set (``<stem>.p1.pdf`` ...).  TikZ failures
+    propagate as exceptions — there is no silent SVG downgrade.
     """
     if isinstance(page, str) and out is None:
         out, page = page, None
+    pages = labeled.get("pages") if isinstance(labeled, Mapping) else None
+    if isinstance(pages, list) and pages and page is None:
+        finals = build_tikz_pages(labeled, pages=pages, symbols=symbols,
+                                  config=config, coordinate_space=coordinate_space)
+        if not out:
+            return {"backend": "tikz", "page_count": len(finals),
+                    "pages": finals, "scene_hash": finals[0]["scene_hash"]
+                    if finals else ""}
+        from . import publish as publish_mod
+        from .svg import page_paths
+
+        paths = page_paths(str(out), len(finals))
+        results: list[dict[str, Any]] = []
+        for final, path in zip(finals, paths):
+            result = publish_mod.publish(final, path, config=config)
+            result["backend"] = "tikz"
+            result["page"] = {"id": (final["scene"].get("page") or {}).get("id", ""),
+                              "index": len(results) + 1}
+            result["scene_hash"] = final["scene_hash"]
+            result["element_count"] = final["element_count"]
+            result["stats"] = dict(final["stats"])
+            result["final"] = final
+            results.append(result)
+        return {"ok": all(item.get("ok") for item in results),
+                "backend": "tikz", "page_count": len(results),
+                "pages": results, "out": str(out)}
     final = build_tikz(labeled, symbols=symbols, config=config,
                        page=page, coordinate_space=coordinate_space)
     if not out:
@@ -633,6 +749,8 @@ def render(labeled: Mapping[str, Any], page: Mapping[str, Any] | None = None,
 
     result = publish_mod.publish(final, out, config=config)
     result["backend"] = "tikz"
+    result["scene_hash"] = final["scene_hash"]
+    result["element_count"] = final["element_count"]
     result["stats"] = dict(final["stats"])
     result["page_cells"] = dict(final["page_cells"])
     result["final"] = final
@@ -658,5 +776,6 @@ def write(labeled: Mapping[str, Any], path: str,
     return render(labeled, page, coordinate_space, config, out=path, symbols=symbols)
 
 
-__all__ = ["DEFAULT_CONFIG", "render_primitive", "build_tikz", "render",
+__all__ = ["DEFAULT_CONFIG", "PT_PER_CELL", "TikzRenderError", "render_primitive",
+           "build_from_scene", "build_tikz", "build_tikz_pages", "render",
            "render_source", "write", "write_tex"]

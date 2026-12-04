@@ -1,0 +1,157 @@
+{
+  "kind": "BUS_XCVR",
+  "class": "logic",
+  "anchor_frame": "block",
+  "pins": [
+    {
+      "name": "a0",
+      "number": "1",
+      "etype": "bidirectional",
+      "at": [
+        -0.7,
+        0.525
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a1",
+      "number": "2",
+      "etype": "bidirectional",
+      "at": [
+        -0.7,
+        0.175
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a2",
+      "number": "3",
+      "etype": "bidirectional",
+      "at": [
+        -0.7,
+        -0.175
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "a3",
+      "number": "4",
+      "etype": "bidirectional",
+      "at": [
+        -0.7,
+        -0.525
+      ],
+      "dir": "left"
+    },
+    {
+      "name": "b0",
+      "number": "5",
+      "etype": "bidirectional",
+      "at": [
+        0.7,
+        0.525
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "b1",
+      "number": "6",
+      "etype": "bidirectional",
+      "at": [
+        0.7,
+        0.175
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "b2",
+      "number": "7",
+      "etype": "bidirectional",
+      "at": [
+        0.7,
+        -0.175
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "b3",
+      "number": "8",
+      "etype": "bidirectional",
+      "at": [
+        0.7,
+        -0.525
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "dir",
+      "number": "9",
+      "etype": "input",
+      "at": [
+        -0.28,
+        -0.7
+      ],
+      "dir": "down"
+    },
+    {
+      "name": "oe",
+      "number": "10",
+      "etype": "input",
+      "at": [
+        0.28,
+        -0.7
+      ],
+      "dir": "down"
+    }
+  ],
+  "body": [
+    {
+      "op": "polygon",
+      "pts": [
+        [
+          -0.7,
+          -0.7
+        ],
+        [
+          0.7,
+          -0.7
+        ],
+        [
+          0.7,
+          0.7
+        ],
+        [
+          -0.7,
+          0.7
+        ],
+        [
+          -0.7,
+          -0.7
+        ]
+      ],
+      "width": 1.4
+    },
+    {
+      "op": "text",
+      "at": [
+        0.0,
+        0.0
+      ],
+      "text": "XCVR",
+      "size": 0.62
+    }
+  ],
+  "native": {
+    "anchor": "center"
+  },
+  "bbox": [
+    -0.7,
+    -0.7,
+    0.7,
+    0.7
+  ],
+  "texts": [],
+  "variants": {},
+  "capability": "both",
+  "description": "总线收发器"
+}

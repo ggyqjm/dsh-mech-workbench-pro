@@ -121,11 +121,13 @@ StyleSpec {
 
 ## 6. 验证（v3 门）
 
+**账目口径（与 build report §4 一致）**：黄金语料 **42 = 34 电气 + 8 模板**；`schc_native_quality` 只判 34 张电气图（**34 pass / 0 fail / 8 skip**），8 张模板（`C1`/`C2`/`C3`/`L6`/`S1`–`S4`，无 netlist，v1 专用渲染器）显式 skip。`native_golden` 判 **41 张 native 图（34 电气 + 7 合成 `SYN01`–`SYN07`）**，8 模板单列 skip；native 视觉基线同为 **41 = 34 电气 + 7 合成**。`backend="mpl"` 与 `engine="schc-compat"` 属 v1 兼容面，不进 native 质量门。
+
 - `symbol_anchor_parity`：pins vs `symbols_anchors.json`，≤0.01。
 - `symbol_render_parity`：TikZ vs SVG 的 pins/bbox/ink。
 - `page_ir_gate`：每页 bbox/端口/页码/跨页。
-- `native_golden_gate`：42+7 native 0 DRC / 0 exam 硬伤，**0 allowlist**。
-- `visual_regression`：42+7 PNG SSIM/像素。
+- `native_golden_gate`：41 张 native 图（34 电气 + 7 合成）0 DRC / 0 exam 硬伤（8 模板 skip），**0 allowlist**。
+- `visual_regression`：41 条 native 视觉基线（34 电气 + 7 合成）PNG SSIM/像素。
 - `determinism_gate`：同 spec 两次 TikZ/SVG/sidecar 字节一致。
 - `perf_gate`：50 元件几何 <2s，42 图全量 <60s。
 - `arch_gate` 扩展：非 legacy 不得 import v1；render 不得 import place/route；符号几何只在 SymbolSpec。

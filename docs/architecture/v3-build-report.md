@@ -35,7 +35,7 @@
 ### 1.5 验证
 
 - `scripts/schc/verify/`：ERC、DRC（page-aware）、readability、exam_gate（D1–D9）、golden、visual（SSIM）、determinism、perf、random1000、native_golden。
-- `native_golden` 49 账目（41 电气 native + 8 模板 v1 路径），**0 allowlist 双断言**。
+- `native_golden`：49 账目 = **42 黄金语料（34 电气 native + 8 模板 v1 路径）+ 7 合成图**；native 门 **41/41 pass（34 电气 + 7 合成）**，8 模板显式 skip，**0 allowlist 双断言**（口径见 §4）。
 
 ## 2. 终态证据
 
@@ -48,13 +48,13 @@
 | route probe | **PASS**（8/8，含差分/总线/多页） |
 | render probe | **PASS**（3/3 scenes + 8/8 v3 checks） |
 | page gate | **PASS 41/41，0 error** |
-| native golden | **PASS 41/41，0 hard，0 allowlist** |
+| native golden | **PASS 41/41（34 电气 + 7 合成），+8 template skip，0 hard，0 allowlist** |
 | visual regression | **PASS 41/41，SSIM 1.0000** |
 | determinism | **PASS 41/41**（TikZ/SVG/sidecar 字节一致） |
 | perf | **PASS**：50 元件 geometry 0.18s / 全链 2.8s；41 图 41.4s（<60s） |
 | random1000 | **PASS** 1000/1000 legal/frontend/ERC + 25/25 native sample |
 | verify mutation | **PASS** fixtures 8/8 + mutation 19/19 killed |
-| golden report | **0 diff**（49 entries） |
+| golden report | **0 diff**（49 entries = 42 金样 + 7 合成） |
 
 ## 3. 产品接入
 
@@ -64,11 +64,33 @@
   - `engine="schc-compat"` / `"schc-v1"`：v1 TikZ 兼容后端（仅回退）。
 - `viz_schematic` 的 spec 直接透传 `engine`；G1 产品 CLI 实测 `engine="schc"` → `schc-tikz` + native 报告。
 
-## 4. 已知边界（非阻塞）
+## 4. 账目与边界（Accounting boundaries）
 
-1. 8 张模板图（C1-C3/L6/S1-S4）无 netlist，仍由 v1 专用渲染器绘制；v3 账目把它们单列为 template。
-2. `backend="mpl"` 继续由 v1 兼容层提供；v3 不维护 mpl 画笔。
-3. `schc-compat` 仍依赖 v1 `schematic_tikz`，这是刻意保留的回退路径；native 主路径不依赖它。
+### 4.1 黄金语料 / native 质量门 / 视觉基线
+
+| 账目 | 数量 | 组成与口径 |
+|---|---|---|
+| 黄金语料（golden corpus） | **42** | **34 电气**（有 netlist，native 编译）+ **8 模板**（`C1`、`C2`、`C3`、`L6`、`S1`、`S2`、`S3`、`S4`；无 netlist，仍由 v1 专用渲染器绘制） |
+| native 质量门（34 张电气 golden） | **34 pass / 0 fail / 8 skip** | 只判 34 张有 netlist 的电气图；8 张模板在门内显式记为 template skip，**不计入 native 34，也不计入视觉 41** |
+| native golden gate（42+7） | **41/41 pass（+8 template skip）** | 34 张电气 + 7 张合成 `SYN01`–`SYN07`；8 张模板单列 skip |
+| native 视觉基线 | **41** | 34 张黄金电气图 + 7 张合成图 `SYN01`–`SYN07`；8 张模板不在其中 |
+
+- 三套账互不混用：`42` 是黄金语料总量（34+8），`41` 是 native 图/视觉基线（34+7），`34` 是质量门实际判定的电气 golden 子集。黄金报告的 `49 entries` = 42 金样 + 7 合成，与此口径一致。
+
+### 4.2 兼容层边界（刻意保留，非回归）
+
+- `backend="mpl"`：仍是 v1 兼容层；v3 **不维护 mpl 画笔**。这是刻意边界（intentional boundary），不是回归（regression）。
+- `engine="schc-compat"`：依赖 v1 `schematic_tikz`，**仅作 fallback**，不属于 native 质量门；native 主路径不依赖它。
+
+### 4.3 版本与发布状态
+
+- 本次 v3 工作**未 bump 插件版本、未更新 CHANGELOG 发布说明、未发布 marketplace**。
+- 若要发布：先补 **版本号 bump + CHANGELOG entry + marketplace release note**，再执行发布。
+
+### 4.4 native 轨道符号与端口版面（new）
+
+- 电源网（`VCC`/`VDD`/`VEE`/`VSS`/…）画 **supply bar**；地网（`0`/`GND`/`AGND`/`DGND`/…）画 **ground ladder** 并统一标注 `GND`。该行为只作用于 native renderer。
+- Ported sheets：页边距 **0.75 cell** + `port_labels_outside`，端口名落在页面边距内，不再压在门引脚上。
 
 ## 5. 结论
 

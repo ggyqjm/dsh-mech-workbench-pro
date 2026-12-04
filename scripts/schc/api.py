@@ -36,9 +36,16 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     from .label.solve import solve as solve_labels
 
     symbols = load_library(LIBRARY_DIR)
-    placement = solve_placement(design, symbols)
+    # Ported (usually digital) sheets need a real port band: the port name is
+    # drawn in the page margin, so the first gate's pins no longer sit under
+    # the label.  A slightly wider margin gives the text room without asking
+    # the label solver to fake clearance.
+    render_config: dict[str, Any] = {}
+    if any(getattr(sheet, "ports", None) for sheet in design.sheets):
+        render_config = {"margin": 0.75, "port_labels_outside": True}
+    placement = solve_placement(design, symbols, render_config or None)
     routed = solve_route(design, placement, symbols)
-    labeled = solve_labels(design, routed, symbols)
+    labeled = solve_labels(design, routed, symbols, render_config or None)
     out = str(spec["out"])
     # Fail loud: no silent TikZ→SVG downgrade.  SVG is only used when the
     # caller explicitly asks for it with render_backend="svg".
@@ -55,13 +62,15 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     from .render import tikz as render_tikz
     from .verify.report import build as build_report
 
-    raw = render_tikz.write(labeled, out)
+    raw = render_tikz.write(labeled, out, config=render_config or None)
     sidecar_path = out[:-4] + ".geom.json" if out.lower().endswith(".png") else out + ".geom.json"
     page_ir = labeled.get("pages")
     if isinstance(page_ir, list) and page_ir:
-        render_sidecar.write_pages(labeled, sidecar_path, pages=page_ir)
+        render_sidecar.write_pages(labeled, sidecar_path, pages=page_ir,
+                                   config=render_config or None)
     else:
-        render_sidecar.write(labeled, sidecar_path)
+        render_sidecar.write(labeled, sidecar_path,
+                             config=render_config or None)
     pages = raw.get("pages") if isinstance(raw.get("pages"), list) else None
     if pages:
         # Aggregate while keeping every per-page artifact reachable.

@@ -157,6 +157,8 @@ def _label_rects(scene: Mapping[str, Any]) -> list[dict[str, Any]]:
         if isinstance(rect, (list, tuple)) and len(rect) == 4:
             rows.append({"owner": label.get("net"), "kind": "net",
                          "text": label.get("text"),
+                         "net": label.get("net"),
+                         "symbol": label.get("symbol"),
                          "rect": Rect(float(rect[0]), float(rect[1]),
                                       float(rect[2]), float(rect[3]))})
     return rows
@@ -292,6 +294,10 @@ def analyse_page(design: ir.Design, page: pages.PageView,
     defects += 10 * len(overlaps)
 
     # ---- D4 label core on wire ----
+    # Power/ground net labels are rendered as rail symbols (supply bar /
+    # ground ladder): their name text is part of the symbol attached to the
+    # rail, so the rail's own segment is not a "wire crossing the label".
+    # Every other segment (including another net's wire) is still checked.
     on_wire: list[str] = []
     for item in labels:
         rect = item["rect"]
@@ -299,7 +305,16 @@ def analyse_page(design: ir.Design, page: pages.PageView,
         core = Rect(rect.x0 + dx, rect.y0 + dy, rect.x1 - dx, rect.y1 - dy)
         if core.width <= 0 or core.height <= 0:
             continue
-        if any(segment_rect_intersects(a, b, core) for _n, a, b in segments):
+        symbol = str(item.get("symbol") or "")
+        net = str(item.get("net") or "")
+        hit = False
+        for seg_net, a, b in segments:
+            if symbol and seg_net == net:
+                continue
+            if segment_rect_intersects(a, b, core):
+                hit = True
+                break
+        if hit:
             on_wire.append(str(item.get("owner")))
     if on_wire:
         hard.append("D4 label-on-wire=%d" % len(on_wire))

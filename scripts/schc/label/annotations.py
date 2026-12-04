@@ -381,13 +381,14 @@ def build_page_annotations(page: Mapping[str, Any],
 
     # ---- ports ----------------------------------------------------------
     ports = [_port_dict(port) for port in (_attr(page, "ports", None) or [])]
-    for slot in port_slots(ports, layout):
+    for slot in port_slots(ports, layout, cfg):
         annotations.append(_annotation(
             "port:%s" % slot["name"], slot["name"], slot["text_x"],
             slot["text_y"], layout, anchor=slot["anchor"],
-            font_role="port", extra={"port": slot["name"], "side": slot["side"],
-                                     "direction": slot["direction"],
-                                     "net": slot["net"]}))
+            font_role="port",
+            size_cell=layout.size_cell * float(slot.get("size_scale", 1.0)),
+            extra={"port": slot["name"], "side": slot["side"],
+                   "direction": slot["direction"], "net": slot["net"]}))
 
     annotations.sort(key=lambda item: item["id"])
     return annotations
@@ -402,8 +403,17 @@ def _port_dict(port: Any) -> dict[str, Any]:
     }
 
 
-def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout) -> list[dict[str, Any]]:
-    """Evenly spread ports along page sides; returns arrow anchor + text anchor."""
+def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout,
+               config: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Evenly spread ports along page sides; returns arrow anchor + text anchor.
+
+    ``port_labels_outside`` puts the port name in the page margin instead of
+    inside the drawing frame.  Native digital pages use it so an input name can
+    never sit on top of the first gate's pins; the wider margin is supplied by
+    the caller (see ``schc.api``).
+    """
+    cfg = dict(config or {})
+    outside = bool(cfg.get("port_labels_outside", False))
     groups: dict[str, list[dict[str, Any]]] = {"left": [], "right": [], "top": [], "bottom": []}
     counter = 0
     for port in ports:
@@ -430,20 +440,33 @@ def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout) -> list[d
             continue
         for position, port in enumerate(items):
             frac = (position + 1.0) / (len(items) + 1.0)
+            size_scale = 1.0
             if side in ("left", "right"):
                 y = layout.margin + frac * (layout.h - 2 * layout.margin)
                 x = layout.margin if side == "left" else layout.w - layout.margin
-                text_x = x + 0.18 if side == "left" else x - 0.18
-                anchor = "start" if side == "left" else "end"
+                if outside:
+                    text_x = (layout.margin * 0.50 if side == "left"
+                              else layout.w - layout.margin * 0.50)
+                    anchor = "middle"
+                    size_scale = 0.86
+                else:
+                    text_x = x + 0.18 if side == "left" else x - 0.18
+                    anchor = "start" if side == "left" else "end"
                 text_y = y
             else:
                 x = layout.margin + frac * (layout.w - 2 * layout.margin)
                 if layout.y_axis == "up":
                     y = layout.margin if side == "bottom" else layout.h - layout.margin
+                else:
+                    y = layout.h - layout.margin if side == "bottom" else layout.margin
+                if outside:
+                    text_y = (layout.margin * 0.50 if side == "bottom"
+                              else layout.h - layout.margin * 0.50)
+                    size_scale = 0.86
+                elif layout.y_axis == "up":
                     text_y = (layout.content.y0 + 0.18 if side == "bottom"
                               else layout.content.y1 - 0.18)
                 else:
-                    y = layout.h - layout.margin if side == "bottom" else layout.margin
                     text_y = (layout.content.y1 - 0.18 if side == "bottom"
                               else layout.content.y0 + 0.18)
                 text_x = x
@@ -455,7 +478,7 @@ def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout) -> list[d
                 "side": side,
                 "x": round(x, 6), "y": round(y, 6),
                 "text_x": round(text_x, 6), "text_y": round(text_y, 6),
-                "anchor": anchor,
+                "anchor": anchor, "size_scale": size_scale,
             })
     slots.sort(key=lambda item: (item["side"], item["name"]))
     return slots

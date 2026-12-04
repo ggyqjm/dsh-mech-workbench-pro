@@ -31,8 +31,9 @@ from typing import Any, Iterable, Mapping
 
 from ..geometry import Point, Rect
 from ..label import annotations as annotations_mod
-from ..label.metrics import (TextStyle, family_key, resolve_text_style,
-                             text_rect, text_width_em)
+from ..label.metrics import (TEXT_PAD_X_EM, TEXT_PAD_Y_EM, TextStyle,
+                             family_key, resolve_text_style, text_rect,
+                             text_width_em)
 from . import frame as frame_mod
 from . import style as style_mod
 from .symbols import emit_symbol, transform_bbox, transform_point, transform_points
@@ -147,6 +148,218 @@ def _label_anchor(anchor: str) -> str:
     return {"center": "middle", "middle": "middle",
             "left": "start", "start": "start",
             "right": "end", "end": "end"}.get(str(anchor), "middle")
+
+
+# Power / ground nets are part of the electrical contract: a bare ``VCC`` or
+# ``0`` text sitting on a rail does not tell the reader which terminal is
+# which.  These helpers draw the conventional supply bar / ground ladder glyph
+# at the rail, inside the frame band, and keep the net name as the symbol label.
+_POWER_NET_NAMES = {"VCC", "VDD", "VEE", "VSS", "VBUS", "VIN", "VAA", "VPP",
+                    "AVDD", "DVDD", "PVDD", "VCCIO"}
+_GROUND_NET_NAMES = {"0", "GND", "AGND", "DGND", "VSS", "EARTH", "CHASSIS"}
+
+
+def _rail_kind(net: str, klass: str | None) -> str | None:
+    kind = str(klass or "").strip().lower()
+    if kind in ("power", "ground"):
+        return kind
+    upper = str(net).strip().upper()
+    if upper in _POWER_NET_NAMES:
+        return "power"
+    if upper in _GROUND_NET_NAMES:
+        return "ground"
+    return None
+
+
+def _horizontal_segments(wire_views: list[dict[str, Any]],
+                         net: str) -> list[tuple[float, float, float]]:
+    segments: list[tuple[float, float, float]] = []
+    for wire in wire_views:
+        if str(wire.get("net", "")) != net:
+            continue
+        points = [(float(p[0]), float(p[1])) for p in (wire.get("points") or [])]
+        for a, b in zip(points, points[1:]):
+            if abs(a[1] - b[1]) <= 1e-6 and abs(a[0] - b[0]) > 0.2:
+                segments.append((min(a[0], b[0]), max(a[0], b[0]), a[1]))
+    return segments
+
+
+def _rail_anchor(segments: list[tuple[float, float, float]], kind: str,
+                 preferred_x: float, avoid_x: list[float],
+                 content: Rect | None) -> tuple[float, float] | None:
+    if not segments:
+        return None
+    _, _, rail_y = (max(segments, key=lambda s: s[2]) if kind == "power"
+                    else min(segments, key=lambda s: s[2]))
+    x0, x1, _ = (max(segments, key=lambda s: s[2]) if kind == "power"
+                 else min(segments, key=lambda s: s[2]))
+    lo, hi = x0 + 0.55, x1 - 0.55
+    if hi < lo:
+        lo = hi = (x0 + x1) / 2.0
+    x = min(max(float(preferred_x), lo), hi)
+    for ax in sorted(float(v) for v in avoid_x):
+        if abs(x - ax) < 0.40:
+            shifted = None
+            for cand in (ax + 0.55, ax - 0.55, ax + 0.85, ax - 0.85):
+                if lo - 1e-9 <= cand <= hi + 1e-9:
+                    shifted = cand
+                    break
+            if shifted is not None:
+                x = shifted
+            if abs(x - ax) >= 0.40:
+                break
+    if content is not None:
+        if kind == "ground":
+            x = min(x, content.x1 - 1.05)
+        else:
+            x = min(max(x, content.x0 + 0.45), content.x1 - 0.45)
+    return round(x, _NDIGITS), round(rail_y, _NDIGITS)
+
+
+def _segment_hits_rect(a: tuple[float, float], b: tuple[float, float],
+                       rect: Rect) -> bool:
+    """Liang-Barsky: does the segment a-b intersect the axis-aligned rect?"""
+    x0, y0, x1, y1 = rect.as_tuple()
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    p = (-dx, dx, -dy, dy)
+    q = (a[0] - x0, x1 - a[0], a[1] - y0, y1 - a[1])
+    u0, u1 = 0.0, 1.0
+    for pi, qi in zip(p, q):
+        if abs(pi) <= 1e-12:
+            if qi < 0:
+                return False
+            continue
+        t = qi / pi
+        if pi < 0:
+            u0 = max(u0, t)
+        else:
+            u1 = min(u1, t)
+        if u0 > u1:
+            return False
+    return True
+
+
+def _rect_blocked(rect: Rect, segments: list[tuple[str, tuple[float, float],
+                                                    tuple[float, float]]],
+                  avoid_rects: list[Rect]) -> bool:
+    if any((min(rect.x1, other.x1) - max(rect.x0, other.x0) > 1e-6
+            and min(rect.y1, other.y1) - max(rect.y0, other.y0) > 1e-6)
+           for other in avoid_rects):
+        return True
+    return any(_segment_hits_rect(a, b, rect) for _net, a, b in segments)
+
+
+def _rail_text_place(kind: str, x: float, rail_y: float, label: str,
+                     text_style: TextStyle, content: Rect | None,
+                     segments: list[tuple[str, tuple[float, float],
+                                          tuple[float, float]]],
+                     avoid_rects: list[Rect]) -> tuple[float, float, str] | None:
+    """Find a collision-free place for the rail symbol's net name.
+
+    The returned third value is the text anchor.  A ground name is drawn with
+    a start anchor, so candidate offsets must be interpreted as the *start*
+    (positive dx) or *end* (negative dx) of the text rather than blindly as
+    its centre.
+    """
+    size = float(text_style.size_cell) * 0.82
+    if kind == "power":
+        candidates = [("middle", x + dx, rail_y + 0.18 + dy)
+                      for dy in (0.20, 0.28, 0.36, 0.12)
+                      for dx in (0.0, -0.35, 0.35, -0.70, 0.70)]
+    else:
+        candidates = []
+        for dy in (-0.32, -0.40, -0.24, -0.48, -0.56):
+            for dx in (0.28, -0.28, 0.45, -0.45, 0.62, -0.62):
+                anchor = "start" if dx > 0 else ("end" if dx < 0 else "middle")
+                candidates.append((anchor, x + dx, rail_y + dy))
+    for anchor, cx, cy in candidates:
+        rect = _rail_text_rect(cx, cy, label, anchor, size, text_style)
+        if content is not None:
+            if (rect.x0 < content.x0 + 0.02 or rect.x1 > content.x1 - 0.02
+                    or rect.y0 < content.y0 + 0.02
+                    or rect.y1 > content.y1 - 0.02):
+                continue
+        if _rect_blocked(rect, segments, avoid_rects):
+            continue
+        return round(cx, _NDIGITS), round(cy, _NDIGITS), anchor
+    return None
+
+
+def _rail_text_element(element_id: str, text: str, x: float, y: float,
+                       anchor: str, size: float,
+                       text_style: TextStyle) -> dict[str, Any]:
+    return {"id": element_id, "type": "text", "layer": "netlabel",
+            "x": round(x, _NDIGITS), "y": round(y, _NDIGITS), "text": text,
+            "font_size": round(size, _NDIGITS),
+            "cell_cm": text_style.cell_cm,
+            "font_family": text_style.font_stack,
+            "font_key": family_key(text_style.family),
+            "font_metrics": text_style.metrics,
+            "anchor": anchor, "rotate": 0.0, "role": "rail"}
+
+
+def _rail_text_rect(x: float, y: float, text: str, anchor: str, size: float,
+                    text_style: TextStyle) -> Rect:
+    """Exact text box of a rail-symbol name (anchor-aware, scaled size).
+
+    ``text_rect`` assumes a centred x; the ground ladder name is drawn with a
+    start anchor, so a centred rect would cover the wrong half of the glyphs
+    and hide real collisions from the exam gate.
+    """
+    width = (text_width_em(text, family=text_style.family,
+                           metrics=text_style.metrics) * size
+             + 2.0 * TEXT_PAD_X_EM * size)
+    height = size * (1.0 + 2.0 * TEXT_PAD_Y_EM)
+    if anchor == "start":
+        x0 = x
+    elif anchor == "end":
+        x0 = x - width
+    else:
+        x0 = x - width / 2.0
+    return Rect(x0, y - height / 2.0, x0 + width, y + height / 2.0)
+
+
+def _rail_symbol_elements(net: str, text: str, kind: str, x: float, rail_y: float,
+                          content: Rect | None, spec: style_mod.StyleSpec,
+                          text_style: TextStyle,
+                          segments: list[tuple[str, tuple[float, float],
+                                               tuple[float, float]]],
+                          avoid_rects: list[Rect]) -> list[dict[str, Any]]:
+    """Supply bar (power) or ground ladder (ground) plus its net name."""
+    stroke = spec.symbol_width_cell
+    elements: list[dict[str, Any]] = []
+    label = str(text or net)
+    size = round(float(text_style.size_cell) * 0.82, _NDIGITS)
+    if kind == "power":
+        tip = rail_y + 0.18
+        elements.append({"id": "rail:%s:stub" % net, "type": "path",
+                         "layer": "symbol", "points": [[x, rail_y], [x, tip]],
+                         "closed": False, "fill": False, "stroke_width": stroke})
+        elements.append({"id": "rail:%s:bar" % net, "type": "path",
+                         "layer": "symbol",
+                         "points": [[x - 0.17, tip], [x + 0.17, tip]],
+                         "closed": False, "fill": False, "stroke_width": stroke})
+    else:
+        tip = rail_y - 0.16
+        elements.append({"id": "rail:%s:stub" % net, "type": "path",
+                         "layer": "symbol", "points": [[x, rail_y], [x, tip]],
+                         "closed": False, "fill": False, "stroke_width": stroke})
+        for index, half in enumerate((0.19, 0.13, 0.07)):
+            y = tip - 0.08 * index
+            elements.append({"id": "rail:%s:bar%d" % (net, index), "type": "path",
+                             "layer": "symbol",
+                             "points": [[x - half, y], [x + half, y]],
+                             "closed": False, "fill": False,
+                             "stroke_width": stroke})
+        if str(net).strip() in ("0", "GND", "gnd"):
+            label = "GND"
+    placed = _rail_text_place(kind, x, rail_y, label, text_style, content,
+                              segments, avoid_rects)
+    if placed is not None:
+        elements.append(_rail_text_element("rail:%s:name" % net, label,
+                                           placed[0], placed[1], placed[2], size,
+                                           text_style))
+    return elements
 
 
 def _spec_ink_bbox(spec: object, pose: object, page_y_axis: str) -> Rect:
@@ -418,7 +631,26 @@ def build_scene(labeled: dict, page: dict | None = None,
                             "leader": leader,
                             "rect": [_round(v) for v in rect.as_tuple()]})
     # ---- net labels ------------------------------------------------------
+    # Power / ground nets are rendered as real supply symbols (bar / ground
+    # ladder) attached to their rail, with the net name as the symbol label.
+    # Everything else keeps the plain net-label text path.
     net_label_views: list[dict[str, Any]] = []
+    rail_views: list[dict[str, Any]] = []
+    net_classes = dict(labeled.get("net_classes") or {})
+    junction_xs = [float(j.get("x", 0.0)) for j in junctions]
+    wire_segments: list[tuple[str, tuple[float, float], tuple[float, float]]] = []
+    for wire in wire_views:
+        pts = [(float(p[0]), float(p[1])) for p in (wire.get("points") or [])]
+        for a, b in zip(pts, pts[1:]):
+            wire_segments.append((str(wire.get("net", "")), a, b))
+    avoid_rects = [Rect(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+                   for r in (item.get("rect") for item in label_views)
+                   if isinstance(r, (list, tuple)) and len(r) == 4]
+    for comp in components:
+        ink = comp.get("ink_bbox")
+        if isinstance(ink, (list, tuple)) and len(ink) == 4:
+            avoid_rects.append(Rect(float(ink[0]), float(ink[1]),
+                                    float(ink[2]), float(ink[3])))
     net_items = sorted((dict(item) for item in (labeled.get("net_labels") or [])),
                        key=lambda it: (str(it.get("net", "")), str(it.get("text", "")),
                                        float(it.get("x", 0.0)), float(it.get("y", 0.0))))
@@ -426,6 +658,39 @@ def build_scene(labeled: dict, page: dict | None = None,
         net = str(item.get("net", ""))
         text = str(item.get("text", ""))
         x, y = float(item.get("x", 0.0)), float(item.get("y", 0.0))
+        kind = _rail_kind(net, net_classes.get(net) or item.get("class"))
+        anchor = _rail_anchor(_horizontal_segments(wire_views, net), kind, x,
+                              junction_xs, layout.content) if kind else None
+        if kind and anchor is not None:
+            ax, rail_y = anchor
+            rail_elements = _rail_symbol_elements(
+                net, text, kind, ax, rail_y, layout.content, spec, text_style,
+                wire_segments, avoid_rects)
+            elements.extend(rail_elements)
+            text_element = next((el for el in rail_elements
+                                 if str(el.get("role")) == "rail"), None)
+            rail_view = {"id": "rail:%s" % net, "net": net, "kind": kind,
+                         "x": _round(ax), "y": _round(rail_y)}
+            if text_element is not None:
+                label = str(text_element.get("text", text or net))
+                ty = float(text_element.get("y", 0.0))
+                tx = float(text_element.get("x", 0.0))
+                text_anchor = str(text_element.get("anchor", "middle"))
+                size = float(text_element.get("font_size")
+                             or text_style.size_cell * 0.82)
+                rect = _rail_text_rect(tx, ty, label, text_anchor, size,
+                                       text_style)
+                rail_view.update({"text": label, "text_x": _round(tx),
+                                  "text_y": _round(ty),
+                                  "rect": [_round(v) for v in rect.as_tuple()]})
+                net_label_views.append({"id": text_element["id"], "net": net,
+                                        "text": label, "x": _round(tx),
+                                        "y": _round(ty),
+                                        "rect": [_round(v) for v in rect.as_tuple()],
+                                        "symbol": kind})
+                avoid_rects.append(rect)
+            rail_views.append(rail_view)
+            continue
         rect = text_rect(x, y, text, text_style)
         element_id = "netlabel:%s:%d" % (net, index)
         elements.append({"id": element_id, "type": "text", "layer": "netlabel",
@@ -464,7 +729,7 @@ def build_scene(labeled: dict, page: dict | None = None,
     for element in frame_mod.frame_elements(layout, spec):
         elements.append(element)
     ports_raw = list(page_info.get("ports") or [])
-    port_slots = annotations_mod.port_slots(ports_raw, layout)
+    port_slots = annotations_mod.port_slots(ports_raw, layout, cfg)
     for element in frame_mod.port_elements(ports_raw, layout, spec):
         elements.append(element)
     # ---- deterministic order + hashes -----------------------------------
@@ -502,6 +767,7 @@ def build_scene(labeled: dict, page: dict | None = None,
         "junctions": junctions,
         "labels": label_views,
         "net_labels": net_label_views,
+        "rail_symbols": rail_views,
         "annotations": annotations,
         "ports": [dict(slot) for slot in port_slots],
         "elements": elements,
@@ -519,7 +785,7 @@ def _page_view(labeled: dict, page: Mapping[str, Any]) -> dict[str, Any]:
     """Overlay one PageIR page onto the design-level LabeledIR fields."""
     data = dict(labeled)
     for key in ("components", "wires", "junctions", "labels", "net_labels",
-                "opens", "ports", "symbols"):
+                "opens", "ports", "symbols", "net_classes"):
         if key in page and page[key] is not None:
             data[key] = page[key]
     poses = page.get("poses")

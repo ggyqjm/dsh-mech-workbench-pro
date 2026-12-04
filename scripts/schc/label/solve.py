@@ -284,8 +284,11 @@ def _build_tasks(sheet: object, routed: dict, symbols: object,
         constraints = dict(attr(net, "constraints", {}) or {})
         text = ""
         if name in port_by_net:
-            text = port_by_net[name]
-        elif klass in ("power", "ground"):
+            # The page port glyph already carries the port name and arrow.
+            # Duplicating it as a net label on the wire was the source of the
+            # "COUT" text sitting on top of a gate in the full-adder demo.
+            continue
+        if klass in ("power", "ground"):
             text = name
         elif constraints.get("label") or constraints.get("show_name"):
             raw = constraints.get("label")
@@ -661,6 +664,11 @@ def _solve_single(design: object, routed: dict, symbols: object,
     labeled = _build_labeled(routed, used_tasks, best["assignment"], page, styles,
                              attempt_style, cfg, components_payload,
                              symbols_payload, ports_payload)
+    # Net electrical class drives the renderer: power/ground nets become
+    # supply symbols instead of plain text labels on the rail.
+    labeled["net_classes"] = {
+        str(attr(net, "name", "")): str(attr(net, "klass", ""))
+        for net in _nets(sheet) if str(attr(net, "name", ""))}
     if cfg.get("page_annotations", True):
         labeled["page_annotations"] = build_page_annotations(
             page, attempt_style, cfg,
@@ -814,7 +822,7 @@ def solve_pages(design: object, routed: dict, symbols: object,
                     "labels", "net_labels", "ports", "page_annotations",
                     "page_annotations_page", "page_annotations_index",
                     "page_annotations_total", "page_y_axis", "label_style",
-                    "label_stats"):
+                    "label_stats", "net_classes"):
             if key in labeled:
                 entry[key] = labeled[key]
         page_entries.append(entry)

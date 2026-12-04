@@ -25,6 +25,7 @@ _STYLE = """
 .wire { fill: none; stroke: #111111; stroke-linecap: round; stroke-linejoin: round; }
 .junction { fill: #111111; stroke: none; }
 .leader { fill: none; stroke: #111111; stroke-width: 0.012; }
+.leader-fill { fill: #111111; stroke: none; }
 .label { fill: #111111; }
 .symbol-text { fill: #111111; }
 .netlabel { fill: #111111; }
@@ -73,7 +74,10 @@ def _element_svg(element: dict[str, Any], default_font_size: float,
         closed = bool(element.get("closed"))
         fill = bool(element.get("fill"))
         if layer == "leader":
-            css, fill_attr, stroke_attr = "leader", "none", "#111111"
+            if fill:
+                css, fill_attr, stroke_attr = "leader-fill", "#111111", "none"
+            else:
+                css, fill_attr, stroke_attr = "leader", "none", "#111111"
         elif layer == "wire":
             css, fill_attr, stroke_attr = "wire", "none", "#111111"
         elif layer in ("frame", "titleblock"):

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from typing import Any, Iterable, Mapping
 
 from ..geometry import Point, Rect
@@ -373,10 +374,35 @@ def build_scene(labeled: dict, page: dict | None = None,
         leader = item.get("leader")
         if leader:
             leader_id = "leader:%s:%s" % (owner, kind)
+            pts = [(float(p[0]), float(p[1])) for p in leader]
             elements.append({"id": leader_id, "type": "path", "layer": "leader",
-                             "points": [[float(p[0]), float(p[1])] for p in leader],
+                             "points": [[p[0], p[1]] for p in pts],
                              "closed": False, "fill": False,
-                             "stroke_width": spec.pt_to_cell(0.35)})
+                             "stroke_width": spec.pt_to_cell(0.40)})
+            # A small filled arrowhead makes the leader unambiguously an
+            # annotation pointer rather than a (possibly random-looking) wire.
+            if len(pts) >= 2:
+                sx, sy = pts[-2]
+                tx, ty = pts[-1]
+                dx, dy = tx - sx, ty - sy
+                length = math.hypot(dx, dy)
+                if length > 0.06:
+                    ux, uy = dx / length, dy / length
+                    size = min(0.14, length * 0.45)
+                    bx, by = tx - ux * size, ty - uy * size
+                    px, py = -uy * size * 0.42, ux * size * 0.42
+                    elements.append({
+                        "id": leader_id + ":arrow", "type": "path",
+                        "layer": "leader",
+                        "points": [[tx, ty], [bx + px, by + py],
+                                   [bx - px, by - py]],
+                        "closed": True, "fill": True,
+                        "stroke_width": spec.pt_to_cell(0.40)})
+                else:
+                    elements.append({
+                        "id": leader_id + ":dot", "type": "circle",
+                        "layer": "leader", "cx": tx, "cy": ty, "r": 0.035,
+                        "fill": True, "stroke_width": spec.pt_to_cell(0.40)})
         elements.append({"id": element_id, "type": "text", "layer": "label",
                          "x": x, "y": y, "text": text,
                          "font_size": text_style.size_cell,

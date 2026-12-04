@@ -91,15 +91,14 @@ def _clamp_to_rect(point: Point, rect: Rect) -> Point:
 
 
 def leader_path(rect: Rect, anchor: Point, face: str) -> tuple[tuple[float, float], ...]:
-    """Orthogonal leader from the label box edge to the owner attachment."""
+    """Straight leader from the label box edge to the owner attachment.
+
+    A diagonal leader is deliberately *not* orthogonal: it must read as an
+    annotation pointer, never as a wire.  The renderer additionally puts a
+    small filled arrowhead at the anchor end.
+    """
     start = _clamp_to_rect(anchor, rect)
-    if abs(start.x - anchor.x) < 1e-6 or abs(start.y - anchor.y) < 1e-6:
-        return ((start.x, start.y), (anchor.x, anchor.y))
-    if face.startswith("above") or face.startswith("below"):
-        elbow = Point(start.x, anchor.y)
-    else:
-        elbow = Point(anchor.x, start.y)
-    return ((start.x, start.y), (elbow.x, elbow.y), (anchor.x, anchor.y))
+    return ((start.x, start.y), (anchor.x, anchor.y))
 
 
 def _candidate(task: LabelTask, rect: Rect, face: str, style: TextStyle,

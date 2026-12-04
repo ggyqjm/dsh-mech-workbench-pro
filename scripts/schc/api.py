@@ -40,29 +40,30 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     routed = solve_route(design, placement, symbols)
     labeled = solve_labels(design, routed, symbols)
     out = str(spec["out"])
-    try:
-        from .render import sidecar as render_sidecar
-        from .render import tikz as render_tikz
-        from .verify.report import build as build_report
-
-        result = render_tikz.write(labeled, out)
-        result["backend"] = "schc-tikz"
-        result["label_stats"] = labeled.get("label_stats")
-        sidecar_path = out[:-4] + ".geom.json" if out.lower().endswith(".png") else out + ".geom.json"
-        render_sidecar.write(labeled, sidecar_path)
-        result["geom"] = sidecar_path
-        result["report"] = build_report(design, routed=routed, labeled=labeled,
-                                        symbols=symbols)
-        return result
-    except Exception as tikz_exc:  # noqa: BLE001 - SVG path is a deliberate fallback
+    # Fail loud: no silent TikZ→SVG downgrade.  SVG is only used when the
+    # caller explicitly asks for it with render_backend="svg".
+    if str(spec.get("render_backend") or "").strip().lower() == "svg":
         from .render import svg as render_svg
 
         svg_path = out[:-4] + ".svg" if out.lower().endswith(".png") else out
         render_svg.write(labeled, svg_path)
         return {"ok": True, "backend": "schc-svg", "out": out,
                 "svg": svg_path, "page_cm": labeled.get("page"),
-                "label_stats": labeled.get("label_stats"),
-                "tikz_error": "%s: %s" % (type(tikz_exc).__name__, tikz_exc)}
+                "label_stats": labeled.get("label_stats")}
+
+    from .render import sidecar as render_sidecar
+    from .render import tikz as render_tikz
+    from .verify.report import build as build_report
+
+    result = render_tikz.write(labeled, out)
+    result["backend"] = "schc-tikz"
+    result["label_stats"] = labeled.get("label_stats")
+    sidecar_path = out[:-4] + ".geom.json" if out.lower().endswith(".png") else out + ".geom.json"
+    render_sidecar.write(labeled, sidecar_path)
+    result["geom"] = sidecar_path
+    result["report"] = build_report(design, routed=routed, labeled=labeled,
+                                    symbols=symbols)
+    return result
 
 
 def render(spec: dict[str, Any], engine: str | None = None) -> dict[str, Any]:

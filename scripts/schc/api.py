@@ -43,8 +43,19 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     render_config: dict[str, Any] = {}
     if any(getattr(sheet, "ports", None) for sheet in design.sheets):
         render_config = {"margin": 0.75, "port_labels_outside": True}
+    from .symbols.canonical import GATE_KINDS
+    digital_only = bool(design.sheets) and all(
+        all(component.kind in GATE_KINDS for component in sheet.components)
+        and len(sheet.components) >= 4
+        for sheet in design.sheets if sheet.components)
+    route_config = dict(render_config)
+    if digital_only:
+        # Gate pins are deliberately at ±0.175/±0.525 around the symbol
+        # centre; a 0.05-cell route grid resolves those endpoints instead of
+        # snapping them to 0.5 and leaving open stubs.
+        route_config["grid"] = 0.05
     placement = solve_placement(design, symbols, render_config or None)
-    routed = solve_route(design, placement, symbols)
+    routed = solve_route(design, placement, symbols, route_config or None)
     labeled = solve_labels(design, routed, symbols, render_config or None)
     out = str(spec["out"])
     # Fail loud: no silent TikZ→SVG downgrade.  SVG is only used when the

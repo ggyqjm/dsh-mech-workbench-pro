@@ -449,10 +449,17 @@ def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout,
                               else layout.w - layout.margin * 0.50)
                     anchor = "middle"
                     size_scale = 0.86
+                    # Right-side port leads often run along the frame border;
+                    # put a low output name below the arrow so the lead cannot
+                    # cross it, while high ports keep the label on the arrow.
+                    if side == "right" and y < layout.h / 2.0:
+                        text_y = y - 0.28
+                    else:
+                        text_y = y
                 else:
                     text_x = x + 0.18 if side == "left" else x - 0.18
                     anchor = "start" if side == "left" else "end"
-                text_y = y
+                    text_y = y
             else:
                 x = layout.margin + frac * (layout.w - 2 * layout.margin)
                 if layout.y_axis == "up":

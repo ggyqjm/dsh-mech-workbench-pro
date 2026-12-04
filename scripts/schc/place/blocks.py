@@ -123,6 +123,26 @@ def _gate_pin_nets(graph: DesignGraph, ref: str) -> tuple[str | None, str | None
     return pins[ins[0]], pins[outs[0]]
 
 
+def _recognize_single_gates(graph: DesignGraph,
+                            consumed: set[str]) -> list[Block]:
+    """Two-input (or wider) gates are single blocks, not op-amp stages.
+
+    ``_recognize_gate_chains`` deliberately only chains single-input gates
+    (inverters/buffers).  A multi-input AND/XOR/OR has one output and several
+    inputs, so it cannot be a chain link but is still a first-class gate block.
+    Without this pass ``_recognize_clusters`` swallowed the whole gate network
+    as one cluster and the digital column layout never saw individual gates.
+    """
+    blocks: list[Block] = []
+    for ref in sorted(graph.components):
+        if ref in consumed or graph.roles.get(ref) != ROLE_GATE:
+            continue
+        consumed.add(ref)
+        blocks.append(Block(bid="gate_%s" % ref, kind="gate", refs=[ref],
+                            roles={ref: "gate"}, info={"order": [ref]}))
+    return blocks
+
+
 def _recognize_gate_chains(graph: DesignGraph,
                            consumed: set[str]) -> list[Block]:
     gate_refs = [ref for ref in sorted(graph.components)
@@ -780,6 +800,7 @@ def recognize(graph: DesignGraph, flow: FlowInfo,
     consumed.update(terminal_refs)   # 单端符号不参与链/簇识别，稍后吸附
     blocks: list[Block] = []
     blocks.extend(_recognize_gate_chains(graph, consumed))
+    blocks.extend(_recognize_single_gates(graph, consumed))
     two_refs = [ref for ref in sorted(graph.components)
                 if graph.roles.get(ref) == ROLE_TWO_TERMINAL]
     blocks.extend(_recognize_bridges(graph, two_refs, consumed))

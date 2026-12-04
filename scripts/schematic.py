@@ -1100,14 +1100,11 @@ def main(argv):
         special = (isinstance(spec.get("struct"), dict)
                    or isinstance(spec.get("curve"), dict)
                    or isinstance(spec.get("waveform"), dict))
-        if _engine in ("schc", "v3", "schc-native", "v2-schc",
-                       "schc-compat", "schc-v1", "compat"):
-            # Schematic Compiler v3.  "schc" is the native compiler;
-            # "schc-compat" keeps the v1 TikZ emitter as a fallback.
-            import schc.api
-            result = schc.api.render(spec, engine=_engine)
-        elif special:
-            # 专用渲染器不受 backend 影响（任务书 Z1-B）；请求过就明说
+        if special:
+            # Z1-B：struct/curve/waveform 是无网表的模板图，必须**先于**
+            # engine/backend 路由命中专用渲染器。否则 engine="schc" 会把它们
+            # 送进 schc.api.render（需要 netlist）并以"网表为空"失败。
+            # 专用渲染器不受 backend 影响；请求过非 auto backend 就明说。
             if isinstance(spec.get("struct"), dict):
                 import schematic_struct
                 result = schematic_struct.render_struct(spec)
@@ -1117,9 +1114,16 @@ def main(argv):
             else:
                 import schematic_wave
                 result = schematic_wave.render_wave(spec)
+            result["backend"] = "figure"
             if backend != "auto":
                 result.setdefault("warnings", []).append(
                     "struct/curve/waveform 走专用渲染器，backend=%r 被忽略" % backend)
+        elif _engine in ("schc", "v3", "schc-native", "v2-schc",
+                         "schc-compat", "schc-v1", "compat"):
+            # Schematic Compiler v3.  "schc" is the native compiler;
+            # "schc-compat" keeps the v1 TikZ emitter as a fallback.
+            import schc.api
+            result = schc.api.render(spec, engine=_engine)
         elif backend == "circuitikz":
             import schematic_tikz
             result = schematic_tikz.render(spec)  # 强制 TikZ：不降级，错误原样上抛

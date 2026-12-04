@@ -56,6 +56,11 @@ DEFAULTS: dict[str, Any] = {
     "source_kinds": ("V", "VAC", "I", "VREF", "BATTERY"),
     "ground_kinds": ("ground",),
     "port_kinds": ("port",),
+    # Logic gates share the ``in1/in2/out`` pin names with op-amps; role
+    # classification must look at the symbol kind before treating those pins
+    # as an op-amp stage (otherwise a full adder becomes 5 op-amp blocks).
+    "gate_kinds": ("AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT",
+                   "BUFFER", "TRI", "SCHMITT"),
     # ---- 缺失符号兜底（与 kind 无关的通用尺寸策略，仅用于库未提供该 kind 时）----
     "fallback_size": [1.0, 1.0],   # 通用占位外接矩形（宽, 高）
     "derive_missing": True,        # False：缺失符号直接报错（严格模式）

@@ -24,6 +24,7 @@ from typing import Any, Mapping, Sequence
 from .. import ir
 from ..geometry import EPS, Point, Rect, bbox_of_points, polyline_length, \
     segment_rect_intersects
+from ..symbols.canonical import GATE_KINDS
 from .bundle import Bundle, BundleRegistry, bundle_report, detect_bundles
 from .cleanup import CleanResult, cleanup_net, junctions_from_wires, segments_from_wires
 from .conflicts import RouteStore, classify_orthogonal
@@ -303,13 +304,32 @@ class Router:
                                   ("%s:p%d" % (sheet_id, pid + 1)))
                               for pid in pages_of_net if pid != index],
                 })
+            digital_page = bool(nets) and all(
+                net.klass in ("digital", "power", "ground", "nc") for net in nets) and \
+                sum(1 for comp in components if comp.kind in GATE_KINDS) >= 4
+            port_page = digital_page
+            page_port_objs = [
+                ir.Port(name=str(item.get("name") or ""),
+                        net=str(item.get("net") or ""),
+                        direction=str(item.get("direction") or "passive"),
+                        side=str(item.get("side") or "") or None)
+                for item in page_ports
+                if port_page
+                and str(item.get("name") or "")
+                and str(item.get("kind") or "external") != "interpage"
+            ]
             page_sheet = ir.Sheet(
                 id=page_id, components=components, nets=nets,
-                ports=[],
+                ports=page_port_objs,
                 constraints=list(getattr(sheet, "constraints", []) or []))
+            page_margin = (float(self._page_field(page, "margin",
+                                                  self.config.margin))
+                           if port_page else 0.30)
             page_placement = {
                 "poses": {ref: poses[ref] for ref in refs if ref in poses},
                 "sheet_sizes": {page_id: {"w": w, "h": h}},
+                "pages": [{"id": page_id, "sheet": sheet_id,
+                           "w": w, "h": h, "margin": page_margin}],
                 "cost": dict(placement_dict.get("cost") or {}),
             }
             model = build_sheet_model(page_sheet, page_placement, self.symbols,
@@ -527,8 +547,11 @@ class Router:
                                                              tuple[tuple[Point, Point], ...] | None]]] = {}
         pin_points_by_net = {net.name: [pin.point for pin in net.pins]
                              for net in model.nets}
-        port_slots = _port_slots(model.ports, model.bounds.width,
-                                 model.bounds.height)
+        port_slots = _port_slots(
+            model.ports,
+            float(getattr(model, "page_width", 0.0) or model.bounds.width),
+            float(getattr(model, "page_height", 0.0) or model.bounds.height),
+            margin=float(getattr(model, "page_margin", 0.30)))
         port_by_net: dict[str, dict[str, Any]] = {}
         for slot in port_slots:
             port_by_net.setdefault(str(slot["net"]), slot)
@@ -565,12 +588,31 @@ class Router:
                         escape_points.append(candidate_escape)
                     chosen.append((net.name, escape_point))
                     escape_options[(net.name, pin.key)] = options
-                if len(net.pins) == 1 and has_port:
+                if has_port and (len(net.pins) == 1
+                                 or bool(getattr(model, "digital", False))):
+                    # Every port net needs the page-border point as a real
+                    # terminal.  Restricting this to single-pin nets left
+                    # A/B/CIN/S/COUT unconnected on multi-gate pages, so the
+                    # router only joined the component pins to each other.
+                    # Analog pages keep the legacy single-pin-only behaviour
+                    # so frozen native figures do not move.
                     slot = port_by_net[net.name]
                     port_point = Point(float(slot["x"]), float(slot["y"]))
-                    terminals.append(Terminal(pin_point=port_point,
-                                              route_point=port_point,
-                                              stub=None))
+                    # Lead the port a short way into the frame before the
+                    # general router takes over; otherwise a right-side port
+                    # can only be reached by looping outside the frame.
+                    side = str(slot.get("side") or "left")
+                    if side == "left":
+                        interior = Point(port_point.x + 0.35, port_point.y)
+                    elif side == "right":
+                        interior = Point(port_point.x - 0.35, port_point.y)
+                    elif side == "top":
+                        interior = Point(port_point.x, port_point.y - 0.35)
+                    else:
+                        interior = Point(port_point.x, port_point.y + 0.35)
+                    terminals.append(Terminal(
+                        pin_point=port_point, route_point=interior,
+                        stub=((port_point, interior),)))
             terminals_by_net[net.name] = terminals
             all_escape_options.update(escape_options)
 
@@ -583,7 +625,7 @@ class Router:
         bundles = detect_bundles(model.nets, config, constraints)
         port_nets = {str(slot["net"]) for slot in port_slots
                      if str(slot.get("kind") or "external") != "interpage"
-                     and any(net.name == str(slot["net"]) and len(net.pins) == 1
+                     and any(net.name == str(slot["net"])
                              for net in model.nets)}
         return _Prepared(model=model, obstacles=obstacles,
                          obstacle_by_ref=obstacle_by_ref,
@@ -682,6 +724,14 @@ class Router:
                     routed[name] = port_clean
                     store.add_net(name, segments_from_wires(port_clean.wires))
                     continue
+                if (getattr(model, "digital", False) and len(net.pins) > 1):
+                    tree = self._route_digital_port_tree(
+                        net, active_terminals, prep, store)
+                    if tree is not None and self._pins_covered(
+                            tree, active_terminals):
+                        routed[name] = tree
+                        store.add_net(name, segments_from_wires(tree.wires))
+                        continue
 
             # ---- failure: complete rip-up -----------------------------------
             blockers = self._find_blockers(result, terminals, prep.grid, store)
@@ -1131,6 +1181,66 @@ class Router:
         return unique
 
     # -- port nets ---------------------------------------------------------
+    def _route_digital_port_tree(self, net: NetSpec,
+                                 terminals: Sequence[Terminal],
+                                 prep: _Prepared, store: RouteStore
+                                 ) -> CleanResult | None:
+        """Deterministic comb route for a multi-pin digital port net.
+
+        Ordinary A* cannot get from a page-border arrow, across the port band,
+        to several gate pins: the arrows themselves sit on every left/right
+        lane.  Build one trunk in the free channel beside the pins and drop a
+        short branch on each pin; validate every segment with the same rules as
+        the normal router.
+        """
+        if len(terminals) < 3:
+            return None
+        model = prep.model
+        port = terminals[-1].pin_point
+        pins = [term.pin_point for term in terminals[:-1]]
+        lead_ys = [port.y]
+        span_x0 = min([port.x] + [pin.x for pin in pins])
+        span_x1 = max([port.x] + [pin.x for pin in pins])
+        for body in model.bodies:
+            if body.x1 <= span_x0 or body.x0 >= span_x1:
+                continue
+            if body.y0 - 0.05 <= port.y <= body.y1 + 0.05:
+                lead_ys.extend([body.y1 + 0.10, body.y0 - 0.10])
+        lead_ys = sorted(set(round(value, 6) for value in lead_ys),
+                         key=lambda value: (abs(value - port.y), value))
+        for offset in (0.55, 0.70, 0.40, 0.90):
+            trunk_x = min(pin.x for pin in pins) - offset
+            if trunk_x < model.bounds.x0 + 0.05:
+                continue
+            for lead_y in lead_ys:
+                ys = [pin.y for pin in pins] + [lead_y]
+                wires = [[Point(port.x, port.y), Point(port.x, lead_y),
+                          Point(trunk_x, lead_y)],
+                         [Point(trunk_x, min(ys)), Point(trunk_x, max(ys))]]
+                for pin in pins:
+                    wires.append([Point(trunk_x, pin.y), pin])
+                segments: list[tuple[Point, Point]] = []
+                bad = False
+                for polyline in wires:
+                    for start, end in zip(polyline, polyline[1:]):
+                        if abs(start.x - end.x) > EPS and abs(start.y - end.y) > EPS:
+                            bad = True
+                            break
+                        if abs(start.x - end.x) < EPS and abs(start.y - end.y) < EPS:
+                            continue
+                        segments.append((start, end))
+                    if bad:
+                        break
+                if bad or not segments:
+                    continue
+                if not all(self._segments_safe([segment], net.name, model, prep, store)
+                           for segment in segments):
+                    continue
+                return CleanResult(wires=wires,
+                                   junctions=junctions_from_wires(wires),
+                                   segment_count=len(segments))
+        return None
+
     def _route_port_net(self, net: NetSpec, terminals: Sequence[Terminal],
                         prep: _Prepared, store: RouteStore
                         ) -> CleanResult | None:

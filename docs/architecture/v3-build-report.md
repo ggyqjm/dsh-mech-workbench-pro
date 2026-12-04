@@ -22,7 +22,7 @@
 
 ### 1.3 布局 / 布线 / 标注
 
-- `place`：约束 schema（align/symmetry/keepout/proximity/page）硬约束、确定性退火+局部搜索、`edge_clearance=0.2`、严格分页（F3 10.3cm 问题消除，G17 cell 0.693→0.966）。
+- `place`：约束 schema（align/symmetry/keepout/proximity/page）硬约束、确定性退火+局部搜索、`edge_clearance=0.2`、严格分页（F3 10.3cm 问题消除，G17 cell 0.693→0.966）；纯门级多门页按 rank 列布局（全加器 X1/A1 → X2/A2 → O1）。
 - `route`：页感知、方向 A* + Steiner + 完整 rip-up/多起点、真差分对平行/等长、总线 trunk、失败引脚 stitch、`wire_clearance=0.12`。
 - `label`：真实 TikZ `fontprobe` 度量缓存、每页全局求解、leader line、designator 必保、net/value 不可放时降级而不是 solver=none。
 
@@ -75,7 +75,7 @@
 | native golden gate（42+7） | **41/41 pass（+8 template skip）** | 34 张电气 + 7 张合成 `SYN01`–`SYN07`；8 张模板单列 skip |
 | native 视觉基线 | **41** | 34 张黄金电气图 + 7 张合成图 `SYN01`–`SYN07`；8 张模板不在其中 |
 
-- 三套账互不混用：`42` 是黄金语料总量（34+8），`41` 是 native 图/视觉基线（34+7），`34` 是质量门实际判定的电气 golden 子集。黄金报告的 `49 entries` = 42 金样 + 7 合成，与此口径一致。
+- 三套账互不混用：`42` 是黄金语料总量（34 电气 + 8 模板），`41` 是 native 图/视觉基线（34 电气 + 7 合成 `SYN01`–`SYN07`），`34` 是质量门实际判定的电气 golden 子集。`native_golden` 的 `49 entries` = 41 native + 8 模板 skip（= 42 金样 + 7 合成），与此口径一致。
 
 ### 4.2 兼容层边界（刻意保留，非回归）
 
@@ -84,8 +84,11 @@
 
 ### 4.3 版本与发布状态
 
-- 本次 v3 工作**未 bump 插件版本、未更新 CHANGELOG 发布说明、未发布 marketplace**。
-- 若要发布：先补 **版本号 bump + CHANGELOG entry + marketplace release note**，再执行发布。
+- 插件包版本已 bump 至 **3.0.0**（`package.json`），`CHANGELOG.md` 已新增
+  `## [3.0.0] - 2026-12-04` 发布说明（Schematic Compiler v3 里程碑）。
+- **marketplace 发布暂缓**，待用户明确确认后执行。
+- 发布口径：以 `3.0.0` + `[3.0.0]` CHANGELOG entry 为准；native 41/41、
+  visual 41/41、page 41/41、`run_all` 83/83。
 
 ### 4.4 native 轨道符号与端口版面（new）
 

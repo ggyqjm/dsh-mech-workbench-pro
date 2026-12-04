@@ -177,12 +177,118 @@ def _align_rail_blocks(arr: Arrangement, block_list: list[Block],
                                           rect.x1, rect.y1 + dy)
 
 
+def _digital_stage(blocks: list[Block], graph: DesignGraph) -> dict[str, int]:
+    """数字块的级深度：块输出网 → 下游块输入网的最长路（0 起）。
+
+    纯逻辑页的 flow.rank 往往被“多输入门共享输入端口”压平成同一层（最短
+    路口径），单靠它会让 X1/A1/X2/A2 挤进同一列。这里只看**块与块之间**
+    的驱动关系，得到教科书式的门级：X1/A1=0, X2/A2=1, O1=2。
+    """
+    inputs: dict[str, set[str]] = {block.bid: set() for block in blocks}
+    outputs: dict[str, set[str]] = {block.bid: set() for block in blocks}
+    for block in blocks:
+        for ref in block.refs:
+            for pin, net in graph.pins.get(ref, {}).items():
+                if graph.is_rail(net):
+                    continue
+                if pin == "out" or pin.startswith("out"):
+                    outputs[block.bid].add(net)
+                elif pin.startswith("in"):
+                    inputs[block.bid].add(net)
+    producer: dict[str, str] = {}
+    for block in sorted(blocks, key=lambda b: b.bid):
+        for net in sorted(outputs[block.bid]):
+            producer.setdefault(net, block.bid)
+    stage = {block.bid: 0 for block in blocks}
+    # 最长路松弛；迭代上限保证反馈环也终止（环节点退化为同列）。
+    for _ in range(len(blocks) + 1):
+        changed = False
+        for block in sorted(blocks, key=lambda b: b.bid):
+            preds = sorted({producer[net] for net in inputs[block.bid]
+                            if net in producer and producer[net] != block.bid})
+            value = max((stage[pred] + 1 for pred in preds), default=0)
+            if value != stage[block.bid]:
+                stage[block.bid] = value
+                changed = True
+        if not changed:
+            break
+    return stage
+
+
+def _arrange_digital_columns(blocks: list[Block],
+                             layouts: Mapping[str, Layout],
+                             graph: DesignGraph, flow: FlowInfo,
+                             config: Mapping[str, Any]) -> Arrangement | None:
+    """纯数字页：按门级列排布（左→右为 stage 增），列内自上而下按 bid。
+
+    仅当**所有**块都是 gate/inverter_chain 且至少 4 块时适用；否则返回
+    None，由调用方回落到原货架排布（模拟电路零影响）。
+    """
+    if len(blocks) < 4:
+        return None
+    if any(block.kind not in ("gate", "inverter_chain") for block in blocks):
+        return None
+    gap = float(config["gap"])
+    stage = _digital_stage(blocks, graph)
+    column: dict[str, int] = {}
+    for block in blocks:
+        # 任务口径：列 = 块内最小 flow.rank；门级深度作为下界，修复
+        # “共享输入端口把多级门压成同层”的最短路退化。
+        flow_column = min(int(flow.rank(ref)) for ref in block.refs)
+        column[block.bid] = max(flow_column, int(stage.get(block.bid, 0)))
+    values = sorted(set(column.values()))
+    compact = {value: index for index, value in enumerate(values)}
+    columns: dict[int, list[Block]] = {}
+    for block in sorted(blocks, key=lambda b: (compact[column[b.bid]], b.bid)):
+        columns.setdefault(compact[column[block.bid]], []).append(block)
+    ordered_columns = [columns[index] for index in range(len(columns))]
+
+    poses: dict[str, dict[str, Any]] = {}
+    rects: dict[str, Rect] = {}
+    row_of: dict[str, int] = {}
+    cursor_x = 0.0
+    for column_index, members in enumerate(ordered_columns):
+        column_w = max(layouts[block.bid].bbox.width for block in members)
+        total_h = (sum(layouts[block.bid].bbox.height for block in members)
+                   + gap * (len(members) - 1))
+        y_cursor = total_h / 2.0
+        for block in members:
+            layout = layouts[block.bid]
+            center_y = y_cursor - layout.bbox.height / 2.0
+            dx = cursor_x - layout.bbox.x0
+            dy = center_y - (layout.bbox.y0 + layout.bbox.y1) / 2.0
+            for ref, pose in layout.poses.items():
+                poses[ref] = {"x": round(float(pose["x"]) + dx, 6),
+                              "y": round(float(pose["y"]) + dy, 6),
+                              "rot": int(pose["rot"]),
+                              "mirror": int(pose["mirror"])}
+            bbox = layout.bbox
+            rects[block.bid] = Rect(bbox.x0 + dx, bbox.y0 + dy,
+                                    bbox.x1 + dx, bbox.y1 + dy)
+            row_of[block.bid] = column_index
+            y_cursor -= layout.bbox.height + gap
+        cursor_x += column_w + gap
+    if not poses:
+        return None
+    content = Rect(min(r.x0 for r in rects.values()),
+                   min(r.y0 for r in rects.values()),
+                   max(r.x1 for r in rects.values()),
+                   max(r.y1 for r in rects.values()))
+    return Arrangement(poses=poses, content=content, block_rects=rects,
+                       rows=[[block.bid for block in members]
+                             for members in ordered_columns],
+                       row_of=row_of)
+
+
 def arrange(blocks: list[Block], layouts: Mapping[str, Layout],
             graph: DesignGraph, flow: FlowInfo,
             config: Mapping[str, Any], width_limit: float | None,
             variant: int = 0) -> Arrangement:
     """把块排成货架；variant=1 时同一层内按高度降序（减少行高浪费）。"""
     cfg = normalize_config(config)
+    digital = _arrange_digital_columns(blocks, layouts, graph, flow, cfg)
+    if digital is not None:
+        return digital
     gap = float(cfg["gap"])
     ordered = sorted(blocks, key=lambda b: _block_rank_key(b, flow))
     if variant:

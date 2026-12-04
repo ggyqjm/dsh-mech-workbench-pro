@@ -3,6 +3,31 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.0.0] - 2026-12-04
+
+**一句话**：Schematic Compiler v3 里程碑——native 编译器成为默认路径，
+canonical 符号单源 200 类、PageIR 多页、约束布局、页感知布线/DRC、
+真实字体度量、TikZ/SVG 同源与 page-aware 验证全部落地。
+
+**状态**：`schc_gate` 18/18 PASS；canonical anchor 200/200；native golden
+**41/41**（34 电气 + 7 合成 `SYN01`–`SYN07`）+ **8 模板 skip**、**0 allowlist**；
+visual **41/41 SSIM 1.0000**；page gate **41/41**、0 error；`run_all` **83/83**。
+账目：黄金语料 42 = 34 电气 + 8 模板；native_golden 49 = 41 native + 8 模板 skip。
+
+**发布**：插件包版本 **3.0.0**；marketplace 发布**暂缓**，待用户明确确认后执行。
+
+### Added
+- **v3 native 编译器默认**：`engine="schc"` 走 canonical SymbolSpec + PageIR + native passes；`schc-native`/`v2-native` 为 native 别名。
+- **200 类 canonical 符号**：`symbols/*.json` 单源，`generate --check` 可复现；Q/M/J/U 用实测锚点；门类带 ANSI/IEC 变体；IC/Block/Header/R_array/MIXER_RING 支持动态引脚。
+- **PageIR 多页/层次**：PagePort external/interpage/inter-sheet/rail，自动分页；每页独立 `scene_hash`。
+- **native 数字列布局**：多门逻辑页按门级 rank 分列（全加器 X1/A1 → X2/A2 → O1），多输入门不再被误判为 op-amp 级；多脚端口网接到页框。
+- **native VCC/GND 轨符号**：电源网画 supply bar，地网画 ground ladder；ported sheet 用 0.75 cell 页边距 + `port_labels_outside`，端口名落在页面边距内。
+
+### Changed
+- 布局/布线/标注：约束求解、页感知 A*+Steiner、真差分对、真实 TikZ 字体度量、leader line。
+- 验证：native golden 0 allowlist、visual SSIM、determinism、perf、random1000 全接入。
+- 兼容边界：`backend="mpl"` 冻结为 v1 兼容（v3 不维护 mpl 画笔，无 native→mpl 回退）；`engine="schc-compat"` 仅显式 fallback（依赖 v1 `schematic_tikz`，不进 native 质量门）。
+
 ## [1.16.0] - 2026-12-02
 
 **一句话**：v1.16 布局可读性收口——V-CHK 防作弊门、K-14 电源轨 I31 豁免、

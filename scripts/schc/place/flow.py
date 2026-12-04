@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
-from .graph import DesignGraph, ROLE_TRANSISTOR
+from .graph import DesignGraph, ROLE_GATE, ROLE_TRANSISTOR
 
 SOURCE_ROLE_KINDS = ("V", "VAC", "I", "VREF", "BATTERY")
 
@@ -55,9 +55,13 @@ def _seed_nets(graph: DesignGraph, sources: Iterable[str]) -> set[str]:
         for pin, net in graph.pins.get(ref, {}).items():
             if not graph.is_rail(net):
                 seeds.add(net)
-    # 只有一个器件引脚、又不是轨的网 → 外部端子，也是源
+    # 只有一个器件引脚、又不是轨的网 → 外部端子，也是源。输出端口不是
+    # 源：把 S/COUT 当成第 0 层会让后面的 XOR/OR 全部退回输入列。
     for net, members in graph.net_pins.items():
         if graph.is_rail(net) or net in seeds:
+            continue
+        if any(p.direction in ("out", "bidir")
+               for p in graph.ports.get(net, [])):
             continue
         if len(members) == 1:
             seeds.add(net)
@@ -90,6 +94,31 @@ def analyse_flow(graph: DesignGraph, config: Mapping[str, Any]) -> FlowInfo:
         for ref in sorted(graph.components):
             signal_nets = [net for _, net in sorted(graph.pins.get(ref, {}).items())
                            if not graph.is_rail(net)]
+            role = graph.roles.get(ref)
+            gate_kinds = tuple(config.get("gate_kinds") or ())
+            if role == ROLE_GATE and graph.components[ref].kind in gate_kinds:
+                # A logic gate belongs to the stage after its *latest input*;
+                # ``min`` would pull an XOR fed by a first-stage gate and a
+                # primary input back into the input column.  Never include the
+                # gate's own output net in its stage calculation.
+                in_nets = [net for pin, net in sorted(graph.pins.get(ref, {}).items())
+                           if pin.startswith("in") and not graph.is_rail(net)]
+                known = [net_rank[net] for net in in_nets if net in net_rank]
+                if not known:
+                    continue
+                best = max(known) + 1
+                gate_rank = best
+                if comp_rank.get(ref) != gate_rank:
+                    comp_rank[ref] = gate_rank
+                    changed = True
+                out_nets = [net for pin, net in sorted(graph.pins.get(ref, {}).items())
+                            if pin == "out" or pin.startswith("out")]
+                for net in out_nets:
+                    old = net_rank.get(net)
+                    if old is None or old != gate_rank:
+                        net_rank[net] = gate_rank
+                        changed = True
+                continue
             known = [net_rank[net] for net in signal_nets if net in net_rank]
             if not known:
                 continue

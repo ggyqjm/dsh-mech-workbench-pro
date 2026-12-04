@@ -13,6 +13,7 @@ from typing import Any, Iterable, Mapping
 
 from .. import ir
 from ..geometry import Point, Rect
+from ..symbols.canonical import GATE_KINDS
 from ..symbols.spec import SymbolSpec
 
 _EPS = 1e-9
@@ -197,6 +198,10 @@ class SheetModel:
     bounds: Rect
     constraints: list[dict[str, Any]] = field(default_factory=list)
     ports: list[dict[str, Any]] = field(default_factory=list)
+    page_margin: float = 0.30
+    page_width: float = 0.0
+    page_height: float = 0.0
+    digital: bool = False
 
     def net(self, name: str) -> NetSpec | None:
         for net in self.nets:
@@ -392,6 +397,25 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
         nets.append(NetSpec(name=net.name, klass=net.klass, pins=net_pins,
                             constraints=dict(net.constraints)))
 
+    # Port arrows live at the page frame margin, not at a fixed 0.3.  Only
+    # all-digital pages get the wide native port band; analog page geometry
+    # must stay byte-identical to the frozen natives.
+    digital = bool(nets) and (
+        all(net.klass in ("digital", "power", "ground", "nc") for net in nets)
+        or (bool(sheet.components) and all(
+            component.kind in GATE_KINDS for component in sheet.components))
+    ) and sum(1 for component in sheet.components
+              if component.kind in GATE_KINDS) >= 4
+    page_margin = 0.30
+    if digital:
+        for page in (placement_data.get("pages") or []):
+            if isinstance(page, Mapping) and str(page.get("sheet")) == str(sheet.id):
+                try:
+                    page_margin = float(page.get("margin", page_margin))
+                except (TypeError, ValueError):
+                    pass
+                break
+
     # Bounds: declared sheet size is authoritative; content only expands it when
     # the placement genuinely overflows the page (no artificial margin inflation).
     size = sheet_sizes.get(sheet.id)
@@ -409,7 +433,7 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
         bounds = Rect(0.0, 0.0, width, height)
         if content is not None:
             if (content.x0 < -_EPS or content.y0 < -_EPS
-                    or content.x1 > bounds.x1 + _EPS or content.y1 > bounds.y1 + _EPS):
+                    or content.x1 > width + _EPS or content.y1 > height + _EPS):
                 bounds = bounds.union(content)
     elif content is not None:
         bounds = content.expand(margin)
@@ -421,6 +445,9 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
 
     return SheetModel(sheet_id=sheet.id, components=components, pins=pins,
                       nets=nets, bodies=bodies, bounds=bounds,
+                      page_margin=page_margin,
+                      page_width=width, page_height=height,
+                      digital=digital,
                       constraints=[dict(item) for item in
                                    (getattr(sheet, "constraints", None) or [])],
                       ports=[{

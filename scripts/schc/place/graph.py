@@ -199,8 +199,16 @@ def device_role(shape: PartShape, config: Mapping[str, Any]) -> str:
     names = set(shape.pins)
     if {"B", "C", "E"} <= names or {"G", "D", "S"} <= names:
         return ROLE_TRANSISTOR
+    # Gate symbols deliberately reuse the in1/in2/out pin names of an op-amp;
+    # without the kind check every AND/XOR became an ``opamp_stage`` block and
+    # the digital layout degenerated into five independent op-amp stages.
+    if kind in tuple(config.get("gate_kinds", ())):
+        return ROLE_GATE
     if {"in1", "in2", "out"} <= names:
         return ROLE_OPAMP
+    # Unknown devices with in/out pins (regulator ICs, modules) keep the legacy
+    # gate role so block grouping/templates stay byte-identical to the frozen
+    # natives; flow only applies gate-stage ranking to real logic gate kinds.
     if "out" in names and any(n.startswith("in") for n in names):
         return ROLE_GATE
     if len(names) == 1:

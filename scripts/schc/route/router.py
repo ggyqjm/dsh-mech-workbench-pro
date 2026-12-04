@@ -702,6 +702,18 @@ class Router:
                 bundle_failed.add(bundle.name)
 
             active_terminals = self._active_terminals(net, prep, store)
+            # On digital pages a multi-pin port net gets the deterministic
+            # comb first: A* tends to loop around the outside of the frame
+            # because the port arrow sits on every border lane.
+            if (getattr(model, "digital", False)
+                    and name in prep.port_by_net and len(net.pins) > 1):
+                tree = self._route_digital_port_tree(
+                    net, active_terminals, prep, store)
+                if tree is not None and self._pins_covered(
+                        tree, active_terminals):
+                    routed[name] = tree
+                    store.add_net(name, segments_from_wires(tree.wires))
+                    continue
             result = route_net(net, active_terminals, prep.grid, store, config,
                                prep.registry)
             clean = (cleanup_net(result.segments,
@@ -724,7 +736,8 @@ class Router:
                     routed[name] = port_clean
                     store.add_net(name, segments_from_wires(port_clean.wires))
                     continue
-                if (getattr(model, "digital", False) and len(net.pins) > 1):
+                if (getattr(model, "digital", False)
+                        and name in prep.port_by_net and len(net.pins) > 1):
                     tree = self._route_digital_port_tree(
                         net, active_terminals, prep, store)
                     if tree is not None and self._pins_covered(
@@ -1208,9 +1221,16 @@ class Router:
                 lead_ys.extend([body.y1 + 0.10, body.y0 - 0.10])
         lead_ys = sorted(set(round(value, 6) for value in lead_ys),
                          key=lambda value: (abs(value - port.y), value))
-        for offset in (0.55, 0.70, 0.40, 0.90):
-            trunk_x = min(pin.x for pin in pins) - offset
-            if trunk_x < model.bounds.x0 + 0.05:
+        left_side = port.x <= min(pin.x for pin in pins)
+        if left_side:
+            offsets = (0.15, 0.20, 0.10)
+        else:
+            offsets = (0.50, 0.70, 0.90, 1.20)
+        for offset in offsets:
+            trunk_x = (min(pin.x for pin in pins) - offset if left_side
+                       else max(pin.x for pin in pins) + offset)
+            if (trunk_x < model.bounds.x0 + model.page_margin + 0.05
+                    or trunk_x > model.bounds.x1 - model.page_margin - 0.05):
                 continue
             for lead_y in lead_ys:
                 ys = [pin.y for pin in pins] + [lead_y]

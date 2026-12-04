@@ -81,6 +81,7 @@
 
 - `backend="mpl"`：仍是 v1 兼容层；v3 **不维护 mpl 画笔**。这是刻意边界（intentional boundary），不是回归（regression）。
 - `engine="schc-compat"`：依赖 v1 `schematic_tikz`，**仅作 fallback**，不属于 native 质量门；native 主路径不依赖它。
+- 密集多门数字页（≥4 门）：产品路径走成熟 v1 digital renderer（K-25），native 数字列布局只保留给 ≤3 门/实验路径；这是可读性优先的边界，不把框外绕行当产品输出。
 
 ### 4.3 版本与发布状态
 

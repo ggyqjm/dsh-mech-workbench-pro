@@ -27,6 +27,7 @@ visual **41/41 SSIM 1.0000**；page gate **41/41**、0 error；`run_all` **83/83
 - 布局/布线/标注：约束求解、页感知 A*+Steiner、真差分对、真实 TikZ 字体度量、leader line。
 - 验证：native golden 0 allowlist、visual SSIM、determinism、perf、random1000 全接入。
 - 兼容边界：`backend="mpl"` 冻结为 v1 兼容（v3 不维护 mpl 画笔，无 native→mpl 回退）；`engine="schc-compat"` 仅显式 fallback（依赖 v1 `schematic_tikz`，不进 native 质量门）。
+- 密集多门数字页（≥4 门）：产品路径走成熟 v1 digital renderer（K-25），native 数字列布局只保留 ≤3 门/实验路径；可读性优先，框外绕行不进入产品输出。
 
 ## [1.16.0] - 2026-12-02
 

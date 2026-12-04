@@ -1072,6 +1072,29 @@ def _render_tikz_with_fallback(spec):
     return schematic_tikz.render(spec), None
 
 
+def _is_multigate_digital(spec: dict) -> bool:
+    """True for a pure gate-level netlist with >=4 gates.
+
+    The v3 native router is proven on analog and small gate pages; the mature
+    v1 digital renderer is still clearly better for dense multi-gate charts.
+    Keep that boundary explicit instead of pretending a broken native chart
+    is acceptable.
+    """
+    try:
+        from schc.symbols.canonical import GATE_KINDS
+    except Exception:  # noqa: BLE001
+        return False
+    netlist = spec.get("netlist")
+    if not isinstance(netlist, list) or not netlist:
+        return False
+    kinds = [str(item.get("type") or "") for item in netlist
+             if isinstance(item, dict)]
+    gates = sum(1 for kind in kinds if kind in GATE_KINDS)
+    return (gates >= 4
+            and all(kind in GATE_KINDS or kind.lower() == "port"
+                    for kind in kinds))
+
+
 def main(argv):
     spec = None
     i = 0
@@ -1118,6 +1141,17 @@ def main(argv):
             if backend != "auto":
                 result.setdefault("warnings", []).append(
                     "struct/curve/waveform 走专用渲染器，backend=%r 被忽略" % backend)
+        elif (_engine in ("schc", "v3", "schc-native", "v2-schc")
+              and _is_multigate_digital(spec)):
+            # Dense gate-level charts stay on the mature v1 digital renderer;
+            # the v3 native digital router is intentionally not used here until
+            # it beats this path on full-adder-class pages.
+            import schc.api
+            result = schc.api.render(spec, engine="schc-compat")
+            result["engine"] = _engine
+            result["backend_note"] = (
+                "digital-multigate: v1 digital renderer (v3 native digital "
+                "router held back for readability)")
         elif _engine in ("schc", "v3", "schc-native", "v2-schc",
                          "schc-compat", "schc-v1", "compat"):
             # Schematic Compiler v3.  "schc" is the native compiler;

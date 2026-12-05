@@ -1,7 +1,7 @@
 # REPORT-COST —— dsh-mech-workbench v3.0.1 调用成本优化
 
 - 基线：`D:\DSHwork\v117-work` @ `8c153d2`（tag `v3.0.1`）
-- 优化：`D:\DSHwork\v31-cost` 分支 `feat/cost-opt`（2 个 commit，未 push、未打 tag）
+- 优化：`D:\DSHwork\v31-cost` 分支 `feat/cost-opt`（3 个 commit，未 push、未打 tag；复审修正见 §7）
 - 复现工具：`test/cost_probe.mjs`（离线、mock ctx、不依赖宿主）
 
 ```powershell
@@ -157,6 +157,29 @@ commit：
 
 - `c68dfe1` perf(cost): compress 16 tool schemas 36393B -> 19658B (-46.0%)
 - `1383245` perf(cost): add detail compact|full tier to mech_analyze and solve_math
+
+## 7. 复审修正（v3.1.1，2026-12-05）
+
+复审发现并修复了 3 处“能用但不显式”的问题；不改任何计算路径。
+
+| 问题 | 处理 | 代价 |
+| --- | --- | --- |
+| `detail` 只有文字说明、没有 `enum` | 两处都加 `enum: ["compact","full"]`，非法值由 schema 拒绝 | schema +约 20 B/处 |
+| `mech_diagram` 未提示全量曲线 | description 加一句“先传 detail:\"full\" 取全量点；compact 每图 9 点折线偏粗” | +约 120 B |
+| 低频内核（semi/rf/signal/comm/mcu）压缩后缺参数示例 | 每个内核补 1 个完整示例 + `scripts/<kernel>.py` 的 `OP_PARAMS` / `scripts/op_examples.json` 入口 | +约 0.5 KB |
+
+**宿主下发口径实测（回答风险 1）**：用宿主自身的 `renderToolsSdk()` 生成 PTC 模式的 SDK 声明文本——
+
+| 口径 | v3.0.1 | v3.1.0 | v3.1.1（复审后） | v3.1.1 Δ |
+| --- | ---: | ---: | ---: | ---: |
+| PTC SDK 声明（含固定说明 + 16 工具） | 36,903 B | 20,771 B | **21,756 B** | **−41.0%** |
+| 工具描述部分（同口径） | 18,065 B | 7,552 B | 8,444 B | −53.3% |
+| 原生 JSON schema（对照） | 36,393 B | 19,658 B | **20,687 B** | **−43.1%** |
+
+结论：无论宿主走 PTC（SDK 文本）还是 native（JSON schema），插件侧常驻成本都下降 **≥41%**，“风险 1”不再悬空。
+
+> 复审修正让 schema 从 19,658 B 增至 20,687 B（+1,029 B ≈ +300 tokens），换来三项可用性保证；若仍要死守 ≤20 KB，可只保留 5 个内核的 `OP_PARAMS` 入口（约 −800 B），但会失去已写入的示例，建议保持现状。
+
 
 ## 6. 风险与未决
 

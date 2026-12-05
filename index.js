@@ -612,7 +612,8 @@ function registerTools(ctx) {
       },
       detail: {
         type: 'string',
-        description: 'compact（缺省）极值+每图≤9 关键点，不内嵌原始 JSON；full 全量点与完整原始 JSON（旧行为）。',
+        enum: ['compact', 'full'],
+        description: 'compact（缺省）极值+每图≤9 关键点（端点/极值/间断点保留），不内嵌原始 JSON；画图或需要精确曲线时用 full（全量点+完整原始 JSON，旧行为）。',
       },
     },
     timeoutMs: 180000,
@@ -703,7 +704,7 @@ function registerTools(ctx) {
     description:
       '画工程力学图并回传图片：轴力/剪力/弯矩/扭矩/应力分布/莫尔圆/挠曲线。preset（旧写法 kind 等价）取 axial|shear|moment|torque|stress|mohr|deflection；' +
       'panels 可把 N/Q/M 共享 x 轴纵向并列（最下图显示 x 刻度）。分段常值用 segments，曲线用 points，应力分布用 dist，平面应力用 sigma_x/sigma_y/tau_xy。' +
-      '只呈现你给的数据：反力与极值先用 mech_analyze 算。',
+      '只呈现你给的数据：反力与极值先用 mech_analyze 算。用 mech_analyze 的曲线画图时先传 detail:"full" 取全量点——compact 每图仅 9 点（端点/极值/间断点保留），折线会偏粗。',
     parameters: {
       spec: {
         type: 'json',
@@ -1199,7 +1200,8 @@ function registerTools(ctx) {
       'fermi_dirac、hall、srh、heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、' +
       'etch、cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、' +
       'opamp_design、noise_breakdown、cmrr_psrr、output_swing、sta_multi、parasitic、power_breakdown、clock_tree、' +
-      'conductivity、diffusion_current、lifetime、fermi_temperature、gummel、early_voltage、clm、dibl、mos_cv。返回 checks 与 warnings。',
+      'conductivity、diffusion_current、lifetime、fermi_temperature、gummel、early_voltage、clm、dibl、mos_cv。' +
+      '例 {op:"mos_op",kn:2e-4,lambda:0,vds:3,vgs:1.5,vth:1,wl:10}；其余 op 参数名见 scripts/semi.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。',
     parameters: {
       spec: {
         type: 'json',
@@ -1246,7 +1248,8 @@ function registerTools(ctx) {
       'fourier_series、fourier_transform、ztransform、iztransform、convolution、sampling、dft、' +
       'filter_design（mode=fir|iir|active，type=cheby1|cheby2|ellip，method=remez）、' +
       'statespace、window_analysis、sysresp、sys_interconnect、multirate、psd_welch、lms。' +
-      'dft 的 magnitude 可直接喂 viz_figure preset=spectrum。返回 checks 与 warnings。',
+      'dft 的 magnitude 可直接喂 viz_figure preset=spectrum。' +
+      '例 {op:"dft",x:[1,2,3,4]}；其余 op 参数名见 scripts/signal.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。',
     parameters: {
       spec: {
         type: 'json',
@@ -1292,7 +1295,8 @@ function registerTools(ctx) {
       'resonator、matching、transmission_line、plane_wave、waveguide、antenna、microstrip、fresnel、' +
       'yparams、mixer、phasenoise、stability、fresnel_multilayer、waveguide_mode、polarization、array_factor、' +
       'lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor。' +
-      '复数阻抗写 "50+25j" 或 {"re":..,"im":..}。返回 checks 与 warnings。',
+      '复数阻抗写 "50+25j" 或 {"re":..,"im":..}。' +
+      '例 {op:"resonator",kind:"series",L:1e-6,C:1e-12,R:1}；其余 op 参数名见 scripts/rf.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。',
     parameters: {
       spec: {
         type: 'json',
@@ -1336,7 +1340,8 @@ function registerTools(ctx) {
     description:
       '通信原理确定性求解内核。op：modulation（AM/FM/PM）、digital_mod（BASK/BFSK/BPSK/QPSK/16QAM 星座点、d_min、理论误码率）、' +
       'pcm、channel_coding（汉明(7,4)/CRC/卷积(2,1,3)）、matched_filter、channel_model（AWGN/瑞利 BER）、' +
-      'link_budget（Friis、接收功率、噪声底、灵敏度）。返回 checks 与 warnings。',
+      'link_budget（Friis、接收功率、噪声底、灵敏度）。' +
+      '例 {op:"digital_mod",scheme:"bpsk",eb_n0_db:10}；其余 op 参数名见 scripts/comm.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。',
     parameters: {
       spec: {
         type: 'json',
@@ -1380,7 +1385,8 @@ function registerTools(ctx) {
     description:
       '单片机/嵌入式确定性求解内核（ATmega328P/STM32/8051 通用口径）。op：' +
       'uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode、gpio_current、power_budget、' +
-      'interrupt、watchdog、lowpower、memory_map、capture_compare、adc_impedance。返回 checks 与 warnings。',
+      'interrupt、watchdog、lowpower、memory_map、capture_compare、adc_impedance。' +
+      '例 {op:"uart_baud",f_osc_hz:16000000,baud:9600}；其余 op 参数名见 scripts/mcu.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。',
     parameters: {
       spec: {
         type: 'json',
@@ -1443,6 +1449,7 @@ function registerTools(ctx) {
       },
       detail: {
         type: 'string',
+        enum: ['compact', 'full'],
         description: 'compact（缺省）不内嵌原始 JSON；full 内嵌完整原始 JSON（旧行为）。',
       },
     },

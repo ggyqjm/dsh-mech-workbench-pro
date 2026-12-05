@@ -3,6 +3,20 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.1.1] - 2026-12-05
+
+**一句话**：成本优化后的复审修正——`detail` 加枚举、`mech_diagram` 提示全量曲线、低频内核补参数入口与示例；schema 20,687 B（较 3.1.0 +1,029 B，相对 3.0.1 仍 −43.1%，约 5,979 tokens）。
+
+### Fixed
+- `mech_analyze` / `solve_math` 的 `detail` 增加 `enum: ["compact","full"]`：非法值由 schema 直接拒绝，不再静默落到 compact。
+- `mech_diagram` description 增加提示：用 `mech_analyze` 的曲线画图时先传 `detail:"full"` 取全量点（compact 每图仅 9 点，折线会偏粗；端点/极值/间断点仍保留）。
+- `semi_analyze` / `rf_analyze` / `signal_analyze` / `comm_analyze` / `mcu_analyze` 的 description 各补 1 个完整示例与参数入口（`scripts/<kernel>.py` 的 `OP_PARAMS`、`scripts/op_examples.json`），缓解压缩后生僻 op 首次调用试错。
+
+### Tests
+- `node test/selftest.mjs`：36/36 通过。
+- `python test/run_all.py`：83/83 通过（复跑）。
+- 常驻 schema 20,687 B（5,979 tok），PTC SDK 声明 21,756 B；相对 3.0.1 分别 −43.1% / −41.0%。
+
 ## [3.1.0] - 2026-12-05
 
 **一句话**：调用成本优化——16 个工具 schema 压缩 46%，`mech_analyze`/`solve_math` 增加 `detail` 档位（默认 compact），典型链路 token 下降 40–57%，工具能力与数值结果不变。

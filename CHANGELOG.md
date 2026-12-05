@@ -3,6 +3,25 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.1.0] - 2026-12-05
+
+**一句话**：调用成本优化——16 个工具 schema 压缩 46%，`mech_analyze`/`solve_math` 增加 `detail` 档位（默认 compact），典型链路 token 下降 40–57%，工具能力与数值结果不变。
+
+### Changed
+- 16 个工具的 description / 参数 description 重写：保留参数名、类型、必填、枚举、单位、关键示例结构与 op 全名清单；删除重复解释、修辞与逐 op 的完整 JSON 示例（改为 `op(参数名…)` + 指向 `scripts/<kernel>.py` 的 `OP_PARAMS`）。常驻 schema 36,393 B → 19,658 B（−46.0%，约 10.5k → 5.7k tokens）。
+- `mech_analyze` 默认 compact：每图 ≤9 关键点（两端点/极值点/间断点/均匀补足，只挑原下标、不改数值），summary 不再内嵌原始 JSON，静态说明字段（conventions、deformation.sign_convention/method、section.units）不再重复下发，校核行改计数摘要；`detail:"full"` 与 v3.0.1 逐字节相同。
+- `solve_math` 默认 compact：summary 不再内嵌完整原始 JSON；`detail:"full"` 为旧行为。
+- 计算仍由 Python 内核按原 spec 完整执行；`scripts/*.py`、出图与电路图渲染代码零改动，PNG 不变。
+
+### Added
+- `test/cost_probe.mjs`：离线成本探针（mock ctx，`--root` 可测任意工作树）。
+- `test/selftest.mjs` 新增 2 条 detail 档位断言（compact 数值与 full 逐字段相同、曲线点为 full 子集）。
+
+### Tests
+- `node test/selftest.mjs`：36/36 通过。
+- `python test/run_all.py`：83 项，通过 83、跳过 0、失败 0（11.8 分钟）。
+- 典型链路（读题→分析→出图）out 15,554 B → 6,622 B（−57.4%）；单轮 schema+render 44,118 B → 21,129 B（−52.1%）。
+
 ## [3.0.1] - 2026-12-05
 
 **一句话**：修复 v3.0.0 在 DSH 桌面版上“插件异常（1 个组件启动失败）”——补齐宿主包 peer 声明，`link:` 安装即可正常加载。

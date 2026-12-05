@@ -295,6 +295,59 @@ try {
   record('mech_analyze 概念题路由', false, String(error?.message ?? error))
 }
 
+// ---- 2.6) 返回档位：compact 缺省只裁展示字段，数值与 full 逐字段相同 ----
+try {
+  const spec = {
+    kind: 'beam',
+    length: 4,
+    supports: [{ x: 0, type: 'pin' }, { x: 4, type: 'roller' }],
+    loads: [{ type: 'distributed', x0: 0, x1: 4, q0: -5, q1: -5, dir: 'transverse' }],
+    section: { shape: 'rect', params: { b: 0.1, h: 0.2 }, E: 200000000 },
+  }
+  const compact = await run('mech_analyze', { spec })
+  const full = await run('mech_analyze', { spec, detail: 'full' })
+  const channels = Object.keys(full.diagrams ?? {})
+  const pointsOk = channels.length > 0
+    && channels.every((ch) => (compact.diagrams[ch] ?? []).length <= 9)
+    && channels.every((ch) => (full.diagrams[ch] ?? []).length > 9)
+  // compact 的每个点必须原样出现在 full 里（只挑下标，不改数值）
+  const subsetOk = channels.every((ch) => (compact.diagrams[ch] ?? []).every(
+    (point) => (full.diagrams[ch] ?? []).some((item) => item.x === point.x && item.value === point.value),
+  ))
+  const numericKeys = ['kind', 'determinate', 'solved_by', 'static_indeterminacy', 'units',
+    'reactions', 'extrema', 'stresses', 'checks', 'warnings']
+  const numericSame = numericKeys.every((key) => JSON.stringify(compact[key]) === JSON.stringify(full[key]))
+  const sectionSame = ['shape', 'params', 'A', 'Iy', 'W', 'Sy', 'Ip', 'Wp', 'ymax', 'tau_max_coeff', 'E', 'material']
+    .every((key) => JSON.stringify(compact.section?.[key]) === JSON.stringify(full.section?.[key]))
+  const deformSame = ['available', 'v_available', 'v_max', 'v_max_x', 'v_min', 'v_min_x',
+    'v_abs_max', 'v_abs_max_x', 'theta_A', 'theta_B']
+    .every((key) => JSON.stringify(compact.deformation?.[key]) === JSON.stringify(full.deformation?.[key]))
+  const rawOk = !/原始结果 JSON/.test(compact.summary) && /原始结果 JSON/.test(full.summary)
+  const sizeOk = Buffer.byteLength(JSON.stringify(compact), 'utf8') <= 5 * 1024
+  record('mech_analyze detail 档位：compact 数值与 full 逐字段相同、曲线 ≤9 点、返回 ≤5KB',
+    pointsOk && subsetOk && numericSame && sectionSame && deformSame && rawOk && sizeOk,
+    `compact ${Buffer.byteLength(JSON.stringify(compact), 'utf8')} B / full ${Buffer.byteLength(JSON.stringify(full), 'utf8')} B；`
+    + `点数 ${channels.map((ch) => `${ch}:${compact.diagrams[ch].length}/${full.diagrams[ch].length}`).join(' ')}；`
+    + `数值一致=${numericSame && sectionSame && deformSame}`)
+} catch (error) {
+  record('mech_analyze detail 档位', false, String(error?.message ?? error))
+}
+
+// ---- 2.7) solve_math detail 档位：compact 不内嵌原始 JSON，结构化字段不变 ----
+try {
+  const spec = { op: 'solve', equations: ['U - R1*I = 0', 'U - R2*I = 0', 'U = 12'], unknowns: ['U', 'I'] }
+  const compact = await run('solve_math', { spec })
+  const full = await run('solve_math', { spec, detail: 'full' })
+  const keys = ['op', 'ok', 'exact', 'numeric', 'latex', 'steps', 'checks', 'warnings', 'unsupported']
+  const same = keys.every((key) => JSON.stringify(compact[key]) === JSON.stringify(full[key]))
+  const rawOk = !/原始结果 JSON/.test(compact.summary) && /原始结果 JSON/.test(full.summary)
+  record('solve_math detail 档位：compact 结构化字段与 full 相同、仅去掉 summary 里的原始 JSON',
+    same && rawOk,
+    `compact ${Buffer.byteLength(JSON.stringify(compact), 'utf8')} B / full ${Buffer.byteLength(JSON.stringify(full), 'utf8')} B`)
+} catch (error) {
+  record('solve_math detail 档位', false, String(error?.message ?? error))
+}
+
 // ---- 3) mech_diagram：轴力图（学生明确要求的能力） ----
 try {
   const value = await run('mech_diagram', {

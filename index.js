@@ -147,6 +147,99 @@ function basenameNoExt(path) {
   return name.replace(/\.[^.]+$/, '')
 }
 
+// --------------------------------------------------------------------------
+// 返回档位（detail）
+// --------------------------------------------------------------------------
+/**
+ * 读取返回档位：只有显式 `detail: "full"` 才走旧的全量行为，其余一律 compact。
+ *
+ * compact 只裁剪**展示层**字段（曲线采样点、静态说明文字、summary 里内嵌的原始
+ * JSON 副本），不改任何数值：计算仍由 Python 内核按原 spec 完整跑完，extrema /
+ * reactions / stresses / section / checks 逐字段与 full 相同。
+ */
+function wantsFull(args) {
+  return String(args?.detail ?? '').trim().toLowerCase() === 'full'
+}
+
+/**
+ * 把一条曲线裁到不超过 `limit` 个关键点。
+ *
+ * 优先级：两端点 → 最大/最小值所在点 → 间断点（相邻两点 x 相同）→ 均匀补足。
+ * 只挑下标、复用原对象，**不重算、不改写任何 x/value**。
+ *
+ * @param {Array<{x:number,value:number}>} points - 原始曲线点（按 x 升序）。
+ * @param {number} [limit] - 关键点上限。
+ * @returns 裁剪后的点数组（长度 ≤ limit）。
+ */
+function compactSeries(points, limit = 9) {
+  if (!Array.isArray(points) || points.length <= limit) return points
+  const n = points.length
+  const chosen = new Set()
+  const add = (index) => {
+    if (Number.isInteger(index) && index >= 0 && index < n) chosen.add(index)
+  }
+  add(0)
+  add(n - 1)
+  let iMax = 0
+  let iMin = 0
+  for (let i = 1; i < n; i += 1) {
+    if (points[i].value > points[iMax].value) iMax = i
+    if (points[i].value < points[iMin].value) iMin = i
+  }
+  add(iMax)
+  add(iMin)
+  for (let i = 1; i < n && chosen.size + 2 <= limit; i += 1) {
+    if (Math.abs(points[i].x - points[i - 1].x) <= 1e-12) {
+      add(i - 1)
+      add(i)
+    }
+  }
+  for (let k = 1; chosen.size < limit && k < limit; k += 1) {
+    add(Math.round((k * (n - 1)) / (limit - 1)))
+  }
+  return [...chosen].sort((a, b) => a - b).map((index) => points[index])
+}
+
+/**
+ * 把 analyze.py 的返回压成 compact 档。
+ *
+ * @param {object} result - 内核原样返回。
+ * @returns 裁剪后的副本（数值字段一字未改）。
+ */
+function compactAnalysis(result) {
+  const out = { ...result }
+  if (result.diagrams && typeof result.diagrams === 'object') {
+    const diagrams = {}
+    for (const [channel, points] of Object.entries(result.diagrams)) {
+      diagrams[channel] = compactSeries(points)
+    }
+    out.diagrams = diagrams
+  }
+  // conventions / sign_convention / method / section.units 都是每次调用一字不差的
+  // 静态说明（技能 engineering-mechanics 里有全文），compact 档不再随结果重复下发。
+  delete out.conventions
+  if (out.deformation && typeof out.deformation === 'object') {
+    const deformation = { ...out.deformation }
+    delete deformation.sign_convention
+    delete deformation.method
+    out.deformation = deformation
+  }
+  if (out.section && typeof out.section === 'object') {
+    const section = { ...out.section }
+    delete section.units
+    out.section = section
+  }
+  return out
+}
+
+/** 把逐条校核压成一行计数摘要（明细仍在结构化 `checks` 里）。 */
+function checksDigest(checks) {
+  const list = Array.isArray(checks) ? checks : []
+  if (!list.length) return ''
+  const passed = list.filter((check) => check.pass).length
+  return `校核：${passed}/${list.length} PASS（明细见 checks）`
+}
+
 /**
  * 把"一步"渲染成人能读的样子。
  *
@@ -528,6 +621,7 @@ function registerTools(ctx) {
       render: (_args, value) => [{ type: 'text', text: value.summary }],
     },
     async execute(args) {
+      const full = wantsFull(args)
       // v1.3 P0 学科内核：op 带 em:/dsp:/analog: 前缀时路由到对应脚本（工具数不增）
       const nsOp = String((args.spec ?? {}).op || '').toLowerCase()
       const nsMatch = nsOp.match(/^(em|dsp|analog|process|digital|ic|hf):([a-z0-9_]+)$/)
@@ -548,7 +642,7 @@ function registerTools(ctx) {
           res.warnings?.length ? `警告：${res.warnings.join('；')}` : '',
           checks.length ? checks.join('；') : '',
           data.note ?? '',
-          `原始结果 JSON：${JSON.stringify(res)}`,
+          full ? `原始结果 JSON：${JSON.stringify(res)}` : '',
         ].filter(Boolean).join('\n')
         return { ...res, data, summary }
       }
@@ -573,10 +667,11 @@ function registerTools(ctx) {
         return {
           ...res,
           summary: [text, warnings, checks.length ? `校核：${checks.join(' | ')}` : '',
-            `原始结果 JSON：${JSON.stringify(res)}`].filter(Boolean).join('\n'),
+            full ? `原始结果 JSON：${JSON.stringify(res)}` : ''].filter(Boolean).join('\n'),
         }
       }
-      const result = await runScript('analyze.py', args.spec ?? {}, { timeoutMs: 120000 })
+      const raw = await runScript('analyze.py', args.spec ?? {}, { timeoutMs: 120000 })
+      const result = full ? raw : compactAnalysis(raw)
       const checks = (result.checks ?? []).map(
         (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
       )
@@ -591,8 +686,10 @@ function registerTools(ctx) {
         result.section ? `截面：A=${result.section.A}, Iy=${result.section.Iy}, W=${result.section.W}, Sy=${result.section.Sy}, Ip=${result.section.Ip}, Wp=${result.section.Wp}` : '',
         result.unsupported?.length ? `未覆盖：${result.unsupported.join('；')}` : '',
         result.warnings?.length ? `提示：${result.warnings.join('；')}` : '',
-        checks.length ? `校核：${checks.join(' | ')}` : '',
-        `原始结果 JSON：${JSON.stringify(result)}`,
+        full
+          ? (checks.length ? `校核：${checks.join(' | ')}` : '')
+          : checksDigest(result.checks),
+        full ? `原始结果 JSON：${JSON.stringify(raw)}` : '',
       ]
         .filter(Boolean)
         .join('\n')
@@ -1399,7 +1496,7 @@ function registerTools(ctx) {
         result.unsupported?.length ? `本环境做不到（如实标注）：${result.unsupported.join('；')}` : '',
         result.warnings?.length ? `提示：${result.warnings.join('；')}` : '',
         checks.length ? `验算：${checks.join(' | ')}` : '',
-        `原始结果 JSON：${JSON.stringify(result)}`,
+        wantsFull(args) ? `原始结果 JSON：${JSON.stringify(result)}` : '',
       ].filter(Boolean).join('\n')
       return { ...result, python, sympy: symbolic, summary }
     },

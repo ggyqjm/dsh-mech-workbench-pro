@@ -314,7 +314,8 @@ for (const problem of manifest.problems) {
     coverage[id].solve = 'gap'
   } else {
     try {
-      const value = await run(tool, { workspace: dir, spec: problem.spec })
+      // ④ 要拿全量曲线画图，所以这里显式要 full 档（默认 compact 只给每图 ≤9 关键点）
+      const value = await run(tool, { workspace: dir, spec: problem.spec, detail: 'full' })
       analyzed = value
       const expect = problem.expect ?? {}
       let ok = true

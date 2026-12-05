@@ -3,6 +3,16 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.0.1] - 2026-12-05
+
+**一句话**：修复 v3.0.0 在 DSH 桌面版上“插件异常（1 个组件启动失败）”——补齐宿主包 peer 声明，`link:` 安装即可正常加载。
+
+**根因**：`link:` 安装的 bundle 位于 profile 树外，DSH 的 linked-root 解析器只对该包**自身 `peerDependencies` 声明过的宿主包**做拦截。v3.0.0 缺此声明 → `import('@deepseek-ai/dsh-tools')` 失败 → `defineTool` 退化为恒等函数 → `ctx.tools.register` 校验 `output.schema` 抛 `JsonSchemaError: unsupported JSON schema` → 插件 fiber failed，界面显示 1 异常，16 个 `mech_*` 工具全部未注册。
+
+### Fixed
+- `package.json` 增加 `peerDependencies: { "@deepseek-ai/dsh-tools": "*" }`。在 DSH 0.2.1-rc.2 上用真实解析路径复测：headless 探针不再报 `entry did not activate`，16 个工具全部注册成功。
+- 无接口/行为变化，仅修复加载；同一份代码在 npm/registry 安装（真实目录）与 `link:` 安装下均可加载。
+
 ## [3.0.0] - 2026-12-04
 
 **一句话**：Schematic Compiler v3 里程碑——native 编译器成为默认路径，

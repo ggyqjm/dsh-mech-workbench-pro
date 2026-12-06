@@ -1,8 +1,8 @@
 # B16–B19 交接文档
 
-> 基线 v1.7 电路图引擎，`D:\DSHwork\zcode-v161`，分支 `feat/schematic-v2`
+> 基线 v1.7 电路图引擎，`<you>\zcode-v161`，分支 `feat/schematic-v2`
 > 交接时刻：HEAD = `33e98d1`（B16 十笔 + B17 一笔 + B19 一笔 = **12 笔新 commit**）
-> bundle：`D:\DSHwork\zcode-v161-b19.bundle`
+> bundle：`<you>\zcode-v161-b19.bundle`
 
 ---
 
@@ -120,10 +120,10 @@
 | 工具 | 位置 | 版本 |
 |---|---|---|
 | Python | `C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0...` | 3.13 |
-| tectonic | `D:\DSHwork\zcode-v161\tools\bin\tectonic\tectonic.exe` | 0.17.0 |
-| pymupdf | `D:\DSHwork\zcode-v161\.pylibs`（wheel 解压） | 2.1 |
+| tectonic | `<you>\zcode-v161\tools\bin\tectonic\tectonic.exe` | 0.17.0 |
+| pymupdf | `<you>\zcode-v161\.pylibs`（wheel 解压） | 2.1 |
 | matplotlib | 同 Python 自带 | 3.x |
-| tectonic cache | `D:\DSHwork\mech-iteration-v1.2\tex-spike\cache` | 43.6 MB |
+| tectonic cache | `<you>\mech-iteration-v1.2\tex-spike\cache` | 43.6 MB |
 
 **网络**：`github.com` 直连超时 → 用 `gh-proxy.com` 镜像；`pypi.org` 通。
 
@@ -131,7 +131,7 @@
 
 ```bash
 # 1. 渲染 42 张
-set PYTHONPATH=D:\DSHwork\zcode-v161\.pylibs
+set PYTHONPATH=<you>\zcode-v161\.pylibs
 python tools\sch_render_golden.py --all
 
 # 2. lint
@@ -150,7 +150,7 @@ git bundle create zcode-v161-b19.bundle feat/schematic-v2 --all
 ## 8 下次会话的开工命令
 
 ```bash
-cd D:\DSHwork\zcode-v161
+cd <you>\zcode-v161
 git log --oneline -5     # 应见 33e98d1 为 HEAD
 git branch               # 应见 feat/schematic-v2
 ```

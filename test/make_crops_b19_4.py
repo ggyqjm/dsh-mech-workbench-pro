@@ -2,10 +2,10 @@
 """B19-4 交付物：每图 2 张局部放大裁片（≥2×，缺陷修复区域）。"""
 import sys
 
-sys.path.insert(0, r"D:\DSHwork\zcode-v161\.pylibs")
+sys.path.insert(0, r"<you>\zcode-v161\.pylibs")
 import pymupdf  # noqa: E402
 
-BASE = r"D:\DSHwork\zcode-v161\test\out\schematic-tikz"
+BASE = r"<you>\zcode-v161\test\out\schematic-tikz"
 # (图, 裁片名, 相对区域 x0,y0,x1,y1 占页面比例)
 CROPS = [
     ("G1", "source_c1", (0.0, 0.42, 0.40, 0.72)),

@@ -1,7 +1,7 @@
 # REPORT-EE-REAL — `scripts/ee.py` 四条边界消除（B0–B7）
 
-> 任务书：`D:/DSHwork/mech-iteration-v1.2/提示词-Trae-ee四条边界消除.md`
-> 工作树：`D:\DSHwork\ee-work-161`（分支 `ee-boundaries-v161`）
+> 任务书：`<you>/mech-iteration-v1.2/提示词-Trae-ee四条边界消除.md`
+> 工作树：`<you>\ee-work-161`（分支 `ee-boundaries-v161`）
 > 执行顺序：**B1 统一内核 → B2 时域步进 → B3 扫频 → 用 B2 作他证 oracle 修 filter / rectifier / 555**（未先改 555/整流公式）
 
 ---
@@ -297,7 +297,7 @@ f_max  ≈ 1/(2·t_pd)
 ## 11. 提交序列、bundle 与交付副本
 
 用户提供了打包版 git（走 `sh.exe`，`status/add/commit/log/bundle` 正常，`clone` 会 `Win32 error 5`）。
-所有改动提交在独立分支 `ee-boundaries-v161`（工作树 `D:\DSHwork\ee-work-161`，基线 v1.6.2 = `fc3a93d`），
+所有改动提交在独立分支 `ee-boundaries-v161`（工作树 `<you>\ee-work-161`，基线 v1.6.2 = `fc3a93d`），
 **未并入 `feat/schematic-v2`，原理图车道零改动**。
 
 开发期没有保留 B1–B6 的中间快照，无法原样复原每批状态，因此按 **3 个逻辑提交**落库
@@ -312,10 +312,10 @@ f_max  ≈ 1/(2·t_pd)
 打包：
 
 ```bash
-git bundle create D:\DSHwork\zcode-v161-ee-real.bundle ee-boundaries-v161
+git bundle create <you>\zcode-v161-ee-real.bundle ee-boundaries-v161
 ```
 
-交付副本 `D:\DSHwork\zcode-v170`（无 `.git`、较早的原理图快照）用 robocopy
+交付副本 `<you>\zcode-v170`（无 `.git`、较早的原理图快照）用 robocopy
 **只同步 15 个 ee 文件**，保留其原有原理图状态：
 
 ```
@@ -350,7 +350,7 @@ REPORT-EE-REAL.md
    不强行截断 `freq_hz`；因为 `freq_hz` 是振荡器的固有频率，`f_max` 是驱动能力上限。
 4. `tran` 未做温度扫描与器件容差蒙特卡洛；变压器/磁饱和模型仍不支持。
 5. 已用用户提供的打包版 git 提交并打 bundle（见 §11）：分支 `ee-boundaries-v161` 共 3 个提交，
-   bundle 落 `D:\DSHwork\zcode-v161-ee-real.bundle`；`zcode-v170` 只覆盖 15 个 ee 文件。
+   bundle 落 `<you>\zcode-v161-ee-real.bundle`；`zcode-v170` 只覆盖 15 个 ee 文件。
 6. 本环境 `run_all` 为 **35/36**：唯一红是 `schematic_cases.py`——主解释器无 matplotlib，
    机内备选视觉 venv 又缺 schemdraw/sympy。该失败在 B0 基线即存在，属环境缺包，
    **本单未碰原理图车道**；在装有 matplotlib + schemdraw 的环境应回到 36/36。

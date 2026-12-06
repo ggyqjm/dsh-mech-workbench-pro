@@ -8,7 +8,7 @@
 
 ## 1 分支与提交
 
-- 仓库：`D:\DSHwork\zcode-v161`，分支 `feat/schematic-v2`
+- 仓库：`<you>\zcode-v161`，分支 `feat/schematic-v2`
 - 基线：`e0c24102`（tag v1.6.0）
 - B16 commits（8 笔，按序）：
 
@@ -23,7 +23,7 @@ e3bef90  fix: 圆点空心化/R15同步/R02模板DPI
 2facece  clean: 移除调试探针
 ```
 
-- **bundle**：`D:\DSHwork\zcode-v161-b16.bundle`（`git bundle create ... feat/schematic-v2 --all`）
+- **bundle**：`<you>\zcode-v161-b16.bundle`（`git bundle create ... feat/schematic-v2 --all`）
 
 ## 2 lint 口径变化（前后数字会跳，解释如下）
 

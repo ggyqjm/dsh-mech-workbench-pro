@@ -1,7 +1,7 @@
 # REPORT-B21-5（修补轮）：IC 块外观 + 34 张 SVG 墨迹视觉门
 
 > 基线：`feat/tikz-34` @ `391ba0c`（B21-5 首笔）；本轮修补未提交前 HEAD 不变。
-> 环境：`D:\DSHwork\tikz-work`；Python 3.13（dsh-vision-toolkit）；`.pylibs`；tectonic。
+> 环境：`<you>\tikz-work`；Python 3.13（dsh-vision-toolkit）；`.pylibs`；tectonic。
 > 所有数字均由本文件末尾命令在当前工作区重跑得到，原始日志在 `test/out/b21/`。
 
 ## 0. 一分钟状态
@@ -144,7 +144,7 @@ E/E2 标注、oracle）逐个核过。`tikz_cases_report.json` → `== TOTAL: PA
 ## 9. 复跑命令
 
 ```powershell
-$env:PYTHONPATH='D:\DSHwork\tikz-work\.pylibs'
+$env:PYTHONPATH='<you>\tikz-work\.pylibs'
 $py='C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
 & $py test\cases\tikz_geom_cases.py
 & $py test\cases\tikz_geom_cases.py --mutations

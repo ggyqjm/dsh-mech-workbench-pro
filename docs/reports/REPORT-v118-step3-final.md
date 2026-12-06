@@ -64,12 +64,12 @@ G19 折行纵缝 1.6→3.2 格（页高 +1.34cm，probe 只查页宽）。
   本轮未新增；不是几何红。命令本身 exit 0。
 - G17 cell 0.8015 仅比门限高 0.0015，后续标签/字号改动可能再破；G19 page 10.017
   距 10.05 余量 0.033cm、页高 16.2cm（I28 只查页宽，probe 全绿）。
-- 未改主工作区 D:/DSHwork/v117-work；未改 G3 `rail_extend` / G22 spec。
+- 未改主工作区 <you>/v117-work；未改 G3 `rail_extend` / G22 spec。
 
 ## 复现
 ```
 python tools/sch_render_golden.py --all
-python D:/DSHwork/_archive/probe_ink_v116.py --dir test/out/schematic/v2-progress
+python <you>/_archive/probe_ink_v116.py --dir test/out/schematic/v2-progress
 python tools/vchk.py --dir test/out/schematic/v2-progress
 python tools/roundtrip.py --dir test/out/schematic/v2-progress
 python tools/sch_lint.py --all

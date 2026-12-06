@@ -1,9 +1,9 @@
 # REPORT v1.8.0 —— 科学正确性审计 + 做题链路审计 + 四维测试
 
-> 交付对象：`D:\DSHwork\zcode-v161`（唯一仓库，分支 `fix/v180`，tag `v1.8.0`）
+> 交付对象：`<you>\zcode-v161`（唯一仓库，分支 `fix/v180`，tag `v1.8.0`）
 > 时间：2026-11-18 · 解释器：`~/.dsh/cache/dsh-vision-toolkit/python/...-py313-.../python.exe`
 > （numpy 2.4.6 / matplotlib 3.11.2 / sympy 1.14.0，随包 `.pylibs`）
-> 证据根目录：`D:/DSHwork/_verify/v180/`（每个日志首行带 HEAD sha + 时间戳）
+> 证据根目录：`<you>/_verify/v180/`（每个日志首行带 HEAD sha + 时间戳）
 
 ## 0. 自检表
 
@@ -80,7 +80,7 @@ R3 物理约束（量纲/极限/守恒/互易/单调）。判定 |R1−R2|/|R2| 
 - 工具清单门 16/16（`tool_list.mjs`：清单与契约齐全）；交付副本 selftest 34/34
   （14 工具真调用 + 无损 JSON 校验）；ee_analyze/semi_analyze 成功+错误路径补扫
   （c4_1_tool_sweep.log：成功值=手算，错误全可读中文零 traceback）。
-- 交付副本（`D:\DSHwork\zcode-v180`，225.3 MB，build-delivery.py 产物）零 env 全链可用。
+- 交付副本（`<you>\zcode-v180`，225.3 MB，build-delivery.py 产物）零 env 全链可用。
 
 ### 正确性（数对不对）
 - run_all 53/53（0 跳过）；golden 545 条 0 diff；science_oracle 23 PASS/2 N-A；
@@ -132,12 +132,12 @@ R3 物理约束（量纲/极限/守恒/互易/单调）。判定 |R1−R2|/|R2| 
 
 ## 6. F 任务：交付
 
-- tag `v1.8.0`（annotated，= 4664e77）于 `D:\DSHwork\zcode-v161`。
+- tag `v1.8.0`（annotated，= 4664e77）于 `<you>\zcode-v161`。
 - 部署：`bundles-src` fetch `refs/tags/v1.8.0 --force` + `reset --hard`（未用 robocopy），
   `verify_installed` **11/11**、`doctor` **9/9**。
-- 新交付副本 `D:\DSHwork\zcode-v180` 由 `build-delivery.py` 生成（225.3 MB，
+- 新交付副本 `<you>\zcode-v180` 由 `build-delivery.py` 生成（225.3 MB，
   2799 文件），`__pycache__` 计数由 build-delivery 保证为 0。
-- bundle：`D:\DSHwork\zcode-v161-v180.bundle`（--all）。
+- bundle：`<you>\zcode-v161-v180.bundle`（--all）。
 
 ## 7. B4 报告↔提交一致（报告提交后补实测）
 

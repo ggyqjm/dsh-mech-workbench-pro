@@ -1,9 +1,9 @@
 # REPORT-B22 · 出图外观修复
 
 - 分支：`figure-fix-v17`（基线 `v1.7-dev` @ `62b4de3 feat(tools): 出图外观体检 figure_audit…`）
-- worktree：`D:\DSHwork\figure-work`（`git -C zcode-release worktree add ../figure-work -b figure-fix-v17 v1.7-dev`）
+- worktree：`<you>\figure-work`（`git -C zcode-release worktree add ../figure-work -b figure-fix-v17 v1.7-dev`）
 - 解释器：`C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe`，`PYTHONPATH=figure-work\.pylibs`
-- 修前图在独立基线 worktree 上重跑 `figure_audit` 取得（`D:\DSHwork\figure-baseline`，detached @ 62b4de3），保证"修前"不是猜的
+- 修前图在独立基线 worktree 上重跑 `figure_audit` 取得（`<you>\figure-baseline`，detached @ 62b4de3），保证"修前"不是猜的
 - 图床目录：`docs/b22-assets/`（14 张，全部 ≥900px 宽）
 
 ---
@@ -209,7 +209,7 @@ PY_NOMPL test/figure_cases.py --expect-backend pillow --out test/out/presets_nom
 
 **(3) 当时有没有第二个进程**
 
-有，而且不止一个。时间线（本机、同一 worktree `D:\DSHwork\figure-work`）：
+有，而且不止一个。时间线（本机、同一 worktree `<you>\figure-work`）：
 
 | 时间 | 事件 |
 |---|---|

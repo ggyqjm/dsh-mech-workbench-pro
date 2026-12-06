@@ -1,12 +1,12 @@
 # v1.14.0 电路图引擎重写 · S3 硬目标达成（9 张 I2=I12=I3=0、42/42）
 
-> 任务书：`D:\DSHwork\_archive\任务-v1.14.0-电路图引擎重写.md`
-> 工作树：`D:\DSHwork\v1140-work`，分支 `feat/v1140`，起点 `e678b33`（tag `v1.13.0`）。
+> 任务书：`<you>\_archive\任务-v1.14.0-电路图引擎重写.md`
+> 工作树：`<you>\v1140-work`，分支 `feat/v1140`，起点 `e678b33`（tag `v1.13.0`）。
 > **S3 硬目标：I2 名单 9 张全部 I2=I12=I3=0；I2/I12 全 34 张归零，I3 只剩整流桥 G22。**
 > **S4 收口：42 金标准 render 42/42 + oracle 42/42；`run_all` 见 §9（本轮新增
 > S-7 定尺、电源端口化、D10 运放锚点、G18 半格对齐，并把 4 个旧口径门对齐到 S4）。**
 > S5/S6 仍未开始（折行 + F 族方框图渲染器 + D11/D12 登记）。
-> 冻结判据：`D:\DSHwork\_archive\probe_ink.py`
+> 冻结判据：`<you>\_archive\probe_ink.py`
 > **sha256 `94e83924d363c588ece70c3c523c6a3d59beea86cd25b4de32df0949e2100579`**
 > （与 `probe_ink_lead.py` 同 sha；只调用，不再修改）。
 
@@ -15,8 +15,8 @@
 复现：
 
 ```powershell
-$env:PYTHONPATH="D:\DSHwork\v1140-work\.pylibs;D:\DSHwork\v1140-work\scripts;D:\DSHwork\v1140-work\tools;D:\DSHwork\v1140-work\test\cases"
-$env:TECTONIC_CACHE_DIR="D:\DSHwork\v1140-work\tools\tex-cache"
+$env:PYTHONPATH="<you>\v1140-work\.pylibs;<you>\v1140-work\scripts;<you>\v1140-work\tools;<you>\v1140-work\test\cases"
+$env:TECTONIC_CACHE_DIR="<you>\v1140-work\tools\tex-cache"
 $PY="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 
 & $PY tools\sch_render_golden.py --all --gate          # 42/42 + 42/42
@@ -230,7 +230,7 @@ G24/L1–L5/F1–F3（cell 出带）属 S6 定尺/方框族，不在 S3 顺手�
 
 - 只动原理图/方框图/门级图三族；8 个专用渲染器未触碰。
 - `tex-cache/**/*.lock` 已停止跟踪（`.gitignore` 第 44 行覆盖），不再脏树。
-- 中间产物在系统 temp / `D:\DSHwork\_archive\`，worktree 不留探针。
+- 中间产物在系统 temp / `<you>\_archive\`，worktree 不留探针。
 
 ## 8. S3 实现与结果（本轮代码）
 
@@ -376,15 +376,15 @@ L4 1.047 4.61x4.65   L5 1.534 8.29x9.00
 ### 8.7 复现
 
 ```powershell
-$env:PYTHONPATH="D:\DSHwork\v1140-work\.pylibs;D:\DSHwork\v1140-work\scripts;D:\DSHwork\v1140-work\tools;D:\DSHwork\v1140-work\test\cases"
-$env:TECTONIC_CACHE_DIR="D:\DSHwork\v1140-work\tools\tex-cache"
+$env:PYTHONPATH="<you>\v1140-work\.pylibs;<you>\v1140-work\scripts;<you>\v1140-work\tools;<you>\v1140-work\test\cases"
+$env:TECTONIC_CACHE_DIR="<you>\v1140-work\tools\tex-cache"
 $PY="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 & $PY tools\sch_render_golden.py --all --gate          # render 42/42 + oracle 42/42
 & $PY test\cases\ink_invariants_cases.py --mutations  # 9/9 PASS
 & $PY test\cases\schematic_cases.py                   # 28/28 PASS（含 G19 mpl）
 & $PY test\cases\layout_rule_cases.py                 # 75/75（off-halfgrid 不新增）
 & $PY test\run_all.py                                 # 74/75（仅 MUT-P1，见 §8.6）
-& $PY D:\DSHwork\_archive\probe_ink.py --dir test\out\schematic\v2-progress
+& $PY <you>\_archive\probe_ink.py --dir test\out\schematic\v2-progress
 ```
 
 ## 9. S4：定尺反转 + 电源端口化 + D10 运放锚点
@@ -450,10 +450,10 @@ test/run_all.py                     共 75 项：通过 75、跳过 0、失败 0
 
 ## 10. S5–S7 收口：折两架 + D11 + 34/34
 
-> 冻结判据：`D:\DSHwork\_archive\probe_ink_lead.py`
+> 冻结判据：`<you>\_archive\probe_ink_lead.py`
 > **sha256 `5104ab54be578dfb897c9921367b71e86ff6df48c30adee46569cb855a8d14b6`**
 > （与 Lead 本轮引用的 `5104ab54` 同源；只读调用，未改一字）。
-> 工作树 `D:\DSHwork\v1140-work`，分支 `feat/v1140`，起点 `449ccda`。
+> 工作树 `<you>\v1140-work`，分支 `feat/v1140`，起点 `449ccda`。
 
 ### 10.1 结论（判据读数）
 
@@ -541,7 +541,7 @@ G22 11.4 不折）。只作用于出版通道（engine=v2），符号夹具/几�
 `09_port_on_term` 9.98×4.29）补短边会把页宽顶破 10cm——`schematic_tikz`
 的 `_w_room` 本来就夹住了。故门改为：**页宽/页高 ≤10.05cm（size20 为 20）
 且 cell∈[0.80,1.00]**，与 Lead 冻结判据的 I28/I9 同尺。此前该门在
-`449ccda` 上就红 3 项（09/11/12），已在 `D:\DSHwork\v1140-head` 工作树上
+`449ccda` 上就红 3 项（09/11/12），已在 `<you>\v1140-head` 工作树上
 复现证明**不是本轮引入**。
 
 ### 10.6 run_all 连跑两次（D16 幂等）
@@ -549,7 +549,7 @@ G22 11.4 不折）。只作用于出版通道（engine=v2），符号夹具/几�
 `test/run_all.py` 共 **77 项：通过 71、跳过 0、失败 6**；两次连跑**逐项判定与
 失败名单相同**（日志 `test/out/runall-1.log`、`runall-2.log`）。
 
-6 项红**全部在 `449ccda` 上就红**（用 `git worktree add D:\DSHwork\v1140-head
+6 项红**全部在 `449ccda` 上就红**（用 `git worktree add <you>\v1140-head
 449ccda` 原树复跑逐条证明，本轮未新增、未改判据）：
 
 | 项 | 红因 | 449ccda | 本轮 |

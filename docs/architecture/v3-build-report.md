@@ -1,6 +1,6 @@
 # Schematic Compiler v3 — Build Report
 
-> 分支：`feat/v3-schc`（worktree `D:/DSHwork/v3-schc`），基线 `feat/v117@eaa7060`。
+> 分支：`feat/v3-schc`（worktree `<you>/v3-schc`），基线 `feat/v117@eaa7060`。
 > 状态：**v3 终态门全绿；`engine="schc"` 已是 native 编译器，`engine="schc-compat"` 仅作 v1 回退。**
 
 ## 1. 终态实现

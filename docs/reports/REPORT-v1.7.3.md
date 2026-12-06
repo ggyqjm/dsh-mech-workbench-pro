@@ -1,7 +1,7 @@
 # Trea v1.7.3 收口交付报告
 
-> 任务书：`D:/DSHwork/mech-iteration-v1.2/任务-Trea-v1.7.3-收口.md`（只读）
-> 工作树：`D:/DSHwork/v173-work`（分支 `fix/v173`，基线 `v1.7.2` = `5d158a4`）
+> 任务书：`<you>/mech-iteration-v1.2/任务-Trea-v1.7.3-收口.md`（只读）
+> 工作树：`<you>/v173-work`（分支 `fix/v173`，基线 `v1.7.2` = `5d158a4`）
 > 结论：**已完成** —— 10 门全 PASS，8 张稠密图 `wire` 全部归零，`run_all` 19.4 分钟。
 
 ---
@@ -130,7 +130,7 @@ GAP 0.34 → G17 红
 ### 3.1 先在权威 venv 上复跑（结论：产品与判据都没问题）
 
 ```powershell
-$env:PYTHONPATH = "D:/DSHwork/v172-work/.pylibs"
+$env:PYTHONPATH = "<you>/v172-work/.pylibs"
 python test/cases/schematic_dirty_cases.py      # 证据 b6-dirty-v172.log
 ```
 
@@ -306,13 +306,13 @@ B5 绝对路径检查：0 命中（三个禁词）—— 通过
 
 ```powershell
 # 1) tag（annotated，只打一次）
-git -C D:/DSHwork/v173-work tag -a v1.7.3 -m "1.7.3"
+git -C <you>/v173-work tag -a v1.7.3 -m "1.7.3"
 
 # 2) bundle（含全部历史与 tag）
-git -C D:/DSHwork/zcode-v161 bundle create D:/DSHwork/zcode-v161-v173.bundle --all
+git -C <you>/zcode-v161 bundle create <you>/zcode-v161-v173.bundle --all
 
 # 3) 部署副本：fetch tag → reset --hard → 必须干净
-git -C <部署副本> fetch D:/DSHwork/zcode-v161-v173.bundle refs/tags/v1.7.3:refs/tags/v1.7.3 --force
+git -C <部署副本> fetch <you>/zcode-v161-v173.bundle refs/tags/v1.7.3:refs/tags/v1.7.3 --force
 git -C <部署副本> reset --hard v1.7.3
 git -C <部署副本> status --porcelain          # 空
 
@@ -326,8 +326,8 @@ node test/verify_installed.mjs <部署副本>     # 11/11
 交付副本（只许 `git archive`）：
 
 ```powershell
-python D:/DSHwork/mech-iteration-v1.2/build-delivery.py v1.7.3 D:/DSHwork/zcode-v173
-python D:/DSHwork/mech-iteration-v1.2/compare-dirs.py ...   # 与 git archive 逐文件一致
+python <you>/mech-iteration-v1.2/build-delivery.py v1.7.3 <you>/zcode-v173
+python <you>/mech-iteration-v1.2/compare-dirs.py ...   # 与 git archive 逐文件一致
 ```
 
 ---

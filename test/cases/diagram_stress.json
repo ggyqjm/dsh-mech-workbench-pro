@@ -1,6 +1,6 @@
 {
   "kind": "stress",
-  "out": "C:\\Users\\丁曹扬\\Documents\\deepseek-harness\\default-workspace\\mech-workbench\\test\\out\\stress_linear.png",
+  "out": "C:\\Users\\<you>\\Documents\\deepseek-harness\\default-workspace\\mech-workbench\\test\\out\\stress_linear.png",
   "title": "矩形截面弯曲正应力分布（h = 200 mm，M = 10 kN·m，Iy = 6.667e-5 m⁴）",
   "unit": "MPa",
   "type": "linear",

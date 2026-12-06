@@ -3,8 +3,8 @@
 > 基线 HEAD：`6e7f0e8`（WIP B20 现场保护提交，22 文件；其父 = B19-5 的 a9cc9d7）。
 > 收工提交 = 本报告所在的提交（提交前无法预知自身 sha，这是报告-提交的自指边界；
 > sha 以 `git log -1` 与 bundle 校验为准）。
-> 环境：worktree `D:\DSHwork\wt-b20`（分支 feat/b20-labels）→ 收工 ff-merge 回主树
-> D:\DSHwork\zcode-v161（feat/schematic-v2）；dsh-vision-toolkit python 3.13 +
+> 环境：worktree `<you>\wt-b20`（分支 feat/b20-labels）→ 收工 ff-merge 回主树
+> <you>\zcode-v161（feat/schematic-v2）；dsh-vision-toolkit python 3.13 +
 > worktree 自带 .pylibs；tectonic（tex-spike 缓存）；git 2.56。
 > 全部数字出自当前 HEAD 可重跑命令；原始日志见 test/out/b20/（本提交 force-add 入库）。
 
@@ -79,7 +79,7 @@
   （a9cc9d7 旧代码 rec，34 张）pt→格换算；新侧 = 本棒 worktree 重渲染
   （dpi=150）。换算正确性用新侧 labels_drawn 的计划坐标交叉验证：
   **最大误差 0.0000 格，0 异常**。
-- **tikz 旧侧来源**：主树 D:\DSHwork\zcode-v161 在 a9cc9d7 且 git status 干净，
+- **tikz 旧侧来源**：主树 <you>\zcode-v161 在 a9cc9d7 且 git status 干净，
   即 B19-5 已提交的旧产物（.tex/.svg/.text.svg）原样可用——**未重放旧代码**，
   直接从旧 text-SVG 的 `<text>` 节点提取标签盒（旧 extract_text_labels 口径），
   用旧 tex 圆点 ↔ SVG 圆的 Hough 投影（尺度取 scalebox×28.3465）映回引擎坐标，

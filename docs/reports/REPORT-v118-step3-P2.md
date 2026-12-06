@@ -39,6 +39,6 @@ G19 需先修 P3 的 U1 阶段重布（当前跨网 BFS 在 U1 本体/左侧竖�
 产生 I2 穿体与 I5 T 触）；预估 3–4h。
 
 ## 目录/分支
-- 工作树：`D:/DSHwork/v118-step3`（分支 `feat/v118-step3`，基于 v117-work HEAD b6c3417）
-- 主工作区 `D:/DSHwork/v117-work` 未改动。
+- 工作树：`<you>/v118-step3`（分支 `feat/v118-step3`，基于 v117-work HEAD b6c3417）
+- 主工作区 `<you>/v117-work` 未改动。
 - 开关：`spec.two_column=True` + `two_column_stages`（见 `test/cases/schematic_specs.py` G17）。

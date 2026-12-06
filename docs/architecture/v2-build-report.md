@@ -1,6 +1,6 @@
 # Schematic Compiler v2 — Build Report
 
-> 分支：`feat/v2-schc`（worktree `D:/DSHwork/v2-schc`），基线 `77baf62`。
+> 分支：`feat/v2-schc`（worktree `<you>/v2-schc`），基线 `77baf62`。
 > 最终提交：`6fa90a2`（已 fast-forward 合入 `feat/v117`）。
 > 状态：**架构与核心编译器已落地；native 引擎可跑通简单/合成语料；42+7 黄金图由 `engine="schc"` 兼容后端保持现有质量。**
 > 规模：`scripts/schc` 13,672 行 Python；205 files / 37,673 insertions。

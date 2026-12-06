@@ -1,6 +1,6 @@
 # REPORT v1.7.9 —— 未完成（自检 B1/B4/B6 无法执行：交付副本不是 git 仓库；B5 有历史绝对路径）
 
-> 交付对象：`D:\DSHwork\zcode-v178`（交付副本，直接改的就是它；不是 worktree 产出）
+> 交付对象：`<you>\zcode-v178`（交付副本，直接改的就是它；不是 worktree 产出）
 > 时间：2026-11-17 · 解释器：`~/.dsh/cache/dsh-vision-toolkit/python/...-py313-.../python.exe`（numpy 2.4.6 / matplotlib 3.11.2 / sympy 1.14.0）
 > 全量自测：**50 项 / 通过 50 / 跳过 0 / 失败 0 / 11.3 分钟**（门槛 ≤25 min）
 
@@ -12,7 +12,7 @@ B1 干净舱（git archive 到 _cleanroom 跑门）      FAIL（无法执行：�
 B2 先红后绿（旧版跑新判据 → 红项清单）           PASS（旧版对超静定直接 determinate:false，见 §Z1）
 B3 变异（≥13 全红 + 新增变异逐条对应）           PASS（figure 5/5、oracle 2/2、tikz 2/2 全红，run_all 内三项全绿）
 B4 报告↔提交一致（git show --stat）             FAIL（无法执行：无 git）
-B5 无绝对路径（grep D:\DSHwork = 0 命中）        FAIL（22 处：18 处历史文档/注释 + 1 个未被 run_all 调用的裁剪脚本 + 3 处工具清单引用）
+B5 无绝对路径（grep <you> = 0 命中）        FAIL（22 处：18 处历史文档/注释 + 1 个未被 run_all 调用的裁剪脚本 + 3 处工具清单引用）
 B6 证据齐全（日志首行打印 HEAD sha + 时间）       FAIL（无 sha；日志首行改打交付副本路径 + 解释器 + 时间）
 B7 golden 545 条 0 diff                          PASS（tools/golden_check.py：545/545，0 diff）
 ```
@@ -115,8 +115,8 @@ B7 golden 545 条 0 diff                          PASS（tools/golden_check.py�
 ## 3. 明确没做到 / 例外
 
 1. **B1/B4/B6 无法执行**：交付副本 `zcode-v178` 不是 git 仓库（无 HEAD sha、无提交可比）。
-   要闭合这三项，必须在 `D:\DSHwork\zcode-v161` 的 worktree 里提交并打 tag 后重跑。
-2. **B5 未清零**：22 处 `D:\DSHwork` —— 18 处是历史报表/HANDOFF 的原话（记录当时的产物路径，
+   要闭合这三项，必须在 `<you>\zcode-v161` 的 worktree 里提交并打 tag 后重跑。
+2. **B5 未清零**：22 处 `<you>` —— 18 处是历史报表/HANDOFF 的原话（记录当时的产物路径，
    改动等于篡改历史）、`test/make_crops_b19_4.py` 是未被 run_all 调用的一次性裁剪脚本
    （被 `tools/git_commit_bundle.py` 的清单引用，删了会破坏清单）、3 处是工具清单里的同名字符串。
 3. **T5 体积 283.9 MB > 235 MB**：见 §Z6-T5 的构成表；需要 `build-delivery.py` 的打包口径才能闭合。

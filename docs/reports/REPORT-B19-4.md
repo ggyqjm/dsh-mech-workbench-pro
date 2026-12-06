@@ -1,6 +1,6 @@
 # REPORT-B19-4：标注放置算法 + 三条标注 lint（对应 B19-4 修补令 A/B/C/D）
 
-> 修补令：`D:\DSHwork\mech-iteration-v1.2\验收-B19-3-视觉不通过与B19-4修补令.md`
+> 修补令：`<you>\mech-iteration-v1.2\验收-B19-3-视觉不通过与B19-4修补令.md`
 > 基线 HEAD：`50cd2e8`（B19-3）。
 > 复验命令：`python test/cases/tikz_cases.py`（全门）+
 > `python test/cases/tikz_cases.py --mutations`（变异先红证明）。
@@ -143,7 +143,7 @@ label-label-overlap 0`。
 2. `tikz_cases` PASS 日志（含 `E 标注: 绿（16/10/36 个标签）`）。
 3. 变异先红证据：§1 第三步 + `tikz_mutations_report.json`。
 4. 本报告。
-5. commit + bundle（`D:\DSHwork\zcode-v161-b19-4.bundle`）。
+5. commit + bundle（`<you>\zcode-v161-b19-4.bundle`）。
 
 尺寸门：G1 7.90×9.00 / G12 9.00×5.88 / G17 9.95×5.58cm；空白 ≤2.1%。
 

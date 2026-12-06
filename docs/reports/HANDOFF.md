@@ -43,14 +43,14 @@
 
 > **恢复与重建说明（2026-10-27）**：本文件正文曾被 0.3.2 的补丁脚本整段误覆盖。0.2.0 版正文
 > 已从 GitHub 仓库 `insideyou-0501/dsh-mech-workbench` 的 `main` 分支取回原文；此前丢失的
-> 「第二轮 EE 内核」段已按 `D:\DSHwork\dsh-mech-workbench-EE增强-交接.md` 与当前代码
+> 「第二轮 EE 内核」段已按 `<you>\dsh-mech-workbench-EE增强-交接.md` 与当前代码
 > **用中文重写**（非原文回填），见文末「第二轮扩展：电工电子内核」。
 
 ---
 
 
 > **读这一份就够，不必重新探索。** 本文件描述的是**当前**状态。
-> 工作区：`C:\Users\丁曹扬\Documents\deepseek-harness\default-workspace\mech-workbench`
+> 工作区：`<you>\Documents\deepseek-harness\default-workspace\mech-workbench`
 > 已安装为 bundle：`dsh-mech-workbench@0.2.0`（Host-only，无 npm 依赖、无构建步骤）。
 
 ## 一句话状态
@@ -489,7 +489,7 @@ plugin_manager action=install_bundle target=C:\...\default-workspace\mech-workbe
 # 第二轮扩展：电工电子内核（v0.3.1 / v0.3.2，2026-10-27）
 
 > 本段原为上一轮在文件尾部追加的英文段落，在 0.3.2 的补丁事故中丢失；现按
-> `D:\DSHwork\dsh-mech-workbench-EE增强-交接.md`（同轮交接文档）与当前代码重写为中文。
+> `<you>\dsh-mech-workbench-EE增强-交接.md`（同轮交接文档）与当前代码重写为中文。
 > 语义与实现一致，措辞为新写，不是原文回填。
 
 ## 一句话状态
@@ -631,7 +631,7 @@ node test\verify_installed.mjs C:\Users\<you>\.dsh\profiles\desktop\node_modules
   TECTONIC_CACHE_DIR + `-C` 离线优先。修复器 `tools/fetch_tectonic.py`（--engine/--cache），
   体检 `tools/tex_probe.py --toolchain`（0=全绿 / 2=引擎 / 3=缓存或编译）。
 - **8 张特殊图（C1–C3/L6/S1–S4）不经过 tikz**，走 matplotlib 专用渲染器。
-- 部署环境注意：个别安全软件按路径封锁 D:\DSHwork 树内 tectonic 写盘（同字节 exe
+- 部署环境注意：个别安全软件按路径封锁 <you> 树内 tectonic 写盘（同字节 exe
   换路径即可）；部署副本在 C:\Users\<you>\.dsh\bundles-src 不受影响。
 - 已知边界（诚实清单）：circuitikz 通道暂不支持红色 MNA 标注与 CJK 位号；
   `schematic_tikz.py` 的 auto 路由对 v1 布局键读报错指路 mpl；tikz 产物对联图人眼
@@ -670,5 +670,5 @@ node test\verify_installed.mjs C:\Users\<you>\.dsh\profiles\desktop\node_modules
   **必须用完整 refspec**：直接 `fetch <tag>` 只写 FETCH_HEAD，本地无该 tag 时
   `reset --hard vX.Y.Z` 会报 "Use '--' to separate paths" 而**静默不动**。
   回滚 = `reset --hard <旧 tag>`。当前线：`master`=v1.6.2（`fc3a93d`）、`v1.7-dev`=集成主干、
-  电路图 `feat/schematic-v2`、EE `ee-boundaries-v161`；交付副本 `D:\DSHwork\zcode-v170`
+  电路图 `feat/schematic-v2`、EE `ee-boundaries-v161`；交付副本 `<you>\zcode-v170`
   **只许用 `git archive` 导出**（`build-delivery.py`），不许手拷文件进去。

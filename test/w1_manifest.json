@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "note": "W1 端到端冒烟题库。种子题 3 条保留；real-01..real-10 为协调员十道真题（题面与 expect 数字逐项抄自 D:/DSHwork/mech-iteration-v1.2/W1-十道真题与独立手算基准.md，一字未改）。expect.items[].path 相对工具返回值；支持 elements@V1.current 这类按 name 定位的段。unsupported=true 的题仍会调用工具并把返回/报错原样记入报告，但计为能力缺口、不计入通过率。figure.tool=mech_diagram 时从求解采样自动成图；=viz_figure 时用 figure.spec 静态成图（图内数值取自手算，非插件输出）。",
+  "note": "W1 端到端冒烟题库。种子题 3 条保留；real-01..real-10 为协调员十道真题（题面与 expect 数字逐项抄自 <you>/mech-iteration-v1.2/W1-十道真题与独立手算基准.md，一字未改）。expect.items[].path 相对工具返回值；支持 elements@V1.current 这类按 name 定位的段。unsupported=true 的题仍会调用工具并把返回/报错原样记入报告，但计为能力缺口、不计入通过率。figure.tool=mech_diagram 时从求解采样自动成图；=viz_figure 时用 figure.spec 静态成图（图内数值取自手算，非插件输出）。",
   "problems": [
     {
       "id": "seed-beam-midpoint",

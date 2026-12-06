@@ -1,7 +1,7 @@
 # 交接单：dsh-mech-workbench（通用工科题解工作台）
 
 > **读这一份就够，不必重新探索。** 本文件描述的是**当前**状态。
-> 工作区：`C:\Users\丁曹扬\Documents\deepseek-harness\default-workspace\mech-workbench`
+> 工作区：`<you>\Documents\deepseek-harness\default-workspace\mech-workbench`
 > 已安装为 bundle：`dsh-mech-workbench@0.2.0`（Host-only，无 npm 依赖、无构建步骤）。
 
 ## 一句话状态

@@ -131,6 +131,6 @@ git -C "C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench" reset --hard v1.8.4
 ## 8. 交付物
 
 - 分支 `fix/v184`，tag `v1.8.4`
-- bundle：`D:/DSHwork/_archive/zcode-v161-v184.bundle`（--all，verify）
-- 交付副本：`D:/DSHwork/zcode-v184`（`git archive v1.8.4` 导出；文件数/体积/`__pycache__`
+- bundle：`<you>/_archive/zcode-v161-v184.bundle`（--all，verify）
+- 交付副本：`<you>/zcode-v184`（`git archive v1.8.4` 导出；文件数/体积/`__pycache__`
   见交付消息）

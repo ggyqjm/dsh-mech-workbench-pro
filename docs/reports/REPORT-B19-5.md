@@ -268,7 +268,7 @@ G12.svg  old==new: True  (35599 bytes)
       `tools/golden_check.py` → 545 条 0 diff
 - [x] G12 几何与 `02ca241` 逐字节相同——以 blob 重放对比证实（§6.3；
       任务书原式因产物从未入库而是空洞为空，已用等价实证替换）
-- [x] bundle 从收工 commit 重打（命令见 §9）；`D:\DSHwork\zcode-v161-b19-4.bundle`
+- [x] bundle 从收工 commit 重打（命令见 §9）；`<you>\zcode-v161-b19-4.bundle`
       作废声明：该 bundle 只含 401bb0c 的 2 文件提交树，不含实现代码，
       不得再用它交接（`02ca241` 已从孤儿提交恢复实现，本棒 bundle 才是完整的）
 
@@ -318,8 +318,8 @@ python tools/sch_lint.py --all                     # 23/30/3/0（存量对照）
 python tools/check_report_commit.py REPORT-B19-5.md HEAD      # exit 0
 python tools/check_report_commit.py REPORT-B19-4.md 401bb0c   # exit 1（反例）
 python tools/check_report_commit.py --selftest                # 反例常驻
-git bundle create D:/DSHwork/zcode-v161-b19-5.bundle feat/schematic-v2
-git bundle verify D:/DSHwork/zcode-v161-b19-5.bundle
+git bundle create <you>/zcode-v161-b19-5.bundle feat/schematic-v2
+git bundle verify <you>/zcode-v161-b19-5.bundle
 ```
 
 verify 机器可核区（一致性门第 3 查的解析对象）：

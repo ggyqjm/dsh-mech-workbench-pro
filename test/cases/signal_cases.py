@@ -291,7 +291,7 @@ run_err("filter_design：order=0 给可读错误",
 
 # R 加固回归：巨输入必须秒级给可读错误（v1.0.3 实测 1e5×1e5 卷积 51s、2e5 点 LMS 55s）。
 # 大 spec 走 --spec 文件（test/cases/specs/r_big_*.json，Windows argv ~32KB 放不下）；
-# 2e5 点 LMS / n=1e7 table 级别的上限由 round2 的文件战役验证（D:\DSHwork\tmp\intense\round2\）。
+# 2e5 点 LMS / n=1e7 table 级别的上限由 round2 的文件战役验证（<you>\tmp\intense\round2\）。
 run_err("convolution：序列规模超限给可读错误（R）",
         {"op": "convolution", "x": [1] * 3300, "h": [1] * 3300}, "O(N·M)")
 

@@ -29,7 +29,7 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.dirname(os.path.dirname(HERE))
 DEFAULT_DIR = os.path.join(PLUGIN, "test", "out", "schematic", "v2-progress")
-PROBE = os.environ.get("INK_PROBE") or r"D:\DSHwork\_archive\probe_ink.py"
+PROBE = os.environ.get("INK_PROBE") or r"<you>\_archive\probe_ink.py"
 
 
 def run_probe(directory, verbose=False):

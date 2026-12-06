@@ -1,7 +1,7 @@
 # REPORT-COST —— dsh-mech-workbench v3.0.1 调用成本优化
 
-- 基线：`D:\DSHwork\v117-work` @ `8c153d2`（tag `v3.0.1`）
-- 优化：`D:\DSHwork\v31-cost` 分支 `feat/cost-opt`（3 个 commit，未 push、未打 tag；复审修正见 §7）
+- 基线：`<you>\v117-work` @ `8c153d2`（tag `v3.0.1`）
+- 优化：`<you>\v31-cost` 分支 `feat/cost-opt`（3 个 commit，未 push、未打 tag；复审修正见 §7）
 - 复现工具：`test/cost_probe.mjs`（离线、mock ctx、不依赖宿主）
 
 ```powershell
@@ -10,11 +10,11 @@ $env:PYTHONIOENCODING = 'utf-8'
 $env:DSH_VIZ_PYTHON = 'C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
 
 # 基线（v3.0.1 原样）
-& $node D:\DSHwork\v31-cost\test\cost_probe.mjs --root D:/DSHwork/v117-work
+& $node <you>\v31-cost\test\cost_probe.mjs --root <you>/v117-work
 # 优化后
-& $node D:\DSHwork\v31-cost\test\cost_probe.mjs
+& $node <you>\v31-cost\test\cost_probe.mjs
 # 机器可读
-& $node D:\DSHwork\v31-cost\test\cost_probe.mjs --root D:/DSHwork/v117-work --json
+& $node <you>\v31-cost\test\cost_probe.mjs --root <you>/v117-work --json
 ```
 
 ## 0. 计量口径

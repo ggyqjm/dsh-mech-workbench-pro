@@ -8,11 +8,11 @@
 | 项 | 结论 | 证据 |
 |---|---|---|
 | B0 基线复现 | **PASS** | §1 四条数字逐条复现（下表） |
-| B1 先红后绿 | **PASS** | 判据跑 v1.8.8 基线产物（v188-work 渲染，`D:/DSHwork/_v190repro/baseline/`）：D1 红（"四侧等距墨迹环（走线绕行成回字框）"）、D2 红（"宽高比 0.286 < 1.3（2.00×7.00 格）"）、D4 红（"in1 (0.000, 2.000) 格 目标 y∈[3.35,3.65]"）；修后 0。用例内建该检查（env `MECH_DIGITAL_BASELINE_DIR`），本次实测 53 checks 0 failures 含 B1 三项 PASS |
+| B1 先红后绿 | **PASS** | 判据跑 v1.8.8 基线产物（v188-work 渲染，`<you>/_v190repro/baseline/`）：D1 红（"四侧等距墨迹环（走线绕行成回字框）"）、D2 红（"宽高比 0.286 < 1.3（2.00×7.00 格）"）、D4 红（"in1 (0.000, 2.000) 格 目标 y∈[3.35,3.65]"）；修后 0。用例内建该检查（env `MECH_DIGITAL_BASELINE_DIR`），本次实测 53 checks 0 failures 含 B1 三项 PASS |
 | B2 变异 | **PASS** | 几何 4/4（MUT-D1/D2/D4/D8）+ 逻辑 7/7（MUT-E1/E2/E3/E4/E6/E6b/E7），各红在对应判据、"其余判据不红"全 PASS |
 | B2b 数字语义 | **PASS** | E1–E5 输出全 0；E4 真值对照：HA 4/4、FA 8/8、VOTER 8/8、NAND_HA 4/4 组全对（`data.match=true`）；MUT-E4 实测差异行（期望 [0,1,0,1,0] 实际 [0,1,0,1,1]） |
 | B3 报告↔提交 | **PASS** | `git show --stat HEAD` 与 §7 文件清单一致 |
-| B4 无绝对路径 | **PASS（不新增口径）** | `git grep DSHwork HEAD -- scripts tools test docs` 计 64 处 = 基线 v1.8.8 的 64 处（全部为继承的历史产物：test/out 日志 60 + 3 个历史脚本 + w1_manifest）；本次新增文件（digital_*.py、docs/）0 处 |
+| B4 无绝对路径 | **PASS（不新增口径）** | `git grep <you> HEAD -- scripts tools test docs` 计 64 处 = 基线 v1.8.8 的 64 处（全部为继承的历史产物：test/out 日志 60 + 3 个历史脚本 + w1_manifest）；本次新增文件（digital_*.py、docs/）0 处 |
 | B5 干净舱 | **PASS** | `git archive HEAD` 解包副本跑 digital_gate_cases 53/53 + digital_logic_cases 59/59 + digital_pipeline_cases 36/36，全 0 失败 |
 | B6 证据 | **PASS** | 每条带 HEAD sha 与时间；四张 PNG 贴于 §3 |
 
@@ -31,7 +31,7 @@ v1.8.8 既有失败，与本棒无关且在基线上同样红）。
 | NAND 半加器（第四主图） | （未给） | too_dense, cell_cm=0.549, 16.0 格 | — |
 
 基线半加器 PNG（缺陷可见：通高竖条 + 绕行框 + 角部引脚）：
-`D:/DSHwork/_v190repro/baseline/HA.png`（91aad76 代码渲染）。
+`<you>/_v190repro/baseline/HA.png`（91aad76 代码渲染）。
 
 ## 2. 修了什么（对应任务书 §3/§4/§7.5/§7.6/§7.7）
 

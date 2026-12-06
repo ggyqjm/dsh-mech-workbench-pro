@@ -22,7 +22,7 @@
 | 12 | T7 退化读题 36 张 | **PASS** | 三栏：读对 0 / 拒读 36 / **读错 0**（离线路径） |
 | 13 | D9 mpl 真穿字 | **PASS** | G4 `Vin2`、G19 `R1a` R26 0.0pt → 无 <2pt 命中；R12/R13 无新增 |
 | 14 | D10 跨图 cell | **PASS** | 2 门 vs 5 门墨迹 cell **1.400 vs 1.400/1.400/1.400（比 1.00）** |
-| 15 | D11 docs 绝对路径 | **PASS** | `docs/scripts/test/tools` 内 `D:\DSHwork` 计数 **0** |
+| 15 | D11 docs 绝对路径 | **PASS** | `docs/scripts/test/tools` 内 `<you>` 计数 **0** |
 | 16 | T2 性能 | **PASS** | 冷/热单图 **0.67 / 0.67 s**；run_all 8.4 min |
 | 17 | T3 调用成本 | **PASS** | 36 行：default 16935 B → brief 13342 B（**-21.2%**），data 逐字段相等 |
 | 18 | `package.json` / CHANGELOG | **PASS** | 版本 1.10.0；CHANGELOG 增 [1.10.0] 段 |
@@ -140,12 +140,12 @@
 
 ```powershell
 $py="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
-$env:PYTHONPATH="D:\DSHwork\v1100-work\.pylibs;D:\DSHwork\v1100-work\scripts;D:\DSHwork\v1100-work\tools"
+$env:PYTHONPATH="<you>\v1100-work\.pylibs;<you>\v1100-work\scripts;<you>\v1100-work\tools"
 $env:PYTHONIOENCODING="utf-8"
-& $py D:\DSHwork\v1100-work\test\run_all.py                 # 65/65
-& $py D:\DSHwork\v1100-work\test\cases\kernel_exams_cases.py   # T6
-& $py D:\DSHwork\v1100-work\test\cases\reading_degraded_cases.py  # T7
-node D:\DSHwork\v1100-work\test\w1_smoke.mjs                # 48/4/0
+& $py <you>\v1100-work\test\run_all.py                 # 65/65
+& $py <you>\v1100-work\test\cases\kernel_exams_cases.py   # T6
+& $py <you>\v1100-work\test\cases\reading_degraded_cases.py  # T7
+node <you>\v1100-work\test\w1_smoke.mjs                # 48/4/0
 ```
 
 ## 6. 有意不做（按用户指示，不是 FAIL）

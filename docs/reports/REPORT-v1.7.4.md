@@ -11,8 +11,8 @@
 [自检] HEAD=<commit 后回填 git log> 时间=2026-11-14
 B1 新算法在旧产物上的红项清单   PASS   75 条（核心区接触口径；门判据口径 58 条；
                                        v1.7.3 旧算法同产物仅 1 条）——全表见 §2
-B2 旧算法对新变异 MUT-L4 会绿   PASS   python D:/DSHwork/_verify/g4_reverse_proof.py
-                                       D:/DSHwork/v174-work
+B2 旧算法对新变异 MUT-L4 会绿   PASS   python <you>/_verify/g4_reverse_proof.py
+                                       <you>/v174-work
                                        → MUT-L4.ok=false（变绿，盲区证实）
 B3 变异 ≥9 全红且对应判据       PASS   9 条（GEOM-a/c/d/b + L1/L2/L3/L4/L5）
                                        全部 ok=true 且红在对应判据（§4）
@@ -198,7 +198,7 @@ estimate=render——让规划器看见与门相同的真相，属修盲而非�
 | MUT-L4（新） | R₂ 位号平移到长轨 60% 深度 | label-on-wire | label_on_wire=['R2'] ✓ |
 | MUT-L5（新） | 长线穿 R₂ 符号区正中 | wire-through-body(2t) | wire_body_2t=1 且命中段=注入线 ✓ |
 
-**G4 反向自证**：`python D:/DSHwork/_verify/g4_reverse_proof.py D:/DSHwork/v174-work`
+**G4 反向自证**：`python <you>/_verify/g4_reverse_proof.py <you>/v174-work`
 → 旧五点采样下 **MUT-L4.ok=false（变绿）**——变异咬住的正是旧算法盲区。
 （G4b 字节级还原复核由 release_gate 执行。）
 

@@ -15,7 +15,7 @@ import json
 import os
 import subprocess
 
-PROBE_DEFAULT = r"D:/DSHwork/_archive/probe_ink_lead.py"
+PROBE_DEFAULT = r"<you>/_archive/probe_ink_lead.py"
 
 
 def _sha256(path):

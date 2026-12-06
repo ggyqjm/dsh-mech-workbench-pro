@@ -1,7 +1,7 @@
 # REPORT — v1.7.2
 
 **日期**：2026-11-12（夜）
-**分支**：`fix/v172`（worktree `D:/DSHwork/v172-work`，基线 v1.7.1 @ 69db6b3）
+**分支**：`fix/v172`（worktree `<you>/v172-work`，基线 v1.7.1 @ 69db6b3）
 **标题**：**未完成（一项半）**——① T4 稠密图零瑕疵 27/34（门槛 ≥32/34）；② T3 的时长门 37 分钟（≤25 分钟），其余（0 失败 0 挂死零 env）全达标；其余各面全部达标且均有可复算数字。
 
 ---
@@ -10,7 +10,7 @@
 
 | # | 项 | 结论 | 证据 |
 |---|---|---|---|
-| B1 | 干净舱（worktree 自 v1.7.1，无外部 env） | **PASS** | `git worktree add D:/DSHwork/v172-work -b fix/v172 v1.7.1`；全部运行未设 MECH_TECTONIC/MECH_TEX_CACHE |
+| B1 | 干净舱（worktree 自 v1.7.1，无外部 env） | **PASS** | `git worktree add <you>/v172-work -b fix/v172 v1.7.1`；全部运行未设 MECH_TECTONIC/MECH_TEX_CACHE |
 | B2 | 先红后绿 | **PASS** | oracle 基线 12/42（"没有 geometry sidecar"）→ 修复后 42/42；中间状态逐轮记录（38/42→41/42→42/42，见 §2.5） |
 | B3 | 变异自证 | **PASS** | MUT-O1（删引线→floating 点名器件）+ MUT-O2（并点→short 点名两节点）双红，`test/cases/oracle_mutation_o1o2_cases.py`；既有 MUT-W21 a/b、MUT-GEOM a-d 继续保留并随 run_all 执行 |
 | B4 | 报告 ↔ 提交 | **PASS** | 所有数字由本分支提交产生：T1 资产 `276460f`、T2 主批 `53edfae`、门 A' `a5c2408`（时间戳见 §1.15） |
@@ -212,9 +212,9 @@ report.json 里 42 张 mismatch: []（oracle ok=true 即 mismatch 为空）
 | 8 张稠密图 3× 图 | ✓（test/out/zoom3x/；放行登记 0 张——7 张超上限，如实判未完成） |
 | 5 题题干+手算+对账表+图 | ✓（§5；test/out/t5-self/） |
 | annotated tag `v1.7.2` | ✓（见 §7.1） |
-| bundle `D:/DSHwork/zcode-v161-v172.bundle` | ✓（§7.1） |
+| bundle `<you>/zcode-v161-v172.bundle` | ✓（§7.1） |
 | 部署 bundles-src → v1.7.2，status 0 行，verify_installed 11/11，回滚点 69db6b3 | ✓（§7.2） |
-| 交付副本 `D:/DSHwork/zcode-v172`（build-delivery.py 生成） | ✓（§7.3） |
+| 交付副本 `<you>/zcode-v172`（build-delivery.py 生成） | ✓（§7.3） |
 
 ### 7.1 tag 与 bundle
 
@@ -224,9 +224,9 @@ report.json 里 42 张 mismatch: []（oracle ok=true 即 mismatch 为空）
 
 对 `C:\Users\<you>\.dsh\bundles-src\dsh-mech-workbench` 与安装副本
 `C:\Users\<you>\.dsh\profiles\desktop\node_modules\dsh-mech-workbench` 两个 clone：
-`git fetch D:/DSHwork/v172-work && git reset --hard v1.7.2` → `git status` 0 行 →
+`git fetch <you>/v172-work && git reset --hard v1.7.2` → `git status` 0 行 →
 `node tools/verify_installed.mjs` 11/11（对安装副本）。回滚点：`git reset --hard v1.7.1`（=69db6b3）。
 
 ### 7.3 交付副本
 
-`python D:/DSHwork/mech-iteration-v1.2/build-delivery.py D:/DSHwork/v172-work v1.7.2 D:/DSHwork/zcode-v172`（git archive 导出，原子替换，.old-<时间戳> 可回滚）。
+`python <you>/mech-iteration-v1.2/build-delivery.py <you>/v172-work v1.7.2 <you>/zcode-v172`（git archive 导出，原子替换，.old-<时间戳> 可回滚）。

@@ -1,6 +1,6 @@
 # REPORT-B19（B19-3 重验版）：circuitikz 三张对照 · 逐条证据
 
-> 修补令：`D:\DSHwork\mech-iteration-v1.2\验收-B19-3-不通过与修补令.md`
+> 修补令：`<you>\mech-iteration-v1.2\验收-B19-3-不通过与修补令.md`
 > 本版 replaces B19-2 的"6 条判据全过"结论——该结论与图不符，作废。
 > 复验命令：`python test/cases/tikz_cases.py`（exit 0 = 全绿；报告 JSON 落
 > `test/out/schematic-tikz/tikz_cases_report.json`）

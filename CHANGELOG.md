@@ -929,7 +929,7 @@ ode[npn|pnp|nmos|…]` 之后补 `\draw <center> circle (0.5);`，半径取三�
   G1/G12/G17 三张做"手机斜拍→渲→对比 page_cm + PNG sha256"；
   两个摩擦：`port_names` 报错指路、G1 docstring 完整示例。
 - **D 发布卫生**：CHANGELOG 去重、`tools/sch_baseline.py` PROBE_DIR 改相对路径 + 缺失可读错误、
-  B5 绝对路径检查脚本 pattern 扩成 `mech-iteration|v17-probe|DSHwork`。
+  B5 绝对路径检查脚本 pattern 扩成 `mech-iteration|v17-probe|<you>`。
 
 ## [1.7.0] - 2026-11-11
 
@@ -977,7 +977,7 @@ ode[npn|pnp|nmos|…]` 之后补 `\draw <center> circle (0.5);`，半径取三�
   继续走 matplotlib 专用渲染器（`schematic_curve/schematic_wave/schematic_struct`）。
 - mpl 侧存量的 R05 五张红、R13/R12 历史观感问题推 v1.7.1（tikz 成默认后 mpl 只是
   fallback 与 8 张特殊图通道）。
-- 本机部署环境注意：部分安全软件会按**路径**封锁 `D:\DSHwork` 树内 tectonic 的
+- 本机部署环境注意：部分安全软件会按**路径**封锁 `<you>` 树内 tectonic 的
   写盘（同字节 exe 换路径即可用）；部署副本在 `C:\Users\<you>\.dsh\bundles-src`
   不受影响。`tools/tex_probe.py --toolchain` 三段体检可现场定位。
 

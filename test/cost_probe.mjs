@@ -6,7 +6,7 @@
  * 任何人都能在任意工作树上复现同一组数字：
  *
  *   node test/cost_probe.mjs                      # 测本仓库
- *   node test/cost_probe.mjs --root D:/DSHwork/v117-work   # 测另一棵工作树（基线）
+ *   node test/cost_probe.mjs --root <you>/v117-work   # 测另一棵工作树（基线）
  *   node test/cost_probe.mjs --json               # 机器可读
  *   node test/cost_probe.mjs --schema-only        # 只量 schema，不跑调用
  *

@@ -2,12 +2,12 @@
 
 - 分支：`feat/v1140`（不 push、不打 tag）
 - 起点：`v1.14.1` = `3a89aaa`；回滚点 `v1.14.0` = `29b70fc`
-- 冻结判据：`D:\DSHwork\_archive\probe_ink_lead.py`
+- 冻结判据：`<you>\_archive\probe_ink_lead.py`
   - A1 单张闸尺：`623ebe0dda6d7d2c1e8512f5655a85e22cc4bd5a98aaa627c1216d15c83f6a5e`
 - 自渲目录：`test/out/v1150-golden/render-report.json`（42 PNG + sidecar 同目录；
   不覆盖历史基线）
-- 基线：`git archive v1.14.1` 解出 `D:\DSHwork\v1150-base`，渲染到
-  `D:\DSHwork\v1150-base-render`（非当前工作树产物）
+- 基线：`git archive v1.14.1` 解出 `<you>\v1150-base`，渲染到
+  `<you>\v1150-base-render`（非当前工作树产物）
 
 ## 1. 落点表
 
@@ -64,7 +64,7 @@
 
 ## 4. 几何变化清单
 
-脚本：`python tools/geom_diff.py --old D:\DSHwork\v1150-base-render --new test/out/v1150-golden --baseline-commit 3a89aaa --out test/out/geom-diff-v1150.json`
+脚本：`python tools/geom_diff.py --old <you>\v1150-base-render --new test/out/v1150-golden --baseline-commit 3a89aaa --out test/out/geom-diff-v1150.json`
 
 | 图 | 变化 | page_cm | PNG sha |
 |---|---|---|---|

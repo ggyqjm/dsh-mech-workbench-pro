@@ -1,5 +1,5 @@
 {
-    "src":  "C:\\Users\\丁曹扬\\Documents\\deepseek-harness\\default-workspace\\mech-workbench\\test\\cases\\q1_beam.png",
+    "src":  "C:\\Users\\<you>\\Documents\\deepseek-harness\\default-workspace\\mech-workbench\\test\\cases\\q1_beam.png",
     "ops":  [
                 {
                     "op":  "auto_orient"
@@ -18,6 +18,6 @@
                 }
             ],
     "max_side":  2000,
-    "out":  "C:\\Users\\丁曹扬\\Documents\\deepseek-harness\\default-workspace\\mech-workbench\\test\\cases\\out\\p1_quant.png",
+    "out":  "C:\\Users\\<you>\\Documents\\deepseek-harness\\default-workspace\\mech-workbench\\test\\cases\\out\\p1_quant.png",
     "quantize":  true
 }

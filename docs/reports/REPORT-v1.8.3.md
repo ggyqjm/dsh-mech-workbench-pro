@@ -135,6 +135,6 @@ git -C "C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench" log --oneline -1
 ## 6. 交付物
 
 - 分支 `fix/v183`，tag `v1.8.3`
-- bundle：`D:/DSHwork/_archive/zcode-v161-v183.bundle`
-- 交付副本：`D:/DSHwork/zcode-v183`（文件数 / 体积 / `__pycache__` 见交付消息）
+- bundle：`<you>/_archive/zcode-v161-v183.bundle`
+- 交付副本：`<you>/zcode-v183`（文件数 / 体积 / `__pycache__` 见交付消息）
 - GitHub：`_archive/push_inc.py v1.8.3`（增量推 main；结果见交付消息）

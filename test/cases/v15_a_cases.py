@@ -208,7 +208,7 @@ check("A4-7 默认不标比特（label_bits 缺省关）",
       not any(len(s.get("text", "")) == 2 and set(s["text"]) <= {"0", "1"}
               for s in built["axes"][0]["series"] if s.get("kind") == "text"))
 
-# 验收图：主管目视（同时复制到 D:\DSHwork\zcode-v150\figs\）
+# 验收图：主管目视（同时复制到 <you>\zcode-v150\figs\）
 for scheme in ("bpsk", "qpsk", "16qam"):
     r = figure.render({"preset": "constellation", "scheme": scheme, "label_bits": True,
                        "out": os.path.join(OUT_DIR, "a4_%s.png" % scheme)})

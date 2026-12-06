@@ -1,6 +1,6 @@
 # v1.13.0 EDA 重做 · S1 布局骨架检查点
 
-> 任务书：`D:\DSHwork\_archive\任务-Trea-v1.13.0-电路图按EDA规则重做.md`
+> 任务书：`<you>\_archive\任务-Trea-v1.13.0-电路图按EDA规则重做.md`
 > 基线：`v1.12.0` = `36f2f47`；分支 `fix/v1130`；上一提交 `f797831`（S1+）。
 > 本检查点代码提交：`f365eb7`（本报告随其后一次 docs 提交登记）。
 > **整体状态：未完成**（S2–S6 未做；L/F 族 E1、G17/G19 cell、RULE-1 的
@@ -143,8 +143,8 @@ oracle_mutations: MUT-O1 red; MUT-O2 red
 ## 7. 复跑
 
 ```powershell
-$env:PYTHONPATH="D:\DSHwork\v1120-work\.pylibs;D:\DSHwork\v1120-work\scripts;D:\DSHwork\v1120-work\tools;D:\DSHwork\v1120-work\test\cases"
-$env:TECTONIC_CACHE_DIR="D:\DSHwork\v1120-work\tools\tex-cache"
+$env:PYTHONPATH="<you>\v1120-work\.pylibs;<you>\v1120-work\scripts;<you>\v1120-work\tools;<you>\v1120-work\test\cases"
+$env:TECTONIC_CACHE_DIR="<you>\v1120-work\tools\tex-cache"
 $PY="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 
 & $PY test\cases\schematic_ink_gates.py --render --mutations   # 39/0

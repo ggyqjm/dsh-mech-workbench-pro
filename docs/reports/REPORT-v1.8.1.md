@@ -194,7 +194,7 @@ docs/reading-coverage.md 如实登记：
 
 - 分支 fix/v181，按任务拆分提交：T1 → T2 → T3 → T4 → T5 → T6（各自独立 commit）。
 - tag v1.8.1（annotated）。
-- bundle：D:/DSHwork/zcode-v161-v181.bundle（git bundle create --all）。
+- bundle：<you>/zcode-v161-v181.bundle（git bundle create --all）。
 - 部署副本的 fetch + reset 由 lead 执行，本棒未触碰。
 
 ---

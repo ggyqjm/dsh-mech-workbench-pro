@@ -1,7 +1,7 @@
 # v1.8.8 报告：S1/S2 完成，S3 未达标（未打 tag）
 
 - 基线：master `692c692`
-- 工作分支：`fix/v188`（worktree `D:/DSHwork/v188-work`）
+- 工作分支：`fix/v188`（worktree `<you>/v188-work`）
 - 结论：**S1、S2 完成；S3 的 `R12=0 / R26=0` 未达标 → 按纪律不写"全绿"、不打 `v1.8.8` tag、不部署。**
 - R27 按裁定保留计数、不计出口，已登记 `docs/mpl-legacy-notes.md`。
 

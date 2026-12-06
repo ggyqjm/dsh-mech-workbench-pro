@@ -162,7 +162,8 @@ jobs:
           fi
           if [ "$rc" -ne 0 ] || ! grep -Eq "通过 84、跳过 0、失败 0" runall.log; then
             fails=$(grep '^\[FAIL\]' runall.log | sed 's/（.*//' | tr '\n' ';')
-            echo "::error::run_all 未达到 84/84 且 0 跳过（exit=$rc）：$fails"
+            details=$(grep -A10 '^\[FAIL\]' runall.log | grep -vE '^\[PASS\]|^---|^$' | head -80 | tr '\n' '|' | cut -c1-6000)
+            echo "::error::run_all 未达到 84/84 且 0 跳过（exit=$rc）：$fails || DETAILS: $details"
             exit 1
           fi
       - name: Show skipped tests (if any)

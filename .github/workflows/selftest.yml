@@ -167,8 +167,8 @@ jobs:
             exit 1
           fi
           if [ "$rc" -ne 0 ] || ! grep -Eq "通过 80、跳过 0、失败 0" runall.log; then
-            fails=$(grep '^\[FAIL\]' runall.log | sed 's/（.*//' | tr '\n' ';')
-            details=$(grep -A10 '^\[FAIL\]' runall.log | grep -vE '^\[PASS\]|^---|^$' | head -80 | tr '\n' '|' | cut -c1-6000)
+            fails=$(grep '^\[FAIL\]' runall.log | sed 's/（.*//' | tr '\n' ';' || true)
+            details=$(grep -A10 '^\[FAIL\]' runall.log | grep -vE '^\[PASS\]|^---|^$' | head -80 | tr '\n' '|' | cut -c1-6000 || true)
             echo "::error::run_all（可移植子集）未达到 80/80 且 0 跳过（exit=$rc）：$fails || DETAILS: $details"
             exit 1
           fi

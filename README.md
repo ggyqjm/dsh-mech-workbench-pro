@@ -1,5 +1,10 @@
 # dsh-mech-workbench-pro
 
+[![CI](https://github.com/ggyqjm/dsh-mech-workbench-pro/actions/workflows/selftest.yml/badge.svg)](https://github.com/ggyqjm/dsh-mech-workbench-pro/actions/workflows/selftest.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/)
+[![Node 20+](https://img.shields.io/badge/node-20%2B-brightgreen.svg)](https://nodejs.org/)
+
 **通用工科题解工作台 Pro** —— DeepSeek Harness 插件。
 
 把「读题图 → 回读自检 → 求解 → 可视化 → 出图后自检」这条链路变成模型手里的**确定性工具**，学科由**数据驱动**而不是写死在代码里：
@@ -9,7 +14,14 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.1.1**（与 v3.1.1 完全对齐，仅包名区分，方便与同名包对照）
+> 版本 **3.1.2**（与 v3.1.1 完全对齐 + 仓库收口，仅包名区分，方便与同名包对照）
+
+## 一眼看效果
+
+| 电路原理图（`viz_schematic`） | 内力图（`mech_diagram`） | 原图标注讲解（`viz_annotate`） |
+|---|---|---|
+| ![电路原理图](assets/examples/schematic-divider.png) | ![弯矩图](assets/examples/bending-moment.png) | ![原图标注](assets/examples/annotate-on-problem.png) |
+| JSON 网表 → 教材级原理图；叠加 MNA 节点电压/支路电流 | 简支梁弯矩图，含极值标注（`mech_analyze` 结论） | 在学生题目照片上圈重点、画箭头、加尺寸线 |
 > 16 个工具 · 308 个学科内核 op · 5 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
 ---
@@ -19,8 +31,8 @@
 ### 前置
 
 - **DeepSeek Harness 0.2.2 或更高**（本包使用 `detail` 枚举等 0.2.2 特性）
-- Windows / macOS / Linux 均可（Windows 已充分测试）
-- 磁盘预留 **约 600 MB**（含离线 Python 依赖与 TikZ 缓存）
+- **Windows 已充分测试**；macOS / Linux 可运行，但 TikZ 引擎需 `fetch_tectonic.py` 拉取对应平台二进制（或系统自装 `tectonic`）。详见第六节平台支持表
+- 仓库本体 **< 60 MB**；首次使用时按需下载可选组件（tectonic ≈23 MB、pymupdf ≈100 MB、TeX 缓存 ≈23 MB）
 
 ### 方式 A：git clone + plugin_manager（最稳）
 
@@ -121,7 +133,7 @@ python test/run_all.py
 
 ---
 
-## 四、五个随包技能
+## 四、六个随包技能
 
 装好后这些技能自动可用（不需要单独安装）：
 
@@ -130,28 +142,31 @@ python test/run_all.py
 - `engineering-visualization` —— 可视化规范（该不该画、画哪种）
 - `engineering-mechanics` —— 材料力学/理论力学专项（符号约定、答题骨架、必做校核）
 - `electrical-signals-circuits` —— 电工电子专项（电路图识别、建模、求解、可视化）
+- `concept-reasoning` —— 概念题判定与简答评分（先查知识库易错点再下结论，库内没有的标 unknown，不编出处）
 
 ---
 
 ## 五、环境与可选依赖
 
-### 必需（已随包）
+### 必需（已随包，纯 Python，离线可用）
 
-- `.pylibs/` —— sympy 1.14、mpmath、schemdraw、pymupdf（离线，无需 pip）
+- `.pylibs/` —— sympy 1.14、mpmath、schemdraw（无需 pip）
 - Python 解释器由 DSH 自动探测（DSH 自带 python 即可）
 
-### 可选
+### 可选（按需下载，均带 sha256 校验）
 
 | 能力 | 需要 | 缺了会怎样 |
 |---|---|---|
 | TikZ 高保真电路图 | `tools/bin/tectonic` + `tools/tex-cache` | 明确提示 `tex_engine_missing`，传 `backend:"mpl"` 走兼容通道 |
-| PDF 光栅化校验 | `.pylibs/pymupdf` | 该条校验跳过，不影响主流程 |
+| PDF 光栅化校验 / TikZ 出 PNG·SVG | `.pylibs/pymupdf`（**AGPL-3.0**） | 该条校验**跳过并如实报告**；TikZ 的 PNG/SVG 导出不可用。不静默给错结论 |
 | 视觉二次转写 | 任意视觉模型 API key | 降级为仅主模型读图，如实说明 |
 
-补齐 TikZ：
+补齐（首次运行，或损坏时；三平台自动分派 URL）：
 
 ```powershell
-python tools/fetch_tectonic.py
+python tools/fetch_tectonic.py --engine    # tectonic（约 21–23 MB）
+python tools/fetch_tectonic.py --pymupdf   # pymupdf（约 100 MB，AGPL-3.0）
+python tools/fetch_tectonic.py --cache     # TeX 包缓存（约 23 MB）
 ```
 
 ---
@@ -191,13 +206,21 @@ A：**不冲突**。本包包名是 `dsh-mech-workbench-pro`，provider 名同�
 A：`cd` 到克隆目录 → `git pull` → 重启 DSH。
 
 **Q：占多少磁盘？**
-A：完整约 **600 MB**（`.pylibs` 175 MB + `tools/tex-cache` 600 MB 展开后 + 源码）。只要核心功能的话可以删掉 `tools/tex-cache`，省 600 MB，代价是 TikZ 出图需另行补齐。
+A：仓库本体 **< 60 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdraw）。可选组件按需下载：tectonic ≈23 MB、pymupdf ≈100 MB、TeX 包缓存 ≈23 MB，全部拉齐后约 **200 MB**。只要核心功能（求解 / matplotlib·Pillow 出图）的话**一个都不用下**。
 
 ---
 
 ## 八、许可
 
-MIT（见 `LICENSE`）。随包 Python 依赖各自遵循其原许可（sympy/mpmath BSD，schemdraw MIT，pymupdf AGPL，tectonic MIT）。
+本项目**源码**以 MIT 发布（见 `LICENSE`）。
+
+随包/按需下载的第三方组件**各自遵循其原许可**，与 MIT 相互独立，详见 [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md)：
+
+- 随包：sympy / mpmath（BSD-3-Clause）、schemdraw（MIT）
+- 按需下载：**pymupdf（AGPL-3.0 或 Artifex 商业许可）**、tectonic（MIT）
+
+> pymupdf 为 AGPL-3.0，不能与 MIT 包一起分发，因此**不随仓库提供**，由
+> `python tools/fetch_tectonic.py --pymupdf` 按需下载；下载后仍受 AGPL-3.0 约束。
 
 ---
 

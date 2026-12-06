@@ -2,9 +2,10 @@
 __pycache__/
 *.py[cod]
 *$py.class
-# pymupdf 的二进制扩展是 .pylibs 里唯一被 *.py[cod] 误伤的必需物
-# （tex_probe/tikz 工具链依赖），显式白名单入库（_mupdf.pyd 12.4MB）。
-!.pylibs/**/*.pyd
+# P0-1（2026-12-06）：pymupdf 为 AGPL-3.0，不能与 MIT 包一起分发，故不再入库。
+# 首次需要时：python tools/fetch_tectonic.py --pymupdf （按需下载 + sha256 校验到 .pylibs/）
+.pylibs/pymupdf/
+.pylibs/pymupdf-*.dist-info/
 
 # 测试与调试产物（test/cases 等源码与用例保留，仅排除输出）
 test/out/
@@ -32,9 +33,11 @@ Thumbs.db
 desktop.ini
 # run_all 并发锁（B22 期发现并发会互踩 test/out）
 test/.run_all.lock
-# Z1（v1.7.0 定案 A 方案）：tectonic 引擎与 TeX 包缓存随包入库（用户已批准 +72MB）。
-# 只有 formats/ 永久不入库——它与本机 TeX 环境绑定、可由 tectonic 离线重建（-C 编译
-# 缺 format 时自动本地重建）。
+# P1-2（2026-12-06）：tectonic 引擎（~50MB）与 TeX 包缓存（~23MB）不再入库，
+# 改为 python tools/fetch_tectonic.py --engine --cache 按需下载（三平台 sha256 校验）。
+# 仓库因此从 ~250MB 降到 ~60MB 以内。formats/ 永远不入库（与本机 TeX 环境绑定，可重建）。
+tools/bin/tectonic/
+tools/tex-cache/bundles/
 tools/tex-cache/formats/
 # B5 发布卫生：运行时生成的环境快照，带本机绝对路径，入库会被 B5 grep 命中
 tools/sch_env-report.json

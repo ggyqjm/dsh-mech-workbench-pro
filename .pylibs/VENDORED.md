@@ -29,7 +29,7 @@ site-packages，一个 ABI 不匹配的同名包会把解释器自带的那个**
 |---|---|---|
 | `sympy` + `mpmath` | 64 M | 通用符号求解内核（`solve_math`、`symbolic` op），纯 Python |
 | `schemdraw` | 1.6 M | 旧版电路图后端（`backend="schemdraw"`），纯 Python |
-| `pymupdf` 2.1 | 104 M | tikz 链把 Tectonic 编出的 PDF 转 PNG/SVG 用（`tools/tex_probe.py`、`tools/tikz_batch.py`）。**cp313-only**，只有解析到 3.13 解释器时才能 import；3.12 上导入失败属预期，不得因此回退到 vendor 一个 cp312 numpy 之类的"补丁" |
+| ~~`pymupdf` 2.1~~ | ~~104 M~~ | **自 v3.1.2（2026-12-06）起移出仓库**：它是 AGPL-3.0，不能与 MIT 包一起分发；且实测 wheel 是 `cp311-abi3-win_amd64`（ABI3，**3.11+ 均可用，包括 3.12**——旧文所谓"cp313-only、3.12 导入失败属预期"是错的）。现由 `python tools/fetch_tectonic.py --pymupdf` 按需下载到 `.pylibs/`（sha256 校验，见 THIRD-PARTY-NOTICES.md）。缺它时 PDF 光栅化校验跳过并如实报告 |
 
 ## 加新包的正确姿势
 

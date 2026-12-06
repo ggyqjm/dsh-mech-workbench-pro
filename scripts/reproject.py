@@ -245,6 +245,8 @@ def run(spec):
         "height": result.get("height"),
         "notes": notes,
         "skipped": skipped,
+        # 字体缺失等非致命问题由 annotate 返回，这里原样透传（不吞掉）。
+        "warnings": result.get("warnings") or [],
     }
 
 

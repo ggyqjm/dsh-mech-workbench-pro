@@ -22,7 +22,7 @@
 |---|---|---|
 | ![电路原理图](assets/examples/schematic-divider.png) | ![弯矩图](assets/examples/bending-moment.png) | ![原图标注](assets/examples/annotate-on-problem.png) |
 | JSON 网表 → 教材级原理图；叠加 MNA 节点电压/支路电流 | 简支梁弯矩图，含极值标注（`mech_analyze` 结论） | 在学生题目照片上圈重点、画箭头、加尺寸线 |
-> 16 个工具 · 308 个学科内核 op · 5 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
+> 16 个工具 · 308 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
 ---
 
@@ -31,7 +31,7 @@
 ### 前置
 
 - **DeepSeek Harness 0.2.2 或更高**（本包使用 `detail` 枚举等 0.2.2 特性）
-- **Windows 已充分测试**；macOS / Linux 可运行，但 TikZ 引擎需 `fetch_tectonic.py` 拉取对应平台二进制（或系统自装 `tectonic`）。详见第六节平台支持表
+- **Windows 已充分测试**；macOS / Linux 可运行，但 TikZ 引擎需 `fetch_tectonic.py` 拉取对应平台二进制（或系统自装 `tectonic`）。平台支持见本文前置说明
 - 仓库本体 **< 60 MB**；首次使用时按需下载可选组件（tectonic ≈23 MB、pymupdf ≈100 MB、TeX 缓存 ≈23 MB）
 
 ### 方式 A：git clone + plugin_manager（最稳）
@@ -72,7 +72,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.1.1**
+- 版本：**3.2.1**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -211,7 +211,7 @@ dsh-mech-workbench-pro/
 ├── lib/                  Node 侧辅助（卡片、图片、Python 调用）
 ├── scripts/              Python 学科内核（47 个）
 ├── tools/                TikZ 引擎、探针、校验工具
-├── skills/               5 个随包技能
+├── skills/               6 个随包技能
 ├── .pylibs/              离线 Python 依赖
 ├── symbols/              200 类 canonical 电路符号
 ├── assets/               知识库、模板
@@ -255,4 +255,4 @@ A：仓库本体 **< 60 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdraw
 
 ---
 
-**作者**：ggyqjm · **版本**：3.1.1 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.2.1 · **DSH 要求**：≥ 0.2.2

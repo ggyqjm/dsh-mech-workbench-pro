@@ -3,6 +3,29 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.2.1] - 2026-12-06
+
+**一句话**：读图链路修正版——跨平台中文字体、补 3 条关键回归用例、CI 与文档对齐。
+
+### Fixed
+- `scripts/annotate.py` 的 `FONT_DIR` 原本只认 `C:\Windows\Fonts`，macOS/Linux 逐项失败后静默回落
+  `ImageFont.load_default()`（中文图例变豆腐块）。现按 `sys.platform` 增加候选：
+  macOS → PingFang / Songti / STHeiti / Arial Unicode；Linux → Noto CJK / WQY / DejaVu。
+  全部缺失时在返回值的 `warnings` 里明确写「缺中文字体：图例退化」，不再静默。
+- README 技能数 5→6、版本 3.1.1→3.2.1、平台支持表述修正；`package.json` description 同步 6 个技能。
+
+### Added
+- `test/cases/read_audit_cases.py` 增 3 条用例：
+  1) 双值归属（sigma_y=50 + tau_xy=50 → 必有 severity=high 的 must_confirm）；
+  2) 同词根不误报（R_A=12 + R_B=12 → must_confirm 为空）；
+  3) reproject 合成 900×600 图 + 2 个 bbox → 文件存在 / count=2 / 含 red+green，并校验中文字体。
+- `.github/workflows/selftest.yml`：windows-latest + ubuntu-latest × node 20/22，
+  跑 selftest 并断言输出含 `36/36`；ubuntu 额外跑 `py_compile` 与 `run_all`。
+
+### Tests
+- `node test/selftest.mjs` → 36/36
+- `python test/run_all.py` → 84/84（新增 3 条断言并入第 84 项）
+
 ## [3.2.0] - 2026-12-06
 
 **一句话**：读图链路升级——移植 0.4.0 的「审计式读图」：弱视觉模型只做审计（只报 flags、不产出 given），

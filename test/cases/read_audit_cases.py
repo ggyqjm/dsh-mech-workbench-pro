@@ -37,6 +37,8 @@ NODE = shutil.which("node") or shutil.which("node.exe")
 # 测试钩子：脚本未合并时可用环境变量指向 0.4.0 参考实现做本地预检；正式门禁不设。
 AUDIT = os.environ.get("MECH_READ_AUDIT_SCRIPT") or os.path.join(SCRIPTS, "audit.py")
 OCR = os.environ.get("MECH_READ_OCR_SCRIPT") or os.path.join(SCRIPTS, "ocr_whitelist.py")
+REPROJECT = (os.environ.get("MECH_READ_REPROJECT_SCRIPT")
+             or os.path.join(SCRIPTS, "reproject.py"))
 IMAGE = os.path.join(HERE, "q1_beam.png")
 
 _results = []
@@ -358,6 +360,85 @@ def test_index_helpers():
           "colors=%r labels=%r" % (parsed.get("boxColors"), parsed.get("boxLabels")))
 
 
+def test_extra_read_cases():
+    """v3.2.1：双值归属 / 同词根不误报 / reproject 证据图 + 中文字体。"""
+    # a) 双值归属（锁死 0.4.0 真实失效）：50 同时挂 sigma_y 与 tau_xy → high
+    spec = {"transcription": {
+                "quantities": [
+                    {"symbol": "sigma_y", "value": "50", "unit": "MPa",
+                     "bbox": [0.20, 0.40, 0.30, 0.50]},
+                    {"symbol": "tau_xy", "value": "50", "unit": "MPa",
+                     "bbox": [0.60, 0.20, 0.70, 0.30]},
+                ],
+                "texts": [], "low_confidence": [], "unreadable": []},
+            "flags": [], "ocr": None}
+    rc, parsed, _out, _err = run_json(AUDIT, spec)
+    high = [c for c in (parsed or {}).get("must_confirm") or []
+            if isinstance(c, dict) and c.get("severity") == "high"
+            and "50" in (str(c.get("question", "")) + str(c.get("evidence", "")))]
+    check("audit.py 双值归属：sigma_y=50 + tau_xy=50 → severity=high 且点名 50",
+          rc == 0 and bool(high),
+          "rc=%s must_confirm=%r" % (rc, (parsed or {}).get("must_confirm")))
+
+    # b) 同词根不误报：R_A=12 与 R_B=12 是同一物理量的不同位置 → 不报
+    spec2 = {"transcription": {
+                 "quantities": [
+                     {"symbol": "R_A", "value": "12", "unit": "kN",
+                      "bbox": [0.10, 0.30, 0.20, 0.40]},
+                     {"symbol": "R_B", "value": "12", "unit": "kN",
+                      "bbox": [0.70, 0.30, 0.80, 0.40]},
+                 ],
+                 "texts": [], "low_confidence": [], "unreadable": []},
+             "flags": [], "ocr": None}
+    rc2, parsed2, _o2, _e2 = run_json(AUDIT, spec2)
+    check("audit.py 同词根不误报：R_A=12 + R_B=12 → must_confirm 为空",
+          rc2 == 0 and not (parsed2 or {}).get("must_confirm"),
+          "rc=%s must_confirm=%r" % (rc2, (parsed2 or {}).get("must_confirm")))
+
+    # c) reproject 证据图：900x600 合成图 + 2 个 bbox → 文件/数量/颜色
+    from PIL import Image, ImageDraw  # noqa: E402
+    tmp = tempfile.mkdtemp(prefix="read-repro-")
+    try:
+        src = os.path.join(tmp, "synthetic-900x600.png")
+        image = Image.new("RGB", (900, 600), (255, 255, 255))
+        draw = ImageDraw.Draw(image)
+        draw.rectangle([40, 40, 860, 560], outline=(0, 0, 0), width=3)
+        image.save(src)
+        out = os.path.join(tmp, "annotated.png")
+        rc3, parsed3, _o3, err3 = run_json(REPROJECT, {
+            "src": src,
+            "items": [
+                {"bbox": [0.10, 0.10, 0.30, 0.20], "label": "green: 80 MPa", "color": "green"},
+                {"bbox": [0.50, 0.50, 0.80, 0.70], "label": "red: 50", "color": "red"},
+            ],
+            "out": out, "legend": True})
+        colors = (parsed3 or {}).get("colors") or {}
+        check("reproject.py 合成图 2 bbox → 文件存在 / count=2 / 含 red+green",
+              rc3 == 0 and os.path.isfile(out) and (parsed3 or {}).get("count") == 2
+              and colors.get("red") == 1 and colors.get("green") == 1,
+              "rc=%s out=%s count=%r colors=%r err=%s"
+              % (rc3, os.path.isfile(out), (parsed3 or {}).get("count"), colors,
+                 (err3 or "")[:120]))
+
+        # 字体：必须命中真实 CJK 字体，不能是 load_default 的占位字体
+        if SCRIPTS not in sys.path:
+            sys.path.insert(0, SCRIPTS)
+        import annotate  # noqa: E402
+        font = annotate._font(20)
+        font_path = str(getattr(font, "path", "") or "").lower()
+        cjk = ("msyh", "pingfang", "noto", "wqy", "songti", "simhei", "heiti")
+        # 严格路径：命中真实 CJK 字体；容忍路径：系统确实没有 CJK 字体时，
+        # 必须**明确告警**（缺中文字体：图例退化），不许静默出豆腐块。
+        # CI 的 ubuntu job 会装 fonts-noto-cjk，从而走严格路径。
+        hit = any(k in font_path for k in cjk) and not annotate._FONT_WARNINGS
+        warned = bool(annotate._FONT_WARNINGS) and "缺中文字体" in annotate._FONT_WARNINGS[0]
+        check("annotate.py 中文字体：命中 CJK 字体，或明确告警（不静默豆腐块）",
+              hit or warned,
+              "path=%r warnings=%r" % (font_path, annotate._FONT_WARNINGS))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     if not os.path.isfile(AUDIT):
         print("[SKIP] scripts/audit.py 尚未就绪：%s" % AUDIT)
@@ -371,6 +452,7 @@ def main():
     test_rules()
     test_ocr_skip()
     test_index_helpers()
+    test_extra_read_cases()
 
     failed = [item for item in _results if not item[1]]
     print("-" * 78)

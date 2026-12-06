@@ -62,6 +62,37 @@ FONT_DIR = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
 REGULAR_FONTS = ["msyh.ttc", "simhei.ttf", "simsun.ttc", "Deng.ttf", "msyhl.ttc", "arial.ttf"]
 BOLD_FONTS = ["msyhbd.ttc", "simhei.ttf", "msyh.ttc", "arialbd.ttf"]
 
+# 跨平台中文字体候选（v3.2.1）。旧实现只认 C:\Windows\Fonts，macOS/Linux 上
+# 全部 try 失败后静默回落 ImageFont.load_default()，中文图例会变成方框（豆腐块）。
+# 这里按 sys.platform 给出候选；全失败时由 _font() 记录一条可读 warning。
+_LINUX_FONT_PATHS = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
+_DARWIN_FONT_PATHS = [
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Supplemental/Songti.ttc",
+    "/System/Library/Fonts/STHeiti Medium.ttc",
+    "/Library/Fonts/Arial Unicode.ttf",
+]
+_FONT_WARNINGS = []
+
+
+def _font_candidates(bold=False):
+    """→ 按平台优先级的字体绝对路径列表（Windows 保留原有 6+4 个文件名）。"""
+    paths = []
+    if sys.platform == "darwin":
+        paths.extend(_DARWIN_FONT_PATHS)
+    elif sys.platform.startswith("linux"):
+        paths.extend(_LINUX_FONT_PATHS)
+    names = BOLD_FONTS if bold else REGULAR_FONTS
+    paths.extend(os.path.join(FONT_DIR, name) for name in names)
+    return paths
+
 INK = (32, 41, 55, 255)
 ACCENT = (198, 40, 40, 255)
 BLUE = (28, 96, 190, 255)
@@ -129,14 +160,16 @@ def _color(value, default):
 
 
 def _font(size, bold=False):
-    names = BOLD_FONTS if bold else REGULAR_FONTS
-    for name in names:
-        path = os.path.join(FONT_DIR, name)
+    for path in _font_candidates(bold):
         if os.path.exists(path):
             try:
                 return ImageFont.truetype(path, int(size))
             except Exception:
                 continue
+    if not _FONT_WARNINGS:
+        _FONT_WARNINGS.append(
+            "缺中文字体：图例退化（未找到微软雅黑 / PingFang / Noto CJK / WQY，"
+            "中文可能显示为方框）")
     return ImageFont.load_default()
 
 
@@ -514,6 +547,7 @@ def annotate(spec):
     source = spec.get("src")
     image = _load(source, spec.get("max_side"))
     state = {"notes": [], "warnings": [], "kinds": []}
+    _FONT_WARNINGS.clear()
 
     ops = spec.get("ops") or []
     if not isinstance(ops, list):
@@ -563,7 +597,7 @@ def annotate(spec):
         "bytes": os.path.getsize(out),
         "kinds": sorted(set(state["kinds"])),
         "notes": state["notes"],
-        "warnings": state["warnings"],
+        "warnings": state["warnings"] + _FONT_WARNINGS,
         "ops_applied": len(ops),
     }
 

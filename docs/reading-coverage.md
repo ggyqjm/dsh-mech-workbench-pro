@@ -52,8 +52,8 @@
 
 ```bash
 # 解释器（显式给，不依赖环境变量）
-PY_MPL="C:/Users/GGY10/.dsh/cache/dsh-vision-toolkit/python/0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64/Scripts/python.exe"
-PY="C:/Users/GGY10/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe"
+PY_MPL="C:/Users/<you>/.dsh/cache/dsh-vision-toolkit/python/0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64/Scripts/python.exe"
+PY="C:/Users/<you>/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/python.exe"
 
 # A. 5 张自造题图 × 40 关键量：重新调真实视觉模型（需已配 key，会联网，产生费用）
 & "$PY" test/cases/read_accuracy_cases.py

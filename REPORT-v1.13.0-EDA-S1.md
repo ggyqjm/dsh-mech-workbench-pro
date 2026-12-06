@@ -145,7 +145,7 @@ oracle_mutations: MUT-O1 red; MUT-O2 red
 ```powershell
 $env:PYTHONPATH="D:\DSHwork\v1120-work\.pylibs;D:\DSHwork\v1120-work\scripts;D:\DSHwork\v1120-work\tools;D:\DSHwork\v1120-work\test\cases"
 $env:TECTONIC_CACHE_DIR="D:\DSHwork\v1120-work\tools\tex-cache"
-$PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
+$PY="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 
 & $PY test\cases\schematic_ink_gates.py --render --mutations   # 39/0
 & $PY tools\schematic_ink_audit.py test\out\schematic\v2-progress  # 42 张只读审计

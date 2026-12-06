@@ -139,7 +139,7 @@
 ## 5. 复现
 
 ```powershell
-$py="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
+$py="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 $env:PYTHONPATH="D:\DSHwork\v1100-work\.pylibs;D:\DSHwork\v1100-work\scripts;D:\DSHwork\v1100-work\tools"
 $env:PYTHONIOENCODING="utf-8"
 & $py D:\DSHwork\v1100-work\test\run_all.py                 # 65/65

@@ -14,13 +14,13 @@ import os
 import subprocess
 import tempfile
 
-_GIT_FALLBACK = r"C:\Users\GGY10\.dsh\dsh-ops\bash-ipc\a8b698804f9679eb8ec94e0a\bin\git.exe"
+_GIT_FALLBACK = None  # 可选：本机 git 不在 PATH 时填绝对路径
 
 
 def _git_out(args, cwd):
     """跑 git 子命令并返回 stdout（重定向落盘，不用 capture_output）。"""
     last_err = None
-    for exe in ("git", _GIT_FALLBACK):
+    for exe in (x for x in ("git", _GIT_FALLBACK) if x):
         tmpdir = tempfile.mkdtemp(prefix="schstamp-")
         out_path = os.path.join(tmpdir, "out.txt")
         err_path = os.path.join(tmpdir, "err.txt")

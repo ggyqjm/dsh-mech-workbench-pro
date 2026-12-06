@@ -1,7 +1,7 @@
 # REPORT v1.9.0：数字电路整块做完（门几何 + 电气属性 + 做题通路）
 
 基线 `91aad76`（tag v1.8.8）→ HEAD `cf9c200`（fix/v190，4 个提交）。
-解释器：`C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64`。
+解释器：`C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64`。
 
 ## 0. 交付前自检（§9）
 

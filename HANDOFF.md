@@ -34,7 +34,7 @@
 > 裸常数需显式 constants 字段（保护力学 q）。
 > 当前真实状态请对照文末「第二轮扩展：电工电子内核」段与 `docs/使用手册.md`；环境自检跑 `node tools/doctor.mjs`。
 > **安装方式已改成本地链接**：profile 里现在是
-> `"dsh-mech-workbench": "link:C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench"`，
+> `"dsh-mech-workbench": "link:C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench"`，
 > `node_modules/dsh-mech-workbench` 是指向本仓库的符号链接——改这里的源码即时生效，重装 profile 也不会被 npm 上的旧版本覆盖。
 > 0.3.2 修：解释器自动发现（`office-runtime` → `runtime` + 自管运行时 + 插件 venv 兜底）、测试静默跳过与假绿（SKIP 计入总数）、
 > `ee.py` 必填参数校验、版式自检零覆盖、版本号统一。
@@ -575,10 +575,10 @@ plugin_manager action=install_bundle target=C:\...\default-workspace\mech-workbe
 ## 验证命令（0.3.2 之后：不设任何环境变量也能跑）
 
 ```bash
-cd C:\Users\GGY10\.dsh\bundles-src\dsh-mech-workbench
+cd C:\Users\<you>\.dsh\bundles-src\dsh-mech-workbench
 python test\run_all.py                     # 预期：共 14 项：通过 14、跳过 0、失败 0
 node test\selftest.mjs                     # 28/28
-node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules\dsh-mech-workbench   # 11/11，必须带显式路径
+node test\verify_installed.mjs C:\Users\<you>\.dsh\profiles\desktop\node_modules\dsh-mech-workbench   # 11/11，必须带显式路径
 ```
 
 改完源码别忘：`node --check index.js`、`python -m py_compile scripts/*.py`、同步安装副本、
@@ -632,7 +632,7 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
   体检 `tools/tex_probe.py --toolchain`（0=全绿 / 2=引擎 / 3=缓存或编译）。
 - **8 张特殊图（C1–C3/L6/S1–S4）不经过 tikz**，走 matplotlib 专用渲染器。
 - 部署环境注意：个别安全软件按路径封锁 D:\DSHwork 树内 tectonic 写盘（同字节 exe
-  换路径即可）；部署副本在 C:\Users\GGY10\.dsh\bundles-src 不受影响。
+  换路径即可）；部署副本在 C:\Users\<you>\.dsh\bundles-src 不受影响。
 - 已知边界（诚实清单）：circuitikz 通道暂不支持红色 MNA 标注与 CJK 位号；
   `schematic_tikz.py` 的 auto 路由对 v1 布局键读报错指路 mpl；tikz 产物对联图人眼
   复核发现的 G8（位号远置+引线穿运放本体）/G14（值标签压菱形）等缺陷记录在
@@ -664,7 +664,7 @@ node test\verify_installed.mjs C:\Users\GGY10\.dsh\profiles\desktop\node_modules
   （vcc=5 V 约 2.1%，vcc=3 V 约 3.6%）；`f_max≈1/(2·t_pd)` 只作可达上限提示。
   复核用 tran 行为模型（≤5%），已删除 1.44/ln2 恒等式假门。
 - **部署链路（2026-11-08 实测为准）**：profile 里 `dsh-mech-workbench` 是
-  **`link:C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench`**，而 `bundles-src` 自己是 git 仓库
+  **`link:C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench`**，而 `bundles-src` 自己是 git 仓库
   → 部署 = `git -C <bundles-src> fetch <release> "refs/tags/vX.Y.Z:refs/tags/vX.Y.Z" --force`
   → `git -C <bundles-src> reset --hard vX.Y.Z` → 重启 DSH。
   **必须用完整 refspec**：直接 `fetch <tag>` 只写 FETCH_HEAD，本地无该 tag 时

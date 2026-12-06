@@ -113,7 +113,7 @@ dd45395 feat(R2): viz_schematic 返回体加机器可读 backend_note（mpl=lega
 （worktree 与副本共用 refs），**不需要再 fetch**，一条命令：
 
 ```powershell
-git -C "C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench" reset --hard v1.8.3
+git -C "C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench" reset --hard v1.8.3
 ```
 
 预期 HEAD = `git -C ".../dsh-mech-workbench" rev-parse v1.8.3^{commit}`
@@ -124,8 +124,8 @@ git -C "C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench" reset --hard v1.8.3
 部署后确认：
 
 ```powershell
-git -C "C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench" status --short   # 应为空
-git -C "C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench" log --oneline -1
+git -C "C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench" status --short   # 应为空
+git -C "C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench" log --oneline -1
 ```
 
 本轮 `index.js` 有改动（backend_note），**建议重启 DSH 插件进程**让工具描述生效。

@@ -119,7 +119,7 @@
 
 | 工具 | 位置 | 版本 |
 |---|---|---|
-| Python | `C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0...` | 3.13 |
+| Python | `C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0...` | 3.13 |
 | tectonic | `D:\DSHwork\zcode-v161\tools\bin\tectonic\tectonic.exe` | 0.17.0 |
 | pymupdf | `D:\DSHwork\zcode-v161\.pylibs`（wheel 解压） | 2.1 |
 | matplotlib | 同 Python 自带 | 3.x |

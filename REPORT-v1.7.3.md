@@ -285,7 +285,7 @@ git tag           : v1.7.3
 ### B9 部署干净
 
 ```powershell
-git -C C:\Users\GGY10\.dsh\bundles-src\dsh-mech-workbench status --porcelain   # 空
+git -C C:\Users\<you>\.dsh\bundles-src\dsh-mech-workbench status --porcelain   # 空
 node test/verify_installed.mjs                                                 # 11/11
 ```
 
@@ -320,7 +320,7 @@ git -C <部署副本> status --porcelain          # 空
 node test/verify_installed.mjs <部署副本>     # 11/11
 ```
 
-部署副本 `C:\Users\GGY10\.dsh\bundles-src\dsh-mech-workbench` 与 live profile 是 junction
+部署副本 `C:\Users\<you>\.dsh\bundles-src\dsh-mech-workbench` 与 live profile 是 junction
 （`profiles/desktop/node_modules/dsh-mech-workbench` → 该目录），`reset --hard v1.7.3` 后 DSH 加载的就是本版。
 
 交付副本（只许 `git archive`）：

@@ -978,7 +978,7 @@ ode[npn|pnp|nmos|…]` 之后补 `\draw <center> circle (0.5);`，半径取三�
 - mpl 侧存量的 R05 五张红、R13/R12 历史观感问题推 v1.7.1（tikz 成默认后 mpl 只是
   fallback 与 8 张特殊图通道）。
 - 本机部署环境注意：部分安全软件会按**路径**封锁 `D:\DSHwork` 树内 tectonic 的
-  写盘（同字节 exe 换路径即可用）；部署副本在 `C:\Users\GGY10\.dsh\bundles-src`
+  写盘（同字节 exe 换路径即可用）；部署副本在 `C:\Users\<you>\.dsh\bundles-src`
   不受影响。`tools/tex_probe.py --toolchain` 三段体检可现场定位。
 
 ## [1.6.2] - 2026-11-08

@@ -118,7 +118,7 @@ bd40fa9 feat(labels): 成对标签统一位号在上、值在下 + V 语义名�
 无需 fetch：
 
 ```powershell
-git -C "C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench" reset --hard v1.8.4
+git -C "C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench" reset --hard v1.8.4
 ```
 
 预期 HEAD：`git -C ".../dsh-mech-workbench" rev-parse v1.8.4^{commit}`

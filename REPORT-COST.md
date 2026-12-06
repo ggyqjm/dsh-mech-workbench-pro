@@ -5,9 +5,9 @@
 - 复现工具：`test/cost_probe.mjs`（离线、mock ctx、不依赖宿主）
 
 ```powershell
-$node = 'C:\Users\GGY10\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
+$node = 'C:\Users\<you>\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe'
 $env:PYTHONIOENCODING = 'utf-8'
-$env:DSH_VIZ_PYTHON = 'C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
+$env:DSH_VIZ_PYTHON = 'C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
 
 # 基线（v3.0.1 原样）
 & $node D:\DSHwork\v31-cost\test\cost_probe.mjs --root D:/DSHwork/v117-work

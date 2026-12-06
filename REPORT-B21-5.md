@@ -145,7 +145,7 @@ E/E2 标注、oracle）逐个核过。`tikz_cases_report.json` → `== TOTAL: PA
 
 ```powershell
 $env:PYTHONPATH='D:\DSHwork\tikz-work\.pylibs'
-$py='C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
+$py='C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe'
 & $py test\cases\tikz_geom_cases.py
 & $py test\cases\tikz_geom_cases.py --mutations
 & $py test\cases\tikz_cases.py

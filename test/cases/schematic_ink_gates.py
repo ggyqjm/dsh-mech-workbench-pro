@@ -532,7 +532,7 @@ def mutations():
     # MUT-BASELINE：改错 baseline_commit → validate 必红（D1）
     try:
         import geom_diff as _gd
-        _wt = r"C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench"
+        _wt = r"C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench-pro"
         if not os.path.isdir(_wt):
             raise RuntimeError("缺 git 基线 worktree: %s" % _wt)
         _oj = os.path.join(RENDER_DIR, "geom-diff-smoke.json")

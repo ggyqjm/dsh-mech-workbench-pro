@@ -283,7 +283,7 @@ v1.7.4/v1.8.2 旧标签算法下的档位（"R1 的 10kΩ 避开折线"/"RE 的 
   `package.json` 1.11.0、CHANGELOG 与本文 §8.2 的 M9 明细，运行时代码不变。
 - **tag v1.11.0**（annotated）→ `aefd08f`：用户 2026-11-21 复核
   `NAND_HA`（台阶）与 `NOT`（尺寸）后放行。
-- 部署：`C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench`
+- 部署：`C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench`
   `fetch refs/tags/v1.11.0` + `reset --hard v1.11.0`（禁 robocopy）；
   部署后 **0 dirty**、`package.json` 1.11.0。
 - 部署自检：
@@ -300,7 +300,7 @@ v1.7.4/v1.8.2 旧标签算法下的档位（"R1 的 10kΩ 避开折线"/"RE 的 
   （数电 G 前缀）、`140c3b6`（MECH_TECTONIC 诊断）。发布提交只加
   `package.json` 1.12.0、CHANGELOG 1.12.0 与本回执，运行时代码不再动。
 - **tag v1.12.0**（annotated）→ 发布提交。
-- 部署：`C:/Users/GGY10/.dsh/bundles-src/dsh-mech-workbench`
+- 部署：`C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench`
   `fetch <worktree> refs/tags/v1.12.0` + `reset --hard v1.12.0`（禁 robocopy）；
   部署后 0 dirty、`package.json` 1.12.0。
 - 部署自检：`node test/verify_installed.mjs` → **11/11 通过**；

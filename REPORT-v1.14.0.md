@@ -17,7 +17,7 @@
 ```powershell
 $env:PYTHONPATH="D:\DSHwork\v1140-work\.pylibs;D:\DSHwork\v1140-work\scripts;D:\DSHwork\v1140-work\tools;D:\DSHwork\v1140-work\test\cases"
 $env:TECTONIC_CACHE_DIR="D:\DSHwork\v1140-work\tools\tex-cache"
-$PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
+$PY="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 
 & $PY tools\sch_render_golden.py --all --gate          # 42/42 + 42/42
 & $PY test\cases\ink_invariants_cases.py --baseline
@@ -378,7 +378,7 @@ L4 1.047 4.61x4.65   L5 1.534 8.29x9.00
 ```powershell
 $env:PYTHONPATH="D:\DSHwork\v1140-work\.pylibs;D:\DSHwork\v1140-work\scripts;D:\DSHwork\v1140-work\tools;D:\DSHwork\v1140-work\test\cases"
 $env:TECTONIC_CACHE_DIR="D:\DSHwork\v1140-work\tools\tex-cache"
-$PY="C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
+$PY="C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe"
 & $PY tools\sch_render_golden.py --all --gate          # render 42/42 + oracle 42/42
 & $PY test\cases\ink_invariants_cases.py --mutations  # 9/9 PASS
 & $PY test\cases\schematic_cases.py                   # 28/28 PASS（含 G19 mpl）

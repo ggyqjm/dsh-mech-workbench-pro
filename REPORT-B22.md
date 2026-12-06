@@ -2,7 +2,7 @@
 
 - 分支：`figure-fix-v17`（基线 `v1.7-dev` @ `62b4de3 feat(tools): 出图外观体检 figure_audit…`）
 - worktree：`D:\DSHwork\figure-work`（`git -C zcode-release worktree add ../figure-work -b figure-fix-v17 v1.7-dev`）
-- 解释器：`C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe`，`PYTHONPATH=figure-work\.pylibs`
+- 解释器：`C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\0eaa22a0d1d0dd6d-0074ead2ac203430-py313-win32-x64\Scripts\python.exe`，`PYTHONPATH=figure-work\.pylibs`
 - 修前图在独立基线 worktree 上重跑 `figure_audit` 取得（`D:\DSHwork\figure-baseline`，detached @ 62b4de3），保证"修前"不是猜的
 - 图床目录：`docs/b22-assets/`（14 张，全部 ≥900px 宽）
 
@@ -195,7 +195,7 @@ PASS MUT-F3 truth_table ylim=[0.4,0.6] 压扁表格
 PY_NOMPL test/figure_cases.py --expect-backend pillow --out test/out/presets_nompl
 ```
 
-用的是一个"有 numpy+Pillow、无 matplotlib"的降级解释器（本机自动探测到 `C:\Users\GGY10\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`）。
+用的是一个"有 numpy+Pillow、无 matplotlib"的降级解释器（本机自动探测到 `C:\Users\<you>\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe`）。
 
 **(2) 那次运行的原始汇总行（原文）**
 

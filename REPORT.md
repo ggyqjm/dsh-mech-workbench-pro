@@ -10,7 +10,7 @@
 - 跑命令 `echo DSH_OK` → `DSH_OK`；读 `package.json` version=1.0.0。
 - 写探针 `_probe.txt` → 成功（已删）；git 用 `%TEMP%\mingit\cmd\git.exe`
   （PortableGit 对 `.git` 写入被系统拒绝，未改环境变量）。
-- Python：`C:\Users\GGY10\.dsh\cache\dsh-vision-toolkit\python\...\python.exe`
+- Python：`C:\Users\<you>\.dsh\cache\dsh-vision-toolkit\python\...\python.exe`
   （3.13.15 / numpy 2.4.6 / PIL 12.3.0 / matplotlib 3.11.2；sympy 1.14.0 由 `.pylibs` 引导）。
 - 命令：`git -C . log --oneline -1` → `5fb0c9d 1.0.0 基线（外部交付）`，`git tag v1.0.0` 已打。
 - 命令：`python test/run_all.py` → 共 22 项：通过 22、跳过 0、失败 0。
@@ -83,7 +83,7 @@ node tools/doctor.mjs
 
 ## 轮次 8：安装到 DSH（使用者指令）
 
-- `robocopy` 把交付目录同步到 `C:\Users\GGY10\.dsh\bundles-src\dsh-mech-workbench`
+- `robocopy` 把交付目录同步到 `C:\Users\<you>\.dsh\bundles-src\dsh-mech-workbench`
   （排除 `.git`/`test/out`/`test/tmp`/`__pycache__`）。
 - 安装副本自检：`doctor` 9/9；`verify_installed.mjs` 11/11；安装副本 `coverage.mjs`
   平均 100、14/14；安装副本 `comm.py`/`mcu.py` 冒烟通过（BPSK 3.87e-6、UART UBRR=103）。

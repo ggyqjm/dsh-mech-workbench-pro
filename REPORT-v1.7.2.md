@@ -222,8 +222,8 @@ report.json 里 42 张 mismatch: []（oracle ok=true 即 mismatch 为空）
 
 ### 7.2 部署（只许 fetch + reset --hard <tag>）
 
-对 `C:\Users\GGY10\.dsh\bundles-src\dsh-mech-workbench` 与安装副本
-`C:\Users\GGY10\.dsh\profiles\desktop\node_modules\dsh-mech-workbench` 两个 clone：
+对 `C:\Users\<you>\.dsh\bundles-src\dsh-mech-workbench` 与安装副本
+`C:\Users\<you>\.dsh\profiles\desktop\node_modules\dsh-mech-workbench` 两个 clone：
 `git fetch D:/DSHwork/v172-work && git reset --hard v1.7.2` → `git status` 0 行 →
 `node tools/verify_installed.mjs` 11/11（对安装副本）。回滚点：`git reset --hard v1.7.1`（=69db6b3）。
 

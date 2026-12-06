@@ -3,6 +3,26 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.2.3] - 2026-12-07
+
+**一句话**：CI 真正可用了——依赖可按需拉取并缓存，Ubuntu 阻塞门跑 78 项可移植用例（0 跳过），剩余 6 项显式排除并列出名单。
+
+### Fixed（Linux 可移植性）
+- `test/cases/tikz_cases.py` / `tikz_symbol_cases.py`：默认引擎按平台选 `tectonic` / `tectonic.exe`（不再写死 .exe）
+- `tools/schc_symbols_gate.py`：同上
+- `tools/golden_lib.py`：浮点末位噪声（abs 1e-9 / rel 1e-7）不计为 golden diff
+- `test/cases/verify_cases.py`：中文字体按平台候选（msyh/PingFang/Noto/WQY）
+
+### Added
+- `run_all` 支持 `MECH_RUN_ALL_EXCLUDE`（逗号分隔子串）：显式列出被排除项，汇总"跳过"仍为 0
+- `run_all` 失败项自动重试一次，明确打印 `[RETRY-PASS]` / `[RETRY-FAIL]`
+- CI：`actions/cache` 缓存 tectonic/pymupdf/tex-cache；按需 fetch；no-matplotlib venv；
+  Ubuntu 阻塞门 78 项（0 跳过），4 个 Windows 标定像素基线 + 2 个依赖/安装类用例显式排除
+
+### Tests
+- 本机：selftest 36/36；run_all 84/84（0 失败 0 跳过）
+- CI：selftest 双平台×双 Node、py_compile、read_audit 双平台、run_all portable 78/78 skip 0
+
 ## [3.2.2] - 2026-12-07
 
 **一句话**：审计链路真正可审计——补上「同值同位置」判定、无坐标降级、无转写跳过 OCR 差集；修测试 UnboundLocalError 与未知 second_reader 静默切换。

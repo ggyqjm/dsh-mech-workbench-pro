@@ -174,7 +174,7 @@ jobs:
             echo "::error::run_all（可移植子集）未达到 78/78 且 0 跳过（exit=$rc）：$fails || SUMMARY: $summary || DETAILS: $details"
             exit 1
           fi
-          echo "::notice::run_all portable subset: 80/80, skip 0"
+          echo "::notice::$(grep -E '^共 [0-9]+ 项' runall.log | tail -1 || true)"
           grep '^按平台排除' -A6 runall.log || true
       - name: Show skipped tests (if any)
         if: always()

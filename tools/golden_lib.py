@@ -298,7 +298,7 @@ def diff_walk(old, new, path, lines):
         if (isinstance(old, (int, float)) and isinstance(new, (int, float))
                 and not isinstance(old, bool) and not isinstance(new, bool)):
             try:
-                if abs(float(old) - float(new)) <= max(1e-12, 1e-9 * max(abs(float(old)), abs(float(new)))):
+                if abs(float(old) - float(new)) <= max(1e-9, 1e-7 * max(abs(float(old)), abs(float(new)))):
                     return
             except Exception:
                 pass

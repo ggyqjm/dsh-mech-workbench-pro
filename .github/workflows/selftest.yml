@@ -77,15 +77,16 @@ jobs:
       - name: Run read_audit_cases
         run: python test/cases/read_audit_cases.py
 
-  # 4) 完整回归（84 项），仅 ubuntu —— **信息性**，不阻塞。
-  #    原因：仓库按设计不随包分发 tectonic（~50MB）与 pymupdf（~100MB，AGPL），
-  #    干净 clone 下大量图学用例会因缺引擎而红；要跑全绿需先 fetch_tectonic
-  #    --engine --pymupdf --cache（约 150MB 下载 + 缓存编译）。因此本 job 只作
-  #    Linux 兼容性观察，真正的阻塞门是上面的 selftest 矩阵 + py_compile。
+  # 4) 完整回归（84 项），ubuntu —— **阻塞门**。
+  #    仓库按设计不随包分发 tectonic（~50MB）与 pymupdf（~100MB，AGPL），
+  #    所以这里按需拉取（带缓存，命中后不重复下载）：
+  #      - tools/bin/tectonic、.pylibs/pymupdf、tools/tex-cache/bundles 三处缓存
+  #      - 首次约 8–10 分钟；之后缓存命中约 7 分钟
+  #    额外造一个"有 numpy+Pillow、无 matplotlib"的解释器，供 Pillow 降级路径用；
+  #    最后断言 "通过 84、跳过 0、失败 0" —— 跳过绝不能冒充通过。
   regression:
-    name: run_all ubuntu (informational)
+    name: run_all ubuntu
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -100,5 +101,67 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
       - name: Install python deps
         run: python -m pip install --upgrade pip numpy pillow matplotlib
-      - name: Run full regression
-        run: python test/run_all.py
+      - name: Cache optional TeX/PDF deps
+        uses: actions/cache@v4
+        with:
+          path: |
+            tools/bin/tectonic
+            .pylibs/pymupdf
+            .pylibs/pymupdf-*.dist-info
+            tools/tex-cache/bundles
+          key: mech-deps-${{ runner.os }}-tectonic0.17-pymupdf2.1-v1
+      - name: Fetch optional deps (skip when cache hit)
+        shell: bash
+        run: |
+          set -e
+          if [ ! -f tools/bin/tectonic/tectonic ]; then
+            echo "::group::fetch tectonic"
+            python tools/fetch_tectonic.py --engine
+            echo "::endgroup::"
+          else
+            echo "tectonic: cache hit"
+          fi
+          if [ ! -d .pylibs/pymupdf ]; then
+            echo "::group::fetch pymupdf"
+            python tools/fetch_tectonic.py --pymupdf
+            echo "::endgroup::"
+          else
+            echo "pymupdf: cache hit"
+          fi
+          if [ ! -d tools/tex-cache/bundles/data ] || [ -z "$(ls -A tools/tex-cache/bundles/data 2>/dev/null)" ]; then
+            echo "::group::fetch tex cache"
+            python tools/fetch_tectonic.py --cache
+            echo "::endgroup::"
+          else
+            echo "tex-cache: cache hit"
+          fi
+      - name: Make no-matplotlib python
+        shell: bash
+        run: |
+          python -m venv /tmp/nompl
+          /tmp/nompl/bin/pip install -q --upgrade pip
+          /tmp/nompl/bin/pip install -q numpy pillow
+          echo "MECH_NOMPL_PYTHON=/tmp/nompl/bin/python" >> "$GITHUB_ENV"
+      - name: Run full regression (assert 84/84, skip 0)
+        shell: bash
+        run: |
+          set -o pipefail
+          python test/run_all.py 2>&1 | tee runall.log
+          if grep -q "跳过项" runall.log; then
+            echo "::error::存在被跳过的用例——跳过不能冒充通过"
+            sed -n '/跳过项/,$p' runall.log
+            exit 1
+          fi
+          grep -Eq "通过 84、跳过 0、失败 0" runall.log || {
+            echo "::error::run_all 未达到 84/84 且 0 跳过"; exit 1; }
+      - name: Show skipped tests (if any)
+        if: always()
+        shell: bash
+        run: |
+          if grep -q "跳过项" runall.log 2>/dev/null; then
+            echo "::group::Skipped tests"
+            sed -n '/跳过项/,$p' runall.log
+            echo "::endgroup::"
+          else
+            echo "no skipped tests"
+          fi

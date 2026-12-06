@@ -87,7 +87,7 @@ record(
   `已注册 ${[...registered.keys()].join(', ')}`,
 )
 record('export 形态正确（name/inject/apply）',
-  plugin.name === 'dsh-mech-workbench' && Array.isArray(plugin.inject) && typeof plugin.apply === 'function',
+  plugin.name === 'dsh-mech-workbench-pro' && Array.isArray(plugin.inject) && typeof plugin.apply === 'function',
   `name=${plugin.name} inject=${JSON.stringify(plugin.inject)}`)
 
 record('随包技能提供方被注册', providerCalls.length === 1, `registerProvider 调用 ${providerCalls.length} 次`)

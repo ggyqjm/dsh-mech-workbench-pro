@@ -1,8 +1,7 @@
 {
-  "name": "dsh-mech-workbench",
+  "name": "dsh-mech-workbench-pro",
   "version": "3.1.1",
-  "private": true,
-  "description": "工科题解工作台：泛用读图（任意学科题图/图表/表格）、回读自检、通用求解（符号+数值）、通用可视化（单一引擎 + 学科预设）与独立视觉校核。",
+  "description": "工科题解工作台 Pro：泛用读图（任意学科题图/图表/表格）、回读自检、通用求解（符号+数值）、通用可视化（单一引擎 + 学科预设）与独立视觉校核。16 个工具 / 308 个学科内核 op / 5 个随包技能。",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",
@@ -45,5 +44,14 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ggyqjm/dsh-mech-workbench-pro.git"
+  },
+  "homepage": "https://github.com/ggyqjm/dsh-mech-workbench-pro#readme",
+  "bugs": {
+    "url": "https://github.com/ggyqjm/dsh-mech-workbench-pro/issues"
+  },
+  "author": "ggyqjm"
 }

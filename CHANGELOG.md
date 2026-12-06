@@ -3,6 +3,22 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.1.1-pro] - 2026-12-06
+
+**包名变更**：本项目正式更名为 **`dsh-mech-workbench-pro`**（避免与 npm 上同名包 `dsh-mech-workbench` 冲突）。
+版本号保持 **3.1.1** 不变，代码与 `v3.1.1` 完全一致，仅包名/provider 名区分。
+
+### Changed
+- `package.json` 的 `name` → `dsh-mech-workbench-pro`，移除 `private`，补 `repository`/`homepage`/`bugs`/`author`。
+- `cordis.patch.yml` 的 entry id 与 name → `dsh-mech-workbench-pro`。
+- `index.js` 的 `PROVIDER_NAME` → `dsh-mech-workbench-pro`（技能 provider 名同步）。
+- `lib/*.js` 与 `test/*.mjs` 里的模块注释/断言同步更名。
+- README 重写：完整安装步骤、自检方法、16 工具说明、`detail` 档位、可选依赖、FAQ。
+
+### Unchanged
+- 16 个工具的行为、308 个学科内核 op、5 个技能、求解与出图逻辑**全部不变**。
+- 版本号 3.1.1，与 GitHub `v3.1.1` tag 对照。
+
 ## [3.1.1] - 2026-12-05
 
 **一句话**：成本优化后的复审修正——`detail` 加枚举、`mech_diagram` 提示全量曲线、低频内核补参数入口与示例；schema 20,687 B（较 3.1.0 +1,029 B，相对 3.0.1 仍 −43.1%，约 5,979 tokens）。

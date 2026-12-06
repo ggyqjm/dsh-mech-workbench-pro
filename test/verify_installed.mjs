@@ -41,7 +41,7 @@ function discoverInstalled() {
     return undefined
   }
   if (!name) return undefined
-  return join(generations, 'live', name, 'node_modules', 'dsh-mech-workbench')
+  return join(generations, 'live', name, 'node_modules', 'dsh-mech-workbench-pro')
 }
 
 const pkg = process.argv[2] ?? discoverInstalled()

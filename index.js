@@ -1,5 +1,5 @@
 /**
- * dsh-mech-workbench —— 工科题解工作台（DeepSeek Harness 插件）。
+ * dsh-mech-workbench-pro —— 工科题解工作台（DeepSeek Harness 插件）。
  *
  * 定位：**学科无关的工科题解工具链**，不按学科枚举图型或题型。
  * 一条流水线：读图转写 → 回读自检 → 求解 → 可视化 → 独立视觉校核 → 存档。
@@ -28,7 +28,7 @@
  * 设计约束：工具只做「确定性的事」，物理/数学判断留给模型；任何一步失败都返回可读原因，
  * 不静默失败，也不编造数值。
  *
- * @module dsh-mech-workbench
+ * @module dsh-mech-workbench-pro
  */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -39,7 +39,7 @@ import { appendCard, getCard, listCards, saveCard } from './lib/cards.js'
 import { contentFrom, saveImageRef, toLossless } from './lib/images.js'
 import { resolvePython, runScript } from './lib/python.js'
 
-const PROVIDER_NAME = 'dsh-mech-workbench'
+const PROVIDER_NAME = 'dsh-mech-workbench-pro'
 const SKILL_NAMES = [
   'engineering-problem-solving',
   'problem-image-reading',
@@ -1536,6 +1536,6 @@ export function apply(ctx) {
     }
   } catch (error) {
     // 技能目录有问题时只降级技能，工具仍须可用。
-    ctx.logger?.warn?.('dsh-mech-workbench: 技能注册失败：%s', error?.message ?? error)
+    ctx.logger?.warn?.('dsh-mech-workbench-pro: 技能注册失败：%s', error?.message ?? error)
   }
 }

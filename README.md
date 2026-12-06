@@ -1,197 +1,204 @@
-# dsh-mech-workbench
+# dsh-mech-workbench-pro
 
-**通用工科题解工作台**（DeepSeek Harness 插件）。
+**通用工科题解工作台 Pro** —— DeepSeek Harness 插件。
 
-本插件严格遵循以下五个步骤「读题图 → 回读自检 → 求解 → 可视化 → 出图后自检」
-这条链路变成模型手里的**确定性工具**，学科由**数据驱动**而不是写死在代码里：
+把「读题图 → 回读自检 → 求解 → 可视化 → 出图后自检」这条链路变成模型手里的**确定性工具**，学科由**数据驱动**而不是写死在代码里：
 
-- **读**任意学科的题目照片 / 图表 / 表格（力学、结构、电工、数学、物理、流程图…）；
-- **解**任意学科的方程与代数问题（符号精确解优先，缺 sympy 时数值降级**并如实声明**）；
-- **画**任意学科的图（一个通用引擎 + 19 种通用系列类型），力学那几张标准图只是
-  `scripts/presets.py` 里的**数据化预设**，不是独立代码路径；
-- **验**每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，绝不静默给错答案。
+- **读** 任意学科的题目照片 / 图表 / 表格（力学、结构、电工、数学、物理、流程图…）
+- **解** 任意学科的方程与代数问题（符号精确解优先，缺 sympy 时数值降级**并如实声明**）
+- **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
+- **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-## 装
+> 版本 **3.1.1**（与 v3.1.1 完全对齐，仅包名区分，方便与同名包对照）
+> 16 个工具 · 308 个学科内核 op · 5 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
-**先获取源码**（本包就是一个普通 git 仓库，克隆到任意位置即可）：
+---
+
+## 一、快速安装（推荐）
+
+### 前置
+
+- **DeepSeek Harness 0.2.2 或更高**（本包使用 `detail` 枚举等 0.2.2 特性）
+- Windows / macOS / Linux 均可（Windows 已充分测试）
+- 磁盘预留 **约 600 MB**（含离线 Python 依赖与 TikZ 缓存）
+
+### 方式 A：git clone + plugin_manager（最稳）
 
 ```powershell
-git clone https://github.com/insideyou-0501/dsh-mech-workbench.git
+# 1. 克隆到任意目录（路径不要有空格更稳妥）
+git clone https://github.com/ggyqjm/dsh-mech-workbench-pro.git
 ```
 
-若 HTTPS 被拦（报 `SEC_E_NO_CREDENTIALS` 或一直超时），改用 SSH：
+若 HTTPS 被拦，改用 SSH：
 
 ```powershell
-git clone git@github.com:insideyou-0501/dsh-mech-workbench.git
+git clone git@github.com:ggyqjm/dsh-mech-workbench-pro.git
 ```
 
-克隆出来的目录，就是下面第 2 步要指向的「本包目录」。
+**2. 在 DSH 里安装**
 
-这是一个 **Host-only bundle**（无 npm 依赖、无构建步骤），按 DSH 官方规范用 `plugin_manager` 安装：
+1. 新建一个会话，Agent 预设选 **「创造」/ `cordis` 预设**
+   （设置 → Agent 预设 → 创造入口；只有该预设启用 `plugin_manager` 与 `cordis_inspect_query`）
+2. 对会话说：
+   > 用 plugin_manager 安装 bundle，target 指向 `<你克隆的目录绝对路径>`
 
-1. 在 Web 里新开一个**创造模式**任务（设置 → Agent 预设 → 创造入口，即 `cordis` 预设）；
-   只有该预设启用 `@deepseek-ai/dsh-plugin-manager/tools` 与 `@deepseek-ai/dsh-tool-cordis`。
-2. 让会话执行：`plugin_manager` `action: install_bundle`，`target` 指向本包目录的绝对路径。
-   安装需要一次授权；**不要**手改 profile 的 `package.json` / `cordis.patch.yml`，那是 `install_bundle` 的职责。
-3. 用 `cordis_inspect_query` 确认插件行已注册，再按需新开会话使工具生效（bundle 变更需重启 DSH）。
+   等价调用：`plugin_manager` `action: install_bundle`，`target: "D:\\path\\to\\dsh-mech-workbench-pro"`
+3. 会弹一次授权，同意即可
+4. 用 `cordis_inspect_query` 确认插件行已注册
+5. **重启 DSH**（bundle 变更只在启动时加载）
 
-## 十六个工具
+### 方式 B：命令行安装（如果你习惯终端）
 
-| 工具 | 作用 | 关键输入 |
+```powershell
+dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
+```
+
+然后重启 DSH。
+
+### 安装成功的标志
+
+重启后进入「插件」页，应看到：
+
+- 名称：**dsh-mech-workbench-pro**
+- 版本：**3.1.1**
+- 状态：**运行中**（绿点）
+
+对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
+
+---
+
+## 二、安装后自检（可选，但建议）
+
+```powershell
+cd <克隆目录>
+
+# 契约自测：36 项，不联网
+node test/selftest.mjs
+
+# 校验已安装产物（模拟 DSH 实际加载的那份代码）
+node test/verify_installed.mjs
+```
+
+期望：`36/36 通过`。
+
+完整回归（约 12 分钟，需要 matplotlib 解释器）：
+
+```powershell
+python test/run_all.py
+```
+
+---
+
+## 三、十六个工具
+
+| 工具 | 作用 |
+|---|---|
+| `mech_read_problem` | 题目照片预处理（转正/去斜/透视/二值化/一页多题分栏，共 17 种算子）+ 可选独立视觉模型第二次转写 |
+| `mech_verify_reading` | 把转写渲染成图与原图并排，做**读题自检**（发图前必做） |
+| `mech_analyze` | 静定+超静定反力、N/Q/M/T 分布与极值、截面几何、应力、挠度/转角、桁架/刚架、8 项独立校核 |
+| `mech_diagram` | 力学标准图（轴力/剪力/弯矩/扭矩/应力分布/莫尔圆/挠曲线），支持多图共享 x 轴 |
+| `viz_figure` | 通用出图引擎：折线/阶梯/散点/柱/填充/误差棒/向量场/等高线/热力图/三维曲面/函数曲线 + 图元层 + 多子图 |
+| `viz_check` | 独立视觉模型评审图面（文字重叠/裁切/自洽性） |
+| `viz_annotate` | 在**学生原图**上标注讲解（网格定位、圈重点、箭头、尺寸线、局部放大） |
+| `viz_schematic` | 电路原理图渲染（JSON 网表 → 教材级原理图，可带 MNA 红色标注） |
+| `solve_math` | 通用符号/数值求解：方程、微积分、ODE、Laplace、矩阵、拟合、组合逻辑化简 |
+| `mech_card` | 题目卡片持久化（图片路径+转写+步骤+答案+存疑，按 id 取回） |
+| `ee_analyze` | 电工电子：DC 电路 MNA、BJT 工作点、滤波器、整流稳压、Buck、555、功放、二端口 |
+| `semi_analyze` | 微电子器件与工艺：半导体物理、PN 结、MOS、氧化/扩散/注入/光刻、模拟 IC、STA、噪声 |
+| `signal_analyze` | 信号与系统/DSP：傅里叶级数/变换、z 变换、卷积、采样、DFT、FIR/IIR 设计 |
+| `rf_analyze` | 高频/电磁：谐振、阻抗匹配、传输线、平面波、波导、天线、微带、Fresnel |
+| `comm_analyze` | 通信原理：模拟/数字调制、PCM、信道编码、匹配滤波、信道模型、链路预算 |
+| `mcu_analyze` | 单片机：UART/定时器/ADC/PWM/I²C/SPI/GPIO 电流/功耗预算/中断/看门狗/低功耗 |
+
+### `detail` 档位（v3.1.1 新增）
+
+`mech_analyze` 与 `solve_math` 支持 `detail` 参数：
+
+- `"compact"`（默认）：`mech_analyze` 每图 ≤9 关键点（端点/极值/间断点保留），summary 不内嵌原始 JSON —— **省 token**
+- `"full"`：全量曲线点 + 完整原始 JSON —— **画图或需要精确曲线时用**
+
+> ⚠️ 用 `mech_analyze` 的曲线喂给 `mech_diagram` 画图时，**必须传 `detail:"full"`**，否则折线会偏粗。
+
+---
+
+## 四、五个随包技能
+
+装好后这些技能自动可用（不需要单独安装）：
+
+- `engineering-problem-solving` —— 工科解题总控（编排流水线）
+- `problem-image-reading` —— 读题与核对规范
+- `engineering-visualization` —— 可视化规范（该不该画、画哪种）
+- `engineering-mechanics` —— 材料力学/理论力学专项（符号约定、答题骨架、必做校核）
+- `electrical-signals-circuits` —— 电工电子专项（电路图识别、建模、求解、可视化）
+
+---
+
+## 五、环境与可选依赖
+
+### 必需（已随包）
+
+- `.pylibs/` —— sympy 1.14、mpmath、schemdraw、pymupdf（离线，无需 pip）
+- Python 解释器由 DSH 自动探测（DSH 自带 python 即可）
+
+### 可选
+
+| 能力 | 需要 | 缺了会怎样 |
 |---|---|---|
-| `mech_read_problem` | 题目照片预处理（转正/去斜/透视/二值化/一页多题分栏…共 17 种算子）+ 可选独立视觉模型第二次转写 | `image`、`ops`、`split`、`second_reader` |
-| `mech_verify_reading` | 把转写渲染成图与原图并排输出，做**读题自检**（发图前必做） | `original`、`transcription` |
-| `mech_analyze` | 静定+超静定反力、N/Q/M/T 分布与极值、截面几何、应力、挠度/转角、桁架/刚架刚度解、8 项独立校核 | `spec`（见下） |
-| `mech_diagram` | 力学标准图（轴力/剪力/弯矩/扭矩/应力分布/莫尔圆/挠曲线），`panels` 多图共享 x 轴 | `spec` |
-| `solve_math` | **通用**求解内核：solve/evaluate/diff/integrate/limit/series/dsolve/matrix/optimize/fit/table/expand/factor/simplify… | `spec.op` |
-| `viz_figure` | **通用**出图引擎（学科无关）：19 种系列类型 + 直角/对数/极坐标/三维 + 多子图 + 图元层 | `spec` |
-| `viz_schematic` | **电路原理图**主通道 circuitikz（tectonic+tex-cache）：42 语料门禁；`backend="mpl"` 为兼容通道（见已知问题） | `spec.netlist`、`backend` |
-| `viz_check` | 独立视觉评审：文字乱码/压图/越界/裁切、图形自洽性，给出 PASS/FAIL | `image` |
-| `viz_annotate` | 在**学生原图**上做讲解式标注：框/圈/箭头/尺寸线/文字/局部放大/坐标网格 | `src`、`ops` |
-| `mech_card` | 题目卡片 `save/get/list/append`，落到 `<workspace>/.mech-cards/` | `action`、`card`/`id`/`field` |
-| `ee_analyze` | 电工内核：mna/ac/tran/ac_sweep/bjt/filter/rectifier/buck/osc555/two_port/three_phase/thevenin/ac_power… | `spec.op` |
-| `semi_analyze` | 半导体/工艺内核：mos_op/bjt_iv/pn_junction/current_mirror/diff_pair/noise/tempco/early_voltage/工艺流程… | `spec.op` |
-| `signal_analyze` | 信号与系统：fourier_series/transform、ztransform、dft、sampling、window_analysis、filter_design、statespace… | `spec.op` |
-| `rf_analyze` | 射频：transmission_line（Γ/VSWR）、microstrip（Hammerstad）、fresnel、匹配网络、lna_nfmatch | `spec.op` |
-| `comm_analyze` | 通信原理：shannon、调制/解调 BER、pcm、coding、link_budget、同步、扩频、OFDM/MSK… | `spec.op` |
-| `mcu_analyze` | 单片机：uart_baud（UBRR/误差门）、timer/pwm/i2c/spi 配置、adc_spec、中断/低功耗、memory_map… | `spec.op` |
+| TikZ 高保真电路图 | `tools/bin/tectonic` + `tools/tex-cache` | 明确提示 `tex_engine_missing`，传 `backend:"mpl"` 走兼容通道 |
+| PDF 光栅化校验 | `.pylibs/pymupdf` | 该条校验跳过，不影响主流程 |
+| 视觉二次转写 | 任意视觉模型 API key | 降级为仅主模型读图，如实说明 |
 
-配套随包技能 4 个：`engineering-problem-solving`（总控流程与硬关卡）、`problem-image-reading`（读图规范）、
-`engineering-visualization`（可视化规范）、`engineering-mechanics`（力学符号约定与常见陷阱）。
+补齐 TikZ：
 
-## 已知问题（v1.8.3 如实登记）
-
-1. **`viz_schematic` 的 `backend` 三态**：`auto`（缺省）= 主通道 circuitikz；引擎（tectonic）或
-   tex-cache 缺失时返回 `ok=false` + 机器可读码（`tex_engine_missing`/`tex_cache_missing`），
-   **不静默降级出图**。`backend="mpl"` = **legacy 兼容通道**（红 MNA 标注/显式坐标/中文标注等
-   circuitikz 表达不了的能力）：**只保证拓扑与符号正确，不保证排版**（标注重叠/压本体/压导线
-   等排版判据在 mpl 侧降级为 info）；主通道是 circuitikz。返回体带机器可读定性：
-   mpl/降级时 `backend_note = "legacy-mpl: ..."`，主通道时为 `null`（v1.8.3 R2）。
-2. **G19（三运放仪表放大）标注已修复（v1.8.3）**：原 5 项红（Vin2 位号/数值压 Vin1 本体、
-   R2a 的 10 kΩ 压 U3 运放、1 对标签互压）通过**本题专属**的插列/插行 + `label_gap=0.20`
-   + Vin2 位号面钉到 below-left 解决，几何门 34/34 全绿，页面比例 1.623 → **1.567**（≤1.6）。
-   判据线一个字未改。过程与量化见 `docs/g19-aspect.md`。
-3. **十道真题回归：48 项数值吻合 / 0 项不符 / 0 项未输出**（`test/out/w1b/report.md` 逐项带
-   手算、插件输出与偏差）；挠度-转角（`deformation.v_min` / `deformation.at.<x>.phi`）、
-   变截面 `segments[].section`、特征阻抗 `data.char_impedance_ohm` **均已实现并有独立手算锚点**。
-   48 = v1.8.0 的 45 项 + 3 条断言；原第 4 条"阶梯轴两段几何"不是数值量，已改为 `note`，
-   并在本题 spec 中实际用 `segments` 分段建模。
-
-## 标注口径（v1.8.4）
-
-- **成对标签统一「位号在上、值在下」**：竖直堆叠的 des/val 一律位号在上；同图只有一种
-  顺序（判据 `pair_order`，几何门内全 0）。斜向 above-left/right 保持全仓统一的既有形态；
-  `G12` 因已签字冻结（四顶点 + 7 个位号不许动）整图豁免，并已用 b20l 逐位比对确认零位移。
-- **端口/源名带下标**：`V` + 小写语义名（`Vin1`/`Vin2`/`Vout`）渲染为
-  `$V_{\mathrm{in1}}$`（下标正体）；单字母与全大写缩写（`VCC`/`CLK`）保持正体；
-  spec 里已是 raw TeX（`$...$`）的不二次加工（判据 `port_tex`，几何门内全 0）。
-
-## 通用性原则（改代码前先看这条）
-
-1. **不许有"某某学科专用代码路径"**。学科差异只能表达为 `scripts/presets.py` 里的预设数据。
-   力学图 = 通用引擎 + 预设展开，`figure.py` 不认识"弯矩"这个概念。
-2. **不许静默降级**。缺 sympy / 缺 matplotlib / 缺视觉 key 时，要么走数值等价路径并声明，
-   要么返回可读的 `unsupported`，绝不给一个看起来正常的错答案。
-3. **每个数值结论都要有独立复核**。复核是独立算法（残差、求导往返、辛普森对比、特征值残差、
-   密集扫描、截断复核…），不是把同一个公式再算一遍。
-4. **报错用中文说人话**，不把 Python 异常直接甩给模型。
-5. **工具返回值必须能过 DSH 的"无损 JSON"校验**：`undefined` 值的键、`NaN`/`±Infinity`、`-0`、
-   类实例等非纯对象、稀疏数组、环——任意一条都会让**整次调用失败**，模型连产物路径都拿不到
-   （踩过：`imageNote: undefined` 让五个回传图片的工具全线失败）。统一由注册处的 `toLossless` 兜住。
-6. **mock 自测通过 ≠ 真实运行时契约通过**。改了工具返回值形状或与宿主的约定，
-   必须用 `test/verify_installed.mjs` 在**已安装产物**上再验一遍。
-
-## 符号约定（工具与技能一致）
-
-- 轴力 **N 拉为正**（`N = -Σ Fx(左段)`）；剪力 **Q 使微段顺时针转为正**（`+Σ Fy(左段)`）；
-  弯矩 **M 下侧受拉为正**；扭矩 **T 右手螺旋 +x 为正**。
-- 横向力向上为正、轴向力 +x 为正、分布集度向上为正、集中力偶逆时针为正。
-- 默认单位 `m / kN / kN·m / MPa`。
-
-> 注意：`solve_math` / `viz_figure` / `viz_annotate` / `viz_check` 是**学科无关**的，
-> 上面这套符号约定只适用于 `mech_analyze` / `mech_diagram`。
-
-## 环境要求
-
-- **Python + numpy + Pillow**：优先用随 DSH Desktop 的 Office 运行时（自带 numpy 2.3.5、Pillow 12.3.0），
-  也可用 `DSH_MECH_PYTHON` 指定解释器。除 `figure.py` 外都不依赖 matplotlib
-  （`analyze.py`、`annotate.py`、`preprocess.py`、`render_math.py` 都是纯 Pillow/numpy）。
-- **sympy（可选，随包自带）**：`.pylibs/` 内含 sympy 1.14.0 + mpmath 1.4.1（约 41 MB），
-  两个解释器实测都能从包内加载，**不依赖全局环境**。想验证降级路径：设 `SYMBOLIC_NO_SYMPY=1`。
-- **视觉引擎**（`mech_read_problem` 的第二次转写、`viz_check`、`render_math.py` 的公式排版需要）：
-  按 `siliconflow-qwen → zhipu-glm → deepseek → sensenova → gemini → VISION_FALLBACKS` 依次尝试，
-  只用已配 key 的引擎；key 从环境变量、`~/.dsh/secrets/media-tools.env`、`~/.dsh/.credentials.yaml` 读取，
-  **从不写入任何产物**。未配任何 key 时该能力如实报失败，其余工具照常可用。
-
-## 自测（离线，不联网）
-
-```bash
-python mech-workbench/test/run_all.py            # ← 一条命令跑完全部 11 项并汇总
+```powershell
+python tools/fetch_tectonic.py
 ```
 
-单独跑：
+---
 
-```bash
-node mech-workbench/test/selftest.mjs            # 插件契约 + 无损 JSON + 图片内联 + 净化器（25 项）
-node mech-workbench/test/verify_installed.mjs    # 校验**已安装产物**（10 项；不传参数自动找 live 代次）
-python mech-workbench/test/symbolic_cases.py                 # 求解内核（43 例，精确路径）
-SYMBOLIC_NO_SYMPY=1 python mech-workbench/test/symbolic_cases.py   # 同一批用例跑降级路径（43 例）
-python mech-workbench/test/figure_cases.py                   # 出图引擎（28 例，matplotlib）
-python mech-workbench/test/figure_cases.py --force-backend pillow  # 同一批用例跑 Pillow 后端（28 例）
-python mech-workbench/test/viz_cases.py                      # 图元/标注（两个解释器各 10 例）
-python mech-workbench/test/reading_cases.py                  # 预处理与分栏（60 例）
-python mech-workbench/test/cases/verify_cases.py <out_dir>    # 渲染产物程序化自检（缺字形/版式/亮度）
-```
-
-当前状态：**25/25、10/10、43/43 + 43/43、28/28 × 3（matplotlib / Pillow / 纯 Pillow 解释器）、
-10/10 × 2、60/60**，`run_all.py` **11 项全绿**。
-
-> 为什么有 `verify_installed.mjs`：包里的 `test/` **不随包发布**，所以工作区自测只能证明源码对，
-> 证明不了"DSH 实际加载的那份代码"对。它会直接 import 安装副本、用两种附件服务形状跑真实工具，
-> 并按 DSH 的 `walkJsonValue` 规则检查返回值。**这个文件的存在本身就是一个教训**：
-> 曾经五个回传图片的工具因为返回值里带了一个 `undefined` 键（`imageNote`）而全线失败，
-> 而 mock 自测完全测不出来——详见 HANDOFF。
-
-> `run_all.py` 需要一个**没有 matplotlib** 的解释器来验 Pillow 降级路径，默认找 DSH 自带的
-> Office 运行时；找不到就**如实列出跳过项**（不算通过），可用 `MECH_NOMPL_PYTHON` 指定。
-
-## 目录
+## 六、目录结构
 
 ```
-index.js            插件入口：16 个工具 + 技能提供方
-lib/python.js       解释器解析 + 脚本调用（spec 走临时文件；stdout 走文件并强制 UTF-8）
-lib/images.js       attachments.saveImage → {type:'image'} 内容块；toLossless() 保证返回值能过 DSH 无损 JSON 校验
-lib/cards.js        题目卡片读写
-scripts/symbolic.py 通用求解内核（符号优先 + 数值降级 + 每步独立复核）
-scripts/figure.py   通用绘图引擎（19 种系列类型，matplotlib 优先、Pillow 兜底）
-scripts/presets.py  学科预设 → 通用系列的**数据化**展开（力学标准图在这里，不在 figure.py 里）
-scripts/analyze.py  静定反力/内力/截面/应力 + 校核
-scripts/annotate.py 原图讲解式标注（框/圈/箭头/尺寸线/放大/网格）
-scripts/preprocess.py  照片预处理（17 种算子）与一页多题分栏
-scripts/vision.py   视觉引擎故障转移链（含 --doctor 自检）
-scripts/render_math.py 转写回渲染对照图
-skills/*/SKILL.md   4 个随包技能
-.pylibs/            随包 sympy + mpmath（自包含，保证可移植）
+dsh-mech-workbench-pro/
+├── index.js              插件入口（16 个工具注册 + 技能 provider）
+├── cordis.patch.yml      bundle 声明
+├── lib/                  Node 侧辅助（卡片、图片、Python 调用）
+├── scripts/              Python 学科内核（47 个）
+├── tools/                TikZ 引擎、探针、校验工具
+├── skills/               5 个随包技能
+├── .pylibs/              离线 Python 依赖
+├── symbols/              200 类 canonical 电路符号
+├── assets/               知识库、模板
+├── locale/               界面文案
+├── test/                 自测（36 项 + 完整回归 83 项）
+└── docs/                 设计文档、架构契约
 ```
 
-## 已知边界
+---
 
-1. **`mech_analyze` 只解静定问题**。静不定返回 `determinate: false` 并说明需变形协调/刚度法，不猜结果。
-   （通用方程求解请用 `solve_math`，它不受此限制。）
-2. `mech_analyze` 不做塑性、压杆稳定、大变形、剪切修正；截面沿 x 常量（变截面需拆成多段 spec）。
-3. 支座仅固定/铰/辊轴三种；中间铰需自行拆段建模。
-4. `analyze.py` 的 `section.E` 可选：不给就只跳过挠度/变形（会在 `warnings` 说明）。
-5. 非圆截面不提供 `Ip/Wp`；管截面 τmax 用 `τ = Q·Sy/(Iy·t)` 近似。
-6. `figure.py` 的 Pillow 兜底后端**视觉质量低于 matplotlib**（留白偏松；刻度已改为整齐取值、
-   全正弯矩图不再跨负值区）；装了 matplotlib 就优先走 matplotlib，两条路径都不静默丢系列类型。
-7. `test/cases/verify_cases.py` 的**版式检查期望名已过期**（沿用旧用例名 `p1/p3/p4 + pieces`），
-   当前会如实报告"未覆盖任何文件"；缺字形(tofu)检查仍然有效。
+## 七、常见问题
 
-## 已知缺陷（v1.7.4）
+**Q：装完插件页显示「异常」怎么办？**
+A：先确认 DSH ≥ 0.2.2。若是 `link:` 安装，检查 `package.json` 里有 `peerDependencies: {"@deepseek-ai/dsh-tools": "*"}`（本包已包含）。
 
-**本轮无已接受缺陷**：`test/out/b174-accepted.json` 不存在——没有任何几何门红项
-被放行或豁免，34/34 几何门零红项零豁免。记录在案的外观项（不违反门判据）与
-完整 B1 红项证据清单（新算法在 v1.7.3 旧产物上报出的 75 条真实压线，逐条
-图/标签/线段）见 [REPORT-v1.7.4.md](REPORT-v1.7.4.md) §2/§6。
+**Q：工具调用报 `tex_engine_missing`？**
+A：TikZ 引擎缺失，跑 `python tools/fetch_tectonic.py` 补齐，或调用时传 `backend:"mpl"`。
 
-更详细的交接与验证记录见 [HANDOFF.md](HANDOFF.md)。
+**Q：和 `dsh-mech-workbench` 冲突吗？**
+A：**不冲突**。本包包名是 `dsh-mech-workbench-pro`，provider 名同步，可以共存。
+
+**Q：怎么升级？**
+A：`cd` 到克隆目录 → `git pull` → 重启 DSH。
+
+**Q：占多少磁盘？**
+A：完整约 **600 MB**（`.pylibs` 175 MB + `tools/tex-cache` 600 MB 展开后 + 源码）。只要核心功能的话可以删掉 `tools/tex-cache`，省 600 MB，代价是 TikZ 出图需另行补齐。
+
+---
+
+## 八、许可
+
+MIT（见 `LICENSE`）。随包 Python 依赖各自遵循其原许可（sympy/mpmath BSD，schemdraw MIT，pymupdf AGPL，tectonic MIT）。
+
+---
+
+**作者**：ggyqjm · **版本**：3.1.1 · **DSH 要求**：≥ 0.2.2

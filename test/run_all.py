@@ -503,6 +503,19 @@ add("exam_score.py（v1.18：34 图卷面硬伤 0；已知例外 G3/G19）",
 add("read_audit_cases.py（v0.4 读图链路：audit 规则 8 类 + must_confirm + OCR skip）",
     [PY, os.path.join(HERE, "cases", "read_audit_cases.py")])
 
+# 平台排除（v3.2.3）：CI 的 Linux 环境用 MECH_RUN_ALL_EXCLUDE 显式排除
+# Windows 标定的像素/数值基线用例（逗号分隔子串）。**不是静默跳过**：
+# 开始时打印完整名单；汇总里的"跳过"仍为 0，被排除项不计入总数。
+_EXCLUDE_RAW = os.environ.get("MECH_RUN_ALL_EXCLUDE") or ""
+if _EXCLUDE_RAW.strip():
+    _pats = [p.strip() for p in _EXCLUDE_RAW.split(",") if p.strip()]
+    _excluded = [r for r in RUNS if any(p in r["title"] for p in _pats)]
+    RUNS = [r for r in RUNS if not any(p in r["title"] for p in _pats)]
+    print("按平台排除 %d 项（MECH_RUN_ALL_EXCLUDE）：" % len(_excluded))
+    for _r in _excluded:
+        print("  - " + _r["title"])
+    print("-" * 84)
+
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")
 print("Python：%s" % PY)

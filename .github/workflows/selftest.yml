@@ -169,7 +169,8 @@ jobs:
           if [ "$rc" -ne 0 ] || ! grep -Eq "通过 80、跳过 0、失败 0" runall.log; then
             fails=$(grep '^\[FAIL\]' runall.log | sed 's/（.*//' | tr '\n' ';' || true)
             details=$(grep -A10 '^\[FAIL\]' runall.log | grep -vE '^\[PASS\]|^---|^$' | head -80 | tr '\n' '|' | cut -c1-6000 || true)
-            echo "::error::run_all（可移植子集）未达到 80/80 且 0 跳过（exit=$rc）：$fails || DETAILS: $details"
+            summary=$(grep -E '^共 [0-9]+ 项|^跳过：|^\[RETRY-' runall.log | tr '\n' '|' || true)
+            echo "::error::run_all（可移植子集）未达到 80/80 且 0 跳过（exit=$rc）：$fails || SUMMARY: $summary || DETAILS: $details"
             exit 1
           fi
           echo "::notice::run_all portable subset: 80/80, skip 0"
@@ -178,9 +179,9 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if grep -q "跳过项" runall.log 2>/dev/null; then
+          if grep -qE "^跳过：|跳过项" runall.log 2>/dev/null; then
             echo "::group::Skipped tests"
-            sed -n '/跳过项/,$p' runall.log
+            grep -E "^跳过：|跳过项" runall.log
             echo "::endgroup::"
           else
             echo "no skipped tests"

@@ -145,15 +145,26 @@ jobs:
       - name: Run full regression (assert 84/84, skip 0)
         shell: bash
         run: |
-          set -o pipefail
+          # GitHub 的 bash 默认带 -e -o pipefail；先关掉，保证失败也能把清单打出来。
+          set +e
           python test/run_all.py 2>&1 | tee runall.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "::group::run_all summary"
+          tail -25 runall.log
+          echo "::endgroup::"
           if grep -q "跳过项" runall.log; then
-            echo "::error::存在被跳过的用例——跳过不能冒充通过"
+            echo "::group::Skipped tests"
             sed -n '/跳过项/,$p' runall.log
+            echo "::endgroup::"
+            echo "::error::存在被跳过的用例——跳过不能冒充通过"
             exit 1
           fi
-          grep -Eq "通过 84、跳过 0、失败 0" runall.log || {
-            echo "::error::run_all 未达到 84/84 且 0 跳过"; exit 1; }
+          if [ "$rc" -ne 0 ] || ! grep -Eq "通过 84、跳过 0、失败 0" runall.log; then
+            fails=$(grep '^\[FAIL\]' runall.log | sed 's/（.*//' | tr '\n' ';')
+            echo "::error::run_all 未达到 84/84 且 0 跳过（exit=$rc）：$fails"
+            exit 1
+          fi
       - name: Show skipped tests (if any)
         if: always()
         shell: bash

@@ -532,6 +532,7 @@ def mutations():
               str(_exc)[:120])
 
     # MUT-BASELINE：改错 baseline_commit → validate 必红（D1）
+    _tmp_wt = None
     try:
         import geom_diff as _gd
         # 基线 worktree：优先用环境变量显式指定；否则**从本仓库 git 历史自建**
@@ -540,16 +541,23 @@ def mutations():
         # 换机即红，且把个人路径带进仓库）。
         _wt = os.environ.get("GEOM_DIFF_BASELINE_WT") or ""
         _tmp_wt = None
+        _repo = os.path.dirname(os.path.dirname(os.path.dirname(
+            os.path.abspath(__file__))))
+
+        def _git_wt(*args):
+            return subprocess.run(["git", "-C", _repo, "worktree"] + list(args),
+                                  capture_output=True, text=True, timeout=300)
+
         if not (_wt and os.path.isdir(_wt)):
             _wt = ""
-            _tmp_wt = os.path.join(PLUGIN, "test", "tmp", "geom-baseline")
-            _repo = os.path.dirname(os.path.dirname(os.path.dirname(
-                os.path.abspath(__file__))))
+            # 每次用**唯一**路径：避免上一轮被中断后留下的 locked 注册挡住本轮。
+            # （踩过：run_all 清理 test/tmp 删掉目录，但 .git/worktrees 里的注册还在，
+            #  下一轮 worktree add 直接报 "already registered"）
+            _tmp_wt = os.path.join(PLUGIN, "test", "tmp",
+                                   "geom-baseline-%d" % os.getpid())
             shutil.rmtree(_tmp_wt, ignore_errors=True)
-            _mk = subprocess.run(
-                ["git", "-C", _repo, "worktree", "add", "--detach",
-                 "--force", _tmp_wt, "HEAD~1"],
-                capture_output=True, text=True, timeout=300)
+            _git_wt("prune")
+            _mk = _git_wt("add", "--detach", "--force", _tmp_wt, "HEAD~1")
             if _mk.returncode == 0 and os.path.isdir(_tmp_wt):
                 _wt = _tmp_wt
             else:
@@ -573,6 +581,12 @@ def mutations():
     except Exception as _exc:                       # noqa: BLE001
         check("MUT-BASELINE 改错 baseline_commit → 门红", False,
               str(_exc)[:120])
+    finally:
+        # 用完即清：否则 test/tmp 被 run_all 清掉后，.git/worktrees 里留下
+        # locked 的僵尸注册，下一轮 worktree add 会直接失败。
+        if _tmp_wt:
+            _git_wt("remove", "--force", _tmp_wt)
+            _git_wt("prune")
 
 
 def check_power_ports():

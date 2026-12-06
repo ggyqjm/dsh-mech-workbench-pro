@@ -3,6 +3,34 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.2.0] - 2026-12-06
+
+**一句话**：读图链路升级——移植 0.4.0 的「审计式读图」：弱视觉模型只做审计（只报 flags、不产出 given），
+配 8 条确定性规则、must_confirm 检查项、bbox 证据图与可选 OCR 数字白名单。
+**默认行为零变化**：second_reader 缺省仍是 transcribe，ocr 缺省 off。
+
+### Added
+- mech_read_problem 新增 second_reader:"audit"：弱模型只回答封闭问题、只回 flags，不再产出 given，读错也污染不了答案；失败自动降级并如实记录。
+- scripts/audit.py（新增，纯 stdlib）：8 条确定性规则——duplicate_value / overconfident / no_evidence / no_unit / angle_ambiguity / OCR 双向差集 / symbol_only / missing_arrow。
+- scripts/reproject.py（新增）：把 bbox 画回原图生成证据图（绿=高置信、黄=角度/低置信、橙=无箭头、红=可疑）；复用 annotate.py 的画框能力。
+- scripts/ocr_whitelist.py（新增）：tesseract/pytesseract 数字白名单，缺失自动 skip，不阻断。
+- scripts/preprocess.py：成功返回新增 transform（src_size/out_size/scale/rotate/perspective/deskew）。
+- 新参数：audit_provider、ocr（off/auto/on）、annotation、questions。
+- 新返回字段：schema_version:2、audit、rules、ocr、must_confirm、annotation_path、transform、extraImages（证据图同时内联）。
+- 新测试 test/cases/read_audit_cases.py（第 84 项，13 条断言）。
+
+### Changed
+- lib/images.js 的 contentFrom 支持多张 extraImages（纯追加，旧工具不受影响）。
+- README 与 skills/problem-image-reading 补充 audit 模式使用约定。
+
+### Compatibility
+- second_reader：true→transcribe、false→off（旧语义不变）；缺省 true，默认路径零变化。
+- 其余 15 个工具、308 个 op、既有参数与字段一律不变。
+
+### Tests
+- node test/selftest.mjs：36/36 通过。
+- python test/run_all.py：84/84 通过（0 失败 0 跳过；golden 545 条 0 diff）。
+
 ## [3.1.1-pro] - 2026-12-06
 
 **包名变更**：本项目正式更名为 **`dsh-mech-workbench-pro`**（避免与 npm 上同名包 `dsh-mech-workbench` 冲突）。

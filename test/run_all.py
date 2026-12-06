@@ -498,6 +498,11 @@ add("exam_score.py（v1.18：34 图卷面硬伤 0；已知例外 G3/G19）",
      "--dir", os.path.join(PLUGIN, "test", "out", "schematic", "v2-progress"),
      "--allow", "G3,G19"])
 
+# v0.4 读图链路（2026-12-06）：audit 规则八类 + must_confirm 汇总 + OCR 降级 +
+# normalizeSecondReader 兼容映射（第 84 项；默认 transcribe 零变化）。
+add("read_audit_cases.py（v0.4 读图链路：audit 规则 8 类 + must_confirm + OCR skip）",
+    [PY, os.path.join(HERE, "cases", "read_audit_cases.py")])
+
 print("=" * 84)
 print("工程题解工作台 · 离线全量自测")
 print("Python：%s" % PY)

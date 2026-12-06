@@ -14,7 +14,7 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.1.2**（与 v3.1.1 完全对齐 + 仓库收口，仅包名区分，方便与同名包对照）
+> 版本 **3.2.0**（在 3.1.2 仓库收口基础上，新增 0.4.0 的审计式读图链路）
 
 ## 一眼看效果
 
@@ -105,7 +105,7 @@ python test/run_all.py
 
 | 工具 | 作用 |
 |---|---|
-| `mech_read_problem` | 题目照片预处理（转正/去斜/透视/二值化/一页多题分栏，共 17 种算子）+ 可选独立视觉模型第二次转写 |
+| `mech_read_problem` | 题目照片预处理（转正/去斜/透视/二值化/一页多题分栏，共 17 种算子）+ 独立视觉模型第二读者转写 / **audit 审计模式**（`must_confirm` + bbox 证据图 + 可选 OCR 数字白名单） |
 | `mech_verify_reading` | 把转写渲染成图与原图并排，做**读题自检**（发图前必做） |
 | `mech_analyze` | 静定+超静定反力、N/Q/M/T 分布与极值、截面几何、应力、挠度/转角、桁架/刚架、8 项独立校核 |
 | `mech_diagram` | 力学标准图（轴力/剪力/弯矩/扭矩/应力分布/莫尔圆/挠曲线），支持多图共享 x 轴 |
@@ -121,6 +121,37 @@ python test/run_all.py
 | `rf_analyze` | 高频/电磁：谐振、阻抗匹配、传输线、平面波、波导、天线、微带、Fresnel |
 | `comm_analyze` | 通信原理：模拟/数字调制、PCM、信道编码、匹配滤波、信道模型、链路预算 |
 | `mcu_analyze` | 单片机：UART/定时器/ADC/PWM/I²C/SPI/GPIO 电流/功耗预算/中断/看门狗/低功耗 |
+
+### `mech_read_problem` 读图链路（`second_reader=audit`）
+
+`second_reader` 兼容旧布尔值，也支持三态字符串：
+
+| 取值 | 含义 |
+|---|---|
+| `true`（默认） | 等同 `"transcribe"`：原第二读者完整转写，summary 与旧版一致（零变化） |
+| `false` | 等同 `"off"`：不调用弱视觉模型 |
+| `"transcribe"` | 完整转写（旧行为） |
+| `"audit"` | 弱模型只做审计（只报 `flags`，**不产出 `given`**），再用纯 Python 规则做确定性审计 |
+
+新增参数（`second_reader` 之外，均向后兼容）：
+
+- `audit_provider`（string）：指定审计引擎（`siliconflow-qwen` / `zhipu-glm` / `deepseek` / `sensenova` / `gemini`）。
+- `ocr`：`"off"`（默认，不调用）/ `"auto"`（有 tesseract 才跑）/ `"on"`；缺 tesseract 时 `skipped:true`，不阻断主流程。
+- `annotation`（boolean）：是否生成 bbox 证据图；缺省 audit 模式 `true`、transcribe 模式 `false`。
+- `questions`（string[]）：自定义审计问题清单（覆盖内置问题），仅 audit 模式生效。
+
+返回追加字段（**始终存在**，空值也给 `null` / `[]`）：
+
+- `schema_version: 2`
+- `audit`：审计结果（`flags`、`unreadable`、`degraded` 等；未启用时为 `skipped:true`）。
+- `rules`：确定性规则审计结果（`must_confirm`、`flags`、`skipped`、`counts`）；脚本失败时为 `null`（主流程照常）。
+- `ocr`：OCR 数字白名单（`items` / `skipped` / `engine`）；`ocr=off` 时 `reason:"ocr=off"`。
+- `must_confirm[]`：必须逐项核对的清单，每条含 `field` / `question` / `evidence` / `severity`（high / warn / info）。
+- `annotation_path`：bbox 证据图路径；未生成时为 `null`。颜色语义：绿=高置信、黄=角度/低置信、橙=无箭头、红=规则报可疑。
+- `extraImages`：证据图会**同时内联成图片块**（与方向候选图并列），无需再手动 `read_image`。
+- `transform`：预处理坐标元数据（源图/主图尺寸、scale、rotate、perspective）；老版本脚本没有该字段时为 `null`。
+
+**使用约定**：先看 `must_confirm` 与 `annotation_path` 指向的证据图，逐项确认后再引用 `quantities`；`must_confirm` 非空时不得直接引用任何 `quantities`。summary 仅 audit 模式首行为「必须核对（N 项）：」+ 逐条，transcribe 模式与旧版一致。
 
 ### `detail` 档位（v3.1.1 新增）
 

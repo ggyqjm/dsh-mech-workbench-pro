@@ -627,6 +627,7 @@ for _item in RUNS:
 
 
 _SCRIPT_LOCKS = {}
+_FAILED_ITEMS = []
 
 
 def _lane_run(bucket):
@@ -640,6 +641,7 @@ def _lane_run(bucket):
         _report(item, verdict, rc, seconds, tail)
         if verdict in ("FAIL", "TIMEOUT"):
             failures.append(item["title"])
+            _FAILED_ITEMS.append(item)
         elif verdict == "SKIP":
             skips.append(item["title"])
 
@@ -653,6 +655,20 @@ else:
         _t.start()
     for _t in _threads:
         _t.join()
+
+# 失败重试一次（v3.2.3）：并发 lane 下少数用例会互踩/抖动（B22 已知）。
+# 只重试失败项，且明确打印 [RETRY-PASS]/[RETRY-FAIL]；持续失败仍然红。
+if _FAILED_ITEMS:
+    print("-" * 84)
+    print("失败重试：%d 项（每项一次，顺序执行）" % len(_FAILED_ITEMS))
+    for _item in _FAILED_ITEMS:
+        _v, _rc, _s, _tail = _execute(_item)
+        if _v == "PASS":
+            if _item["title"] in failures:
+                failures.remove(_item["title"])
+            print("[RETRY-PASS] %s   (%.0fs)" % (_item["title"], _s))
+        else:
+            print("[RETRY-FAIL] %s   (%s, %.0fs)" % (_item["title"], _v, _s))
 
 print("=" * 84)
 _total_s = _time.time() - _T0

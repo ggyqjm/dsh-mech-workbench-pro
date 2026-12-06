@@ -33,8 +33,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]   # B20：worktree 兼容（原硬编码主树路径）
 # Z1.5：引擎/缓存路径支持 $MECH_TECTONIC / $MECH_TEX_CACHE 覆盖（默认保持原路径）。
 # 只是发现路径的机器适配，判据/阈值/容差一字未动。
-TECTONIC = Path(os.environ.get("MECH_TECTONIC")
-                or ROOT / "tools" / "bin" / "tectonic" / "tectonic.exe")
+def _default_tectonic():
+    """跨平台默认引擎路径：Linux/macOS 是 tectonic，Windows 是 tectonic.exe。"""
+    base = ROOT / "tools" / "bin" / "tectonic"
+    for name in ("tectonic", "tectonic.exe"):
+        candidate = base / name
+        if candidate.is_file():
+            return candidate
+    return base / ("tectonic.exe" if os.name == "nt" else "tectonic")
+
+
+TECTONIC = Path(os.environ.get("MECH_TECTONIC") or _default_tectonic())
 TEX_CACHE = Path(os.environ.get("MECH_TEX_CACHE")
                  or ROOT / "tools" / "tex-cache")
 OUT_DIR = ROOT / "test" / "out" / "schematic-tikz"

@@ -32,8 +32,17 @@ import schematic_specs as specs  # noqa: E402
 import schematic_v2 as v2  # noqa: E402
 from tikz_emit import emit_tikz  # noqa: E402
 
-TECTONIC = Path(os.environ.get("MECH_TECTONIC")
-                or ROOT / "tools" / "bin" / "tectonic" / "tectonic.exe")
+def _default_tectonic():
+    """跨平台默认引擎路径：Linux/macOS 是 tectonic，Windows 是 tectonic.exe。"""
+    base = ROOT / "tools" / "bin" / "tectonic"
+    for name in ("tectonic", "tectonic.exe"):
+        candidate = base / name
+        if candidate.is_file():
+            return candidate
+    return base / ("tectonic.exe" if os.name == "nt" else "tectonic")
+
+
+TECTONIC = Path(os.environ.get("MECH_TECTONIC") or _default_tectonic())
 TEX_CACHE = Path(os.environ.get("MECH_TEX_CACHE")
                  or ROOT / "tools" / "tex-cache")
 OUT = ROOT / "test" / "out" / "b21" / "symbols"

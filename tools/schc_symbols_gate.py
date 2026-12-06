@@ -395,7 +395,10 @@ def main(argv: list[str] | None = None) -> int:
         print("wrote sheet %s" % os.path.abspath(args.sheet))
         if args.compile:
             import subprocess
-            engine = os.path.join(ROOT, "tools", "bin", "tectonic", "tectonic.exe")
+            _base = os.path.join(ROOT, "tools", "bin", "tectonic")
+            engine = next((os.path.join(_base, _n) for _n in ("tectonic", "tectonic.exe")
+                           if os.path.isfile(os.path.join(_base, _n))),
+                          os.path.join(_base, "tectonic"))
             cache = os.path.join(ROOT, "tools", "tex-cache")
             outdir = tempfile.mkdtemp(prefix="schc-symbol-sheet-",
                                       dir=os.path.dirname(os.path.abspath(args.sheet)))

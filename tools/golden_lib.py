@@ -293,5 +293,14 @@ def diff_walk(old, new, path, lines):
             else:
                 diff_walk(old[index], new[index], child, lines)
     else:
+        # 浮点末位噪声不算差异：Linux/Windows 的 libm 与 numpy 可能在最后 1-2 bit
+        # 上不同（实测 2.3990591601586776e-05 vs ...773e-05）。用相对/绝对容差归一。
+        if (isinstance(old, (int, float)) and isinstance(new, (int, float))
+                and not isinstance(old, bool) and not isinstance(new, bool)):
+            try:
+                if abs(float(old) - float(new)) <= max(1e-12, 1e-9 * max(abs(float(old)), abs(float(new)))):
+                    return
+            except Exception:
+                pass
         if old != new:
             lines.append((path, old, new))

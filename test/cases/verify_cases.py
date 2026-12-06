@@ -26,7 +26,23 @@ except Exception:
     pass
 sys.dont_write_bytecode = True  # 不要在被测脚本目录留下 __pycache__
 
-FONT = r"C:\Windows\Fonts\msyh.ttc"
+def _default_font():
+    """跨平台中文字体：Windows msyh / macOS PingFang / Linux Noto CJK。"""
+    candidates = [
+        r"C:\Windows\Fonts\msyh.ttc",
+        "/System/Library/Fonts/PingFang.ttc",
+        "/System/Library/Fonts/Supplemental/Songti.ttc",
+        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+        "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    ]
+    for path in candidates:
+        if os.path.isfile(path):
+            return path
+    return candidates[0]
+
+
+FONT = _default_font()
 CASES = os.path.dirname(os.path.abspath(__file__))
 NOTDEF = "\ue000"
 

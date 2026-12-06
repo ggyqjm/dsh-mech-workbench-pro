@@ -3,6 +3,30 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.2.2] - 2026-12-07
+
+**一句话**：审计链路真正可审计——补上「同值同位置」判定、无坐标降级、无转写跳过 OCR 差集；修测试 UnboundLocalError 与未知 second_reader 静默切换。
+
+### Fixed
+- **duplicate_value 三档判定**（此前两种模式都无法触发）：
+  1) 同值 + 词根不同 + **≥2 个不同 bbox** → `high`（同一数值多处出现）；
+  2) 同值 + 词根不同 + **只有 1 个位置/bbox 重叠** → `high`（0.4.0 经典失效：一个 50 被同时归给 sigma_y / tau_xy）；
+  3) 完全没有坐标 → `warn` 降级（要求单位一致、跳过 0/1/2 小整数），并在 `rules.skipped` 写明降级原因，不静默失效。
+- **OCR 差集**：转写为空（audit 模式或未转写）时整条跳过，不再把每个 OCR 数字报成“漏读”。
+- **test UnboundLocalError**：`local_appdata` 移到分支外初始化；本机有 tesseract 时不再 traceback。
+- **normalizeSecondReader**：未知值不再静默切 audit，回落 `transcribe` 并在 summary 提示「取值无法识别」。
+- **证据图失败**：捕获错误写入 `annotation_error` 与 summary；没有图时不再输出“请先核对证据图”。
+
+### Added
+- `transcribe` 的 `given` 支持可选 `at:[x0,y0,x1,y1]`（0-1 归一化，看不清可省略）；提示词仅 +132 字符（约 +33 token/次），不改变主路径调用次数。
+- 新增 6 条回归用例（同位置 high / 无坐标 warn / 单位不一致跳过 / OCR 空转写跳过 / 未知 second_reader 回落）。
+- CI 新增独立阻塞 job `read_audit`（windows + ubuntu，Ubuntu 装 tesseract 强制走有引擎分支）。
+
+### Tests
+- `node test/selftest.mjs` → 36/36
+- `python test/run_all.py` → 84/84（0 失败 0 跳过）
+- `read_audit_cases.py` → 22/22
+
 ## [3.2.1] - 2026-12-06
 
 **一句话**：读图链路修正版——跨平台中文字体、补 3 条关键回归用例、CI 与文档对齐。

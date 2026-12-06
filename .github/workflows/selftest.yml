@@ -48,7 +48,36 @@ jobs:
       - name: Compile all python
         run: python -m compileall -q scripts tools test
 
-  # 3) 完整回归（84 项），仅 ubuntu —— **信息性**，不阻塞。
+  # 3) 读图审计链路（第 84 项）—— **独立阻塞门**，双平台。
+  #    专门覆盖 duplicate_value 三档、OCR 空转写跳过、reproject 证据图与中文字体。
+  #    Ubuntu 装 tesseract 以强制走"有 tesseract"分支（旧版 UnboundLocalError 就是在这里漏掉的）。
+  read_audit:
+    name: read_audit ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CJK fonts + tesseract (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk tesseract-ocr
+      - name: Install tesseract (Windows)
+        if: runner.os == 'Windows'
+        run: choco install -y tesseract --no-progress
+      - name: Install python deps
+        run: python -m pip install --upgrade pip numpy pillow matplotlib
+      - name: Run read_audit_cases
+        run: python test/cases/read_audit_cases.py
+
+  # 4) 完整回归（84 项），仅 ubuntu —— **信息性**，不阻塞。
   #    原因：仓库按设计不随包分发 tectonic（~50MB）与 pymupdf（~100MB，AGPL），
   #    干净 clone 下大量图学用例会因缺引擎而红；要跑全绿需先 fetch_tectonic
   #    --engine --pymupdf --cache（约 150MB 下载 + 缓存编译）。因此本 job 只作

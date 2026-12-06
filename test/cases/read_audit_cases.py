@@ -225,8 +225,8 @@ def test_ocr_skip():
               "exit=%s stdout=%r stderr=%r" % (code, out[-300:], err[-300:]))
         return
     has_tesseract = bool(shutil.which("tesseract"))
-    if not has_tesseract:
-        local_appdata = os.environ.get("LOCALAPPDATA") or ""
+    # 必须在分支外初始化：本机有 tesseract 时不会进 if，旧代码会 UnboundLocalError。
+    local_appdata = os.environ.get("LOCALAPPDATA") or ""
     candidates = [r"C:\Program Files\Tesseract-OCR\tesseract.exe",
                   r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe"]
     if local_appdata:
@@ -262,7 +262,8 @@ const cases = [
   { input: undefined, expected: 'transcribe' },
   { input: 'off', expected: 'off' },
   { input: 'TRANSCRIBE', expected: 'transcribe' },
-  { input: '???', expected: 'audit' },
+  { input: '???', expected: 'transcribe' },
+  { input: 'audti', expected: 'transcribe' },
 ]
 const mapping = cases.map((item) => ({
   input: String(item.input),
@@ -270,6 +271,9 @@ const mapping = cases.map((item) => ({
   expected: item.expected,
 }))
 const mappingOk = mapping.every((item) => item.actual === item.expected)
+const notice = mod.secondReaderNotice('audti')
+const noticeOk = typeof notice === 'string' && notice.includes('无法识别')
+const noticeNull = mod.secondReaderNotice('audit') === null
 const transcribeSummary = mod.buildReadSummary({
   mode: 'transcribe', main: 'm.png', pre: { notes: [] }, pieces: [],
   transcription: null, visionError: null, failedProviders: [],
@@ -301,6 +305,8 @@ const boxes = mod.collectBBoxItems({
 })
 console.log(JSON.stringify({
   mappingOk,
+  noticeOk,
+  noticeNull,
   mapping,
   transcribeSummary,
   auditFirst: auditSummary.split('\n')[0],
@@ -340,6 +346,9 @@ def test_index_helpers():
     detail = ", ".join("%s→%s" % (item.get("input"), item.get("actual")) for item in mapping)
     check("index.js normalizeSecondReader：true→transcribe / false→off / audit→audit / 缺省→transcribe",
           parsed.get("mappingOk") is True, detail)
+    check("index.js 未知 second_reader 回落 transcribe 并给提示（不静默切 audit）",
+          parsed.get("noticeOk") is True and parsed.get("noticeNull") is True,
+          "noticeOk=%r noticeNull=%r" % (parsed.get("noticeOk"), parsed.get("noticeNull")))
 
     expected_transcribe = "预处理完成：m.png\n未做第二读者转写"
     check("默认 transcribe 的 summary 不含「必须核对」首行且与旧文案一致",
@@ -358,6 +367,62 @@ def test_index_helpers():
           parsed.get("boxColors") == ["orange", "yellow", "red", "green"]
           and any("50" in str(label) for label in (parsed.get("boxLabels") or [])),
           "colors=%r labels=%r" % (parsed.get("boxColors"), parsed.get("boxLabels")))
+
+
+def test_duplicate_variants():
+    """v3.2.2：duplicate_value 三档 + OCR 空转写跳过（缺陷 1/2 的回归）。"""
+    # a) 同一位置（bbox 完全相同）→ high，且 flag 标记 same_position
+    spec = {"transcription": {"quantities": [
+                {"symbol": "sigma_y", "value": "50", "unit": "MPa",
+                 "bbox": [0.20, 0.40, 0.30, 0.50]},
+                {"symbol": "tau_xy", "value": "50", "unit": "MPa",
+                 "bbox": [0.20, 0.40, 0.30, 0.50]},
+            ]}, "flags": [], "ocr": None}
+    rc, parsed, _o, _e = run_json(AUDIT, spec)
+    highs = [c for c in (parsed or {}).get("must_confirm") or []
+             if c.get("severity") == "high" and "同一处" in str(c.get("question"))]
+    same_flag = any(f.get("type") == "duplicate_value" and f.get("same_position")
+                    for f in (parsed or {}).get("flags") or [])
+    check("duplicate_value：同值 + 同位置 + 词根不同 → high（同一处）",
+          rc == 0 and bool(highs) and same_flag,
+          "highs=%d same_flag=%s" % (len(highs), same_flag))
+
+    # b) 无坐标 → 降级 warn + skipped 说明，且不再刷 no_evidence
+    spec2 = {"transcription": {"_no_bbox": True, "quantities": [
+                 {"symbol": "sigma_y", "value": "50", "unit": "MPa", "where": "A"},
+                 {"symbol": "tau_xy", "value": "50", "unit": "MPa", "where": "B"},
+             ]}, "flags": [], "ocr": None}
+    rc2, parsed2, _o2, _e2 = run_json(AUDIT, spec2)
+    warns = [c for c in (parsed2 or {}).get("must_confirm") or []
+             if c.get("severity") == "warn" and "没有给出位置坐标" in str(c.get("question"))]
+    no_ev = [c for c in (parsed2 or {}).get("must_confirm") or []
+             if c.get("evidence") == "flags.no_evidence"]
+    skipped2 = "\n".join((parsed2 or {}).get("skipped") or [])
+    check("duplicate_value：无 bbox → warn 降级 + skipped 说明 + 不刷 no_evidence",
+          rc2 == 0 and bool(warns) and not no_ev and "无 bbox" in skipped2,
+          "warns=%d no_evidence=%d skipped=%r" % (len(warns), len(no_ev), skipped2[:120]))
+
+    # c) 无坐标且单位不一致 → 跳过降级（不误报）
+    spec3 = {"transcription": {"_no_bbox": True, "quantities": [
+                 {"symbol": "sigma_y", "value": "50", "unit": "MPa"},
+                 {"symbol": "P", "value": "50", "unit": "kN"},
+             ]}, "flags": [], "ocr": None}
+    rc3, parsed3, _o3, _e3 = run_json(AUDIT, spec3)
+    dup3 = [c for c in (parsed3 or {}).get("must_confirm") or []
+            if "duplicate" in str(c.get("evidence"))]
+    check("duplicate_value：无坐标且单位不一致 → 跳过（不误报）",
+          rc3 == 0 and not dup3,
+          "dup=%r" % (dup3,))
+
+    # d) OCR 空转写 → 数字差集整条跳过，不把每个 OCR 数字报成漏读
+    spec4 = {"transcription": None, "flags": [],
+             "ocr": [{"text": "50", "bbox": [0.1, 0.1, 0.2, 0.2]},
+                     {"text": "80", "bbox": [0.3, 0.3, 0.4, 0.4]}]}
+    rc4, parsed4, _o4, _e4 = run_json(AUDIT, spec4)
+    skipped4 = "\n".join((parsed4 or {}).get("skipped") or [])
+    check("OCR 差集：transcription=null + 2 token → must_confirm=0 且 skipped 说明",
+          rc4 == 0 and not (parsed4 or {}).get("must_confirm") and "转写为空" in skipped4,
+          "must=%r skipped=%r" % ((parsed4 or {}).get("must_confirm"), skipped4[:120]))
 
 
 def test_extra_read_cases():
@@ -452,6 +517,7 @@ def main():
     test_rules()
     test_ocr_skip()
     test_index_helpers()
+    test_duplicate_variants()
     test_extra_read_cases()
 
     failed = [item for item in _results if not item[1]]

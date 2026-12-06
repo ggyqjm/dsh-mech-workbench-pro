@@ -248,16 +248,23 @@ def sort_confirms(items):
 # --------------------------------------------------------------------------- #
 # 规则实现
 # --------------------------------------------------------------------------- #
-def rule_duplicate_value(transcription, texts, flags, confirms):
-    """同一数值出现在 ≥2 个不同符号、不同位置 → 很可能是归属错误。
+def _unit_key(item):
+    return str(item.get("unit") or "").strip().lower()
 
-    误报控制（方案 8.4）：
 
-    * 只有「符号不同」且「证据位置不同（texts id 或 bbox 不同）」才报；
-    * 同一位置的同一个数（同一处既写 MPa 又写符号）不算重复；
-    * **符号词根相同的不报**：R_A 与 R_B、sigma_x 与 sigma_y 本来就常取同值，
-      那是同一个物理量的不同分量/不同位置，不是归属错误。
+def rule_duplicate_value(transcription, texts, flags, confirms, skipped=None):
+    """同一数值挂在 ≥2 个不同符号上 → 可能是归属错误。判定分三档：
+
+    1) **位置不同（≥2 个不同 bbox）**：经典「同一个数在图上两处出现」→ high；
+    2) **位置只有一个（bbox 相同/重叠，或同一 evidence）**：一个数被同时归给多个量
+       —— 这正是 0.4.0 的经典失效（斜面一个 50 同时给 sigma_y / tau_xy）→ high；
+    3) **完全没有坐标**：位置不可知，退化为「同值 + 词根不同 + 单位相同」→ warn，
+       并在 skipped 里写明降级原因（不静默失效，也不冒充 high）。
+
+    误报控制：符号词根相同不报（R_A/R_B 常同值）；无坐标降级时要求单位一致，
+    并跳过 0/1/2 这类题面里天然高频的小整数。
     """
+    skipped = skipped if skipped is not None else []
     buckets = {}
     for quantity in as_list(transcription.get("quantities")):
         quantity = as_dict(quantity)
@@ -283,27 +290,85 @@ def rule_duplicate_value(transcription, texts, flags, confirms):
                 boxes.append(box)
             elif evidence_id(item):
                 positions.add(("evidence", evidence_id(item)))
-        if len(positions) < 2:
-            continue
         value_text = "%g" % key
+        symbol_text = "、".join(sorted(symbols))
+
+        if len(positions) >= 2:
+            flags.append({
+                "type": "duplicate_value",
+                "value": value_text,
+                "count": len(items),
+                "symbols": sorted(symbols),
+                "at": boxes,
+                "severity": "warn",
+                "source": "rule",
+            })
+            confirms.append(confirm(
+                symbol_text,
+                "数值 %s 在图中的 %d 处出现（分别标为 %s），它们各自属于哪个物理量？"
+                % (value_text, len(items), symbol_text),
+                "flags.duplicate_value（%s）" % value_text,
+                "high",
+                value=value_text,
+                boxes=boxes,
+            ))
+            continue
+
+        if len(positions) == 1:
+            # 同一处的一个数字被归给多个量 —— 0.4.0 的真实失效形态
+            flags.append({
+                "type": "duplicate_value",
+                "value": value_text,
+                "count": len(items),
+                "symbols": sorted(symbols),
+                "at": boxes,
+                "same_position": True,
+                "severity": "high",
+                "source": "rule",
+            })
+            confirms.append(confirm(
+                symbol_text,
+                "同一处的数值 %s 被同时归给 %s（%d 个量），请确认它到底属于哪个物理量，"
+                "另一个量是否漏读/误读？" % (value_text, symbol_text, len(items)),
+                "flags.duplicate_value（%s，同一位置）" % value_text,
+                "high",
+                value=value_text,
+                boxes=boxes,
+            ))
+            continue
+
+        # 完全没有坐标：降级为符号对比较（warn），不静默、也不冒充 high
+        units = {_unit_key(item) for item in items}
+        if len(units) != 1 or "" in units:
+            skipped.append(
+                "duplicate_value：数值 %s 无坐标且单位缺失/不一致，跳过降级比较" % value_text)
+            continue
+        if key in (0.0, 1.0, 2.0):
+            skipped.append(
+                "duplicate_value：数值 %s 是无坐标小整数（0/1/2），跳过降级比较" % value_text)
+            continue
         flags.append({
             "type": "duplicate_value",
             "value": value_text,
             "count": len(items),
             "symbols": sorted(symbols),
-            "at": boxes,
+            "at": [],
+            "degraded": "no_bbox",
             "severity": "warn",
             "source": "rule",
         })
         confirms.append(confirm(
-            "、".join(sorted(symbols)),
-            "数值 %s 在图中的 %d 处出现（分别标为 %s），它们各自属于哪个物理量？"
-            % (value_text, len(items), "、".join(sorted(symbols))),
-            "flags.duplicate_value（%s）" % value_text,
-            "high",
+            symbol_text,
+            "数值 %s 同时出现在 %s（%d 个量，单位均为 %s），但转写没有给出位置坐标；"
+            "请核对图上是同一个数被重复归属，还是各自独立的数值。"
+            % (value_text, symbol_text, len(items), sorted(units)[0]),
+            "flags.duplicate_value（%s，无坐标降级）" % value_text,
+            "warn",
             value=value_text,
-            boxes=boxes,
+            boxes=[],
         ))
+        skipped.append(
+            "duplicate_value：无 bbox，数值 %s 降级为符号对比较（warn）" % value_text)
 
 
 def rule_overconfident(transcription, flags, confirms):
@@ -479,6 +544,11 @@ def rule_ocr_diff(transcription, ocr, flags, confirms, skipped):
         return
 
     transcribed = transcription_values(transcription)
+    if not transcribed:
+        # audit 模式没有转写；没有对照物时，双向差集会把每个 OCR 数字都报成
+        # "漏读"，纯噪音。必须整条跳过并说明。
+        skipped.append("ocr：转写为空（audit 模式或未转写），跳过数字差集比对")
+        return
 
     # 方向一：图上有、转写没用 → 可能漏读
     for value in sorted(ocr_set - transcribed):
@@ -609,7 +679,7 @@ def run(spec):
     # 模型报的 flags 先收进来（不依赖转写是否存在）
     flags.extend(copy_model_flags(raw_flags, confirms))
 
-    rule_duplicate_value(transcription, texts, flags, confirms)
+    rule_duplicate_value(transcription, texts, flags, confirms, skipped)
     rule_overconfident(transcription, flags, confirms)
     if transcription.get("_no_bbox"):
         # 本仓库 v2 转写（given/find）没有逐条 bbox；若强行跑，会把每个数值都

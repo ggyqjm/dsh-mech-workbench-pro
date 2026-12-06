@@ -14,7 +14,7 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.2.0**（在 3.1.2 仓库收口基础上，新增 0.4.0 的审计式读图链路）
+> 版本 **3.2.2**（在 3.2.0 审计式读图基础上，修正无坐标/无转写时的规则空转与噪音）
 
 ## 一眼看效果
 
@@ -152,6 +152,15 @@ python test/run_all.py
 - `transform`：预处理坐标元数据（源图/主图尺寸、scale、rotate、perspective）；老版本脚本没有该字段时为 `null`。
 
 **使用约定**：先看 `must_confirm` 与 `annotation_path` 指向的证据图，逐项确认后再引用 `quantities`；`must_confirm` 非空时不得直接引用任何 `quantities`。summary 仅 audit 模式首行为「必须核对（N 项）：」+ 逐条，transcribe 模式与旧版一致。
+
+> **位置坐标（v3.2.2）**：`transcribe` 的 `given` 可选 `at:[x0,y0,x1,y1]`（0-1 归一化）。
+> 有坐标且同值落在**同一位置**时，`duplicate_value` 直接报 `high`（0.4.0 的经典失效）；
+> 无坐标时降级为「同值 + 词根不同 + 单位相同」的 `warn`，并在 `rules.skipped` 里注明，不静默失效。
+
+> **audit 模式的规则边界**：audit 不产 `given`，因此数值类确定性规则
+> （duplicate_value / no_unit / no_evidence / angle_ambiguity / overconfident）只在
+> `transcribe` 模式生效；audit 模式靠弱模型 flags（duplicate_value / symbol_only /
+> missing_arrow / angle_ambiguity）转成确认项。OCR 差集在转写为空时自动跳过，不再把每个数字报成“漏读”。
 
 ### `detail` 档位（v3.1.1 新增）
 

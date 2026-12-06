@@ -460,7 +460,20 @@ export function normalizeSecondReader(value) {
   if (mode === 'transcribe' || mode === 'transcription' || mode === 'on' || mode === 'true') {
     return 'transcribe'
   }
-  return 'audit'
+  if (mode === 'audit') return 'audit'
+  // 未知值不再静默切 audit（会换提示词、换引擎、产生费用）：回落到默认 transcribe，
+  // 并由 secondReaderNotice() 在 summary 里明确告知。
+  return 'transcribe'
+}
+
+/** 未知 second_reader 取值的提示文案（合法值返回 null）。 */
+export function secondReaderNotice(value) {
+  if (value === null || value === undefined || value === true || value === false) return null
+  const mode = String(value).trim().toLowerCase()
+  const known = new Set(['off', 'none', 'false', '0',
+    'transcribe', 'transcription', 'on', 'true', 'audit'])
+  if (known.has(mode)) return null
+  return `second_reader 取值无法识别（${JSON.stringify(value)}），已回落到 transcribe`
 }
 
 /** `ocr` 只认 off/auto/on；缺省与未知值一律 off（零副作用）。 */
@@ -634,8 +647,11 @@ export function buildReadSummary({
   rules,
   rulesError,
   annotationPath,
+  annotationError,
+  secondReaderWarning,
 }) {
   const lines = []
+  if (secondReaderWarning) lines.push(secondReaderWarning)
   if (mode === 'audit') {
     if (mustConfirm.length) {
       lines.push(`必须核对（${mustConfirm.length} 项）：`)
@@ -684,7 +700,16 @@ export function buildReadSummary({
     if (rules?.skipped?.length) lines.push(`规则审计跳过：${rules.skipped.join('；')}`)
     if (rulesError) lines.push(`规则审计不可用：${rulesError}`)
     if (annotationPath) lines.push(`证据图：${annotationPath}`)
-    lines.push('请先核对 must_confirm 与证据图，再引用 quantities；存疑之处向学生复述确认。')
+    else if (annotationError) lines.push(`证据图生成失败：${annotationError}`)
+    lines.push(
+      annotationPath
+        ? '请先核对 must_confirm 与证据图，再引用 quantities；存疑之处向学生复述确认。'
+        : '请先核对 must_confirm 再引用 quantities；存疑之处向学生复述确认。',
+    )
+  } else {
+    // transcribe 模式默认不产证据图；若调用方显式要求且失败，也要如实上报。
+    if (annotationPath) lines.push(`证据图：${annotationPath}`)
+    else if (annotationError) lines.push(`证据图生成失败：${annotationError}`)
   }
   return lines.join('\n')
 }
@@ -759,6 +784,7 @@ function registerTools(ctx) {
         .filter((path) => path !== main)
 
       const mode = normalizeSecondReader(args.second_reader)
+      const secondReaderWarning = secondReaderNotice(args.second_reader)
       const ocrMode = normalizeOcrMode(args.ocr)
       const wantAnnotation = args.annotation === undefined ? mode === 'audit' : Boolean(args.annotation)
 
@@ -818,6 +844,7 @@ function registerTools(ctx) {
 
       // 7) 证据图：把 bbox 画回 main，主模型看图就能核对每个数值的位置
       let annotationPath = null
+      let annotationError = null
       const bboxItems = collectBBoxItems({ transcription, audit })
       if (wantAnnotation && bboxItems.length) {
         try {
@@ -829,8 +856,9 @@ function registerTools(ctx) {
             transform: pre.transform ?? null,
           }, { timeoutMs: 120000 })
           annotationPath = annotated.out ?? null
-        } catch {
+        } catch (error) {
           annotationPath = null
+          annotationError = String(error?.message ?? error)
         }
       }
 
@@ -880,6 +908,8 @@ function registerTools(ctx) {
         rules,
         rulesError,
         annotationPath,
+        annotationError,
+        secondReaderWarning,
       })
       void exec
       return {
@@ -908,6 +938,7 @@ function registerTools(ctx) {
         ocr: ocr ?? { ok: false, skipped: true, items: [], reason: 'ocr=off' },
         must_confirm: mustConfirm,
         annotation_path: annotationPath,
+        annotation_error: annotationError,
         image,
         imageNote: note,
         extraImage,

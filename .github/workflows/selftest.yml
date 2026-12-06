@@ -147,6 +147,9 @@ jobs:
         shell: bash
         env:
           MECH_RUN_ALL_EXCLUDE: "figure_audit_cases.py,special_figure_cases.py,reading_cases.py"
+          # 单 lane 顺序跑：3 lane 并发时 digital_logic 等用例偶发互踩（B22 已知坑）。
+          # 顺序跑约 12–15 分钟，仍在 25 分钟门内。
+          MECH_RUN_ALL_LANES: "1"
         run: |
           # GitHub 的 bash 默认带 -e -o pipefail；先关掉，保证失败也能把清单打出来。
           set +e

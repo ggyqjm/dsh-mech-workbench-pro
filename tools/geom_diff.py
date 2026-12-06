@@ -15,7 +15,12 @@ import json
 import os
 import subprocess
 
-PROBE_DEFAULT = r"<you>/_archive/probe_ink_lead.py"
+# 墨迹"尺"的默认来源：优先环境变量（开发机可指向自备探针），
+# 否则用**仓库内**的墨迹审计器——它是随包发布的同一把尺，
+# 保证换机/他人克隆后 probe_sha 仍可复现（旧版写死开发者本机绝对路径，
+# 换机即红，且把个人路径带进仓库）。
+PROBE_DEFAULT = os.environ.get("PROBE_INK_PATH") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "schematic_ink_audit.py")
 
 
 def _sha256(path):
@@ -93,8 +98,7 @@ def main(argv=None):
     ap.add_argument("--old-sha", default=os.environ.get("GEOM_DIFF_OLD_SHA", ""))
     ap.add_argument("--new-sha", default=os.environ.get("GEOM_DIFF_NEW_SHA", ""))
     ap.add_argument("--baseline-commit", default="")
-    ap.add_argument("--probe", default=os.environ.get("PROBE_INK_PATH",
-                                                      PROBE_DEFAULT))
+    ap.add_argument("--probe", default=PROBE_DEFAULT)
     ap.add_argument("--validate", default="")
     ap.add_argument("--out", default=os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

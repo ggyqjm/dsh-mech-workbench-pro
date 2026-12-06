@@ -23,6 +23,8 @@ sidecar）。判据只读墨迹（wire_polys / pins / cell_cm），不读引擎�
 """
 import os
 import json
+import shutil
+import subprocess
 import sys
 
 try:
@@ -532,9 +534,29 @@ def mutations():
     # MUT-BASELINE：改错 baseline_commit → validate 必红（D1）
     try:
         import geom_diff as _gd
-        _wt = r"C:/Users/<you>/.dsh/bundles-src/dsh-mech-workbench-pro"
-        if not os.path.isdir(_wt):
-            raise RuntimeError("缺 git 基线 worktree: %s" % _wt)
+        # 基线 worktree：优先用环境变量显式指定；否则**从本仓库 git 历史自建**
+        # 一个临时 worktree（HEAD~1）。这样换机/他人克隆/CI 都能跑，
+        # 不再依赖开发者本机的某个 checkout 目录（旧版写死个人路径，
+        # 换机即红，且把个人路径带进仓库）。
+        _wt = os.environ.get("GEOM_DIFF_BASELINE_WT") or ""
+        _tmp_wt = None
+        if not (_wt and os.path.isdir(_wt)):
+            _wt = ""
+            _tmp_wt = os.path.join(PLUGIN, "test", "tmp", "geom-baseline")
+            _repo = os.path.dirname(os.path.dirname(os.path.dirname(
+                os.path.abspath(__file__))))
+            shutil.rmtree(_tmp_wt, ignore_errors=True)
+            _mk = subprocess.run(
+                ["git", "-C", _repo, "worktree", "add", "--detach",
+                 "--force", _tmp_wt, "HEAD~1"],
+                capture_output=True, text=True, timeout=300)
+            if _mk.returncode == 0 and os.path.isdir(_tmp_wt):
+                _wt = _tmp_wt
+            else:
+                raise RuntimeError(
+                    "无法建立 git 基线 worktree（设 GEOM_DIFF_BASELINE_WT "
+                    "指向旧版本 checkout）：%s"
+                    % ((_mk.stderr or _mk.stdout or "").strip()[-200:],))
         _oj = os.path.join(RENDER_DIR, "geom-diff-smoke.json")
         _gd.main(["--old", _wt, "--new", RENDER_DIR, "--out", _oj])
         _ok = _gd.validate(_oj)

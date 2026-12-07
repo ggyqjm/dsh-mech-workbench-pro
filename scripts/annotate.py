@@ -115,7 +115,7 @@ class SpecError(Exception):
 # --------------------------------------------------------------------------
 # 基础工具
 # --------------------------------------------------------------------------
-def _load(src, max_side=None):
+def _load(src, max_side=None, scale_info=None):
     if not isinstance(src, str) or not src.strip():
         raise SpecError("src 必须是图片路径")
     path = os.path.abspath(src)
@@ -131,11 +131,15 @@ def _load(src, max_side=None):
         limit = int(max_side)
         long_side = max(image.size)
         if long_side > limit > 0:
+            before = image.size
             ratio = limit / float(long_side)
             image = image.resize(
                 (max(1, int(image.width * ratio)), max(1, int(image.height * ratio))),
                 Image.LANCZOS,
             )
+            # v3.3.1：缩放必须如实告知（旧实现静默从 8000×2000 缩到 6000×1500）
+            if scale_info is not None:
+                scale_info.append({"before": before, "after": image.size, "limit": limit})
     return image
 
 
@@ -550,8 +554,15 @@ def annotate(spec):
     _max_side = spec.get("max_side")
     if _max_side is None:
         _max_side = 6000          # 底图长边上限（标注不需要比这更大）
-    image = _load(source, _max_side)
+    _scale_info = []
+    image = _load(source, _max_side, _scale_info)
     state = {"notes": [], "warnings": [], "kinds": []}
+    for _sc in _scale_info:
+        state["warnings"].append(
+            "原图 %dx%d 超过 max_side=%d，已等比缩至 %dx%d（细节有损；"
+            "要保留原分辨率请显式提高 max_side）"
+            % (_sc["before"][0], _sc["before"][1], _sc["limit"],
+               _sc["after"][0], _sc["after"][1]))
     _FONT_WARNINGS.clear()
 
     ops = spec.get("ops") or []

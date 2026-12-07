@@ -3,6 +3,58 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.3.1] - 2026-12-07
+
+**一句话**：修 v3.3.0 带进来的 **P0 崩溃与 P0 静默错值**，并补上"发版门"，
+避免再次"tag 打了、Release 发了、CI 是红的"。
+
+### 紧急（v3.3.0 引入的回归）
+
+- **P0 对数轴标量迭代崩溃**：`figure.py` 的对数轴非正值检查写成
+  `for _v in _s.get("x") or []`，而 `vline`/`hline` 的 `x`/`y` 是**标量**，
+  直接 `TypeError: 'int' object is not iterable` → **整张图不渲染**。
+  `bode` 预设带 `poles` 时会加谐振参考线，于是整个 bode 预设全灭，
+  CI 的 `ee_cases` 因此红。现只对 `list/tuple` 迭代。
+  新增 4 条回归护栏：`logx+vline`、`logy+hline`、`loglog+vline+hline`、
+  `bode（带 poles）`，全部断言 `ok:true` 且 PNG 落盘。
+
+- **P0 刚架缺 EI 静默算错**：v3.3.0 为救"桁架不必填 EI"，把
+  `EI = EA × 0.01` 放进了桁架/刚架**共用**的 `_resolve_member_props()`。
+  实测门式刚架只给 `EA:1000` 时 `u_C = 9.040`（真实 `EI=300` 应为 `0.340`），
+  **位移错 26.6 倍、`v_C` 错 30 倍**，且 `ok:true`、`warnings` 为空。
+  现在：桁架仍允许缺 EI（占位仅用于组装刚度矩阵），但**会在 warnings 里明说**；
+  **刚架缺 EI 恢复报错**，并提示补 `EI` 或 `E`+`I`/`section`。
+
+### 修正（v3.3.0 的声明与实现不符）
+
+- `1/0`、`0/0` 现在真的不再 `ok:true`：`exact` 为 `zoo`/`nan` 时返回
+  `ok:false` + 可读错误（"结果未定义…请检查分母/定义域，或改为求极限"）。
+  `oo`（无穷）保留 `ok:true`——极限里 `oo` 可能是合法答案——但会明确告警。
+- `index.js` 的 `second_reader` 描述由「未知字符串按 "audit" 处理」改为
+  「回落到 "transcribe"（并在 summary 里明确告知）」，与 v3.2.2 起的行为一致。
+- 删除 `figure.py` 里 28 行 `if False:` 死代码（旧的内联对数轴检查）。
+
+### 改进
+
+- `annotate` 因 `max_side`（默认 6000）等比缩图时，**warnings 里如实写明**
+  "原图 8000x2000 超过 max_side=6000，已等比缩至 6000x1500（细节有损）"；
+  工具描述也补了这条；显式提高 `max_side` 即可保留原分辨率。
+- `ee_cases` 渲染冒烟改为**先删旧产物再断言**：此前只查"文件存在且 >1000 字节"，
+  而 `run_all` 不清理 `test/out`，陈旧 PNG 会把本次失败兜成"通过"——
+  v3.3.0 的 bode 崩溃因此在本机 84/84 假绿，只有干净 CI 才暴露。
+
+### 新增：发版门
+
+- `tools/preflight_release.py`：打 tag 前查询 HEAD 的最近一次 CI 结论，
+  非 `success` 直接拒绝并打印 job/注解摘要。用法见 README。
+- 流程固定为：**push → 等 CI 绿 → 再 tag/Release**。
+
+### 验收
+- `node test/selftest.mjs` → 36/36
+- `python test/run_all.py` → 84/84（0 失败 0 跳过；4 条新护栏在 `ee_cases` 内）
+- `test/ee_cases.py` → 39/39（原 35 + 4 条新护栏）
+- CI：等本次绿后再打 `v3.3.1`
+
 ## [3.3.0] - 2026-12-07
 
 **一句话**：对整插件做了一轮可靠性/准确性/鲁棒性体检（46 个探针方向、5 轮深挖），
@@ -76,6 +128,13 @@
 - `read_audit_cases.py` → 22/22
 - 关键回归：并发 append 10/10 保留、100000×100000 0.39s 拒绝、
   路径穿越被拒、裸键 JSON 5/5 解析成功、桁架无需 EI 且 checks 非空
+
+> **更正（v3.3.1 追记）**：本版有两处声明与实测不符，已在 v3.3.1 修好并更正：
+> 1. `1/0` 仍返回 `ok:true`（本版只是没实现，声明先写了）；
+> 2. 桁架缺 EI 的"占位"逻辑被放进了桁架/刚架共用的函数，导致**刚架缺 EI 静默算错位移**；
+>    本版注释声称会给 warning，实际没有。
+> 另外本版引入的**对数轴标量迭代崩溃**（vline/hline 的 x/y 是标量 → TypeError，
+> bode 预设全灭）导致 CI 红着发布了 tag 与 Release，详见 v3.3.1。
 
 ## [3.2.3] - 2026-12-07
 

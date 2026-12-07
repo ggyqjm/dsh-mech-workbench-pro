@@ -1061,34 +1061,6 @@ def render_matplotlib(spec, out, width, height, scale):
         ax = fig.add_subplot(rows, cols, slot[0] * cols + slot[1] + 1, projection=projection)
         if panel.get("title"):
             ax.set_title(str(panel["title"]), fontsize=11)
-        # 对数轴非正值检查已提到 render() 的公共校验段（两个后端都要报）
-        if False:
-            _bad_x, _bad_y = 0, 0
-            for _s in panel.get("series") or []:
-                if not isinstance(_s, dict) or _s.get("kind") == "inset":
-                    continue
-                if kind in ("logx", "loglog"):
-                    for _v in _s.get("x") or []:
-                        try:
-                            if float(_v) <= 0:
-                                _bad_x += 1
-                        except Exception:
-                            pass
-                if kind in ("logy", "loglog"):
-                    for _v in _s.get("y") or []:
-                        try:
-                            if float(_v) <= 0:
-                                _bad_y += 1
-                        except Exception:
-                            pass
-            if _bad_x:
-                option_notes.append(
-                    "对数 x 轴上有 %d 个非正值（x≤0），matplotlib 会丢弃这些点；"
-                    "请改用 cartesian 轴或过滤掉非正数据" % _bad_x)
-            if _bad_y:
-                option_notes.append(
-                    "对数 y 轴上有 %d 个非正值（y≤0），matplotlib 会丢弃这些点；"
-                    "请改用 cartesian 轴或过滤掉非正数据" % _bad_y)
         if kind == "logx":
             ax.set_xscale("log")
         elif kind == "logy":
@@ -2316,20 +2288,27 @@ def render(spec):
         for _s in _panel.get("series") or []:
             if not isinstance(_s, dict) or _s.get("kind") == "inset":
                 continue
+            # v3.3.1：vline/hline 的 x/y 是**标量**（如 {"kind":"vline","x":10}），
+            # 旧实现直接 `for _v in _s.get("x") or []` → TypeError: 'int' object
+            # is not iterable，整张图崩（bode 预设带 poles 时必踩）。这里只对序列迭代。
             if _kind in ("logx", "loglog"):
-                for _v in _s.get("x") or []:
-                    try:
-                        if float(_v) <= 0:
-                            _bx += 1
-                    except Exception:
-                        pass
+                _xs = _s.get("x")
+                if isinstance(_xs, (list, tuple)):
+                    for _v in _xs:
+                        try:
+                            if float(_v) <= 0:
+                                _bx += 1
+                        except Exception:
+                            pass
             if _kind in ("logy", "loglog"):
-                for _v in _s.get("y") or []:
-                    try:
-                        if float(_v) <= 0:
-                            _by += 1
-                    except Exception:
-                        pass
+                _ys = _s.get("y")
+                if isinstance(_ys, (list, tuple)):
+                    for _v in _ys:
+                        try:
+                            if float(_v) <= 0:
+                                _by += 1
+                        except Exception:
+                            pass
         if _bx:
             _log_notes.append(
                 "对数 x 轴上有 %d 个非正值（x≤0），这些点会被丢弃；"

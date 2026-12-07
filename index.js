@@ -795,7 +795,7 @@ function registerTools(ctx) {
         description:
           '弱模型角色：true（默认，等同 "transcribe"：原第二读者转写）/ false（等同 "off"：不调用）/ ' +
           '"transcribe"（完整转写）/ "audit"（只审计、只报 flags，并产出 must_confirm 与证据图）；' +
-          '未知字符串按 "audit" 处理。',
+          '未知字符串回落到 "transcribe"（并在 summary 里明确告知）。',
       },
       audit_provider: {
         type: 'string',
@@ -1465,7 +1465,8 @@ function registerTools(ctx) {
     name: 'viz_annotate',
     description:
       '在原图上做讲解标注并回传图片：0–1 归一化坐标（左上原点，x 右 y 下；px:true 用像素）的 box/highlight/circle/ellipse/arrow/line/dimension/text，' +
-      '以及 zoom 局部放大与 grid 坐标网格；另有 crop/invert/grayscale。只画不做物理判断；可先出 grid 图定位再精确标注。',
+      '以及 zoom 局部放大与 grid 坐标网格；另有 crop/invert/grayscale。只画不做物理判断；可先出 grid 图定位再精确标注。' +
+      '底图长边超过 max_side（默认 6000）会等比缩小并在 warnings 里说明；要保留原分辨率请显式提高 max_side。',
     parameters: {
       src: { type: 'string', required: true, description: '原图路径（绝对，或相对 workspace）' },
       ops: {

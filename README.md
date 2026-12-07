@@ -14,7 +14,16 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.3.0**（44 项缺陷修复：路径安全、并发、资源上限、数值一致性）
+> 版本 **3.3.1**（修 v3.3.0 的对数轴崩溃与刚架缺 EI 静默错值；新增发版门）
+
+## 发版流程（强制顺序）
+
+```
+改代码 → git push → 等 CI 绿 → python tools/preflight_release.py --tag vX.Y.Z → 打 tag/Release
+```
+
+`tools/preflight_release.py` 会查询 HEAD 的最近一次 CI 结论：不是 `success` 就拒绝。
+v3.3.0 曾出现"tag 打了、Release 发了、CI 是红的"（Release 比 CI 结论早 15 分钟）。
 
 ## 一眼看效果
 

@@ -198,12 +198,55 @@ for name, rspec in (
     out = os.path.join(HERE, "out", "ee-" + name + ".png")
     rspec = dict(rspec)
     rspec["out"] = out
+    # v3.3.1：先删旧产物。旧实现只看"文件存在且 >1000 字节"，run_all 又不清理
+    # test/out，于是上一次的陈旧 PNG 会把本次的渲染失败兜成"通过"——v3.3.0 的
+    # bode 崩溃就是这样被本地 84/84 放过去的（见 CHANGELOG）。
+    if os.path.exists(out):
+        os.remove(out)
     try:
         figure.main(["--spec-json", json.dumps(rspec, ensure_ascii=False)])
         record("render：" + name + " 出 PNG", os.path.exists(out) and os.path.getsize(out) > 1000,
                str(os.path.getsize(out)) + " bytes" if os.path.exists(out) else "missing")
     except Exception as exc:
         record("render：" + name + " 出 PNG", False, str(exc)[:140])
+
+# ------------------------------------------- 回归护栏（v3.3.1）
+# v3.3.0 的对数轴检查把标量 x/y（vline 的 x:10、hline 的 y:10）当序列迭代，
+# 整张图抛 TypeError，bode 预设（带 poles 会加参考线）全灭。以下四条锁死这条路径。
+for _tag, _panel in (
+    ("logx + vline（标量 x）",
+     {"type": "logx", "series": [{"kind": "line", "x": [1, 10], "y": [1, 2]},
+                                 {"kind": "vline", "x": 10}]}),
+    ("logy + hline（标量 y）",
+     {"type": "logy", "series": [{"kind": "line", "x": [1, 2], "y": [1, 10]},
+                                 {"kind": "hline", "y": 10}]}),
+    ("loglog + vline + hline",
+     {"type": "loglog", "series": [{"kind": "line", "x": [1, 10], "y": [1, 10]},
+                                   {"kind": "vline", "x": 5}, {"kind": "hline", "y": 5}]}),
+):
+    _spec = {"out": os.path.join(HERE, "out", "ee-logref-" + str(abs(hash(_tag)) % 99999) + ".png"),
+             "axes": [_panel]}
+    if os.path.exists(_spec["out"]):
+        os.remove(_spec["out"])
+    try:
+        _r = figure.render(dict(_spec))
+        record(_tag, bool(_r.get("ok")) and os.path.exists(_spec["out"]),
+               str(_r.get("error") or "")[:100])
+    except Exception as _exc:  # noqa: BLE001
+        record(_tag, False, repr(_exc)[:140])
+
+# bode 必须带 poles 也出图（poles 会加谐振参考线，正是 v3.3.0 的崩溃路径）
+_bode = {"preset": "bode", "num": [100.0], "den": [1.0, 2.0, 100.0], "wmin": 0.1, "wmax": 1e3,
+         "poles": [{"re": -1.0, "im": 9.9499}, {"re": -1.0, "im": -9.9499}],
+         "out": os.path.join(HERE, "out", "ee-bode-poles.png")}
+if os.path.exists(_bode["out"]):
+    os.remove(_bode["out"])
+try:
+    _br = figure.render(dict(_bode))
+    record("bode（带 poles 参考线）不崩", bool(_br.get("ok")) and os.path.exists(_bode["out"]),
+           str(_br.get("error") or "")[:100])
+except Exception as _exc:  # noqa: BLE001
+    record("bode（带 poles 参考线）不崩", False, repr(_exc)[:140])
 
 # ---------------------------------------------------------------- 汇总
 passed = sum(1 for _, ok, _ in RESULTS if ok)

@@ -496,9 +496,40 @@ class Result(object):
             return False
         return True
 
+    #: 未定义结果用的符号名（sympy 约定）：zoo = 复数无穷/未定义，nan = 非数。
+    #: 必须用**词边界**匹配：naive 子串会把 "roots" 里的 "oo" 当成无穷，
+    #: 于是 probe 这种返回说明文字的 op 会误报（实测踩到）。
+    _UNDEFINED_RE = re.compile(r"(?<![A-Za-z0-9_])(?:zoo|nan)(?![A-Za-z0-9_])")
+    #: 无穷（可能是合法的极限结果，只告警不判错）。
+    _INFINITE_RE = re.compile(r"(?<![A-Za-z0-9_])(?:-?oo|-?inf)(?![A-Za-z0-9_])")
+
     def to_dict(self):
         if self.unsupported and not self.exact and not self.numeric:
             self.warnings.append("本 op 在当前环境只能降级或不可用：" + "；".join(self.unsupported))
+        # v3.3.1：1/0、0/0 这类结果旧实现仍返回 ok:true（exact="zoo"/"nan"，
+        # numeric=null），模型会把 null 当数值继续用。这里区分两种情形：
+        #   zoo/nan → 表达式本身无定义，判 ok:false（不是可用答案）；
+        #   oo      → 可能是合法极限（如 limit x→∞ x），保留 ok:true 但明确告警。
+        undefined = [e for e in self.exact
+                     if isinstance(e, str) and self._UNDEFINED_RE.search(e)]
+        infinite = [e for e in self.exact
+                    if isinstance(e, str) and self._INFINITE_RE.search(e)]
+        if undefined:
+            return {
+                "ok": False,
+                "op": self.op,
+                "error": "结果未定义（%s）：表达式在该点无有限值（如除零、0 的 0 次方）。"
+                         "请检查分母/定义域，或改为求极限（op=limit）。"
+                         % "、".join(sorted(set(undefined))[:3]),
+                "latex": self.latex, "exact": self.exact, "numeric": self.numeric,
+                "steps": self.steps, "checks": self.checks,
+                "unsupported": self.unsupported,
+                "warnings": self.warnings + ["该结果不能用有限数值替代，numeric 为 null"],
+            }
+        if infinite:
+            self.warnings.append(
+                "结果为无穷（%s）：这是扩展实数意义下的值，代入工程计算前请确认上下文"
+                % "、".join(sorted(set(infinite))[:3]))
         return {
             "ok": True, "op": self.op, "latex": self.latex, "exact": self.exact,
             "numeric": self.numeric, "steps": self.steps, "checks": self.checks,

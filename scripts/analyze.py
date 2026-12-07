@@ -1656,8 +1656,13 @@ def bar_deformation(model, geo, spec, units):
     return out
 
 
-def _resolve_member_props(m, where, units):
-    """杆件的 EA / EI（base 单位：kN、kN·m²）。"""
+def _resolve_member_props(m, where, units, kind=None):
+    """杆件的 EA / EI（base 单位：kN、kN·m²）。
+
+    v3.3.1：`kind` 用于区分桁架与刚架。桁架杆件只有轴力，EI 对解毫无影响，
+    允许缺省并用占位值；**刚架的位移与弯矩分配都依赖 EI，缺省必须报错**——
+    前一版把占位逻辑放进这个共用函数，导致刚架缺 EI 时位移错 26–30 倍且静默。
+    """
     EA = m.get("EA")
     EI = m.get("EI")
     E = m.get("E")
@@ -1681,11 +1686,13 @@ def _resolve_member_props(m, where, units):
         EA = float(E) * st * float(A) * lscale ** 2 / fscale
     if EI is None:
         if E is None or I is None:
-            # v3.3.0：桁架杆件只有轴力，EI 对解毫无影响；旧实现强制要求 EI，
-            # 把合法的桁架输入直接拒掉了（实测 members[0] 缺 EI）。
-            # 这里给一个与 EA 同量级的占位值，并在 _resolve_member_props 的
-            # 调用方（analyze_nodal）里记一条说明。
-            EI = float(EA) * 0.01
+            if kind == "truss":
+                # 桁架：只有轴力，EI 与解无关；占位只为让共用刚度矩阵能组装。
+                EI = float(EA) * 0.01
+            else:
+                raise SpecError(
+                    "%s 缺 EI（或 E 与 I）；刚架/框架的位移与弯矩分配都依赖 EI，"
+                    "不能用占位值，请补 EI 或用 E 与 I（或 section）表达" % where)
         else:
             EI = float(E) * st * float(I) * lscale ** 4 / fscale
     if float(EA) <= 0:
@@ -1711,10 +1718,15 @@ def analyze_nodal(spec, units):
     if not isinstance(members_raw, list) or not members_raw:
         raise SpecError("members 必须是非空数组")
     members = []
+    _placeholder_members = []
     for i, m in enumerate(members_raw):
         if not isinstance(m, dict):
             raise SpecError("members[%d] 必须为对象" % i)
-        EA, EI = _resolve_member_props(m, "members[%d]" % i, units)
+        _has_ei = m.get("EI") is not None or (
+            m.get("E") is not None and (m.get("I") is not None or m.get("section") is not None))
+        EA, EI = _resolve_member_props(m, "members[%d]" % i, units, kind=kind)
+        if kind == "truss" and not _has_ei:
+            _placeholder_members.append(m.get("name") or "M%d" % (i + 1))
         members.append({"name": m.get("name") or "M%d" % (i + 1),
                         "a": m.get("a"), "b": m.get("b"), "EA": EA, "EI": EI})
     supports = spec.get("supports") or []
@@ -1756,6 +1768,13 @@ def analyze_nodal(spec, units):
     res["ok"] = True
     res["kind"] = kind
     res["checks"] = checks
+    if _placeholder_members:
+        # 如实告知：桁架缺 EI 时用了占位值（不写成注释，写成 warnings）
+        res.setdefault("warnings", [])
+        res["warnings"].append(
+            "桁架杆件 %s 未给 EI，已按 EA×0.01 占位；"
+            "桁架只算轴力，EI 不影响内力/反力/位移（仅用于组装共用刚度矩阵）"
+            % "、".join(sorted(set(_placeholder_members))))
     res["units"] = units["declared"]
     res["conventions"] = {
         "N": "拉为正（轴力）",

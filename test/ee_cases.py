@@ -275,6 +275,23 @@ _w_top = " ".join(_r_unk_top.get("warnings") or [])
 record("spec 顶层未知键必须告警", "顶层" in _w_top and "y_scale" in _w_top,
        _w_top[:100])
 
+# v3.3.5：显式 type 存在时，顶层 yscale 必须**给出未生效提示**（旧实现静默丢弃）
+_r_typed = figure.render({"out": os.path.join(HERE, "out", "axis-typed.png"),
+                          "yscale": "log",
+                          "axes": [{"type": "cartesian", "series": [_line]}]})
+_w_typed = " ".join(_r_typed.get("warnings") or [])
+record("顶层 yscale + axes[].type=cartesian 必须提示未生效",
+       bool(_r_typed.get("ok")) and "未生效" in _w_typed and "yscale" in _w_typed,
+       _w_typed[:100])
+
+_r_typed_ok = figure.render({"out": os.path.join(HERE, "out", "axis-typed-ok.png"),
+                             "yscale": "log",
+                             "axes": [{"type": "logy", "series": [_line]}]})
+_w_typed_ok = " ".join(_r_typed_ok.get("warnings") or [])
+record("顶层 yscale 与 axes[].type=logy 一致时不该误报",
+       bool(_r_typed_ok.get("ok")) and "未生效" not in _w_typed_ok,
+       _w_typed_ok[:100])
+
 _r_unk_panel = figure.render({"out": os.path.join(HERE, "out", "axis-unk-panel.png"),
                               "axes": [{"foo": 1, "series": [_line]}]})
 _w_panel = " ".join(_r_unk_panel.get("warnings") or [])

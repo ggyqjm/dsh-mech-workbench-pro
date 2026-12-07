@@ -564,6 +564,56 @@ record("rk4：t1<=t0 必须报错",
        _bad_rk.get("ok") is False and "t1" in str(_bad_rk.get("error")),
        str(_bad_rk.get("error"))[:60])
 
+# ---------------------------------------------- v3.3.5 大参数/形态回归
+# P1：泊松 λ=100 曾是 OverflowError（lam**x / factorial 直接算）。
+# 这里锁死"大 λ 的 pdf/cdf/quantile"三个入口。
+_pdf_big = run({"op": "dist", "dist": "poisson", "lam": 100, "x": 200, "query": "pdf"})
+_pdf_big_v = (_pdf_big.get("numeric") or [None])[0]
+record("dist：泊松 λ=100, x=200 的 pdf 不溢出且 = 4.71697e-19",
+       bool(_pdf_big.get("ok")) and _pdf_big_v is not None
+       and abs(float(_pdf_big_v) - 4.7169706028e-19) / 4.7169706028e-19 < 1e-6,
+       "pdf=%r" % (_pdf_big_v,))
+
+_q_big = run({"op": "dist", "dist": "poisson", "lam": 100, "q": 0.975, "query": "quantile"})
+_q_big_v = (_q_big.get("numeric") or [None])[0]
+record("dist：泊松 λ=100 的 97.5% 分位数 = 120（cdf(119)=0.9718 < 0.975 ≤ cdf(120)=0.9773）",
+       bool(_q_big.get("ok")) and _q_big_v == 120,
+       "quantile=%r" % (_q_big_v,))
+
+_cdf_big = run({"op": "dist", "dist": "poisson", "lam": 100, "x": 200, "query": "cdf"})
+_cdf_big_v = (_cdf_big.get("numeric") or [None])[0]
+record("dist：泊松 λ=100 的 cdf(200) = 1（不溢出）",
+       bool(_cdf_big.get("ok")) and abs(float(_cdf_big_v) - 1.0) < 1e-12,
+       "cdf=%r" % (_cdf_big_v,))
+
+_bin_big = run({"op": "dist", "dist": "binomial", "n": 1000, "p": 0.1,
+                "x": 120, "query": "cdf"})
+_bin_big_v = (_bin_big.get("numeric") or [None])[0]
+record("dist：二项 n=1000,p=0.1 的 cdf(120) = 0.982743（独立 fsum 锚点）",
+       bool(_bin_big.get("ok")) and abs(float(_bin_big_v) - 0.9827427695) < 1e-6,
+       "cdf=%r" % (_bin_big_v,))
+
+# 次要 1：rk4 的 y0 数组必须点名 y0（旧实现先 float() 后 raise，报错降级）
+_rk_bad = run({"op": "rk4", "f": "-y", "t0": 0, "t1": 1, "y0": ["a"]})
+record("rk4：y0 数组必须点名 y0（不再抛 could not convert string to float）",
+       _rk_bad.get("ok") is False and "y0" in str(_rk_bad.get("error")),
+       str(_rk_bad.get("error"))[:80])
+
+# 次要 2：可约链的稳态不唯一，必须告警
+_mk_red = run({"op": "markov", "p": [[1, 0], [0, 1]], "action": "stationary"})
+_mk_warn = " ".join(_mk_red.get("warnings") or [])
+record("markov：可约链（多个闭合类）必须告警稳态不唯一",
+       bool(_mk_red.get("ok")) and ("可约" in _mk_warn or "不唯一" in _mk_warn),
+       _mk_warn[:80])
+
+# 次要 3：奇异矩阵 cond 必须提示"数值奇异"
+_cd_sing = run({"op": "decompose", "a": [[1, 2], [2, 4]], "action": "cond"})
+_cd_warn = " ".join(_cd_sing.get("warnings") or [])
+_cd_fail = any(c.get("pass") is False for c in (_cd_sing.get("checks") or []))
+record("decompose：奇异矩阵 cond 必须提示数值奇异（并有一条红 check）",
+       bool(_cd_sing.get("ok")) and ("奇异" in _cd_warn) and _cd_fail,
+       _cd_warn[:80])
+
 # ---------------------------------------------------------------- 汇总
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 total = len(RESULTS)

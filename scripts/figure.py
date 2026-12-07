@@ -2294,6 +2294,19 @@ def render(spec):
                 panel["type"] = "logx"
             elif _ys == "log":
                 panel["type"] = "logy"
+        else:
+            # v3.3.5：显式 type 优先，但**顶层 scale 被丢弃时必须说出来**。
+            # 旧实现只处理"没有 type"的分支，于是
+            # {"axes":[{"type":"cartesian",...}], "yscale":"log"} 静默按线性画。
+            _implied = ("loglog" if (_top_xs == "log" and _top_ys == "log")
+                        else "logx" if _top_xs == "log"
+                        else "logy" if _top_ys == "log"
+                        else "cartesian")
+            if _implied != "cartesian" and panel["type"] != _implied:
+                _panel_notes.append(
+                    "顶层 xscale/yscale 未生效：axes[].type=%r 已显式指定（优先级更高），"
+                    "而顶层写法隐含 %r。要改轴类型请删掉 axes[].type，"
+                    "或直接写 axes[].yscale=\"log\"。" % (panel["type"], _implied))
         _unknown = sorted(set(panel) - _PANEL_KEYS)
         if _unknown:
             _panel_notes.append(

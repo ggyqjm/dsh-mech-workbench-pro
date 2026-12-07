@@ -2264,6 +2264,16 @@ def op_decompose(spec, result):
     elif action == "cond":
         cond2 = float(np.linalg.cond(array, 2))
         result.emit(cond2)
+        # v3.3.5：奇异矩阵的 cond 是 1/eps 量级的"浮点噪声"，不是"很大但可解"。
+        # 旧实现直接返回 4.8e16 且零提示，工程上（刚度矩阵奇异）极易误判。
+        _rank = int(np.linalg.matrix_rank(array))
+        if _rank < min(array.shape):
+            result.check("矩阵非奇异（条件数有限）", False,
+                         "rank=%d < %d" % (_rank, min(array.shape)))
+            result.warnings.append(
+                "矩阵奇异（rank=%d < %d）：条件数在数学上为无穷，当前 %.3g 只是浮点"
+                "舍入的有限值，不能当作可解；请检查约束/方程是否线性相关。"
+                % (_rank, min(array.shape), cond2))
         # 病态判据：cond > 1e12 认为数值上不可靠
         level = ("良态" if cond2 < 1e3 else "中等" if cond2 < 1e6 else "病态" if cond2 < 1e12 else "严重病态")
         result.steps.append({"条件数（2-范数）": cond2, "判定": level})
@@ -2353,11 +2363,17 @@ def _dist_validate(name, params):
         if n < 0 or abs(n - round(n)) > 1e-9:
             raise SpecError("binomial 的 n 必须是非负整数，收到 %g" % n)
         params["n"] = int(round(n))
+        if params["n"] > 200000:
+            raise SpecError("binomial 的 n 过大（%d，上限 200000）：CDF/分位数是 O(n) 扫描"
+                            "（pdf 仍可单独用），请改用正态近似或减少 n" % params["n"])
         if not (0.0 <= params["p"] <= 1.0):
             raise SpecError("binomial 的 p 必须在 [0,1]，收到 %g" % params["p"])
     elif name == "poisson":
         if params["lam"] <= 0:
             raise SpecError("poisson 的 lam 必须 > 0，收到 %g" % params["lam"])
+        if params["lam"] > 100000:
+            raise SpecError("poisson 的 lam 过大（%g，上限 100000）：CDF/分位数是 O(λ) 扫描，"
+                            "请改用正态近似" % params["lam"])
     elif name == "normal":
         if params["sigma"] <= 0:
             raise SpecError("normal 的 sigma 必须 > 0，收到 %g" % params["sigma"])
@@ -2369,16 +2385,40 @@ def _dist_validate(name, params):
             raise SpecError("uniform 要求 b > a，收到 a=%g b=%g" % (params["a"], params["b"]))
 
 
-def _dist_pdf(name, params, x):
+def _log_pmf(name, params, k):
+    """离散分布的对数概率质量函数（log-domain，永不溢出）。
+
+    v3.3.5：旧实现用 lam**x 与 math.factorial(x) 直接算，λ=100、x=200 时
+    分子 1e400 直接 OverflowError（实测 Result too large）。改用 lgamma：
+        log P = -λ + k·lnλ − ln Γ(k+1)
+    """
     if name == "binomial":
-        if x < 0 or x > params["n"]:
-            return 0.0
-        return float(math.comb(params["n"], int(x)) * params["p"] ** x
-                     * (1 - params["p"]) ** (params["n"] - x))
+        n, p = params["n"], params["p"]
+        if k < 0 or k > n:
+            return -math.inf
+        if p <= 0.0:
+            return 0.0 if k == 0 else -math.inf
+        if p >= 1.0:
+            return 0.0 if k == n else -math.inf
+        return (math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
+                + k * math.log(p) + (n - k) * math.log1p(-p))
     if name == "poisson":
-        if x < 0:
+        if k < 0:
+            return -math.inf
+        return -params["lam"] + k * math.log(params["lam"]) - math.lgamma(k + 1)
+    return -math.inf
+
+
+def _dist_pdf(name, params, x):
+    if name in ("binomial", "poisson"):
+        # 离散分布：非整数点概率为 0（旧实现用 int(x) 静默截断，会给出错误概率）
+        if abs(x - round(x)) > 1e-9:
             return 0.0
-        return float(math.exp(-params["lam"]) * params["lam"] ** x / math.factorial(int(x)))
+        log_value = _log_pmf(name, params, int(round(x)))
+        if log_value == -math.inf:
+            return 0.0
+        # exp 下溢到 0 是正确行为（概率确实小于 1e-308）
+        return float(math.exp(log_value))
     if name == "normal":
         z = (x - params["mu"]) / params["sigma"]
         return float(math.exp(-0.5 * z * z) / (params["sigma"] * math.sqrt(2 * math.pi)))
@@ -2392,18 +2432,23 @@ def _dist_pdf(name, params, x):
 def _dist_cdf(name, params, x):
     if name == "binomial":
         upper = int(math.floor(x))
+        n = params["n"]
         if upper < 0:
             return 0.0
-        if upper >= params["n"]:
+        if upper >= n:
             return 1.0
-        return float(sum(math.comb(params["n"], k) * params["p"] ** k
-                         * (1 - params["p"]) ** (params["n"] - k) for k in range(upper + 1)))
+        # v3.3.5：逐项用 log-pmf + fsum，避免旧实现的 lam**k/factorial(k) 溢出
+        total = math.fsum(math.exp(_log_pmf("binomial", params, k)) for k in range(upper + 1))
+        return float(min(1.0, max(0.0, total)))
     if name == "poisson":
         upper = int(math.floor(x))
         if upper < 0:
             return 0.0
-        return float(math.exp(-params["lam"]) * sum(
-            params["lam"] ** k / math.factorial(k) for k in range(upper + 1)))
+        lam = params["lam"]
+        if upper > 10 ** 7:
+            return 1.0
+        total = math.fsum(math.exp(_log_pmf("poisson", params, k)) for k in range(upper + 1))
+        return float(min(1.0, max(0.0, total)))
     if name == "normal":
         z = (x - params["mu"]) / params["sigma"]
         return float(0.5 * (1.0 + math.erf(z / math.sqrt(2.0))))
@@ -2449,18 +2494,24 @@ def _dist_quantile(name, params, q):
         return float(-math.log(1.0 - q) / params["lam"])
     if name == "uniform":
         return float(params["a"] + q * (params["b"] - params["a"]))
-    # 离散：在支撑集上二分
-    lo = 0.0
-    hi = float(params["n"]) if name == "binomial" else max(10.0, params["lam"] * 20 + 50)
-    while _dist_cdf(name, params, hi) < q and hi < 1e9:
-        hi *= 2
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
-        if _dist_cdf(name, params, mid) < q:
-            lo = mid
-        else:
-            hi = mid
-    return float(math.floor(0.5 * (lo + hi) + 0.5))
+    # 离散：按 log-pmf 逐项累加（O(k) 一次扫描，比 200 次二分×CDF 快得多）
+    # 上界取"均值 + 12σ + 20"，对 q≤1-1e-9 足够；仍不够再翻倍。
+    mean, var = _dist_moments(name, params)
+    if name == "binomial":
+        hi_cap = int(params["n"])
+    else:
+        hi_cap = int(10 ** 7)
+    bound = int(mean + 12 * math.sqrt(var) + 20)
+    while True:
+        bound = min(bound, hi_cap)
+        total = 0.0
+        for k in range(0, bound + 1):
+            total += math.exp(_log_pmf(name, params, k))
+            if total >= q:
+                return float(k)
+        if bound >= hi_cap:
+            return float(hi_cap)
+        bound = min(hi_cap, bound * 2)
 
 
 def op_dist(spec, result):
@@ -2581,6 +2632,26 @@ def op_markov(spec, result):
 
     action = str(spec.get("action") or "stationary").strip().lower()
 
+    # v3.3.5：可约链的稳态分布**不唯一**。旧实现只返回其中一个解，checks 还全 pass，
+    # 用户会误以为拿到了唯一稳态。这里加可达性判断（O(n·(n+e))，n≤100 可接受）。
+    def _is_reducible(mat):
+        size = len(mat)
+        adj = [[j for j in range(size) if mat[i][j] > 1e-12] for i in range(size)]
+        for start in range(size):
+            seen = {start}
+            stack = [start]
+            while stack:
+                node = stack.pop()
+                for nxt in adj[node]:
+                    if nxt not in seen:
+                        seen.add(nxt)
+                        stack.append(nxt)
+            if len(seen) < size:
+                return True
+        return False
+
+    _reducible = _is_reducible(matrix)
+
     if action in ("stationary", "steady", "steady_state"):
         # 稳态：解 πP = π 且 Σπ = 1（用左特征向量，避免求逆）
         values, vectors = np.linalg.eig(matrix.T)
@@ -2595,6 +2666,12 @@ def op_markov(spec, result):
         result.check("πP = π", residual <= 1e-8, "‖πP−π‖ = %.3g" % residual)
         result.check("Σπ = 1", abs(stationary.sum() - 1.0) <= 1e-9,
                      "Σπ = %.10g" % stationary.sum())
+        if _reducible:
+            # 只加告警，不改返回值（用户仍能看到一个有效解，但知道它不唯一）
+            result.warnings.append(
+                "转移矩阵可约（存在多个闭合类，不是所有状态互通）：稳态分布不唯一，"
+                "上面返回的只是其中一个解。若要唯一稳态，请先确认链不可约，"
+                "或分别对每个闭合类求解。")
 
     elif action in ("step", "n_step", "power"):
         steps = spec.get("n", spec.get("steps", 1))
@@ -2666,10 +2743,18 @@ def op_rk4(spec, result):
         raise SpecError("要求 t1 > t0（收到 t0=%g t1=%g）" % (t0, t1))
     if not (1 <= steps <= 200000):
         raise SpecError("steps 必须在 1~200000，收到 %d" % steps)
+    # v3.3.5：旧实现先 ys=[float(v) for v in y0] 再 raise —— 数组里含非数字时
+    # 会先抛 "could not convert string to float: 'a'"，既不点名 rk4/y0，也是死代码。
     if isinstance(y0, (list, tuple)):
-        ys = [float(v) for v in y0]
-        raise SpecError("rk4 目前支持一阶标量 ODE（y0 收到数组）；"
-                        "方程组请用 dsolve 或拆成多个标量方程")
+        raise SpecError(
+            "rk4 只支持一阶标量 ODE：y0 收到数组（长度 %d）。"
+            "方程组请用 dsolve，或拆成多个标量方程分别积分" % len(y0))
+    if isinstance(y0, bool) or isinstance(y0, str):
+        raise SpecError("rk4 的 y0 必须是数值，收到 %r" % (y0,))
+    try:
+        y0 = float(y0)
+    except (TypeError, ValueError):
+        raise SpecError("rk4 的 y0 必须是数值，收到 %r" % (y0,))
 
     var_t = str(spec.get("var") or "t")
     var_y = str(spec.get("func") or "y")

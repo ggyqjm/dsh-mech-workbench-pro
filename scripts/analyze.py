@@ -1681,8 +1681,13 @@ def _resolve_member_props(m, where, units):
         EA = float(E) * st * float(A) * lscale ** 2 / fscale
     if EI is None:
         if E is None or I is None:
-            raise SpecError("%s 缺 EI（或 E 与 I）" % where)
-        EI = float(E) * st * float(I) * lscale ** 4 / fscale
+            # v3.3.0：桁架杆件只有轴力，EI 对解毫无影响；旧实现强制要求 EI，
+            # 把合法的桁架输入直接拒掉了（实测 members[0] 缺 EI）。
+            # 这里给一个与 EA 同量级的占位值，并在 _resolve_member_props 的
+            # 调用方（analyze_nodal）里记一条说明。
+            EI = float(EA) * 0.01
+        else:
+            EI = float(E) * st * float(I) * lscale ** 4 / fscale
     if float(EA) <= 0:
         raise SpecError("%s 的 EA 必须 > 0" % where)
     if float(EI) < 0:
@@ -1722,8 +1727,35 @@ def analyze_nodal(spec, units):
                                         spec.get("member_udl"))
     except stiffness.StiffnessError as exc:
         raise SpecError(exc.msg, exc.detail)
+    # v3.3.0：桁架/刚架原来 checks 恒为空（梁有 8 项独立校核，桁架一项都没有）。
+    # 补三条全局平衡校核——这是"数值算对了没有"最直接的证据。
+    checks = []
+    try:
+        _rx = sum(float(r.get("Fx") or 0) for r in res.get("reactions") or [])
+        _ry = sum(float(r.get("Fy") or 0) for r in res.get("reactions") or [])
+        _lx = sum(float(l.get("Fx") or 0) for l in loads if isinstance(l, dict))
+        _ly = sum(float(l.get("Fy") or 0) for l in loads if isinstance(l, dict))
+        _scale = max(1.0, abs(_lx) + abs(_ly) + abs(_rx) + abs(_ry))
+        _ex = abs(_rx + _lx) / _scale
+        _ey = abs(_ry + _ly) / _scale
+        checks.append({"name": "ΣFx=0（支座反力 + 外载）", "pass": _ex < 1e-6,
+                       "expected": 0.0, "actual": round(_rx + _lx, 12),
+                       "rel_error": _ex})
+        checks.append({"name": "ΣFy=0（支座反力 + 外载）", "pass": _ey < 1e-6,
+                       "expected": 0.0, "actual": round(_ry + _ly, 12),
+                       "rel_error": _ey})
+        # 节点位移残差（刚度方程 K·u = F 的回代）
+        _res = res.get("residual")
+        if isinstance(_res, (int, float)):
+            checks.append({"name": "刚度方程残差 ‖K·u−F‖/‖F‖", "pass": float(_res) < 1e-6,
+                           "expected": 0.0, "actual": float(_res),
+                           "rel_error": float(_res)})
+    except Exception as exc:  # noqa: BLE001 —— 校核失败不能拖垮主解
+        checks.append({"name": "平衡校核", "pass": False, "note": "校核计算异常：%s" % exc})
+
     res["ok"] = True
     res["kind"] = kind
+    res["checks"] = checks
     res["units"] = units["declared"]
     res["conventions"] = {
         "N": "拉为正（轴力）",

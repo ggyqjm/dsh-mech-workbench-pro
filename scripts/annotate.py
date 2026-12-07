@@ -545,7 +545,12 @@ def annotate(spec):
     if not isinstance(spec, dict):
         raise SpecError("spec 必须是 JSON 对象")
     source = spec.get("src")
-    image = _load(source, spec.get("max_side"))
+    # v3.3.0：旧实现缺省 max_side=None，实测 8000×8000（6400 万像素）原图直出，
+    # 而 preprocess.py 有 3000 万像素保护——两处口径不一致。这里补同样的默认上限。
+    _max_side = spec.get("max_side")
+    if _max_side is None:
+        _max_side = 6000          # 底图长边上限（标注不需要比这更大）
+    image = _load(source, _max_side)
     state = {"notes": [], "warnings": [], "kinds": []}
     _FONT_WARNINGS.clear()
 

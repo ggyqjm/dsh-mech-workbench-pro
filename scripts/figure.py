@@ -1061,6 +1061,34 @@ def render_matplotlib(spec, out, width, height, scale):
         ax = fig.add_subplot(rows, cols, slot[0] * cols + slot[1] + 1, projection=projection)
         if panel.get("title"):
             ax.set_title(str(panel["title"]), fontsize=11)
+        # 对数轴非正值检查已提到 render() 的公共校验段（两个后端都要报）
+        if False:
+            _bad_x, _bad_y = 0, 0
+            for _s in panel.get("series") or []:
+                if not isinstance(_s, dict) or _s.get("kind") == "inset":
+                    continue
+                if kind in ("logx", "loglog"):
+                    for _v in _s.get("x") or []:
+                        try:
+                            if float(_v) <= 0:
+                                _bad_x += 1
+                        except Exception:
+                            pass
+                if kind in ("logy", "loglog"):
+                    for _v in _s.get("y") or []:
+                        try:
+                            if float(_v) <= 0:
+                                _bad_y += 1
+                        except Exception:
+                            pass
+            if _bad_x:
+                option_notes.append(
+                    "对数 x 轴上有 %d 个非正值（x≤0），matplotlib 会丢弃这些点；"
+                    "请改用 cartesian 轴或过滤掉非正数据" % _bad_x)
+            if _bad_y:
+                option_notes.append(
+                    "对数 y 轴上有 %d 个非正值（y≤0），matplotlib 会丢弃这些点；"
+                    "请改用 cartesian 轴或过滤掉非正数据" % _bad_y)
         if kind == "logx":
             ax.set_xscale("log")
         elif kind == "logy":
@@ -1401,6 +1429,14 @@ def render_matplotlib(spec, out, width, height, scale):
         enabled, ncol, size, loc, framealpha, legend_notes = legend_options(panel)
         option_notes.extend(legend_notes)
         handles, labels = ax.get_legend_handles_labels()
+        # v3.3.0：图例条目上限。旧实现下 200 个带 label 的系列会把图例撑成
+        # 2289x7770（请求 2800x1800），整张图不可用。超出时截断并**如实告知**。
+        LEGEND_MAX = 20
+        if len(labels) > LEGEND_MAX:
+            option_notes.append(
+                "图例条目过多（%d 条），只显示前 %d 条；"
+                "其余系列仍在图上，请用 note 或图注说明" % (len(labels), LEGEND_MAX))
+            handles, labels = handles[:LEGEND_MAX], labels[:LEGEND_MAX]
         if enabled and labels:
             ax.legend(fontsize=size, ncol=ncol, framealpha=framealpha, loc=loc)
 
@@ -2025,6 +2061,13 @@ def render_pillow(spec, out, width, height, scale):
                     continue
                 entries.append((str(label),
                                 series.get("color") or DEFAULT_COLORS[order % len(DEFAULT_COLORS)]))
+            # v3.3.0：与 matplotlib 端同样限制图例条目数（否则 200 条会把画布撑爆）
+            LEGEND_MAX = 20
+            if len(entries) > LEGEND_MAX:
+                option_notes.append(
+                    "图例条目过多（%d 条），只显示前 %d 条；"
+                    "其余系列仍在图上，请用 note 或图注说明" % (len(entries), LEGEND_MAX))
+                entries = entries[:LEGEND_MAX]
             if entries:
                 _pillow_legend(draw, (l, t, r_, b), entries, font(int(legend_size * 0.72), False),
                                scale, loc=legend_loc, ncol=ncol, framealpha=framealpha)
@@ -2206,6 +2249,21 @@ def render(spec):
     scale = float(spec.get("dpi_scale") or 2.0)
     if width < 120 or height < 120:
         raise SpecError("width/height 至少 120")
+    # v3.3.0 资源保护：旧实现无上限，实测 width=height=100000 会让渲染挂死
+    # 超过 120 秒（4 亿像素 × dpi_scale）。这里给出可执行的上限。
+    MAX_SIDE = 12000
+    MAX_PIXELS = 40_000_000
+    if width > MAX_SIDE or height > MAX_SIDE:
+        raise SpecError(
+            "width/height 过大（%dx%d，单边上限 %d）：请降低尺寸；"
+            "需要高分辨率可调 dpi_scale（会等比放大，但同样受总像素限制）"
+            % (width, height, MAX_SIDE))
+    if width * height * max(scale, 1.0) ** 2 > MAX_PIXELS:
+        raise SpecError(
+            "渲染总像素过大（%dx%d × dpi_scale %.2f = %.0f 万像素，上限 %.0f 万）："
+            "请降低 width/height 或 dpi_scale"
+            % (width, height, scale, width * height * max(scale, 1.0) ** 2 / 1e4,
+               MAX_PIXELS / 1e4))
     axes = spec.get("axes") or [{"slot": [0, 0]}]
     if not isinstance(axes, list) or not axes:
         raise SpecError("axes 必须是非空数组")
@@ -2215,10 +2273,76 @@ def render(spec):
         if panel.get("type") and panel["type"] not in AXES_TYPES + ["surface"]:
             raise SpecError("未知坐标系 %r" % panel["type"])
 
+    # v3.3.0：空图防护。旧实现下 spec={} / axes:[{series:[]}] / panels:[] 都会
+    # "成功"生成一张空白 PNG 并返回 ok:true，模型拿到一张什么都没有的图却不知道。
+    # 这里要求至少有一个可画的系列（inset 里也算）。
+    def _series_count(panel):
+        count = 0
+        for item in panel.get("series") or []:
+            if not isinstance(item, dict):
+                continue
+            if item.get("kind") == "inset":
+                count += _series_count(item) or (1 if item.get("series") else 0)
+            else:
+                count += 1
+        return count
+
+    total_series = sum(_series_count(panel) for panel in axes)
+    if total_series == 0:
+        raise SpecError(
+            "spec 里没有任何可画的系列（axes[].series 全为空）："
+            "请给 axes[0].series 至少一项，例如 "
+            '{"kind":"line","x":[0,1],"y":[0,1]}；'
+            "只想占位也请显式给一个空坐标系并设 placeholder:true")
+
+    # v3.3.0：网格密度上限。旧实现 grid:{rows:10,cols:10} + 100 axes 会把每个
+    # 子图压到约 280x180px，刻度全糊在一起，但仍返回 ok:true。
+    _grid = spec.get("grid") or {}
+    _rows = int(_grid.get("rows") or 1)
+    _cols = int(_grid.get("cols") or 1)
+    if _rows * _cols > 36 or max(_rows, _cols) > 8:
+        raise SpecError(
+            "grid 过密（%dx%d）：子图会小到看不清刻度。上限 8x8 且总数 ≤36；"
+            "子图很多时请拆成多张图，或调大 width/height" % (_rows, _cols))
+
+    # v3.3.0：对数轴非正值检查（两个后端共用）。旧实现下 matplotlib 会**静默丢弃**
+    # 非正点（y=0 或 x<0 直接消失），warnings 为空，模型拿到一张少了点的图却不知道。
+    _log_notes = []
+    for _panel in axes:
+        _kind = _panel.get("type")
+        if _kind not in ("logx", "logy", "loglog"):
+            continue
+        _bx = _by = 0
+        for _s in _panel.get("series") or []:
+            if not isinstance(_s, dict) or _s.get("kind") == "inset":
+                continue
+            if _kind in ("logx", "loglog"):
+                for _v in _s.get("x") or []:
+                    try:
+                        if float(_v) <= 0:
+                            _bx += 1
+                    except Exception:
+                        pass
+            if _kind in ("logy", "loglog"):
+                for _v in _s.get("y") or []:
+                    try:
+                        if float(_v) <= 0:
+                            _by += 1
+                    except Exception:
+                        pass
+        if _bx:
+            _log_notes.append(
+                "对数 x 轴上有 %d 个非正值（x≤0），这些点会被丢弃；"
+                "请改用 cartesian 轴或过滤掉非正数据" % _bx)
+        if _by:
+            _log_notes.append(
+                "对数 y 轴上有 %d 个非正值（y≤0），这些点会被丢弃；"
+                "请改用 cartesian 轴或过滤掉非正数据" % _by)
+
     requested = spec.get("backend") or "auto"
     if requested not in ("auto", "matplotlib", "pillow"):
         raise SpecError("backend 只能是 auto/matplotlib/pillow")
-    warnings = []
+    warnings = list(_log_notes)
     has_matplotlib = True
     if requested != "pillow":
         try:

@@ -37,6 +37,7 @@ import { fileURLToPath } from 'node:url'
 
 import { appendCard, getCard, listCards, saveCard } from './lib/cards.js'
 import { contentFrom, saveImageRef, toLossless } from './lib/images.js'
+import { uniqueStamp, safeOut, resolveIn, safeSlug } from './lib/paths.js'
 import { resolvePython, runScript } from './lib/python.js'
 
 const PROVIDER_NAME = 'dsh-mech-workbench-pro'
@@ -74,15 +75,36 @@ try {
 function defineTool(definition) {
   const execute = definition?.execute
   if (typeof execute !== 'function') return rawDefineTool(definition)
+  const declared = new Set(Object.keys(definition?.parameters ?? {}))
   return rawDefineTool({
     ...definition,
-    execute: async (...args) => toLossless(await execute(...args)),
+    execute: async (...args) => {
+      // v3.3.0：未知参数不再静默吞掉。旧实现下 `detail` 传给没有该参数的内核
+      // （ee/semi/signal/rf/comm/mcu）会被无声忽略，模型以为生效了。
+      // 这里只**警告**不报错（宿主可能注入内部字段），并写进返回体的 warnings。
+      const payload = args?.[0]
+      if (payload && typeof payload === 'object' && declared.size) {
+        const unknown = Object.keys(payload).filter((key) => !declared.has(key))
+        if (unknown.length) {
+          const result = await execute(...args)
+          if (result && typeof result === 'object' && !Array.isArray(result)) {
+            const note = `忽略未声明的参数：${unknown.join('、')}（本工具只认 ${[...declared].join('、')}）`
+            const existing = Array.isArray(result.warnings) ? result.warnings : []
+            return toLossless({ ...result, warnings: [...existing, note] })
+          }
+          return toLossless(result)
+        }
+      }
+      return toLossless(await execute(...args))
+    },
   })
 }
 
 /** 当前时间戳，用于默认文件名。 */
 function stamp() {
-  return new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')
+  // v3.3.0：旧的秒级时间戳同秒内必撞名（实测 3 次调用得到同一文件名，
+  // 后者静默覆盖前者）。改用 lib/paths 的毫秒+计数器+随机后缀。
+  return uniqueStamp()
 }
 
 /**
@@ -267,6 +289,12 @@ function describeStep(step) {
 const DIAGRAM_PRESETS = ['axial', 'shear', 'moment', 'torque', 'stress', 'mohr', 'deflection']
 
 /** 递归把 spec / panels 里的 `kind` 翻成 `preset`，并校验预设名。 */
+/** 从脚本错误里提取 hint（`SpecError(msg, hint)` 的第二参数）。 */
+function withHint(message, hint) {
+  const base = String(message ?? '')
+  return hint ? `${base}（${hint}）` : base
+}
+
 function translateDiagramKeys(spec) {
   const walk = (node) => {
     if (!node || typeof node !== 'object') return
@@ -631,6 +659,31 @@ function toAuditTranscription(transcription) {
   }
 }
 
+export /**
+ * 把结构化转写压成一行要点（完整内容在 `transcription` 字段里）。
+ *
+ * v3.3.0：旧实现把整份 JSON 塞进 summary，与 transcription 字段重复，
+ * 实测占返回体积约 41%。
+ *
+ * @param data - 转写对象。
+ * @returns 一行摘要。
+ */
+function summarizeTranscription(data) {
+  if (!data || typeof data !== 'object') return '（无结构化内容）'
+  const parts = []
+  if (data.subject?.name) parts.push(`学科=${data.subject.name}`)
+  if (data.problem_type) parts.push(`题型=${data.problem_type}`)
+  if (Array.isArray(data.given)) parts.push(`已知 ${data.given.length} 项`)
+  if (Array.isArray(data.find)) parts.push(`所求 ${data.find.length} 项`)
+  if (Array.isArray(data.figure)) parts.push(`图中要素 ${data.figure.length} 项`)
+  if (Array.isArray(data.equations)) parts.push(`公式 ${data.equations.length} 条`)
+  const low = Array.isArray(data.low_confidence) ? data.low_confidence.length : 0
+  const unread = Array.isArray(data.unreadable) ? data.unreadable.length : 0
+  if (low) parts.push(`低置信 ${low} 处`)
+  if (unread) parts.push(`看不清 ${unread} 处`)
+  return `${parts.join('，')}（完整结构化内容见 transcription 字段）`
+}
+
 export function buildReadSummary({
   mode,
   main,
@@ -679,8 +732,10 @@ export function buildReadSummary({
     lines.push(
       transcription
         ? (transcription.parsed
+            // v3.3.0：summary 不再内嵌整份转写（transcription 字段已完整返回，
+            // 实测重复约 41% 返回体积）。这里只给要点。
             ? `第二读者转写（${transcription.provider ?? '未知引擎'}，已结构化${transcription.repaired ? '，经整理重试' : ''}）：`
-              + JSON.stringify(transcription.transcription)
+              + summarizeTranscription(transcription.transcription)
             : `第二读者**未按 JSON 返回**（${transcription.provider ?? '未知引擎'}，已降级为原文，`
               + `原文通常仍可用，请按自然语言读）：${String(transcription.raw ?? '').slice(0, 1200)}`)
         : visionError
@@ -731,7 +786,8 @@ function registerTools(ctx) {
         type: 'json',
         description:
           '预处理操作数组，缺省 auto_orient+autocontrast。op：auto_orient、autocontrast(cutoff)、upscale(factor)、' +
-          'zoom(box:[l,t,r,b] 为 0–1 归一化, factor)、deskew、perspective(corners:[[x,y]×4])、enhance_text、binarize。',
+          'zoom(box:[l,t,r,b] 为 0–1 归一化, factor)、deskew、perspective(corners:[[x,y]×4])、enhance_text、binarize。' +
+          'rotate 的参数名是 angle（度，正=逆时针），不是 degrees。',
       },
       split: { type: 'json', description: '一页多题分栏：{"count":3,"axis":"y","overlap":0.05} 或 {"mode":"auto"}' },
       second_reader: {
@@ -760,11 +816,13 @@ function registerTools(ctx) {
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
     async execute(args, exec) {
       const workspace = workspaceOf(args, ctx, exec)
-      const outDir = args.out_dir ? resolve(args.out_dir) : join(workspace, 'mech-images')
-      const base = basenameNoExt(args.image)
+      const outDir = args.out_dir ? safeOut(workspace, args.out_dir, 'out_dir') : join(workspace, 'mech-images')
+      // v3.3.0：旧实现直接用输入 basename 做输出名（q1_beam-processed.png），
+      // 同一张图并发读两次必然互相覆盖。加唯一戳保证每次独立。
+      const base = `${basenameNoExt(args.image)}-${stamp()}`
       const processed = join(outDir, `${base}-processed.png`)
       const preprocessSpec = {
-        src: resolve(args.image),
+        src: resolveIn(workspace, args.image),
         out: processed,
         ops: args.ops ?? [{ op: 'auto_orient' }, { op: 'autocontrast', cutoff: 1.0 }],
         max_side: 2000,
@@ -885,7 +943,7 @@ function registerTools(ctx) {
         extraImageNote = savedSheet.image
           ? '方向候选对照图：文字被判定为竖排（像素判方向对「横排/竖排」可靠，对「转 +90 还是 -90」'
             + '不可靠——两候选统计量只差 9%），故把两个候选都给你。主图用的是第一格（rotate +90）；'
-            + '若另一格才是正的，再加 ops:[{"op":"rotate","degrees":180}]。'
+            + '若另一格才是正的，再加 ops:[{"op":"rotate","angle":180}]。'
           : `方向候选对照图未能内联（${savedSheet.note ?? '未知原因'}），请按路径 ${orientSheet.path} 查看。`
       }
       const failedProviders = (transcription?.attempts ?? [])
@@ -966,9 +1024,11 @@ function registerTools(ctx) {
     output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
     async execute(args, exec) {
       const workspace = workspaceOf(args, ctx, exec)
-      const out = args.out ? resolve(args.out) : join(workspace, 'mech-images', `compare-${stamp()}.png`)
+      const out = args.out
+        ? safeOut(workspace, args.out, 'out')
+        : join(workspace, 'mech-images', `compare-${stamp()}.png`)
       const spec = {
-        original: resolve(args.original),
+        original: resolveIn(workspace, args.original),
         transcription: args.transcription,
         out,
       }
@@ -1129,7 +1189,7 @@ function registerTools(ctx) {
       const kind = kinds[0] ?? 'diagram'
       if (!spec.out) {
         spec.out = args.out
-          ? resolve(workspace, args.out)
+          ? safeOut(workspace, args.out, 'out')
           : join(workspace, 'mech-diagrams', `${kind}-${stamp()}.png`)
       }
       const notes = []
@@ -1205,7 +1265,25 @@ function registerTools(ctx) {
       if (action === 'get') {
         if (!args.id) throw new Error('get 需要 id')
         const found = await getCard(args.id, options)
-        return { ok: true, path: found.path, card: found.card, summary: `卡片 ${args.id}：${JSON.stringify(found.card)}` }
+        // v3.3.0：旧实现把整张卡 JSON.stringify 进 summary，而 card 字段又完整
+        // 返回一遍——实测 20000 字符的卡会双份回传（约 2 倍 token）。summary 只给
+        // 人看的摘要，完整内容在 card 字段里。
+        {
+          const card = found.card ?? {}
+          const fieldList = Object.keys(card).filter((k) => !['id', 'created', 'updated'].includes(k))
+          const brief = fieldList.map((k) => {
+            const v = card[k]
+            if (Array.isArray(v)) return `${k}×${v.length}`
+            if (v && typeof v === 'object') return `${k}{…}`
+            return `${k}=${String(v).slice(0, 40)}`
+          }).join('，')
+          return {
+            ok: true,
+            path: found.path,
+            card: found.card,
+            summary: `卡片 ${args.id}（${found.path}）：${brief || '（空卡）'}`,
+          }
+        }
       }
       if (action === 'list') {
         const listed = await listCards(options)
@@ -1273,12 +1351,12 @@ function registerTools(ctx) {
       const spec = { ...(args.spec ?? {}) }
       if (!spec.out) {
         spec.out = args.out
-          ? resolve(workspace, args.out)
+          ? safeOut(workspace, args.out, 'out')
           : join(workspace, 'figures', `figure-${stamp()}.png`)
       }
       const requested = String(args.backend ?? spec.backend ?? 'auto')
       const notes = []
-      let python = args.python ? resolve(workspace, args.python) : null
+      let python = args.python ? resolveIn(workspace, args.python) : null
       if (!python && requested !== 'pillow') {
         try {
           python = await resolvePython('matplotlib')
@@ -1357,7 +1435,7 @@ function registerTools(ctx) {
     },
     async execute(args, exec) {
       const workspace = workspaceOf(args, ctx, exec)
-      const path = resolve(workspace, args.image)
+      const path = resolveIn(workspace, args.image)
       if (!existsSync(path)) throw new Error(`图片不存在：${path}`)
       const review = await visionReview(path, { provider: args.provider, prompt: args.prompt })
       const summary = [
@@ -1409,10 +1487,10 @@ function registerTools(ctx) {
         throw new Error('viz_annotate 需要 src（原图路径，绝对路径或相对 workspace）')
       }
       const out = args.out
-        ? resolve(workspace, args.out)
+        ? safeOut(workspace, args.out, 'out')
         : join(workspace, 'mech-images', `annotated-${stamp()}.png`)
       const spec = {
-        src: resolve(workspace, args.src),
+        src: resolveIn(workspace, args.src),
         out,
         ops: args.ops ?? [],
       }
@@ -1477,12 +1555,12 @@ function registerTools(ctx) {
       const spec = { ...(args.spec ?? {}) }
       if (!spec.out) {
         spec.out = args.out
-          ? resolve(workspace, args.out)
+          ? safeOut(workspace, args.out, 'out')
           : join(workspace, 'figures', `schematic-${stamp()}.png`)
       }
       let python = null
       if (args.python) {
-        python = resolve(workspace, args.python)
+        python = resolveIn(workspace, args.python)
       } else {
         try {
           python = await resolvePython('matplotlib')

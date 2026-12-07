@@ -696,6 +696,122 @@ def call_provider(provider, images_b64, prompt, timeout):
 # --------------------------------------------------------------------------- #
 # JSON 提取
 # --------------------------------------------------------------------------- #
+_BARE_KEY = re.compile(r'(?<=[\{,\n])\s*([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)\s*:(?!//)')
+
+
+def _repair_bare_keys(raw):
+    """给"裸键"补双引号。
+
+    v3.3.0：真实模型常输出 `已知: P=10 kN` 这种未加引号的键（实测 zhipu-glm 的
+    平面应力题转写就栽在这），旧实现直接判 JSON 解析失败 → 整份转写降级成原文，
+    结构化字段全部丢失。这里做一次**保守**修复：只处理"对象内、键名后紧跟冒号"的
+    位置，且不碰已在引号里的内容。
+    """
+    out = []
+    in_string = False
+    escaped = False
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        # 只在 { 或 , 之后的第一个 token 上判定裸键
+        if ch in "{,":
+            out.append(ch)
+            i += 1
+            # 跳过空白
+            while i < n and raw[i] in " \t\r\n":
+                out.append(raw[i])
+                i += 1
+            # 收集可能的键名
+            start = i
+            while i < n and (raw[i].isalnum() or raw[i] in "_\u4e00-\u9fff" or ord(raw[i]) > 127):
+                i += 1
+            token = raw[start:i]
+            if token and i < n:
+                # 跳过键名后的空白看是不是冒号
+                j = i
+                while j < n and raw[j] in " \t":
+                    j += 1
+                if j < n and raw[j] == ":":
+                    out.append('"' + token + '"')
+                    continue
+            out.append(token)
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+
+def _quote_bare_values(raw):
+    """给裸值补双引号（模型中文场景常见：已知: P=10 kN）。"""
+    out = []
+    i = 0
+    n = len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch == '"':
+            out.append(ch)
+            i += 1
+            while i < n:
+                out.append(raw[i])
+                if raw[i] == '\\' and i + 1 < n:
+                    out.append(raw[i + 1])
+                    i += 2
+                    continue
+                if raw[i] == '"':
+                    i += 1
+                    break
+                i += 1
+            continue
+        if ch == ':':
+            out.append(ch)
+            i += 1
+            while i < n and raw[i] in ' \t':
+                out.append(raw[i])
+                i += 1
+            if i >= n:
+                break
+            nxt = raw[i]
+            if nxt in '"{[-0123456789' or raw[i:i+4] in ('true', 'fals', 'null'):
+                continue
+            start = i
+            depth = 0
+            while i < n:
+                c = raw[i]
+                if c in '{[':
+                    depth += 1
+                elif c in '}]':
+                    if depth == 0:
+                        break
+                    depth -= 1
+                elif c == ',' and depth == 0:
+                    break
+                i += 1
+            value = raw[start:i].strip()
+            if value:
+                out.append('"' + value.replace('"', '\\"') + '"')
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out)
+
+
 def extract_json(text):
     """从模型原文里挖出 JSON 对象；失败返回 (None, 原因)。"""
     if not text or not text.strip():
@@ -719,6 +835,21 @@ def extract_json(text):
             if isinstance(data, dict):
                 return data, None
         except Exception as exc:
+            # v3.3.0：先尝试修裸键再放弃
+            try:
+                fixed = _repair_bare_keys(raw[start:end + 1])
+                data = json.loads(fixed)
+                if isinstance(data, dict):
+                    return data, None
+            except Exception:
+                pass
+            try:
+                fixed = _quote_bare_values(_repair_bare_keys(raw[start:end + 1]))
+                data = json.loads(fixed)
+                if isinstance(data, dict):
+                    return data, None
+            except Exception:
+                pass
             return None, "JSON 解析失败：%s" % exc
     return None, "未找到 JSON 对象"
 

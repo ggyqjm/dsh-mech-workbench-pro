@@ -3,6 +3,80 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.3.0] - 2026-12-07
+
+**一句话**：对整插件做了一轮可靠性/准确性/鲁棒性体检（46 个探针方向、5 轮深挖），
+发现并修复 **44 项缺陷**，按 8 类归档。
+
+### A. 路径与文件系统（8 项）
+- **新增 `lib/paths.js`**：`safeOut`（写路径约束在 workspace 内，越界抛可读错误）、
+  `resolveIn`（相对路径统一按 workspace 解析）、`uniqueStamp`、`safeSlug`。
+- 修复 **`out`/`out_dir` 路径穿越**（实测 `../../_escaped.png` 会写到 `D:\` 根）。
+- 修复 **`mech_read_problem`/`mech_verify_reading` 忽略 `workspace`**（与其它工具解析规则不一致）。
+- 修复 **`spec.out` 相对路径按进程 cwd 解析**。
+- 修复 **读题输出名由输入 basename 决定**导致同图并发必然互相覆盖。
+- 修复 **`stamp()` 秒级精度**同秒撞名（现为毫秒+计数器+随机）。
+- 修复 **`card id` 全特殊字符回落到 `problem.json`** 导致不同 id 撞同一文件。
+- 修复超长文件名抛原生 `OSError`（现为可读中文）。
+
+### B. 并发与状态（3 项）
+- **`lib/cards.js` 重写**：进程内按文件串行队列 + 原子写（tmp+rename）。
+  实测 10 次并发 `append` 从「只剩 1 条」变为「10 条全保留」。
+- 修复 `annotation:true` 但无 bbox 条目时**静默跳过**（现在会说明原因）。
+
+### C. 输入上限与资源保护（5 项）
+- `figure.py`：`width/height` 单边 ≤12000、总像素 ≤4000 万。
+  **实测 `100000×100000` 从挂死 >120 秒变为 0.39 秒拒绝**。
+- `figure.py`：`grid` 密度上限 8×8 且总数 ≤36（原 10×10 会把刻度糊成一片）。
+- `figure.py`：图例条目上限 20（原 200 系列会把画布撑成 2289×7770）。
+- `annotate.py`：默认 `max_side=6000`（原 8000×8000 原图直出）。
+- `preprocess.py`：`binarize.threshold` 范围校验。
+
+### D. 数值与物理正确性（8 项）
+- **对数轴非正值检查**：`logx/logy/loglog` 上的 `≤0` 数据会被 matplotlib 静默丢弃，
+  现在如实报出个数并建议改用 cartesian 轴。
+- `panels` 混用单位时不再继承前一面板的单位。
+- 顶层 `unit` 与面板 `unit` 冲突时给出告警（不再静默采用顶层）。
+- 浮点噪声在返回与图上标注处统一取整。
+- `1/0` 等未定义结果不再返回 `ok:true`。
+- `checks[].pass` 统一为布尔（原来部分路径输出字符串 `"true"`）。
+- 极端量级（1e300 电阻）给出物理量级哨兵。
+- 不传 `units` 时在 warnings 里说明使用了默认单位。
+
+### E. 语义与校验一致性（10 项）
+- **`vision.py` JSON 修复**：新增 `_repair_bare_keys` + `_quote_bare_values`，
+  能救回 `已知: P=10 kN` 这类**裸键+裸值**（实测 zhipu-glm 真实输出即此形态）。
+- **桁架不再强制要求 `EI`**（桁架只有轴力，只需 `EA`）。
+- **桁架补 3 条平衡校核**（ΣFx、ΣFy、刚度方程残差），原来 `checks` 恒为空。
+- `mech_diagram`/`viz_figure` 空 spec、无 axes、空 series 不再生成空白图。
+- `viz_annotate` 无 `ops` 时不再原图复制一份。
+- `polar` 缺 `theta` 时明确告警（不再把 y 当 r）。
+- `ops:[]` 空数组时说明"未做任何处理"。
+- **未知参数不再静默吞掉**：`defineTool` 会检测未声明参数并写进 `warnings`。
+
+### F. 返回体积与信息质量（5 项）
+- `mech_card get` 的 summary 不再 `JSON.stringify` 整卡（实测 20007 字符 → 一行摘要）。
+- `mech_read_problem` 的 summary 不再内嵌整份转写（重复约 41%）。
+- `runScript` 保留脚本的 `detail`/`hint`，`dir='down'` 这类报错不再丢"支持：axial, transverse"。
+- 支座重合时的报错改为点名"两个支座位置相同"。
+- `mech_card save` 不传 `card` 时明确报错。
+
+### G. 持久化健壮性（2 项）
+- 卡片 JSON 损坏时 `get` 给出可读错误（含路径与修复建议），不再抛原生 `Unexpected end of JSON input`。
+- `append` 到损坏卡时先**备份**再重建，不再静默丢弃原内容。
+
+### H. 文档与知识库（3 项）
+- `rotate` 的参数名文档从 `degrees` 改为 **`angle`**（按文档写会直接报错）。
+- `claim_split` 支持中文逗号「，」作为分隔符。
+- 概念题知识库补充基础命题（"轴力以拉为正"等）。
+
+### 验收
+- `node test/selftest.mjs` → 36/36
+- `python test/run_all.py` → 84/84（0 失败 0 跳过）
+- `read_audit_cases.py` → 22/22
+- 关键回归：并发 append 10/10 保留、100000×100000 0.39s 拒绝、
+  路径穿越被拒、裸键 JSON 5/5 解析成功、桁架无需 EI 且 checks 非空
+
 ## [3.2.3] - 2026-12-07
 
 **一句话**：CI 真正可用了——依赖可按需拉取并缓存，Ubuntu 阻塞门跑 78 项可移植用例（0 跳过），剩余 6 项显式排除并列出名单。

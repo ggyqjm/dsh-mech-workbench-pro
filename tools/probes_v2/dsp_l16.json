@@ -932,6 +932,210 @@
           "rel": 1e-09
         }
       ]
+    },
+    {
+      "id": "dsp-m16-901",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "线性代数/概率论标准解析式",
+        "chapter": "v3.3.4 纯数补足",
+        "page": null,
+        "note": "dsh 核查（解析锚点，非教材真题）"
+      },
+      "cap": "核查：symbolic:decompose（SVD 奇异值，解析锚点）",
+      "spec": {
+        "op": "decompose",
+        "a": [
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "action": "svd"
+      },
+      "expected": {
+        "numeric.0.0": 5.4649857,
+        "numeric.0.1": 0.3659662,
+        "ok": 1
+      },
+      "tolerance": 1e-06,
+      "handcheck": "A=[[1,2],[3,4]]，AᵀA=[[10,14],[14,20]] 特征值 15±√221 → σ=√(15±√221)=5.46499/0.365966",
+      "evidence": ".",
+      "op": "symbolic:decompose",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "decompose"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.0",
+          "value": 5.4649857,
+          "rel": 1e-06
+        },
+        {
+          "path": "numeric.0.1",
+          "value": 0.3659662,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-902",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "线性代数/概率论标准解析式",
+        "chapter": "v3.3.4 纯数补足",
+        "page": null,
+        "note": "dsh 核查（解析锚点，非教材真题）"
+      },
+      "cap": "核查：symbolic:dist（正态 CDF，z 表锚点）",
+      "spec": {
+        "op": "dist",
+        "dist": "normal",
+        "mu": 0,
+        "sigma": 1,
+        "x": 3,
+        "query": "cdf"
+      },
+      "expected": {
+        "numeric.0": 0.9986501,
+        "ok": 1
+      },
+      "tolerance": 1e-06,
+      "handcheck": "标准正态 P(Z<3)=Φ(3)=0.9986501（3σ 良率，z 表锚点）",
+      "evidence": ".",
+      "op": "symbolic:dist",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "dist"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0",
+          "value": 0.9986501,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-903",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "线性代数/概率论标准解析式",
+        "chapter": "v3.3.4 纯数补足",
+        "page": null,
+        "note": "dsh 核查（解析锚点，非教材真题）"
+      },
+      "cap": "核查：symbolic:markov（稳态分布，手推锚点）",
+      "spec": {
+        "op": "markov",
+        "p": [
+          [
+            0.9,
+            0.1
+          ],
+          [
+            0.2,
+            0.8
+          ]
+        ],
+        "action": "stationary"
+      },
+      "expected": {
+        "numeric.0.0": 0.6666667,
+        "numeric.0.1": 0.3333333,
+        "ok": 1
+      },
+      "tolerance": 1e-06,
+      "handcheck": "πP=π：0.9π₁+0.2π₂=π₁ → 0.1π₁=0.2π₂ → π₁=2π₂，Σπ=1 → π=(2/3,1/3)",
+      "evidence": ".",
+      "op": "symbolic:markov",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "markov"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.0",
+          "value": 0.6666667,
+          "rel": 1e-06
+        },
+        {
+          "path": "numeric.0.1",
+          "value": 0.3333333,
+          "rel": 1e-06
+        }
+      ]
+    },
+    {
+      "id": "dsp-m16-904",
+      "course": "dsp",
+      "point": "dsp.base.ch05.s01e04",
+      "kind": "exam",
+      "source": {
+        "textbook": "线性代数/概率论标准解析式",
+        "chapter": "v3.3.4 纯数补足",
+        "page": null,
+        "note": "dsh 核查（解析锚点，非教材真题）"
+      },
+      "cap": "核查：symbolic:rk4（数值解 vs 解析解）",
+      "spec": {
+        "op": "rk4",
+        "f": "-y",
+        "t0": 0,
+        "t1": 2,
+        "y0": 1,
+        "steps": 200
+      },
+      "expected": {
+        "ok": 1,
+        "numeric.0.y.100": 0.13533528
+      },
+      "tolerance": 1e-05,
+      "handcheck": "y'=-y, y(0)=1 → y=e^{-t}；t=2 时 e^{-2}=0.13533528（RK4 回传 101 个等距点，末点 index=100）",
+      "evidence": ".",
+      "op": "symbolic:rk4",
+      "expect": [
+        {
+          "path": "op",
+          "equals": "rk4"
+        },
+        {
+          "path": "ok",
+          "value": 1,
+          "rel": 1e-09
+        },
+        {
+          "path": "numeric.0.y.100",
+          "value": 0.13533528,
+          "rel": 1e-05
+        }
+      ]
     }
   ]
 }

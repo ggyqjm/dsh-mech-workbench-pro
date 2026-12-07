@@ -492,6 +492,78 @@ record("probe 如实报告 sympy 可用性",
        probe.get("ok") is True and bool(probe["steps"][0]["精确路径"]) != NO_SYMPY,
        "精确路径=%s sympy=%s" % (probe["steps"][0]["精确路径"], probe["steps"][0]["sympy"]))
 
+# ---------------------------------------------- v3.3.4 纯数补足（4 个新 op）
+# 每个 op 都配独立解析锚点：数值不对就红，不靠"能跑通"充数。
+import math as _math
+
+_svd = run({"op": "decompose", "a": [[1, 2], [3, 4]], "action": "svd"})
+_svd_vals = (_svd.get("numeric") or [None])[0]
+record("decompose：SVD 奇异值 = 5.46499 / 0.365966（解析锚点）",
+       bool(_svd.get("ok")) and isinstance(_svd_vals, list) and len(_svd_vals) == 2
+       and abs(_svd_vals[0] - 5.4649857) < 1e-5 and abs(_svd_vals[1] - 0.3659662) < 1e-5,
+       str(_svd_vals)[:60])
+
+_lu = run({"op": "decompose", "a": [[4, 3], [6, 3]], "action": "lu"})
+_lu_checks = [c for c in (_lu.get("checks") or []) if c.get("name") == "P·A = L·U"]
+record("decompose：LU 满足 P·A = L·U（P 有交换时也成立）",
+       bool(_lu.get("ok")) and bool(_lu_checks) and _lu_checks[0].get("pass") is True,
+       str(_lu_checks)[:70])
+
+_cond = run({"op": "decompose", "a": [[1, 2], [2, 4.0001]], "action": "cond"})
+_cond_val = (_cond.get("numeric") or [None])[0]
+record("decompose：病态矩阵条件数 ≈ 2.5e5（量级锚点）",
+       bool(_cond.get("ok")) and isinstance(_cond_val, (int, float))
+       and 1e5 < _cond_val < 1e6,
+       "cond=%r" % (_cond_val,))
+
+_bin = run({"op": "dist", "dist": "binomial", "n": 10, "p": 0.3, "x": 3, "query": "pdf"})
+_bin_val = (_bin.get("numeric") or [None])[0]
+record("dist：二项 P(X=3; n=10,p=0.3) = 0.266828（手算锚点）",
+       bool(_bin.get("ok")) and abs(float(_bin_val) - 0.2668279) < 1e-6,
+       "P=%r" % (_bin_val,))
+
+_yield = run({"op": "dist", "dist": "normal", "mu": 0, "sigma": 1, "x": 3, "query": "cdf"})
+_yield_val = (_yield.get("numeric") or [None])[0]
+record("dist：正态 3σ 良率 = 0.99865（良率场景锚点）",
+       bool(_yield.get("ok")) and abs(float(_yield_val) - 0.9986501) < 1e-6,
+       "P(|Z|<3)=%r" % (_yield_val,))
+
+_quant = run({"op": "dist", "dist": "normal", "mu": 0, "sigma": 1,
+              "q": 0.975, "query": "quantile"})
+_quant_val = (_quant.get("numeric") or [None])[0]
+record("dist：正态 97.5% 分位数 = 1.95996（z 表锚点）",
+       bool(_quant.get("ok")) and abs(float(_quant_val) - 1.959964) < 1e-4,
+       "z=%.6f" % float(_quant_val or 0))
+
+_bad_dist = run({"op": "dist", "dist": "normal", "mu": 0, "sigma": 0, "query": "cdf", "x": 1})
+record("dist：sigma=0 必须报错（不静默）",
+       _bad_dist.get("ok") is False and "sigma" in str(_bad_dist.get("error")),
+       str(_bad_dist.get("error"))[:60])
+
+_mk = run({"op": "markov", "p": [[0.9, 0.1], [0.2, 0.8]], "action": "stationary"})
+_mk_vals = (_mk.get("numeric") or [None])[0]
+record("markov：稳态分布 = (2/3, 1/3)（解析锚点）",
+       bool(_mk.get("ok")) and isinstance(_mk_vals, list)
+       and abs(_mk_vals[0] - 2.0 / 3.0) < 1e-6 and abs(_mk_vals[1] - 1.0 / 3.0) < 1e-6,
+       str(_mk_vals)[:50])
+
+_bad_mk = run({"op": "markov", "p": [[0.5, 0.4], [0.2, 0.8]]})
+record("markov：行和≠1 必须报错（不静默归一化）",
+       _bad_mk.get("ok") is False and "行和" in str(_bad_mk.get("error")),
+       str(_bad_mk.get("error"))[:60])
+
+_rk = run({"op": "rk4", "f": "-y", "t0": 0, "t1": 2, "y0": 1, "steps": 200})
+_rk_y = (_rk.get("numeric") or [{}])[0].get("y", [None])[-1]
+record("rk4：y'=-y,y(0)=1 在 t=2 与 e⁻² 相对误差 < 1e-4",
+       bool(_rk.get("ok")) and _rk_y is not None
+       and abs(_rk_y - _math.exp(-2)) / _math.exp(-2) < 1e-4,
+       "RK4=%.8f 解析=%.8f" % (_rk_y or 0, _math.exp(-2)))
+
+_bad_rk = run({"op": "rk4", "f": "-y", "t0": 1, "t1": 0})
+record("rk4：t1<=t0 必须报错",
+       _bad_rk.get("ok") is False and "t1" in str(_bad_rk.get("error")),
+       str(_bad_rk.get("error"))[:60])
+
 # ---------------------------------------------------------------- 汇总
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 total = len(RESULTS)

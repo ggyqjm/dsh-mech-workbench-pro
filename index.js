@@ -1913,7 +1913,10 @@ function registerTools(ctx) {
       '通用求解内核（学科无关）：方程、表达式、微分方程、矩阵的确定性求解与独立验算。' +
       'op：solve、simplify、expand、factor、together、apart、laplace、ilaplace、logic（数电组合逻辑：minterms/expr → 最简 SOP/POS）、' +
       'diff、integrate、limit、series、dsolve、matrix（det/inverse/eigen/rank/rref/transpose/solve/power）、' +
-      'evaluate、roots、optimize、fit、table（数值表，可直接喂 viz_figure）、probe。' +
+      'evaluate、roots、optimize、fit、table（数值表，可直接喂 viz_figure）、probe；' +
+      'v3.3.4 纯数补足：decompose（svd/qr/lu/cond/norm/pinv/solve_lstsq）、' +
+      'dist（binomial/poisson/normal/exponential/uniform × pdf/cdf/mean/var/std/quantile/sample）、' +
+      'markov（stationary/step/absorb）、rk4（数值 ODE）。' +
       '返回精确解、LaTeX、数值近似与独立复核残差。有 sympy 走精确符号路径；无则 numpy 降级并把做不到的 op 列入 unsupported。',
     parameters: {
       spec: {
@@ -1923,7 +1926,11 @@ function registerTools(ctx) {
           '{"op":"...",...}。例：{"op":"solve","equations":["x^2-3*x+2=0"],"unknowns":["x"]}；' +
           '{"op":"integrate","expr":"x^2*exp(x)","var":"x","limits":[0,1]}；' +
           '{"op":"dsolve","ode":"y\'\'+2*y\'+y=0","func":"y","ics":{"y(0)":1,"y\'(0)":0}}；' +
-          '{"op":"matrix","a":[[2,1],[1,3]],"op":"eigen"}；{"op":"fit","x":[0,1,2,3],"y":[1.1,2.9,5.2,6.8],"degree":1}。可选 digits。' +
+          '{"op":"matrix","a":[[2,1],[1,3]],"op":"eigen"}；{"op":"fit","x":[0,1,2,3],"y":[1.1,2.9,5.2,6.8],"degree":1}。' +
+          '纯数四件套：{"op":"decompose","a":[[1,2],[3,4]],"action":"svd"}；' +
+          '{"op":"dist","dist":"normal","mu":0,"sigma":1,"x":1.96,"query":"cdf"}；' +
+          '{"op":"markov","p":[[0.9,0.1],[0.2,0.8]],"action":"stationary"}；' +
+          '{"op":"rk4","f":"-1000*y","t0":0,"t1":0.005,"y0":1,"steps":1000}。可选 digits。' +
           'evaluate/solve 支持 constants：{"material":"Si","T":300} 注入 ni/Eg/Nc/Nv/mun/mup/kT/T 与 q/k/h/eps0/mu0/c/m0；{"constants":{}} 只注入物理常数；' +
           '带材料后缀名始终可用（ni_Si(300)、Eg_GaAs(400)、epsr_SiO2、rho_Cu）；材料 Si/Ge/GaAs/SiO2/Si3N4/Al/Cu/Au；' +
           'solve 的 constants 仅 sympy 路径生效，unknowns 不得撞名。evaluate 另支持 unit_in/unit_out。' +

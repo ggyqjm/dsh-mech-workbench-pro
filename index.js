@@ -1320,6 +1320,8 @@ function registerTools(ctx) {
       '图元 polygon/circle/ellipse/arrow/vline/hline/text/annotate/inset（局部放大镜）；grid 多子图。' +
       '文字支持 mathtext（$...$），中文写在公式外；缺字形进 warnings。图例多时 legend:{ncol:2,size:9}。' +
       'matplotlib 优先，缺则退 Pillow 并如实列 unsupported。' +
+      '轴类型：axes[].type=cartesian|logx|logy|loglog|polar，也可写 axes[].yscale/xscale:"log"；' +
+      '顶层 xscale/yscale 会作用到所有 axes（axes 里显式写的优先）。未识别的键会在 warnings 里点名。' +
       '也可给 preset 展开学科外观：力学 axial|shear|moment|torque|stress|mohr|deflection；' +
       '电工 bode（num/den 为 s 降幂系数，poles/zeros）|kmap（vars+minterms+groups）|truth_table（inputs+outputs）；' +
       '信号 spectrum（freqs+mags→dB）|polezero（poles/zeros+单位圆）|smith（points 归一化阻抗→Γ）|timing（signals+regions）。' +

@@ -2240,11 +2240,35 @@ def render(spec):
     if not isinstance(axes, list) or not axes:
         raise SpecError("axes 必须是非空数组")
     _panel_notes = []
+
+    # v3.3.3：顶层（spec 根）也要校验。旧实现只查 axes[] 面板内的未知键，
+    # 于是 `{"yscale":"log", ...}`、`{"y_scale":"log"}`、`{"foo":1}` 这类
+    # **顶层写法**全被静默丢掉——用户以为设了对数轴，实际还是线性。
+    # 规则：没有 preset 时才查（preset 的键空间很大，避免误报）。
+    _TOP_KEYS = {
+        "out", "title", "subtitle", "note", "width", "height", "dpi_scale", "backend",
+        "grid", "axes", "panels", "xscale", "yscale", "font_family", "math_fontset",
+        "latex", "font_fallback", "preset", "presets",
+    }
+    if not presets_used:
+        _unknown_top = sorted(set(spec) - _TOP_KEYS)
+        if _unknown_top:
+            _panel_notes.append(
+                "spec 顶层有未识别的键：%s（只认 %s）。这些顶层写法不会生效；"
+                "轴类型请写在 axes[] 里，或直接用顶层的 xscale/yscale。"
+                % ("、".join(_unknown_top), "、".join(sorted(_TOP_KEYS))))
+
     _PANEL_KEYS = {
         "type", "slot", "title", "xlim", "ylim", "xlabel", "ylabel", "xticks", "yticks",
         "aspect", "grid", "legend", "legend_ncol", "legend_size", "legend_loc",
         "legend_framealpha", "unit", "series", "xscale", "yscale", "placeholder",
     }
+    _top_xs = str(spec.get("xscale") or "").strip().lower()
+    _top_ys = str(spec.get("yscale") or "").strip().lower()
+    for _name, _val in (("xscale", _top_xs), ("yscale", _top_ys)):
+        if _val and _val not in ("linear", "log"):
+            _panel_notes.append(
+                "spec.%s=%r 不支持（只认 linear/log），已按线性处理" % (_name, _val))
     for panel in axes:
         if not isinstance(panel, dict):
             raise SpecError("axes 的每一项必须是对象")
@@ -2258,6 +2282,11 @@ def render(spec):
             if _val and _val not in ("linear", "log"):
                 _panel_notes.append(
                     "axes[].%s=%r 不支持（只认 linear/log），已按线性处理" % (_name, _val))
+        # 面板没写时，继承顶层的 xscale/yscale（v3.3.3：此前顶层写法被静默丢弃）
+        if not _xs:
+            _xs = _top_xs
+        if not _ys:
+            _ys = _top_ys
         if not panel.get("type"):
             if _xs == "log" and _ys == "log":
                 panel["type"] = "loglog"

@@ -3,6 +3,39 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.3.3] - 2026-12-07
+
+**一句话**：补上**顶层 spec** 的键校验与 `xscale/yscale` 生效——
+面板级的 `axes[].yscale:"log"` 在 v3.3.2 已生效，但**顶层写法**一直被静默丢弃。
+
+### Fixed
+
+- **顶层 `xscale`/`yscale` 生效**：`{"yscale":"log", "axes":[...]}` 现在会作用到
+  所有 `axes`（`axes[]` 里显式写的 `type`/`xscale`/`yscale` 优先）。
+  验证方式：顶层 `yscale:"log"` 与 `axes[{"type":"logy"}]` 渲染出的 PNG
+  **sha256 完全相同**，且与线性图不同。
+- **顶层未知键告警**：`{"y_scale":"log"}`、`{"foo":1}` 这类拼错/多余的顶层键
+  以前完全静默，现在在 `warnings` 里列出未识别键与可用键。
+  （只在没有 `preset` 时检查——preset 的键空间很大，避免误报。）
+- `viz_figure` 描述补充：轴类型可用 `type` 或 `yscale/xscale`；
+  顶层写法作用到所有 axes；未识别键会点名。
+
+### 澄清（上一轮复测的结论）
+
+`axes[].yscale:"log"` 在 v3.3.2 **已经是生效的**（与 `type:"logy"` 同图，
+非正数据会告警）。上一版遗漏的是**顶层**写法的校验，本版补上。
+
+### Tests
+
+- `ee_cases` 增加 3 条（39 → 42）：
+  1. 顶层 `yscale` 与 `type=logy` 渲染同图（sha256 相等）；
+  2. `spec` 顶层未知键必须告警；
+  3. `axes[]` 未知键必须告警。
+
+### 验收
+- `selftest` 36/36；`run_all` 84/84（0 失败 0 跳过）
+- `read_audit` 23/23；`stiffness` 14/14；`ee_cases` 42/42；`golden` 0 diff
+
 ## [3.3.2] - 2026-12-07
 
 **一句话**：给 v3.3.1 的两处修复补上**回归用例**（此前只改了代码、没有护栏），

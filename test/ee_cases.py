@@ -248,6 +248,39 @@ try:
 except Exception as _exc:  # noqa: BLE001
     record("bode（带 poles 参考线）不崩", False, repr(_exc)[:140])
 
+# ------------------------------------------- 轴类型键校验（v3.3.3）
+# 旧实现只认 panel["type"]；`axes:[{yscale:"log"}]` 与**顶层** `{"yscale":"log"}`
+# 都被静默忽略，用户以为设了对数轴。以下三条锁死"能生效"与"会告警"。
+import hashlib  # noqa: E402
+
+def _sha(path):
+    if not os.path.exists(path):
+        return None
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+_line = {"kind": "line", "x": [1, 3], "y": [1, 1000]}
+_p_top = os.path.join(HERE, "out", "axis-top-yscale.png")
+_p_typ = os.path.join(HERE, "out", "axis-type-logy.png")
+_r_top = figure.render({"out": _p_top, "yscale": "log", "axes": [{"series": [_line]}]})
+_r_typ = figure.render({"out": _p_typ, "axes": [{"type": "logy", "series": [_line]}]})
+record("顶层 yscale 生效（与 type=logy 同图）",
+       bool(_r_top.get("ok")) and bool(_r_typ.get("ok")) and _sha(_p_top) == _sha(_p_typ),
+       "sha=%s/%s" % ((_sha(_p_top) or "-")[:8], (_sha(_p_typ) or "-")[:8]))
+
+_r_unk_top = figure.render({"out": os.path.join(HERE, "out", "axis-unk-top.png"),
+                            "y_scale": "log", "axes": [{"series": [_line]}]})
+_w_top = " ".join(_r_unk_top.get("warnings") or [])
+record("spec 顶层未知键必须告警", "顶层" in _w_top and "y_scale" in _w_top,
+       _w_top[:100])
+
+_r_unk_panel = figure.render({"out": os.path.join(HERE, "out", "axis-unk-panel.png"),
+                              "axes": [{"foo": 1, "series": [_line]}]})
+_w_panel = " ".join(_r_unk_panel.get("warnings") or [])
+record("axes[] 未知键必须告警", "未识别" in _w_panel and "foo" in _w_panel,
+       _w_panel[:100])
+
 # ---------------------------------------------------------------- 汇总
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 total = len(RESULTS)

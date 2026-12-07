@@ -1,6 +1,6 @@
 {
   "name": "dsh-mech-workbench-pro",
-  "version": "3.3.2",
+  "version": "3.3.3",
   "description": "工科题解工作台 Pro：泛用读图（任意学科题图/图表/表格）、回读自检、通用求解（符号+数值）、通用可视化（单一引擎 + 学科预设）与独立视觉校核。16 个工具 / 308 个学科内核 op / 6 个随包技能。",
   "type": "module",
   "main": "index.js",

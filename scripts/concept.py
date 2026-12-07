@@ -176,7 +176,11 @@ def op_claim_split(spec, result):
     else:
         raise SpecError("claim_split 需要 text（字符串）或 claims（非空字符串数组）")
     atoms = []
-    seps = ["；", ";", "。", "，并且", "并且", "，而且", "而且", "，同时", "同时", "，但", "但"]
+    # v3.3.2：补中文逗号「，」作为分隔符。旧实现只认分号/句号/复合连接词，
+    # "轴力以拉为正，弯矩以下侧受拉为正" 会被当成一条原子命题（实测）。
+    # 顺序很重要：带连接词的写法（"，并且"）必须排在裸「，」之前，先整体切走。
+    seps = ["；", ";", "。", "，并且", "并且", "，而且", "而且", "，同时", "同时",
+            "，但", "但", "，", ","]
     for text in source:
         parts = [text]
         for sep in seps:
@@ -192,7 +196,7 @@ def op_claim_split(spec, result):
     result.check("原子命题不含复合连接词（并且/而且/同时）", not compound,
                  "残留：%s" % "、".join(compound[:2]) if compound else "无")
     result.data = {"atoms": atoms, "count": len(atoms), "source_count": len(source),
-                   "note": "按分号/句号/复合连接词切分；语义级拆分仍需人工确认"}
+                   "note": "按分号/句号/逗号/复合连接词切分；语义级拆分仍需人工确认"}
     result.steps.append({"输入句数": len(source), "原子命题数": len(atoms)})
     return result.to_dict()
 

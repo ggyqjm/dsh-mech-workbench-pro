@@ -2239,11 +2239,37 @@ def render(spec):
     axes = spec.get("axes") or [{"slot": [0, 0]}]
     if not isinstance(axes, list) or not axes:
         raise SpecError("axes 必须是非空数组")
+    _panel_notes = []
+    _PANEL_KEYS = {
+        "type", "slot", "title", "xlim", "ylim", "xlabel", "ylabel", "xticks", "yticks",
+        "aspect", "grid", "legend", "legend_ncol", "legend_size", "legend_loc",
+        "legend_framealpha", "unit", "series", "xscale", "yscale", "placeholder",
+    }
     for panel in axes:
         if not isinstance(panel, dict):
             raise SpecError("axes 的每一项必须是对象")
         if panel.get("type") and panel["type"] not in AXES_TYPES + ["surface"]:
             raise SpecError("未知坐标系 %r" % panel["type"])
+        # v3.3.2：`yscale:"log"` / `xscale:"log"` 以前被**静默忽略**（按线性轴画），
+        # 用户以为拿到对数轴。现在归一成 type。
+        _xs = str(panel.get("xscale") or "").strip().lower()
+        _ys = str(panel.get("yscale") or "").strip().lower()
+        for _name, _val in (("xscale", _xs), ("yscale", _ys)):
+            if _val and _val not in ("linear", "log"):
+                _panel_notes.append(
+                    "axes[].%s=%r 不支持（只认 linear/log），已按线性处理" % (_name, _val))
+        if not panel.get("type"):
+            if _xs == "log" and _ys == "log":
+                panel["type"] = "loglog"
+            elif _xs == "log":
+                panel["type"] = "logx"
+            elif _ys == "log":
+                panel["type"] = "logy"
+        _unknown = sorted(set(panel) - _PANEL_KEYS)
+        if _unknown:
+            _panel_notes.append(
+                "axes[] 里有未识别的键：%s（只认 %s；拼错会静默不生效，故在此提示）"
+                % ("、".join(_unknown), "、".join(sorted(_PANEL_KEYS))))
 
     # v3.3.0：空图防护。旧实现下 spec={} / axes:[{series:[]}] / panels:[] 都会
     # "成功"生成一张空白 PNG 并返回 ok:true，模型拿到一张什么都没有的图却不知道。
@@ -2321,7 +2347,7 @@ def render(spec):
     requested = spec.get("backend") or "auto"
     if requested not in ("auto", "matplotlib", "pillow"):
         raise SpecError("backend 只能是 auto/matplotlib/pillow")
-    warnings = list(_log_notes)
+    warnings = list(_log_notes) + list(_panel_notes)
     has_matplotlib = True
     if requested != "pillow":
         try:

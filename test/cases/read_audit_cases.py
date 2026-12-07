@@ -500,6 +500,22 @@ def test_extra_read_cases():
         check("annotate.py 中文字体：命中 CJK 字体，或明确告警（不静默豆腐块）",
               hit or warned,
               "path=%r warnings=%r" % (font_path, annotate._FONT_WARNINGS))
+
+        # v3.3.1 回归护栏：超过 max_side 时缩图**必须告警**。
+        # 旧实现 8000x2000 静默缩到 6000x1500、warnings=[]，用户以为拿到原分辨率。
+        wide_path = os.path.join(tmp, "wide.png")
+        wide_out = os.path.join(tmp, "wide-out.png")
+        Image.new("RGB", (7000, 500), (245, 245, 245)).save(wide_path)
+        wide = annotate.annotate({"src": wide_path, "ops": [],
+                                  "out": wide_out})
+        wide_warn = " ".join(wide.get("warnings") or [])
+        from PIL import Image as _Img  # noqa: E402
+        wide_size = _Img.open(wide_out).size if os.path.isfile(wide_out) else (0, 0)
+        check("annotate.py 超 max_side 缩图必须告警（不静默降分辨率）",
+              bool(wide.get("ok")) and wide_size == (6000, 428)
+              and "max_side" in wide_warn and ("缩" in wide_warn or "有损" in wide_warn),
+              "ok=%r size=%r warnings=%r"
+              % (wide.get("ok"), wide_size, wide_warn[:160]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

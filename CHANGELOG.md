@@ -3,6 +3,50 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.3.2] - 2026-12-07
+
+**一句话**：给 v3.3.1 的两处修复补上**回归用例**（此前只改了代码、没有护栏），
+并把发版门与几处"静默忽略"的旧账一并补上。
+
+### 补护栏（v3.3.1 的修复此前无测试）
+
+- `stiffness_cases.py` 新增 **case14**（13 → 14 条）：
+  * 桁架缺 EI **仍可解**，且 `warnings` 必须含"占位"说明；
+  * **刚架缺 EI 必须报错**，且错误点名 `EI`；
+  * 刚架 `EI=300` 时 `u_C = 0.34`（防止把合法输入一起拒掉）。
+  此前 `grep "缺 EI" test/` 为 0 命中，这条错误路径永远走不到。
+- `read_audit_cases.py` 新增 **1 项**（22 → 23）：
+  `annotate` 对 7000×500 底图必须缩到 6000×428 并写好告警；
+  此前缩图告警完全没有测试。
+
+### 发版门加固（`tools/preflight_release.py`）
+
+- 查询加 **`event=push` + workflow 过滤**：旧实现只按 `head_sha` 取第一条，
+  以后仓库里再加一个 workflow（docs/lint），它绿了就能把红着的 selftest 放过去。
+- 过滤只认 `path` 尾段（`selftest.yml`）。实现中发现"按 name 兜底"会让
+  `--workflow docs.yml` 被 `name="selftest"` 的运行放行，已改为"有 path 就只认 path"。
+- 令牌新增 **`gh auth token` 兜底**：没配 `GITHUB_TOKEN` 时不再永远 exit 2
+  （否则容易被当成"脚本坏了"而绕过）。
+
+### 修旧账（静默忽略 → 如实处理）
+
+- **`axes[].yscale`/`xscale` 生效**：以前写 `yscale:"log"` 会被**静默忽略**、
+  按线性轴画；现在归一成 `type`（`logy`/`logx`/`loglog`），并接入对数轴非正值检查。
+  `linear` 不告警；`weird` 之类报"不支持（只认 linear/log）"。
+- **`axes[]` 未知键告警**：拼错的键（如 `foo`）以前完全静默，现在列出未识别键与可用键。
+- **`claim_split` 真的支持中文逗号「，」**：v3.3.0 的 CHANGELOG 先写了这句，
+  但实现里 `seps` 只有分号/句号/复合连接词，实测"轴力以拉为正，弯矩…"只拆出 1 条。
+  现在补上「，」并保持「，并且」优先（不会被二次切碎）。
+
+### 验收
+- `selftest` 36/36
+- `run_all` 84/84（0 失败 0 跳过）
+- `read_audit` 23/23（+1）
+- `stiffness_cases` 14/14（+1）
+- `ee_cases` 39/39
+- `golden` 0 diff
+- 发版门自测：绿提交 exit 0、红提交 exit 1 并点名失败 job、错 workflow 拒绝
+
 ## [3.3.1] - 2026-12-07
 
 **一句话**：修 v3.3.0 带进来的 **P0 崩溃与 P0 静默错值**，并补上"发版门"，

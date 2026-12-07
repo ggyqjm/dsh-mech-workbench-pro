@@ -270,10 +270,66 @@ def case13():
     chk("13 固定杆 N_min(kN)", nmin, -10.0, 1e-9)
 
 
+def case14():
+    """v3.3.1 回归护栏：桁架/刚架缺 EI 的分叉行为。
+
+    v3.3.0 把 `EI = EA×0.01` 的占位逻辑放进了桁架/刚架**共用**函数，
+    结果刚架缺 EI 时静默用占位值，实测门式刚架 u_C 错 26.6 倍、v_C 错 30 倍。
+    本用例把两条路径都钉死：
+
+      * 桁架（只有轴力）：允许缺 EI，但 **warnings 必须说明**；
+      * 刚架（位移/弯矩分配依赖 EI）：**必须报错**，且错误里点名 "EI"。
+    """
+    # 桁架：缺 EI 应可用，且给出占位说明
+    t_nodes = [{"name": "A", "x": 0, "y": 0}, {"name": "B", "x": 2, "y": 0},
+               {"name": "C", "x": 1, "y": 1.5}]
+    t_spec = {"kind": "truss", "nodes": t_nodes,
+              "members": [{"name": "AB", "a": "A", "b": "B", "EA": 1e6},
+                          {"name": "AC", "a": "A", "b": "C", "EA": 1e6},
+                          {"name": "BC", "a": "B", "b": "C", "EA": 1e6}],
+              "supports": [{"node": "A", "type": "pin"},
+                           {"node": "B", "type": "roller"}],
+              "loads": [{"node": "C", "Fx": 0, "Fy": -10}]}
+    tr = run(t_spec)
+    warns = " ".join(tr.get("warnings") or [])
+    chk("14 桁架缺 EI 仍可解(ok)", 1.0 if tr.get("ok") else 0.0, 1.0, 1e-12)
+    chk("14 桁架缺 EI 有占位告警(1=有)", 1.0 if ("EI" in warns and "占位" in warns) else 0.0, 1.0, 1e-12)
+    mby = {m["name"]: m for m in tr["members"]}
+    chk("14 桁架 AB 轴力(kN)", mby["AB"]["N"], 3.3333, 1e-4)
+
+    # 刚架：缺 EI 必须报错（不能静默用占位值）
+    f_nodes = [{"name": "A", "x": 0, "y": 0}, {"name": "B", "x": 0, "y": 3},
+               {"name": "C", "x": 4, "y": 3}]
+    f_spec = {"kind": "frame", "nodes": f_nodes,
+              "members": [{"name": "AB", "a": "A", "b": "B", "EA": 1000},
+                          {"name": "BC", "a": "B", "b": "C", "EA": 1000}],
+              "supports": [{"node": "A", "type": "fixed"}],
+              "loads": [{"node": "C", "Fx": 10, "Fy": 0}]}
+    raised = None
+    try:
+        run(f_spec)
+    except Exception as exc:  # noqa: BLE001 —— 这里要的正是"抛错"
+        raised = exc
+    chk("14 刚架缺 EI 必须报错(1=报错)",
+        1.0 if raised is not None else 0.0, 1.0, 1e-12)
+    chk("14 报错点名 EI(1=点名)",
+        1.0 if (raised is not None and "EI" in str(raised)) else 0.0, 1.0, 1e-12)
+
+    # 刚架给了 EI 就该正常解（防止把合法输入一起拒掉）
+    f2 = {"kind": "frame", "nodes": f_nodes,
+          "members": [{"name": "AB", "a": "A", "b": "B", "EA": 1000, "EI": 300.0},
+                      {"name": "BC", "a": "B", "b": "C", "EA": 1000, "EI": 300.0}],
+          "supports": [{"node": "A", "type": "fixed"}],
+          "loads": [{"node": "C", "Fx": 10, "Fy": 0}]}
+    fr = run(f2)
+    nb = {n["name"]: n for n in fr["nodes"]}
+    chk("14 刚架 EI=300 的 u_C", nb["C"]["u"], 0.34, 1e-6)
+
+
 def main():
     bad_cases = []
     for fn in (case1, case2, case3, case4, case5, case6, case7, case8,
-               case9, case10, case11, case12, case13):
+               case9, case10, case11, case12, case13, case14):
         before = len(FAILS)
         try:
             fn()
@@ -284,7 +340,7 @@ def main():
             bad_cases.append(fn.__name__)
     print("-" * 72)
     print("%d/%d 条用例通过（%d 个检查点）；未通过：%s" %
-          (13 - len(bad_cases), 13, len(FAILS), bad_cases or "无"))
+          (14 - len(bad_cases), 14, len(FAILS), bad_cases or "无"))
     return 0 if not bad_cases else 1
 
 

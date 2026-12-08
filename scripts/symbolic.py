@@ -2266,6 +2266,11 @@ def op_decompose(spec, result):
         result.emit(cond2)
         # v3.3.5：奇异矩阵的 cond 是 1/eps 量级的"浮点噪声"，不是"很大但可解"。
         # 旧实现直接返回 4.8e16 且零提示，工程上（刚度矩阵奇异）极易误判。
+        # 口径（v3.3.6 明确写进代码，见 CHANGELOG「ok 语义」）：
+        #   ok 表示"调用是否产出了有效结果"，不表示"结果是否理想"。
+        #   条件数 4.8e16 是**真实且有意义的诊断值**（说明矩阵奇异），
+        #   所以保留 ok:true + 红 check + warning；判 ok:false 反而会让调用方
+        #   以为"什么都没算出来"。对比 1/0：zoo 不是数值，没有东西可用 → ok:false。
         _rank = int(np.linalg.matrix_rank(array))
         if _rank < min(array.shape):
             result.check("矩阵非奇异（条件数有限）", False,
@@ -2357,23 +2362,26 @@ def _dist_params(spec, name):
     return values
 
 
-def _dist_validate(name, params):
+#: cdf / quantile 是 O(规模) 扫描，超过这个规模就拒绝（pdf 不受限，见下）。
+_SCAN_LIMIT = {"binomial": ("n", 200000), "poisson": ("lam", 100000)}
+
+
+def _dist_validate_params(name, params):
+    """只校验**数学合法性**（pdf/mean/var/std/sample 也用这一层）。
+
+    v3.3.6：规模上限不在这里——pdf 走 lgamma 是 O(1)，n=30 万照样毫秒出，
+    把 pdf 一起挡住属于"说一套做一套"（旧文案甚至写着"pdf 仍可单独用"）。
+    """
     if name == "binomial":
         n = params["n"]
         if n < 0 or abs(n - round(n)) > 1e-9:
             raise SpecError("binomial 的 n 必须是非负整数，收到 %g" % n)
         params["n"] = int(round(n))
-        if params["n"] > 200000:
-            raise SpecError("binomial 的 n 过大（%d，上限 200000）：CDF/分位数是 O(n) 扫描"
-                            "（pdf 仍可单独用），请改用正态近似或减少 n" % params["n"])
         if not (0.0 <= params["p"] <= 1.0):
             raise SpecError("binomial 的 p 必须在 [0,1]，收到 %g" % params["p"])
     elif name == "poisson":
         if params["lam"] <= 0:
             raise SpecError("poisson 的 lam 必须 > 0，收到 %g" % params["lam"])
-        if params["lam"] > 100000:
-            raise SpecError("poisson 的 lam 过大（%g，上限 100000）：CDF/分位数是 O(λ) 扫描，"
-                            "请改用正态近似" % params["lam"])
     elif name == "normal":
         if params["sigma"] <= 0:
             raise SpecError("normal 的 sigma 必须 > 0，收到 %g" % params["sigma"])
@@ -2383,6 +2391,24 @@ def _dist_validate(name, params):
     elif name == "uniform":
         if params["b"] <= params["a"]:
             raise SpecError("uniform 要求 b > a，收到 a=%g b=%g" % (params["a"], params["b"]))
+
+
+def _dist_validate_scan(name, params):
+    """只给 cdf / quantile 用：它们的代价是 O(规模) 扫描，需要规模上限。
+
+    文案与实现必须一致——旧版写"pdf 仍可单独用"却把 pdf 也挡了（已修）。
+    """
+    spec = _SCAN_LIMIT.get(name)
+    if not spec:
+        return
+    key, limit = spec
+    value = params[key]
+    if value > limit:
+        raise SpecError(
+            "%s 的 %s 过大（%g，cdf/quantile 的上限 %d）：这两个查询是 O(规模) 扫描。"
+            "pdf / mean / var / std 不受此限（pdf 走 lgamma 是 O(1)），"
+            "要大样本可用正态近似，或改用 pdf 单点计算。"
+            % (name, key, value, limit))
 
 
 def _log_pmf(name, params, k):
@@ -2529,11 +2555,14 @@ def op_dist(spec, result):
     if name not in _DIST_NAMES:
         raise SpecError("未知分布 %r；可用：%s" % (name, " / ".join(_DIST_NAMES)))
     params = _dist_params(spec, name)
-    _dist_validate(name, params)
+    _dist_validate_params(name, params)
 
     query = str(spec.get("query") or spec.get("what") or "cdf").strip().lower()
     if query not in _DIST_QUERIES:
         raise SpecError("未知查询 %r；可用：%s" % (query, " / ".join(_DIST_QUERIES)))
+    # 规模门只卡 O(规模) 的查询；pdf/mean/var/std/sample 不受此限
+    if query in ("cdf", "quantile"):
+        _dist_validate_scan(name, params)
 
     mean, var = _dist_moments(name, params)
     if query == "mean":

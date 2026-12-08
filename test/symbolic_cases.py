@@ -614,6 +614,51 @@ record("decompose：奇异矩阵 cond 必须提示数值奇异（并有一条红
        bool(_cd_sing.get("ok")) and ("奇异" in _cd_warn) and _cd_fail,
        _cd_warn[:80])
 
+# ---------------------------------------------- v3.3.6 口径修正回归
+# 口径 B：规模门只卡 O(规模) 的 cdf/quantile；pdf 走 lgamma 是 O(1)，不该被挡。
+_big_pdf = run({"op": "dist", "dist": "binomial", "n": 300000, "p": 0.1,
+                "x": 30000, "query": "pdf"})
+_big_pdf_v = (_big_pdf.get("numeric") or [None])[0]
+record("dist：binomial n=300000 的 pdf 必须放行（规模门只卡 cdf/quantile）",
+       bool(_big_pdf.get("ok")) and _big_pdf_v is not None
+       and abs(float(_big_pdf_v) - 2.4278785811e-3) / 2.4278785811e-3 < 1e-6,
+       "pdf=%r" % (_big_pdf_v,))
+
+_big_pois = run({"op": "dist", "dist": "poisson", "lam": 200000,
+                 "x": 200000, "query": "pdf"})
+_big_pois_v = (_big_pois.get("numeric") or [None])[0]
+record("dist：poisson λ=200000 的 pdf 必须放行",
+       bool(_big_pois.get("ok")) and _big_pois_v is not None
+       and abs(float(_big_pois_v) - 8.9206168624e-4) / 8.9206168624e-4 < 1e-6,
+       "pdf=%r" % (_big_pois_v,))
+
+_big_cdf = run({"op": "dist", "dist": "binomial", "n": 300000, "p": 0.1,
+                "x": 30000, "query": "cdf"})
+record("dist：binomial n=300000 的 cdf 必须被规模门拒绝，且文案点明 pdf 不受限",
+       _big_cdf.get("ok") is False
+       and "上限" in str(_big_cdf.get("error"))
+       and "pdf" in str(_big_cdf.get("error")),
+       str(_big_cdf.get("error"))[:100])
+
+# 口径 A：ok 表示"是否产出有效结果"，不表示"结果是否理想"。
+#   cond 奇异 = 有结果（真实诊断值）→ ok:true + 红 check
+#   1/0     = 没结果（zoo 不是数值）  → ok:false
+_cond_ok = run({"op": "decompose", "a": [[1, 2], [2, 4]], "action": "cond"})
+record("口径A：cond 奇异保留 ok:true（有诊断值）+ 红 check + warning",
+       bool(_cond_ok.get("ok"))
+       and any(c.get("pass") is False for c in (_cond_ok.get("checks") or []))
+       and any("奇异" in w for w in (_cond_ok.get("warnings") or [])),
+       "cond=%r" % ((_cond_ok.get("numeric") or [None])[0],))
+
+_div0 = run({"op": "evaluate", "expr": "1/0"})
+# 口径 A 的实质是"没东西可用 → ok:false"，两条路径的**错误文案不同但结论一致**：
+#   sympy 路径：exact 得到 zoo → "结果未定义（zoo）…"
+#   numpy 降级路径：求值阶段就抛 ZeroDivisionError → "数值求值失败…division by zero"
+# 用例只锁"结论"（ok:false + 有可读错误），不锁具体措辞，否则降级路径必红。
+record("口径A：1/0 判 ok:false（无可用数值），与 cond 形成对照",
+       _div0.get("ok") is False and bool(str(_div0.get("error") or "").strip()),
+       str(_div0.get("error"))[:80])
+
 # ---------------------------------------------------------------- 汇总
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 total = len(RESULTS)

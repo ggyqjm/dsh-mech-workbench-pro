@@ -5,7 +5,7 @@
  *   node mech-workbench/test/selftest.mjs
  *
  * 不联网、不调用视觉模型（`mech_read_problem` 固定 `second_reader:false`），
- * 只验证「插件入口 ↔ 四个 Python 脚本」的参数与返回字段是否真的对得上。
+ * 只验证「插件入口 ↔ 各 Python 脚本」的参数与返回字段是否真的对得上。
  */
 
 import { mkdir, rm, stat, readFile } from 'node:fs/promises'
@@ -95,14 +95,16 @@ if (providerCalls.length === 1) {
   const provider = providerCalls[0]()
   const list = await provider.list()
   const SKILLS = [
-    'engineering-mechanics',
     'engineering-problem-solving',
     'problem-image-reading',
     'engineering-visualization',
+    'engineering-mechanics',
+    'electrical-signals-circuits',
+    'concept-reasoning',
   ]
   const missing = SKILLS.filter((name) => !list.some((item) => item.name === name))
   record(
-    `随包技能齐全（${SKILLS.length} 个：读图/解题/可视化/力学约定）`,
+    `随包技能齐全（${SKILLS.length} 个：解题/读图/可视化/力学约定/电工电子/概念题）`,
     missing.length === 0,
     missing.length ? `缺少 ${missing.join(', ')}` : list.map((item) => item.name).join(', '),
   )

@@ -35,6 +35,12 @@ import numpy as np  # noqa: E402
 import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + warning）
 import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
 
+
+def _trapz(y, x, **kwargs):
+    """梯形积分兼容入口：numpy 2.0 起 np.trapezoid 取代了 np.trapz，旧版只有 np.trapz。"""
+    fn = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+    return fn(y, x, **kwargs)
+
 # 与 symbolic.py 的关系：本文件与标准库 signal 同名，若被 stdlib 语义意外加载
  # （比如 sys.path 前部有 scripts/ 时 sympy/subprocess 链条 import signal），
  # 模块级 `import symbolic` 会撞上循环导入（symbolic 半初始化、SpecError 未定义）。
@@ -307,8 +313,7 @@ def op_fourier_transform(spec, result):
     for i in range(0, n_comp, 128):
         chunk = slice(i, min(i + 128, n_comp))
         phase = _phase_over_t(ws[chunk], -1)
-        X[chunk] = (np.trapezoid(phase * vals, ts, axis=1) if hasattr(np, "trapezoid")
-                    else np.trapz(phase * vals, ts, axis=1))
+        X[chunk] = _trapz(phase * vals, ts, axis=1)
     if symmetric:
         X[half:] = np.conj(X[:n_w - half][::-1])
     # 复核 1：逆变换重建 x(t) = 1/(2π) ∫ X(ω) e^{jωt} dω（同样分块；e^{jω t_k} 沿等距 t 网格累乘）
@@ -340,8 +345,8 @@ def op_fourier_transform(spec, result):
     result.check("逆变换重建误差（跳变邻域已排除，相对 ≤ 0.05）", rec_err <= 0.05,
                  "最大相对误差 %.3g（截断窗外能量会造成底噪，误差大时请加宽 t/w 窗）" % rec_err)
     # 复核 2：Parseval ∫|x|²dt = 1/(2π) ∫|X|²dω
-    e_t = float(np.trapezoid(vals * vals, ts)) if hasattr(np, "trapezoid") else float(np.trapz(vals * vals, ts))
-    e_w = float(np.trapezoid(np.abs(X) ** 2, ws)) / (2 * math.pi)
+    e_t = float(_trapz(vals * vals, ts))
+    e_w = float(_trapz(np.abs(X) ** 2, ws)) / (2 * math.pi)
     p_dev = abs(e_t - e_w) / max(e_t, 1e-30)
     result.check("Parseval：∫|x|²dt = (1/2π)∫|X|²dω（相对偏差 ≤ 0.05）", p_dev <= 0.05,
                  "时域 %.6g vs 频域 %.6g（偏差 %.2g）" % (e_t, e_w, p_dev))
@@ -358,7 +363,7 @@ def op_fourier_transform(spec, result):
         # 指定点的精确积分（不在网格上近似）
         for item in report:
             w_pt = item["w"]
-            exact = np.trapezoid(vals * np.exp(-1j * w_pt * ts), ts)
+            exact = _trapz(vals * np.exp(-1j * w_pt * ts), ts)
             item["abs_X"] = round(float(np.abs(exact)), 8)
             item["phase_rad"] = round(float(np.angle(exact)), 6)
     result.data = {
@@ -568,8 +573,7 @@ def op_convolution(spec, result):
         with np.errstate(all="ignore"):
             hv_shift = np.asarray(func_h(shifted), dtype=float)
         hv_shift = np.where(np.isfinite(hv_shift), hv_shift, 0.0)
-        y_out.append(float(np.trapezoid(xv * hv_shift, ts)) if hasattr(np, "trapezoid")
-                     else float(np.trapz(xv * hv_shift, ts)))
+        y_out.append(float(_trapz(xv * hv_shift, ts)))
     # 复核：与解析解对照（题给解析 ans 解析式 ans_expr，可选项；给了才算这条）
     ans = spec.get("ans")
     if ans is not None:

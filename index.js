@@ -23,7 +23,7 @@
  *   * `comm_analyze`        通信原理内核（M4）：模拟/数字调制、PCM、信道编码、匹配滤波、信道模型、链路预算。
  *   * `mcu_analyze`         单片机内核（M4）：UART/定时器/ADC/PWM/I²C/SPI/GPIO 电流/功耗预算。
  *
- * 以及五个随包技能（见 `skills/`，含电工电子专项 electrical-signals-circuits）。
+ * 以及六个随包技能（见 `skills/`：解题/读图/可视化/力学约定/电工电子专项/概念题骨架）。
  *
  * 设计约束：工具只做「确定性的事」，物理/数学判断留给模型；任何一步失败都返回可读原因，
  * 不静默失败，也不编造数值。
@@ -38,7 +38,7 @@ import { fileURLToPath } from 'node:url'
 import { appendCard, getCard, listCards, saveCard } from './lib/cards.js'
 import { contentFrom, saveImageRef, toLossless } from './lib/images.js'
 import { uniqueStamp, safeOut, resolveIn, safeSlug } from './lib/paths.js'
-import { resolvePython, runScript } from './lib/python.js'
+import { resolvePython, runScript, setPythonWarnLogger } from './lib/python.js'
 
 const PROVIDER_NAME = 'dsh-mech-workbench-pro'
 const SKILL_NAMES = [
@@ -47,6 +47,7 @@ const SKILL_NAMES = [
   'engineering-visualization',
   'engineering-mechanics',
   'electrical-signals-circuits',
+  'concept-reasoning',
 ]
 
 /**
@@ -2025,6 +2026,8 @@ export const inject = ['tools']
  * @param ctx - 插件上下文。
  */
 export function apply(ctx) {
+  // 把 Python 调用层的非致命告警（如临时目录清理失败）接到宿主 logger 上。
+  setPythonWarnLogger((message) => ctx?.logger?.warn?.('%s', message))
   registerTools(ctx)
   try {
     const skills = typeof ctx.get === 'function' ? ctx.get('skills') : ctx.skills

@@ -41,7 +41,7 @@ v3.3.0 曾出现"tag 打了、Release 发了、CI 是红的"（Release 比 CI �
 
 - **DeepSeek Harness 0.2.2 或更高**（本包使用 `detail` 枚举等 0.2.2 特性）
 - **Windows 已充分测试**；macOS / Linux 可运行，但 TikZ 引擎需 `fetch_tectonic.py` 拉取对应平台二进制（或系统自装 `tectonic`）。平台支持见本文前置说明
-- 仓库本体 **< 60 MB**；首次使用时按需下载可选组件（tectonic ≈23 MB、pymupdf ≈100 MB、TeX 缓存 ≈23 MB）
+- 仓库本体约 **78 MB**（其中 `.pylibs` 约 50 MB，sympy 占 44 MB）；首次使用时按需下载可选组件（tectonic ≈26 MB、pymupdf ≈115 MB、TeX 缓存 ≈59 MB）
 
 ### 方式 A：git clone + plugin_manager（最稳）
 
@@ -81,7 +81,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.2.1**
+- 版本：**3.3.6**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -93,14 +93,14 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 ```powershell
 cd <克隆目录>
 
-# 契约自测：36 项，不联网
+# 契约自测：38 项，不联网
 node test/selftest.mjs
 
 # 校验已安装产物（模拟 DSH 实际加载的那份代码）
 node test/verify_installed.mjs
 ```
 
-期望：`36/36 通过`。
+期望：`38/38 通过`。
 
 完整回归（约 12 分钟，需要 matplotlib 解释器）：
 
@@ -213,9 +213,9 @@ python test/run_all.py
 补齐（首次运行，或损坏时；三平台自动分派 URL）：
 
 ```powershell
-python tools/fetch_tectonic.py --engine    # tectonic（约 21–23 MB）
-python tools/fetch_tectonic.py --pymupdf   # pymupdf（约 100 MB，AGPL-3.0）
-python tools/fetch_tectonic.py --cache     # TeX 包缓存（约 23 MB）
+python tools/fetch_tectonic.py --engine    # tectonic（约 26 MB）
+python tools/fetch_tectonic.py --pymupdf   # pymupdf（约 115 MB，AGPL-3.0）
+python tools/fetch_tectonic.py --cache     # TeX 包缓存（约 59 MB）
 ```
 
 ---
@@ -234,7 +234,7 @@ dsh-mech-workbench-pro/
 ├── symbols/              200 类 canonical 电路符号
 ├── assets/               知识库、模板
 ├── locale/               界面文案
-├── test/                 自测（36 项 + 完整回归 83 项）
+├── test/                 自测（38 项 + 完整回归 83 项）
 └── docs/                 设计文档、架构契约
 ```
 
@@ -255,7 +255,7 @@ A：**不冲突**。本包包名是 `dsh-mech-workbench-pro`，provider 名同�
 A：`cd` 到克隆目录 → `git pull` → 重启 DSH。
 
 **Q：占多少磁盘？**
-A：仓库本体 **< 60 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdraw）。可选组件按需下载：tectonic ≈23 MB、pymupdf ≈100 MB、TeX 包缓存 ≈23 MB，全部拉齐后约 **200 MB**。只要核心功能（求解 / matplotlib·Pillow 出图）的话**一个都不用下**。
+A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdraw，其中 sympy 44 MB）。可选组件按需下载：tectonic ≈26 MB、pymupdf ≈115 MB、TeX 包缓存 ≈59 MB，全部拉齐后约 **280 MB**。只要核心功能（求解 / matplotlib·Pillow 出图）的话**一个都不用下**。
 
 ---
 
@@ -273,4 +273,4 @@ A：仓库本体 **< 60 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdraw
 
 ---
 
-**作者**：ggyqjm · **版本**：3.2.1 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.3.6 · **DSH 要求**：≥ 0.2.2

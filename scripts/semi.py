@@ -57,6 +57,12 @@ import jsonsafe  # noqa: E402  严格 JSON 出口兜底（inf/nan → null + war
 import opinfo  # noqa: E402  --list-ops 共享实现（op 说明 + 实测示例 spec）
 
 
+def _trapz(y, x, **kwargs):
+    """梯形积分兼容入口：numpy 2.0 起 np.trapezoid 取代了 np.trapz，旧版只有 np.trapz。"""
+    fn = getattr(np, "trapezoid", None) or getattr(np, "trapz")
+    return fn(y, x, **kwargs)
+
+
 class SpecError(Exception):
     """模型/参数非法（可读中文原因）。"""
 
@@ -977,7 +983,7 @@ def op_diffusion(spec, result):
         # 复核：剂量数值积分（截断到 6√(Dt)，erfc(3)≈2e-5 尾差）
         xs = _np.linspace(0.0, 6.0 * sqrt_dt, 20001)
         ys = _np.array([profile(x) for x in xs])
-        q_numeric = float(_np.trapezoid(ys, xs))
+        q_numeric = float(_trapz(ys, xs))
         rel_q = abs(q_numeric - q_dose) / max(q_dose, 1e-300)
         result.check("预淀积剂量：数值积分 vs 2·Cs·√(Dt/π)（≤1e-3）", rel_q <= 1e-3,
                      "数值 %.6g vs 解析 %.6g cm⁻²，相对差 %.3g" % (q_numeric, q_dose, rel_q))
@@ -1001,7 +1007,7 @@ def op_diffusion(spec, result):
             raise SpecError("在 20√(Dt) 内找不到结深，请检查参数")
         xs = _np.linspace(0.0, 8.0 * sqrt_dt, 20001)
         ys = _np.array([profile(x) for x in xs])
-        q_numeric = float(_np.trapezoid(ys, xs))
+        q_numeric = float(_trapz(ys, xs))
         rel_q = abs(q_numeric - q_dose) / max(q_dose, 1e-300)
         result.check("再分布剂量守恒：数值积分 vs q（≤1e-6）", rel_q <= 1e-6,
                      "数值 %.6g vs 给定 %.6g cm⁻²，相对差 %.3g" % (q_numeric, q_dose, rel_q))
@@ -1067,7 +1073,7 @@ def op_implant(spec, result):
     x_lo = max(rp - 8.0 * drp, 0.0)
     xs = _np.linspace(x_lo, rp + 8.0 * drp, 20001)
     ys = _np.array([profile(x) for x in xs])
-    q_numeric = float(_np.trapezoid(ys, xs))
+    q_numeric = float(_trapz(ys, xs))
     # 解析对照（含表面截断）：∫₀^U Gaussian = dose/2·[1+erf(rp/(√2·ΔRp))] 的补集形式
     # 当 rp ≥ 8ΔRp 时下限 0 ≈ −∞，解析值就是 dose；否则用截断解析式。
     if rp >= 8.0 * drp:

@@ -282,7 +282,7 @@ plugin_manager action=install_bundle target=C:\...\default-workspace\mech-workbe
 
 ## 环境与坑（省得重查）
 
-- 解释器：`D:\游戏\python.exe`（3.13.7，有 matplotlib）、
+- 解释器：`<本机 Python 路径>\python.exe`（3.13.7，有 matplotlib）、
   `<DSH>\office-runtime\primary-runtime\dependencies\python\python.exe`（3.12.14，**无 matplotlib**）。
   可用 `DSH_MECH_PYTHON` 指定。
 - **PowerShell 控制台是 GBK**：脚本必须 `sys.stdout.reconfigure(encoding="utf-8", errors="replace")`；

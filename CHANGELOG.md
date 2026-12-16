@@ -3,6 +3,29 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [Unreleased] - 2026-12-16
+
+**一句话**：Windows 加固 + 补齐概念题技能注册与 numpy 旧版兼容，并校正发布口径。
+
+- **超时清理**（`lib/python.js`）：`child.kill()` 在 Windows 上只结束直接子进程，Python 脚本派生的
+  孙进程（如 `schematic_tikz` → `tectonic.exe`）会继续占着临时目录，`rm` 静默失败。现在：
+  Windows 用 `taskkill /pid <pid> /T /F` 杀整棵进程树；超时后等 `close`（最多 5 秒兜底）再清理；
+  临时目录清理重试 3 次，仍失败走告警通道（`apply()` 里接到宿主 logger，缺省 `console.warn`）。
+- **路径越界判定**（`lib/paths.js`）：`safeOut` 改为经 `isPathInside` 做大小写归一比较（仅 win32），
+  `C:\Work\Proj` 与 `c:\work\proj\out.png` 不再被误判为"写到 workspace 之外"；Linux/macOS 行为不变。
+- **文件名清洗**（`lib/paths.js`）：`safeSlug` 对 `CON/PRN/AUX/NUL/COM1–9/LPT1–9`（含带扩展名形式）
+  加 `_` 前缀，避免 Windows 保留设备名导致写卡失败。
+- **概念题技能注册**（`index.js`）：`SKILL_NAMES` 补上 `concept-reasoning`（此前 `skills/concept-reasoning/SKILL.md`
+  已随包但未注册，宿主看不到该技能）；`test/selftest.mjs` 的技能清单同步补全为 6 个。
+- **numpy < 2 兼容**（`scripts/semi.py`、`scripts/signal.py`）：两个脚本里漏兼容的 `np.trapezoid` 调用改用
+  `_trapz()` 统一回退到旧版 `np.trapz`，修复 numpy 1.x 下扩散/离子注入/傅里叶变换等分支的
+  `AttributeError` 崩溃；numpy 2.x 行为不变。
+- **文档与发布口径**：README 版本号 3.2.1 → 3.3.6、自测计数 36 → 38、按实测更新仓库与可选组件体积；
+  `docs/使用手册.md` 旧插件名统一为 `dsh-mech-workbench-pro`；归档文档去除个人 Python 路径；
+  selftest 计数更新为 38 项（CI 断言同步）。
+- **仓库卫生**：`.gitignore` 补 `.pylibs/pymupdf4llm/` 与根目录 `fail_loud_*` 产物；删除已无引用的 `.pylibs/fitz` 残留垫片。
+- 新增独立回归 `test/windows_fix_cases.mjs`（6 项；不计入 selftest 的 38 项，不改 CI 计数口径）。
+
 ## [3.3.6] - 2026-12-08
 
 **一句话**：修两处"说一套、做一套"，并把 `ok` 的语义**正式写进口径**。

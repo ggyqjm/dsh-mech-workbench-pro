@@ -1,0 +1,28 @@
+name: apply-pending-fix
+
+on:
+  push:
+    branches: [fix/windows-hardening]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: "!contains(github.event.head_commit.message, '[applied]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply patch files
+        run: |
+          set -euo pipefail
+          git apply --whitespace=nowarn _apply/p1.patch _apply/p2.patch _apply/p3.patch _apply/p4.patch _apply/p5.patch
+          git config user.name "dsh"
+          git config user.email "dsh@local"
+          git add -A
+          git commit -m "fix: Windows 加固、概念题注册与 numpy<2 兼容 [applied]"
+          git rm -q -r _apply .github/workflows/apply-fix.yml
+          git commit -m "chore: 清理临时补丁与工作流 [applied]"
+          git push origin HEAD:fix/windows-hardening

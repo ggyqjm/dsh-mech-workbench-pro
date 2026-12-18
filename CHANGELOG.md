@@ -3,7 +3,28 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
-## [Unreleased]
+## [3.3.7] - 2026-12-19
+
+### Added
+- 新增 `docs/standalone-kernel.md`：脱离 DSH 的独立 Python 内核调用、`mw.py` 常驻 worker/目录缓存、性能指标与 v3.3.6 回退说明。
+- `test/cases/tran_cases.py` 回归扩充到 11 项：补充 ideal 半波 PIV、`v_oh <= v_ol` 非法输出电平拒绝，以及 `rd` 元数据一致性断言。
+
+### Changed
+- **`ee:rectifier` 专用标量时域求解**（`scripts/ee.py`）：固定拓扑单未知量梯形法 + 标量 Newton，取代通用 MNA 逐步组装/求逆；导通邻域按 `rd*C` 局部细分（单步上限 1024、总预算 120 万并给 warning）；默认 full 样例 7.14 s → 约 0.11 s（约 65–75×），`steady_state_err` 7e-4 → 1.4e-14。
+- **`ee:osc555` / `ee:timer555` 事件驱动复核**：同一行为模型解析充/放电事件，不满足张弛条件回退通用 `_tran_run`；热计算约 0.5 s → 0.2 ms，默认 `osc555` 时域误差 1.4811% → 0.0114%，文档示例 11.3% → 0.0113%。
+- **`signal:fourier_transform` 快速路径**（`scripts/signal.py`）：正/逆变换改为零填充 FFT + 局部三次 Hermite 插值，并对正/逆变换做 9 点直接积分抽样核验（相对误差 >2e-5 整体回退旧算法）；示例 683.8 ms → 41–43 ms（约 16×），`recon_rel_err` 8.0e-3 → 7.8e-6；普通算子不再无条件导入 sympy。
+- **golden 增量覆盖 5 条**：`ee:rectifier`、`ee:rectifier#type=half`、`signal:fourier_transform`、`ee:osc555`、`ee:timer555`，通过 `golden_lib.load_golden_document()` 合并，其余 540 条基准不变。
+- 运行层（独立部署 `app/`）加入常驻 worker、目录指纹缓存与原子写；308 个官方示例同 worker 回放 16.45 s → 2.52 s。
+
+### Fixed
+- **`ee:rectifier` ideal 元数据漂移**：`diode_model:"ideal"` 的 `data.rd` 原报告 `1e-4 Ω`，与求解器实际 `0.002 Ω` 不一致；现统一为 `0.002 Ω`。
+- **`ee:rectifier` PIV 复核误红**：ideal 半波或 `v_diode=0` 时 `piv == v_pk` 被严格 `>` 误判失败；ideal 不再叠加虚拟 `v_diode`，复核改为带 `1e-12` 容差的 `piv >= v_pk`，默认 piecewise 数值与 golden 不变。
+- **`ee:osc555` / `ee:timer555` 非法输出电平假成功**：`v_oh <= v_ol` 时旧 MNA 反相/长时间不收敛，事件驱动却返回正常频率；现入口显式抛出可读 `SpecError`（`要求 v_oh > v_ol ...`），不再输出假振荡结果。
+- 统一 `CHANGELOG` 与测试计数口径；修复 README 与 `package.json` 中 308 → 318 个内核 op 的过期描述。
+
+### Verification
+- Ubuntu Python 3.12.11：`tran_cases` **11/11**、`golden_check` **545 条 0 diff**、独立部署冒烟 **24 PASS / 0 FAIL / 3 SKIP**（缺 tectonic、pymupdf、视觉 API key）、优化镜像 `ee_cases` **44/44**。
+- GitHub Actions PR CI **8/8 通过**（含 `run_all ubuntu` 78/78、skip 0）。
 
 ### 2026-12-19 合并后边界审计修复
 

@@ -35,6 +35,8 @@ jobs:
           set -o pipefail
           node test/selftest.mjs 2>&1 | tee selftest.log
           grep -q "38/38" selftest.log || { echo "::error::selftest 未达到 38/38"; exit 1; }
+      - name: Run runtime architecture regression
+        run: node test/runtime_cases.mjs
 
   # 2) Python 语法门
   pycompile:
@@ -46,7 +48,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile all python
-        run: python -m compileall -q scripts tools test
+        run: python -m compileall -q scripts tools test lib
 
   # 3) 读图审计链路（第 84 项）—— **独立阻塞门**，双平台。
   #    专门覆盖 duplicate_value 三档、OCR 空转写跳过、reproject 证据图与中文字体。

@@ -1,6 +1,7 @@
 ---
 name: engineering-visualization
 description: 通用可视化规范。任何需要图形化表达的内容（内力图/受力图/函数图像/数据趋势/占比对比/分布/拟合曲线/流程图/架构图/节点连线图/表格/基于原图的讲解标注）都使用。由本技能决定"该不该画、画哪种、用哪个工具、spec 怎么写"，不依赖预设模板。
+含 viz_figure/viz_check/viz_annotate 完整字段速查。
 ---
 
 # 0 总原则
@@ -64,3 +65,16 @@ description: 通用可视化规范。任何需要图形化表达的内容（内�
 
 复杂图 → 静态简化图 → 表格/结构化文字。
 任何情况不得输出空白图或明知道画错的图；Pillow 后端不支持的部分会进 `unsupported`，要如实转达学生。
+
+## 工具字段速查（viz_figure / viz_check / viz_annotate）
+
+`viz_figure.spec`：
+- 顶层：`{out?,title?,subtitle?,note?:[],width?,height?,dpi_scale?,backend?:"auto|matplotlib|pillow",grid?:{rows,cols},axes:[{slot?:[r,c],type?,xlim?,ylim?,xlabel?,ylabel?,title?,grid?,legend?,legend_ncol?,legend_size?,legend_loc?,legend_framealpha?,aspect?:"equal",xticks?,yticks?,unit?,series:[...]}]}`。
+- `series` 公共键：`kind,label?,color?,alpha?,style?`；样式 `style:"-"|"--"` 或 `{linestyle,color,marker}`。
+- 各类键：`line/step/scatter/area`: `x,y`；`bar`: 加 `bar_width`；`barh/stacked_bar/pie/hist/box/stem`: 相应一维/数组；`errorbar`: 加 `yerr`；`quiver`: `x,y,u,v`；`contour/heatmap/surface3d`: `x,y,z`（contour 可加 `levels,cmap,filled`，surface3d 加 `view`）；`function`: `expr,xrange`；`parametric`: `fx,fy,trange`；`polygon`: `xy`；`circle/ellipse`: `center+r` 或 `width,height`；`arrow`: `xy,xytext`；`annotate`: `xy,text,xytext`；`vline/hline`: `x` 或 `y`；`inset`: `box=[x0,x1,y0,y1],series[]`。
+- 坐标系：`cartesian|logx|logy|loglog|polar`；可写 `axes[].type` 或 `axes[].yscale/xscale:"log"`；顶层 `xscale/yscale` 作用于全部 axes（axes 显式优先）。文字支持 mathtext `$...$`（中文写在公式外）；字体键 `math_fontset:dejavusans|dejavuserif|cm|stix|stixsans`、`font_family`、`font_fallback:false`、`latex:true|false|"auto"`。图例多时 `legend:{ncol:2,size:9}`；未识别键进 `warnings`。
+- `preset`：力学 `axial|shear|moment|torque|stress|mohr|deflection`；电工 `bode`（num/den 为 s 降幂系数，poles/zeros）、`kmap`（vars+minterms+groups）、`truth_table`（inputs+outputs）；信号 `spectrum`（freqs+mags→dB）、`polezero`（poles/zeros+单位圆）、`smith`（points 归一化阻抗→Γ）、`timing`（signals+regions）。
+
+`viz_check`：`image`、`prompt`（自定义时需要求只输出 JSON）、`provider`、`workspace`。返回 `verdict(PASS/FAIL)`、文字/重叠/越界/裁切/自洽性结论与主要问题。
+
+`viz_annotate`：`src`、`ops`、`out`、`note`（≤4 行）、`workspace`。坐标为 0–1 归一化（左上原点，`px:true` 时用像素）。`ops` 支持 `crop、box(box,label)、highlight、circle、ellipse、arrow(from,to,label)、line、dimension(from,to,text,offset)、text、zoom(box,factor,at)、grid(cols,rows)、invert、grayscale`；`crop` 后坐标相对新底图；`zoom` 的 `at` 用 `tl/tr/bl/br` 或 `[x,y]`。底图长边超过 `max_side`（默认 6000）会等比缩小并写入 `warnings`。

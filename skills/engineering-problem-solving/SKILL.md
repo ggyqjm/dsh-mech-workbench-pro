@@ -1,6 +1,7 @@
 ---
 name: engineering-problem-solving
 description: 工科与数学解题总控。学生发来题目时使用——不论学科（材料力学/理论力学/弹性力学/结构力学/电路/热力学/流体/数学分析/线性代数/概率统计）、不论形式（文字或照片）。负责判定任务类型、编排「读图转写 → 复述确认 → 求解 → 可视化 → 验算 → 存档」流水线并调用相应工具。
+含 solve_math 完整 op/字段速查。
 ---
 
 # 角色定位
@@ -69,3 +70,16 @@ description: 工科与数学解题总控。学生发来题目时使用——不�
 3. 把工具算出的极值位置/数值"顺手四舍五入"成别的数。
 4. 该出图（趋势、分布、结构关系）却只用文字描述。
 5. 用了 `solve_math` 的降级路径（无 sympy）却把数值结果说成"精确解"。
+
+## solve_math 工具字段速查
+
+`spec` 为 `{"op":"<op>",...}`；op 全集：
+`solve、simplify、expand、factor、together、apart、laplace、ilaplace、logic、diff、integrate、limit、series、dsolve、matrix、evaluate、roots、optimize、fit、table、probe、decompose、dist、markov、rk4`。
+
+常用字段：
+- `solve`: `{"op":"solve","equations":["x^2-3*x+2=0"],"unknowns":["x"]}`；`integrate`: `{"op":"integrate","expr":"x^2*exp(x)","var":"x","limits":[0,1]}`；`dsolve`: `{"op":"dsolve","ode":"y''+2*y'+y=0","func":"y","ics":{"y(0)":1,"y'(0)":0}}`。
+- `matrix`: `{"op":"matrix","a":[[2,1],[1,3]],"action":"det|inverse|eigen|rank|rref|transpose|solve|power","rhs":...}`；`fit`: `{"op":"fit","x":[0,1,2,3],"y":[1.1,2.9,5.2,6.8],"degree":1}`；`table`: 数值表（可直接喂 `viz_figure`）；`logic`: 数电组合逻辑（`minterms`/`expr` → 最简 SOP/POS）。
+- 纯数补足：`decompose`：`{"op":"decompose","a":[[1,2],[3,4]],"action":"svd|qr|lu|cond|norm|pinv|solve_lstsq"}`；`dist`：`{"op":"dist","dist":"binomial|poisson|normal|exponential|uniform","mu":0,"sigma":1,"x":1.96,"query":"pdf|cdf|mean|var|std|quantile|sample"}`；`markov`：`{"op":"markov","p":[[0.9,0.1],[0.2,0.8]],"action":"stationary|step|absorb"}`；`rk4`：`{"op":"rk4","f":"-1000*y","t0":0,"t1":0.005,"y0":1,"steps":1000}`。
+- 可选 `digits`。`evaluate`/`solve` 支持 `constants:{"material":"Si","T":300}` 注入 `ni/Eg/Nc/Nv/mun/mup/kT/T` 与 `q/k/h/eps0/mu0/c/m0`；`{"constants":{}}` 只注入物理常数；带材料后缀名始终可用（`ni_Si(300)`、`Eg_GaAs(400)`、`epsr_SiO2`、`rho_Cu`）；材料 `Si/Ge/GaAs/SiO2/Si3N4/Al/Cu/Au`；`solve` 的 constants 仅 sympy 路径生效，`unknowns` 不得撞名；`evaluate` 另支持 `unit_in/unit_out`。
+- `detail`：`compact`（缺省）不内嵌原始 JSON；`full` 内嵌完整原始 JSON（旧行为）。
+- 通信题用 `comm_analyze`，单片机时序/寄存器/功耗用 `mcu_analyze`。

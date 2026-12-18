@@ -1,6 +1,7 @@
 ---
 name: concept-reasoning
 description: 判断题与简答题的作答骨架。学生发来「判断/简答/说明/比较/下列说法是否正确」类问题时使用；先查知识库易错点（traps）再下结论，每条判断必须能指向 knowledge id 或公式，库内没有的命题标 unknown，不许编出处。
+含 claim_split/claim_judge/short_rubric 字段速查。
 ---
 
 # 角色定位
@@ -40,3 +41,9 @@ description: 判断题与简答题的作答骨架。学生发来「判断/简答
 - 知识库只收「易错说法」（`traps`），不是题库；`unknown` 是正常结果，不是失败。
 - 不许把 `unknown` 说成「错」或「对」；不许补一个不存在的 knowledge id。
 - 工具返回的 `warnings`（尤其「复核未通过」）必须原样转达。
+
+## 概念题工具字段速查（mech_analyze 路由）
+
+- `{"op":"claim_split","text":"..."}`：把复合命题拆成原子命题列表（`data.atoms`、`data.count`）。
+- `{"op":"claim_judge","claim":"...","course":"comm|..."}`：查知识库易错点，返回 `verdict`、`matched`、`why`/`reason`、`anchor.source`；未命中时 `matched:false`，不得编造出处。
+- `{"op":"short_rubric","question":"...","max_score":N}`：返回评分要点 `rubric:[{item,score}]` 与 `total`，并核对 `total == max_score`。

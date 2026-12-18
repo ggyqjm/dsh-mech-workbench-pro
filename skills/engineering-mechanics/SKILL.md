@@ -1,6 +1,7 @@
 ---
 name: engineering-mechanics
 description: 工程力学专项规范。材料力学（拉压/剪切/扭转/弯曲、应力状态与强度理论、组合变形）、理论力学（静力平衡、受力分析）、弹性力学（平面应力/应变、主应力、莫尔圆）、结构静力（反力、内力）的符号约定、答题骨架与必做校核。学生发来轴力图/剪力图/弯矩图/扭矩图、支座反力、应力强度校核类题目时使用。
+含 mech_analyze/mech_diagram 完整字段速查。
 ---
 
 # 工程力学题解规范
@@ -93,3 +94,15 @@ description: 工程力学专项规范。材料力学（拉压/剪切/扭转/弯�
 - 超出覆盖范围（静不定、变截面、稳定、塑性、大变形）要**明确说明**，不给无依据的数字。
 - 图或转写有不确定处，复述给学生确认后再继续。
 - 引用工具返回的 `checks`、`warnings`、`extrema` 作为证据；不要写"我算过了"。
+
+## 工具字段速查（mech_analyze / mech_diagram）
+
+`mech_analyze.spec`：
+- 杆/梁/轴：`{kind:"bar|beam|shaft", length, units, supports:[{x,type}], section:{shape,params,E}, stations?, segments?:[{x0,x1,E,I}], loads:[{type:"point_force",x,value,dir}|{type:"distributed",x0,x1,q0,q1,dir}|{type:"point_moment",x,value}|{type:"point_torque",x,value}]}`。
+- 桁架/刚架：`{kind:"truss|frame", nodes:[{name,x,y}], members:[{name,a,b,section|EA,EI}], supports:[{node,type}], loads:[{node,Fx,Fy,Mz}], member_udl?:[{member,q}]}`。
+- `deformation` 需 `section.E`；静不定自动走力法：`determinate:false, solved_by:"force_method"`；符号约定见本技能。
+- 概念题路由：`{op:"claim_split",text}` / `{op:"claim_judge",claim,course}` / `{op:"short_rubric",question,max_score}`（判据来自 assets/knowledge，走 concept 内核）。
+- 学科内核路由：`op` 写成 `em:<op>` / `dsp:<op>` / `analog:<op>` / `process:<op>` / `digital:<op>` / `ic:<op>` / `hf:<op>`，转到 `scripts/<前缀>.py`；例 `{op:"em:electrostatics",kind:"parallel_plate",q:1e-9,area:0.01,d:1e-3}`。
+- `detail`：`compact`（缺省）极值+每图≤9 关键点，不内嵌原始 JSON；`full` 全量点+完整原始 JSON；画图或需精确曲线用 `full`。
+
+`mech_diagram.spec`：`{preset（旧 kind 等价）:"axial|shear|moment|torque|stress|mohr|deflection", unit, title, x_label, xlim, ylim, segments:[{x0,x1,value,label}], points:[{x,value}], dist:[{y,sigma}], sigma_x, sigma_y, tau_xy, neutral_axis, type:"linear|parabolic", marks:[{x,value,text}], footnotes:[], panels:[...同结构], width, height, dpi_scale, backend}`。例 `{"preset":"moment","unit":"kN·m","points":[{"x":0,"value":0},{"x":2,"value":10},{"x":4,"value":0}]}`。

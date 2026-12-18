@@ -2601,6 +2601,39 @@ def op_fsm(spec, result):
 # ---------------------------------------------------------------------
 # op = fermi_dirac：费米-狄拉克统计（P3）
 # ---------------------------------------------------------------------
+_FD_ETA3_CACHE = {}
+
+
+def _fermi_half_integral(eta_v):
+    """F_{1/2}(η) 数值积分（8192 段 Simpson；numpy 向量化，与原逐点实现等价）。"""
+    upper = max(eta_v + 60.0, 20.0)
+    n_seg = 8192
+    h_step = upper / n_seg
+    x = np.linspace(0.0, upper, n_seg + 1)
+    with np.errstate(over="ignore"):
+        den = 1.0 + np.exp(np.minimum(x - eta_v, 700.0))
+    g = np.sqrt(x) / den
+    weights = np.ones(n_seg + 1)
+    weights[1:n_seg:2] = 4.0
+    weights[2:n_seg:2] = 2.0
+    total = float(np.dot(weights, g))
+    return 2.0 / math.sqrt(math.pi) * total * h_step / 3.0
+
+
+def _fermi_boltzmann_eta_threshold():
+    """玻尔兹曼近似偏差 ≤3% 的 η 阈值（仅取决于常数，首次计算后进程内复用）。"""
+    if "v" not in _FD_ETA3_CACHE:
+        eta_3pct = None
+        e = 0.0
+        while e > -20:
+            if abs(_fermi_half_integral(e) / math.exp(e) - 1.0) <= 0.03:
+                eta_3pct = e
+                break
+            e -= 0.1
+        _FD_ETA3_CACHE["v"] = eta_3pct
+    return _FD_ETA3_CACHE["v"]
+
+
 @op_register("fermi_dirac", "fd")
 def op_fermi_dirac(spec, result):
     """费米-狄拉克载流子浓度：n = Nc·F_{1/2}(η)，η=(EF−EC)/kT；与玻尔兹曼对比给出适用范围。
@@ -2623,20 +2656,13 @@ def op_fermi_dirac(spec, result):
         eta = 0.0
     nc = _c._nc_T(mat, t_k)
 
-    def f_half(eta_v):
-        upper = max(eta_v + 60.0, 20.0)
+    _f_cache = {}
 
-        def g(x):
-            s = math.sqrt(x)
-            return s / (1.0 + math.exp(min(x - eta_v, 700.0)))
-        # Simpson 自适应：先粗分 4096 段（η+60 截断，尾部 e^{-60} 可忽略）
-        n_seg = 8192
-        h_step = upper / n_seg
-        total = g(0.0) + g(upper)
-        for i in range(1, n_seg):
-            total += g(i * h_step) * (4.0 if i % 2 else 2.0)
-        integral = total * h_step / 3.0
-        return 2.0 / math.sqrt(math.pi) * integral
+    def f_half(eta_v):
+        key_v = float(eta_v)
+        if key_v not in _f_cache:
+            _f_cache[key_v] = _fermi_half_integral(key_v)
+        return _f_cache[key_v]
 
     f_val = f_half(eta)
     n_fd = nc * f_val
@@ -2663,14 +2689,8 @@ def op_fermi_dirac(spec, result):
                  abs(ratio_m4 - expect_m4) <= 1e-4,
                  "比值 %.6f vs %.6f" % (ratio_m4, expect_m4))
 
-    # 适用范围：玻尔兹曼偏差 3% / 10% 的 η（数值扫描）
-    eta_3pct = None
-    e = 0.0
-    while e > -20:
-        if abs(f_half(e) / math.exp(e) - 1.0) <= 0.03:
-            eta_3pct = e
-            break
-        e -= 0.1
+    # 适用范围：玻尔兹曼偏差 3% / 10% 的 η（数值扫描；结果与输入无关，进程内缓存）
+    eta_3pct = _fermi_boltzmann_eta_threshold()
     if eta >= -1.0:
         result.warnings.append("退化哨兵：η=%.3g ≥ −1（n/Nc=%.4f），玻尔兹曼统计偏差显著，"
                                "必须用 FD 结果（玻尔兹曼值只作对照）" % (eta, ratio))

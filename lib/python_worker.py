@@ -279,8 +279,11 @@ def main(argv):
     idle_since = time.monotonic()
     while True:
         if not os.path.exists(req_path):
-            time.sleep(POLL_SECONDS)
-            if time.monotonic() - idle_since >= idle_ttl:
+            # 请求刚落地的热窗口用 1 ms 轮询压低往返延迟；空闲超过 250 ms
+            # 回落到 4 ms，避免常驻进程持续空转占 CPU。
+            elapsed = time.monotonic() - idle_since
+            time.sleep(0.001 if elapsed < 0.25 else POLL_SECONDS)
+            if elapsed >= idle_ttl:
                 break
             continue
         try:

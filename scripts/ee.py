@@ -50,6 +50,7 @@ ops
 3. stdout 恰好一个 JSON；报错说人话。
 """
 
+import ast
 import cmath
 import difflib
 import json
@@ -2898,31 +2899,38 @@ def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
 
     max_total_steps = 1200000
     budget_hit = False
+    # 只保留末两个纹波周期的波形（结果只用到末两周期），前面上百万步的
+    # 逐点 list.append + 数组转换全部省掉；总点数用 total_points 精确回报。
+    store_from = (cycles - 2) * T - 1e-15
     times = []
     vo = []
     id_arr = []
     v = -(drops * von_s) if solver_model == "piecewise" else 0.0
     ip = 0.0
     vp = v
-    times.append(0.0)
-    vo.append(v)
-    id_arr.append(0.0)
+    total_points = 1
     t_prev = 0.0
+    sin = math.sin
+    exp = math.exp
+    twopi_f = 2.0 * math.pi * f_mains
+    is_full = rtype == "full"
+    is_shockley = solver_model == "shockley"
+    inv_rtot = 1.0 / rtot
 
     for kb in range(1, nsteps_base + 1):
         t_end = kb * h_base
         nsub = 1
         if refine_tau:
             t_mid = t_prev + 0.5 * h_base
-            v_s = v_pk_in * math.sin(2.0 * math.pi * f_mains * t_prev)
-            v_m = v_pk_in * math.sin(2.0 * math.pi * f_mains * t_mid)
-            v_e = v_pk_in * math.sin(2.0 * math.pi * f_mains * t_end)
-            if rtype == "full":
+            v_s = v_pk_in * sin(twopi_f * t_prev)
+            v_m = v_pk_in * sin(twopi_f * t_mid)
+            v_e = v_pk_in * sin(twopi_f * t_end)
+            if is_full:
                 v_s, v_m, v_e = abs(v_s), abs(v_m), abs(v_e)
             # 只有源电压可能高于 v+vth（留 5% 峰值裕量）的基步才细分。
             if max(v_s, v_m, v_e) > v - vth - refine_margin:
                 nsub = nsub_full
-                if len(times) + nsub > max_total_steps:
+                if total_points + nsub > max_total_steps:
                     nsub = 1
                     if not budget_hit:
                         budget_hit = True
@@ -2933,14 +2941,29 @@ def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
         gc = 2.0 * cap / hk
         for j in range(1, nsub + 1):
             t = t_end if j == nsub else t_prev + j * hk
-            ph = 2.0 * math.pi * f_mains * t
-            vs = v_pk_in * math.sin(ph)
-            vrec = abs(vs) if rtype == "full" else vs
+            vs = v_pk_in * sin(twopi_f * t)
+            vrec = abs(vs) if is_full else vs
             converged = False
             v_new = v
             dv = 0.0
             for _it in range(40):
-                i_d, g = conduction(vrec, v_new)
+                if is_shockley:
+                    vd = (vrec - v_new) / drops
+                    x = vd / vt
+                    if x > 40.0:
+                        x = 40.0
+                    cur = is_val * (exp(x) - 1.0)
+                    if cur <= 0.0:
+                        i_d, g = 0.0, 0.0
+                    else:
+                        g = is_val * exp(x) / vt / drops
+                        i_d, g = cur, max(g, 1e-12)
+                else:
+                    vd_tot = vrec - v_new
+                    if vd_tot > vth:
+                        i_d, g = (vd_tot - vth) / rtot, inv_rtot
+                    else:
+                        i_d, g = 0.0, 0.0
                 f_val = gc * (v_new - vp) - ip + i_load - i_d
                 jac = gc + g
                 dv = -f_val / jac
@@ -2954,18 +2977,29 @@ def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
                     residual=abs(dv), last_t=t,
                 )
             v = v_new
-            i_d, _g = conduction(vrec, v)
+            if is_shockley:
+                vd = (vrec - v) / drops
+                x = vd / vt
+                if x > 40.0:
+                    x = 40.0
+                cur = is_val * (exp(x) - 1.0)
+                i_d = cur if cur > 0.0 else 0.0
+            else:
+                vd_tot = vrec - v
+                i_d = (vd_tot - vth) / rtot if vd_tot > vth else 0.0
             ip_new = gc * (v - vp) - ip
-            times.append(float(t))
-            vo.append(v)
-            id_arr.append(i_d)
+            total_points += 1
+            if t >= store_from:
+                times.append(float(t))
+                vo.append(v)
+                id_arr.append(i_d)
             vp, ip = v, ip_new
         t_prev = t_end
 
     times = np.asarray(times, dtype=float)
     vo = np.asarray(vo, dtype=float)
     id_arr = np.asarray(id_arr, dtype=float)
-    return {"times": times, "vo": vo, "i_d": id_arr, "total_points": len(times),
+    return {"times": times, "vo": vo, "i_d": id_arr, "total_points": total_points,
             "grid_warning": grid_warning}
 
 
@@ -3137,7 +3171,7 @@ def op_rectifier(spec, result):
         "ripple": ripple, "conduction_angle_deg": conduction_angle,
         "i_peak_diode": i_peak_diode, "t_charge": t_charge,
         "diode_model": model, "von": von, "rd": rd,
-        "cycles": cycles, "tstop": tstop, "points": int(len(ts)),
+        "cycles": cycles, "tstop": tstop, "points": int(run.get("total_points", len(ts))),
         "steady_state_err": ss_err,
         "compare": {"linear_v": v_dc_linear, "exp_v": v_dc_exp, "tran_v": v_avg,
                     "linear_vs_tran_pct": lin_pct, "exp_vs_tran_pct": exp_pct,
@@ -4080,6 +4114,257 @@ def op_nonsinusoidal_rms(spec, result):
     return result.to_dict()
 
 
+def _pe_const(node):
+    """受限 AST 常量求值（仅数字/一元/四则运算），用于初等卷积快路径。"""
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp):
+        val = _pe_const(node.operand)
+        if isinstance(node.op, ast.USub):
+            return -val
+        if isinstance(node.op, ast.UAdd):
+            return val
+    if isinstance(node, ast.BinOp):
+        left, right = _pe_const(node.left), _pe_const(node.right)
+        if isinstance(node.op, ast.Add):
+            return left + right
+        if isinstance(node.op, ast.Sub):
+            return left - right
+        if isinstance(node.op, ast.Mult):
+            return left * right
+        if isinstance(node.op, ast.Div):
+            if right == 0:
+                raise ValueError("除零")
+            return left / right
+        if isinstance(node.op, ast.Pow):
+            if not math.isfinite(right) or abs(right) > 1000:
+                raise ValueError("幂指数过大")
+            try:
+                val = left ** right
+            except (OverflowError, ZeroDivisionError) as exc:
+                raise ValueError("幂运算溢出/除零") from exc
+            if isinstance(val, complex) or not math.isfinite(float(val)):
+                raise ValueError("常量幂结果非实数或非有限")
+            return float(val)
+    raise ValueError("不是常量表达式")
+
+
+def _pe_linear(node):
+    """把含 t 的表达式解析为 (coef_t, const)，仅接受线性式 a*t+b。"""
+    if isinstance(node, ast.Name) and node.id == "t":
+        return 1.0, 0.0
+    if isinstance(node, ast.UnaryOp):
+        a, b = _pe_linear(node.operand)
+        if isinstance(node.op, ast.USub):
+            return -a, -b
+        if isinstance(node.op, ast.UAdd):
+            return a, b
+    if isinstance(node, ast.BinOp):
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            a1, b1 = _pe_linear(node.left)
+            a2, b2 = _pe_linear(node.right)
+            sign = -1.0 if isinstance(node.op, ast.Sub) else 1.0
+            return a1 + sign * a2, b1 + sign * b2
+        if isinstance(node.op, ast.Mult):
+            try:
+                c = _pe_const(node.left)
+                a, b = _pe_linear(node.right)
+                return c * a, c * b
+            except Exception:
+                c = _pe_const(node.right)
+                a, b = _pe_linear(node.left)
+                return c * a, c * b
+        if isinstance(node.op, ast.Div):
+            c = _pe_const(node.right)
+            a, b = _pe_linear(node.left)
+            if c == 0:
+                raise ValueError("除零")
+            return a / c, b / c
+    try:
+        return 0.0, _pe_const(node)
+    except Exception:
+        pass
+    raise ValueError("不是线性式")
+
+
+def _pe_parse_expr(text):
+    """解析单基项表达式：c、c*t**n、c*exp(a*t)、c*sin(w*t)、c*cos(w*t)。
+
+    返回 (coeff, basis)；basis 为 None（常数）或 ('mono', n)/('exp', a)/('sin', w)/('cos', w)。
+    不支持的复杂表达式抛出异常 → 调用方回退 sympy 通用积分。
+    """
+    node = ast.parse(str(text).replace("^", "**"), mode="eval").body
+
+    def basis_mul(coeff, left, right):
+        if left is None:
+            return coeff * right
+        if right is None:
+            return coeff * left
+        if left[0] == "mono" and right[0] == "mono":
+            n = left[1] + right[1]
+            if n > 12:
+                raise ValueError("指数过大")
+            return coeff, ("mono", n)
+        raise ValueError("仅支持单项乘积")
+
+    c_t, b_t = 1.0, None
+    # 用递归解析支持 "2*exp(-2*t)"、"exp(-2*t)*2"、"t**2" 等单项形式
+    def walk(nd):
+        if isinstance(nd, ast.Constant):
+            return _pe_const(nd), None
+        if isinstance(nd, ast.Name) and nd.id == "t":
+            return 1.0, ("mono", 1)
+        if isinstance(nd, ast.UnaryOp):
+            if isinstance(nd.op, (ast.USub, ast.UAdd)):
+                c, b = walk(nd.operand)
+                return (-c if isinstance(nd.op, ast.USub) else c), b
+            raise ValueError("不支持的一元运算")
+        if isinstance(nd, ast.BinOp):
+            if isinstance(nd.op, (ast.Add, ast.Sub)):
+                c1, b1 = walk(nd.left)
+                c2, b2 = walk(nd.right)
+                sign = -1.0 if isinstance(nd.op, ast.Sub) else 1.0
+                if b1 is not None and b2 is not None:
+                    raise ValueError("多基项求和")
+                if b1 is None and b2 is None:
+                    return c1 + sign * c2, None
+                if b1 is not None:
+                    return c1 + sign * c2, b1
+                return sign * c2 + c1, b2
+            if isinstance(nd.op, ast.Mult):
+                c1, b1 = walk(nd.left)
+                c2, b2 = walk(nd.right)
+                if b1 is None:
+                    return c1 * c2, b2
+                if b2 is None:
+                    return c1 * c2, b1
+                if b1[0] == "mono" and b2[0] == "mono":
+                    n = b1[1] + b2[1]
+                    if n > 12:
+                        raise ValueError("指数过大")
+                    return c1 * c2, ("mono", n)
+                raise ValueError("多基项乘积")
+            if isinstance(nd.op, ast.Div):
+                c1, b1 = walk(nd.left)
+                c2, b2 = walk(nd.right)
+                if b2 is not None or c2 == 0:
+                    raise ValueError("只能除以常数")
+                return c1 / c2, b1
+            if isinstance(nd.op, ast.Pow):
+                if isinstance(nd.left, ast.Name) and nd.left.id == "t":
+                    exp = _pe_const(nd.right)
+                    if exp < 0 or abs(exp - round(exp)) > 1e-12 or exp > 12:
+                        raise ValueError("t 的幂必须是非负整数")
+                    return 1.0, ("mono", int(round(exp)))
+                return _pe_const(nd), None
+            raise ValueError("不支持的运算")
+        if isinstance(nd, ast.Call) and isinstance(nd.func, ast.Name) and len(nd.args) == 1:
+            fname = nd.func.id
+            if fname not in ("exp", "sin", "cos"):
+                raise ValueError("不支持的函数")
+            a, b = _pe_linear(nd.args[0])
+            if fname == "exp":
+                if abs(a) <= 1e-15:
+                    return math.exp(b), None
+                if abs(b) > 1e-15:
+                    return math.exp(b), ("exp", a)
+                return 1.0, ("exp", a)
+            if abs(b) > 1e-15:
+                raise ValueError("三角函数相位偏移回退 sympy")
+            if a == 0:
+                return (1.0 if fname == "cos" else 0.0), None
+            return 1.0, (fname, a)
+        raise ValueError("不支持的语法")
+
+    coeff, basis = walk(node)
+    if not math.isfinite(coeff):
+        raise ValueError("系数非有限")
+    return coeff, basis
+
+
+def _pe_eval_basis(coeff, basis, xs):
+    xs = np.asarray(xs, dtype=float)
+    if basis is None:
+        return np.full(xs.shape, coeff, dtype=float)
+    kind, param = basis
+    if kind == "mono":
+        return coeff * (xs ** param)
+    if kind == "exp":
+        with np.errstate(over="ignore", invalid="ignore"):
+            return coeff * np.exp(param * xs)
+    if kind == "sin":
+        return coeff * np.sin(param * xs)
+    return coeff * np.cos(param * xs)
+
+
+def _pe_fmt(val):
+    text = "%.12g" % val
+    return text
+
+
+def _pe_convolve_exact(f_parsed, g_parsed, t):
+    """初等单项卷积解析解（仅用于 t_min=0）。返回 (value, expr_text) 或抛异常。"""
+    af, bf = f_parsed
+    ag, bg = g_parsed
+    if bg is None:
+        # ∫_0^t af*f_basis(τ) dτ * ag
+        scale = af * ag
+        if bf is None:
+            return scale * t, "%s*t" % _pe_fmt(scale)
+        kind, p = bf
+        if kind == "mono":
+            val = scale * t ** (p + 1) / (p + 1)
+            return val, "%s*t**%d" % (_pe_fmt(scale / (p + 1)), p + 1)
+        if kind == "exp":
+            val = scale * (math.exp(p * t) - 1.0) / p
+            return val, "%s*(exp(%s*t) - 1)" % (_pe_fmt(scale / p), _pe_fmt(p))
+        if kind == "sin":
+            val = scale * (1.0 - math.cos(p * t)) / p
+            return val, "%s*(1 - cos(%s*t))" % (_pe_fmt(scale / p), _pe_fmt(p))
+        val = scale * math.sin(p * t) / p
+        return val, "%s*sin(%s*t)" % (_pe_fmt(scale / p), _pe_fmt(p))
+    if bf is None:
+        return _pe_convolve_exact(g_parsed, f_parsed, t)
+    if bf[0] == "mono" and bg[0] == "mono":
+        n, m = bf[1], bg[1]
+        coef = af * ag * math.factorial(n) * math.factorial(m) / math.factorial(n + m + 1)
+        val = coef * t ** (n + m + 1)
+        return val, "%s*t**%d" % (_pe_fmt(coef), n + m + 1)
+    if bf[0] == "exp" and bg[0] == "exp":
+        a, b = bf[1], bg[1]
+        if abs(a - b) <= 1e-12 * max(1.0, abs(a), abs(b)):
+            val = af * ag * t * math.exp(a * t)
+            return val, "%s*t*exp(%s*t)" % (_pe_fmt(af * ag), _pe_fmt(a))
+        val = af * ag * (math.exp(a * t) - math.exp(b * t)) / (a - b)
+        return val, "%s*(exp(%s*t) - exp(%s*t))" % (
+            _pe_fmt(af * ag / (a - b)), _pe_fmt(a), _pe_fmt(b))
+    if (bf[0] == "exp" and bg[0] == "mono") or (bf[0] == "mono" and bg[0] == "exp"):
+        if bf[0] == "exp":
+            a, n = bf[1], bg[1]
+        else:
+            a, n = bg[1], bf[1]
+        coeff = af * ag
+        if abs(a) <= 1e-12:
+            val = coeff * t ** (n + 1) / (n + 1)
+            return val, "%s*t**%d" % (_pe_fmt(coeff / (n + 1)), n + 1)
+        # I_n = n!/a^(n+1) · (e^{a t} − Σ_{k=0}^n (a t)^k/k!)
+        coef = coeff * math.factorial(n) / (a ** (n + 1))
+        val = coef * (math.exp(a * t) - sum((a * t) ** k / math.factorial(k)
+                                             for k in range(n + 1)))
+        pieces = []
+        for k in range(n + 1):
+            ck = (a ** k) / math.factorial(k)
+            if k == 0:
+                pieces.append(_pe_fmt(ck))
+            elif k == 1:
+                pieces.append("(%s)*t" % _pe_fmt(ck))
+            else:
+                pieces.append("(%s)*t**%d" % (_pe_fmt(ck), k))
+        poly_text = " + ".join(pieces)
+        return val, "%s*(exp(%s*t) - (%s))" % (_pe_fmt(coef), _pe_fmt(a), poly_text)
+    raise ValueError("该基项组合回退 sympy")
+
+
 @op_register("convolution_continuous")
 def op_convolution_continuous(spec, result):
     """连续卷积：解析积分（随包 sympy，可用时）+ 数值分段积分（图解法）双路径对照。"""
@@ -4096,22 +4381,38 @@ def op_convolution_continuous(spec, result):
     n_grid = int(_fnum(spec, "n_grid", default=2000.0))
     if n_grid < 32 or n_grid > 20000:
         raise SpecError("n_grid（卷积积分网格数）应在 [32, 20000]，收到 %d" % n_grid)
-    _ensure_pylibs()
-    try:
-        import sympy as sp
-    except Exception as exc:
-        raise SpecError("该 op 的表达式入口需要随包 .pylibs 的 sympy（%s）；.pylibs 不允许改动，"
-                        "请确认插件目录完整" % exc)
-    t_sym = sp.Symbol("t", real=True)
-    tau = sp.Symbol("tau", real=True)
-    try:
-        # locals 把 sympify 生成的 Symbol("t") 统一成带 real 假设的 t_sym，否则 subs 静默失效
-        f_sym = sp.sympify(f_text.replace("^", "**"), locals={"t": t_sym})
-        g_sym = sp.sympify(g_text.replace("^", "**"), locals={"t": t_sym})
-    except Exception as exc:
-        raise SpecError("表达式无法解析：%s（只接受数学表达式，变量 t）" % exc)
-    f_num = sp.lambdify(t_sym, f_sym, "numpy")
-    g_num = sp.lambdify(t_sym, g_sym, "numpy")
+    # 初等单项快路径（多项式/指数/单频三角，t_min=0）：避免为简单卷积付
+    # sympy 冷导入（约 1.4 s）与符号化简成本；复杂表达式自动回退原 sympy 路径。
+    f_parsed = g_parsed = None
+    if t_min == 0.0:
+        try:
+            f_parsed = _pe_parse_expr(f_text)
+            g_parsed = _pe_parse_expr(g_text)
+        except Exception:
+            f_parsed = g_parsed = None
+    sp = None
+    t_sym = tau = f_sym = g_sym = None
+    if f_parsed is not None and g_parsed is not None:
+        f_num = lambda xs: _pe_eval_basis(f_parsed[0], f_parsed[1], xs)  # noqa: E731
+        g_num = lambda xs: _pe_eval_basis(g_parsed[0], g_parsed[1], xs)  # noqa: E731
+    else:
+        _ensure_pylibs()
+        try:
+            import sympy as sp_mod
+            sp = sp_mod
+        except Exception as exc:
+            raise SpecError("该 op 的表达式入口需要随包 .pylibs 的 sympy（%s）；.pylibs 不允许改动，"
+                            "请确认插件目录完整" % exc)
+        t_sym = sp.Symbol("t", real=True)
+        tau = sp.Symbol("tau", real=True)
+        try:
+            # locals 把 sympify 生成的 Symbol("t") 统一成带 real 假设的 t_sym，否则 subs 静默失效
+            f_sym = sp.sympify(f_text.replace("^", "**"), locals={"t": t_sym})
+            g_sym = sp.sympify(g_text.replace("^", "**"), locals={"t": t_sym})
+        except Exception as exc:
+            raise SpecError("表达式无法解析：%s（只接受数学表达式，变量 t）" % exc)
+        f_num = sp.lambdify(t_sym, f_sym, "numpy")
+        g_num = sp.lambdify(t_sym, g_sym, "numpy")
 
     def _sample(fn, xs):
         vals = fn(xs)
@@ -4157,13 +4458,32 @@ def op_convolution_continuous(spec, result):
             "note": "数值卷积按因果支撑 [t_min,t] 截断（表达式在区间外视为 0）；"
                     "(f∗g)(t)=∫f(τ)g(t−τ)dτ；图解法=翻转−平移−相乘−积分"}
     try:
-        integrated = sp.integrate(f_sym.subs(t_sym, tau) * g_sym.subs(t_sym, t_sym - tau),
-                                  (tau, t_min, t_sym))
-        integrated = sp.simplify(integrated)
-        val_fn = sp.lambdify(t_sym, integrated, "numpy")
-        sym_val = float(np.asarray(val_fn(t_eval), dtype=float))
-        data["expr"] = str(integrated)
-        result.check("解析 vs 数值（sympy 积分在 t 处求值，相对偏差 ≤1e-5）",
+        fast_done = False
+        if f_parsed is not None and g_parsed is not None:
+            try:
+                sym_val, expr_text = _pe_convolve_exact(f_parsed, g_parsed, t_eval)
+                if not math.isfinite(sym_val):
+                    raise ValueError("解析值非有限")
+                fast_done = True
+            except Exception:
+                fast_done = False
+        if not fast_done:
+            if sp is None:
+                _ensure_pylibs()
+                import sympy as sp_mod
+                sp = sp_mod
+                t_sym = sp.Symbol("t", real=True)
+                tau = sp.Symbol("tau", real=True)
+                f_sym = sp.sympify(f_text.replace("^", "**"), locals={"t": t_sym})
+                g_sym = sp.sympify(g_text.replace("^", "**"), locals={"t": t_sym})
+            integrated = sp.integrate(f_sym.subs(t_sym, tau) * g_sym.subs(t_sym, t_sym - tau),
+                                      (tau, t_min, t_sym))
+            integrated = sp.simplify(integrated)
+            val_fn = sp.lambdify(t_sym, integrated, "numpy")
+            sym_val = float(np.asarray(val_fn(t_eval), dtype=float))
+            expr_text = str(integrated)
+        data["expr"] = expr_text
+        result.check("解析 vs 数值（解析积分在 t 处求值，相对偏差 ≤1e-5）",
                      abs(sym_val - conv_fwd) <= 1e-5 * max(1e-30, abs(sym_val)),
                      "解析=%.8g，数值=%.8g" % (sym_val, conv_fwd))
     except Exception as exc:

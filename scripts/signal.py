@@ -150,16 +150,24 @@ def _flist(spec, key, what="序列", min_len=1):
     return out
 
 
+def _expr_numeric(raw, names, what="表达式"):
+    """受限数学表达式 → NumPy 函数：走不含 sympy 的 exprsafe 快路径。"""
+    try:
+        import exprsafe
+    except ModuleNotFoundError:
+        return _get_sym()._numeric_func(str(raw), names, what)
+    return exprsafe._numeric_func(str(raw), names, what)
+
+
 def _expr_func(spec, var, what="表达式", t_min=None, t_max=None):
     """受限表达式 → numpy 函数。"""
-    sym = _get_sym()
     raw = spec.get("expr")
     if raw is None:
         hint = OP_PARAMS.get(_CURRENT_OP)
         raise SpecError("缺少必需参数 'expr'（以 %s 为自变量的数学表达式，只接受数学语法）；"
                         "本 op 需要：%s" % (var, hint or "expr（数学表达式字符串）"))
     names = [var]
-    return sym._numeric_func(str(raw), names, what)
+    return _expr_numeric(raw, names, what)
 
 
 def _window(name):
@@ -722,7 +730,7 @@ def op_convolution(spec, result):
     if raw_h is None:
         raise SpecError("缺少必需参数 'h_expr'（h(t) 的数学表达式；x(t) 用 expr 键）；本 op 需要：%s"
                         % OP_PARAMS.get(_CURRENT_OP, "mode=continuous：expr、h_expr、t_min/t_max"))
-    func_h = _get_sym()._numeric_func(str(raw_h), ["t"], "h(t) 表达式")
+    func_h = _expr_numeric(raw_h, ["t"], "h(t) 表达式")
     t_min = _fnum(spec, "t_min", default=0.0, op="convolution")
     t_max = _fnum(spec, "t_max", positive=True, op="convolution")
     if t_max <= t_min:
@@ -754,7 +762,7 @@ def op_convolution(spec, result):
     # 复核：与解析解对照（题给解析 ans 解析式 ans_expr，可选项；给了才算这条）
     ans = spec.get("ans")
     if ans is not None:
-        func_ans = _get_sym()._numeric_func(str(ans), ["t"], "解析答案 ans(τ)")
+        func_ans = _expr_numeric(ans, ["t"], "解析答案 ans(τ)")
         ans_v = [float(np.asarray(func_ans(float(t)), dtype=float)) for t in taus]
         dev = max(abs(u - v) for u, v in zip(y_out, ans_v))
         scale = max([1e-30] + [abs(v) for v in ans_v])
@@ -2016,6 +2024,60 @@ def _simulate_step(num, den, t_max, n_pts):
 
     def deriv(state, u):
         return A @ state + B * u
+
+    # 标量展开快路径：n≤2 覆盖绝大多数阶跃响应问题（二阶系统），
+    # 避免 4000 步里每步 4 次 numpy 小矩阵乘法带来的 Python→C 调度开销；
+    # 与通用分支保持同一 RK4 算式与步进顺序。
+    if n == 1:
+        a11 = float(A[0, 0])
+        c0 = float(c[0])
+        x0 = 0.0
+        prev_y = d
+        half_dt = 0.5 * dt
+        sixth_dt = dt / 6.0
+        for idx in range(n_pts):
+            y = c0 * x0 + d
+            ys[idx] = y
+            h[idx] = 0.0 if idx == 0 else (y - prev_y) / dt
+            prev_y = y
+            k1 = a11 * x0 + 1.0
+            k2 = a11 * (x0 + half_dt * k1) + 1.0
+            k3 = a11 * (x0 + half_dt * k2) + 1.0
+            k4 = a11 * (x0 + dt * k3) + 1.0
+            x0 = x0 + sixth_dt * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+        return ts, ys, h
+    if n == 2:
+        a21 = float(A[1, 0])
+        a22 = float(A[1, 1])
+        c0 = float(c[0])
+        c1 = float(c[1])
+        x0 = 0.0
+        x1 = 0.0
+        prev_y = d
+        half_dt = 0.5 * dt
+        sixth_dt = dt / 6.0
+        for idx in range(n_pts):
+            y = c0 * x0 + c1 * x1 + d
+            ys[idx] = y
+            h[idx] = 0.0 if idx == 0 else (y - prev_y) / dt
+            prev_y = y
+            k10 = x1
+            k11 = a21 * x0 + a22 * x1 + 1.0
+            t0 = x0 + half_dt * k10
+            t1 = x1 + half_dt * k11
+            k20 = t1
+            k21 = a21 * t0 + a22 * t1 + 1.0
+            t0 = x0 + half_dt * k20
+            t1 = x1 + half_dt * k21
+            k30 = t1
+            k31 = a21 * t0 + a22 * t1 + 1.0
+            t0 = x0 + dt * k30
+            t1 = x1 + dt * k31
+            k40 = t1
+            k41 = a21 * t0 + a22 * t1 + 1.0
+            x0 = x0 + sixth_dt * (k10 + 2.0 * k20 + 2.0 * k30 + k40)
+            x1 = x1 + sixth_dt * (k11 + 2.0 * k21 + 2.0 * k31 + k41)
+        return ts, ys, h
 
     prev_y = d
     for idx in range(n_pts):

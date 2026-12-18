@@ -31,7 +31,7 @@
  * @module dsh-mech-workbench-pro
  */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -771,6 +771,60 @@ export function buildReadSummary({
   return lines.join('\n')
 }
 
+/** v3.5.0：同一张原图 + 同一预处理参数的顺序重读直接复用已落盘产物。 */
+const preprocessCache = new Map()
+const PREPROCESS_CACHE_MAX = 16
+
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().filter((k) => value[k] !== undefined)
+      .map((k) => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+function preprocessCacheKey(preprocessSpec, outDir) {
+  let info
+  try {
+    info = statSync(preprocessSpec.src)
+  } catch {
+    return null
+  }
+  return stableJson({
+    src: preprocessSpec.src,
+    size: info.size,
+    mtime: Math.trunc(info.mtimeMs),
+    outDir,
+    ops: preprocessSpec.ops ?? null,
+    max_side: preprocessSpec.max_side ?? null,
+    split: preprocessSpec.split ?? null,
+  })
+}
+
+function cacheLookupPreprocess(key) {
+  if (!key || !preprocessCache.has(key)) return null
+  const entry = preprocessCache.get(key)
+  const paths = [entry.pre?.main, ...(entry.pre?.outputs ?? []).map((item) => item?.path)]
+    .filter((item) => typeof item === 'string' && item)
+  if (!paths.length || !paths.every((item) => existsSync(item))) {
+    preprocessCache.delete(key)
+    return null
+  }
+  preprocessCache.delete(key)
+  preprocessCache.set(key, entry)
+  return entry.pre
+}
+
+function cacheStorePreprocess(key, pre) {
+  if (!key || !pre) return
+  if (preprocessCache.has(key)) preprocessCache.delete(key)
+  preprocessCache.set(key, { pre })
+  while (preprocessCache.size > PREPROCESS_CACHE_MAX) {
+    preprocessCache.delete(preprocessCache.keys().next().value)
+  }
+}
+
 function registerTools(ctx) {
   // 1) 读题：预处理 → 可选审计/第二读者转写 → OCR → 规则审计 → 证据图
   ctx.tools.register(defineTool({
@@ -833,7 +887,12 @@ function registerTools(ctx) {
         preprocessSpec.split = args.split
         preprocessSpec.out_dir = join(outDir, `${base}-pieces`)
       }
-      const pre = await runScript('preprocess.py', preprocessSpec, { timeoutMs: 120000 })
+      const preCacheKey = preprocessCacheKey(preprocessSpec, outDir)
+      let pre = cacheLookupPreprocess(preCacheKey)
+      if (!pre) {
+        pre = await runScript('preprocess.py', preprocessSpec, { timeoutMs: 120000 })
+        cacheStorePreprocess(preCacheKey, pre)
+      }
       const main = pre.main ?? processed
       const allOutputs = pre.outputs ?? []
       // 方向候选对照图是给主模型核对方向的，**不能**当成题面切块喂给第二读者（会误导它）
@@ -848,42 +907,48 @@ function registerTools(ctx) {
       const ocrMode = normalizeOcrMode(args.ocr)
       const wantAnnotation = args.annotation === undefined ? mode === 'audit' : Boolean(args.annotation)
 
-      // 2) 审计：弱模型只回答封闭问题，不产出 given / quantities
+      // 2) 视觉第二读者与 OCR 相互独立（都只依赖预处理后的 main），并行执行：
+      //    视觉外部 API 通常 1–3 s，OCR 本地 0.1–1 s，串行会白白叠加两份延迟。
       let audit = null
       let auditError = null
-      if (mode === 'audit') {
-        const auditSpec = { images: [main], task: 'audit', timeout: 180 }
-        if (args.audit_provider) auditSpec.provider = args.audit_provider
-        if (Array.isArray(args.questions) && args.questions.length) auditSpec.questions = args.questions
-        try {
-          audit = await runScript('vision.py', auditSpec, { timeoutMs: 240000 })
-        } catch (error) {
-          auditError = String(error?.message ?? error)
-        }
-      }
-
-      // 3) 旧行为：完整第二读者转写（仅 second_reader=transcribe 时跑）
       let transcription = null
       let visionError = null
-      if (mode === 'transcribe') {
-        try {
-          const visionSpec = { src: [main, ...pieces], timeout: 240 }
-          if (args.prompt) visionSpec.prompt = args.prompt
-          transcription = await runScript('vision.py', visionSpec, { timeoutMs: 300000 })
-        } catch (error) {
-          visionError = String(error?.message ?? error)
-        }
-      }
-
-      // 4) OCR 数值白名单（可选；缺 tesseract 时脚本自己跳过，不阻断）
       let ocr = null
-      if (ocrMode !== 'off') {
-        try {
-          ocr = await runScript('ocr_whitelist.py', { src: main }, { timeoutMs: 120000 })
-        } catch (error) {
-          ocr = { ok: false, skipped: true, items: [], reason: String(error?.message ?? error) }
+      const visionTask = (async () => {
+        // 2a) 审计：弱模型只回答封闭问题，不产出 given / quantities
+        if (mode === 'audit') {
+          const auditSpec = { images: [main], task: 'audit', timeout: 180 }
+          if (args.audit_provider) auditSpec.provider = args.audit_provider
+          if (Array.isArray(args.questions) && args.questions.length) auditSpec.questions = args.questions
+          try {
+            audit = await runScript('vision.py', auditSpec, { timeoutMs: 240000 })
+          } catch (error) {
+            auditError = String(error?.message ?? error)
+          }
         }
-      }
+        // 2b) 旧行为：完整第二读者转写（仅 second_reader=transcribe 时跑）
+        if (mode === 'transcribe') {
+          try {
+            const visionSpec = { src: [main, ...pieces], timeout: 240 }
+            if (args.prompt) visionSpec.prompt = args.prompt
+            transcription = await runScript('vision.py', visionSpec, { timeoutMs: 300000 })
+          } catch (error) {
+            visionError = String(error?.message ?? error)
+          }
+        }
+      })()
+
+      // 3) OCR 数值白名单（可选；缺 tesseract 时脚本自己跳过，不阻断）
+      const ocrTask = (async () => {
+        if (ocrMode !== 'off') {
+          try {
+            ocr = await runScript('ocr_whitelist.py', { src: main }, { timeoutMs: 120000 })
+          } catch (error) {
+            ocr = { ok: false, skipped: true, items: [], reason: String(error?.message ?? error) }
+          }
+        }
+      })()
+      await Promise.all([visionTask, ocrTask])
 
       // 5) 确定性规则审计（合并弱模型报的 flags；脚本失败只降级，不阻断）
       let rules = null

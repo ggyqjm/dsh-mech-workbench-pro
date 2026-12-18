@@ -14,13 +14,23 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.4.0**（运行时架构优化：常驻 Python worker + 结果缓存 + 渐进披露 schema）
+> 版本 **3.5.0**（架构贴合升级：算子快路径 + 无 sympy 表达式层 + 自适应 worker + 内容寻址缓存）
 >
-> **3.4.0 调用成本更新（2026-12-19）**：16 个工具常驻 schema **22,624 B → 13,876 B（−38.7%）**，
+> **3.5.0 性能与完备性更新（2026-12-19）**：15 个计算域 **318/318** 个 op 均有可运行示例（补齐原先缺失的
+> `digital:gate_cost/kmap_minimize/logic_verify/truth_table`、`ee:ac_sweep/tran`、`symbolic:decompose/dist/markov/rk4`）；
+> 禁用缓存、以例逐个实测 308 个共同 op：**4,288 ms → 1,420 ms（3.02×）**，全部 318 op 合计 **1,469 ms**、仅 2 个 op 超过 50 ms；
+> `ee:convolution_continuous` **1,693 ms → 12.9 ms（131×）**、`signal:sysresp` **67 ms → 5 ms**、
+> `semi:fermi_dirac/fermi_temperature/fd` 提速 **12×–19×**；新抽出的无 sympy 表达式求值层 `scripts/exprsafe.py`
+> 让 `signal` 表达式类 op 首次调用不再冷加载 sympy（`fourier_series` 冷 950 ms → 热 8 ms）；
+> 视觉第二读者与 OCR 并行、预处理产物顺序重读缓存、`vision/ocr` 结果缓存改为路径无关内容寻址；
+> 16 工具常驻 schema 保持 **13,876 B**，算子结果与错误文案逐字节不变。
+> 详见 [`docs/architecture-runtime-v3.5.md`](docs/architecture-runtime-v3.5.md)、
+> [`docs/reports/REPORT-PERF-V3.5.md`](docs/reports/REPORT-PERF-V3.5.md)、[`docs/RELEASE_NOTES_3.5.0.md`](docs/RELEASE_NOTES_3.5.0.md)。
+>
+> **3.4.0 运行时架构（v3.5.0 继续沿用）**：16 个工具常驻 schema **22,624 B → 13,876 B（−38.7%）**，
 > 单轮总上下文 **24,080 B → 15,333 B（−36.3%，约 6,960 → 4,432 tok）**；
-> 同一宿主内重复调用改为常驻 Python worker（典型内核热调用 6 ms 级，sympy 类约 100×），
-> 相同参数/同图重复调用命中确定性缓存（亚毫秒，视觉/OCR 不重复计费），并发同键合并；
-> 算子结果与错误文案逐字节不变。详见 [`docs/architecture-runtime-v3.4.md`](docs/architecture-runtime-v3.4.md)、
+> 常驻 Python worker（典型内核热调用 6 ms 级，sympy 类约 100×），确定性结果缓存与并发同键合并。
+> 详见 [`docs/architecture-runtime-v3.4.md`](docs/architecture-runtime-v3.4.md)、
 > [`docs/reports/REPORT-COST-V3.4.md`](docs/reports/REPORT-COST-V3.4.md)、[`docs/tool-reference.md`](docs/tool-reference.md)。
 > 子版本 **3.3.7** 的性能与精度优化继续保留（`ee:rectifier` 约 65–75×、`ee:osc555`/`timer555` 事件驱动复核、
 > `signal:fourier_transform` 零填充 FFT，308 示例回放 16.45 s → 2.52 s）。
@@ -40,7 +50,24 @@
 `tools/preflight_release.py` 会查询 HEAD 的最近一次 CI 结论：不是 `success` 就拒绝。
 v3.3.0 曾出现"tag 打了、Release 发了、CI 是红的"（Release 比 CI 结论早 15 分钟）。
 
-## 调用成本优化（v3.4.0）
+## 架构贴合升级（v3.5.0）
+
+v3.5.0 沿用 v3.4.0 的常驻 worker、结果缓存与紧凑 schema，并把优化推进到内核与读题链路：
+
+- **算子快路径**：`ee:convolution_continuous` 对常数/单项式/指数组合走受限 AST 解析积分（其余仍回退 sympy）；
+  `ee:rectifier` 只保留末两个纹波周期波形；`signal:sysresp` 的 1–2 阶系统用标量 RK4 展开；
+  `semi` 费米积分用 NumPy 向量化 Simpson 并缓存阈值。
+- **无 sympy 表达式层**：新增 `scripts/exprsafe.py`（纯 NumPy 的受限 AST 安全求值器），
+  `signal.py` 的表达式类 op（`fourier_series`、`fourier_transform` 等）不再为一个表达式冷加载 sympy。
+- **运行时自适应**：worker / Node 侧轮询从固定间隔改为热窗口 1–2 ms、空闲回退 4–8 ms；
+  `resolvePython` 按「解释器 × 模块」增量缓存并单飞并发探测；缓存键对 `vision/ocr` 只保留内容摘要，同图换路径/改名仍命中。
+- **读题链路**：视觉第二读者与 OCR 并行；`mech_read_problem` 对同原图+同参数的预处理产物做顺序重读缓存；
+  预处理改图后自动失配。
+- **完备性**：补齐 10 个缺失示例 op，318/318 内核 op 均有示例与 golden 基准（564 条）；新增 op 同时补齐 9 条枚举分支种子。
+
+性能数据、未覆盖项与回退方式见 [`docs/reports/REPORT-PERF-V3.5.md`](docs/reports/REPORT-PERF-V3.5.md)。
+
+## 调用成本优化（v3.4.0 架构）
 
 v3.4.0 在不改算子、不改参数契约的前提下，从三个层面压缩调用成本：
 
@@ -119,7 +146,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.4.0**
+- 版本：**3.5.0**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -311,4 +338,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.4.0 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.5.0 · **DSH 要求**：≥ 0.2.2

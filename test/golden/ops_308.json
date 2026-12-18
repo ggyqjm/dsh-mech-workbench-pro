@@ -1,10 +1,10 @@
 {
  "format": "mech-golden/1",
  "counts": {
-  "op_default": 308,
-  "op_seed": 227,
+  "op_default": 318,
+  "op_seed": 236,
   "preset": 10,
-  "total": 545
+  "total": 564
  },
  "entries": [
   {
@@ -1390,6 +1390,231 @@
    "sha256": "5ea7095323d2f887aa01daceda646db1e26e68836f1009e40b5d59febe4443f0"
   },
   {
+   "id": "digital:gate_cost",
+   "kind": "op_default",
+   "op": "gate_cost",
+   "spec": {
+    "op": "gate_cost",
+    "vars": [
+     "A",
+     "B",
+     "C"
+    ],
+    "minterms": [
+     0,
+     1,
+     2,
+     5
+    ]
+   },
+   "out": {
+    "checks": {
+     "SOP 真值逐格回代一致": 1
+    },
+    "data": {
+     "implementations": {
+      "len": 3,
+      "head": [
+       {
+        "breakdown": {
+         "AND": 2,
+         "NOT": 3,
+         "OR": 1
+        },
+        "gates": 6,
+        "levels": 3,
+        "max_fanin": 2
+       },
+       {
+        "breakdown": {
+         "NAND(合并)": 1,
+         "NAND(项)": 2,
+         "NOT(级间)": 0
+        },
+        "gates": 3,
+        "levels": 2,
+        "max_fanin": 2
+       },
+       {
+        "breakdown": {
+         "NOR": 2,
+         "NOT": 3,
+         "OR": 1
+        },
+        "gates": 6,
+        "levels": 3,
+        "max_fanin": 2
+       }
+      ]
+     },
+     "pos_clauses": {
+      "len": 2,
+      "head": []
+     },
+     "sop_terms": {
+      "len": 2,
+      "head": []
+     },
+     "vars": {
+      "len": 3,
+      "head": []
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "59c3a4570148a0c37dc51384fc798926e720f336a49afe880dd65980108b59bc"
+  },
+  {
+   "id": "digital:kmap_minimize",
+   "kind": "op_default",
+   "op": "kmap_minimize",
+   "spec": {
+    "op": "kmap_minimize",
+    "vars": [
+     "A",
+     "B",
+     "C"
+    ],
+    "minterms": [
+     0,
+     1,
+     2,
+     5
+    ],
+    "dontcares": [
+     7
+    ]
+   },
+   "out": {
+    "checks": {
+     "SOP 逐格真值 = 原函数（无关项除外）": 1,
+     "POS 逐格真值 = 原函数（无关项除外）": 1,
+     "圈 A'C' 合法（2^m 格、无 0 格）": 1,
+     "圈 B'C 合法（2^m 格、无 0 格）": 1,
+     "圈组覆盖完备（每个 1 格都被盖住）": 1
+    },
+    "data": {
+     "dontcares": {
+      "len": 1,
+      "head": [
+       7
+      ]
+     },
+     "kmap": {
+      "dontcares": {
+       "len": 1,
+       "head": [
+        7
+       ]
+      },
+      "groups": {
+       "len": 2,
+       "head": [
+        {
+         "len": 2,
+         "head": [
+          0,
+          2
+         ]
+        },
+        {
+         "len": 2,
+         "head": [
+          1,
+          5
+         ]
+        }
+       ]
+      },
+      "minterms": {
+       "len": 4,
+       "head": [
+        0,
+        1,
+        2,
+        5
+       ]
+      },
+      "vars": {
+       "len": 3,
+       "head": []
+      }
+     },
+     "minterms": {
+      "len": 4,
+      "head": [
+       0,
+       1,
+       2,
+       5
+      ]
+     },
+     "n_vars": 3,
+     "pos": {
+      "clauses": {
+       "len": 2,
+       "head": []
+      },
+      "n_clauses": 2
+     },
+     "prime_implicants": {
+      "len": 4,
+      "head": [
+       {
+        "covers": {
+         "len": 2,
+         "head": [
+          1,
+          5
+         ]
+        }
+       },
+       {
+        "covers": {
+         "len": 2,
+         "head": [
+          0,
+          2
+         ]
+        }
+       },
+       {
+        "covers": {
+         "len": 2,
+         "head": [
+          5,
+          7
+         ]
+        }
+       },
+       {
+        "covers": {
+         "len": 2,
+         "head": [
+          0,
+          1
+         ]
+        }
+       }
+      ]
+     },
+     "sop": {
+      "n_terms": 2,
+      "terms": {
+       "len": 2,
+       "head": []
+      }
+     },
+     "vars": {
+      "len": 3,
+      "head": []
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "cc070c6ed4ab5a6793d52670c0777f73ff8400a027a337f6c81fec9b21be1f3f"
+  },
+  {
    "id": "digital:level_interface",
    "kind": "op_default",
    "op": "level_interface",
@@ -1426,6 +1651,101 @@
    "sha256": "822c8720eb12aec8b41654d1f18315a1601c570e395b7776c85e93d6a47c24e8"
   },
   {
+   "id": "digital:logic_verify",
+   "kind": "op_default",
+   "op": "logic_verify",
+   "spec": {
+    "op": "logic_verify",
+    "expr": "A ^ B",
+    "net": {
+     "inputs": [
+      "A",
+      "B"
+     ],
+     "outputs": [
+      "S"
+     ],
+     "gates": [
+      {
+       "type": "XOR",
+       "out": "S",
+       "ins": [
+        "A",
+        "B"
+       ]
+      }
+     ]
+    }
+   },
+   "out": {
+    "checks": {
+     "穷举 4 组输入第 1 输出逐位一致": 1
+    },
+    "data": {
+     "mismatches": {
+      "len": 0,
+      "head": []
+     },
+     "n_inputs": 2,
+     "net_inputs": {
+      "len": 2,
+      "head": []
+     },
+     "net_outputs": {
+      "len": 1,
+      "head": []
+     },
+     "table": {
+      "len": 4,
+      "head": [
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          0,
+          0
+         ]
+        },
+        "net": 0
+       },
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          0,
+          1
+         ]
+        },
+        "net": 1
+       },
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          1,
+          0
+         ]
+        },
+        "net": 1
+       },
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          1,
+          1
+         ]
+        },
+        "net": 0
+       }
+      ]
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "a220f88de9ab4800f7c0f3d17188343472a3f2370bac30663649c5b7b632ac0a"
+  },
+  {
    "id": "digital:memory_size",
    "kind": "op_default",
    "op": "memory_size",
@@ -1458,6 +1778,106 @@
     "ok": "true"
    },
    "sha256": "1eda4a63c03618fede5c1d4caa06d5d11f6a4b95527b82fcb03682b211066b5f"
+  },
+  {
+   "id": "digital:truth_table",
+   "kind": "op_default",
+   "op": "truth_table",
+   "spec": {
+    "op": "truth_table",
+    "vars": [
+     "A",
+     "B"
+    ],
+    "minterms": [
+     1,
+     2
+    ]
+   },
+   "out": {
+    "checks": {
+     "真值表行数 = 2ⁿ": 1,
+     "表中 1 的行号 = minterms": 1
+    },
+    "data": {
+     "dontcares": {
+      "len": 0,
+      "head": []
+     },
+     "kmap": {
+      "dontcares": {
+       "len": 0,
+       "head": []
+      },
+      "minterms": {
+       "len": 2,
+       "head": [
+        1,
+        2
+       ]
+      },
+      "vars": {
+       "len": 2,
+       "head": []
+      }
+     },
+     "minterms": {
+      "len": 2,
+      "head": [
+       1,
+       2
+      ]
+     },
+     "n_vars": 2,
+     "truth_table": {
+      "len": 4,
+      "head": [
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          0,
+          0
+         ]
+        }
+       },
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          0,
+          1
+         ]
+        }
+       },
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          1,
+          0
+         ]
+        }
+       },
+       {
+        "in": {
+         "len": 2,
+         "head": [
+          1,
+          1
+         ]
+        }
+       }
+      ]
+     },
+     "vars": {
+      "len": 2,
+      "head": []
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "e6e60ae54a9a4fababf4a845a96139c54038b0dbcbd8986e0c42aba901b95ec9"
   },
   {
    "id": "dsp:circular_conv",
@@ -1938,6 +2358,147 @@
     "ok": "true"
    },
    "sha256": "7b721335b21f6ddff05b7d02b65487ca95049c03fc6364b8b6982ca63d563800"
+  },
+  {
+   "id": "ee:ac_sweep",
+   "kind": "op_default",
+   "op": "ac_sweep",
+   "spec": {
+    "op": "ac_sweep",
+    "f_start": 1,
+    "f_stop": 100000,
+    "points": 51,
+    "elements": [
+     {
+      "type": "V",
+      "name": "V1",
+      "nodes": [
+       "in",
+       "0"
+      ],
+      "value": 1
+     },
+     {
+      "type": "R",
+      "name": "R1",
+      "nodes": [
+       "in",
+       "out"
+      ],
+      "value": 1000
+     },
+     {
+      "type": "C",
+      "name": "C1",
+      "nodes": [
+       "out",
+       "0"
+      ],
+      "value": 1e-06
+     }
+    ],
+    "input": {
+     "source": "V1",
+     "amp": 1
+    },
+    "output": "out"
+   },
+   "out": {
+    "checks": {
+     "复 MNA 残差 ‖Ax−b‖ ≤ 1e-8·max(1,‖b‖)": 1,
+     "扫频端点与点数一致": 1,
+     "ω→0 交流极限 = 实数 DC 增益（两条独立装配路径）": 1,
+     "一阶电路滚降斜率 -20 dB/dec ±0.5": 1
+    },
+    "data": {
+     "dc_gain": 1.0,
+     "dc_gain_real": 1.0,
+     "f": {
+      "len": 51,
+      "head": [
+       1.0,
+       1.258925411794167,
+       1.5848931924611134,
+       1.99526231496888,
+       2.51188643150958,
+       3.162277660168379,
+       3.9810717055349736,
+       5.011872336272724
+      ]
+     },
+     "f0_hz": null,
+     "f_peak_hz": null,
+     "fc_hz": 159.15494309189538,
+     "gain": {
+      "len": 51,
+      "head": [
+       0.9999802613756332,
+       0.9999687169303518,
+       0.9999504210365951,
+       0.9999214260561152,
+       0.9998754772750462,
+       0.9998026663382116,
+       0.9996873013552876,
+       0.9995045419538237
+      ]
+     },
+     "gain_db": {
+      "len": 51,
+      "head": [
+       -0.0001714492049482957,
+       -0.00027172554073056775,
+       -0.00043064808013511485,
+       -0.0006825114191687985,
+       -0.0010816579932778124,
+       -0.0017141875471855077,
+       -0.002716490661556924,
+       -0.004304560361990663
+      ]
+     },
+     "mag_db": {
+      "len": 51,
+      "head": [
+       -0.0001714492049482957,
+       -0.00027172554073056775,
+       -0.00043064808013511485,
+       -0.0006825114191687985,
+       -0.0010816579932778124,
+       -0.0017141875471855077,
+       -0.002716490661556924,
+       -0.004304560361990663
+      ]
+     },
+     "meas": {
+      "f0": null,
+      "f_3db": 159.15494309189538,
+      "gain_db": 0.0,
+      "phase_margin_deg": null,
+      "q": null,
+      "slope_db_dec": -19.957220534942202
+     },
+     "op_point": {
+      "0": 0.0,
+      "in": 1.0
+     },
+     "phase_deg": {
+      "len": 51,
+      "head": [
+       -0.3599952627020995,
+       -0.45320369622487205,
+       -0.5705426904387174,
+       -0.7182568063508384,
+       -0.9042040436726075,
+       -1.138270183074539,
+       -1.4328870157873053,
+       -1.8036779910651972
+      ]
+     },
+     "points": 51,
+     "q": null
+    },
+    "ok": "true"
+   },
+   "sha256": "a48ac69f117065dd53ff5689560e313713c8b9f2f0f48237443d6f99d688d314"
   },
   {
    "id": "ee:bjt",
@@ -3715,6 +4276,140 @@
     }
    },
    "sha256": "adb85f874307e3939ea33e1dee61079930316f0c47ca1f7bc8f25ba82d839acf"
+  },
+  {
+   "id": "ee:tran",
+   "kind": "op_default",
+   "op": "tran",
+   "spec": {
+    "op": "tran",
+    "tstop": 0.005,
+    "dt_max": 5e-05,
+    "reltol": 1e-06,
+    "elements": [
+     {
+      "type": "V",
+      "name": "V1",
+      "nodes": [
+       "in",
+       "0"
+      ],
+      "value": 5
+     },
+     {
+      "type": "R",
+      "name": "R1",
+      "nodes": [
+       "in",
+       "out"
+      ],
+      "value": 1000
+     },
+     {
+      "type": "C",
+      "name": "C1",
+      "nodes": [
+       "out",
+       "0"
+      ],
+      "value": 1e-06,
+      "v0": 0
+     }
+    ],
+    "probe": [
+     "out"
+    ]
+   },
+   "out": {
+    "checks": {
+     "采样数组等长（t / nodes / branches）": 1,
+     "时间单调递增且末点到达 tstop": 1,
+     "末点 MNA 残差 ‖Ax−b‖ ≤ 1e-6·max(1,‖b‖)": 1,
+     "自适应步长未因触底而强制接受": 1
+    },
+    "data": {
+     "branches": {
+      "C1": {
+       "len": 154,
+       "head": [
+        0.005,
+        0.004980469276955577,
+        0.004962391658187708,
+        0.004940141760873777,
+        0.004914334327632624,
+        0.004885410232274379,
+        0.004853706563900806,
+        0.004819493637913578
+       ]
+      },
+      "R1": {
+       "len": 154,
+       "head": [
+        0.005,
+        0.0049804692769555734,
+        0.00496239165818771,
+        0.004940141760873774,
+        0.004914334327632623,
+        0.004885410232274368,
+        0.004853706563900807,
+        0.0048194936379135755
+       ]
+      },
+      "V1": {
+       "len": 154,
+       "head": [
+        -0.005,
+        -0.0049804692769555734,
+        -0.004962391658187709,
+        -0.004940141760873775,
+        -0.004914334327632623,
+        -0.004885410232274368,
+        -0.004853706563900808,
+        -0.004819493637913576
+       ]
+      }
+     },
+     "events": {
+      "len": 0,
+      "head": []
+     },
+     "final": {},
+     "meta": {
+      "dt_min_used": 3.6363042439145475e-06,
+      "events": 0,
+      "max_step": 5e-05,
+      "method": "trap",
+      "rejected": 3
+     },
+     "method": "trap",
+     "nodes": {},
+     "points": 154,
+     "step_info": {
+      "accepted": 156,
+      "dt_max": 5e-05,
+      "dt_min_used": 3.6363042439145475e-06,
+      "forced": 0,
+      "rejected": 3
+     },
+     "t": {
+      "len": 154,
+      "head": [
+       0.0,
+       3.913792267757797e-06,
+       7.550096511672344e-06,
+       1.2043880971595502e-05,
+       1.7281597773364766e-05,
+       2.318464109747555e-05,
+       2.9695242218269096e-05,
+       3.6769019721223196e-05
+      ]
+     },
+     "tstart": 0.0,
+     "tstop": 0.005
+    },
+    "ok": "true"
+   },
+   "sha256": "ac607aeda793b38b5e29b6e3fce6b56c0aa094020abf60dda4f6a0683e9d8c53"
   },
   {
    "id": "ee:transformer",
@@ -12259,6 +12954,65 @@
    "sha256": "930245005891f2e426ae48b6c22c339941e0af3e5a5165194591cdea4ab69ab0"
   },
   {
+   "id": "symbolic:decompose",
+   "kind": "op_default",
+   "op": "decompose",
+   "spec": {
+    "op": "decompose",
+    "action": "svd",
+    "a": [
+     [
+      3,
+      0
+     ],
+     [
+      0,
+      4
+     ]
+    ]
+   },
+   "out": {
+    "checks": {
+     "Σσᵢ² = ‖A‖_F²": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": [
+      {
+       "len": 2,
+       "head": []
+      }
+     ]
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "len": 2,
+       "head": [
+        4.0,
+        3.0
+       ]
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "57bfe80babdb6b0a975d8ed06f9872ea4cb293cdebd7298f872fd77ecb201f70"
+  },
+  {
    "id": "symbolic:derivative",
    "kind": "op_default",
    "op": "derivative",
@@ -12337,6 +13091,48 @@
     }
    },
    "sha256": "35f86caedf82b66a2e03a34d14c1db296041829685a535545248b95fd18c1a2f"
+  },
+  {
+   "id": "symbolic:dist",
+   "kind": "op_default",
+   "op": "dist",
+   "spec": {
+    "op": "dist",
+    "dist": "binomial",
+    "n": 10,
+    "p": 0.3,
+    "query": "cdf",
+    "x": 3
+   },
+   "out": {
+    "checks": {
+     "CDF 落在 [0,1] 且单调不减": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      0.649611
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "2e864cced4de6a8d35d5d88d524adb0aec6686b94421dc249cb8e3285c50441d"
   },
   {
    "id": "symbolic:dsolve",
@@ -12906,6 +13702,66 @@
    "sha256": "0eb96c5d707a2ee07477bf7e00a4d116ff0c137d2c83ddf84cf758cea2f1939b"
   },
   {
+   "id": "symbolic:markov",
+   "kind": "op_default",
+   "op": "markov",
+   "spec": {
+    "op": "markov",
+    "p": [
+     [
+      0.7,
+      0.3
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ],
+    "action": "stationary"
+   },
+   "out": {
+    "checks": {
+     "πP = π": 1,
+     "Σπ = 1": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": [
+      {
+       "len": 2,
+       "head": []
+      }
+     ]
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "len": 2,
+       "head": [
+        0.571429,
+        0.428571
+       ]
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "cb556693d022ffae50ecedd83171885550a3b1a07ae90a6f84530099eba2ebf0"
+  },
+  {
    "id": "symbolic:matrix",
    "kind": "op_default",
    "op": "matrix",
@@ -13213,6 +14069,75 @@
     }
    },
    "sha256": "65c85dafd2669affc6cb8a90b190ecfcc2e15c7b959eb15af40e318ca212e858"
+  },
+  {
+   "id": "symbolic:rk4",
+   "kind": "op_default",
+   "op": "rk4",
+   "spec": {
+    "op": "rk4",
+    "f": "-2*y",
+    "t0": 0,
+    "t1": 1,
+    "y0": 1,
+    "steps": 100
+   },
+   "out": {
+    "checks": {
+     "解全程有限": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "t": {
+        "len": 101,
+        "head": [
+         0.0,
+         0.01,
+         0.02,
+         0.03,
+         0.04,
+         0.05,
+         0.06,
+         0.07
+        ]
+       },
+       "y": {
+        "len": 101,
+        "head": [
+         1.0,
+         0.980199,
+         0.960789,
+         0.941765,
+         0.923116,
+         0.904837,
+         0.88692,
+         0.869358
+        ]
+       }
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "56a7e25fddb6d8176c725747f935628e9c322a865b6a34e1665ab7e98fbbfb34"
   },
   {
    "id": "symbolic:roots",
@@ -25580,6 +26505,282 @@
    "sha256": "930245005891f2e426ae48b6c22c339941e0af3e5a5165194591cdea4ab69ab0"
   },
   {
+   "id": "symbolic:decompose#action=solve_lstsq",
+   "kind": "op_seed",
+   "op": "decompose",
+   "spec": {
+    "op": "decompose",
+    "action": "solve_lstsq",
+    "a": [
+     [
+      1,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      1,
+      3
+     ]
+    ],
+    "b": [
+     1,
+     2,
+     2
+    ]
+   },
+   "out": {
+    "checks": {
+     "残差有限且非负": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": [
+      {
+       "len": 2,
+       "head": []
+      }
+     ]
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "len": 2,
+       "head": [
+        0.666667,
+        0.5
+       ]
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "f71ba3056375c5dfe14f0b1685608d6bae501b6a387de97df579dc53895a0765"
+  },
+  {
+   "id": "symbolic:dist#dist=exponential",
+   "kind": "op_seed",
+   "op": "dist",
+   "spec": {
+    "op": "dist",
+    "dist": "exponential",
+    "lam": 2,
+    "query": "cdf",
+    "x": 0.5
+   },
+   "out": {
+    "checks": {
+     "CDF 落在 [0,1] 且单调不减": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      0.632121
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "ba9f842f4bf79c2784fb5d06e4dd9d0ff015fabbdd00ea9c7f5eddc2e11b25a4"
+  },
+  {
+   "id": "symbolic:dist#dist=normal",
+   "kind": "op_seed",
+   "op": "dist",
+   "spec": {
+    "op": "dist",
+    "dist": "normal",
+    "mu": 0,
+    "sigma": 1,
+    "query": "cdf",
+    "x": 1.0
+   },
+   "out": {
+    "checks": {
+     "CDF 落在 [0,1] 且单调不减": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      0.841345
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "388ce8a4041137b69baa60aea23e922d235400c86b3934b037193d99255225d3"
+  },
+  {
+   "id": "symbolic:dist#dist=poisson",
+   "kind": "op_seed",
+   "op": "dist",
+   "spec": {
+    "op": "dist",
+    "dist": "poisson",
+    "lam": 3,
+    "query": "cdf",
+    "x": 2
+   },
+   "out": {
+    "checks": {
+     "CDF 落在 [0,1] 且单调不减": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      0.42319
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "ff0e40ba94527bce2073275aea64ea6b5d36ec10018efc92e60fd5535c666c65"
+  },
+  {
+   "id": "symbolic:dist#dist=uniform",
+   "kind": "op_seed",
+   "op": "dist",
+   "spec": {
+    "op": "dist",
+    "dist": "uniform",
+    "a": 0,
+    "b": 2,
+    "query": "cdf",
+    "x": 1
+   },
+   "out": {
+    "checks": {
+     "CDF 落在 [0,1] 且单调不减": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      0.5
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "53f41030038a5b06552e0a06a5bf5c9a5a8945ad7cac8ed9e0ad63f64ed77436"
+  },
+  {
+   "id": "symbolic:dist#query=quantile",
+   "kind": "op_seed",
+   "op": "dist",
+   "spec": {
+    "op": "dist",
+    "dist": "binomial",
+    "n": 10,
+    "p": 0.3,
+    "query": "quantile",
+    "q": 0.5
+   },
+   "out": {
+    "checks": {
+     "F(F⁻¹(q)) ≈ q": 0
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      3.0
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "dc924fd0b2c09175a176176f86f5df5ce3d7a79c5655a8e72ef4b88654111bdf"
+  },
+  {
    "id": "symbolic:limit#dir=+",
    "kind": "op_seed",
    "op": "limit",
@@ -25916,6 +27117,165 @@
     }
    },
    "sha256": "0eb96c5d707a2ee07477bf7e00a4d116ff0c137d2c83ddf84cf758cea2f1939b"
+  },
+  {
+   "id": "symbolic:markov#action=absorb",
+   "kind": "op_seed",
+   "op": "markov",
+   "spec": {
+    "op": "markov",
+    "p": [
+     [
+      1,
+      0
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ],
+    "action": "absorb",
+    "absorbing": [
+     0
+    ]
+   },
+   "out": {
+    "checks": {
+     "首次到达时间均为正": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "1": 2.5
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "67dcd77016db31cc3148ee5a461bd175ebe324cbefd250b721f95f38e9bdb014"
+  },
+  {
+   "id": "symbolic:markov#action=absorption",
+   "kind": "op_seed",
+   "op": "markov",
+   "spec": {
+    "op": "markov",
+    "p": [
+     [
+      1,
+      0
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ],
+    "action": "absorption",
+    "absorbing": [
+     0
+    ]
+   },
+   "out": {
+    "checks": {
+     "首次到达时间均为正": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "1": 2.5
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "67dcd77016db31cc3148ee5a461bd175ebe324cbefd250b721f95f38e9bdb014"
+  },
+  {
+   "id": "symbolic:markov#action=first_passage",
+   "kind": "op_seed",
+   "op": "markov",
+   "spec": {
+    "op": "markov",
+    "p": [
+     [
+      1,
+      0
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ],
+    "action": "first_passage",
+    "absorbing": [
+     0
+    ]
+   },
+   "out": {
+    "checks": {
+     "首次到达时间均为正": 1
+    },
+    "exact": {
+     "len": 1,
+     "head": []
+    },
+    "latex": {
+     "len": 1,
+     "head": []
+    },
+    "numeric": {
+     "len": 1,
+     "head": [
+      {
+       "1": 2.5
+      }
+     ]
+    },
+    "ok": "true",
+    "unsupported": {
+     "len": 0,
+     "head": []
+    },
+    "warnings": {
+     "len": 0,
+     "head": []
+    }
+   },
+   "sha256": "67dcd77016db31cc3148ee5a461bd175ebe324cbefd250b721f95f38e9bdb014"
   },
   {
    "id": "symbolic:pos#form=pos",

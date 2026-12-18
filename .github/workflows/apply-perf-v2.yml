@@ -3,8 +3,6 @@ name: apply-perf-v2
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/apply-perf-v2.yml'
 
 permissions:
   contents: write

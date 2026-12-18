@@ -5,12 +5,29 @@
 
 ## [Unreleased]
 
+### 2026-12-19 合并后边界审计修复
+
+**一句话**：复测已合并的优化时发现 3 个新引入/暴露的边界缺陷，全部修复并补了回归，不改变默认样例数值。
+
+- **`ee:rectifier` ideal 模型的输出元数据漂移**：`diode_model:"ideal"` 路径把 `rd` 记为 `1e-4 Ω`，
+  但专用求解器实际用的是 `2 mΩ` 数值正则化电阻；现两处统一为 `0.002 Ω`，`data.rd` 与真实求解参数一致。
+- **`ee:rectifier` ideal / 零压降 PIV 复核误红**：原来 `piv = v_pk_in + v_diode`（全桥）且要求 `piv > v_pk`；
+  对 `ideal + half` 或显式 `v_diode=0`，`piv == v_pk` 被严格 `>` 误判为失败。现 ideal 不再叠加虚拟 `v_diode`，
+  复核改为带 `1e-12` 相对容差的 `piv >= v_pk`，默认 piecewise 样例的 `piv` 数值与 golden 不变。
+- **`ee:osc555` / `ee:timer555` 非法输出电平被事件驱动"洗白"**：`v_oh <= v_ol` 时旧 MNA 会反相甚至长时间不收敛，
+  但事件驱动快速路径仍按正常 555 返回 `ok:true` 和 0.01% 级“好结果”。现入口显式拒绝并给出可读错误
+  `要求 v_oh > v_ol ...`，不再产出假振荡结果。
+- **回归**：`tran_cases` 9 → 11（新增 ideal 半波 PIV 与反相输出电平拒绝两项，另把 `rd` 一致性并入 ideal 用例），
+  **11/11 通过**；`golden_check` 545 条 0 diff；独立部署冒烟 24 PASS / 0 FAIL / 3 SKIP（缺可选组件）。
+- **文档**：新增 `docs/standalone-kernel.md`（脱离 DSH 的独立 Python 内核调用、常驻 worker、性能与回退说明），
+  并统一本文件前两节的测试计数口径（`tran_cases` 最终为 11 项）。
+
 ### 2026-12-19 性能与精度
 
 **一句话**：`ee:rectifier` 与 `signal:fourier_transform` 重写为更快、更准的算法，并修好 `diode_model=ideal` 整流路径。
 
 - **`ee:rectifier` 专用标量时域求解**（`scripts/ee.py`）：固定整流拓扑化为单未知量 `v_out`（全桥 `|vs|` + 两管），
-  用梯形法 + 标量 Newton 取代通用 MNA 的逐步节点映射/矩阵组装/求逆；默认样例 **7141.9 ms → 94.8 ms（约 75×）**。
+  用梯形法 + 标量 Newton 取代通用 MNA 的逐步节点映射/矩阵组装/求逆；默认样例 **7141.9 ms → 约 95–110 ms（约 65–75×，随测量批次波动）**。
   - 基准 1600 点/纹波周期；piecewise 在导通邻域按二极管时间常数 `rd*C` 局部加密（详见下方第二轮），
     修复小 C + 小 rd 窄导通脉冲峰值欠采样（例：5 V/60 Hz/100 μF/10 mA half，原 1600 点高估约 35%，现与 102400 点对照差 0.08%）。
   - 修复 `diode_model:"ideal"` 被 `_parse_tran` 拒绝的路径：映射为 piecewise（`von=0`，2 mΩ 数值正则化）。
@@ -25,8 +42,8 @@
 - **golden 增量更新**：`test/golden/ops_308.overrides.json` 固定本次有意变化的条目（最终为 5 条，见第二轮）；
   `golden_lib.load_golden_document()` 按 id 合并，`golden_check.py` 沿用该入口，其余基准不变；避免在 Linux
   全量重生成时把 libm 末位噪声带进 560 KB 基准。后续在 Windows 全量重生成后可删除 overrides。
-- **回归**：`tran_cases` 6 → 8（新增 ideal 与窄脉冲两项）；`ee_cases` 44/44、`semi_cases` 109、`signal_cases` 46、
-  `concept_cases` 28、`symbolic_cases` 99、`tran_cases` 8/8、`ac_cases` 5/5、`golden_check` 0 diff。
+- **回归**：`tran_cases` 6 → 11（新增 ideal、窄脉冲、555 高精度及合并后审计两项）；`ee_cases` 44/44、`semi_cases` 109、`signal_cases` 46、
+  `concept_cases` 28、`symbolic_cases` 99、`tran_cases` 11/11、`ac_cases` 5/5、`golden_check` 0 diff。
 
 ### 2026-12-19 深化优化（第二轮）
 
@@ -39,7 +56,7 @@
   默认样例 `tran_vs_formula_pct` 1.48% → 0.0114%，文档示例（ra=1k/rb=4.7k/c=100μF）11.3% → 0.0113%。
   保留无法张弛（阈值/电源不满足分压）时回退通用 tran 的兼容通道。
 - **golden 覆盖扩为 5 条**：增加 `ee:osc555`、`ee:timer555` 两条时域复核字段；`tran_cases` 新增 555 高精度断言（≤0.2%），
-  当前 9/9 通过；`golden_check` 0 diff。
+  最终 11/11 通过（含合并后审计补充的 2 项）；`golden_check` 0 diff。
 
 ### 2026-12-16 Windows 加固与发布口径
 

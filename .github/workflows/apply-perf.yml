@@ -1,0 +1,52 @@
+name: apply-performance-optimization
+
+on:
+  push:
+    branches: [perf/ee-signal-optimization]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apply-performance-optimization
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: "!contains(github.event.head_commit.message, '[applied]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/ee-signal-optimization
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python deps
+        run: python -m pip install -q --upgrade pip numpy pillow matplotlib
+      - name: Download patch, apply, verify, commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --max-time 120 https://aka.doubaocdn.com/s/wvLf3PqDD4 -o /tmp/perf.patch
+          test "$(wc -c < /tmp/perf.patch)" -eq 35013
+          git apply --whitespace=nowarn /tmp/perf.patch
+          export PYTHONPATH="$PWD/.pylibs${PYTHONPATH:+:$PYTHONPATH}"
+          export MPLBACKEND=Agg
+          python -m py_compile scripts/ee.py scripts/signal.py tools/golden_lib.py tools/golden_check.py test/cases/tran_cases.py
+          python tools/golden_check.py
+          python test/ee_cases.py
+          python test/cases/semi_cases.py
+          python test/cases/signal_cases.py
+          python test/concept_cases.py
+          python test/symbolic_cases.py
+          python test/cases/tran_cases.py
+          python test/cases/ac_cases.py
+          git config user.name "dsh"
+          git config user.email "dsh@local"
+          git add -A
+          git commit -m "perf(ee,signal): 整流标量时域求解与 FFT 傅里叶变换 [applied]"
+          git rm -q .github/workflows/apply-perf.yml
+          git commit -m "chore: 清理临时补丁工作流 [applied]"
+          git push origin HEAD:perf/ee-signal-optimization

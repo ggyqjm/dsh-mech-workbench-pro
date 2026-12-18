@@ -3,6 +3,33 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.4.0] - 2026-12-19
+
+### Added
+- **常驻 Python 执行层**：新增 `lib/python_worker.py`（文件通道 `req/resp/ready.json`、模块级缓存已导入脚本、`dup2` 捕获 stdout/stderr）与 `lib/worker_pool.js`（每解释器进程池、并发懒扩容、超时杀进程树并自动重建、启动失败回退）；`lib/python.js` 默认走 worker，导出 `getPythonRuntimeStats` / `resetPythonRuntimeStats` / `clearScriptCache` / `shutdownPythonWorkers`。
+- **确定性结果缓存与并发合并**（`lib/python.js`）：纯计算脚本 LRU 缓存（256 条、单条 ≤2 MB，键含解释器路径 + 脚本名 + 文件修订 + 键序规范化 spec）；`vision.py` / `ocr_whitelist.py` 按输入图片 SHA-256 内容寻址；同键并发只执行一次 worker，各调用返回独立对象。
+- **渐进披露 schema**：新增 `lib/tool_schema.js`（`COMPACT_SCHEMAS` / `applyCompactSchema`），`index.js` 注册前仅投影工具/参数 `description`；6 个随包技能追加「工具字段速查」章节；新增完整字段手册 `docs/tool-reference.md`。
+- 新增 `docs/architecture-runtime-v3.4.md`、`docs/reports/REPORT-COST-V3.4.md`、`docs/RELEASE_NOTES_3.4.0.md` 与 `test/runtime_cases.mjs`。
+- CI `selftest` 作业新增 `node test/runtime_cases.mjs`；`py_compile` 门覆盖 `lib/`。
+
+### Changed
+- `index.js` 注册工具前套用紧凑 schema；16 个工具常驻 schema **22,624 B → 13,876 B（−38.7%）**，单轮总上下文 **24,080 B → 15,333 B（−36.3%，约 6,960 → 4,432 tok）**；对历史 v3.0.1 的 36,393 B 累计 −61.9%。设置 `DSH_MECH_SCHEMA=full` 可恢复 v3.3.7 详细描述。
+- 工具运行时默认走常驻 worker 与缓存：同一宿主内代表性内核热调用由 108–256 ms 降至 5.4–6.5 ms（19×–47×），`symbolic.py`（sympy）1,174 ms → 11.1 ms（106×），相同 spec/同图缓存命中 0.1–0.7 ms；`node test/selftest.mjs`（38/38）3 次中位数 11,871 ms → 6,607 ms（−44.3%）。
+- 新增环境开关：`DSH_MECH_WORKER=0`（退回一次性子进程）、`DSH_MECH_WORKERS=1..8`（每解释器 worker 上限，默认 3）、`DSH_MECH_CACHE=0`（关闭缓存/并发合并）、`DSH_MECH_SCHEMA=full`（恢复详细 schema）；均可独立回退。
+- `package.json` 版本号升至 `3.4.0`；README 版本与调用成本章节同步更新。
+
+### Fixed
+- **worker 对 `main()->dict` 内核的 CLI 序列化不完整**：补齐 `digital/hf/ic/process`（`_clean_obj` + 换行 + 退出码）、`analog/dsp/em`（`jsonsafe.apply_to`）、`symbolic` 以及未捕获异常 JSON 包装，使全部 13 个 dict 返回内核的 stdout/stderr/退出码与一次性进程逐字节一致。
+- **缓存键跨解释器冲突**：纯计算与内容寻址缓存键补入 Python 解释器路径，避免多解释器下误用其他解释器的结果。
+- `test/runtime_cases.mjs` 内容寻址用例加强为严格断言改图后 `cacheHits` 不增长且 `workerRuns` 恰好 +1。
+- `skills/electrical-signals-circuits/SKILL.md` 修正 `porn` → `polarity:"pnp"` 错字。
+
+### Verification
+- `node test/runtime_cases.mjs` **6/6 通过**（11 个脚本/错误路径 worker vs legacy 逐字节一致、缓存命中/键序无关/独立对象、并发合并、1 ms 超时自动恢复、改图失效重算、紧凑 schema 16 工具 13,876 B）。
+- `node test/selftest.mjs` **38/38 通过**（3 次运行约 6.6 s）。
+- 全量 308 个 op 示例 worker vs legacy 对照：**308/308 一致、0 diff**（15 个命名空间全覆盖）。
+- `python test/run_all.py`：本机原始轮 **48 PASS / 30 FAIL**（10 分钟超时中止重试）；30 项失败均为环境/平台基线差异：缺 `tools/bin/tectonic`、`tools/tex-cache`、CJK 下标字形，以及 Linux 上本就标定不同的图布局用例（已用干净基线 `60d76b0` 对照确认 `figure_cases`、`figure_audit_cases`、`reasoning_cases` 同样失败）。带可选依赖的便携子集由 PR CI 验证。。
+
 ## [3.3.7] - 2026-12-19
 
 ### Added

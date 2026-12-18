@@ -14,7 +14,16 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.3.7**（性能与精度优化 + 合并后边界审计修复；立 `ok` 语义口径）
+> 版本 **3.4.0**（运行时架构优化：常驻 Python worker + 结果缓存 + 渐进披露 schema）
+>
+> **3.4.0 调用成本更新（2026-12-19）**：16 个工具常驻 schema **22,624 B → 13,876 B（−38.7%）**，
+> 单轮总上下文 **24,080 B → 15,333 B（−36.3%，约 6,960 → 4,432 tok）**；
+> 同一宿主内重复调用改为常驻 Python worker（典型内核热调用 6 ms 级，sympy 类约 100×），
+> 相同参数/同图重复调用命中确定性缓存（亚毫秒，视觉/OCR 不重复计费），并发同键合并；
+> 算子结果与错误文案逐字节不变。详见 [`docs/architecture-runtime-v3.4.md`](docs/architecture-runtime-v3.4.md)、
+> [`docs/reports/REPORT-COST-V3.4.md`](docs/reports/REPORT-COST-V3.4.md)、[`docs/tool-reference.md`](docs/tool-reference.md)。
+> 子版本 **3.3.7** 的性能与精度优化继续保留（`ee:rectifier` 约 65–75×、`ee:osc555`/`timer555` 事件驱动复核、
+> `signal:fourier_transform` 零填充 FFT，308 示例回放 16.45 s → 2.52 s）。
 >
 > **3.3.7 性能更新（2026-12-19）**：`ee:rectifier` 专用标量时域求解（默认样例约 65–75×，110 ms 级）、
 > `ee:osc555`/`ee:timer555` 事件驱动复核（约 0.2 ms，时域误差 1.48% → 0.0114%）、
@@ -30,6 +39,29 @@
 
 `tools/preflight_release.py` 会查询 HEAD 的最近一次 CI 结论：不是 `success` 就拒绝。
 v3.3.0 曾出现"tag 打了、Release 发了、CI 是红的"（Release 比 CI 结论早 15 分钟）。
+
+## 调用成本优化（v3.4.0）
+
+v3.4.0 在不改算子、不改参数契约的前提下，从三个层面压缩调用成本：
+
+- **常驻 schema 更短**：工具描述只保留触发条件与关键约束，完整 op/字段手册放在
+  [`docs/tool-reference.md`](docs/tool-reference.md) 与 6 个随包技能的「工具字段速查」中，按需加载。
+  排障时可设 `DSH_MECH_SCHEMA=full` 还原 v3.3.7 详细描述。
+- **常驻 Python worker**：同一宿主内复用解释器与已导入模块（numpy/PIL/matplotlib/sympy），
+  典型内核热调用 5–7 ms（旧版一次性子进程约 110–260 ms），对称多进程并发调用按需扩容。
+- **确定性结果缓存 + 并发合并**：纯计算脚本按「解释器 + 脚本修订 + 规范化 spec」缓存（LRU 256 条）；
+  `vision.py` / `ocr_whitelist.py` 按图片内容 SHA-256 寻址，同图重复读题/OCR 命中缓存、改图自动重算；
+  同键并发只执行一次。缓存只在内存，不落盘、不跨进程。
+
+| 环境变量 | 默认 | 作用 |
+|---|---|---|
+| `DSH_MECH_WORKER` | 启用 | `0` 退回一次性子进程（对照/排障） |
+| `DSH_MECH_WORKERS` | `3` | 每个解释器 worker 数上限（1–8） |
+| `DSH_MECH_CACHE` | 启用 | `0` 关闭结果缓存与并发合并 |
+| `DSH_MECH_SCHEMA` | 紧凑 | `full` 还原详细 schema |
+
+架构与协议细节见 [`docs/architecture-runtime-v3.4.md`](docs/architecture-runtime-v3.4.md)；
+实测数据与代价评估见 [`docs/reports/REPORT-COST-V3.4.md`](docs/reports/REPORT-COST-V3.4.md)。
 
 ## 一眼看效果
 
@@ -87,7 +119,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.3.7**
+- 版本：**3.4.0**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -279,4 +311,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.3.7 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.4.0 · **DSH 要求**：≥ 0.2.2

@@ -1,6 +1,7 @@
 ---
 name: problem-image-reading
 description: 题目图片的读取与核对规范。学生发来题目照片、截图、手写稿、试卷整页、图表或表格，需要把它准确转写成结构化题面（含 LaTeX、单位、图中要素、存疑标注）时使用；也用于判断"这个数值到底读对没有"。涵盖任意学科。
+含工具字段速查。
 ---
 
 # 原则
@@ -57,3 +58,12 @@ description: 题目图片的读取与核对规范。学生发来题目照片、�
 - 公式：
 【存疑】无 / 具体位置 + 两种读法
 ```
+
+## 工具字段速查（mech_read_problem / mech_verify_reading / mech_card）
+
+- `mech_read_problem`：`image`（题图路径）、`workspace`、`out_dir`、`ops`（缺省 `auto_orient+autocontrast`）、`split`、`second_reader`（`true/"transcribe"` 默认转写；`false/"off"` 关闭；`"audit"` 只审计）、`audit_provider`、`ocr`（`off/auto/on`）、`annotation`、`questions`、`prompt`。
+- `ops` 可用：`auto_orient`、`autocontrast(cutoff)`、`upscale(factor)`、`zoom(box:[l,t,r,b] 0–1, factor)`、`deskew`、`perspective(corners:[[x,y]×4])`、`enhance_text`、`binarize`、`rotate(angle 度，正=逆时针)`。
+- `split`：`{"count":3,"axis":"y","overlap":0.05}` 或 `{"mode":"auto"}`。
+- `audit` 模式返回 `flags`、`must_confirm` 与 bbox 证据图；`annotation` 缺省 audit=true、transcribe=false；`questions` 仅 audit 生效；`prompt` 仅 transcribe 生效。`ocr` 缺失 tesseract 时自动跳过且不阻断。
+- `mech_verify_reading`：`original`、`transcription`（公式 `$...$`）、`out`、`workspace`、`crop_original:[l,t,r,b]`（0–1）、`font_size`（缺省 22）。
+- `mech_card`：`action` 为 `save|get|list|append`；`save` 字段 `{id,title,source_images,transcription,given,find,assumptions,answers,doubts}`；`field` 取 `steps/doubts/checks/answers`；`items` 单个对象或数组。

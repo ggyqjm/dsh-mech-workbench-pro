@@ -1,6 +1,7 @@
 ---
 name: electrical-signals-circuits
 description: 电工电子解题专项（电路原理/模拟电子/数字电子/信号与系统）。读电路图（元件识别词汇 + 自定义转写提示词）、建模（节点电压/相量/拉普拉斯/逻辑代数）、确定性求解（solve_math 的 laplace/ilaplace/logic/roots/dsolve/apart）、可视化（viz_figure preset=bode/kmap/truth_table）。含 BJT/二极管/运放的状态判定红线与复核清单。
+含 6 个学科内核与 viz_schematic 的 op/字段速查。
 ---
 
 # 角色定位
@@ -109,3 +110,36 @@ description: 电工电子解题专项（电路原理/模拟电子/数字电子/�
    op=logic 的复核已经按这条处理，不要自己再"修"。
 7. **答案带单位与符号约定**（关联参考方向、正方向约定），并引用工具的
    `checks`（残差/等价行数）作为验算凭据。
+
+## 工具 op / 字段速查
+
+### ee_analyze（`scripts/ee.py`）
+`mna(elements:[{type,name,nodes,value}],ground)`、`bjt(kind,config,vcc,r1,r2,rc,re,beta)`、`filter(topology,fc,q,c2)`、`rectifier(type,v_rms,f_mains,c,i_load)`、`buck(vin,vout,fs,l,c,r_load)`、`osc555(ra,rb,c)`、`mna_ac(elements,freq)`、`two_port(form,p,abcd2,zl_ohm)`、`coupled`、`three_phase`、`regulator(vin_v,vout_v,i_load_a)`、`power_amp(class,vcc_v,rl_ohm)`、`opamp_nonideal`。
+例：`{"op":"mna","elements":[{"type":"R","name":"R1","nodes":["1","2"],"value":1000},{"type":"V","name":"V1","nodes":["1","0"],"value":5}],"ground":"0"}`；`{"op":"bjt","kind":"npn","config":"divider","vcc":12,"r1":10000,"r2":2200,"rc":1000,"re":470,"beta":150}`。返回 `checks/warnings`；filter 的 `num/den` 可喂 `viz_figure preset=bode`。非线性二极管用 `solve_math`。
+
+### semi_analyze（`scripts/semi.py`）
+op：`semiconductor、pn_junction、mos_cap、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、logic_effort、power、mos_iv、bjt_iv、diode_iv、sta、elmore、transistor_sizing、noise、mismatch、ff_timing、fsm、fermi_dirac、hall、srh、heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、etch、cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、opamp_design、noise_breakdown、cmrr_psrr、output_swing、sta_multi、parasitic、power_breakdown、clock_tree、conductivity、diffusion_current、lifetime、fermi_temperature、gummel、early_voltage、clm、dibl、mos_cv`。
+例：`{"op":"semiconductor","material":"Si","T":300,"nd":1e15}`（na/nd 至少一个，cm^-3）；`{"op":"pn_junction","na":1e17,"nd":1e16,"vr":5}`；`{"op":"mos_op","kn":2e-4,"lambda":0,"vds":3,"vgs":1.5,"vth":1,"wl":10}`。各 op 参数见 `scripts/semi.py` 的 `OP_PARAMS` 与 `scripts/op_examples.json`。
+
+### signal_analyze（`scripts/signal.py`）
+op：`fourier_series、fourier_transform、ztransform、iztransform、convolution、sampling、dft、filter_design(mode=fir|iir|active,type=cheby1|cheby2|ellip,method=remez)、statespace、window_analysis、sysresp、sys_interconnect、multirate、psd_welch、lms`。
+例：`{"op":"fourier_series","expr":"sign(sin(t))","T":6.2832,"n":7}`；`{"op":"dft","x":[1,2,3,4]}`（magnitude 可喂 `viz_figure preset=spectrum`）；`{"op":"filter_design","mode":"fir","fs":8000,"fc":2000,"n_taps":31}`。表达式用受限数学语法；fs/fc 单位 Hz、T 秒。参数见 `scripts/signal.py` 的 `OP_PARAMS`。
+
+### rf_analyze（`scripts/rf.py`）
+op：`resonator、matching、transmission_line、plane_wave、waveguide、antenna、microstrip、fresnel、yparams、mixer、phasenoise、stability、fresnel_multilayer、waveguide_mode、polarization、array_factor、lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor`。
+复数阻抗写 `"50+25j"` 或 `{"re":..,"im":..}`。例：`{"op":"resonator","kind":"series","L":100e-6,"C":100e-12,"R":10}`；`{"op":"transmission_line","z0":50,"zl":"100","f":1e9,"length":0.0749}`。单位：L H、C F、R/Z0 Ω、f Hz、尺寸 m、sigma S/m。参数见 `scripts/rf.py` 的 `OP_PARAMS`。
+
+### comm_analyze（`scripts/comm.py`）
+op：`modulation(AM/FM/PM)、digital_mod(BASK/BFSK/BPSK/QPSK/16QAM；d_min/理论误码率)、pcm、channel_coding(汉明(7,4)/CRC/卷积(2,1,3))、matched_filter、channel_model(AWGN/瑞利 BER)、link_budget(Friis/接收功率/噪声底/灵敏度)`。
+例：`{"op":"digital_mod","scheme":"bpsk","eb_n0_db":10}`；`{"op":"link_budget","pt_dbm":0,"gt_dbi":0,"gr_dbi":0,"f_mhz":2400,"d_km":0.1}`。参数见 `scripts/comm.py` 的 `OP_PARAMS`。
+
+### mcu_analyze（`scripts/mcu.py`）
+op：`uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode、gpio_current、power_budget、interrupt、watchdog、lowpower、memory_map、capture_compare、adc_impedance`。
+例：`{"op":"uart_baud","f_osc_hz":16000000,"baud":9600}`；`{"op":"power_budget","modes":[{"name":"run","current_ma":20,"time_ms":10},{"name":"sleep","current_ua":5,"time_ms":4990}],"battery_mah":2000}`。参数见 `scripts/mcu.py` 的 `OP_PARAMS`。
+
+### viz_schematic（`scripts/schematic.py`）
+`spec`：`{netlist:[{type,name,nodes,value,polarity?,at?,via?}],ground?,annotate?/ee_result?,nodes?:{节点:[x,y]},wires?:[{from,to}],title?,font_family?,open_ports?}`。
+- netlist 写法同 `ee_analyze op=mna`；元件 `R/C/L/D/V/VAC/I/Q/M/U`；`value` 可写数字或 `"1k"/"4.7u"`。
+- 方向：`V` nodes[0] 正极；`I` nodes[0]→nodes[1]；`D` nodes[0] 阳极；`Q` nodes=[C,B,E]（`polarity:"pnp"` 或 name 含 pnp）；`M` nodes=[D,G,S]（`polarity:"pmos"`）；`U` nodes=[in1(−),in2(+),out]。
+- 单环自动矩形布局；多支路必须给 `nodes:{节点:[x,y]}`（1 格≈一个元件长）；`Q/M/U` 可给 `at`；2 端口可给 `via` 定 L 形拐点；`wires` 画地轨/母线；`open_ports:true` 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。
+- `backend`：`auto`（缺省，circuitikz 可用时出版级矢量，否则退回 matplotlib 并给 `backend_fallback`）、`mpl`（legacy，保证拓扑与符号）、`circuitikz`（强制，不可用报错；不支持红色标注）。可把 `ee_analyze` 结果原样传给 `ee_result`（或 `annotate:{voltages,currents}`）做红色标注。

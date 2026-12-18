@@ -39,6 +39,7 @@ import { appendCard, getCard, listCards, saveCard } from './lib/cards.js'
 import { contentFrom, saveImageRef, toLossless } from './lib/images.js'
 import { uniqueStamp, safeOut, resolveIn, safeSlug } from './lib/paths.js'
 import { resolvePython, runScript, setPythonWarnLogger } from './lib/python.js'
+import { applyCompactSchema } from './lib/tool_schema.js'
 
 const PROVIDER_NAME = 'dsh-mech-workbench-pro'
 const SKILL_NAMES = [
@@ -78,7 +79,7 @@ function defineTool(definition) {
   if (typeof execute !== 'function') return rawDefineTool(definition)
   const declared = new Set(Object.keys(definition?.parameters ?? {}))
   return rawDefineTool({
-    ...definition,
+    ...applyCompactSchema(definition),
     execute: async (...args) => {
       // v3.3.0：未知参数不再静默吞掉。旧实现下 `detail` 传给没有该参数的内核
       // （ee/semi/signal/rf/comm/mcu）会被无声忽略，模型以为生效了。

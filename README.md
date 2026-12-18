@@ -14,9 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.3.6**（立 `ok` 语义口径；pdf 不再被 cdf/quantile 的规模门误挡）
+> 版本 **3.3.7**（性能与精度优化 + 合并后边界审计修复；立 `ok` 语义口径）
 >
-> **Unreleased 性能更新（2026-12-19）**：`ee:rectifier` 专用标量时域求解（默认样例约 65–75×，110 ms 级）、
+> **3.3.7 性能更新（2026-12-19）**：`ee:rectifier` 专用标量时域求解（默认样例约 65–75×，110 ms 级）、
 > `ee:osc555`/`ee:timer555` 事件驱动复核（约 0.2 ms，时域误差 1.48% → 0.0114%）、
 > `signal:fourier_transform` 零填充 FFT + 三次 Hermite 插值（约 16×，重建误差 8.0e-3 → 7.8e-6），
 > 含合并后边界审计修复；308 示例回放 16.45 s → 2.52 s。独立 Python 调用方式与回退说明见
@@ -37,7 +37,7 @@ v3.3.0 曾出现"tag 打了、Release 发了、CI 是红的"（Release 比 CI �
 |---|---|---|
 | ![电路原理图](assets/examples/schematic-divider.png) | ![弯矩图](assets/examples/bending-moment.png) | ![原图标注](assets/examples/annotate-on-problem.png) |
 | JSON 网表 → 教材级原理图；叠加 MNA 节点电压/支路电流 | 简支梁弯矩图，含极值标注（`mech_analyze` 结论） | 在学生题目照片上圈重点、画箭头、加尺寸线 |
-> 16 个工具 · 308 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
+> 16 个工具 · 318 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
 ---
 
@@ -87,7 +87,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.3.6**
+- 版本：**3.3.7**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -279,4 +279,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.3.6 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.3.7 · **DSH 要求**：≥ 0.2.2

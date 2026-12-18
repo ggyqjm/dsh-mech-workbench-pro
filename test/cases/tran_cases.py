@@ -125,6 +125,27 @@ record("rectifier：真实均值由积分给出且旧模型偏差已量化",
        % (d.get("v_avg") or 0, cmp_.get("linear_vs_tran_pct", float("nan")),
           cmp_.get("exp_vs_tran_pct", float("nan")), d.get("recommended")))
 
+# ---- 3b) 整流：ideal 模型可用；小 C + 小 rd 窄脉冲峰值需按 rd*C 加密 ----
+v = run({"op": "rectifier", "type": "full", "v_rms": 12.0, "f_mains": 50.0,
+         "c": 2200e-6, "i_load": 0.5, "diode_model": "ideal"})
+d = v.get("data") or {}
+record("rectifier：diode_model=ideal 可运行（不再被 _parse_tran 拒绝）",
+       v.get("ok") and checks_ok(v) and d.get("v_avg", 0) > 14.6
+       and d.get("i_peak_diode", 0) > 0,
+       "Vavg=%.5g V，Ipk=%.4g A，%s 点"
+       % (d.get("v_avg") or 0, d.get("i_peak_diode") or 0, d.get("points")))
+
+v = run({"op": "rectifier", "type": "half", "v_rms": 5.0, "f_mains": 60.0,
+         "c": 100e-6, "i_load": 0.01})
+d = v.get("data") or {}
+ipk = d.get("i_peak_diode")
+# 独立标量加密对照（102400 点/周期）：Ipk≈0.1724 A；1600 点/周期会高估约 35%。
+record("rectifier：小 C+小 rd 窄脉冲峰值按 rd*C 加密（误差 ≤1%）",
+       v.get("ok") and checks_ok(v) and ipk is not None
+       and 0.170 <= ipk <= 0.175,
+       "Ipk=%.5g A（对照 0.1724 A），%s 点"
+       % (ipk or 0, d.get("points")))
+
 # ---- 4) 555 无稳态：同一个 tran 内核搭行为模型，实测频率 vs 解析式 ----
 v = run({"op": "osc555", "ra": 1000.0, "rb": 10000.0, "c": 10e-9})
 err_555 = data_of(v, "tran_vs_formula_pct")
@@ -132,6 +153,9 @@ record("osc555：时域行为模型实测频率 vs 解析指数式（≤5%）",
        v.get("ok") and checks_ok(v) and err_555 is not None and err_555 <= 5.0,
        "tran=%.6g Hz，解析=%.6g Hz，差 %.4f%%"
        % (data_of(v, "tran_freq_hz", 0), data_of(v, "freq_hz", 0), err_555 or 0))
+record("osc555：专用事件驱动复核与解析式差 ≤0.2%（高精度）",
+       v.get("ok") and checks_ok(v) and err_555 is not None and err_555 <= 0.2,
+       "差 %.4f%%（旧通用 MNA 固定步长约 1.5%%）" % (err_555 or 0))
 record("osc555：v_sat 项已生效（f 低于理想 ln2 式）",
        v.get("ok") and data_of(v, "deviation_pct") is not None
        and data_of(v, "deviation_pct") < 0.0,

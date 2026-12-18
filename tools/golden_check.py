@@ -12,7 +12,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from golden_lib import (GOLDEN_FORMAT, GOLDEN_PATH, diff_walk,  # noqa: E402
-                        file_dumps, load_corpus, record, run_entry, sha256_of)
+                        file_dumps, load_corpus, load_golden_document,
+                        record, run_entry, sha256_of)
 
 
 def _fmt(value):
@@ -26,8 +27,7 @@ def main():
                          "python tools/golden_gen.py 1> test/golden/ops_308.json\n"
                          % GOLDEN_PATH)
         return 1
-    with open(GOLDEN_PATH, "r", encoding="utf-8") as handle:
-        doc = json.load(handle)
+    doc = load_golden_document()
     if doc.get("format") != GOLDEN_FORMAT:
         sys.stderr.write("golden 基准 format=%r 不认识（期望 %r）\n"
                          % (doc.get("format"), GOLDEN_FORMAT))

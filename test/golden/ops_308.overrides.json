@@ -1,0 +1,300 @@
+{
+ "format": "mech-golden-overrides/1",
+ "base": "ops_308.json",
+ "note": "2026-12-19: 仅固定本次有意改变的 5 条基准：ee:rectifier（含 half 种子）与 signal:fourier_transform 的优化结果，ee:osc555 / ee:timer555 的专用事件驱动时域复核数值。其余 540 条沿用原基准；此文件避免把 Linux libm 末位噪声写进 560KB 全量基准。",
+ "entries": [
+  {
+   "id": "ee:rectifier",
+   "kind": "op_default",
+   "op": "rectifier",
+   "spec": {
+    "c": 0.0022,
+    "f_mains": 50,
+    "i_load": 0.5,
+    "op": "rectifier",
+    "type": "full",
+    "v_rms": 12
+   },
+   "out": {
+    "checks": {
+     "时域稳态自洽 |v(t+T)−v(t)| ≤ 1e-4·Vmax（末两周期包络差）": 1,
+     "至少跑满 20 个工频周期": 1,
+     "电荷平衡 ∮i_d dt = I_load·T（≤0.5%）": 1,
+     "最低点 = 峰值 − I_load·(T−t_charge)/C（≤2% 纹波）": 1,
+     "PIV 复核（桥式 PIV=V_pk_in；半波同）": 1
+    },
+    "data": {
+     "compare": {
+      "exp_v": 14.513240647017055,
+      "exp_vs_tran_abs": 0.8937825825930796,
+      "exp_vs_tran_pct": -0.8937825825930796,
+      "linear_v": 14.434199112113506,
+      "linear_vs_tran_abs": 1.4335316113371694,
+      "linear_vs_tran_pct": -1.4335316113371694,
+      "tran_v": 14.644127306253102
+     },
+     "conduction_angle_deg": 63.00000000000105,
+     "cycles": 69,
+     "f_ripple_hz": 100.0,
+     "i_peak_diode": 5.021376837727109,
+     "piv": 17.670562748477142,
+     "points": 110401,
+     "rd": 0.02,
+     "ripple": 1.8908976165224,
+     "ripple_exp": 2.1146442029201746,
+     "ripple_linear": 2.272727272727273,
+     "steady_state_err": 1.4210854715202004e-14,
+     "t_charge": 0.0017500000000000293,
+     "tstop": 0.6900000000000001,
+     "type": "full",
+     "v_avg": 14.644127306253102,
+     "v_dc_exp": 14.513240647017055,
+     "v_dc_linear": 14.434199112113506,
+     "v_max": 15.54408095225132,
+     "v_min": 13.65318333572892,
+     "v_pk_out": 15.570562748477142,
+     "v_rms_out": 14.655114845358446,
+     "von": 0.7
+    },
+    "ok": "true"
+   },
+   "sha256": "f27001920812624062d3654c982323d0c8733a74339977313615b2d10d035ffe"
+  },
+  {
+   "id": "ee:rectifier#type=half",
+   "kind": "op_seed",
+   "op": "rectifier",
+   "spec": {
+    "c": 0.0022,
+    "f_mains": 50,
+    "i_load": 0.5,
+    "op": "rectifier",
+    "type": "half",
+    "v_rms": 12
+   },
+   "out": {
+    "checks": {
+     "时域稳态自洽 |v(t+T)−v(t)| ≤ 1e-4·Vmax（末两周期包络差）": 1,
+     "至少跑满 20 个工频周期": 1,
+     "电荷平衡 ∮i_d dt = I_load·T（≤0.5%）": 1,
+     "最低点 = 峰值 − I_load·(T−t_charge)/C（≤2% 纹波）": 1,
+     "PIV 复核（桥式 PIV=V_pk_in；半波同）": 1
+    },
+    "data": {
+     "compare": {
+      "exp_v": 14.287689431094336,
+      "exp_vs_tran_abs": 0.2788282020708492,
+      "exp_vs_tran_pct": -0.2788282020708492,
+      "linear_v": 13.99783547574987,
+      "linear_vs_tran_abs": 2.30186882152256,
+      "linear_vs_tran_pct": -2.30186882152256,
+      "tran_v": 14.327638929119603
+     },
+     "conduction_angle_deg": 43.65000000000019,
+     "cycles": 36,
+     "f_ripple_hz": 50.0,
+     "i_peak_diode": 7.558489218974762,
+     "piv": 16.970562748477143,
+     "points": 57601,
+     "rd": 0.02,
+     "ripple": 4.01141893083398,
+     "ripple_exp": 3.9657466347656163,
+     "ripple_linear": 4.545454545454546,
+     "steady_state_err": 5.329070518200751e-15,
+     "t_charge": 0.0024250000000000105,
+     "tstop": 0.72,
+     "type": "half",
+     "v_avg": 14.327638929119603,
+     "v_dc_exp": 14.287689431094336,
+     "v_dc_linear": 13.99783547574987,
+     "v_max": 16.25891147349057,
+     "v_min": 12.247492542656591,
+     "v_pk_out": 16.270562748477143,
+     "v_rms_out": 14.376718558952717,
+     "von": 0.7
+    },
+    "ok": "true"
+   },
+   "sha256": "b41ac81e61d2da25a0ea36b810ecdf2937fc71ff1b0d429c40716d85fd20f3fd"
+  },
+  {
+   "id": "signal:fourier_transform",
+   "kind": "op_default",
+   "op": "fourier_transform",
+   "spec": {
+    "at": [
+     0,
+     1,
+     2
+    ],
+    "expr": "exp(-t**2)",
+    "op": "fourier_transform",
+    "t_max": 12,
+    "t_min": -12,
+    "w_max": 24
+   },
+   "out": {
+    "checks": {
+     "逆变换重建误差（跳变邻域已排除，相对 ≤ 0.05）": 1,
+     "Parseval：∫|x|²dt = (1/2π)∫|X|²dω（相对偏差 ≤ 0.05）": 1
+    },
+    "data": {
+     "at": {
+      "len": 3,
+      "head": [
+       {
+        "abs_X": 1.77245385,
+        "phase_rad": 0.0,
+        "w": 0.0
+       },
+       {
+        "abs_X": 1.38038845,
+        "phase_rad": 0.0,
+        "w": 1.0
+       },
+       {
+        "abs_X": 0.65204933,
+        "phase_rad": 0.0,
+        "w": 2.0
+       }
+      ]
+     },
+     "energy_freq": 1.2533141368962404,
+     "energy_time": 1.2533141373155003,
+     "parseval_dev": 3.3452104911284437e-10,
+     "recon_rel_err": 7.804899760111749e-06,
+     "spectrum_abs": {
+      "len": 256,
+      "head": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "spectrum_w": {
+      "len": 256,
+      "head": [
+       -24.0,
+       -23.812408,
+       -23.624817,
+       -23.437225,
+       -23.249634,
+       -23.062042,
+       -22.87445,
+       -22.686859
+      ]
+     },
+     "t_window": {
+      "len": 2,
+      "head": [
+       -12.0,
+       12.0
+      ]
+     },
+     "w_window": {
+      "len": 2,
+      "head": [
+       -24.0,
+       24.0
+      ]
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "9ba5ac16c223ab2461cd9e228cd562afc7fda6ab8f0710e8d3fb9a04f7d24d50"
+  },
+  {
+   "id": "ee:osc555",
+   "kind": "op_default",
+   "op": "osc555",
+   "spec": {
+    "c": 1e-05,
+    "op": "osc555",
+    "ra": 1000,
+    "rb": 4700
+   },
+   "out": {
+    "checks": {
+     "时域行为模型复核频率（≤5%）": 1
+    },
+    "data": {
+     "c_f": 1e-05,
+     "deviation_pct": -2.0071826877627776,
+     "duty": 0.5370760179613001,
+     "f_max_hz": null,
+     "freq_hz": 13.593629959529116,
+     "i_thresh": 0.0,
+     "ideal_freq_hz": 13.872067700855418,
+     "period_s": 0.07356386800120313,
+     "ra_ohm": 1000.0,
+     "rb_ohm": 4700.0,
+     "t_high_s": 0.03950938929191688,
+     "t_low_s": 0.03405447870928625,
+     "t_pd": null,
+     "tran_freq_hz": 13.592081653784435,
+     "tran_vs_formula_pct": 0.011389935942720208,
+     "v_high": 3.333333333333333,
+     "v_low": 1.6666666666666665,
+     "v_oh": 5.0,
+     "v_ol": 0.0,
+     "v_sat": 0.1,
+     "vcc": 5.0,
+     "vth_tol": 0.0
+    },
+    "ok": "true"
+   },
+   "sha256": "945351d5d520a5c3c2b197d52d73c3d56318273bd7f6478dd13be0c9ae2f1dcb"
+  },
+  {
+   "id": "ee:timer555",
+   "kind": "op_default",
+   "op": "timer555",
+   "spec": {
+    "c": 1,
+    "op": "timer555",
+    "ra": 1,
+    "rb": 1
+   },
+   "out": {
+    "checks": {
+     "时域行为模型复核频率（≤5%）": 0
+    },
+    "data": {
+     "c_f": 1.0,
+     "deviation_pct": -1.4883142368673676,
+     "duty": 0.6567445717542174,
+     "f_max_hz": null,
+     "freq_hz": 0.47374106840027785,
+     "i_thresh": 0.0,
+     "ideal_freq_hz": 0.48089834696298783,
+     "period_s": 2.1108577379132147,
+     "ra_ohm": 1.0,
+     "rb_ohm": 1.0,
+     "t_high_s": 1.3862943611198904,
+     "t_low_s": 0.7245633767933243,
+     "t_pd": null,
+     "tran_freq_hz": 0.42017310721949014,
+     "tran_vs_formula_pct": 11.307434536270044,
+     "v_high": 3.333333333333333,
+     "v_low": 1.6666666666666665,
+     "v_oh": 5.0,
+     "v_ol": 0.0,
+     "v_sat": 0.1,
+     "vcc": 5.0,
+     "vth_tol": 0.0
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "9e5206ec796a22c714270b160ac229a371b2340630b8b4bafb7039f31771c4ad"
+  }
+ ]
+}

@@ -46,16 +46,35 @@ def _trapz(y, x, **kwargs):
  # 模块级 `import symbolic` 会撞上循环导入（symbolic 半初始化、SpecError 未定义）。
  # 因此 symbolic 改为惰性导入：dispatch/main 首次用时再取，模块级只留占位。
 _sym = None
-SpecError = Exception  # 占位；_get_sym() 后替换成 symbolic.SpecError
+
+
+class SpecError(Exception):
+    """本内核的参数/定义域错误；不依赖 symbolic，普通算子无需导入 sympy。"""
+
+
+def _is_spec_error(exc):
+    return isinstance(exc, SpecError) or type(exc).__name__ == "SpecError"
 
 
 def _get_sym():
-    """惰性取 symbolic 内核（受限表达式求值器 + SpecError）。"""
-    global _sym, SpecError
+    """惰性取 symbolic 内核（仅表达式类算子需要）。"""
+    global _sym
     if _sym is None:
-        import symbolic as _sym_mod  # noqa: E402
+        try:
+            import symbolic as _sym_mod  # noqa: E402
+        except ModuleNotFoundError:
+            root_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            candidates = [
+                os.environ.get("MW_VENDOR_SCRIPTS"),
+                os.path.join(root_dir, "vendor", "dsh-mech-workbench-pro", "scripts"),
+            ]
+            for vendor_scripts in candidates:
+                if vendor_scripts and os.path.isfile(os.path.join(vendor_scripts, "symbolic.py")):
+                    if vendor_scripts not in sys.path:
+                        sys.path.append(vendor_scripts)
+                    break
+            import symbolic as _sym_mod  # noqa: E402
         _sym = _sym_mod
-        SpecError = _sym_mod.SpecError
     return _sym
 
 # 当前正在求解的 op（dispatch 里设置）：_fnum 缺参报错时用来列出参数清单
@@ -264,6 +283,149 @@ def op_fourier_series(spec, result):
 # ---------------------------------------------------------------------------
 # op = fourier_transform：数值 X(ω) + 逆变换重建 + Parseval 双复核
 # ---------------------------------------------------------------------------
+def _direct_ft_rows(freqs, vals, ts):
+    """原始分块 cumprod 直接积分，用于精确兜底与快速路径抽样校验。"""
+    t_min = float(ts[0])
+    dt_t = float(ts[1] - ts[0])
+    freqs = np.asarray(freqs, dtype=float)
+    out = np.empty(len(freqs), dtype=complex)
+    for i in range(0, len(freqs), 128):
+        chunk = slice(i, min(i + 128, len(freqs)))
+        f = freqs[chunk]
+        grid = np.empty((len(f), len(ts)), dtype=complex)
+        grid[:, 0] = np.exp(-1j * f * t_min)
+        grid[:, 1:] = np.exp(-1j * f * dt_t)[:, None]
+        np.cumprod(grid, axis=1, out=grid)
+        out[chunk] = _trapz(grid * vals, ts, axis=1)
+    return out
+
+
+def _fft_ft_fast(freqs, vals, ts):
+    """均匀时间网格上的零填充 FFT + 局部三次 Hermite 插值。
+
+    数学上离散梯形和就是有限序列的 DTFT；零填充 FFT 给出等间隔频点精确值，
+    再在相邻频点间做局部三次插值。精度由调用方抽样对照直接积分确认，不通过即兜底。
+    返回 (X, None) 或 (None, 原因)。
+    """
+    freqs = np.asarray(freqs, dtype=float)
+    n_t = len(ts)
+    dt_t = float(ts[1] - ts[0])
+    t_min = float(ts[0])
+    if n_t < 4 or dt_t <= 0 or len(freqs) < 2:
+        return None, "采样不足"
+    d_w = float(freqs[1] - freqs[0])
+    if d_w <= 0:
+        return None, "频率网格非递增"
+    # 让零填充后的频点间隔约为目标网格的 1/1.15 或更密；上限 2^20 控制内存。
+    needed = int(math.ceil((2.0 * math.pi / (d_w * dt_t)) * 1.15))
+    nfft = 1 << max(4, (max(needed, 1) - 1).bit_length())
+    if nfft > (1 << 20):
+        return None, "目标频点过密，FFT 零填充上限不足"
+    weighted = np.asarray(vals, dtype=float).copy()
+    weighted[0] *= 0.5
+    weighted[-1] *= 0.5
+    spec = np.fft.fft(weighted, n=nfft) * dt_t
+    wf = 2.0 * math.pi * np.fft.fftfreq(nfft, d=dt_t)
+    order = np.argsort(wf)
+    wf = wf[order]
+    spec = spec[order] * np.exp(-1j * wf * t_min)
+    lo = float(np.min(freqs))
+    hi = float(np.max(freqs))
+    if lo < wf[2] or hi > wf[-3]:
+        return None, "目标频率超出 FFT 频带安全边距"
+    idx = np.searchsorted(wf, freqs)
+    idx = np.clip(idx, 2, len(wf) - 3)
+    x1 = wf[idx - 1]
+    x2 = wf[idx]
+    u = (freqs - x1) / (x2 - x1)
+    y0 = spec[idx - 2]
+    y1 = spec[idx - 1]
+    y2 = spec[idx]
+    y3 = spec[idx + 1]
+    m1 = 0.5 * (y2 - y0)
+    m2 = 0.5 * (y3 - y1)
+    h00 = 2.0 * u ** 3 - 3.0 * u ** 2 + 1.0
+    h10 = u ** 3 - 2.0 * u ** 2 + u
+    h01 = -2.0 * u ** 3 + 3.0 * u ** 2
+    h11 = u ** 3 - u ** 2
+    out = h00 * y1 + h10 * m1 + h01 * y2 + h11 * m2
+    return out, None
+
+
+def _fast_ft_spectrum(freqs, vals, ts, check_points=9):
+    """FFT 插值 + 抽样直接积分核验；不满足精度阈值时返回 None。"""
+    fast, reason = _fft_ft_fast(freqs, vals, ts)
+    if fast is None:
+        return None
+    n = len(freqs)
+    if n <= check_points:
+        picks = np.arange(n)
+    else:
+        picks = np.unique(np.linspace(0, n - 1, check_points).round().astype(int))
+    direct = _direct_ft_rows(freqs[picks], vals, ts)
+    err = np.abs(fast[picks] - direct)
+    scale = np.maximum(np.abs(direct), 1.0)
+    if not np.all(np.isfinite(err)) or float(np.max(err / scale)) > 2e-5:
+        return None
+    return fast
+
+
+def _fast_inverse_ft(X, ws, ts, check_points=9):
+    """零填充 IFFT + 局部三次 Hermite 插值计算逆变换（实部）。
+
+    与正变换同理，均匀 ω 网格上的截断积分就是有限序列的逆 DTFT；用更密的 θ 网格
+    重建后用少量时间点的直接求和核验（相对误差 >2e-5 即回退原分块 cumprod 算法）。
+    返回 None 表示应回退。
+    """
+    ws = np.asarray(ws, dtype=float)
+    ts = np.asarray(ts, dtype=float)
+    X = np.asarray(X, dtype=complex)
+    n_w = len(ws)
+    n_t = len(ts)
+    if n_w < 4 or n_t < 4:
+        return None
+    d_w = float(ws[1] - ws[0])
+    dt_t = float(ts[1] - ts[0])
+    if d_w <= 0 or dt_t <= 0:
+        return None
+    needed = int(math.ceil((2.0 * math.pi / (d_w * dt_t)) * 1.15))
+    nfft = 1 << max(4, (max(needed, 1) - 1).bit_length())
+    if nfft > (1 << 20):
+        return None
+    w_tr = np.full(n_w, d_w)
+    w_tr[0] *= 0.5
+    w_tr[-1] *= 0.5
+    g = X * w_tr / (2.0 * math.pi)
+    H = np.fft.ifft(g, n=nfft) * nfft
+    theta = 2.0 * math.pi * np.arange(nfft) / nfft
+    tq = np.mod(d_w * ts, 2.0 * math.pi)
+    idx = np.searchsorted(theta, tq)
+    idx = np.clip(idx, 2, nfft - 3)
+    u = (tq - theta[idx - 1]) / (theta[idx] - theta[idx - 1])
+    y0 = H[idx - 2]
+    y1 = H[idx - 1]
+    y2 = H[idx]
+    y3 = H[idx + 1]
+    m1 = 0.5 * (y2 - y0)
+    m2 = 0.5 * (y3 - y1)
+    h00 = 2.0 * u ** 3 - 3.0 * u ** 2 + 1.0
+    h10 = u ** 3 - 2.0 * u ** 2 + u
+    h01 = -2.0 * u ** 3 + 3.0 * u ** 2
+    h11 = u ** 3 - u ** 2
+    recon = np.real((h00 * y1 + h10 * m1 + h01 * y2 + h11 * m2) * np.exp(1j * ws[0] * ts))
+    # 抽样直接求和核验
+    if n_t <= check_points:
+        picks = np.arange(n_t)
+    else:
+        picks = np.unique(np.linspace(0, n_t - 1, check_points).round().astype(int))
+    ref = np.real(np.exp(1j * np.outer(ts[picks], ws)) @ g)
+    err = np.max(np.abs(recon[picks] - ref))
+    scale = max(1.0, float(np.max(np.abs(ref))))
+    if not math.isfinite(float(err)) or float(err) / scale > 2e-5:
+        return None
+    return recon
+
+
 def op_fourier_transform(spec, result):
     var = str(spec.get("var") or "t")
     func = _expr_func(spec, var, "时域表达式")
@@ -308,16 +470,31 @@ def op_fourier_transform(spec, result):
     half = n_w // 2
     symmetric = n_w % 2 == 0 and abs(ws[0] + ws[-1]) <= 1e-12 * w_max
     n_comp = half if symmetric else n_w
-    # X(ω) = ∫ x(t) e^{-jωt} dt（梯形；分块计算控制内存：2048×16384 复数矩阵 ≈ 512MB，禁止一次成型）
-    X = np.empty(n_w, dtype=complex)
-    for i in range(0, n_comp, 128):
-        chunk = slice(i, min(i + 128, n_comp))
-        phase = _phase_over_t(ws[chunk], -1)
-        X[chunk] = _trapz(phase * vals, ts, axis=1)
-    if symmetric:
-        X[half:] = np.conj(X[:n_w - half][::-1])
-    # 复核 1：逆变换重建 x(t) = 1/(2π) ∫ X(ω) e^{jωt} dω（同样分块；e^{jω t_k} 沿等距 t 网格累乘）
-    if symmetric:
+    # X(ω) = ∫ x(t) e^{-jωt} dt（梯形）。优先零填充 FFT + 局部三次插值，
+    # 并用若干频点的精确 cumprod 直接积分抽样核验（相对误差 >2e-5 即整体回退），
+    # 因而常规光速且对非光滑/病态输入保持原算法精度。内存约 4–8MB。
+    fast_raw = _fast_ft_spectrum(ws if not symmetric else ws[:n_comp], vals, ts)
+    if fast_raw is not None:
+        X = np.empty(n_w, dtype=complex)
+        X[:n_comp] = fast_raw
+        if symmetric:
+            X[half:] = np.conj(X[:n_w - half][::-1])
+        _ft_mode = "fft-cubic-verified"
+    else:
+        X = np.empty(n_w, dtype=complex)
+        for i in range(0, n_comp, 128):
+            chunk = slice(i, min(i + 128, n_comp))
+            phase = _phase_over_t(ws[chunk], -1)
+            X[chunk] = _trapz(phase * vals, ts, axis=1)
+        if symmetric:
+            X[half:] = np.conj(X[:n_w - half][::-1])
+        _ft_mode = "direct-cumprod"
+    # 复核 1：逆变换重建 x(t) = 1/(2π) ∫ X(ω) e^{jωt} dω。
+    # 优先零填充 IFFT + 局部三次插值（抽样直接求和核验，不通过则回退原分块 cumprod）。
+    recon_fast = _fast_inverse_ft(X, ws, ts)
+    if recon_fast is not None:
+        recon = recon_fast
+    elif symmetric:
         # 共轭对合并：Σ_{k<half} 2·w_k·Re[X_k e^{jω_k t}]（w_k 与全网格分块梯形权逐点一致）
         recon = np.zeros(n_t)
         for i in range(0, half, 128):
@@ -2254,7 +2431,7 @@ def _unknown_key_warnings(spec, op):
 
 
 def dispatch(spec):
-    _get_sym()  # 惰性导入 symbolic（SpecError/表达式求值器），详见文件头说明
+    # 不再无条件加载 symbolic：只有表达式类算子会经 _expr_func/_get_sym 按需导入。
     if not isinstance(spec, dict):
         raise SpecError("spec 必须是 JSON 对象")
     op = str(spec.get("op") or "").strip().lower()
@@ -2296,7 +2473,6 @@ def main(argv):
     if "--list-ops" in argv:
         sys.stdout.write(list_ops_text())
         return 0
-    _get_sym()  # 与 dispatch 同：先把 symbolic 拉进来，SpecError 才是内核的那一个
     spec = _load_spec(argv)
     if spec is None:
         sys.stdout.write(json.dumps({"ok": False, "error": "缺少 --spec 或 --spec-json"},
@@ -2304,20 +2480,18 @@ def main(argv):
         return 1
     try:
         result = dispatch(spec)
-    except SpecError as exc:
-        sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
-        return 1
-    except ZeroDivisionError:  # R 加固：兜底异常分级给可读中文，不吐类型名
-        sys.stdout.write(json.dumps({"ok": False, "error": "出现除零：当前参数组合使某个分母为 0"
-                                     "（含 0/-0.0），请检查参数"}, ensure_ascii=False))
-        return 1
-    except (TypeError, ValueError, OverflowError, IndexError, AttributeError, KeyError) as exc:
-        sys.stdout.write(json.dumps({"ok": False, "error": "参数或表达式不合法：%s" % str(exc)[:200]},
-                                    ensure_ascii=False))
-        return 1
-    except Exception as exc:  # 求解期异常也要给可读原因
-        sys.stdout.write(json.dumps({"ok": False, "error": "%s: %s" % (type(exc).__name__, exc)},
-                                    ensure_ascii=False))
+    except Exception as exc:  # 保留原始 error 文案，不因未导入 symbolic 而改变
+        if _is_spec_error(exc):
+            msg = str(exc)
+        elif isinstance(exc, ZeroDivisionError):  # R 加固：兜底异常分级给可读中文
+            msg = ("出现除零：当前参数组合使某个分母为 0"
+                   "（含 0/-0.0），请检查参数")
+        elif isinstance(exc, (TypeError, ValueError, OverflowError,
+                              IndexError, AttributeError, KeyError)):
+            msg = "参数或表达式不合法：%s" % str(exc)[:200]
+        else:  # 求解期异常也要给可读原因
+            msg = "%s: %s" % (type(exc).__name__, exc)
+        sys.stdout.write(json.dumps({"ok": False, "error": msg}, ensure_ascii=False))
         return 1
     # 严格 JSON 兜底：散落的 inf/nan 置 null 并记警告（否则 json.dumps 写出非法字面量）
     result = jsonsafe.apply_to(result)

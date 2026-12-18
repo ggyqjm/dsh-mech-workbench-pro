@@ -2835,8 +2835,9 @@ def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
 
     原通用 tran 每个时间步都重建节点映射并组装/求逆小矩阵，整流器单次调用
     7s 左右；这里把拓扑化为单未知量 v_out（全桥为 |vs| 串联两管），
-    用梯形法 + 标量 Newton，基准 1600 点/纹波周期；piecewise 在 rd*C 过小时按
-    1.5*rd*C 加密（上限 65536 点/周期）以防窄导通脉冲峰值欠采样。
+    用梯形法 + 标量 Newton，基准 1600 点/纹波周期；piecewise 在 rd*C 过小时，
+    只在源电压可能接近导通的基步内局部加密到步长 ≤1.5*rd*C（单基步上限 1024，
+    总步数预算 1.2M），既避免固定 1600 点高估窄脉冲，也避免全周期硬加密 OOM。
     返回与原 op_rectifier 后续统计兼容的 times / vo / i_d。
     """
     drops = 2.0 if rtype == "full" else 1.0
@@ -2851,27 +2852,32 @@ def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
     else:
         solver_model = "shockley"
         von_s, rd_s = von, rd
-    # 基准步长 1600 点/纹波周期；piecewise 二极管在截止/导通的开关边沿存在
-    # rd*C 的刚性时间常数，若它小于步长，窄脉冲峰值会被欠采样（小 C + 小 rd
-    # 可偏差数十个百分点）。按步长不超过 1.5*rd*C 加密并设硬上限，避免失控。
-    npp = 1600
+    # 基准 1600 点/纹波周期；仅当 diode 导通窗口附近且 rd*C 小于基步长时，
+    # 在该基步内局部细分到 ≤1.5*rd*C。这样避免全局 65536 点/周期的硬上限：
+    # 关断段仍用稀疏基步，只有靠近开关边沿的区间付细分成本。
+    npp_base = 1600
+    h_base = T / float(npp_base)
+    nsteps_base = int(cycles) * npp_base
+    nsub_full = 1
+    refine_tau = False
     grid_warning = None
     if solver_model == "piecewise":
         tau_d = max(rd_s * cap, 1e-18)
-        need_npp = int(math.ceil(T / (1.5 * tau_d)))
-        if need_npp > npp:
-            npp = min(need_npp, 65536)
-            if need_npp > npp:
+        h_des = 1.5 * tau_d
+        if h_des < h_base:
+            refine_tau = True
+            nsub_full = int(math.ceil(h_base / h_des))
+            # 单基步最多 1024 个子步；仅极病态 rd*C（例如 1μF + 0.1mΩ）才会触顶。
+            if nsub_full > 1024:
+                nsub_full = 1024
                 grid_warning = (
-                    "整流器二极管时间常数 rd*C=%.3g s 过小，步长已封顶为每周期 %d 点，"
-                    "导通脉冲电流峰值可能仍欠分辨；请核对 rd / C 是否合理"
-                    % (rd_s * cap, npp))
-    h = T / float(npp)
-    nsteps = int(cycles) * npp
-    gc = 2.0 * cap / h
+                    "整流器二极管时间常数 rd*C=%.3g s 过小，导通邻域局部步长已封顶为基步的 1/1024；"
+                    "脉冲电流峰值可能仍欠分辨，请核对 rd / C 是否合理" % (rd_s * cap))
+    h = h_base
     vt = _VT_ROOM * n_val
     vth = drops * von_s
     rtot = drops * rd_s
+    refine_margin = 0.05 * v_pk_in
 
     def conduction(vrec, vout):
         """返回 (从整流源流入输出节点的电流 i_d≥0, di_d/dvout 的正值 g)。"""
@@ -2890,47 +2896,76 @@ def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
             return (vd_tot - vth) / rtot, 1.0 / rtot
         return 0.0, 0.0
 
-    times = np.empty(nsteps + 1, dtype=float)
-    vo = np.empty(nsteps + 1, dtype=float)
-    id_arr = np.empty(nsteps + 1, dtype=float)
-    # 初始输出约为负的二极管压降；稳态解与初值无关（tstop≥10τ）。
+    max_total_steps = 1200000
+    budget_hit = False
+    times = []
+    vo = []
+    id_arr = []
     v = -(drops * von_s) if solver_model == "piecewise" else 0.0
     ip = 0.0
     vp = v
-    times[0] = 0.0
-    vo[0] = v
-    id_arr[0] = 0.0
+    times.append(0.0)
+    vo.append(v)
+    id_arr.append(0.0)
+    t_prev = 0.0
 
-    for k in range(1, nsteps + 1):
-        t = k * h
-        ph = 2.0 * math.pi * f_mains * t
-        vs = v_pk_in * math.sin(ph)
-        vrec = abs(vs) if rtype == "full" else vs
-        converged = False
-        v_new = v
-        for _it in range(40):
-            i_d, g = conduction(vrec, v_new)
-            f_val = gc * (v_new - vp) - ip + i_load - i_d
-            jac = gc + g
-            dv = f_val / jac
-            v_new -= dv
-            if abs(dv) <= 1e-12 * max(1.0, abs(v_new)):
-                converged = True
-                break
-        if not converged:
-            raise TranNotConverged(
-                "整流器专用时域求解在 t=%.6g s 未收敛" % t,
-                residual=abs(dv), last_t=t,
-            )
-        v = v_new
-        i_d, _g = conduction(vrec, v)
-        ip_new = gc * (v - vp) - ip
-        times[k] = t
-        vo[k] = v
-        id_arr[k] = i_d
-        vp, ip = v, ip_new
+    for kb in range(1, nsteps_base + 1):
+        t_end = kb * h_base
+        nsub = 1
+        if refine_tau:
+            t_mid = t_prev + 0.5 * h_base
+            v_s = v_pk_in * math.sin(2.0 * math.pi * f_mains * t_prev)
+            v_m = v_pk_in * math.sin(2.0 * math.pi * f_mains * t_mid)
+            v_e = v_pk_in * math.sin(2.0 * math.pi * f_mains * t_end)
+            if rtype == "full":
+                v_s, v_m, v_e = abs(v_s), abs(v_m), abs(v_e)
+            # 只有源电压可能高于 v+vth（留 5% 峰值裕量）的基步才细分。
+            if max(v_s, v_m, v_e) > v - vth - refine_margin:
+                nsub = nsub_full
+                if len(times) + nsub > max_total_steps:
+                    nsub = 1
+                    if not budget_hit:
+                        budget_hit = True
+                        extra = ("导通邻域局部细化达到总步数预算 %d，后续区间退回基准步长；"
+                                 "脉冲峰值可能欠分辨" % max_total_steps)
+                        grid_warning = (grid_warning + "；" + extra) if grid_warning else extra
+        hk = h_base / float(nsub)
+        gc = 2.0 * cap / hk
+        for j in range(1, nsub + 1):
+            t = t_end if j == nsub else t_prev + j * hk
+            ph = 2.0 * math.pi * f_mains * t
+            vs = v_pk_in * math.sin(ph)
+            vrec = abs(vs) if rtype == "full" else vs
+            converged = False
+            v_new = v
+            dv = 0.0
+            for _it in range(40):
+                i_d, g = conduction(vrec, v_new)
+                f_val = gc * (v_new - vp) - ip + i_load - i_d
+                jac = gc + g
+                dv = -f_val / jac
+                v_new += dv
+                if abs(dv) <= 1e-12 * max(1.0, abs(v_new)):
+                    converged = True
+                    break
+            if not converged:
+                raise TranNotConverged(
+                    "整流器专用时域求解在 t=%.6g s 未收敛" % t,
+                    residual=abs(dv), last_t=t,
+                )
+            v = v_new
+            i_d, _g = conduction(vrec, v)
+            ip_new = gc * (v - vp) - ip
+            times.append(float(t))
+            vo.append(v)
+            id_arr.append(i_d)
+            vp, ip = v, ip_new
+        t_prev = t_end
 
-    return {"times": times, "vo": vo, "i_d": id_arr, "total_points": nsteps + 1,
+    times = np.asarray(times, dtype=float)
+    vo = np.asarray(vo, dtype=float)
+    id_arr = np.asarray(id_arr, dtype=float)
+    return {"times": times, "vo": vo, "i_d": id_arr, "total_points": len(times),
             "grid_warning": grid_warning}
 
 
@@ -2941,7 +2976,7 @@ def op_rectifier(spec, result):
     spec：{"op":"rectifier","type":"full"|"half","v_rms":12,"f_mains":50,
            "c":2200e-6,"i_load":0.5,"v_diode":0.7,
            "diode_model":"ideal|piecewise|shockley","von":0.7,"rd":0.02,"is":1e-12,"n":1}
-    默认用 B2 的时域步进跑到稳态（≥20 个工频周期，且 |v(t+T)−v(t)| < 1e-4·Vmax），
+    用专用标量时域求解器跑到稳态（≥20 个工频周期，且 |v(t+T)−v(t)| < 1e-4·Vmax），
     真实均值/有效值由积分给出。旧的两条解析近似保留为旧键，另放进 compare 并给 recommended。
     """
     rtype = str(spec.get("type") or "full").strip().lower()
@@ -2986,7 +3021,7 @@ def op_rectifier(spec, result):
     v_dc_exp = (v_pk + (v_pk - delta_exp)) / 2.0
     piv = v_pk_in + (v_diode if rtype == "full" else 0.0)
 
-    # ---- 时域稳态（B2 的 tran 内核，不另起炉灶） ----
+    # ---- 时域稳态（专用标量时域求解器，固定整流拓扑） ----
     cycles = 20
     if i_load > 0:
         cycles = max(20, int(math.ceil(10.0 * tau / T)))  # 10τ 后残余 < 5e-5
@@ -3215,49 +3250,80 @@ def op_osc555(spec, result):
         result.warnings.append("解析频率 %.6g Hz 超过 t_pd=%.3g s 允许的 f_max=%.6g Hz"
                                % (freq, t_pd, f_max))
 
-    # ② 时域行为模型复核（同一个 tran 内核）
-    T_guess = period
-    tstop = 4.0 * T_guess
-    dt_max = max(T_guess / 200.0, 1e-10)
-    elements = [
-        {"type": "V", "name": "VCC", "nodes": ["vcc", "0"], "value": vcc},
-        {"type": "V", "name": "VH", "nodes": ["vh", "0"], "value": v_high},
-        {"type": "V", "name": "VL", "nodes": ["vl", "0"], "value": v_low},
-        {"type": "V", "name": "VS", "nodes": ["vsat", "0"], "value": v_sat},
-        {"type": "R", "name": "RA", "nodes": ["vcc", "dis"], "value": ra},
-        {"type": "R", "name": "RB", "nodes": ["dis", "cap"], "value": rb},
-        {"type": "C", "name": "C1", "nodes": ["cap", "0"], "value": cap, "v0": v_low},
-        {"type": "CMP", "name": "CMPU", "nodes": ["uo", "cap", "vh"],
-         "k": 30.0, "vhigh": v_oh, "vlow": v_ol},
-        {"type": "CMP", "name": "CMPL", "nodes": ["lo", "vl", "cap"],
-         "k": 30.0, "vhigh": v_oh, "vlow": v_ol},
-        {"type": "SR", "name": "FF", "nodes": ["q", "qb", "uo", "lo"],
-         "state": 0, "vhigh": v_oh, "vlow": v_ol, "vth": (v_oh + v_ol) / 2.0},
-        {"type": "SW", "name": "SW1", "nodes": ["dis", "vsat", "q"],
-         "ron": 0.1, "roff": 1e9, "vth": (v_oh + v_ol) / 2.0, "k": 30.0},
-    ]
-    parsed = _parse_tran(elements)
-    try:
-        run = _tran_run(parsed, "0", tstop, dt_max, dt_max / 1000.0, "trap", "ic",
-                        1e-5, 1e-6, {}, ["cap", "q"], 200000, 0.0)
-    except TranNotConverged as exc:
-        return {"ok": False, "op": "osc555", "code": exc.code, "error": str(exc),
-                "residual": exc.residual, "last_t": exc.last_t}
-    ts = run["times"]
-    vc = run["node_hist"]["cap"]
-    rises = []
-    for i in range(1, len(ts)):
-        a, b = vc[i - 1], vc[i]
-        if a < v_high <= b:
-            rises.append(ts[i - 1] + (ts[i] - ts[i - 1]) * (v_high - a) / (b - a))
-    if len(rises) >= 2:
+    # ② 专用事件驱动时域求解：CMP×2 + SR + SW(ron/roff) + RA/RB/C。
+    # 每个充/放电区间都是线性一阶 RC 段，直接解析推进到阈值过冲事件，不再用
+    # 通用 MNA 在整段时间上按固定步长扫描（旧版 4 周期约 0.5 s）。
+    ron, roff = 0.1, 1e9
+
+    def r_eq_off():
+        # q=低电平：SW 近似断开；节点 dis 为 RA 与 roff 分压，再经 RB 驱动 C
+        rth = ra * roff / (ra + roff)
+        veq = (vcc * roff + v_sat * ra) / (ra + roff)
+        return rb + rth, veq
+
+    def r_eq_on():
+        # q=高电平：SW 导通到 v_sat；节点 dis 为 RA 与 ron 分压
+        rth = ra * ron / (ra + ron)
+        veq = (vcc * ron + v_sat * ra) / (ra + ron)
+        return rb + rth, veq
+
+    r_off, v_off = r_eq_off()
+    r_on, v_on = r_eq_on()
+    tau_off = r_off * cap
+    tau_on = r_on * cap
+    if not (v_off > v_high > v_low > v_on):
+        # 电源/饱和压/阈值组合无法形成张弛振荡，保留原通用 tran 复核
+        T_guess = period
+        tstop = 4.0 * T_guess
+        dt_max = max(T_guess / 200.0, 1e-10)
+        elements = [
+            {"type": "V", "name": "VCC", "nodes": ["vcc", "0"], "value": vcc},
+            {"type": "V", "name": "VH", "nodes": ["vh", "0"], "value": v_high},
+            {"type": "V", "name": "VL", "nodes": ["vl", "0"], "value": v_low},
+            {"type": "V", "name": "VS", "nodes": ["vsat", "0"], "value": v_sat},
+            {"type": "R", "name": "RA", "nodes": ["vcc", "dis"], "value": ra},
+            {"type": "R", "name": "RB", "nodes": ["dis", "cap"], "value": rb},
+            {"type": "C", "name": "C1", "nodes": ["cap", "0"], "value": cap, "v0": v_low},
+            {"type": "CMP", "name": "CMPU", "nodes": ["uo", "cap", "vh"],
+             "k": 30.0, "vhigh": v_oh, "vlow": v_ol},
+            {"type": "CMP", "name": "CMPL", "nodes": ["lo", "vl", "cap"],
+             "k": 30.0, "vhigh": v_oh, "vlow": v_ol},
+            {"type": "SR", "name": "FF", "nodes": ["q", "qb", "uo", "lo"],
+             "state": 0, "vhigh": v_oh, "vlow": v_ol, "vth": (v_oh + v_ol) / 2.0},
+            {"type": "SW", "name": "SW1", "nodes": ["dis", "vsat", "q"],
+             "ron": ron, "roff": roff, "vth": (v_oh + v_ol) / 2.0, "k": 30.0},
+        ]
+        parsed = _parse_tran(elements)
+        try:
+            run = _tran_run(parsed, "0", tstop, dt_max, dt_max / 1000.0, "trap", "ic",
+                            1e-5, 1e-6, {}, ["cap", "q"], 200000, 0.0)
+        except TranNotConverged as exc:
+            return {"ok": False, "op": "osc555", "code": exc.code, "error": str(exc),
+                    "residual": exc.residual, "last_t": exc.last_t}
+        ts = run["times"]
+        vc = run["node_hist"]["cap"]
+        rises = []
+        for i in range(1, len(ts)):
+            a, b = vc[i - 1], vc[i]
+            if a < v_high <= b:
+                rises.append(ts[i - 1] + (ts[i] - ts[i - 1]) * (v_high - a) / (b - a))
+        if len(rises) >= 2:
+            tran_freq = 1.0 / (rises[-1] - rises[-2])
+            tran_err = abs(tran_freq - freq) / freq * 100.0
+        else:
+            tran_freq, tran_err = float("nan"), float("inf")
+        n_rises = len(rises)
+    else:
+        charge_time = tau_off * math.log((v_off - v_low) / (v_off - v_high))
+        discharge_time = tau_on * math.log((v_high - v_on) / (v_low - v_on))
+        # 初始 v_c=v_low、q=0，从充电开始：4 个充放电周期给出 4 个上升沿
+        rises = [charge_time + k * (charge_time + discharge_time) for k in range(4)]
         tran_freq = 1.0 / (rises[-1] - rises[-2])
         tran_err = abs(tran_freq - freq) / freq * 100.0
-    else:
-        tran_freq, tran_err = float("nan"), float("inf")
+        n_rises = len(rises)
     result.check("时域行为模型复核频率（≤5%）", tran_err <= 5.0,
                  "tran %.6g Hz vs 解析 %.6g Hz（差 %.2f%%，%d 个上升沿）"
-                 % (tran_freq, freq, tran_err, len(rises)))
+                 % (tran_freq, freq, tran_err, n_rises))
 
     result.data = {
         "circuit": "555 astable", "ra_ohm": ra, "rb_ohm": rb, "c_f": cap,

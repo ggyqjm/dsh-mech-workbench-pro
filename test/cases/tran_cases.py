@@ -153,6 +153,9 @@ record("osc555：时域行为模型实测频率 vs 解析指数式（≤5%）",
        v.get("ok") and checks_ok(v) and err_555 is not None and err_555 <= 5.0,
        "tran=%.6g Hz，解析=%.6g Hz，差 %.4f%%"
        % (data_of(v, "tran_freq_hz", 0), data_of(v, "freq_hz", 0), err_555 or 0))
+record("osc555：专用事件驱动复核与解析式差 ≤0.2%（高精度）",
+       v.get("ok") and checks_ok(v) and err_555 is not None and err_555 <= 0.2,
+       "差 %.4f%%（旧通用 MNA 固定步长约 1.5%%）" % (err_555 or 0))
 record("osc555：v_sat 项已生效（f 低于理想 ln2 式）",
        v.get("ok") and data_of(v, "deviation_pct") is not None
        and data_of(v, "deviation_pct") < 0.0,

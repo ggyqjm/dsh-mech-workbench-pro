@@ -131,9 +131,19 @@ v = run({"op": "rectifier", "type": "full", "v_rms": 12.0, "f_mains": 50.0,
 d = v.get("data") or {}
 record("rectifier：diode_model=ideal 可运行（不再被 _parse_tran 拒绝）",
        v.get("ok") and checks_ok(v) and d.get("v_avg", 0) > 14.6
-       and d.get("i_peak_diode", 0) > 0,
-       "Vavg=%.5g V，Ipk=%.4g A，%s 点"
-       % (d.get("v_avg") or 0, d.get("i_peak_diode") or 0, d.get("points")))
+       and d.get("i_peak_diode", 0) > 0
+       and abs((d.get("rd") or 0.0) - 0.002) <= 1e-15,
+       "Vavg=%.5g V，Ipk=%.4g A，rd=%.3g Ω，%s 点"
+       % (d.get("v_avg") or 0, d.get("i_peak_diode") or 0, d.get("rd") or 0, d.get("points")))
+
+# 合并后审计：ideal 没有物理二极管压降，piv 与 v_pk 可以相等，不能被严格 > 误判为红
+v = run({"op": "rectifier", "type": "half", "v_rms": 12.0, "f_mains": 50.0,
+         "c": 2200e-6, "i_load": 0.5, "diode_model": "ideal"})
+d = v.get("data") or {}
+record("rectifier：ideal 半波 PIV 复核通过（piv≥v_pk，不被 > 误判）",
+       v.get("ok") and checks_ok(v) and abs((d.get("piv") or 0.0) - (d.get("v_pk_out") or 0.0)) <= 1e-12,
+       "PIV=%.6g V，V_pk=%.6g V，%s"
+       % (d.get("piv") or 0, d.get("v_pk_out") or 0, checks_ok(v)))
 
 v = run({"op": "rectifier", "type": "half", "v_rms": 5.0, "f_mains": 60.0,
          "c": 100e-6, "i_load": 0.01})
@@ -161,6 +171,11 @@ record("osc555：v_sat 项已生效（f 低于理想 ln2 式）",
        and data_of(v, "deviation_pct") < 0.0,
        "deviation=%.3f%%（vcc=%.3g, v_sat=%.3g）"
        % (data_of(v, "deviation_pct", 0), data_of(v, "vcc", 0), data_of(v, "v_sat", 0)))
+# 合并后审计：反相输出电平会让事件驱动假设失真；必须明确拒绝，不能给正常频率假结果
+v = run({"op": "osc555", "ra": 1000, "rb": 1000, "c": 1e-6, "v_oh": 1.0, "v_ol": 4.0})
+record("osc555：v_oh ≤ v_ol 明确拒绝（不产出假振荡结果）",
+       not v.get("ok") and "v_oh > v_ol" in (v.get("error") or ""),
+       "ok=%s，error=%s" % (v.get("ok"), v.get("error")))
 
 passed = sum(1 for _, ok, _ in RESULTS if ok)
 print("")

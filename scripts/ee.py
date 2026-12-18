@@ -2995,7 +2995,7 @@ def op_rectifier(spec, result):
         raise SpecError("diode_model 只支持 ideal / piecewise / shockley，收到 %r"
                         % spec.get("diode_model"))
     if model == "ideal":
-        von, rd, is_val, n_val = 0.0, 1e-4, 1e-12, 1.0
+        von, rd, is_val, n_val = 0.0, 0.002, 1e-12, 1.0
     elif model == "piecewise":
         von = v_diode if spec.get("von") is None else _fnum(spec, "von", op="rectifier")
         rd = 0.02 if spec.get("rd") is None else _fnum(spec, "rd", positive=True, op="rectifier")
@@ -3019,7 +3019,10 @@ def op_rectifier(spec, result):
     delta_exp = v_pk * (1.0 - math.exp(-T / tau)) if i_load > 0 else 0.0
     v_dc_linear = v_pk - delta_linear / 2.0
     v_dc_exp = (v_pk + (v_pk - delta_exp)) / 2.0
-    piv = v_pk_in + (v_diode if rtype == "full" else 0.0)
+    # ideal 模型没有物理二极管压降：PIV 不再把 v_diode（默认 0.7 V）算进去；
+    # 否则 ideal + half 或显式 v_diode=0 时 piv == v_pk，会被下面的严格 > 误判为失败。
+    piv_drop = 0.0 if model == "ideal" else v_diode
+    piv = v_pk_in + (piv_drop if rtype == "full" else 0.0)
 
     # ---- 时域稳态（专用标量时域求解器，固定整流拓扑） ----
     cycles = 20
@@ -3113,8 +3116,9 @@ def op_rectifier(spec, result):
         result.check("最低点 = 峰值 − I_load·(T−t_charge)/C（≤2% 纹波）", dv_ok,
                      "实测 %.6g V vs 放电预测 %.6g V" % (v_min, v_min_pred))
 
+    piv_ok = piv >= v_pk - 1e-12 * max(abs(piv), abs(v_pk), 1.0)
     result.check("PIV 复核（桥式 PIV=V_pk_in；半波同）",
-                 piv > v_pk, "PIV=%.3g V > V_pk(输出)=%.3g V" % (piv, v_pk))
+                 piv_ok, "PIV=%.6g V，V_pk(输出)=%.6g V" % (piv, v_pk))
 
     lin_pct = (v_dc_linear - v_avg) / v_avg * 100.0
     exp_pct = (v_dc_exp - v_avg) / v_avg * 100.0
@@ -3226,6 +3230,11 @@ def op_osc555(spec, result):
     t_pd = None if spec.get("t_pd") is None else _fnum(spec, "t_pd", positive=True, op="osc555")
     if abs(vth_tol) >= 0.5:
         raise SpecError("vth_tol 应 |vth_tol| < 0.5（阈值 1/3·vcc 与 2/3·vcc 的偏移比例）")
+    if v_oh <= v_ol:
+        # 高电平低于低电平会让比较器/开关行为反相；旧 MNA 会长时间不收敛，
+        # 事件驱动又假设 q=高电平接通开关，直接拒绝以免输出看似正常的假结果。
+        raise SpecError("要求 v_oh > v_ol（输出高电平必须高于低电平），收到 v_oh=%.3g, v_ol=%.3g"
+                        % (v_oh, v_ol))
     if vcc <= 0 or v_sat >= vcc:
         raise SpecError("要求 vcc > 0 且 v_sat < vcc（收到 vcc=%.3g, v_sat=%.3g）" % (vcc, v_sat))
 

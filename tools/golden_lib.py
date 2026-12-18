@@ -72,7 +72,9 @@ import symbolic
 from jsonsafe import apply_to
 
 GOLDEN_PATH = os.path.join(PLUGIN, "test", "golden", "ops_308.json")
+GOLDEN_OVERRIDES_PATH = os.path.join(PLUGIN, "test", "golden", "ops_308.overrides.json")
 GOLDEN_FORMAT = "mech-golden/1"
+GOLDEN_OVERRIDES_FORMAT = "mech-golden-overrides/1"
 
 BLACKLIST_KEYS = {"out", "bytes", "png_size", "elapsed", "steps",
                   "ts", "timestamp", "date", "generated_at"}
@@ -236,6 +238,28 @@ def record(value, key=""):
         return {"len": len(value), "head": head}
     return _SKIP
 
+
+
+def load_golden_document():
+    """读取 golden 基准并把小型 overrides 文件按条目 id 并入（便于增量更新）。"""
+    with open(GOLDEN_PATH, "r", encoding="utf-8") as handle:
+        doc = json.load(handle)
+    if not os.path.exists(GOLDEN_OVERRIDES_PATH):
+        return doc
+    with open(GOLDEN_OVERRIDES_PATH, "r", encoding="utf-8") as handle:
+        patch = json.load(handle)
+    if patch.get("format") != GOLDEN_OVERRIDES_FORMAT or patch.get("base") != "ops_308.json":
+        raise ValueError("golden overrides 格式不匹配：%r" % GOLDEN_OVERRIDES_PATH)
+    by_id = {entry["id"]: entry for entry in (patch.get("entries") or [])}
+    if not by_id:
+        return doc
+    merged = [by_id.get(entry["id"], entry) for entry in (doc.get("entries") or [])]
+    known = {entry["id"] for entry in doc.get("entries") or []}
+    unknown = sorted(set(by_id) - known)
+    if unknown:
+        raise ValueError("golden overrides 含未知条目：%s" % ", ".join(unknown))
+    doc["entries"] = merged
+    return doc
 
 def canonical_dumps(obj):
     return json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))

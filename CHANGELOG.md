@@ -3,7 +3,32 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
-## [Unreleased] - 2026-12-16
+## [Unreleased]
+
+### 2026-12-19 性能与精度
+
+**一句话**：`ee:rectifier` 与 `signal:fourier_transform` 重写为更快、更准的算法，并修好 `diode_model=ideal` 整流路径。
+
+- **`ee:rectifier` 专用标量时域求解**（`scripts/ee.py`）：固定整流拓扑化为单未知量 `v_out`（全桥 `|vs|` + 两管），
+  用梯形法 + 标量 Newton 取代通用 MNA 的逐步节点映射/矩阵组装/求逆；默认样例 **7141.9 ms → 94.8 ms（约 75×）**。
+  - 基准 1600 点/纹波周期；piecewise 按二极管时间常数 `rd*C` 自适应加密（步长 ≤1.5·rd·C，上限 65536 点/周期），
+    修复小 C + 小 rd 窄导通脉冲峰值欠采样（例：5 V/60 Hz/100 μF/10 mA half，原 1600 点高估约 35%，现与 102400 点对照差 0.13%）。
+  - 修复 `diode_model:"ideal"` 被 `_parse_tran` 拒绝的路径：映射为 piecewise（`von=0`，2 mΩ 数值正则化）。
+  - 默认 full 样例对照：`v_avg` +0.0001%、`ripple` +0.0079%、`i_peak_diode` +0.029%、`steady_state_err` 7.0e-4 → 1.4e-14，
+    5 项 checks 全过；`conduction_angle_deg` 63.94° → 63.00°（离散差 <1°，`points` 28188 → 110401）。
+    shockley / half 验证通过，原第 4 项 check 失败与 warning 口径保留。
+- **`signal:fourier_transform` FFT 快速路径**（`scripts/signal.py`）：正/逆变换用零填充 FFT + 局部三次 Hermite 插值，
+  并对 9 个频点/时间点用原始直接求和抽样核验（相对误差 >2e-5 即整体回退旧算法）；示例 **683.8 ms → 42.5 ms（约 16×）**，
+  `recon_rel_err` 8.0e-3 → 7.8e-6，`spectrum_abs` 最大差 5e-8，`parseval_dev` 3.35e-10（阈值 0.05），2 项复核全过；
+  非光滑信号（如 `sign(sin(t))`）自动回退并保持旧结果。普通算子不再在 `dispatch/main` 无条件导入 sympy，
+  全新进程 `dft` 冷启动约 1.0 s → 0.24 s；表达式算子仍按需 `_get_sym()` 加载并保留原 `SpecError` 文案。
+- **golden 增量更新**：`test/golden/ops_308.overrides.json` 仅覆盖本条涉及的
+  `ee:rectifier`、`ee:rectifier#type=half`、`signal:fourier_transform` 三条；`golden_lib.load_golden_document()`
+  按 id 合并，`golden_check.py` 沿用该入口，其余 542 条基准不变。下次全量 `golden_gen.py` 重生成后可删除 overrides。
+- **回归**：`tran_cases` 6 → 8（新增 ideal 与窄脉冲两项）；`ee_cases` 44/44、`semi_cases` 109、`signal_cases` 46、
+  `concept_cases` 28、`symbolic_cases` 99、`tran_cases` 8/8、`ac_cases` 5/5、`golden_check` 0 diff。
+
+### 2026-12-16 Windows 加固与发布口径
 
 **一句话**：Windows 加固 + 补齐概念题技能注册与 numpy 旧版兼容，并校正发布口径。
 

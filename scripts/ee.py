@@ -2829,6 +2829,111 @@ def op_filter(spec, result):
 # ---------------------------------------------------------------------
 # op = rectifier：整流 + 电容滤波
 # ---------------------------------------------------------------------
+def _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load, von, rd,
+                           is_val, n_val, cycles, T):
+    """整流+电容滤波的专用标量时域求解器（结果与通用 MNA tran 同一模型）。
+
+    原通用 tran 每个时间步都重建节点映射并组装/求逆小矩阵，整流器单次调用
+    7s 左右；这里把拓扑化为单未知量 v_out（全桥为 |vs| 串联两管），
+    用梯形法 + 标量 Newton，基准 1600 点/纹波周期；piecewise 在 rd*C 过小时按
+    1.5*rd*C 加密（上限 65536 点/周期）以防窄导通脉冲峰值欠采样。
+    返回与原 op_rectifier 后续统计兼容的 times / vo / i_d。
+    """
+    drops = 2.0 if rtype == "full" else 1.0
+    if model == "ideal":
+        solver_model = "piecewise"
+        # ideal 无物理串联电阻；取 2 mΩ 仅作数值正则化：默认负载下额外压降约
+        # 10 mV（<0.1%），既避免理想二极管脉冲无定义，也无需 3 万点/周期硬刚网格。
+        von_s, rd_s = 0.0, 0.002
+    elif model == "piecewise":
+        solver_model = "piecewise"
+        von_s, rd_s = von, rd
+    else:
+        solver_model = "shockley"
+        von_s, rd_s = von, rd
+    # 基准步长 1600 点/纹波周期；piecewise 二极管在截止/导通的开关边沿存在
+    # rd*C 的刚性时间常数，若它小于步长，窄脉冲峰值会被欠采样（小 C + 小 rd
+    # 可偏差数十个百分点）。按步长不超过 1.5*rd*C 加密并设硬上限，避免失控。
+    npp = 1600
+    grid_warning = None
+    if solver_model == "piecewise":
+        tau_d = max(rd_s * cap, 1e-18)
+        need_npp = int(math.ceil(T / (1.5 * tau_d)))
+        if need_npp > npp:
+            npp = min(need_npp, 65536)
+            if need_npp > npp:
+                grid_warning = (
+                    "整流器二极管时间常数 rd*C=%.3g s 过小，步长已封顶为每周期 %d 点，"
+                    "导通脉冲电流峰值可能仍欠分辨；请核对 rd / C 是否合理"
+                    % (rd_s * cap, npp))
+    h = T / float(npp)
+    nsteps = int(cycles) * npp
+    gc = 2.0 * cap / h
+    vt = _VT_ROOM * n_val
+    vth = drops * von_s
+    rtot = drops * rd_s
+
+    def conduction(vrec, vout):
+        """返回 (从整流源流入输出节点的电流 i_d≥0, di_d/dvout 的正值 g)。"""
+        vd_tot = vrec - vout
+        if solver_model == "shockley":
+            vd = vd_tot / drops
+            x = vd / vt
+            if x > 40.0:
+                x = 40.0
+            cur = is_val * (math.exp(x) - 1.0)
+            if cur <= 0.0:
+                return 0.0, 0.0
+            g = is_val * math.exp(x) / vt / drops
+            return cur, max(g, 1e-12)
+        if vd_tot > vth:
+            return (vd_tot - vth) / rtot, 1.0 / rtot
+        return 0.0, 0.0
+
+    times = np.empty(nsteps + 1, dtype=float)
+    vo = np.empty(nsteps + 1, dtype=float)
+    id_arr = np.empty(nsteps + 1, dtype=float)
+    # 初始输出约为负的二极管压降；稳态解与初值无关（tstop≥10τ）。
+    v = -(drops * von_s) if solver_model == "piecewise" else 0.0
+    ip = 0.0
+    vp = v
+    times[0] = 0.0
+    vo[0] = v
+    id_arr[0] = 0.0
+
+    for k in range(1, nsteps + 1):
+        t = k * h
+        ph = 2.0 * math.pi * f_mains * t
+        vs = v_pk_in * math.sin(ph)
+        vrec = abs(vs) if rtype == "full" else vs
+        converged = False
+        v_new = v
+        for _it in range(40):
+            i_d, g = conduction(vrec, v_new)
+            f_val = gc * (v_new - vp) - ip + i_load - i_d
+            jac = gc + g
+            dv = f_val / jac
+            v_new -= dv
+            if abs(dv) <= 1e-12 * max(1.0, abs(v_new)):
+                converged = True
+                break
+        if not converged:
+            raise TranNotConverged(
+                "整流器专用时域求解在 t=%.6g s 未收敛" % t,
+                residual=abs(dv), last_t=t,
+            )
+        v = v_new
+        i_d, _g = conduction(vrec, v)
+        ip_new = gc * (v - vp) - ip
+        times[k] = t
+        vo[k] = v
+        id_arr[k] = i_d
+        vp, ip = v, ip_new
+
+    return {"times": times, "vo": vo, "i_d": id_arr, "total_points": nsteps + 1,
+            "grid_warning": grid_warning}
+
+
 @op_register("rectifier")
 def op_rectifier(spec, result):
     """整流 + 电容滤波（半波 / 全波桥式）。
@@ -2893,42 +2998,14 @@ def op_rectifier(spec, result):
     # 自适应步长会在事件附近自动加密。
     dt_max = T / 400.0
 
-    diode_base = {"type": "D", "name": "D1", "model": model,
-                  "von": von, "rd": rd, "is": is_val, "n": n_val}
-    if rtype == "half":
-        elements = [
-            {"type": "V", "name": "VS", "nodes": ["in", "0"], "value": v_pk_in},
-            dict(diode_base, nodes=["in", "out"]),
-            {"type": "C", "name": "CF", "nodes": ["out", "0"], "value": cap},
-            {"type": "I", "name": "IL", "nodes": ["out", "0"], "value": i_load},
-        ]
-        probe = ["out", "in"]
-    else:
-        elements = [
-            {"type": "V", "name": "VS", "nodes": ["a", "b"], "value": v_pk_in},
-            dict(diode_base, name="D1", nodes=["a", "p"]),
-            dict(diode_base, name="D2", nodes=["b", "p"]),
-            dict(diode_base, name="D3", nodes=["0", "a"]),
-            dict(diode_base, name="D4", nodes=["0", "b"]),
-            {"type": "C", "name": "CF", "nodes": ["p", "0"], "value": cap},
-            {"type": "I", "name": "IL", "nodes": ["p", "0"], "value": i_load},
-        ]
-        probe = ["p", "a", "b"]
-        # 全波桥式的正输出节点名是 p；下面统一用 "p" 取值
-    parsed = _parse_tran(elements)
-    sources = _parse_tran_sources(
-        [{"name": "VS", "wave": "sin", "amp": v_pk_in, "freq": f_mains,
-          "phase": 0.0, "offset": 0.0, "delay": 0.0}], parsed)
-    out_name = "out" if rtype == "half" else "p"
-    try:
-        run = _tran_run(parsed, "0", tstop, dt_max, dt_max / 1000.0, "trap", "dc",
-                        1e-3, 1e-6, sources, probe, 300000, 0.0)
-    except TranNotConverged as exc:
-        return {"ok": False, "op": "rectifier", "code": exc.code, "error": str(exc),
-                "residual": exc.residual, "last_t": exc.last_t}
+    # 专用标量求解器：不改通用 MNA tran，只替换整流器这一条固定拓扑。
+    run = _rectifier_time_domain(rtype, model, v_pk_in, f_mains, cap, i_load,
+                                 von, rd, is_val, n_val, cycles, T)
+    if run.get("grid_warning"):
+        result.warnings.append(run["grid_warning"])
 
     ts = np.asarray(run["times"], dtype=float)
-    vo = np.asarray(run["node_hist"][out_name], dtype=float)
+    vo = np.asarray(run["vo"], dtype=float)
 
     def _trapz(y, t):
         acc = 0.0
@@ -2951,18 +3028,8 @@ def op_rectifier(spec, result):
     v_avg = _trapz(v_c, t_c) / t_span
     v_rms_out = math.sqrt(max(_trapz(v_c * v_c, t_c) / t_span, 0.0))
 
-    # 二极管电流：用同一 piecewise/shockley 模型对记录到的节点电压复算（不另设路径）
-    d_items = {it["name"]: it for it in parsed if it["type"] == "D"}
-    if rtype == "half":
-        v_in = np.asarray(run["node_hist"]["in"], dtype=float)[m_cycle]
-        i_d = np.array([max(_diode_eval(d_items["D1"], a - b)[0], 0.0)
-                        for a, b in zip(v_in, v_c)])
-    else:
-        v_a = np.asarray(run["node_hist"]["a"], dtype=float)[m_cycle]
-        v_b = np.asarray(run["node_hist"]["b"], dtype=float)[m_cycle]
-        i_d = np.array([max(_diode_eval(d_items["D1"], a - p)[0],
-                            _diode_eval(d_items["D2"], b - p)[0], 0.0)
-                        for a, b, p in zip(v_a, v_b, v_c)])
+    # 专用求解器与仿真同一路径直接记录导通电流，避免由稀疏节点电压二次反推。
+    i_d = np.asarray(run["i_d"], dtype=float)[m_cycle]
     i_peak_diode = float(np.max(i_d)) if i_d.size else 0.0
 
     # 导通时间用 i_d=0 的线性插值交点，避免采样稀疏时把 t_charge 估短半个步长

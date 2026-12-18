@@ -56,7 +56,8 @@ MW=/home/user/mech-workbench-standalone/app/mw.py
 
 - `--no-daemon`：跳过常驻 worker，直接起独立子进程；`--timeout` 必须为正有限数。
 - `--spec-file -`：从 stdin 读取 UTF-8 JSON（容忍 BOM）。
-- 环境变量：`MW_OPTIMIZED=0` 关闭优化副本；`MW_NO_DAEMON=1` 禁用 worker；`MW_RUNTIME_VERSION` 区分运行层缓存。
+- 环境变量：`MW_OPTIMIZED=0` 关闭优化副本；`MW_NO_DAEMON=1` 禁用 worker；
+  启动器还会自动写入 `MW_RUNTIME_VERSION` 参与运行层指纹（源码或运行时变化时 worker/目录缓存自动失效）。
 - 默认经 Unix socket `.run/worker.sock` 交给常驻 worker：按域懒加载模块、复用 import，
   失败/超时自动回退或清理；目录缓存 `.cache/catalog-v2.json` 绑定脚本与运行时指纹，源码变化自动失效。
 - 出图直接调用 `figure.py`，原理图直接调用 `schematic.py`，不需要 `index.js` 的 `mech_*` 工具。

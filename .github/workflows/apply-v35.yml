@@ -1,0 +1,28 @@
+name: apply-v35
+
+on:
+  push:
+    branches: [release/v3.5.0]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: github.repository == 'ggyqjm/dsh-mech-workbench-pro'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/v3.5.0
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          if [ -f scripts/exprsafe.py ]; then echo 'already-applied'; exit 0; fi
+          curl -fsSL 'https://aka.doubaocdn.com/s/E3X5gIyF9V' -o /tmp/v35.patch
+          git apply --index /tmp/v35.patch
+          git config user.name ggyqjm
+          git config user.email 2707662665@qq.com
+          git commit -m 'release v3.5.0 — 算子快路径、无 sympy 表达式层与路径无关缓存'
+          git push origin HEAD:release/v3.5.0

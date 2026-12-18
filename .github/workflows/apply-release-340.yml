@@ -28,7 +28,7 @@ jobs:
           if [ "$(python -c "import json;print(json.load(open('package.json'))['version'])")" = '3.4.0' ]; then echo 'already applied'; exit 0; fi
           curl -fsSL --retry 3 'https://aka.doubaocdn.com/s/gvtQxvDeN7' -o /tmp/release.patch
           echo '590b3fb5c1a2b23bd0490c0182cdd3a5122e37c679471b510ae70af691fa28a2  /tmp/release.patch' | sha256sum -c -
-          git apply --whitespace=nowarn /tmp/release.patch
+          git apply --whitespace=nowarn --exclude='.github/workflows/selftest.yml' /tmp/release.patch
           git status --short
       - name: Verify metadata and syntax
         run: |

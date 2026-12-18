@@ -1,0 +1,51 @@
+name: apply-perf-v2
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/ee-signal-optimization
+          fetch-depth: 0
+      - name: Download and verify patch
+        run: |
+          curl -fsSL -o /tmp/perf-v2.patch https://aka.doubaocdn.com/s/sBJqyBvDqw
+          test "$(stat -c%s /tmp/perf-v2.patch)" = "48584"
+          echo "e2d71e6cf93e6e301a9ff3ee0f4f688b29f40e3664cbdfd28542533448186f1a  /tmp/perf-v2.patch" | sha256sum -c -
+          git apply --check /tmp/perf-v2.patch
+          test -z "$(git status --porcelain)"
+      - name: Apply patch
+        run: git apply /tmp/perf-v2.patch
+      - name: Install test dependencies
+        run: python3 -m pip install --quiet numpy pillow matplotlib
+      - name: Run regression tests
+        env:
+          MPLBACKEND: Agg
+        run: |
+          export PYTHONPATH="$PWD/.pylibs"
+          python3 -m py_compile scripts/ee.py scripts/signal.py tools/golden_lib.py tools/golden_check.py test/cases/tran_cases.py
+          python3 tools/golden_check.py
+          python3 test/ee_cases.py
+          python3 test/cases/semi_cases.py
+          python3 test/cases/signal_cases.py
+          python3 test/concept_cases.py
+          python3 test/symbolic_cases.py
+          python3 test/cases/tran_cases.py
+          python3 test/cases/ac_cases.py
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "perf: 整流器局部细分、555 事件驱动复核与运行时加固"
+          git push origin HEAD:perf/ee-signal-optimization
+          git rm .github/workflows/apply-perf-v2.yml
+          git commit -m "chore: 清理临时 v2 应用工作流"
+          git push origin HEAD:perf/ee-signal-optimization

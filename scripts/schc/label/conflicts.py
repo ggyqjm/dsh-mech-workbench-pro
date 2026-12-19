@@ -31,9 +31,58 @@ class Obstacles:
     junctions: list[Point] = field(default_factory=list)
     page_rect: Rect | None = None
     clearance: float = 0.05
+    _index: dict | None = field(default=None, init=False, repr=False, compare=False)
 
     def ink_rects_for(self, owner: str | None = None) -> list[tuple[str, Rect]]:
         return [(ref, rect) for ref, rect in self.symbol_rects if ref != owner]
+
+    def _ensure_index(self) -> dict:
+        index = self._index
+        if (index is not None
+                and index["wire_len"] == len(self.wire_segments)
+                and index["ink_len"] == len(self.symbol_rects)
+                and index["junction_len"] == len(self.junctions)):
+            return index
+        bucket = 1.0
+        wire_buckets: dict[tuple[int, int], list[int]] = {}
+        for index_id, (_net, p1, p2) in enumerate(self.wire_segments):
+            x0 = p1.x if p1.x <= p2.x else p2.x
+            x1 = p2.x if p1.x <= p2.x else p1.x
+            y0 = p1.y if p1.y <= p2.y else p2.y
+            y1 = p2.y if p1.y <= p2.y else p1.y
+            for gx in range(int(math.floor(x0 / bucket)), int(math.floor(x1 / bucket)) + 1):
+                for gy in range(int(math.floor(y0 / bucket)), int(math.floor(y1 / bucket)) + 1):
+                    wire_buckets.setdefault((gx, gy), []).append(index_id)
+        ink_buckets: dict[tuple[int, int], list[int]] = {}
+        for index_id, (_ref, rect) in enumerate(self.symbol_rects):
+            for gx in range(int(math.floor(rect.x0 / bucket)), int(math.floor(rect.x1 / bucket)) + 1):
+                for gy in range(int(math.floor(rect.y0 / bucket)), int(math.floor(rect.y1 / bucket)) + 1):
+                    ink_buckets.setdefault((gx, gy), []).append(index_id)
+        junction_buckets: dict[tuple[int, int], list[int]] = {}
+        for index_id, point in enumerate(self.junctions):
+            key = (int(math.floor(point.x / bucket)), int(math.floor(point.y / bucket)))
+            junction_buckets.setdefault(key, []).append(index_id)
+        index = {"wire": wire_buckets, "ink": ink_buckets,
+                 "junction": junction_buckets,
+                 "wire_len": len(self.wire_segments),
+                 "ink_len": len(self.symbol_rects),
+                 "junction_len": len(self.junctions)}
+        self._index = index
+        return index
+
+
+def _query_ids(buckets: dict[tuple[int, int], list[int]],
+               x0: float, y0: float, x1: float, y1: float) -> list[int]:
+    bucket = 1.0
+    found: set[int] = set()
+    for gx in range(int(math.floor(x0 / bucket)), int(math.floor(x1 / bucket)) + 1):
+        for gy in range(int(math.floor(y0 / bucket)), int(math.floor(y1 / bucket)) + 1):
+            entries = buckets.get((gx, gy))
+            if entries:
+                found.update(entries)
+    if not found:
+        return []
+    return sorted(found)
 
 
 def _leader_segments(cand: LabelCandidate) -> tuple[tuple[Point, Point], ...]:
@@ -44,28 +93,44 @@ def candidate_conflicts(cand: LabelCandidate, obstacles: Obstacles,
                         owner: str | None = None) -> list[str]:
     """Return the list of hard conflicts for one candidate (empty = valid)."""
     reasons: list[str] = []
-    box = cand.rect.expand(obstacles.clearance)
-    for ref, ink in obstacles.ink_rects_for(owner):
+    index = obstacles._ensure_index()
+    clearance = obstacles.clearance
+    bx0 = cand.rect.x0 - clearance
+    by0 = cand.rect.y0 - clearance
+    bx1 = cand.rect.x1 + clearance
+    by1 = cand.rect.y1 + clearance
+    box = cand.rect.expand(clearance)
+    for ink_id in _query_ids(index["ink"], bx0, by0, bx1, by1):
+        ref, ink = obstacles.symbol_rects[ink_id]
+        if ref == owner:
+            continue
         if rects_overlap(box, ink):
             reasons.append("symbol:%s" % ref)
             break
-    for net, p1, p2 in obstacles.wire_segments:
+    for wire_id in _query_ids(index["wire"], bx0, by0, bx1, by1):
+        net, p1, p2 = obstacles.wire_segments[wire_id]
         if segment_rect_intersects(p1, p2, box):
             reasons.append("wire:%s" % net)
             break
-    for dot in obstacles.junctions:
-        if box.contains(dot):
+    for junction_id in _query_ids(index["junction"], bx0, by0, bx1, by1):
+        if box.contains(obstacles.junctions[junction_id]):
             reasons.append("junction")
             break
     if obstacles.page_rect is not None and not _rect_inside(cand.rect, obstacles.page_rect):
         reasons.append("page")
     for p1, p2 in _leader_segments(cand):
-        for ref, ink in obstacles.ink_rects_for(owner):
+        lx0 = p1.x if p1.x <= p2.x else p2.x
+        lx1 = p2.x if p1.x <= p2.x else p1.x
+        ly0 = p1.y if p1.y <= p2.y else p2.y
+        ly1 = p2.y if p1.y <= p2.y else p1.y
+        for ink_id in _query_ids(index["ink"], lx0, ly0, lx1, ly1):
+            ref, ink = obstacles.symbol_rects[ink_id]
+            if ref == owner:
+                continue
             if segment_rect_intersects(p1, p2, ink):
                 reasons.append("leader-symbol:%s" % ref)
                 break
     return reasons
-
 
 def _rect_inside(inner: Rect, outer: Rect) -> bool:
     eps = 1e-9
@@ -79,19 +144,26 @@ def candidates_conflict(a: LabelCandidate, b: LabelCandidate, margin: float = 0.
         return False
     if rects_overlap(a.rect, b.rect, margin):
         return True
-    bpad = b.rect.expand(margin)
-    for p1, p2 in _leader_segments(a):
-        if segment_rect_intersects(p1, p2, bpad):
-            return True
-    apad = a.rect.expand(margin)
-    for p1, p2 in _leader_segments(b):
-        if segment_rect_intersects(p1, p2, apad):
-            return True
-    # Leader-leader crossings are a visual defect as well.
-    for a1, a2 in _leader_segments(a):
-        for b1, b2 in _leader_segments(b):
-            if segments_intersect(a1, a2, b1, b2):
+    aleaders = a._leader_segments
+    bleaders = b._leader_segments
+    if not aleaders and not bleaders:
+        return False
+    if aleaders:
+        bpad = b.rect.expand(margin)
+        for p1, p2 in aleaders:
+            if segment_rect_intersects(p1, p2, bpad):
                 return True
+    if bleaders:
+        apad = a.rect.expand(margin)
+        for p1, p2 in bleaders:
+            if segment_rect_intersects(p1, p2, apad):
+                return True
+    # Leader-leader crossings are a visual defect as well.
+    if aleaders and bleaders:
+        for a1, a2 in aleaders:
+            for b1, b2 in bleaders:
+                if segments_intersect(a1, a2, b1, b2):
+                    return True
     return False
 
 

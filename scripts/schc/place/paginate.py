@@ -170,9 +170,20 @@ def _paginate_blocks(blocks: list[Block], layouts: Mapping[str, Mapping[str, Any
                           width_limit=box.width)
             unit_w, unit_h = arr.content.width, arr.content.height
         if unit_h > box.height + 1e-9:
-            for block in group:      # 单组超过一页：只能按块切
-                units.append(([block], layouts[block.bid].bbox.width,
-                              layouts[block.bid].bbox.height))
+            # Keep a connected group on one sheet only when the resulting
+            # page still fits within the page tolerance; splitting connected
+            # groups creates inter-page ports and can leave nets unrouted.
+            margin = float(config["margin"])
+            edge = float(config.get("edge_clearance", 0.0))
+            band = float(config["rail_band"])
+            keep_limit = (float(config["page"]["h"]) + tolerance
+                          - 2.0 * (margin + band + edge))
+            if unit_h <= keep_limit + 1e-9:
+                units.append((group, unit_w, unit_h))
+            else:
+                for block in group:      # 单组超过一页：只能按块切
+                    units.append(([block], layouts[block.bid].bbox.width,
+                                  layouts[block.bid].bbox.height))
         else:
             units.append((group, unit_w, unit_h))
     rows = _unit_rows(units, gap, box.width)
@@ -227,7 +238,14 @@ def _split_oversized_blocks(blocks: list[Block],
                 and layout.bbox.height <= box.height + tolerance + 1e-9):
             out.append(block)
             continue
-        order = [ref for ref in (block.info.get("order") or block.refs)
+        # Only chain-like blocks carry an explicit ``info["order"]`` that is
+        # meaningful to split.  Structured templates (opamp_stage, diff_pair,
+        # amp_stage, bridge, ...) rely on named roles: cutting them by ref
+        # strips those roles and used to crash compose() with StopIteration.
+        if not block.info.get("order"):
+            out.append(block)
+            continue
+        order = [ref for ref in block.info.get("order") or []
                  if ref in block.refs]
         if len(order) < 2:
             out.append(block)

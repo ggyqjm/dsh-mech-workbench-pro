@@ -3,6 +3,28 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.6.0] - 2026-12-19
+
+主题：**原理图编译器 v3 全类型打通、单级共射教材模板、性能优化与插件端到端适配**
+
+### Added
+- **单级 NPN 共射电压放大电路教材模板**：`place/blocks.py` 新增 `bjt_ce_amp` 严格拓扑识别，`place/templates.py` 新增居中教材布局（固定偏置/分压偏置，自动处理偏置、耦合、旁路、负载与端口），`route`/`label` 共享 `port_layout.py` 端口槽位真源。两张验收示例均 `score=95`、`drc=0`、`crossings=0`、`leader=0`。
+- **原生 SVG→PNG 出图**：`schc.api` 支持 `render_backend="svg"` 直接写 SVG，并用 PyMuPDF 栅格化 300dpi PNG（无 tectonic 也可出图），返回 `out/png/svg/width/height/bytes/report`。
+- **new regression**：`test/cases/schc_bjt_ce_amp_cases.py`（26 checks）覆盖网表—器件符号/位号/数值/导线/端口对应与 ERC/DRC/可读性，接入 `test/run_all.py`。
+- 新增 `docs/reports/REPORT-V3.6-SCHC.md`、`docs/RELEASE_NOTES_3.6.0.md`。
+
+### Changed
+- **`viz_schematic` 全局适配**：`scripts/schematic.py` 移除对多门数字页强制转投 v1 兼容后端的边界，`engine="schc"` 对模电/数电/混合网表全类型直通；工具完整描述、`lib/tool_schema.js` 紧凑 schema、`skills/electrical-signals-circuits/SKILL.md`、`skills/engineering-visualization/SKILL.md` 与 `docs/tool-reference.md` 同步说明 `engine` / `render_backend` / `open_ports` / `port_names`；工具返回新增 `engine/design/report` 摘要。
+- **性能优化**：`HananGrid` 按障碍覆盖索引窗口标记阻挡、按行/列预筛活跃障碍并预生成内缩矩形；`route_reserve_labels=false` 页面跳过无用的标签预留求解。固定偏置共射核心管线 **326.4 ms → 122.3 ms（2.67×）**，分压偏置 **436.1 ms → 161.5 ms（2.70×）**；76 例 bughunt **98.89 s → 89.96 s**；纯性能阶段 **89/89 张 SVG SHA-256 完全一致**，后续正确性收口改变了少量受影响样例布局。
+- `docs/architecture/v3-build-report.md` 更新产品接入与多门数字页边界说明。
+
+### Fixed
+- **全类型原理图缺陷修复收口**：端口接入/重复导线/短路、标签引线与压线、DRC 与分页缺陷、多门数字页自动布局与标签保护等修复合入本版；76 例模电/数电/混合语料全部 `stage=done`、`drc_errors=0`、`exam_hard=0`、`leader=0`、连接审计 0 悬空/0 重复线。
+
+### Verification
+- 76 例 bughunt：**76/76 OK**，`ir_errors/erc_errors/drc_errors/exam_hard/page_errors` 全 0，连接审计全 0，标签 leader/overlap/on_wire 全 0，独立场景审计文本重叠/压端口/压框/越界全 0。
+- `schc_bjt_ce_amp_cases.py` 26/26、`schc_v3_pages_cases.py` 70/70、`schc_template_cases.py` 69/69、`selftest.mjs` 38/38、`windows_fix_cases.mjs` 6/6、`runtime_cases.mjs` 8/8、`schc_anchor_gate.py` / `schc_symbols_gate.py` / `schc_route_probe.py` 通过。
+
 ## [3.5.0] - 2026-12-19
 
 ### Added

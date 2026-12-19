@@ -511,6 +511,60 @@ def _amp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
         _place(grid, leg, rot, pose["x"], pose["y"])
 
 
+def _bjt_ce_amp(block: Block, graph: DesignGraph,
+                config: Mapping[str, Any],
+                grid: dict[str, dict[str, Any]]) -> None:
+    """Textbook single-stage common-emitter layout.
+
+    One rigid textbook block: VCC rail on top, ground rail below, the bias
+    divider on the input/base side, the transistor in the middle, the output
+    coupling/load branch on the right, and the emitter leg (with optional
+    bypass capacitor) below the device.  Keeping the whole stage in one block
+    prevents the generic chain packer from scattering R1/R2, C1/C2, CE and RL
+    into unrelated rows.
+    """
+    roles = block.roles
+    active = next(ref for ref, role in roles.items() if role == "active")
+    # Keep the transistor upright; all other coordinates are relative to it.
+    _place(grid, active, 0, 0.0, 0.0)
+    rc = next((ref for ref, role in roles.items()
+               if role == "collector_load"), None)
+    if rc is not None:
+        _place(grid, rc, 270, 0.0, 1.9)
+    lower = next((ref for ref, role in roles.items()
+                  if role == "lower_bias"), None)
+    upper = next((ref for ref, role in roles.items()
+                  if role == "upper_bias"), None)
+    # Fixed-bias stages have no lower divider leg: align the single base
+    # resistor with the input capacitor's right-hand escape column so its
+    # vertical lead lands straight on the base wire (no equal-cost dogleg).
+    bias_x = -1.7 if lower is not None else -2.3
+    if upper is not None:
+        _place(grid, upper, 270, bias_x, 1.6)
+    if lower is not None:
+        _place(grid, lower, 270, bias_x, -1.7)
+    c_in = next((ref for ref, role in roles.items()
+                 if role == "input_cap"), None)
+    if c_in is not None:
+        _place(grid, c_in, 0, -3.3, 0.0)
+    re = next((ref for ref, role in roles.items()
+               if role == "emitter_leg"), None)
+    if re is not None:
+        _place(grid, re, 270, 0.0, -1.7)
+    ce = next((ref for ref, role in roles.items()
+               if role == "emitter_bypass"), None)
+    if ce is not None:
+        _place(grid, ce, 270, 1.5, -1.7)
+    c_out = next((ref for ref, role in roles.items()
+                  if role == "output_cap"), None)
+    if c_out is not None:
+        _place(grid, c_out, 0, 2.6, 0.9)
+    load = next((ref for ref, role in roles.items()
+                 if role == "load"), None)
+    if load is not None:
+        _place(grid, load, 270, 3.5, -1.0)
+
+
 def _opamp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
                  grid: dict[str, dict[str, Any]]) -> None:
     gap = float(config["gap"])
@@ -599,26 +653,35 @@ def compose(block: Block, graph: DesignGraph,
     kind = block.kind
     if kind in ("inverter_chain", "gate"):
         _gate_chain(block, graph, config, grid)
-    elif kind == "bridge":
+    elif kind == "bridge" and sum(1 for role in block.roles.values()
+                                   if role in ("top_left", "bottom_left")) >= 2 \
+            and sum(1 for role in block.roles.values()
+                    if role in ("top_right", "bottom_right")) >= 2:
         _bridge(block, graph, config, grid)
-    elif kind == "diff_pair":
+    elif (kind == "diff_pair"
+          and "pair_left" in block.roles and "pair_right" in block.roles):
         _diff_pair(block, graph, config, grid)
     elif kind in ("current_mirror", "matched_pair"):
         pairs = [ref for ref, role in block.roles.items()
                  if role in ("mirror_left", "mirror_right", "pair_left", "pair_right")]
         pairs.sort()
-        _stack_horizontal([(ref, None) for ref in pairs], graph, config, grid)
-        _place_supplies_left(block, graph, config, grid, pairs)
-    elif kind == "opamp_stage":
+        if len(pairs) >= 2:
+            _stack_horizontal([(ref, None) for ref in pairs], graph, config, grid)
+            _place_supplies_left(block, graph, config, grid, pairs)
+        else:
+            _grid_pack(list(block.refs), graph, config, grid)
+    elif kind == "opamp_stage" and "opamp" in block.roles.values():
         _opamp_stage(block, graph, config, grid)
         others = [ref for ref, role in block.roles.items()
                   if role in ("opamp", "feedback")]
         _place_supplies_left(block, graph, config, grid, others)
-    elif kind == "amp_stage":
+    elif kind == "amp_stage" and "active" in block.roles.values():
         _amp_stage(block, graph, config, grid)
         others = [ref for ref, role in block.roles.items()
                   if role in ("active", "load", "leg")]
         _place_supplies_left(block, graph, config, grid, others)
+    elif kind == "bjt_ce_amp" and "active" in block.roles.values():
+        _bjt_ce_amp(block, graph, config, grid)
     elif kind == "rail_chain":
         _ladder(block, graph, config, grid)
     elif kind == "shunt_chain":

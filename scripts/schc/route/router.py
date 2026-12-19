@@ -93,17 +93,82 @@ class Router:
         self.config = RouteConfig.from_mapping(config)
         self.symbols = SymbolRegistry(symbols)
 
+    # -- label reservations ------------------------------------------------
+    def _reserved_label_rects(self, placement: Mapping[str, Any]
+                              ) -> dict[str, list[Rect]]:
+        """Predict component label boxes before routing.
+
+        The label solver otherwise only sees wires that already occupy the
+        immediate faces around every symbol and is forced to push labels far
+        away behind long leader lines.  Solving labels once on the empty
+        placement gives the natural textbook slots; reserving those boxes as
+        routing keep-outs makes the wires route around the text instead.
+        Failures are non-fatal: routing still works without reservations.
+        """
+        try:
+            from ..label import solve as label_solve
+            from ..label.metrics import TextStyle, text_size
+        except Exception:
+            return {}
+        try:
+            labeled = label_solve(
+                self.design, dict(placement), self.symbols,
+                {"margin": self.config.margin})
+        except Exception:
+            return {}
+        raw_style = labeled.get("label_style") or {}
+        try:
+            style = TextStyle(family=str(raw_style.get("family", "serif")),
+                              size_pt=float(raw_style.get("size_pt", 10.0)),
+                              cell_cm=float(raw_style.get("cell_cm", 1.0)))
+        except Exception:
+            style = TextStyle()
+        pages = list(placement.get("pages") or [])
+        page_ids = [str(page.get("id") or page.get("sheet") or "")
+                    for page in pages if isinstance(page, Mapping)]
+        default_page = page_ids[0] if len(page_ids) == 1 else ""
+        out: dict[str, list[Rect]] = {}
+        for item in labeled.get("labels") or []:
+            if not isinstance(item, Mapping):
+                continue
+            kind = str(item.get("kind") or "")
+            if kind not in ("designator", "value", ""):
+                continue
+            try:
+                width, height = text_size(str(item.get("text", "")), style)
+                x = float(item.get("x", 0.0))
+                y = float(item.get("y", 0.0))
+            except Exception:
+                continue
+            pad = 0.07
+            rect = Rect(x - width / 2.0 - pad, y - height / 2.0 - pad,
+                        x + width / 2.0 + pad, y + height / 2.0 + pad)
+            page_id = str(item.get("page") or default_page or "")
+            out.setdefault(page_id, []).append(rect)
+        return out
+
     # -- public ------------------------------------------------------------
     def solve(self) -> dict[str, Any]:
         placement_dict = self._placement_dict()
         routed: dict[str, Any] = copy.deepcopy(placement_dict)
         pages_raw = list(placement_dict.get("pages") or [])
-        if self.config.page_aware and pages_raw and len(pages_raw) > 1:
-            page_rows = self._route_page_list(pages_raw, placement_dict)
-        elif self.config.page_aware and pages_raw:
-            page_rows = self._route_page_list(pages_raw, placement_dict)
+        # Pages that disable label reservations (textbook single-stage analog
+        # templates) do not need the speculative label solve at all; running
+        # it and then discarding every rectangle only burns CPU.
+        wants_reserved = (self.config.reserve_labels
+                          and (not pages_raw
+                               or any(self._page_field(page,
+                                                       "route_reserve_labels",
+                                                       True) is not False
+                                      for page in pages_raw
+                                      if isinstance(page, Mapping))))
+        reserved = (self._reserved_label_rects(placement_dict)
+                    if wants_reserved else {})
+        if self.config.page_aware and pages_raw:
+            page_rows = self._route_page_list(pages_raw, placement_dict,
+                                              reserved)
         else:
-            page_rows = self._route_sheet_pages(placement_dict)
+            page_rows = self._route_sheet_pages(placement_dict, reserved)
 
         all_wires: list[dict[str, Any]] = []
         all_junctions: list[dict[str, Any]] = []
@@ -219,7 +284,8 @@ class Router:
         return out
 
     def _route_page_list(self, pages: Sequence[Any],
-                         placement_dict: Mapping[str, Any]
+                         placement_dict: Mapping[str, Any],
+                         reserved: Mapping[str, list[Rect]] | None = None
                          ) -> list[dict[str, Any]]:
         """Route each page independently using page-local poses (v3 PageIR)."""
         global_poses = dict(placement_dict.get("poses") or {})
@@ -278,10 +344,28 @@ class Router:
                        and str(item.get("net") or "") == str(getattr(port, "net", ""))
                        for item in page_ports):
                     continue
+                pdirection = str(getattr(port, "direction", "passive"))
+                if pdirection in ("", "passive"):
+                    target_net = next((item for item in nets
+                                       if item.name == str(getattr(port, "net", ""))),
+                                      None)
+                    if target_net is not None:
+                        pnames = {str(getattr(pin, "pin", getattr(pin, "name", ""))).lower()
+                                  for pin in target_net.pins}
+                        if any(nm == "out" or nm.startswith("out")
+                               or nm in ("q", "y", "z", "f", "co", "cout", "sum")
+                               for nm in pnames):
+                            pdirection = "out"
+                        elif pnames and all(
+                                nm.startswith("in") or nm in
+                                ("a", "b", "c", "d", "en", "clk", "ce", "rst",
+                                 "reset", "set", "j", "k", "t")
+                                for nm in pnames):
+                            pdirection = "in"
                 page_ports.append({
                     "name": str(getattr(port, "name", "")),
                     "net": str(getattr(port, "net", "")),
-                    "direction": str(getattr(port, "direction", "passive")),
+                    "direction": pdirection,
                     "side": str(getattr(port, "side", "") or ""),
                     "page": page_id, "sheet": sheet_id,
                     "kind": "external", "peers": [],
@@ -307,34 +391,56 @@ class Router:
             digital_page = bool(nets) and all(
                 net.klass in ("digital", "power", "ground", "nc") for net in nets) and \
                 sum(1 for comp in components if comp.kind in GATE_KINDS) >= 4
-            port_page = digital_page
+            # Every page port is a real electrical terminal, regardless of
+            # whether the page is a pure gate-level digital sheet.  The old
+            # ``port_page = digital_page`` filter silently dropped ports from
+            # analog, DFF/counter/mux/adder and mixed-signal pages.
             page_port_objs = [
                 ir.Port(name=str(item.get("name") or ""),
                         net=str(item.get("net") or ""),
                         direction=str(item.get("direction") or "passive"),
                         side=str(item.get("side") or "") or None)
                 for item in page_ports
-                if port_page
-                and str(item.get("name") or "")
-                and str(item.get("kind") or "external") != "interpage"
+                if str(item.get("name") or "") and str(item.get("net") or "")
             ]
             page_sheet = ir.Sheet(
                 id=page_id, components=components, nets=nets,
                 ports=page_port_objs,
                 constraints=list(getattr(sheet, "constraints", []) or []))
-            page_margin = (float(self._page_field(page, "margin",
-                                                  self.config.margin))
-                           if port_page else 0.30)
+            raw_margin = self._page_field(page, "margin", None)
+            try:
+                page_margin = (float(raw_margin) if raw_margin is not None
+                               else 0.30)
+            except (TypeError, ValueError):
+                page_margin = 0.30
             page_placement = {
                 "poses": {ref: poses[ref] for ref in refs if ref in poses},
                 "sheet_sizes": {page_id: {"w": w, "h": h}},
                 "pages": [{"id": page_id, "sheet": sheet_id,
-                           "w": w, "h": h, "margin": page_margin}],
+                           "w": w, "h": h,
+                           **({"margin": page_margin}
+                              if raw_margin is not None else {})}],
                 "cost": dict(placement_dict.get("cost") or {}),
             }
             model = build_sheet_model(page_sheet, page_placement, self.symbols,
                                       margin=self.config.margin)
-            result = self._route_sheet(model)
+            keepouts = list((reserved or {}).get(page_id) or [])
+            if not keepouts and "" in (reserved or {}):
+                keepouts = list((reserved or {}).get("") or [])
+            if self._page_field(page, "route_reserve_labels", True) is False:
+                keepouts = []
+            result = self._route_sheet(model, keepouts)
+            pref_by_key = {(str(item.get("name") or ""), str(item.get("net") or "")): item
+                           for item in model.ports}
+            for port in page_ports:
+                if isinstance(port, dict):
+                    match = pref_by_key.get((str(port.get("name") or ""),
+                                             str(port.get("net") or "")))
+                    if match:
+                        if match.get("preferred_y") is not None:
+                            port["preferred_y"] = match["preferred_y"]
+                        if match.get("preferred_x") is not None:
+                            port["preferred_x"] = match["preferred_x"]
             row = self._page_row(page, page_id, sheet_id, w, h, refs, poses)
             row["ports"] = [dict(port) for port in page_ports
                             if isinstance(port, Mapping) and port.get("name")]
@@ -366,8 +472,8 @@ class Router:
             "sheet": sheet_id,
             "w": float(w),
             "h": float(h),
-            "margin": float(self._page_field(page, "margin", self.config.margin)
-                            or self.config.margin),
+            "margin": float(self._page_field(page, "margin", 0.30)
+                            or 0.30),
             "refs": list(refs),
             "poses": {ref: dict(pose) for ref, pose in poses.items()},
             "wires": [],
@@ -436,7 +542,8 @@ class Router:
                               "kind": "interpage",
                               "peers": [pid for pid in peers if pid != page_id]})
 
-    def _route_sheet_pages(self, placement_dict: Mapping[str, Any]
+    def _route_sheet_pages(self, placement_dict: Mapping[str, Any],
+                           reserved: Mapping[str, list[Rect]] | None = None
                            ) -> list[dict[str, Any]]:
         """Route full sheets (no ``pages`` input): each sheet becomes one page."""
         sheets = [s for s in self.design.sheets
@@ -457,11 +564,14 @@ class Router:
                 w, h = 10.0, 14.0
             model = build_sheet_model(sheet, placement_dict, self.symbols,
                                       margin=self.config.margin)
-            result = self._route_sheet(model)
+            keepouts = list((reserved or {}).get(str(sheet.id)) or [])
+            if not keepouts and "" in (reserved or {}):
+                keepouts = list((reserved or {}).get("") or [])
+            result = self._route_sheet(model, keepouts)
             row = {
                 "id": str(sheet.id), "sheet": str(sheet.id),
                 "w": float(w), "h": float(h),
-                "margin": self.config.margin, "frame": "box",
+                "margin": 0.30, "frame": "box",
                 "title_block": {}, "number": len(rows) + 1,
                 "total": len(sheets), "refs": refs, "poses": page_poses,
                 "ports": [dict(port) for port in model.ports], "wires": result.wires,
@@ -477,25 +587,139 @@ class Router:
         return rows
 
     # -- per-sheet routing --------------------------------------------------
-    def _route_sheet(self, model: SheetModel) -> SheetRoute:
-        prep = self._prepare(model)
+    @staticmethod
+    def _wire_hits_rects(wires: Sequence[Mapping[str, Any]],
+                         rects: Sequence[Rect],
+                         shrink: float = 0.0) -> list[Rect]:
+        if not rects:
+            return []
+        hit: list[Rect] = []
+        for rect in rects:
+            if shrink > 0.0:
+                rect = Rect(rect.x0 + shrink, rect.y0 + shrink,
+                            rect.x1 - shrink, rect.y1 - shrink)
+                if rect.width <= 0.0 or rect.height <= 0.0:
+                    continue
+            for wire in wires:
+                pts = [Point(float(p[0]), float(p[1]))
+                       for p in wire.get("points") or []]
+                if any(segment_rect_intersects(a, b, rect)
+                       for a, b in zip(pts, pts[1:])):
+                    hit.append(rect)
+                    break
+        return hit
+
+    @staticmethod
+    def _inverter_keepouts(model: SheetModel,
+                           keepouts: Sequence[Rect]) -> list[Rect]:
+        if not getattr(model, "digital", False):
+            return list(keepouts)
+        inv_bodies = [comp.body_rect for comp in model.components.values()
+                      if str(comp.kind).upper() in ('NOT', 'BUFFER', 'TRI',
+                                                    'SCHMITT')
+                      or str(comp.kind).upper().startswith('INV')]
+        if not inv_bodies:
+            return []
+        def near_inverter(rect: Rect) -> bool:
+            return any(
+                rect.x0 <= body.x1 + 0.9 and rect.x1 >= body.x0 - 0.9
+                and rect.y0 <= body.y1 + 1.1 and rect.y1 >= body.y0 - 1.1
+                for body in inv_bodies)
+        return [rect for rect in keepouts if near_inverter(rect)]
+
+    def _route_sheet(self, model: SheetModel,
+                     keepouts: Sequence[Rect] = ()) -> SheetRoute:
+        keepouts = list(keepouts)
+        if (getattr(model, "digital", False) and keepouts
+                and len(model.components) <= 8):
+            base_keepouts = list(keepouts)
+        else:
+            base_keepouts = self._inverter_keepouts(model, keepouts)
+        result = self._route_sheet_core(model, base_keepouts)
+        if base_keepouts and (result.opens or result.shorts):
+            # A predicted label box must never cause an open circuit.  Keep
+            # reservations when they route cleanly; otherwise fall back to
+            # the solver's normal wire placement and let labels adapt.
+            fallback = self._route_sheet_core(model, ())
+            if (len(fallback.opens), fallback.shorts) < (len(result.opens),
+                                                          result.shorts):
+                result = fallback
+                base_keepouts = []
+        # Adaptive label protection: start with the inverter labels that sit in
+        # dense gate columns, then add only those natural label boxes the
+        # actual wires crossed and reroute.  This keeps labels attached to
+        # their own gate without reserving every text box up front (which
+        # over-constrains large counter/decoder pages).
+        if (getattr(model, "digital", False) and keepouts
+                and not result.opens and not result.shorts):
+            active = list(base_keepouts)
+            for _iteration in range(2):
+                hits = [rect for rect in self._wire_hits_rects(
+                            result.wires, keepouts, shrink=0.045)
+                        if rect not in active]
+                if not hits or len(hits) > 2:
+                    break
+                candidate_keepouts = active + hits
+                alternative = self._route_sheet_core(model, candidate_keepouts)
+                if alternative.opens or alternative.shorts:
+                    break
+                remaining = self._wire_hits_rects(alternative.wires, keepouts,
+                                                  shrink=0.045)
+                old_hits = self._wire_hits_rects(result.wires, keepouts,
+                                                 shrink=0.045)
+                if len(remaining) < len(old_hits):
+                    result = alternative
+                    active = candidate_keepouts
+                else:
+                    break
+        return result
+
+    def _route_sheet_core(self, model: SheetModel,
+                          keepouts: Sequence[Rect] = ()) -> SheetRoute:
+        prep = self._prepare(model, keepouts)
         orders = self._candidate_orders(model, prep.registry)
         best: SheetRoute | None = None
         best_score: tuple[Any, ...] | None = None
         attempt_cap = self.config.max_order_restarts
         if len(model.nets) <= 4:
             attempt_cap = max(attempt_cap, 24)
+        # Multi-start only paid for hard nets before.  A clean route from the
+        # first ordering can still contain long feedback detours, so compare a
+        # few deterministic orderings on geometric cost instead of stopping at
+        # the first conflict-free result.
+        attempt_cap = max(attempt_cap, 6 if len(model.nets) <= 20 else 4)
+        clean_seen = 0
         for attempt_index, order in enumerate(orders[:attempt_cap]):
             result = self._route_ordered(model, prep, order)
             result.attempts = attempt_index + 1
             result.order = [net.name for net in order]
-            score = (len(result.opens), result.shorts, len(result.stitched),
-                     result.dangling, round(result.length, 6), result.crossings)
+            soft_hits = 0.0
+            soft = getattr(prep.grid, "soft_rects", None)
+            if soft:
+                for wire in result.wires:
+                    pts = [Point(float(pt[0]), float(pt[1]))
+                           for pt in wire.get("points") or []]
+                    for pa, pb in zip(pts, pts[1:]):
+                        if any(segment_rect_intersects(pa, pb, rect)
+                               for rect in soft):
+                            soft_hits += abs(pa.x - pb.x) + abs(pa.y - pb.y)
+            weighted = round(result.length + 6.0 * result.crossings
+                             + 4.0 * soft_hits, 6)
+            if getattr(model, "digital", False):
+                score = (len(result.opens), result.shorts,
+                         len(result.stitched), weighted, result.dangling,
+                         round(result.length, 6), result.crossings, soft_hits)
+            else:
+                score = (len(result.opens), result.shorts,
+                         len(result.stitched), result.dangling, weighted,
+                         round(result.length, 6), result.crossings, soft_hits)
             if best is None or score < best_score:  # type: ignore[operator]
                 best = result
                 best_score = score
             if not result.opens and not result.shorts:
-                break
+                clean_seen += 1
+                if clean_seen >= min(2, attempt_cap):
+                    break
         assert best is not None
         # Complete-rip-up retries: every still-open net is promoted to the
         # front of the queue (together with nets promoted in earlier rounds)
@@ -534,11 +758,25 @@ class Router:
         best.bundle_stats = self._bundle_quality(model, prep, best)
         return best
 
-    def _prepare(self, model: SheetModel) -> _Prepared:
+    def _prepare(self, model: SheetModel,
+                 keepouts: Sequence[Rect] = ()) -> _Prepared:
         config = self.config
-        obstacles = [rect.expand(config.body_margin) for rect in model.bodies]
-        obstacle_by_ref = {ref: obstacles[index]
+        body_obstacles = [rect.expand(config.body_margin)
+                          for rect in model.bodies]
+        obstacle_by_ref = {ref: body_obstacles[index]
                            for index, ref in enumerate(model.components)}
+        obstacles = list(body_obstacles)
+        soft_keepouts: list[Rect] = []
+        for rect in keepouts:
+            expanded = rect.expand(0.03)
+            # Never let a predicted label box swallow a pin or symbol body:
+            # keep only the part of the reservation in open space.
+            if any(expanded.x0 <= pin.point.x <= expanded.x1
+                   and expanded.y0 <= pin.point.y <= expanded.y1
+                   for comp in model.components.values()
+                   for pin in comp.pins):
+                continue
+            soft_keepouts.append(expanded)
 
         terminals_by_net: dict[str, list[Terminal]] = {}
         escape_points: list[Point] = []
@@ -552,30 +790,77 @@ class Router:
             float(getattr(model, "page_width", 0.0) or model.bounds.width),
             float(getattr(model, "page_height", 0.0) or model.bounds.height),
             margin=float(getattr(model, "page_margin", 0.30)))
-        port_by_net: dict[str, dict[str, Any]] = {}
+        # Keep wires off the fixed port-name text drawn inside the frame.
         for slot in port_slots:
-            port_by_net.setdefault(str(slot["net"]), slot)
-            if str(slot.get("kind") or "external") != "interpage":
-                escape_points.append(Point(float(slot["x"]), float(slot["y"])))
+            side = str(slot.get("side") or "left")
+            x, y = float(slot["x"]), float(slot["y"])
+            name = str(slot.get("name") or "")
+            width = max(0.42, 0.24 * len(name) + 0.12)
+            height = 0.46
+            if side == "left":
+                tx = x + 0.18
+                rect = Rect(tx - 0.04, y + 0.28 - height / 2.0,
+                            tx + width + 0.04, y + 0.28 + height / 2.0)
+            elif side == "right":
+                tx = x - 0.18
+                rect = Rect(tx - width - 0.04, y + 0.28 - height / 2.0,
+                            tx + 0.04, y + 0.28 + height / 2.0)
+            else:
+                rect = Rect(x - width / 2.0 - 0.04,
+                            y - height / 2.0 - 0.04,
+                            x + width / 2.0 + 0.04,
+                            y + height / 2.0 + 0.04)
+            obstacles.append(rect)
+        port_by_net: dict[str, dict[str, Any]] = {}
+        port_terminal_by_net: dict[str, Terminal] = {}
+        all_port_points: list[Point] = []
+        for slot in port_slots:
+            net_name = str(slot["net"])
+            port_by_net.setdefault(net_name, slot)
+            port_point = Point(float(slot["x"]), float(slot["y"]))
+            escape_points.append(port_point)
+            side = str(slot.get("side") or "left")
+            if side == "left":
+                inward = Point(1.0, 0.0)
+            elif side == "right":
+                inward = Point(-1.0, 0.0)
+            elif side == "top":
+                inward = Point(0.0, -1.0)
+            else:
+                inward = Point(0.0, 1.0)
+            interior = Point(port_point.x + inward.x * 0.35,
+                             port_point.y + inward.y * 0.35)
+            for stub_len in (0.35, 0.28, 0.22, 0.16, 0.12, 0.08):
+                candidate = Point(port_point.x + inward.x * stub_len,
+                                  port_point.y + inward.y * stub_len)
+                blocked_stub = any(
+                    segment_rect_intersects(port_point, candidate, rect)
+                    for rect in obstacles)
+                if not blocked_stub:
+                    interior = candidate
+                    break
+            escape_points.append(interior)
+            all_port_points.extend([port_point, interior])
+            if net_name not in port_terminal_by_net:
+                port_terminal_by_net[net_name] = Terminal(
+                    pin_point=port_point, route_point=interior,
+                    stub=((port_point, interior),))
         for net in model.nets:
             terminals: list[Terminal] = []
             escape_options: dict[tuple[str, str], list[tuple[Point,
                                                             tuple[tuple[Point, Point], ...] | None]]] = {}
-            has_port = (net.name in port_by_net
-                        and str(port_by_net[net.name].get("kind") or "external")
-                        != "interpage"
-                        and net.klass != "nc")
+            has_port = net.name in port_by_net and net.klass != "nc"
             routable = net.klass != "nc" and (
                 len(net.pins) > 1 or len(net.pins) == 1)
             if routable:
                 reserved = [point for name, points in pin_points_by_net.items()
                             if name != net.name for point in points]
+                reserved.extend(all_port_points)
                 soft = [(name, point) for name, point in chosen]
                 for pin in net.pins:
                     options = self._escape_candidates(
                         pin, model, obstacles, obstacle_by_ref, reserved, soft,
-                        net.name,
-                        limit=(3 if len(model.nets) <= 20 else 1))
+                        net.name, limit=3)
                     if options:
                         escape_point, stub = options[0]
                     else:
@@ -588,35 +873,18 @@ class Router:
                         escape_points.append(candidate_escape)
                     chosen.append((net.name, escape_point))
                     escape_options[(net.name, pin.key)] = options
-                if has_port and (len(net.pins) == 1
-                                 or bool(getattr(model, "digital", False))):
-                    # Every port net needs the page-border point as a real
-                    # terminal.  Restricting this to single-pin nets left
-                    # A/B/CIN/S/COUT unconnected on multi-gate pages, so the
-                    # router only joined the component pins to each other.
-                    # Analog pages keep the legacy single-pin-only behaviour
-                    # so frozen native figures do not move.
-                    slot = port_by_net[net.name]
-                    port_point = Point(float(slot["x"]), float(slot["y"]))
-                    # Lead the port a short way into the frame before the
-                    # general router takes over; otherwise a right-side port
-                    # can only be reached by looping outside the frame.
-                    side = str(slot.get("side") or "left")
-                    if side == "left":
-                        interior = Point(port_point.x + 0.35, port_point.y)
-                    elif side == "right":
-                        interior = Point(port_point.x - 0.35, port_point.y)
-                    elif side == "top":
-                        interior = Point(port_point.x, port_point.y - 0.35)
-                    else:
-                        interior = Point(port_point.x, port_point.y + 0.35)
-                    terminals.append(Terminal(
-                        pin_point=port_point, route_point=interior,
-                        stub=((port_point, interior),)))
+                if has_port:
+                    terminals.append(port_terminal_by_net[net.name])
             terminals_by_net[net.name] = terminals
             all_escape_options.update(escape_options)
 
-        grid = self._build_grid(model, escape_points, obstacles)
+        grid = self._build_grid(model, escape_points, obstacles, soft_keepouts)
+        # Soft label zones: strongly discouraged in A* via a per-length
+        # penalty, but never allowed to turn into an open circuit.
+        # Digital gate arrays already have tidy label rows and dense local
+        # channels; reserving every gate label there forces long detours.
+        grid.soft_rects = list(soft_keepouts)
+        grid.soft_penalty = 40.0
         constraints: list[dict[str, Any]] = list(model.constraints or [])
         for net in model.nets:
             raw = net.constraints.get("route")
@@ -624,9 +892,8 @@ class Router:
                 constraints.extend(item for item in raw if isinstance(item, dict))
         bundles = detect_bundles(model.nets, config, constraints)
         port_nets = {str(slot["net"]) for slot in port_slots
-                     if str(slot.get("kind") or "external") != "interpage"
-                     and any(net.name == str(slot["net"])
-                             for net in model.nets)}
+                     if any(net.name == str(slot["net"])
+                            for net in model.nets)}
         return _Prepared(model=model, obstacles=obstacles,
                          obstacle_by_ref=obstacle_by_ref,
                          terminals_by_net=terminals_by_net,
@@ -641,11 +908,18 @@ class Router:
         store = RouteStore()
         for net in model.nets:
             terminals = prep.terminals_by_net.get(net.name, [])
-            store.set_pin_points(
-                net.name,
-                [pin.point for pin in net.pins]
-                + [terminal.route_point for terminal in terminals
-                   if terminal.stub is None])
+            reserved_points = [pin.point for pin in net.pins] + [
+                terminal.route_point for terminal in terminals
+                if terminal.stub is None]
+            port_slot = prep.port_by_net.get(net.name)
+            if port_slot is not None:
+                px, py = float(port_slot["x"]), float(port_slot["y"])
+                for terminal in terminals:
+                    if (abs(terminal.pin_point.x - px) < 1e-6
+                            and abs(terminal.pin_point.y - py) < 1e-6):
+                        reserved_points.append(terminal.pin_point)
+                        reserved_points.append(terminal.route_point)
+            store.set_pin_points(net.name, reserved_points)
 
         routed: dict[str, CleanResult] = {}
         opens: list[dict[str, Any]] = []
@@ -657,8 +931,15 @@ class Router:
         bundle_stats: dict[str, dict[str, Any]] = {}
         ripups = 0
         rounds = 0
+        # Every round pops exactly one pending net, and a rip-up puts at most
+        # ``ripup_batch`` victims back into the queue.  Bound the total
+        # iterations by the actual work budget rather than a fixed small
+        # constant, otherwise a busy queue is cut off mid-flight and the
+        # popped-but-not-yet-rerouted victims silently lose their wires.
+        round_limit = max(int(config.max_rounds),
+                          len(model.nets) + int(config.max_ripup) + 8)
 
-        while pending and rounds < config.max_rounds:
+        while pending and rounds < round_limit:
             rounds += 1
             net = pending.pop(0)
             name = net.name
@@ -666,22 +947,13 @@ class Router:
                 continue
             terminals = prep.terminals_by_net.get(name, [])
             if len(terminals) <= 1:
-                single = None
-                if terminals and net.klass != "nc":
-                    active = self._active_terminals(net, prep, store)
-                    terminal = active[0] if active else terminals[0]
-                    if terminal.stub:
-                        points = [terminal.stub[0][0]]
-                        points.extend(segment[1] for segment in terminal.stub)
-                        single = CleanResult(
-                            wires=[_dedupe_points(points)],
-                            junctions=junctions_from_wires(
-                                [_dedupe_points(points)]),
-                            segment_count=len(points) - 1)
-                routed[name] = single or CleanResult(wires=[], junctions=[],
-                                                     segment_count=0)
-                if single is not None and single.wires:
-                    store.add_net(name, segments_from_wires(single.wires))
+                # A single-pin, port-less net is an intentional open terminal
+                # (e.g. an unused supply rail / NC pin).  Drawing a pin-escape
+                # stub into empty space creates a real dangling wire that DRC
+                # and the exam gate both flag; the net-label solver attaches
+                # the rail/ground symbol to the pin directly instead.
+                routed[name] = CleanResult(wires=[], junctions=[],
+                                           segment_count=0)
                 continue
             bundle = prep.registry.bundle_of(name)
             if (bundle is not None and config.bundle_parallel
@@ -777,30 +1049,41 @@ class Router:
                 ripups += len(victims)
                 continue
 
-            # Partial result is still useful for other pins, but report opens.
-            if clean is not None and clean.wires and self._pins_covered(
-                    clean, terminals, allow_partial=True):
-                routed[name] = clean
-                store.add_net(name, segments_from_wires(clean.wires))
-            # Fail-safe stitch: draw a short outward stub on any pin whose
-            # net could not be completed.  The stub is mirrored so both ends
-            # are anchored; the net keeps a physical lead at every pin without
-            # inventing opens (native gate is expected to have 0 hard defects).
-            stitch = self._stitch_net(net, active_terminals, prep, store)
-            existing = routed.get(name)
-            if existing is not None and stitch.wires:
-                existing.wires.extend(stitch.wires)
-                existing.junctions = junctions_from_wires(existing.wires)
-                store.add_net(name, segments_from_wires(stitch.wires))
-            elif stitch.wires:
-                routed[name] = stitch
-                store.add_net(name, segments_from_wires(stitch.wires))
-            elif name not in routed:
-                routed[name] = CleanResult(wires=[], junctions=[],
-                                           segment_count=0)
-            if stitch.wires:
-                stitched.append(name)
+            # Never fabricate stitches / duplicate wires to hide a failed
+            # connection: drop the partial geometry and report every
+            # uncovered terminal as an explicit open so the outer retry
+            # loop and the DRC / exam gates see the real failure.
+            routed[name] = CleanResult(wires=[], junctions=[],
+                                       segment_count=0)
+            for terminal in active_terminals:
+                opens.append({"net": name,
+                              "x": round(float(terminal.pin_point.x), 6),
+                              "y": round(float(terminal.pin_point.y), 6)})
             given_up.add(name)
+
+        # Guard against an early loop exit: every routable net must either be
+        # routed or explicitly reported open; never drop it silently.
+        for leftover in pending:
+            if leftover.name in routed or leftover.name in given_up:
+                continue
+            if leftover.klass == "nc":
+                continue
+            routed[leftover.name] = CleanResult(wires=[], junctions=[],
+                                                segment_count=0)
+            for terminal in prep.terminals_by_net.get(leftover.name, []):
+                opens.append({"net": leftover.name,
+                              "x": round(float(terminal.pin_point.x), 6),
+                              "y": round(float(terminal.pin_point.y), 6)})
+            given_up.add(leftover.name)
+        for net in model.nets:
+            if net.klass == "nc" or net.name in routed:
+                continue
+            routed[net.name] = CleanResult(wires=[], junctions=[],
+                                           segment_count=0)
+            for terminal in prep.terminals_by_net.get(net.name, []):
+                opens.append({"net": net.name,
+                              "x": round(float(terminal.pin_point.x), 6),
+                              "y": round(float(terminal.pin_point.y), 6)})
 
         wires: list[dict[str, Any]] = []
         junctions: list[dict[str, float]] = []
@@ -813,13 +1096,6 @@ class Router:
                     continue
                 points = [[round(p.x, 6), round(p.y, 6)] for p in polyline]
                 wires.append({"net": net.name, "points": points})
-                if net.name in prep.port_nets or (
-                        len(net.pins) == 1 and net.klass != "nc"):
-                    # Open-port stub bridge: duplicate the geometry in reverse
-                    # so every endpoint is anchored (drawn twice = invisible),
-                    # keeping DRC dangling/pin-gap clean without an allowlist.
-                    wires.append({"net": net.name,
-                                  "points": list(reversed(points))})
             for junction in clean.junctions:
                 junctions.append({"x": round(junction.x, 6),
                                   "y": round(junction.y, 6)})
@@ -911,7 +1187,8 @@ class Router:
             blocked, _extra, _cross = store.check_edge(
                 net, a, b, self.config.cross_cost, self.config.allow_crossings,
                 self.config.wire_clearance,
-                getattr(self.config, "pin_clearance", 0.0))
+                getattr(self.config, "pin_clearance", 0.0),
+                allow_node_crossings=True)
             if blocked:
                 return False
         return True
@@ -1067,7 +1344,8 @@ class Router:
 
     # -- grid ---------------------------------------------------------------
     def _build_grid(self, model: SheetModel, escape_points: Sequence[Point],
-                    obstacles: Sequence[Rect]) -> HananGrid:
+                    obstacles: Sequence[Rect],
+                    soft_rects: Sequence[Rect] = ()) -> HananGrid:
         config = self.config
         xs: list[float] = []
         ys: list[float] = []
@@ -1105,13 +1383,35 @@ class Router:
             ys.extend([within_y(rect.y0), within_y(rect.y1),
                        within_y(rect.y0 - config.grid),
                        within_y(rect.y1 + config.grid)])
-        return HananGrid(xs, ys, obstacles)
+        # Label keep-outs are soft (never block passability), but their edges
+        # must still be Hanan coordinates; otherwise a coarse uniform grid has
+        # no lane just outside a text box and A* is forced straight through it.
+        for rect in soft_rects:
+            lane = max(0.06, config.wire_clearance + 0.02)
+            xs.extend([within_x(rect.x0 - lane), within_x(rect.x1 + lane)])
+            ys.extend([within_y(rect.y0 - lane), within_y(rect.y1 + lane)])
+        grid = HananGrid(xs, ys, obstacles)
+        soft_edges: set[tuple[int, int]] = set()
+        if soft_rects:
+            for node in range(grid.node_count):
+                for neighbor, _direction, _length in grid.neighbors(node):
+                    if neighbor <= node:
+                        continue
+                    pa = grid.point_of(node)
+                    pb = grid.point_of(neighbor)
+                    if any(segment_rect_intersects(pa, pb, rect)
+                           for rect in soft_rects):
+                        soft_edges.add((node, neighbor))
+        grid.soft_edges = soft_edges
+        return grid
 
     # -- ordering / rip-up --------------------------------------------------
     def _order_nets(self, nets: Sequence[NetSpec],
-                    registry: BundleRegistry | None = None) -> list[NetSpec]:
+                    registry: BundleRegistry | None = None,
+                    port_names: set[str] | None = None) -> list[NetSpec]:
         config = self.config
         bundles = registry or BundleRegistry([])
+        port_names = port_names or set()
 
         def bbox_area(net: NetSpec) -> float:
             if not net.pins:
@@ -1123,7 +1423,9 @@ class Router:
             priority = -float(net.constraints.get("priority", 0.0) or 0.0)
             bundle_rank = bundles.sort_key(net.name)
             class_rank = _CLASS_RANK.get(net.klass, 7)
-            return (priority, bundle_rank, class_rank, -len(net.pins),
+            return (priority, bundle_rank,
+                    0 if net.name in port_names else 1,
+                    class_rank, -len(net.pins),
                     bbox_area(net), net.name)
 
         if config.net_order:
@@ -1136,6 +1438,8 @@ class Router:
                           registry: BundleRegistry) -> list[list[NetSpec]]:
         """Deterministic multi-start orders: heuristic + rail-first + restarts."""
         base = self._order_nets(model.nets, registry)
+        port_names = {str(port.get('name')) for port in model.ports}
+        port_first = self._order_nets(model.nets, registry, port_names)
         by_name = {net.name: net for net in model.nets}
         rails = [net for net in base if net.klass in ("power", "ground", "clock")]
         others = [net for net in base if net not in rails]
@@ -1150,6 +1454,13 @@ class Router:
             return len(net.pins)
 
         candidates: list[list[NetSpec]] = [list(base)]
+        if getattr(model, "digital", False):
+            if any(net.name in port_names for net in model.nets):
+                candidates.append(list(port_first))
+            if rails:
+                candidates.append(list(rails) + list(reversed(others)))
+            else:
+                candidates.append(list(reversed(base)))
         # Rails first but ground last: signal escape corridors often need the
         # space next to a ground trunk; this ordering solves the mirror/ladder
         # fixtures in a single attempt instead of a 24-permutation search.
@@ -1167,7 +1478,6 @@ class Router:
             _CLASS_RANK.get(n.klass, 7), bbox_span(n), n.name)))
         candidates.append(sorted(base, key=lambda n: (
             _CLASS_RANK.get(n.klass, 7), pin_count(n), n.name)))
-        candidates.append(list(rails) + list(reversed(others)))
         seed = int(hashlib.sha1("|".join(sorted(by_name)).encode("utf-8"))
                    .hexdigest()[:12], 16)
         for round_index in range(max(4, self.config.max_order_restarts - 2)):
@@ -1194,6 +1504,20 @@ class Router:
         return unique
 
     # -- port nets ---------------------------------------------------------
+    def _soft_route_penalty(self, segments: Sequence[tuple[Point, Point]],
+                            prep: _Prepared) -> float:
+        soft = getattr(prep.grid, "soft_rects", None)
+        if not soft:
+            return 0.0
+        penalty = float(getattr(prep.grid, "soft_penalty", 12.0))
+        total = 0.0
+        for a, b in segments:
+            length = abs(a.x - b.x) + abs(a.y - b.y)
+            if any(segment_rect_intersects(a, b, rect) for rect in soft):
+                total += penalty * length
+            total += length
+        return total
+
     def _route_digital_port_tree(self, net: NetSpec,
                                  terminals: Sequence[Terminal],
                                  prep: _Prepared, store: RouteStore
@@ -1222,15 +1546,35 @@ class Router:
         lead_ys = sorted(set(round(value, 6) for value in lead_ys),
                          key=lambda value: (abs(value - port.y), value))
         left_side = port.x <= min(pin.x for pin in pins)
+        # Candidate trunks are spread on the routing grid across the free
+        # channel, not stacked 0.05-0.10 cells from the pins: adjacent input
+        # buses must remain visibly separate parallel lines.
+        grid = max(float(self.config.grid or 0.5), 0.5)
+        edge = float(getattr(model, "page_margin", 0.30) or 0.30)
         if left_side:
-            offsets = (0.15, 0.20, 0.10)
+            limit = min(pin.x for pin in pins) - 0.22
+            lo = model.bounds.x0 + edge * 0.5 + 0.12
+            candidates: list[float] = []
+            value = limit
+            while value >= lo - 1e-9:
+                candidates.append(round(value, 6))
+                value -= grid
+            if not candidates:
+                candidates = [round(limit, 6)]
         else:
-            offsets = (0.50, 0.70, 0.90, 1.20)
-        for offset in offsets:
-            trunk_x = (min(pin.x for pin in pins) - offset if left_side
-                       else max(pin.x for pin in pins) + offset)
-            if (trunk_x < model.bounds.x0 + model.page_margin + 0.05
-                    or trunk_x > model.bounds.x1 - model.page_margin - 0.05):
+            limit = max(pin.x for pin in pins) + 0.22
+            hi = model.bounds.x1 - edge * 0.5 - 0.12
+            candidates = []
+            value = limit
+            while value <= hi + 1e-9:
+                candidates.append(round(value, 6))
+                value += grid
+            if not candidates:
+                candidates = [round(limit, 6)]
+        best_tree: tuple[float, CleanResult] | None = None
+        for trunk_x in candidates:
+            if (trunk_x < model.bounds.x0 + 0.05
+                    or trunk_x > model.bounds.x1 - 0.05):
                 continue
             for lead_y in lead_ys:
                 ys = [pin.y for pin in pins] + [lead_y]
@@ -1256,10 +1600,13 @@ class Router:
                 if not all(self._segments_safe([segment], net.name, model, prep, store)
                            for segment in segments):
                     continue
-                return CleanResult(wires=wires,
-                                   junctions=junctions_from_wires(wires),
-                                   segment_count=len(segments))
-        return None
+                score = self._soft_route_penalty(segments, prep)
+                if best_tree is None or score < best_tree[0] - 1e-9:
+                    best_tree = (score, CleanResult(
+                        wires=wires,
+                        junctions=junctions_from_wires(wires),
+                        segment_count=len(segments)))
+        return best_tree[1] if best_tree is not None else None
 
     def _route_port_net(self, net: NetSpec, terminals: Sequence[Terminal],
                         prep: _Prepared, store: RouteStore
@@ -1283,7 +1630,7 @@ class Router:
         pin_geom = net.pins[0]
         component = model.components.get(pin_geom.ref)
         body = component.body_rect if component is not None else None
-        margin = 0.30
+        margin = float(getattr(model, "page_margin", 0.30) or 0.30)
         side = str(slot.get("side") or "left")
         bounds = model.bounds
         candidates: list[list[Point]] = []
@@ -1346,6 +1693,7 @@ class Router:
                     points.append(Point(port.x, lane))
                     points.append(Point(port.x, port.y))
                     candidates.append(points)
+        best_wire: tuple[float, CleanResult] | None = None
         for points in candidates:
             wire = _dedupe_points(points)
             if len(wire) < 2:
@@ -1357,16 +1705,20 @@ class Router:
                        and bounds.y0 - 1e-6 <= p.y <= bounds.y1 + 1e-6
                        for p in wire):
                 continue
+            segments = list(zip(wire, wire[1:]))
             if not self._segments_safe(
-                    list(zip(wire, wire[1:])), net.name, model, prep, store):
+                    segments, net.name, model, prep, store):
                 continue
             if not all(_point_on_wires(pin, wire) for pin in
                        [pin_term.pin_point, port_term.pin_point]):
                 continue
-            return CleanResult(wires=[wire],
-                               junctions=junctions_from_wires([wire]),
-                               segment_count=len(wire) - 1)
-        return None
+            score = self._soft_route_penalty(segments, prep)
+            if best_wire is None or score < best_wire[0] - 1e-9:
+                best_wire = (score, CleanResult(
+                    wires=[wire],
+                    junctions=junctions_from_wires([wire]),
+                    segment_count=len(wire) - 1))
+        return best_wire[1] if best_wire is not None else None
 
     # -- open-pin stitch ---------------------------------------------------
     def _stitch_net(self, net: NetSpec, terminals: Sequence[Terminal],
@@ -1390,7 +1742,6 @@ class Router:
             if len(points) < 2:
                 continue
             wires.append(points)
-            wires.append(list(reversed(points)))
         return CleanResult(wires=wires,
                            junctions=junctions_from_wires(wires),
                            segment_count=sum(max(0, len(w) - 1) for w in wires))
@@ -1453,54 +1804,9 @@ def _dedupe_points(points: Sequence[Point]) -> list[Point]:
 
 def _port_slots(ports: Sequence[Mapping[str, Any]], w: float, h: float,
                 margin: float = 0.30) -> list[dict[str, Any]]:
-    """Port arrow anchors at page borders — same geometry as label annotations.
-
-    ``schc.label.annotations.port_slots`` is the single source for the drawn
-    port arrows; this is the routing-side copy (route must not import label).
-    Keep the two in lock-step: side assignment, name sort and even spacing.
-    """
-    groups: dict[str, list[dict[str, Any]]] = {"left": [], "right": [],
-                                              "top": [], "bottom": []}
-    counter = 0
-    for port in ports:
-        name = str(port.get("name") or "")
-        net = str(port.get("net") or "")
-        if not name or not net:
-            continue
-        direction = str(port.get("direction") or "passive").lower()
-        side = str(port.get("side") or "").lower()
-        if side not in groups:
-            if direction in ("in", "input"):
-                side = "left"
-            elif direction in ("out", "output", "bidir", "bidirectional",
-                                "input_output", "inout"):
-                side = "right"
-            else:
-                side = "left" if counter % 2 == 0 else "right"
-        groups[side].append({"name": name, "net": net,
-                             "direction": direction, "side": side,
-                             "kind": str(port.get("kind") or "external")})
-        counter += 1
-    slots: list[dict[str, Any]] = []
-    for side in ("left", "right", "top", "bottom"):
-        items = sorted(groups[side], key=lambda item: str(item["name"]))
-        if not items:
-            continue
-        for position, port in enumerate(items):
-            frac = (position + 1.0) / (len(items) + 1.0)
-            if side in ("left", "right"):
-                y = margin + frac * (h - 2.0 * margin)
-                x = margin if side == "left" else w - margin
-            else:
-                x = margin + frac * (w - 2.0 * margin)
-                y = margin if side == "bottom" else h - margin
-            slots.append({"name": port["name"], "net": port["net"],
-                          "direction": port["direction"], "side": side,
-                          "kind": port.get("kind", "external"),
-                          "x": round(x, 6), "y": round(y, 6)})
-    slots.sort(key=lambda item: (item["side"], item["name"]))
-    return slots
-
+    """Port arrow anchors at page borders (shared with label annotations)."""
+    from ..port_layout import port_slots as _shared_slots
+    return _shared_slots(ports, w, h, margin)
 
 def _net_by_name(nets: Sequence[NetSpec], name: str,
                  required: bool = True) -> NetSpec | None:

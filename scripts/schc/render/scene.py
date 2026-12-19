@@ -186,9 +186,66 @@ def _horizontal_segments(wire_views: list[dict[str, Any]],
 
 def _rail_anchor(segments: list[tuple[float, float, float]], kind: str,
                  preferred_x: float, avoid_x: list[float],
-                 content: Rect | None) -> tuple[float, float] | None:
+                 content: Rect | None,
+                 avoid_rects: list[Rect] | None = None) -> tuple[float, float] | None:
     if not segments:
         return None
+
+    def glyph_rect(cx: float, rail_y: float) -> Rect:
+        if kind == "ground":
+            return Rect(cx - 0.24, rail_y - 0.42, cx + 0.24, rail_y + 0.04)
+        return Rect(cx - 0.22, rail_y - 0.04, cx + 0.22, rail_y + 0.24)
+
+    def acceptable(cx: float, rail_y: float) -> bool:
+        if any(abs(cx - float(ax)) < 0.40 for ax in avoid_x):
+            return False
+        if avoid_rects:
+            glyph = glyph_rect(cx, rail_y)
+            if content is not None and (
+                    glyph.x0 < content.x0 + 0.04
+                    or glyph.x1 > content.x1 - 0.04
+                    or glyph.y0 < content.y0 + 0.04
+                    or glyph.y1 > content.y1 - 0.04):
+                return False
+            if any(min(glyph.x1, other.x1) - max(glyph.x0, other.x0) > 1e-6
+                   and min(glyph.y1, other.y1) - max(glyph.y0, other.y0) > 1e-6
+                   for other in avoid_rects):
+                return False
+        return True
+
+    # Prefer the conventional outer rail (lowest ground / highest power), but
+    # examine every horizontal segment of the net: a tiny 0.5-cell pin jog is
+    # not a viable home for the ladder glyph, while a longer rail elsewhere on
+    # the same net is.
+    ordered_segments = sorted(
+        segments,
+        key=lambda seg: (seg[2] if kind == "ground" else -seg[2],
+                         -(seg[1] - seg[0]), seg[0]))
+    if avoid_rects:
+        for x0, x1, rail_y in ordered_segments:
+            lo, hi = x0 + 0.55, x1 - 0.55
+            if hi < lo:
+                lo = hi = (x0 + x1) / 2.0
+            if content is not None:
+                if kind == "ground":
+                    hi = min(hi, content.x1 - 1.05)
+                else:
+                    lo = max(lo, content.x0 + 0.45)
+                    hi = min(hi, content.x1 - 0.45)
+            if hi < lo - 1e-9:
+                continue
+            base = min(max(float(preferred_x), lo), hi)
+            steps = max(1, int(max(0.0, hi - lo) / 0.10) + 1)
+            candidates = [base]
+            for step in range(steps + 1):
+                candidates.append(lo + (hi - lo) * step / steps)
+            candidates.sort(key=lambda cand: (abs(cand - base),
+                                              abs(cand - preferred_x)))
+            for cand in candidates:
+                cx = round(float(cand), _NDIGITS)
+                if acceptable(cx, rail_y):
+                    return cx, round(rail_y, _NDIGITS)
+
     _, _, rail_y = (max(segments, key=lambda s: s[2]) if kind == "power"
                     else min(segments, key=lambda s: s[2]))
     x0, x1, _ = (max(segments, key=lambda s: s[2]) if kind == "power"
@@ -214,7 +271,6 @@ def _rail_anchor(segments: list[tuple[float, float, float]], kind: str,
         else:
             x = min(max(x, content.x0 + 0.45), content.x1 - 0.45)
     return round(x, _NDIGITS), round(rail_y, _NDIGITS)
-
 
 def _segment_hits_rect(a: tuple[float, float], b: tuple[float, float],
                        rect: Rect) -> bool:
@@ -651,6 +707,19 @@ def build_scene(labeled: dict, page: dict | None = None,
         if isinstance(ink, (list, tuple)) and len(ink) == 4:
             avoid_rects.append(Rect(float(ink[0]), float(ink[1]),
                                     float(ink[2]), float(ink[3])))
+    # Port names are page annotations drawn at the frame edge; rail symbols
+    # (ground ladders etc.) must keep their net name clear of them too, not
+    # only of component labels and symbol ink.
+    ports_pre = annotations_mod.port_slots(
+        list(page_info.get("ports") or []), layout, cfg)
+    port_annotations = [{
+        "id": "annot:port:%s" % slot["name"], "text": str(slot["name"]),
+        "x": slot["text_x"], "y": slot["text_y"], "anchor": slot["anchor"],
+        "size_cell": float(layout.size_cell) * float(slot.get("size_scale", 1.0)),
+    } for slot in ports_pre]
+    for _pid, prect in annotations_mod.annotation_rects(port_annotations,
+                                                          text_style):
+        avoid_rects.append(prect)
     net_items = sorted((dict(item) for item in (labeled.get("net_labels") or [])),
                        key=lambda it: (str(it.get("net", "")), str(it.get("text", "")),
                                        float(it.get("x", 0.0)), float(it.get("y", 0.0))))
@@ -660,7 +729,7 @@ def build_scene(labeled: dict, page: dict | None = None,
         x, y = float(item.get("x", 0.0)), float(item.get("y", 0.0))
         kind = _rail_kind(net, net_classes.get(net) or item.get("class"))
         anchor = _rail_anchor(_horizontal_segments(wire_views, net), kind, x,
-                              junction_xs, layout.content) if kind else None
+                              junction_xs, layout.content, avoid_rects) if kind else None
         if kind and anchor is not None:
             ax, rail_y = anchor
             rail_elements = _rail_symbol_elements(

@@ -10,6 +10,7 @@
   * matched_pair    其余共享控制端的成对管；
   * opamp_stage     运放 + 相邻反馈/输入件；
   * amp_stage       单管放大级（管 + 集电极负载 + 发射极腿）；
+  * bjt_ce_amp      完整单管共射放大级（偏置、耦合、旁路与负载一体）；
   * rail_chain      两轨之间的竖排串（分压器、RC 分压等）；
   * shunt_chain     信号源→地 的 L 型串（RC 低通：串联件横放 + 对地件竖放）；
   * series_chain    两端都是信号端的横排串；
@@ -297,6 +298,173 @@ def _tail_of(graph: DesignGraph, net: str | None, consumed: set[str],
         if net in nets and (nets - {net}) & ground:
             candidates.append(ref)
     return candidates[0] if len(candidates) == 1 else None
+
+
+def _recognize_bjt_ce_amp(graph: DesignGraph, consumed: set[str],
+                          config: Mapping[str, Any]) -> list[Block]:
+    """Recognise a complete, single-stage NPN common-emitter amplifier.
+
+    Textbook common-emitter figures are more than a transistor + Rc + Re: the
+textbook layout also owns the base bias divider (or fixed base resistor),
+the input/output coupling capacitors, the optional emitter bypass capacitor
+and the output load resistor.  Splitting those pieces into independent
+chains is what makes a simple CE stage collapse into a scattering of blocks.
+
+    The match is deliberately strict: one NPN transistor, only R/C two-terminal
+    parts, no independent sources sharing the sheet, and every component must
+    be accounted for by the topology.  That keeps multi-stage amplifiers,
+    emitter followers and common-base stages on the existing generic path.
+    """
+    transistors = [ref for ref in sorted(graph.components)
+                   if graph.roles.get(ref) == ROLE_TRANSISTOR
+                   and ref not in consumed]
+    if len(transistors) != 1:
+        return []
+    q = transistors[0]
+    # Only the default upright NPN symbol has the expected B/C/E orientation.
+    if graph.components[q].kind not in ("Q_npn", "Q"):
+        return []
+    source_kinds = tuple(config.get("source_kinds") or ())
+    if any(graph.components[ref].kind in source_kinds
+           for ref in graph.components):
+        return []
+    terminals = {ref for ref in graph.components
+                 if graph.roles.get(ref) == ROLE_TERMINAL}
+    refs = [ref for ref in sorted(graph.components) if ref not in terminals]
+    if len(refs) < 6:
+        return []
+    for ref in refs:
+        if ref == q:
+            continue
+        if graph.roles.get(ref) != ROLE_TWO_TERMINAL:
+            return []
+        if not graph.components[ref].kind.startswith(("R", "C")):
+            return []
+
+    pins = graph.pins.get(q, {})
+    if not {"B", "C", "E"} <= set(pins):
+        return []
+    net_b, net_c, net_e = pins["B"], pins["C"], pins["E"]
+
+    def comp_nets(ref: str) -> set[str]:
+        return {net for _, net in graph.pins.get(ref, {}).items()}
+
+    def is_r(ref: str) -> bool:
+        return graph.components[ref].kind.startswith("R")
+
+    def is_c(ref: str) -> bool:
+        return graph.components[ref].kind.startswith("C")
+
+    # Collector load to a power rail, emitter leg to ground.
+    rc_candidates = [ref for ref in refs if ref != q and is_r(ref)
+                     and net_c in comp_nets(ref)
+                     and any(graph.is_power(n) for n in comp_nets(ref) - {net_c})]
+    if len(rc_candidates) != 1:
+        return []
+    rc = rc_candidates[0]
+    net_power = next(iter(comp_nets(rc) - {net_c}))
+    if not graph.is_power(net_power):
+        return []
+
+    re_candidates = [ref for ref in refs if ref != q and is_r(ref)
+                     and net_e in comp_nets(ref)
+                     and any(graph.is_ground(n) for n in comp_nets(ref) - {net_e})]
+    if len(re_candidates) != 1:
+        return []
+    re = re_candidates[0]
+    net_ground = next(iter(comp_nets(re) - {net_e}))
+    if not graph.is_ground(net_ground):
+        return []
+
+    bypass = [ref for ref in refs if ref not in (rc, re) and is_c(ref)
+              and comp_nets(ref) == {net_e, net_ground}]
+    if len(bypass) > 1:
+        return []
+    ce = bypass[0] if bypass else None
+
+    # Bias network: upper resistor to power (always), lower resistor to
+    # ground (voltage-divider bias only).
+    upper = [ref for ref in refs if ref not in (q, rc, re, ce) and is_r(ref)
+             and comp_nets(ref) == {net_power, net_b}]
+    lower = [ref for ref in refs if ref not in (q, rc, re, ce) and is_r(ref)
+             and comp_nets(ref) == {net_b, net_ground}]
+    if len(upper) != 1 or len(lower) > 1:
+        return []
+    r_upper = upper[0]
+    r_lower = lower[0] if lower else None
+
+    # Input coupling capacitor: base -> otherwise-unused input net.
+    known = {net_b, net_c, net_e, net_power, net_ground}
+    input_caps = []
+    for ref in refs:
+        if ref in (q, rc, re, ce, r_upper, r_lower) or not is_c(ref):
+            continue
+        nets = comp_nets(ref)
+        if net_b in nets and len(nets) == 2:
+            other = next(iter(nets - {net_b}))
+            if other not in known:
+                input_caps.append((ref, other))
+    if len(input_caps) != 1:
+        return []
+    c_in, net_in = input_caps[0]
+    if any(ref != c_in for ref, _ in graph.net_pins.get(net_in, []) if ref in refs):
+        return []
+
+    # Output coupling capacitor: collector -> output net with a ground load.
+    output_caps = []
+    for ref in refs:
+        if ref in (q, rc, re, ce, r_upper, r_lower, c_in) or not is_c(ref):
+            continue
+        nets = comp_nets(ref)
+        if net_c in nets and len(nets) == 2:
+            other = next(iter(nets - {net_c}))
+            if other not in known:
+                output_caps.append((ref, other))
+    if len(output_caps) != 1:
+        return []
+    c_out, net_out = output_caps[0]
+    if net_out in (net_b, net_e, net_in):
+        return []
+
+    loads = [ref for ref in refs
+             if ref not in (q, rc, re, ce, r_upper, r_lower, c_in, c_out)
+             and is_r(ref) and comp_nets(ref) == {net_out, net_ground}]
+    if len(loads) != 1:
+        return []
+    r_load = loads[0]
+    for ref, _pin in graph.net_pins.get(net_out, []):
+        if ref in refs and ref not in (c_out, r_load):
+            return []
+
+    # Exact accounting: a partial match would strand unrelated parts in
+    # fragmented blocks and is worse than the existing generic path.
+    matched = {q, rc, re, r_upper, c_in, c_out, r_load}
+    if ce is not None:
+        matched.add(ce)
+    if r_lower is not None:
+        matched.add(r_lower)
+    if matched != set(refs):
+        return []
+
+    roles: dict[str, str] = {
+        q: "active", rc: "collector_load", re: "emitter_leg",
+        r_upper: "upper_bias", c_in: "input_cap",
+        c_out: "output_cap", r_load: "load",
+    }
+    if r_lower is not None:
+        roles[r_lower] = "lower_bias"
+    if ce is not None:
+        roles[ce] = "emitter_bypass"
+    consumed.update(matched)
+    info = {
+        "power": net_power, "ground": net_ground,
+        "base": net_b, "collector": net_c, "emitter": net_e,
+        "input": net_in, "output": net_out,
+        "has_lower_bias": r_lower is not None,
+        "has_emitter_bypass": ce is not None,
+    }
+    return [Block(bid="bjt_amp_%s" % q, kind="bjt_ce_amp",
+                  refs=sorted(matched), roles=roles, info=info)]
 
 
 def _recognize_transistor_blocks(graph: DesignGraph, consumed: set[str],
@@ -804,6 +972,7 @@ def recognize(graph: DesignGraph, flow: FlowInfo,
     two_refs = [ref for ref in sorted(graph.components)
                 if graph.roles.get(ref) == ROLE_TWO_TERMINAL]
     blocks.extend(_recognize_bridges(graph, two_refs, consumed))
+    blocks.extend(_recognize_bjt_ce_amp(graph, consumed, config))
     blocks.extend(_recognize_transistor_blocks(graph, consumed, power, ground))
     blocks.extend(_recognize_opamp_stages(graph, consumed))
 

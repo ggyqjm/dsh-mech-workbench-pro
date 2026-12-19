@@ -50,7 +50,7 @@ class RouteConfig:
     bend_cost: float = 2.0
     cross_cost: float = 8.0
     length_cost: float = 1.0
-    wire_clearance: float = 0.12
+    wire_clearance: float = 0.04
     pin_clearance: float = 0.0
     max_ripup: int = 3
     max_rounds: int = 40
@@ -69,6 +69,7 @@ class RouteConfig:
     bundle_equal_length: bool = True
     bundle_length_tolerance: float = 0.12
     bundle_min_parallel: float = 0.6
+    reserve_labels: bool = True
 
     def __post_init__(self) -> None:
         if self.grid <= 0:

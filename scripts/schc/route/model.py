@@ -400,21 +400,34 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
     # Port arrows live at the page frame margin, not at a fixed 0.3.  Only
     # all-digital pages get the wide native port band; analog page geometry
     # must stay byte-identical to the frozen natives.
+    def _digital_kind(kind: str) -> bool:
+        k = str(kind)
+        return (k in GATE_KINDS
+                or k.startswith("DFF")
+                or k in ("JKFF", "TFF", "LATCH", "DLatch", "DFFPR",
+                         "DFFPRN", "SR", "TG"))
+
     digital = bool(nets) and (
         all(net.klass in ("digital", "power", "ground", "nc") for net in nets)
         or (bool(sheet.components) and all(
-            component.kind in GATE_KINDS for component in sheet.components))
+            _digital_kind(component.kind) for component in sheet.components))
     ) and sum(1 for component in sheet.components
-              if component.kind in GATE_KINDS) >= 4
+              if _digital_kind(component.kind)) >= 4
     page_margin = 0.30
-    if digital:
-        for page in (placement_data.get("pages") or []):
-            if isinstance(page, Mapping) and str(page.get("sheet")) == str(sheet.id):
+    explicit_frame = False
+    for page in (placement_data.get("pages") or []):
+        if not isinstance(page, Mapping):
+            continue
+        if (str(page.get("id")) == str(sheet.id)
+                or str(page.get("sheet")) == str(sheet.id)):
+            raw_margin = page.get("margin")
+            if raw_margin is not None:
                 try:
-                    page_margin = float(page.get("margin", page_margin))
+                    page_margin = float(raw_margin)
+                    explicit_frame = True
                 except (TypeError, ValueError):
                     pass
-                break
+            break
 
     # Bounds: declared sheet size is authoritative; content only expands it when
     # the placement genuinely overflows the page (no artificial margin inflation).
@@ -430,10 +443,17 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
         for rect in content_rects[1:]:
             content = content.union(rect)
     if width > 0.0 and height > 0.0:
-        bounds = Rect(0.0, 0.0, width, height)
+        # Paginated placements carry an explicit page frame margin: wires must
+        # stay inside the plotted frame; only the port arrows sit on the
+        # margin itself. Legacy placements (no ``pages`` entry, e.g. the route
+        # probe fixtures) keep the historical full-sheet bounds.
+        inner_x0 = min(page_margin, width / 2.0) if explicit_frame else 0.0
+        inner_y0 = min(page_margin, height / 2.0) if explicit_frame else 0.0
+        bounds = Rect(inner_x0, inner_y0,
+                      width - inner_x0, height - inner_y0)
         if content is not None:
-            if (content.x0 < -_EPS or content.y0 < -_EPS
-                    or content.x1 > width + _EPS or content.y1 > height + _EPS):
+            if (content.x0 < bounds.x0 - _EPS or content.y0 < bounds.y0 - _EPS
+                    or content.x1 > bounds.x1 + _EPS or content.y1 > bounds.y1 + _EPS):
                 bounds = bounds.union(content)
     elif content is not None:
         bounds = content.expand(margin)
@@ -443,6 +463,36 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
         bounds = bounds.union(Rect(0.0, 0.0, max(bounds.width, 4.0),
                                    max(bounds.height, 4.0)))
 
+    net_by_name = {net.name: net for net in nets}
+    port_rows: list[dict[str, Any]] = []
+    for port in (getattr(sheet, "ports", None) or []):
+        entry = {
+            "name": str(getattr(port, "name", "")),
+            "net": str(getattr(port, "net", "")),
+            "direction": str(getattr(port, "direction", "passive")),
+            "side": str(getattr(port, "side", "") or ""),
+            "kind": str(getattr(port, "kind", "external") or "external"),
+        }
+        net = net_by_name.get(entry["net"])
+        if net is not None and net.pins:
+            entry["preferred_y"] = round(sum(pin.point.y for pin in net.pins) / len(net.pins), 6)
+            entry["preferred_x"] = round(sum(pin.point.x for pin in net.pins) / len(net.pins), 6)
+            # Passive P() ports carry no explicit direction in the IR.  Infer
+            # it from the driving pin so an output such as EQ is not placed on
+            # the left border just because its gate sits left of page centre.
+            if entry["direction"] in ("", "passive"):
+                names = {str(getattr(pin, "pin", getattr(pin, "name", ""))).lower() for pin in net.pins}
+                if any(name == "out" or name.startswith("out")
+                       or name in ("q", "y", "z", "f", "co", "cout", "sum")
+                       for name in names):
+                    entry["direction"] = "out"
+                elif names and all(
+                        name.startswith("in") or name in
+                        ("a", "b", "c", "d", "en", "clk", "ce", "rst",
+                         "reset", "set", "j", "k", "t")
+                        for name in names):
+                    entry["direction"] = "in"
+        port_rows.append(entry)
     return SheetModel(sheet_id=sheet.id, components=components, pins=pins,
                       nets=nets, bodies=bodies, bounds=bounds,
                       page_margin=page_margin,
@@ -450,12 +500,7 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
                       digital=digital,
                       constraints=[dict(item) for item in
                                    (getattr(sheet, "constraints", None) or [])],
-                      ports=[{
-                          "name": str(getattr(port, "name", "")),
-                          "net": str(getattr(port, "net", "")),
-                          "direction": str(getattr(port, "direction", "passive")),
-                          "side": str(getattr(port, "side", "") or ""),
-                      } for port in (getattr(sheet, "ports", None) or [])])
+                      ports=port_rows)
 
 
 __all__ = [

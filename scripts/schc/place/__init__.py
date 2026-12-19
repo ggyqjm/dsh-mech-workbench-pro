@@ -256,7 +256,8 @@ def solve(design: Design, symbols: Mapping[str, Any] | None = None,
     if not isinstance(design, Design):
         raise TypeError("place.solve expects schc.ir.Design, got %r"
                         % (type(design).__name__,))
-    cfg = normalize_config(config)
+    base_cfg = normalize_config(config)
+    cfg = dict(base_cfg)
     registry = dict(symbols or {})
     poses: dict[str, dict[str, Any]] = {}
     sheet_sizes: dict[str, dict[str, float]] = {}
@@ -272,6 +273,19 @@ def solve(design: Design, symbols: Mapping[str, Any] | None = None,
     page_ordinal = 0
 
     for sheet in design.sheets:
+        # Sheets carrying I/O ports get an inner corridor between the frame
+        # border and component bodies so port arrows and their inward leads
+        # never collide with edge components (e.g. A01's Vin, D17's G3).
+        cfg = dict(base_cfg)
+        if getattr(sheet, "ports", None):
+            # Reserve an inner corridor between component bodies and the frame
+            # for outward pin escapes and page-port leads; without it ports
+            # lose their routing lane and nets are left open.
+            try:
+                cfg["edge_clearance"] = max(
+                    float(cfg.get("edge_clearance", 0.0) or 0.0), 1.40)
+            except (TypeError, ValueError):
+                cfg["edge_clearance"] = 1.40
         graph = build_graph(sheet, registry, cfg)
         diagnostics["warnings"].extend(graph.warnings)
         raw_constraints = getattr(sheet, "constraints", None)
@@ -347,6 +361,11 @@ def solve(design: Design, symbols: Mapping[str, Any] | None = None,
                 "bands": dict(geo["bands"]),
                 "bounds": [round(v, 6) for v in geo["bounds"].as_tuple()],
                 "overflow": bool(geo["overflow"]),
+                # Compact textbook analog stages route cleanly on direct
+                # corridors; reserving speculative text boxes there only adds
+                # tiny detours and makes the label solver chase the route.
+                "route_reserve_labels": not any(
+                    block.kind == "bjt_ce_amp" for block in plan.blocks),
             })
             total["wirelength"] += float(best["cost"]["wirelength"])
             total["crossings"] += int(best["cost"]["crossings"])

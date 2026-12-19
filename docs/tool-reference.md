@@ -9,7 +9,7 @@
 > 运行时开关：`DSH_MECH_WORKER=0` 关闭常驻 Python worker（退回一次性子进程）；`DSH_MECH_CACHE=0` 关闭结果缓存；
 > `DSH_MECH_WORKERS=1..8` 设置每个解释器的并发 worker 上限（默认 3）。
 >
-> v3.5.0 运行时约定：15 个计算域共 **318** 个 op 全部提供示例（`scripts/op_examples.json`），`--list-ops` 的 `example_spec` 可直接作为最小可运行 spec；
+> v3.6.0 运行时约定：15 个计算域共 **318** 个 op 全部提供示例（`scripts/op_examples.json`），`--list-ops` 的 `example_spec` 可直接作为最小可运行 spec；
 > `signal` 表达式类 op 的数值求值不加载 sympy；`vision.py` / `ocr_whitelist.py` 的结果缓存按图片内容寻址（同图改名/复制命中，改图重算）；
 > `mech_read_problem` 对同原图 + 同 `out_dir` + 同预处理参数复用已落盘产物，并在同一次调用中并行执行视觉第二读者与 OCR。
 > 重复调用请尽量保持相同 spec（键序无关）与相同图片内容，以命中确定性缓存；完整字段示例见 `scripts/op_examples.json`。
@@ -132,11 +132,11 @@
 
 ## `viz_schematic`
 
-画电路原理图（教材级符号，PNG + SVG）：结构化 JSON 网表（与 ee_analyze op=mna 的 elements 同一套写法）→ 标准原理图。元件 R/C/L/D/V/VAC/I/Q/M/U。计算联动：把 ee_analyze 返回原样传给 ee_result（或 annotate 直给 {voltages:{节点:V},currents:{元件:A}}），节点电压与支路电流红色标注在对应节点/元件旁。单环回路自动走矩形教科书画法；多支路给 nodes 显式坐标。backend："auto"（缺省，TikZ 可用时走 circuitikz 出版级矢量，否则退回 matplotlib 并在 backend_fallback 给原因）、"mpl"（legacy：只保证拓扑与符号）、"circuitikz"（强制 TikZ，不可用直接报错；不支持红色标注）。悬空/不连通/未知元件/重名/值非法给可读中文错误。
+画电路原理图（教材级符号，PNG + SVG）：结构化 JSON 网表（与 ee_analyze op=mna 的 elements 同一套写法）→ 标准原理图。元件 R/C/L/D/V/VAC/I/Q/M/U。自动布局/布线/标签：spec.engine="schc"（推荐；模电/数电全类型无需 nodes，单级 NPN 共射固定/分压偏置自动套教材模板）；默认 TikZ 出版通道，无 TeX 或快速出图传 render_backend="svg"（SVG + 300dpi PNG，返回 report 含 ERC/DRC/可读性自检）。传统通道：不传 engine 时单环自动矩形布局，多支路给 nodes；backend："auto"（缺省，circuitikz 主通道，不可用直接报错）、"mpl"（legacy：只保证拓扑与符号，支持红色标注）、"circuitikz"（强制）。计算联动 ee_result/annotate 的节点电压与支路电流红色标注在对应节点/元件旁（需 backend:"mpl"）。engine:"schc-compat" 为旧回退。悬空/不连通/未知元件/重名/值非法给可读中文错误。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `spec` | object/array/string（JSON） | 是 | {"netlist":[...], "ground"?, "annotate"?/ee_result?, "nodes"?, "wires"?, "title"?, "font_family"?}。netlist 每项：{"type":"R","name":"R1","nodes":["n1","n2"],"value":1000}；value 可写数字或 "1k"/"4.7u"。方向：V 正极 nodes[0]；I nodes[0]→nodes[1]；D nodes[0]=阳极；Q nodes=[C,B,E]（polarity:"pnp" 或 name 含 pnp）；M nodes=[D,G,S]（polarity:"pmos"）；U nodes=[in1(−),in2(+),out]。单环自动矩形布局；其余必须给 nodes:{节点:[x,y]}（1 格≈一个元件长度）；Q/M/U 可给 "at":[x,y]，2 端口可给 "via":[x,y] 定 L 形拐点，wires:[{from,to}] 画地轨/母线。open_ports:true 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。 |
+| `spec` | object/array/string（JSON） | 是 | {"netlist":[...], "ground"?, "annotate"?/ee_result?, "nodes"?, "wires"?, "title"?, "font_family"?, "open_ports"?, "port_names"?, "engine"?:"schc"|"schc-compat", "render_backend"?:"svg"}。netlist 每项：{"type":"R","name":"R1","nodes":["n1","n2"],"value":1000}；value 可写数字或 "1k"/"4.7u"。方向：V 正极 nodes[0]；I nodes[0]→nodes[1]；D nodes[0]=阳极；Q nodes=[C,B,E]（polarity:"pnp" 或 name 含 pnp）；M nodes=[D,G,S]（polarity:"pmos"）；U nodes=[in1(−),in2(+),out]。engine:"schc" 自动排版并支持 open_ports/port_names；传统单环自动矩形布局，其余需给 nodes:{节点:[x,y]}（1 格≈一个元件长度）；Q/M/U 可给 "at":[x,y]，2 端口可给 "via":[x,y] 定 L 形拐点，wires:[{from,to}] 画地轨/母线。open_ports:true 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。 |
 | `out` | string | 否 | 输出路径；缺省 <workspace>/figures/schematic-<ts>.png（同名 .svg 一并生成） |
 | `python` | string | 否 | 显式解释器路径（缺省自动探测；无 Pillow 降级路径） |
 | `workspace` | string | 否 | 工作区根目录（缺省会话目录） |

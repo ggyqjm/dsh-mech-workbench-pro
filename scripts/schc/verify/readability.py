@@ -105,6 +105,15 @@ def _core(rect: Rect, factor: float = 0.15) -> Rect:
     return Rect(rect.x0 + dx, rect.y0 + dy, rect.x1 - dx, rect.y1 - dy)
 
 
+def pages_by_key(table: dict[str, list[Any]], page_id: str) -> list[Any] | None:
+    """Look up a page's segment list, tolerating single-page empty tags."""
+    if page_id in table:
+        return table[page_id]
+    if "" in table and len(table) == 1:
+        return table[""]
+    return None
+
+
 def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
             labeled: Any = None, symbols: Any = None,
             config: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -121,8 +130,17 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
     if "cell_cm" in style_info:
         cfg["cell_cm"] = float(style_info["cell_cm"])
     wires = drc._wires(route) if ("wires" in route or route.get("opens")) else []
+    # Multi-page IRs carry a page tag on every wire; do not compare geometry
+    # from different page coordinate systems.
+    wires_by_page: dict[str, list[Any]] = {}
+    for wire in wires:
+        page_id = str(wire.get("page") or "") if isinstance(wire, Mapping) else ""
+        wires_by_page.setdefault(page_id, []).append(wire)
+    segs_by_page: dict[str, list[Any]] = {
+        page_id: drc.segments_of(page_wires)
+        for page_id, page_wires in wires_by_page.items()}
     segments = drc.segments_of(wires)
-    crossings = drc.count_crossings(segments)
+    crossings = sum(drc.count_crossings(segs) for segs in segs_by_page.values())
     length = drc.wire_length(segments)
 
     # ---- label rectangles ----------------------------------------------
@@ -137,10 +155,14 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
             item.setdefault("kind", "net")
             label_items.append(item)
     rects = [_label_rect(item, cfg, estimated) for item in label_items]
+    label_pages = [str(item.get("page") or "") for item in label_items]
 
     overlap_pairs: list[tuple[int, int]] = []
     for i in range(len(rects)):
         for j in range(i + 1, len(rects)):
+            pi, pj = label_pages[i], label_pages[j]
+            if pi and pj and pi != pj:
+                continue
             area = _overlap_area(rects[i], rects[j])
             if area <= 0:
                 continue
@@ -153,7 +175,12 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
         core = _core(rect)
         if core.width <= 0 or core.height <= 0:
             continue
-        hit = any(segment_rect_intersects(s.a, s.b, core) for s in segments)
+        page_id = label_pages[idx]
+        if page_id and pages_by_key(segs_by_page, page_id) is not None:
+            segs = pages_by_key(segs_by_page, page_id) or []
+        else:
+            segs = segments
+        hit = any(segment_rect_intersects(s.a, s.b, core) for s in segs)
         if hit:
             on_wire.append(idx)
 

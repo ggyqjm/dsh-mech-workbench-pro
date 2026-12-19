@@ -20,6 +20,7 @@ from ..geometry import EPS, Point, Rect, on_segment, segment_rect_intersects
 from .cleanup import junctions_from_wires, segments_from_wires
 from .conflicts import classify_orthogonal
 from .model import build_sheet_model, normalize_design
+from ..port_layout import port_slots as _layout_port_slots
 
 _EPS = 1e-9
 
@@ -121,13 +122,39 @@ def _validation_pages(design_obj: ir.Design, routed: Mapping[str, Any]
             nets.append(ir.Net(name=net.name, pins=local_pins,
                                klass=net.klass,
                                constraints=dict(net.constraints)))
+        port_objs = []
+        for raw_port in (_page_field(page, "ports") or []):
+            if not isinstance(raw_port, Mapping):
+                continue
+            name = str(raw_port.get("name") or "")
+            net_name = str(raw_port.get("net") or "")
+            if not name or not net_name:
+                continue
+            direction = str(raw_port.get("direction") or "passive")
+            if direction not in ir.DIRECTIONS:
+                direction = "passive"
+            side = raw_port.get("side")
+            if side is not None and str(side) not in ir.PORT_SIDES:
+                side = None
+            port_objs.append(ir.Port(name=name, net=net_name,
+                                     direction=direction,
+                                     side=str(side) if side else None))
         page_sheet = ir.Sheet(id=page_id, components=components, nets=nets,
-                              ports=[], constraints=[])
+                              ports=port_objs, constraints=[])
         poses = dict(_page_field(page, "poses") or {})
+        page_w = float(_page_field(page, "w", 10.0) or 10.0)
+        page_h = float(_page_field(page, "h", 14.0) or 14.0)
+        page_entry: dict[str, Any] = {"id": page_id, "sheet": sheet_id,
+                                      "w": page_w, "h": page_h}
+        raw_margin = _page_field(page, "margin", None)
+        if raw_margin is not None:
+            try:
+                page_entry["margin"] = float(raw_margin)
+            except (TypeError, ValueError):
+                pass
         placement = {"poses": poses,
-                     "sheet_sizes": {page_id: {
-                         "w": float(_page_field(page, "w", 10.0) or 10.0),
-                         "h": float(_page_field(page, "h", 14.0) or 14.0)}},
+                     "sheet_sizes": {page_id: {"w": page_w, "h": page_h}},
+                     "pages": [page_entry],
                      "cost": dict(routed.get("cost") or {})}
         out.append((page_sheet, placement, page_id))
     return out
@@ -163,6 +190,14 @@ def validate_routed(design: ir.Design | Mapping[str, Any], routed: Mapping[str, 
 
     for sheet, page_placement, page_id in pages:
         model = build_sheet_model(sheet, page_placement, symbols, margin=1.0)
+        port_points_by_net: dict[str, list[Point]] = {}
+        for slot in _layout_port_slots(
+                model.ports,
+                float(getattr(model, "page_width", 0.0) or model.bounds.width),
+                float(getattr(model, "page_height", 0.0) or model.bounds.height),
+                margin=float(getattr(model, "page_margin", 0.30))):
+            port_points_by_net.setdefault(str(slot["net"]), []).append(
+                Point(float(slot["x"]), float(slot["y"])))
         sheet_wires = [w for w in all_wires
                        if not multi_sheet or str(w.get("page") or w.get("sheet") or "")
                        == page_id]
@@ -230,6 +265,12 @@ def validate_routed(design: ir.Design | Mapping[str, Any], routed: Mapping[str, 
                         abs(endpoint.x - pin.point.x) < 1e-6
                         and abs(endpoint.y - pin.point.y) < 1e-6
                         for pin in net.pins)
+                    if not anchored:
+                        anchored = any(
+                            abs(endpoint.x - port_point.x) < 1e-6
+                            and abs(endpoint.y - port_point.y) < 1e-6
+                            for port_point in port_points_by_net.get(net.name,
+                                                                     []))
                     if not anchored:
                         for other_index, a, b in net_segments:
                             if other_index == wire_index:

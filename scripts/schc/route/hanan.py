@@ -62,6 +62,27 @@ class HananGrid:
                 self._node_ids[(x, y)] = j * self.nx + i
         self._build_passability()
         self._build_edges()
+        # Precompute immutable per-node query data once; A* runs hundreds of
+        # searches over the same grid and previously rebuilt Points and
+        # neighbour lists on every expansion.
+        self._points = [Point(self.xs[i], self.ys[j])
+                        for j in range(self.ny) for i in range(self.nx)]
+        self.node_x = [p.x for p in self._points]
+        self.node_y = [p.y for p in self._points]
+        self._neighbor_table: list[list[tuple[int, int, float]]] = []
+        for node in range(self.node_count):
+            i = node % self.nx
+            j = node // self.nx
+            out: list[tuple[int, int, float]] = []
+            if i > 0 and self.h_open[i - 1][j]:
+                out.append((node - 1, 0, self.xs[i] - self.xs[i - 1]))
+            if i < self.nx - 1 and self.h_open[i][j]:
+                out.append((node + 1, 0, self.xs[i + 1] - self.xs[i]))
+            if j > 0 and self.v_open[i][j - 1]:
+                out.append((node - self.nx, 1, self.ys[j] - self.ys[j - 1]))
+            if j < self.ny - 1 and self.v_open[i][j]:
+                out.append((node + self.nx, 1, self.ys[j + 1] - self.ys[j]))
+            self._neighbor_table.append(out)
 
     # -- construction -----------------------------------------------------
     def _build_passability(self) -> None:
@@ -98,7 +119,7 @@ class HananGrid:
 
     # -- queries ------------------------------------------------------------
     def point_of(self, node: int) -> Point:
-        return Point(self.xs[node % self.nx], self.ys[node // self.nx])
+        return self._points[node]
 
     def node_at(self, point: Point) -> int | None:
         key = (_round(point.x), _round(point.y))
@@ -131,19 +152,7 @@ class HananGrid:
 
     def neighbors(self, node: int) -> list[tuple[int, int, float]]:
         """Return (neighbour_node, direction, length); direction 0=H, 1=V."""
-        nx, ny = self.nx, self.ny
-        i = node % nx
-        j = node // nx
-        out: list[tuple[int, int, float]] = []
-        if i > 0 and self.h_open[i - 1][j]:
-            out.append((node - 1, 0, self.xs[i] - self.xs[i - 1]))
-        if i < nx - 1 and self.h_open[i][j]:
-            out.append((node + 1, 0, self.xs[i + 1] - self.xs[i]))
-        if j > 0 and self.v_open[i][j - 1]:
-            out.append((node - nx, 1, self.ys[j] - self.ys[j - 1]))
-        if j < ny - 1 and self.v_open[i][j]:
-            out.append((node + nx, 1, self.ys[j + 1] - self.ys[j]))
-        return out
+        return self._neighbor_table[node]
 
     def path_points(self, path: Sequence[int]) -> list[Point]:
         return [self.point_of(node) for node in path]

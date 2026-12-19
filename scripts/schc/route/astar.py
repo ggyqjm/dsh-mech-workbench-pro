@@ -52,38 +52,58 @@ def astar(grid: HananGrid, start: int, goals: Iterable[int],
         return None
     if start in goal_set:
         return SearchResult(path=[start], cost=0.0)
-    goal_points = [grid.point_of(g) for g in goal_set]
-    gx = [p.x for p in goal_points]
-    gy = [p.y for p in goal_points]
+    nx = getattr(grid, "node_x", None)
+    ny = getattr(grid, "node_y", None)
+    if nx is not None and ny is not None:
+        gx = [nx[g] for g in goal_set]
+        gy = [ny[g] for g in goal_set]
+    else:
+        goal_points = [grid.point_of(g) for g in goal_set]
+        gx = [p.x for p in goal_points]
+        gy = [p.y for p in goal_points]
+    goal_count = len(gx)
+    h_cache = [-1.0] * (getattr(grid, "node_count", 0) or 0)
 
     def heuristic(node: int) -> float:
-        point = grid.point_of(node)
+        if 0 <= node < len(h_cache):
+            cached = h_cache[node]
+            if cached >= 0.0:
+                return cached
+        if nx is not None and ny is not None:
+            x = nx[node]
+            y = ny[node]
+        else:
+            point = grid.point_of(node)
+            x = point.x
+            y = point.y
         best = float("inf")
-        for x, y in zip(gx, gy):
-            distance = abs(point.x - x) + abs(point.y - y)
+        for index in range(goal_count):
+            distance = abs(x - gx[index]) + abs(y - gy[index])
             if distance < best:
                 best = distance
+        if 0 <= node < len(h_cache):
+            h_cache[node] = best
         return best
 
-    # state = (node, direction), direction -1 means "not moved yet".
-    start_state = (start, -1)
+    # state = node * 3 + (direction + 1), direction -1 means "not moved yet".
+    start_state = start * 3
     heap: list[tuple[float, float, int, int, int]] = []
     counter = 0
     heapq.heappush(heap, (heuristic(start), 0.0, counter, start, -1))
-    best_cost: dict[tuple[int, int], float] = {start_state: 0.0}
-    prev: dict[tuple[int, int], tuple[int, int] | None] = {start_state: None}
+    best_cost: dict[int, float] = {start_state: 0.0}
+    prev: dict[int, int | None] = {start_state: None}
     expansions = 0
 
     while heap:
         _f, cost, _counter, node, direction = heapq.heappop(heap)
-        state = (node, direction)
+        state = node * 3 + direction + 1
         if cost > best_cost.get(state, float("inf")) + 1e-12:
             continue
         if node in goal_set:
             path: list[int] = []
-            current: tuple[int, int] | None = state
+            current: int | None = state
             while current is not None:
-                path.append(current[0])
+                path.append(current // 3)
                 current = prev[current]
             path.reverse()
             return SearchResult(path=path, cost=cost)
@@ -98,7 +118,7 @@ def astar(grid: HananGrid, start: int, goals: Iterable[int],
             if direction != -1 and edge_dir != direction:
                 step += bend_cost
             new_cost = cost + step
-            new_state = (neighbor, edge_dir)
+            new_state = neighbor * 3 + edge_dir + 1
             if new_cost >= best_cost.get(new_state, float("inf")) - 1e-12:
                 continue
             best_cost[new_state] = new_cost
@@ -107,7 +127,6 @@ def astar(grid: HananGrid, start: int, goals: Iterable[int],
             heapq.heappush(heap, (new_cost + heuristic(neighbor), new_cost,
                                   counter, neighbor, edge_dir))
     return None
-
 
 def path_cost(grid: HananGrid, path: Sequence[int], bend_cost: float = 2.0) -> float:
     """Length + bend cost of a node path (dynamic penalties excluded)."""

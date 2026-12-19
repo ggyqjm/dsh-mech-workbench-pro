@@ -63,17 +63,25 @@ def route_net(net: NetSpec, terminals: Sequence[Terminal], grid: HananGrid,
         result.failed_pins.extend(term.pin_point for term, _ in active[:1])
         return result
 
+    edge_cache: dict[tuple[int, int], float | None] = {}
+
     def edge_cost(from_node: int, to_node: int, direction: int, length: float) -> float | None:
+        key = (from_node, to_node) if from_node <= to_node else (to_node, from_node)
+        if key in edge_cache:
+            return edge_cache[key]
         a = grid.point_of(from_node)
         b = grid.point_of(to_node)
         blocked, extra, _crossings = store.check_edge(
             net.name, a, b, config.cross_cost, config.allow_crossings,
             config.wire_clearance, getattr(config, "pin_clearance", 0.0))
         if blocked:
+            edge_cache[key] = None
             return None
         reward = bundles.reward(net.name, a, b, config.grid, store,
                                 config.bundle_discount)
-        return config.length_cost * length + extra - reward
+        value = config.length_cost * length + extra - reward
+        edge_cache[key] = value
+        return value
 
     (first_terminal, first_node) = active[0]
     tree_nodes: set[int] = {first_node}

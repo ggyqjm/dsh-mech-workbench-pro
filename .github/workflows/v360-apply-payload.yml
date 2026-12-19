@@ -16,16 +16,22 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.ref }}
           fetch-depth: 0
-      - name: Apply v3.6.0 patch
+      - name: Download patch
         run: |
-          set -euxo pipefail
-          if [ -f scripts/schc/port_layout.py ] && [ ! -d .v360_payload ]; then echo 'already applied'; exit 0; fi
           curl -fsSL 'https://aka.doubaocdn.com/s/nR6VJPIboo' -o /tmp/v360.patch
-          echo "$(sha256sum /tmp/v360.patch)"
+          sha256sum /tmp/v360.patch
+      - name: Apply patch
+        run: |
+          set -euo pipefail
+          if [ -f scripts/schc/port_layout.py ] && [ ! -d .v360_payload ]; then echo 'already applied'; exit 0; fi
           test "$(sha256sum /tmp/v360.patch | cut -d' ' -f1)" = "b0b033c9d2f7ae964ead4552281c36fd1c638a1015136bbec56b909b83e261cc"
           git apply --check /tmp/v360.patch
           git apply /tmp/v360.patch
           rm -rf .v360_payload .github/workflows/v360-apply-payload.yml
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          if git diff --quiet && git diff --cached --quiet && [ -z "$(git status --porcelain)" ]; then echo 'nothing to commit'; exit 0; fi
           git config user.name ggyqjm
           git config user.email 2707662665@qq.com
           git add -A

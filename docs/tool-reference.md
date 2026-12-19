@@ -8,6 +8,11 @@
 >
 > 运行时开关：`DSH_MECH_WORKER=0` 关闭常驻 Python worker（退回一次性子进程）；`DSH_MECH_CACHE=0` 关闭结果缓存；
 > `DSH_MECH_WORKERS=1..8` 设置每个解释器的并发 worker 上限（默认 3）。
+>
+> v3.5.0 运行时约定：15 个计算域共 **318** 个 op 全部提供示例（`scripts/op_examples.json`），`--list-ops` 的 `example_spec` 可直接作为最小可运行 spec；
+> `signal` 表达式类 op 的数值求值不加载 sympy；`vision.py` / `ocr_whitelist.py` 的结果缓存按图片内容寻址（同图改名/复制命中，改图重算）；
+> `mech_read_problem` 对同原图 + 同 `out_dir` + 同预处理参数复用已落盘产物，并在同一次调用中并行执行视觉第二读者与 OCR。
+> 重复调用请尽量保持相同 spec（键序无关）与相同图片内容，以命中确定性缓存；完整字段示例见 `scripts/op_examples.json`。
 
 ## `mech_read_problem`
 

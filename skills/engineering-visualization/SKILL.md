@@ -78,3 +78,10 @@ description: 通用可视化规范。任何需要图形化表达的内容（内�
 `viz_check`：`image`、`prompt`（自定义时需要求只输出 JSON）、`provider`、`workspace`。返回 `verdict(PASS/FAIL)`、文字/重叠/越界/裁切/自洽性结论与主要问题。
 
 `viz_annotate`：`src`、`ops`、`out`、`note`（≤4 行）、`workspace`。坐标为 0–1 归一化（左上原点，`px:true` 时用像素）。`ops` 支持 `crop、box(box,label)、highlight、circle、ellipse、arrow(from,to,label)、line、dimension(from,to,text,offset)、text、zoom(box,factor,at)、grid(cols,rows)、invert、grayscale`；`crop` 后坐标相对新底图；`zoom` 的 `at` 用 `tl/tr/bl/br` 或 `[x,y]`。底图长边超过 `max_side`（默认 6000）会等比缩小并写入 `warnings`。
+
+## 运行时调用建议（v3.5.0）
+
+- `viz_figure` / `viz_schematic` / `viz_check` 走同一常驻 Python worker 与结果缓存：相同 spec（键序无关）重复调用直接复用结果；改了标题/数据/样式会正常重算。
+- 出图脚本带文件副作用（PNG/SVG 落盘），不进入纯计算/内容寻址缓存；同一 `out` 路径重绘会覆盖旧图，需要保留对比图时用不同 `out` 文件名。
+- 图数据直接取 `mech_analyze` / `signal_analyze` / `solve_math` 返回的 `data`（如 `extrema`、`table`、`spectrum`），不要手抄；这些上游结果在同宿主内可被缓存复用。
+- `viz_check` 涉及外部视觉调用时同样按图片内容缓存，但只缓存成功结果；改图后自动失效。缺供应商密钥/服务时不要反复重试，按技能降级链改用本地规则复核。

@@ -47,3 +47,10 @@ description: 判断题与简答题的作答骨架。学生发来「判断/简答
 - `{"op":"claim_split","text":"..."}`：把复合命题拆成原子命题列表（`data.atoms`、`data.count`）。
 - `{"op":"claim_judge","claim":"...","course":"comm|..."}`：查知识库易错点，返回 `verdict`、`matched`、`why`/`reason`、`anchor.source`；未命中时 `matched:false`，不得编造出处。
 - `{"op":"short_rubric","question":"...","max_score":N}`：返回评分要点 `rubric:[{item,score}]` 与 `total`，并核对 `total == max_score`。
+
+## 运行时调用建议（v3.5.0）
+
+- `claim_judge` / `claim_split` / `short_rubric` 走 `concept.py` 常驻 worker 与确定性缓存：同一命题/同一题面（键序无关）二次调用亚毫秒返回，适合多轮复核同一条说法。
+- 知识库判定只依赖返回的 `matched/verdict/why/anchor.source`，缓存不会改变结论或证据；不要为了让 `unknown` 变成 true/false 而改写命题反复试探（改写属于新 spec，会正常重算）。
+- 批量判定多条独立说法时并发调用即可（worker 池默认 3 个/解释器，按需扩容）；同一命题的并发请求会合并为一次执行。
+- 概念路由由 `mech_analyze` 转发到 `scripts/concept.py`，与直接 op 共享同一内核与缓存语义，无需为 `concept:` 前缀另写脚本。

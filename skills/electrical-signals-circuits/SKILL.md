@@ -143,3 +143,11 @@ op：`uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode�
 - 方向：`V` nodes[0] 正极；`I` nodes[0]→nodes[1]；`D` nodes[0] 阳极；`Q` nodes=[C,B,E]（`polarity:"pnp"` 或 name 含 pnp）；`M` nodes=[D,G,S]（`polarity:"pmos"`）；`U` nodes=[in1(−),in2(+),out]。
 - 单环自动矩形布局；多支路必须给 `nodes:{节点:[x,y]}`（1 格≈一个元件长）；`Q/M/U` 可给 `at`；2 端口可给 `via` 定 L 形拐点；`wires` 画地轨/母线；`open_ports:true` 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。
 - `backend`：`auto`（缺省，circuitikz 可用时出版级矢量，否则退回 matplotlib 并给 `backend_fallback`）、`mpl`（legacy，保证拓扑与符号）、`circuitikz`（强制，不可用报错；不支持红色标注）。可把 `ee_analyze` 结果原样传给 `ee_result`（或 `annotate:{voltages,currents}`）做红色标注。
+
+## 运行时调用建议（v3.5.0）
+
+- **318 op 全示例**：`scripts/op_examples.json` 已覆盖 `ee/semi/signal/rf/comm/mcu/digital/analog/dsp/em/ic/process/hf` 全部 op，首次使用不熟悉的 op 先查示例。
+- **表达式类 signal op 不再冷加载 sympy**：`fourier_series`、`fourier_transform`、`sysresp` 等表达式求值走 `exprsafe` 纯 NumPy 快路径；只有 `solve_math` 的符号精确路径需要 sympy。
+- **热点 op 已有快路径**：`ee:convolution_continuous`（初等解析积分，约 13 ms）、`signal:sysresp`（约 5 ms）、`semi:fermi_*`（约 3–5 ms）；其他复杂组合自动回退精确算法，结果与旧版一致，可放心调用。
+- **重复验证命中缓存**：同 spec 第二次调用亚毫秒返回；同键并发请求会合并为一次 worker 执行。并发独立电路可同时调用（worker 池默认每解释器 3 个，按需扩容）。
+- `ee_analyze` 等长计算不要因超时拆分步骤；默认超时充足，worker 超时会自动重建进程，不会污染后续调用。

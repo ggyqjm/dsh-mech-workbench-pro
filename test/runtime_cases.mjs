@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * v3.4.0 运行时架构回归：常驻 worker 等价性、结果缓存、并发/超时恢复、
- * 紧凑 schema 契约。不联网、不调用视觉 API。
+ * v3.5.0 运行时架构回归：常驻 worker 等价性、结果缓存（含路径无关内容寻址）、
+ * 并发/超时恢复、读题预处理缓存、紧凑 schema 契约。不联网、不调用视觉 API。
  *
  * 运行：node test/runtime_cases.mjs
  */
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -176,6 +176,25 @@ record('内容寻址缓存：同图命中、改图后拒绝旧缓存并重算',
     && afterChange.workerRuns === 2,
   `first=${ocrFirst?.ok} hits=${afterSame.cacheHits}->${afterChange.cacheHits} workerRuns=${afterSame.workerRuns}->${afterChange.workerRuns}`)
 
+// 5b) 内容寻址缓存与路径无关：同一图片复制/改名后直接命中，不重复调用 OCR
+const renamedImage = join(work, 'ocr-renamed.png')
+await copyFile(imagePath, renamedImage)
+clearScriptCache()
+resetPythonRuntimeStats()
+let ocrOriginal
+try { ocrOriginal = await runScript('ocr_whitelist.py', { src: imagePath }, { python, timeoutMs: 60000 }) } catch { ocrOriginal = null }
+const beforeRename = getPythonRuntimeStats()
+let ocrRenamed
+try { ocrRenamed = await runScript('ocr_whitelist.py', { src: renamedImage }, { python, timeoutMs: 60000 }) } catch { ocrRenamed = null }
+const afterRename = getPythonRuntimeStats()
+record('内容寻址缓存与路径无关：同图改名/复制后命中旧结果',
+  ocrOriginal !== null && ocrRenamed !== null
+    && JSON.stringify(ocrOriginal) === JSON.stringify(ocrRenamed)
+    && beforeRename.workerRuns === 1
+    && afterRename.cacheHits === 1
+    && afterRename.workerRuns === 1,
+  `ok=${ocrOriginal?.ok} hits=${afterRename.cacheHits} workerRuns=${beforeRename.workerRuns}->${afterRename.workerRuns}`)
+
 // 6) 紧凑 schema：16 个工具描述齐全、参数说明全部覆盖、总量 ≤ 15KB
 process.env.DSH_MECH_SCHEMA = ''
 const registered = new Map()
@@ -196,6 +215,37 @@ const emptyFields = [...registered.values()].flatMap((d) => Object.entries(d.par
 record('紧凑 schema：16 工具齐全、无空参数说明、总量 ≤ 15KB',
   registered.size === 16 && emptyFields.length === 0 && schemaBytes <= 15 * 1024,
   `${registered.size} 个工具 / ${schemaBytes} B${emptyFields.length ? ` / 空说明 ${emptyFields.join(',')}` : ''}`)
+
+// 7) 读题预处理产物顺序重读缓存：第二次同图同参数不再运行 preprocess.py
+const readTool = registered.get('mech_read_problem')
+if (readTool) {
+  const readArgs = {
+    image: imagePath,
+    workspace: work,
+    out_dir: join(work, 'read-out'),
+    second_reader: false,
+    ocr: 'off',
+    annotation: false,
+  }
+  process.env.DSH_MECH_CACHE = '0'
+  resetPythonRuntimeStats()
+  let firstRead = null
+  let secondRead = null
+  try { firstRead = await readTool.execute(readArgs, {}) } catch { firstRead = null }
+  const statsAfterFirstRead = getPythonRuntimeStats()
+  try { secondRead = await readTool.execute(readArgs, {}) } catch { secondRead = null }
+  const statsAfterSecondRead = getPythonRuntimeStats()
+  const firstDelta = statsAfterFirstRead.workerRuns
+  const secondDelta = statsAfterSecondRead.workerRuns - statsAfterFirstRead.workerRuns
+  record('读题预处理缓存：同图同参数第二次重读跳过 preprocess.py 并复用产物',
+    firstRead?.ok === true && secondRead?.ok === true
+      && existsSync(firstRead.main) && existsSync(secondRead.main)
+      && firstDelta >= 2 && secondDelta === firstDelta - 1,
+    `workerRuns=${firstDelta}+${secondDelta} main=${secondRead?.main ? 'ok' : 'missing'}`)
+  process.env.DSH_MECH_CACHE = '1'
+} else {
+  record('读题预处理缓存：同图同参数第二次重读跳过 preprocess.py 并复用产物', false, '未注册 mech_read_problem')
+}
 
 await shutdownPythonWorkers()
 await rm(work, { recursive: true, force: true }).catch(() => {})

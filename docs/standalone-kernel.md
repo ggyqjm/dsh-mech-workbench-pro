@@ -84,7 +84,7 @@ MW=/home/user/mech-workbench-standalone/app/mw.py
 
 # 上游纯 Python 测试（在仓库目录）
 PYTHONPATH="$PWD/.pylibs" python test/cases/tran_cases.py      # 11/11
-PYTHONPATH="$PWD/.pylibs" python tools/golden_check.py         # 545 条 0 diff
+PYTHONPATH="$PWD/.pylibs" python tools/golden_check.py         # 564 条 0 diff
 ```
 
 - 运行时回退：`MW_OPTIMIZED=0` 或 `--no-daemon`。

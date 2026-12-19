@@ -3,6 +3,40 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.5.0] - 2026-12-19
+
+### Added
+- **无 sympy 表达式求值层**：新增 `scripts/exprsafe.py`（纯 NumPy + 标准库的受限 AST 安全求值器，防 DoS/代码注入，报错文案与原实现逐字一致）；`symbolic.py` 改为复用该层，`signal.py` 的表达式类 op 不再冷加载 sympy。
+- **10 个缺失示例 op 补齐**：`scripts/op_examples.json` 补齐 `digital:gate_cost/kmap_minimize/logic_verify/truth_table`、`ee:ac_sweep/tran`、`symbolic:decompose/dist/markov/rk4`；15 个计算域 **318/318** 个 op 均有可运行示例，`test/golden/ops_308.json` 更新为 **564 条**（318 op_default + 236 op_seed + 10 preset），并为 `symbolic:decompose/dist/markov` 补齐 9 条枚举分支种子（`gen_branch_seeds --check` 仍缺 0）。
+- 新增 `docs/architecture-runtime-v3.5.md`、`docs/reports/REPORT-PERF-V3.5.md`、`docs/RELEASE_NOTES_3.5.0.md`。
+- `test/runtime_cases.mjs` 增加「内容寻址缓存与路径无关」「读题预处理产物顺序重读缓存」用例（6 → 8 项）。
+
+### Changed
+- **算子快路径**（不改变结果与校核）：
+  - `ee:convolution_continuous` 对常数、单项式、指数及乘积组合走受限 AST 解析积分快路径，其他组合或不支持形式自动回退 sympy；示例 **1,693 ms → 12.9 ms（131×）**。
+  - `ee:rectifier` 时域求解只保留末两个纹波周期波形、内联导通判定并预算频率；示例 **114.9 ms → 80.0 ms**，`v_avg`/`points`/`ripple` 与 golden 一致。
+  - `signal:sysresp` 对 1–2 阶系统使用标量展开 RK4（n≥3 保留 NumPy 路径），示例 **67.3 ms → 5.1 ms**。
+  - `semi` 的费米半积分改为 NumPy 向量化 8192 段 Simpson、阈值与 `f_half` 进程内缓存；`fermi_dirac` **63.2 → 3.3 ms**、`fermi_temperature` **57.6 → 3.3 ms**、`fd` **58.7 → 4.9 ms**。
+  - `signal` 表达式类 op 改用 `exprsafe` 快路径，`fourier_series` 首次冷调用不再承担 sympy 导入（冷 ~950 ms → 热 8.1 ms），`fourier_transform` 示例 49.5 ms。
+- **运行时贴合**：
+  - `lib/python_worker.py` / `lib/worker_pool.js` 轮询改为自适应（请求热窗口 1–2 ms，空闲回退 4–8 ms），减少短任务唤醒延迟。
+  - `lib/python.js`：`resolvePython` 按「解释器 × 模块」增量缓存探测结果，同一 requirement 单飞；`vision.py` / `ocr_whitelist.py` 缓存键改为**路径无关的内容寻址**（只保留字节数与 SHA-256，其余 spec 照旧），同图复制/改名/重读都命中，改图必失配。
+  - `index.js`：`mech_read_problem` 中视觉第二读者与 OCR 并行执行；新增同原图+同预处理参数的产物顺序重读缓存（LRU 16，校验输出文件仍存在，缺文件自动重算）。
+- 禁用缓存、以例逐个实测 308 个共同 op：**4,287.9 ms → 1,420.2 ms（3.02×）**；全部 318 op 合计 **1,469.2 ms**，仅 2 个 op 超过 50 ms（`symbolic:laplace` 110.8 ms、`ee:rectifier` 80.0 ms）。
+- 16 工具常驻 schema 保持 **13,876 B**（未增加调用上下文）；`package.json`、`README.md`、6 个随包技能与 `docs/tool-reference.md` 同步至 3.5.0。
+
+### Fixed
+- **10 个 op 缺少官方示例**：此前 `--list-ops` 会声明但 `op_examples.json`/golden 无覆盖；已全部补齐并实测 `ok=true`、checks 通过。
+- **`convolution_continuous` 解析快路径的静默降级缺陷**：组合不受支持时早期实现只记 warning 而不积分；现改为回退 sympy 原路径，保证结果正确。
+- **读题并行化的引用错误**：`ocr` 变量未在外层声明导致自测报错，已声明并顺序回归通过。
+
+### Verification
+- `node test/runtime_cases.mjs`：**8/8 通过**（含新用例：同图改名缓存命中 `workerRuns 1→1`；读题第二次重读跳过 preprocess `workerRuns 2+1`）。
+- `node test/selftest.mjs`：**38/38 通过**；`node test/cases/tool_list.mjs`、`node test/windows_fix_cases.mjs` 6/6、`node test/audit_no_python.mjs` 4/4 通过。
+- `python3 tools/golden_check.py`：**564 条 0 diff**；`tools/gen_branch_seeds.py --check` 枚举分支仍缺 0；`test/cases/b1_cases.py` 57/57、`test/cases/tran_cases.py` 11/11 通过。
+- 全量 318 个 op 示例 worker vs 一次性进程对照：**318/318 一致、0 diff**；禁用缓存 profile 全部 `ok=true`。
+- 回退开关保持可用：`DSH_MECH_WORKER=0`、`DSH_MECH_CACHE=0`、`DSH_MECH_SCHEMA=full`。
+
 ## [3.4.0] - 2026-12-19
 
 ### Added

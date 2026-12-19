@@ -83,3 +83,11 @@ description: 工科与数学解题总控。学生发来题目时使用——不�
 - 可选 `digits`。`evaluate`/`solve` 支持 `constants:{"material":"Si","T":300}` 注入 `ni/Eg/Nc/Nv/mun/mup/kT/T` 与 `q/k/h/eps0/mu0/c/m0`；`{"constants":{}}` 只注入物理常数；带材料后缀名始终可用（`ni_Si(300)`、`Eg_GaAs(400)`、`epsr_SiO2`、`rho_Cu`）；材料 `Si/Ge/GaAs/SiO2/Si3N4/Al/Cu/Au`；`solve` 的 constants 仅 sympy 路径生效，`unknowns` 不得撞名；`evaluate` 另支持 `unit_in/unit_out`。
 - `detail`：`compact`（缺省）不内嵌原始 JSON；`full` 内嵌完整原始 JSON（旧行为）。
 - 通信题用 `comm_analyze`，单片机时序/寄存器/功耗用 `mcu_analyze`。
+
+## 运行时调用建议（v3.5.0）
+
+- **318 个内核 op 全部有官方示例**：不确定 op 字段时先查 `scripts/op_examples.json` 或对应脚本 `--list-ops` 的 `example_spec`，不要凭记忆拼参数。
+- **重复校验直接用缓存**：同一宿主内相同脚本+相同参数（对象键序无关）第二次调用命中确定性缓存（亚毫秒）；修改参数或脚本后自动失效。
+- **批量题先规划再调用**：独立子问题可并发发起（常驻 worker 池最多 3 个/解释器，并发同键会合并为一次执行）；串行重复计算尽量保持 spec 不变以命中缓存。
+- 表达式/数值内核优先走常驻 worker 热路径；只有真正需要符号精确解（`solve_math` 的 sympy 路径）才承担 sympy 冷导入，能用数值 op 解决的不要绕到 sympy。
+- 只有 `symbolic` 精确路径依赖 sympy；`signal_analyze` 的表达式 op 已不加载 sympy，冷启动明显更快。

@@ -1,7 +1,7 @@
 {
  "format": "mech-golden-overrides/1",
  "base": "ops_308.json",
- "note": "2026-12-19: 仅固定本次有意改变的 5 条基准：ee:rectifier（含 half 种子）与 signal:fourier_transform 的优化结果，ee:osc555 / ee:timer555 的专用事件驱动时域复核数值。其余 540 条沿用原基准；此文件避免把 Linux libm 末位噪声写进 560KB 全量基准。",
+ "note": "v3.5.0 固定有意变更的基准：ee:rectifier（含 half 种子）、signal:fourier_transform、ee:osc555 / ee:timer555（前次优化数值）与 ee:convolution_continuous（解析快路径校核名统一）；其余沿用原基准。新增 10 个原缺示例 op 及 9 条枚举分支种子已并入 ops_308.json（语料 564 条）。",
  "entries": [
   {
    "id": "ee:rectifier",
@@ -295,6 +295,33 @@
     }
    },
    "sha256": "9e5206ec796a22c714270b160ac229a371b2340630b8b4bafb7039f31771c4ad"
+  },
+  {
+   "id": "ee:convolution_continuous",
+   "kind": "op_default",
+   "op": "convolution_continuous",
+   "spec": {
+    "op": "convolution_continuous",
+    "f": "exp(-2*t)",
+    "g": "1",
+    "t": 1
+   },
+   "out": {
+    "checks": {
+     "卷积交换律：(f∗g)(t)=(g∗f)(t)（两条独立数值积分，相对偏差 ≤1e-9）": 1,
+     "面积守恒：∫(f∗g)dt=(∫f)(∫g)（截断支撑约定下的离散恒等式）": 1,
+     "t 处数值卷积：直接梯形 vs 离散卷积中点（相对偏差 ≤5e-3，两种数值方法的网格误差量级）": 1,
+     "解析 vs 数值（解析积分在 t 处求值，相对偏差 ≤1e-5）": 1
+    },
+    "data": {
+     "conv_at_t": 0.43233239444544436,
+     "n_grid": 2000,
+     "t": 1.0,
+     "t_min": 0.0
+    },
+    "ok": "true"
+   },
+   "sha256": "e92fb761f070b812d3b70da175b4067dc16b31954cff5782322e8b14b0a1fd32"
   }
  ]
 }

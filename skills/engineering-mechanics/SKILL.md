@@ -106,3 +106,10 @@ description: 工程力学专项规范。材料力学（拉压/剪切/扭转/弯�
 - `detail`：`compact`（缺省）极值+每图≤9 关键点，不内嵌原始 JSON；`full` 全量点+完整原始 JSON；画图或需精确曲线用 `full`。
 
 `mech_diagram.spec`：`{preset（旧 kind 等价）:"axial|shear|moment|torque|stress|mohr|deflection", unit, title, x_label, xlim, ylim, segments:[{x0,x1,value,label}], points:[{x,value}], dist:[{y,sigma}], sigma_x, sigma_y, tau_xy, neutral_axis, type:"linear|parabolic", marks:[{x,value,text}], footnotes:[], panels:[...同结构], width, height, dpi_scale, backend}`。例 `{"preset":"moment","unit":"kN·m","points":[{"x":0,"value":0},{"x":2,"value":10},{"x":4,"value":0}]}`。
+
+## 运行时调用建议（v3.5.0）
+
+- `mech_analyze` / `mech_diagram` 的数值链路默认走常驻 Python worker；同一宿主内重复调用同一模型（同 spec，键序无关）直接命中结果缓存，适合多轮核对或用 `full` 重取曲线时对比。
+- 静力/内力求解本身较重的 `analyze.py` 耗时主要在计算；不要为了“省启动”把多个独立构件硬塞进一个 spec（接口不支持且会丢失各自校核），保持一构件一调用即可。
+- 同一题多轮微调参数时复用相同 `workspace`，输出图沿用 `figures/` 目录，后续 `viz_check` / `mech_card` 直接引用同一产物路径。
+- 结果里的 `checks` / `warnings` / `extrema` 始终原样转达，缓存不会改变这些字段。

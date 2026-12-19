@@ -17,9 +17,9 @@ Pipeline::
           -> optional local-search repair -> font-scale escalation
 
 The solver is deterministic: ordering, candidate costs and repair seeds never
-depend on hash randomisation.  Every returned LabeledIR is checked with
-``conflicts.validate_labeled``; acceptance requires zero label overlaps and
-zero labels crossing a wire.
+ depend on hash randomisation.  Every returned LabeledIR is checked with
+ ``conflicts.validate_labeled``; acceptance requires zero label overlaps and
+ zero labels crossing a wire.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ import copy
 import random
 from typing import Any, Iterable
 
-from ..geometry import Point, Rect
+from ..geometry import EPS, Point, Rect
 from .annotations import build_page_annotations, content_rect
 from .candidates import (build_component_candidates, build_net_candidates,
                          face_order_for)
@@ -385,13 +385,16 @@ def _filter_unary(candidates: list[LabelCandidate], obstacles: Obstacles,
 # Exact search
 # ---------------------------------------------------------------------------
 def _compatible(cand: LabelCandidate, assigned: dict[str, LabelCandidate],
-                margin: float) -> bool:
-    return all(not candidates_conflict(cand, other, margin)
-               for other in assigned.values())
+                margin: float, conflict=None) -> bool:
+    if conflict is None:
+        return all(not candidates_conflict(cand, other, margin)
+                   for other in assigned.values())
+    return all(not conflict(cand, other) for other in assigned.values())
 
 
 def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
-            margin: float, max_steps: int) -> tuple[dict[str, LabelCandidate] | None, int]:
+            margin: float, max_steps: int,
+            conflict=None) -> tuple[dict[str, LabelCandidate] | None, int]:
     """Chronological backtracking with MRV ordering (candidate count)."""
     order = sorted(tasks, key=lambda t: (len(candidates.get(t.id, [])), -t.priority, t.id))
     assigned: dict[str, LabelCandidate] = {}
@@ -406,7 +409,7 @@ def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
             steps += 1
             if steps > max_steps:
                 return False
-            if not _compatible(cand, assigned, margin):
+            if not _compatible(cand, assigned, margin, conflict):
                 continue
             assigned[task.id] = cand
             if rec(pos + 1):
@@ -420,28 +423,79 @@ def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
 
 
 def _conflict_count(cand: LabelCandidate, assigned: dict[str, LabelCandidate],
-                    margin: float) -> int:
+                    margin: float, conflict=None) -> int:
+    if conflict is None:
+        return sum(1 for other in assigned.values()
+                   if other.label_id != cand.label_id
+                   and candidates_conflict(cand, other, margin))
     return sum(1 for other in assigned.values()
-               if other.label_id != cand.label_id
-               and candidates_conflict(cand, other, margin))
+               if other.label_id != cand.label_id and conflict(cand, other))
 
 
 def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
                   margin: float, seed: int = 42,
-                  iterations: int = 8000) -> dict[str, LabelCandidate]:
-    """Deterministic min-conflicts repair with several restarts."""
+                  iterations: int = 8000, conflict=None) -> dict[str, LabelCandidate]:
+    """Deterministic min-conflicts repair with several restarts.
+
+    The pairwise conflict graph is compiled to integer bitmasks once per
+    page; every conflict count in the hot loop is then a single
+    ``int.bit_count()`` instead of repeated geometry predicates.
+    """
     rng = random.Random(seed)
-    best_assignment: dict[str, LabelCandidate] = {}
+    records: list[LabelCandidate] = []
+    by_label: dict[str, list[int]] = {}
+    envelope: list[tuple[float, float, float, float]] = []
+    for task in tasks:
+        cands = candidates.get(task.id, [])
+        if not cands:
+            continue
+        ids: list[int] = []
+        for cand in cands:
+            cid = len(records)
+            records.append(cand)
+            ids.append(cid)
+            r = cand.rect
+            x0, y0, x1, y1 = r.x0, r.y0, r.x1, r.y1
+            for p1, p2 in cand._leader_segments:
+                x0 = min(x0, p1.x, p2.x)
+                y0 = min(y0, p1.y, p2.y)
+                x1 = max(x1, p1.x, p2.x)
+                y1 = max(y1, p1.y, p2.y)
+            envelope.append((x0 - margin, y0 - margin, x1 + margin, y1 + margin))
+        by_label[task.id] = ids
+
+    count = len(records)
+    masks = [0] * count
+    if conflict is None:
+        def conflict_fn(a: LabelCandidate, b: LabelCandidate) -> bool:
+            return candidates_conflict(a, b, margin)
+    else:
+        conflict_fn = conflict
+
+    sweep = sorted(range(count), key=lambda cid: (envelope[cid][0], cid))
+    active: list[int] = []
+    for cid in sweep:
+        x0, y0, x1, y1 = envelope[cid]
+        active = [other for other in active if envelope[other][2] >= x0 - EPS]
+        cand_a = records[cid]
+        for other in active:
+            ox0, oy0, ox1, oy1 = envelope[other]
+            if oy1 < y0 - EPS or y1 < oy0 - EPS:
+                continue
+            cand_b = records[other]
+            if cand_a.label_id == cand_b.label_id:
+                continue
+            if conflict_fn(cand_a, cand_b):
+                masks[cid] |= 1 << other
+                masks[other] |= 1 << cid
+        active.append(cid)
+
+    best_assignment: dict[str, int] = {}
     best_total = 10 ** 9
 
-    def total(assignment: dict[str, LabelCandidate]) -> int:
-        count = 0
-        values = list(assignment.values())
-        for i in range(len(values)):
-            for j in range(i + 1, len(values)):
-                if values[i].label_id != values[j].label_id and                         candidates_conflict(values[i], values[j], margin):
-                    count += 1
-        return count
+    def total(assigned: dict[str, int], mask: int) -> int:
+        return sum((masks[cid] & mask).bit_count()
+                   for cid in assigned.values()) // 2
 
     for restart in range(3):
         order = [task.id for task in tasks]
@@ -450,37 +504,43 @@ def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandid
                 task.priority for task in tasks if task.id == label_id))
         else:
             rng.shuffle(order)
-        assigned: dict[str, LabelCandidate] = {}
+        assigned: dict[str, int] = {}
+        assigned_mask = 0
         for label_id in order:
-            cands = candidates.get(label_id, [])
-            if not cands:
+            ids = by_label.get(label_id)
+            if not ids:
                 continue
-            best = min(cands, key=lambda c: (_conflict_count(c, assigned, margin), c.cost))
+            best = min(ids, key=lambda cid: ((masks[cid] & assigned_mask).bit_count(),
+                                             records[cid].cost))
             assigned[label_id] = best
+            assigned_mask |= 1 << best
         for _ in range(iterations):
-            current = total(assigned)
+            current = total(assigned, assigned_mask)
             if current == 0:
-                return assigned
+                return {label_id: records[cid] for label_id, cid in assigned.items()}
             if current < best_total:
                 best_total = current
                 best_assignment = dict(assigned)
-            counts = {label_id: _conflict_count(cand, assigned, margin)
-                      for label_id, cand in assigned.items()}
-            worst = max(counts, key=lambda k: (counts[k], k))
-            others = {k: v for k, v in assigned.items() if k != worst}
-            best_move: tuple[int, float, LabelCandidate] | None = None
-            for cand in candidates.get(worst, []):
-                score = _conflict_count(cand, others, margin)
-                if best_move is None or score < best_move[0] or                         (score == best_move[0] and cand.cost < best_move[1]):
-                    best_move = (score, cand.cost, cand)
+            counts = {label_id: (masks[cid] & assigned_mask).bit_count()
+                      for label_id, cid in assigned.items()}
+            worst = max(counts, key=lambda key: (counts[key], key))
+            others_mask = assigned_mask & ~(1 << assigned[worst])
+            best_move: tuple[int, float, int] | None = None
+            for cid in by_label.get(worst, []):
+                score = (masks[cid] & others_mask).bit_count()
+                cost = records[cid].cost
+                if best_move is None or score < best_move[0] or \
+                        (score == best_move[0] and cost < best_move[1]):
+                    best_move = (score, cost, cid)
             if best_move is None:
                 break
             assigned[worst] = best_move[2]
-        if total(assigned) < best_total:
-            best_total = total(assigned)
+            assigned_mask = others_mask | (1 << best_move[2])
+        final_total = total(assigned, assigned_mask)
+        if final_total < best_total:
+            best_total = final_total
             best_assignment = dict(assigned)
-    return best_assignment or assigned
-
+    return {label_id: records[cid] for label_id, cid in best_assignment.items()}
 
 def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
                   obstacles: Obstacles, style: TextStyle, cfg: dict,
@@ -510,6 +570,17 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
         if not feasible:
             continue
         margin = float(cfg.get("label_gap", 0.08))
+        pair_cache: dict[tuple[int, int], bool] = {}
+        def pair_conflict(a: LabelCandidate, b: LabelCandidate) -> bool:
+            if a.label_id == b.label_id:
+                return False
+            ia, ib = id(a), id(b)
+            key = (ia, ib) if ia <= ib else (ib, ia)
+            cached = pair_cache.get(key)
+            if cached is None:
+                cached = candidates_conflict(a, b, margin)
+                pair_cache[key] = cached
+            return cached
         # Exact DFS is exponential on dense pages (50-component RC ladder:
         # 97 labels took >100s).  Above the threshold use the deterministic
         # local search directly; it still yields 0-overlap or reports a
@@ -520,12 +591,14 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
         solver_name = "greedy"
         if len(attempt_tasks) <= exact_max:
             assignment, steps = _search(attempt_tasks, candidates, margin,
-                                        int(cfg.get("max_steps", 40000)))
+                                        int(cfg.get("max_steps", 40000)),
+                                        conflict=pair_conflict)
             solver_name = "exact"
         if assignment is None and len(attempt_tasks) <= exact_max:
             assignment = _local_search(
                 attempt_tasks, candidates, margin,
-                iterations=int(cfg.get("local_search_iters", 500)))
+                iterations=int(cfg.get("local_search_iters", 500)),
+                conflict=pair_conflict)
             solver_name = "local"
         if assignment is None and len(attempt_tasks) > exact_max:
             # Greedy conflict-free assignment.  Dense 50-component pages have
@@ -536,7 +609,7 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
             for task in sorted(attempt_tasks,
                                key=lambda item: (-int(item.priority), item.id)):
                 for cand in candidates.get(task.id) or []:
-                    if all(not candidates_conflict(cand, other, margin)
+                    if all(not pair_conflict(cand, other)
                            for other in assigned.values()):
                         assigned[task.id] = cand
                         break

@@ -13,10 +13,10 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Sequence
 
-from ..geometry import EPS, Point, Rect, on_segment
+from ..geometry import EPS, Point, Rect, on_segment, point_segment_distance
 
 _BUCKET = 1.0
 
@@ -26,37 +26,58 @@ class WireSegment:
     net: str
     a: Point
     b: Point
+    _x0: float = field(init=False, repr=False, compare=False)
+    _x1: float = field(init=False, repr=False, compare=False)
+    _y0: float = field(init=False, repr=False, compare=False)
+    _y1: float = field(init=False, repr=False, compare=False)
+    _horizontal: bool = field(init=False, repr=False, compare=False)
+    _vertical: bool = field(init=False, repr=False, compare=False)
+    _length: float = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        ax, ay, bx, by = self.a.x, self.a.y, self.b.x, self.b.y
+        object.__setattr__(self, "_x0", ax if ax <= bx else bx)
+        object.__setattr__(self, "_x1", bx if ax <= bx else ax)
+        object.__setattr__(self, "_y0", ay if ay <= by else by)
+        object.__setattr__(self, "_y1", by if ay <= by else ay)
+        object.__setattr__(self, "_horizontal", abs(ay - by) < EPS)
+        object.__setattr__(self, "_vertical", abs(ax - bx) < EPS)
+        object.__setattr__(self, "_length", abs(ax - bx) + abs(ay - by))
 
     @property
     def horizontal(self) -> bool:
-        return abs(self.a.y - self.b.y) < EPS
+        return self._horizontal
 
     @property
     def vertical(self) -> bool:
-        return abs(self.a.x - self.b.x) < EPS
+        return self._vertical
 
     @property
     def x0(self) -> float:
-        return min(self.a.x, self.b.x)
+        return self._x0
 
     @property
     def x1(self) -> float:
-        return max(self.a.x, self.b.x)
+        return self._x1
 
     @property
     def y0(self) -> float:
-        return min(self.a.y, self.b.y)
+        return self._y0
 
     @property
     def y1(self) -> float:
-        return max(self.a.y, self.b.y)
+        return self._y1
 
     @property
     def length(self) -> float:
-        return abs(self.a.x - self.b.x) + abs(self.a.y - self.b.y)
+        return self._length
 
     def bbox(self) -> Rect:
-        return Rect(self.x0, self.y0, self.x1, self.y1)
+        return Rect(self._x0, self._y0, self._x1, self._y1)
+
+    def intersects_bounds(self, x0: float, y0: float, x1: float, y1: float) -> bool:
+        return not (self._x1 < x0 - EPS or x1 < self._x0 - EPS
+                    or self._y1 < y0 - EPS or y1 < self._y0 - EPS)
 
 
 def classify_orthogonal(a: Point, b: Point, c: Point, d: Point) -> str | None:
@@ -128,9 +149,11 @@ class RouteStore:
     """Spatially indexed store of already routed wires + pin points."""
 
     def __init__(self) -> None:
-        self._segments: dict[str, list[WireSegment]] = {}
+        self._segments: dict[str, list[tuple[int, WireSegment]]] = {}
+        self._segment_objects: dict[int, WireSegment] = {}
+        self._next_segment_id = 0
         self._pin_points: dict[str, list[Point]] = {}
-        self._seg_buckets: dict[tuple[int, int], set[str]] = {}
+        self._seg_buckets: dict[tuple[int, int], dict[int, WireSegment]] = {}
         self._pin_buckets: dict[tuple[int, int], set[str]] = {}
 
     # -- population ---------------------------------------------------------
@@ -138,7 +161,8 @@ class RouteStore:
         self._clear_pins(net)
         self._pin_points[net] = list(points)
         for point in points:
-            self._pin_buckets.setdefault(_bucket_key(point.x, point.y), set()).add(net)
+            bucket = _bucket_key(point.x, point.y)
+            self._pin_buckets.setdefault(bucket, set()).add(net)
 
     def _clear_pins(self, net: str) -> None:
         for point in self._pin_points.pop(net, []):
@@ -151,14 +175,17 @@ class RouteStore:
 
     def add_net(self, net: str, segments: Sequence[tuple[Point, Point]]) -> None:
         self.remove_net(net)
-        stored: list[WireSegment] = []
+        stored: list[tuple[int, WireSegment]] = []
         for a, b in segments:
             if abs(a.x - b.x) < EPS and abs(a.y - b.y) < EPS:
                 continue
             segment = WireSegment(net=net, a=a, b=b)
-            stored.append(segment)
+            sid = self._next_segment_id
+            self._next_segment_id += 1
+            stored.append((sid, segment))
+            self._segment_objects[sid] = segment
             for bucket in _bucket_range(segment.bbox()):
-                self._seg_buckets.setdefault(bucket, set()).add(net)
+                self._seg_buckets.setdefault(bucket, {})[sid] = segment
         if stored:
             self._segments[net] = stored
 
@@ -166,32 +193,35 @@ class RouteStore:
         old = self._segments.pop(net, None)
         if not old:
             return
-        for segment in old:
+        for sid, segment in old:
+            self._segment_objects.pop(sid, None)
             for bucket in _bucket_range(segment.bbox()):
                 entries = self._seg_buckets.get(bucket)
                 if entries is not None:
-                    entries.discard(net)
+                    entries.pop(sid, None)
                     if not entries:
                         self._seg_buckets.pop(bucket, None)
 
     def segments_of(self, net: str) -> list[WireSegment]:
-        return list(self._segments.get(net, []))
+        return [segment for _sid, segment in self._segments.get(net, ())]
 
     def all_segments(self) -> list[WireSegment]:
         out: list[WireSegment] = []
-        for segments in self._segments.values():
-            out.extend(segments)
+        for items in self._segments.values():
+            out.extend(segment for _sid, segment in items)
         return out
 
     def nets_near(self, rect: Rect) -> set[str]:
         found: set[str] = set()
+        seen: set[int] = set()
+        x0, x1, y0, y1 = rect.x0, rect.x1, rect.y0, rect.y1
         for bucket in _bucket_range(rect):
-            for net in self._seg_buckets.get(bucket, ()):
-                if net in found:
+            for sid, segment in self._seg_buckets.get(bucket, {}).items():
+                if sid in seen:
                     continue
-                if any(segment.bbox().intersects(rect)
-                       for segment in self._segments.get(net, [])):
-                    found.add(net)
+                seen.add(sid)
+                if segment.intersects_bounds(x0, y0, x1, y1):
+                    found.add(segment.net)
         return found
 
     # -- queries ------------------------------------------------------------
@@ -203,18 +233,45 @@ class RouteStore:
 
         Returns ``(blocked, extra_cost, crossing_count)``.
         """
-        candidate = WireSegment(net=net, a=a, b=b)
-        query_rect = candidate.bbox().expand(max(wire_clearance, 0.01))
+        ax, ay = a.x, a.y
+        bx, by = b.x, b.y
+        cx0 = ax if ax <= bx else bx
+        cx1 = bx if ax <= bx else ax
+        cy0 = ay if ay <= by else by
+        cy1 = by if ay <= by else ay
+        ch = abs(ay - by) < EPS
+        cv = abs(ax - bx) < EPS
+        pad = wire_clearance if wire_clearance > 0.01 else 0.01
+        qx0, qy0 = cx0 - pad, cy0 - pad
+        qx1, qy1 = cx1 + pad, cy1 + pad
+        bx0 = int(math.floor(qx0 / _BUCKET))
+        bx1 = int(math.floor(qx1 / _BUCKET))
+        by0 = int(math.floor(qy0 / _BUCKET))
+        by1 = int(math.floor(qy1 / _BUCKET))
+        multi_bucket = bx1 > bx0 or by1 > by0
+
         extra = 0.0
         crossings = 0
-        checked_nets: set[str] = set()
-        for bucket in _bucket_range(query_rect):
-            for other_net in self._seg_buckets.get(bucket, ()):
-                if other_net == net or other_net in checked_nets:
+        seen_segments: set[int] | None = set() if multi_bucket else None
+        segments_by_bucket = self._seg_buckets
+        for bx_i in range(bx0, bx1 + 1):
+            for by_i in range(by0, by1 + 1):
+                bucket = segments_by_bucket.get((bx_i, by_i))
+                if not bucket:
                     continue
-                checked_nets.add(other_net)
-                for other in self._segments.get(other_net, []):
-                    if not other.bbox().intersects(query_rect):
+                for sid, other in bucket.items():
+                    if seen_segments is not None:
+                        if sid in seen_segments:
+                            continue
+                        seen_segments.add(sid)
+                    if other.net == net:
+                        continue
+                    ox0 = other.x0
+                    ox1 = other.x1
+                    oy0 = other.y0
+                    oy1 = other.y1
+                    if (ox1 < qx0 - EPS or qx1 < ox0 - EPS
+                            or oy1 < qy0 - EPS or qy1 < oy0 - EPS):
                         continue
                     relation = classify_orthogonal(a, b, other.a, other.b)
                     if relation in ("overlap", "touch"):
@@ -226,35 +283,50 @@ class RouteStore:
                         extra += cross_cost
                         continue
                     if wire_clearance > 0.0:
-                        if _parallel_too_close(candidate, other, wire_clearance):
-                            return True, 0.0, 0
+                        if ch and other.horizontal:
+                            distance = abs(ay - other.a.y)
+                            overlap_end = cx1 if cx1 < ox1 else ox1
+                            overlap_start = cx0 if cx0 > ox0 else ox0
+                            if (EPS < distance < wire_clearance - EPS
+                                    and overlap_end - overlap_start > EPS):
+                                return True, 0.0, 0
+                        if cv and other.vertical:
+                            distance = abs(ax - other.a.x)
+                            overlap_end = cy1 if cy1 < oy1 else oy1
+                            overlap_start = cy0 if cy0 > oy0 else oy0
+                            if (EPS < distance < wire_clearance - EPS
+                                    and overlap_end - overlap_start > EPS):
+                                return True, 0.0, 0
                         # Near-miss endpoint clearance: DRC flags an endpoint
                         # within 0.03 of a foreign segment even when the two
                         # segments do not intersect.
-                        from ..geometry import point_segment_distance
-                        for point in (a, b):
-                            if point_segment_distance(point, other.a,
-                                                      other.b) <= wire_clearance:
-                                return True, 0.0, 0
-                        for point in (other.a, other.b):
-                            if point_segment_distance(point, a, b) <= wire_clearance:
-                                return True, 0.0, 0
+                        oa, ob = other.a, other.b
+                        if (point_segment_distance(a, oa, ob) <= wire_clearance
+                                or point_segment_distance(b, oa, ob) <= wire_clearance
+                                or point_segment_distance(oa, a, b) <= wire_clearance
+                                or point_segment_distance(ob, a, b) <= wire_clearance):
+                            return True, 0.0, 0
         # Never pass through another net's pin.
         checked_pin_nets: set[str] = set()
-        for bucket in _bucket_range(query_rect):
-            for pin_net in self._pin_buckets.get(bucket, ()):
-                if pin_net == net or pin_net in checked_pin_nets:
-                    continue
-                checked_pin_nets.add(pin_net)
-                for point in self._pin_points.get(pin_net, []):
-                    if on_segment(a, b, point):
-                        return True, 0.0, 0
-                    if pin_clearance > 0.0:
-                        from ..geometry import point_segment_distance
-                        if point_segment_distance(point, a, b) <= pin_clearance + EPS:
-                            return True, 0.0, 0
+        pin_buckets = self._pin_buckets
+        if pin_buckets:
+            pin_points = self._pin_points
+            for bx_i in range(bx0, bx1 + 1):
+                for by_i in range(by0, by1 + 1):
+                    pin_bucket = pin_buckets.get((bx_i, by_i))
+                    if not pin_bucket:
+                        continue
+                    for pin_net in pin_bucket:
+                        if pin_net == net or pin_net in checked_pin_nets:
+                            continue
+                        checked_pin_nets.add(pin_net)
+                        for point in pin_points.get(pin_net, ()):
+                            if on_segment(a, b, point):
+                                return True, 0.0, 0
+                            if pin_clearance > 0.0:
+                                if point_segment_distance(point, a, b) <= pin_clearance + EPS:
+                                    return True, 0.0, 0
         return False, extra, crossings
-
 
 def _parallel_too_close(a: WireSegment, b: WireSegment, clearance: float) -> bool:
     if a.horizontal and b.horizontal:

@@ -598,9 +598,25 @@ def collect(design: ir.Design | Mapping[str, Any], placement: Any = None,
             issues.append("port %r is not attached to a page" % port.get("name"))
     for page in pages:
         raw_ports = page.raw.get("ports")
-        rows = port_buckets.get(page.id, [])
+        rows: list[dict[str, Any]] = []
+        seen_ports: set[tuple[str, str, str]] = set()
+
+        def _add_port(item: Any) -> None:
+            entry = _port_mapping(item)
+            if not entry:
+                return
+            key = (str(entry.get("name") or ""), str(entry.get("net") or ""),
+                   str(entry.get("kind") or entry.get("direction") or ""))
+            if key in seen_ports:
+                return
+            seen_ports.add(key)
+            rows.append(entry)
+
         if isinstance(raw_ports, (list, tuple)):
-            rows = [_port_mapping(x) for x in raw_ports if _port_mapping(x)] + rows
+            for item in raw_ports:
+                _add_port(item)
+        for item in port_buckets.get(page.id, []):
+            _add_port(item)
         page.ports = rows
     port_nets = {str(p.get("net") or "") for p in design_ports + global_ports}
     for page in pages:

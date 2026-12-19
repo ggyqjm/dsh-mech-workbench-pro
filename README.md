@@ -14,7 +14,16 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.5.0**（架构贴合升级：算子快路径 + 无 sympy 表达式层 + 自适应 worker + 内容寻址缓存）
+> 版本 **3.6.0**（原理图编译器 v3 全类型打通 + 单级共射教材模板 + 路由性能优化 + 插件端到端适配）
+>
+> **3.6.0 原理图与性能更新（2026-12-19）**：模电/数电/混合 **76 例全量回归 76/76**，
+> `drc_errors=0`、`exam_hard=0`、标签 `leader/overlap/on_wire=0`、连接审计 0 悬空/0 重复线；
+> 新增单级 NPN 共射固定/分压偏置教材模板（`score=95`、`crossings=0`）；
+> `HananGrid`、标签预留与排布优化使固定/分压偏置核心生成 **326 ms / 436 ms → 122 ms / 162 ms（约 2.7×）**，
+> 76 例总耗时 98.9 s → 90.0 s；性能阶段曾验证 89/89 张 SVG 逐字节一致，随后正确性收口保持 76/76 全零缺陷；
+> `viz_schematic` 的 `engine="schc"` 全类型直通，新增 `render_backend="svg"` 无 TeX 出 SVG + 300dpi PNG
+> 并回传 ERC/DRC/可读性自检。详见 [`docs/reports/REPORT-V3.6-SCHC.md`](docs/reports/REPORT-V3.6-SCHC.md)、
+> [`docs/RELEASE_NOTES_3.6.0.md`](docs/RELEASE_NOTES_3.6.0.md)。
 >
 > **3.5.0 性能与完备性更新（2026-12-19）**：15 个计算域 **318/318** 个 op 均有可运行示例（补齐原先缺失的
 > `digital:gate_cost/kmap_minimize/logic_verify/truth_table`、`ee:ac_sweep/tran`、`symbolic:decompose/dist/markov/rk4`）；
@@ -146,7 +155,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.5.0**
+- 版本：**3.6.0**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -338,4 +347,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.5.0 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.6.0 · **DSH 要求**：≥ 0.2.2

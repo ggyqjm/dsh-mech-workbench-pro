@@ -138,14 +138,16 @@ op：`uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode�
 例：`{"op":"uart_baud","f_osc_hz":16000000,"baud":9600}`；`{"op":"power_budget","modes":[{"name":"run","current_ma":20,"time_ms":10},{"name":"sleep","current_ua":5,"time_ms":4990}],"battery_mah":2000}`。参数见 `scripts/mcu.py` 的 `OP_PARAMS`。
 
 ### viz_schematic（`scripts/schematic.py`）
-`spec`：`{netlist:[{type,name,nodes,value,polarity?,at?,via?}],ground?,annotate?/ee_result?,nodes?:{节点:[x,y]},wires?:[{from,to}],title?,font_family?,open_ports?}`。
+`spec`：`{netlist:[{type,name,nodes,value,polarity?,at?,via?}],ground?,annotate?/ee_result?,nodes?:{节点:[x,y]},wires?:[{from,to}],title?,font_family?,open_ports?,port_names?,engine?:"schc"|"schc-compat",render_backend?:"svg"}`。
 - netlist 写法同 `ee_analyze op=mna`；元件 `R/C/L/D/V/VAC/I/Q/M/U`；`value` 可写数字或 `"1k"/"4.7u"`。
 - 方向：`V` nodes[0] 正极；`I` nodes[0]→nodes[1]；`D` nodes[0] 阳极；`Q` nodes=[C,B,E]（`polarity:"pnp"` 或 name 含 pnp）；`M` nodes=[D,G,S]（`polarity:"pmos"`）；`U` nodes=[in1(−),in2(+),out]。
-- 单环自动矩形布局；多支路必须给 `nodes:{节点:[x,y]}`（1 格≈一个元件长）；`Q/M/U` 可给 `at`；2 端口可给 `via` 定 L 形拐点；`wires` 画地轨/母线；`open_ports:true` 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。
-- `backend`：`auto`（缺省，circuitikz 可用时出版级矢量，否则退回 matplotlib 并给 `backend_fallback`）、`mpl`（legacy，保证拓扑与符号）、`circuitikz`（强制，不可用报错；不支持红色标注）。可把 `ee_analyze` 结果原样传给 `ee_result`（或 `annotate:{voltages,currents}`）做红色标注。
+- **自动原理图（推荐）**：`engine:"schc"` 走 v3 原生 place/route/label 管线，模电/数电全类型（运放、滤波器、整流、晶体管放大、门电路等）都无需给 `nodes`；单级 NPN 共射（固定/分压偏置）自动套教材模板，`open_ports:true` + `port_names:{IN:"Vin",OUT:"Vout"}` 可用。默认输出 TikZ；无 TeX 或要快速出图时加 `render_backend:"svg"`，返回 `SVG` + 300dpi `PNG`，并在 `report` 给出 ERC/DRC/可读性自检。失败时不要偷偷退回旧通道，`engine:"schc-compat"` 才是显式回退。
+- 传统通道：不传 `engine` 时单环自动矩形布局；多支路给 `nodes:{节点:[x,y]}`（1 格≈一个元件长）；`Q/M/U` 可给 `at`；2 端口可给 `via` 定 L 形拐点；`wires` 画地轨/母线；`open_ports:true` 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。
+- `backend`：`auto`（缺省，circuitikz 可用时出版级矢量，不可用直接报错）、`mpl`（legacy，保证拓扑与符号，支持红色 MNA 标注）、`circuitikz`（强制）。可把 `ee_analyze` 结果原样传给 `ee_result`（或 `annotate:{voltages,currents}`）做红色标注（需 `backend:"mpl"`）。
 
-## 运行时调用建议（v3.5.0）
+## 运行时调用建议（v3.6.0）
 
+- **自动原理图首选原生引擎**：复杂模电/数电电路（运放、滤波器、整流、晶体管放大、门级/时序逻辑）直接给 JSON 网表并传 `engine:"schc"`，无需 `nodes` 坐标；无 tectonic 时加 `render_backend:"svg"`，输出 PNG+SVG 并附 ERC/DRC/可读性 `report`。单级 NPN 共射（固定/分压偏置）会自动套教材模板；若只需单环矩形小图或 MNA 红色标注，不走 `engine:"schc"`，按上文传统通道调用。
 - **318 op 全示例**：`scripts/op_examples.json` 已覆盖 `ee/semi/signal/rf/comm/mcu/digital/analog/dsp/em/ic/process/hf` 全部 op，首次使用不熟悉的 op 先查示例。
 - **表达式类 signal op 不再冷加载 sympy**：`fourier_series`、`fourier_transform`、`sysresp` 等表达式求值走 `exprsafe` 纯 NumPy 快路径；只有 `solve_math` 的符号精确路径需要 sympy。
 - **热点 op 已有快路径**：`ee:convolution_continuous`（初等解析积分，约 13 ms）、`signal:sysresp`（约 5 ms）、`semi:fermi_*`（约 3–5 ms）；其他复杂组合自动回退精确算法，结果与旧版一致，可放心调用。

@@ -59,10 +59,10 @@
 ## 3. 产品接入
 
 - `scripts/schematic.py` 的 `engine` 路由：
-  - `engine="schc"`：v3 native（默认 v3 路径）。
+  - `engine="schc"`：v3 native（默认 v3 路径，模电/数电所有网表类型均直通；不再对多门数字页强制回退）。
   - `engine="schc-native"` / `"v2-native"`：native 别名。
-  - `engine="schc-compat"` / `"schc-v1"`：v1 TikZ 兼容后端（仅回退）。
-- `viz_schematic` 的 spec 直接透传 `engine`；G1 产品 CLI 实测 `engine="schc"` → `schc-tikz` + native 报告。
+  - `engine="schc-compat"` / `"schc-v1"`：v1 TikZ 兼容后端（仅显式回退）。
+- `viz_schematic` 的 spec 直接透传 `engine`、`render_backend`、`open_ports`、`port_names`；`engine="schc"` + `render_backend="svg"` 走无 TeX 的 SVG→PNG 栅格化链路（PyMuPDF，输出 300dpi PNG + SVG，并回传 ERC/DRC/可读性报告）。
 
 ## 4. 账目与边界（Accounting boundaries）
 
@@ -80,8 +80,8 @@
 ### 4.2 兼容层边界（刻意保留，非回归）
 
 - `backend="mpl"`：仍是 v1 兼容层；v3 **不维护 mpl 画笔**。这是刻意边界（intentional boundary），不是回归（regression）。
-- `engine="schc-compat"`：依赖 v1 `schematic_tikz`，**仅作 fallback**，不属于 native 质量门；native 主路径不依赖它。
-- 密集多门数字页（≥4 门）：产品路径走成熟 v1 digital renderer（K-25），native 数字列布局只保留给 ≤3 门/实验路径；这是可读性优先的边界，不把框外绕行当产品输出。
+- `engine="schc-compat"`：依赖 v1 `schematic_tikz`，**仅作显式 fallback**，不属于 native 质量门；native 主路径不依赖它。
+- 密集多门数字页（≥4 门）：v3.6 起全部走 native 数字列布局与自动布线（76 例 bughunt 数字用例 0 DRC / 0 exam 硬伤 / 0 leader）；不再由 `scripts/schematic.py` 强制转投 v1 兼容后端。
 
 ### 4.3 版本与发布状态
 

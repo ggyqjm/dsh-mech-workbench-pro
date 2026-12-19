@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+import bisect
 from typing import Iterable, Sequence
 
 from ..geometry import EPS, Point, Rect, segment_rect_intersects
@@ -87,34 +88,78 @@ class HananGrid:
     # -- construction -----------------------------------------------------
     def _build_passability(self) -> None:
         blocked = bytearray(self.nx * self.ny)
-        for j, y in enumerate(self.ys):
-            for i, x in enumerate(self.xs):
-                point = Point(x, y)
-                for rect in self.obstacles:
-                    if _point_strictly_inside(point, rect):
-                        blocked[j * self.nx + i] = 1
-                        break
+        xs, ys, nx = self.xs, self.ys, self.nx
+        for rect in self.obstacles:
+            # Same strict-interior predicate as _point_strictly_inside, but
+            # mark the affected index window instead of scanning every node
+            # against every obstacle.
+            x0, x1 = rect.x0 + EPS, rect.x1 - EPS
+            y0, y1 = rect.y0 + EPS, rect.y1 - EPS
+            if x1 <= x0 or y1 <= y0:
+                continue
+            i0 = bisect.bisect_right(xs, x0)
+            i1 = bisect.bisect_left(xs, x1)
+            j0 = bisect.bisect_right(ys, y0)
+            j1 = bisect.bisect_left(ys, y1)
+            for j in range(j0, j1):
+                base = j * nx
+                for i in range(i0, i1):
+                    blocked[base + i] = 1
         self._blocked = blocked
 
     def _build_edges(self) -> None:
         nx, ny = self.nx, self.ny
+        # Pre-shrink obstacles once (previously every edge rebuilt the inner
+        # Rect in _segment_hits_interior).  A tiny conservative slack keeps
+        # the per-row/per-column active sets a pure prefilter: exact tests
+        # still go through segment_rect_intersects on every possible hit.
+        slack = 1e-6
+        inners: list[tuple[float, float, float, float, Rect]] = []
+        for rect in self.obstacles:
+            inner = Rect(rect.x0 + EPS, rect.y0 + EPS,
+                         rect.x1 - EPS, rect.y1 - EPS)
+            if inner.width > 0.0 and inner.height > 0.0:
+                inners.append((inner.y0, inner.y1, inner.x0, inner.x1, inner))
         self.h_open: list[list[bool]] = [[False] * ny for _ in range(nx - 1)]
         for j, y in enumerate(self.ys):
+            active = [item[4] for item in inners
+                      if item[0] - slack <= y <= item[1] + slack]
+            row_base = j * nx
             for i in range(nx - 1):
-                if self._blocked[j * nx + i] or self._blocked[j * nx + i + 1]:
+                if self._blocked[row_base + i] or self._blocked[row_base + i + 1]:
                     continue
-                a = Point(self.xs[i], y)
-                b = Point(self.xs[i + 1], y)
-                if not any(_segment_hits_interior(a, b, rect) for rect in self.obstacles):
+                if not active:
+                    self.h_open[i][j] = True
+                    continue
+                xa, xb = self.xs[i], self.xs[i + 1]
+                hit = False
+                for inner in active:
+                    if xb < inner.x0 - slack or xa > inner.x1 + slack:
+                        continue
+                    if segment_rect_intersects(Point(xa, y), Point(xb, y), inner):
+                        hit = True
+                        break
+                if not hit:
                     self.h_open[i][j] = True
         self.v_open: list[list[bool]] = [[False] * (ny - 1) for _ in range(nx)]
-        for j in range(ny - 1):
-            for i, x in enumerate(self.xs):
+        for i, x in enumerate(self.xs):
+            active = [item[4] for item in inners
+                      if item[2] - slack <= x <= item[3] + slack]
+            for j in range(ny - 1):
                 if self._blocked[j * nx + i] or self._blocked[(j + 1) * nx + i]:
                     continue
-                a = Point(x, self.ys[j])
-                b = Point(x, self.ys[j + 1])
-                if not any(_segment_hits_interior(a, b, rect) for rect in self.obstacles):
+                if not active:
+                    self.v_open[i][j] = True
+                    continue
+                ya, yb = self.ys[j], self.ys[j + 1]
+                hit = False
+                for inner in active:
+                    if yb < inner.y0 - slack or ya > inner.y1 + slack:
+                        continue
+                    if segment_rect_intersects(Point(x, ya), Point(x, yb), inner):
+                        hit = True
+                        break
+                if not hit:
                     self.v_open[i][j] = True
 
     # -- queries ------------------------------------------------------------

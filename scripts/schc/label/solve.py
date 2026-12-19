@@ -17,9 +17,9 @@ Pipeline::
           -> optional local-search repair -> font-scale escalation
 
 The solver is deterministic: ordering, candidate costs and repair seeds never
- depend on hash randomisation.  Every returned LabeledIR is checked with
- ``conflicts.validate_labeled``; acceptance requires zero label overlaps and
- zero labels crossing a wire.
+depend on hash randomisation.  Every returned LabeledIR is checked with
+``conflicts.validate_labeled``; acceptance requires zero label overlaps and
+zero labels crossing a wire.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ import random
 from typing import Any, Iterable
 
 from ..geometry import EPS, Point, Rect
-from .annotations import build_page_annotations, content_rect
+from .annotations import (annotation_rects, build_page_annotations, content_rect)
 from .candidates import (build_component_candidates, build_net_candidates,
                          face_order_for)
 from .conflicts import (Obstacles, candidate_conflicts, candidates_conflict,
@@ -46,7 +46,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "wire_label_gap": 0.18,
     "label_gap": 0.08,
     "clearance": 0.045,
-    "page_margin": 0.30,
+    "page_margin": None,
     "page_y_axis": "up",
     "font_scales": (1.0, 0.92, 0.84, 0.76),
     "max_steps": 40000,
@@ -237,7 +237,16 @@ def resolve_page(routed: dict, sheet: object, symbols: object,
             raw = next(iter(sizes.values()))
         page = _page_from_mapping(raw)
         if page is not None:
-            page["margin"] = float(cfg.get("page_margin", 0.30))
+            # Preserve the page margin written by placement (e.g. the wider
+            # 0.75-cell band used for ported sheets).  Only an explicit
+            # page_margin / margin override replaces it.
+            if cfg.get("page_margin") is not None:
+                page["margin"] = float(cfg["page_margin"])
+            elif raw.get("margin") is None:
+                if cfg.get("margin") is not None:
+                    page["margin"] = float(cfg["margin"])
+                else:
+                    page["margin"] = 0.30
             return page
     return _infer_page(routed, sheet, symbols, str(cfg.get("page_y_axis", "up")))
 
@@ -336,10 +345,37 @@ def _symbols_payload(sheet: object, symbols: object) -> dict[str, dict[str, Any]
 
 
 def _ports_payload(sheet: object) -> list[dict[str, Any]]:
-    return [{"name": str(attr(port, "name", "")),
-             "net": str(attr(port, "net", "")),
-             "direction": str(attr(port, "direction", "passive"))}
-            for port in _ports(sheet)]
+    """Preserve router-side port metadata (side/kind/preferred_*).
+
+    The router chooses border slots from ``preferred_x/y`` computed from the
+    pins on the page.  Dropping those fields here made labels/render fall back
+    to alphabetical evenly-spaced slots, so arrows drifted away from the wire
+    endpoints.  Keep every field the port carries.
+    """
+    out: list[dict[str, Any]] = []
+    for port in _ports(sheet):
+        if isinstance(port, dict):
+            item = dict(port)
+        else:
+            as_dict = getattr(port, "as_dict", None)
+            if callable(as_dict):
+                try:
+                    item = dict(as_dict())
+                except Exception:  # noqa: BLE001
+                    item = {}
+            else:
+                item = {}
+            for key in ("name", "net", "direction", "side", "kind",
+                        "preferred_x", "preferred_y", "x", "y", "page",
+                        "sheet", "peers", "label"):
+                value = attr(port, key, None)
+                if value is not None:
+                    item.setdefault(key, value)
+        item["name"] = str(attr(item, "name", "") or "")
+        item["net"] = str(attr(item, "net", "") or "")
+        item["direction"] = str(attr(item, "direction", "passive") or "passive")
+        out.append(item)
+    return out
 
 
 def _build_obstacles(sheet: object, routed: dict, symbols: object,
@@ -359,10 +395,29 @@ def _build_obstacles(sheet: object, routed: dict, symbols: object,
         symbol_rects.append((ref, world_ink_bbox(spec, pose, page_y_axis)))
     theme = str(page.get("frame") or cfg.get("theme") or "").strip().lower() or None
     page_rect = content_rect(page, style, theme=theme)
+    # The page annotations (fixed port names, page number, title block) are
+    # placed independently of component labels; feed their exact text boxes to
+    # the solver as unary obstacles so designators/values never sit on a port
+    # name (the rendered scene is the source of truth).
+    fixed_page = dict(page)
+    if not fixed_page.get("ports"):
+        fixed_page["ports"] = _ports_payload(sheet)
+    try:
+        anns = build_page_annotations(
+            fixed_page, style, cfg,
+            index=int(cfg.get("page_index", 1) or 1),
+            total=int(cfg.get("page_total", 1) or 1),
+            theme=str(cfg.get("theme") or "") or None)
+        fixed_rects = [(str(aid), rect)
+                       for aid, rect in annotation_rects(anns, style)
+                       if str(aid)]
+    except Exception:  # noqa: BLE001 - annotation geometry is optional here
+        fixed_rects = []
     return Obstacles(symbol_rects=symbol_rects,
                      wire_segments=wire_segments_from_routed(routed),
                      junctions=junction_points(routed),
                      page_rect=page_rect,
+                     fixed_rects=fixed_rects,
                      clearance=float(cfg.get("clearance", 0.045)))
 
 
@@ -396,16 +451,46 @@ def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
             margin: float, max_steps: int,
             conflict=None) -> tuple[dict[str, LabelCandidate] | None, int]:
     """Chronological backtracking with MRV ordering (candidate count)."""
-    order = sorted(tasks, key=lambda t: (len(candidates.get(t.id, [])), -t.priority, t.id))
+    # Component designators/values own the space around symbols; wire names
+    # are secondary annotations.  Assigning designators first, then values,
+    # then net labels also lets each value slot hug its own designator instead
+    # of being stranded behind a long leader when another annotation moves.
+    group = {"designator": 0, "value": 1, "net": 2}
+    order = sorted(tasks, key=lambda t: (group.get(t.kind, 1),
+                                         len(candidates.get(t.id, [])),
+                                         -t.priority, t.id))
     assigned: dict[str, LabelCandidate] = {}
     steps = 0
+
+    def _dynamic_cost(cand: LabelCandidate, task: LabelTask) -> float:
+        cost = cand.cost
+        # Non-leader placements are always preferred over a leader candidate
+        # for the same label, even when the leader is short.
+        if cand.leader is not None:
+            cost += 25.0
+        if task.kind in ("designator", "value") and task.owner:
+            other_id = task.owner + (":value" if task.kind == "designator"
+                                     else ":designator")
+            other = assigned.get(other_id)
+            if other is not None:
+                dx = cand.rect.center.x - other.rect.center.x
+                dy = cand.rect.center.y - other.rect.center.y
+                distance = (dx * dx + dy * dy) ** 0.5
+                if cand.face != other.face:
+                    cost += 0.55
+                # Side-by-side/stacked labels within the same face stay
+                # close; this keeps designator+value visually paired.
+                cost += 0.35 * distance
+        return cost
 
     def rec(pos: int) -> bool:
         nonlocal steps
         if pos >= len(order):
             return True
         task = order[pos]
-        for cand in sorted(candidates.get(task.id, []), key=lambda c: (c.cost, c.order)):
+        pool = sorted(candidates.get(task.id, []),
+                      key=lambda c: (_dynamic_cost(c, task), c.cost, c.order))
+        for cand in pool:
             steps += 1
             if steps > max_steps:
                 return False
@@ -542,6 +627,79 @@ def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandid
             best_assignment = dict(assigned)
     return {label_id: records[cid] for label_id, cid in best_assignment.items()}
 
+
+def _repair_leader_labels(tasks: list[LabelTask],
+                          candidates: dict[str, list[LabelCandidate]],
+                          assignment: dict[str, LabelCandidate],
+                          margin: float,
+                          conflict) -> dict[str, LabelCandidate]:
+    """Eliminate leader-line labels when a small local swap can do it.
+
+    The first feasible exact search is fast, but a label that is blocked by
+    one already-assigned neighbour can be pushed onto a leader candidate even
+    though moving that single neighbour would free a clean face.  Try one-for-
+    one relocations, never introducing a new leader and never returning an
+    assignment with more leaders than the input.
+    """
+    task_by_id = {task.id: task for task in tasks}
+
+    def is_clean_move(label_id: str, cand: LabelCandidate,
+                      skip: set[str]) -> bool:
+        for other_id, other_cand in assignment.items():
+            if other_id == label_id or other_id in skip:
+                continue
+            if conflict(cand, other_cand):
+                return False
+        return True
+
+    changed = True
+    passes = 0
+    while changed and passes < 3:
+        changed = False
+        passes += 1
+        for task in tasks:
+            current = assignment.get(task.id)
+            if current is None or current.leader is None:
+                continue
+            alternatives = sorted(
+                (c for c in candidates.get(task.id, [])
+                 if c.leader is None and c is not current),
+                key=lambda c: (c.cost, c.order))
+            fixed = False
+            for alt in alternatives:
+                if is_clean_move(task.id, alt, set()):
+                    assignment[task.id] = alt
+                    changed = fixed = True
+                    break
+                blockers = [oid for oid, oc in assignment.items()
+                            if oid != task.id and conflict(alt, oc)]
+                if len(blockers) > 2:
+                    continue
+                # Prefer relocating a single blocker; keep all other labels
+                # untouched.  Both labels end up non-leaders.
+                blocker_id = blockers[0] if blockers else ""
+                if len(blockers) == 1 and blocker_id in task_by_id:
+                    blocker_alt = sorted(
+                        (c for c in candidates.get(blocker_id, [])
+                         if c.leader is None and c is not assignment[blocker_id]),
+                        key=lambda c: (c.cost, c.order))
+                    previous = assignment[blocker_id]
+                    for b_alt in blocker_alt:
+                        if conflict(b_alt, alt):
+                            continue
+                        if is_clean_move(blocker_id, b_alt,
+                                         {task.id}):
+                            assignment[blocker_id] = b_alt
+                            assignment[task.id] = alt
+                            changed = fixed = True
+                            break
+                    if fixed:
+                        break
+                    assignment[blocker_id] = previous
+            if fixed:
+                continue
+    return assignment
+
 def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
                   obstacles: Obstacles, style: TextStyle, cfg: dict,
                   components_payload: list[dict[str, Any]],
@@ -614,6 +772,10 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
                         assigned[task.id] = cand
                         break
             assignment = assigned
+        if assignment is not None:
+            assignment = _repair_leader_labels(
+                attempt_tasks, candidates, assignment,
+                margin, pair_conflict)
         probe = _build_labeled(routed, attempt_tasks, assignment, page, {},
                                attempt_style, cfg, components_payload,
                                symbols_payload, ports_payload)
@@ -648,6 +810,16 @@ def _solve_single(design: object, routed: dict, symbols: object,
     style = resolve_text_style(cfg, styles)
     sheet_id = routed.get("sheet_id")
     sheet = _sheet_of(design, str(sheet_id) if sheet_id else None)
+    # Single-page routed input still carries the router's page-local ports
+    # (with preferred_x/y + side metadata).  The original DesignIR sheet only
+    # has bare {name, net, direction}, so build a page-local sheet view to
+    # keep the rendered port slots identical to the router's terminals.
+    routed_pages_now = _routed_pages(routed)
+    if routed_pages_now and routed_pages_now[0].get("ports"):
+        page_view = _page_design(design, dict(routed_pages_now[0]))
+        sheets_view = page_view.get("sheets") or []
+        if sheets_view:
+            sheet = sheets_view[0]
     base_page = resolve_page(routed, sheet, symbols, cfg)
     page_variants: list[dict[str, Any]] = [dict(base_page)]
     if cfg.get("auto_page", True):
@@ -737,6 +909,22 @@ def _solve_single(design: object, routed: dict, symbols: object,
     labeled = _build_labeled(routed, used_tasks, best["assignment"], page, styles,
                              attempt_style, cfg, components_payload,
                              symbols_payload, ports_payload)
+    # Publish scaling: a page wider than the 10cm exam limit is uniformly
+    # reduced (cell_cm + font_pt together, so every cell-space coordinate and
+    # text box stays identical) instead of overflowing D7.  Keep cell_cm >=
+    # 0.80 so strokes/text remain in the printable quality band.
+    page_w = float(page.get("w", 0.0) or 0.0)
+    if page_w > 0 and attempt_style.cell_cm > 0:
+        target_cm = 10.0
+        if page_w * attempt_style.cell_cm > target_cm + 1e-9:
+            scale = max(0.78, target_cm / (page_w * attempt_style.cell_cm))
+            scaled_cm = attempt_style.cell_cm * scale
+            scaled_pt = attempt_style.size_pt * scale
+            labeled["label_style"] = {
+                "family": attempt_style.family,
+                "size_pt": scaled_pt,
+                "cell_cm": scaled_cm,
+            }
     # Net electrical class drives the renderer: power/ground nets become
     # supply symbols instead of plain text labels on the rail.
     labeled["net_classes"] = {
@@ -774,8 +962,8 @@ def _solve_single(design: object, routed: dict, symbols: object,
         "overlap": stats["label_overlap"],
         "on_wire": stats["label_on_wire"],
         "out_of_page": stats["out_of_page"],
-        "font_size_pt": attempt_style.size_pt,
-        "font_scale": (attempt_style.size_pt / style.size_pt) if style.size_pt else 1.0,
+        "font_size_pt": float((labeled.get("label_style") or {}).get("size_pt", attempt_style.size_pt)),
+        "font_scale": (float((labeled.get("label_style") or {}).get("size_pt", attempt_style.size_pt)) / style.size_pt) if style.size_pt else 1.0,
         "search_steps": total_steps,
         "solver": best["solver"],
         "tier": used_tier,

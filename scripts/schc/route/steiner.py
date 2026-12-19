@@ -73,15 +73,32 @@ def route_net(net: NetSpec, terminals: Sequence[Terminal], grid: HananGrid,
         b = grid.point_of(to_node)
         blocked, extra, _crossings = store.check_edge(
             net.name, a, b, config.cross_cost, config.allow_crossings,
-            config.wire_clearance, getattr(config, "pin_clearance", 0.0))
+            config.wire_clearance, getattr(config, "pin_clearance", 0.0),
+            allow_node_crossings=True)
         if blocked:
             edge_cache[key] = None
             return None
         reward = bundles.reward(net.name, a, b, config.grid, store,
                                 config.bundle_discount)
         value = config.length_cost * length + extra - reward
+        soft = getattr(grid, "soft_rects", None)
+        if soft:
+            soft_edges = getattr(grid, "soft_edges", None)
+            if soft_edges is not None:
+                hit_soft = key in soft_edges
+            else:
+                from ..geometry import segment_rect_intersects
+                hit_soft = any(segment_rect_intersects(a, b, rect)
+                               for rect in soft)
+            if hit_soft:
+                value += float(getattr(grid, "soft_penalty", 12.0)) * length
         edge_cache[key] = value
         return value
+
+    def turn_allowed(node: int, prev_dir: int, new_dir: int) -> bool:
+        if prev_dir == new_dir:
+            return True
+        return not store.point_on_foreign_segment(net.name, grid.point_of(node))
 
     (first_terminal, first_node) = active[0]
     tree_nodes: set[int] = {first_node}
@@ -98,7 +115,8 @@ def route_net(net: NetSpec, terminals: Sequence[Terminal], grid: HananGrid,
         for terminal, node in remaining:
             found = astar(grid, node, tree_nodes, edge_cost,
                           bend_cost=config.bend_cost,
-                          max_expansions=config.max_expansions)
+                          max_expansions=config.max_expansions,
+                          turn_allowed=turn_allowed)
             if found is None:
                 continue
             if best is None or found.cost < best[2].cost:

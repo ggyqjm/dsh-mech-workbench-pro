@@ -395,101 +395,75 @@ def build_page_annotations(page: Mapping[str, Any],
 
 
 def _port_dict(port: Any) -> dict[str, Any]:
-    return {
+    out = {
         "name": str(_attr(port, "name", "") or ""),
         "net": str(_attr(port, "net", "") or ""),
         "direction": str(_attr(port, "direction", "passive") or "passive").lower(),
         "side": str(_attr(port, "side", "") or "").lower(),
     }
+    for key in ("kind", "preferred_x", "preferred_y"):
+        value = _attr(port, key, None)
+        if value is not None:
+            out[key] = value
+    return out
 
 
 def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout,
                config: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Evenly spread ports along page sides; returns arrow anchor + text anchor.
+    """Evenly / signal-aligned port slots on the page border.
 
-    ``port_labels_outside`` puts the port name in the page margin instead of
-    inside the drawing frame.  Native digital pages use it so an input name can
-    never sit on top of the first gate's pins; the wider margin is supplied by
-    the caller (see ``schc.api``).
+    Anchor coordinates come from :mod:`schc.port_layout` (shared with the
+    router).  This wrapper adds the text-side geometry and the optional
+    outside-margin port-name placement.
     """
+    from ..port_layout import port_slots as _shared_slots
     cfg = dict(config or {})
     outside = bool(cfg.get("port_labels_outside", False))
-    groups: dict[str, list[dict[str, Any]]] = {"left": [], "right": [], "top": [], "bottom": []}
-    counter = 0
-    for port in ports:
-        item = _port_dict(port)
-        if not item.get("name"):
-            continue
-        side = str(item.get("side") or "").lower()
-        if side not in groups:
-            direction = str(item.get("direction") or "").lower()
-            if direction in ("in", "input"):
-                side = "left"
-            elif direction in ("out", "output"):
-                side = "right"
-            elif direction in ("bidir", "bidirectional", "input_output", "inout"):
-                side = "right"
-            else:
-                side = "left" if counter % 2 == 0 else "right"
-        groups[side].append(dict(item))
-        counter += 1
+    base = _shared_slots([_port_dict(port) for port in ports], layout.w,
+                         layout.h, layout.margin)
     slots: list[dict[str, Any]] = []
-    for side in ("left", "right", "top", "bottom"):
-        items = sorted(groups[side], key=lambda item: str(item.get("name", "")))
-        if not items:
-            continue
-        for position, port in enumerate(items):
-            frac = (position + 1.0) / (len(items) + 1.0)
-            size_scale = 1.0
-            if side in ("left", "right"):
-                y = layout.margin + frac * (layout.h - 2 * layout.margin)
-                x = layout.margin if side == "left" else layout.w - layout.margin
-                if outside:
-                    text_x = (layout.margin * 0.50 if side == "left"
-                              else layout.w - layout.margin * 0.50)
-                    anchor = "middle"
-                    size_scale = 0.86
-                    # Right-side port leads often run along the frame border;
-                    # put a low output name below the arrow so the lead cannot
-                    # cross it, while high ports keep the label on the arrow.
-                    if side == "right" and y < layout.h / 2.0:
-                        text_y = y - 0.28
-                    else:
-                        text_y = y
+    for slot in base:
+        side = str(slot["side"])
+        x, y = float(slot["x"]), float(slot["y"])
+        size_scale = 1.0
+        if side in ("left", "right"):
+            if outside:
+                text_x = (layout.margin * 0.50 if side == "left"
+                          else layout.w - layout.margin * 0.50)
+                anchor = "middle"
+                size_scale = 0.86
+                if side == "right" and y < layout.h / 2.0:
+                    text_y = y - 0.28
                 else:
-                    text_x = x + 0.18 if side == "left" else x - 0.18
-                    anchor = "start" if side == "left" else "end"
                     text_y = y
             else:
-                x = layout.margin + frac * (layout.w - 2 * layout.margin)
-                if layout.y_axis == "up":
-                    y = layout.margin if side == "bottom" else layout.h - layout.margin
-                else:
-                    y = layout.h - layout.margin if side == "bottom" else layout.margin
-                if outside:
-                    text_y = (layout.margin * 0.50 if side == "bottom"
-                              else layout.h - layout.margin * 0.50)
-                    size_scale = 0.86
-                elif layout.y_axis == "up":
-                    text_y = (layout.content.y0 + 0.18 if side == "bottom"
-                              else layout.content.y1 - 0.18)
-                else:
-                    text_y = (layout.content.y1 - 0.18 if side == "bottom"
-                              else layout.content.y0 + 0.18)
-                text_x = x
-                anchor = "middle"
-            slots.append({
-                "name": str(port.get("name", "")),
-                "net": str(port.get("net", "")),
-                "direction": str(port.get("direction", "passive")),
-                "side": side,
-                "x": round(x, 6), "y": round(y, 6),
-                "text_x": round(text_x, 6), "text_y": round(text_y, 6),
-                "anchor": anchor, "size_scale": size_scale,
-            })
+                # Place the name just above its own horizontal port lead;
+                # keeping it on the same y would print the text directly on
+                # the wire entering the arrow.
+                text_x = x + 0.18 if side == "left" else x - 0.18
+                anchor = "start" if side == "left" else "end"
+                text_y = y + 0.28
+        else:
+            if outside:
+                text_y = (layout.margin * 0.50 if side == "bottom"
+                          else layout.h - layout.margin * 0.50)
+                size_scale = 0.86
+            elif layout.y_axis == "up":
+                text_y = (layout.content.y0 + 0.18 if side == "bottom"
+                          else layout.content.y1 - 0.18)
+            else:
+                text_y = (layout.content.y1 - 0.18 if side == "bottom"
+                          else layout.content.y0 + 0.18)
+            text_x = x
+            anchor = "middle"
+        out = dict(slot)
+        out.update({
+            "text_x": round(text_x, 6), "text_y": round(text_y, 6),
+            "anchor": anchor, "size_scale": size_scale,
+        })
+        slots.append(out)
     slots.sort(key=lambda item: (item["side"], item["name"]))
     return slots
-
 
 def content_rect(page: Mapping[str, Any], style: TextStyle | None = None,
                  theme: str | None = None) -> Rect:

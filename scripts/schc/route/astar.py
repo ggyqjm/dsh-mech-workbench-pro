@@ -31,7 +31,9 @@ class SearchResult:
 
 def astar(grid: HananGrid, start: int, goals: Iterable[int],
           edge_cost: EdgeCost, bend_cost: float = 2.0,
-          max_expansions: int = 250_000) -> SearchResult | None:
+          max_expansions: int = 250_000,
+          turn_allowed: Callable[[int, int, int], bool] | None = None
+          ) -> SearchResult | None:
     """Find the cheapest orthogonal path from ``start`` to any node in ``goals``.
 
     Args:
@@ -116,6 +118,8 @@ def astar(grid: HananGrid, start: int, goals: Iterable[int],
                 continue
             step = extra
             if direction != -1 and edge_dir != direction:
+                if turn_allowed is not None and not turn_allowed(node, direction, edge_dir):
+                    continue
                 step += bend_cost
             new_cost = cost + step
             new_state = neighbor * 3 + edge_dir + 1

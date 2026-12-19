@@ -1073,13 +1073,7 @@ def _render_tikz_with_fallback(spec):
 
 
 def _is_multigate_digital(spec: dict) -> bool:
-    """True for a pure gate-level netlist with >=4 gates.
-
-    The v3 native router is proven on analog and small gate pages; the mature
-    v1 digital renderer is still clearly better for dense multi-gate charts.
-    Keep that boundary explicit instead of pretending a broken native chart
-    is acceptable.
-    """
+    """Kept for backwards diagnostics; native digital routing now handles them."""
     try:
         from schc.symbols.canonical import GATE_KINDS
     except Exception:  # noqa: BLE001
@@ -1141,23 +1135,18 @@ def main(argv):
             if backend != "auto":
                 result.setdefault("warnings", []).append(
                     "struct/curve/waveform 走专用渲染器，backend=%r 被忽略" % backend)
-        elif (_engine in ("schc", "v3", "schc-native", "v2-schc")
-              and _is_multigate_digital(spec)):
-            # Dense gate-level charts stay on the mature v1 digital renderer;
-            # the v3 native digital router is intentionally not used here until
-            # it beats this path on full-adder-class pages.
-            import schc.api
-            result = schc.api.render(spec, engine="schc-compat")
-            result["engine"] = _engine
-            result["backend_note"] = (
-                "digital-multigate: v1 digital renderer (v3 native digital "
-                "router held back for readability)")
         elif _engine in ("schc", "v3", "schc-native", "v2-schc",
                          "schc-compat", "schc-v1", "compat"):
-            # Schematic Compiler v3.  "schc" is the native compiler;
-            # "schc-compat" keeps the v1 TikZ emitter as a fallback.
+            # Schematic Compiler v3.  "schc" is the native compiler for every
+            # electrical/digital netlist; "schc-compat" keeps the v1 emitter
+            # explicitly available as a fallback.
             import schc.api
             result = schc.api.render(spec, engine=_engine)
+            if "kinds" not in result:
+                result["kinds"] = sorted({
+                    str((item or {}).get("type", "")).upper()
+                    for item in (spec.get("netlist") or [])
+                    if isinstance(item, dict) and item.get("type")})
         elif backend == "circuitikz":
             import schematic_tikz
             result = schematic_tikz.render(spec)  # 强制 TikZ：不降级，错误原样上抛

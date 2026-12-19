@@ -225,13 +225,42 @@ class RouteStore:
         return found
 
     # -- queries ------------------------------------------------------------
+    def point_on_foreign_segment(self, net: str, point: Point) -> bool:
+        """True if any other net's wire passes through ``point``."""
+        x, y = point.x, point.y
+        bucket = _bucket_key(x, y)
+        entries = self._seg_buckets.get(bucket)
+        if not entries:
+            return False
+        for segment in entries.values():
+            if segment.net == net:
+                continue
+            if segment._x1 < x - EPS or x < segment._x0 - EPS:
+                continue
+            if segment._y1 < y - EPS or y < segment._y0 - EPS:
+                continue
+            if segment._horizontal:
+                if abs(segment._y0 - y) <= EPS and segment._x0 - EPS <= x <= segment._x1 + EPS:
+                    return True
+            elif segment._vertical:
+                if abs(segment._x0 - x) <= EPS and segment._y0 - EPS <= y <= segment._y1 + EPS:
+                    return True
+        return False
+
     def check_edge(self, net: str, a: Point, b: Point, cross_cost: float,
                    allow_crossings: bool, wire_clearance: float = 0.0,
-                   pin_clearance: float = 0.0
+                   pin_clearance: float = 0.0,
+                   allow_node_crossings: bool = False
                    ) -> tuple[bool, float, int]:
         """Check a candidate segment against all other nets.
 
         Returns ``(blocked, extra_cost, crossing_count)``.
+
+        ``allow_node_crossings`` lets a grid edge end at a point that lies in
+        the *strict interior* of a perpendicular foreign segment.  The A*
+        search only permits such a node as a straight-through crossing (never
+        a turn or endpoint), so the final geometry is a legal schematic
+        crossover, not a T-junction.
         """
         ax, ay = a.x, a.y
         bx, by = b.x, b.y
@@ -274,7 +303,33 @@ class RouteStore:
                             or oy1 < qy0 - EPS or qy1 < oy0 - EPS):
                         continue
                     relation = classify_orthogonal(a, b, other.a, other.b)
-                    if relation in ("overlap", "touch"):
+                    if relation == "overlap":
+                        return True, 0.0, 0
+                    if relation == "touch":
+                        allowed_cross = False
+                        if (allow_node_crossings and allow_crossings
+                                and ch != other.horizontal):
+                            # Candidate is perpendicular to the foreign
+                            # segment.  A legal grid crossing touches the
+                            # foreign segment at an endpoint of this edge;
+                            # the contact point must be strictly interior to
+                            # the foreign segment.
+                            if ch:  # candidate horizontal, other vertical
+                                cx, cy = other.a.x, a.y
+                                if (other.y0 + EPS < cy < other.y1 - EPS
+                                        and abs(cy - a.y) <= EPS
+                                        and min(a.x, b.x) - EPS <= cx <= max(a.x, b.x) + EPS):
+                                    allowed_cross = True
+                            else:  # candidate vertical, other horizontal
+                                cx, cy = a.x, other.a.y
+                                if (other.x0 + EPS < cx < other.x1 - EPS
+                                        and abs(cx - a.x) <= EPS
+                                        and min(a.y, b.y) - EPS <= cy <= max(a.y, b.y) + EPS):
+                                    allowed_cross = True
+                        if allowed_cross:
+                            crossings += 1
+                            extra += cross_cost * 0.5
+                            continue
                         return True, 0.0, 0
                     if relation == "cross":
                         if not allow_crossings:

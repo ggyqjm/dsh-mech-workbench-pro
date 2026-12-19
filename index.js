@@ -1596,23 +1596,25 @@ function registerTools(ctx) {
   ctx.tools.register(defineTool({
     name: 'viz_schematic',
     description:
-      '画电路原理图（教材级符号，PNG + SVG）：结构化 JSON 网表（与 ee_analyze op=mna 的 elements 同一套写法）→ 标准原理图。' +
-      '元件 R/C/L/D/V/VAC/I/Q/M/U。计算联动：把 ee_analyze 返回原样传给 ee_result（或 annotate 直给 {voltages:{节点:V},currents:{元件:A}}），' +
-      '节点电压与支路电流红色标注在对应节点/元件旁。单环回路自动走矩形教科书画法；多支路给 nodes 显式坐标。' +
-      'backend："auto"（缺省，TikZ 可用时走 circuitikz 出版级矢量，否则退回 matplotlib 并在 backend_fallback 给原因）、' +
-      '"mpl"（legacy：只保证拓扑与符号）、"circuitikz"（强制 TikZ，不可用直接报错；不支持红色标注）。' +
+      '画电路原理图（教材级符号，PNG + SVG）：JSON 网表（与 ee_analyze op=mna 的 elements 同一套写法）→ 标准原理图。' +
+      '元件 R/C/L/D/V/VAC/I/Q/M/U。自动布局/布线/标签：spec.engine="schc"（推荐；模电/数电全类型无需 nodes，' +
+      '单级 NPN 共射固定/分压偏置自动套教材模板）；默认 TikZ 出版通道，无 TeX 或快速出图传 render_backend:"svg"（直接输出 SVG + 300dpi PNG，附 ERC/DRC/可读性自检）。' +
+      '传统通道：不传 engine 时单环自动矩形布局，多支路给 nodes；backend auto/mpl/circuitikz 规则不变；' +
+      '计算联动 ee_result/annotate 的节点电压与支路电流红色标注走 backend:"mpl"；engine:"schc-compat" 仅作旧回退。' +
       '悬空/不连通/未知元件/重名/值非法给可读中文错误。',
     parameters: {
       spec: {
         type: 'json',
         required: true,
         description:
-          '{"netlist":[...], "ground"?, "annotate"?/ee_result?, "nodes"?, "wires"?, "title"?, "font_family"?}。' +
+          '{"netlist":[...], "ground"?, "annotate"?/ee_result?, "nodes"?, "wires"?, "title"?, "font_family"?, ' +
+          '"engine"?:"schc"|"schc-compat", "render_backend"?:"svg"}。' +
           'netlist 每项：{"type":"R","name":"R1","nodes":["n1","n2"],"value":1000}；value 可写数字或 "1k"/"4.7u"。' +
           '方向：V 正极 nodes[0]；I nodes[0]→nodes[1]；D nodes[0]=阳极；Q nodes=[C,B,E]（polarity:"pnp" 或 name 含 pnp）；' +
           'M nodes=[D,G,S]（polarity:"pmos"）；U nodes=[in1(−),in2(+),out]。' +
-          '单环自动矩形布局；其余必须给 nodes:{节点:[x,y]}（1 格≈一个元件长度）；Q/M/U 可给 "at":[x,y]，2 端口可给 "via":[x,y] 定 L 形拐点，' +
-          'wires:[{from,to}] 画地轨/母线。open_ports:true 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。',
+          'engine:"schc" 自动排版并支持 open_ports/port_names；传统单环自动矩形布局，其余需给 nodes:{节点:[x,y]}（1 格≈一个元件长度）；' +
+          'Q/M/U 可给 "at":[x,y]，2 端口可给 "via":[x,y] 定 L 形拐点，wires:[{from,to}] 画地轨/母线。' +
+          'open_ports:true 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。',
       },
       out: { type: 'string', description: '输出路径；缺省 <workspace>/figures/schematic-<ts>.png（同名 .svg 一并生成）' },
       python: { type: 'string', description: '显式解释器路径（缺省自动探测；无 Pillow 降级路径）' },
@@ -1652,18 +1654,30 @@ function registerTools(ctx) {
         ? `图已出（${fallback.actual} 后端）：注意：TikZ 通道不可用（${fallback.reason}），` +
           `当前为简化版渲染，标注可能重叠${(fallback.missing ?? []).length ? `；缺件：${fallback.missing.join('、')}` : ''}`
         : `后端 ${result.backend}${result.page_cm ? `（页面 ${result.page_cm.w}x${result.page_cm.h} cm）` : ''}`
+      const nativeDesign = result.design ?? null
+      const nativeReport = result.report ?? null
+      const nativeLine = nativeDesign
+        ? `原生编译 ${result.engine ?? 'schc'}：${nativeDesign.components} 元件 / ${nativeDesign.nets} 网络 / ${nativeDesign.ports} 端口` +
+          `（${(result.kinds ?? []).join('、') || '无元件'}）`
+        : `布局 ${data.layout ?? '?'}；元件 ${data.elements ?? 0} 个（${(result.kinds ?? []).join('、')}）；` +
+          `地节点 ${data.ground ?? '（无）'}`
+      const reportLine = nativeReport
+        ? `原生自检：ERC ${nativeReport.erc?.errors?.length ?? 0} / DRC ${nativeReport.drc?.errors?.length ?? 0}；` +
+          `可读性 ${nativeReport.readability?.score ?? '?'}（重叠 ${nativeReport.readability?.label_overlap ?? 0}、` +
+          `压线 ${nativeReport.readability?.label_on_wire ?? 0}、交叉 ${nativeReport.readability?.crossings ?? 0}）`
+        : ''
       const summary = [
         `已出图：${result.out}（${result.width}x${result.height} px，${result.bytes} 字节；SVG：${result.svg}）`,
         backendLine,
         result.backend_note
           ? `通道定性：${result.backend_note}`
           : '',
-        `布局 ${data.layout ?? '?'}；元件 ${data.elements ?? 0} 个（${(result.kinds ?? []).join('、')}）；` +
-          `地节点 ${data.ground ?? '（无）'}`,
+        nativeLine,
+        reportLine,
         data.annotated_voltages || data.annotated_currents
           ? `MNA 红色标注：节点电压 ${data.annotated_voltages} 处、元件电流 ${data.annotated_currents} 处`
-          : (fallback
-              ? '未做 MNA 标注（TikZ 通道与 mpl 网格通道均不支持红色标注；需要标注请用单环小图 + backend:"mpl"）'
+          : (fallback || nativeDesign
+              ? ''
               : '未做 MNA 标注（要联动就把 ee_analyze 返回原样传给 ee_result）'),
         checks.length ? `验算：${checks.join('；')}` : '',
         result.warnings?.length ? `提示：${result.warnings.join('；')}` : '',
@@ -1673,6 +1687,7 @@ function registerTools(ctx) {
         path: result.out,
         svg: result.svg,
         backend: result.backend,
+        engine: result.engine ?? null,
         backend_note: result.backend_note ?? null,
         backend_fallback: fallback ?? undefined,
         page_cm: result.page_cm ?? undefined,
@@ -1681,6 +1696,8 @@ function registerTools(ctx) {
         height: result.height,
         bytes: result.bytes,
         kinds: result.kinds ?? [],
+        design: nativeDesign ?? undefined,
+        report: nativeReport ?? undefined,
         data,
         checks: result.checks ?? [],
         warnings: result.warnings ?? [],

@@ -8,8 +8,10 @@
     render(spec, engine="schc")       -> summary dict（写文件）
     validate(spec)                    -> DesignIR
 
-`engine="schc"` 当前走 v1 TikZ 兼容后端（保证 42+7 黄金图质量）；
-`engine="schc-native"` 走 v2 原生 place/route/label/render 管线。
+`engine="schc"` 走 v3 原生 place/route/label/render 管线；
+`engine="schc-compat"` 保留 v1 TikZ 兼容后端。原生管线默认输出 TikZ，
+显式传 ``render_backend="svg"`` 时直接输出 SVG，并可在 out 为 .png 时
+用 PyMuPDF 栅格化成 PNG（无需 tectonic）。
 """
 from __future__ import annotations
 
@@ -28,6 +30,32 @@ def validate(spec: dict[str, Any]) -> Design:
     return design
 
 
+def _rasterize_svg(svg_path: str, png_path: str, dpi: int = 300) -> tuple[int, int]:
+    """SVG → PNG using PyMuPDF's vector renderer (no browser/TeX needed)."""
+    try:
+        import pymupdf  # type: ignore
+    except Exception:
+        try:
+            import fitz as pymupdf  # type: ignore
+        except Exception as exc:  # pragma: no cover - dependency guard
+            raise RuntimeError(
+                "render_backend=svg 且 out 为 PNG 时需要 pymupdf 栅格化；"
+                "请安装 pymupdf 或把 out 改为 .svg") from exc
+    doc = pymupdf.open(svg_path)
+    try:
+        if doc.page_count < 1:
+            raise RuntimeError("SVG 栅格化失败：没有可用页面")
+        page = doc[0]
+        pix = page.get_pixmap(dpi=dpi, alpha=False)
+        parent = os.path.dirname(os.path.abspath(png_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        pix.save(png_path)
+        return int(pix.width), int(pix.height)
+    finally:
+        doc.close()
+
+
 def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     """v2 原生编译：place → route → label → TikZ（SVG fallback）。"""
     from .symbols import LIBRARY_DIR, load_library
@@ -42,18 +70,13 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     # the label solver to fake clearance.
     render_config: dict[str, Any] = {}
     if any(getattr(sheet, "ports", None) for sheet in design.sheets):
-        render_config = {"margin": 0.75, "port_labels_outside": True}
-    from .symbols.canonical import GATE_KINDS
-    digital_only = bool(design.sheets) and all(
-        all(component.kind in GATE_KINDS for component in sheet.components)
-        and len(sheet.components) >= 4
-        for sheet in design.sheets if sheet.components)
+        render_config = {"margin": 0.3, "port_labels_outside": False}
     route_config = dict(render_config)
-    if digital_only:
-        # Gate pins are deliberately at ±0.175/±0.525 around the symbol
-        # centre; a 0.05-cell route grid resolves those endpoints instead of
-        # snapping them to 0.5 and leaving open stubs.
-        route_config["grid"] = 0.05
+    # Native Hanan grid already adds every pin/escape coordinate exactly; the
+    # old digital-only 0.05 uniform lattice made A* 30-100x slower without
+    # improving reachability.
+    route_config.setdefault("grid", 0.5)
+    route_config.setdefault("wire_clearance", 0.04)
     placement = solve_placement(design, symbols, render_config or None)
     routed = solve_route(design, placement, symbols, route_config or None)
     labeled = solve_labels(design, routed, symbols, render_config or None)
@@ -63,11 +86,27 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     if str(spec.get("render_backend") or "").strip().lower() == "svg":
         from .render import svg as render_svg
 
-        svg_path = out[:-4] + ".svg" if out.lower().endswith(".png") else out
-        render_svg.write(labeled, svg_path)
-        return {"ok": True, "backend": "schc-svg", "out": out,
-                "svg": svg_path, "page_cm": labeled.get("page"),
-                "label_stats": labeled.get("label_stats")}
+        wants_png = out.lower().endswith(".png")
+        svg_path = out[:-4] + ".svg" if wants_png else out
+        render_svg.write(labeled, svg_path, config=render_config or None)
+        png_path = out if wants_png else None
+        width = height = None
+        if png_path:
+            width, height = _rasterize_svg(svg_path, png_path)
+            bytes_ = os.path.getsize(png_path)
+        else:
+            bytes_ = os.path.getsize(svg_path)
+        from .verify.report import build as build_report
+        report = build_report(design, routed=routed, labeled=labeled,
+                              symbols=symbols, config=render_config or None)
+        result = {"ok": True, "backend": "schc-svg", "out": png_path or svg_path,
+                  "svg": svg_path, "page_cm": labeled.get("page"),
+                  "label_stats": labeled.get("label_stats"),
+                  "report": report, "width": width, "height": height,
+                  "bytes": bytes_}
+        if png_path:
+            result["png"] = png_path
+        return result
 
     from .render import sidecar as render_sidecar
     from .render import tikz as render_tikz
@@ -107,8 +146,9 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
     result["backend"] = "schc-tikz"
     result["label_stats"] = labeled.get("label_stats")
     result["geom"] = sidecar_path
-    result["report"] = build_report(design, routed=routed, labeled=labeled,
-                                    symbols=symbols)
+    report = build_report(design, routed=routed, labeled=labeled,
+                          symbols=symbols, config=render_config or None)
+    result["report"] = report
     return result
 
 

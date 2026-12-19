@@ -30,6 +30,9 @@ class Obstacles:
     wire_segments: list[tuple[str, Point, Point]] = field(default_factory=list)
     junctions: list[Point] = field(default_factory=list)
     page_rect: Rect | None = None
+    # Fixed page text (port names, page number, title block): labels must not
+    # sit on top of these annotations.
+    fixed_rects: list[tuple[str, Rect]] = field(default_factory=list)
     clearance: float = 0.05
     _index: dict | None = field(default=None, init=False, repr=False, compare=False)
 
@@ -118,6 +121,10 @@ def candidate_conflicts(cand: LabelCandidate, obstacles: Obstacles,
             break
     if obstacles.page_rect is not None and not _rect_inside(cand.rect, obstacles.page_rect):
         reasons.append("page")
+    for fixed_id, fixed in obstacles.fixed_rects:
+        if rects_overlap(box, fixed):
+            reasons.append("annotation:%s" % fixed_id)
+            break
     for p1, p2 in _leader_segments(cand):
         lx0 = p1.x if p1.x <= p2.x else p2.x
         lx1 = p2.x if p1.x <= p2.x else p1.x
@@ -130,6 +137,10 @@ def candidate_conflicts(cand: LabelCandidate, obstacles: Obstacles,
             if segment_rect_intersects(p1, p2, ink):
                 reasons.append("leader-symbol:%s" % ref)
                 break
+        if any(segment_rect_intersects(p1, p2, fixed)
+               for _fid, fixed in obstacles.fixed_rects):
+            reasons.append("leader-annotation")
+            break
     return reasons
 
 def _rect_inside(inner: Rect, outer: Rect) -> bool:

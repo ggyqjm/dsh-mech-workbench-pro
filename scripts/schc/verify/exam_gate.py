@@ -69,11 +69,16 @@ def _style(labeled: Mapping[str, Any]) -> dict[str, float]:
     return {"cell_cm": float(cell_cm), "size_pt": float(size_pt)}
 
 
-def _scene(labeled: Mapping[str, Any], page: pages.PageView) -> dict[str, Any]:
+def _scene(labeled: Mapping[str, Any], page: pages.PageView,
+           config: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Build the shared render scene for one page (exact rects)."""
     from ..render import sidecar as render_sidecar
 
-    return render_sidecar.build(dict(labeled), page=page.to_dict())
+    try:
+        return render_sidecar.build(dict(labeled), page=page.to_dict(),
+                                    config=config)
+    except TypeError:
+        return render_sidecar.build(dict(labeled), page=page.to_dict())
 
 
 def _component_geoms(labeled: Mapping[str, Any], symbols: Mapping[str, Any],
@@ -189,7 +194,7 @@ def analyse_page(design: ir.Design, page: pages.PageView,
                                "pin_gaps": [], "off_grid": []}
     defects = 0
     try:
-        scene = _scene(labeled, page)
+        scene = _scene(labeled, page, cfg)
     except Exception as exc:  # noqa: BLE001 - a gate must name the failure
         hard.append("scene-unavailable: %s: %s" % (type(exc).__name__, exc))
         return {"page": page.id, "status": "error", "hard": hard, "soft": soft,
@@ -228,10 +233,26 @@ def analyse_page(design: ir.Design, page: pages.PageView,
         if isinstance(item, Mapping):
             anchors.append((str(item.get("net") or ""),
                             Point(float(item.get("x", 0.0)), float(item.get("y", 0.0)))))
-    for port in page.ports:
+    seen_ports: set[tuple[str, float, float]] = set()
+    for port in list(page.ports or []) + list(scene.get("ports") or []):
         if isinstance(port, Mapping) and "x" in port and "y" in port:
-            anchors.append((str(port.get("net") or ""),
-                            Point(float(port["x"]), float(port["y"]))))
+            px, py = float(port["x"]), float(port["y"])
+            key = (str(port.get("net") or ""), round(px, 6), round(py, 6))
+            if key in seen_ports:
+                continue
+            seen_ports.add(key)
+            anchors.append((key[0], Point(px, py)))
+            # The router's page-port lead reaches from the frame border to an
+            # interior terminal; both ends belong to the port anchor.
+            side = str(port.get("side") or "")
+            inward = 0.35
+            ix, iy = px, py
+            if side == "left": ix += inward
+            elif side == "right": ix -= inward
+            elif side == "bottom": iy += inward
+            elif side == "top": iy -= inward
+            if (side in ("left", "right", "top", "bottom")):
+                anchors.append((key[0], Point(ix, iy)))
     dangling: list[list[float]] = []
     for index, (net, a, b) in enumerate(segments):
         for point in (a, b):
@@ -265,7 +286,14 @@ def analyse_page(design: ir.Design, page: pages.PageView,
     for geom in geoms.values():
         for name, point in geom.pins.items():
             key = "%s.%s" % (geom.ref, name)
-            if open_ports and pin_net.get(key) in single_pin_nets:
+            # Pins that are not part of any net (unused/NC symbol pins) must
+            # not be asked for a wire; only connected pins participate in D2.
+            if key not in pin_net:
+                continue
+            # A net with a single pin is an intentional open terminal: no
+            # wire can reach another pin, and the router deliberately draws no
+            # floating stub for it.
+            if pin_net.get(key) in single_pin_nets:
                 continue
             best = min((_dist_seg(point, a, b) for _wn, a, b in segments),
                        default=float("inf"))

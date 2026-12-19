@@ -384,6 +384,22 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
             stats["wire_length"] + wire_length(segments), 6)
         page_route = dict(route)
         page_route["opens"] = page_open_items
+        # Exact port anchor points for this page (including auto-created
+        # inter-page ports that are absent from ``design.sheets.ports``).
+        port_points: list[Point] = []
+        route_page = next((item for item in (route.get("pages") or [])
+                           if isinstance(item, Mapping)
+                           and str(item.get("id") or "") == page_id), None)
+        if route_page is not None:
+            try:
+                from ..port_layout import port_slots as _port_slots
+                for slot in _port_slots(route_page.get("ports") or [],
+                                        float(route_page.get("w") or 0.0),
+                                        float(route_page.get("h") or 0.0),
+                                        page_margin):
+                    port_points.append(Point(float(slot["x"]), float(slot["y"])))
+            except Exception:
+                port_points = []
         page_refs = set(page_geoms)
         page_nets = [net for net in sheet_page.nets
                      if any(pin.component in page_refs for pin in net.pins)]
@@ -529,7 +545,8 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                     if _endpoint_connected(seg, point, segments, pin_pos, pin_net,
                                            junctions, page_route, cfg,
                                            port_nets=port_nets, page=page,
-                                           margin=page_margin):
+                                           margin=page_margin,
+                                           port_points=port_points):
                         continue
                     findings.append(model.violation(
                         "DRC-004", "error",
@@ -642,7 +659,8 @@ def _endpoint_connected(seg: Segment, point: Point, segments: Sequence[Segment],
                         route: Mapping[str, Any], cfg: Mapping[str, Any],
                         port_nets: frozenset[str] = frozenset(),
                         page: tuple[float, float] | None = None,
-                        margin: float = 0.3) -> bool:
+                        margin: float = 0.3,
+                        port_points: Sequence[Point] = ()) -> bool:
     # pin of the same net
     for key, (pin_point, net) in pin_pos.items():
         if net == seg.net and point.distance_to(pin_point) <= cfg["pin_tol"]:
@@ -655,6 +673,10 @@ def _endpoint_connected(seg: Segment, point: Point, segments: Sequence[Segment],
         if other is seg or other.net != seg.net:
             continue
         if _point_on(other, point, cfg["endpoint_tol"]):
+            return True
+    # Exact page port anchor (external or auto inter-page port)
+    for pp in port_points:
+        if point.distance_to(pp) <= max(float(cfg.get("pin_tol", 0.06)), 0.06):
             return True
     # page port terminal: the router ends a port net exactly on the page edge
     # (the arrow glyph is drawn there).  Without this, every Port<>gate net

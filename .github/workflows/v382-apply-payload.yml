@@ -28,9 +28,9 @@ jobs:
           if [ "$got" = "0" ]; then echo 'payload not ready'; exit 0; fi
           if [ ! -f /tmp/v382.patch ]; then xz -dc /tmp/v382.patch.xz > /tmp/v382.patch; fi
           test "$(sha256sum /tmp/v382.patch | cut -d' ' -f1)" = "5d2cca28adb891e1786fd728e3be028a8e3a624ce9b23649fbaa1ddf26d84e8c"
-          git apply --check /tmp/v382.patch
-          git apply /tmp/v382.patch
-          rm -rf .v382_payload .github/workflows/v382-apply-payload.yml
+          git apply --check --exclude=.github/workflows/selftest.yml /tmp/v382.patch
+          git apply --exclude=.github/workflows/selftest.yml /tmp/v382.patch
+          rm -rf .v382_payload
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A

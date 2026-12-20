@@ -131,18 +131,90 @@ def classify_orthogonal(a: Point, b: Point, c: Point, d: Point) -> str | None:
     return "cross" if (strict_v and strict_h) else "touch"
 
 
-def _bucket_key(x: float, y: float) -> tuple[int, int]:
-    return (int(math.floor(x / _BUCKET)), int(math.floor(y / _BUCKET)))
+def _bucket_token(bx: int, by: int) -> int:
+    """Pack two signed 32-bit bucket coordinates into one small int key."""
+    return (bx << 32) ^ (by & 0xFFFFFFFF)
 
 
-def _bucket_range(rect: Rect) -> Iterable[tuple[int, int]]:
+def _bucket_key(x: float, y: float) -> int:
+    return _bucket_token(int(math.floor(x / _BUCKET)), int(math.floor(y / _BUCKET)))
+
+
+def _bucket_range(rect: Rect) -> Iterable[int]:
     x0 = int(math.floor(rect.x0 / _BUCKET))
     x1 = int(math.floor(rect.x1 / _BUCKET))
     y0 = int(math.floor(rect.y0 / _BUCKET))
     y1 = int(math.floor(rect.y1 / _BUCKET))
     for bx in range(x0, x1 + 1):
         for by in range(y0, y1 + 1):
-            yield (bx, by)
+            yield _bucket_token(bx, by)
+
+
+def _axis_dist(px: float, py: float, sx0: float, sy0: float, sx1: float,
+               sy1: float, horizontal: bool, clearance: float) -> float:
+    """Exact axis-aligned point->segment distance without allocating Points.
+
+    Near the clearance boundary (where floating rounding could flip <= vs >)
+    fall back to the shared geometry routine to preserve bit-for-bit decisions.
+    """
+    if horizontal:
+        if px < sx0:
+            dx = px - sx0
+        elif px > sx1:
+            dx = px - sx1
+        else:
+            dx = 0.0
+        d = math.hypot(dx, py - sy0)
+    else:
+        if py < sy0:
+            dy = py - sy0
+        elif py > sy1:
+            dy = py - sy1
+        else:
+            dy = 0.0
+        d = math.hypot(px - sx0, dy)
+    if abs(d - clearance) <= 1e-9:
+        p = Point(px, py)
+        if horizontal:
+            return point_segment_distance(p, Point(sx0, sy0), Point(sx1, sy1))
+        return point_segment_distance(p, Point(sx0, sy0), Point(sx0, sy1))
+    return d
+
+
+def _edge_meta(ax: float, ay: float, bx: float, by: float,
+               orientation: int | None, wire_clearance: float) -> tuple:
+    """Precompute immutable bucket/bbox data for one candidate grid edge."""
+    if ax <= bx:
+        cx0, cx1 = ax, bx
+    else:
+        cx0, cx1 = bx, ax
+    if ay <= by:
+        cy0, cy1 = ay, by
+    else:
+        cy0, cy1 = by, ay
+    if orientation is None:
+        ch = abs(ay - by) < EPS
+        cv = abs(ax - bx) < EPS
+    else:
+        ch = orientation == 0
+        cv = not ch
+    pad = wire_clearance if wire_clearance > 0.01 else 0.01
+    qx0, qy0 = cx0 - pad, cy0 - pad
+    qx1, qy1 = cx1 + pad, cy1 + pad
+    floor = math.floor
+    bx0 = floor(qx0)
+    bx1 = floor(qx1)
+    by0 = floor(qy0)
+    by1 = floor(qy1)
+    multi_bucket = bx1 > bx0 or by1 > by0
+    if multi_bucket:
+        tokens = tuple((bx_i << 32) ^ (by_i & 0xFFFFFFFF)
+                       for bx_i in range(bx0, bx1 + 1)
+                       for by_i in range(by0, by1 + 1))
+    else:
+        tokens = ((bx0 << 32) ^ (by0 & 0xFFFFFFFF),)
+    return (cx0, cx1, cy0, cy1, qx0, qy0, qx1, qy1, tokens,
+            multi_bucket, ch, cv)
 
 
 class RouteStore:
@@ -153,8 +225,13 @@ class RouteStore:
         self._segment_objects: dict[int, WireSegment] = {}
         self._next_segment_id = 0
         self._pin_points: dict[str, list[Point]] = {}
-        self._seg_buckets: dict[tuple[int, int], dict[int, WireSegment]] = {}
-        self._pin_buckets: dict[tuple[int, int], set[str]] = {}
+        self._seg_buckets: dict[int, dict[int, WireSegment]] = {}
+        self._pin_buckets: dict[int, set[str]] = {}
+        # Generation stamps for de-duplicating a segment seen in several
+        # spatial buckets during one check_edge call (avoids allocating a set
+        # for every multi-bucket probe).
+        self._seen_stamp: list[int] = []
+        self._query_epoch = 0
 
     # -- population ---------------------------------------------------------
     def set_pin_points(self, net: str, points: Sequence[Point]) -> None:
@@ -183,6 +260,7 @@ class RouteStore:
             sid = self._next_segment_id
             self._next_segment_id += 1
             stored.append((sid, segment))
+            self._seen_stamp.append(0)
             self._segment_objects[sid] = segment
             for bucket in _bucket_range(segment.bbox()):
                 self._seg_buckets.setdefault(bucket, {})[sid] = segment
@@ -252,134 +330,229 @@ class RouteStore:
                    pin_clearance: float = 0.0,
                    allow_node_crossings: bool = False
                    ) -> tuple[bool, float, int]:
+        return self.check_edge_xy(net, a.x, a.y, b.x, b.y, cross_cost,
+                                  allow_crossings, wire_clearance,
+                                  pin_clearance, allow_node_crossings)
+
+    def check_edge_xy(self, net: str, ax: float, ay: float, bx: float, by: float,
+                      cross_cost: float, allow_crossings: bool,
+                      wire_clearance: float = 0.0, pin_clearance: float = 0.0,
+                      allow_node_crossings: bool = False,
+                      orientation: int | None = None
+                      ) -> tuple[bool, float, int]:
         """Check a candidate segment against all other nets.
 
-        Returns ``(blocked, extra_cost, crossing_count)``.
-
-        ``allow_node_crossings`` lets a grid edge end at a point that lies in
-        the *strict interior* of a perpendicular foreign segment.  The A*
-        search only permits such a node as a straight-through crossing (never
-        a turn or endpoint), so the final geometry is a legal schematic
-        crossover, not a T-junction.
+        Returns ``(blocked, extra_cost, crossing_count)``.  The ``_xy`` form
+        accepts raw coordinates; grid callers pass cached metadata through
+        :meth:`check_edge_grid` to avoid recomputing bucket bounds on every
+        A* probe.
         """
-        ax, ay = a.x, a.y
-        bx, by = b.x, b.y
-        cx0 = ax if ax <= bx else bx
-        cx1 = bx if ax <= bx else ax
-        cy0 = ay if ay <= by else by
-        cy1 = by if ay <= by else ay
-        ch = abs(ay - by) < EPS
-        cv = abs(ax - bx) < EPS
-        pad = wire_clearance if wire_clearance > 0.01 else 0.01
-        qx0, qy0 = cx0 - pad, cy0 - pad
-        qx1, qy1 = cx1 + pad, cy1 + pad
-        bx0 = int(math.floor(qx0 / _BUCKET))
-        bx1 = int(math.floor(qx1 / _BUCKET))
-        by0 = int(math.floor(qy0 / _BUCKET))
-        by1 = int(math.floor(qy1 / _BUCKET))
-        multi_bucket = bx1 > bx0 or by1 > by0
+        meta = _edge_meta(ax, ay, bx, by, orientation, wire_clearance)
+        return self.check_edge_grid(
+            net, meta, ax, ay, bx, by, cross_cost, allow_crossings,
+            wire_clearance, pin_clearance, allow_node_crossings)
 
+    def check_edge_grid(self, net: str, meta: tuple, ax: float, ay: float,
+                        bx: float, by: float, cross_cost: float,
+                        allow_crossings: bool, wire_clearance: float = 0.0,
+                        pin_clearance: float = 0.0,
+                        allow_node_crossings: bool = False
+                        ) -> tuple[bool, float, int]:
+        """Check a grid edge using precomputed bucket/bounds metadata."""
+        eps = EPS
+        axis_dist = _axis_dist
+        psd = point_segment_distance
+        classify = classify_orthogonal
+        point_cls = Point
+        on_seg = on_segment
+        (cx0, cx1, cy0, cy1, qx0, qy0, qx1, qy1, tokens, multi_bucket,
+         ch, cv) = meta
+        a_point = None
+        b_point = None
         extra = 0.0
         crossings = 0
-        seen_segments: set[int] | None = set() if multi_bucket else None
         segments_by_bucket = self._seg_buckets
-        for bx_i in range(bx0, bx1 + 1):
-            for by_i in range(by0, by1 + 1):
-                bucket = segments_by_bucket.get((bx_i, by_i))
-                if not bucket:
+        if multi_bucket:
+            self._query_epoch += 1
+            epoch = self._query_epoch
+            stamps = self._seen_stamp
+        for bucket_key in tokens:
+            bucket = segments_by_bucket.get(bucket_key)
+            if not bucket:
+                continue
+            for sid, other in bucket.items():
+                if multi_bucket:
+                    if stamps[sid] == epoch:
+                        continue
+                    stamps[sid] = epoch
+                if other.net == net:
                     continue
-                for sid, other in bucket.items():
-                    if seen_segments is not None:
-                        if sid in seen_segments:
-                            continue
-                        seen_segments.add(sid)
-                    if other.net == net:
-                        continue
-                    ox0 = other.x0
-                    ox1 = other.x1
-                    oy0 = other.y0
-                    oy1 = other.y1
-                    if (ox1 < qx0 - EPS or qx1 < ox0 - EPS
-                            or oy1 < qy0 - EPS or qy1 < oy0 - EPS):
-                        continue
-                    relation = classify_orthogonal(a, b, other.a, other.b)
-                    if relation == "overlap":
-                        return True, 0.0, 0
-                    if relation == "touch":
-                        allowed_cross = False
-                        if (allow_node_crossings and allow_crossings
-                                and ch != other.horizontal):
-                            # Candidate is perpendicular to the foreign
-                            # segment.  A legal grid crossing touches the
-                            # foreign segment at an endpoint of this edge;
-                            # the contact point must be strictly interior to
-                            # the foreign segment.
-                            if ch:  # candidate horizontal, other vertical
-                                cx, cy = other.a.x, a.y
-                                if (other.y0 + EPS < cy < other.y1 - EPS
-                                        and abs(cy - a.y) <= EPS
-                                        and min(a.x, b.x) - EPS <= cx <= max(a.x, b.x) + EPS):
-                                    allowed_cross = True
-                            else:  # candidate vertical, other horizontal
-                                cx, cy = a.x, other.a.y
-                                if (other.x0 + EPS < cx < other.x1 - EPS
-                                        and abs(cx - a.x) <= EPS
-                                        and min(a.y, b.y) - EPS <= cy <= max(a.y, b.y) + EPS):
-                                    allowed_cross = True
-                        if allowed_cross:
-                            crossings += 1
-                            extra += cross_cost * 0.5
-                            continue
-                        return True, 0.0, 0
-                    if relation == "cross":
-                        if not allow_crossings:
+                ox0 = other._x0
+                ox1 = other._x1
+                oy0 = other._y0
+                oy1 = other._y1
+                if (ox1 < qx0 - eps or qx1 < ox0 - eps
+                        or oy1 < qy0 - eps or qy1 < oy0 - eps):
+                    continue
+                oh = other._horizontal
+                # Inline orthogonal classification, identical to
+                # classify(a, b, other.a, other.b).
+                relation: str | None = None
+                if ch:
+                    if oh:
+                        if abs(ay - oy0) <= eps:
+                            overlap = (cx1 if cx1 < ox1 else ox1) - (
+                                cx0 if cx0 > ox0 else ox0)
+                            if overlap > eps:
+                                return True, 0.0, 0
+                            if abs(overlap) <= eps:
+                                relation = "touch"
+                    else:
+                        vx = ox0
+                        if (cx0 - eps <= vx <= cx1 + eps
+                                and oy0 - eps <= ay <= oy1 + eps):
+                            if cx0 + eps < vx < cx1 - eps and oy0 + eps < ay < oy1 - eps:
+                                relation = "cross"
+                            else:
+                                relation = "touch"
+                elif cv:
+                    if oh:
+                        if (ox0 - eps <= ax <= ox1 + eps
+                                and cy0 - eps <= oy0 <= cy1 + eps):
+                            if cy0 + eps < oy0 < cy1 - eps and ox0 + eps < ax < ox1 - eps:
+                                relation = "cross"
+                            else:
+                                relation = "touch"
+                    elif abs(ax - ox0) <= eps:
+                        overlap = (cy1 if cy1 < oy1 else oy1) - (
+                            cy0 if cy0 > oy0 else oy0)
+                        if overlap > eps:
                             return True, 0.0, 0
-                        crossings += 1
-                        extra += cross_cost
-                        continue
+                        if abs(overlap) <= eps:
+                            relation = "touch"
+                else:
+                    # Candidate segments are always orthogonal; keep the
+                    # original classifier as a defensive fallback.
+                    if a_point is None:
+                        a_point = point_cls(ax, ay)
+                        b_point = point_cls(bx, by)
+                    relation = classify(a_point, b_point, other.a, other.b)
+                if relation is None:
                     if wire_clearance > 0.0:
-                        if ch and other.horizontal:
-                            distance = abs(ay - other.a.y)
+                        if ch and oh:
+                            distance = abs(ay - oy0)
                             overlap_end = cx1 if cx1 < ox1 else ox1
                             overlap_start = cx0 if cx0 > ox0 else ox0
-                            if (EPS < distance < wire_clearance - EPS
-                                    and overlap_end - overlap_start > EPS):
+                            if (eps < distance < wire_clearance - eps
+                                    and overlap_end - overlap_start > eps):
                                 return True, 0.0, 0
-                        if cv and other.vertical:
-                            distance = abs(ax - other.a.x)
+                        if cv and not oh:
+                            distance = abs(ax - ox0)
                             overlap_end = cy1 if cy1 < oy1 else oy1
                             overlap_start = cy0 if cy0 > oy0 else oy0
-                            if (EPS < distance < wire_clearance - EPS
-                                    and overlap_end - overlap_start > EPS):
+                            if (eps < distance < wire_clearance - eps
+                                    and overlap_end - overlap_start > eps):
                                 return True, 0.0, 0
-                        # Near-miss endpoint clearance: DRC flags an endpoint
-                        # within 0.03 of a foreign segment even when the two
-                        # segments do not intersect.
-                        oa, ob = other.a, other.b
-                        if (point_segment_distance(a, oa, ob) <= wire_clearance
-                                or point_segment_distance(b, oa, ob) <= wire_clearance
-                                or point_segment_distance(oa, a, b) <= wire_clearance
-                                or point_segment_distance(ob, a, b) <= wire_clearance):
-                            return True, 0.0, 0
+                        oa = other.a
+                        ob = other.b
+                        if ch or cv:
+                            if ch:
+                                # candidate horizontal; other horizontal or vertical
+                                if axis_dist(ax, ay, ox0, oy0, ox1, oy1, oh, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                                if axis_dist(bx, by, ox0, oy0, ox1, oy1, oh, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                                if axis_dist(oa.x, oa.y, cx0, ay, cx1, ay, True, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                                if axis_dist(ob.x, ob.y, cx0, ay, cx1, ay, True, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                            else:
+                                if axis_dist(ax, ay, ox0, oy0, ox1, oy1, oh, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                                if axis_dist(bx, by, ox0, oy0, ox1, oy1, oh, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                                if axis_dist(oa.x, oa.y, ax, cy0, ax, cy1, False, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                                if axis_dist(ob.x, ob.y, ax, cy0, ax, cy1, False, wire_clearance) <= wire_clearance:
+                                    return True, 0.0, 0
+                        else:
+                            if a_point is None:
+                                a_point = point_cls(ax, ay)
+                                b_point = point_cls(bx, by)
+                            if (psd(a_point, oa, ob) <= wire_clearance
+                                    or psd(b_point, oa, ob) <= wire_clearance
+                                    or psd(oa, a_point, b_point) <= wire_clearance
+                                    or psd(ob, a_point, b_point) <= wire_clearance):
+                                return True, 0.0, 0
+                    continue
+                if relation == "overlap":
+                    return True, 0.0, 0
+                if relation == "touch":
+                    allowed_cross = False
+                    if (allow_node_crossings and allow_crossings and ch != oh):
+                        if ch:  # candidate horizontal, other vertical
+                            if (oy0 + eps < ay < oy1 - eps
+                                    and cx0 - eps <= ox0 <= cx1 + eps):
+                                allowed_cross = True
+                        else:  # candidate vertical, other horizontal
+                            if (ox0 + eps < ax < ox1 - eps
+                                    and cy0 - eps <= oy0 <= cy1 + eps):
+                                allowed_cross = True
+                    if allowed_cross:
+                        crossings += 1
+                        extra += cross_cost * 0.5
+                        continue
+                    return True, 0.0, 0
+                # relation == "cross"
+                if not allow_crossings:
+                    return True, 0.0, 0
+                crossings += 1
+                extra += cross_cost
+                continue
         # Never pass through another net's pin.
-        checked_pin_nets: set[str] = set()
         pin_buckets = self._pin_buckets
         if pin_buckets:
+            checked_pin_nets = None
             pin_points = self._pin_points
-            for bx_i in range(bx0, bx1 + 1):
-                for by_i in range(by0, by1 + 1):
-                    pin_bucket = pin_buckets.get((bx_i, by_i))
-                    if not pin_bucket:
+            for bucket_key in tokens:
+                pin_bucket = pin_buckets.get(bucket_key)
+                if not pin_bucket:
+                    continue
+                if multi_bucket and checked_pin_nets is None:
+                    checked_pin_nets = set()
+                for pin_net in pin_bucket:
+                    if pin_net == net:
                         continue
-                    for pin_net in pin_bucket:
-                        if pin_net == net or pin_net in checked_pin_nets:
+                    if checked_pin_nets is not None:
+                        if pin_net in checked_pin_nets:
                             continue
                         checked_pin_nets.add(pin_net)
-                        for point in pin_points.get(pin_net, ()):
-                            if on_segment(a, b, point):
+                    for point in pin_points.get(pin_net, ()):
+                        if ch:
+                            if abs(point.y - ay) <= eps and cx0 - eps <= point.x <= cx1 + eps:
                                 return True, 0.0, 0
-                            if pin_clearance > 0.0:
-                                if point_segment_distance(point, a, b) <= pin_clearance + EPS:
+                        elif cv:
+                            if abs(point.x - ax) <= eps and cy0 - eps <= point.y <= cy1 + eps:
+                                return True, 0.0, 0
+                        else:
+                            if a_point is None:
+                                a_point = point_cls(ax, ay)
+                                b_point = point_cls(bx, by)
+                            if on_seg(a_point, b_point, point):
+                                return True, 0.0, 0
+                        if pin_clearance > 0.0:
+                            if ch or cv:
+                                if ch:
+                                    if axis_dist(point.x, point.y, cx0, ay, cx1, ay, True, wire_clearance) <= pin_clearance + eps:
+                                        return True, 0.0, 0
+                                else:
+                                    if axis_dist(point.x, point.y, ax, cy0, ax, cy1, False, wire_clearance) <= pin_clearance + eps:
+                                        return True, 0.0, 0
+                            else:
+                                if a_point is None:
+                                    a_point = point_cls(ax, ay)
+                                    b_point = point_cls(bx, by)
+                                if psd(point, a_point, b_point) <= pin_clearance + eps:
                                     return True, 0.0, 0
         return False, extra, crossings
 

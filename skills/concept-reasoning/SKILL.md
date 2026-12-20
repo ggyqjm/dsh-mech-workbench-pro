@@ -48,7 +48,7 @@ description: 判断题与简答题的作答骨架。学生发来「判断/简答
 - `{"op":"claim_judge","claim":"...","course":"comm|..."}`：查知识库易错点，返回 `verdict`、`matched`、`why`/`reason`、`anchor.source`；未命中时 `matched:false`，不得编造出处。
 - `{"op":"short_rubric","question":"...","max_score":N}`：返回评分要点 `rubric:[{item,score}]` 与 `total`，并核对 `total == max_score`。
 
-## 运行时调用建议（v3.6.0）
+## 运行时调用建议（v3.7.0）
 
 - `claim_judge` / `claim_split` / `short_rubric` 走 `concept.py` 常驻 worker 与确定性缓存：同一命题/同一题面（键序无关）二次调用亚毫秒返回，适合多轮复核同一条说法。
 - 知识库判定只依赖返回的 `matched/verdict/why/anchor.source`，缓存不会改变结论或证据；不要为了让 `unknown` 变成 true/false 而改写命题反复试探（改写属于新 spec，会正常重算）。

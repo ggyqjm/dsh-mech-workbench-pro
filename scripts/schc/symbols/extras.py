@@ -110,15 +110,16 @@ def _coax(kind: str, desc: str) -> SymbolSpec:
 
 
 def _power(kind: str, label: str, desc: str, *, ground: bool = False) -> SymbolSpec:
-    body = [_poly([(0.0, 0.5), (0.0, 0.18)])]
+    # 标签避开竖引线/接地横线；VCC 类横杠在上、文字在下，地符号文字下沉。
+    body = [_poly([(0.0, 0.5), (0.0, 0.16 if ground else 0.20)])]
     if ground:
         body.extend([_poly([(-0.30, 0.16), (0.30, 0.16)]),
-                     _poly([(-0.20, 0.04), (0.20, 0.04)]),
-                     _poly([(-0.10, -0.08), (0.10, -0.08)])])
-        body.append(_text(0.0, -0.26, label, 0.5))
+                     _poly([(-0.20, 0.03), (0.20, 0.03)]),
+                     _poly([(-0.10, -0.10), (0.10, -0.10)])])
+        body.append(_text(0.0, -0.34, label, 0.44))
     else:
-        body.extend([_poly([(-0.16, 0.18), (0.16, 0.18)]),
-                     _text(0.0, 0.30, label, 0.5)])
+        body.extend([_poly([(-0.18, 0.20), (0.18, 0.20)]),
+                     _text(0.0, 0.0, label, 0.46)])
     pins = [_pin("1", 0.0, 0.5, "up", 1, "power_in")]
     return _finish(kind, "power", body, pins, desc)
 
@@ -374,10 +375,27 @@ def _diodes() -> dict[str, SymbolSpec]:
 # ---------------------------------------------------------------------------
 def _transistor() -> dict[str, SymbolSpec]:
     out = {}
-    out["Q_darlington"] = _box_symbol(
-        "Q_darlington", "transistor", 0.55, 0.40,
-        [("B", "left", 0.0, "input"), ("C", "top", 0.3, "passive"),
-         ("E", "bottom", 0.3, "passive")], "DAR", "达林顿晶体管")
+    # 达林顿 NPN 对：两只晶体管复合，B 为第一只基极，C 共集，E 为第二只发射极
+    dar = [
+        _poly([(-0.70, 0.0), (-0.46, 0.0)]),
+        _poly([(-0.46, -0.16), (-0.46, 0.20)], 1.8),
+        _poly([(-0.46, 0.12), (-0.22, 0.28), (-0.10, 0.42)]),
+        _poly([(-0.10, 0.42), (0.46, 0.42)]),
+        _poly([(0.16, 0.42), (0.16, 0.55)]),
+        _poly([(-0.46, -0.08), (-0.20, -0.22)]),
+        _arrow_head((-0.46, -0.08), (-0.20, -0.22), at=0.96, size=0.10),
+        _poly([(-0.20, -0.22), (0.16, -0.22)]),
+        _poly([(0.16, -0.30), (0.16, -0.04)], 1.8),
+        _poly([(0.16, -0.12), (0.42, 0.04), (0.46, 0.42)]),
+        _poly([(0.16, -0.28), (0.44, -0.42)]),
+        _arrow_head((0.16, -0.28), (0.44, -0.42), at=0.96, size=0.10),
+        _poly([(0.44, -0.42), (0.56, -0.48), (0.56, -0.55)]),
+    ]
+    out["Q_darlington"] = _finish(
+        "Q_darlington", "transistor", dar,
+        [_pin("B", -0.70, 0.0, "left", 1, "input"),
+         _pin("C", 0.16, 0.55, "up", 2, "passive"),
+         _pin("E", 0.56, -0.55, "down", 3, "passive")], "达林顿晶体管（NPN 复合）")
     out["Q_npn_array"] = _box_symbol(
         "Q_npn_array", "transistor", 0.60, 0.50,
         [("b1", "left", 0.6, "input"), ("b2", "left", -0.6, "input"),
@@ -404,25 +422,38 @@ def _transistor() -> dict[str, SymbolSpec]:
         "PMOSx2", "双 P 沟道 MOSFET")
 
     def _ujt(kind: str, desc: str, *, put: bool = False) -> SymbolSpec:
-        body = [_poly([(0.0, -0.35), (0.0, 0.35)], 1.8),
-                _poly([(0.0, 0.35), (0.0, 0.55)]),
-                _poly([(0.0, -0.35), (0.0, -0.55)]),
-                _poly([(-0.50, 0.0), (-0.10, 0.0)]),
-                _arrow_head((-0.10, 0.0), (0.0, 0.06), at=0.95, size=0.10)]
-        pins = [_pin("A", -0.50, 0.0, "left", 1),
-                _pin("B2", 0.0, 0.55, "up", 2),
-                _pin("B1", 0.0, -0.55, "down", 3)]
+        # 国标单结晶体管：基极条 + 斜向发射极箭头指向基极条；PUT 增加门极引线
+        body = [_poly([(0.08, -0.35), (0.08, 0.35)], 1.9),
+                _poly([(0.08, 0.35), (0.08, 0.55)]),
+                _poly([(0.08, -0.35), (0.08, -0.55)]),
+                _poly([(-0.55, 0.10), (-0.16, 0.10)]),
+                _poly([(-0.16, 0.10), (0.06, 0.0)]),
+                _arrow_head((-0.16, 0.10), (0.06, 0.0), at=0.94, size=0.11)]
+        pins = [_pin("A", -0.55, 0.10, "left", 1),
+                _pin("B2", 0.08, 0.55, "up", 2),
+                _pin("B1", 0.08, -0.55, "down", 3)]
         if put:
-            body.append(_poly([(0.0, 0.0), (0.50, 0.0)]))
-            pins.append(_pin("G", 0.50, 0.0, "right", 4))
+            body.append(_poly([(0.08, -0.22), (0.55, -0.22)]))
+            pins.append(_pin("G", 0.55, -0.22, "right", 4))
         return _finish(kind, "transistor", body, pins, desc)
 
     out["UJT"] = _ujt("UJT", "单结晶体管")
     out["PUT"] = _ujt("PUT", "可编程单结晶体管", put=True)
-    out["M_gan"] = _box_symbol(
-        "M_gan", "transistor", 0.50, 0.40,
-        [("G", "left", 0.0, "input"), ("D", "top", 0.25, "passive"),
-         ("S", "bottom", 0.25, "passive")], "GaN", "GaN HEMT")
+    # GaN HEMT 按 N 沟道耗尽型 MOSFET 画法（栅极绝缘、连续沟道、源/漏对称）
+    gan = [
+        _poly([(-0.55, 0.0), (-0.24, 0.0)]),
+        _poly([(-0.24, -0.24), (-0.24, 0.24)], 1.8),
+        _poly([(-0.10, -0.27), (-0.10, 0.27)], 1.8),
+        _poly([(0.16, 0.45), (0.16, 0.22), (-0.10, 0.22)]),
+        _poly([(0.16, -0.45), (0.16, -0.22), (-0.10, -0.22)]),
+        _poly([(-0.10, 0.0), (0.10, 0.0)]),
+        _arrow_head((-0.10, 0.0), (0.10, 0.0), at=0.95, size=0.09),
+    ]
+    out["M_gan"] = _finish(
+        "M_gan", "transistor", gan,
+        [_pin("G", -0.55, 0.0, "left", 1, "input"),
+         _pin("D", 0.16, 0.45, "up", 2, "passive"),
+         _pin("S", 0.16, -0.45, "down", 3, "passive")], "GaN HEMT")
     return out
 
 
@@ -533,13 +564,39 @@ def _gate_box(kind: str, label: str, desc: str, inputs: int, *, bubble: bool = F
     return spec
 
 
+def _gate_ansi3(kind: str, base_kind: str, desc: str) -> SymbolSpec:
+    """三输入门沿用与二输入门一致的 ANSI 特征形，避免同图混用矩形 IEC 框。"""
+    from .canonical import canonical_gates
+    base = canonical_gates()[base_kind]
+    body = []
+    for prim in base.body:
+        if (prim.get("op") == "polyline" and len(prim.get("pts") or []) == 2
+                and abs(float(prim["pts"][0][0]) + 0.1) < 1e-6
+                and abs(float(prim["pts"][1][0]) + 0.1) < 1e-6):
+            continue  # 去掉原二输入引线，按三输入重画
+        body.append(prim)
+    # 输入引线终点落在门体左缘（AND 为 x=0，OR/XOR 为 x≈0.086）
+    x_in = 0.0 if base_kind in ("AND", "NAND") else 0.085729
+    for y in (0.24, 0.0, -0.24):
+        body.append(_poly([(-0.10, y), (x_in, y)]))
+    pins = [_pin("in1", -0.10, 0.24, "left", 1, "input"),
+            _pin("in2", -0.10, 0.0, "left", 2, "input"),
+            _pin("in3", -0.10, -0.24, "left", 3, "input")]
+    out_pin = next(p for p in base.pins if str(p["name"]) == "out")
+    pins.append(dict(out_pin, number="4"))
+    return SymbolSpec(kind=kind, klass="logic", pins=pins, body=body,
+                      native={"anchor": "center"}, bbox=_tight_bbox(pins, body),
+                      texts=[], variants={}, capability="both",
+                      description=desc, anchor_frame="block")
+
+
 def _logic() -> dict[str, SymbolSpec]:
     out = {}
-    out["AND3"] = _gate_box("AND3", "&", "三输入与门", 3)
-    out["OR3"] = _gate_box("OR3", "≥1", "三输入或门", 3)
-    out["NAND3"] = _gate_box("NAND3", "&", "三输入与非门", 3, bubble=True)
-    out["NOR3"] = _gate_box("NOR3", "≥1", "三输入或非门", 3, bubble=True)
-    out["XOR3"] = _gate_box("XOR3", "=1", "三输入异或门", 3)
+    out["AND3"] = _gate_ansi3("AND3", "AND", "三输入与门")
+    out["OR3"] = _gate_ansi3("OR3", "OR", "三输入或门")
+    out["NAND3"] = _gate_ansi3("NAND3", "NAND", "三输入与非门")
+    out["NOR3"] = _gate_ansi3("NOR3", "NOR", "三输入或非门")
+    out["XOR3"] = _gate_ansi3("XOR3", "XOR", "三输入异或门")
     out["AOI"] = _gate_box("AOI", "&≥1", "与或非门", 4)
     out["OAI"] = _gate_box("OAI", "≥1&", "或与非门", 4)
 
@@ -744,10 +801,15 @@ def _transducer() -> dict[str, SymbolSpec]:
     out["BUZZER"] = _finish("BUZZER", "transducer", buzzer,
                             [_pin("1", -0.5, 0.0, "left", 1),
                              _pin("2", 0.5, 0.0, "right", 2)], "蜂鸣器")
-    out["PHOTOTRANSISTOR"] = _box_symbol(
-        "PHOTOTRANSISTOR", "transducer", 0.50, 0.40,
-        [("B", "left", 0.0, "input"), ("C", "top", 0.3, "passive"),
-         ("E", "bottom", 0.3, "passive")], "PT", "光电晶体管")
+    from .canonical import canonical_transistors
+    _pt = canonical_transistors()["Q_photo"]
+    import copy as _copy
+    out["PHOTOTRANSISTOR"] = SymbolSpec(
+        kind="PHOTOTRANSISTOR", klass="transducer",
+        pins=_copy.deepcopy(_pt.pins), body=_copy.deepcopy(_pt.body),
+        native=dict(_pt.native), bbox=list(_pt.bbox), texts=[],
+        variants={}, capability="both", description="光电晶体管（受光箭头）",
+        anchor_frame=_pt.anchor_frame)
     solar = [_poly([(-0.5, 0.0), (-0.18, 0.0)]),
              _poly([(-0.18, -0.20), (-0.18, 0.20)]),
              _poly([(0.10, -0.20), (0.10, 0.20)]),

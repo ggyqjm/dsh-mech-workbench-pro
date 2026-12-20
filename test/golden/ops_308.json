@@ -1039,12 +1039,12 @@
     "data": {
      "alpha": 0.25,
      "min_bw_hz": 625.0,
-     "rb": 2000.0,
-     "spectral_eff": 3.2
+     "rb": 1000.0,
+     "spectral_eff": 1.6
     },
     "ok": "true"
    },
-   "sha256": "800b86e5509e77f8ae5b9e3c9ad24c6e0732f452b08cbabb9404d3f8f5b8ef3a"
+   "sha256": "4ac622c746343657faeec1a77b7e963410882af89e76a031f21dfbdba53ba6ca"
   },
   {
    "id": "comm:pcm",

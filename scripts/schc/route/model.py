@@ -475,8 +475,6 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
         }
         net = net_by_name.get(entry["net"])
         if net is not None and net.pins:
-            entry["preferred_y"] = round(sum(pin.point.y for pin in net.pins) / len(net.pins), 6)
-            entry["preferred_x"] = round(sum(pin.point.x for pin in net.pins) / len(net.pins), 6)
             # Passive P() ports carry no explicit direction in the IR.  Infer
             # it from the driving pin so an output such as EQ is not placed on
             # the left border just because its gate sits left of page centre.
@@ -492,6 +490,20 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
                          "reset", "set", "j", "k", "t")
                         for name in names):
                     entry["direction"] = "in"
+            # An output port must sit above/below/right of its *driver* pin,
+            # not at the mean of every pin on the net: feedback loads (e.g. a
+            # shift-stage Q feeding the next stage's D) would drag the mean
+            # into the middle of the drawing and create a long return wire.
+            anchor_pins = list(net.pins)
+            if str(entry["direction"]).lower() in ("out", "output"):
+                drivers = [pin for pin in net.pins
+                           if str(getattr(pin, "pin", getattr(pin, "name", ""))).lower()
+                           in ("q", "qn", "out", "y", "z", "f", "co", "cout", "sum")
+                           or str(getattr(pin, "pin", getattr(pin, "name", ""))).lower().startswith("out")]
+                if drivers:
+                    anchor_pins = drivers
+            entry["preferred_y"] = round(sum(pin.point.y for pin in anchor_pins) / len(anchor_pins), 6)
+            entry["preferred_x"] = round(sum(pin.point.x for pin in anchor_pins) / len(anchor_pins), 6)
         port_rows.append(entry)
     return SheetModel(sheet_id=sheet.id, components=components, pins=pins,
                       nets=nets, bodies=bodies, bounds=bounds,

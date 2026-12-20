@@ -1,0 +1,17 @@
+{
+  "schema": "dsh-mech.extension/v1",
+  "id": "subject-example",
+  "kind": "subject",
+  "namespace": "example_subject",
+  "title": "示例学科内核",
+  "version": "0.1.0",
+  "entry": "kernel.py",
+  "requirements": ["numpy"],
+  "timeoutMs": 120000,
+  "cache": "pure",
+  "tool": {
+    "name": "example_subject_analyze",
+    "description": "示例学科内核的独立工具（可选；不写 tool 则只走 mech_analyze 路由）。",
+    "specDescription": "{op:\"rect_modulus\", b, h}"
+  }
+}

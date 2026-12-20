@@ -75,28 +75,59 @@ def transform_offset(point: Point, rot: int, mirror: int = 0,
         else:
             y = -y
     steps = (int(rot) // 90) % 4
-    for _ in range(steps):
-        x, y = -y, x
-    return Point(x, y)
+    if steps == 0:
+        return Point(x, y)
+    if steps == 1:
+        return Point(-y, x)
+    if steps == 2:
+        return Point(-x, -y)
+    return Point(y, -x)
 
 
 def world_shape(shape: PartShape, x: float, y: float, rot: int,
                 mirror: int = 0, mirror_axis: str = "x") -> WorldPart:
     """按 pose 把本地形状变换到 sheet 坐标（纯函数，不改输入）。"""
+    steps = (int(rot) // 90) % 4
+    if mirror:
+        if mirror_axis == "y":
+            flip_x, flip_y = True, False
+        else:
+            flip_x, flip_y = False, True
+    else:
+        flip_x = flip_y = False
     pins: dict[str, Point] = {}
     for name, pin in shape.pins.items():
-        off = transform_offset(pin, rot, mirror, mirror_axis)
-        pins[name] = Point(x + off.x, y + off.y)
-    corners = [Point(shape.bbox.x0, shape.bbox.y0), Point(shape.bbox.x1, shape.bbox.y0),
-               Point(shape.bbox.x0, shape.bbox.y1), Point(shape.bbox.x1, shape.bbox.y1)]
-    xs, ys = [], []
-    for corner in corners:
-        off = transform_offset(corner, rot, mirror, mirror_axis)
-        xs.append(x + off.x)
-        ys.append(y + off.y)
+        px, py = pin.x, pin.y
+        if flip_x:
+            px = -px
+        if flip_y:
+            py = -py
+        if steps == 0:
+            ox, oy = px, py
+        elif steps == 1:
+            ox, oy = -py, px
+        elif steps == 2:
+            ox, oy = -px, -py
+        else:
+            ox, oy = py, -px
+        pins[name] = Point(x + ox, y + oy)
+    bb = shape.bbox
+    bx0, bx1, by0, by1 = bb.x0, bb.x1, bb.y0, bb.y1
+    if flip_x:
+        bx0, bx1 = -bx1, -bx0
+    if flip_y:
+        by0, by1 = -by1, -by0
+    if steps == 0:
+        tx0, tx1, ty0, ty1 = bx0, bx1, by0, by1
+    elif steps == 1:
+        tx0, tx1, ty0, ty1 = -by1, -by0, bx0, bx1
+    elif steps == 2:
+        tx0, tx1, ty0, ty1 = -bx1, -bx0, -by1, -by0
+    else:
+        tx0, tx1, ty0, ty1 = by0, by1, -bx1, -bx0
     return WorldPart(ref=shape.ref, kind=shape.kind,
                      pose={"x": x, "y": y, "rot": int(rot), "mirror": int(mirror)},
-                     bbox=Rect(min(xs), min(ys), max(xs), max(ys)), pins=pins)
+                     bbox=Rect(x + tx0, y + ty0, x + tx1, y + ty1), pins=pins)
 
 
 def shape_from_spec(ref: str, spec: Any, fallback_size: Sequence[float]) -> PartShape:

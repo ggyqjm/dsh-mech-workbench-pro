@@ -68,7 +68,7 @@ description: 题目图片的读取与核对规范。学生发来题目照片、�
 - `mech_verify_reading`：`original`、`transcription`（公式 `$...$`）、`out`、`workspace`、`crop_original:[l,t,r,b]`（0–1）、`font_size`（缺省 22）。
 - `mech_card`：`action` 为 `save|get|list|append`；`save` 字段 `{id,title,source_images,transcription,given,find,assumptions,answers,doubts}`；`field` 取 `steps/doubts/checks/answers`；`items` 单个对象或数组。
 
-## 运行时调用建议（v3.6.0）
+## 运行时调用建议（v3.7.0）
 
 - **同图重读先复用，不重复上传/OCR**：`vision.py` / `ocr_whitelist.py` 结果按图片内容（字节数+SHA-256）缓存，同图复制、改名或换时间戳路径都会命中；只有改图（哪怕同路径覆盖）才失配重算。
 - **同原图+同 `out_dir`+同 `ops` 的 `mech_read_problem` 会复用已落盘预处理产物**（跳过重复预处理），并仍返回指向有效文件的 `main`；改了 `ops`/`split`/`out_dir` 才会重新预处理。

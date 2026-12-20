@@ -14,6 +14,7 @@ wires/junctions，跨页网由 :mod:`schc.pages` 的 PagePort 连接，不再记
 """
 from __future__ import annotations
 
+import bisect
 import copy
 import hashlib
 import math
@@ -81,6 +82,99 @@ class _Prepared:
     port_by_net: dict[str, dict[str, Any]] = field(default_factory=dict)
     escape_options: dict[tuple[str, str], list[tuple[Point,
                                                     tuple[tuple[Point, Point], ...] | None]]] = field(default_factory=dict)
+
+
+def _parallel_order_worker(router_obj, model, prep, order, conn) -> None:
+    """Forked worker used by ``Router._route_sheet_core`` for one ordering."""
+    try:
+        result = router_obj._route_ordered(model, prep, order)
+        conn.send(("ok", result))
+    except BaseException:
+        import traceback
+        conn.send(("error", traceback.format_exc()))
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+_SPAWN_EXECUTOR = None
+_SPAWN_EXECUTOR_WORKERS = 0
+_SPAWN_EXECUTOR_BROKEN = False
+_SPAWN_EXECUTOR_ATEXIT = False
+
+
+def _parallel_order_pool_worker(router_obj, model, prep, order):
+    """Spawn-pool worker for one ordering (Windows has no ``fork``)."""
+    return router_obj._route_ordered(model, prep, order)
+
+
+def _drop_spawn_executor(wait: bool = False) -> None:
+    global _SPAWN_EXECUTOR, _SPAWN_EXECUTOR_WORKERS
+    executor = _SPAWN_EXECUTOR
+    _SPAWN_EXECUTOR = None
+    _SPAWN_EXECUTOR_WORKERS = 0
+    if executor is not None:
+        try:
+            executor.shutdown(wait=wait, cancel_futures=True)
+        except Exception:
+            pass
+
+
+def _shutdown_spawn_executor() -> None:
+    _drop_spawn_executor(wait=True)
+
+
+def _spawn_executor_failed() -> None:
+    global _SPAWN_EXECUTOR_BROKEN
+    _SPAWN_EXECUTOR_BROKEN = True
+    _drop_spawn_executor(wait=False)
+
+
+def _get_spawn_executor(max_workers: int):
+    """Return a reusable spawn pool, creating it lazily on first need.
+
+    Windows/macOS have no ``os.fork``; spawning a fresh process per ordering
+    costs more than the routing itself for small pages.  A persistent pool
+    amortizes interpreter start-up across orderings and across schematic tool
+    calls handled by the same resident Python worker.  Any failure disables
+    the pool for this process and callers fall back to the sequential path.
+    """
+    global _SPAWN_EXECUTOR, _SPAWN_EXECUTOR_WORKERS, _SPAWN_EXECUTOR_ATEXIT
+    if _SPAWN_EXECUTOR_BROKEN:
+        return None
+    if _SPAWN_EXECUTOR is not None:
+        if _SPAWN_EXECUTOR_WORKERS >= max_workers:
+            return _SPAWN_EXECUTOR
+        _drop_spawn_executor(wait=False)
+    try:
+        import atexit
+        import multiprocessing as _mp
+        from concurrent.futures import ProcessPoolExecutor
+        import os as _os2
+        # Spawned children start with a fresh interpreter.  Make the bundled
+        # scripts directory importable even if the parent only added it at
+        # runtime (python_worker.py does exactly that).
+        scripts_dir = _os2.path.dirname(_os2.path.dirname(
+            _os2.path.dirname(_os2.path.abspath(__file__))))
+        parts = [p for p in _os2.environ.get("PYTHONPATH", "").split(
+            _os2.pathsep) if p]
+        if scripts_dir not in parts:
+            _os2.environ["PYTHONPATH"] = _os2.pathsep.join(
+                [scripts_dir] + parts)
+        executor = ProcessPoolExecutor(
+            max_workers=max_workers,
+            mp_context=_mp.get_context("spawn"))
+        _SPAWN_EXECUTOR = executor
+        _SPAWN_EXECUTOR_WORKERS = max_workers
+        if not _SPAWN_EXECUTOR_ATEXIT:
+            atexit.register(_shutdown_spawn_executor)
+            _SPAWN_EXECUTOR_ATEXIT = True
+        return executor
+    except Exception:
+        _spawn_executor_failed()
+        return None
 
 
 class Router:
@@ -391,6 +485,24 @@ class Router:
             digital_page = bool(nets) and all(
                 net.klass in ("digital", "power", "ground", "nc") for net in nets) and \
                 sum(1 for comp in components if comp.kind in GATE_KINDS) >= 4
+            # Analog sheets with three or more external outputs read better
+            # with their ports on the top border above each driver column
+            # than with several long horizontal buses chased to the right
+            # frame.  Digital sheets keep their per-side bus logic.
+            out_ports = [item for item in page_ports
+                         if str(item.get("direction") or "").lower() == "out"
+                         and not str(item.get("side") or "")]
+            analog_kinds = {"R", "C", "L", "D", "Q", "M", "U", "V", "I",
+                            "J", "T", "SW", "LED", "ZENER", "POT", "FUSE",
+                            "XTAL", "RTD", "THERM", "PHOTO"}
+            analog_sheet = (
+                bool(nets) and bool(components) and not digital_page
+                and all(net.klass not in ("digital", "clock", "bus")
+                        for net in nets)
+                and all(str(comp.kind) in analog_kinds for comp in components))
+            if analog_sheet and len(out_ports) >= 3:
+                for item in out_ports:
+                    item["side"] = "top"
             # Every page port is a real electrical terminal, regardless of
             # whether the page is a pure gate-level digital sheet.  The old
             # ``port_page = digital_page`` filter silently dropped ports from
@@ -424,6 +536,35 @@ class Router:
             }
             model = build_sheet_model(page_sheet, page_placement, self.symbols,
                                       margin=self.config.margin)
+            page_blocks = [str(b) for b in (self._page_field(page, "blocks", []) or [])]
+            if any(b.startswith("textbook_seq_") for b in page_blocks):
+                # Horizontal strips (single row / two rows) release Q outputs
+                # to the top or bottom border directly above/below their
+                # stage; a vertical parallel register keeps Q on the right.
+                xs = [float(v.get("x", 0.0)) for v in poses.values()]
+                ys = [float(v.get("y", 0.0)) for v in poses.values()]
+                horizontal_strip = (max(xs) - min(xs)) >= (max(ys) - min(ys)) * 0.9
+                if horizontal_strip:
+                    stage_ys = [float(c.pose.y) for c in model.components.values()
+                                if str(c.kind).upper().startswith("DFF")]
+                    logic_ys = [float(c.pose.y) for c in model.components.values()
+                                if not str(c.kind).upper().startswith("DFF")]
+                    all_logic_above = bool(stage_ys and logic_ys
+                                           and min(logic_ys) > max(stage_ys) + 0.5)
+                    mid_y = (model.bounds.y0 + model.bounds.y1) / 2.0
+                    for entry in model.ports:
+                        if (str(entry.get("direction") or "").lower() in ("out", "output")
+                                and not str(entry.get("side") or "")):
+                            if all_logic_above:
+                                # Feedback gates sit above the register row: the
+                                # top edge gives every Q output a short direct run
+                                # instead of threading the CLK trunk underneath.
+                                entry["side"] = "top"
+                                continue
+                            py = float(entry.get("preferred_y") or mid_y)
+                            entry["side"] = "top" if py >= mid_y else "bottom"
+                            if abs(py - mid_y) < 1e-6:
+                                entry["side"] = "top"
             keepouts = list((reserved or {}).get(page_id) or [])
             if not keepouts and "" in (reserved or {}):
                 keepouts = list((reserved or {}).get("") or [])
@@ -437,6 +578,8 @@ class Router:
                     match = pref_by_key.get((str(port.get("name") or ""),
                                              str(port.get("net") or "")))
                     if match:
+                        if match.get("side") and not port.get("side"):
+                            port["side"] = match["side"]
                         if match.get("preferred_y") is not None:
                             port["preferred_y"] = match["preferred_y"]
                         if match.get("preferred_x") is not None:
@@ -689,8 +832,28 @@ class Router:
         # the first conflict-free result.
         attempt_cap = max(attempt_cap, 6 if len(model.nets) <= 20 else 4)
         clean_seen = 0
-        for attempt_index, order in enumerate(orders[:attempt_cap]):
-            result = self._route_ordered(model, prep, order)
+        import os as _os
+        import sys as _sys
+        try:
+            _cpu_count = len(_os.sched_getaffinity(0))
+        except Exception:
+            _cpu_count = _os.cpu_count() or 1
+        _parallel_orders = _os.environ.get("DSH_MECH_PARALLEL_ORDERS", "1")
+        _parallel_backend = ""
+        if (_cpu_count >= 2
+                and _parallel_orders != "0"
+                and (len(model.nets) >= 5
+                     or getattr(prep.grid, "node_count", 0) >= 2500)):
+            if _sys.platform.startswith("linux"):
+                _parallel_backend = "fork"
+            elif _sys.platform == "win32" or _parallel_orders == "spawn":
+                # Windows uses a persistent spawn pool; ``spawn`` is also
+                # accepted on POSIX so tests can exercise the Windows path.
+                _parallel_backend = "spawn"
+
+        def _consider(result: "SheetRoute", order: Sequence[NetSpec],
+                      attempt_index: int) -> bool:
+            nonlocal best, best_score, clean_seen
             result.attempts = attempt_index + 1
             result.order = [net.name for net in order]
             soft_hits = 0.0
@@ -719,6 +882,139 @@ class Router:
             if not result.opens and not result.shorts:
                 clean_seen += 1
                 if clean_seen >= min(2, attempt_cap):
+                    return True
+            return False
+
+        attempt_orders = list(orders[:attempt_cap])
+        if _parallel_backend and len(attempt_orders) > 1:
+            # More cores can speculatively evaluate more orderings at once.
+            # Consumption stays strictly in original order, so the selected
+            # route/score/stopping condition is identical regardless of count.
+            if _parallel_backend == "spawn":
+                spawn_max = min(3, len(attempt_orders), max(2, _cpu_count))
+                executor = _get_spawn_executor(spawn_max)
+                pending_f: dict[int, tuple[Sequence[NetSpec], Any]] = {}
+                next_launch = 0
+                next_consume = 0
+                pool_ok = executor is not None
+
+                def _submit_one() -> bool:
+                    nonlocal next_launch, pool_ok
+                    if not pool_ok:
+                        return False
+                    attempt_index = next_launch
+                    order = attempt_orders[attempt_index]
+                    try:
+                        fut = executor.submit(
+                            _parallel_order_pool_worker,
+                            self, model, prep, order)
+                    except Exception:
+                        pool_ok = False
+                        _spawn_executor_failed()
+                        return False
+                    pending_f[attempt_index] = (order, fut)
+                    next_launch += 1
+                    return True
+
+                if pool_ok:
+                    for _ in range(min(2, spawn_max)):
+                        if not _submit_one():
+                            break
+                try:
+                    while next_consume < len(attempt_orders):
+                        if not pool_ok:
+                            for idx in range(next_consume, len(attempt_orders)):
+                                order = attempt_orders[idx]
+                                result = self._route_ordered(model, prep, order)
+                                if _consider(result, order, idx):
+                                    next_consume = idx + 1
+                                    break
+                            else:
+                                next_consume = len(attempt_orders)
+                            break
+                        order, fut = pending_f.pop(next_consume)
+                        try:
+                            result = fut.result()
+                        except Exception:
+                            pool_ok = False
+                            _spawn_executor_failed()
+                            result = self._route_ordered(model, prep, order)
+                        if _consider(result, order, next_consume):
+                            next_consume += 1
+                            break
+                        next_consume += 1
+                        while (pool_ok and len(pending_f) < spawn_max
+                               and next_launch < len(attempt_orders)):
+                            if not _submit_one():
+                                break
+                finally:
+                    if not pool_ok:
+                        _drop_spawn_executor(wait=False)
+                    for _o, fut in pending_f.values():
+                        try:
+                            fut.cancel()
+                        except Exception:
+                            pass
+            else:
+                import multiprocessing as _mp
+                ctx = _mp.get_context("fork")
+                max_parallel = min(4, len(attempt_orders), max(2, _cpu_count))
+                pending: dict[int, tuple[Sequence[NetSpec], Any, Any]] = {}
+                next_launch = 0
+                next_consume = 0
+                stopped = False
+
+                def _launch_one() -> None:
+                    nonlocal next_launch
+                    attempt_index = next_launch
+                    order = attempt_orders[attempt_index]
+                    parent_conn, child_conn = ctx.Pipe(duplex=False)
+                    proc = ctx.Process(
+                        target=_parallel_order_worker,
+                        args=(self, model, prep, order, child_conn))
+                    proc.daemon = True
+                    proc.start()
+                    child_conn.close()
+                    pending[attempt_index] = (order, proc, parent_conn)
+                    next_launch += 1
+
+                for _ in range(min(2, max_parallel)):
+                    _launch_one()
+                try:
+                    while next_consume < len(attempt_orders):
+                        order, proc, parent_conn = pending.pop(next_consume)
+                        try:
+                            payload = parent_conn.recv()
+                        except EOFError:
+                            payload = ("error", "worker exited without a result")
+                        finally:
+                            parent_conn.close()
+                        proc.join()
+                        if payload[0] == "ok":
+                            result = payload[1]
+                        else:
+                            result = self._route_ordered(model, prep, order)
+                        if _consider(result, order, next_consume):
+                            stopped = True
+                            next_consume += 1
+                            break
+                        next_consume += 1
+                        while (len(pending) < max_parallel
+                               and next_launch < len(attempt_orders)):
+                            _launch_one()
+                finally:
+                    for _order, proc, parent_conn in list(pending.values()):
+                        try:
+                            parent_conn.close()
+                        except Exception:
+                            pass
+                        if proc.is_alive():
+                            proc.terminate()
+                        proc.join()
+        else:
+            for attempt_index, order in enumerate(attempt_orders):
+                result = self._route_ordered(model, prep, order)
+                if _consider(result, order, attempt_index):
                     break
         assert best is not None
         # Complete-rip-up retries: every still-open net is promoted to the
@@ -902,9 +1198,34 @@ class Router:
                          port_nets=port_nets, port_by_net=port_by_net,
                          escape_options=all_escape_options)
 
+    def _opamp_network_rail_page(self, model: SheetModel) -> bool:
+        """True when the whole sheet is one placed multi-opamp textbook block.
+
+        Multi-opamp analog blocks (instrumentation amplifier, state-variable
+        filter) are laid out around long shared feedback/ground buses where a
+        deterministic perimeter rail reads best.  Simple single-device and
+        gate pages keep the ordinary A* rail routing, which is shorter there.
+        """
+        raw = self.placement
+        blocks = (raw.get("blocks") if isinstance(raw, Mapping)
+                  else getattr(raw, "blocks", None))
+        if not blocks or not model.components:
+            return False
+        refs = {str(ref) for ref in model.components}
+        for block in blocks:
+            if not isinstance(block, Mapping):
+                continue
+            if str(block.get("kind") or "") != "opamp_network":
+                continue
+            brefs = {str(ref) for ref in (block.get("refs") or [])}
+            if refs and refs.issubset(brefs):
+                return True
+        return False
+
     def _route_ordered(self, model: SheetModel, prep: _Prepared,
                        order: Sequence[NetSpec]) -> SheetRoute:
         config = self.config
+        rail_bus_page = self._opamp_network_rail_page(model)
         store = RouteStore()
         for net in model.nets:
             terminals = prep.terminals_by_net.get(net.name, [])
@@ -974,6 +1295,21 @@ class Router:
                 bundle_failed.add(bundle.name)
 
             active_terminals = self._active_terminals(net, prep, store)
+            # Power / ground rails use a deterministic straight bus on the
+            # outside of the component field.  Letting A* connect several
+            # ground pins by minimum length often snakes a horizontal trunk
+            # through the middle of the drawing (hugging a component row);
+            # a perimeter bus is both textbook-standard and predictable.
+            if (rail_bus_page
+                    and net.klass in ("ground", "power")
+                    and len(active_terminals) >= 3
+                    and not any(terminal.stub is None
+                                for terminal in active_terminals)):
+                bus = self._route_rail_bus(net, active_terminals, prep, store)
+                if bus is not None and self._pins_covered(bus, active_terminals):
+                    routed[name] = bus
+                    store.add_net(name, segments_from_wires(bus.wires))
+                    continue
             # On digital pages a multi-pin port net gets the deterministic
             # comb first: A* tends to loop around the outside of the frame
             # because the port arrow sits on every border lane.
@@ -1393,15 +1729,39 @@ class Router:
         grid = HananGrid(xs, ys, obstacles)
         soft_edges: set[tuple[int, int]] = set()
         if soft_rects:
-            for node in range(grid.node_count):
-                for neighbor, _direction, _length in grid.neighbors(node):
-                    if neighbor <= node:
-                        continue
-                    pa = grid.point_of(node)
-                    pb = grid.point_of(neighbor)
-                    if any(segment_rect_intersects(pa, pb, rect)
-                           for rect in soft_rects):
-                        soft_edges.add((node, neighbor))
+            # Grid edges are axis-aligned and every node coordinate is already
+            # in the Hanan arrays; mark intersecting open edges directly by
+            # index ranges instead of running Liang-Barsky on every edge.
+            gxs, gys = grid.xs, grid.ys
+            gnx, gny = grid.nx, grid.ny
+            h_open, v_open = grid.h_open, grid.v_open
+            for rect in soft_rects:
+                rx0, ry0 = rect.x0 - EPS, rect.y0 - EPS
+                rx1, ry1 = rect.x1 + EPS, rect.y1 + EPS
+                # Horizontal edges: y in [ry0,ry1] and span overlaps [rx0,rx1].
+                i0 = max(0, bisect.bisect_left(gxs, rx0) - 1)
+                i1 = min(gnx - 2, bisect.bisect_right(gxs, rx1) - 1)
+                if i0 <= i1:
+                    j0 = bisect.bisect_left(gys, ry0)
+                    j1 = bisect.bisect_right(gys, ry1)
+                    for j in range(j0, j1):
+                        base = j * gnx
+                        row = h_open
+                        for i in range(i0, i1 + 1):
+                            if row[i][j]:
+                                node = base + i
+                                soft_edges.add((node, node + 1))
+                # Vertical edges: x in [rx0,rx1] and span overlaps [ry0,ry1].
+                j0 = max(0, bisect.bisect_left(gys, ry0) - 1)
+                j1 = min(gny - 2, bisect.bisect_right(gys, ry1) - 1)
+                if j0 <= j1:
+                    i0 = bisect.bisect_left(gxs, rx0)
+                    i1 = bisect.bisect_right(gxs, rx1)
+                    for i in range(i0, i1):
+                        for j in range(j0, j1 + 1):
+                            if v_open[i][j]:
+                                node = j * gnx + i
+                                soft_edges.add((node, node + gnx))
         grid.soft_edges = soft_edges
         return grid
 
@@ -1517,6 +1877,90 @@ class Router:
                 total += penalty * length
             total += length
         return total
+
+    def _route_rail_bus(self, net: NetSpec,
+                        terminals: Sequence[Terminal], prep: _Prepared,
+                        store: RouteStore) -> CleanResult | None:
+        """Straight perimeter bus for a multi-pin power / ground rail.
+
+        Every pin drops from its escape point onto one horizontal trunk placed
+        outside the component bodies.  The bus is only accepted when every
+        segment passes the same body / clearance checks as ordinary routing;
+        otherwise the caller falls back to A*.
+        """
+        model = prep.model
+        bounds = model.bounds
+        bodies = [rect for rect in model.bodies]
+        if len(terminals) < 3 or not bodies:
+            return None
+        grid = max(float(self.config.grid or 0.5), 0.25)
+        bottom = (net.klass == "ground")
+        routes = [term.route_point for term in terminals]
+        if bottom:
+            low = min([rect.y0 for rect in bodies] + [p.y for p in routes])
+            edge = low - 0.5
+            limit = bounds.y0 + 0.55
+            step = 1.0
+        else:
+            high = max([rect.y1 for rect in bodies] + [p.y for p in routes])
+            edge = high + 0.5
+            limit = bounds.y1 - 0.55
+            step = -1.0
+        candidates: list[float] = [round(edge, 6)]
+        value = edge
+        for _ in range(4):
+            value = round(value + step * grid, 6)
+            if (bottom and value >= limit - 1e-9) or (
+                    not bottom and value <= limit + 1e-9):
+                candidates.append(value)
+        for trunk_y in candidates:
+            wires: list[list[Point]] = []
+            segments: list[tuple[Point, Point]] = []
+            stub_segments: list[tuple[Point, Point]] = []
+            route_by_x: dict[float, list[tuple[Point, Point]]] = {}
+            for term in terminals:
+                pin, route = term.pin_point, term.route_point
+                if abs(pin.x - route.x) > EPS and abs(pin.y - route.y) > EPS:
+                    continue
+                if abs(pin.x - route.x) > EPS or abs(pin.y - route.y) > EPS:
+                    stub = (pin, route)
+                    stub_segments.append(stub)
+                    segments.append(stub)
+                key = round(route.x, 6)
+                route_by_x.setdefault(key, []).append((route, pin))
+            if not route_by_x:
+                continue
+            # One vertical drop per distinct x column; multiple pins on the
+            # same column share it (a single clean line to the trunk).
+            for key, entries in sorted(route_by_x.items()):
+                x = key
+                ys = [point.y for point, _ in entries] + [trunk_y]
+                y0, y1 = min(ys), max(ys)
+                if y1 - y0 <= EPS:
+                    continue
+                drop = (Point(x, y0), Point(x, y1))
+                wires.append([drop[0], drop[1]])
+                segments.append(drop)
+            xs = sorted(route_by_x)
+            if len(xs) < 2 or xs[-1] - xs[0] <= EPS:
+                continue
+            trunk = (Point(xs[0], trunk_y), Point(xs[-1], trunk_y))
+            wires.append([trunk[0], trunk[1]])
+            segments.append(trunk)
+            # Add pin-to-escape stubs as separate wires so connection points
+            # remain explicit and DRC sees every pin covered.
+            for a, b in stub_segments:
+                wires.append([a, b])
+            if not segments:
+                continue
+            if not all(self._segments_safe([segment], net.name, model, prep, store)
+                       for segment in segments):
+                continue
+            return CleanResult(
+                wires=wires,
+                junctions=junctions_from_wires(wires),
+                segment_count=len(segments))
+        return None
 
     def _route_digital_port_tree(self, net: NetSpec,
                                  terminals: Sequence[Terminal],
@@ -1895,12 +2339,23 @@ def _short_count(wires: Sequence[Mapping[str, Any]]) -> int:
         points = [Point(float(p[0]), float(p[1])) for p in wire["points"]]
         for a, b in zip(points, points[1:]):
             segs.append((str(wire["net"]), a, b))
+    boxes = []
+    for _net, a, b in segs:
+        boxes.append((a.x if a.x <= b.x else b.x,
+                      a.x if a.x >= b.x else b.x,
+                      a.y if a.y <= b.y else b.y,
+                      a.y if a.y >= b.y else b.y))
     count = 0
     for i in range(len(segs)):
         net_a, a, b = segs[i]
+        ax0, ax1, ay0, ay1 = boxes[i]
         for j in range(i + 1, len(segs)):
             net_b, c, d = segs[j]
             if net_a == net_b:
+                continue
+            cx0, cx1, cy0, cy1 = boxes[j]
+            if (ax1 + 0.03 < cx0 or cx1 + 0.03 < ax0
+                    or ay1 + 0.03 < cy0 or cy1 + 0.03 < ay0):
                 continue
             relation = classify_orthogonal(a, b, c, d)
             if relation in ("overlap", "touch"):

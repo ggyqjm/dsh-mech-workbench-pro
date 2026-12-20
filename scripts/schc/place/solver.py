@@ -332,12 +332,122 @@ def _reverse_stage_columns(blocks: list[Block], graph: DesignGraph,
     return ordered
 
 
+
+def _block_pin_nets(arr: Arrangement, block: Block, graph: DesignGraph,
+                    config: Mapping[str, Any]) -> dict[str, list[tuple[str, Point]]]:
+    out: dict[str, list[tuple[str, Point]]] = {}
+    for ref in block.refs:
+        pose = arr.poses.get(ref)
+        if pose is None:
+            continue
+        world = world_shape(graph.shape(ref), float(pose["x"]), float(pose["y"]),
+                            int(pose["rot"]), int(pose["mirror"]),
+                            str(config["mirror_axis"]))
+        for pin, net in graph.pins.get(ref, {}).items():
+            point = world.pins.get(pin)
+            if point is not None:
+                out.setdefault(net, []).append((pin, point))
+    return out
+
+
+def _align_column_pins(arr: Arrangement, ordered_columns: list[list[Block]],
+                       graph: DesignGraph, config: Mapping[str, Any]) -> None:
+    """Shift whole gate columns vertically so driver/load pins line up.
+
+    Every column used to be centred independently around y=0.  For a 3-input
+    gate (input pins at y=-0.24,0,+0.24) feeding a 2-input gate this created a
+    systematic tiny dogleg on every inter-column net.  Shifting each column
+    by the median driver-output to load-input y difference (or the mean of
+    both sides when a column sits in the middle) makes most nets horizontal
+    at their pins; intra-column spacing is untouched and columns cannot
+    overlap because they are horizontally disjoint.
+    """
+    if len(ordered_columns) < 2:
+        return
+    col_of: dict[str, int] = {}
+    pins_by_bid: dict[str, dict[str, list[tuple[str, Point]]]] = {}
+    for ci, members in enumerate(ordered_columns):
+        for block in members:
+            col_of[block.bid] = ci
+            pins_by_bid[block.bid] = _block_pin_nets(arr, block, graph, config)
+    # Build block-level edges from block pins (output->input on same net).
+    edges: list[tuple[int, int, float]] = []
+    producer_nets: dict[str, list[tuple[str, Point]]] = {}
+    for ci, members in enumerate(ordered_columns):
+        for block in members:
+            for net, plist in pins_by_bid[block.bid].items():
+                if graph.is_rail(net):
+                    continue
+                outs = [p for pin, p in plist
+                        if pin == "out" or pin.startswith("out")]
+                if outs:
+                    producer_nets[net] = [(block.bid, p) for p in outs]
+    for ci, members in enumerate(ordered_columns):
+        for block in members:
+            for net, plist in pins_by_bid[block.bid].items():
+                if graph.is_rail(net) or net not in producer_nets:
+                    continue
+                ins = [p for pin, p in plist if pin.startswith("in")]
+                if not ins:
+                    continue
+                for src_bid, src_p in producer_nets[net]:
+                    if src_bid == block.bid:
+                        continue
+                    sci = col_of.get(src_bid)
+                    if sci is None:
+                        continue
+                    for dst_p in ins:
+                        # positive means the load should move down (+y) to meet
+                        # the driver; in schematic y down in page coords.
+                        if sci < ci:
+                            edges.append((sci, ci, dst_p.y - src_p.y))
+                        elif sci > ci:
+                            edges.append((ci, sci, dst_p.y - src_p.y))
+    if not edges:
+        return
+    # Sweep columns left to right; for each column collect shifts from left
+    # neighbours (move load to driver) and from right neighbours (move driver
+    # to load).  Median is robust to multi-pin gates sharing a column.
+    for ci in range(1, len(ordered_columns)):
+        deltas = []
+        for left, right, delta in edges:
+            if right == ci:
+                deltas.append(delta)
+            elif left == ci:
+                deltas.append(-delta)
+        if not deltas:
+            continue
+        deltas.sort()
+        mid = len(deltas) // 2
+        dy = deltas[mid] if len(deltas) % 2 else (deltas[mid - 1] + deltas[mid]) / 2.0
+        if abs(dy) < 1e-6:
+            continue
+        for block in ordered_columns[ci]:
+            for ref in block.refs:
+                pose = arr.poses.get(ref)
+                if pose is not None:
+                    pose["y"] = round(float(pose["y"]) + dy, 6)
+            rect = arr.block_rects.get(block.bid)
+            if rect is not None:
+                arr.block_rects[block.bid] = Rect(rect.x0, rect.y0 + dy,
+                                                  rect.x1, rect.y1 + dy)
+        # Recompute this column's pin points for subsequent edges.
+        for block in ordered_columns[ci]:
+            pins_by_bid[block.bid] = _block_pin_nets(arr, block, graph, config)
+    if arr.block_rects:
+        arr.content = Rect(min(r.x0 for r in arr.block_rects.values()),
+                           min(r.y0 for r in arr.block_rects.values()),
+                           max(r.x1 for r in arr.block_rects.values()),
+                           max(r.y1 for r in arr.block_rects.values()))
+
+
 def _layout_columns(ordered_columns: list[list[Block]],
                     layouts: Mapping[str, Layout],
-                    graph: DesignGraph, config: Mapping[str, Any]
-                    ) -> Arrangement | None:
+                    graph: DesignGraph, config: Mapping[str, Any],
+                    gap_x: float | None = None) -> Arrangement | None:
     """Place pre-grouped gate columns left-to-right, centred vertically."""
     gap = float(config["gap"])
+    gx = gap if gap_x is None else float(gap_x)
     page_h = float(config["page"]["h"])
     max_h = (page_h + float(config.get("page_tolerance", 0.5))
              - 2.0 * (float(config["margin"])
@@ -396,103 +506,215 @@ def _layout_columns(ordered_columns: list[list[Block]],
                                     bbox.x1 + dx, bbox.y1 + dy)
             row_of[block.bid] = column_index
             y_cursor -= layout.bbox.height + col_gap
-        cursor_x += column_w + gap
+        cursor_x += column_w + gx
     if not poses:
         return None
     content = Rect(min(r.x0 for r in rects.values()),
                    min(r.y0 for r in rects.values()),
                    max(r.x1 for r in rects.values()),
                    max(r.y1 for r in rects.values()))
-    return Arrangement(poses=poses, content=content, block_rects=rects,
-                       rows=[[block.bid for block in members]
-                             for members in ordered_columns],
-                       row_of=row_of)
+    arr = Arrangement(poses=poses, content=content, block_rects=rects,
+                      rows=[[block.bid for block in members]
+                            for members in ordered_columns],
+                      row_of=row_of)
+    _align_column_pins(arr, ordered_columns, graph, config)
+    return arr
+
+
+def _barycentric_order(columns: list[list[Block]],
+                       blocks: list[Block],
+                       graph: DesignGraph) -> list[list[Block]]:
+    """Order gates inside each column by neighbour barycenter (2 sweeps).
+
+    Stable ordering by bid ignores which input signals come from which y row;
+    sorting by the average row of connected gates in the neighbouring columns
+    removes most avoidable crossings (e.g. comparator GT/LT branches crossing
+    XNOR/EQ branches).
+    """
+    if not columns:
+        return columns
+    col_of: dict[str, int] = {}
+    pos: dict[str, float] = {}
+    for ci, members in enumerate(columns):
+        for idx, block in enumerate(members):
+            col_of[block.bid] = ci
+            pos[block.bid] = float(idx)
+    # Build neighbour map around shared signal nets.
+    net_blocks: dict[str, set[str]] = {}
+    for block in blocks:
+        for ref in block.refs:
+            for _pin, net in graph.pins.get(ref, {}).items():
+                if graph.is_rail(net):
+                    continue
+                net_blocks.setdefault(net, set()).add(block.bid)
+    neighbours: dict[str, set[str]] = {b.bid: set() for b in blocks}
+    for bids in net_blocks.values():
+        for a in bids:
+            for b in bids:
+                if a != b:
+                    neighbours[a].add(b)
+    ordered = [list(m) for m in columns]
+    for sweep in range(2):
+        rng = range(1, len(ordered)) if sweep == 0 else range(len(ordered) - 2, -1, -1)
+        for ci in rng:
+            ref_ci = ci - 1 if sweep == 0 else ci + 1
+            def key(block: Block) -> tuple[float, int, str]:
+                ys = [pos[n] for n in neighbours[block.bid]
+                      if col_of.get(n) == ref_ci]
+                bary = sum(ys) / len(ys) if ys else pos[block.bid]
+                return (bary, int(col_of.get(block.bid, 0)), block.bid)
+            ordered[ci] = sorted(ordered[ci], key=key)
+            for idx, block in enumerate(ordered[ci]):
+                pos[block.bid] = float(idx)
+    return ordered
 
 
 def _arrange_digital_columns(blocks: list[Block],
                              layouts: Mapping[str, Layout],
                              graph: DesignGraph, flow: FlowInfo,
                              config: Mapping[str, Any]) -> Arrangement | None:
-    """纯数字页：按门级列排布（左→右为 stage 增），列内自上而下按 bid。
+    """纯数字页：尝试多组门级列候选并择优。
 
-    仅当**所有**块都是 gate/inverter_chain 且至少 4 块时适用；否则返回
-    None，由调用方回落到原货架排布（模拟电路零影响）。
-
-    会同时尝试前向门级列与面向输出的结构化列，并按放置代价择优；两者
-    结果一致时保持原有的前向排布，确保既有样例完全稳定。
+    候选包括：自然最长路列（输出门只要求在前驱之后，不一定去最右列）、
+    输出门强制末列、反向汇点列；每组先做列内重心排序，再用较宽的列间
+    通道（给多分支输入留平行走线空间）和引脚 y 对齐。评分同时考虑
+    线长、交叉数和输入端口跨距，避免为了“输出靠边”把输出门拉到最右列
+    而导致输入线横穿整图（旧版 D36 的根因）。
     """
     if len(blocks) < 4:
         return None
     if any(block.kind not in ("gate", "inverter_chain") for block in blocks):
         return None
     stage = _digital_stage(blocks, graph)
-    column: dict[str, int] = {}
-    for block in blocks:
-        # 任务口径：列 = 块内最小 flow.rank；门级深度作为下界，修复
-        # “共享输入端口把多级门压成同层”的最短路退化。
-        flow_column = min(int(flow.rank(ref)) for ref in block.refs)
-        column[block.bid] = max(flow_column, int(stage.get(block.bid, 0)))
-    # Output-port drivers belong in the right-most (sink) column so their
-    # lead reaches the right border directly instead of crossing every later
-    # gate column.  This is the textbook output-rank alignment.
     _ins, _outs, _preds, _succs = _digital_edges(blocks, graph)
     output_port_nets = {net for net, ports in graph.ports.items()
                         if ports and not graph.is_rail(net)}
-    if output_port_nets and column:
-        last_col = max(column.values())
+
+    def natural_column_map() -> dict[str, int]:
+        col: dict[str, int] = {}
         for block in blocks:
-            if _outs[block.bid] & output_port_nets:
-                column[block.bid] = last_col
-    values = sorted(set(column.values()))
-    compact = {value: index for index, value in enumerate(values)}
-    columns: dict[int, list[Block]] = {}
-    for block in sorted(blocks, key=lambda b: (compact[column[b.bid]], b.bid)):
-        columns.setdefault(compact[column[block.bid]], []).append(block)
-    ordered_columns = [columns[index] for index in range(len(columns))]
-    best = _layout_columns(ordered_columns, layouts, graph, config)
-    if best is None:
-        return None
+            flow_column = min(int(flow.rank(ref)) for ref in block.refs)
+            col[block.bid] = max(flow_column, int(stage.get(block.bid, 0)))
+        return col
+
+    def forced_output_column_map(base: dict[str, int]) -> dict[str, int]:
+        col = dict(base)
+        if output_port_nets and col:
+            last_col = max(col.values())
+            for block in blocks:
+                if _outs[block.bid] & output_port_nets:
+                    col[block.bid] = last_col
+        return col
+
+    def columns_from_map(col_map: dict[str, int]) -> list[list[Block]]:
+        values = sorted(set(col_map.values()))
+        compact = {value: index for index, value in enumerate(values)}
+        groups: dict[int, list[Block]] = {}
+        for block in sorted(blocks, key=lambda b: (compact[col_map[b.bid]], b.bid)):
+            groups.setdefault(compact[col_map[block.bid]], []).append(block)
+        return [groups[i] for i in range(len(groups))]
+
+    candidates: list[list[list[Block]]] = []
+    seen: set[tuple[tuple[str, ...], ...]] = set()
+
+    def add_candidate(cols: list[list[Block]]) -> None:
+        if not cols:
+            return
+        bary = _barycentric_order(cols, blocks, graph)
+        sig = tuple(tuple(b.bid for b in col) for col in bary)
+        if sig not in seen:
+            seen.add(sig)
+            candidates.append(bary)
+        # Also keep the plain bid-ordered variant; barycentric can tie in
+        # symmetric pages where stable order gives a cleaner bus grid.
+        sig2 = tuple(tuple(b.bid for b in col) for col in cols)
+        if sig2 not in seen:
+            seen.add(sig2)
+            candidates.append(cols)
+
+    base_cols = columns_from_map(natural_column_map())
+    add_candidate(base_cols)
+    add_candidate(columns_from_map(forced_output_column_map(natural_column_map())))
     alt_columns = _reverse_stage_columns(blocks, graph, layouts,
                                           float(config["gap"]), config)
     if alt_columns is not None:
-        alt = _layout_columns(alt_columns, layouts, graph, config)
-        if alt is not None:
-            from .cost import page_cost, score
-            # Nets leaving a primary input port should reach their first gate
-            # quickly.  Pure block-to-block cost can prefer an "output
-            # oriented" arrangement that pushes an input-near gate to the far
-            # column, forcing every port lead to cross the whole page.
-            output_nets = {
-                str(net)
-                for pins in graph.pins.values()
-                for pin, net in pins.items()
-                if pin == "out" or pin.startswith("out")
-            }
-            ref_to_bid = {ref: block.bid for block in blocks
-                          for ref in block.refs}
-            def input_port_span(arr: Arrangement) -> float:
-                total = 0.0
-                for net, ports in graph.ports.items():
-                    if not ports or net in output_nets or graph.is_rail(net):
-                        continue
-                    xs = []
-                    for ref, _pin in graph.net_pins.get(net, []):
-                        bid = ref_to_bid.get(ref)
-                        rect = arr.block_rects.get(bid) if bid else None
-                        if rect is not None:
-                            xs.append((rect.x0 + rect.x1) / 2.0)
-                    if xs:
-                        total += max(xs) - arr.content.x0
-                return total
-            def _score(arr: Arrangement) -> float:
-                cost = page_cost(arr.poses, graph, config)
-                cost["area"] = round(float(arr.content.width
-                                           * arr.content.height), 6)
-                cost["input_span"] = round(input_port_span(arr), 6)
-                return score(cost, config) + 1.5 * cost["input_span"]
-            if _score(alt) < _score(best) - 1e-9:
-                best = alt
+        add_candidate(alt_columns)
+    # Textbook input-conditioning column: pull primary-input inverters/NOTs
+    # into their own left column so XNOR/AND/etc. do not share rows with a
+    # tall stack of inverters (this cuts comparator page height nearly in
+    # half and keeps inverted-signal traces local to their consumers).
+    primary_inverters: set[str] = set()
+    for block in blocks:
+        if len(block.refs) != 1:
+            continue
+        ref = block.refs[0]
+        comp = graph.components.get(ref)
+        if comp is None or str(comp.kind) not in ("NOT", "BUFFER", "TRI", "SCHMITT"):
+            continue
+        ins = {net for pin, net in graph.pins.get(ref, {}).items()
+               if pin.startswith("in")}
+        if ins and not any(src in {b.bid for b in blocks if b.bid != block.bid}
+                           for net in ins
+                           for src, _p in graph.net_pins.get(net, [])
+                           if src in {b.refs[0] for b in blocks
+                                      if b.bid != block.bid}):
+            primary_inverters.add(block.bid)
+    if primary_inverters and len(primary_inverters) < len(blocks):
+        ext: dict[str, int] = {}
+        for block in blocks:
+            if block.bid in primary_inverters:
+                ext[block.bid] = 0
+            else:
+                ext[block.bid] = 1 + int(stage.get(block.bid, 0))
+        add_candidate(columns_from_map(ext))
+    if not candidates:
+        return None
+
+    from .cost import page_cost, score
+    output_nets = {
+        str(net)
+        for pins in graph.pins.values()
+        for pin, net in pins.items()
+        if pin == "out" or pin.startswith("out")
+    }
+    ref_to_bid = {ref: block.bid for block in blocks for ref in block.refs}
+
+    def input_port_span(arr: Arrangement) -> float:
+        total = 0.0
+        for net, ports in graph.ports.items():
+            if not ports or net in output_nets or graph.is_rail(net):
+                continue
+            xs = []
+            for ref, _pin in graph.net_pins.get(net, []):
+                bid = ref_to_bid.get(ref)
+                rect = arr.block_rects.get(bid) if bid else None
+                if rect is not None:
+                    xs.append((rect.x0 + rect.x1) / 2.0)
+            if xs:
+                total += max(xs) - arr.content.x0
+        return total
+
+    def _score(arr: Arrangement) -> float:
+        cost = page_cost(arr.poses, graph, config)
+        cost["area"] = round(float(arr.content.width * arr.content.height), 6)
+        cost["input_span"] = round(input_port_span(arr), 6)
+        return (score(cost, config) + 1.5 * cost["input_span"]
+                + 1.5 * float(cost.get("crossings", 0.0)))
+
+    best: Arrangement | None = None
+    best_score = float("inf")
+    for cols in candidates:
+        ncol = len(cols)
+        gap_x = (1.8 if ncol <= 2 else 1.55 if ncol == 3
+                 else 1.35 if ncol == 4 else 1.15)
+        arr = _layout_columns(cols, layouts, graph, config, gap_x=gap_x)
+        if arr is None:
+            continue
+        sc = _score(arr)
+        if best is None or sc < best_score - 1e-9:
+            best, best_score = arr, sc
     return best
+
 
 def arrange(blocks: list[Block], layouts: Mapping[str, Layout],
             graph: DesignGraph, flow: FlowInfo,

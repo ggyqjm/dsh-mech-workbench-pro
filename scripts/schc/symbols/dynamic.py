@@ -132,39 +132,28 @@ def _expand_r_array(spec: SymbolSpec, params: dict[str, Any]
                                list[float]]:
     base = _defaults(spec)
     count = max(1, int(params.get("count", base.get("count", 4))))
-    body: list[dict[str, Any]] = [
-        {"op": "polygon", "pts": [[-0.5, -0.3], [0.5, -0.3], [0.5, 0.3],
-                                   [-0.5, 0.3], [-0.5, -0.3]], "width": 1.4}]
-    # 内部电阻块：按 count 均分，始终落在体框 ±0.5 内
-    draw = min(count, 10)
-    slot = 0.92 / draw
-    width = min(0.12, slot * 0.62)
-    start = -0.46 + (slot - width) / 2.0
-    for idx in range(draw):
-        cx = start + idx * slot
-        body.append({"op": "polygon",
-                     "pts": [[cx, -0.14], [cx, 0.14], [cx + width, 0.14],
-                             [cx + width, -0.14], [cx, -0.14]], "width": 1.12})
-    pins = []
     span = 0.9 if count > 1 else 0.0
-    for idx in range(count):
-        y = 0.45 - span * idx / (count - 1) if count > 1 else 0.0
+    rows = [0.45 - span * idx / (count - 1) if count > 1 else 0.0
+            for idx in range(count)]
+    y_edge = max([abs(y) for y in rows] + [0.0]) + 0.08
+    body: list[dict[str, Any]] = [
+        {"op": "polygon", "pts": [[-0.42, -y_edge], [0.42, -y_edge],
+                                   [0.42, y_edge], [-0.42, y_edge],
+                                   [-0.42, -y_edge]], "width": 1.4}]
+    pins = []
+    for idx, y in enumerate(rows):
         name_a, name_b = "a%d" % (idx + 1), "b%d" % (idx + 1)
         pins.append(_pin(name_a, -0.6, y, "left"))
         pins.append(_pin(name_b, 0.6, y, "right"))
-        for sign in (-1, 1):
-            x_out = sign * 0.6
-            x_body = sign * 0.5
-            if abs(y) <= 0.3:
-                body.append({"op": "polyline", "pts": [[x_out, y], [x_body, y]],
-                             "width": 1.4})
-            else:
-                body.append({"op": "polyline",
-                             "pts": [[x_out, y], [x_body, y],
-                                     [x_body, math.copysign(0.3, y)]],
-                             "width": 1.4})
-    ys = [float(p["at"][1]) for p in pins] or [0.0]
-    return body, pins, [-0.6, min(min(ys), -0.3), 0.6, max(max(ys), 0.3)]
+        body.append({"op": "polyline", "pts": [[-0.6, y], [-0.22, y]],
+                     "width": 1.4})
+        body.append({"op": "polyline", "pts": [[0.22, y], [0.6, y]],
+                     "width": 1.4})
+        body.append({"op": "polygon",
+                     "pts": [[-0.22, y - 0.065], [0.22, y - 0.065],
+                             [0.22, y + 0.065], [-0.22, y + 0.065],
+                             [-0.22, y - 0.065]], "width": 1.12})
+    return body, pins, [-0.6, -y_edge, 0.6, y_edge]
 
 
 def _expand_mixer(spec: SymbolSpec, params: dict[str, Any]

@@ -939,7 +939,7 @@ def paint_vref(ax, style, params=None):
     """电压基准/带隙：方框 + V_REF（GB/T 4728.13 模拟元件）。"""
     _poly(ax, [(-0.34, -0.26), (0.34, -0.26), (0.34, 0.26), (-0.34, 0.26),
                (-0.34, -0.26)], style["color"], style["lw"], fill=False)
-    _text(ax, 0.0, 0.0, "V$_{REF}$", style["color"], style["glyph_fs"] * 0.7)
+    _text(ax, 0.0, 0.0, "VREF", style["color"], style["glyph_fs"] * 0.62)
     _line(ax, -0.5, 0.0, -0.34, 0.0, style["color"], style["lw"])
     _line(ax, 0.34, 0.0, 0.5, 0.0, style["color"], style["lw"])
 
@@ -955,13 +955,15 @@ def paint_filter(ax, style, params=None):
 
 
 def paint_r_array(ax, style, params=None):
-    """排阻：外框 + 内部 4 只电阻（GB/T 4728.4 电阻阵列）。"""
-    _poly(ax, [(-0.5, -0.30), (0.5, -0.30), (0.5, 0.30), (-0.5, 0.30),
-               (-0.5, -0.30)], style["color"], style["lw"], fill=False)
-    for idx in range(4):
-        x = -0.36 + 0.24 * idx
-        _poly(ax, [(x, -0.14), (x, 0.14), (x + 0.12, 0.14), (x + 0.12, -0.14),
-                   (x, -0.14)], style["color"], style["lw"] * 0.8, fill=False)
+    """排阻：外框 + 4 只横向电阻，引脚与电阻逐行对齐（GB/T 4728.4）。"""
+    _poly(ax, [(-0.42, -0.53), (0.42, -0.53), (0.42, 0.53), (-0.42, 0.53),
+               (-0.42, -0.53)], style["color"], style["lw"], fill=False)
+    for y in (0.45, 0.15, -0.15, -0.45):
+        _line(ax, -0.6, y, -0.22, y, style["color"], style["lw"])
+        _line(ax, 0.22, y, 0.6, y, style["color"], style["lw"])
+        _poly(ax, [(-0.22, y - 0.065), (0.22, y - 0.065),
+                   (0.22, y + 0.065), (-0.22, y + 0.065),
+                   (-0.22, y - 0.065)], style["color"], style["lw"] * 0.85, fill=False)
 
 
 def paint_transformer_rf(ax, style, params=None):

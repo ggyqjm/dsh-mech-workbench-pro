@@ -79,7 +79,7 @@ description: 通用可视化规范。任何需要图形化表达的内容（内�
 
 `viz_annotate`：`src`、`ops`、`out`、`note`（≤4 行）、`workspace`。坐标为 0–1 归一化（左上原点，`px:true` 时用像素）。`ops` 支持 `crop、box(box,label)、highlight、circle、ellipse、arrow(from,to,label)、line、dimension(from,to,text,offset)、text、zoom(box,factor,at)、grid(cols,rows)、invert、grayscale`；`crop` 后坐标相对新底图；`zoom` 的 `at` 用 `tl/tr/bl/br` 或 `[x,y]`。底图长边超过 `max_side`（默认 6000）会等比缩小并写入 `warnings`。
 
-## 运行时调用建议（v3.6.0）
+## 运行时调用建议（v3.7.0）
 
 - **复杂电路自动出图**：`viz_schematic` 传 `spec.engine:"schc"`（模电/数电全类型自动布局/布线/标签），
   无 TeX 或要快速 PNG+SVG 时再加 `render_backend:"svg"`（PyMuPDF 栅格化 300dpi PNG，并回传 ERC/DRC/可读性报告）；

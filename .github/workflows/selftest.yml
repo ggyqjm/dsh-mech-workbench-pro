@@ -79,7 +79,7 @@ jobs:
       - name: Run read_audit_cases
         run: python test/cases/read_audit_cases.py
 
-  # 4) 可移植全量回归（79 项），ubuntu —— **阻塞门**。
+  # 4) 可移植全量回归（81 项），ubuntu —— **阻塞门**。
   #    仓库按设计不随包分发 tectonic（~50MB）与 pymupdf（~100MB，AGPL），
   #    所以这里按需拉取（带缓存，命中后不重复下载）。
   #    平台排除：4 个像素/数值基线用例是在 Windows 上标定的
@@ -87,9 +87,9 @@ jobs:
   #    verify_cases 依赖 reading_cases 的产物、verify_installed 校验已安装包，
   #    两者在干净 CI 里必然 skip，因此也显式排除。用 MECH_RUN_ALL_EXCLUDE
   #    列出名单——不是 skip，汇总仍是"跳过 0"。
-  #    完整 84 项仍作为本机/Windows 发布前门禁。
+  #    完整 86 项仍作为本机/Windows 发布前门禁。
   regression:
-    name: run_all ubuntu (portable 79)
+    name: run_all ubuntu (portable 81)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -146,7 +146,7 @@ jobs:
           /tmp/nompl/bin/pip install -q --upgrade pip
           /tmp/nompl/bin/pip install -q numpy==2.4.6 pillow==12.3.0
           echo "MECH_NOMPL_PYTHON=/tmp/nompl/bin/python" >> "$GITHUB_ENV"
-      - name: Run full regression (assert 79/79, skip 0)
+      - name: Run full regression (assert 81/81, skip 0)
         shell: bash
         env:
           MECH_RUN_ALL_EXCLUDE: "figure_audit_cases.py,special_figure_cases.py,reading_cases.py,verify_cases.py,verify_installed.mjs"
@@ -169,11 +169,11 @@ jobs:
             echo "::error::存在被跳过的用例——跳过不能冒充通过"
             exit 1
           fi
-          if [ "$rc" -ne 0 ] || ! grep -Eq "通过 79、跳过 0、失败 0" runall.log; then
+          if [ "$rc" -ne 0 ] || ! grep -Eq "通过 81、跳过 0、失败 0" runall.log; then
             fails=$(grep '^\[FAIL\]' runall.log | sed 's/（.*//' | tr '\n' ';' || true)
             details=$(grep -A10 '^\[FAIL\]' runall.log | grep -vE '^\[PASS\]|^---|^$' | head -80 | tr '\n' '|' | cut -c1-6000 || true)
             summary=$(grep -E '^共 [0-9]+ 项|^跳过：|^\[RETRY-' runall.log | tr '\n' '|' || true)
-            echo "::error::run_all（可移植子集）未达到 79/79 且 0 跳过（exit=$rc）：$fails || SUMMARY: $summary || DETAILS: $details"
+            echo "::error::run_all（可移植子集）未达到 81/81 且 0 跳过（exit=$rc）：$fails || SUMMARY: $summary || DETAILS: $details"
             exit 1
           fi
           echo "::notice::$(grep -E '^共 [0-9]+ 项' runall.log | tail -1 || true)"

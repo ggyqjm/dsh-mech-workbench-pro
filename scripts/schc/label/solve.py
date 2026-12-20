@@ -24,6 +24,7 @@ zero labels crossing a wire.
 from __future__ import annotations
 
 import copy
+import math
 import random
 from typing import Any, Iterable
 
@@ -31,7 +32,7 @@ from ..geometry import EPS, Point, Rect
 from .annotations import (annotation_rects, build_page_annotations, content_rect)
 from .candidates import (build_component_candidates, build_net_candidates,
                          face_order_for)
-from .conflicts import (Obstacles, candidate_conflicts, candidates_conflict,
+from .conflicts import (Obstacles, candidate_conflicts, candidate_valid, candidates_conflict,
                         junction_points, validate_labeled, wire_segments_from_routed)
 from .metrics import TextStyle, resolve_text_style, scaled_style
 from .model import LabelCandidate, LabelTask
@@ -430,8 +431,9 @@ def _candidates_for(task: LabelTask, style: TextStyle, config: dict) -> list[Lab
 def _filter_unary(candidates: list[LabelCandidate], obstacles: Obstacles,
                   owner: str | None) -> list[LabelCandidate]:
     good: list[LabelCandidate] = []
+    valid = candidate_valid
     for cand in candidates:
-        if not candidate_conflicts(cand, obstacles, owner):
+        if valid(cand, obstacles, owner):
             good.append(cand)
     return good
 
@@ -442,9 +444,14 @@ def _filter_unary(candidates: list[LabelCandidate], obstacles: Obstacles,
 def _compatible(cand: LabelCandidate, assigned: dict[str, LabelCandidate],
                 margin: float, conflict=None) -> bool:
     if conflict is None:
-        return all(not candidates_conflict(cand, other, margin)
-                   for other in assigned.values())
-    return all(not conflict(cand, other) for other in assigned.values())
+        for other in assigned.values():
+            if candidates_conflict(cand, other, margin):
+                return False
+        return True
+    for other in assigned.values():
+        if conflict(cand, other):
+            return False
+    return True
 
 
 def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
@@ -462,6 +469,26 @@ def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
     assigned: dict[str, LabelCandidate] = {}
     steps = 0
 
+    pair_slot_cache: dict[int, bool] = {}
+
+    def _same_face_slot_exists(cand: LabelCandidate,
+                               sibling_cands: list[LabelCandidate]) -> bool:
+        key = id(cand)
+        cached = pair_slot_cache.get(key)
+        if cached is not None:
+            return cached
+        ok = False
+        for vc in sibling_cands:
+            if vc.face != cand.face or vc.leader is not None:
+                continue
+            blocked = (conflict(cand, vc) if conflict is not None
+                       else candidates_conflict(cand, vc, margin))
+            if not blocked:
+                ok = True
+                break
+        pair_slot_cache[key] = ok
+        return ok
+
     def _dynamic_cost(cand: LabelCandidate, task: LabelTask) -> float:
         cost = cand.cost
         # Non-leader placements are always preferred over a leader candidate
@@ -472,15 +499,30 @@ def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
             other_id = task.owner + (":value" if task.kind == "designator"
                                      else ":designator")
             other = assigned.get(other_id)
+            if (task.kind == "designator" and other is None):
+                sib = candidates.get(other_id)
+                if sib and not _same_face_slot_exists(cand, sib):
+                    # Choosing a face that has no room for the sibling value
+                    # splits the pair across the symbol; steer the designator
+                    # to a face where both labels can stay together.
+                    cost += 3.50
             if other is not None:
-                dx = cand.rect.center.x - other.rect.center.x
-                dy = cand.rect.center.y - other.rect.center.y
+                a = cand.rect
+                b = other.rect
+                dx = (a.x0 + a.x1) / 2.0 - (b.x0 + b.x1) / 2.0
+                dy = (a.y0 + a.y1) / 2.0 - (b.y0 + b.y1) / 2.0
                 distance = (dx * dx + dy * dy) ** 0.5
                 if cand.face != other.face:
-                    cost += 0.55
+                    # A designator and its value sit on opposite sides of a
+                    # symbol far too easily when the value's preferred face
+                    # just outranks the designator's face: "10k" ends up above
+                    # R1 while "R1" sits below, reading like the neighbour's
+                    # value.  Make a cross-face split decisively expensive so
+                    # the solver slides the pair side-by-side on one face.
+                    cost += 2.40
                 # Side-by-side/stacked labels within the same face stay
                 # close; this keeps designator+value visually paired.
-                cost += 0.35 * distance
+                cost += 0.55 * distance
         return cost
 
     def rec(pos: int) -> bool:
@@ -488,9 +530,11 @@ def _search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
         if pos >= len(order):
             return True
         task = order[pos]
-        pool = sorted(candidates.get(task.id, []),
-                      key=lambda c: (_dynamic_cost(c, task), c.cost, c.order))
-        for cand in pool:
+        keyed = [((_dynamic_cost(c, task), c.cost, c.order), c)
+                 for c in candidates.get(task.id, [])]
+        keyed.sort(key=lambda item: item[0])
+
+        for _key, cand in keyed:
             steps += 1
             if steps > max_steps:
                 return False
@@ -515,6 +559,168 @@ def _conflict_count(cand: LabelCandidate, assigned: dict[str, LabelCandidate],
                    and candidates_conflict(cand, other, margin))
     return sum(1 for other in assigned.values()
                if other.label_id != cand.label_id and conflict(cand, other))
+
+
+def _seg_rect_vec(np, ax, ay, bx, by, x0, y0, x1, y1):
+    """Vectorized segment_rect_intersects with identical EPS semantics."""
+    n = ax.shape[0]
+    ok = np.ones(n, dtype=bool)
+    if n == 0:
+        return ok
+    ok &= ~(((ax < x0 - EPS) & (bx < x0 - EPS))
+            | ((ax > x1 + EPS) & (bx > x1 + EPS))
+            | ((ay < y0 - EPS) & (by < y0 - EPS))
+            | ((ay > y1 + EPS) & (by > y1 + EPS)))
+    dx = bx - ax
+    dy = by - ay
+    t0 = np.zeros(n, dtype=float)
+    t1 = np.ones(n, dtype=float)
+    for p, q in ((-dx, ax - x0), (dx, x1 - ax),
+                 (-dy, ay - y0), (dy, y1 - ay)):
+        small = np.abs(p) < EPS
+        ok &= ~(small & (q < -EPS))
+        big = ~small
+        r = q / np.where(big, p, 1.0)
+        neg = big & (p < 0)
+        pos = big & (p >= 0)
+        ok &= ~(neg & (r > t1 + EPS))
+        ok &= ~(pos & (r < t0 - EPS))
+        t0 = np.where(neg & (r > t0), r, t0)
+        t1 = np.where(pos & (r < t1), r, t1)
+    return ok
+
+
+def _segments_intersect_vec(np, ax, ay, bx, by, cx, cy, dx, dy):
+    """Vectorized segments_intersect with identical orientation semantics."""
+    if ax.shape[0] == 0:
+        return np.zeros(0, dtype=bool)
+
+    def orient(x1, y1, x2, y2, x3, y3):
+        return (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1)
+
+    o1 = orient(ax, ay, bx, by, cx, cy)
+    o2 = orient(ax, ay, bx, by, dx, dy)
+    o3 = orient(cx, cy, dx, dy, ax, ay)
+    o4 = orient(cx, cy, dx, dy, bx, by)
+    proper = (((o1 > EPS) & (o2 < -EPS)) | ((o1 < -EPS) & (o2 > EPS))) & \
+             (((o3 > EPS) & (o4 < -EPS)) | ((o3 < -EPS) & (o4 > EPS)))
+
+    def on(o, x1, y1, x2, y2, px, py):
+        return ((np.abs(o) <= EPS)
+                & (np.minimum(x1, x2) - EPS <= px) & (px <= np.maximum(x1, x2) + EPS)
+                & (np.minimum(y1, y2) - EPS <= py) & (py <= np.maximum(y1, y2) + EPS))
+
+    touch = (on(o1, ax, ay, bx, by, cx, cy)
+             | on(o2, ax, ay, bx, by, dx, dy)
+             | on(o3, cx, cy, dx, dy, ax, ay)
+             | on(o4, cx, cy, dx, dy, bx, by))
+    return proper | touch
+
+
+def _conflict_masks_vectorized(records: list[LabelCandidate], envelope: list,
+                               margin: float):
+    """Build pairwise conflict bitmasks with chunked numpy vectorization.
+
+    Returns None when numpy is unavailable or a candidate has an unusual
+    multi-segment leader (caller then uses the pure-Python path).
+    """
+    try:
+        import numpy as np  # type: ignore
+    except Exception:
+        return None
+    if not records:
+        return []
+    if any(len(rec._leader_segments) > 1 for rec in records):
+        return None
+    n = len(records)
+    rx0 = np.array([rec.rect.x0 for rec in records], dtype=float)
+    ry0 = np.array([rec.rect.y0 for rec in records], dtype=float)
+    rx1 = np.array([rec.rect.x1 for rec in records], dtype=float)
+    ry1 = np.array([rec.rect.y1 for rec in records], dtype=float)
+    env = np.array(envelope, dtype=float)
+    ex0, ey0, ex1, ey1 = env[:, 0], env[:, 1], env[:, 2], env[:, 3]
+    label_codes = {}
+    codes = np.empty(n, dtype=np.int64)
+    for i, rec in enumerate(records):
+        code = label_codes.get(rec.label_id)
+        if code is None:
+            code = len(label_codes)
+            label_codes[rec.label_id] = code
+        codes[i] = code
+    has_l = np.zeros(n, dtype=bool)
+    l1x = np.zeros(n, dtype=float)
+    l1y = np.zeros(n, dtype=float)
+    l2x = np.zeros(n, dtype=float)
+    l2y = np.zeros(n, dtype=float)
+    for i, rec in enumerate(records):
+        segs = rec._leader_segments
+        if segs:
+            p1, p2 = segs[0]
+            has_l[i] = True
+            l1x[i], l1y[i] = p1.x, p1.y
+            l2x[i], l2y[i] = p2.x, p2.y
+    masks = [0] * n
+    block_size = 512
+    for r0 in range(0, n, block_size):
+        r1 = min(n, r0 + block_size)
+        valid = ((ex1[r0:r1, None] >= ex0[None, :] - EPS)
+                 & (ex1[None, :] >= ex0[r0:r1, None] - EPS)
+                 & (ey1[r0:r1, None] >= ey0[None, :] - EPS)
+                 & (ey1[None, :] >= ey0[r0:r1, None] - EPS)
+                 & (codes[r0:r1, None] != codes[None, :]))
+        ri, cj = np.nonzero(valid)
+        block = np.zeros((r1 - r0, n), dtype=bool)
+        if ri.size:
+            arx0 = rx0[r0:r1][ri]
+            ary0 = ry0[r0:r1][ri]
+            arx1 = rx1[r0:r1][ri]
+            ary1 = ry1[r0:r1][ri]
+            brx0 = rx0[cj]
+            bry0 = ry0[cj]
+            brx1 = rx1[cj]
+            bry1 = ry1[cj]
+            conf = ~((arx1 + margin < brx0 - EPS)
+                     | (brx1 + margin < arx0 - EPS)
+                     | (ary1 + margin < bry0 - EPS)
+                     | (bry1 + margin < ary0 - EPS))
+            rem = ~conf
+            al = has_l[r0:r1][ri] & rem
+            bl = has_l[cj] & rem
+            if np.any(al):
+                idx = np.nonzero(al)[0]
+                hit = _seg_rect_vec(
+                    np,
+                    l1x[r0:r1][ri][idx], l1y[r0:r1][ri][idx],
+                    l2x[r0:r1][ri][idx], l2y[r0:r1][ri][idx],
+                    brx0[idx] - margin, bry0[idx] - margin,
+                    brx1[idx] + margin, bry1[idx] + margin)
+                conf[idx[hit]] = True
+            rem = ~conf
+            bl = has_l[cj] & rem
+            if np.any(bl):
+                idx = np.nonzero(bl)[0]
+                hit = _seg_rect_vec(
+                    np,
+                    l1x[cj][idx], l1y[cj][idx], l2x[cj][idx], l2y[cj][idx],
+                    arx0[idx] - margin, ary0[idx] - margin,
+                    arx1[idx] + margin, ary1[idx] + margin)
+                conf[idx[hit]] = True
+            both = has_l[r0:r1][ri] & has_l[cj] & ~conf
+            if np.any(both):
+                idx = np.nonzero(both)[0]
+                hit = _segments_intersect_vec(
+                    np,
+                    l1x[r0:r1][ri][idx], l1y[r0:r1][ri][idx],
+                    l2x[r0:r1][ri][idx], l2y[r0:r1][ri][idx],
+                    l1x[cj][idx], l1y[cj][idx],
+                    l2x[cj][idx], l2y[cj][idx])
+                conf[idx[hit]] = True
+            if np.any(conf):
+                block[ri[conf], cj[conf]] = True
+        for k in range(r1 - r0):
+            masks[r0 + k] = int.from_bytes(
+                np.packbits(block[k], bitorder='little').tobytes(), 'little')
+    return masks
 
 
 def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
@@ -552,28 +758,87 @@ def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandid
     count = len(records)
     masks = [0] * count
     if conflict is None:
-        def conflict_fn(a: LabelCandidate, b: LabelCandidate) -> bool:
-            return candidates_conflict(a, b, margin)
-    else:
-        conflict_fn = conflict
-
-    sweep = sorted(range(count), key=lambda cid: (envelope[cid][0], cid))
-    active: list[int] = []
-    for cid in sweep:
-        x0, y0, x1, y1 = envelope[cid]
-        active = [other for other in active if envelope[other][2] >= x0 - EPS]
-        cand_a = records[cid]
-        for other in active:
-            ox0, oy0, ox1, oy1 = envelope[other]
-            if oy1 < y0 - EPS or y1 < oy0 - EPS:
-                continue
-            cand_b = records[other]
-            if cand_a.label_id == cand_b.label_id:
-                continue
-            if conflict_fn(cand_a, cand_b):
-                masks[cid] |= 1 << other
-                masks[other] |= 1 << cid
-        active.append(cid)
+        masks = _conflict_masks_vectorized(records, envelope, margin)
+    if masks is None:
+        # Pure-Python fallback (also used for custom conflict predicates).
+        masks = [0] * count
+        from ..geometry import EPS as _EPS, Rect as _Rect
+        from ..geometry import segment_rect_intersects as _sri
+        from ..geometry import segments_intersect as _si
+        rx0 = [rec.rect.x0 for rec in records]
+        ry0 = [rec.rect.y0 for rec in records]
+        rx1 = [rec.rect.x1 for rec in records]
+        ry1 = [rec.rect.y1 for rec in records]
+        pads = [_Rect(x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+                for x0, y0, x1, y1 in zip(rx0, ry0, rx1, ry1)]
+        leaders = [rec._leader_segments for rec in records]
+        label_ids = [rec.label_id for rec in records]
+        if conflict is not None:
+            sweep = sorted(range(count), key=lambda cid: (envelope[cid][0], cid))
+            active: list[int] = []
+            for cid in sweep:
+                x0, y0, x1, y1 = envelope[cid]
+                active = [other for other in active if envelope[other][2] >= x0 - EPS]
+                cand_a = records[cid]
+                for other in active:
+                    ox0, oy0, ox1, oy1 = envelope[other]
+                    if oy1 < y0 - EPS or y1 < oy0 - EPS:
+                        continue
+                    cand_b = records[other]
+                    if cand_a.label_id == cand_b.label_id:
+                        continue
+                    if conflict(cand_a, cand_b):
+                        masks[cid] |= 1 << other
+                        masks[other] |= 1 << cid
+                active.append(cid)
+        else:
+            sweep = sorted(range(count), key=lambda cid: (envelope[cid][0], cid))
+            active = []
+            for cid in sweep:
+                x0, y0, x1, y1 = envelope[cid]
+                active = [other for other in active if envelope[other][2] >= x0 - EPS]
+                ax0, ay0, ax1, ay1 = rx0[cid], ry0[cid], rx1[cid], ry1[cid]
+                al = leaders[cid]
+                aid = label_ids[cid]
+                for other in active:
+                    ox0, oy0, ox1, oy1 = envelope[other]
+                    if oy1 < y0 - EPS or y1 < oy0 - EPS:
+                        continue
+                    if aid == label_ids[other]:
+                        continue
+                    conflict_pair = False
+                    if not (ax1 + margin < rx0[other] - _EPS
+                            or rx1[other] + margin < ax0 - _EPS
+                            or ay1 + margin < ry0[other] - _EPS
+                            or ry1[other] + margin < ay0 - _EPS):
+                        conflict_pair = True
+                    else:
+                        bl = leaders[other]
+                        if al or bl:
+                            if al:
+                                bpad = pads[other]
+                                for p1, p2 in al:
+                                    if _sri(p1, p2, bpad):
+                                        conflict_pair = True
+                                        break
+                            if not conflict_pair and bl:
+                                apad = pads[cid]
+                                for p1, p2 in bl:
+                                    if _sri(p1, p2, apad):
+                                        conflict_pair = True
+                                        break
+                            if not conflict_pair and al and bl:
+                                for a1, a2 in al:
+                                    for b1, b2 in bl:
+                                        if _si(a1, a2, b1, b2):
+                                            conflict_pair = True
+                                            break
+                                    if conflict_pair:
+                                        break
+                    if conflict_pair:
+                        masks[cid] |= 1 << other
+                        masks[other] |= 1 << cid
+                active.append(cid)
 
     best_assignment: dict[str, int] = {}
     best_total = 10 ** 9
@@ -600,14 +865,14 @@ def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandid
             assigned[label_id] = best
             assigned_mask |= 1 << best
         for _ in range(iterations):
-            current = total(assigned, assigned_mask)
+            counts = {label_id: (masks[cid] & assigned_mask).bit_count()
+                      for label_id, cid in assigned.items()}
+            current = sum(counts.values()) // 2
             if current == 0:
                 return {label_id: records[cid] for label_id, cid in assigned.items()}
             if current < best_total:
                 best_total = current
                 best_assignment = dict(assigned)
-            counts = {label_id: (masks[cid] & assigned_mask).bit_count()
-                      for label_id, cid in assigned.items()}
             worst = max(counts, key=lambda key: (counts[key], key))
             others_mask = assigned_mask & ~(1 << assigned[worst])
             best_move: tuple[int, float, int] | None = None
@@ -626,6 +891,80 @@ def _local_search(tasks: list[LabelTask], candidates: dict[str, list[LabelCandid
             best_total = final_total
             best_assignment = dict(assigned)
     return {label_id: records[cid] for label_id, cid in best_assignment.items()}
+
+
+def _repair_split_pairs(
+        tasks: list[LabelTask], candidates: dict[str, list[LabelCandidate]],
+        assignment: dict[str, LabelCandidate], margin: float,
+        conflict=None) -> dict[str, LabelCandidate]:
+    """Reunite designator/value pairs that landed on opposite symbol faces.
+
+    The exact solver places designators before values and stops at the first
+    conflict-free completion, so a value's only local slot can be on the
+    opposite side of its resistor even though moving the designator and value
+    together to the other face would keep them adjacent.  After assignment,
+    try a small same-face pair relocation per split owner while every other
+    label stays fixed.  This only accepts a strictly compatible configuration.
+    """
+    def incompatible(cand: LabelCandidate,
+                     others: dict[str, LabelCandidate]) -> bool:
+        for other in others.values():
+            if conflict is not None:
+                if conflict(cand, other):
+                    return True
+            elif candidates_conflict(cand, other, margin):
+                return True
+        return False
+
+    def pair_blocked(a: LabelCandidate, b: LabelCandidate) -> bool:
+        if conflict is not None:
+            return bool(conflict(a, b))
+        return candidates_conflict(a, b, margin)
+
+    by_owner: dict[str, dict[str, str]] = {}
+    for task in tasks:
+        if task.owner and task.kind in ("designator", "value"):
+            by_owner.setdefault(task.owner, {})[task.kind] = task.id
+    for owner in sorted(by_owner):
+        ids = by_owner[owner]
+        did = ids.get("designator")
+        vid = ids.get("value")
+        if not did or not vid:
+            continue
+        dcur = assignment.get(did)
+        vcur = assignment.get(vid)
+        if dcur is None or vcur is None or dcur.face == vcur.face:
+            continue
+        others = {key: val for key, val in assignment.items()
+                  if key not in (did, vid)}
+        dcands = candidates.get(did, [])
+        vcands = candidates.get(vid, [])
+        faces = {cand.face for cand in dcands}
+        best: tuple[float, LabelCandidate, LabelCandidate] | None = None
+        for face in sorted(faces):
+            dface = sorted(
+                (cand for cand in dcands if cand.face == face),
+                key=lambda c: (c.leader is not None, c.cost, c.order))[:24]
+            vface = sorted(
+                (cand for cand in vcands if cand.face == face),
+                key=lambda c: (c.leader is not None, c.cost, c.order))[:24]
+            for dc in dface:
+                if dc.leader is not None or incompatible(dc, others):
+                    continue
+                for vc in vface:
+                    if vc.leader is not None:
+                        continue
+                    if pair_blocked(dc, vc) or incompatible(vc, others):
+                        continue
+                    dx = (dc.rect.x0 + dc.rect.x1) / 2.0 - (vc.rect.x0 + vc.rect.x1) / 2.0
+                    dy = (dc.rect.y0 + dc.rect.y1) / 2.0 - (vc.rect.y0 + vc.rect.y1) / 2.0
+                    score = dc.cost + vc.cost + 0.55 * (dx * dx + dy * dy) ** 0.5
+                    if best is None or score < best[0]:
+                        best = (score, dc, vc)
+        if best is not None:
+            assignment[did] = best[1]
+            assignment[vid] = best[2]
+    return assignment
 
 
 def _repair_leader_labels(tasks: list[LabelTask],
@@ -729,6 +1068,7 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
             continue
         margin = float(cfg.get("label_gap", 0.08))
         pair_cache: dict[tuple[int, int], bool] = {}
+        pad_cache: dict[int, Any] = {}
         def pair_conflict(a: LabelCandidate, b: LabelCandidate) -> bool:
             if a.label_id == b.label_id:
                 return False
@@ -736,7 +1076,15 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
             key = (ia, ib) if ia <= ib else (ib, ia)
             cached = pair_cache.get(key)
             if cached is None:
-                cached = candidates_conflict(a, b, margin)
+                apad = pad_cache.get(ia)
+                if apad is None:
+                    apad = a.rect.expand(margin)
+                    pad_cache[ia] = apad
+                bpad = pad_cache.get(ib)
+                if bpad is None:
+                    bpad = b.rect.expand(margin)
+                    pad_cache[ib] = bpad
+                cached = candidates_conflict(a, b, margin, apad, bpad)
                 pair_cache[key] = cached
             return cached
         # Exact DFS is exponential on dense pages (50-component RC ladder:
@@ -755,8 +1103,7 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
         if assignment is None and len(attempt_tasks) <= exact_max:
             assignment = _local_search(
                 attempt_tasks, candidates, margin,
-                iterations=int(cfg.get("local_search_iters", 500)),
-                conflict=pair_conflict)
+                iterations=int(cfg.get("local_search_iters", 500)))
             solver_name = "local"
         if assignment is None and len(attempt_tasks) > exact_max:
             # Greedy conflict-free assignment.  Dense 50-component pages have
@@ -773,6 +1120,11 @@ def _attempt_page(tasks: list[LabelTask], routed: dict, page: dict,
                         break
             assignment = assigned
         if assignment is not None:
+            # Pair relocation checks every other label, so keep it on the
+            # exact-solver-sized pages; dense greedy pages stay O(n) fast.
+            if len(attempt_tasks) <= exact_max:
+                assignment = _repair_split_pairs(
+                    attempt_tasks, candidates, assignment, margin, pair_conflict)
             assignment = _repair_leader_labels(
                 attempt_tasks, candidates, assignment,
                 margin, pair_conflict)

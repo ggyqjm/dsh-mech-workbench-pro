@@ -171,7 +171,7 @@
 | MIC | transducer | 1(left), 2(right) | both | 传声器｜GB/T 4728.10（传声器） |
 | MOTOR | transducer | +(left), -(right) | both | 直流电动机｜GB/T 4728.6（旋转电动机） |
 | OPTO | transducer | A(left), K(left), C(right), E(right) | both | 光耦合器｜GB/T 4728.5（光耦合器） |
-| PHOTOTRANSISTOR | transducer | B(left), C(up), E(down) | both | 光电晶体管 |
+| PHOTOTRANSISTOR | transducer | B(left), C(up), E(down) | both | 光电晶体管（受光箭头） |
 | RELAY | transducer | coil+(left), coil-(left), com(right), no(right), nc(right) | both | 继电器｜GB/T 4728.7（继电器） |
 | SOLAR_CELL | transducer | 1(left), 2(right) | both | 太阳能电池 |
 | SPEAKER | transducer | 1(left), 2(right) | both | 扬声器｜GB/T 4728.10（扬声器） |
@@ -191,7 +191,7 @@
 | M_pmos | transistor | G(left), D(down), S(up) | both | PMOS(增强) |
 | M_pmos_d | transistor | G(left), D(down), S(up) | both | PMOS(耗尽) |
 | PUT | transistor | A(left), B2(up), B1(down), G(right) | both | 可编程单结晶体管 |
-| Q_darlington | transistor | B(left), C(up), E(down) | both | 达林顿晶体管 |
+| Q_darlington | transistor | B(left), C(up), E(down) | both | 达林顿晶体管（NPN 复合） |
 | Q_npn | transistor | B(left), C(up), E(down) | both | 三极管 npn |
 | Q_npn_array | transistor | b1(left), b2(left), c1(right), c2(right), e1(down), e2(down) | both | 双 NPN 晶体管 |
 | Q_photo | transistor | B(left), C(up), E(down) | both | 光电三极管 |

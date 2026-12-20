@@ -449,13 +449,20 @@ def port_slots(ports: Iterable[Mapping[str, Any]], layout: PageLayout,
                           else layout.h - layout.margin * 0.50)
                 size_scale = 0.86
             elif layout.y_axis == "up":
-                text_y = (layout.content.y0 + 0.18 if side == "bottom"
-                          else layout.content.y1 - 0.18)
+                text_y = (layout.content.y0 + 0.64 if side == "bottom"
+                          else layout.content.y1 - 0.64)
             else:
-                text_y = (layout.content.y1 - 0.18 if side == "bottom"
-                          else layout.content.y0 + 0.18)
-            text_x = x
-            anchor = "middle"
+                text_y = (layout.content.y1 - 0.64 if side == "bottom"
+                          else layout.content.y0 + 0.64)
+            # Vertical port lead: set the name beside the arrow/wire rather
+            # than centred on it, otherwise the glyph overlaps the arrowhead
+            # and the lead line on top/bottom borders.
+            if x > layout.w * 0.72:
+                text_x = x - 0.18
+                anchor = "end"
+            else:
+                text_x = x + 0.18
+                anchor = "start"
         out = dict(slot)
         out.update({
             "text_x": round(text_x, 6), "text_y": round(text_y, 6),

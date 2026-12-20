@@ -47,8 +47,8 @@ class RouteConfig:
     margin: float = 1.0
     body_margin: float = 0.08
     escape: float = 0.5
-    bend_cost: float = 2.0
-    cross_cost: float = 8.0
+    bend_cost: float = 4.0
+    cross_cost: float = 2.0
     length_cost: float = 1.0
     wire_clearance: float = 0.04
     pin_clearance: float = 0.0

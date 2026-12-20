@@ -35,11 +35,11 @@
       "point": "comm.base.ch06.spectral_efficiency",
       "kind": "exam",
       "source": {"textbook": "樊昌信《通信原理》", "chapter": "第6章 数字基带（升余弦滚降）", "page": null, "note": "T3 补 comm:nyquist_rolloff"},
-      "cap": "Rs=2000Baud、α=0.5 的最小带宽 1500Hz 与频带利用率 2.667 bit/(s·Hz)",
+      "cap": "Rs=2000Baud、M=2（默认）、α=0.5 的最小带宽 1500Hz 与频带利用率 1.333 bit/(s·Hz)",
       "spec": {"op": "nyquist_rolloff", "rs": 2000, "alpha": 0.5},
-      "expected": {"data.min_bw_hz": 1500.0, "data.spectral_eff": 2.6666666666666665},
+      "expected": {"data.min_bw_hz": 1500.0, "data.spectral_eff": 1.3333333333333333},
       "tolerance": 1e-09,
-      "handcheck": "B=(1+α)·Rs/2=1.5×2000/2=1500 Hz；Rb=4000 bit/s（op 口径 m=4）→ η=Rb/B=4000/1500=2.6667",
+      "handcheck": "B=(1+α)·Rs/2=1.5×2000/2=1500 Hz；默认 m=2 → Rb=Rs·log2(2)=2000 bit/s → η=Rb/B=2000/1500=1.3333 bit/(s·Hz)",
       "evidence": "."
     },
     {

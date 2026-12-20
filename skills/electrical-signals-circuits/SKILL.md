@@ -130,8 +130,8 @@ op：`resonator、matching、transmission_line、plane_wave、waveguide、antenn
 复数阻抗写 `"50+25j"` 或 `{"re":..,"im":..}`。例：`{"op":"resonator","kind":"series","L":100e-6,"C":100e-12,"R":10}`；`{"op":"transmission_line","z0":50,"zl":"100","f":1e9,"length":0.0749}`。单位：L H、C F、R/Z0 Ω、f Hz、尺寸 m、sigma S/m。参数见 `scripts/rf.py` 的 `OP_PARAMS`。
 
 ### comm_analyze（`scripts/comm.py`）
-op：`modulation(AM/FM/PM)、digital_mod(BASK/BFSK/BPSK/QPSK/16QAM；d_min/理论误码率)、pcm、channel_coding(汉明(7,4)/CRC/卷积(2,1,3))、matched_filter、channel_model(AWGN/瑞利 BER)、link_budget(Friis/接收功率/噪声底/灵敏度)`。
-例：`{"op":"digital_mod","scheme":"bpsk","eb_n0_db":10}`；`{"op":"link_budget","pt_dbm":0,"gt_dbi":0,"gr_dbi":0,"f_mhz":2400,"d_km":0.1}`。参数见 `scripts/comm.py` 的 `OP_PARAMS`。
+op：`modulation(AM/FM/PM)、digital_mod(BASK/BFSK/BPSK/QPSK/2DPSK/16QAM；d_min/理论误码率；2DPSK 可选 bits 输出差分码/相移/相位序列，rs/rb+alpha 算基带/已调/第一谱零点带宽)、pcm(uniform 均匀量化；kind=alaw13 做 A律13折线8位编码/译码，x(V) 或 x_delta(Δ))、channel_coding(汉明(7,4)/CRC/卷积(2,1,3))、matched_filter(s 数组；或 kind=cosine_pulse + amplitude/tb/n0 可选 fc_hz 解析余弦脉冲)、channel_model(AWGN/瑞利 BER)、link_budget(Friis/接收功率/噪声底/灵敏度)`。
+例：`{"op":"digital_mod","scheme":"2dpsk","eb_n0_db":10,"bits":[1,0,1,1,0,0,1],"rs":64000,"alpha":0.2}`；`{"op":"pcm","kind":"alaw13","vp":1,"x":0.38}`；`{"op":"matched_filter","kind":"cosine_pulse","amplitude":0.01,"tb":1e-6,"n0":1e-10}`；`{"op":"link_budget","pt_dbm":0,"gt_dbi":0,"gr_dbi":0,"f_mhz":2400,"d_km":0.1}`。参数见 `scripts/comm.py` 的 `OP_PARAMS`。
 
 ### mcu_analyze（`scripts/mcu.py`）
 op：`uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode、gpio_current、power_budget、interrupt、watchdog、lowpower、memory_map、capture_compare、adc_impedance`。
@@ -145,7 +145,7 @@ op：`uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode�
 - 传统通道：不传 `engine` 时单环自动矩形布局；多支路给 `nodes:{节点:[x,y]}`（1 格≈一个元件长）；`Q/M/U` 可给 `at`；2 端口可给 `via` 定 L 形拐点；`wires` 画地轨/母线；`open_ports:true` 放行开路端口；电压>1000V 或电流>100A 触发量级哨兵。
 - `backend`：`auto`（缺省，circuitikz 可用时出版级矢量，不可用直接报错）、`mpl`（legacy，保证拓扑与符号，支持红色 MNA 标注）、`circuitikz`（强制）。可把 `ee_analyze` 结果原样传给 `ee_result`（或 `annotate:{voltages,currents}`）做红色标注（需 `backend:"mpl"`）。
 
-## 运行时调用建议（v3.6.0）
+## 运行时调用建议（v3.7.0）
 
 - **自动原理图首选原生引擎**：复杂模电/数电电路（运放、滤波器、整流、晶体管放大、门级/时序逻辑）直接给 JSON 网表并传 `engine:"schc"`，无需 `nodes` 坐标；无 tectonic 时加 `render_backend:"svg"`，输出 PNG+SVG 并附 ERC/DRC/可读性 `report`。单级 NPN 共射（固定/分压偏置）会自动套教材模板；若只需单环矩形小图或 MNA 红色标注，不走 `engine:"schc"`，按上文传统通道调用。
 - **318 op 全示例**：`scripts/op_examples.json` 已覆盖 `ee/semi/signal/rf/comm/mcu/digital/analog/dsp/em/ic/process/hf` 全部 op，首次使用不熟悉的 op 先查示例。

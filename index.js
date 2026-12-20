@@ -38,7 +38,13 @@ import { fileURLToPath } from 'node:url'
 import { appendCard, getCard, listCards, saveCard } from './lib/cards.js'
 import { contentFrom, saveImageRef, toLossless } from './lib/images.js'
 import { uniqueStamp, safeOut, resolveIn, safeSlug } from './lib/paths.js'
-import { resolvePython, runScript, setPythonWarnLogger } from './lib/python.js'
+import { resolvePython, runScript, setPythonWarnLogger, warmPythonRuntimes } from './lib/python.js'
+import {
+  extensionDiagnostics,
+  extensionToolDescriptors,
+  externalSubjectNamespaces,
+  resolveSubjectNamespace,
+} from './lib/extensions.js'
 import { applyCompactSchema } from './lib/tool_schema.js'
 
 const PROVIDER_NAME = 'dsh-mech-workbench-pro'
@@ -74,6 +80,32 @@ try {
  *
  * 放在这里而不是每个 `return` 里手写，是为了新增工具自动受保护。
  */
+let runtimeWarmTriggered = false
+let runtimeWarmTimer = null
+let runtimeInToolCall = 0
+
+function beginToolCall() {
+  runtimeInToolCall += 1
+  if (runtimeWarmTimer) {
+    clearTimeout(runtimeWarmTimer)
+    runtimeWarmTimer = null
+  }
+}
+
+function endToolCall() {
+  runtimeInToolCall = Math.max(0, runtimeInToolCall - 1)
+  if (runtimeWarmTriggered || runtimeInToolCall > 0) return
+  // 工具调用刚结束时模型通常正在阅读结果/思考；等一个短暂静默窗口后再后台
+  // 预热重依赖，既不抢当前工具调用的 CPU，又能在下一次调用前把导入做好。
+  runtimeWarmTimer = setTimeout(() => {
+    runtimeWarmTimer = null
+    if (runtimeWarmTriggered || runtimeInToolCall > 0) return
+    runtimeWarmTriggered = true
+    warmPythonRuntimes()
+  }, 250)
+  runtimeWarmTimer.unref?.()
+}
+
 function defineTool(definition) {
   const execute = definition?.execute
   if (typeof execute !== 'function') return rawDefineTool(definition)
@@ -81,23 +113,28 @@ function defineTool(definition) {
   return rawDefineTool({
     ...applyCompactSchema(definition),
     execute: async (...args) => {
-      // v3.3.0：未知参数不再静默吞掉。旧实现下 `detail` 传给没有该参数的内核
-      // （ee/semi/signal/rf/comm/mcu）会被无声忽略，模型以为生效了。
-      // 这里只**警告**不报错（宿主可能注入内部字段），并写进返回体的 warnings。
-      const payload = args?.[0]
-      if (payload && typeof payload === 'object' && declared.size) {
-        const unknown = Object.keys(payload).filter((key) => !declared.has(key))
-        if (unknown.length) {
-          const result = await execute(...args)
-          if (result && typeof result === 'object' && !Array.isArray(result)) {
-            const note = `忽略未声明的参数：${unknown.join('、')}（本工具只认 ${[...declared].join('、')}）`
-            const existing = Array.isArray(result.warnings) ? result.warnings : []
-            return toLossless({ ...result, warnings: [...existing, note] })
+      beginToolCall()
+      try {
+        // v3.3.0：未知参数不再静默吞掉。旧实现下 `detail` 传给没有该参数的内核
+        // （ee/semi/signal/rf/comm/mcu）会被无声忽略，模型以为生效了。
+        // 这里只**警告**不报错（宿主可能注入内部字段），并写进返回体的 warnings。
+        const payload = args?.[0]
+        if (payload && typeof payload === 'object' && declared.size) {
+          const unknown = Object.keys(payload).filter((key) => !declared.has(key))
+          if (unknown.length) {
+            const result = await execute(...args)
+            if (result && typeof result === 'object' && !Array.isArray(result)) {
+              const note = `忽略未声明的参数：${unknown.join('、')}（本工具只认 ${[...declared].join('、')}）`
+              const existing = Array.isArray(result.warnings) ? result.warnings : []
+              return toLossless({ ...result, warnings: [...existing, note] })
+            }
+            return toLossless(result)
           }
-          return toLossless(result)
         }
+        return toLossless(await execute(...args))
+      } finally {
+        endToolCall()
       }
-      return toLossless(await execute(...args))
     },
   })
 }
@@ -1126,7 +1163,10 @@ function registerTools(ctx) {
     description:
       '力学数值内核：求支座反力与 N/Q/M/T 分布、极值、截面几何性质、最大应力，并做独立校核（ΣF=0、ΣM=0、dM/dx=Q、简支端 M=0、∫σdA=N、∫yσdA=M、量级）。静定才给结果，静不定明确拒绝。绘图把结果交 mech_diagram。' +
       '概念题：spec 给 {"op":"claim_split"|"claim_judge"|"short_rubric",...} 路由 concept 内核（判据来自 assets/knowledge）。' +
-      '学科内核：op 写成 "em:<op>"/"dsp:<op>"/"analog:<op>"/"process:<op>"/"digital:<op>"/"ic:<op>"/"hf:<op>" 路由 scripts/<前缀>.py。',
+      '学科内核：op 写成 "em:<op>"/"dsp:<op>"/"analog:<op>"/"process:<op>"/"digital:<op>"/"ic:<op>"/"hf:<op>" 路由 scripts/<前缀>.py。' +
+      (externalSubjectNamespaces().length
+        ? `已安装扩展学科命名空间：${externalSubjectNamespaces().join('/')}。`
+        : ''),
     parameters: {
       spec: {
         type: 'json',
@@ -1153,11 +1193,17 @@ function registerTools(ctx) {
       const full = wantsFull(args)
       // v1.3 P0 学科内核：op 带 em:/dsp:/analog: 前缀时路由到对应脚本（工具数不增）
       const nsOp = String((args.spec ?? {}).op || '').toLowerCase()
-      const nsMatch = nsOp.match(/^(em|dsp|analog|process|digital|ic|hf):([a-z0-9_]+)$/)
-      if (nsMatch) {
+      const nsMatch = nsOp.match(/^([a-z][a-z0-9_]*):([a-z0-9_]+)$/)
+      const subjectKernel = nsMatch ? resolveSubjectNamespace(nsMatch[1]) : null
+      if (nsMatch && subjectKernel) {
         const spec = { ...(args.spec ?? {}), op: nsMatch[2] }
-        const python = await resolvePython('numpy')
-        const res = await runScript(`${nsMatch[1]}.py`, spec, { timeoutMs: 120000, python })
+        const python = await resolvePython(subjectKernel.requirements)
+        const res = await runScript(subjectKernel.script, spec, {
+          timeoutMs: subjectKernel.timeoutMs,
+          python,
+          scriptPath: subjectKernel.origin === 'external' ? subjectKernel.scriptPath : undefined,
+          preferModules: subjectKernel.warmModules?.length ? subjectKernel.warmModules : undefined,
+        })
         const checks = (res.checks ?? []).map(
           (check) => `${check.pass ? 'PASS' : 'FAIL'} ${check.name}${check.note ? ` (${check.note})` : ''}`,
         )
@@ -2081,6 +2127,74 @@ function registerTools(ctx) {
       return { ...result, python, sympy: symbolic, summary }
     },
   }))
+
+  registerExtensionTools(ctx)
+}
+
+/**
+ * 把 manifest 里声明了 `tool` 的外部扩展自动注册成顶层工具。
+ *
+ * 没有扩展时此函数什么也不做，内置工具数与 schema 保持不变。新增画图/学科
+ * 内核只需在 extension.json 里写 tool 字段，不需要再改本文件。
+ */
+function registerExtensionTools(ctx) {
+  for (const item of extensionToolDescriptors()) {
+    const { extension, tool } = item
+    const isDrawing = extension.kind === 'drawing'
+    ctx.tools.register(defineTool({
+      name: tool.name,
+      description: tool.description,
+      parameters: {
+        spec: {
+          type: 'json',
+          required: true,
+          description: tool.specDescription,
+        },
+        out: {
+          type: 'string',
+          description: isDrawing
+            ? '输出路径（PNG）；缺省 <workspace>/extension-figures/<工具名>-<时间戳>.png'
+            : '可选输出路径（若内核会落盘产物）',
+        },
+        workspace: { type: 'string', description: '工作区根目录（缺省会话目录）' },
+      },
+      timeoutMs: extension.timeoutMs,
+      output: { schema: { type: 'json' }, render: (_args, value) => contentFrom(value, value.summary) },
+      async execute(args, exec) {
+        const workspace = workspaceOf(args, ctx, exec)
+        const rawSpec = args.spec && typeof args.spec === 'object' && !Array.isArray(args.spec)
+          ? args.spec
+          : {}
+        const spec = JSON.parse(JSON.stringify(rawSpec))
+        if (!spec.out) {
+          if (args.out) {
+            spec.out = safeOut(workspace, args.out, 'out')
+          } else if (isDrawing) {
+            spec.out = join(workspace, 'extension-figures', `${tool.name}-${stamp()}.png`)
+          }
+        }
+        const python = await resolvePython(extension.requirements)
+        const result = await runScript(extension.script, spec, {
+          timeoutMs: extension.timeoutMs,
+          python,
+          scriptPath: extension.scriptPath,
+          preferModules: extension.warmModules?.length ? extension.warmModules : undefined,
+        })
+        const hasOut = typeof result.out === 'string' && result.out.length > 0 && existsSync(result.out)
+        const baseSummary = result.summary
+          ? String(result.summary)
+          : `扩展${isDrawing ? '画图' : '学科'}内核 ${extension.id} 完成`
+        const summary = hasOut ? `${baseSummary}\n输出：${result.out}` : baseSummary
+        const payload = { ...result, extension: extension.id, summary }
+        if (hasOut && /\.png$/i.test(result.out)) {
+          const saved = await saveImageRef(ctx, result.out)
+          if (saved.image) payload.image = saved.image
+          if (saved.note) payload.imageNote = saved.note
+        }
+        return payload
+      },
+    }))
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -2111,6 +2225,9 @@ export const inject = ['tools']
 export function apply(ctx) {
   // 把 Python 调用层的非致命告警（如临时目录清理失败）接到宿主 logger 上。
   setPythonWarnLogger((message) => ctx?.logger?.warn?.('%s', message))
+  for (const message of extensionDiagnostics()) {
+    ctx?.logger?.warn?.('dsh-mech-workbench-pro 扩展内核：%s', message)
+  }
   registerTools(ctx)
   try {
     const skills = typeof ctx.get === 'function' ? ctx.get('skills') : ctx.skills
@@ -2120,5 +2237,17 @@ export function apply(ctx) {
   } catch (error) {
     // 技能目录有问题时只降级技能，工具仍须可用。
     ctx.logger?.warn?.('dsh-mech-workbench-pro: 技能注册失败：%s', error?.message ?? error)
+  }
+  // 插件加载后宿主通常还处在模型推理/用户输入阶段：先排一个很短的空闲
+  // 预热窗口。若马上有工具调用，beginToolCall 会取消它，绝不抢当前调用；
+  // 否则提前把 matplotlib/schc 与 sympy worker 备好，首次调用即可复用。
+  if (!runtimeWarmTriggered && !runtimeWarmTimer) {
+    runtimeWarmTimer = setTimeout(() => {
+      runtimeWarmTimer = null
+      if (runtimeWarmTriggered || runtimeInToolCall > 0) return
+      runtimeWarmTriggered = true
+      warmPythonRuntimes()
+    }, 500)
+    runtimeWarmTimer.unref?.()
   }
 }

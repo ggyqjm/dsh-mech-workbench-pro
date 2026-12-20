@@ -107,7 +107,7 @@ description: 工程力学专项规范。材料力学（拉压/剪切/扭转/弯�
 
 `mech_diagram.spec`：`{preset（旧 kind 等价）:"axial|shear|moment|torque|stress|mohr|deflection", unit, title, x_label, xlim, ylim, segments:[{x0,x1,value,label}], points:[{x,value}], dist:[{y,sigma}], sigma_x, sigma_y, tau_xy, neutral_axis, type:"linear|parabolic", marks:[{x,value,text}], footnotes:[], panels:[...同结构], width, height, dpi_scale, backend}`。例 `{"preset":"moment","unit":"kN·m","points":[{"x":0,"value":0},{"x":2,"value":10},{"x":4,"value":0}]}`。
 
-## 运行时调用建议（v3.6.0）
+## 运行时调用建议（v3.7.0）
 
 - `mech_analyze` / `mech_diagram` 的数值链路默认走常驻 Python worker；同一宿主内重复调用同一模型（同 spec，键序无关）直接命中结果缓存，适合多轮核对或用 `full` 重取曲线时对比。
 - 静力/内力求解本身较重的 `analyze.py` 耗时主要在计算；不要为了“省启动”把多个独立构件硬塞进一个 spec（接口不支持且会丢失各自校核），保持一构件一调用即可。

@@ -29,10 +29,87 @@ class SearchResult:
         return grid.path_points(self.path)
 
 
+def _manhattan_field(grid: HananGrid, goal_set: set[int]) -> float:
+    """Exact obstacle-free Manhattan distance to the nearest goal on the grid.
+
+    Hanan coordinates form a Cartesian product graph.  A forward + backward
+    dynamic-programming sweep over the grid computes the same value as
+    ``min(abs(x-gx) + abs(y-gy) for g in goals)`` for every node in O(nx*ny).
+    The border cells are peeled out of the inner loop to remove two branches
+    per grid cell while keeping the exact same arithmetic order.
+    """
+    xs = grid.xs
+    ys = grid.ys
+    nx = grid.nx
+    ny = grid.ny
+    node_count = nx * ny
+    inf = float("inf")
+    field = [inf] * node_count
+    for g in goal_set:
+        field[g] = 0.0
+    dx = [xs[i + 1] - xs[i] for i in range(nx - 1)]
+    dy = [ys[j + 1] - ys[j] for j in range(ny - 1)]
+    # Forward pass: propagate from left and above.
+    for i in range(1, nx):
+        cand = field[i - 1] + dx[i - 1]
+        if cand < field[i]:
+            field[i] = cand
+    for j in range(1, ny):
+        base = j * nx
+        dyp = dy[j - 1]
+        cand = field[base - nx] + dyp
+        if cand < field[base]:
+            field[base] = cand
+        idx = base + 1
+        end = base + nx
+        i = 1
+        while idx < end:
+            v = field[idx]
+            cand = field[idx - 1] + dx[i - 1]
+            if cand < v:
+                v = cand
+            cand = field[idx - nx] + dyp
+            if cand < v:
+                v = cand
+            field[idx] = v
+            idx += 1
+            i += 1
+    # Backward pass: propagate from right and below.
+    last = (ny - 1) * nx
+    for i in range(nx - 2, -1, -1):
+        idx = last + i
+        cand = field[idx + 1] + dx[i]
+        if cand < field[idx]:
+            field[idx] = cand
+    for j in range(ny - 2, -1, -1):
+        base = j * nx
+        dyp = dy[j]
+        idx = base + nx - 1
+        cand = field[idx + nx] + dyp
+        if cand < field[idx]:
+            field[idx] = cand
+        i = nx - 2
+        while i >= 0:
+            idx = base + i
+            v = field[idx]
+            cand = field[idx + 1] + dx[i]
+            if cand < v:
+                v = cand
+            cand = field[idx + nx] + dyp
+            if cand < v:
+                v = cand
+            field[idx] = v
+            i -= 1
+    return field  # type: ignore[return-value]
+
 def astar(grid: HananGrid, start: int, goals: Iterable[int],
           edge_cost: EdgeCost, bend_cost: float = 2.0,
           max_expansions: int = 250_000,
-          turn_allowed: Callable[[int, int, int], bool] | None = None
+          turn_allowed: Callable[[int, int, int], bool] | None = None,
+          heuristic_field: Sequence[float] | None = None,
+          cost_table: list | None = None,
+          cost_unset: object | None = None,
+          turn_blocked: Sequence[int] | None = None
           ) -> SearchResult | None:
     """Find the cheapest orthogonal path from ``start`` to any node in ``goals``.
 
@@ -40,96 +117,102 @@ def astar(grid: HananGrid, start: int, goals: Iterable[int],
         grid: Hanan visibility graph.
         start: start node id.
         goals: target node ids (multi-terminal Steiner tree nodes allowed).
-        edge_cost: ``(from_node, to_node, direction, length) -> cost|None``;
+        edge_cost: ``(from_node, to_node, direction, length, edge_id) -> cost|None``;
             ``None`` means the edge is blocked. The returned value should
             already include the base length cost.
         bend_cost: extra cost when the travel direction changes.
         max_expansions: safety cap.
+        turn_allowed: optional ``(node, prev_dir, new_dir) -> bool`` predicate.
+        heuristic_field: optional precomputed Manhattan distance field from
+            :func:`_manhattan_field`; avoids recomputing it for repeated A*
+            calls against the same target tree.
+        cost_table: optional flat per-edge cache.  Entries equal to
+            ``cost_unset`` are resolved through ``edge_cost`` and written back;
+            hot A* expansions read the table directly instead of calling back
+            into Python for every neighbour probe.
 
     Returns:
         SearchResult or None when no path exists / the cap is hit.
     """
-    goal_set = {int(g) for g in goals}
-    if not goal_set:
+    node_count = getattr(grid, "node_count", 0)
+    goal_list = [int(g) for g in goals]
+    if not goal_list:
         return None
+    goal_set = set(goal_list)
     if start in goal_set:
         return SearchResult(path=[start], cost=0.0)
-    nx = getattr(grid, "node_x", None)
-    ny = getattr(grid, "node_y", None)
-    if nx is not None and ny is not None:
-        gx = [nx[g] for g in goal_set]
-        gy = [ny[g] for g in goal_set]
+    if heuristic_field is not None:
+        h = heuristic_field
     else:
-        goal_points = [grid.point_of(g) for g in goal_set]
-        gx = [p.x for p in goal_points]
-        gy = [p.y for p in goal_points]
-    goal_count = len(gx)
-    h_cache = [-1.0] * (getattr(grid, "node_count", 0) or 0)
-
-    def heuristic(node: int) -> float:
-        if 0 <= node < len(h_cache):
-            cached = h_cache[node]
-            if cached >= 0.0:
-                return cached
-        if nx is not None and ny is not None:
-            x = nx[node]
-            y = ny[node]
-        else:
-            point = grid.point_of(node)
-            x = point.x
-            y = point.y
-        best = float("inf")
-        for index in range(goal_count):
-            distance = abs(x - gx[index]) + abs(y - gy[index])
-            if distance < best:
-                best = distance
-        if 0 <= node < len(h_cache):
-            h_cache[node] = best
-        return best
-
-    # state = node * 3 + (direction + 1), direction -1 means "not moved yet".
-    start_state = start * 3
-    heap: list[tuple[float, float, int, int, int]] = []
+        h = _manhattan_field(grid, goal_set)
+    goal_flags = bytearray(node_count)
+    for g in goal_set:
+        if 0 <= g < node_count:
+            goal_flags[g] = 1
+    # Direction is encoded as state = (node << 2) + (direction+1):
+    # 0=unmoved, 1=horizontal, 2=vertical.  Power-of-two packing replaces the
+    # hot-loop //3 and *3 with shifts/masks while keeping the same state
+    # ordering and search result.
+    state_count = node_count << 2
+    inf = float("inf")
+    best_cost = [inf] * state_count
+    prev = [-1] * state_count
+    start_state = start << 2
+    best_cost[start_state] = 0.0
+    heap: list[tuple[float, float, int, int]] = [(h[start], 0.0, 0, start_state)]
     counter = 0
-    heapq.heappush(heap, (heuristic(start), 0.0, counter, start, -1))
-    best_cost: dict[int, float] = {start_state: 0.0}
-    prev: dict[int, int | None] = {start_state: None}
     expansions = 0
+    neighbor_table = grid._neighbor_table
+    heappush = heapq.heappush
+    heappop = heapq.heappop
+    epsilon = 1e-12
+    allowed = turn_allowed
+    blocked_turn = turn_blocked
+    use_table = cost_table is not None
 
     while heap:
-        _f, cost, _counter, node, direction = heapq.heappop(heap)
-        state = node * 3 + direction + 1
-        if cost > best_cost.get(state, float("inf")) + 1e-12:
+        _f, cost, _counter, state = heappop(heap)
+        if cost > best_cost[state] + epsilon:
             continue
-        if node in goal_set:
+        node = state >> 2
+        if goal_flags[node]:
             path: list[int] = []
-            current: int | None = state
-            while current is not None:
-                path.append(current // 3)
+            current = state
+            while current >= 0:
+                path.append(current >> 2)
                 current = prev[current]
             path.reverse()
             return SearchResult(path=path, cost=cost)
+        direction = (state & 3) - 1
         expansions += 1
         if expansions > max_expansions:
             return None
-        for neighbor, edge_dir, length in grid.neighbors(node):
-            extra = edge_cost(node, neighbor, edge_dir, length)
+        for neighbor, edge_dir, length, edge_id in neighbor_table[node]:
+            if use_table:
+                extra = cost_table[edge_id]  # type: ignore[index]
+                if extra is cost_unset:
+                    extra = edge_cost(node, neighbor, edge_dir, length, edge_id)
+                    cost_table[edge_id] = extra  # type: ignore[index]
+            else:
+                extra = edge_cost(node, neighbor, edge_dir, length, edge_id)
             if extra is None:
                 continue
             step = extra
             if direction != -1 and edge_dir != direction:
-                if turn_allowed is not None and not turn_allowed(node, direction, edge_dir):
+                if blocked_turn is not None:
+                    if blocked_turn[node]:
+                        continue
+                elif allowed is not None and not allowed(node, direction, edge_dir):
                     continue
                 step += bend_cost
             new_cost = cost + step
-            new_state = neighbor * 3 + edge_dir + 1
-            if new_cost >= best_cost.get(new_state, float("inf")) - 1e-12:
+            new_state = (neighbor << 2) + edge_dir + 1
+            if new_cost >= best_cost[new_state] - epsilon:
                 continue
             best_cost[new_state] = new_cost
             prev[new_state] = state
             counter += 1
-            heapq.heappush(heap, (new_cost + heuristic(neighbor), new_cost,
-                                  counter, neighbor, edge_dir))
+            heappush(heap, (new_cost + h[neighbor], new_cost, counter, new_state))
     return None
 
 def path_cost(grid: HananGrid, path: Sequence[int], bend_cost: float = 2.0) -> float:

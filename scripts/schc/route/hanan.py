@@ -70,19 +70,40 @@ class HananGrid:
                         for j in range(self.ny) for i in range(self.nx)]
         self.node_x = [p.x for p in self._points]
         self.node_y = [p.y for p in self._points]
-        self._neighbor_table: list[list[tuple[int, int, float]]] = []
+        # Assign each undirected grid edge a compact id so A* callers can cache
+        # per-net edge costs in a flat list instead of hashing node pairs on
+        # every expansion.
+        h_eid: list[list[int]] = [[-1] * self.ny for _ in range(self.nx - 1)]
+        v_eid: list[list[int]] = [[-1] * (self.ny - 1) for _ in range(self.nx)]
+        edge_id = 0
+        for i in range(self.nx - 1):
+            for j in range(self.ny):
+                if self.h_open[i][j]:
+                    h_eid[i][j] = edge_id
+                    edge_id += 1
+        for i in range(self.nx):
+            for j in range(self.ny - 1):
+                if self.v_open[i][j]:
+                    v_eid[i][j] = edge_id
+                    edge_id += 1
+        self.edge_count = edge_id
+        self._neighbor_table: list[list[tuple[int, int, float, int]]] = []
         for node in range(self.node_count):
             i = node % self.nx
             j = node // self.nx
-            out: list[tuple[int, int, float]] = []
+            out: list[tuple[int, int, float, int]] = []
             if i > 0 and self.h_open[i - 1][j]:
-                out.append((node - 1, 0, self.xs[i] - self.xs[i - 1]))
+                out.append((node - 1, 0, self.xs[i] - self.xs[i - 1],
+                            h_eid[i - 1][j]))
             if i < self.nx - 1 and self.h_open[i][j]:
-                out.append((node + 1, 0, self.xs[i + 1] - self.xs[i]))
+                out.append((node + 1, 0, self.xs[i + 1] - self.xs[i],
+                            h_eid[i][j]))
             if j > 0 and self.v_open[i][j - 1]:
-                out.append((node - self.nx, 1, self.ys[j] - self.ys[j - 1]))
+                out.append((node - self.nx, 1, self.ys[j] - self.ys[j - 1],
+                            v_eid[i][j - 1]))
             if j < self.ny - 1 and self.v_open[i][j]:
-                out.append((node + self.nx, 1, self.ys[j + 1] - self.ys[j]))
+                out.append((node + self.nx, 1, self.ys[j + 1] - self.ys[j],
+                            v_eid[i][j]))
             self._neighbor_table.append(out)
 
     # -- construction -----------------------------------------------------
@@ -195,8 +216,8 @@ class HananGrid:
     def is_blocked(self, node: int) -> bool:
         return bool(self._blocked[node])
 
-    def neighbors(self, node: int) -> list[tuple[int, int, float]]:
-        """Return (neighbour_node, direction, length); direction 0=H, 1=V."""
+    def neighbors(self, node: int) -> list[tuple[int, int, float, int]]:
+        """Return (neighbour_node, direction, length, edge_id); direction 0=H, 1=V."""
         return self._neighbor_table[node]
 
     def path_points(self, path: Sequence[int]) -> list[Point]:

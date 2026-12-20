@@ -309,8 +309,10 @@ add("schc_v3_pages_cases.py（v3.0：PageIR/自动分页/跨页端口/marker）"
     [PY, os.path.join(HERE, "cases", "schc_v3_pages_cases.py")])
 add("schc_template_cases.py（v3.0：C1-C3/L6/S1-S4 模板图路由 + engine=schc 回归）",
     [PY, os.path.join(HERE, "cases", "schc_template_cases.py")])
-add("schc_bjt_ce_amp_cases.py（v3.6：单级 NPN 共射教材模板 + 原生 SVG/PNG 产品路径）",
+add("schc_bjt_ce_amp_cases.py（v3.6：单级/多级 CE·CS 放大链教材模板 + 原生 SVG/PNG）",
     [PY, os.path.join(HERE, "cases", "schc_bjt_ce_amp_cases.py")])
+add("schc_opamp_network_cases.py（三运放仪用放大/状态变量滤波器教材模板回归）",
+    [PY, os.path.join(HERE, "cases", "schc_opamp_network_cases.py")])
 add("schc_anchor_gate.py（v3.0：200 类 canonical 锚点/变体/动态引脚）",
     [PY, os.path.join(PLUGIN, "tools", "schc_anchor_gate.py")])
 add("signal_cases.py（M3 信号/DSP：fourier/z/conv/sampling/dft/filter_design）",
@@ -319,6 +321,8 @@ add("rf_cases.py（M3 高频/电磁：resonator/matching/tline/plane_wave/wavegu
     [PY, os.path.join(HERE, "cases", "rf_cases.py")])
 add("e2e_comm_midterm.py（B4 端到端：通信期中两道题，comm op 求解并断言数值）",
     [PY, os.path.join(HERE, "e2e_comm_midterm.py")])
+add("comm_kernel_ext_cases.py（A律13折线/2DPSK+带宽/解析余弦匹配滤波回归）",
+    [PY, os.path.join(HERE, "cases", "comm_kernel_ext_cases.py")])
 add("e2e_cases.py（v1.6 E 批：8 例端到端 计算/证明/设计/判断/简答/画图/综合×2）",
     [PY, os.path.join(HERE, "e2e_cases.py")])
 if PY_NOMPL:

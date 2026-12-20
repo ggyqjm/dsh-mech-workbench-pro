@@ -306,18 +306,48 @@ def load_symbol_file(path: str) -> list[SymbolSpec]:
     return [SymbolSpec.from_dict(item) for item in items]
 
 
+_LIBRARY_CACHE: dict[str, tuple[tuple[tuple[str, int, int], ...], dict[str, SymbolSpec]]] = {}
+
+
+def _library_signature(directory: str) -> tuple[tuple[str, int, int], ...]:
+    """Cheap fingerprint (name, mtime_ns, size) used to invalidate the cache.
+
+    The bundled symbol library is 200 JSON files; re-parsing them on every
+    schematic compile cost ~0.5 s while the files are immutable during a
+    process run.  Stat is ~1 ms; if a test / generator edits a symbol file,
+    mtime or size changes and the library is reloaded transparently.
+    """
+    entries: list[tuple[str, int, int]] = []
+    with os.scandir(directory) as it:
+        for entry in it:
+            if not entry.name.endswith(".json") or not entry.is_file():
+                continue
+            st = entry.stat()
+            entries.append((entry.name, st.st_mtime_ns, st.st_size))
+    entries.sort()
+    return tuple(entries)
+
+
 def load_library(directory: str) -> dict[str, SymbolSpec]:
     registry: dict[str, SymbolSpec] = {}
     if not os.path.isdir(directory):
         return registry
-    for name in sorted(os.listdir(directory)):
-        if not name.endswith(".json"):
-            continue
+    key = os.path.abspath(directory)
+    signature = _library_signature(directory)
+    cached = _LIBRARY_CACHE.get(key)
+    if cached is not None and cached[0] == signature:
+        return dict(cached[1])
+    for name, _mtime, _size in signature:
         for spec in load_symbol_file(os.path.join(directory, name)):
             if spec.kind in registry:
                 raise ValueError("duplicate symbol kind %r in %s" % (spec.kind, name))
             registry[spec.kind] = spec
-    return registry
+    # Bound the cache so exotic callers creating many temporary libraries do
+    # not retain specs forever.
+    if len(_LIBRARY_CACHE) >= 16:
+        _LIBRARY_CACHE.clear()
+    _LIBRARY_CACHE[key] = (signature, registry)
+    return dict(registry)
 
 
 def save_library(directory: str, specs: Iterable[SymbolSpec]) -> None:

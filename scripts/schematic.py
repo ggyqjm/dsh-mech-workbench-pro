@@ -1117,6 +1117,13 @@ def main(argv):
         special = (isinstance(spec.get("struct"), dict)
                    or isinstance(spec.get("curve"), dict)
                    or isinstance(spec.get("waveform"), dict))
+        _ext_engine = None
+        if _engine:
+            try:
+                import drawing_registry
+                _ext_engine = drawing_registry.get_registry().get_engine(_engine)
+            except Exception:
+                _ext_engine = None
         if special:
             # Z1-B：struct/curve/waveform 是无网表的模板图，必须**先于**
             # engine/backend 路由命中专用渲染器。否则 engine="schc" 会把它们
@@ -1135,6 +1142,11 @@ def main(argv):
             if backend != "auto":
                 result.setdefault("warnings", []).append(
                     "struct/curve/waveform 走专用渲染器，backend=%r 被忽略" % backend)
+        elif _ext_engine is not None:
+            result = _ext_engine["renderer"](spec)
+            if not isinstance(result, dict):
+                raise ValueError("扩展画图引擎 %s 的 renderer 必须返回结果对象" % _ext_engine["id"])
+            result.setdefault("engine", _ext_engine["id"])
         elif _engine in ("schc", "v3", "schc-native", "v2-schc",
                          "schc-compat", "schc-v1", "compat"):
             # Schematic Compiler v3.  "schc" is the native compiler for every

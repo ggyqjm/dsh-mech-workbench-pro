@@ -130,19 +130,32 @@ def _native_pipeline(spec: dict[str, Any], design: Design) -> dict[str, Any]:
             "backend": "schc-tikz",
             "page_count": len(pages),
             "pages": pages,
-            "out": out,
+            "requested_out": out,
+            "out": first.get("png") or out,
             "png": first.get("png"),
             "pdf": first.get("pdf"),
             "svg": first.get("svg"),
             "tex": first.get("tex"),
             "page_cm": first.get("page_cm"),
             "cell_cm": first.get("cell_cm"),
+            "width": first.get("png_w"),
+            "height": first.get("png_h"),
             "png_files": [p.get("png") for p in pages],
             "pdf_files": [p.get("pdf") for p in pages],
             "svg_files": [p.get("svg") for p in pages],
         }
     else:
         result = dict(raw)
+    # TikZ 的发布结果以 png_w/png_h 记录像素尺寸，且单页也会落成 <stem>.p1.png；
+    # 工具层（viz_schematic）按 out/width/height/bytes 回传图片，这里统一补齐，
+    # 让 out 指向真实存在的主图文件，避免附件服务打开不存在的裸 .png 路径。
+    png_path = result.get("png")
+    if png_path and os.path.isfile(str(png_path)):
+        result.setdefault("requested_out", out)
+        result["out"] = png_path
+        result.setdefault("width", result.get("png_w"))
+        result.setdefault("height", result.get("png_h"))
+        result["bytes"] = os.path.getsize(str(png_path))
     result["backend"] = "schc-tikz"
     result["label_stats"] = labeled.get("label_stats")
     result["geom"] = sidecar_path

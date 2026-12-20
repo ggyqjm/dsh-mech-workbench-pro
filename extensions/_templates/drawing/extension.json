@@ -1,0 +1,16 @@
+{
+  "schema": "dsh-mech.extension/v1",
+  "id": "drawing-example",
+  "kind": "drawing",
+  "title": "示例画图内核",
+  "version": "0.1.0",
+  "entry": "drawing.py",
+  "requirements": ["matplotlib"],
+  "timeoutMs": 180000,
+  "cache": "none",
+  "tool": {
+    "name": "viz_example_drawing",
+    "description": "示例画图内核的独立工具（可选；不写 tool 也可通过 viz_figure/viz_schematic 调用）。",
+    "specDescription": "{out?, values?}"
+  }
+}

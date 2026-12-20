@@ -126,7 +126,10 @@ def _split_block(block: Block, refs: Sequence[str], token: str) -> Block:
         if key == "nodes":
             info[key] = list(value) if isinstance(value, list) else value
         elif isinstance(value, list):
-            info[key] = [item for item in value if item in ref_set]
+            if all(isinstance(item, str) for item in value):
+                info[key] = [item for item in value if item in ref_set]
+            else:
+                info[key] = list(value)
         else:
             info[key] = value
     if entries:

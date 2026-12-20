@@ -111,6 +111,22 @@ def point_segment_distance(p: Point, a: Point, b: Point) -> float:
     dx, dy = b.x - a.x, b.y - a.y
     if abs(dx) < EPS and abs(dy) < EPS:
         return p.distance_to(a)
+    if dy == 0.0:
+        # Exact same arithmetic as the generic projection below, without the
+        # two Point allocations; schematic segments are axis-aligned.
+        t = ((p.x - a.x) * dx) / (dx * dx)
+        if t < 0.0:
+            t = 0.0
+        elif t > 1.0:
+            t = 1.0
+        return math.hypot(p.x - (a.x + t * dx), p.y - a.y)
+    if dx == 0.0:
+        t = ((p.y - a.y) * dy) / (dy * dy)
+        if t < 0.0:
+            t = 0.0
+        elif t > 1.0:
+            t = 1.0
+        return math.hypot(p.x - a.x, p.y - (a.y + t * dy))
     t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)
     t = max(0.0, min(1.0, t))
     proj = Point(a.x + t * dx, a.y + t * dy)
@@ -119,10 +135,18 @@ def point_segment_distance(p: Point, a: Point, b: Point) -> float:
 
 def segment_rect_intersects(a: Point, b: Point, rect: Rect) -> bool:
     """Liang-Barsky; a segment touching the boundary counts as intersecting."""
-    x0, y0, x1, y1 = rect.as_tuple()
-    dx, dy = b.x - a.x, b.y - a.y
+    x0, y0, x1, y1 = rect.x0, rect.y0, rect.x1, rect.y1
+    ax, ay, bx, by = a.x, a.y, b.x, b.y
+    # Cheap bbox rejection before the 4-edge slab loop; exact for arbitrary
+    # segments because a segment lies wholly inside its endpoint bbox.
+    if ((ax < x0 - EPS and bx < x0 - EPS)
+            or (ax > x1 + EPS and bx > x1 + EPS)
+            or (ay < y0 - EPS and by < y0 - EPS)
+            or (ay > y1 + EPS and by > y1 + EPS)):
+        return False
+    dx, dy = bx - ax, by - ay
     t0, t1 = 0.0, 1.0
-    for p, q in ((-dx, a.x - x0), (dx, x1 - a.x), (-dy, a.y - y0), (dy, y1 - a.y)):
+    for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
         if abs(p) < EPS:
             if q < -EPS:
                 return False

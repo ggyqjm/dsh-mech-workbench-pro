@@ -47,26 +47,38 @@ class Obstacles:
                 and index["junction_len"] == len(self.junctions)):
             return index
         bucket = 1.0
-        wire_buckets: dict[tuple[int, int], list[int]] = {}
+        floor = math.floor
+        mask32 = 0xFFFFFFFF
+        wire_buckets: dict[int, list[int]] = {}
+        wire_bounds: list[tuple[float, float, float, float]] = []
         for index_id, (_net, p1, p2) in enumerate(self.wire_segments):
             x0 = p1.x if p1.x <= p2.x else p2.x
             x1 = p2.x if p1.x <= p2.x else p1.x
             y0 = p1.y if p1.y <= p2.y else p2.y
             y1 = p2.y if p1.y <= p2.y else p1.y
-            for gx in range(int(math.floor(x0 / bucket)), int(math.floor(x1 / bucket)) + 1):
-                for gy in range(int(math.floor(y0 / bucket)), int(math.floor(y1 / bucket)) + 1):
-                    wire_buckets.setdefault((gx, gy), []).append(index_id)
-        ink_buckets: dict[tuple[int, int], list[int]] = {}
+            wire_bounds.append((x0, x1, y0, y1))
+            for gx in range(int(floor(x0 / bucket)), int(floor(x1 / bucket)) + 1):
+                xkey = gx << 32
+                for gy in range(int(floor(y0 / bucket)), int(floor(y1 / bucket)) + 1):
+                    wire_buckets.setdefault(xkey ^ (gy & mask32), []).append(index_id)
+        ink_buckets: dict[int, list[int]] = {}
         for index_id, (_ref, rect) in enumerate(self.symbol_rects):
-            for gx in range(int(math.floor(rect.x0 / bucket)), int(math.floor(rect.x1 / bucket)) + 1):
-                for gy in range(int(math.floor(rect.y0 / bucket)), int(math.floor(rect.y1 / bucket)) + 1):
-                    ink_buckets.setdefault((gx, gy), []).append(index_id)
-        junction_buckets: dict[tuple[int, int], list[int]] = {}
+            for gx in range(int(floor(rect.x0 / bucket)), int(floor(rect.x1 / bucket)) + 1):
+                xkey = gx << 32
+                for gy in range(int(floor(rect.y0 / bucket)), int(floor(rect.y1 / bucket)) + 1):
+                    ink_buckets.setdefault(xkey ^ (gy & mask32), []).append(index_id)
+        junction_buckets: dict[int, list[int]] = {}
         for index_id, point in enumerate(self.junctions):
-            key = (int(math.floor(point.x / bucket)), int(math.floor(point.y / bucket)))
+            key = (int(floor(point.x / bucket)) << 32) ^ (int(floor(point.y / bucket)) & mask32)
             junction_buckets.setdefault(key, []).append(index_id)
+        query_map: dict[int, tuple] = {}
+        for key in set(wire_buckets) | set(ink_buckets) | set(junction_buckets):
+            query_map[key] = (ink_buckets.get(key, ()),
+                              wire_buckets.get(key, ()),
+                              junction_buckets.get(key, ()))
         index = {"wire": wire_buckets, "ink": ink_buckets,
-                 "junction": junction_buckets,
+                 "junction": junction_buckets, "query": query_map,
+                 "wire_bounds": wire_bounds,
                  "wire_len": len(self.wire_segments),
                  "ink_len": len(self.symbol_rects),
                  "junction_len": len(self.junctions)}
@@ -74,13 +86,21 @@ class Obstacles:
         return index
 
 
-def _query_ids(buckets: dict[tuple[int, int], list[int]],
+def _query_ids(buckets: dict[int, list[int]],
                x0: float, y0: float, x1: float, y1: float) -> list[int]:
-    bucket = 1.0
+    floor = math.floor
+    mask32 = 0xFFFFFFFF
+    gx0 = int(floor(x0))
+    gx1 = int(floor(x1))
+    gy0 = int(floor(y0))
+    gy1 = int(floor(y1))
+    if gx0 == gx1 and gy0 == gy1:
+        return buckets.get((gx0 << 32) ^ (gy0 & mask32)) or []
     found: set[int] = set()
-    for gx in range(int(math.floor(x0 / bucket)), int(math.floor(x1 / bucket)) + 1):
-        for gy in range(int(math.floor(y0 / bucket)), int(math.floor(y1 / bucket)) + 1):
-            entries = buckets.get((gx, gy))
+    for gx in range(gx0, gx1 + 1):
+        xkey = gx << 32
+        for gy in range(gy0, gy1 + 1):
+            entries = buckets.get(xkey ^ (gy & mask32))
             if entries:
                 found.update(entries)
     if not found:
@@ -98,31 +118,81 @@ def candidate_conflicts(cand: LabelCandidate, obstacles: Obstacles,
     reasons: list[str] = []
     index = obstacles._ensure_index()
     clearance = obstacles.clearance
-    bx0 = cand.rect.x0 - clearance
-    by0 = cand.rect.y0 - clearance
-    bx1 = cand.rect.x1 + clearance
-    by1 = cand.rect.y1 + clearance
-    box = cand.rect.expand(clearance)
-    for ink_id in _query_ids(index["ink"], bx0, by0, bx1, by1):
+    rect = cand.rect
+    bx0 = rect.x0 - clearance
+    by0 = rect.y0 - clearance
+    bx1 = rect.x1 + clearance
+    by1 = rect.y1 + clearance
+    box = rect.expand(clearance)
+    # All three obstacle maps share the same candidate bbox; compute the
+    # bucket window once instead of three separate _query_ids walks.
+    floor = math.floor
+    mask32 = 0xFFFFFFFF
+    gx0 = int(floor(bx0))
+    gx1 = int(floor(bx1))
+    gy0 = int(floor(by0))
+    gy1 = int(floor(by1))
+    ink_map = index["ink"]
+    wire_map = index["wire"]
+    junction_map = index["junction"]
+    if gx0 == gx1 and gy0 == gy1:
+        key = (gx0 << 32) ^ (gy0 & mask32)
+        ink_ids = ink_map.get(key) or ()
+        wire_ids = wire_map.get(key) or ()
+        junction_ids = junction_map.get(key) or ()
+    else:
+        ink_set: set[int] = set()
+        wire_set: set[int] = set()
+        junction_set: set[int] = set()
+        for gx in range(gx0, gx1 + 1):
+            xkey = gx << 32
+            for gy in range(gy0, gy1 + 1):
+                key = xkey ^ (gy & mask32)
+                entries = ink_map.get(key)
+                if entries:
+                    ink_set.update(entries)
+                entries = wire_map.get(key)
+                if entries:
+                    wire_set.update(entries)
+                entries = junction_map.get(key)
+                if entries:
+                    junction_set.update(entries)
+        ink_ids = sorted(ink_set) if ink_set else ()
+        wire_ids = sorted(wire_set) if wire_set else ()
+        junction_ids = sorted(junction_set) if junction_set else ()
+    eps = 1e-9
+    for ink_id in ink_ids:
         ref, ink = obstacles.symbol_rects[ink_id]
         if ref == owner:
             continue
-        if rects_overlap(box, ink):
+        if not (box.x1 < ink.x0 - eps or ink.x1 < box.x0 - eps
+                or box.y1 < ink.y0 - eps or ink.y1 < box.y0 - eps):
             reasons.append("symbol:%s" % ref)
             break
-    for wire_id in _query_ids(index["wire"], bx0, by0, bx1, by1):
-        net, p1, p2 = obstacles.wire_segments[wire_id]
+    wire_bounds = index["wire_bounds"]
+    wire_segments = obstacles.wire_segments
+    for wire_id in wire_ids:
+        wx0, wx1, wy0, wy1 = wire_bounds[wire_id]
+        if (wx1 < box.x0 - eps or box.x1 < wx0 - eps
+                or wy1 < box.y0 - eps or box.y1 < wy0 - eps):
+            continue
+        _net, p1, p2 = wire_segments[wire_id]
         if segment_rect_intersects(p1, p2, box):
-            reasons.append("wire:%s" % net)
+            reasons.append("wire:%s" % _net)
             break
-    for junction_id in _query_ids(index["junction"], bx0, by0, bx1, by1):
-        if box.contains(obstacles.junctions[junction_id]):
+    junctions = obstacles.junctions
+    for junction_id in junction_ids:
+        point = junctions[junction_id]
+        if (box.x0 - eps <= point.x <= box.x1 + eps
+                and box.y0 - eps <= point.y <= box.y1 + eps):
             reasons.append("junction")
             break
-    if obstacles.page_rect is not None and not _rect_inside(cand.rect, obstacles.page_rect):
+    if obstacles.page_rect is not None and not _rect_inside(rect, obstacles.page_rect):
         reasons.append("page")
-    for fixed_id, fixed in obstacles.fixed_rects:
-        if rects_overlap(box, fixed):
+    fixed_rects = obstacles.fixed_rects
+    for fixed_id, fixed in fixed_rects:
+        if not (box.x1 < fixed.x0 - eps or fixed.x1 < box.x0 - eps
+                or box.y1 < fixed.y0 - eps or fixed.y1 < box.y0 - eps):
             reasons.append("annotation:%s" % fixed_id)
             break
     for p1, p2 in _leader_segments(cand):
@@ -130,18 +200,138 @@ def candidate_conflicts(cand: LabelCandidate, obstacles: Obstacles,
         lx1 = p2.x if p1.x <= p2.x else p1.x
         ly0 = p1.y if p1.y <= p2.y else p2.y
         ly1 = p2.y if p1.y <= p2.y else p1.y
-        for ink_id in _query_ids(index["ink"], lx0, ly0, lx1, ly1):
+        for ink_id in _query_ids(ink_map, lx0 - eps, ly0 - eps, lx1 + eps, ly1 + eps):
             ref, ink = obstacles.symbol_rects[ink_id]
             if ref == owner:
                 continue
             if segment_rect_intersects(p1, p2, ink):
                 reasons.append("leader-symbol:%s" % ref)
                 break
-        if any(segment_rect_intersects(p1, p2, fixed)
-               for _fid, fixed in obstacles.fixed_rects):
-            reasons.append("leader-annotation")
-            break
+        for _fid, fixed in fixed_rects:
+            if not (max(p1.x, p2.x) < fixed.x0 - eps
+                    or min(p1.x, p2.x) > fixed.x1 + eps
+                    or max(p1.y, p2.y) < fixed.y0 - eps
+                    or min(p1.y, p2.y) > fixed.y1 + eps):
+                if segment_rect_intersects(p1, p2, fixed):
+                    reasons.append("leader-annotation")
+                    break
+        else:
+            continue
+        break
     return reasons
+
+def candidate_valid(cand: LabelCandidate, obstacles: Obstacles,
+                    owner: str | None = None) -> bool:
+    """Boolean-only fast path of :func:`candidate_conflicts`.
+
+    Used by the unary filter, which only needs validity and discards reason
+    strings.  Buckets are queried through one combined map and iterated
+    directly: the candidate box spans 1-2 cells, so avoiding per-call sets,
+    sorted id lists and reason formatting is substantially cheaper.
+    """
+    index = obstacles._ensure_index()
+    clearance = obstacles.clearance
+    rect = cand.rect
+    bx0 = rect.x0 - clearance
+    by0 = rect.y0 - clearance
+    bx1 = rect.x1 + clearance
+    by1 = rect.y1 + clearance
+    eps = 1e-9
+    box = Rect(rect.x0 - clearance, rect.y0 - clearance,
+               rect.x1 + clearance, rect.y1 + clearance)
+    page = obstacles.page_rect
+    if page is not None and (rect.x0 < page.x0 - eps
+                             or rect.y0 < page.y0 - eps
+                             or rect.x1 > page.x1 + eps
+                             or rect.y1 > page.y1 + eps):
+        return False
+    floor = math.floor
+    gx0 = floor(bx0)
+    gx1 = floor(bx1)
+    gy0 = floor(by0)
+    gy1 = floor(by1)
+    query_map = index["query"]
+    symbol_rects = obstacles.symbol_rects
+    wire_bounds = index["wire_bounds"]
+    wire_segments = obstacles.wire_segments
+    junctions = obstacles.junctions
+    if gx0 == gx1 and gy0 == gy1:
+        entries_list = (query_map.get((gx0 << 32) ^ (gy0 & 0xFFFFFFFF)),)
+    else:
+        entries_list = []
+        for gx in range(gx0, gx1 + 1):
+            xkey = gx << 32
+            for gy in range(gy0, gy1 + 1):
+                entry = query_map.get(xkey ^ (gy & 0xFFFFFFFF))
+                if entry is not None:
+                    entries_list.append(entry)
+        entries_list = tuple(entries_list)
+    for entry in entries_list:
+        if entry is None:
+            continue
+        ink_ids, wire_ids, junction_ids = entry
+        for ink_id in ink_ids:
+            ref, ink = symbol_rects[ink_id]
+            if ref == owner:
+                continue
+            if not (bx1 < ink.x0 - eps or ink.x1 < bx0 - eps
+                    or by1 < ink.y0 - eps or ink.y1 < by0 - eps):
+                return False
+        for wire_id in wire_ids:
+            wx0, wx1, wy0, wy1 = wire_bounds[wire_id]
+            if (wx1 < bx0 - eps or bx1 < wx0 - eps
+                    or wy1 < by0 - eps or by1 < wy0 - eps):
+                continue
+            _net, p1, p2 = wire_segments[wire_id]
+            if segment_rect_intersects(p1, p2, box):
+                return False
+        for junction_id in junction_ids:
+            point = junctions[junction_id]
+            if (bx0 - eps <= point.x <= bx1 + eps
+                    and by0 - eps <= point.y <= by1 + eps):
+                return False
+    for fixed_id, fixed in obstacles.fixed_rects:
+        if not (bx1 < fixed.x0 - eps or fixed.x1 < bx0 - eps
+                or by1 < fixed.y0 - eps or fixed.y1 < by0 - eps):
+            return False
+    for p1, p2 in cand._leader_segments:
+        lx0 = p1.x if p1.x <= p2.x else p2.x
+        lx1 = p2.x if p1.x <= p2.x else p1.x
+        ly0 = p1.y if p1.y <= p2.y else p2.y
+        ly1 = p2.y if p1.y <= p2.y else p1.y
+        lx0 -= eps
+        ly0 -= eps
+        lx1 += eps
+        ly1 += eps
+        lgx0 = floor(lx0)
+        lgx1 = floor(lx1)
+        lgy0 = floor(ly0)
+        lgy1 = floor(ly1)
+        if lgx0 == lgx1 and lgy0 == lgy1:
+            entry = query_map.get((lgx0 << 32) ^ (lgy0 & 0xFFFFFFFF))
+            if entry is not None:
+                for ink_id in entry[0]:
+                    ref, ink = symbol_rects[ink_id]
+                    if ref != owner and segment_rect_intersects(p1, p2, ink):
+                        return False
+        else:
+            for gx in range(lgx0, lgx1 + 1):
+                xkey = gx << 32
+                for gy in range(lgy0, lgy1 + 1):
+                    entry = query_map.get(xkey ^ (gy & 0xFFFFFFFF))
+                    if entry is None:
+                        continue
+                    for ink_id in entry[0]:
+                        ref, ink = symbol_rects[ink_id]
+                        if ref != owner and segment_rect_intersects(p1, p2, ink):
+                            return False
+        for _fid, fixed in obstacles.fixed_rects:
+            if not (lx1 < fixed.x0 - eps or fixed.x1 < lx0 - eps
+                    or ly1 < fixed.y0 - eps or fixed.y1 < ly0 - eps):
+                if segment_rect_intersects(p1, p2, fixed):
+                    return False
+    return True
+
 
 def _rect_inside(inner: Rect, outer: Rect) -> bool:
     eps = 1e-9
@@ -149,8 +339,14 @@ def _rect_inside(inner: Rect, outer: Rect) -> bool:
             and inner.x1 <= outer.x1 + eps and inner.y1 <= outer.y1 + eps)
 
 
-def candidates_conflict(a: LabelCandidate, b: LabelCandidate, margin: float = 0.0) -> bool:
-    """True when two candidates cannot coexist."""
+def candidates_conflict(a: LabelCandidate, b: LabelCandidate, margin: float = 0.0,
+                        a_pad: Rect | None = None,
+                        b_pad: Rect | None = None) -> bool:
+    """True when two candidates cannot coexist.
+
+    Optional pre-expanded ``a_pad`` / ``b_pad`` let hot loops reuse padded
+    rects across many pair tests instead of allocating two Rects per call.
+    """
     if a.label_id == b.label_id:
         return False
     if rects_overlap(a.rect, b.rect, margin):
@@ -160,12 +356,12 @@ def candidates_conflict(a: LabelCandidate, b: LabelCandidate, margin: float = 0.
     if not aleaders and not bleaders:
         return False
     if aleaders:
-        bpad = b.rect.expand(margin)
+        bpad = b_pad if b_pad is not None else b.rect.expand(margin)
         for p1, p2 in aleaders:
             if segment_rect_intersects(p1, p2, bpad):
                 return True
     if bleaders:
-        apad = a.rect.expand(margin)
+        apad = a_pad if a_pad is not None else a.rect.expand(margin)
         for p1, p2 in bleaders:
             if segment_rect_intersects(p1, p2, apad):
                 return True

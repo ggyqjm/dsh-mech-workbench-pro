@@ -273,8 +273,8 @@ def _opamp(shapes: dict[str, Any]) -> SymbolSpec:
         _poly([in1, (-0.60, in1[1])]),
         _poly([in2, (-0.60, in2[1])]),
         _poly([(0.60, 0.0), out]),
-        _text(-0.48, 0.28, "+", 0.8),
-        _text(-0.48, -0.28, "-", 0.8),
+        _text(-0.48, 0.28, "-", 0.8),
+        _text(-0.48, -0.28, "+", 0.8),
     ]
     pins = [_pin("in1", in1[0], in1[1], "left", 1, "input"),
             _pin("in2", in2[0], in2[1], "left", 2, "input"),

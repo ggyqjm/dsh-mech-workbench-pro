@@ -365,7 +365,8 @@ def solve(design: Design, symbols: Mapping[str, Any] | None = None,
                 # corridors; reserving speculative text boxes there only adds
                 # tiny detours and makes the label solver chase the route.
                 "route_reserve_labels": not any(
-                    block.kind == "bjt_ce_amp" for block in plan.blocks),
+                    block.kind in ("bjt_ce_amp", "opamp_network")
+                    for block in plan.blocks),
             })
             total["wirelength"] += float(best["cost"]["wirelength"])
             total["crossings"] += int(best["cost"]["crossings"])

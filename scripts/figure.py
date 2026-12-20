@@ -134,6 +134,36 @@ PILLOW_KINDS = {
 }
 AXES_TYPES = ["cartesian", "logx", "logy", "loglog", "polar"]
 
+# 扩展画图内核注册表（extensions/*/extension.json + DSH_MECH_EXTENSIONS）。
+# 没有扩展时它只透传内置 preset/series，行为与历史逐字节一致。
+try:
+    import drawing_registry as _drawing_module
+    DRAWING_REGISTRY = _drawing_module.get_registry(SERIES_KINDS, PILLOW_KINDS)
+except Exception as _drawing_error:  # pragma: no cover - 缺文件时退化
+    _drawing_module = None
+    DRAWING_REGISTRY = None
+    DRAWING_IMPORT_ERROR = str(_drawing_error)
+else:
+    DRAWING_IMPORT_ERROR = None
+
+
+def _known_series_kinds():
+    if DRAWING_REGISTRY is not None:
+        return list(DRAWING_REGISTRY.all_series_kinds())
+    return list(SERIES_KINDS)
+
+
+def _is_known_series(kind):
+    if DRAWING_REGISTRY is not None:
+        return DRAWING_REGISTRY.is_known_series(kind)
+    return kind in SERIES_KINDS
+
+
+def _supports_pillow(kind):
+    if DRAWING_REGISTRY is not None:
+        return DRAWING_REGISTRY.supports_pillow(kind)
+    return kind in PILLOW_KINDS
+
 # 位图扩展名（只有这些能回读像素尺寸；svg/pdf 是矢量，交给渲染器决定画布）
 RASTER_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff")
 
@@ -467,11 +497,15 @@ def _mpl_inset(ax, panel, series, unsupported):
         if not isinstance(child, dict):
             raise SpecError("inset 的 series 每一项必须是对象")
         ckind = child.get("kind")
-        if ckind not in SERIES_KINDS:
-            raise SpecError("inset 里未知系列 kind=%r（可用 %s）" % (ckind, "/".join(SERIES_KINDS)))
+        if not _is_known_series(ckind):
+            raise SpecError("inset 里未知系列 kind=%r（可用 %s）" % (ckind, "/".join(_known_series_kinds())))
         if ckind not in INSET_KINDS:
-            unsupported.append("inset 内的系列 %s（放大窗里只支持 %s）"
-                               % (ckind, "/".join(INSET_KINDS)))
+            if DRAWING_REGISTRY is not None and DRAWING_REGISTRY.extension_series_for(ckind):
+                unsupported.append("inset 内的扩展系列 %s（放大窗里只支持内置 %s）"
+                                   % (ckind, "/".join(INSET_KINDS)))
+            else:
+                unsupported.append("inset 内的系列 %s（放大窗里只支持 %s）"
+                                   % (ckind, "/".join(INSET_KINDS)))
             continue
         ccolor = child.get("color")
         calpha = float(child.get("alpha", 1.0))
@@ -1103,8 +1137,8 @@ def render_matplotlib(spec, out, width, height, scale):
 
         for series in panel.get("series") or []:
             skind = series.get("kind")
-            if skind not in SERIES_KINDS:
-                raise SpecError("未知系列 kind=%r（可用 %s）" % (skind, "/".join(SERIES_KINDS)))
+            if not _is_known_series(skind):
+                raise SpecError("未知系列 kind=%r（可用 %s）" % (skind, "/".join(_known_series_kinds())))
             color = series.get("color")
             label = series.get("label")
             alpha = float(series.get("alpha", 1.0))
@@ -1396,6 +1430,20 @@ def render_matplotlib(spec, out, width, height, scale):
                     # 用 datalim 而不是 box：画框仍占满子图区，只把数据窗口撑成等比例，
                     # 这样节点是正圆、也没有"画框缩小后上方一大片空白"的问题
                     ax.set_aspect("equal", adjustable="datalim")
+            else:
+                ext_series = (DRAWING_REGISTRY.extension_series_for(skind)
+                              if DRAWING_REGISTRY is not None else None)
+                renderer = ext_series.get("matplotlib") if ext_series else None
+                if renderer is None:
+                    raise SpecError(
+                        "扩展系列 %s 未提供 matplotlib 渲染器（请改用 backend=pillow，或让扩展补全 matplotlib）"
+                        % skind)
+                context = _drawing_module.SeriesContext(
+                    "matplotlib", ax=ax, fig=fig, series=series, panel=panel,
+                    skind=skind, color=color or DEFAULT_COLORS[0], label=label,
+                    alpha=alpha, lw=lw,
+                    helpers={"floats": _floats, "require": _require})
+                renderer(context)
             used.append(skind)
 
         enabled, ncol, size, loc, framealpha, legend_notes = legend_options(panel)
@@ -1624,8 +1672,8 @@ def render_pillow(spec, out, width, height, scale):
         series_list = panel.get("series") or []
         for series in series_list:
             skind = series.get("kind")
-            if skind not in PILLOW_KINDS:
-                if skind in SERIES_KINDS:
+            if not _supports_pillow(skind):
+                if _is_known_series(skind):
                     if skind == "inset":
                         # 参数错误必须照样报（同一 spec 不能"在 matplotlib 上报错、在 Pillow 上出图"），
                         # 但能画的部分如实降级：放大窗画不出来，主图照旧。
@@ -1666,6 +1714,11 @@ def render_pillow(spec, out, width, height, scale):
                 extra_x, extra_y = series_extent(series)
                 xs_all += extra_x
                 ys_all += extra_y
+            else:
+                if DRAWING_REGISTRY is not None and DRAWING_REGISTRY.extension_series_for(skind):
+                    extra_x, extra_y = DRAWING_REGISTRY.extension_series_extent(series)
+                    xs_all += extra_x
+                    ys_all += extra_y
         if not xs_all:
             xs_all = [0.0, 1.0]
         if not ys_all:
@@ -1749,7 +1802,7 @@ def render_pillow(spec, out, width, height, scale):
 
         for order, series in enumerate(series_list):
             skind = series.get("kind")
-            if skind not in PILLOW_KINDS:
+            if not _supports_pillow(skind):
                 continue
             color = series.get("color") or DEFAULT_COLORS[order % len(DEFAULT_COLORS)]
             width_px = max(1, int(float(series.get("width", 2.0)) * scale))
@@ -2019,6 +2072,24 @@ def render_pillow(spec, out, width, height, scale):
                                  width=max(1, width_px - 1))
                     _pillow_label(draw, (cx0, cy0), str(node["label"]), f_tick,
                                   "#22303c", scale, "mm")
+            else:
+                ext_series = (DRAWING_REGISTRY.extension_series_for(skind)
+                              if DRAWING_REGISTRY is not None else None)
+                renderer = ext_series.get("pillow") if ext_series else None
+                if renderer is not None:
+                    context = _drawing_module.SeriesContext(
+                        "pillow", unsupported=unsupported, img=img, draw=draw,
+                        series=series, panel=panel, skind=skind, color=color,
+                        label=series.get("label"), width_px=width_px, scale=scale,
+                        px=px, py=py, xlim=xlim, ylim=ylim, box=box,
+                        helpers={
+                            "rgba": _rgba,
+                            "draw_label": lambda xy, text, anchor="mm", text_color="#333333", size=None:
+                                _pillow_label(draw, xy, str(text),
+                                              font(size) if size is not None else f_tick,
+                                              text_color, scale, anchor),
+                        })
+                    renderer(context)
 
         # 图例（Pillow 端原来一条都没有：多系列图只能靠猜颜色；note 也没说缺图例）
         enabled, ncol, legend_size, legend_loc, framealpha, legend_notes = legend_options(panel)
@@ -2026,7 +2097,7 @@ def render_pillow(spec, out, width, height, scale):
         if enabled:
             entries = []
             for order, series in enumerate(series_list):
-                if series.get("kind") not in PILLOW_KINDS:
+                if not _supports_pillow(series.get("kind")):
                     continue
                 label = series.get("label")
                 if not label:
@@ -2093,6 +2164,7 @@ def normalize_spec(spec):
 
     if preset_registry is None:
         raise SpecError("预设模块 presets.py 不可用（%s）" % (PRESET_IMPORT_ERROR or "未知原因"))
+    preset_engine = DRAWING_REGISTRY if DRAWING_REGISTRY is not None else preset_registry
 
     used = []
     notes = []
@@ -2102,7 +2174,7 @@ def normalize_spec(spec):
     built_pad = None
     try:
         if top_preset:
-            built = preset_registry.expand(spec)
+            built = preset_engine.expand(spec)
             used.append(built["preset"])
             notes += built.get("note") or []
             checks += built.get("checks") or []
@@ -2119,7 +2191,7 @@ def normalize_spec(spec):
                     source = dict(panel)
                     if multi:
                         source["annotate_inside"] = True
-                    built = preset_registry.expand(source)
+                    built = preset_engine.expand(source)
                     used.append(built["preset"])
                     notes += built.get("note") or []
                     checks += built.get("checks") or []
@@ -2141,7 +2213,7 @@ def normalize_spec(spec):
     except Exception as exc:
         raise SpecError("预设展开失败：%s" % exc)
 
-    consumed = set(preset_registry.consumed_keys())
+    consumed = set(preset_engine.consumed_keys())
     merged = {key: value for key, value in spec.items() if key not in consumed}
     merged.pop("panels", None)
     merged["axes"] = axes

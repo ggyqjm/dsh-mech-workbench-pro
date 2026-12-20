@@ -12,7 +12,6 @@ All boxes are axis-aligned in page coordinates (y down).
 from __future__ import annotations
 
 import math
-from dataclasses import replace
 
 from ..geometry import Point, Rect
 from .metrics import TextStyle, text_size
@@ -22,7 +21,7 @@ _FACES = ("above", "below", "right", "left",
           "above-right", "above-left", "below-right", "below-left")
 
 _SLIDES = (0.0, 0.10, -0.10, 0.20, -0.20, 0.32, -0.32, 0.45, -0.45,
-           0.60, -0.60, 0.80, -0.80)
+           0.60, -0.60, 0.80, -0.80, 1.00, -1.00, 1.25, -1.25)
 
 _RADIAL_STEPS = (0.30, 0.55, 0.85, 1.20, 1.65, 2.20, 2.90, 3.70)
 
@@ -102,12 +101,17 @@ def leader_path(rect: Rect, anchor: Point, face: str) -> tuple[tuple[float, floa
 
 
 def _candidate(task: LabelTask, rect: Rect, face: str, style: TextStyle,
-               cost: float, order: int) -> LabelCandidate:
+               cost: float, order: int, center: Point | None = None,
+               leader: tuple[tuple[float, float], ...] | None = None) -> LabelCandidate:
+    if center is None:
+        cx = (rect.x0 + rect.x1) / 2.0
+        cy = (rect.y0 + rect.y1) / 2.0
+    else:
+        cx, cy = center.x, center.y
     return LabelCandidate(label_id=task.id, text=task.text,
-                          x=(rect.x0 + rect.x1) / 2.0,
-                          y=(rect.y0 + rect.y1) / 2.0,
+                          x=cx, y=cy,
                           rect=rect, face=face, anchor="center",
-                          leader=None, cost=cost, order=order)
+                          leader=leader, cost=cost, order=order)
 
 
 def build_component_candidates(task: LabelTask, style: TextStyle,
@@ -145,21 +149,44 @@ def build_component_candidates(task: LabelTask, style: TextStyle,
                          if face in ("above", "below", "right", "left") else (0.0,))
         for step in _RADIAL_STEPS:
             gap = gap0 + step
+            base_radial = face_box(bbox, face, width, height, gap)
             for slide in radial_slides:
-                rect = face_box(bbox, face, width, height, gap)
+                rect = base_radial
                 if slide:
                     dx, dy = ((slide, 0.0) if face in ("above", "below")
                               else (0.0, slide))
-                    rect = Rect(rect.x0 + dx, rect.y0 + dy, rect.x1 + dx, rect.y1 + dy)
-                anchor = face_anchor(bbox, face, Point(rect.center.x, rect.center.y))
-                path = leader_path(rect, anchor, face)
-                length = sum(math.hypot(path[i + 1][0] - path[i][0],
-                                        path[i + 1][1] - path[i][1])
-                             for i in range(len(path) - 1))
-                cand = _candidate(task, rect, face, style,
-                                  base_cost + 0.9 + length * 0.65 + abs(slide) * 0.08,
-                                  order)
-                cand = replace(cand, leader=path)
+                    rect = Rect(rect.x0 + dx, rect.y0 + dy,
+                                rect.x1 + dx, rect.y1 + dy)
+                cx = (rect.x0 + rect.x1) / 2.0
+                cy = (rect.y0 + rect.y1) / 2.0
+                # face_anchor + leader_path without intermediate Point objects
+                ax = cx if cx >= bbox.x0 else bbox.x0
+                if ax > bbox.x1:
+                    ax = bbox.x1
+                ay = cy if cy >= bbox.y0 else bbox.y0
+                if ay > bbox.y1:
+                    ay = bbox.y1
+                if face.startswith("above"):
+                    ay = bbox.y0
+                elif face.startswith("below"):
+                    ay = bbox.y1
+                elif face == "right":
+                    ax = bbox.x1
+                elif face == "left":
+                    ax = bbox.x0
+                sx = ax if ax >= rect.x0 else rect.x0
+                if sx > rect.x1:
+                    sx = rect.x1
+                sy = ay if ay >= rect.y0 else rect.y0
+                if sy > rect.y1:
+                    sy = rect.y1
+                path = ((sx, sy), (ax, ay))
+                length = math.hypot(ax - sx, ay - sy)
+                cand = LabelCandidate(
+                    label_id=task.id, text=task.text, x=cx, y=cy,
+                    rect=rect, face=face, anchor="center", leader=path,
+                    cost=base_cost + 0.9 + length * 0.65 + abs(slide) * 0.08,
+                    order=order)
                 out.append(cand)
                 order += 1
     return out

@@ -619,8 +619,9 @@ def evaluate(poses: Mapping[str, Mapping[str, Any]], graph: DesignGraph,
     out: dict[str, Any] = {"align": [], "symmetry": [], "keepout": [],
                            "proximity": [], "overlaps": [], "clearance": [],
                            "out_of_bounds": [], "ok": True}
+    refs = sorted(poses)
     boxes = {ref: world_box(graph, ref, poses[ref], mirror_axis)
-             for ref in sorted(poses)}
+             for ref in refs}
     for constraint in constraints:
         if constraint.type == "align":
             values = []
@@ -661,13 +662,32 @@ def evaluate(poses: Mapping[str, Mapping[str, Any]], graph: DesignGraph,
                 out["proximity"].append(
                     {"refs": list(constraint.refs), "distance": distance,
                      "max": float(constraint.max_distance or 0.0)})
-    out["keepout"] = keepout_violations(poses, graph, constraints, config)
-    refs = sorted(boxes)
+    keepout_out = out["keepout"]
+    for constraint in constraints:
+        if constraint.type != "keepout" or constraint.rect is None:
+            continue
+        rx0, ry0, rx1, ry1 = constraint.rect
+        for ref in refs:
+            box = boxes[ref]
+            ox = min(box.x1, rx1) - max(box.x0, rx0)
+            if ox <= _EPS:
+                continue
+            oy = min(box.y1, ry1) - max(box.y0, ry0)
+            if oy > _EPS:
+                keepout_out.append({"ref": ref, "rect": list(constraint.rect),
+                                    "bbox": list(box.as_tuple())})
     for index, a in enumerate(refs):
         box_a = boxes[a]
+        ax0 = box_a.x0
+        ay0 = box_a.y0
+        ax1 = box_a.x1
+        ay1 = box_a.y1
         for b in refs[index + 1:]:
             box_b = boxes[b]
-            ox, oy = _intersection_area(box_a, box_b)
+            ox = (box_b.x1 if box_b.x1 < ax1 else ax1) - (
+                box_b.x0 if box_b.x0 > ax0 else ax0)
+            oy = (box_b.y1 if box_b.y1 < ay1 else ay1) - (
+                box_b.y0 if box_b.y0 > ay0 else ay0)
             if ox > _EPS and oy > _EPS:
                 out["overlaps"].append({"a": a, "b": b})
             elif min_clearance > 0:

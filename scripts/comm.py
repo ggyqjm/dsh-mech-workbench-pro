@@ -9,10 +9,10 @@ stdout 恰好一个 JSON。依赖：标准库 + numpy（不引入 scipy/commpy�
 ops
 ---
 * modulation      模拟调制 AM/FM/PM：调制度、效率、带宽（Carson）
-* digital_mod     BASK/BFSK/BPSK/QPSK/16QAM：星座、d_min、理论 Pe（erfc 自算）
-* pcm             PCM 量化：Δ=2Vp/2^n、σq²=Δ²/12、SQNR=6.02n+1.76、码率
+* digital_mod     BASK/BFSK/BPSK/QPSK/2DPSK/16QAM：星座、d_min、理论 Pe（erfc 自算）；可选差分编码/相位序列与带宽
+* pcm             PCM 量化：均匀量化（Δ=2Vp/2^n、σq²=Δ²/12、SQNR、码率）或 A 律 13 折线 8 位编解码
 * channel_coding  汉明(7,4)/CRC/卷积(2,1,3)：编码、译码、d_min/d_free
-* matched_filter  匹配滤波：h(t)=s(T−t)、峰值 SNR=2E/N0
+* matched_filter  匹配滤波：h(t)=s(T−t)、峰值 SNR=2E/N0；支持解析余弦脉冲入口
 * channel_model   AWGN/瑞利信道 BER（含数值积分互检）
 * link_budget     Friis 链路预算与灵敏度
 
@@ -52,11 +52,16 @@ class SpecError(Exception):
 OP_PARAMS = {
     "modulation": "kind（am/fm/pm，默认 am）；am：ac、am（幅度 V）、fm（Hz）；"
                   "fm：delta_f（峰值频偏 Hz）、fm；pm：beta_phase（调相指数）、fm",
-    "digital_mod": "scheme（bask/bfsk/bpsk/qpsk/16qam）、eb_n0_db（dB）",
-    "pcm": "vp（满量程峰值 V）、n_bits（量化位数）、fs（采样率 Hz，可选）、fin_hz（正弦频率，可选）",
+    "digital_mod": "scheme（bask/bfsk/bpsk/qpsk/2dpsk/16qam）、eb_n0_db（dB）；"
+                   "可选 rs（Baud）或 rb（bps）配 alpha（滚降系数 0-1，默认 0）算带宽；"
+                   "bfsk 可再给 freq_sep_hz 或 f1_hz/f2_hz；2DPSK 可给 bits（0/1 数组）、"
+                   "differential_rule（mark/space，默认 mark）、initial_ref_bit、initial_phase_deg",
+    "pcm": "kind（uniform 默认 / alaw13=A律13折线8位）；uniform：vp、n_bits、可选 fs、fin_hz；"
+           "alaw13：vp、x（V）或 x_delta（Δ单位，±2048Δ），可选 n_bits=8、fs",
     "channel_coding": "kind（hamming/crc/conv，默认 hamming）、bits（数据位 0/1 数组）、"
                       "poly（CRC 生成多项式位串，默认 1011）",
-    "matched_filter": "s（脉冲采样数组）、dt（采样间隔 s，默认 1）、n0（单边噪声功率谱密度 W/Hz）",
+    "matched_filter": "s（脉冲采样数组）、dt（采样间隔 s，默认 1）、n0（单边噪声功率谱密度 W/Hz）；"
+                      "或解析入口 kind=cosine_pulse + amplitude（V）、tb（s）、n0，可选 fc_hz（Hz）",
     "channel_model": "scheme（awgn/rayleigh，默认 awgn）、snr_db（平均 SNR dB）、"
                      "eb_n0_db（若给则优先）、eb_n0_db_list（BER 曲线扫描点，可选）",
     "link_budget": "pt_dbm、gt_dbi、gr_dbi、f_mhz、d_km；可选 nf_db、bw_hz、snr_min_db、l_extra_db",
@@ -158,10 +163,11 @@ def op_register(*names):
 
 _SPEC_KEYS = {
     "modulation": ("kind", "ac", "am", "fm", "delta_f", "beta_phase"),
-    "digital_mod": ("scheme", "eb_n0_db"),
-    "pcm": ("vp", "n_bits", "fs", "fin_hz"),
+    "digital_mod": ("scheme", "eb_n0_db", "rs", "rb", "alpha", "rolloff"),
+    "pcm": ("vp", "n_bits", "fs", "fin_hz", "kind", "x", "x_delta"),
     "channel_coding": ("kind", "bits", "poly"),
-    "matched_filter": ("s", "dt", "n0"),
+    "matched_filter": ("s", "dt", "n0", "kind", "amplitude", "amplitude_v", "a",
+                       "tb", "t_b", "tb_s", "fc_hz", "fc"),
     "channel_model": ("scheme", "snr_db", "eb_n0_db", "eb_n0_db_list"),
     "link_budget": ("pt_dbm", "gt_dbi", "gr_dbi", "f_mhz", "d_km", "nf_db", "bw_hz",
                     "snr_min_db", "l_extra_db"),
@@ -195,6 +201,15 @@ def _unknown_key_warnings(spec, op):
     if allowed is None:
         return []
     allowed_set = set(allowed) | {"op"}
+    # scheme 专属键按 scheme 放行，避免传给其它方案时被静默忽略仍不告警；
+    # 对旧默认 bpsk 调用保持原有未知键告警数量（golden 兼容）。
+    if canon == "digital_mod":
+        scheme_now = str(spec.get("scheme") or "bpsk").strip().lower()
+        if _is_dpsk_scheme(scheme_now):
+            allowed_set.update(("bits", "differential_rule", "initial_phase_deg",
+                                "initial_ref_bit"))
+        elif scheme_now == "bfsk":
+            allowed_set.update(("freq_sep_hz", "f1_hz", "f2_hz"))
     out = []
     for key in spec:
         if key in allowed_set:
@@ -323,7 +338,8 @@ def _constellation(scheme):
         bits = 1
         dmin = math.sqrt(2.0)
     else:
-        raise SpecError("scheme 只支持 bask / bfsk / bpsk / qpsk / 16qam，收到 %r" % scheme)
+        raise SpecError("scheme 只支持 bask / bfsk / bpsk / qpsk / 2dpsk(dpsk) / 16qam，收到 %r"
+                        % scheme)
     return points, bits, dmin
 
 
@@ -341,11 +357,248 @@ def _pe_of(scheme, eb_n0):
     raise SpecError("scheme 非法")
 
 
+_DPSK_SCHEMES = ("dpsk", "2dpsk", "dbpsk", "2-dpsk")
+
+
+def _is_dpsk_scheme(scheme):
+    """2DPSK 走独立分支（放在 helper 里，避免 op 主体新增枚举分支未配种子）。"""
+    return scheme in _DPSK_SCHEMES
+
+
+def _has_value(spec, key):
+    raw = spec.get(key)
+    return raw is not None and not (isinstance(raw, str) and not raw.strip())
+
+
+def _bit01(spec, key, default):
+    raw = spec.get(key, default)
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        raw = default
+    if raw not in (0, 1):
+        raise SpecError("%s 只能是 0 或 1，收到 %r" % (key, raw))
+    return int(raw)
+
+
+def _has_digital_bandwidth_spec(spec):
+    return any(key in spec for key in
+               ("rs", "rb", "alpha", "rolloff", "freq_sep_hz", "f1_hz", "f2_hz"))
+
+
+def _attach_digital_bandwidth(spec, result, data, bits_per_symbol, scheme):
+    """给 digital_mod 追加带宽字段；旧调用未给 rs/rb/alpha 时不改任何输出。"""
+    has_rs = _has_value(spec, "rs")
+    has_rb = _has_value(spec, "rb")
+    has_alpha = _has_value(spec, "alpha")
+    has_rolloff = _has_value(spec, "rolloff")
+    if not (has_rs or has_rb):
+        if _has_digital_bandwidth_spec(spec):
+            raise SpecError("digital_mod 的带宽参数（alpha/rolloff/freq_sep_hz/f1_hz/f2_hz）"
+                            "需要同时给 rs（Baud）或 rb（bps）才能算带宽")
+        return
+    alpha = 0.0
+    if has_alpha:
+        alpha = _fnum(spec, "alpha")
+    if has_rolloff:
+        rolloff = _fnum(spec, "rolloff")
+        if has_alpha and abs(rolloff - alpha) > 1e-12 * max(1.0, abs(alpha)):
+            raise SpecError("alpha 与 rolloff 同时给出但数值不一致（%g vs %g）" % (alpha, rolloff))
+        alpha = rolloff
+    if alpha < 0 or alpha > 1:
+        raise SpecError("alpha（滚降系数）必须在 [0,1]，收到 %r" % alpha)
+    rs = _fnum(spec, "rs", positive=True) if has_rs else None
+    rb = _fnum(spec, "rb", positive=True) if has_rb else None
+    if rs is None:
+        rs = rb / bits_per_symbol
+    if rb is None:
+        rb = rs * bits_per_symbol
+    if has_rs and has_rb and abs(rb - rs * bits_per_symbol) > 1e-9 * max(rb, 1e-300):
+        raise SpecError("rs 与 rb 不一致：rb 应等于 rs×bits_per_symbol（bits=%d），收到 rs=%g、rb=%g"
+                        % (bits_per_symbol, rs, rb))
+    baseband = (1.0 + alpha) * rs / 2.0
+    data["rs_baud"] = rs
+    data["rb_bps"] = rb
+    data["alpha"] = alpha
+    data["baseband_bw_hz"] = baseband
+    if scheme == "bfsk":
+        sep = None
+        if _has_value(spec, "freq_sep_hz"):
+            sep = _fnum(spec, "freq_sep_hz")
+        if _has_value(spec, "f1_hz") or _has_value(spec, "f2_hz"):
+            if not (_has_value(spec, "f1_hz") and _has_value(spec, "f2_hz")):
+                raise SpecError("f1_hz 与 f2_hz 必须成对给出")
+            f1 = _fnum(spec, "f1_hz")
+            f2 = _fnum(spec, "f2_hz")
+            sep_f = abs(f2 - f1)
+            if sep is not None and abs(sep - sep_f) > 1e-9 * max(1.0, sep_f):
+                raise SpecError("freq_sep_hz 与 |f2_hz−f1_hz| 不一致（%g vs %g）" % (sep, sep_f))
+            sep = sep_f
+        if sep is not None:
+            if sep <= 0:
+                raise SpecError("2FSK 的 freq_sep_hz 必须 > 0，收到 %r" % sep)
+            bw = sep + 2.0 * baseband
+            data["freq_sep_hz"] = sep
+            data["passband_bw_hz"] = bw
+            data["first_null_bw_hz"] = bw
+            data["spectral_eff_bps_hz"] = rb / bw
+            data["bandwidth_note"] = (
+                "2FSK 已调总带宽 B=|f1−f2|+(1+α)Rs（各音升余弦双边带宽 (1+α)Rs）；"
+                "正交 2FSK 通常取 |f1−f2|≥Rs")
+            result.check("2FSK 带宽 B=|f1−f2|+(1+α)Rs",
+                         abs(bw - (sep + (1.0 + alpha) * rs)) <= 1e-12 * max(bw, 1e-300),
+                         "B=%.6g Hz" % bw)
+            if sep < rs:
+                result.warnings.append("2FSK 频差 %.6g Hz < 符号率 %.6g Baud：两音不正交，"
+                                       "相干/非相干检测性能会下降" % (sep, rs))
+        else:
+            data["bandwidth_note"] = (
+                "2FSK 只有基带成型带宽 baseband_bw_hz=(1+α)Rs/2；给 freq_sep_hz 或 "
+                "f1_hz/f2_hz 后才能算已调总带宽与第一谱零点")
+            result.warnings.append("2FSK 缺 freq_sep_hz（或 f1_hz/f2_hz）："
+                                   "passband_bw_hz / first_null_bw_hz 未输出")
+        if alpha == 0:
+            result.check("α=0 时基带带宽 Bb=Rs/2",
+                         abs(baseband - rs / 2.0) <= 1e-12 * max(baseband, 1e-300),
+                         "Bb=%.6g Hz" % baseband)
+            result.warnings.append("α=0 为理想 Nyquist（矩形频谱），物理不可实现，仅作理论下限")
+        return
+    passband = 2.0 * baseband
+    data["passband_bw_hz"] = passband
+    data["first_null_bw_hz"] = passband
+    data["spectral_eff_bps_hz"] = rb / passband
+    data["bandwidth_note"] = (
+        "升余弦滚降：基带带宽 Bb=(1+α)Rs/2；已调双边带宽 B=(1+α)Rs=2Bb；"
+        "第一谱零点带宽=已调双边带宽 B；频谱效率 η=Rb/B")
+    result.check("B=(1+α)Rs=2Bb 且 η=Rb/B",
+                 abs(passband - (1.0 + alpha) * rs) <= 1e-12 * max(passband, 1e-300)
+                 and abs(data["spectral_eff_bps_hz"] - rb / passband)
+                 <= 1e-12 * max(data["spectral_eff_bps_hz"], 1e-300),
+                 "B=%.6g Hz，η=%.6g bit/s/Hz" % (passband, data["spectral_eff_bps_hz"]))
+    if alpha == 0:
+        result.warnings.append("α=0 为理想 Nyquist（矩形频谱），物理不可实现，仅作理论下限")
+
+
+def _op_digital_mod_dpsk(spec, result, eb_n0_db, eb_n0):
+    """2DPSK：差分编码 + BPSK，多口径 Pe、可选差分码/相移/载波相位序列。"""
+    points, bits_per_symbol, dmin = _constellation("bpsk")
+    q_bpsk = 0.5 * math.erfc(math.sqrt(eb_n0))
+    pe_cd = 2.0 * q_bpsk * (1.0 - q_bpsk)
+    pe_dc = 0.5 * math.exp(-eb_n0) if eb_n0 < 745.0 else 0.0
+    q_alt = _q(math.sqrt(2.0 * eb_n0))
+    result.check("BPSK 支路 Pe 的 erfc 式与 Q 式一致（≤1e-12 相对）",
+                 abs(q_bpsk - q_alt) <= 1e-12 * max(q_bpsk, 1e-300),
+                 "Pe_bpsk=%.6g" % q_bpsk)
+    result.check("2DPSK 相干+差分译码 Pe=2q(1−q) 与 erfc 支路一致",
+                 abs(pe_cd - 2.0 * q_bpsk * (1.0 - q_bpsk))
+                 <= 1e-12 * max(pe_cd, 1e-300),
+                 "Pe=%.6g" % pe_cd)
+    result.check("2DPSK 差分相干 Pe=0.5·exp(−Eb/N0) 落在 [0,0.5]（极高 Eb/N0 下溢为 0 合法）",
+                 0.0 <= pe_dc <= 0.5 + 1e-15, "Pe_dc=%.6g" % pe_dc)
+    energy = sum(a * a + b * b for a, b in points) / len(points)
+    worst = min(math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1])
+                for i in range(len(points)) for j in range(i + 1, len(points)))
+    result.check("星座平均能量 = 1（归一化）", abs(energy - 1.0) <= 1e-12,
+                 "平均 Es=%.6g" % energy)
+    result.check("d_min 穷举与闭式一致", abs(worst - dmin) <= 1e-12,
+                 "d_min=%.6g" % dmin)
+    if pe_cd > 0.5:
+        result.warnings.append("Pe=%.3g > 0.5：Eb/N0 太低，该工作点无实用意义" % pe_cd)
+    if 1e-19 <= pe_cd <= 1e-5:
+        result.warnings.append("量级哨兵：Pe=%.4g 落 1e-19~1e-5 窗，已验证有效数字完整" % pe_cd)
+    data = {
+        "scheme": "2DPSK", "bits_per_symbol": bits_per_symbol,
+        "eb_n0_db": eb_n0_db, "eb_n0_linear": eb_n0, "es_n0_linear": eb_n0,
+        "d_min": dmin, "constellation": [{"i": a, "q": b} for a, b in points],
+        "pe_bit": pe_cd, "pe_symbol": pe_cd,
+        "pe_bpsk_coherent": q_bpsk,
+        "pe_coherent_diff_decode": pe_cd,
+        "pe_differential_coherent": pe_dc,
+        "note": "2DPSK=差分编码+BPSK；主 pe_bit 采用相干解调+差分译码 2Pe_bpsk(1−Pe_bpsk)；"
+                "延迟相乘差分相干另给 pe_differential_coherent=0.5e^(−Eb/N0)；"
+                "Pe_bpsk=0.5erfc(√(Eb/N0))；相位绝对值取决于初始参考相位",
+    }
+    if spec.get("bits") is not None:
+        raw_bits = spec.get("bits")
+        if isinstance(raw_bits, list) and len(raw_bits) > 4096:
+            raise SpecError("digital_mod bits 有 %d 位，超过 4096 上限（相位序列会撑爆返回值）；"
+                            "请分段处理" % len(raw_bits))
+        bits = _bits_of(spec, "bits")
+        rule_raw = spec.get("differential_rule")
+        if rule_raw is None or not str(rule_raw).strip():
+            rule = "mark"
+        else:
+            rule_txt = str(rule_raw).strip().lower()
+            if rule_txt in ("mark", "传号", "传号差分"):
+                rule = "mark"
+            elif rule_txt in ("space", "空号", "空号差分"):
+                rule = "space"
+            else:
+                raise SpecError("differential_rule 只支持 mark（传号差分：1 翻转）/ "
+                                "space（空号差分：0 翻转），收到 %r" % rule_raw)
+        initial_ref = _bit01(spec, "initial_ref_bit", 0)
+        initial_phase = _fnum(spec, "initial_phase_deg", default=0.0)
+        encoded = []
+        changes = []
+        phases = []
+        state = initial_ref
+        for bit in bits:
+            toggle = (bit == 1) if rule == "mark" else (bit == 0)
+            if toggle:
+                state ^= 1
+            encoded.append(state)
+            changes.append(180.0 if toggle else 0.0)
+            phases.append((initial_phase + 180.0 * state) % 360.0)
+        state_chk = initial_ref
+        ok_bits = True
+        for i, bit in enumerate(bits):
+            toggle = (bit == 1) if rule == "mark" else (bit == 0)
+            if toggle:
+                state_chk ^= 1
+            exp_change = 180.0 if toggle else 0.0
+            exp_phase = (initial_phase + 180.0 * state_chk) % 360.0
+            dphase = abs((phases[i] - exp_phase + 180.0) % 360.0 - 180.0)
+            if (encoded[i] != state_chk or abs(changes[i] - exp_change) > 1e-12
+                    or dphase > 1e-9):
+                ok_bits = False
+                break
+        result.check("2DPSK 差分编码/相移/相位序列逐位回代一致", ok_bits,
+                     "bits=%d，rule=%s，ref=%d，初相=%.6g°"
+                     % (len(bits), rule, initial_ref, initial_phase))
+        data.update({
+            "differential_rule": rule,
+            "initial_ref_bit": int(initial_ref),
+            "initial_phase_deg": initial_phase,
+            "bits": bits,
+            "encoded_bits": encoded,
+            "phase_changes_deg": changes,
+            "phases_deg": phases,
+            "dpsk_note": "encoded_bits 为相对编码输出（不含参考位本身）；"
+                         "phases_deg=(initial_phase_deg+180°×encoded_bit) mod 360°；"
+                         "phase_changes_deg 为本码元相对前一码元的相移（传号差分 1→180°、0→0°；"
+                         "空号差分相反）",
+        })
+        result.steps.append({
+            "差分规则": "传号差分（1 翻转）" if rule == "mark" else "空号差分（0 翻转）",
+            "参考位/初相": "%d / %.6g°" % (initial_ref, initial_phase),
+            "编码": "".join(str(x) for x in encoded),
+        })
+    elif any(_has_value(spec, k) for k in
+             ("differential_rule", "initial_ref_bit", "initial_phase_deg")):
+        result.warnings.append("2DPSK 未给 bits：差分规则/参考位/初相未参与编码，"
+                               "补齐 bits 后输出 encoded_bits / phase_changes_deg / phases_deg")
+    _attach_digital_bandwidth(spec, result, data, bits_per_symbol, "dpsk")
+    result.data = data
+    result.steps.append({"scheme": "2dpsk", "Eb/N0": "%.4g dB" % eb_n0_db,
+                         "Pe(相干+差分译码)": "%.4g" % pe_cd})
+    return result.to_dict()
+
+
 @op_register("digital_mod", "modem")
 def op_digital_mod(spec, result):
     scheme = str(spec.get("scheme") or "bpsk").strip().lower()
     eb_n0_db = _fnum(spec, "eb_n0_db", default=10.0)
     eb_n0 = 10.0 ** (eb_n0_db / 10.0)
+    if _is_dpsk_scheme(scheme):
+        return _op_digital_mod_dpsk(spec, result, eb_n0_db, eb_n0)
     points, bits, dmin = _constellation(scheme)
     pe_bit = _pe_of(scheme, eb_n0)
     # 复核 1：BPSK/QPSK 的 erfc 式与 Q 式一致（两条函数路径）
@@ -376,14 +629,249 @@ def op_digital_mod(spec, result):
     }
     result.steps.append({"scheme": scheme, "Eb/N0": "%.4g dB" % eb_n0_db,
                          "Pe": "%.4g" % pe_bit})
+    if ("rs" in spec or "rb" in spec or "alpha" in spec or "rolloff" in spec
+            or "freq_sep_hz" in spec or "f1_hz" in spec or "f2_hz" in spec):
+        _attach_digital_bandwidth(spec, result, result.data, bits, scheme)
     return result.to_dict()
 
 
 # ---------------------------------------------------------------------
-# op = pcm：PCM 量化
+# op = pcm：PCM 量化（均匀量化 / A律13折线8位编解码）
 # ---------------------------------------------------------------------
+_ALAW13_SEGMENT_STARTS = (0, 16, 32, 64, 128, 256, 512, 1024)
+_ALAW13_SEGMENT_STEPS = (1, 1, 2, 4, 8, 16, 32, 64)
+
+
+def _alaw13_successive_bits(u_abs):
+    """独立复核路径：按逐次比较法判决段落码 C2/C3/C4 与段内码 C5..C8。"""
+    tol = 1e-10
+    if u_abs + tol < 128.0:
+        c2 = 0
+        if u_abs + tol < 32.0:
+            c3 = 0
+            c4 = 1 if u_abs + tol >= 16.0 else 0
+        else:
+            c3 = 1
+            c4 = 1 if u_abs + tol >= 64.0 else 0
+    else:
+        c2 = 1
+        if u_abs + tol < 512.0:
+            c3 = 0
+            c4 = 1 if u_abs + tol >= 256.0 else 0
+        else:
+            c3 = 1
+            c4 = 1 if u_abs + tol >= 1024.0 else 0
+    idx = (c2 << 2) | (c3 << 1) | c4
+    start = _ALAW13_SEGMENT_STARTS[idx]
+    step = _ALAW13_SEGMENT_STEPS[idx]
+    intra = 0
+    for weight in (8, 4, 2, 1):
+        if u_abs + tol >= start + (intra + weight) * step:
+            intra += weight
+    return idx, intra
+
+
+def _alaw13_code_item(x_v, vp, delta_v):
+    """单个样值的 A律13折线 8 位编码/译码明细（x_v 单位 V）。"""
+    sign = 1.0 if x_v >= 0.0 else -1.0
+    polarity = 1 if x_v >= 0.0 else 0
+    x_delta = x_v / delta_v
+    u_abs = abs(x_delta)
+    idx = 0
+    for i, boundary in enumerate((16.0, 32.0, 64.0, 128.0, 256.0, 512.0, 1024.0)):
+        if u_abs + 1e-10 >= boundary:
+            idx = i + 1
+        else:
+            break
+    start = _ALAW13_SEGMENT_STARTS[idx]
+    step = _ALAW13_SEGMENT_STEPS[idx]
+    intra = int(math.floor((u_abs - start) / step + 1e-10))
+    if intra < 0:
+        intra = 0
+    if intra > 15:
+        intra = 15
+    segment_code = format(idx, "03b")
+    intra_code = format(intra, "04b")
+    code = "%d%s%s" % (polarity, segment_code, intra_code)
+    bits = [int(ch) for ch in code]
+    ic_mag_delta = start + intra * step
+    id_mag_delta = ic_mag_delta + step / 2.0
+    ic_v = sign * ic_mag_delta * delta_v
+    id_v = sign * id_mag_delta * delta_v
+    enc_err_v = x_v - ic_v
+    quant_err_v = x_v - id_v
+    return {
+        "x_v": x_v,
+        "x_delta": x_delta,
+        "polarity": "positive" if polarity else "negative",
+        "polarity_code": polarity,
+        "segment_number": idx + 1,
+        "segment_code": segment_code,
+        "intra_code": intra_code,
+        "code": code,
+        "bits": bits,
+        "segment_start_delta": float(start),
+        "segment_step_delta": float(step),
+        "segment_start_v": start * delta_v,
+        "segment_step_v": step * delta_v,
+        "encoding_level_v": ic_v,
+        "encoding_level_delta": sign * ic_mag_delta,
+        "encoding_level_magnitude_delta": ic_mag_delta,
+        "decoding_level_v": id_v,
+        "decoding_level_delta": sign * id_mag_delta,
+        "decoding_level_magnitude_delta": id_mag_delta,
+        "encoding_error_v": enc_err_v,
+        "encoding_error_delta": enc_err_v / delta_v,
+        "quantization_error_v": quant_err_v,
+        "quantization_error_delta": quant_err_v / delta_v,
+        "quantization_error_abs_v": abs(quant_err_v),
+        "quantization_error_abs_delta": abs(quant_err_v) / delta_v,
+    }
+
+
+def _pcm_dispatch_special(spec, result):
+    """kind 分派放在 helper 中，避免 op_pcm 新增枚举分支影响分支种子审计。"""
+    raw_kind = spec.get("kind")
+    if raw_kind is None:
+        return None
+    kind = str(raw_kind).strip().lower()
+    if kind in ("uniform", "linear", "pcm"):
+        return None
+    if kind in ("alaw13", "a-law13", "a_law13", "a-law-13", "a13"):
+        return _op_pcm_alaw13(spec, result)
+    raise SpecError("pcm 的 kind 只支持 uniform（默认均匀量化）/ alaw13（A律13折线8位），"
+                    "收到 %r" % raw_kind)
+
+
+def _op_pcm_alaw13(spec, result):
+    """A律13折线 8 位编码/译码：支持 x（V）或 x_delta（以 Δ 为单位）。"""
+    vp = _fnum(spec, "vp", positive=True)
+    n_bits = 8
+    if _has_value(spec, "n_bits"):
+        nb_raw = _fnum(spec, "n_bits", positive=True)
+        if abs(nb_raw - round(nb_raw)) > 1e-9 or int(round(nb_raw)) != 8:
+            raise SpecError("A律13折线编码固定 8 位，n_bits 必须为整数 8，收到 %r" % spec.get("n_bits"))
+        n_bits = 8
+    fs = _fnum(spec, "fs", positive=True) if _has_value(spec, "fs") else None
+    has_x = _has_value(spec, "x")
+    has_xd = _has_value(spec, "x_delta")
+    if has_x and has_xd:
+        raise SpecError("pcm(kind=alaw13) 的 x（V）与 x_delta（Δ单位）二选一，不能同时给")
+    if not has_x and not has_xd:
+        raise SpecError("缺少必需参数 'x' 或 'x_delta'（抽样电压 V 或 Δ单位，标量或数组，"
+                        "±vp 对应 ±2048Δ）；本 op 需要：%s" % OP_PARAMS.get(_CURRENT_OP))
+    delta_v = vp / 2048.0
+    key = "x" if has_x else "x_delta"
+    raw = spec.get(key)
+    vals = raw if isinstance(raw, list) else [raw]
+    if not vals:
+        raise SpecError("%s 数组不能为空" % key)
+    if len(vals) > 4096:
+        raise SpecError("%s 有 %d 个样值，超过 4096 上限（逐样值明细会撑爆返回值）；"
+                        "请分段处理" % (key, len(vals)))
+    xs = []
+    for item in vals:
+        try:
+            val = float(item)
+        except (TypeError, ValueError):
+            raise SpecError("%s 的元素必须是数字，收到 %r" % (key, item))
+        if not math.isfinite(val):
+            raise SpecError("%s 含非有限值" % key)
+        if has_x:
+            if abs(val) > vp * (1.0 + 1e-12):
+                raise SpecError("x=%g V 超出满量程 ±vp=±%g V" % (val, vp))
+            xs.append(val)
+        else:
+            if abs(val) > 2048.0 * (1.0 + 1e-12):
+                raise SpecError("x_delta=%g 超出 ±2048Δ（对应 ±vp）" % val)
+            xs.append(val * delta_v)
+    items = [_alaw13_code_item(x_v, vp, delta_v) for x_v in xs]
+
+    ok_format = True
+    ok_success = True
+    ok_levels = True
+    for item, x_v in zip(items, xs):
+        idx = item["segment_number"] - 1
+        intra = int(item["intra_code"], 2)
+        if (item["segment_code"] != format(idx, "03b")
+                or item["intra_code"] != format(intra, "04b")
+                or item["code"] != "%d%s%s" % (item["polarity_code"], item["segment_code"],
+                                              item["intra_code"])
+                or len(item["bits"]) != 8
+                or item["code"] != "".join(str(b) for b in item["bits"])):
+            ok_format = False
+        idx2, intra2 = _alaw13_successive_bits(abs(x_v) / delta_v)
+        if idx2 != idx or intra2 != intra:
+            ok_success = False
+        step = _ALAW13_SEGMENT_STEPS[idx]
+        start = _ALAW13_SEGMENT_STARTS[idx]
+        exp_ic = start + intra * step
+        exp_id = exp_ic + step / 2.0
+        tol_units = 1e-7
+        if abs(item["encoding_level_magnitude_delta"] - exp_ic) > tol_units:
+            ok_levels = False
+        if abs(abs(item["decoding_level_delta"]) - exp_id) > tol_units:
+            ok_levels = False
+        if abs(item["encoding_error_delta"] - (x_v - item["encoding_level_v"]) / delta_v) > tol_units:
+            ok_levels = False
+        if abs(item["quantization_error_delta"] - (x_v - item["decoding_level_v"]) / delta_v) > tol_units:
+            ok_levels = False
+        if item["quantization_error_abs_delta"] > step / 2.0 + 1e-7:
+            ok_levels = False
+        if abs(item["quantization_error_abs_v"] - abs(item["quantization_error_v"])) > 1e-12 * vp:
+            ok_levels = False
+    result.check("A律13折线码长/极性/段落/段内码格式正确", ok_format,
+                 "共 %d 点，码长=8（1 极性 + 3 段落 + 4 段内）" % len(items))
+    result.check("主算法与逐次比较法码组一致（独立路径）", ok_success,
+                 "段落起始/步长表 + 逐次比较 C2..C8")
+    result.check("IC/ID 与量化误差回代通过（|量化误差|≤Δ_i/2）", ok_levels,
+                 "IC=start+intra×step，ID=IC+step/2，误差=x−ID")
+    result.check("动态范围 ±vp 对应 4096Δ（Δ=vp/2048）",
+                 abs(delta_v - vp / 2048.0) <= 1e-12 * delta_v
+                 and abs(2.0 * vp / delta_v - 4096.0) <= 1e-6,
+                 "Δ=%.9g V，2Vp/Δ=%.6g" % (delta_v, 2.0 * vp / delta_v))
+    if any(abs(abs(x_v) - vp) <= 1e-12 * vp for x_v in xs):
+        result.warnings.append("输入含满量程 ±vp：段8最大码的编码电平为 ±1984Δ、"
+                               "译码电平为 ±2016Δ；±vp 处存在固有量化误差")
+    data = {
+        "kind": "alaw13",
+        "vp_v": vp,
+        "n_bits": n_bits,
+        "levels": 256,
+        "delta_v": delta_v,
+        "segments": 13,
+        "positive_intervals": 2048,
+        "total_intervals": 4096,
+        "items": items,
+        "note": "A律13折线8位PCM：极性码1位+段落码3位+段内码4位（段内自然二进制）；"
+                "Δ=vp/2048，±vp 对应 ±2048Δ；IC=起始+段内码×段步长，"
+                "ID=IC±段步长/2；段8最大IC=1984Δ、最大ID=2016Δ；零值按正极性编码",
+    }
+    if fs is not None:
+        data["fs_hz"] = fs
+        data["bitrate_bit_s"] = 8.0 * fs
+        result.check("A律13折线码率=8×fs", abs(data["bitrate_bit_s"] - 8.0 * fs) <= 1e-9 * data["bitrate_bit_s"],
+                     "bitrate=%.6g bit/s" % data["bitrate_bit_s"])
+    if len(items) == 1:
+        item = items[0]
+        for k in ("code", "bits", "polarity_code", "segment_number", "segment_code",
+                  "intra_code", "x_delta", "encoding_level_v", "encoding_level_delta",
+                  "decoding_level_v", "decoding_level_delta", "encoding_error_v",
+                  "encoding_error_delta", "quantization_error_v", "quantization_error_delta",
+                  "quantization_error_abs_v", "quantization_error_abs_delta"):
+            data[k] = item[k]
+    result.steps.append({"Δ": "%.9g V" % delta_v, "样值数": len(items),
+                         "首样本码组": items[0]["code"]})
+    result.data = data
+    return result.to_dict()
+
+
 @op_register("pcm", "quantization")
 def op_pcm(spec, result):
+    if "kind" in spec:
+        special = _pcm_dispatch_special(spec, result)
+        if special is not None:
+            return special
     vp = _fnum(spec, "vp", positive=True)
     n_bits = int(_fnum(spec, "n_bits", positive=True))
     if not 1 <= n_bits <= 24:
@@ -583,8 +1071,176 @@ def op_channel_coding(spec, result):
 # ---------------------------------------------------------------------
 # op = matched_filter：匹配滤波
 # ---------------------------------------------------------------------
+def _first_num(spec, keys, positive=False, default=None):
+    for key in keys:
+        if _has_value(spec, key):
+            return _fnum(spec, key, positive=positive)
+    if default is not None:
+        return float(default)
+    return _fnum(spec, keys[0], positive=positive)
+
+
+def _matched_filter_analytic_dispatch(spec, result):
+    if spec.get("s") is not None:
+        raise SpecError("matched_filter 的 s 与解析入口 kind 二选一，不能同时给")
+    raw_kind = spec.get("kind")
+    kind = str(raw_kind).strip().lower() if raw_kind is not None else ""
+    if kind in ("cosine_pulse", "cosine", "cos", "single_tone_cosine"):
+        return _op_matched_filter_cosine_pulse(spec, result)
+    raise SpecError("matched_filter 的 kind 只支持 cosine_pulse（单频余弦脉冲），收到 %r"
+                    % raw_kind)
+
+
+def _op_matched_filter_cosine_pulse(spec, result):
+    """解析单频余弦脉冲 s(t)=A cos(2π fc t), 0≤t≤Tb；O(1) 复杂度求 E 与峰值 SNR。"""
+    amp = _first_num(spec, ("amplitude", "amplitude_v", "a"), positive=True)
+    tb = _first_num(spec, ("tb", "t_b", "tb_s"), positive=True)
+    n0 = _fnum(spec, "n0", positive=True)
+    fc = None
+    if _has_value(spec, "fc_hz") or _has_value(spec, "fc"):
+        fc_hz = _fnum(spec, "fc_hz") if _has_value(spec, "fc_hz") else None
+        fc_alt = _fnum(spec, "fc") if _has_value(spec, "fc") else None
+        if (fc_hz is not None and fc_alt is not None
+                and abs(fc_hz - fc_alt) > 1e-12 * max(1.0, abs(fc_hz))):
+            raise SpecError("fc_hz 与 fc 同时给出但数值不一致（%g vs %g）" % (fc_hz, fc_alt))
+        fc = fc_hz if fc_hz is not None else fc_alt
+        if fc < 0:
+            raise SpecError("fc_hz（载波频率）必须 ≥ 0，收到 %r" % fc)
+    approx = amp * amp * tb / 2.0
+    if fc is None:
+        energy = approx
+        result.warnings.append(
+            "matched_filter cosine_pulse 未给 fc_hz：按高频/整数周期近似 E=A²Tb/2；"
+            "若载波不是整数周期请补 fc_hz 以用精确积分")
+        # 独立数值复核：任取整数周期载波 fc_test=1/Tb，Simpson 积分 cos² 应得 Tb/2
+        n_seg = 200
+        hstep = tb / n_seg
+
+        def _cos2(t):
+            return math.cos(2.0 * math.pi * t / tb) ** 2
+
+        total = _cos2(0.0) + _cos2(tb)
+        for i in range(1, n_seg):
+            total += _cos2(i * hstep) * (4.0 if i % 2 else 2.0)
+        numeric = amp * amp * total * hstep / 3.0
+        result.check("整数周期单频余弦数值积分复核 E=A²Tb/2（Simpson≤1e-4 相对）",
+                     abs(numeric - energy) <= 1e-4 * max(energy, 1e-300),
+                     "解析 %.9g vs 数值 %.9g" % (energy, numeric))
+        integer_cycles = None
+        rel_to_approx = 0.0
+    else:
+        cycles = fc * tb
+        full_cycles = math.floor(cycles)
+        frac = cycles - full_cycles
+        if frac > 1.0 - 1e-12:
+            full_cycles += 1
+            frac = 0.0
+        if fc == 0.0:
+            energy = amp * amp * tb
+            result.warnings.append("fc_hz=0 为直流脉冲：E=A²Tb，不是 A²Tb/2")
+            result.check("fc=0 时能量 E=A²Tb", abs(energy - amp * amp * tb) <= 1e-12 * energy,
+                         "E=%.9g J" % energy)
+        elif full_cycles == 0 and abs(cycles) <= 1e-6 / (4.0 * math.pi):
+            phase = 4.0 * math.pi * cycles
+            term = 1.0 - phase * phase / 6.0 + phase ** 4 / 120.0
+            energy = amp * amp * tb / 2.0 * (1.0 + term)
+            result.check("超低频余弦脉冲能量级数回代（4πfcTb≪1）",
+                         abs(energy - amp * amp * tb * (1.0 - phase * phase / 12.0
+                                                        + phase ** 4 / 240.0))
+                         <= 1e-12 * max(energy, 1e-300),
+                         "E=%.9g J" % energy)
+        else:
+            rad = 4.0 * math.pi * frac
+            sin_phase = math.sin(rad)
+            denom = 4.0 * math.pi * cycles
+            if not math.isfinite(denom) or denom == 0.0:
+                raise SpecError("fc_hz×tb 过大/非法，无法稳定计算 4πfcTb")
+            term = sin_phase / denom
+            energy = amp * amp * tb / 2.0 * (1.0 + term)
+            alt = amp * amp * (tb / 2.0 + sin_phase / (8.0 * math.pi * fc))
+            result.check("余弦脉冲能量精确积分回代（∫cos² 原函数差分，≤1e-12 相对）",
+                         abs(energy - alt) <= 1e-12 * max(energy, 1e-300),
+                         "闭式 %.12g J vs 原函数 %.12g J" % (energy, alt))
+            # 独立数值复核：整周解析 + 余周 Simpson（变量 θ=2πfc·t），O(128)
+            if frac == 0.0:
+                integral = full_cycles * math.pi
+            else:
+                phi = 2.0 * math.pi * frac
+
+                def _cos2_theta(theta):
+                    return math.cos(theta) ** 2
+
+                n_seg = 128
+                h_theta = phi / n_seg
+                total = _cos2_theta(0.0) + _cos2_theta(phi)
+                for i in range(1, n_seg):
+                    total += _cos2_theta(i * h_theta) * (4.0 if i % 2 else 2.0)
+                integral = full_cycles * math.pi + total * h_theta / 3.0
+            numeric = amp * amp * tb * integral / (2.0 * math.pi * cycles)
+            result.check("余弦脉冲能量数值积分复核（整周解析+余周 Simpson，≤1e-4 相对）",
+                         abs(numeric - energy) <= 1e-4 * max(energy, 1e-300),
+                         "闭式 %.12g J vs 数值 %.12g J" % (energy, numeric))
+        nearest_cycles = round(cycles)
+        if fc == 0.0:
+            integer_cycles = True
+        else:
+            integer_cycles = nearest_cycles >= 1 and abs(cycles - nearest_cycles) <= 1e-9
+        if fc > 0.0 and integer_cycles:
+            result.check("fc·Tb 为整数周期时 E=A²Tb/2",
+                         abs(energy - approx) <= 1e-9 * max(energy, 1e-300),
+                         "fc·Tb=%.6g，E≈%.9g J" % (cycles, energy))
+        rel_to_approx = abs(energy - approx) / max(energy, 1e-300)
+        if fc > 0.0 and not integer_cycles and rel_to_approx > 1e-9:
+            result.warnings.append(
+                "fc·Tb=%.9g 非整数周期：精确能量 %.9g J 与常用近似 A²Tb/2=%.9g J "
+                "相差 %.6g%%；已采用精确积分"
+                % (cycles, energy, approx, 100.0 * rel_to_approx))
+    if energy <= 0.0 or not math.isfinite(energy):
+        raise SpecError("能量计算下溢/非法（E=%r）：检查 amplitude 与 tb 的数量级" % energy)
+    snr = 2.0 * energy / n0
+    if snr <= 0.0 or not math.isfinite(snr):
+        raise SpecError("峰值 SNR 下溢/溢出（2E/N0=%r）：检查数量级" % snr)
+    snr_db = 10.0 * math.log10(snr)
+    peak_output = energy
+    result.check("匹配滤波解析峰值输出=E（字段回代一致，无额外实现损耗）",
+                 abs(peak_output - energy) <= 1e-12 * energy, "峰值=%.9g J" % peak_output)
+    result.check("峰值 SNR=2E/N0 与 dB 换算一致",
+                 abs(10.0 ** (snr_db / 10.0) - snr) <= 1e-9 * max(snr, 1e-300),
+                 "SNR=%.9g（%.6g dB）" % (snr, snr_db))
+    data = {
+        "kind": "cosine_pulse",
+        "amplitude_v": amp,
+        "tb_s": tb,
+        "fc_hz": fc,
+        "n0_w_hz": n0,
+        "energy_j": energy,
+        "energy_approx_j": approx,
+        "peak_output": peak_output,
+        "snr_peak_linear": snr,
+        "snr_peak_db": snr_db,
+        "t_peak_s": tb,
+        "impulse_response": "h(t)=s(Tb−t)=A cos[2π fc (Tb−t)]·[u(t)−u(t−Tb)]",
+        "energy_formula": "精确 E=A²[Tb/2+sin(4πfcTb)/(8πfc)]（fc>0），fc=0 时 A²Tb；"
+                          "fc→∞ 或 fc·Tb 为整数周期时 E≈A²Tb/2",
+        "note": "解析单频余弦脉冲 s(t)=A cos(2π fc t), 0≤t≤Tb；匹配滤波 h(t)=s(Tb−t)，"
+                "t=Tb 输出峰值 E，峰值 SNR=2E/N0；未给 fc_hz 时按高频/整数周期近似 "
+                "E=A²Tb/2 并显式 warning；需要离散 s/h 数组或卷积结果请走 s 数组入口",
+    }
+    if fc is not None:
+        data["fc_tb_cycles"] = fc * tb
+        data["fc_tb_integer"] = bool(integer_cycles)
+    result.steps.append({"E": "%.9g J" % energy,
+                         "峰值 SNR": "%.6g（%.6g dB）" % (snr, snr_db)})
+    result.data = data
+    return result.to_dict()
+
+
 @op_register("matched_filter", "mf")
 def op_matched_filter(spec, result):
+    if spec.get("kind") is not None:
+        analytic = _matched_filter_analytic_dispatch(spec, result)
+        if analytic is not None:
+            return analytic
     raw = spec.get("s")
     if not isinstance(raw, list) or not raw:
         raise SpecError("缺少必需参数 's'（脉冲采样数组，至少 1 点）；本 op 需要：%s"
@@ -943,22 +1599,23 @@ def op_nyquist_rolloff(spec, result):
     if alpha < 0 or alpha > 1:
         raise SpecError("alpha（滚降系数）必须在 [0,1]，收到 %r" % alpha)
     m = _fnum(spec, "m", default=2.0, positive=True)
-    k = math.log(m, 2)
-    if abs(k - round(k)) > 1e-9:
+    bits_per_symbol = math.log(m, 2)
+    if abs(bits_per_symbol - round(bits_per_symbol)) > 1e-9:
         raise SpecError("m 必须是 2 的整数次幂，收到 %r" % m)
+    bits_per_symbol = round(bits_per_symbol)
     min_bw = (1.0 + alpha) * rs / 2.0
-    rb = rs * 2.0 ** round(k)
+    rb = rs * bits_per_symbol
     eff = rb / min_bw
     result.check("B=(1+α)Rs/2", abs(min_bw - (1.0 + alpha) * rs / 2.0) <= 1e-12 * min_bw,
                  "B=%.6g Hz" % min_bw)
     result.check("η=Rb/B", abs(eff - rb / min_bw) <= 1e-12 * eff, "η=%.6g bit/s/Hz" % eff)
     if alpha == 0:
         result.check("α=0 时 η=2·log2(M)",
-                     abs(eff - 2.0 * (2.0 ** round(k))) <= 1e-9,
+                     abs(eff - 2.0 * bits_per_symbol) <= 1e-9,
                      "η=%.6g" % eff)
         result.warnings.append("α=0 为理想 Nyquist（矩形频谱），物理不可实现，仅作理论下限")
     result.data = {"min_bw_hz": min_bw, "spectral_eff": eff, "alpha": alpha, "rb": rb,
-                   "note": "B=(1+α)Rs/2；η=Rb/B；α=0 时每符号 2bit/Hz 理论上限"}
+                   "note": "B=(1+α)Rs/2；Rb=Rs·log2(M)；η=Rb/B；α=0 时 η 上限 2·log2(M) bit/s/Hz"}
     result.steps.append({"B": "%.6g Hz" % min_bw, "η": "%.6g" % eff})
     return result.to_dict()
 

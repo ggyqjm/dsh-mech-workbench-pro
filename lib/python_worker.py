@@ -21,6 +21,7 @@ Design goals
 This file is intentionally standalone (stdlib only).
 """
 
+import hashlib
 import importlib
 import importlib.util
 import json
@@ -102,23 +103,67 @@ class ScriptHost(object):
         self.modules = {}
         self.saved_out_fd = os.dup(1)
         self.saved_err_fd = os.dup(2)
+        roots = [plugin_root]
+        raw = os.environ.get("DSH_MECH_EXTENSIONS", "")
+        for piece in raw.split(os.pathsep):
+            piece = piece.strip()
+            if piece:
+                roots.append(os.path.abspath(piece))
+        self.extension_roots = []
+        seen = set()
+        for item in roots:
+            real = os.path.realpath(item)
+            key = os.path.normcase(real)
+            if key not in seen:
+                seen.add(key)
+                self.extension_roots.append(real)
 
-    def _load_module(self, script):
-        cached = self.modules.get(script)
+    def _path_allowed(self, script_path):
+        real = os.path.realpath(script_path)
+        for root in self.extension_roots:
+            try:
+                if os.path.commonpath([root, real]) == root:
+                    return True
+            except ValueError:
+                # Windows 上不同盘符会抛 ValueError
+                continue
+        return False
+
+    def _inside_scripts(self, script_path):
+        real = os.path.realpath(script_path)
+        root = os.path.realpath(self.scripts_dir)
+        try:
+            return os.path.commonpath([root, real]) == root
+        except ValueError:
+            return False
+
+    def _load_module(self, script, script_path):
+        key = os.path.realpath(script_path)
+        cached = self.modules.get(key)
         if cached is not None:
             return cached
-        script_path = os.path.join(self.scripts_dir, script)
-        stem = os.path.splitext(script)[0]
-        # scripts/ contains files such as signal.py that share names with
-        # builtins/stdlib.  Import names already owned by the interpreter under
-        # a private name; everything else uses its real stem so sibling
-        # `import symbolic` / `import constants` shares one module instance.
-        name = stem
-        if stem in sys.builtin_module_names or stem in sys.modules:
-            existing = sys.modules.get(stem)
-            existing_file = getattr(existing, "__file__", "") if existing is not None else ""
-            if not existing_file or os.path.abspath(existing_file) != os.path.abspath(script_path):
-                name = "dsh_mech_script_%s" % stem
+        stem = os.path.splitext(os.path.basename(script_path))[0]
+        inside_scripts = self._inside_scripts(script_path)
+        if inside_scripts:
+            # scripts/ contains files such as signal.py that share names with
+            # builtins/stdlib.  Import names already owned by the interpreter under
+            # a private name; everything else uses its real stem so sibling
+            # `import symbolic` / `import constants` shares one module instance.
+            name = stem
+            if stem in sys.builtin_module_names or stem in sys.modules:
+                existing = sys.modules.get(stem)
+                existing_file = getattr(existing, "__file__", "") if existing is not None else ""
+                if not existing_file or os.path.abspath(existing_file) != os.path.abspath(script_path):
+                    name = "dsh_mech_script_%s" % stem
+        else:
+            # 扩展脚本永远用私有模块名，避免两个扩展同名入口互相覆盖；同时把扩展
+            # 目录放到 sys.path 末尾（不抢占 scripts/ 优先级），方便扩展内部做
+            # 同级模块 import（例如 helpers.py）。
+            digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:10]
+            name = "dsh_mech_ext_%s_%s" % (stem, digest)
+            ext_dir = os.path.dirname(key)
+            if ext_dir not in sys.path:
+                sys.path.append(ext_dir)
         spec = importlib.util.spec_from_file_location(name, script_path)
         if spec is None or spec.loader is None:
             raise ImportError("cannot load %s" % script_path)
@@ -129,17 +174,17 @@ class ScriptHost(object):
         except BaseException:
             sys.modules.pop(name, None)
             raise
-        self.modules[script] = module
+        self.modules[key] = module
         return module
 
     def execute(self, script, script_path, spec_path):
-        # `script` is validated by the caller; keep a hard guard anyway.
-        if os.path.basename(script) != script or not script.endswith(".py"):
-            raise ValueError("invalid script name")
-        if not os.path.isfile(script_path):
+        if not script_path.endswith(".py") or not os.path.isfile(script_path):
             raise FileNotFoundError("script not found: %s" % script_path)
+        if not self._path_allowed(script_path):
+            raise ValueError("script path is outside plugin/extension roots: %s" % script_path)
         if not os.path.isfile(spec_path):
             raise FileNotFoundError("spec not found: %s" % spec_path)
+        script_base = os.path.basename(script_path) if self._inside_scripts(script_path) else ""
 
         out_path = os.path.join(self.root, "child-out.log")
         err_path = os.path.join(self.root, "child-err.log")
@@ -155,16 +200,16 @@ class ScriptHost(object):
             old_argv = sys.argv
             sys.argv = list(argv)
             try:
-                module = self._load_module(script)
-                call_argv = argv if script in FULL_ARGV_SCRIPTS else argv[1:]
+                module = self._load_module(script, script_path)
+                call_argv = argv if script_base in FULL_ARGV_SCRIPTS else argv[1:]
                 try:
                     result = module.main(call_argv)
                 except Exception as fatal:
-                    if script not in DICT_RETURN_SCRIPTS:
+                    if script_base not in DICT_RETURN_SCRIPTS:
                         raise
-                    _mode, fatal_prefix, _newline = DICT_RETURN_SCRIPTS[script]
+                    _mode, fatal_prefix, _newline = DICT_RETURN_SCRIPTS[script_base]
                     payload = {"ok": False, "error": "%s：%s" % (fatal_prefix, fatal)}
-                    payload, text = _serialize_dict_payload(script, module, payload)
+                    payload, text = _serialize_dict_payload(script_base, module, payload)
                     sys.stdout.write(text)
                     result = None
                     code = 1
@@ -173,8 +218,8 @@ class ScriptHost(object):
                     result_serialized = False
                 if result_serialized:
                     pass
-                elif script in DICT_RETURN_SCRIPTS and isinstance(result, dict):
-                    payload, text = _serialize_dict_payload(script, module, result)
+                elif script_base in DICT_RETURN_SCRIPTS and isinstance(result, dict):
+                    payload, text = _serialize_dict_payload(script_base, module, result)
                     sys.stdout.write(text)
                     code = 0 if payload.get("ok") else 1
                 elif isinstance(result, int):
@@ -279,10 +324,10 @@ def main(argv):
     idle_since = time.monotonic()
     while True:
         if not os.path.exists(req_path):
-            # 请求刚落地的热窗口用 1 ms 轮询压低往返延迟；空闲超过 250 ms
+            # 请求刚落地的热窗口用 0.5 ms 轮询压低往返延迟；空闲超过 200 ms
             # 回落到 4 ms，避免常驻进程持续空转占 CPU。
             elapsed = time.monotonic() - idle_since
-            time.sleep(0.001 if elapsed < 0.25 else POLL_SECONDS)
+            time.sleep(0.0005 if elapsed < 0.2 else POLL_SECONDS)
             if elapsed >= idle_ttl:
                 break
             continue
@@ -316,9 +361,42 @@ def main(argv):
             break
         if req.get("cmd") == "ping":
             result = {"code": 0, "stdout": "", "stderr": "", "worker_error": None}
+        elif req.get("cmd") == "preload":
+            modules = req.get("modules") or []
+            try:
+                for module_name in modules:
+                    module_name = str(module_name)
+                    if module_name == "matplotlib":
+                        import matplotlib
+                        matplotlib.use("Agg")
+                        import matplotlib.pyplot  # noqa: F401
+                    elif module_name == "sympy":
+                        import sympy  # noqa: F401
+                        import sympy.parsing.sympy_parser  # noqa: F401
+                    elif module_name == "schc":
+                        # Warm the native schematic compiler: module imports
+                        # plus the symbol library JSON/object cache, which is
+                        # otherwise paid on the first viz_schematic call.
+                        if scripts_dir not in sys.path:
+                            sys.path.insert(0, scripts_dir)
+                        import schc.api  # noqa: F401
+                        import schc.place  # noqa: F401
+                        import schc.route.router  # noqa: F401
+                        import schc.label.solve  # noqa: F401
+                        import schc.render.svg  # noqa: F401
+                        from schc.symbols import LIBRARY_DIR, load_library
+                        load_library(LIBRARY_DIR)
+                    else:
+                        importlib.import_module(module_name)
+                result = {"code": 0, "stdout": "", "stderr": "", "worker_error": None}
+            except BaseException as exc:
+                traceback.print_exc()
+                result = {"code": 1, "stdout": "", "stderr": "%s: %s" % (type(exc).__name__, exc),
+                          "worker_error": str(exc)}
         else:
             script = str(req.get("script") or "")
-            script_path = os.path.join(scripts_dir, script)
+            requested_path = req.get("script_path")
+            script_path = os.path.abspath(requested_path) if requested_path else os.path.join(scripts_dir, script)
             spec_path = str(req.get("spec_path") or "")
             try:
                 result = host.execute(script, script_path, spec_path)

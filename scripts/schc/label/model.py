@@ -32,10 +32,16 @@ class LabelCandidate:
         default=(), init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
-        if self.leader:
-            pts = [Point(float(x), float(y)) for x, y in self.leader]
-            object.__setattr__(self, "_leader_segments",
-                               tuple(zip(pts, pts[1:])))
+        leader = self.leader
+        if leader:
+            if len(leader) == 2:
+                p0 = Point(float(leader[0][0]), float(leader[0][1]))
+                p1 = Point(float(leader[1][0]), float(leader[1][1]))
+                object.__setattr__(self, "_leader_segments", ((p0, p1),))
+            else:
+                pts = [Point(float(x), float(y)) for x, y in leader]
+                object.__setattr__(self, "_leader_segments",
+                                   tuple(zip(pts, pts[1:])))
 
     def anchor_point(self) -> Point:
         return Point(self.x, self.y)

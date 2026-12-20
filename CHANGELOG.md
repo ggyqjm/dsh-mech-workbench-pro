@@ -3,6 +3,82 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.2] - 2026-12-20
+
+主题：**通信原理内核补全、`nyquist_rolloff` 修复与复杂原理图导线/布局细化**
+
+### Added
+- **通信原理内核补全（通信原理 B 试卷暴露缺口）**：`comm:pcm` 新增 `kind=alaw13`，支持 A 律 13 折线 8 位编码/译码（正负双极性、8 段步长表、IC/ID/编码与量化误差、超 4096 点保护）；`comm:digital_mod` 新增 2DPSK（传号/空号差分、参考位与初相、差分码/相移/相位序列、相干+差分译码/差分相干 Pe、QPSK/BFSK 带宽及滚降系数）；`comm:matched_filter` 新增 `kind=cosine_pulse` 解析余弦脉冲能量/峰值 SNR（`fc_hz` 精确积分、未给 `fc_hz` 近似告警、超低频/整周期/直流边界复核），并保留原 `s` 数组入口与旧默认输出不变。
+- **通信专项回归**：新增 `test/cases/comm_kernel_ext_cases.py`（33 项断言，覆盖 A 律 13 折线穷举、2DPSK 试卷序列、匹配滤波整数/非整周期/超低频/直流/旧路径与错误输入，以及 `nyquist_rolloff` 的 M 进制信息速率/频谱效率），已登记到 `test/run_all.py`；同步更新工具参考、使用手册、课程覆盖路线与 `electrical-signals-circuits` 技能文档。
+
+### Fixed
+- **通信内核 `nyquist_rolloff` 信息速率/频谱效率**：`rb` 由误写的 `Rs×2^{log2 M}` 修正为 `Rs×log2 M`，α=0 时的 η 上限校验同步改为 `2·log2 M`；二进制默认示例 `rb 2000→1000`、`η 3.2→1.6`，M=4（Rs=64kBaud、α=0.2）恢复为 `Rb=128kbps、η=3.3333bit/s/Hz`。重做通信原理 B 卷 Q5 时发现并补充 2 项回归断言；同步修正 `tools/probes_v2/comm_p9.json` 探针中沿用旧错误口径的频带利用率期望（默认 M=2 时 η=1.3333）。
+- **原理图主图路径与尺寸**：修复 `schc.api` 返回的 `out` 指向不存在的 `<out>.png` 的问题，统一返回实际 `.p1.png` 主图路径，并补齐宽高与字节数字段，保证 `viz_schematic` 能正确回传图片内容块。
+
+### Changed
+- **复杂原理图导线平直度与连接清晰度**：进一步细化多级放大链、多运放网络及数字门的布局/标签/布线策略，优化共享元件对齐、端口与标签避让、导线折弯与交叉；76 例 bughunt 全 `done`、DRC/ERC 0、标签重叠/压线 0，可读性 75/76 ≥85、均分 91.97；D36 可读性 75→86（交叉 20→9）、D30 69→87（交叉 24→7）。
+
+### Verification
+- `python3 test/cases/comm_kernel_ext_cases.py` 33/33；`python3 tools/golden_check.py` 564 条 0 diff；`python3 test/e2e_comm_midterm.py` 9/9；`python3 test/cases/b1_cases.py` 57/57。
+- `selftest.mjs` 38/38、`runtime_cases.mjs` 8/8、`extension_api_cases.mjs` 15/15、`windows_fix_cases.mjs` 6/6；76 例 bughunt 与 `schc_opamp_network_cases.py` 回归通过；CI portable 79/79、0 跳过。
+
+## [3.8.1] - 2026-12-20
+
+主题：**模电/数电原理图符号标准化、调用一致性与复杂图可读性打磨**
+
+### Fixed
+- **符号库标准性**：修正运放 `U` 的极性排布为 `in1(−)` 在上、`in2(+)` 在下（与技能契约一致）；重绘三输入 `AND3/OR3/NAND3/NOR3/XOR3` 的非对称 ANSI 轮廓；修正 `R_array` 横排与引脚对齐；统一 `VCC/VDD/VSS/VEE/AGND/DGND/EARTH/VREF` 的文字与引线间距；重绘 `UJT/PUT`、`Q_darlington`、`M_gan`（耗尽型 MOS/HEMT 画法）与 `PHOTOTRANSISTOR` 标准光敏符号；重新生成 200 个 `symbols/*.json` 与锚点清单。
+- **符号调用错误**：同步修正测试网表中的运放极性接法；`schc` 门级/模板/锚点回归与三方符号门禁全部通过。
+
+### Changed
+- **多级放大链教材模板**：`schc` 布局识别新增多级 RC 耦合 BJT 共射链与 NMOS 共源链，整链单页横排（共享电源/地轨、级间耦合电容直列、偏置分压对齐）。A16 两级共射：`13.88×8.95`、可读性 95、0 交叉、0 leader，导线 `96.65→60.65`、折弯 `33→23`；A33 两级 CMOS 共源：`13.88×8.95`、可读性 95、0 交叉，导线 `102.73→60.12`。
+- **三运放网络模板**：新增 ≥3 运放网络识别与单页横向教材式布局，共享输入电阻（仪用放大器 `Rg`）自动放到两个缓冲运放之间，反馈元件左移对齐输入引脚消除回环绕线。A10 仪用放大器由 2 页合为 1 页（`14.43×8.95`，可读性 84，`Rg` 位于 U1/U2 之间）；A32 状态变量滤波器保持单页横向（`17.57×8.82`，可读性 72，leader 1，标签重叠/压线 0）。
+- **数字门布局与布线**：数字列布局支持多候选评分、相邻列引脚对齐与重心排序；路由默认 `bend_cost=4`、`cross_cost=2`，减少绕页大回环。D31/D36/D30 单页可读性稳定、DRC/ERC 0；76 例 bughunt 总导线长 `3220.78→3043.20`（−5.5%）、折弯 `1665→1545`（−7.2%）、leader `6→4`，总页数 `77→76`。
+- **回归用例**：`schc_bjt_ce_amp_cases.py` 增加多级 CE/CS 链断言；新增 `schc_opamp_network_cases.py` 锁定三运放单页横向/共享电阻/链序。
+
+### Verification
+- `tools/schc_symbols_gate.py` PASS 17；`tools/schc_anchor_gate.py` 200/0；`symbol_spec_cases.py` 142 项全过；`schematic_symbols_cases.py`、`schematic_cases.py` 28/28、`schc_v2_cases.py` 10/10、`schc_v3_pages_cases.py` 70/70、`schc_template_cases.py` 69/69、`schc_bjt_ce_amp_cases.py` 40/40、`schc_opamp_network_cases.py` 10/10 全过。
+- 76 例 bughunt 全 `done`、DRC/ERC 0、标签重叠/压线 0；564 条 golden 0 diff；`extension_api_cases` 15/15、`selftest` 38/38、`runtime_cases` 8/8、`windows_fix_cases` 6/6。
+
+## [3.8.0] - 2026-12-20
+
+主题：**可扩展内核架构（学科内核 / 画图内核接口 v1）**
+
+### Added
+- **扩展内核注册层**：新增 `lib/extensions.js`（Node 侧发现、校验、缓存路由与工具描述）、`scripts/drawing_registry.py`（Python 侧画图扩展发现与注册）、`scripts/kernel_api.py`（学科扩展 SDK：`SubjectKernel` / `Result` / `SpecError`，自动处理 `--list-ops` 与 `--spec` 契约）。
+- **新学科内核接口**：`extension.json` 声明 `kind:"subject"` + `namespace` + `entry`，即可自动接入 `mech_analyze` 的 `<namespace>:<op>` 路由、常驻 worker、超时/回退、`pure`/`content`/`none` 缓存策略和可选自动顶层工具；新增文件只需放进 `extensions/` 或 `DSH_MECH_EXTENSIONS` 目录。
+- **新画图内核接口**：同一 manifest 风格下支持 `figure` 的 `add_preset` / `add_series`（matplotlib + Pillow + extent）以及 `schematic` 的 `add_engine`；可选 `tool` 自动生成顶层出图工具并复用附件图片回传。
+- **内置清单与模板**：新增 `extensions/builtin.json`（15 个内置学科命名空间与 2 个内置画图内核的兼容清单）、`extensions/README.md`、`extensions/_templates/{subject,drawing}/`，以及 [`docs/extension-api-v1.md`](docs/extension-api-v1.md)、`docs/RELEASE_NOTES_3.8.0.md`。
+- **扩展端到端回归**：`test/extension_api_cases.mjs` 覆盖 subject 路由/缓存/worker/legacy 等价、figure preset+自定义 series 双后端、schematic 自定义 engine、自动工具、非法 manifest 隔离与无扩展默认 16 工具。
+
+### Changed
+- `lib/python.js` / `lib/worker_pool.js` / `lib/python_worker.py` 支持扩展入口绝对路径（worker 校验只允许 plugin root 与 `DSH_MECH_EXTENSIONS` 根目录内的 `.py`），legacy 子进程 `PYTHONPATH` 同时包含 `.pylibs` 与 `scripts/`，扩展可 `from kernel_api import ...`；内置脚本调用路径与输出保持逐字节不变。
+- `index.js` 的 `mech_analyze` 学科前缀路由改为查注册表（原有 7 个内置前缀行为不变，同时内置 `ee/semi/signal/rf/comm/mcu/concept/symbolic` 也可按前缀路由；扩展命名空间动态写入紧凑 schema 描述）；`mech_analyze` 与 `viz_figure` / `viz_schematic` 核心代码不因新增扩展而修改。
+- `scripts/figure.py` 将 preset 展开、series 校验/双后端绘制、Pillow 值域扩展、图例过滤接到 `drawing_registry`；`scripts/schematic.py` 在保留模板/内置引擎分支的前提下接入扩展 engine。
+- `package.json` 打包列表新增 `extensions/`；版本升至 `3.8.0`。
+
+### Verification
+- `node test/extension_api_cases.mjs` 15/15；无扩展时仍为 16 个工具、schema 不变。
+- 兼容基线回归：`selftest.mjs`、`runtime_cases.mjs`、`windows_fix_cases.mjs`、`schc` 相关套件与 76 例 bughunt/SVG 哈希一致性复跑结果见 `docs/RELEASE_NOTES_3.8.0.md`。
+
+## [3.7.0] - 2026-12-20
+
+主题：**全插件深度性能优化（schc 路由/标签热点 + Node/Python 运行时探测与预热）**
+
+### Changed
+- **schc 路由热点**：`route/astar.py` 改用扁平状态数组、4 元堆项与精确 Manhattan 场 DP 启发式，支持平坦 `cost_table` / `turn_blocked` bytearray；`route/hanan.py` 为无向网格边分配紧凑 `edge_id` 并复用 `_neighbor_table`；`route/steiner.py` 每轮只算一次启发式、预计算转向阻挡、扁平边缓存并在无 bundle 时跳过 reward；`route/conflicts.py` 新增 `check_edge_xy`，把轴对齐线段/引脚距离判定内联到快速路径（接近阈值回退原精确函数），`RouteStore` 使用 seen-stamp 去重、整数 bucket key 与 `_edge_meta` 缓存。`route/router.py` 第二轮加入多顺序尝试滑动窗口并行（CPU≥2 且 nets≥5/网格≥2500 节点，严格按原顺序消费与停止）：Linux 用 `fork` 2–4 worker，Windows 11 用可复用 `spawn` 进程池（2–3 worker，失败自动顺序回退）；`DSH_MECH_PARALLEL_ORDERS=0` 关闭、`=spawn` 可强制测试 Windows 路径；`_short_count` 增加 bbox 剪枝。
+- **schc 布局/标签热点**：`place/graph.py` 去 Point 化 `transform_offset`/`world_shape`；`place/constraints.py` 复用 sorted boxes 并内联 keepout/overlap；`geometry.py` 轴对齐 `point_segment_distance` 无分配快路径。`label/solve.py` 分块 NumPy 向量化冲突图（`np.packbits` 位掩码）、局部搜索单次 bit_count 扫描与精确搜索 dynamic cost 预计算；`label/candidates.py` 径向候选 `face_box` 提升（约 31680→4800 次调用）并内联 leader 计算；`label/model.py` 2 点 leader 快路径。
+- **运行时探测**：`lib/python.js` 的依赖探测默认改用 `importlib.util.find_spec`（不执行重包初始化），可用 `DSH_MECH_PROBE=full` 恢复严格真实 import；`warmPythonRuntimes()` 在工具调用后 250 ms 空闲窗口（timer `unref`）后台解析 matplotlib/sympy 解释器并预热专用 worker，并在插件 apply 后 500 ms 空闲窗口提前预热（马上有工具调用则取消），可用 `DSH_MECH_PREWARM=0` 关闭。
+- **worker 池**：`lib/worker_pool.js` / `python_worker.py` 支持 `preload` 命令与 `schc` 预热分支（加载符号库 JSON 缓存）；`acquireWorker` 按模块亲和性分配预热 worker，匹配模块正在预热时优先等待其完成（最多 4000 ms）而不是退回不匹配的空闲 worker；`MPLBACKEND=Agg` 无界面预热、预热失败销毁专用空 worker；热轮询 1 ms → 0.5 ms，空闲 4 ms 不变。
+- README、工具参考与 6 个随包技能的运行时建议同步更新；新增 `docs/reports/REPORT-PERF-V3.7.md`、`docs/RELEASE_NOTES_3.7.0.md`。
+
+### Verification
+- **76 例 bughunt**：76/76 `stage=done`，`erc_errors/drc_errors/page_errors/exam_hard` 全 0，视觉审计 0；总耗时 **92.96 s → 30.11 s（−67.6%，3.09×）**（较第一轮 56.40 s 再快 1.87×）；D27 7.992→2.064 s、D31 7.951→2.127 s、D36 8.540→2.707 s、A33 6.128→1.626 s、A16 3.825→1.029 s、A32 3.366→1.033 s、D32 2.577→0.418 s。
+- **视觉等价**：对比同一脚本在干净输出目录生成的 **77/77 张 SVG SHA-256 逐字节一致**（v3.6.0 基线 vs v3.7.0）；564 条 golden（318 op_default + 236 op_seed + 10 preset）**0 diff**。
+- **Windows 路径模拟**：Linux 上强制 `DSH_MECH_PARALLEL_ORDERS=spawn`（与 Windows 相同 spawn 启动方式）76 例 **29.55 s**、76/76 done、错误全 0、77/77 SVG 一致；常驻 worker 内 D36 连跑 4.45 s → 2.72 s；纯单线程回退 **38.31 s**（v3.6.0 的 2.43×）。Win11 实机耗时待本机实测。
+- **回归**：`runtime_cases.mjs` 8/8、`selftest.mjs` 38/38、`schc_bjt_ce_amp_cases` 26/26、`schc_v3_pages_cases` 70/70、`schc_template_cases` 69/69、`schc_place_probe` PASS、`schc_route_probe` 8/8。
+- **成本探针（3 次中位数，Linux 云主机）**：`mech_read_problem` 378→294.8 ms、`mech_analyze` 288→261.2 ms、`viz_figure` 926→707.6 ms、`solve_math` 4.29→2.19 s（预热完成后复用 worker 实测约 162 ms）、`ee_analyze` 70.5→24.0 ms、`signal_analyze` 30.7→8.5 ms；读题→分析→出图链路合计约 −20%。
+
 ## [3.6.0] - 2026-12-19
 
 主题：**原理图编译器 v3 全类型打通、单级共射教材模板、性能优化与插件端到端适配**

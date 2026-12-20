@@ -1,0 +1,141 @@
+{
+  "schema": "dsh-mech.extension-catalog/v1",
+  "subjects": [
+    {
+      "namespace": "analog",
+      "script": "analog.py",
+      "title": "模拟电子线路",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "digital",
+      "script": "digital.py",
+      "title": "数字电子线路",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "dsp",
+      "script": "dsp.py",
+      "title": "数字信号处理",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "em",
+      "script": "em.py",
+      "title": "电磁场",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "process",
+      "script": "process.py",
+      "title": "半导体工艺",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "ic",
+      "script": "ic.py",
+      "title": "集成电路",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "hf",
+      "script": "hf.py",
+      "title": "高频电子线路",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "ee",
+      "script": "ee.py",
+      "title": "电工电子",
+      "requirements": ["numpy"],
+      "timeoutMs": 60000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "semi",
+      "script": "semi.py",
+      "title": "半导体物理",
+      "requirements": ["numpy"],
+      "timeoutMs": 60000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "signal",
+      "script": "signal.py",
+      "title": "信号与系统",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "rf",
+      "script": "rf.py",
+      "title": "射频与微波",
+      "requirements": ["numpy"],
+      "timeoutMs": 120000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "comm",
+      "script": "comm.py",
+      "title": "通信原理",
+      "requirements": ["numpy"],
+      "timeoutMs": 60000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "mcu",
+      "script": "mcu.py",
+      "title": "单片机与嵌入式",
+      "requirements": ["numpy"],
+      "timeoutMs": 60000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "concept",
+      "script": "concept.py",
+      "title": "概念与定性判断",
+      "requirements": ["numpy"],
+      "timeoutMs": 60000,
+      "cache": "pure"
+    },
+    {
+      "namespace": "symbolic",
+      "script": "symbolic.py",
+      "title": "符号计算",
+      "requirements": ["numpy", "sympy"],
+      "timeoutMs": 240000,
+      "cache": "pure"
+    }
+  ],
+  "drawings": [
+    {
+      "id": "figure",
+      "script": "figure.py",
+      "title": "通用声明式绘图",
+      "requirements": ["matplotlib"],
+      "timeoutMs": 180000
+    },
+    {
+      "id": "schematic",
+      "script": "schematic.py",
+      "title": "电路原理图",
+      "requirements": ["matplotlib"],
+      "timeoutMs": 240000
+    }
+  ]
+}

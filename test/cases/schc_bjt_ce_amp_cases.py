@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-"""单级 NPN 共射放大电路教材模板 + 原生 SVG/PNG 产品路径回归。
+"""单级/多级 BJT·MOS 放大电路教材模板 + 原生 SVG/PNG 产品路径回归。
 
 覆盖：
-  * 固定偏置与分压偏置两种单级共射拓扑通过 scripts/schematic.py 的
+  * 固定偏置/分压偏置单级共射与两级 BJT 共射、两级 CMOS 共源链通过 scripts/schematic.py 的
     engine="schc" + render_backend="svg" 端到端出 PNG/SVG；
   * 网表元件/网络/端口数与输出一致，SVG 中存在每个元件的符号、
     位号/数值标签、每条网络的导线、每个端口的箭头与文字；
@@ -186,6 +186,97 @@ def verify_case(cid, spec, expected_components):
           and texts.get("annot:port:Vout") == "Vout")
 
 
+
+def two_stage_ce():
+    return {
+        "title": "两级 RC 耦合共射放大电路",
+        "netlist": [
+            el("V", "VCC", ["VCC", "0"], 12),
+            el("R", "R11", ["VCC", "B1"], "47k"),
+            el("R", "R12", ["B1", "0"], "10k"),
+            el("R", "RC1", ["VCC", "C1"], "3.3k"),
+            el("R", "RE1", ["E1", "0"], "1k"),
+            {"type": "Q", "name": "Q1", "nodes": ["C1", "B1", "E1"],
+             "polarity": "npn"},
+            el("C", "C2", ["C1", "B2"], "10u"),
+            el("R", "R21", ["VCC", "B2"], "47k"),
+            el("R", "R22", ["B2", "0"], "10k"),
+            el("R", "RC2", ["VCC", "C2"], "3.3k"),
+            el("R", "RE2", ["E2", "0"], "1k"),
+            {"type": "Q", "name": "Q2", "nodes": ["C2", "B2", "E2"],
+             "polarity": "npn"},
+            el("C", "C1", ["IN", "B1"], "10u"),
+            el("C", "C3", ["C2", "OUT"], "10u"),
+            el("R", "RL", ["OUT", "0"], "10k"),
+            el("V", "Vin", ["IN", "0"], "10mV"),
+        ],
+    }
+
+
+def two_stage_cmos():
+    return {
+        "title": "两级 RC 耦合共源放大电路",
+        "netlist": [
+            el("V", "VDD", ["VDD", "0"], 12),
+            el("R", "RD1", ["VDD", "D1"], "3.3k"),
+            el("R", "RG1", ["VDD", "G1"], "200k"),
+            el("R", "RG2", ["G1", "0"], "100k"),
+            {"type": "M", "name": "M1", "nodes": ["D1", "G1", "S1"],
+             "polarity": "nmos"},
+            el("R", "RS1", ["S1", "0"], "1k"),
+            el("C", "C1", ["IN", "G1"], "10u"),
+            el("C", "C2", ["D1", "G2"], "10u"),
+            el("R", "RD2", ["VDD", "D2"], "3.3k"),
+            el("R", "RG3", ["VDD", "G2"], "200k"),
+            el("R", "RG4", ["G2", "0"], "100k"),
+            {"type": "M", "name": "M2", "nodes": ["D2", "G2", "S2"],
+             "polarity": "nmos"},
+            el("R", "RS2", ["S2", "0"], "1k"),
+            el("C", "C3", ["D2", "OUT"], "10u"),
+            el("R", "RL", ["OUT", "0"], "10k"),
+            el("V", "Vin", ["IN", "0"], "10mV"),
+        ],
+    }
+
+
+def verify_chain(cid, spec, expected_components, kinds):
+    out_png = os.path.join(OUT_DIR, cid + ".png")
+    full = dict(spec)
+    full.update({"out": out_png, "engine": "schc", "render_backend": "svg"})
+    res = run_cli(full)
+    check("%s ok=true" % cid, bool(res.get("ok")),
+          res.get("error") or res.get("backend"))
+    if not res.get("ok"):
+        return
+    design = res.get("design") or {}
+    check("%s 网表/器件账目一致" % cid,
+          design.get("components") == expected_components
+          and design.get("ports") == 0,
+          str(design))
+    check("%s kinds 覆盖" % cid,
+          set(res.get("kinds") or []) == set(kinds),
+          str(res.get("kinds")))
+    report = res.get("report") or {}
+    read = report.get("readability") or {}
+    stats = res.get("label_stats") or {}
+    page = res.get("page_cm") or {}
+    check("%s ERC/DRC 0 error" % cid,
+          not ((report.get("drc") or {}).get("errors") or [])
+          and not ((report.get("erc") or {}).get("errors") or []))
+    check("%s 单页紧凑横向教材式布局" % cid,
+          float(page.get("w", 99)) <= 14.5 and float(page.get("h", 99)) <= 10.5
+          and float(page.get("w", 0)) > float(page.get("h", 0)),
+          "%s x %s" % (page.get("w"), page.get("h")))
+    check("%s 直通链可读性 ≥90/0 交叉/短导线" % cid,
+          (read.get("score") or 0) >= 90
+          and read.get("crossings") == 0
+          and (read.get("wire_length") or 999) <= 75,
+          str(read))
+    check("%s 标签无 leader/overlap/on_wire" % cid,
+          stats.get("leader") == 0 and stats.get("overlap") == 0
+          and stats.get("on_wire") == 0,
+          str({k: stats.get(k) for k in ("leader", "overlap", "on_wire")}))
+
 def main():
     if os.path.isdir(OUT_DIR):
         shutil.rmtree(OUT_DIR, ignore_errors=True)
@@ -193,6 +284,10 @@ def main():
     print("== 单级 NPN 共射教材模板（engine=schc, render_backend=svg） ==")
     verify_case("fixed_bias", fixed_bias(), 7)
     verify_case("divider_bias", divider_bias(), 9)
+    print("== 多级 CE/CS 放大链模板 ==")
+    verify_chain("two_stage_ce", two_stage_ce(), 16, ["R", "C", "Q", "V"])
+    verify_chain("two_stage_cmos", two_stage_cmos(), 16,
+                 ["R", "C", "M", "V"])
     print("== schc-bjt-ce-amp: %d checks, %d failure(s) ==" %
           (CHECKS, len(FAILURES)))
     return 0 if not FAILURES else 1

@@ -14,7 +14,33 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.6.0**（原理图编译器 v3 全类型打通 + 单级共射教材模板 + 路由性能优化 + 插件端到端适配）
+> 版本 **3.8.2**（通信原理内核补全 + `nyquist_rolloff` 修复 + 复杂原理图导线/教材式布局细化）
+>
+> **3.8.2 通信与原理图更新（2026-12-20）**：`comm:pcm` 新增 A 律 13 折线，`comm:digital_mod` 新增 2DPSK/带宽/差分相干 Pe，`comm:matched_filter` 新增解析余弦脉冲；修复 `nyquist_rolloff` 的 M 进制信息速率/频谱效率；新增 33 项通信专项回归。复杂原理图进一步优化导线平直度、共享元件布局与标签/端口避让，76 例 bughunt 全 `done`、DRC/ERC 0，可读性均分 91.97。
+>
+> 版本 **3.8.1**（模电/数电原理图符号标准化 + 多级放大链/三运放网络教材式布局 + 路由折弯优化）
+>
+> **3.8.1 原理图画质更新（2026-12-20）**：运放 `U` 极性、三输入门、达林顿/GaN/UJT/光敏管/电源地符号标准化重绘；新增两级共射/共源放大链、三运放仪用放大器/状态变量滤波器单页横向教材模板；数字门多候选列布局 + 引脚对齐 + 路由折弯优化；76 例 bughunt 导线总长 −5.5%、折弯 −7.2%、总页数 77→76，DRC/ERC 全 0。
+>
+> 版本 **3.8.0**（可扩展内核架构：学科内核与画图内核接口 v1，新增学科/画图内核不再改核心路由）
+>
+> **3.8.0 扩展内核接口（2026-12-20）**：新增 `extensions/` 自动发现 + `DSH_MECH_EXTENSIONS` 外部目录；学科内核只要提供
+> `extension.json`（`kind:"subject"` + `namespace` + `entry`）与 `kernel_api.SubjectKernel` 入口，即可接入 `mech_analyze` 的
+> `<namespace>:<op>` 路由、常驻 worker、缓存回退与可选自动顶层工具；画图内核（`kind:"drawing"`）可注册 `viz_figure` 的
+> preset / 新 series（matplotlib + Pillow）或 `viz_schematic` 的自定义 engine，也可自动生成独立出图工具。
+> 无扩展时仍为 16 个工具、行为与 schema 不变；内置清单见 `extensions/builtin.json`，模板在 `extensions/_templates/`，
+> 完整契约见 [`docs/extension-api-v1.md`](docs/extension-api-v1.md)、[`docs/RELEASE_NOTES_3.8.0.md`](docs/RELEASE_NOTES_3.8.0.md)。
+> **v3.8.0 回归**：扩展接口 `extension_api_cases.mjs` 15/15；`selftest` 38/38、`runtime_cases` 8/8、`windows_fix_cases` 6/6、`tool_list` 16 工具契约 PASS；564 条 golden 0 diff；76 例 bughunt 全 done、ERC/DRC/page/exam_hard 全 0，77/77 SVG 与 v3.7 参考 SHA-256 一致。
+>
+> 版本 **3.7.0**（全插件深度性能优化：schc 路由/布局/标签热点 + 路由多顺序并行 + 运行时探测/预热）
+>
+> **3.7.0 全插件性能更新（2026-12-20）**：在 v3.6.0 功能与视觉完全不变的前提下，schc 路由/布局/标签热点、路由多顺序并行与 Node/Python 运行时链路再优化：
+> 76 例模电/数电/混合 bughunt **92.96 s → 30.11 s（−67.6%，3.09×）**；较 3.7.0 第一轮 56.40 s 再快 **1.87×**；全部 76/76 `drc_errors=0`、`exam_hard=0`、视觉审计 0 问题，
+> 77 张实际生成 SVG 与 v3.6.0 基线**逐字节 SHA-256 完全一致**；564 条 golden 0 diff；
+> 工具调用侧 `mech_read_problem` 典型 378→295 ms、`viz_figure` 926→708 ms、`solve_math` 4.29→2.19 s（预热完成后复用 worker 约 162 ms）、
+> `ee_analyze` 70.5→24.0 ms、`signal_analyze` 30.7→8.5 ms；插件加载/调用空闲后后台预热 matplotlib+schc 与 sympy worker，
+> 预热中的匹配 worker 会被优先等待复用，不抢连续调用 CPU。详见 [`docs/reports/REPORT-PERF-V3.7.md`](docs/reports/REPORT-PERF-V3.7.md)、
+> [`docs/RELEASE_NOTES_3.7.0.md`](docs/RELEASE_NOTES_3.7.0.md)。
 >
 > **3.6.0 原理图与性能更新（2026-12-19）**：模电/数电/混合 **76 例全量回归 76/76**，
 > `drc_errors=0`、`exam_hard=0`、标签 `leader/overlap/on_wire=0`、连接审计 0 悬空/0 重复线；
@@ -59,6 +85,21 @@
 `tools/preflight_release.py` 会查询 HEAD 的最近一次 CI 结论：不是 `success` 就拒绝。
 v3.3.0 曾出现"tag 打了、Release 发了、CI 是红的"（Release 比 CI 结论早 15 分钟）。
 
+## 扩展内核接口（v3.8.0）
+
+- **学科内核扩展**：新增 `extensions/<id>/extension.json`（`kind: "subject"`、`namespace`、`entry`、`requirements`、
+  `timeoutMs`、`cache`）与 Python 入口，调用 `mech_analyze` 时用 `{"op":"<namespace>:<op>",...}` 即可路由；
+  可选 `tool` 自动注册独立工具。扩展入口走与内置脚本相同的常驻 worker、结果缓存与超时回退。
+- **画图内核扩展**：`kind: "drawing"` 入口实现 `register(api)`：
+  - `api.add_preset(name, expand_fn, consumed_keys=())` 增加 `viz_figure` preset；
+  - `api.add_series(kind, matplotlib=..., pillow=..., extent=...)` 增加自定义 series（matplotlib/Pillow 双后端可选）；
+  - `api.add_engine(engine_id, renderer, aliases=())` 增加 `viz_schematic` 的 `spec.engine`；
+  - 可选 `tool` 自动注册顶层出图工具并把 PNG 通过附件服务回传。
+- **发现与隔离**：随包 `extensions/` 与 `DSH_MECH_EXTENSIONS`（Windows 用 `;` 分隔）都会被扫描；内置优先，
+  id/namespace/tool 冲突或非法 manifest 只跳过并写诊断，不影响内置工具；不修改核心文件即可上线新内核。
+- 模板：`extensions/_templates/{subject,drawing}/`；端到端示例与回归：`test/extension_api_cases.mjs`；
+  完整字段与上下文 API：见 [`docs/extension-api-v1.md`](docs/extension-api-v1.md)。
+
 ## 架构贴合升级（v3.5.0）
 
 v3.5.0 沿用 v3.4.0 的常驻 worker、结果缓存与紧凑 schema，并把优化推进到内核与读题链路：
@@ -95,6 +136,9 @@ v3.4.0 在不改算子、不改参数契约的前提下，从三个层面压缩�
 | `DSH_MECH_WORKERS` | `3` | 每个解释器 worker 数上限（1–8） |
 | `DSH_MECH_CACHE` | 启用 | `0` 关闭结果缓存与并发合并 |
 | `DSH_MECH_SCHEMA` | 紧凑 | `full` 还原详细 schema |
+| `DSH_MECH_PROBE` | 快速 | `full` 用真实 import 做严格依赖探测（快速模式用 `find_spec`） |
+| `DSH_MECH_PREWARM` | 启用 | `0` 关闭后台解释器/worker 预热 |
+| `DSH_MECH_PARALLEL_ORDERS` | 自动 | `0` 关闭布线多顺序并行；Linux 默认 `fork`、Windows 11 默认持久 `spawn` 进程池（失败自动顺序回退），POSIX 上 `spawn` 可强制测试 Windows 路径 |
 
 架构与协议细节见 [`docs/architecture-runtime-v3.4.md`](docs/architecture-runtime-v3.4.md)；
 实测数据与代价评估见 [`docs/reports/REPORT-COST-V3.4.md`](docs/reports/REPORT-COST-V3.4.md)。
@@ -155,7 +199,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.6.0**
+- 版本：**3.7.0**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -300,8 +344,9 @@ python tools/fetch_tectonic.py --cache     # TeX 包缓存（约 59 MB）
 dsh-mech-workbench-pro/
 ├── index.js              插件入口（16 个工具注册 + 技能 provider）
 ├── cordis.patch.yml      bundle 声明
-├── lib/                  Node 侧辅助（卡片、图片、Python 调用）
-├── scripts/              Python 学科内核（47 个）
+├── lib/                  Node 侧辅助（卡片、图片、Python 调用、扩展注册层）
+├── extensions/           扩展内核清单、模板（内置兼容清单 builtin.json）
+├── scripts/              Python 学科内核（47 个）+ kernel_api / drawing_registry
 ├── tools/                TikZ 引擎、探针、校验工具
 ├── skills/               6 个随包技能
 ├── .pylibs/              离线 Python 依赖
@@ -347,4 +392,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.6.0 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.7.0 · **DSH 要求**：≥ 0.2.2

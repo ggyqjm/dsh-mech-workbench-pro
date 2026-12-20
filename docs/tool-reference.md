@@ -7,9 +7,10 @@
 > 排障或做兼容性对照时可设 `DSH_MECH_SCHEMA=full` 还原详细 schema；常驻轻量版见 `lib/tool_schema.js`。
 >
 > 运行时开关：`DSH_MECH_WORKER=0` 关闭常驻 Python worker（退回一次性子进程）；`DSH_MECH_CACHE=0` 关闭结果缓存；
-> `DSH_MECH_WORKERS=1..8` 设置每个解释器的并发 worker 上限（默认 3）。
+> `DSH_MECH_WORKERS=1..8` 设置每个解释器的并发 worker 上限（默认 3）；`DSH_MECH_PROBE=full` 将依赖探测从快速
+> `find_spec` 切回逐模块真实 import；`DSH_MECH_PREWARM=0` 关闭 250 ms 空闲后的 matplotlib/sympy 后台预热。
 >
-> v3.6.0 运行时约定：15 个计算域共 **318** 个 op 全部提供示例（`scripts/op_examples.json`），`--list-ops` 的 `example_spec` 可直接作为最小可运行 spec；
+> v3.7.0 运行时约定：15 个计算域共 **318** 个 op 全部提供示例（`scripts/op_examples.json`），`--list-ops` 的 `example_spec` 可直接作为最小可运行 spec；
 > `signal` 表达式类 op 的数值求值不加载 sympy；`vision.py` / `ocr_whitelist.py` 的结果缓存按图片内容寻址（同图改名/复制命中，改图重算）；
 > `mech_read_problem` 对同原图 + 同 `out_dir` + 同预处理参数复用已落盘产物，并在同一次调用中并行执行视觉第二读者与 OCR。
 > 重复调用请尽量保持相同 spec（键序无关）与相同图片内容，以命中确定性缓存；完整字段示例见 `scripts/op_examples.json`。
@@ -185,7 +186,7 @@
 
 ## `comm_analyze`
 
-通信原理确定性求解内核。op：modulation（AM/FM/PM）、digital_mod（BASK/BFSK/BPSK/QPSK/16QAM 星座点、d_min、理论误码率）、pcm、channel_coding（汉明(7,4)/CRC/卷积(2,1,3)）、matched_filter、channel_model（AWGN/瑞利 BER）、link_budget（Friis、接收功率、噪声底、灵敏度）。例 {op:"digital_mod",scheme:"bpsk",eb_n0_db:10}；其余 op 参数名见 scripts/comm.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。
+通信原理确定性求解内核。op：modulation（AM/FM/PM）、digital_mod（BASK/BFSK/BPSK/QPSK/2DPSK/16QAM 星座点、d_min、理论误码率；2DPSK 支持差分编码/相位序列及带 alpha 的基带/已调/第一谱零点带宽）、pcm（均匀量化，或 kind=alaw13 做 A律13折线8位编解码）、channel_coding（汉明(7,4)/CRC/卷积(2,1,3)）、matched_filter（采样数组 s，或 kind=cosine_pulse 解析余弦脉冲）、channel_model（AWGN/瑞利 BER）、link_budget（Friis、接收功率、噪声底、灵敏度）。例 {op:"digital_mod",scheme:"bpsk",eb_n0_db:10}、{op:"pcm",kind:"alaw13",vp:1,x:0.38}、{op:"matched_filter",kind:"cosine_pulse",amplitude:0.01,tb:1e-6,n0:1e-10}；其余 op 参数名见 scripts/comm.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|

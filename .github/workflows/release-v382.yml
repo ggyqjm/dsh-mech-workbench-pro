@@ -1,0 +1,52 @@
+name: release-v382
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: ${{ github.repository == 'ggyqjm/dsh-mech-workbench-pro' && contains(github.event.head_commit.message, 'release-tag-v3.8.2') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout v3.8.2 target commit
+        uses: actions/checkout@v4
+        with:
+          ref: fbf8d586c2059c203ba40324c838bf7184e134d8
+          fetch-depth: 0
+
+      - name: Gate - selftest CI must be green on the tag target
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            concl=$(gh run list --repo ggyqjm/dsh-mech-workbench-pro --workflow selftest.yml --commit fbf8d586c2059c203ba40324c838bf7184e134d8 --limit 1 --json conclusion --jq '.[0].conclusion // ""')
+            echo "attempt $i: selftest conclusion=${concl:-<pending>}"
+            if [ "$concl" = "success" ]; then exit 0; fi
+            if [ "$concl" = "failure" ] || [ "$concl" = "cancelled" ]; then echo "CI is not green - abort"; exit 1; fi
+            sleep 15
+          done
+          echo "CI conclusion unavailable - abort"; exit 1
+
+      - name: Tag v3.8.2 and create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euxo pipefail
+          git config user.name ggyqjm
+          git config user.email 2707662665@qq.com
+          git tag -a v3.8.2 -m 'v3.8.2 — 通信原理内核补全、nyquist 修复与复杂原理图布局优化' fbf8d586c2059c203ba40324c838bf7184e134d8
+          git push origin refs/tags/v3.8.2
+          python3 -c "import re;t=open('CHANGELOG.md',encoding='utf-8').read();m=re.search(r'^## \[3\.8\.2\][^\n]*\n(.*?)(?=^## \[|\Z)',t,re.S|re.M);open('/tmp/notes-3.8.2.md','w',encoding='utf-8').write((m.group(1).strip() if m else '详见 CHANGELOG.md 的 [3.8.2] 小节。')+'\n')"
+          gh release create v3.8.2 --repo ggyqjm/dsh-mech-workbench-pro --title 'v3.8.2 — 通信原理内核补全、nyquist 修复与复杂原理图布局优化' --notes-file /tmp/notes-3.8.2.md
+
+      - name: Sync repository description
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh repo edit ggyqjm/dsh-mech-workbench-pro --description 'DSH 工科题解工作台 Pro v3.8.2 —— 16 个工具 / 318 个内核 op / 6 个随包技能；读题·求解·出图·验算全链路确定性工具'

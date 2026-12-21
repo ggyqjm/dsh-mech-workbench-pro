@@ -29,7 +29,7 @@
 > `<namespace>:<op>` 路由、常驻 worker、缓存回退与可选自动顶层工具；画图内核（`kind:"drawing"`）可注册 `viz_figure` 的
 > preset / 新 series（matplotlib + Pillow）或 `viz_schematic` 的自定义 engine，也可自动生成独立出图工具。
 > 无扩展时仍为 16 个工具、行为与 schema 不变；内置清单见 `extensions/builtin.json`，模板在 `extensions/_templates/`，
-> 完整契约见 [`docs/extension-api-v1.md`](docs/extension-api-v1.md)、[`docs/RELEASE_NOTES_3.8.0.md`](docs/RELEASE_NOTES_3.8.0.md)。
+> 完整契约见 [`docs/extension-api-v1.md`](docs/extension-api-v1.md)、[`docs/RELEASE_NOTES_3.8.0.md`](docs/RELEASE_NOTES_3.80.0.md)。
 > **v3.8.0 回归**：扩展接口 `extension_api_cases.mjs` 15/15；`selftest` 38/38、`runtime_cases` 8/8、`windows_fix_cases` 6/6、`tool_list` 16 工具契约 PASS；564 条 golden 0 diff；76 例 bughunt 全 done、ERC/DRC/page/exam_hard 全 0，77/77 SVG 与 v3.7 参考 SHA-256 一致。
 >
 > 版本 **3.7.0**（全插件深度性能优化：schc 路由/布局/标签热点 + 路由多顺序并行 + 运行时探测/预热）
@@ -49,7 +49,7 @@
 > 76 例总耗时 98.9 s → 90.0 s；性能阶段曾验证 89/89 张 SVG 逐字节一致，随后正确性收口保持 76/76 全零缺陷；
 > `viz_schematic` 的 `engine="schc"` 全类型直通，新增 `render_backend="svg"` 无 TeX 出 SVG + 300dpi PNG
 > 并回传 ERC/DRC/可读性自检。详见 [`docs/reports/REPORT-V3.6-SCHC.md`](docs/reports/REPORT-V3.6-SCHC.md)、
-> [`docs/RELEASE_NOTES_3.6.0.md`](docs/RELEASE_NOTES_3.6.0.md)。
+> [`docs/RELEASE_NOTES_3.6.0.md`](docs/RELEASE_NOTES_3.60.0.md)。
 >
 > **3.5.0 性能与完备性更新（2026-12-19）**：15 个计算域 **318/318** 个 op 均有可运行示例（补齐原先缺失的
 > `digital:gate_cost/kmap_minimize/logic_verify/truth_table`、`ee:ac_sweep/tran`、`symbolic:decompose/dist/markov/rk4`）；
@@ -199,7 +199,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.7.0**
+- 版本：**3.8.2**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -392,4 +392,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.7.0 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.2 · **DSH 要求**：≥ 0.2.2

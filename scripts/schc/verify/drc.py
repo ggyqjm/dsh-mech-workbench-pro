@@ -400,6 +400,17 @@ def run(design: ir.Design | Mapping[str, Any], routed: Any = None,
                     port_points.append(Point(float(slot["x"]), float(slot["y"])))
             except Exception:
                 port_points = []
+        # Local ground glyphs at DC supply sources are legal wire terminals.
+        for _lg in ((route_page.get("local_grounds") if route_page else None)
+                    or route.get("local_grounds") or []):
+            if not isinstance(_lg, Mapping):
+                continue
+            if route_page is not None and str(_lg.get("page") or "") not in ("", str(route_page.get("id") or "")):
+                continue
+            try:
+                port_points.append(Point(float(_lg.get("x", 0.0)), float(_lg.get("y", 0.0))))
+            except (TypeError, ValueError):
+                pass
         page_refs = set(page_geoms)
         page_nets = [net for net in sheet_page.nets
                      if any(pin.component in page_refs for pin in net.pins)]

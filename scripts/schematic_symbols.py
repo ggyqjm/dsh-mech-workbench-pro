@@ -797,9 +797,14 @@ def paint_dff(ax, style, params=None):
 
 
 def paint_jkff(ax, style, params=None):
-    paint_dff(ax, style)
-    _text(ax, -0.30, 0.10, "J", style["color"], style["glyph_fs"] * 0.7)
-    _text(ax, -0.30, -0.25, "K", style["color"], style["glyph_fs"] * 0.7)
+    # JK 触发器：框内标 J/K/Q/Q̄ 与时钟三角，不沿用 D 触发器的 "D" 字样
+    _poly(ax, [(-0.60, -0.80), (0.60, -0.80), (0.60, 0.80), (-0.60, 0.80),
+               (-0.60, -0.80)], style["color"], style["lw"])
+    _poly(ax, [(-0.60, -0.55), (-0.44, -0.48), (-0.60, -0.41)], style["color"], style["lw"])
+    _text(ax, -0.30, 0.42, "J", style["color"], style["glyph_fs"] * 0.7)
+    _text(ax, -0.30, -0.05, "K", style["color"], style["glyph_fs"] * 0.7)
+    _text(ax, 0.32, 0.42, "Q", style["color"], style["glyph_fs"] * 0.8)
+    _text(ax, 0.32, -0.42, "Q̄", style["color"], style["glyph_fs"] * 0.8)
 
 
 def paint_mux(ax, style, params=None):
@@ -1041,8 +1046,9 @@ def paint_igbt(ax, style, params=None):
     _line(ax, -0.20, 0.28, 0.0, 0.28, style["color"], style["lw"])
     _line(ax, 0.0, -1.0, 0.0, -0.34, style["color"], style["lw"])
     _line(ax, -0.20, -0.34, 0.0, -0.34, style["color"], style["lw"])
-    _arrow_head(ax, (-0.20, -0.16), (0.0, -0.16), style["color"], style["lw"],
-                size=0.15, fill=False, at=0.5)
+    # 发射极箭头直接画在发射极引线上（原先的悬空空心三角与引线不相连）
+    _arrow_head(ax, (0.0, -0.34), (0.0, -1.0), style["color"], style["lw"],
+                size=0.16, fill=True, at=0.32)
 
 
 def paint_bjt_photo(ax, style, params=None):

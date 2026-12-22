@@ -285,7 +285,10 @@ def build_page_annotations(page: Mapping[str, Any],
     title = str(title_fields.get("title") or cfg.get("title") or "").strip()
     # Offline TeX has no CJK font package; page text that cannot be typeset is
     # omitted here so the loud TikZ failure never becomes a broken product.
-    if title and not _ascii_text(title):
+    # The SVG backend renders through PyMuPDF (which ships CJK fonts), so the
+    # native pipeline opts in with allow_cjk_text=True and keeps CJK titles.
+    allow_cjk = bool(cfg.get("allow_cjk_text"))
+    if title and not _ascii_text(title) and not allow_cjk:
         title = ""
     if layout.frame == "exam" and layout.header.height > 0:
         if title:
@@ -335,7 +338,7 @@ def build_page_annotations(page: Mapping[str, Any],
         captions = {"title": "Title", "sheet": "Sheet", "author": "Author",
                     "date": "Date", "rev": "Rev"}
         for row, (_role, text) in enumerate(rows):
-            if not text or not _ascii_text(text):
+            if not text or (not _ascii_text(text) and not allow_cjk):
                 continue
             if layout.y_axis == "up":
                 y = block.y1 - (row + 0.5) * row_h

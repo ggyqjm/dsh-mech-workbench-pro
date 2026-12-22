@@ -55,7 +55,8 @@ def build(design: ir.Design | Mapping[str, Any], routed: Any = None,
     breakdown["readability_details"] = {
         key: read["details"][key]
         for key in ("labels", "estimated_rects", "label_on_body", "off_grid",
-                    "status")
+                    "status", "penalty_breakdown")
+        if key in read["details"]
     }
     return {
         "version": 2,

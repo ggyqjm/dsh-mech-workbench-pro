@@ -32,11 +32,12 @@ v3 gates (``python -m schc.verify <gate>``):
 """
 from __future__ import annotations
 
-from . import (corpus, determinism, drc, erc, exam_gate, exam_score, golden,
-               model, mutation, native_golden, page_gate, pages, perf,
-               random1000, random_specs, readability, report, visual)
+from . import (analog, behavioral, corpus, determinism, drc, electrical, erc, exam_gate,
+               exam_score, functional, golden, model, mutation, native_golden, nonlinear,
+               page_gate, pages, perf, random1000, random_specs, readability,
+               report, transient, visual)
 
 __all__ = ["corpus", "determinism", "drc", "erc", "exam_gate", "exam_score",
-           "golden", "model", "mutation", "native_golden", "page_gate",
+           "analog", "behavioral", "electrical", "functional", "golden", "model", "mutation", "native_golden", "nonlinear", "page_gate",
            "pages", "perf", "random1000", "random_specs", "readability",
-           "report", "visual"]
+           "report", "transient", "visual"]

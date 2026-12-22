@@ -204,6 +204,11 @@ def _check_unconnected_pins(sheet: ir.Sheet, symbols: Mapping[str, SymbolSpec],
                 continue
             if str(pin.get("etype") or "passive") == "no_connect":
                 continue
+            if (name == "qn" and str(comp.kind).upper() in
+                    ("DFF", "DFF_EN", "JKFF")
+                    and "%s.q" % comp.ref in occurrences):
+                # 时序件未使用的互补输出 qn 允许悬空（教材图常规画法）
+                continue
             if "%s.%s" % (comp.ref, name) not in occurrences:
                 findings.append(model.violation(
                     "ERC-009", "warning",

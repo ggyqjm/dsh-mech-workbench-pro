@@ -3,18 +3,16 @@
 | AGC | amplifier | in(left), ctrl(left), out(right), gnd(down) | both | 自动增益控制 |
 | CMP | amplifier | in1(left), in2(left), out(right) | both | 比较器｜GB/T 4728.13（比较器） |
 | Diff | amplifier | in1(left), in2(left), out(right) | both | 差分放大器｜GB/T 4728.13（差分放大器） |
-| FILTER | amplifier | 1(left), 2(right) | both | 有源滤波单元｜GB/T 4728.13（滤波单元） |
+| FILTER | amplifier | 1(left), 2(right) | both | 滤波器 |
 | INA | amplifier | inp(left), inn(left), out(right), ref(down) | both | 仪表放大器 |
 | LOGAMP | amplifier | in(left), out(right) | both | 对数放大器 |
 | MIXER | amplifier | rf(left), lo(up), if(right) | both | 混频器 |
-| MULT | amplifier | in1(left), in2(left), out(right) | both | 模拟乘法器｜GB/T 4728.13（乘法器） |
-| OTA | amplifier | inp(left), inn(left), out(right), iabc(down) | both | 跨导运算放大器｜GB/T 4728.13（跨导放大器） |
+| MULT | amplifier | in1(left), in2(left), out(right) | both | 模拟乘法器 |
+| OTA | amplifier | inp(left), inn(left), out(right), iabc(down) | both | 跨导运算放大器 |
 | PEAK_DET | amplifier | in(left), out(right), gnd(down) | both | 峰值检波器 |
 | PLL | amplifier | ref(left), fb(left), out(right), vtune(up) | both | 锁相环 |
-| SAMPLE_HOLD | amplifier | in(left), clk(left), out(right), gnd(down) | both | 采样保持器 |
 | TIMER555 | amplifier | trig(left), thr(left), reset(left), ctrl(left), out(right), disch(right), vcc(right), gnd(right) | both | 555 定时器 |
 | U | amplifier | in1(left), in2(left), out(right) | both | 运算放大器 |
-| VCO | amplifier | vin(left), out(right), vcc(up), gnd(down) | both | 压控振荡器 |
 | VGA | amplifier | inp(left), inn(left), out(right) | both | 可变增益放大器 |
 | ADC | block | in(left), clk(down), out(right), ref(up) | both | 模数转换器 |
 | Block | block | in(left), out(right) | both | 功能块｜GB/T 4728.13（方框单元） |
@@ -24,7 +22,10 @@
 | IC | block | in(left), out(right), gnd(down) | both | 集成电路框｜GB/T 4728.13（集成电路框） |
 | MCU | block | vdd(up), gnd(down), reset(left), xtal(left), rxd(left), txd(right), p0(right), p1(right) | both | 微控制器 |
 | MIXER_RING | block | rf(left), lo(left), if(right) | both | 环形混频器｜教材高频章节（环形混频器） |
+| OSCILLATOR | block | en(left), out(right), vcc(up), gnd(down) | both | 振荡器模块 |
+| SAMPLE_HOLD | block | in(left), clk(left), out(right), gnd(down) | both | 采样保持器 |
 | Sum | block | in1(left), in2(down), out(right) | both | 求和点｜GB/T 4728.13（求和点） |
+| VCO | block | vin(left), out(right), vcc(up), gnd(down) | both | 压控振荡器 |
 | BANANA | connector | 1(left) | both | 香蕉插头 |
 | BNC | connector | 1(left), 2(down) | both | BNC 同轴连接器 |
 | CONN_2P | connector | 1(left), 2(right) | both | 两芯连接器 |
@@ -63,20 +64,20 @@
 | AND3 | logic | in1(left), in2(left), in3(left), out(right) | both | 三输入与门 |
 | AOI | logic | in1(left), in2(left), in3(left), in4(left), out(right) | both | 与或非门 |
 | BUFFER | logic | in(left), out(right) | both | 缓冲器 |
-| BUS_XCVR | logic | a0(left), a1(left), a2(left), a3(left), b0(right), b1(right), b2(right), b3(right), dir(down), oe(down) | both | 总线收发器 |
+| BUS_XCVR | logic | a0(left), a1(left), a2(left), a3(left), b0(right), b1(right), b2(right), b3(right), dir(down), oe(down) | both | 四位总线收发器 |
 | CLK_DIV | logic | clk(left), q(right), rst(down) | both | 二分频器 |
 | COUNTER | logic | clk(left), clr(left), q0(right), q1(right), q2(right), q3(right) | both | 计数器｜GB/T 4728.12（计数器 CTR） |
-| DEC | logic | a0(left), a1(left), a2(left), y0(right), y1(right), y2(right), y3(right) | both | 译码器｜阎石《数字电子技术基础》译码器 |
+| DEC | logic | a0(left), a1(left), a2(left), y0(right), y1(right), y2(right), y3(right) | both | 二线四线译码器 |
 | DECODER_3_8 | logic | a0(left), a1(left), a2(left), y0(right), y1(right), y2(right), y3(right), y4(right), y5(right), y6(right), y7(right) | both | 三线八线译码器 |
-| DEMUX | logic | y0(right), y1(right), y2(right), y3(right), y4(right), y5(right), y6(right), y7(right), s0(down), s1(down), s2(down), x(left) | both | 解复用器 |
+| DEMUX | logic | y0(right), y1(right), y2(right), y3(right), y4(right), y5(right), y6(right), y7(right), s0(down), s1(down), s2(down), x(left) | both | 数据分配器 |
 | DFF | logic | d(left), clk(left), q(right), qn(right) | both | D 触发器｜GB/T 4728.12（边沿触发 D） |
 | DFF_EN | logic | d(left), en(left), clk(left), q(right), qn(right) | both | 带使能 D 触发器 |
 | DFF_NEG | logic | d(left), clk(left), q(right), qn(right) | both | 下降沿 D 触发器 |
-| DLatch | logic | d(left), en(left), q(right), qn(right) | both | D 锁存器｜阎石《数字电子技术基础》锁存器 |
-| ENC | logic | i0(left), i1(left), i2(left), i3(left), y0(right), y1(right) | both | 编码器｜阎石《数字电子技术基础》编码器 |
+| DLatch | logic | d(left), en(left), q(right), qn(right) | both | D 锁存器 |
+| ENC | logic | i0(left), i1(left), i2(left), i3(left), y0(right), y1(right) | both | 四线二线编码器 |
 | ENCODER_8_3 | logic | i0(left), i1(left), i2(left), i3(left), i4(left), i5(left), i6(left), i7(left), y0(right), y1(right), y2(right) | both | 八线三线编码器 |
-| FA | logic | a(left), b(left), cin(left), s(right), cout(right) | both | 全加器｜阎石《数字电子技术基础》全加器 |
-| HA | logic | a(left), b(left), s(right), cout(right) | both | 半加器｜阎石《数字电子技术基础》半加器 |
+| FA | logic | a(left), b(left), cin(left), s(right), cout(right) | both | 全加器 |
+| HA | logic | a(left), b(left), s(right), cout(right) | both | 半加器 |
 | JKFF | logic | j(left), k(left), clk(left), q(right), qn(right) | both | JK 触发器｜阎石《数字电子技术基础》JK 触发器 |
 | JKFF_NEG | logic | j(left), k(left), clk(left), q(right), qn(right) | both | 下降沿 JK 触发器 |
 | LEVEL_SHIFTER | logic | in(left), out(right), vcca(up), vccb(down) | both | 电平转换器 |
@@ -95,7 +96,7 @@
 | RS | logic | s(left), r(left), q(right), qn(right) | both | RS 锁存器｜阎石《数字电子技术基础》基本 RS 锁存 |
 | SCHMITT | logic | in(left), out(right) | both | 施密特触发器 |
 | SHIFT_REG | logic | din(left), clk(left), clr(left), q0(right), q1(right), q2(right), q3(right) | both | 四位移位寄存器 |
-| SRG | logic | ser(left), clk(left), clr(left), qa(right), qb(right) | both | 移位寄存器｜GB/T 4728.12（移位寄存器 SRG） |
+| SRG | logic | ser(left), clk(left), clr(left), qa(right), qb(right) | both | 移位寄存器 |
 | TFF | logic | t(left), clk(left), q(right), qn(right) | both | T 触发器｜阎石《数字电子技术基础》T 触发器 |
 | TFF_NEG | logic | t(left), clk(left), q(right), qn(right) | both | 下降沿 T 触发器 |
 | TG | logic | 1(left), 2(right) | both | 传输门｜阎石《数字电子技术基础》传输门 |
@@ -120,7 +121,6 @@
 | L_core | passive | 1(left), 2(right) | both | 铁芯电感｜GB/T 4728.4（带磁芯电感器） |
 | L_coupled | passive | p1(left), p2(left), s1(right), s2(right) | both | 耦合电感 |
 | L_var | passive | 1(left), 2(right) | both | 可调电感｜GB/T 4728.4（可变电感器） |
-| OSCILLATOR | passive | en(left), vcc(up), gnd(down), out(right) | both | 振荡器 |
 | PHOTORESISTOR | passive | 1(left), 2(right) | both | 光敏电阻｜GB/T 4728.5（光敏电阻器） |
 | PLUG | passive | 1(left), 2(right) | both | 插头 |
 | R | passive | 1(left), 2(right) | both | 电阻｜GB/T 4728.4（电阻器一般符号） |

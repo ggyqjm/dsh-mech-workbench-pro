@@ -49,6 +49,187 @@ _CLASS_RANK = {
 }
 
 
+def _prune_wire_foliage(model: SheetModel,
+                        wires: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
+    """去除同网导线中的冗余环路与悬空支路，并合并共线顶点。
+
+    路由器多段拼接/改写后偶尔留下 "出门又折返" 的小环或支线；它们不
+    连接任何引脚或端口，却会产生 DRC-008（假结点）、多余顶点和交叉。
+    这里按网络建图：保留引脚/端口为终端，先破环成生成树，再自叶向内
+    剪掉非终端支路，最后把度 2 的中间点合并成折线。
+    """
+    from ..geometry import Point as _P, Rect as _R
+    if not wires:
+        return list(wires)
+    try:
+        _w = float(getattr(model, "page_width", 0.0) or model.bounds.width)
+        _h = float(getattr(model, "page_height", 0.0) or model.bounds.height)
+        _m = float(getattr(model, "page_margin", 0.30))
+        _slots = _port_slots(model.ports, _w, _h, margin=_m)
+    except Exception:
+        _slots = []
+    term_by_net: dict[str, list[tuple[float, float]]] = {}
+    for net in model.nets:
+        term_by_net[net.name] = [(float(pp.point.x), float(pp.point.y))
+                                 for pp in net.pins]
+    for slot in _slots:
+        term_by_net.setdefault(str(slot.get("net") or ""), []).append(
+            (float(slot["x"]), float(slot["y"])))
+    q = lambda p: (round(float(p[0]), 6), round(float(p[1]), 6))
+    near = lambda p, arr: any(abs(p[0]-a) <= 5e-3 and abs(p[1]-b) <= 5e-3
+                              for a, b in arr)
+    by_net_wires: dict[str, list[dict[str, Any]]] = {}
+    for w in wires:
+        by_net_wires.setdefault(str(w.get("net") or ""), []).append(w)
+    out: list[dict[str, Any]] = []
+    for net_name, nws in by_net_wires.items():
+        terminals = term_by_net.get(net_name, [])
+        adj: dict[tuple[float, float], set[tuple[float, float]]] = {}
+        all_pts: set[tuple[float, float]] = set()
+        segs_raw: list[tuple[tuple[float, float], tuple[float, float]]] = []
+        for w in nws:
+            pts = [q(pt) for pt in (w.get("points") or [])]
+            all_pts.update(pts)
+            segs_raw.extend((a, b) for a, b in zip(pts, pts[1:]) if a != b)
+        def _on_seg(a: tuple[float, float], b: tuple[float, float],
+                    p: tuple[float, float]) -> bool:
+            tol = 2e-3
+            if abs(a[0]-b[0]) <= 1e-6:
+                return (abs(p[0]-a[0]) <= tol
+                        and min(a[1], b[1]) + tol < p[1] < max(a[1], b[1]) - tol)
+            if abs(a[1]-b[1]) <= 1e-6:
+                return (abs(p[1]-a[1]) <= tol
+                        and min(a[0], b[0]) + tol < p[0] < max(a[0], b[0]) - tol)
+            return False
+        for a, b in segs_raw:
+            mids = [pt for pt in all_pts
+                    if pt != a and pt != b and _on_seg(a, b, pt)]
+            seq = [a] + sorted(mids, key=lambda pt: abs(pt[0]-a[0]) + abs(pt[1]-a[1])) + [b]
+            for u, v in zip(seq, seq[1:]):
+                if u == v:
+                    continue
+                adj.setdefault(u, set()).add(v)
+                adj.setdefault(v, set()).add(u)
+        # 1) 逐环拆除：优先去掉两端都是度 2 非终端的边（通常是绕行小环），
+        #    这样破环后余下的两截悬空支路会被下一步叶剪枝清掉；其次去最长边。
+        def _find_cycle() -> list[tuple[tuple[float, float], tuple[float, float]]] | None:
+            state: dict[tuple[float, float], int] = {}
+            parent: dict[tuple[float, float], tuple[float, float] | None] = {}
+            for root in list(adj):
+                if state.get(root):
+                    continue
+                stack: list[tuple[tuple[float, float], list[tuple[float, float]],
+                                  int]] = [(root, sorted(adj.get(root, ())), 0)]
+                state[root] = 1
+                parent[root] = None
+                while stack:
+                    node, nbs, idx = stack[-1]
+                    if idx >= len(nbs):
+                        state[node] = 2
+                        stack.pop()
+                        continue
+                    stack[-1] = (node, nbs, idx + 1)
+                    nb = nbs[idx]
+                    if nb == parent.get(node):
+                        continue
+                    if state.get(nb) == 1:
+                        # 回溯 cycle: node -> ... -> nb
+                        cyc = [(node, nb)]
+                        cur = node
+                        while cur is not None and cur != nb:
+                            par = parent.get(cur)
+                            if par is None:
+                                break
+                            cyc.append((cur, par))
+                            cur = par
+                        if cur == nb:
+                            return cyc
+                    elif not state.get(nb):
+                        state[nb] = 1
+                        parent[nb] = node
+                        stack.append((nb, sorted(adj.get(nb, ())), 0))
+            return None
+        def _elen(e: tuple[tuple[float, float], tuple[float, float]]) -> float:
+            return abs(e[0][0]-e[1][0]) + abs(e[0][1]-e[1][1])
+        guard = 0
+        while adj and guard < 200:
+            guard += 1
+            cyc = _find_cycle()
+            if not cyc:
+                break
+            best_e = cyc[0]
+            best_key = None
+            for a, b in cyc:
+                da, db = len(adj.get(a, ())), len(adj.get(b, ()))
+                score_e = ((1 if da == 2 and not near(a, terminals) else 0)
+                           + (1 if db == 2 and not near(b, terminals) else 0),
+                           round(_elen((a, b)), 6))
+                if best_key is None or score_e > best_key:
+                    best_key, best_e = score_e, (a, b)
+            a, b = best_e
+            adj.get(a, set()).discard(b)
+            adj.get(b, set()).discard(a)
+        # 2) 剪掉不含终端的叶支路
+        changed = True
+        while changed:
+            changed = False
+            for node in list(adj):
+                if len(adj.get(node, ())) == 1 and not near(node, terminals):
+                    nb = next(iter(adj[node]))
+                    adj[nb].discard(node)
+                    adj.pop(node, None)
+                    changed = True
+        # 3) 沿链重建折线（保留端点、度数 != 2、以及方向转折处）
+        used: set[tuple[tuple[float, float], tuple[float, float]]] = set()
+        nodes_all = list(adj)
+        key_nodes = [n for n in nodes_all if len(adj.get(n, ())) != 2]
+        def walk(start: tuple[float, float], first: tuple[float, float]) -> list[tuple[float, float]]:
+            path = [start, first]
+            used.add((min(start, first), max(start, first)))
+            prev, cur = start, first
+            while len(adj.get(cur, ())) == 2:
+                nxts = [x for x in adj[cur] if x != prev]
+                if not nxts:
+                    break
+                nxt = nxts[0]
+                ek = (min(cur, nxt), max(cur, nxt))
+                if ek in used:
+                    break
+                used.add(ek)
+                # 共线则继续延伸，非共线保留拐点作为新链起点
+                dx1, dy1 = cur[0]-prev[0], cur[1]-prev[1]
+                dx2, dy2 = nxt[0]-cur[0], nxt[1]-cur[1]
+                if abs(dx1 * dy2 - dy1 * dx2) > 1e-9:
+                    path.append(cur)
+                    path.append(nxt)
+                else:
+                    path.append(nxt)
+                prev, cur = cur, nxt
+            return path
+        for n in key_nodes:
+            for nb in list(adj.get(n, ())):
+                ek = (min(n, nb), max(n, nb))
+                if ek in used:
+                    continue
+                path = walk(n, nb)
+                # 去掉中间共线点（方向不变的）
+                simp = [path[0]]
+                for pt in path[1:]:
+                    while len(simp) >= 2:
+                        a, b = simp[-2], simp[-1]
+                        if abs((b[0]-a[0])*(pt[1]-b[1]) - (b[1]-a[1])*(pt[0]-b[0])) <= 1e-9:
+                            simp.pop()
+                        else:
+                            break
+                    simp.append(pt)
+                if len(simp) >= 2:
+                    tmpl = dict(nws[0])
+                    tmpl["points"] = [[float(x), float(y)] for x, y in simp]
+                    out.append(tmpl)
+        # 全为度 2 的孤立环（无终端）直接丢弃
+    return out
+
+
 @dataclass
 class SheetRoute:
     """One routed page/sheet result (page-local coordinates)."""
@@ -273,6 +454,17 @@ class Router:
         for row in page_rows:
             page_id = str(row.get("id"))
             for wire in row.get("wires") or []:
+                pts = [Point(float(p[0]), float(p[1]))
+                       for p in wire.get("points") or []]
+                clean: list[Point] = []
+                for pt in pts:
+                    if not clean or abs(pt.x - clean[-1].x) > 1e-9 \
+                            or abs(pt.y - clean[-1].y) > 1e-9:
+                        clean.append(pt)
+                if len(clean) < 2:
+                    continue
+                wire["points"] = [[round(p.x, 9), round(p.y, 9)]
+                                  for p in clean]
                 wire["page"] = page_id
                 if multi:
                     wire.setdefault("sheet", row.get("sheet", ""))
@@ -326,7 +518,86 @@ class Router:
                 item["page"] = row.get("id")
                 bundles_out.append(item)
         routed["bundles"] = bundles_out
+        local_all: list[dict[str, Any]] = []
+        for row in page_rows:
+            for item in row.get("local_grounds") or []:
+                entry = dict(item)
+                entry["page"] = str(row.get("id"))
+                entry["sheet"] = str(row.get("sheet") or row.get("id"))
+                local_all.append(entry)
+        if local_all:
+            routed["local_grounds"] = local_all
         return routed
+
+    # -- supply sources with a local ground glyph ----------------------------
+    def _localize_supply_grounds(self, model: SheetModel,
+                                 result: Any) -> list[dict[str, Any]]:
+        """Detach a DC supply source's ground pin from the shared ground bus.
+
+        Textbook schematics draw the VCC battery with a local ground glyph at
+        its negative terminal instead of looping a wire around the input
+        terminal.  Routing that pin to the shared ground bus forces the wire
+        to cross the input port line that enters from the left edge, so the
+        long return is replaced by a short stub ending in a ground ladder.
+        """
+        out: list[dict[str, Any]] = []
+        wires = getattr(result, "wires", None) or []
+        if not wires:
+            return out
+        nets = {str(net.name): net for net in model.nets}
+        power_names = {str(net.name) for net in model.nets
+                       if str(net.klass) == "power"}
+        pin_net = {str(p.key): str(net.name) for net in model.nets
+                   for p in net.pins}
+        port_nets = {str(p.get("net") or "") for p in (getattr(model, "ports", None) or [])}
+        for gname, net in nets.items():
+            if str(net.klass) != "ground" or gname in port_nets:
+                continue
+            has_source = False
+            for pin in net.pins:
+                comp = model.components.get(str(pin.ref))
+                if comp is None or str(comp.kind).upper() not in ("V", "VAC", "I", "VREF"):
+                    continue
+                others = [p for p in comp.pins
+                          if str(pin_net.get(str(p.key), "")) != gname]
+                if len(others) != 1:
+                    continue
+                other_net = pin_net.get(str(others[0].key), "")
+                if other_net not in ("", gname):
+                    has_source = True
+                    break
+            if not has_source:
+                continue
+            # 该地网含独立电压源：全地网统一改用本地 GND 符号，删除长地排
+            # 与分支导线，避免与从左进入的信号线交叉。
+            wires[:] = [w for w in wires if str(w.get("net")) != gname]
+            for pin in net.pins:
+                direction = pin.direction
+                P = (round(float(pin.point.x), 6), round(float(pin.point.y), 6))
+                ex = round(float(pin.point.x) + float(direction.x) * 0.55, 6)
+                ey = round(float(pin.point.y) + float(direction.y) * 0.55, 6)
+                wires.append({"net": gname, "points": [[P[0], P[1]], [ex, ey]]})
+                out.append({"net": gname, "x": ex, "y": ey,
+                            "ref": str(pin.ref)})
+        if out and getattr(result, "junctions", None):
+            kept = []
+            for j in result.junctions:
+                jx = round(float(j.get("x", 0.0)), 6)
+                jy = round(float(j.get("y", 0.0)), 6)
+                branches = 0
+                for wire in wires:
+                    pts = [(float(a), float(b)) for a, b in (wire.get("points") or [])]
+                    for a, b in zip(pts, pts[1:]):
+                        if abs(a[0] - b[0]) <= 1e-6 and abs(jx - a[0]) <= 1e-6:
+                            if min(a[1], b[1]) - 1e-6 <= jy <= max(a[1], b[1]) + 1e-6:
+                                branches += 1
+                        elif abs(a[1] - b[1]) <= 1e-6 and abs(jy - a[1]) <= 1e-6:
+                            if min(a[0], b[0]) - 1e-6 <= jx <= max(a[0], b[0]) + 1e-6:
+                                branches += 1
+                if branches >= 3:
+                    kept.append(j)
+            result.junctions[:] = kept
+        return out
 
     # -- placement normalisation -------------------------------------------
     def _placement_dict(self) -> dict[str, Any]:
@@ -597,6 +868,7 @@ class Router:
                               "dangling": result.dangling,
                               "length": round(result.length, 6),
                               "crossings": result.crossings}
+            row["local_grounds"] = self._localize_supply_grounds(model, result)
             rows.append(row)
         self._link_page_ports(rows)
         return rows
@@ -711,8 +983,10 @@ class Router:
             if not keepouts and "" in (reserved or {}):
                 keepouts = list((reserved or {}).get("") or [])
             result = self._route_sheet(model, keepouts)
+            local_grounds = self._localize_supply_grounds(model, result)
             row = {
                 "id": str(sheet.id), "sheet": str(sheet.id),
+                "local_grounds": local_grounds,
                 "w": float(w), "h": float(h),
                 "margin": 0.30, "frame": "box",
                 "title_block": {}, "number": len(rows) + 1,
@@ -815,6 +1089,51 @@ class Router:
                     active = candidate_keepouts
                 else:
                     break
+        pruned = _prune_wire_foliage(model, result.wires)
+        if pruned:
+            result.wires = pruned
+            # 丢弃剪枝后不再有三岔的旧结点标记（避免 DRC-008 假结点）
+            def _branch_dirs(pt: tuple[float, float],
+                             net_name: str) -> set[tuple[int, int]]:
+                dirs: set[tuple[int, int]] = set()
+                for w in pruned:
+                    if str(w.get("net") or "") != net_name:
+                        continue
+                    pts = [(float(p[0]), float(p[1]))
+                           for p in w.get("points") or []]
+                    for a, b in zip(pts, pts[1:]):
+                        for end, other in ((a, b), (b, a)):
+                            if abs(end[0]-pt[0]) > 2e-4 or abs(end[1]-pt[1]) > 2e-4:
+                                continue
+                            dx, dy = other[0]-pt[0], other[1]-pt[1]
+                            if abs(dx) >= abs(dy) and abs(dx) > 1e-9:
+                                dirs.add((1 if dx > 0 else -1, 0))
+                            elif abs(dy) > 1e-9:
+                                dirs.add((0, 1 if dy > 0 else -1))
+                        # 端点落在另一条导线中段的情形
+                        dx, dy = b[0]-a[0], b[1]-a[1]
+                        if abs(dx) > 1e-9 and abs(dy) <= 1e-9:
+                            if abs(pt[1]-a[1]) <= 2e-4 and min(a[0], b[0]) + 2e-4 < pt[0] < max(a[0], b[0]) - 2e-4:
+                                dirs.add((1, 0)); dirs.add((-1, 0))
+                        elif abs(dy) > 1e-9 and abs(dx) <= 1e-9:
+                            if abs(pt[0]-a[0]) <= 2e-4 and min(a[1], b[1]) + 2e-4 < pt[1] < max(a[1], b[1]) - 2e-4:
+                                dirs.add((0, 1)); dirs.add((0, -1))
+                return dirs
+            kept_j = []
+            for junc in result.junctions or []:
+                pt = (float(junc.get("x", 0.0)), float(junc.get("y", 0.0)))
+                jnet = str(junc.get("net") or "")
+                candidates = [jnet] if jnet else [str(w.get("net") or "") for w in pruned]
+                if any(len(_branch_dirs(pt, nm)) >= 3 for nm in set(candidates)):
+                    kept_j.append(junc)
+            result.junctions = kept_j
+            try:
+                result.length = round(sum(
+                    polyline_length([Point(float(p[0]), float(p[1]))
+                                     for p in w.get("points") or []])
+                    for w in pruned), 6)
+            except Exception:
+                pass
         return result
 
     def _route_sheet_core(self, model: SheetModel,
@@ -1081,6 +1400,56 @@ class Router:
                                                              tuple[tuple[Point, Point], ...] | None]]] = {}
         pin_points_by_net = {net.name: [pin.point for pin in net.pins]
                              for net in model.nets}
+        # Optional deterministic alpha port-order variant.  Mutating the
+        # model's preferred coordinates (instead of the returned slot list)
+        # keeps every consumer -- router, pruning and label annotations -- on
+        # the same geometry.
+        _perm = getattr(self.config, "port_order_perm", None)
+        if _perm is not None:
+            import itertools as _it
+            _pgroups: dict[str, list[dict[str, Any]]] = {}
+            for entry in model.ports:
+                if not isinstance(entry, dict):
+                    continue
+                direction = str(entry.get("direction") or "passive").lower()
+                side_a = str(entry.get("side") or "").lower()
+                if side_a not in ("left", "right", "top", "bottom"):
+                    side_a = "left" if direction in ("in", "input") else "right"
+                if side_a == "left":
+                    _pgroups.setdefault(side_a, []).append(entry)
+            for side_a, group in _pgroups.items():
+                k = len(group)
+                if k < 2 or k > 4:
+                    continue
+                ordered = sorted(group, key=lambda x: str(x.get("name") or ""))
+                key_c = "preferred_x" if side_a in ("top", "bottom") else "preferred_y"
+                vals = sorted(float(x.get(key_c) or 0.0) for x in group)
+                perms = list(_it.permutations(range(k)))
+                _chosen_perm = perms[int(_perm) % len(perms)]
+                for i, ent in enumerate(ordered):
+                    ent[key_c] = vals[_chosen_perm[i]]
+        elif getattr(self.config, "port_order_alpha", False):
+            alpha_groups: dict[str, list[dict[str, Any]]] = {}
+            for entry in model.ports:
+                if not isinstance(entry, dict):
+                    continue
+                direction = str(entry.get("direction") or "passive").lower()
+                side_a = str(entry.get("side") or "").lower()
+                if side_a not in ("left", "right", "top", "bottom"):
+                    side_a = "left" if direction in ("in", "input") else "right"
+                alpha_groups.setdefault(side_a, []).append(entry)
+            for side_a, group in alpha_groups.items():
+                if len(group) < 2:
+                    continue
+                ordered = sorted(group, key=lambda x: str(x.get("name") or ""))
+                if side_a in ("left", "right"):
+                    vals = sorted((float(x.get("preferred_y") or 0.0) for x in group), reverse=True)
+                    for ent, val in zip(ordered, vals):
+                        ent["preferred_y"] = val
+                else:
+                    vals = sorted(float(x.get("preferred_x") or 0.0) for x in group)
+                    for ent, val in zip(ordered, vals):
+                        ent["preferred_x"] = val
         port_slots = _port_slots(
             model.ports,
             float(getattr(model, "page_width", 0.0) or model.bounds.width),
@@ -1581,6 +1950,27 @@ class Router:
         distances = [base, base + config.grid, base + 2 * config.grid,
                      0.25, 0.4, 0.6, base + 4 * config.grid,
                      base + 6 * config.grid]
+        # 引脚贴着图框时（如 IC/运放最右侧输出脚距 bounds 仅 0.2 格），上面
+        # 的固定逃逸距离全部越界 → 没有候选 → 端子留在本体障碍内 → A* 无法
+        # 起步 → 整个网络被丢弃并报开路。这里按“到图框的实际余量”补几档
+        # 自适应逃逸距离（仍必须越过本体膨胀区），只在常规候选全部越界时
+        # 才会被用到，不影响已能正常逃逸的引脚。
+        if direction.x > 0:
+            room = model.bounds.x1 - pin.point.x
+        elif direction.x < 0:
+            room = pin.point.x - model.bounds.x0
+        elif direction.y > 0:
+            room = model.bounds.y1 - pin.point.y
+        else:
+            room = pin.point.y - model.bounds.y0
+        tight: list[float] = []
+        if room < base + min_separation:
+            for fraction in (0.9, 0.75, 0.6):
+                distance = room * fraction
+                if (distance > required + config.wire_clearance
+                        and all(abs(distance - d) > 1e-6 for d in distances)):
+                    tight.append(distance)
+        distances = distances + tight
         offsets = [0.0, config.grid, -config.grid, 2 * config.grid,
                    -2 * config.grid, 3 * config.grid, -3 * config.grid]
         candidates: list[tuple[str, float, float]] = []

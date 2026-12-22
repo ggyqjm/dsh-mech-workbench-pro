@@ -175,23 +175,30 @@ def _bjt(kind: str, shapes: dict[str, Any], *, pnp: bool,
     B = _anchor(shapes, shape, "B")
     C = _anchor(shapes, shape, "C")
     E = _anchor(shapes, shape, "E")
+    # 引线按引脚实际所在半区接线：PNP 的 C 在下方、E 在上方，不能固定
+    # “上端接 C、下端接 E”，否则两根斜引线在基极条与管壳之间交叉成 X。
+    c_top = C[1] > 0.0
+    top_pin, bot_pin = (C, E) if c_top else (E, C)
+    e_sign = 1.0 if E[1] > 0.0 else -1.0
+    e_stub = (-0.25, 0.18 * e_sign)
     body: list[dict[str, Any]] = [
         _circle(0.135, 0.0, 0.378, 1.4),
         _poly([(-0.25, -0.30), (-0.25, 0.30)], 1.96),
         _poly([B, (-0.25, 0.0)]),
-        _poly([(-0.25, 0.18), C]),
-        _poly([(-0.25, -0.18), E]),
+        _poly([(-0.25, 0.18), top_pin]),
+        _poly([(-0.25, -0.18), bot_pin]),
     ]
     if pnp:
-        body.append(_arrow_head((-0.25, 0.18), E, at=0.86, size=0.11))
+        # 发射极在上方，箭头指向基极（由 E 指向基极条）
+        body.append(_arrow_head(E, e_stub, at=0.36, size=0.10))
     else:
-        body.append(_arrow_head((-0.25, -0.18), E, at=0.86, size=0.11))
+        body.append(_arrow_head(e_stub, E, at=0.86, size=0.11))
     if photo:
-        # 光敏 BJT：右上两束入射光
-        body.append(_poly([(0.34, 0.52), (0.16, 0.34)]))
-        body.append(_arrow_head((0.34, 0.52), (0.16, 0.34), at=0.92, size=0.09))
-        body.append(_poly([(0.46, 0.44), (0.28, 0.26)]))
-        body.append(_arrow_head((0.46, 0.44), (0.28, 0.26), at=0.92, size=0.09))
+        # 光敏 BJT：右上两束入射光（避开集电极斜引线与管壳）
+        body.append(_poly([(0.52, 0.54), (0.36, 0.38)]))
+        body.append(_arrow_head((0.52, 0.54), (0.36, 0.38), at=0.92, size=0.09))
+        body.append(_poly([(0.60, 0.42), (0.44, 0.26)]))
+        body.append(_arrow_head((0.60, 0.42), (0.44, 0.26), at=0.92, size=0.09))
     pins = [_pin("B", B[0], B[1], "left", 1),
             _pin("C", C[0], C[1], "up" if C[1] > 0 else "down", 2),
             _pin("E", E[0], E[1], "up" if E[1] > 0 else "down", 3)]
@@ -222,12 +229,18 @@ def _mos(kind: str, shapes: dict[str, Any], *, pmos: bool,
             _poly([(-0.27, -0.05), (-0.27, 0.05)], 1.96),
             _poly([(-0.27, 0.10), (-0.27, 0.30)], 1.96),
         ])
-    body.append(_poly([(-0.27, 0.25), D]))
-    body.append(_poly([(-0.27, -0.25), S]))
+    # 漏/源引线按引脚实际所在半区接线：PMOS 的 D 在下方、S 在上方。
+    d_top = D[1] > 0.0
+    top_pin, bot_pin = (D, S) if d_top else (S, D)
+    s_sign = 1.0 if S[1] > 0.0 else -1.0
+    s_stub = (-0.27, 0.25 * s_sign)
+    body.append(_poly([(-0.27, 0.25), top_pin]))
+    body.append(_poly([(-0.27, -0.25), bot_pin]))
     if pmos:
-        body.append(_arrow_head((-0.27, 0.25), S, at=0.72, size=0.11))
+        # 源极在上方，箭头指向沟道（由 S 指向沟道条）
+        body.append(_arrow_head(S, s_stub, at=0.55, size=0.10))
     else:
-        body.append(_arrow_head((-0.27, -0.25), S, at=0.72, size=0.11))
+        body.append(_arrow_head(s_stub, S, at=0.72, size=0.11))
     pins = [_pin("G", G[0], G[1], "left", 1),
             _pin("D", D[0], D[1], "up" if D[1] > 0 else "down", 2),
             _pin("S", S[0], S[1], "up" if S[1] > 0 else "down", 3)]
@@ -247,8 +260,8 @@ def _jfet(kind: str, *, pnp: bool) -> SymbolSpec:
         _poly([G, (-0.40, 0.0)]),
         _poly([(-0.40, -0.25), (-0.40, 0.25)], 1.96),
         _poly([(-0.27, -0.30), (-0.27, 0.30)], 1.96),
-        _poly([(-0.27, 0.25), D]),
-        _poly([(-0.27, -0.25), S]),
+        _poly([(-0.27, 0.25), D if D[1] > 0.0 else S]),
+        _poly([(-0.27, -0.25), S if D[1] > 0.0 else D]),
     ]
     if pnp:
         body.append(_arrow_head((-0.27, 0.0), (-0.40, 0.0), at=0.55, size=0.11))
@@ -484,6 +497,9 @@ def build_canonical_library(*, include_extras: bool = True) -> dict[str, SymbolS
         if overlap:
             raise ValueError("extras collide with base library: %s" % overlap)
         specs.update(extras)
+        from .msi import build_msi_overrides, build_analog_block_overrides
+        specs.update(build_msi_overrides())
+        specs.update(build_analog_block_overrides())
     return specs
 
 

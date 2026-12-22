@@ -8,8 +8,8 @@
       "number": "1",
       "etype": "bidirectional",
       "at": [
-        -0.7,
-        0.525
+        -0.72,
+        1.725
       ],
       "dir": "left"
     },
@@ -18,8 +18,8 @@
       "number": "2",
       "etype": "bidirectional",
       "at": [
-        -0.7,
-        0.175
+        -0.72,
+        0.575
       ],
       "dir": "left"
     },
@@ -28,8 +28,8 @@
       "number": "3",
       "etype": "bidirectional",
       "at": [
-        -0.7,
-        -0.175
+        -0.72,
+        -0.575
       ],
       "dir": "left"
     },
@@ -38,8 +38,8 @@
       "number": "4",
       "etype": "bidirectional",
       "at": [
-        -0.7,
-        -0.525
+        -0.72,
+        -1.725
       ],
       "dir": "left"
     },
@@ -48,8 +48,8 @@
       "number": "5",
       "etype": "bidirectional",
       "at": [
-        0.7,
-        0.525
+        0.72,
+        1.725
       ],
       "dir": "right"
     },
@@ -58,8 +58,8 @@
       "number": "6",
       "etype": "bidirectional",
       "at": [
-        0.7,
-        0.175
+        0.72,
+        0.575
       ],
       "dir": "right"
     },
@@ -68,8 +68,8 @@
       "number": "7",
       "etype": "bidirectional",
       "at": [
-        0.7,
-        -0.175
+        0.72,
+        -0.575
       ],
       "dir": "right"
     },
@@ -78,8 +78,8 @@
       "number": "8",
       "etype": "bidirectional",
       "at": [
-        0.7,
-        -0.525
+        0.72,
+        -1.725
       ],
       "dir": "right"
     },
@@ -88,8 +88,8 @@
       "number": "9",
       "etype": "input",
       "at": [
-        -0.28,
-        -0.7
+        -0.288,
+        -2.3
       ],
       "dir": "down"
     },
@@ -98,8 +98,8 @@
       "number": "10",
       "etype": "input",
       "at": [
-        0.28,
-        -0.7
+        0.288,
+        -2.3
       ],
       "dir": "down"
     }
@@ -109,24 +109,24 @@
       "op": "polygon",
       "pts": [
         [
-          -0.7,
-          -0.7
+          -0.72,
+          -2.3
         ],
         [
-          0.7,
-          -0.7
+          0.72,
+          -2.3
         ],
         [
-          0.7,
-          0.7
+          0.72,
+          2.3
         ],
         [
-          -0.7,
-          0.7
+          -0.72,
+          2.3
         ],
         [
-          -0.7,
-          -0.7
+          -0.72,
+          -2.3
         ]
       ],
       "width": 1.4
@@ -145,13 +145,13 @@
     "anchor": "center"
   },
   "bbox": [
-    -0.7,
-    -0.7,
-    0.7,
-    0.7
+    -0.72,
+    -2.3,
+    0.72,
+    2.3
   ],
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "总线收发器"
+  "description": "四位总线收发器"
 }

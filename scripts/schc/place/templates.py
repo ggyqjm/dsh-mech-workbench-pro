@@ -372,9 +372,122 @@ def _pack_below(refs: list[str], graph: DesignGraph, config: Mapping[str, Any],
 def _ladder(block: Block, graph: DesignGraph,
             config: Mapping[str, Any], grid: dict[str, dict[str, Any]]) -> None:
     order, _nodes, entries = _chain_order(block)
+    # Closed loop whose branches all span the same two nets (e.g. a capacitor
+    # and a load resistor both across OUT/0).  Stacking them vertically puts
+    # two *different* nets face-to-face one gap apart; both escapes then meet
+    # in the middle and DRC-006 reports a short.  Draw them as parallel
+    # vertical branches instead, sharing the same top and bottom rows.
+    refs = [ref for ref in order if ref in graph.pins]
+    two_pin = [ref for ref in refs if len(graph.pins[ref]) == 2]
+    if (len(two_pin) >= 2 and len(two_pin) == len(refs)
+            and set(graph.pins[two_pin[0]].values()) == set(graph.pins[two_pin[1]].values())):
+        common = set(graph.pins[two_pin[0]].values())
+        if len(common) == 2 and all(set(graph.pins[r].values()) == common for r in two_pin):
+            top_net = sorted(common)[0]
+            gap = float(config["gap"])
+            shapes: list[tuple[str, int, float, float]] = []
+            ok = True
+            for ref in two_pin:
+                chosen = None
+                for rot in (90, 270):
+                    hw, hh = _half_extents(graph, ref, rot, config)
+                    offs = _pin_offsets(graph, ref, rot, 0, config)
+                    pin_pts: dict[str, list[float]] = {}
+                    for pname, nname in graph.pins[ref].items():
+                        pt = offs.get(pname)
+                        dy = float(pt.y) if pt is not None else 0.0
+                        pin_pts.setdefault(nname, []).append(dy)
+                    up_net = max(pin_pts, key=lambda n: max(pin_pts[n]))
+                    if up_net == top_net:
+                        chosen = (rot, hw, hh)
+                        break
+                if chosen is None:
+                    ok = False
+                    break
+                shapes.append((ref, chosen[0], chosen[1], chosen[2]))
+            if ok and shapes:
+                max_hh = max(item[3] for item in shapes)
+                cx = 0.0
+                for ref, rot, hw, hh in shapes:
+                    _place(grid, ref, rot, cx + hw, max_hh)
+                    cx += 2.0 * hw + gap
+                _place_supplies_left(block, graph, config, grid, refs)
+                return
     items = [(ref, entries.get(ref)) for ref in order]
     _stack_vertical(items, graph, config, grid, top_y=0.0)
     _place_supplies_left(block, graph, config, grid, order)
+
+
+def _passive_ladder(block: Block, graph: DesignGraph,
+                    config: Mapping[str, Any],
+                    grid: dict[str, dict[str, Any]]) -> None:
+    """Textbook passive ladder: series row on top, shunts dropped below."""
+    order = list(block.info.get("order") or [])
+    nodes = list(block.info.get("nodes") or [])
+    shunts_by_node = block.info.get("shunts") or {}
+    if not order or len(nodes) != len(order) + 1:
+        _ladder(block, graph, config, grid)
+        return
+    gap = float(config["gap"])
+    row_y = 0.0
+    entry_x: list[float] = []
+    exit_x: list[float] = []
+    cursor = 0.0
+    for i, ref in enumerate(order):
+        rot = _horizontal_rot(graph, ref, nodes[i], config)
+        offs = _pin_offsets(graph, ref, rot, 0, config)
+        entry_pin = next((pname for pname, n in graph.pins[ref].items()
+                          if n == nodes[i]), None)
+        exit_pin = next((pname for pname, n in graph.pins[ref].items()
+                         if n == nodes[i + 1]), None)
+        if entry_pin is None or exit_pin is None:
+            grid.clear()
+            _ladder(block, graph, config, grid)
+            return
+        pose = _pose_at_pin(graph, ref, rot, entry_pin,
+                            Point(cursor, row_y), config)
+        grid[ref] = pose
+        entry_x.append(cursor)
+        ex = pose["x"] + offs[exit_pin].x
+        exit_x.append(ex)
+        cursor = ex + gap
+    node_x: dict[str, float] = {}
+    for i, net in enumerate(nodes):
+        if i == 0:
+            node_x[net] = entry_x[0]
+        elif i == len(nodes) - 1:
+            node_x[net] = exit_x[-1] + gap * 0.5
+        else:
+            node_x[net] = (exit_x[i - 1] + entry_x[i]) * 0.5
+    drop = max(1.2, gap * 1.1)
+    for net, refs in shunts_by_node.items():
+        if not refs:
+            continue
+        base = node_x.get(net, 0.0)
+        measured = []
+        for ref in refs:
+            rot = _facing_rot(graph, ref, net, "up", config)
+            if rot is None:
+                rot = _vertical_rot(graph, ref, net, config)
+            offs = _pin_offsets(graph, ref, rot, 0, config)
+            pin = next((pname for pname, n in graph.pins[ref].items()
+                        if n == net), None)
+            if pin is None:
+                continue
+            hw = max(abs(p.x) for p in offs.values())
+            measured.append((ref, rot, offs[pin], hw))
+        if not measured:
+            continue
+        spacing = max(0.9, 2.0 * max(m[3] for m in measured) + gap * 0.5)
+        for j, (ref, rot, pin_off, _hw) in enumerate(measured):
+            tx = base + (j - (len(measured) - 1) * 0.5) * spacing
+            ty = row_y - drop
+            grid[ref] = {"x": float(tx - pin_off.x),
+                         "y": float(ty - pin_off.y),
+                         "rot": int(rot), "mirror": 0}
+    _place_supplies_left(block, graph, config, grid,
+                         order + [r for rs in shunts_by_node.values() for r in rs])
+    _place_terminals(block, graph, config, grid)
 
 
 def _bridge(block: Block, graph: DesignGraph, config: Mapping[str, Any],
@@ -513,28 +626,27 @@ def _diff_pair(block: Block, graph: DesignGraph, config: Mapping[str, Any],
 def _textbook_rectifier(block: Block, graph: DesignGraph,
                         config: Mapping[str, Any],
                         grid: dict[str, dict[str, Any]]) -> None:
-    """Textbook bridge rectifier + filter + series/shunt regulator stage.
+    """桥式整流 + 滤波 + 串联电阻 + 并联稳压/负载教材布局。
 
-    The bridge is drawn as two vertical diode legs (left AC corner = hot,
-    right AC corner = return) with the AC source bridging the two midpoints;
-    top/bottom rails feed the smoothing capacitor, series resistor and the
-    parallel shunt branches to the right.
+    四臂按两列竖腿排布：上管中心 +0.5、下管中心 -0.5，四只二极管阳极在下、
+    阴极在上（rot90），上下母线在 ±1.0，交流源水平跨接两腿中点；C1 跨接
+    直流母线，Rs 在正母线，稳压管/负载垂直并联在输出与地之间。
     """
     info = block.info
     roles = block.roles
     wx0 = 0.0
-    wx1 = 2.1
-    y_arm = 1.18
-    y_rail = 1.76
-    # Vertical diodes, two per leg, centred above/below the midpoint.
+    wx1 = 2.0
+    y_top, y_bot = 1.25, -1.25
     for ref, role in roles.items():
-        if role in ("diode_lt", "diode_rt"):
-            _place(grid, ref, _vertical_rot(graph, ref, None, config),
-                   wx0 if role == "diode_lt" else wx1, y_arm)
-        elif role in ("diode_lb", "diode_rb"):
-            _place(grid, ref, _vertical_rot(graph, ref, None, config),
-                   wx0 if role == "diode_lb" else wx1, -y_arm)
-    # AC source horizontally between the left and right midpoints.
+        if role in ("diode_lt", "diode_lb"):
+            x = wx0
+        elif role in ("diode_rt", "diode_rb"):
+            x = wx1
+        else:
+            continue
+        y = 0.75 if role in ("diode_lt", "diode_rt") else -0.75
+        _place(grid, ref, 90, x, y)
+    # AC source horizontal between the two leg midpoints, pin1 (hot) on the left.
     src = info["source"]
     hot = info["left"]
     rot = 0
@@ -545,137 +657,250 @@ def _textbook_rectifier(block: Block, graph: DesignGraph,
             rot = cand
             break
     _place(grid, src, rot, (wx0 + wx1) / 2.0, 0.0)
-    # Filter capacitor across the rails.
+    # Filter capacitor across the DC rails.
     cap = info["cap"]
-    x_cap = wx1 + 1.15
+    x_cap = wx1 + 1.0
     _place(grid, cap, _vertical_rot(graph, cap, None, config), x_cap, 0.0)
     # Series resistor on the top rail.
     ser = info["series"]
-    x_ser = x_cap + 1.25
-    _place(grid, ser, 0, x_ser, y_rail)
-    # Parallel shunt branches: zener / LED / load, evenly spaced to the right.
+    x_ser = x_cap + 1.0
+    _place(grid, ser, 0, x_ser, y_top)
+    # Parallel shunt branches to the right, vertical between OUT and ground rail.
     shunts = list(info.get("shunt") or [])
-    # Keep diode direction friendly: zener/series semantics retained by nets.
-    x0 = x_ser + 1.15
-    step = 1.35
+    x0 = x_ser + 1.0
+    step = 1.0
     for i, ref in enumerate(shunts):
         _place(grid, ref, _vertical_rot(graph, ref, None, config),
                x0 + i * step, 0.0)
 
 
+def _textbook_opamp_cascade(block: Block, graph: DesignGraph,
+                            config: Mapping[str, Any],
+                            grid: dict[str, dict[str, Any]]) -> None:
+    """两级运放级联教材布局：U1 左、U2 右，反馈电阻横跨在各自上方。"""
+    info = block.info
+    u1, u2 = info["opamp1"], info["opamp2"]
+    _place(grid, u1, 0, 0.0, 0.0)
+    _place(grid, u2, 0, 5.2, 0.0)
+    o1 = _pin_offsets(graph, u1, 0, 0, config)
+    o2 = _pin_offsets(graph, u2, 0, 0, config)
+    esc = 0.5
+    y1 = float(o1["in1"].y)
+    y2 = float(o2["in1"].y)
+    xn1 = float(o1["in1"].x) - esc          # U1 - 端引线口
+    xo1 = float(o1["out"].x) + esc          # U1 输出口
+    xn2 = 5.2 + float(o2["in1"].x) - esc    # U2 - 端引线口
+    xo2 = 5.2 + float(o2["out"].x) + esc    # U2 输出口
+    yf = 1.80
+    # R1：横向，右引脚对齐 U1 的 - 端引线口所在列
+    _h_center(grid, graph, config, info["rin"], info["in"], info["n1"],
+              xn1 - 0.5, y1)
+    xleft = xn1 - 1.0
+    _v_pin(grid, graph, config, info["source"], info["in"], xleft - 0.7, y1)
+    # 反馈 Rf1 / Rf2：左引脚在 - 端列，右端平直连到输出口列
+    _h_center(grid, graph, config, info["rf1"], info["n1"], info["m1"],
+              xn1 + 0.5, yf)
+    # R2：U1 输出到 U2 - 端的级间电阻
+    _h_center(grid, graph, config, info["r2"], info["m1"], info["n2"],
+              (xo1 + xn2) / 2.0, y2)
+    _h_center(grid, graph, config, info["rf2"], info["n2"], info["out"],
+              xn2 + 0.5, yf)
+    _v_pin(grid, graph, config, info["load"], info["out"], xo2 + 0.85, 0.0)
+
+
+def _textbook_diff_pair(block: Block, graph: DesignGraph,
+                        config: Mapping[str, Any],
+                        grid: dict[str, dict[str, Any]]) -> None:
+    """差分对教材布局：两管同向并排，负载在上，尾电阻在下，输入源在两侧。"""
+    info = block.info
+    q1, q2 = info["q1"], info["q2"]
+    x1, x2, y0 = -2.4, 1.2, 0.0
+    _place(grid, q1, 0, x1, y0, 0)
+    _place(grid, q2, 0, x2, y0, 0)
+    off1 = _pin_offsets(graph, q1, 0, 0, config)
+    off2 = _pin_offsets(graph, q2, 0, 0, config)
+    is_bjt = "Q" in str(graph.components[q1].kind).upper()
+    ckey, bkey, ekey = ("C", "B", "E") if is_bjt else ("D", "G", "S")
+    cx1 = x1 + float(off1[ckey].x)
+    cx2 = x2 + float(off2[ckey].x)
+    bx1 = x1 + float(off1[bkey].x)
+    bx2 = x2 + float(off2[bkey].x)
+    by1 = y0 + float(off1[bkey].y)
+    by2 = y0 + float(off2[bkey].y)
+    ey1 = y0 + float(off1[ekey].y)
+    ey2 = y0 + float(off2[ekey].y)
+    rail_y = 2.90
+    _v_pin(grid, graph, config, info["rl1"], info["vdd"], cx1, rail_y)
+    _v_pin(grid, graph, config, info["rl2"], info["vdd"], cx2, rail_y)
+    _v_pin(grid, graph, config, info["vcc"], info["vdd"], cx1 - 1.95, rail_y)
+    tail_y = min(ey1, ey2) - 1.45
+    _v_pin(grid, graph, config, info["rtail"], info["tail"], x1 + 1.15, tail_y)
+    _v_pin(grid, graph, config, info["src1"], info["in1"], bx1 - 1.5, by1)
+    # 第二输入源上移半格：其接地引脚与尾电阻汇流排同高会形成垂直交叉，
+    # 抬高后接地短线落在尾电流横线之上，两根输入线各行其道。
+    _v_pin(grid, graph, config, info["src2"], info["in2"], bx2 - 0.8, by2 + 1.0)
+
+
+def _textbook_current_mirror(block: Block, graph: DesignGraph,
+                             config: Mapping[str, Any],
+                             grid: dict[str, dict[str, Any]]) -> None:
+    """电流镜教材布局：两管并排，基准电阻/负载电阻在上，电源与输出在两侧。"""
+    info = block.info
+    mref, mout = info["m_ref"], info["m_out"]
+    x1, x2, y0 = -1.8, 1.8, 0.0
+    _place(grid, mref, 0, x1, y0, 0)
+    _place(grid, mout, 0, x2, y0, 0)
+    off1 = _pin_offsets(graph, mref, 0, 0, config)
+    off2 = _pin_offsets(graph, mout, 0, 0, config)
+    cx1 = x1 + float(off1["D"].x)
+    cx2 = x2 + float(off2["D"].x)
+    rail_y = 2.90
+    _v_pin(grid, graph, config, info["rref"], info["vdd"], cx1, rail_y)
+    _v_pin(grid, graph, config, info["load"], info["vdd"], cx2, rail_y)
+    _v_pin(grid, graph, config, info["supply"], info["vdd"], x1 - 1.9, rail_y)
+
+
+def _textbook_bridge_reg(block: Block, graph: DesignGraph,
+                         config: Mapping[str, Any],
+                         grid: dict[str, dict[str, Any]]) -> None:
+    """桥式整流 + 滤波电容 + 三端稳压器（7805）+ 输出退耦/负载教材布局。"""
+    info = block.info
+    wx0, wx1 = 0.0, 2.0
+    y_top, y_bot = 1.25, -1.25
+    for ref, role in block.roles.items():
+        if role in ("diode_lt", "diode_lb"):
+            x = wx0
+        elif role in ("diode_rt", "diode_rb"):
+            x = wx1
+        else:
+            continue
+        y = 0.75 if role in ("diode_lt", "diode_rt") else -0.75
+        _place(grid, ref, 90, x, y)
+    src = info["source"]
+    rot = 0
+    for cand in (0, 180):
+        offs = _pin_offsets(graph, src, cand, 0, config)
+        hot_pin = next((p for p, n in graph.pins[src].items() if n == info["left"]), None)
+        if hot_pin and offs[hot_pin].x < 0:
+            rot = cand
+            break
+    _place(grid, src, rot, (wx0 + wx1) / 2.0, 0.0)
+    # Input filter capacitor across the DC rails (pin1 towards V+).
+    cap = info["cap"]
+    _place(grid, cap, _vertical_rot(graph, cap, None, config), wx1 + 1.0, 0.0)
+    # Three-terminal regulator on the positive rail.
+    ic = info["ic"]
+    off_ic = _pin_offsets(graph, ic, 0, 0, config)
+    x_in = wx1 + 2.0
+    x_ic = x_in - float(off_ic["in"].x)
+    _place(grid, ic, 0, x_ic, y_top)
+    x_out = x_ic + float(off_ic["out"].x)
+    for i, ref in enumerate(info.get("branches") or []):
+        _place(grid, ref, _vertical_rot(graph, ref, None, config),
+               x_out + 1.0 + i * 1.0, 0.0)
 
 
 def _textbook_555(block: Block, graph: DesignGraph,
                   config: Mapping[str, Any],
                   grid: dict[str, dict[str, Any]]) -> None:
-    """Textbook 555 timer layout: IC centre, top/bottom supply rails, timing
-    RC ladder on the left, output load on the right, CV decoupling below the
-    control pin."""
+    """555 定时器教材布局：IC 居中，定时 RC 在左列，CV 退耦在左下，
+    输出负载在右，电源轨在上。引脚行顺序按教材 555 符号固定排布。"""
     ic = block.info.get("ic")
     if not ic:
+        return
+    _place(grid, ic, 0, 0.0, 0.0)
+    offs = _pin_offsets(graph, ic, 0, 0, config)
+    if not {"vcc", "gnd", "out"} <= set(offs):
         return
     pins = graph.pins.get(ic, {})
     pwr, gnd = pins.get("vcc"), pins.get("gnd")
     out, cv = pins.get("out"), pins.get("cv")
-    trg, thr, dis = pins.get("trg"), pins.get("thr"), pins.get("dis")
-    rst = pins.get("rst")
-    _place(grid, ic, 0, 0.0, 0.0)
-    rail_y = 2.90
-    gnd_y = -2.90
-    parts = [ref for ref in block.refs if ref != ic]
-
+    trg, thr, dis, rst = (pins.get("trg"), pins.get("thr"),
+                          pins.get("dis"), pins.get("rst"))
     def nets_of(ref: str) -> set[str]:
         return {net for _, net in graph.pins.get(ref, {}).items()}
-
     def kind(ref: str) -> str:
         return str(graph.components[ref].kind).upper()
-
+    parts = [r for r in block.refs if r != ic]
     used: set[str] = set()
-
-    def place_vert(ref: str, x: float, y: float) -> None:
-        _place(grid, ref, _vertical_rot(graph, ref, None, config), x, y)
-        used.add(ref)
-
-    def place_hot(ref: str, target: Point, side: str, net: str) -> None:
-        rot = _vertical_rot(graph, ref, None, config)
-        facing = _facing_rot(graph, ref, net, side, config)
-        if facing is not None:
-            rot = facing
-        pin = next((p for p, n in graph.pins.get(ref, {}).items() if n == net), None)
-        if pin is None:
-            return
-        off = _pin_offsets(graph, ref, rot, 0, config)[pin]
-        _place(grid, ref, rot, target.x - off.x, target.y - off.y)
-        used.add(ref)
-
-    # Supply source: hot pin on the top rail, far left.
-    srcs = [r for r in parts if kind(r) in ("V", "VCC", "VAC", "I")
-            and nets_of(r) == {pwr, gnd}]
-    for ref in srcs:
-        place_hot(ref, Point(-4.75, rail_y), "up", pwr)
-
-    # CV decoupling capacitor: vertical below the CV pin, left of the IC.
-    cv_caps = [r for r in parts if r not in used and kind(r).startswith("C")
-               and nets_of(r) == {cv, gnd}]
-    for ref in cv_caps:
-        place_vert(ref, -1.38, -1.22)
-
-    # Output load: vertical on the right, between OUT and GND.
-    loads = [r for r in parts if r not in used and kind(r).startswith("R")
-             and nets_of(r) == {out, gnd}]
-    for ref in loads:
-        place_vert(ref, 2.75, -1.10)
-
+    xcol = -3.0
+    rail_y = 3.00
+    y_dis = float(offs["dis"].y) if "dis" in offs else 0.28
+    y_thr = float(offs["thr"].y) if "thr" in offs else 0.0
+    y_trg = float(offs["trg"].y) if "trg" in offs else -0.28
+    y_cv = float(offs["cv"].y) if "cv" in offs else -0.56
+    yout = float(offs["out"].y)
+    # supply source on the top rail, far left
+    for ref in parts:
+        if kind(ref) in ("V", "VCC", "VAC", "I") and nets_of(ref) == {pwr, gnd}:
+            _v_pin(grid, graph, config, ref, pwr, xcol - 1.35, rail_y)
+            used.add(ref)
+    # CV decoupling capacitor directly below the cv pin
+    for ref in parts:
+        if ref in used or not kind(ref).startswith("C"):
+            continue
+        if cv is not None and nets_of(ref) == {cv, gnd}:
+            _v_pin(grid, graph, config, ref, cv,
+                   float(offs["cv"].x) - 0.65, y_cv - 0.5)
+            used.add(ref)
+    # output load on the right
+    for ref in parts:
+        if ref in used or not kind(ref).startswith("R"):
+            continue
+        if nets_of(ref) == {out, gnd}:
+            _v_pin(grid, graph, config, ref, out,
+                   float(offs["out"].x) + 1.3, yout)
+            used.add(ref)
     resistors = [r for r in parts if r not in used and kind(r).startswith("R")]
     caps = [r for r in parts if r not in used and kind(r).startswith("C")]
-
-    def find(items, target_nets):
+    def find(items, target):
         for ref in items:
-            if nets_of(ref) == set(target_nets):
+            if nets_of(ref) == set(target):
                 return ref
         return None
-
-    if trg is not None and thr is not None and trg == thr and dis != thr:
-        # Astable: VCC - R1 - DIS - R2 - (THR/TRG) - C1 - GND chain.
-        r_top = find(resistors, {pwr, dis})
-        r_mid = find(resistors, {dis, thr})
-        c_tim = find(caps, {thr, gnd})
-        if r_top:
-            place_vert(r_top, -3.05, 1.85)
-            resistors.remove(r_top)
-        if r_mid:
-            place_vert(r_mid, -3.05, 0.20)
-            resistors.remove(r_mid)
-        if c_tim:
-            place_vert(c_tim, -3.05, -1.25)
-            caps.remove(c_tim)
-    elif thr is not None and dis is not None and thr == dis and trg != thr:
-        # Monostable: timing divider on top/left, trigger divider closer to IC.
-        r_tim = find(resistors, {pwr, thr})
-        c_tim = find(caps, {thr, gnd})
-        if r_tim:
-            place_vert(r_tim, -3.05, 0.95)
-            resistors.remove(r_tim)
-        if c_tim:
-            place_vert(c_tim, -3.05, -1.12)
-            caps.remove(c_tim)
-        r_trg = find(resistors, {pwr, trg})
-        c_trg = find(caps, {trg, gnd})
-        if r_trg:
-            place_vert(r_trg, -1.78, 0.52)
-            resistors.remove(r_trg)
-        if c_trg:
-            place_vert(c_trg, -1.78, -1.32)
-            caps.remove(c_trg)
-    # Any leftover passives go in a tidy right-hand column.
-    extra_x = 4.3
+    if trg is not None and thr is not None and trg == thr and dis is not None and dis != thr:
+        # 无稳态：VCC - R1 - DIS - R2 - (THR/TRG) - C1 - GND
+        r1 = find(resistors, {pwr, dis})
+        r2 = find(resistors, {dis, thr})
+        c1 = find(caps, {thr, gnd})
+        if r1:
+            _v_pin(grid, graph, config, r1, pwr, xcol, rail_y)
+            resistors.remove(r1); used.add(r1)
+        if r2:
+            _v_pin(grid, graph, config, r2, dis, xcol, 0.0)
+            resistors.remove(r2); used.add(r2)
+        if c1:
+            _v_pin(grid, graph, config, c1, thr, xcol, -2.10)
+            caps.remove(c1); used.add(c1)
+    elif thr is not None and dis is not None and thr == dis:
+        # 单稳态：R1 由 VCC 到定时节点，C1 接地，trg 由独立触发源驱动
+        r1 = find(resistors, {pwr, thr})
+        c1 = find(caps, {thr, gnd})
+        if r1:
+            _v_pin(grid, graph, config, r1, pwr, xcol, rail_y)
+            resistors.remove(r1); used.add(r1)
+        if c1:
+            _v_pin(grid, graph, config, c1, thr, xcol, -0.5)
+            caps.remove(c1); used.add(c1)
+        if trg is not None:
+            for ref in parts:
+                if ref in used or kind(ref) not in ("V", "VAC", "I"):
+                    continue
+                ns = nets_of(ref)
+                if trg in ns and any(graph.is_ground(n) for n in ns - {trg}):
+                    _v_pin(grid, graph, config, ref, trg, -2.4, -2.0)
+                    used.add(ref)
+    # 其余元件（如有）放在定时列左侧，保持整洁
+    extra_y = -1.2
     for ref in resistors + caps:
         if ref in used:
             continue
-        place_vert(ref, extra_x, 0.0)
-        extra_x += 1.0
-
-
+        if kind(ref).startswith("C"):
+            _v_pin(grid, graph, config, ref, next(iter(nets_of(ref))), xcol, extra_y)
+        else:
+            _v_pin(grid, graph, config, ref, next(iter(nets_of(ref))), xcol, extra_y)
+        used.add(ref)
+        extra_y -= 1.2
 
 
 def _textbook_bjt_amp(block: Block, graph: DesignGraph,
@@ -882,9 +1107,289 @@ def _bjt_ce_amp(block: Block, graph: DesignGraph,
     load = next((ref for ref, role in roles.items()
                  if role == "load"), None)
     if load is not None:
-        _place(grid, load, 270, 3.5, -1.0)
+        # 负载上端与输出耦合电容右端同高（都落在输出线上），T 形结点无折线。
+        _place(grid, load, 270, 3.5, 0.4)
 
 
+def _textbook_transistor_stage(block: Block, graph: DesignGraph,
+                               config: Mapping[str, Any],
+                               grid: dict[str, dict[str, Any]]) -> None:
+    """单管教材整图布局：共射/共源放大与开关、射极/源极跟随器。
+
+    坐标沿用已验收的共射模板（``_bjt_ce_amp``）：器件在原点正立，
+    集电极/漏极负载竖放在正上方，基极/栅极偏置在左侧一列，输入耦合件
+    横放在 y=0 行，发射极/源极支路在正下方；跟随器的输出从发射极/源极
+    经耦合电容引到右侧负载。独立电源符号单独落在最左列。
+    """
+    roles = block.roles
+    info = block.info or {}
+    active = next(ref for ref, role in roles.items() if role == "active")
+    _place(grid, active, 0, 0.0, 0.0)
+    follower = info.get("topology") == "follower"
+
+    upper = next((ref for ref, role in roles.items()
+                  if role == "upper_bias"), None)
+    lower = next((ref for ref, role in roles.items()
+                  if role == "lower_bias"), None)
+    bias_x = -1.8 if lower is not None else -2.3
+    if upper is not None:
+        _place(grid, upper, 270, bias_x, 1.6)
+    if lower is not None:
+        _place(grid, lower, 270, bias_x, -2.4 if (info.get("topology") == "cb") else -1.7)
+
+    cb_input = info.get("topology") == "cb"
+    in_series = next((ref for ref, role in roles.items()
+                      if role in ("input_cap", "input_res")), None)
+    if in_series is not None:
+        if cb_input:
+            # 共基/共栅：输入耦合电容横放在源/射极左侧，与源/射极同高，
+            # 信号从左水平进入，源/射极支路直流向下接地。
+            _place(grid, in_series, 0, -3.0, -4.3)
+        else:
+            _place(grid, in_series, 0, -3.3, 0.0)
+
+    cd_load = next((ref for ref, role in roles.items()
+                    if role == "collector_load"), None)
+    if cd_load is not None:
+        _place(grid, cd_load, 270, 0.0, 1.9)
+
+    leg = next((ref for ref, role in roles.items()
+                if role == "emitter_leg"), None)
+    if leg is not None:
+        if cb_input:
+            _place(grid, leg, 270, 1.5, -1.7)
+        else:
+            _place(grid, leg, 270, 0.0, -1.7)
+    leg2 = next((ref for ref, role in roles.items()
+                 if role == "emitter_leg2"), None)
+    if leg2 is not None:
+        # RE1 在 (0,-1.7) 直接串 RE2 在 (0,-3.2)，两段电阻首尾相接后接地。
+        _place(grid, leg2, 270, 0.0, -3.2)
+    bypass = next((ref for ref, role in roles.items()
+                   if role == "emitter_bypass"), None)
+    if bypass is not None:
+        _place(grid, bypass, 270, 1.5, -1.7)
+
+    out_cap = next((ref for ref, role in roles.items()
+                    if role == "output_cap"), None)
+    load = next((ref for ref, role in roles.items()
+                 if role == "load"), None)
+    if follower:
+        # 输出取自发射极/源极引脚（与 Q.E 同高），耦合电容横放在右并与
+        # 发射极同高，负载竖放在最右且上端与耦合电容右端同列，输出线
+        # 直接向右出图，不再出现上下折线。
+        if out_cap is not None:
+            _place(grid, out_cap, 0, 2.9, -0.55)
+        if load is not None:
+            # 负载顶引脚在输出线下方半格：向上逃逸点正好落在输出横线上；
+            # 横向偏开耦合电容右引脚，形成干净的 T 形结点。
+            _v_pin(grid, graph, config, load, info.get("output") or "OUT",
+                   3.9 if out_cap is not None else 1.6, -0.55 - 0.5)
+    else:
+        if out_cap is not None:
+            _place(grid, out_cap, 0, 2.6, 0.9)
+        if load is not None:
+            if out_cap is not None:
+                _v_pin(grid, graph, config, load, info.get("output") or "OUT",
+                       3.5, 0.9 - 0.5)
+            else:
+                _v_pin(grid, graph, config, load, info.get("output") or "OUT",
+                       1.8, 0.55 - 0.5)
+
+    # 信号源：输入侧竖放在输入耦合件左侧、y=0 行下方；若接输出网则放右侧。
+    input_net = info.get("input")
+    output_net = info.get("output")
+    sig_sources = sorted(ref for ref, role in roles.items()
+                         if role == "signal_source")
+    for ref in sig_sources:
+        nets = {net for _, net in graph.pins.get(ref, {}).items()}
+        if input_net is not None and input_net in nets:
+            if cb_input:
+                _v_pin(grid, graph, config, ref, input_net, -4.6, -4.3)
+            else:
+                _place(grid, ref, 270, -4.75, -1.15)
+        elif output_net is not None and output_net in nets:
+            _place(grid, ref, 270, 4.6, -1.15)
+        else:
+            _place_supplies_left(block, graph, config, grid,
+                                 [r for r in block.refs if r != ref])
+    # 电源符号（VCC/VDD 独立电压源）：放在最左列，热端引脚直接落在
+    # 顶部电源轨行（与集电极/漏极负载上端同高），地端向下接 GND 母线。
+    supplies = sorted(ref for ref, role in roles.items() if role == "supply")
+    if supplies:
+        boxes = [_ref_bbox(graph, ref, grid[ref], config)
+                 for ref in grid if ref not in supplies]
+        if boxes:
+            left = min(box.x0 for box in boxes)
+            power_net = info.get("power")
+            rail_top = 2.4
+            x = left - 0.9
+            for ref in supplies:
+                rot = 270
+                offsets = _pin_offsets(graph, ref, rot, 0, config)
+                hot = next((pin for pin, net in graph.pins.get(ref, {}).items()
+                            if net == power_net), None)
+                if hot is not None and hot in offsets:
+                    off = offsets[hot]
+                    _place(grid, ref, rot, x - off.x, rail_top - off.y)
+                else:
+                    _place(grid, ref, rot, x, (2.4 - 2.25) / 2.0)
+
+
+def _textbook_switch(block: Block, graph: DesignGraph,
+                     config: Mapping[str, Any],
+                     grid: dict[str, dict[str, Any]]) -> None:
+    """单管开关/驱动教材布局：负载链竖直串在管子上方（低边）或下方（高边）。"""
+    info = block.info or {}
+    roles = block.roles
+    q = next(ref for ref, role in roles.items() if role == "active")
+    _place(grid, q, 0, 0.0, 0.0)
+    low = str(info.get("topology", "")).startswith("sw_low")
+    chain = list(info.get("chain") or [])
+    power_net = info.get("power")
+
+    def place_chain_part(ref, top_net, top_y):
+        # D_led is asymmetric: its pin1 (anode) must sit on the upper/rail
+        # side.  _v_pin's default vertical convention puts pin1 on the lower
+        # side for this symbol, so pick rot=90 explicitly and anchor pin1.
+        if str(graph.components[ref].kind).startswith("D_led"):
+            pins = graph.pins.get(ref, {})
+            rot = 270 if pins.get("1") == top_net else 90
+            tpin = "1" if rot == 270 else "2"
+            off = _pin_offsets(graph, ref, rot, 0, config)[tpin]
+            _place(grid, ref, rot, 0.0 - off.x, top_y - off.y)
+        else:
+            _v_pin(grid, graph, config, ref, top_net, 0.0, top_y)
+
+    if low:
+        # chain is ordered out -> ... -> power; place top (power side) first.
+        # Keep a 0.25-cell breathing gap between transistor and load chain and
+        # between stacked load parts so symbol bodies/LED arrows never touch.
+        y = 2.50 + 1.90 * (len(chain) - 1)
+        rail_y = y
+        for ref, _from_net, to_net in reversed(chain):
+            place_chain_part(ref, to_net, y)
+            y -= 1.90
+    else:
+        # chain is ordered out -> ... -> ground; place from out pin downward.
+        y = -1.50
+        rail_y = 4.40
+        for ref, from_net, _to_net in chain:
+            place_chain_part(ref, from_net, y)
+            y -= 1.90
+    # supply source: hot pin on the top rail, far left
+    vref = next(ref for ref, role in roles.items() if role == "supply")
+    _v_pin(grid, graph, config, vref, power_net, -4.4, rail_y)
+    # input drive
+    in_res = info.get("input_res")
+    src = next(ref for ref, role in roles.items() if role == "signal_source")
+    input_net = info.get("input")
+    if in_res is not None:
+        _place(grid, in_res, 0, -2.1, 0.0)
+        _v_pin(grid, graph, config, src, input_net, -3.9, 0.0)
+    else:
+        _v_pin(grid, graph, config, src, input_net, -2.6, 0.0)
+
+
+def _textbook_feedback_amp(block: Block, graph: DesignGraph,
+                           config: Mapping[str, Any],
+                           grid: dict[str, dict[str, Any]]) -> None:
+    """集电极反馈偏置共射：沿用已验收共射模板的 RC/Cout/RL 几何，RB 在左侧竖向反馈。"""
+    info = block.info or {}
+    roles = block.roles
+    q = next(ref for ref, role in roles.items() if role == "active")
+    _place(grid, q, 0, 0.0, 0.0)
+    rc = next(ref for ref, role in roles.items() if role == "collector_load")
+    fb = next(ref for ref, role in roles.items() if role == "feedback_bias")
+    cin = next(ref for ref, role in roles.items() if role == "input_cap")
+    cout = next(ref for ref, role in roles.items() if role == "output_cap")
+    load = next(ref for ref, role in roles.items() if role == "load")
+    vcc = next(ref for ref, role in roles.items() if role == "supply")
+    vin = next(ref for ref, role in roles.items() if role == "signal_source")
+    power = info.get("power"); out_node = info.get("collector")
+    out_port = info.get("output"); input_net = info.get("input")
+    _place(grid, rc, 270, 0.0, 1.9)
+    _place(grid, fb, 270, -2.2, 0.95)
+    _place(grid, cout, 0, 2.6, 0.9)
+    _v_pin(grid, graph, config, load, out_port, 3.5, 0.9 - 0.5)
+    _place(grid, cin, 0, -3.3, 0.0)
+    _place(grid, vin, 270, -4.75, -1.15)
+    _v_pin(grid, graph, config, vcc, power, -4.2, 2.4)
+
+
+def _textbook_sallenkey(block: Block, graph: DesignGraph,
+                        config: Mapping[str, Any],
+                        grid: dict[str, dict[str, Any]]) -> None:
+    """Sallen-Key 二阶低通教材布局：两级 RC 横排在 + 端，桥接电容从中间
+    结点向上跨到输出，并联电容从 + 端结点向下接地。"""
+    info = block.info or {}
+    op = info.get("opamp")
+    _place(grid, op, 0, 0.0, 0.0, 0)
+    offs = _pin_offsets(graph, op, 0, 0, config)
+    p2 = offs.get("in2")
+    po = offs.get("out")
+    if p2 is None or po is None:
+        return
+    esc = 0.5
+    y2 = float(p2.y)
+    xp = float(p2.x) - esc
+    xo = float(po.x) + esc
+    yo = float(po.y)
+    _h_center(grid, graph, config, info["rb"], info["x"], info["n2"], xp - 1.0, y2)
+    _h_center(grid, graph, config, info["ra"], info["in"], info["x"], xp - 3.0, y2)
+    # 桥接电容：下引脚（X 结点）在 y2 上方半格，上引脚接输出网络。
+    _v_pin(grid, graph, config, info["cb"], info["out"], xp - 2.0, y2 + 1.5)
+    # 并联电容：顶引脚在 + 结点行下方半格。
+    _v_pin(grid, graph, config, info["csh"], info["n2"], xp, y2 - 0.5)
+    src = info.get("source")
+    if src:
+        _v_pin(grid, graph, config, src, info["in"], xp - 4.2, y2 - 0.5)
+    load = info.get("load")
+    if load:
+        _v_pin(grid, graph, config, load, info["out"], xo + 0.85, yo - 0.5)
+
+
+def _textbook_cmos_inverter(block: Block, graph: DesignGraph,
+                            config: Mapping[str, Any],
+                            grid: dict[str, dict[str, Any]]) -> None:
+    """CMOS 反相器教材布局：PMOS 在上拉、NMOS 在下拉，栅极共输入，漏极共输出。"""
+    roles = block.roles
+    mp = next(ref for ref, role in roles.items() if role == "pullup")
+    mn = next(ref for ref, role in roles.items() if role == "pulldown")
+    _place(grid, mp, 0, 0.0, 1.4)
+    _place(grid, mn, 0, 0.0, -1.4)
+    cl = next((ref for ref, role in roles.items() if role == "load_cap"), None)
+    if cl is not None:
+        _v_pin(grid, graph, config, cl, block.info.get("output") or "OUT",
+               2.2, -0.5)
+    supplies = sorted(ref for ref, role in roles.items() if role == "supply")
+    signals = sorted(ref for ref, role in roles.items() if role == "signal_source")
+    boxes = [_ref_bbox(graph, ref, grid[ref], config)
+             for ref in grid if ref not in supplies + signals]
+    if boxes:
+        left = min(box.x0 for box in boxes)
+        x = left - 0.9
+        power_net = block.info.get("power")
+        for ref in supplies:
+            rot = 270
+            offsets = _pin_offsets(graph, ref, rot, 0, config)
+            hot = next((pin for pin, net in graph.pins.get(ref, {}).items()
+                        if net == power_net), None)
+            if hot is not None and hot in offsets:
+                off = offsets[hot]
+                _place(grid, ref, rot, x - off.x, 1.95 - off.y)
+            else:
+                _place(grid, ref, rot, x, 0.55)
+        for ref in signals:
+            rot = 270
+            offsets = _pin_offsets(graph, ref, rot, 0, config)
+            hot = next((pin for pin, net in graph.pins.get(ref, {}).items()
+                        if net == block.info.get("input")), None)
+            if hot is not None and hot in offsets:
+                off = offsets[hot]
+                _place(grid, ref, rot, x - off.x, -0.9 - off.y)
+            else:
+                _place(grid, ref, rot, x, -0.9)
 
 
 def _stack_supplies_left(block: Block, graph: DesignGraph,
@@ -1389,22 +1894,29 @@ def _opamp_network(block: Block, graph: DesignGraph,
                mid, -1.60 - 0.80 * k)
     _stack_supplies_left(block, graph, config, grid)
 
-def _opamp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
-                 grid: dict[str, dict[str, Any]]) -> None:
+def _opamp_stage_generic(block: Block, graph: DesignGraph,
+                         config: Mapping[str, Any],
+                         grid: dict[str, dict[str, Any]]) -> None:
     gap = float(config["gap"])
     opamp = next(ref for ref, role in block.roles.items() if role == "opamp")
     _place(grid, opamp, 0, 0.0, 0.0)
     opamp_box = _ref_bbox(graph, opamp, grid[opamp], config)
     opamp_nets = set(graph.pins.get(opamp, {}).values())
     out_net = graph.pins.get(opamp, {}).get("out")
+    # 地网不算“输入网络”：否则跨 OUT-地的负载电阻（RL）会被误判成反馈件，
+    # 塞到运放顶部与 Rf 并排，导致反馈区绕线交叉。
     in_nets = {net for pin, net in graph.pins.get(opamp, {}).items()
-               if pin.startswith("in")}
+               if pin.startswith("in") and not graph.is_ground(net)}
+    gnd_nets = {net for net in opamp_nets if graph.is_ground(net)}
     feedback: list[str] = []
+    loads: list[str] = []
     inputs: list[str] = []
     for ref in sorted(r for r, role in block.roles.items() if role == "feedback"):
         nets = {net for _, net in graph.pins.get(ref, {}).items()}
         if out_net is not None and out_net in nets and nets & in_nets:
             feedback.append(ref)
+        elif out_net is not None and out_net in nets and nets & gnd_nets:
+            loads.append(ref)
         else:
             inputs.append(ref)
     cursor_x = opamp_box.x0
@@ -1413,6 +1925,24 @@ def _opamp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
         hw, hh = _half_extents(graph, ref, rot, config)
         _place(grid, ref, rot, cursor_x + hw, opamp_box.y1 + gap + hh)
         cursor_x += hw * 2.0 + gap
+    # 输出对地负载（RL 等）：竖放在运放右侧，OUT 侧引脚与输出引脚同高，
+    # 即教材的“输出横线 → RL → 地”，不再占反馈区位置。
+    if loads:
+        out_off = _pin_offsets(graph, opamp, int(grid[opamp]["rot"]), 0,
+                               config).get("out")
+        out_y = float(grid[opamp]["y"]) + (out_off.y if out_off is not None else 0.0)
+        cursor_x = opamp_box.x1 + gap
+        for ref in loads:
+            rot = _vertical_rot(graph, ref, out_net, config)
+            hw, _ = _half_extents(graph, ref, rot, config)
+            pin_name = next((name for name, net in graph.pins.get(ref, {}).items()
+                             if net == out_net), None)
+            off = (_pin_offsets(graph, ref, rot, 0, config).get(pin_name)
+                   if pin_name is not None else None)
+            cx = cursor_x + hw
+            cy = out_y - (off.y if off is not None else 0.0)
+            _place(grid, ref, rot, cx, cy)
+            cursor_x = cx + hw + gap
     # 输入侧件（反馈网络里的串/并件）竖直成列，避免多件共用同一锚点重叠
     if inputs:
         anchor_y = opamp_box.center.y
@@ -1437,6 +1967,250 @@ def _opamp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
             cy = cursor - hh
             _place(grid, ref, rot, edge_x - hw, cy)
             cursor = cy - hh - gap
+    _place_supplies_left(block, graph, config, grid,
+                         [r for r, role in block.roles.items()
+                          if role in ("opamp", "feedback")])
+
+
+# ---------------------------------------------------------------------------
+# 运放级教材模板
+# ---------------------------------------------------------------------------
+def _h_center(grid: dict[str, dict[str, Any]], graph: DesignGraph,
+              config: Mapping[str, Any], ref: str, left_net: str,
+              right_net: str, cx: float, cy: float) -> None:
+    """两端件水平居中放在 (cx, cy)，让 left_net 端朝左。"""
+    pins = graph.pins.get(ref, {})
+    rot = 0 if pins.get("1") == left_net else 180
+    _place(grid, ref, rot, cx, cy)
+
+
+def _v_pin(grid: dict[str, dict[str, Any]], graph: DesignGraph,
+           config: Mapping[str, Any], ref: str, top_net: str,
+           x: float, top_y: float) -> None:
+    """两端件竖放：top_net 引脚落在 (x, top_y)，本体向下延伸。"""
+    pins = graph.pins.get(ref, {})
+    rot = 270 if pins.get("1") == top_net else 90
+    tpin = "1" if rot == 270 else "2"
+    off = _pin_offsets(graph, ref, rot, 0, config)[tpin]
+    _place(grid, ref, rot, x - off.x, top_y - off.y)
+
+
+def _opamp_stage(block: Block, graph: DesignGraph, config: Mapping[str, Any],
+                 grid: dict[str, dict[str, Any]]) -> None:
+    """运放级教材模板：按反馈/输入/负载拓扑一次摆正，走线全为直线或直角。
+
+    拓扑覆盖：反相比例、同相比例、电压跟随器、反相加法器、积分/微分、
+    差分电路（+ 端分压）、带 + 端偏置电阻的同相电路。
+    """
+    opamp = next((ref for ref, role in block.roles.items()
+                  if role == "opamp"), None)
+    if opamp is None or opamp not in graph.pins:
+        _opamp_stage_generic(block, graph, config, grid)
+        return
+    pins = graph.pins.get(opamp, {})
+    n1, n2, out_net = pins.get("in1"), pins.get("in2"), pins.get("out")
+    if n1 is None or n2 is None or out_net is None:
+        _opamp_stage_generic(block, graph, config, grid)
+        return
+    esc = 0.5
+    # 先做一次拓扑分类（不依赖几何），再决定是否需要把运放上下镜像：
+    # 同相比例（− 端对地增益电阻）在标准朝向下，Rg 的接地竖线必然与
+    # 左边界进入的 + 输入线交叉；把运放上下镜像（+ 在上）后 Rg 向下、
+    # 反馈桥改走下方即可全图无交叉。
+    probe_pins = set(graph.pins.get(opamp, {}).values())
+    probe_sh1 = False
+    for ref in block.refs:
+        if ref == opamp:
+            continue
+        rp = graph.pins.get(ref, {})
+        nets = list(rp.values())
+        if len(nets) != 2:
+            continue
+        a, b = nets
+        if n1 in nets and n1 != out_net:
+            other = b if a == n1 else a
+            if graph.is_ground(other) and not any(
+                    str(getattr(graph.shapes.get(ref), "klass", "") or "") == "source"
+                    for _ in (0,)):
+                klass = str(getattr(graph.shapes.get(ref), "klass", "") or "")
+                kind = str(getattr(graph.shapes.get(ref), "kind", "") or "")
+                if klass != "source" and kind not in ("V", "I", "VAC", "IAC", "VSRC", "ISRC"):
+                    probe_sh1 = True
+    mirror = 1 if probe_sh1 else 0
+    offs = _pin_offsets(graph, opamp, 0, mirror, config)
+    p1, p2, po = offs.get("in1"), offs.get("in2"), offs.get("out")
+    if p1 is None or p2 is None or po is None:
+        _opamp_stage_generic(block, graph, config, grid)
+        return
+    xj, y1 = float(p1.x) - esc, float(p1.y)
+    xp, y2 = float(p2.x) - esc, float(p2.y)
+    xo, yo = float(po.x) + esc, float(po.y)
+
+    fb: list[str] = []
+    loads: list[str] = []
+    sh1: list[str] = []
+    sh2: list[str] = []
+    ser1: list[tuple[str, str]] = []
+    ser2: list[tuple[str, str]] = []
+    srcs: dict[str, str] = {}
+    bad = False
+    for ref in sorted(block.refs):
+        if ref == opamp:
+            continue
+        rp = graph.pins.get(ref, {})
+        shape = graph.shapes.get(ref)
+        klass = str(getattr(shape, "klass", "") or "")
+        kind = str(getattr(shape, "kind", "") or "")
+        nets = list(rp.values())
+        nset = set(nets)
+        if klass == "source" or kind in ("V", "I", "VAC", "IAC", "VSRC", "ISRC"):
+            hot = [x for x in nets if not graph.is_ground(x)]
+            if len(nets) == 2 and len(hot) == 1:
+                srcs.setdefault(hot[0], ref)
+            else:
+                bad = True
+            continue
+        if len(nets) != 2:
+            bad = True
+            continue
+        a, b = nets
+
+        def _other(t: str) -> str:
+            return b if a == t else a
+
+        if out_net != n1 and out_net in nset and n1 in nset:
+            fb.append(ref)
+        elif out_net in nset and any(graph.is_ground(x) for x in nets):
+            loads.append(ref)
+        elif n1 != out_net and n1 in nset and graph.is_ground(_other(n1)):
+            sh1.append(ref)
+        elif n2 != out_net and n2 != n1 and n2 in nset and graph.is_ground(_other(n2)):
+            sh2.append(ref)
+        elif (n1 != out_net and n1 in nset and not graph.is_ground(_other(n1))
+              and _other(n1) != n2 and _other(n1) != out_net):
+            ser1.append((ref, _other(n1)))
+        elif (n2 != n1 and n2 != out_net and n2 in nset
+              and not graph.is_ground(_other(n2)) and _other(n2) != n1
+              and _other(n2) != out_net):
+            ser2.append((ref, _other(n2)))
+        else:
+            bad = True
+    if bad or (len(sh1) > 1) or (len(sh2) > 1) or (ser1 and fb and sh1):
+        _opamp_stage_generic(block, graph, config, grid)
+        return
+
+    _place(grid, opamp, 0, 0.0, 0.0, mirror)
+
+    # ---- 反相侧输入支路：首行对齐 in1，向上按 1.3 节距堆叠 -----------------
+    ser1 = sorted(ser1, key=lambda item: item[0])
+    # 差分电路（标准朝向、两侧都有串联输入件）：两个信号源在左下方并排
+    # 落地，各自垂直上升到所在行再水平进入串联件，互不穿越。
+    both_sides = (not mirror) and bool(ser1) and bool(ser2)
+    base_y = min(y1, y2) - 1.3
+    multi_in = len(ser1) >= 2 and not mirror
+    if multi_in:
+        # 多路反相加法：各源在左下方并排落地，越靠上的支路源越靠左，
+        # 各自的上升柱互不穿越；底部引脚并排接地，不再绕行。
+        base_y = y1 - 1.3
+    top_row = y1
+    for idx, (ref, srcnet) in enumerate(ser1):
+        row_y = y1 + 1.3 * idx
+        top_row = row_y
+        _h_center(grid, graph, config, ref, srcnet, n1, xj - 0.5, row_y)
+        src = srcs.pop(srcnet, None)
+        if src is not None:
+            if both_sides:
+                _v_pin(grid, graph, config, src, srcnet, xj - 3.0, base_y)
+            elif multi_in:
+                _v_pin(grid, graph, config, src, srcnet,
+                       xj - 2.0 - 1.3 * idx, base_y)
+            else:
+                # 顶引脚比行低半格：源引脚的向上逃逸点恰好落在行线上，干线一笔直。
+                _v_pin(grid, graph, config, src, srcnet, xj - 2.0, row_y - 0.5)
+
+    # ---- 反馈桥：横跨在 xj..xo 上方 ---------------------------------------
+    fb = sorted(fb)
+    # 标准朝向：反馈桥在顶部；镜像朝向（同相比例）：反馈桥在下方。
+    fb_step = -0.95 if mirror else 0.95
+    fb_y = (y1 - 0.85) if mirror else (top_row + 0.85)
+    for idx, ref in enumerate(fb):
+        _h_center(grid, graph, config, ref, n1, out_net,
+                  (xj + xo) / 2.0, fb_y + fb_step * idx)
+
+    # ---- + 端输入：串联件 + 信号源 -----------------------------------------
+    ser2 = sorted(ser2, key=lambda item: item[0])
+    if ser2:
+        ref, srcnet = ser2[0]
+        if mirror:
+            # 镜像朝向（同相比例带 Rs）：把串联件整体左移到 − 结点列之外，
+            # 其右引脚到 + 引脚的长横线走在顶行，不占用 − 结点上方的走线走廊。
+            _h_center(grid, graph, config, ref, srcnet, n2, xp - 1.25, y2)
+            src = srcs.pop(srcnet, None)
+            if src is not None:
+                _v_pin(grid, graph, config, src, srcnet, xp - 2.75, y2 - 0.5)
+        else:
+            # 右引脚停在 + 结点列左侧半格：+ 端的对地电阻（差分下分压）可从
+            # 结点列直接向上 T 接到这段横线中点上，不必绕行。
+            _h_center(grid, graph, config, ref, srcnet, n2, xp - 1.0, y2)
+            src = srcs.pop(srcnet, None)
+            if src is not None:
+                if both_sides:
+                    _v_pin(grid, graph, config, src, srcnet, xp - 2.35, base_y)
+                else:
+                    _v_pin(grid, graph, config, src, srcnet, xp - 2.0, y2 - 0.5)
+    else:
+        src = srcs.pop(n2, None)
+        if src is not None:
+            # 源与串联件同列：给 + 端 Rg 的悬挂列（xj-0.75）让出位置。
+            _v_pin(grid, graph, config, src, n2, xp - 2.0, y2 - 0.5)
+    # − 端无串联件（比较器/阈值检测）：基准源立在 − 端行上方，热端
+    # 向上逃逸后绕到 − 输入行，负端本地接地，避免与 + 端输入线交叉。
+    if not ser1:
+        src = srcs.pop(n1, None)
+        if src is not None:
+            _v_pin(grid, graph, config, src, n1, xp - 2.0, y1 + 1.25)
+
+    # ---- + 端对地电阻（差分下分压 / 偏置平衡）竖挂在 in2 结点下方 ----------
+    if sh2:
+        ref = sh2[0]
+        gnet = next(x for x in graph.pins.get(ref, {}).values()
+                    if graph.is_ground(x))
+        # 顶引脚低半格：向上逃逸点正好落在 + 端结点行，与串联件、+ 脚成 T 结。
+        _v_pin(grid, graph, config, ref, n2, xp, y2 - 0.5)
+
+    # ---- − 端对地电阻（同相比例的增益电阻）横放在左侧，地线在远端落下 -----
+    if sh1:
+        ref = sh1[0]
+        if mirror:
+            # 镜像朝向：Rg 竖挂在 − 结点左侧 0.75 格处，顶部逃逸点正好落在
+            # − 结点行上；其接地竖线位于 + 输入线右侧，不与输入线交叉。
+            _v_pin(grid, graph, config, ref, n1, xj - 0.75, y1 - 0.5)
+        else:
+            gnet = next(x for x in graph.pins.get(ref, {}).values()
+                        if graph.is_ground(x))
+            left_edge = xj
+            for other, pose in grid.items():
+                if other == opamp or other == ref:
+                    continue
+                box = _ref_bbox(graph, other, pose, config)
+                left_edge = min(left_edge, box.x0)
+            drop_x = left_edge - 0.55
+            _h_center(grid, graph, config, ref, gnet, n1, drop_x + 0.5, y1)
+
+    # ---- 输出负载：上端落在输出横线上，向下接地 -----------------------------
+    lx = xo + 0.85
+    for idx, ref in enumerate(sorted(loads)):
+        # 负载顶引脚在输出线下方半格：向上逃逸点落在输出线上，全线同高。
+        _v_pin(grid, graph, config, ref, out_net, lx + 0.9 * idx, yo - 0.5)
+
+    # 还有未安置的源/多余串联件：退回通用模板
+    if srcs or len(ser2) > 1:
+        grid.clear()
+        _opamp_stage_generic(block, graph, config, grid)
+        return
+    if any(ref != opamp and ref not in grid for ref in block.refs):
+        grid.clear()
+        _opamp_stage_generic(block, graph, config, grid)
 
 
 # ---------------------------------------------------------------------------
@@ -1488,8 +2262,20 @@ def compose(block: Block, graph: DesignGraph,
         _bridge(block, graph, config, grid)
     elif kind == "textbook_rectifier":
         _textbook_rectifier(block, graph, config, grid)
+    elif kind == "textbook_bridge_reg":
+        _textbook_bridge_reg(block, graph, config, grid)
     elif kind == "textbook_555":
         _textbook_555(block, graph, config, grid)
+    elif kind == "textbook_cmos_inv":
+        _textbook_cmos_inverter(block, graph, config, grid)
+    elif kind == "textbook_sallenkey":
+        _textbook_sallenkey(block, graph, config, grid)
+    elif kind == "textbook_opamp_cascade":
+        _textbook_opamp_cascade(block, graph, config, grid)
+    elif kind == "textbook_diff_pair":
+        _textbook_diff_pair(block, graph, config, grid)
+    elif kind == "textbook_current_mirror":
+        _textbook_current_mirror(block, graph, config, grid)
     elif kind == "textbook_bjt_amp":
         _textbook_bjt_amp(block, graph, config, grid)
     elif kind == "textbook_darlington":
@@ -1511,9 +2297,6 @@ def compose(block: Block, graph: DesignGraph,
         _opamp_network(block, graph, config, grid)
     elif kind == "opamp_stage" and "opamp" in block.roles.values():
         _opamp_stage(block, graph, config, grid)
-        others = [ref for ref, role in block.roles.items()
-                  if role in ("opamp", "feedback")]
-        _place_supplies_left(block, graph, config, grid, others)
     elif kind == "amp_stage" and "active" in block.roles.values():
         _amp_stage(block, graph, config, grid)
         others = [ref for ref, role in block.roles.items()
@@ -1521,8 +2304,18 @@ def compose(block: Block, graph: DesignGraph,
         _place_supplies_left(block, graph, config, grid, others)
     elif kind == "bjt_ce_amp" and "active" in block.roles.values():
         _bjt_ce_amp(block, graph, config, grid)
+    elif kind == "textbook_transistor_stage" and "active" in block.roles.values():
+        _textbook_transistor_stage(block, graph, config, grid)
+    elif kind == "textbook_switch" and "active" in block.roles.values():
+        _textbook_switch(block, graph, config, grid)
+    elif kind == "textbook_feedback_amp" and "active" in block.roles.values():
+        _textbook_feedback_amp(block, graph, config, grid)
     elif kind == "bjt_ce_amp_chain" and "stages" in block.info:
         _bjt_ce_amp_chain(block, graph, config, grid)
+    elif kind == "wheatstone":
+        _wheatstone_bridge(block, graph, config, grid)
+    elif kind == "passive_ladder":
+        _passive_ladder(block, graph, config, grid)
     elif kind == "rail_chain":
         _ladder(block, graph, config, grid)
     elif kind == "shunt_chain":
@@ -1558,6 +2351,32 @@ __all__ = ["Layout", "compose"]
 # ---------------------------------------------------------------------------
 # 教材式整图布局：纯寄存器阵列 / 纯组合门 DAG
 # ---------------------------------------------------------------------------
+def _wheatstone_bridge(block: Block, graph: DesignGraph,
+                       config: Mapping[str, Any],
+                       grid: dict[str, dict[str, Any]]) -> None:
+    """教材式惠斯通电桥：左臂 R 上/下、右臂 R 上/下，RL 横跨两中点，
+    电源横放在左上角，输出分别取自左、右中点。"""
+    roles = block.roles
+    def _by(role: str) -> str | None:
+        return next((r for r, v in roles.items() if v == role), None)
+    tl, bl = _by("top_left"), _by("bottom_left")
+    tr, br = _by("top_right"), _by("bottom_right")
+    rl, supply = _by("bridge_load"), _by("supply")
+    xr = 3.2
+    if tl:
+        _place(grid, tl, 270, 0.0, 2.0)
+    if bl:
+        _place(grid, bl, 270, 0.0, 0.0)
+    if tr:
+        _place(grid, tr, 270, xr, 2.0)
+    if br:
+        _place(grid, br, 270, xr, 0.0)
+    if rl:
+        _place(grid, rl, 0, 1.6, 1.5)
+    if supply:
+        _place(grid, supply, 0, -1.3, 3.4)
+
+
 def _textbook_seq(block: Block, graph: DesignGraph,
                   config: Mapping[str, Any],
                   grid: dict[str, dict[str, Any]]) -> None:
@@ -1909,6 +2728,90 @@ def _textbook_gate(block: Block, graph: DesignGraph,
     inverters are pinned to the leftmost column as input conditioning.
     """
     refs = list(block.refs)
+    # 全加器专用排布：两级半加器 + 进位或门。首级 XOR/AND 上下对齐，次级
+    # 两门纵向翻转输入脚序以缩短内部进位线，或门与次级与门同排。
+    if len(refs) == 5:
+        kinds5 = {ref: str(graph.components[ref].kind).upper() for ref in refs}
+        if sorted(kinds5.values()) == ["AND", "AND", "OR", "XOR", "XOR"]:
+            xs = [r for r in refs if kinds5[r] == "XOR"]
+            aa = [r for r in refs if kinds5[r] == "AND"]
+            oo = [r for r in refs if kinds5[r] == "OR"]
+            # 用输出网连接关系区分前级/后级：前级门不接收门输出网。
+            gate_out = {}
+            for r in refs:
+                pins = graph.pins.get(r, {})
+                on = pins.get("out")
+                if on:
+                    gate_out[on] = r
+            def _is_front(r):
+                pins = graph.pins.get(r, {})
+                return not any(n in gate_out and gate_out[n] != r
+                               for p, n in pins.items() if p != "out")
+            xf = [r for r in xs if _is_front(r)] or xs[:1]
+            xb = [r for r in xs if r not in xf] or xs[1:]
+            af = [r for r in aa if _is_front(r)] or aa[:1]
+            ab = [r for r in aa if r not in af] or aa[1:]
+            if xf and xb and af and ab and oo:
+                _place(grid, xf[0], 0, 0.0, 1.7, mirror=0)
+                _place(grid, af[0], 0, 0.0, 0.0, mirror=0)
+                _place(grid, xb[0], 0, 2.4, 1.9, mirror=1)
+                _place(grid, ab[0], 0, 2.4, 0.0, mirror=1)
+                _place(grid, oo[0], 0, 4.8, 0.0, mirror=1)
+                return
+    # 五 NAND 半加器（四门 XOR + 进位反相器）：固定教材式分区排布。
+    # G1 产生 N1=NAND(A,B)，上支路 G2、下支路 G3 合成 XOR 中间量，
+    # G4 汇出 S，G5 将 N1 反相后输出 CO。镜像 G3 可把交叉压到唯一一处。
+    if len(refs) == 5 and all(str(graph.components[r].kind).upper() == "NAND" for r in refs):
+        pinmap = {r: graph.pins.get(r, {}) for r in refs}
+        outs = {r: pinmap[r].get("out") for r in refs}
+        driven = {outs[r]: r for r in refs if outs[r]}
+        def _ins(r):
+            return [n for p, n in pinmap[r].items() if p != "out" and n is not None]
+        g5 = next((r for r in refs if len(set(_ins(r))) == 1), None)
+        g4 = next((r for r in refs if g5 and r != g5
+                   and outs[r] in graph.ports
+                   and all(n in driven for n in _ins(r))), None)
+        g1 = next((r for r in refs if r not in (g5, g4)
+                   and all(n not in driven for n in _ins(r))), None)
+        rest = [r for r in refs if r not in (g5, g4, g1)]
+        if g1 and g4 and g5 and len(rest) == 2:
+            def _sig(r):
+                return sorted(n for n in _ins(r) if n not in driven)[0]
+            rest.sort(key=_sig)
+            g2, g3 = rest
+            _place(grid, g1, 0, 0.0, 0.0, mirror=0)
+            _place(grid, g2, 0, 2.4, 1.5, mirror=0)
+            _place(grid, g3, 0, 2.4, 0.2, mirror=1)
+            _place(grid, g4, 0, 4.8, 0.5, mirror=0)
+            _place(grid, g5, 0, 2.4, -1.4, mirror=0)
+            return
+    # 交叉耦合 SR 锁存器：两门错位上下排布，输出交叉反馈各走独立通道。
+    if len(refs) == 2:
+        kinds_sr = {ref: str(graph.components[ref].kind).upper() for ref in refs}
+        if all(k in ("NOR", "NAND") for k in kinds_sr.values()):
+            out_sr = {r: graph.pins.get(r, {}).get("out") for r in refs}
+            in_sr = {r: {n for p, n in graph.pins.get(r, {}).items() if p != "out"}
+                     for r in refs}
+            r1, r2 = refs
+            if (out_sr.get(r1) in in_sr[r2] and out_sr.get(r2) in in_sr[r1]
+                    and all(out_sr.get(x) for x in refs)):
+                _place(grid, r1, 0, 0.0, 0.85, mirror=0)
+                _place(grid, r2, 0, 3.0, 0.0, mirror=0)
+                return
+    # 半加器专用排布：异或门与与门并排（不同列），共享 A/B 从两门上方/下方
+    # 分路绕行，输出 S/CO 分别从右侧引出，避免上下叠放导致的必然交叉。
+    if len(refs) == 2:
+        kinds = {ref: str(graph.components[ref].kind).upper() for ref in refs}
+        in_set = {ref: frozenset(net for pin, net in graph.pins.get(ref, {}).items()
+                                 if pin != "out") for ref in refs}
+        if (sorted(kinds.values()) == ["AND", "XOR"]
+                and len(in_set[refs[0]]) == 2
+                and in_set[refs[0]] == in_set[refs[1]]):
+            xref = next(r for r in refs if kinds[r] == "XOR")
+            aref = next(r for r in refs if kinds[r] == "AND")
+            _place(grid, xref, 0, 2.0, 0.0)
+            _place(grid, aref, 0, 4.7, 0.0)
+            return
     out_net: dict[str, str | None] = {}
     in_nets: dict[str, list[str]] = {}
     for ref in refs:
@@ -1944,25 +2847,26 @@ def _textbook_gate(block: Block, graph: DesignGraph,
                 port_index[net] = port_seq
                 port_seq += 1
 
-    # Sink height: 0 when the gate drives an output port directly; otherwise
-    # 1 + max(height of next gates).
-    height = {ref: 0 for ref in refs}
+    # 输入侧深度分层：从主输入到输出的最长路径层号（无门级前驱为 0 列），
+    # 与教材逐级推进的画法一致（半加器的异或/与同列，全加器按位片两列）。
+    preds: dict[str, set[str]] = {ref: set() for ref in refs}
+    for ref in refs:
+        for net in in_nets[ref]:
+            pred = driver.get(net)
+            if pred is not None and pred != ref:
+                preds[ref].add(pred)
+    depth = {ref: 0 for ref in refs}
     for _ in range(len(refs) + 2):
         changed = False
         for ref in refs:
-            onet = out_net[ref]
-            base = 0 if (onet is not None and onet in port_index) else None
-            vals = [height[ch] + 1 for ch in children[ref] if ch != ref]
-            new_h = max(vals) if vals else (base if base is not None else 0)
-            if base is not None and vals:
-                new_h = max(base, max(vals))
-            if new_h != height[ref]:
-                height[ref] = new_h
-                changed = True
+            if preds[ref]:
+                new_d = 1 + max(depth[p] for p in preds[ref])
+                if new_d != depth[ref]:
+                    depth[ref] = new_d
+                    changed = True
         if not changed:
             break
-    max_h = max(height.values()) if height else 0
-    col_of = {ref: max_h - height[ref] for ref in refs}
+    col_of = {ref: depth[ref] for ref in refs}
     # Force primary-input inverters/buffers into the leftmost column.
     for ref in refs:
         kind = str(graph.components[ref].kind).upper()
@@ -2001,6 +2905,100 @@ def _textbook_gate(block: Block, graph: DesignGraph,
     for c in range(n_cols):
         layers[c].sort(key=lambda r: (target_pos(r), _natural_key_ref(r)))
 
+    # 通用门级 DAG：交替重心排序（barycenter sweeps）降低列间交叉，
+    # 再按输入来源的上下次序镜像门符号，让每对输入引脚与其源线同序。
+    variant = int(config.get("gate_layout_variant", 0) or 0)
+    bary_on = variant in (1, 3)
+    mirror_on = variant in (2, 3)
+    cand_mask = None
+    if variant >= 4:
+        import itertools as _it
+        import math as _math
+        # Mixed-radix enumeration over every within-column permutation and a
+        # well-spread mirror mask.  Duplicate permutations never occur, so a
+        # small candidate budget covers the embedding space systematically.
+        base_layers = [list(layers[_c]) for _c in range(n_cols)]
+        per_col = []
+        total_perms = 1
+        for _c in range(n_cols):
+            k = len(base_layers[_c])
+            ps = list(_it.permutations(range(k))) if k <= 5 else [tuple(range(k))]
+            per_col.append(ps)
+            total_perms *= len(ps)
+        cand = variant - 4
+        pidx = cand % max(1, total_perms)
+        for _c in range(n_cols):
+            ps = per_col[_c]
+            layers[_c] = [base_layers[_c][i] for i in ps[pidx % len(ps)]]
+            pidx //= len(ps)
+        nbits = 1 << len(refs)
+        cand_mask = (cand * 2654435761 + (cand // max(1, total_perms)) * 40503 + 17) % nbits
+    primary_nets = sorted({net for ref in refs for net in in_nets[ref]
+                           if driver.get(net) is None and net in graph.ports},
+                          key=_natural_key_ref)
+    input_rank = {net: i for i, net in enumerate(primary_nets)}
+    if bary_on and n_cols > 1 and len(refs) > 2:
+        def _src_rank(net, prev_pos, fallback):
+            pred = driver.get(net)
+            if pred is not None and pred in prev_pos:
+                return prev_pos[pred]
+            if net in input_rank:
+                return input_rank[net]
+            return fallback
+
+        for _ in range(4):
+            # forward: order each layer by mean rank of predecessor pins
+            for c in range(1, n_cols):
+                prev_pos = {r: i for i, r in enumerate(layers[c - 1])}
+                fallback = float(len(prev_pos)) / 2.0
+                def _fkey(r, prev_pos=prev_pos, fallback=fallback):
+                    rs = [_src_rank(n, prev_pos, fallback)
+                          for n in in_nets[r]]
+                    return (sum(rs) / len(rs) if rs else 1e6,
+                            _natural_key_ref(r))
+                layers[c].sort(key=_fkey)
+            # backward: order each layer by mean rank of successor gates
+            for c in range(n_cols - 2, -1, -1):
+                nxt_pos = {r: i for i, r in enumerate(layers[c + 1])}
+                fallback = float(len(nxt_pos)) / 2.0
+                def _bkey(r, nxt_pos=nxt_pos, fallback=fallback):
+                    cs = [nxt_pos[ch] for ch in children.get(r, ())
+                          if ch in nxt_pos]
+                    if not cs:
+                        return (target_pos(r), _natural_key_ref(r))
+                    return (sum(cs) / len(cs), _natural_key_ref(r))
+                layers[c].sort(key=_bkey)
+            # layer 0 also follows the top-to-bottom order of primary inputs
+            def _ikey(r):
+                rs = [input_rank[n] for n in in_nets[r] if n in input_rank]
+                return (sum(rs) / len(rs) if rs else 1e6,
+                        _natural_key_ref(r))
+            layers[0].sort(key=_ikey)
+    pos_index = {r: (c, i) for c in range(n_cols)
+                 for i, r in enumerate(layers[c])}
+    mirror_of: dict[str, int] = {}
+    for c in range(n_cols if mirror_on else 0):
+        for r in layers[c]:
+            pinmap = graph.pins.get(r, {})
+            ipins = sorted((p for p in pinmap if str(p) not in ("out", "y", "z", "f")),
+                           key=_natural_key_ref)
+            if len(ipins) != 2:
+                continue
+            ranks = []
+            for p in ipins:
+                net = pinmap[p]
+                pred = driver.get(net)
+                if pred is not None and pred in pos_index:
+                    ranks.append(pos_index[pred][1])
+                elif net in input_rank:
+                    ranks.append(input_rank[net])
+                else:
+                    ranks.append(1e6)
+            mirror_of[r] = 1 if ranks[0] > ranks[1] else 0
+    if cand_mask is not None:
+        for _i, r in enumerate(refs):
+            mirror_of[r] = 1 if ((cand_mask >> _i) & 1) else 0
+
     # X placement by column with a clean routing channel between columns.
     layer_widths = {
         c: max(_half_extents(graph, r, 0, config)[0] * 2.0
@@ -2019,9 +3017,7 @@ def _textbook_gate(block: Block, graph: DesignGraph,
         n = len(layer_refs)
         for i, ref in enumerate(layer_refs):
             y = ((n - 1) / 2.0 - i) * row_pitch
-            _place(grid, ref, 0, col_x[c], y)
-
-
+            _place(grid, ref, 0, col_x[c], y, mirror=mirror_of.get(ref, 0))
 def _natural_key_ref(ref: str) -> tuple:
     import re
     return tuple(int(part) if part.isdigit() else part.lower()

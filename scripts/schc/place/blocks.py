@@ -898,6 +898,882 @@ chains is what makes a simple CE stage collapse into a scattering of blocks.
                   refs=sorted(matched), roles=roles, info=info)]
 
 
+def _recognize_textbook_feedback_amp(graph: DesignGraph, consumed: set[str],
+                                      config: Mapping[str, Any]) -> list[Block]:
+    """Recognize collector/drain-feedback biased common-emitter/source stage.
+
+    Topology: VCC--RC--C; RB from C back to B; Cin from IN to B; Cout from C to
+    OUT; RL from OUT to ground.  Generic packing misclassifies RB as a second
+    input series part; this rigid recognizer keeps the whole stage together.
+    """
+    remaining = [ref for ref in sorted(graph.components)
+                 if ref not in consumed and graph.roles.get(ref) != ROLE_TERMINAL]
+    if len(remaining) < 6:
+        return []
+    act = [r for r in remaining if graph.roles.get(r) == ROLE_TRANSISTOR]
+    if len(act) != 1:
+        return []
+    q = act[0]; qk = str(graph.components[q].kind)
+    if qk in ("Q_npn", "Q"):
+        out_pin, ctrl_pin, ret_pin = "C", "B", "E"
+    elif qk in ("M_nmos", "M_nmos_d"):
+        out_pin, ctrl_pin, ret_pin = "D", "G", "S"
+    else:
+        return []
+    pins = graph.pins.get(q, {})
+    if not {out_pin, ctrl_pin, ret_pin} <= set(pins):
+        return []
+    out_net, ctrl_net, ret_net = pins[out_pin], pins[ctrl_pin], pins[ret_pin]
+    def kind_of(r): return str(graph.components[r].kind)
+    def nets_of(r): return {n for _, n in graph.pins.get(r, {}).items()}
+    def is_r(r): return kind_of(r).startswith("R") and graph.roles.get(r) == ROLE_TWO_TERMINAL
+    def is_c(r): return kind_of(r).startswith("C") and graph.roles.get(r) == ROLE_TWO_TERMINAL
+    def is_src(r): return kind_of(r) in tuple(config.get("source_kinds") or ("V", "VAC", "I", "VREF"))
+    others = [r for r in remaining if r != q]
+    for r in others:
+        if graph.roles.get(r) == ROLE_TWO_TERMINAL or is_src(r) or graph.roles.get(r) == ROLE_TERMINAL:
+            continue
+        return []
+    ground = {n for n, k in graph.net_kind.items() if k == "ground"}
+    power = {n for n, k in graph.net_kind.items() if k == "power"}
+    if ret_net not in ground:
+        return []
+    rc = next((r for r in others if is_r(r) and nets_of(r) <= (power | {out_net})
+               and out_net in nets_of(r)), None)
+    fb = next((r for r in others if is_r(r) and r != rc
+               and nets_of(r) == {out_net, ctrl_net}), None)
+    if rc is None or fb is None:
+        return []
+    power_net = next(iter(nets_of(rc) - {out_net}))
+    # input cap: ctrl_net <-> external signal net
+    cin = None
+    for r in others:
+        if r in (rc, fb) or not is_c(r) or ctrl_net not in nets_of(r):
+            continue
+        other = nets_of(r) - {ctrl_net}
+        if len(other) == 1 and not (other & (ground | power)):
+            cin = r; break
+    if cin is None:
+        return []
+    input_net = next(iter(nets_of(cin) - {ctrl_net}))
+    # output cap: out_net <-> output port net
+    cout = None
+    for r in others:
+        if r in (rc, fb, cin) or not is_c(r) or out_net not in nets_of(r):
+            continue
+        other = nets_of(r) - {out_net}
+        if len(other) == 1 and not (other & (ground | power)):
+            cout = r; break
+    if cout is None:
+        return []
+    out_port_net = next(iter(nets_of(cout) - {out_net}))
+    load = next((r for r in others if r not in (rc, fb, cin, cout) and is_r(r)
+                 and nets_of(r) == {out_port_net} | ground), None)
+    if load is None:
+        return []
+    supply_srcs = []; signal_srcs = {}
+    for r in others:
+        if r in (rc, fb, cin, cout, load) or not is_src(r):
+            continue
+        ns = nets_of(r)
+        if len(ns) != 2: return []
+        g = [n for n in ns if n in ground]
+        h = [n for n in ns if n not in ground]
+        if len(g) != 1 or len(h) != 1: return []
+        if h[0] == power_net: supply_srcs.append(r)
+        elif h[0] == input_net: signal_srcs[r] = h[0]
+        else: return []
+    if len(supply_srcs) != 1 or len(signal_srcs) != 1:
+        return []
+    vcc = supply_srcs[0]; vin = next(iter(signal_srcs))
+    used = {q, rc, fb, cin, cout, load, vcc, vin}
+    if used != set(remaining):
+        return []
+    roles = {q: "active", rc: "collector_load", fb: "feedback_bias",
+             cin: "input_cap", cout: "output_cap", load: "load",
+             vcc: "supply", vin: "signal_source"}
+    info = {"power": power_net, "ground": next(iter(sorted(ground))),
+            "collector": out_net, "base": ctrl_net, "output": out_port_net,
+            "input": input_net}
+    consumed.update(remaining)
+    return [Block(bid="tbfb_%s" % q, kind="textbook_feedback_amp",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
+def _recognize_textbook_switch(graph: DesignGraph, consumed: set[str],
+                                config: Mapping[str, Any]) -> list[Block]:
+    """Recognize single-transistor load switches (LED / resistor, low or high side).
+
+    Supported textbook patterns:
+      * low-side NPN / NMOS switch: emitter/source to ground, load chain
+        (R, or R+LED) from supply rail down to collector/drain;
+      * high-side PNP / PMOS switch: emitter/source to supply, load chain
+        (R+LED or R) from collector/drain down to ground.
+    Input drive is either a direct gate/base connection from a signal source or
+    a series base/gate resistor.  Everything is placed by the rigid
+    ``textbook_switch`` template so the generic packer cannot wrap a long wire
+    around the supply symbol.
+    """
+    remaining = [ref for ref in sorted(graph.components)
+                 if ref not in consumed and graph.roles.get(ref) != ROLE_TERMINAL]
+    if len(remaining) < 4:
+        return []
+    actives = [ref for ref in remaining if graph.roles.get(ref) == ROLE_TRANSISTOR]
+    if len(actives) != 1:
+        return []
+    q = actives[0]
+    qk = str(graph.components[q].kind)
+    if qk in ("Q_npn", "Q"):
+        low, out_pin, ctrl_pin, ret_pin = True, "C", "B", "E"
+    elif qk in ("M_nmos", "M_nmos_d"):
+        low, out_pin, ctrl_pin, ret_pin = True, "D", "G", "S"
+    elif qk in ("Q_pnp",):
+        low, out_pin, ctrl_pin, ret_pin = False, "C", "B", "E"
+    elif qk in ("M_pmos", "M_pmos_d"):
+        low, out_pin, ctrl_pin, ret_pin = False, "D", "G", "S"
+    else:
+        return []
+    pins = graph.pins.get(q, {})
+    if not {out_pin, ctrl_pin, ret_pin} <= set(pins):
+        return []
+    out_net, ctrl_net, ret_net = pins[out_pin], pins[ctrl_pin], pins[ret_pin]
+
+    def kind_of(ref: str) -> str:
+        return str(graph.components[ref].kind)
+
+    def nets_of(ref: str) -> set[str]:
+        return {net for _, net in graph.pins.get(ref, {}).items()}
+
+    def is_r(ref: str) -> bool:
+        return kind_of(ref).startswith("R") and graph.roles.get(ref) == ROLE_TWO_TERMINAL
+
+    def is_led(ref: str) -> bool:
+        return kind_of(ref).startswith("D_led")
+
+    def is_src(ref: str) -> bool:
+        return kind_of(ref) in tuple(config.get("source_kinds") or ("V", "VAC", "I", "VREF"))
+
+    others = [r for r in remaining if r != q]
+    for r in others:
+        if graph.roles.get(r) == ROLE_TWO_TERMINAL:
+            continue
+        if is_src(r) or graph.roles.get(r) == ROLE_TERMINAL:
+            continue
+        return []
+
+    power_nets = {n for n, k in graph.net_kind.items() if k == "power"}
+    ground_nets = {n for n, k in graph.net_kind.items() if k == "ground"}
+
+    # supply source: V between a power rail and ground
+    supply_srcs = []
+    signal_srcs = {}
+    for r in others:
+        if not is_src(r):
+            continue
+        ns = nets_of(r)
+        if len(ns) != 2:
+            return []
+        g = [n for n in ns if graph.is_ground(n)]
+        h = [n for n in ns if not graph.is_ground(n)]
+        if len(g) != 1 or len(h) != 1:
+            return []
+        if h[0] in power_nets:
+            supply_srcs.append((r, h[0]))
+        else:
+            signal_srcs[r] = h[0]
+    if len(supply_srcs) != 1:
+        return []
+    vref, power_net = supply_srcs[0]
+    if not low and ret_net != power_net:
+        return []
+    if low and ret_net not in ground_nets:
+        return []
+
+    load_refs = [r for r in others if r not in (vref,) and r not in signal_srcs
+                 and (is_r(r) or is_led(r) or kind_of(r).startswith(("L", "D")))
+                 and graph.roles.get(r) == ROLE_TWO_TERMINAL
+                 and not (is_r(r) and ctrl_net in nets_of(r))]
+    # The load chain must form a simple series path between out_net and rail/ground.
+    def find_chain(start_net: str, end_nets: set[str]):
+        # DFS over at most 3 two-terminal load parts, no repeated refs
+        def dfs(net, used, trail):
+            if len(trail) > 3:
+                return None
+            for r in load_refs:
+                if r in used:
+                    continue
+                ns = [x for x in nets_of(r)]
+                if len(ns) != 2 or net not in ns:
+                    continue
+                nxt = ns[0] if ns[1] == net else ns[1]
+                nt = trail + [(r, net, nxt)]
+                if nxt in end_nets:
+                    return nt
+                got = dfs(nxt, used | {r}, nt)
+                if got:
+                    return got
+            return None
+        return dfs(start_net, set(), [])
+
+    if low:
+        chain = find_chain(out_net, {power_net})
+    else:
+        chain = find_chain(out_net, set(ground_nets))
+    if not chain:
+        return []
+    chain_refs = [r for r, _a, _b in chain]
+    # Chain must be exactly R (+ optional LED) and use every load part, with
+    # no shunt branch left over.
+    if len(chain_refs) > 2 or not any(is_r(r) for r in chain_refs):
+        return []
+    if any(is_led(r) and not any(is_r(x) for x in chain_refs) for r in chain_refs):
+        return []
+    if set(load_refs) != set(chain_refs):
+        return []
+    if len(chain_refs) == 2 and sum(1 for r in chain_refs if is_led(r)) != 1:
+        return []
+
+    # input drive: either direct signal source on ctrl_net, or series R/C from signal net.
+    drive = [r for r in others if r not in load_refs and r != vref
+             and r not in signal_srcs]
+    input_res = None
+    signal_net = None
+    input_net = ctrl_net
+    if drive:
+        if len(drive) != 1 or not (is_r(drive[0]) or kind_of(drive[0]).startswith("C")):
+            return []
+        rr = drive[0]
+        if ctrl_net not in nets_of(rr) or len(nets_of(rr)) != 2:
+            return []
+        input_res = rr
+        signal_net = next(n for n in nets_of(rr) if n != ctrl_net)
+        input_net = signal_net
+    # signal source must sit on input_net (direct) or signal_net (through R)
+    src_in = None
+    for r, hot in signal_srcs.items():
+        if hot == input_net:
+            src_in = r
+    if src_in is None:
+        # allow direct source on ctrl_net only when no series part exists
+        return []
+    if len(signal_srcs) != 1:
+        return []
+    # all remaining refs accounted for
+    role_of: dict[str, str] = {q: "active", vref: "supply", src_in: "signal_source"}
+    for r in chain_refs:
+        role_of[r] = "switch_load"
+    if input_res is not None:
+        role_of[input_res] = "input_res"
+    if set(role_of) != set(remaining):
+        return []
+    consumed.update(remaining)
+    info = {
+        "topology": ("sw_low" if low else "sw_high") + ("_led" if any(is_led(r) for r in chain_refs) else "_r"),
+        "power": power_net, "ground": next((n for n in sorted(ground_nets)), "0"),
+        "output": out_net, "input": input_net, "base": ctrl_net,
+        "chain": list(chain), "input_res": input_res,
+    }
+    return [Block(bid="tbsw_%s" % q, kind="textbook_switch", refs=sorted(remaining),
+                  roles=role_of, info=info)]
+
+
+def _recognize_textbook_transistor_stage(graph: DesignGraph, consumed: set[str],
+                                         config: Mapping[str, Any]) -> list[Block]:
+    """单管教材电路整图识别：共射/共源开关与放大、射极/源极跟随器。
+
+    与 ``_recognize_bjt_ce_amp`` 互补：后者只收“带输入/输出耦合电容 + 负载
+    + 发射极电阻”的完整共射放大器；本识别器覆盖其它单管组合（无发射极
+    电阻的共射/开关、射极跟随器、MOS 共源/源随、带独立信号源/电源源的
+    写法）。严格整图核算：一张图里只有一个晶体管，其余全是 R/C/L 两端件
+    或独立源，并且每个件都必须归入一个明确角色，否则回退到通用路径。
+    """
+    remaining = [ref for ref in sorted(graph.components)
+                 if ref not in consumed and graph.roles.get(ref) != ROLE_TERMINAL]
+    if len(remaining) < 3:
+        return []
+    actives = [ref for ref in remaining if graph.roles.get(ref) == ROLE_TRANSISTOR]
+    if len(actives) != 1:
+        return []
+    q = actives[0]
+    q_kind = str(graph.components[q].kind)
+    pins = graph.pins.get(q, {})
+    if q_kind in ("Q_npn", "Q", "Q_pnp"):
+        out_pin, ctrl_pin, ret_pin = "C", "B", "E"
+    elif q_kind in ("M_nmos", "M_nmos_d", "M_pmos", "M_pmos_d",
+                    "J_njfet", "J", "J_pjfet"):
+        out_pin, ctrl_pin, ret_pin = "D", "G", "S"
+    else:
+        return []
+    if not {out_pin, ctrl_pin, ret_pin} <= set(pins):
+        return []
+    out_net, ctrl_net, ret_net = pins[out_pin], pins[ctrl_pin], pins[ret_pin]
+
+    source_kinds = tuple(config.get("source_kinds") or ("V", "VAC", "I", "VREF"))
+
+    def kind_of(ref: str) -> str:
+        return str(graph.components[ref].kind)
+
+    def nets_of(ref: str) -> set[str]:
+        return {net for _, net in graph.pins.get(ref, {}).items()}
+
+    def is_r(ref: str) -> bool:
+        return kind_of(ref).startswith("R") and graph.roles.get(ref) == ROLE_TWO_TERMINAL
+
+    def is_c(ref: str) -> bool:
+        return kind_of(ref).startswith("C") and graph.roles.get(ref) == ROLE_TWO_TERMINAL
+
+    def is_l(ref: str) -> bool:
+        return kind_of(ref).startswith("L") and graph.roles.get(ref) == ROLE_TWO_TERMINAL
+
+    def is_src(ref: str) -> bool:
+        return kind_of(ref) in source_kinds
+
+    others = [ref for ref in remaining if ref != q]
+    for ref in others:
+        if graph.roles.get(ref) == ROLE_TERMINAL:
+            continue
+        if is_src(ref):
+            continue
+        if graph.roles.get(ref) != ROLE_TWO_TERMINAL:
+            return []
+        if not kind_of(ref).startswith(("R", "C", "L")):
+            return []
+
+    power_nets = {net for net, klass in graph.net_kind.items() if klass == "power"}
+    ground_nets = {net for net, klass in graph.net_kind.items() if klass == "ground"}
+
+    def touches_ground(ref: str, net: str) -> bool:
+        return (net in nets_of(ref)
+                and any(graph.is_ground(n) for n in nets_of(ref) - {net}))
+
+    def touches_power(ref: str, net: str) -> bool:
+        return (net in nets_of(ref)
+                and any(graph.is_power(n) for n in nets_of(ref) - {net}))
+
+    # ---- 受控端（基极/栅极）不能接地或接电源 ---------------------------
+    if ctrl_net in ground_nets or ctrl_net in power_nets:
+        return []
+
+    # ---- 集电极/漏极负载与其供电轨 ---------------------------------------
+    cd_loads = [r for r in others if is_r(r) and out_net in nets_of(r)
+                and any(graph.is_power(n) for n in nets_of(r) - {out_net})]
+    if len(cd_loads) > 1:
+        return []
+    cd_load = cd_loads[0] if cd_loads else None
+    if cd_load is not None:
+        power_net = next(iter(n for n in nets_of(cd_load) - {out_net}
+                              if graph.is_power(n)))
+        follower = False
+    elif out_net in power_nets:
+        # 集电极/漏极直接接电源轨：射极/源极跟随器（或倒相器式开关）
+        power_net = out_net
+        follower = True
+    else:
+        return []
+
+    # ---- 发射极/源极支路 --------------------------------------------------
+    ret_is_gnd = ret_net in ground_nets
+    leg_cands = [r for r in others if is_r(r) and touches_ground(r, ret_net)]
+    bypass_cands = [r for r in others if is_c(r) and touches_ground(r, ret_net)]
+    if len(leg_cands) > 1 or len(bypass_cands) > 1:
+        return []
+    if ret_is_gnd and leg_cands:
+        return []
+    leg = leg_cands[0] if leg_cands else None
+    bypass = bypass_cands[0] if bypass_cands else None
+    leg2 = None
+    if leg is None and not follower and not ret_is_gnd and bypass is not None:
+        # 分压式射极电阻串（RE1 从 E 到中点、RE2 从 中点到地），CE 旁路整段。
+        for r_a in others:
+            if not is_r(r_a) or ret_net not in nets_of(r_a):
+                continue
+            other = nets_of(r_a) - {ret_net}
+            if len(other) != 1:
+                continue
+            mid = next(iter(other))
+            if mid in ground_nets or mid in power_nets or mid == out_net:
+                continue
+            r_b = [r for r in others if is_r(r) and r != r_a
+                   and nets_of(r) == {mid} | set(ground_nets)]
+            if len(r_b) == 1:
+                leg, leg2 = r_a, r_b[0]
+                break
+    if follower and leg is None:
+        return []
+    if not follower and leg is None and not ret_is_gnd:
+        return []
+
+    # ---- 偏置网络 --------------------------------------------------------
+    upper = [r for r in others if is_r(r) and nets_of(r) == {power_net, ctrl_net}]
+    lower = [r for r in others if is_r(r) and ctrl_net in nets_of(r)
+             and any(graph.is_ground(n) for n in nets_of(r) - {ctrl_net})]
+    if len(upper) > 1 or len(lower) > 1:
+        return []
+    r_upper = upper[0] if upper else None
+    r_lower = lower[0] if lower else None
+    if r_upper is not None and r_lower is not None and follower:
+        return []
+
+    # ---- 送进受控端的串联件：输入耦合电容 / 基极(栅极)串联电阻 ----------
+    in_series = [r for r in others
+                 if r not in (cd_load, leg, bypass, r_upper, r_lower)
+                 and (is_c(r) or is_r(r))
+                 and ctrl_net in nets_of(r) and len(nets_of(r)) == 2
+                 and not (nets_of(r) - {ctrl_net}) & (ground_nets | power_nets)]
+    # 同一时刻只接受一个串联输入件（Cin 或 RB），多个会让“哪个是输入”含糊
+    if len(in_series) > 1:
+        return []
+    in_series_ref = in_series[0] if in_series else None
+    input_net = (next(iter(nets_of(in_series_ref) - {ctrl_net}))
+                 if in_series_ref is not None else None)
+    cb_input = False
+    if (in_series_ref is None and not follower and leg is not None
+            and ret_net not in ground_nets and ret_net != ctrl_net):
+        # 共基：输入耦合电容送进发射极（发射极经 RE 接地，基极由分压偏置）
+        cb_caps = [r for r in others
+                   if r not in (cd_load, leg, bypass, r_upper, r_lower)
+                   and is_c(r) and ret_net in nets_of(r) and len(nets_of(r)) == 2
+                   and not (nets_of(r) - {ret_net}) & (ground_nets | power_nets)]
+        if len(cb_caps) == 1:
+            in_series_ref = cb_caps[0]
+            input_net = next(iter(nets_of(in_series_ref) - {ret_net}))
+            cb_input = True
+
+    # ---- 输出耦合电容 / 负载 ---------------------------------------------
+    out_src = ret_net if follower else out_net
+    out_caps = [r for r in others
+                if r not in (cd_load, leg, bypass, r_upper, r_lower, in_series_ref)
+                and is_c(r) and out_src in nets_of(r) and len(nets_of(r)) == 2
+                and not (nets_of(r) - {out_src}) & (ground_nets | power_nets)]
+    if len(out_caps) > 1:
+        return []
+    c_out = out_caps[0] if out_caps else None
+    out_net_port = next(iter(nets_of(c_out) - {out_src})) if c_out is not None else out_src
+    loads = [r for r in others
+             if r not in (cd_load, leg, bypass, r_upper, r_lower, in_series_ref, c_out)
+             and is_r(r) and out_net_port in nets_of(r)
+             and any(graph.is_ground(n) for n in nets_of(r) - {out_net_port})]
+    if len(loads) > 1:
+        return []
+    r_load = loads[0] if loads else None
+
+    # ---- 独立源：供电电源（电源轨↔地）与信号源（信号网↔地） -------------
+    supply_srcs: list[str] = []
+    signal_srcs: dict[str, str] = {}   # ref -> hot net
+    for ref in others:
+        if not is_src(ref):
+            continue
+        ns = nets_of(ref)
+        if len(ns) != 2:
+            return []
+        gnd = [n for n in ns if graph.is_ground(n)]
+        hot = [n for n in ns if not graph.is_ground(n)]
+        if len(gnd) != 1 or len(hot) != 1:
+            return []
+        if hot[0] in power_nets:
+            supply_srcs.append(ref)
+        else:
+            signal_srcs[ref] = hot[0]
+    # 信号源只能接在输入网或输出网上
+    for ref, hot in signal_srcs.items():
+        if hot not in {input_net, out_net_port}:
+            return []
+
+    # ---- 角色 -> refs 精确核算 -------------------------------------------
+    role_of: dict[str, str] = {q: "active"}
+    if cd_load is not None:
+        role_of[cd_load] = "collector_load"
+    if leg is not None:
+        role_of[leg] = "emitter_leg"
+    if leg2 is not None:
+        role_of[leg2] = "emitter_leg2"
+    if bypass is not None:
+        role_of[bypass] = "emitter_bypass"
+    if r_upper is not None:
+        role_of[r_upper] = "upper_bias"
+    if r_lower is not None:
+        role_of[r_lower] = "lower_bias"
+    if in_series_ref is not None:
+        role_of[in_series_ref] = "input_cap" if is_c(in_series_ref) else "input_res"
+    if c_out is not None:
+        role_of[c_out] = "output_cap"
+    if r_load is not None:
+        role_of[r_load] = "load"
+    for ref in supply_srcs:
+        role_of[ref] = "supply"
+    for ref in signal_srcs:
+        role_of[ref] = "signal_source"
+    if set(role_of) != set(remaining):
+        return []
+
+    # 需要至少一条明确输入或输出通路（否则只是任意搭出来的电网络）
+    if input_net is None and c_out is None and r_load is None and not signal_srcs:
+        return []
+
+    consumed.update(remaining)
+    info = {
+        "topology": ("follower" if follower else
+                     ("cb" if cb_input else
+                      ("ce" if q_kind in ("Q_npn", "Q") else "cs"))),
+        "cb_input": cb_input,
+        "power": power_net,
+        "ground": next((n for n in sorted(ground_nets)), "0"),
+        "base": ctrl_net, "collector": out_net, "emitter": ret_net,
+        "input": input_net, "output": out_net_port,
+        "ret_is_ground": ret_is_gnd,
+    }
+    return [Block(bid="tbt_%s" % q, kind="textbook_transistor_stage",
+                  refs=sorted(remaining), roles=role_of, info=info)]
+
+
+def _recognize_textbook_sallenkey(graph: DesignGraph, consumed: set[str]) -> list[Block]:
+    """识别教材 Sallen-Key 二阶低通（单位增益跟随或电阻反馈分压均可）。"""
+    remaining = [r for r in sorted(graph.components)
+                 if r not in consumed and graph.roles.get(r) != ROLE_TERMINAL]
+    ops = [r for r in remaining if str(graph.components[r].kind).upper() == "U"]
+    if len(ops) != 1:
+        return []
+    op = ops[0]
+    pins = graph.pins.get(op, {})
+    if not {"in1", "in2", "out"} <= set(pins):
+        return []
+    n1, n2, outn = pins["in1"], pins["in2"], pins["out"]
+    if n1 != outn:
+        return []
+    rs = [r for r in remaining if r != op and str(graph.components[r].kind).upper().startswith("R")]
+    cs = [r for r in remaining if r != op and str(graph.components[r].kind).upper().startswith("C")]
+    srcs = [r for r in remaining if str(graph.components[r].kind).upper() in ("V", "VAC", "I")]
+    if len(rs) < 3 or len(cs) != 2:
+        return []
+
+    def nets(r):
+        return {n for _, n in graph.pins.get(r, {}).items()}
+
+    # 串联链：IN -- Ra -- X -- Rb -- n2
+    chain = None
+    for ra in rs:
+        if n2 in nets(ra) or outn in nets(ra):
+            continue
+        na = nets(ra)
+        if len(na) != 2:
+            continue
+        for rb in rs:
+            if rb == ra or n2 not in nets(rb) or outn in nets(rb):
+                continue
+            nb = nets(rb)
+            if len(nb) != 2:
+                continue
+            mid = (na & nb) - {n2}
+            if len(mid) != 1:
+                continue
+            xnet = next(iter(mid))
+            in_net = next(iter(na - {xnet}), None)
+            if in_net is None or in_net in (n2, outn):
+                continue
+            chain = (ra, rb, xnet, in_net)
+            break
+        if chain:
+            break
+    if not chain:
+        return []
+    ra, rb, xnet, in_net = chain
+    bridge = [c for c in cs if nets(c) == {xnet, outn}]
+    shunt = [c for c in cs if n2 in nets(c) and any(graph.is_ground(n) for n in nets(c) - {n2})]
+    if len(bridge) != 1 or len(shunt) != 1:
+        return []
+    cb, csh = bridge[0], shunt[0]
+    rest = [r for r in rs if r not in (ra, rb)]
+    rl = [r for r in rest if outn in nets(r)
+          and any(graph.is_ground(n) for n in nets(r) - {outn})]
+    if len(rest) != 1 or len(rl) != 1:
+        return []
+    rload = rl[0]
+    used = {op, ra, rb, cb, csh, rload}
+    for r in srcs:
+        ns = nets(r)
+        if len(ns) != 2 or not any(graph.is_ground(n) for n in ns):
+            return []
+        hot = next(iter(ns - {n for n in ns if graph.is_ground(n)}), None)
+        if hot != in_net:
+            return []
+        used.add(r)
+    if used != set(remaining):
+        return []
+    roles = {op: "opamp", ra: "series_in", rb: "series_mid",
+             cb: "feedback", csh: "shunt", rload: "load"}
+    for r in srcs:
+        roles[r] = "signal_source"
+    consumed.update(remaining)
+    info = {"opamp": op, "n1": n1, "n2": n2, "out": outn, "x": xnet,
+            "in": in_net, "ra": ra, "rb": rb, "cb": cb, "csh": csh,
+            "load": rload, "source": srcs[0] if srcs else None}
+    return [Block(bid="sallenkey_%s" % op, kind="textbook_sallenkey",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
+
+def _recognize_textbook_opamp_cascade(graph: DesignGraph, consumed: set[str]) -> list[Block]:
+    """两级运放级联（反相×2 等）：U1→中间电阻→U2，各自带反馈电阻。"""
+    remaining = [r for r in sorted(graph.components)
+                 if r not in consumed and graph.roles.get(r) != ROLE_TERMINAL]
+    ops = [r for r in remaining if str(graph.components[r].kind).upper() == "U"]
+    if len(ops) != 2:
+        return []
+    rest = [r for r in remaining if r not in ops]
+    if any(str(graph.components[r].kind).upper() not in ("R", "V", "VAC", "I")
+           for r in rest):
+        return []
+    rs = [r for r in rest if str(graph.components[r].kind).upper().startswith("R")]
+    srcs = [r for r in rest if r not in rs]
+    if len(rs) != 5 or len(srcs) != 1:
+        return []
+    def nets(r):
+        return {n for _, n in graph.pins.get(r, {}).items()}
+    pin_ok = all({"in1", "in2", "out"} <= set(graph.pins.get(o, {})) for o in ops)
+    if not pin_ok:
+        return []
+    p1, p2 = (graph.pins[o] for o in ops)
+    if not (graph.is_ground(p1["in2"]) and graph.is_ground(p2["in2"])):
+        return []
+    m1 = p1["out"]
+    # choose order: op1 output reaches op2.in1 through one resistor
+    order = None
+    for a, b in ((ops[0], ops[1]), (ops[1], ops[0])):
+        pa, pb = graph.pins[a], graph.pins[b]
+        if graph.is_ground(pa["in2"]) and graph.is_ground(pb["in2"]):
+            mid = [r for r in rs if nets(r) == {pa["out"], pb["in1"]}]
+            if len(mid) == 1:
+                order = (a, b, mid[0]); break
+    if not order:
+        return []
+    u1, u2, r2 = order
+    n1, m1n = graph.pins[u1]["in1"], graph.pins[u1]["out"]
+    n2, m2n = graph.pins[u2]["in1"], graph.pins[u2]["out"]
+    grounded = [n for n in {p for r in rest for p in nets(r)} if graph.is_ground(n)]
+    def one(cands):
+        return cands[0] if len(cands) == 1 else None
+    rf1 = one([r for r in rs if nets(r) == {m1n, n1}])
+    rf2 = one([r for r in rs if nets(r) == {m2n, n2}])
+    load = one([r for r in rs if m2n in nets(r)
+                and any(graph.is_ground(n) for n in nets(r) - {m2n})])
+    rin_c = [r for r in rs if n1 in nets(r) and r not in (rf1, r2)
+             and not any(graph.is_ground(n) for n in nets(r))]
+    rin = one(rin_c)
+    if not (rf1 and rf2 and load and rin):
+        return []
+    inn = next(iter(nets(rin) - {n1}))
+    src = srcs[0]
+    if nets(src) != {inn, next(iter(grounded))} and not graph.is_ground(inn):
+        return []
+    if not any(net for net in nets(src) if net == inn):
+        return []
+    if len(nets(src)) != 2:
+        return []
+    used = {u1, u2, r2, rf1, rf2, load, rin, src}
+    if used != set(remaining):
+        return []
+    consumed.update(remaining)
+    roles = {u1: "opamp", u2: "opamp", r2: "series_mid", rf1: "feedback1",
+             rf2: "feedback2", load: "load", rin: "series_in", src: "signal_source"}
+    info = {"opamp1": u1, "opamp2": u2, "opamp": u1, "in": inn, "n1": n1,
+            "m1": m1n, "r2": r2, "n2": n2, "out": m2n, "rin": rin,
+            "rf1": rf1, "rf2": rf2, "load": load, "source": src}
+    return [Block(bid="opamp_cascade_%s" % u1, kind="textbook_opamp_cascade",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
+def _recognize_textbook_diff_pair(graph: DesignGraph, consumed: set[str]) -> list[Block]:
+    """教材差分对：两管对称、公共尾电阻、双集电极/漏极负载、双输入源。"""
+    remaining = [r for r in sorted(graph.components)
+                 if r not in consumed and graph.roles.get(r) != ROLE_TERMINAL]
+    act = [r for r in remaining
+           if str(graph.components[r].kind).upper().startswith(("Q", "M"))]
+    if len(act) != 2:
+        return []
+    rest = [r for r in remaining if r not in act]
+    rs = [r for r in rest if str(graph.components[r].kind).upper().startswith("R")]
+    srcs = [r for r in rest if str(graph.components[r].kind).upper() in ("V", "VAC", "I")]
+    if len(rs) != 3 or len(srcs) != 3 or len(rs) + len(srcs) != len(rest):
+        return []
+    def nets(r):
+        return {n for _, n in graph.pins.get(r, {}).items()}
+    def apins(r):
+        p = graph.pins.get(r, {})
+        if "C" in p and "B" in p and "E" in p:
+            return p["C"], p["B"], p["E"]
+        if "D" in p and "G" in p and "S" in p:
+            return p["D"], p["G"], p["S"]
+        return None
+    pa, pb = apins(act[0]), apins(act[1])
+    if pa is None or pb is None or (pa[2] != pb[2]):
+        return []
+    tail = pa[2]
+    if graph.is_ground(tail):
+        return []
+    c1, b1, _ = pa
+    c2, b2, _ = pb
+    if len({c1, c2, tail}) < 3:
+        return []
+    rt = [r for r in rs if nets(r) == {tail, next((n for n in nets(r) if graph.is_ground(n)), None)}]
+    rt = [r for r in rs if tail in nets(r)
+          and any(graph.is_ground(n) for n in nets(r) - {tail})]
+    if len(rt) != 1:
+        return []
+    rt = rt[0]
+    # supply net: shared by the two load resistors, distinct from c1/c2/tail
+    loads = {}
+    vdd = None
+    for r in rs:
+        if r == rt:
+            continue
+        ns = nets(r)
+        if len(ns) != 2:
+            return []
+        if c1 in ns:
+            loads["l1"] = r
+            other = next(iter(ns - {c1}))
+        elif c2 in ns:
+            loads["l2"] = r
+            other = next(iter(ns - {c2}))
+        else:
+            continue
+        vdd = other if vdd is None else (vdd if vdd == other else None)
+    if len(loads) != 2 or vdd is None or len(set(loads.values())) != 2:
+        return []
+    if vdd in (c1, c2, tail) or graph.is_ground(vdd):
+        return []
+    vcc = [r for r in srcs if nets(r) == {vdd, next((n for n in nets(r) if graph.is_ground(n)), None)}]
+    # source with one ground pin and hot = vdd
+    vcc = [r for r in srcs if len(nets(r)) == 2 and vdd in nets(r)
+           and any(graph.is_ground(n) for n in nets(r) - {vdd})]
+    in_srcs = [r for r in srcs if len(nets(r)) == 2
+               and any(graph.is_ground(n) for n in nets(r))
+               and next(iter(nets(r) - {n for n in nets(r) if graph.is_ground(n)}), None) in (b1, b2)]
+    s1 = [r for r in in_srcs if b1 in nets(r)]
+    s2 = [r for r in in_srcs if b2 in nets(r)]
+    if len(vcc) != 1 or len(s1) != 1 or len(s2) != 1 or len(rs) != 3:
+        return []
+    used = {act[0], act[1], rt, loads["l1"], loads["l2"], vcc[0], s1[0], s2[0]}
+    if used != set(remaining):
+        return []
+    consumed.update(remaining)
+    roles = {act[0]: "pair_left", act[1]: "pair_right", rt: "tail",
+             loads["l1"]: "load_left", loads["l2"]: "load_right",
+             vcc[0]: "supply", s1[0]: "signal_source", s2[0]: "signal_source"}
+    info = {"q1": act[0], "q2": act[1], "tail": rt, "rtail": rt,
+            "rl1": loads["l1"], "rl2": loads["l2"], "vdd": vdd,
+            "vcc": vcc[0], "src1": s1[0], "src2": s2[0],
+            "in1": b1, "in2": b2, "c1": c1, "c2": c2,
+            "active_kind": str(graph.components[act[0]].kind).upper()}
+    return [Block(bid="diff_pair_%s" % act[0], kind="textbook_diff_pair",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
+def _recognize_textbook_current_mirror(graph: DesignGraph, consumed: set[str]) -> list[Block]:
+    """教材 MOS 电流镜：两管共栅共源，左管二极管接法，基准电阻与负载电阻。"""
+    remaining = [r for r in sorted(graph.components)
+                 if r not in consumed and graph.roles.get(r) != ROLE_TERMINAL]
+    m = [r for r in remaining if str(graph.components[r].kind).upper().startswith("M")]
+    if len(m) != 2:
+        return []
+    rest = [r for r in remaining if r not in m]
+    rs = [r for r in rest if str(graph.components[r].kind).upper().startswith("R")]
+    srcs = [r for r in rest if str(graph.components[r].kind).upper() in ("V", "VAC", "I")]
+    if len(rs) != 2 or len(srcs) != 1:
+        return []
+    def nets(r):
+        return {n for _, n in graph.pins.get(r, {}).items()}
+    pts = []
+    for r in m:
+        p = graph.pins.get(r, {})
+        if not {"D", "G", "S"} <= set(p):
+            return []
+        pts.append((r, p["D"], p["G"], p["S"]))
+    (m1, d1, g1, s1), (m2, d2, g2, s2) = pts
+    if g1 != g2 or s1 != s2 or not (graph.is_ground(s1) or graph.is_ground(s2)):
+        return []
+    gate = g1
+    # one transistor is diode-connected: drain == gate
+    if d1 == gate and d2 != gate:
+        md, mi, dm, di = m1, m2, d1, d2
+    elif d2 == gate and d1 != gate:
+        md, mi, dm, di = m2, m1, d2, d1
+    else:
+        return []
+    supply_src = srcs[0]
+    sn = nets(supply_src)
+    if len(sn) != 2 or not any(graph.is_ground(n) for n in sn):
+        return []
+    vdd = next(iter(sn - {n for n in sn if graph.is_ground(n)}))
+    rref = [r for r in rs if nets(r) == {vdd, gate}]
+    rl = [r for r in rs if nets(r) == {vdd, di}]
+    if len(rref) != 1 or len(rl) != 1 or rref == rl:
+        return []
+    used = {m1, m2, rref[0], rl[0], supply_src}
+    if used != set(remaining):
+        return []
+    consumed.update(remaining)
+    roles = {md: "mirror_left", mi: "mirror_right", rref[0]: "ref_resistor",
+             rl[0]: "load", supply_src: "supply"}
+    info = {"m_ref": md, "m_out": mi, "rref": rref[0], "load": rl[0],
+            "supply": supply_src, "vdd": vdd, "gate": gate, "out": di}
+    return [Block(bid="current_mirror_%s" % md, kind="textbook_current_mirror",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
+def _recognize_textbook_cmos_inverter(graph: DesignGraph, consumed: set[str]) -> list[Block]:
+    """严格识别 CMOS 反相器整图（互补增强/耗尽对 + 可选负载电容 + 源）。"""
+    remaining = [ref for ref in sorted(graph.components)
+                 if ref not in consumed and graph.roles.get(ref) != ROLE_TERMINAL]
+    if len(remaining) < 2:
+        return []
+    mos = [r for r in remaining if str(graph.components[r].kind).upper().startswith("M_")]
+    if len(mos) != 2:
+        return []
+    kinds = {r: str(graph.components[r].kind).upper() for r in mos}
+    pmos = [r for r in mos if "PMOS" in kinds[r]]
+    nmos = [r for r in mos if "NMOS" in kinds[r]]
+    if len(pmos) != 1 or len(nmos) != 1:
+        return []
+    mp, mn = pmos[0], nmos[0]
+    pins_p, pins_n = graph.pins.get(mp, {}), graph.pins.get(mn, {})
+    if not ({"G", "D", "S"} <= set(pins_p) and {"G", "D", "S"} <= set(pins_n)):
+        return []
+    gin, dout = pins_p["G"], pins_n["G"]
+    if dout != pins_n["G"] and False:
+        return []
+    if pins_p["G"] != pins_n["G"] or pins_p["D"] != pins_n["D"]:
+        return []
+    dout = pins_p["D"]
+    sp, sn = pins_p["S"], pins_n["S"]
+    if not (graph.is_power(sp) and graph.is_ground(sn)):
+        return []
+    power_net, ground_net = sp, sn
+    others = [r for r in remaining if r not in (mp, mn)]
+    roles = {mp: "pullup", mn: "pulldown"}
+    for r in others:
+        kind = str(graph.components[r].kind)
+        nets = {n for _, n in graph.pins.get(r, {}).items()}
+        if kind.startswith("C") and nets == {dout, ground_net}:
+            roles[r] = "load_cap"
+        elif kind in ("V", "VAC", "I"):
+            if len(nets) != 2 or ground_net not in nets:
+                return []
+            hot = next(iter(nets - {ground_net}))
+            roles[r] = "supply" if hot == power_net else ("signal_source" if hot == gin else None)
+            if roles[r] is None:
+                return []
+        else:
+            return []
+    if set(roles) != set(remaining):
+        return []
+    consumed.update(remaining)
+    info = {"power": power_net, "ground": ground_net,
+            "input": gin, "output": dout}
+    return [Block(bid="cmos_inv_%s" % mp, kind="textbook_cmos_inv",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
 def _recognize_transistor_blocks(graph: DesignGraph, consumed: set[str],
                                  power: set[str], ground: set[str]) -> list[Block]:
     transistors = [ref for ref in sorted(graph.components)
@@ -1481,6 +2357,11 @@ def _recognize_textbook_bjt_amp(graph: DesignGraph, consumed: set[str],
         return []
 
     if len(qs) == 1:
+        # 单管共基/共射整图统一交给 _recognize_textbook_transistor_stage
+        # 的教材模板；这里只保留达林顿两管识别。
+        return []
+
+    if False:
         q = qs[0]
         pins = graph.pins.get(q, {})
         if not {"B", "C", "E"} <= set(pins):
@@ -1498,7 +2379,7 @@ def _recognize_textbook_bjt_amp(graph: DesignGraph, consumed: set[str],
             if len(r1) != 1 or len(r2) != 1:
                 continue
             # Input coupling: emitter for common-base, base for common-emitter
-            for mode, node in (("cb", ne), ("ce", nb)):
+            for mode, node in (("cb", ne),):
                 cin = between("C", inn, node)
                 if len(cin) != 1:
                     continue
@@ -1590,6 +2471,106 @@ def _recognize_textbook_bjt_amp(graph: DesignGraph, consumed: set[str],
     return []
 
 
+def _recognize_textbook_bridge_reg(graph: DesignGraph, consumed: set[str],
+                                   config: Mapping[str, Any]) -> list[Block]:
+    """桥式整流 + 滤波电容 + 三端稳压 IC + 输出电容/负载 整图识别。"""
+    remaining = set(graph.components) - consumed
+    sources = [ref for ref in sorted(remaining)
+               if str(graph.components[ref].kind).upper() == "VAC"]
+    if len(sources) != 1:
+        return []
+    src = sources[0]
+    src_nets = {net for _, net in graph.pins.get(src, {}).items()}
+    if len(src_nets) != 2:
+        return []
+    def nets_of(ref):
+        return {net for _, net in graph.pins.get(ref, {}).items()}
+    diodes = [ref for ref in sorted(remaining)
+              if str(graph.components[ref].kind).upper() == "D"]
+    if len(diodes) != 4:
+        return []
+    di_adj = {}
+    for d in diodes:
+        ns = nets_of(d)
+        if len(ns) != 2:
+            return []
+        for n in ns:
+            di_adj.setdefault(n, []).append(d)
+    corner = {n for n, ds in di_adj.items() if len(ds) == 2}
+    if len(corner) != 4 or not src_nets <= corner:
+        return []
+    dc = sorted(corner - src_nets)
+    if len(dc) != 2:
+        return []
+    ics = [ref for ref in sorted(remaining)
+           if str(graph.components[ref].kind).upper() in ("IC", "BLOCK")
+           or {"in", "out", "gnd"} <= set(graph.pins.get(ref, {}))]
+    if len(ics) != 1:
+        return []
+    ic = ics[0]
+    ip = graph.pins.get(ic, {})
+    if not {"in", "out", "gnd"} <= set(ip):
+        return []
+    if ip["in"] in dc and ip["gnd"] in dc and ip["in"] != ip["gnd"]:
+        pos, neg = ip["in"], ip["gnd"]
+    else:
+        return []
+    outn = ip["out"]
+    if outn in dc or outn in src_nets:
+        return []
+    others = [ref for ref in sorted(remaining)
+              if ref not in (src, ic) and ref not in diodes
+              and graph.roles.get(ref) == ROLE_TWO_TERMINAL]
+    if set(others) != (remaining - {src, ic} - set(diodes)):
+        return []
+    caps = [ref for ref in others if nets_of(ref) == {pos, neg}]
+    if len(caps) != 1:
+        return []
+    cap = caps[0]
+    branches = [ref for ref in others if ref != cap and nets_of(ref) == {outn, neg}]
+    if len(branches) not in (1, 2) or len(branches) + 1 != len(others):
+        return []
+    roles = {src: "source", cap: "filter_cap", ic: "regulator"}
+    # bridge diode roles relative to AC hot/cold and DC pos/neg
+    lefts = [d for d in diodes if src_nets & nets_of(d)]
+    hot_net = src_nets & set(nets_of(next(iter(sources))))
+    # orient: lt shares hot+pos, lb hot+neg, rt cold+pos, rb cold+neg
+    for d in diodes:
+        ns = nets_of(d)
+        if pos in ns and neg in ns:
+            return []
+        if pos in ns:
+            if len(ns & src_nets) == 1:
+                if ns & src_nets == {next(iter(set(src_nets) - set()))}:
+                    pass
+    lro = []
+    for d in diodes:
+        side = "l" if nets_of(d) & {next(iter(net for net in src_nets))} else "r"
+    # simpler: build by actual net intersections using source pin1/pin2 map
+    sp = graph.pins.get(src, {})
+    p_hot, p_cold = sp.get("1"), sp.get("2")
+    for d in diodes:
+        ns = nets_of(d)
+        if pos in ns and p_hot in ns:
+            roles[d] = "diode_lt"
+        elif neg in ns and p_hot in ns:
+            roles[d] = "diode_lb"
+        elif pos in ns and p_cold in ns:
+            roles[d] = "diode_rt"
+        elif neg in ns and p_cold in ns:
+            roles[d] = "diode_rb"
+        else:
+            return []
+    for b in branches:
+        roles[b] = "shunt"
+    consumed.update(remaining)
+    info = {"top": pos, "bottom": neg, "left": p_hot, "right": p_cold,
+            "out": outn, "source": src, "cap": cap, "ic": ic,
+            "branches": sorted(branches)}
+    return [Block(bid="textbook_bridge_reg_%s" % ic, kind="textbook_bridge_reg",
+                  refs=sorted(remaining), roles=roles, info=info)]
+
+
 def _recognize_textbook_rectifier(graph: DesignGraph, consumed: set[str],
                                  config: Mapping[str, Any]) -> list[Block]:
     """Whole-page bridge rectifier + filter + regulator/load textbook block.
@@ -1670,13 +2651,13 @@ def _recognize_textbook_rectifier(graph: DesignGraph, consumed: set[str],
         return []
     pos, neg, out, shunt, series = chosen
     real_out = out
-    # source hot / return corners
-    ground = next((n for n in src_nets if graph.is_ground(n)), None)
-    hot = next((n for n in src_nets if n != ground), None)
-    if ground is None or hot is None:
+    # source hot / return corners：桥式整流的交流源通常是浮地的两个中点，
+    # 不要求其中一端是全局地；按源符号 pin1 / pin2 区分左右。
+    sp = graph.pins.get(src, {})
+    left, right = sp.get("1"), sp.get("2")
+    if not left or not right or left == right:
         return []
     roles: dict[str, str] = {src: "ac_source"}
-    left, right = hot, ground
     for d in diodes:
         ns = nets_of(d)
         if ns == {left, pos}:
@@ -1695,10 +2676,203 @@ def _recognize_textbook_rectifier(graph: DesignGraph, consumed: set[str],
         roles[ref] = "shunt"
     consumed.update(roles)
     info = {"top": pos, "bottom": neg, "left": left, "right": right,
-            "output": real_out, "ground": ground,
+            "output": real_out, "ground": neg if graph.is_ground(neg) else None,
             "shunt": sorted(shunt), "series": series, "cap": cap, "source": src}
     return [Block(bid="textbook_rectifier_%s" % src, kind="textbook_rectifier",
                   refs=sorted(roles), roles=roles, info=info)]
+
+
+
+def _recognize_passive_ladders(graph: DesignGraph, two_refs: Iterable[str],
+                               consumed: set[str]) -> list[Block]:
+    """Recognize passive RC/RL/LC ladder networks as one textbook block.
+
+    A ladder has a series path between two endpoint nets and one or more
+    shunt elements from path nodes to the common ground.  Without this block
+    the generic chain/loop splitter cuts the series path into isolated
+    components, which then have no shared row or column.
+    """
+    allowed = {"R", "C", "L", "R_pot", "C_pol", "L_core"}
+    cand = [ref for ref in sorted(two_refs)
+            if ref not in consumed
+            and graph.roles.get(ref) == ROLE_TWO_TERMINAL
+            and str(graph.components[ref].kind) in allowed
+            and len(graph.pins.get(ref, {})) == 2]
+    if len(cand) < 3:
+        return []
+    parent = {ref: ref for ref in cand}
+    def find(x: str) -> str:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    def union(a: str, b: str) -> None:
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+    by_net: dict[str, list[str]] = {}
+    for ref in cand:
+        for net in {n for _, n in graph.pins[ref].items()}:
+            by_net.setdefault(net, []).append(ref)
+    for refs in by_net.values():
+        for other in refs[1:]:
+            union(refs[0], other)
+    groups: dict[str, list[str]] = {}
+    for ref in cand:
+        groups.setdefault(find(ref), []).append(ref)
+    blocks: list[Block] = []
+    port_nets = set(graph.ports.keys())
+    for group in groups.values():
+        if len(group) < 3:
+            continue
+        nets_in = {n for ref in group for _, n in graph.pins[ref].items()}
+        grounds = sorted(n for n in nets_in if graph.is_ground(n))
+        if len(grounds) != 1:
+            continue
+        gnd = grounds[0]
+        shunts = [ref for ref in group if gnd in {n for _, n in graph.pins[ref].items()}]
+        series = [ref for ref in group if ref not in shunts]
+        if len(shunts) < 1 or len(series) < 2:
+            continue
+        # Every non-ground net must be a node of the series path.
+        incidence: dict[str, list[str]] = {}
+        for ref in series:
+            ns = [n for _, n in graph.pins[ref].items() if n != gnd]
+            if len(ns) != 2 or ns[0] == ns[1]:
+                incidence = {}
+                break
+            for n in ns:
+                incidence.setdefault(n, []).append(ref)
+        if not incidence:
+            continue
+        non_ground = sorted(n for n in nets_in if n != gnd)
+        if any(n not in incidence for n in non_ground):
+            continue
+        if any(len(incidence[n]) > 2 for n in non_ground):
+            continue
+        ends = [n for n in non_ground if len(incidence[n]) == 1]
+        if len(ends) != 2:
+            continue
+        # Walk the series path from the preferred input end.
+        starts = [n for n in ends if n in port_nets]
+        start = starts[0] if starts else ends[0]
+        cur = start
+        prev_ref = None
+        ordered_refs: list[str] = []
+        ordered_nodes: list[str] = [start]
+        visited_nets = {start}
+        ok = True
+        while True:
+            nxt = [r for r in incidence[cur] if r != prev_ref and r not in ordered_refs]
+            if not nxt:
+                break
+            ref = nxt[0]
+            ns = [n for _, n in graph.pins[ref].items() if n != gnd]
+            other = ns[0] if ns[1] == cur else ns[1]
+            ordered_refs.append(ref)
+            prev_ref = ref
+            cur = other
+            if cur in visited_nets:
+                ok = False
+                break
+            visited_nets.add(cur)
+            ordered_nodes.append(cur)
+        if not ok or len(ordered_refs) != len(series):
+            continue
+        if len(ordered_nodes) != len(series) + 1:
+            continue
+        # A port tapping an internal ladder node would need a branch to the
+        # page edge and usually crosses the remaining rungs; leave those
+        # networks to the generic chain splitter.
+        if any(n in port_nets and n not in (ordered_nodes[0], ordered_nodes[-1])
+               for n in ordered_nodes):
+            continue
+        shunts_by_node: dict[str, list[str]] = {n: [] for n in ordered_nodes}
+        for ref in sorted(shunts):
+            other = [n for _, n in graph.pins[ref].items() if n != gnd]
+            if len(other) != 1 or other[0] not in shunts_by_node:
+                ok = False
+                break
+            shunts_by_node[other[0]].append(ref)
+        if not ok:
+            continue
+        consumed.update(group)
+        roles = {ref: "series" for ref in ordered_refs}
+        for ref in shunts:
+            roles[ref] = "shunt"
+        blocks.append(Block(bid="ladder_%s" % ordered_refs[0],
+                            kind="passive_ladder", refs=list(group),
+                            roles=roles,
+                            info={"nodes": ordered_nodes,
+                                  "order": ordered_refs,
+                                  "shunts": shunts_by_node,
+                                  "ground": gnd,
+                                  "start": ordered_nodes[0],
+                                  "end": ordered_nodes[-1]}))
+    return blocks
+
+
+def _recognize_wheatstone(graph: DesignGraph, two_refs: Iterable[str],
+                          consumed: set[str]) -> list[Block]:
+    """四臂电桥 + 跨接电阻 + 电源：整块按菱形/梯形桥式版式布局。"""
+    resistors = [ref for ref in sorted(two_refs)
+                 if str(getattr(graph.components[ref], "kind", "")).upper()
+                 in ("R", "RES", "RESISTOR") and ref not in consumed]
+    blocks: list[Block] = []
+    used: set[str] = set()
+    for bridge in resistors:
+        if bridge in used or bridge in consumed:
+            continue
+        taps = sorted({net for _, net in graph.pins.get(bridge, {}).items()
+                       if not graph.is_ground(net) and not graph.is_power(net)})
+        if len(taps) != 2:
+            continue
+        sides: dict[str, list[str]] = {}
+        ok = True
+        for tap in taps:
+            arms = [r for r in resistors if r not in (bridge,) and tap in
+                    {net for _, net in graph.pins.get(r, {}).items()}]
+            sides[tap] = [r for r in arms if len({n for _, n in graph.pins.get(r, {}).items()}) == 2]
+            if len(sides[tap]) != 2:
+                ok = False
+                break
+        if not ok:
+            continue
+        # 每臂的另一端：两条公共电源轨（一条地、一条电源/输入），且两侧配对。
+        def other_net(ref: str, tap: str) -> str | None:
+            others = [n for _, n in graph.pins.get(ref, {}).items() if n != tap]
+            return others[0] if len(others) == 1 else None
+        left_other = [other_net(r, taps[0]) for r in sides[taps[0]]]
+        right_other = [other_net(r, taps[1]) for r in sides[taps[1]]]
+        all_other = set(left_other) | set(right_other)
+        ground = [n for n in all_other if n and graph.is_ground(n)]
+        rails = [n for n in all_other if n and not graph.is_ground(n)]
+        if (len(ground) != 1 or len(rails) != 1
+                or set(left_other) != set(right_other)
+                or set(left_other) != {ground[0], rails[0]}):
+            continue
+        top, bottom = rails[0], ground[0]
+        supplies = [ref for ref in sorted(graph.components)
+                    if ref not in consumed and ref not in used and ref not in (bridge,)
+                    and len(graph.pins.get(ref, {})) == 2
+                    and {n for _, n in graph.pins.get(ref, {}).items()} == {top, bottom}]
+        if len(supplies) != 1:
+            continue
+        supply = supplies[0]
+        roles = {bridge: "bridge_load", supply: "supply"}
+        for tap, role_t, role_b in ((taps[0], "top_left", "bottom_left"),
+                                    (taps[1], "top_right", "bottom_right")):
+            for r in sides[tap]:
+                roles[r] = role_t if other_net(r, tap) == top else role_b
+        refs = list(sides[taps[0]]) + list(sides[taps[1]]) + [bridge, supply]
+        used.update(refs)
+        consumed.update(refs)
+        blocks.append(Block(bid="wheatstone_%s" % bridge, kind="wheatstone",
+                            refs=refs, roles=roles,
+                            info={"top": top, "bottom": bottom,
+                                  "left": taps[0], "right": taps[1],
+                                  "bridge": bridge, "supply": supply}))
+    return blocks
 
 
 def recognize(graph: DesignGraph, flow: FlowInfo,
@@ -1711,19 +2885,30 @@ def recognize(graph: DesignGraph, flow: FlowInfo,
     consumed.update(terminal_refs)   # 单端符号不参与链/簇识别，稍后吸附
     blocks: list[Block] = []
     blocks.extend(_recognize_textbook_digital(graph, consumed))
+    blocks.extend(_recognize_textbook_bridge_reg(graph, consumed, config))
     blocks.extend(_recognize_gate_chains(graph, consumed))
     blocks.extend(_recognize_single_gates(graph, consumed))
     two_refs = [ref for ref in sorted(graph.components)
                 if graph.roles.get(ref) == ROLE_TWO_TERMINAL]
     blocks.extend(_recognize_bjt_ce_amp_chain(graph, consumed, config))
+    blocks.extend(_recognize_textbook_sallenkey(graph, consumed))
+    blocks.extend(_recognize_textbook_opamp_cascade(graph, consumed))
+    blocks.extend(_recognize_textbook_diff_pair(graph, consumed))
+    blocks.extend(_recognize_textbook_current_mirror(graph, consumed))
     blocks.extend(_recognize_opamp_network(graph, consumed, config))
     blocks.extend(_recognize_textbook_bjt_amp(graph, consumed, config))
     blocks.extend(_recognize_textbook_rectifier(graph, consumed, config))
     blocks.extend(_recognize_textbook_555(graph, consumed, config))
+    blocks.extend(_recognize_textbook_cmos_inverter(graph, consumed))
+    blocks.extend(_recognize_wheatstone(graph, two_refs, consumed))
     blocks.extend(_recognize_bridges(graph, two_refs, consumed))
     blocks.extend(_recognize_bjt_ce_amp(graph, consumed, config))
+    blocks.extend(_recognize_textbook_feedback_amp(graph, consumed, config))
+    blocks.extend(_recognize_textbook_switch(graph, consumed, config))
+    blocks.extend(_recognize_textbook_transistor_stage(graph, consumed, config))
     blocks.extend(_recognize_transistor_blocks(graph, consumed, power, ground))
     blocks.extend(_recognize_opamp_stages(graph, consumed))
+    blocks.extend(_recognize_passive_ladders(graph, two_refs, consumed))
 
     remaining = {ref for ref in two_refs if ref not in consumed}
     anchor: set[str] = set()
@@ -1775,7 +2960,7 @@ __all__ = ["Block", "block_nets", "external_nets", "recognize"]
 # ---------------------------------------------------------------------------
 _GATE_KINDS = {"AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT",
                "BUFFER", "TRI", "SCHMITT"}
-_SEQ_KINDS = {"DFF", "DFF_EN"}
+_SEQ_KINDS = {"DFF", "DFF_EN", "JKFF"}
 
 
 def _natural_key(value: str) -> tuple:
@@ -1818,7 +3003,7 @@ def _seq_order(graph: DesignGraph, refs: Sequence[str]) -> list[str]:
 
 def _recognize_textbook_digital(graph: DesignGraph, consumed: set[str]) -> list[Block]:
     remaining = sorted(set(graph.components) - consumed)
-    if len(remaining) < 3:
+    if len(remaining) < 2:
         return []
     kinds = {ref: str(graph.components[ref].kind) for ref in remaining}
     seq_refs = [ref for ref in remaining if kinds[ref] in _SEQ_KINDS]
@@ -1848,7 +3033,7 @@ def _recognize_textbook_digital(graph: DesignGraph, consumed: set[str]) -> list[
                             "dff_en": has_dff_en})]
     # 2) Pure combinational gate DAG (larger textbook networks).
     if (all(kind in _GATE_KINDS for kind in kinds.values())
-            and len(remaining) >= 6):
+            and len(remaining) >= 2):
         consumed.update(remaining)
         return [Block(bid="textbook_gate_%s" % remaining[0],
                       kind="textbook_gate",

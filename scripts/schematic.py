@@ -1184,6 +1184,11 @@ def main(argv):
     except SpecError as exc:
         sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
         return 1
+    except ValueError as exc:
+        # schc 原生前端/校验产出的可读中文错误（未知元件类型、netlist 为空…）
+        # 直接作为 error 文案，不再套一层 "ValueError: " 前缀。
+        sys.stdout.write(json.dumps({"ok": False, "error": str(exc)}, ensure_ascii=False))
+        return 1
     except Exception as exc:  # 渲染期异常也要给可读原因
         try:
             from schematic_templates import TemplateError

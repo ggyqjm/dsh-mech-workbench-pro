@@ -406,10 +406,19 @@ def solve(design: Design, symbols: Mapping[str, Any] | None = None,
     }
 
 
-def _port_sides(port: Any) -> str:
+def _port_sides(port: Any, inferred: str | None = None) -> str:
     side = getattr(port, "side", None)
     if side in ("left", "right", "top", "bottom"):
         return str(side)
+    # Auto port placement: when the user did not spell out a side for a
+    # passive/unspecified P() port, follow the side of the symbol pin it is
+    # wired to (majority vote for multi-pin nets).  This makes high-pin-count
+    # blocks (MUX8/DECODER/SHIFT_REG...) usable without side hints while
+    # explicit sides and directional conventions stay untouched.
+    if inferred in ("left", "right", "top", "bottom"):
+        direction = str(getattr(port, "direction", "passive") or "passive")
+        if direction in ("", "passive"):
+            return inferred
     direction = str(getattr(port, "direction", "passive") or "passive")
     if direction == "in":
         return "left"
@@ -417,7 +426,55 @@ def _port_sides(port: Any) -> str:
         return "right"
     if direction == "power":
         return "bottom"
-    return "left"
+    return inferred if inferred in ("left", "right", "top", "bottom") else "left"
+
+
+def _infer_port_sides(sheet: Any, components: Mapping[str, Any],
+                      symbols: Mapping[str, Any] | None) -> dict[str, str]:
+    """Infer port sides from the connected symbol pins (passive ports only)."""
+    if not symbols:
+        return {}
+    pin_dir: dict[tuple[str, str], str] = {}
+    for comp in getattr(sheet, "components", []) or []:
+        spec = symbols.get(str(getattr(comp, "kind", "")))
+        if spec is None and isinstance(symbols, Mapping):
+            # registry may expose a callable / object; fail softly
+            try:
+                spec = symbols.get(str(comp.kind))  # type: ignore[union-attr]
+            except Exception:
+                spec = None
+        if spec is None:
+            continue
+        pins = spec.get("pins") if isinstance(spec, Mapping) else getattr(spec, "pins", None)
+        for pd in pins or []:
+            if isinstance(pd, Mapping):
+                nm = str(pd.get("name", ""))
+                dr = str(pd.get("dir", "") or "").lower()
+                if dr in ("left", "right", "up", "down"):
+                    pin_dir[(str(comp.ref), nm)] = dr
+    out: dict[str, str] = {}
+    for port in getattr(sheet, "ports", []) or []:
+        if getattr(port, "side", None) in ("left", "right", "top", "bottom"):
+            continue
+        direct = str(getattr(port, "direction", "passive") or "passive")
+        if direct not in ("", "passive"):
+            continue
+        net_name = str(getattr(port, "net", ""))
+        votes: dict[str, int] = {}
+        for net in getattr(sheet, "nets", []) or []:
+            if str(getattr(net, "name", "")) != net_name:
+                continue
+            for pref in getattr(net, "pins", []) or []:
+                comp_ref = str(getattr(pref, "component", ""))
+                pin_name = str(getattr(pref, "pin", getattr(pref, "name", "")))
+                dr = pin_dir.get((comp_ref, pin_name))
+                if dr:
+                    side = {"left": "left", "right": "right", "up": "top", "down": "bottom"}[dr]
+                    votes[side] = votes.get(side, 0) + 1
+            break
+        if votes:
+            out[str(getattr(port, "name", getattr(port, "net", "")))] = max(votes, key=votes.get)
+    return out
 
 
 def solve_pages(design: Design, symbols: Mapping[str, Any] | None = None,
@@ -451,6 +508,7 @@ def solve_pages(design: Design, symbols: Mapping[str, Any] | None = None,
         number = seq.index(page_id) + 1 if page_id in seq else index + 1
         sheet_total = len(seq)
         ports = []
+        inferred_sides = _infer_port_sides(sheet, components_by_ref, symbols)
         for port in sheet.ports:
             net_name = str(getattr(port, "net", ""))
             owners = net_pages.get((sheet.id, net_name), [])
@@ -462,7 +520,7 @@ def solve_pages(design: Design, symbols: Mapping[str, Any] | None = None,
             ports.append({"name": str(getattr(port, "name", net_name)),
                           "net": net_name,
                           "direction": str(getattr(port, "direction", "passive")),
-                          "side": _port_sides(port),
+                          "side": _port_sides(port, inferred_sides.get(str(getattr(port, "name", getattr(port, "net", ""))))),
                           "page": page_id, "sheet": sheet.id, "kind": kind,
                           "peers": [other for other in owners if other != page_id]})
         markers = []

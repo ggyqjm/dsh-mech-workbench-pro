@@ -567,6 +567,14 @@ def build_scene(labeled: dict, page: dict | None = None,
         kind = str(comp.get("kind", ""))
         pose = _pose_item(comp.get("pose") or {})
         sym = symbols.get(kind) if isinstance(symbols, dict) else None
+        if isinstance(sym, dict) and sym.get("dynamic_pins"):
+            from ..symbols.dynamic import expand_dynamic
+            from ..symbols.spec import SymbolSpec
+            try:
+                sym = expand_dynamic(SymbolSpec.from_dict(dict(sym)),
+                                     dict(comp.get("params") or {})).as_dict()
+            except Exception:
+                pass
         bbox = (transform_bbox(sym.get("bbox", [-0.5, -0.5, 0.5, 0.5]), pose, page_y_axis)
                 if isinstance(sym, dict) else Rect(
                     pose["x"] - 0.5, pose["y"] - 0.5, pose["x"] + 0.5, pose["y"] + 0.5))
@@ -720,6 +728,7 @@ def build_scene(labeled: dict, page: dict | None = None,
     for _pid, prect in annotations_mod.annotation_rects(port_annotations,
                                                           text_style):
         avoid_rects.append(prect)
+    local_ground_nets = {str(lg.get("net") or "") for lg in (labeled.get("local_grounds") or [])}
     net_items = sorted((dict(item) for item in (labeled.get("net_labels") or [])),
                        key=lambda it: (str(it.get("net", "")), str(it.get("text", "")),
                                        float(it.get("x", 0.0)), float(it.get("y", 0.0))))
@@ -730,8 +739,14 @@ def build_scene(labeled: dict, page: dict | None = None,
         kind = _rail_kind(net, net_classes.get(net) or item.get("class"))
         anchor = _rail_anchor(_horizontal_segments(wire_views, net), kind, x,
                               junction_xs, layout.content, avoid_rects) if kind else None
+        if kind and anchor is None and not _horizontal_segments(wire_views, net):
+            # 单引脚电源/地网没有水平走线可挂：标签求解器给出的锚点就是
+            # 那个引脚端点，直接在此画电源条/地梯。
+            anchor = (round(x, _NDIGITS), round(y, _NDIGITS))
         if kind and anchor is not None:
             ax, rail_y = anchor
+            if kind == "ground" and net in local_ground_nets:
+                continue
             rail_elements = _rail_symbol_elements(
                 net, text, kind, ax, rail_y, layout.content, spec, text_style,
                 wire_segments, avoid_rects)
@@ -773,6 +788,24 @@ def build_scene(labeled: dict, page: dict | None = None,
         net_label_views.append({"id": element_id, "net": net, "text": text,
                                 "x": _round(x), "y": _round(y),
                                 "rect": [_round(v) for v in rect.as_tuple()]})
+    # Local ground glyphs for DC supply sources whose return pin is drawn
+    # with its own ground ladder instead of a wire looping around the input.
+    for lg_index, lg in enumerate(labeled.get("local_grounds") or []):
+        lx, ly = float(lg.get("x", 0.0)), float(lg.get("y", 0.0))
+        lnet = "local:%s:%d" % (str(lg.get("ref") or "v"), lg_index)
+        lrail = _rail_symbol_elements(
+            lnet, "GND", "ground", lx, ly, layout.content, spec, text_style,
+            wire_segments, avoid_rects)
+        elements.extend(lrail)
+        text_el = next((el for el in lrail if str(el.get("role")) == "rail"), None)
+        if text_el is not None:
+            tsize = float(text_el.get("font_size") or text_style.size_cell * 0.82)
+            trect = _rail_text_rect(float(text_el.get("x", 0.0)),
+                                    float(text_el.get("y", 0.0)),
+                                    str(text_el.get("text", "GND")),
+                                    str(text_el.get("anchor", "middle")), tsize,
+                                    text_style)
+            avoid_rects.append(trect)
     # ---- page annotations (from label solver or generated here) ---------
     raw_annotations = labeled.get("page_annotations")
     annotation_page = str(labeled.get("page_annotations_page") or "")

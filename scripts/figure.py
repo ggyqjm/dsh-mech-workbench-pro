@@ -2334,6 +2334,10 @@ def render(spec):
         "type", "slot", "title", "xlim", "ylim", "xlabel", "ylabel", "xticks", "yticks",
         "aspect", "grid", "legend", "legend_ncol", "legend_size", "legend_loc",
         "legend_framealpha", "unit", "series", "xscale", "yscale", "placeholder",
+        # 以下键 figure.py 自身会读取（多面板布局键由 drawing_registry / presets
+        # 原样透传；zlabel 用于 3D 面板；axis_off 隐藏坐标轴；preset 走预设展开），
+        # 旧白名单漏掉导致多面板场景误报“未识别的键”。
+        "hide_xticklabels", "sharex", "zlabel", "axis_off", "preset",
     }
     _top_xs = str(spec.get("xscale") or "").strip().lower()
     _top_ys = str(spec.get("yscale") or "").strip().lower()

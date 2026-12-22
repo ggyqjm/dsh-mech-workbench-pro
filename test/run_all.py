@@ -313,6 +313,10 @@ add("schc_bjt_ce_amp_cases.py（v3.6：单级/多级 CE·CS 放大链教材模�
     [PY, os.path.join(HERE, "cases", "schc_bjt_ce_amp_cases.py")])
 add("schc_opamp_network_cases.py（三运放仪用放大/状态变量滤波器教材模板回归）",
     [PY, os.path.join(HERE, "cases", "schc_opamp_network_cases.py")])
+add("v382_fix_cases.py（v3.8.2 检验修复：figure 键白名单/exam_score 口径/未知元件报错/运放 RL 布局/中文标题/均布载荷提示）",
+    [PY, os.path.join(HERE, "cases", "v382_fix_cases.py")])
+add("v383_fix_cases.py（v3.8.3 低分批返工：P 型器件/光敏管/IGBT/Darlington/VGA 字形、贴边引脚逃逸、卷面分一票否决、可读性权重）",
+    [PY, os.path.join(HERE, "cases", "v383_fix_cases.py")])
 add("schc_anchor_gate.py（v3.0：200 类 canonical 锚点/变体/动态引脚）",
     [PY, os.path.join(PLUGIN, "tools", "schc_anchor_gate.py")])
 add("signal_cases.py（M3 信号/DSP：fourier/z/conv/sampling/dft/filter_design）",

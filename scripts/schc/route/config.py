@@ -48,7 +48,7 @@ class RouteConfig:
     body_margin: float = 0.08
     escape: float = 0.5
     bend_cost: float = 4.0
-    cross_cost: float = 2.0
+    cross_cost: float = 15.0
     length_cost: float = 1.0
     wire_clearance: float = 0.04
     pin_clearance: float = 0.0
@@ -59,6 +59,8 @@ class RouteConfig:
     differential_spacing: float = 0.5
     bundle_discount: float = 0.55
     net_order: tuple[str, ...] | None = None
+    port_order_alpha: bool = False
+    port_order_perm: int | None = None
     sheet_id: str | None = None
     optimize: bool = True
     max_expansions: int = 60_000

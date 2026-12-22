@@ -69,6 +69,46 @@ def _pack_positions(targets: Sequence[float], lo: float, hi: float,
     return [round(v, 6) for v in out]
 
 
+def _grid_pack(values: Sequence[float], lo: float, hi: float,
+               grid: float = 0.5) -> list[float]:
+    """Snap ordered border-port slots onto the routing grid when it fits.
+
+    Wires leaving a port sit on the routing lattice (0.5 cell); an off-grid
+    port forces an extra jog on every net attached to it.  Snap to the grid
+    while keeping adjacent ports at least one grid step (>= _MIN_PORT_GAP)
+    apart; if the span is too tight, keep the continuous packed result.
+    """
+    if not values:
+        return []
+    snapped = [round(float(v) / grid) * grid for v in values]
+    # keep ordering and enough room for port labels (>= one grid step)
+    for i in range(1, len(snapped)):
+        if snapped[i] < snapped[i - 1] + grid - _EPS:
+            snapped[i] = snapped[i - 1] + grid
+    if snapped[-1] > hi + _EPS:
+        snapped[-1] = round(float(hi) / grid) * grid
+        for i in range(len(snapped) - 2, -1, -1):
+            if snapped[i] > snapped[i + 1] - grid + _EPS:
+                snapped[i] = snapped[i + 1] - grid
+    if snapped[0] < lo - _EPS or snapped[-1] > hi + _EPS:
+        return list(values)
+    # do not collapse below minimum gap (0.5 grid only meets 0.6 when
+    # neighbours are one grid apart -> 0.5 < 0.6, but labels still fit
+    # horizontally; require 1.0 gap when enough span)
+    if (len(snapped) - 1) * 1.0 <= (hi - lo) + _EPS:
+        for i in range(1, len(snapped)):
+            if snapped[i] < snapped[i - 1] + 1.0 - _EPS:
+                snapped[i] = snapped[i - 1] + 1.0
+        if snapped[-1] > hi + _EPS:
+            snapped[-1] = round(float(hi) / grid) * grid
+            for i in range(len(snapped) - 2, -1, -1):
+                if snapped[i] > snapped[i + 1] - 1.0 + _EPS:
+                    snapped[i] = snapped[i + 1] - 1.0
+        if snapped[0] < lo - _EPS:
+            return list(values)
+    return [round(v, 6) for v in snapped]
+
+
 def port_slots(ports: Iterable[Any], w: float, h: float,
                margin: float = 0.30) -> list[dict[str, Any]]:
     """Compute border anchors for all ports with a non-empty name and net."""
@@ -131,12 +171,12 @@ def port_slots(ports: Iterable[Any], w: float, h: float,
                     pref = item.get("preferred_y")
                     targets.append(float(pref) if pref is not None
                                    else legacy_pos[id(item)])
-                ys = _pack_positions(targets, lo, hi)
+                ys = _grid_pack(_pack_positions(targets, lo, hi), lo, hi)
             else:
                 items = sorted(items, key=lambda item: str(item["name"]))
-                ys = [float(margin) + ((i + 1.0) / (len(items) + 1.0))
+                ys = _grid_pack([float(margin) + ((i + 1.0) / (len(items) + 1.0))
                       * (float(h) - 2.0 * float(margin))
-                      for i in range(len(items))]
+                      for i in range(len(items))], lo, hi)
             for port, y in zip(items, ys):
                 x = float(margin) if side == "left" else float(w) - float(margin)
                 slots.append({
@@ -161,12 +201,12 @@ def port_slots(ports: Iterable[Any], w: float, h: float,
                 targets = [float(item["preferred_x"])
                            if item.get("preferred_x") is not None
                            else legacy_pos[id(item)] for item in items]
-                xs = _pack_positions(targets, lo, hi)
+                xs = _grid_pack(_pack_positions(targets, lo, hi), lo, hi)
             else:
                 items = sorted(items, key=lambda item: str(item["name"]))
-                xs = [float(margin) + ((i + 1.0) / (len(items) + 1.0))
+                xs = _grid_pack([float(margin) + ((i + 1.0) / (len(items) + 1.0))
                       * (float(w) - 2.0 * float(margin))
-                      for i in range(len(items))]
+                      for i in range(len(items))], lo, hi)
             for port, x in zip(items, xs):
                 y = float(margin) if side == "bottom" else float(h) - float(margin)
                 slots.append({

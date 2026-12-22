@@ -424,6 +424,15 @@ def build_model(spec):
                 ev["Fy"] = v
             events.append(ev)
         elif t == "distributed":
+            missing = [k for k in ("x0", "x1", "q0")
+                       if k not in ld or ld.get(k) is None]
+            if missing:
+                raise SpecError(
+                    "%s（distributed 分布载荷）缺少字段 %s"
+                    % (where, "、".join("%r" % k for k in missing)),
+                    "distributed 写法：{\"type\":\"distributed\",\"x0\":0,\"x1\":6,\"q0\":-10}"
+                    "——均布只需 q0（q1 缺省等于 q0），线性变化再写终点集度 \"q1\"；"
+                    "集度向上为正、向下为负，不认 \"value\" 字段。")
             x0 = _fnum(ld, "x0", where)
             x1 = _fnum(ld, "x1", where)
             if x0 > x1:

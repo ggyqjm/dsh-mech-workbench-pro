@@ -1,6 +1,6 @@
 {
   "kind": "OSCILLATOR",
-  "class": "passive",
+  "class": "block",
   "anchor_frame": "block",
   "pins": [
     {
@@ -8,40 +8,40 @@
       "number": "1",
       "etype": "input",
       "at": [
-        -0.55,
-        0.16
+        -0.78,
+        0.18
       ],
       "dir": "left"
     },
     {
-      "name": "vcc",
+      "name": "out",
       "number": "2",
+      "etype": "output",
+      "at": [
+        0.78,
+        0.18
+      ],
+      "dir": "right"
+    },
+    {
+      "name": "vcc",
+      "number": "3",
       "etype": "power_in",
       "at": [
         0.0,
-        0.4
+        1.2
       ],
       "dir": "up"
     },
     {
       "name": "gnd",
-      "number": "3",
+      "number": "4",
       "etype": "power_in",
       "at": [
-        0.0,
-        -0.4
+        0.351,
+        -1.2
       ],
       "dir": "down"
-    },
-    {
-      "name": "out",
-      "number": "4",
-      "etype": "output",
-      "at": [
-        0.55,
-        0.0
-      ],
-      "dir": "right"
     }
   ],
   "body": [
@@ -49,24 +49,24 @@
       "op": "polygon",
       "pts": [
         [
-          -0.55,
-          -0.4
+          -0.78,
+          -1.2
         ],
         [
-          0.55,
-          -0.4
+          0.78,
+          -1.2
         ],
         [
-          0.55,
-          0.4
+          0.78,
+          1.2
         ],
         [
-          -0.55,
-          0.4
+          -0.78,
+          1.2
         ],
         [
-          -0.55,
-          -0.4
+          -0.78,
+          -1.2
         ]
       ],
       "width": 1.4
@@ -78,20 +78,20 @@
         0.0
       ],
       "text": "OSC",
-      "size": 0.62
+      "size": 0.55
     }
   ],
   "native": {
     "anchor": "center"
   },
   "bbox": [
-    -0.55,
-    -0.4,
-    0.55,
-    0.4
+    -0.78,
+    -1.2,
+    0.78,
+    1.2
   ],
   "texts": [],
   "variants": {},
   "capability": "both",
-  "description": "振荡器"
+  "description": "振荡器模块"
 }

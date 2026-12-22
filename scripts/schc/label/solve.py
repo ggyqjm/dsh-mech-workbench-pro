@@ -36,8 +36,8 @@ from .conflicts import (Obstacles, candidate_conflicts, candidate_valid, candida
                         junction_points, validate_labeled, wire_segments_from_routed)
 from .metrics import TextStyle, resolve_text_style, scaled_style
 from .model import LabelCandidate, LabelTask
-from .transform import (attr, pose_dict, spec_with_params, world_bbox,
-                        world_ink_bbox)
+from .transform import (attr, pose_dict, spec_pin_points, spec_with_params,
+                        transform_point, world_bbox, world_ink_bbox)
 
 DEFAULT_CONFIG: dict[str, Any] = {
     "font_size_pt": None,
@@ -162,6 +162,58 @@ def _component_value(comp: object) -> str:
         if value is not None and str(value) != "":
             return _fmt_value(value)
     return ""
+
+
+def _rail_pin_net_labels(sheet: object, routed: dict, symbols: object,
+                         existing: list[dict[str, Any]],
+                         page_y_axis: str = "up") -> list[dict[str, Any]]:
+    """Synthetic net-label anchors for unwired power/ground nets.
+
+    A supply net with a single pin (e.g. one resistor to VDD, no voltage
+    source symbol) never reaches the router, so it has no wire polyline and
+    therefore no net-label task.  The renderer still needs an anchor to draw
+    the supply bar / ground ladder; return the extreme pin endpoint (highest
+    for power, lowest for ground) as a net-label record.
+    """
+    existing_nets = {str(item.get("net", "")) for item in existing}
+    wired = {str(w.get("net", "")) for w in (routed.get("wires") or [])}
+    poses = routed.get("poses") or {}
+    comp_map = {str(attr(comp, "ref", "")): comp
+                for comp in (attr(sheet, "components", []) or [])}
+    out: list[dict[str, Any]] = []
+    for net in _nets(sheet):
+        name = str(attr(net, "name", ""))
+        klass = str(attr(net, "klass", ""))
+        if klass not in ("power", "ground"):
+            continue
+        if not name or name in existing_nets or name in wired:
+            continue
+        points: list[Point] = []
+        for pin_ref in attr(net, "pins", []) or []:
+            ref = str(attr(pin_ref, "component", ""))
+            pin_name = str(attr(pin_ref, "pin", ""))
+            comp = comp_map.get(ref)
+            if comp is None:
+                continue
+            pose = poses.get(ref) if isinstance(poses, dict) else None
+            if pose is None:
+                pose = attr(comp, "pose", None)
+            spec = _component_spec(symbols, comp)
+            if spec is None:
+                continue
+            for pname, local in spec_pin_points(spec):
+                if pname == pin_name:
+                    points.append(transform_point(local, pose, page_y_axis))
+                    break
+        if not points:
+            continue
+        if klass == "ground":
+            pick = min(points, key=lambda p: (p.y, p.x))
+        else:
+            pick = max(points, key=lambda p: (p.y, -p.x))
+        out.append({"net": name, "text": name,
+                    "x": round(pick.x, 6), "y": round(pick.y, 6)})
+    return out
 
 
 def _wire_polylines(routed: dict, net_name: str) -> list[list[Point]]:
@@ -1261,6 +1313,9 @@ def _solve_single(design: object, routed: dict, symbols: object,
     labeled = _build_labeled(routed, used_tasks, best["assignment"], page, styles,
                              attempt_style, cfg, components_payload,
                              symbols_payload, ports_payload)
+    labeled["net_labels"].extend(_rail_pin_net_labels(
+        sheet, routed, symbols, labeled["net_labels"],
+        str(labeled.get("page_y_axis", "up"))))
     # Publish scaling: a page wider than the 10cm exam limit is uniformly
     # reduced (cell_cm + font_pt together, so every cell-space coordinate and
     # text box stays identical) instead of overflowing D7.  Keep cell_cm >=

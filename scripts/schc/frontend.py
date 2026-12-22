@@ -364,6 +364,119 @@ def _apply_canonical(pin_map: dict[str, list[PinRef]],
                 existing.append(pin)
 
 
+# ---------------------------------------------------------------------------
+# 隐式端口方向推断
+# ---------------------------------------------------------------------------
+_PORT_INFER_SOURCES = {"V", "VAC", "I", "VREF"}
+_PORT_INFER_OPAMP_KINDS = {"U", "CMP", "OTA", "Diff", "MULT", "INA"}
+_PORT_INFER_GATE_KINDS = {
+    "AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER", "TRI",
+    "SCHMITT", "DFF", "DFF_EN", "JKFF", "TFF", "DLatch", "HA", "FA", "MUX",
+}
+_PORT_INFER_GATE_OUT_PINS = {"out", "y", "q", "qn", "qbar", "co", "cout",
+                             "sum", "s", "dout", "do"}
+_PORT_INFER_PASSIVES = {"R", "R_pot", "C", "C_pol", "L", "L_core", "D",
+                        "D_zener", "D_led", "D_schottky", "D_tvs", "D_var",
+                        "FUSE", "LAMP", "SW", "SW_push", "XTAL", "FILTER"}
+_PORT_INFER_TRANSISTOR_OUT = {"C", "D", "E", "S"}
+
+
+def _infer_passive_port_directions(components: Sequence[Component],
+                                   nets: Sequence[Net],
+                                   ports: list[Port]) -> None:
+    """无方向的 port（port_names / open_ports 写法）按连通关系推断 in/out。
+
+    旧写法把所有端口都标成 passive，于是输入/输出箭头都朝内、流向分层把
+    OUT 当源头、串联链方向反转（电阻被转 180° 后走线绕体）。这里只改
+    passive 端口：沿两端无源件做 BFS，先碰到电压源热端 → in；先碰到有源
+    输出端（运放/门输出、三极管 C/D/E/S）→ out。遇到地/电源轨即止。
+    """
+    if not any(port.direction == "passive" for port in ports):
+        return
+    comp_kind = {comp.ref: str(comp.kind) for comp in components}
+    net_pins: dict[str, list[tuple[str, str]]] = {
+        str(net.name): [(p.component, p.pin) for p in net.pins] for net in nets
+    }
+    net_klass = {str(net.name): str(net.klass) for net in nets}
+    other_net: dict[tuple[str, str], list[str]] = {}
+    pins_of: dict[str, list[tuple[str, str]]] = {}
+    for net_name, pins in net_pins.items():
+        for ref, pin in pins:
+            pins_of.setdefault(ref, []).append((pin, net_name))
+    for ref, entries in pins_of.items():
+        for pin, net_name in entries:
+            other_net.setdefault((ref, pin), []).extend(
+                other for other_pin, other in entries if other_pin != pin)
+
+    def classify(start: str) -> str | None:
+        if net_klass.get(start) in ("ground", "power"):
+            return None
+        seen: set[str] = {start}
+        frontier: list[str] = [start]
+        passed_passive = False
+        source_via_passive = False
+        for _depth in range(6):
+            hits: set[str] = set()
+            nxt: list[str] = []
+            for net in frontier:
+                for ref, pin in net_pins.get(net, []):
+                    kind = comp_kind.get(ref, "")
+                    low = pin.lower()
+                    if kind in _PORT_INFER_SOURCES:
+                        # 引脚 1/+ 为热端；2/- 接地或回流，不算方向证据
+                        if low in ("1", "+", "p", "pos", "hot", "+1"):
+                            if _depth == 0:
+                                hits.add("in")
+                            else:
+                                source_via_passive = True
+                        continue
+                    if kind in _PORT_INFER_OPAMP_KINDS:
+                        if low == "out":
+                            hits.add("out")
+                        continue
+                    if kind in _PORT_INFER_GATE_KINDS:
+                        if pin in _PORT_INFER_GATE_OUT_PINS:
+                            hits.add("out")
+                        continue
+                    if pin in _PORT_INFER_TRANSISTOR_OUT and (
+                            graph_kind_is_transistor(kind)):
+                        hits.add("out")
+                        continue
+                    if kind in _PORT_INFER_PASSIVES:
+                        passed_passive = True
+                        for other in other_net.get((ref, pin), []):
+                            if other == net or other in seen:
+                                continue
+                            if net_klass.get(other) in ("ground", "power"):
+                                continue
+                            seen.add(other)
+                            nxt.append(other)
+            if "out" in hits:
+                return "out"
+            if "in" in hits:
+                return "in"
+            frontier = nxt
+            if not frontier:
+                break
+        # 纯无源网络里，不直接接源、但经串联无源件能追到源的那一端是输出
+        # （例如 RC 低通：R 的另一端）；直接接源的 IN 已在上面判成 in。
+        if source_via_passive:
+            return "out"
+        return None
+
+    for port in ports:
+        if port.direction != "passive":
+            continue
+        direction = classify(str(port.net))
+        if direction in ("in", "out"):
+            port.direction = direction
+
+
+def graph_kind_is_transistor(kind: str) -> bool:
+    return (kind.startswith("Q_") or kind.startswith("M_")
+            or kind in ("J_npn", "J_pnj", "J_njfet", "J_pjfet", "IGBT"))
+
+
 def _elaborate_sheet(data: Mapping[str, Any], sheet_id: str,
                      styles: Mapping[str, Any]) -> Sheet:
     netlist = data.get("netlist")
@@ -505,6 +618,7 @@ def _elaborate_sheet(data: Mapping[str, Any], sheet_id: str,
                                      page_id=sheet_id,
                                      cell_cm=style_spec.cell_cm)
     constraints = list(data.get("constraints") or [])
+    _infer_passive_port_directions(components, nets, ports)
     return Sheet(id=sheet_id, components=components, nets=nets, ports=ports,
                  constraints=constraints, markers=markers, page=page)
 

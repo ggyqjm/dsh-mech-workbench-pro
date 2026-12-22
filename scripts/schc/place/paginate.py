@@ -245,7 +245,9 @@ def _split_oversized_blocks(blocks: list[Block],
         # meaningful to split.  Structured templates (opamp_stage, diff_pair,
         # amp_stage, bridge, ...) rely on named roles: cutting them by ref
         # strips those roles and used to crash compose() with StopIteration.
-        if not block.info.get("order"):
+        # Passive ladders also carry order/nodes/shunts as a coherent unit and
+        # must not be cut by ref (their shunts belong to path nodes).
+        if not block.info.get("order") or block.kind == "passive_ladder":
             out.append(block)
             continue
         order = [ref for ref in block.info.get("order") or []

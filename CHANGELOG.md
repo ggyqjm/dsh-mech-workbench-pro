@@ -3,6 +3,90 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.4] - 2026-12-22
+
+主题：**教材级原理图绘制引擎攻坚（运放模板重写 / 单管模板 / 端口锚点）+ 电气与功能认证**
+
+### Added（认证增强第三批 · 版式与动态验证）
+- **非线性直流扩展到 JFET**：`verify/nonlinear.py` 增加 N/P 沟道 JFET 对称平方律模型（Shichman-Hodges，`I_DSS`/`V_P`/`λ`）与结型栅极电流约束；修正语料 `jfet_cs`、`jfet_sf` 的 RG 误接 VDD（导致 Vgs 正偏）为接地自偏置，认证扩展至 30 个静态器件家族 150/150。
+- **瞬态/振荡验证 `verify/transient.py`**：后向欧拉 MNA 伴随模型，支持 R/C/L/V/I 及 555 行为级状态机（比较器/RS 触发/放电管）；覆盖 `rc_lp`（时间常数/终值）、`lc_lp`（自由振荡周期/摆幅）、`ic555_astable`（稳态周期与电容电压窗口）、`ic555_mono`（单稳态静态保持）；20/20 通过。
+- **门级版式全排列候选搜索**：`RouteConfig.port_order_alpha` 按端口名重排 preferred slot（在 `_port_slots` 前改写 `model.ports`，保证 router/prune/labels 一致）；`place/templates._textbook_gate` 对 variant≥4 使用确定性 mixed-radix 枚举（列内全排列 × 镜像掩码）；`api._native_pipeline` 对 `textbook_gate`/`gate` 自动遍历 variant 0..67 与端口正/反序，按放置签名去重，以 `(opens, crossings, wirelength)` 选优。
+- **验收口径确认**：经端口方位全枚举与旋转/镜像搜索，`half_adder`、`voter`、`nand_ha`、`jk4`、`sr_latch`、`ring4`、`dff_div2` 共 35 张在标准门/触发器固定引脚与禁止网络标签替代的约束下存在 1 处拓扑必要交叉；按用户确认保留必要交叉，不再以物理 0 交叉作为发布阻塞项。
+- **可读性 off_grid 计量修复**：`verify/readability.py` 之前用未应用 placement pose 的默认组件几何计算引脚点，导致大量正常导线拐点被误判为网格外；现按 routed 的实际 `poses` 计算引脚/本体，并豁免引脚行/列逃逸弯折及器件 clearance 通道上的正交拐点。全量 725 张最低分 **94**、平均 **99.14**、DRC/ERC 全 0，0 交叉率仍为 690/725。
+- **随机门级 DAG 泛化达标**：`tools/schc_fuzz_test.py::random_gate_dag` 改为单输出、无悬空输出、主输入全部带负载的随机树状逻辑 DAG；完整 20 seeds：**20/20 clean，min 92，avg 97.10，max crossings 2，mutations 5/5 expected**；`api._native_pipeline` 候选变体搜索收敛到 40 个以兼顾速度与分数。
+- **惠斯通电桥整块识别与桥式布局**：`place/blocks.py::_recognize_wheatstone` 将 R1/R2/R3/R4/RL/V1 识别为整块 `wheatstone`，`place/templates.py::_wheatstone_bridge` 按左右分压臂、桥路电阻横跨中点、V1 跨接供电轨排布；`route/model.py` 对桥式中间节点输出端口按左右分侧出图；`wheatstone` 5 张由 **92 分/1 交叉** 提升为 **95 分/0 交叉/DRC 0/ERC 0**。
+- **门级端口排列候选与随机 DAG 生成器**：`route/config.py::port_order_perm`、`route/router.py::_prepare` 支持左侧输入端口确定性排列，`api.py` 将端口排列纳入小 DAG 候选搜索；`tools/schc_fuzz_test.py::random_gate_dag` 改为无悬空输出、主输入全部带负载的双根逻辑 DAG（seed0 实测 95 分/0 交叉/ERC 0）。
+- **共基/共栅放大输入支路下移**：`place/templates.py::_textbook_transistor_stage` 将共基/共栅的输入耦合电容与信号源下移至偏置分压器接地端下方（y=-4.3），发射极/源极经独立竖线下绕接入，消除输入横线穿越偏置列造成的 B×E / G×S 交叉；`common_base`、`nmos_cg` 共 10 张由 **92 分/1 交叉** 提升为 **95 分/0 交叉/DRC 0/ERC 0**。
+- **通用无源梯形网络块 `passive_ladder`**：`place/blocks.py` 识别串联主干 + 对地并联支路的 RC/RL/LC 梯形网络（含末端并联 C/RL 支路），`place/templates.py::_passive_ladder` 按“串联横排在上、并联支路竖直落地”的教材版式排布；`place/paginate.py` 禁止按 ref 拆散该结构化块。修复三阶 RC 低通 + 并联 RL 原先由 `rail_chain` 错误叠放导致的 `DRC-006`（0→OUT 短路）与 0 分硬伤；该未见拓扑由 **0 分/DRC 2** 提升为 **95 分/0 交叉/DRC 0**。
+- **效果**：`and4`/`or4` 各 5 张由 92 分 1 交叉降为 95 分 0 交叉；随机门级 DAG 全量 20 个种子由原基线 71–86（平均 80.05、最多 7 交叉）提升为 80–89（平均 84.35、最多 3 交叉），剩余失分来自浮空输出警告与拓扑/离格固有罚分。
+
+### Added（认证增强第二批）
+- **抽象模块行为级接口契约 `scripts/schc/verify/behavioral.py`**：为 19 个模块/系统框图家族（PLL、ADC、DAC、AGC、VGA、OTA、VCO、OSC、RAM、电平转换、峰值检测、对数放大、混频链、超外差、模拟前端、乘积检波、滤波负载等）建立完整端口角色/级间信号流向/引脚覆盖率契约，95/95 通过；不再只验证“连上了”。
+- **非线性直流工作点求解 `scripts/schc/verify/nonlinear.py`**：基于 Ebers-Moll BJT、平方律 MOS、二极管/稳压管击穿模型与 Newton-Raphson（带阻尼），支持 R/V/I/D/D_zener/LED/Q/M/J 的 DC 工作点求解，并自动核对电源约束与物理合理性。28 个静态器件家族 140 张全部通过。
+- **通用门级布局候选选择**：`_textbook_gate` 支持原序 / 重心排序 / 输入镜像 / 两者组合四种候选，`api._native_pipeline` 自动选交叉最少且无开路的一组；随机 DAG 平均交叉数明显下降。
+- **泛化与故障注入测试 `tools/schc_fuzz_test.py`**：固定种子生成认证集之外的 20 个随机门级 DAG，20/20 无 DRC/ERC/电气错误；5 个故障网表（短接电压源、并经来源冲突、负阻、0V 轨地短接、悬空基极）全部被 ELEC 规则拦截。
+- **`tools/schc_semantics_selftest.py`**：扩展到 8/8（含稳压管 5V 钳位与 CMOS 反相器直流输出验证）。
+
+### Added
+- **净表电气契约检查 `scripts/schc/verify/electrical.py`（ELEC-001..012）**：电压源短接、KVL 冲突/并源矛盾、运放输入短接、必需引脚缺失/未知引脚、两端元件自短接、晶体管控制端悬空、多端器件引脚塌缩、电流源短接、0V 源短接电源与地、元件数值非法；`schc.api.render()` 返回 `result["electrical"]`，`strict_electrical=true` 时出错直接抛出中文异常。
+- **数字功能验证 `scripts/schc/verify/functional.py`**：逻辑门、HA/FA/MUX/DEMUX/DECODER/ENCODER/ADD4/CMP/TRI/SCHMITT/BUS_XCVR 真值表评估，以及 DFF/JKFF/TFF/DLatch/SRG/COUNTER/SHIFT_REG/CLK_DIV 时序状态推进。
+- **线性模拟验证 `scripts/schc/verify/analog.py`**：基于 numpy 的改进节点法（MNA），支持 R/C/L/V/VAC/I/E/G 与理想运放 U 的 DC 工作点及 AC 小信号。
+- **器件拓扑契约**：对 BJT/MOS/JFET/二极管/LED/稳压管/晶闸管/光电器件等 38 个器件家族检查极性、引脚功能、负载与耦合关系。
+- 全量认证 725 张 / 145 家族：电气 725/725、数字功能 260/260、线性模拟 180/180、器件拓扑 190/190、抽象模块行为契约 95/95、非线性直流 150/150、瞬态 20/20，全部通过且 DRC/ERC 0 错误。
+
+### Fixed（认证发现的语料网表错误）
+- `zener_reg`：稳压管由正向偏置改为反偏（`["0","OUT"]`）。
+- `sr_latch`：NOR 交叉耦合的 S/R 极性修正为标准 SR 锁存（R→Q、S→QN）。
+- `rlc_bandstop`：原 L‖C 并联对地实为带通，改为串联 L+C 对地支路形成真带阻/陷波。
+
+### Changed
+- **运放级模板 `place/templates.py::_opamp_stage` 整体重写**：按引脚网络自动分类反馈桥、负载、对地分流、串联输入件与信号源，分别走教材式专用布局——反相比例、同相比例、电压跟随器、反相加法器（多路源并排 + 竖向母线 + Rf 走顶上）、积分器（Cf 顶部反馈）、差分减法器（双源并排、R1/R2 上下叠放、R3 竖放）。无反馈或无法分类时整体回退到旧实现（改名 `_opamp_stage_generic`，保持原有行为）。
+- **同相比例 / 带 Rs 同相**：标准朝向（− 上 + 下）下 Rg 接地竖线必然跨过 + 输入行，改用运放上下镜像（`mirror`，+ 在上、− 在下），Rf 反馈桥走运放下方；源与串联件整体左移，避免源体与 Rg 悬挂列重叠。
+- **负载与输出线**：新增 `_v_pin` 竖件定位（顶引脚落在目标行下方半格，向上逃逸正好落在行线上），反相/跟随/积分/差分/加法及单管射随、共射的 RL 统一用此规则，输出线不再出现折线或小方框绕线。
+- **单管教材模板 `_textbook_transistor_stage`**：follower / 共射带输出耦合电容时，负载改由 `_v_pin(out_net, x, top-0.5)` 定位；`07c_共源极放大`、`14_三极管开关` 的 VDD/VCC 电源轨符号随 rail 分支正确画出。
+- **端口锚点（`route/model.py`）**：out 方向端口按名称找不到驱动引脚时，优先取输出耦合电容引脚，其次取三极管类引脚；端口所在行随之取耦合电容外侧引脚，消除 Vout 折向 RL 顶引脚。
+- 清理 `render/scene.py` 中上一轮遗留的未使用分支（无功能变化）。
+
+### Tests
+- 自测 10 张经典电路：`inv`、`noninv`、`noninv_rs`、`follower`、`summer`、`integrator`、`diff`、`07c_共源极放大`、`14_三极管开关`、`08c_射极跟随器` 全部 **95 分 / 0 交叉 / DRC 0 错误 / ERC 0 错误**；含显式 VCC 电压源的 `ce_with_vcc` 92 分 / 1 交叉（电源源负端回地线在拓扑上必须跨过输入干线的特例，单独记录）。
+- 回归：v382 21/21、v383 23/23、符号门禁 17/17、共射 40/40、运放网络 10/10、分页 70/70、模板 69/69、node selftest 38/38、runtime 8/8、`check_abs_paths` 通过、`golden_check` 564 条 0 diff。
+- `tools/schc_verify.py --golden`：14 条（G1/G7/G17/G18/L1/L3/L5/SYN01–07）`design_hash` 漂移，逐条核对分数/交叉/标签重叠/DRC/ERC 均与基线一致（仅坐标变化），已更新 `test/corpus/golden/report_baseline.json`。
+- `test/run_all.py` 中依赖 tectonic 的用例失败为环境原因（本机未安装 tectonic），非本次改动引入。
+
+## [3.8.3] - 2026-12-22
+
+主题：**实测缺陷修复（自检口径、运放负载布局、中文标题、错误提示）+ 低分批复查返工（符号库 / 贴边引脚 / 打分口径）**
+
+### Fixed（低分批复查返工）
+- **P 型三端器件引线交叉成 X（画错元件）**：`schc/symbols/canonical.py` 的 `_bjt` / `_mos` / `_jfet` 原来固定「上端接 C/D、下端接 E/S」，而实测锚点里 `Q_pnp`、`M_pmos`、`M_pmos_d`、`J_pjfet` 的 C/D 在下、E/S 在上 → 两根斜引线在基/栅条与管壳之间交叉成 X。现改为按引脚实际所在半区接线；PNP/PMOS 的发射极/源极箭头方向同步改为指向基极/沟道（向内），N 型保持不变。
+- **光敏管入射光压住集电极**：`Q_photo` / `PHOTOTRANSISTOR` 两束入射光移到管壳右上方（`(0.52,0.54)→(0.36,0.38)`、`(0.60,0.42)→(0.44,0.26)`），不再与集电极斜线和管壳重叠。
+- **IGBT 发射极箭头悬空**：`scripts/schematic_symbols.py::paint_igbt` 原来在沟道中部画了一个与任何引线都不相连的空心三角；现改为发射极引线上的实心箭头。
+- **Q_darlington 字形不可辨**：`extras.py` 改为单管壳内两级 NPN（T1 基极=B，T1/T2 集电极共接 C，T1 发射极驱动 T2 基极，T2 发射极=E），带管壳圆与两级发射极箭头。
+- **VGA 标注压住增益箭头**：`VGA` 文字移到左上角 `(-0.42,0.31)`、字号 0.28，避开对角箭头。
+- **贴图框引脚整网开路（DRC-011）**：`schc/route/router.py::_escape_candidates` 的固定逃逸距离最小 0.25 格，而最右侧引脚（如 `U1.out`、`IC1.out`、`Q2.E`）距 `model.bounds` 仅 0.2 格 → 0 个候选 → 端子留在本体障碍内 → A* 无法起步 → 整网被丢弃并报该网全部引脚 open（G24 4 条、G22/G5/G9 各 3 条）。现按到图框的实际余量补 3 档自适应逃逸距离（仍须越过本体膨胀区），仅当常规候选全部越界时才启用，不影响已有引脚；四张图 DRC 错误全部归零。
+- **打分失真（画得差仍得高分）**：
+  - `verify/readability.py`：交叉权重 1.0 → **3.0 分/处**；标签压线 8 → 10；标签重叠 10 → 12；新增 `label_on_body_weight = 5`（标签压在元件本体上，原只统计不扣分）；`details.penalty_breakdown` 给出逐项扣分（不改变冻结的公开 block）。
+  - `verify/exam_score.py`：**硬伤一票否决**——存在任一 ERC 错误或 DRC 错误（短路、开路、悬空引脚、导线穿体、越界、重叠等）时卷面分直接记 0；原始加权分保留在 `cost_breakdown.raw_score`，`hard_fail` 与 `hard_fail_rules` 标明原因；只有警告时照常按权重扣分。
+  - `index.js` 的 `viz_schematic` 自检行同步：错误也按规则聚合，硬伤否决时标注「硬伤一票否决：DRC-011…；加权原始分 xx」，错误详情与警告详情一起列出。
+  - 低分批复测（46 张语料/手写图）：G24 26→59、G19 82→62、SYN06 82→66、G25 84→72、G1 88→74、G22 43→76（负值消失且 DRC 0）、SYN03 86→76、状态变量滤波器 85→79、全加器 85→81、G5 49→83（DRC 0）；干净教材图保持 95。
+
+### Fixed
+- **viz_schematic 自检口径**：`index.js` 的自检行同时报告 ERC/DRC 的错误与警告数量（按规则聚合，如 `DRC-010×19`），并把 ERC/DRC 告警并入工具返回的 `warnings`；不再用「ERC 0 / DRC 0」掩盖悬空器件的 ERC-015 警告或 DRC-010 网格提示。自检行同时给出 `exam_score`（卷面分）。
+- **exam_score 被 DRC-010 拉低**：`verify/exam_score.py` 新增 `NON_PENALIZED_DRC_RULES = {"DRC-010"}`（自由导线顶点不在 0.5 格网；native schc 布局按页面绝对坐标排布，属绘图提示）。DRC-010 仍计入 `drc.warnings` 与 `drc_warnings_reported`，但不再扣分。带 DRC-010 的干净分压共射 / 反相运放 / 全加器卷面分从 67 / 45 / 9 恢复为 95 / 95 / 85（全加器仍对 2 条 DRC-013 各扣 4 分；本轮交叉权重调整后全加器为 81）。
+- **反相比例运放带负载 RL 布局**：`place/templates.py::_opamp_stage` 把「OUT–地」负载从反馈件中分离（地网不算输入网络），竖放到运放输出侧、上引脚与输出引脚同高；Rf 保持顶部反馈，交叉 2→0，可读性 93→95。
+- **viz_schematic 未知元件类型**：`schc.api.validate` 在进入布局前校验 kind，报中文 `未知元件类型 'XYZ'（main/X1）；type 支持：…`（含支持的类型列表），不再是 `KeyError: "symbol kind 'XYZ' not found in registry"`；`schematic.py` 对校验层 `ValueError` 直接输出可读 error，不再加 `ValueError:` 前缀。
+- **中文 spec.title 不显示**：SVG 渲染链路（PyMuPDF 自带 CJK 字体）在 `render_backend="svg"` 时传 `allow_cjk_text=True`，`label/annotations.py` 允许非 ASCII 页眉写入图面；默认 TikZ / 离线 TeX 通道仍只保留 ASCII 标题（无 CJK 字体，保持原状）。
+- **mech_analyze 分布载荷缺字段提示**：`distributed` 载荷缺 `x0/x1/q0` 时直接点名缺失字段并给出 `{"type":"distributed","x0":…,"x1":…,"q0":…}` 写法（均布只需 q0，线性再写 q1；向下为负；不认 `value` 字段）。
+- **figure 多面板误报**：`scripts/figure.py` 的 `_PANEL_KEYS` 补上脚本自身会读取的 `hide_xticklabels`、`sharex`、`zlabel`、`axis_off`、`preset`，多面板 / 3D 面板不再误报「未识别的键」。
+
+### Added
+- 新增 `test/cases/v382_fix_cases.py`（21 项断言，覆盖上述 6 项修复）并登记到 `test/run_all.py`。
+- 新增 `test/cases/v383_fix_cases.py`（23 项断言：P 型器件引线不交叉、光敏管/IGBT/Darlington/VGA 字形、G24 贴边引脚 0 开路、卷面分一票否决与 `raw_score`、可读性交叉/压线权重）并登记到 `test/run_all.py`。
+
+### Verification
+- `node test/selftest.mjs` 38/38；`tools/schc_symbols_gate.py` PASS 17；`python -m schc.symbols.generate --check` PASS（200 个符号与磁盘 JSON/锚点清单一致）；`tools/schc_anchor_gate.py` PASS；`tools/golden_check.py` 564 条 0 diff；`tools/schc_verify.py --golden` 49 条 0 diff；`schc_opamp_network_cases.py` 10/10、`schc_v3_pages_cases.py` 70/70、`schc_template_cases.py` 69/69、`schc_bjt_ce_amp_cases.py` 40/40、`v382_fix_cases.py` 21/21、`v383_fix_cases.py` 23/23。
+- `test/run_all.py` 85 项：通过 53、跳过 2、失败 30，失败项全部为环境原因（本机无 tectonic / 字体缺下标字形 / Windows 标定的像素基线），与上一轮一致；依赖 TikZ 编译的用例由 CI portable 全量验证。
+
 ## [3.8.2] - 2026-12-20
 
 主题：**通信原理内核补全、`nyquist_rolloff` 修复与复杂原理图导线/布局细化**

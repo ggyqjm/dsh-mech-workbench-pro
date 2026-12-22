@@ -28,9 +28,10 @@ DEFAULTS: dict[str, Any] = {
     "font_pt": 10.0,
     "cell_cm": 1.0,
     "wire_budget_per_net": 6.0,
-    "label_overlap_weight": 10.0,
-    "label_on_wire_weight": 8.0,
-    "crossing_weight": 1.0,
+    "label_overlap_weight": 12.0,
+    "label_on_wire_weight": 10.0,
+    "crossing_weight": 3.0,
+    "label_on_body_weight": 5.0,
     "wire_excess_weight": 0.2,
 }
 
@@ -121,6 +122,12 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
     route = model.routed_dict(routed)
     lab = model.labeled_dict(labeled)
     reg = model.as_symbols(symbols)
+    # 组件引脚/本体必须按布线结果中的实际摆放坐标计算；此前用默认 pose，
+    # 导致引脚点全落在原点附近，所有导线拐点都被误判为 off_grid。
+    placed = d
+    _poses = dict(route.get("poses") or {})
+    if _poses and reg:
+        placed = drc._placed_design(d, _poses)
     cfg = _cfg(config)
     # The label solver publishes the exact text style it used; use it for any
     # label that carries no explicit rect instead of guessing from defaults.
@@ -187,7 +194,6 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
     # label on body (extra detail, not part of the frozen block)
     body_rects: list[Rect] = []
     if reg:
-        placed = d
         for geom in model.component_geometry(placed, reg).values():
             if geom.body_rect is not None:
                 body_rects.append(geom.body_rect)
@@ -202,12 +208,30 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
     grid_tol = float((config or {}).get("grid_tol", drc.DEFAULTS["grid_tol"]))
     pin_points: list[Point] = []
     if reg:
-        for geom in model.component_geometry(d, reg).values():
+        for geom in model.component_geometry(placed, reg).values():
             pin_points.extend(geom.pins.values())
+    # 绕器件本体的安全间距通道（body 边外扩 wire_clearance 的平行线）
+    # 是正交布线主动避障产生的合法拐点，不属于任意漂移的网格外点。
+    body_lanes: list[float] = []
+    for _b in body_rects:
+        for _e in (_b.x0, _b.x1, _b.y0, _b.y1):
+            for _d in (-0.12, -0.08, -0.04, 0.0, 0.04, 0.08, 0.12):
+                body_lanes.append(_e + _d)
     off_grid: list[list[float]] = []
     for seg in segments:
         for p in (seg.a, seg.b):
             if any(p.distance_to(q) <= drc.DEFAULTS["pin_tol"] for q in pin_points):
+                continue
+            # 导线在引脚行/列上的逃逸弯折（纯正交引线下不可避免）不属于
+            # 自由布线网格点；只惩罚真正悬空的任意坐标拐点。
+            if any(abs(p.x - q.x) <= drc.DEFAULTS["pin_tol"]
+                   or abs(p.y - q.y) <= drc.DEFAULTS["pin_tol"]
+                   for q in pin_points):
+                continue
+            if body_lanes and any(
+                    abs(p.x - _l) <= drc.DEFAULTS["pin_tol"] * 0.5
+                    or abs(p.y - _l) <= drc.DEFAULTS["pin_tol"] * 0.5
+                    for _l in body_lanes):
                 continue
             if abs(p.x / grid - round(p.x / grid)) > grid_tol or \
                abs(p.y / grid - round(p.y / grid)) > grid_tol:
@@ -219,11 +243,13 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
     net_count = sum(len(sheet.nets) for sheet in d.sheets)
     budget = cfg["wire_budget_per_net"] * max(1, net_count)
     excess = max(0.0, length - budget)
-    penalty = (cfg["label_overlap_weight"] * len(overlap_pairs)
-               + cfg["label_on_wire_weight"] * len(on_wire)
-               + cfg["crossing_weight"] * min(crossings, 20)
-               + cfg["wire_excess_weight"] * min(excess, 50)
-               + 0.5 * min(len(off_grid), 10))
+    p_overlap = cfg["label_overlap_weight"] * len(overlap_pairs)
+    p_on_wire = cfg["label_on_wire_weight"] * len(on_wire)
+    p_on_body = cfg["label_on_body_weight"] * len(on_body)
+    p_cross = cfg["crossing_weight"] * min(crossings, 20)
+    p_excess = cfg["wire_excess_weight"] * min(excess, 50)
+    p_offgrid = 0.5 * min(len(off_grid), 10)
+    penalty = p_overlap + p_on_wire + p_on_body + p_cross + p_excess + p_offgrid
     score = int(round(max(0.0, 100.0 - penalty)))
     status = "pass"
     if not segments and not rects:
@@ -238,7 +264,21 @@ def analyze(design: ir.Design | Mapping[str, Any], routed: Any = None,
             "labels": len(rects),
             "estimated_rects": estimated,
             "label_on_body": len(on_body),
+            "label_on_body_items": [label_items[i].get("text")
+                                    for i in on_body],
             "off_grid": off_grid,
+            "penalty_breakdown": {
+                "label_overlap": round(p_overlap, 2),
+                "label_on_wire": round(p_on_wire, 2),
+                "label_on_body": round(p_on_body, 2),
+                "crossings": round(p_cross, 2),
+                "wire_excess": round(p_excess, 2),
+                "off_grid": round(p_offgrid, 2),
+            },
+            "weights": {k: cfg[k] for k in (
+                "label_overlap_weight", "label_on_wire_weight",
+                "crossing_weight", "label_on_body_weight",
+                "wire_excess_weight")},
             "overlap_pairs": [[label_items[i].get("text"),
                                label_items[j].get("text")]
                               for i, j in overlap_pairs],

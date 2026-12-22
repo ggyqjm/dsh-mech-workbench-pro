@@ -82,17 +82,30 @@ def _expand_ic(spec: SymbolSpec, params: dict[str, Any], *,
     if config is None:
         config = default_pins
     pins = []
+    body = _box(w, h)
     for item in config:
         name, side, offset = _normalize_pin(item)
         if side == "left":
             pins.append(_pin(name, -w, offset * h, "left"))
+            body.append({"op": "text", "at": [-w + 0.16, round(offset * h, 6)],
+                         "text": str(name), "size": 0.42})
         elif side == "right":
             pins.append(_pin(name, w, offset * h, "right"))
+            body.append({"op": "text", "at": [w - 0.16, round(offset * h, 6)],
+                         "text": str(name), "size": 0.42})
         elif side == "top":
             pins.append(_pin(name, offset * w, h, "up"))
+            body.append({"op": "text", "at": [round(offset * w, 6), h - 0.14],
+                         "text": str(name), "size": 0.42})
         else:
             pins.append(_pin(name, offset * w, -h, "down"))
-    return _box(w, h), pins, [-w, -h, w, h]
+            body.append({"op": "text", "at": [round(offset * w, 6), -h + 0.16],
+                         "text": str(name), "size": 0.42})
+    label = params.get("type")
+    if label not in (None, ""):
+        body.append({"op": "text", "at": [0.0, 0.0], "text": str(label),
+                     "size": 0.80})
+    return body, pins, [-w, -h, w, h]
 
 
 def _expand_header(spec: SymbolSpec, params: dict[str, Any]

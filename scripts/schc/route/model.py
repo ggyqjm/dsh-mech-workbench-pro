@@ -500,11 +500,95 @@ def build_sheet_model(sheet: ir.Sheet, placement: Any, symbols: Any,
                            if str(getattr(pin, "pin", getattr(pin, "name", ""))).lower()
                            in ("q", "qn", "out", "y", "z", "f", "co", "cout", "sum")
                            or str(getattr(pin, "pin", getattr(pin, "name", ""))).lower().startswith("out")]
+                if not drivers:
+                    # 单管电路的输出端口：驱动源是输出耦合电容的外侧引脚，
+                    # 或直接取自三极管/场效应管的 c/d/e/s 引脚；负载电阻引脚
+                    # 不参与取均值，避免端口行落在输出线与负载顶引脚之间。
+                    rail_keys = set()
+                    for _net in net_by_name.values():
+                        if str(getattr(_net, "klass", "")) in ("ground", "power"):
+                            for _p in getattr(_net, "pins", []) or []:
+                                rail_keys.add((str(getattr(_p, "ref", "")),
+                                               str(getattr(_p, "pin", getattr(_p, "name", "")))))
+                    _ALL_PIN_NAMES = None
+                    caps = []
+                    for pin in net.pins:
+                        if str(getattr(components.get(pin.ref), "kind", "")) not in (
+                                "C", "CAP", "CAPACITOR", "CP", "CPOL"):
+                            continue
+                        # 退耦/负载电容（另一端接地或电源）不是输出驱动源；
+                        # 只有串联输出耦合电容的外侧引脚才代表输出端口行。
+                        comp_pins = getattr(components.get(pin.ref), "pins", None) or []
+                        on_rail = False
+                        for cp in comp_pins:
+                            cpname = str(getattr(cp, "name", getattr(cp, "pin", "")))
+                            if (str(pin.ref), cpname) == (str(pin.ref),
+                                                          str(getattr(pin, "pin", getattr(pin, "name", "")))):
+                                continue
+                            if (str(pin.ref), cpname) in rail_keys:
+                                on_rail = True
+                                break
+                        if not on_rail:
+                            caps.append(pin)
+                    if caps:
+                        drivers = caps
+                    else:
+                        trans = [pin for pin in net.pins
+                                 if str(getattr(components.get(pin.ref), "kind", ""))
+                                 in ("Q", "M", "J", "T", "Q_npn", "Q_pnp")]
+                        if trans:
+                            drivers = trans
                 if drivers:
                     anchor_pins = drivers
+            elif str(entry["direction"]).lower() in ("in", "input"):
+                # 逻辑门网络的输入端口对齐到最靠左那一列门的引脚行（同列取
+                # 最上面的引脚），使输入线先进入首列门，再由分接点向后级分支。
+                min_x = min(float(pin.point.x) for pin in net.pins)
+                left_pins = [pin for pin in net.pins
+                             if float(pin.point.x) <= min_x + 1e-6]
+                anchor_pins = [max(left_pins, key=lambda p: float(p.point.y))]
             entry["preferred_y"] = round(sum(pin.point.y for pin in anchor_pins) / len(anchor_pins), 6)
             entry["preferred_x"] = round(sum(pin.point.x for pin in anchor_pins) / len(anchor_pins), 6)
         port_rows.append(entry)
+    # 并行双门共享两个输入（半加器 XOR+AND、多数表决器首级 AND+OR）：
+    # 输入端口放在两门引脚行的上/下方，形成上下两条母线分接，避免两个
+    # 端口都挤在门引脚行后被迫在门左侧交换上下次序产生交叉。
+    _gate_kinds = {"AND", "NAND", "OR", "NOR", "XOR", "XNOR", "NOT", "BUFFER",
+                   "TRI", "SCHMITT"}
+    _in_rows = [e for e in port_rows
+                if str(e.get("direction") or "").lower() in ("in", "input")]
+    _in_rows_by_net = {str(e.get("net") or ""): e for e in _in_rows}
+    if len(_in_rows_by_net) == 2:
+        _items = list(_in_rows_by_net.items())
+        _nets_pins = []
+        for _n, _e in _items:
+            _spec = net_by_name.get(_n)
+            _ps = [p for p in (getattr(_spec, "pins", None) or [])
+                   if str(getattr(components.get(p.ref), "kind", "")).upper() in _gate_kinds]
+            _nets_pins.append(_ps)
+        if all(len(ps) >= 2 for ps in _nets_pins):
+            _sets = [{str(p.ref) for p in ps} for ps in _nets_pins]
+            if len(_sets[0] & _sets[1]) >= 2:
+                _ys = [float(p.point.y) for ps in _nets_pins for p in ps]
+                _items[0][1]["preferred_y"] = round(max(_ys) + 0.75, 6)
+                _items[1][1]["preferred_y"] = round(min(_ys) - 0.75, 6)
+    # 惠斯通电桥：两个输出端口取自左右电阻臂中点；左侧中点输出改从左边框
+    # 引出，避免长线绕过右臂与供电轨交叉。
+    _nets_by_name = {n.name: n for n in nets}
+    _tap_outs = []
+    for _e in port_rows:
+        if str(_e.get("direction") or "").lower() not in ("out", "output"):
+            continue
+        _n = _nets_by_name.get(str(_e.get("net") or ""))
+        if _n is None or len(_n.pins) != 3:
+            continue
+        if all(str(getattr(components.get(p.ref), "kind", "")).upper() in ("R", "RES", "RESISTOR")
+               for p in _n.pins):
+            _tap_outs.append(_e)
+    if len(_tap_outs) >= 2:
+        _tap_outs.sort(key=lambda e: float(e.get("preferred_x") or 0.0))
+        for _i, _e in enumerate(_tap_outs):
+            _e["side"] = "left" if _i == 0 else "right"
     return SheetModel(sheet_id=sheet.id, components=components, pins=pins,
                       nets=nets, bodies=bodies, bounds=bounds,
                       page_margin=page_margin,

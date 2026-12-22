@@ -1707,11 +1707,57 @@ function registerTools(ctx) {
           `（${(result.kinds ?? []).join('、') || '无元件'}）`
         : `布局 ${data.layout ?? '?'}；元件 ${data.elements ?? 0} 个（${(result.kinds ?? []).join('、')}）；` +
           `地节点 ${data.ground ?? '（无）'}`
-      const reportLine = nativeReport
-        ? `原生自检：ERC ${nativeReport.erc?.errors?.length ?? 0} / DRC ${nativeReport.drc?.errors?.length ?? 0}；` +
-          `可读性 ${nativeReport.readability?.score ?? '?'}（重叠 ${nativeReport.readability?.label_overlap ?? 0}、` +
-          `压线 ${nativeReport.readability?.label_on_wire ?? 0}、交叉 ${nativeReport.readability?.crossings ?? 0}）`
+      const nativeReportLine = nativeReport
+        ? (() => {
+            const ercErrors = nativeReport.erc?.errors?.length ?? 0
+            const ercWarnings = nativeReport.erc?.warnings?.length ?? 0
+            const drcErrors = nativeReport.drc?.errors?.length ?? 0
+            const drcWarnings = nativeReport.drc?.warnings?.length ?? 0
+            const warnCount = ercWarnings + drcWarnings
+            const ruleCounts = (list) => {
+              const counts = new Map()
+              for (const item of list) {
+                const rule = item?.rule ?? '?'
+                counts.set(rule, (counts.get(rule) ?? 0) + 1)
+              }
+              return [...counts.entries()].map(([rule, n]) => (n > 1 ? `${rule}×${n}` : rule)).join('、')
+            }
+            // 告警必须与错误一起出现在自检行里：旧版只报 errors，悬空器件
+            // （ERC-015 warning）或网格告警（DRC-010 warning）时仍显示 "ERC 0 / DRC 0"。
+            const ercE = nativeReport.erc?.errors ?? []
+            const drcE = nativeReport.drc?.errors ?? []
+            const ercW = nativeReport.erc?.warnings ?? []
+            const drcW = nativeReport.drc?.warnings ?? []
+            const head = `原生自检：ERC ${ercErrors} 错误` +
+              (ercErrors ? `（${ruleCounts(ercE)}）` : '') +
+              ` / ${ercWarnings} 警告` +
+              (ercWarnings ? `（${ruleCounts(ercW)}）` : '') +
+              `；DRC ${drcErrors} 错误` +
+              (drcErrors ? `（${ruleCounts(drcE)}）` : '') +
+              ` / ${drcWarnings} 警告` +
+              (drcWarnings ? `（${ruleCounts(drcW)}）` : '')
+            // 硬伤一票否决：有 ERC/DRC 错误时卷面分记 0，同时给出原始加权分。
+            const cb = nativeReport.cost_breakdown ?? {}
+            const hardNote = cb.hard_fail
+              ? `（硬伤一票否决：${(cb.hard_fail_rules ?? []).join('、') || 'ERC/DRC 错误'}；加权原始分 ${cb.raw_score ?? '?'}）`
+              : ''
+            const scoreLine = `卷面分 ${nativeReport.exam_score ?? '?'}${hardNote}`
+            const readLine = `可读性 ${nativeReport.readability?.score ?? '?'}（重叠 ${nativeReport.readability?.label_overlap ?? 0}、` +
+              `压线 ${nativeReport.readability?.label_on_wire ?? 0}、交叉 ${nativeReport.readability?.crossings ?? 0}）`
+            const notes = [...ercE, ...drcE, ...ercW, ...drcW]
+            const detail = notes.length
+              ? `（前 ${Math.min(notes.length, 4)} 条：${notes
+                  .slice(0, 4)
+                  .map((item) => `[${item?.rule ?? '?'}] ${item?.message ?? ''}`.trim())
+                  .join('；')}${notes.length > 4 ? ' …' : ''}）`
+              : ''
+            return `${head}；${scoreLine}；${readLine}${detail}`
+          })()
         : ''
+      const nativeReportWarnings = nativeReport
+        ? [...(nativeReport.erc?.warnings ?? []), ...(nativeReport.drc?.warnings ?? [])]
+            .map((item) => `[${item?.rule ?? '?'}] ${item?.message ?? ''}`.trim())
+        : []
       const summary = [
         `已出图：${result.out}（${result.width}x${result.height} px，${result.bytes} 字节；SVG：${result.svg}）`,
         backendLine,
@@ -1719,7 +1765,7 @@ function registerTools(ctx) {
           ? `通道定性：${result.backend_note}`
           : '',
         nativeLine,
-        reportLine,
+        nativeReportLine,
         data.annotated_voltages || data.annotated_currents
           ? `MNA 红色标注：节点电压 ${data.annotated_voltages} 处、元件电流 ${data.annotated_currents} 处`
           : (fallback || nativeDesign
@@ -1746,7 +1792,7 @@ function registerTools(ctx) {
         report: nativeReport ?? undefined,
         data,
         checks: result.checks ?? [],
-        warnings: result.warnings ?? [],
+        warnings: [...(result.warnings ?? []), ...nativeReportWarnings],
         image,
         imageNote: note,
         summary,

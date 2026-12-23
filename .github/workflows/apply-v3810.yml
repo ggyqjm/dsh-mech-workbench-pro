@@ -1,0 +1,24 @@
+name: apply-v3810
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-v3810.yml'
+  workflow_dispatch:
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/em-coverage-v385
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          curl -fsSL -o /tmp/v3810.patch.xz "https://aka.doubaocdn.com/s/AgzUJNmalU"
+          xz -d /tmp/v3810.patch.xz
+          git am /tmp/v3810.patch
+          git push origin HEAD:fix/em-coverage-v385

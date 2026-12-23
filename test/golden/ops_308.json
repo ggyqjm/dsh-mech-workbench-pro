@@ -1,10 +1,10 @@
 {
  "format": "mech-golden/1",
  "counts": {
-  "op_default": 337,
-  "op_seed": 253,
+  "op_default": 338,
+  "op_seed": 255,
   "preset": 10,
-  "total": 600
+  "total": 603
  },
  "entries": [
   {
@@ -7916,6 +7916,53 @@
     }
    },
    "sha256": "a8377b73951a05f2d667c63f87146c05d07c0df56bf734a36323f3162bde2543"
+  },
+  {
+   "id": "rf:pll",
+   "kind": "op_default",
+   "op": "pll",
+   "spec": {
+    "op": "pll",
+    "f_ref_hz": 10000000.0,
+    "r": 10,
+    "n": 2400,
+    "f_range_hz": [
+     100000000.0,
+     6000000000.0
+    ]
+   },
+   "out": {
+    "checks": {
+     "鉴相频率 f_comp=f_ref/R": 1,
+     "f_out=(N+F)·f_comp 闭式回代": 1,
+     "VCO 范围核对（f_range_hz 内/外一致）": 1
+    },
+    "data": {
+     "error_hz": null,
+     "error_ppm": null,
+     "f_comp_hz": 1000000.0,
+     "f_out_hz": 2400000000.0,
+     "f_range_hz": {
+      "len": 2,
+      "head": [
+       100000000.0,
+       6000000000.0
+      ]
+     },
+     "f_ref_hz": 10000000.0,
+     "frac_den": 1,
+     "frac_num": 0,
+     "n": 2400,
+     "n_eff": 2400.0,
+     "n_exact": null,
+     "r": 10,
+     "resolution_hz": 1000000.0,
+     "step_hz": 1000000.0,
+     "target_hz": null
+    },
+    "ok": "true"
+   },
+   "sha256": "a04fbd9b628d16ca6e7c5fa8d2c89187b87aa996a3839520801539d38b837d00"
   },
   {
    "id": "rf:polarization",
@@ -25173,6 +25220,83 @@
    "sha256": "ca5801bd74aa19661fad62d0595bb4cb5e3595fff91ad2121e4afa92e25698b0"
   },
   {
+   "id": "rf:pll#fractional_n",
+   "kind": "op_seed",
+   "op": "pll",
+   "spec": {
+    "op": "pll",
+    "f_ref_hz": 10000000.0,
+    "r": 10,
+    "n": 2400,
+    "frac_num": 1,
+    "frac_den": 4
+   },
+   "out": {
+    "checks": {
+     "鉴相频率 f_comp=f_ref/R": 1,
+     "f_out=(N+F)·f_comp 闭式回代": 1
+    },
+    "data": {
+     "error_hz": null,
+     "error_ppm": null,
+     "f_comp_hz": 1000000.0,
+     "f_out_hz": 2400250000.0,
+     "f_range_hz": null,
+     "f_ref_hz": 10000000.0,
+     "frac_den": 4,
+     "frac_num": 1,
+     "in_range": null,
+     "n": 2400,
+     "n_eff": 2400.25,
+     "n_exact": null,
+     "r": 10,
+     "resolution_hz": 250000.0,
+     "step_hz": 1000000.0,
+     "target_hz": null
+    },
+    "ok": "true"
+   },
+   "sha256": "0b34e2bbf8712a55f715aa9a9ca48458620cdea5d4d8e8784a0f0268097d9ee7"
+  },
+  {
+   "id": "rf:pll#solve_n_from_target",
+   "kind": "op_seed",
+   "op": "pll",
+   "spec": {
+    "op": "pll",
+    "f_ref_hz": 10000000.0,
+    "r": 10,
+    "f_out_hz": 2400000123.0
+   },
+   "out": {
+    "checks": {
+     "目标输出反解 N=round(f_out/f_comp)，量化误差 ≤ f_comp/2": 1,
+     "鉴相频率 f_comp=f_ref/R": 1,
+     "f_out=(N+F)·f_comp 闭式回代": 1
+    },
+    "data": {
+     "error_hz": -123.0,
+     "error_ppm": -0.05124999737343764,
+     "f_comp_hz": 1000000.0,
+     "f_out_hz": 2400000000.0,
+     "f_range_hz": null,
+     "f_ref_hz": 10000000.0,
+     "frac_den": 1,
+     "frac_num": 0,
+     "in_range": null,
+     "n": 2400,
+     "n_eff": 2400.0,
+     "n_exact": 2400.000123,
+     "r": 10,
+     "resolution_hz": 1000000.0,
+     "step_hz": 1000000.0,
+     "target_hz": 2400000123.0
+    },
+    "ok": "true"
+   },
+   "sha256": "f1198c6896f6455e04098763e6200f2c025562116fc4ef8077287991b3a4215b"
+  },
+  {
    "id": "rf:resonator#kind=parallel",
    "kind": "op_seed",
    "op": "resonator",
@@ -28092,14 +28216,14 @@
      "y": {
       "len": 41,
       "head": [
-       147.4131774167,
-       89.4106117489,
-       54.2302773294,
-       32.892325885,
-       19.9502041185,
-       12.1004104654,
-       7.3392699424,
-       4.45149224
+       0.0006105006,
+       0.1720323067,
+       0.2386511352,
+       0.2493805476,
+       0.2327687774,
+       0.2043323279,
+       0.1733430717,
+       0.1436295981
       ]
      }
     },
@@ -28109,7 +28233,7 @@
      "head": []
     }
    },
-   "sha256": "21f08c4e4457be789677893d20ae82403f90feac4170fae24e70ef4434eda4de"
+   "sha256": "54cc5fe58f0dd88c1068ad285b1e1d31791860cfb3b06c59f571d369168ed8b0"
   },
   {
    "id": "signal:convolution#mode=discrete",

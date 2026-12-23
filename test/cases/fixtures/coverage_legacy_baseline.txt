@@ -13,15 +13,15 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
 数字电子技术                90   0      0/0      0     0     0     0     0/79        红    未达标
 模拟集成电路设计              90   0      0/0      0     0     0     0     0/85        红    未达标
 数字集成电路设计              90   0      0/0      0     0     0     0     0/79        红    未达标
-高频电子线路                90   0      0/0      0     0     0     0     0/139       红    未达标
+高频电子线路                90   0      0/0      0     0     0     0     0/140       红    未达标
 电磁场与电磁波               90   0      0/0      0     0     0     0     0/94        红    未达标
 通信原理                  90   0      0/0      0     0     0     0     0/98        红    未达标
 数字信号处理                90   0      0/0      0     0     0     0     0/79        红    未达标
 单片机原理与应用              60   0      0/0      0     0     0     0     0/110       红    未达标
 
 平均 0（legacy 口径）   达标 0/14   Python：<PY>
-探针 op 覆盖率：0（0/342 个 op 有探针，门槛 0.90 → 不达标）
-无 probe 的 op（342 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
+探针 op 覆盖率：0（0/343 个 op 有探针，门槛 0.90 → 不达标）
+无 probe 的 op（343 个，目标：全部注册 op 有探针；宽限表 course_matrix.probe_due）：
   - analog:barkhausen（无宽限——立即红）
   - analog:bjt_amp（无宽限——立即红）
   - analog:bode_stability（宽限至 v1.6.0）
@@ -62,8 +62,8 @@ CR-2（v1.5-B1 生效）：pass 为双门槛——legacy ≥ 目标 且 knowledg
   - digital:encoder_decoder（无宽限——立即红）
   - digital:gate_cost（无宽限——立即红）
   - digital:kmap_minimize（无宽限——立即红）
-  · 其余 302 条略
-宽限已过期的无 probe op：342 个 → 红（exit 1）
+  · 其余 303 条略
+宽限已过期的无 probe op：343 个 → 红（exit 1）
 未达标：
   - 电路分析基础（0）circuit
       · knowledgeScore 0 < 本期门槛 60（CR-2 分阶段，course_matrix.knowledge_gate）

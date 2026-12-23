@@ -1,23 +1,23 @@
-## [3.8.6] - 2026-12-24
+# Changelog
 
-### 修复（可信本科题目实测暴露）
-- 教材口径统一：300 K Si/Ge 默认 `ni=1.5e10/2.3e13 cm⁻³`（刘恩科锚定，温度按 Varshni 形状缩放），支持题面 `ni_cm3/eg_ev/nc_cm3/nv_cm3` 覆盖并回报 `ni_source`。
-- Si 默认启用 Caughey–Thomas 掺杂迁移率（`mobility_model="constant"` 可关闭），修正重掺杂/补偿电阻率系统偏差。
-- `semiconductor` 重写：支持杂质部分电离与简并（Fermi–Dirac F1/2 + 电中性二分），输出 `ef_ev/ec_minus_ef_ev/mobility_model/nd_ion_cm3/na_ion_cm3` 等。
-- `pn_junction`、`mos_cap`、`mos_cv`、`srh` 接入统一 `_resolve_band`；`mos_cap` 支持由 `phi_ms_v/nit_cm2_ev/qf_c_cm2` 推导 `VFB`。
-- `conductivity` 支持本征/光照（`delta_n/delta_p`），输出 `sigma_light_s_cm/delta_sigma_s_cm` 并与 `semiconductor` 交叉校验。
-- `hall` 支持 `vx_v+length_cm+width_cm` 直接计算 `rho_from_vx_ohm_cm`。
-- `concept.py` 概念判断阈值 0.55→0.68，新增反义翻转与显式 `polarity_flipped`；新增 `knowledge_lookup`，`short_rubric` 支持知识库检索生成要点。
+本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
+版本号遵循语义化版本（SemVer）。
+
+## [3.8.8] - 2026-12-24
+
+主题：**核心建模陷阱修复 + 高频 PLL 频率合成算子（v3.8.7 审计边界收口）**
+
+### 修复
+- `signal:convolution` 连续卷积：新增 `causal_x`/`causal_h`（默认 `true`），积分时把 `x(τ<0)` 与 `h(τ−t<0)` 截断为 0，修复因果系统仍把非因果段积进来导致结果数量级爆炸的问题；显式给 `false` 可恢复旧的非因果积分，输出增加 `causal_x/causal_h`，非法布尔字符串报错。`x(t)=e^{−t}, h(t)=e^{−2t}, t∈[0,5]` 在 t=0.5/1/2 由旧值 54.23/19.95/2.70 修正为 0.2387/0.2328/0.1171（解析 `e^{−t}−e^{−2t}`）。
+- `comm:modulation` AM 分支：新增 `m`/`mod_index` 调制指数别名（`am=m·ac`）；与 `am` 同时给出且不一致（或 `m` 与 `mod_index` 不一致）时报错，`m<0` 报错，不再因参数名不同而静默忽略。
 
 ### 新增算子
-- `semi:ionization`（含 `incomplete_ionization` 别名）、`semi:resistivity`（含 `rho_inverse`）、`semi:schottky`（含 `metal_semiconductor`）、`semi:band`（含 `band_structure`）、`semi:surface_diffusion`（含 `surface_recombination_current`）。
+- `rf:pll`：整数/分数分频锁相环频率合成。输入 `f_ref_hz`、`r`、`n` 或 `f_out_hz`（二选一反解最近整数 N），可选 `frac_num/frac_den`、`f_range_hz`；输出 `f_comp_hz`、`f_out_hz`、`step_hz`、`resolution_hz`、`n_exact`、`error_hz/error_ppm`、`in_range`，含闭式回代、量化误差 ≤ f_comp/2、VCO 越界告警与一致/不一致校验。
+- `rf:pll` 知识库新增 `rf_ic.base.ch10.s01e06`（PLL 频率合成与分频比），探针 `tools/probes_v2/rf_v388.json` 2 条。
 
-### 知识库与测试
-- `assets/knowledge/semi_physics.json` 修正 ch02.s02e01 错误 trap，新增 12 条（总数 74→86）。
-- `semi_cases` 110/110、`b2_cases` 49/49、`constants_cases` 31/31、golden 590 条 0 diff、§2 探针覆盖 338/338，14/14 课程达标。
-- 版本 3.8.5→3.8.6；README/docs/skills/tool_schema 同步新算子与口径。
-
-# Changelog
+### 测试与基线
+- 新增 `test/cases/kernel_v388_cases.py` 并接入 `run_all.py`：35 项独立解析对账（连续卷积因果/非因果、AM 别名与冲突、PLL 整数/分数/反解/越界/报错）。
+- 重生成 `test/golden/ops_308.json`：603 条 0 diff（原 600 + pll 默认与 2 个分支）；`coverage.mjs` 14/14 门课、343/343 op 探针；`coverage_v2_cases.py` 空探针基线同步后 9/9 全过。
 
 ## [3.8.7] - 2026-12-24
 
@@ -52,6 +52,27 @@
 
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
+
+
+## [3.8.6] - 2026-12-24
+
+### 修复（可信本科题目实测暴露）
+- 教材口径统一：300 K Si/Ge 默认 `ni=1.5e10/2.3e13 cm⁻³`（刘恩科锚定，温度按 Varshni 形状缩放），支持题面 `ni_cm3/eg_ev/nc_cm3/nv_cm3` 覆盖并回报 `ni_source`。
+- Si 默认启用 Caughey–Thomas 掺杂迁移率（`mobility_model="constant"` 可关闭），修正重掺杂/补偿电阻率系统偏差。
+- `semiconductor` 重写：支持杂质部分电离与简并（Fermi–Dirac F1/2 + 电中性二分），输出 `ef_ev/ec_minus_ef_ev/mobility_model/nd_ion_cm3/na_ion_cm3` 等。
+- `pn_junction`、`mos_cap`、`mos_cv`、`srh` 接入统一 `_resolve_band`；`mos_cap` 支持由 `phi_ms_v/nit_cm2_ev/qf_c_cm2` 推导 `VFB`。
+- `conductivity` 支持本征/光照（`delta_n/delta_p`），输出 `sigma_light_s_cm/delta_sigma_s_cm` 并与 `semiconductor` 交叉校验。
+- `hall` 支持 `vx_v+length_cm+width_cm` 直接计算 `rho_from_vx_ohm_cm`。
+- `concept.py` 概念判断阈值 0.55→0.68，新增反义翻转与显式 `polarity_flipped`；新增 `knowledge_lookup`，`short_rubric` 支持知识库检索生成要点。
+
+### 新增算子
+- `semi:ionization`（含 `incomplete_ionization` 别名）、`semi:resistivity`（含 `rho_inverse`）、`semi:schottky`（含 `metal_semiconductor`）、`semi:band`（含 `band_structure`）、`semi:surface_diffusion`（含 `surface_recombination_current`）。
+
+### 知识库与测试
+- `assets/knowledge/semi_physics.json` 修正 ch02.s02e01 错误 trap，新增 12 条（总数 74→86）。
+- `semi_cases` 110/110、`b2_cases` 49/49、`constants_cases` 31/31、golden 590 条 0 diff、§2 探针覆盖 338/338，14/14 课程达标。
+- 版本 3.8.5→3.8.6；README/docs/skills/tool_schema 同步新算子与口径。
+
 
 ## [3.8.5] - 2026-12-24
 

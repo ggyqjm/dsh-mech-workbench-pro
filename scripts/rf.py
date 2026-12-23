@@ -71,6 +71,7 @@ _SPEC_KEYS = {
     "yparams": ("y11", "y12", "y21", "y22", "f_hz", "s11", "s12", "s21", "s22",
                 "gm_s", "cpi_f", "cmu_f"),
     "mixer": ("f_rf_hz", "f_lo_hz", "p_rf_mw", "p_if_mw", "p1db_dbm", "image_reject_db"),
+    "pll": ("f_ref_hz", "r", "n", "f_out_hz", "frac_num", "frac_den", "f_range_hz"),
     "phasenoise": ("f0_hz", "q", "f_offset_hz", "p0_w", "f_noise", "f_corner_1f_hz", "T"),
     "stability": ("s11", "s12", "s21", "s22"),
     "fresnel_multilayer": ("n_in", "n_out", "layers", "theta_i", "theta_i_deg", "lambda0_m", "pol"),
@@ -1066,6 +1067,8 @@ OP_PARAMS = {
     "yparams": "y11/y12/y21/y22（复数 \"a+bj\" 或 {re,im}）；可选 f_hz、s11..s22（算 K）、"
                "gm_s/cpi_f/cmu_f（算 fT）",
     "mixer": "f_rf_hz、f_lo_hz；可选 p_rf_mw、p_if_mw（算 CL）、p1db_dbm、image_reject_db",
+    "pll": "f_ref_hz（参考频率）、r（参考分频 R，默认 1）、n（反馈分频 N）或 f_out_hz（目标输出，反解 N）；"
+           "可选 frac_num/frac_den（分数分频 F，0≤F<1）、f_range_hz=[f_min,f_max]（VCO 范围核对）",
     "phasenoise": "f0_hz、q、f_offset_hz、p0_w；可选 f_noise、f_corner_1f_hz、T",
     "stability": "s11/s12/s21/s22（复数）；输出 K/Δ/稳定圆",
     "fresnel_multilayer": "n_out、layers（[{n,d_m,kappa?}]）、theta_i 或 theta_i_deg"
@@ -1177,6 +1180,108 @@ def op_mixer(spec, result):
                    "note": "CL=10log(Prf/Pif)；镜像 f_img=2f_LO−f_RF；"
                            "IIP3 用 P1dB+9.6 dB 的经验外推（精确值需双音测试）"}
     result.steps.append({"f_IF": f_if, "f_img": f_img})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------------
+# op = pll：整数/分数分频锁相环频率合成
+# ---------------------------------------------------------------------------
+@_reg("pll")
+def op_pll(spec, result):
+    """锁相环频率合成：f_out=(N+F)·f_ref/R，整数 N 步进 f_comp=f_ref/R。
+
+    spec：{"op":"pll","f_ref_hz":10e6,"r":10,"n":100}
+      或给目标输出：{"op":"pll","f_ref_hz":10e6,"r":10,"f_out_hz":2.4e9}
+      分数分频：加 frac_num/frac_den（如 F=1/4 → frac_num=1,frac_den=4）。
+    复核：① f_comp=f_ref/R；② f_out=(N+F)f_comp 闭式回代；
+          ③ 给 f_out_hz 时最近整数 N 的量化误差 ≤ f_comp/2；
+          ④ 给 f_range_hz 时核对 VCO 输出范围（越界告警）。
+    """
+    f_ref = _fnum(spec, "f_ref_hz", positive=True)
+    r = _int_like(spec, "r") if spec.get("r") is not None else 1
+    if r < 1:
+        raise SpecError("参考分频比 r 必须 ≥ 1，收到 %r" % r)
+    f_comp = f_ref / float(r)
+
+    frac_num = _int_like(spec, "frac_num") if spec.get("frac_num") is not None else 0
+    frac_den = _int_like(spec, "frac_den") if spec.get("frac_den") is not None else 1
+    if frac_den < 1:
+        raise SpecError("frac_den 必须 ≥ 1，收到 %r" % frac_den)
+    if frac_num < 0 or frac_num >= frac_den:
+        raise SpecError("分数分频要求 0 ≤ frac_num < frac_den，收到 %d/%d" % (frac_num, frac_den))
+    f_frac = frac_num / float(frac_den)
+
+    raw_n = spec.get("n")
+    raw_target = spec.get("f_out_hz")
+    has_n = raw_n is not None and str(raw_n).strip() != ""
+    has_target = raw_target is not None and str(raw_target).strip() != ""
+    if not has_n and not has_target:
+        raise SpecError("pll 需要 n（反馈分频比）或 f_out_hz（目标输出频率）之一")
+    target = _fnum(spec, "f_out_hz", positive=True) if has_target else None
+    n_exact = None
+    error_hz = None
+    error_ppm = None
+    if has_n:
+        n = _int_like(spec, "n")
+        if n < 1:
+            raise SpecError("反馈分频比 n 必须 ≥ 1，收到 %r" % n)
+        f_out = (n + f_frac) * f_comp
+        if has_target and abs(f_out - target) > 1e-6 * max(abs(target), 1.0):
+            raise SpecError("n=%d 对应 f_out=%.9g Hz 与给定 f_out_hz=%.9g Hz 不一致，"
+                            "请只给 n 或只给 f_out_hz" % (n, f_out, target))
+    else:
+        if f_frac != 0.0:
+            raise SpecError("用 f_out_hz 反解 N 只支持整数分频；分数分频请直接给 n")
+        n_exact = target / f_comp
+        n = int(round(n_exact))
+        if n < 1:
+            raise SpecError("目标 f_out_hz=%.6g Hz 低于一个 f_comp=%.6g Hz，N=%d < 1"
+                            % (target, f_comp, n))
+        f_out = n * f_comp
+        error_hz = f_out - target
+        error_ppm = error_hz / target * 1e6
+        result.check("目标输出反解 N=round(f_out/f_comp)，量化误差 ≤ f_comp/2",
+                     abs(error_hz) <= f_comp / 2.0 + 1e-9 * max(f_comp, 1.0),
+                     "N=%d，f_out=%.9g Hz，误差=%.3g Hz（%.3g ppm）"
+                     % (n, f_out, error_hz, error_ppm))
+
+    step_hz = f_comp
+    resolution_hz = f_comp / float(frac_den)
+    result.check("鉴相频率 f_comp=f_ref/R", abs(f_comp - f_ref / float(r)) <= 1e-12 * f_comp,
+                 "f_comp=%.9g Hz" % f_comp)
+    result.check("f_out=(N+F)·f_comp 闭式回代",
+                 abs(f_out - (n + f_frac) * f_comp) <= 1e-9 * max(f_out, 1.0),
+                 "f_out=%.9g Hz（N=%d，F=%d/%d）" % (f_out, n, frac_num, frac_den))
+    in_range = None
+    f_range = spec.get("f_range_hz")
+    if f_range is not None:
+        if not isinstance(f_range, (list, tuple)) or len(f_range) != 2:
+            raise SpecError("f_range_hz 应为 [f_min, f_max] 两元素数组")
+        f_lo, f_hi = float(f_range[0]), float(f_range[1])
+        if f_lo <= 0 or f_hi <= f_lo:
+            raise SpecError("f_range_hz 要求 0 < f_min < f_max，收到 %r" % (f_range,))
+        in_range = f_lo <= f_out <= f_hi
+        if not in_range:
+            result.warnings.append("f_out=%.6g Hz 超出 VCO 范围 [%.6g, %.6g] Hz"
+                                   % (f_out, f_lo, f_hi))
+        result.check("VCO 范围核对（f_range_hz 内/外一致）",
+                     in_range == (f_lo <= (n + f_frac) * f_comp <= f_hi),
+                     "in_range=%s" % in_range)
+
+    result.data = {
+        "f_ref_hz": f_ref, "r": r, "n": n, "n_eff": n + f_frac,
+        "frac_num": frac_num, "frac_den": frac_den,
+        "f_comp_hz": f_comp, "f_out_hz": f_out,
+        "step_hz": step_hz, "resolution_hz": resolution_hz,
+        "n_exact": n_exact, "target_hz": target,
+        "error_hz": error_hz, "error_ppm": error_ppm,
+        "f_range_hz": list(f_range) if f_range is not None else None,
+        "in_range": in_range,
+        "note": "整数 N：f_out=N·f_ref/R，信道步进=鉴相频率 f_comp=f_ref/R；"
+                "分数 F=frac_num/frac_den：f_out=(N+F)·f_comp，分辨率=f_comp/frac_den"
+                "（分子可在 0..frac_den−1 变化时）；给 f_out_hz 时按最近整数 N 反解并报量化误差",
+    }
+    result.steps.append({"f_comp": "%.6g Hz" % f_comp, "N": n, "f_out": "%.9g Hz" % f_out})
     return result.to_dict()
 
 

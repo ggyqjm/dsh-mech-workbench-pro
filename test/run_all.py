@@ -364,6 +364,8 @@ add("golden_check.py（数值快照比对：op_default 308 + op_seed + preset，
 # v3.8.7 独立解析对账门：不依赖 golden/probe 自洽，直接用解析公式复核 P0 修复与新增高频算子
 add("kernel_v387_analytic_cases.py（v3.8.7 独立解析对账：Fresnel/Maxwell/施密特/Bode/CD/频率采样/Hall/BJT/74LS/CMOS/asm_delay）",
     [PY, os.path.join(HERE, "cases", "kernel_v387_analytic_cases.py")])
+add("kernel_v388_cases.py（v3.8.8 独立解析对账：连续卷积因果截断、AM 调制指数别名、PLL 频率合成）",
+    [PY, os.path.join(HERE, "cases", "kernel_v388_cases.py")])
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])

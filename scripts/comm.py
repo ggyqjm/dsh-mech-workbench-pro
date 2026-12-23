@@ -50,7 +50,7 @@ class SpecError(Exception):
 
 
 OP_PARAMS = {
-    "modulation": "kind（am/fm/pm，默认 am）；am：ac、am（幅度 V）、fm（Hz）；"
+    "modulation": "kind（am/fm/pm，默认 am）；am：ac、am（消息幅度 V；也可用 m 或 mod_index 直接给调制度 m=am/ac，与 am 互斥）、fm（Hz）；"
                   "fm：delta_f（峰值频偏 Hz）、fm；pm：beta_phase（调相指数）、fm",
     "digital_mod": "scheme（bask/bfsk/bpsk/qpsk/2dpsk/16qam）、eb_n0_db（dB）；"
                    "可选 rs（Baud）或 rb（bps）配 alpha（滚降系数 0-1，默认 0）算带宽；"
@@ -162,7 +162,7 @@ def op_register(*names):
 
 
 _SPEC_KEYS = {
-    "modulation": ("kind", "ac", "am", "fm", "delta_f", "beta_phase"),
+    "modulation": ("kind", "ac", "am", "m", "mod_index", "fm", "delta_f", "beta_phase"),
     "digital_mod": ("scheme", "eb_n0_db", "rs", "rb", "alpha", "rolloff"),
     "pcm": ("vp", "n_bits", "fs", "fin_hz", "kind", "x", "x_delta"),
     "channel_coding": ("kind", "bits", "poly"),
@@ -251,7 +251,32 @@ def op_modulation(spec, result):
     kind = str(spec.get("kind") or "am").strip().lower()
     if kind == "am":
         ac = _fnum(spec, "ac", positive=True)
-        am = _fnum(spec, "am", default=0.0)
+        # v3.8.8：教材常直接给调制度 m（或 mod_index），允许 m/mod_index 作为 am 的别名：
+        # 只给 m 时自动换算 am=m·ac；同时给 am 与 m 时要求一致，否则报错。
+        raw_am = spec.get("am")
+        alias_vals = []
+        for key in ("m", "mod_index"):
+            raw = spec.get(key)
+            if raw is not None and str(raw).strip() != "":
+                val = _fnum(spec, key)
+                if val < 0:
+                    raise SpecError("%s（调制度）应 ≥ 0，收到 %r" % (key, raw))
+                alias_vals.append((key, val))
+        if len(alias_vals) >= 2 and abs(alias_vals[0][1] - alias_vals[1][1]) > 1e-12 * max(1.0, abs(alias_vals[0][1])):
+            raise SpecError("m=%g 与 mod_index=%g 同时给出且不相等，请只保留一个"
+                            % (alias_vals[0][1], alias_vals[1][1]))
+        if alias_vals:
+            m_alias = alias_vals[0][1]
+            if raw_am is not None and str(raw_am).strip() != "":
+                am_given = _fnum(spec, "am")
+                if abs(am_given - m_alias * ac) > 1e-9 * max(1.0, abs(am_given), abs(m_alias * ac)):
+                    raise SpecError("am=%g 与 %s=%g（ac·m=%g）冲突，请只给 am 或只给 m/mod_index"
+                                    % (am_given, alias_vals[0][0], m_alias, m_alias * ac))
+            am = m_alias * ac
+        else:
+            am = _fnum(spec, "am", default=0.0)
+        if am < 0:
+            raise SpecError("am（消息幅度）应 ≥ 0，收到 %r" % spec.get("am"))
         fm = _fnum(spec, "fm", positive=True)
         m = am / ac
         eta = m * m / (2.0 + m * m)
@@ -269,7 +294,7 @@ def op_modulation(spec, result):
         result.data = {"kind": "AM", "m": m, "eta": eta, "bw_hz": bw, "pc_w": pc,
                        "pside_w": psb, "total_power_w": pc + psb,
                        "note": "AM 标准式 s(t)=Ac[1+m·cos(2πfm t)]cos(2πfc t)；"
-                               "η=m²/(2+m²)；BW=2fm；m>1 为过调制"}
+                               "m=am/ac，也可直接给 m 或 mod_index；η=m²/(2+m²)；BW=2fm；m>1 为过调制"}
         result.steps.append({"m": "%.6g" % m, "η": "%.6f" % eta, "BW": "%.6g Hz" % bw})
         return result.to_dict()
     if kind in ("fm", "pm"):

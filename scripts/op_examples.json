@@ -3603,6 +3603,40 @@
         "op": "wilkinson",
         "z0": 50
       }
+    },
+    "pll": {
+      "spec": {
+        "op": "pll",
+        "f_ref_hz": 10000000.0,
+        "r": 10,
+        "n": 2400,
+        "f_range_hz": [
+          100000000.0,
+          6000000000.0
+        ]
+      },
+      "branch_seeds": [
+        {
+          "branch": "fractional_n",
+          "spec": {
+            "op": "pll",
+            "f_ref_hz": 10000000.0,
+            "r": 10,
+            "n": 2400,
+            "frac_num": 1,
+            "frac_den": 4
+          }
+        },
+        {
+          "branch": "solve_n_from_target",
+          "spec": {
+            "op": "pll",
+            "f_ref_hz": 10000000.0,
+            "r": 10,
+            "f_out_hz": 2400000123.0
+          }
+        }
+      ]
     }
   },
   "semi": {

@@ -412,7 +412,7 @@ def op_diff_amp_cmrr(spec, result):
         out["vos_input_v"] = vos
         if not (0.0 <= vos <= 0.05):
             result.warnings.append("量级哨兵：ΔVth=%.4g V 超出常见失配窗 [0, 50] mV"
-                                   "（5% 精度工艺典型 2~10 mV）" % vos)
+                                   "（5%% 精度工艺典型 2~10 mV）" % vos)
     result.data = out
     result.steps.append({"Adm": "%.6g" % adm, "Acm": "%.6g" % acm,
                          "CMRR": "%.4g dB" % cmrr_db,

@@ -14,8 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.9**
+> 版本 **3.8.10**
 >
+> **3.8.10 全内核缺陷复检（2026-12-24）**：修复 `semi:cvd`/`semi:thermal_budget` 把 `t_c`（°C）当 K 直接代入 Arrhenius 的单位错误（CVD 速率与热预算扩散系数偏小数百倍，旧探针曾用“t_c=973”绕过）；`hf:lc_resonant_amp` 外接负载后 `Q_loaded/BW/选择性` 仍用空载 Q；`ic:tg_dynamic` 补真正的电荷分享计算（`c_other_f+v_other_v`）；`analog:diff_amp_cmrr` 的越界告警 `%` 格式化崩溃；`mcu:spi_mode` 将已支持的 `bit_order` 纳入白名单并修正 `memory_map` 的 IRQ0(WWDG) 标注；`process:epitaxy` 补齐 `t_diff_c` 参数白名单；同步修正 `miller_comp` 文档判据。新增 `kernel_v3810_cases.py`（24 项跨内核独立复检），重生成 golden 603 条。
 > **3.8.9 复测剩余问题收口（2026-12-24）**：`normal_incidence`/`plane_wave` 补入射/反射/总场复振幅矢量与瞬时坡印廷矢量表达式，修正非 PEC `H_total` 的 `−Γ` 符号；`directional_coupler` 支持 `s41_mag` 直接反算 C/D/I；`s_params` 新增无耗互易 `|S21|=√(1−|S11|²)` 派生字段；`electrostatics` 点电荷补 `flux_e/phi_e` 数值；`knowledge_lookup` 支持 aliases 与整词加权，新增“色散效应”条目并补“特性阻抗”别名；新增 `kernel_v389_cases.py`（31 项）、`probes_v2/em_v389.json`（7 条）；op 总数 **343**、coverage 14/14 达标、golden **603 条** 0 diff。
 >
 > **3.8.7 14 门课内核大修（2026-12-24）**：修复 7 个已确认 P0 硬错（rf:fresnel_multilayer TE/TM、em:maxwell_boundary TM、analog:schmitt、analog:bode_stability 展开相位、ic:single_stage cd 输出电阻、dsp:frequency_sampling 奇偶 N、semi:hall 符号）；修补 6 项契约（rf theta_i/theta_i_deg 别名、digital:kmap_minimize POS 和项、gate_cost 单变量、semi:ald 半饱和语义、mcu:memory_map 十六进制、mcu:interrupt STC8H 向量）；新增/扩展 5 个高频算子 `analog:bjt_amp`（CE/CC/CB 整题）、`digital:msi_logic`（74LS138/74LS151）、`semi:cmos_inverter`（VTC/噪声容限）、`semi:band mode=polynomial`（任意 E(k) 有效质量）、`mcu:asm_delay`（MCS-51/STC8H 循环延时）；新增独立解析对账门 `kernel_v387_analytic_cases.py`（81 项）；op 总数 342、coverage 14/14 达标、golden 600 条 0 diff。
@@ -213,7 +214,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.9**
+- 版本：**3.8.10**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -406,4 +407,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.9 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.10 · **DSH 要求**：≥ 0.2.2

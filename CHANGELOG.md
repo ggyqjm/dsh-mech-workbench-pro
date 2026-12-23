@@ -3,6 +3,21 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.10] - 2026-12-24
+
+主题：**全内核缺陷复检（温度单位、有载 Q、电荷分享、白名单、格式化崩溃）**
+
+### 修复
+- `semi:cvd` / `semi:thermal_budget`：`t_c` 统一按摄氏 → K（`+273.15`）后代入 `kT`；修复此前把 °C 数值直接当 K 导致 CVD 速率、热预算 ΣDt 与扩散长度偏小数百倍的错误；`process:cmos_flow` 交叉改回传摄氏温度。
+- `hf:lc_resonant_amp`：`Q_loaded=R_eff/(ω0L)`，`bw_hz=f0/Q_loaded`，失谐 ξ 与选择性按有载 Q；新增 `q_unloaded`，与 `ee:resonance` 交叉仍对空载 Q。
+- `ic:tg_dynamic`：新增 `c_other_f`、`v_other_v`，按 `V_share=(C1·VDD+C2·V2)/(C1+C2)` 真正计算电荷分享并输出 `v_share_v`、`c_other_f`、`v_other_v`；缺配时报错。`miller_comp` 文档判据改为 `fp2/GBW≥1`（PM≥45°）。
+- `analog:diff_amp_cmrr`：`delta_vth` 越界告警的 `5%` 转义为 `5%%`，修复 `not enough arguments for format string` 崩溃。
+- `mcu:spi_mode`：`bit_order` 加入 `OP_PARAMS` 与 `_SPEC_KEYS`，不再误报未知参数；`memory_map` 向量交叉改用 `wwdg`（IRQ0）并更正标注。
+- `process:epitaxy`：`t_diff_c` 加入参数白名单与文档，`ea_diff_ev` 文档口径同步。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v3810_cases.py`（24 项跨内核独立复检）并接入 `run_all.py`；同步修正 `process.json`/`process_l16.json` 中旧“开尔文当摄氏”探针的输入与期望；coverage 14/14、343/343 op；golden 603 条 0 diff。
+
 ## [3.8.9] - 2026-12-24
 
 主题：**v3.8.8 复测剩余问题收口（复振幅/坡印廷表达式、s41、无耗 |S21|、电通量、知识检索）**

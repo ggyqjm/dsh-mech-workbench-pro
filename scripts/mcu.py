@@ -43,7 +43,7 @@ OP_PARAMS = {
     "adc_spec": "vref（参考电压 V）、n_bits（位数）；可选 f_sample_hz、r_in_ohm、c_hold_f",
     "pwm_config": "f_clk_hz、prescaler；给 n_bits（默认 8）或 f_target_hz 反解 TOP",
     "i2c_timing": "mode（standard/fast）；可选 vdd、vol、iol_a、tr_s、c_bus_f",
-    "spi_mode": "cpol（0/1）、cpha（0/1）；可选 f_clk_hz、f_sclk_hz",
+    "spi_mode": "cpol（0/1）、cpha（0/1）；可选 bit_order（msb/lsb）、f_clk_hz、f_sclk_hz",
     "gpio_current": "vdd、vf（负载压降）、i_ma（目标电流 mA）；可选 port_limit_ma、n_pins",
     "power_budget": "modes（[{name,current_ma 或 current_ua,time_ms}]）、battery_mah",
     "interrupt": "variant（stm32f1/stm32f4/8051/avr/stc8h，默认 stm32f1）、sources（[{name, irq, priority, pending?}]）；可选 running_priority",
@@ -155,7 +155,7 @@ _SPEC_KEYS = {
     "adc_spec": ("vref", "n_bits", "f_sample_hz", "r_in_ohm", "c_hold_f"),
     "pwm_config": ("f_clk_hz", "prescaler", "n_bits", "f_target_hz"),
     "i2c_timing": ("mode", "vdd", "vol", "iol_a", "tr_s", "c_bus_f"),
-    "spi_mode": ("cpol", "cpha", "f_clk_hz", "f_sclk_hz"),
+    "spi_mode": ("cpol", "cpha", "f_clk_hz", "f_sclk_hz", "bit_order"),
     "gpio_current": ("vdd", "vf", "i_ma", "port_limit_ma", "n_pins"),
     "power_budget": ("modes", "battery_mah"),
     "interrupt": ("variant", "sources", "running_priority"),
@@ -1032,10 +1032,10 @@ def op_memory_map(spec, result):
             result.warnings.append("addr 未命中任何已映射区域（仅按本 op 的五区域口径解码）")
     try:
         nest = Result("interrupt")
-        op_interrupt({"variant": "stm32f1", "sources": [{"name": "exti0", "irq": 0}]}, nest)
+        op_interrupt({"variant": "stm32f1", "sources": [{"name": "wwdg", "irq": 0}]}, nest)
         vec0 = int(nest.data["sources"][0]["vector_addr"])
         inside = _MM_FLASH_BASE <= vec0 < _MM_FLASH_BASE + flash_size
-        result.check("与 interrupt op 交叉：IRQ0 向量 0x%08X 落在 Flash 窗内且 4 字节对齐"
+        result.check("与 interrupt op 交叉：IRQ0(WWDG) 向量 0x%08X 落在 Flash 窗内且 4 字节对齐"
                      % vec0,
                      inside and vec0 % 4 == 0,
                      "Flash [0x%08X, 0x%08X)、向量步长与 interrupt op 的 step=4 一致"

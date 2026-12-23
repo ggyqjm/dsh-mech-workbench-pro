@@ -3443,7 +3443,9 @@ def op_cvd(spec, result):
     r0 = _fnum(spec, "r0_nm_min", positive=True)
     ea = _fnum(spec, "ea_ev", default=1.0)
     t_k = t_c + 273.15
-    rate = r0 * math.exp(-ea / (_c.kT_volt(t_c)))
+    if t_k <= 0:
+        raise SpecError("t_c 必须是摄氏温度（> −273.15），收到 %r" % t_c)
+    rate = r0 * math.exp(-ea / (_c.kT_volt(t_k)))
     top = _fnum(spec, "top_nm", default=rate)
     side = _fnum(spec, "side_nm", default=rate)
     bottom = _fnum(spec, "bottom_nm", default=rate)
@@ -3451,8 +3453,8 @@ def op_cvd(spec, result):
     conformality = min(thicknesses) / max(thicknesses)
     uniformity = (max(thicknesses) - min(thicknesses)) / (max(thicknesses) + min(thicknesses))
     result.check("沉积速率 Arrhenius 回代（≤1e-12）",
-                 abs(rate - r0 * math.exp(-ea / _c.kT_volt(t_c))) <= 1e-12 * rate,
-                 "R=%.6g nm/min" % rate)
+                 abs(math.log(rate / r0) + ea / _c.kT_volt(t_k)) <= 1e-12,
+                 "R=%.6g nm/min（T=%.2f K）" % (rate, t_k))
     result.check("台阶覆盖 conformality=min/max ∈(0,1]", 0 < conformality <= 1,
                  "C=%.4f" % conformality)
     result.check("均匀性 U=(max−min)/(max+min)", 0 <= uniformity <= 1,
@@ -3518,11 +3520,14 @@ def op_thermal_budget(spec, result):
         if not isinstance(item, dict):
             raise SpecError("steps[%d] 要是对象 {t_c,t_min}" % idx)
         t_c = _fnum(item, "t_c")
+        t_k = t_c + 273.15
+        if t_k <= 0:
+            raise SpecError("steps[%d].t_c 必须是摄氏温度（> −273.15），收到 %r" % (idx, t_c))
         t_min = _fnum(item, "t_min", positive=True, op="thermal_budget")
-        d_i = d0 * math.exp(-ea / _c.kT_volt(t_c))
+        d_i = d0 * math.exp(-ea / _c.kT_volt(t_k))
         dt_i = d_i * t_min * 60.0
         total_dt += dt_i
-        rows.append({"t_c": t_c, "t_min": t_min, "d_cm2_s": d_i,
+        rows.append({"t_c": t_c, "t_k": t_k, "t_min": t_min, "d_cm2_s": d_i,
                      "d_minus_t_cm2": dt_i})
     length_cm = 2.0 * math.sqrt(total_dt)
     result.check("逐步 D·t 累加 = 总热预算（≤1e-12）",

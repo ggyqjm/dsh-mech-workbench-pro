@@ -5510,8 +5510,8 @@
    "out": {
     "checks": {
      "R_p 两路径：Q²·r_s vs L/(C·r_s)（≤1e-9 相对）": 1,
-     "通频带回代：BW·Q=f0（≤1e-12 相对）": 1,
-     "与 ee:resonance op 交叉：并联口径 f0/Q 一致（≤1e-9）": 1,
+     "通频带回代：BW·Q_loaded=f0（≤1e-12 相对）": 1,
+     "与 ee:resonance op 交叉：并联口径空载 f0/Q0 一致（≤1e-9）": 1,
      "窄偏调校准点（Δf=0.01·f0）：精确 ξ 式 vs 2QΔf/f0 近似（≤1% 相对）": 1
     },
     "data": {
@@ -5525,6 +5525,7 @@
      "gm_s": 0.01,
      "l_h": 1e-05,
      "q_loaded": 63.24555320336759,
+     "q_unloaded": 63.24555320336759,
      "r_eff_ohm": 20000.000000000004,
      "r_s": 5.0,
      "rp_ohm": 20000.000000000004,
@@ -5533,7 +5534,7 @@
     },
     "ok": "true"
    },
-   "sha256": "8e7f28b20a9bc0501f24db700145f83a20a32d5f7c6b2e315d04c43d3c0cf5e2"
+   "sha256": "39031e58640d6691574fc57916d09f9d44e25a86bafbca2be27ef6be0c3b6b95"
   },
   {
    "id": "hf:mixer",
@@ -5960,7 +5961,7 @@
     "checks": {
      "与 semi:mos_op op 交叉：NMOS 三极管区 gds=kn·WL·(Vov−VDS) 一致（≤1e-9）": 1,
      "TG Ron 两路径：乘积式 vs 电导相加式（≤1e-12）": 1,
-     "电荷分享回代：V·(C1+C2) = C1V1+C2V2（构造恒等，≤1e-12）": 1
+     "泄漏保持时间回代：t_hold = C1·0.1VDD / I_leak（≤1e-12 相对）": 1
     },
     "data": {
      "c_node_f": 5e-14,
@@ -5978,7 +5979,7 @@
     },
     "ok": "true"
    },
-   "sha256": "316f508f9bb12c17c0ca5f0e19a4a101eef0148856c2d28a956484133d21bab1"
+   "sha256": "4021f8c9e53d4aefc75d95093bbec581284e51803a54a3ff75707b9ec868051b"
   },
   {
    "id": "mcu:adc",
@@ -6418,7 +6419,7 @@
     "checks": {
      "位带别名两路径：offset·32+bit·4 分项式 vs (offset·8+bit)·4 合并式（整数精确）": 1,
      "别名→原址解码回环：decode(encode(offset)) 还原 byte_offset（机械）": 1,
-     "与 interrupt op 交叉：IRQ0 向量 0x08000040 落在 Flash 窗内且 4 字节对齐": 1
+     "与 interrupt op 交叉：IRQ0(WWDG) 向量 0x08000040 落在 Flash 窗内且 4 字节对齐": 1
     },
     "data": {
      "alias_addr_num": 570426520,
@@ -6431,7 +6432,7 @@
     },
     "ok": "true"
    },
-   "sha256": "dca4dacf18cf4dce3b93deef1f0a6063c6b4e03a496fe266e88177595f8489ad"
+   "sha256": "ac3e284378c99737a108dd10b4ead33356a4dd754b9987ad5b028700eef85c7d"
   },
   {
    "id": "mcu:power_budget",
@@ -9682,7 +9683,7 @@
     "data": {
      "bottom_nm": 90.0,
      "conformality": 0.8,
-     "rate_nm_min": 0.06314178834148633,
+     "rate_nm_min": 6.624761313309595,
      "side_nm": 80.0,
      "t_c": 700.0,
      "top_nm": 100.0,
@@ -9694,7 +9695,7 @@
      "head": []
     }
    },
-   "sha256": "c30ed0120d940134516ed79ad04781c55b76b8a549cfa8032d66964975412627"
+   "sha256": "558db62ffb743bbed254ce242546de75e6022c6192329f3724bdddeb80fc26e3"
   },
   {
    "id": "semi:defect",
@@ -9734,17 +9735,17 @@
      "均匀性 U=(max−min)/(max+min)": 1
     },
     "data": {
-     "bottom_nm": 6.314178834148633e-08,
+     "bottom_nm": 6.624761313309594e-06,
      "conformality": 1.0,
-     "rate_nm_min": 6.314178834148633e-08,
-     "side_nm": 6.314178834148633e-08,
+     "rate_nm_min": 6.624761313309594e-06,
+     "side_nm": 6.624761313309594e-06,
      "t_c": 700.0,
-     "top_nm": 6.314178834148633e-08,
+     "top_nm": 6.624761313309594e-06,
      "uniformity": 0.0
     },
     "ok": "true"
    },
-   "sha256": "d07dad270df18e2ae8bc41944da49598b991995b1378a3b57a8469fc8e2ca153"
+   "sha256": "f3709984a7bec63fe1c8bc76a4802c4ed8f6b4d532a0a794bc29861f34e5118e"
   },
   {
    "id": "semi:dff",
@@ -13431,12 +13432,12 @@
      "扩散长度 = 2√(ΣDt)": 1
     },
     "data": {
-     "diffusion_length_um": 0.0007882357671902665,
-     "total_dt_cm2": 1.5532890616950696e-15
+     "diffusion_length_um": 0.06965257949168481,
+     "total_dt_cm2": 1.2128704574613678e-11
     },
     "ok": "true"
    },
-   "sha256": "16475d83f2e7c0dd293536649c8f6076254aa583cfe56b1f1548f997dadf94e7"
+   "sha256": "bfe1ea86acca5a71502f417b406827cb38ba3c746e85876ad453ccc50634a028"
   },
   {
    "id": "semi:thermal_budget",
@@ -13463,12 +13464,12 @@
      "扩散长度 = 2√(ΣDt)": 1
     },
     "data": {
-     "diffusion_length_um": 0.008992471267763901,
-     "total_dt_cm2": 2.021613487538983e-13
+     "diffusion_length_um": 0.3625573120339025,
+     "total_dt_cm2": 3.286195112731215e-10
     },
     "ok": "true"
    },
-   "sha256": "51b946c29f16b7968ec12342c58e67ae44836085ed6f33a21fee4c83eaa360ed"
+   "sha256": "507c6e3c7fcad1a4c0dfbddf862e8700b4b08ce77709585a2a8d1a30837bc5d0"
   },
   {
    "id": "semi:timing_analysis",
@@ -25043,11 +25044,11 @@
     },
     "ok": "true",
     "warnings": {
-     "len": 7,
+     "len": 6,
      "head": []
     }
    },
-   "sha256": "e1be7e51aaef7983bef3fa28c92d6fc7d668e864be8674b16a160b20a7feff1d"
+   "sha256": "4d04108458aafdd14cb5854cd8accac5e743b48d2eb580b678184483c31d1b8a"
   },
   {
    "id": "mcu:spi#bit_order=msb",
@@ -25076,11 +25077,11 @@
     },
     "ok": "true",
     "warnings": {
-     "len": 7,
+     "len": 6,
      "head": []
     }
    },
-   "sha256": "e1be7e51aaef7983bef3fa28c92d6fc7d668e864be8674b16a160b20a7feff1d"
+   "sha256": "4d04108458aafdd14cb5854cd8accac5e743b48d2eb580b678184483c31d1b8a"
   },
   {
    "id": "mcu:spi_mode#bit_order=lsb",
@@ -25103,13 +25104,9 @@
      "cpol": 1,
      "mode": 2
     },
-    "ok": "true",
-    "warnings": {
-     "len": 1,
-     "head": []
-    }
+    "ok": "true"
    },
-   "sha256": "cc81258737ffc3a15d74acde872cf621b54f7e5e8a8da0e69e98689824c0aca6"
+   "sha256": "c55d5a5cbe3c2f0f48648c361528f36b8220153a253c5a3898b55252f6e674a2"
   },
   {
    "id": "mcu:spi_mode#bit_order=msb",
@@ -25132,13 +25129,9 @@
      "cpol": 1,
      "mode": 2
     },
-    "ok": "true",
-    "warnings": {
-     "len": 1,
-     "head": []
-    }
+    "ok": "true"
    },
-   "sha256": "cc81258737ffc3a15d74acde872cf621b54f7e5e8a8da0e69e98689824c0aca6"
+   "sha256": "c55d5a5cbe3c2f0f48648c361528f36b8220153a253c5a3898b55252f6e674a2"
   },
   {
    "id": "mcu:watchdog#mode=free",

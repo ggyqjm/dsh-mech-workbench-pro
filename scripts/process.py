@@ -52,7 +52,8 @@ OP_PARAMS = {
 
 _SPEC_KEYS = {
     "epitaxy": ("rate_um_min", "r0_um_min", "ea_ev", "t_c", "t_min", "target_um",
-                "n_s", "n_epi", "d_cm2_s", "d0_cm2_s", "t_diff_min", "ea_diff_ev"),
+                "n_s", "n_epi", "d_cm2_s", "d0_cm2_s", "t_diff_min", "ea_diff_ev",
+                "t_diff_c"),
     "ald": ("gpc_nm", "cycles", "gpc_max_nm", "dose", "sat_dose", "ar"),
     "metallization": ("length_um", "width_nm", "thickness_nm", "spacing_nm", "material",
                       "barrier_nm", "rho_ohm_m", "er", "j_ma_cm2", "t_c", "ea_ev",
@@ -668,9 +669,7 @@ def op_cmos_flow(spec, result):
         else:
             import semi as _semi
             nest = _semi.Result("thermal_budget")
-            # thermal_budget 既有实现对 t_c 数值直接取 kT_volt（°C 数值被按 K 消费）——
-            # 既有行为不动，这里传开尔文数值让两条路径算同一物理
-            _semi.op_thermal_budget({"steps": [{"t_c": s["t_c"] + 273.15, "t_min": s["t_min"]}
+            _semi.op_thermal_budget({"steps": [{"t_c": s["t_c"], "t_min": s["t_min"]}
                                                for s in thermal_steps],
                                      "d0_cm2_s": d0, "ea_ev": ea}, nest)
             tb_dt = float(nest.data.get("total_dt_cm2"))

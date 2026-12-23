@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   apply:
-    if: github.event.head_commit.message == 'chore: add v385 workflow'
+    if: contains(github.event.head_commit.message, 'v385 workflow')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,8 +19,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cat .github/v385.part1 .github/v385.part2 .github/v385.part3 .github/v385.part4 | base64 -d | xz -d > /tmp/v385.patch
-          git am /tmp/v385.patch
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cat .github/v385.part1 .github/v385.part2 .github/v385.part3 .github/v385.part4 | base64 -d | xz -d > /tmp/v385.patch
+          git am /tmp/v385.patch
           git push origin HEAD:fix/em-coverage-v385

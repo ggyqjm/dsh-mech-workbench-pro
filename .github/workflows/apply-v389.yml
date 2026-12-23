@@ -1,0 +1,23 @@
+name: apply-v389
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-v389.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/em-coverage-v385
+          fetch-depth: 0
+      - name: Apply patch
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/nyQUQPtUUD" -o /tmp/v389.patch.xz
+          xz -d -c /tmp/v389.patch.xz > /tmp/v389.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git am /tmp/v389.patch
+          git push origin HEAD:fix/em-coverage-v385

@@ -1,0 +1,510 @@
+{
+  "format": "mech-workbench/probes/v2",
+  "course": "em",
+  "note": "v3.8.5 电磁场与微波修复专项探针（手算锚点+新算子）",
+  "probes": [
+    {
+      "id": "em385-coax-01",
+      "course": "em",
+      "point": "em.base.ch02.coax",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "同轴线单位长电容/电感/特性阻抗（a=1 mm,b=4 mm,εr=2.25）",
+      "spec": {
+        "op": "coax",
+        "a": 0.001,
+        "b": 0.004,
+        "er": 2.25
+      },
+      "expected": {
+        "z0_ohm": 55.41341253755622,
+        "c1_f_m": 9.029332789387776e-11,
+        "l1_h_m": 2.7725887222397814e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C1=2πε/ln(b/a)=2π×8.854e-12×2.25/ln4=9.029e-11 F/m；L1=μ0/(2π)ln(b/a)=2.7726e-7 H/m；Z0=√(L1/C1)=η/(2π)ln(b/a)=55.41 Ω",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-cyl-01",
+      "course": "em",
+      "point": "em.base.ch04.cylinder_internal",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第4章 恒定磁场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "均匀载流圆柱 r<R 内部磁场（I=20 A,R=3 cm,r=1 cm）",
+      "spec": {
+        "op": "magnetostatics",
+        "kind": "cylinder",
+        "i": 20,
+        "R": 0.03,
+        "r": 0.01
+      },
+      "expected": {
+        "h": 35.3677651315323,
+        "b": 4.444444444444445e-05,
+        "h_surface_a_m": 106.1032953945969
+      },
+      "tolerance": 1e-09,
+      "handcheck": "H=Ir/(2πR²)=20×0.01/(2π×0.03²)=35.37 A/m；B=μ0H=4.44e-5 T；表面 H=I/(2πR)=106.1 A/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-conductor-01",
+      "course": "em",
+      "point": "em.base.ch02.electrostatic_conductor",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "孤立导体球电容与表面电场（q=2 nC,a=3 cm）",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "sphere",
+        "q": 2e-09,
+        "a": 0.03,
+        "er": 1
+      },
+      "expected": {
+        "c": 3.3379501681608546e-12,
+        "v": 599.1701191578786,
+        "w": 5.991701191578786e-07
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C=4πε0a=4π×8.854e-12×0.03=3.338e-12 F；V=q/C=599.2 V；W=½qV=5.99e-7 J",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-bc-01",
+      "course": "em",
+      "point": "em.base.ch02.boundary_conditions",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第5章 时变电磁场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "介质分界面正入射反射系数（εr1=1,εr2=4）",
+      "spec": {
+        "op": "maxwell_boundary",
+        "er1": 1,
+        "er2": 4,
+        "theta_i": 0
+      },
+      "expected": {
+        "gamma_te": -0.33333333333333337,
+        "gamma_tm": -0.33333333333333337
+      },
+      "tolerance": 1e-09,
+      "handcheck": "η1=376.73 Ω，η2=188.37 Ω；Γ=(η2−η1)/(η2+η1)=−1/3≈−0.3333（TE 与 TM 正入射相同）",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-maxwell-01",
+      "course": "em",
+      "point": "em.base.ch05.maxwell_equations",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第5章 时变电磁场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "麦克斯韦方程与位移电流判断（真命题）",
+      "spec": {
+        "op": "claim_judge",
+        "course": "em",
+        "claim": "变化的磁场产生涡旋电场，变化的电场产生磁场"
+      },
+      "expected": {
+        "score": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ch05 陷阱库真命题命中，匹配分=1.0；依据 ∇×E=−∂B/∂t 与 ∇×H=J+∂D/∂t",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-energy-01",
+      "course": "em",
+      "point": "em.base.ch05.poynting_energy",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第5章 时变电磁场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "电磁能量密度（E=8 V/m,H=0.02 A/m）",
+      "spec": {
+        "op": "energy_density",
+        "e": 8,
+        "h": 0.02,
+        "er": 1,
+        "mur": 1,
+        "sigma": 0
+      },
+      "expected": {
+        "w_e_peak_j_m3": 2.8333401016385245e-10,
+        "w_m_peak_j_m3": 2.513274122871835e-10,
+        "w_total_peak_j_m3": 5.346614224510359e-10
+      },
+      "tolerance": 1e-09,
+      "handcheck": "w_e=½ε0E²=0.5×8.854e-12×64=2.834e-10 J/m³；w_m=½μ0H²=0.5×4πe-7×4e-4=2.513e-10 J/m³；w=w_e+w_m",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-poynting-01",
+      "course": "em",
+      "point": "em.base.ch05.poynting_energy",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第5章 时变电磁场",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "坡印廷矢量平均能流（E=8 V/m,H=0.02 A/m 同相）",
+      "spec": {
+        "op": "poynting",
+        "e": 8,
+        "h": 0.02
+      },
+      "expected": {
+        "s_mag": 0.08
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Savg=½EH=0.5×8×0.02=0.08 W/m²（同相峰值口径）",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-pec-01",
+      "course": "em",
+      "point": "em.base.ch06.pec_normal",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 均匀平面波的反射与透射",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "理想导体垂直入射驻波（E0=4 V/m,β=2π rad/m）",
+      "spec": {
+        "op": "normal_incidence",
+        "e0": 4,
+        "omega_rad_s": 1000000000.0,
+        "beta_rad_m": 6.283185307179586,
+        "pec": true
+      },
+      "expected": {
+        "gamma_mag": 1.0,
+        "emax_v_m": 8.0,
+        "first_antinode_from_surface_m": 0.25,
+        "surface_current_a_m": 0.021235349823944108,
+        "s_avg_w_m2": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "PEC：Γ=−1，|Γ|=1，Emax=2E0=8 V/m；λ=2π/β=1 m，首波腹=λ/4=0.25 m；Js=2E0/η0=8/376.73=0.02124 A/m；Sav=0",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-tem-01",
+      "course": "em",
+      "point": "em.base.ch06.plane_wave_tem",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 均匀平面波",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "自由空间平面波 H0 与平均功率（E0=4 V/m,1 GHz）",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 0,
+        "e0": 4
+      },
+      "expected": {
+        "h0_a_m": 0.010617674911972054,
+        "s_avg_w_m2": 0.021235349823944108,
+        "omega_rad_s": 6283185307.179586
+      },
+      "tolerance": 1e-09,
+      "handcheck": "H0=E0/η0=4/376.73=0.010618 A/m；Sav=E0²/(2η0)=16/(2×376.73)=0.021237 W/m²；ω=2π×1e9=6.2832e9 rad/s",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-pol-01",
+      "course": "em",
+      "point": "em.base.ch06.polarization",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 极化",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "圆极化旋向判定（Ex=Ey,Δφ=−90°,+z）",
+      "spec": {
+        "op": "polarization",
+        "ex_v_m": 1,
+        "ey_v_m": 1,
+        "phase_deg": -90
+      },
+      "expected": {
+        "axial_ratio": 1.0,
+        "stokes.S3": -2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Δφ=φy−φx=−90°，Ex=Ey ⇒ 圆极化 AR=1；Stokes S3=2 Ex Ey sinΔφ=−2<0，沿 +z 为 RHCP",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-skin-01",
+      "course": "em",
+      "point": "em.base.ch06.skin_effect",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第6章 导电介质中的平面波",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "铜在 1 GHz 的趋肤深度与衰减常数（σ=5.8e7 S/m）",
+      "spec": {
+        "op": "plane_wave",
+        "f": 1000000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 58000000.0
+      },
+      "expected": {
+        "skin_depth_m": 2.0898067853723237e-06,
+        "alpha_np_m": 478513.1367165306
+      },
+      "tolerance": 1e-06,
+      "handcheck": "良导体 δ=√(2/(ωμ0σ))=√(2/(2π×1e9×4πe-7×5.8e7))=2.09e-6 m；α≈1/δ=4.785e5 Np/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-smith-01",
+      "course": "em",
+      "point": "em.base.ch07.smith",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "Smith 圆图读数与向源旋转（z=0.4+j0.6,d=0.125λ）",
+      "spec": {
+        "op": "smith_chart",
+        "z_norm": "0.4+0.6j",
+        "distance_over_lambda": 0.125
+      },
+      "expected": {
+        "swr": 3.515549442140351,
+        "gamma_mag": 0.5570860145311556,
+        "toward_generator_rotation_deg": -90.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Γ=(z−1)/(z+1)=(−0.6+0.6j)/(1.4+0.6j)=−0.2069+0.5172j，|Γ|=0.5571；SWR=(1+|Γ|)/(1−|Γ|)=3.516；向源旋转角=−4πd/λ=−90°",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-qw-01",
+      "course": "em",
+      "point": "em.base.ch07.transmission_line",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "λ/4 变换器设计（Z0=50Ω,ZL=60+j40Ω）",
+      "spec": {
+        "op": "quarter_wave",
+        "z0": 50,
+        "zl": "60+40j",
+        "f": 1000000000.0
+      },
+      "expected": {
+        "z0_transformer_ohm": 34.605085098355,
+        "lmin1_over_lambda": 0.3277509027919077,
+        "zin_at_lmin_ohm.re": 23.9502382933
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|ΓL|=|(10+40j)/(110+40j)|=0.3523，ρ=2.0878；Rmin=Z0/ρ=23.95 Ω，Z0'=√(50×23.95)=34.605 Ω；lmin1=lmax1+λ/4（模 λ/2）",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-sp-01",
+      "course": "em",
+      "point": "em.base.ch10.s_params",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "无耗互易二端口 S 参数（S11=S22=0,S12=S21=−j）",
+      "spec": {
+        "op": "s_params",
+        "s11": "0",
+        "s12": "0-1j",
+        "s21": "0-1j",
+        "s22": "0"
+      },
+      "expected": {
+        "unitarity_error": 0.0,
+        "power_ratio.port1": 1.0,
+        "insertion_loss_db": -0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "|S21|²=1、|S11|²+|S21|²=1，S^H S=I ⇒ 无耗；S12=S21=−j ⇒ 互易；IL=−20log10|S21|=0 dB",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-dc-01",
+      "course": "em",
+      "point": "em.base.ch10.microwave_components",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "定向耦合器（C=20 dB,D=25 dB）",
+      "spec": {
+        "op": "directional_coupler",
+        "coupling_db": 20,
+        "directivity_db": 25
+      },
+      "expected": {
+        "isolation_db": 45.0,
+        "through_power_ratio": 0.989968377223,
+        "s41_mag": 0.005623413252
+      },
+      "tolerance": 1e-09,
+      "handcheck": "I=C+D=45 dB；|S31|=10^(−20/20)=0.1；|S41|=10^(−45/20)=0.005623；|S21|²=1−0.01−3.16e−5=0.98997",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-circ-01",
+      "course": "em",
+      "point": "em.base.ch10.microwave_components",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "理想三端口环行器 1→2→3→1 散射矩阵",
+      "spec": {
+        "op": "circulator"
+      },
+      "expected": {
+        "s_matrix[0][2].abs": 1.0,
+        "s_matrix[1][0].abs": 1.0,
+        "s_matrix[0][1].abs": 0.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "1→2→3→1：S21=1（第2行第1列），S32=1（第3行第2列），S13=1（第1行第3列）；S12=0 ⇒ 非互易",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-mt-01",
+      "course": "em",
+      "point": "em.base.ch10.microwave_components",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "理想魔 T 的 E 臂差、H 臂和 S 参数",
+      "spec": {
+        "op": "magic_tee"
+      },
+      "expected": {
+        "sum_arm": 2,
+        "difference_arm": 1,
+        "e_arm_coupling.to_4": -0.7071067811865475,
+        "h_arm_coupling.to_4": 0.7071067811865475
+      },
+      "tolerance": 1e-09,
+      "handcheck": "端口1=E 臂差臂：到侧臂 S13=a、S14=−a（a=1/√2=0.7071）；端口2=H 臂和臂：S23=S24=+a；满足匹配、互易、幺正",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-wilk-01",
+      "course": "em",
+      "point": "em.base.ch10.microwave_components",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "Wilkinson 等分功分器（Z0=75Ω）与隔离电阻",
+      "spec": {
+        "op": "wilkinson",
+        "z0": 75
+      },
+      "expected": {
+        "isolation_resistor_ohm": 150.0,
+        "power_split.port2": 0.4999999999999999,
+        "s_matrix[1][0].abs": 0.7071067812
+      },
+      "tolerance": 1e-09,
+      "handcheck": "R=2Z0=150 Ω；S21=S31=−j/√2，|S21|=0.7071，功率等分 |S21|²=0.5；S23=0 理想隔离",
+      "evidence": "data"
+    },
+    {
+      "id": "em385-cons-01",
+      "course": "em",
+      "point": "em.base.ch01.conservative_potential",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》教材",
+        "chapter": "第1章 矢量分析",
+        "page": null,
+        "note": "教材公式手算，数值按 op 输出复核"
+      },
+      "cap": "静电场保守性与电位函数判断（真命题）",
+      "spec": {
+        "op": "claim_judge",
+        "course": "em",
+        "claim": "静电场是保守场（无旋场），∮E·dl=0，因此可引入电位函数 φ 使 E=−∇φ"
+      },
+      "expected": {
+        "score": 1.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "ch01 陷阱库真命题命中，匹配分=1.0；依据 ∇×E=0、∮E·dl=0 与 E=−∇φ",
+      "evidence": "data"
+    }
+  ]
+}

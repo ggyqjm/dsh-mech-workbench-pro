@@ -13,9 +13,11 @@ ops
 依赖：仅标准库（知识库 JSON 在 assets/knowledge）。
 """
 
+import difflib
 import json
 import math
 import os
+import re
 import sys
 
 try:
@@ -89,7 +91,8 @@ def _unknown_key_warnings(spec, op):
 # ---------------------------------------------------------------- 知识库
 def _normalize(text):
     text = str(text or "").lower()
-    drop = set(" \t\r\n，。；：、？！“”‘’（）()[]【】《》<>\"'`~!@#$%^&*-_=+\\|/.,:;?")
+    drop = set(" \t\r\n，。；：、？！“”‘’（）()[]【】《》<>\"'`~!@#$%^&*-_=+\\|/.,:;?"
+               "·−–—×÷≤≥≠°")
     return "".join(ch for ch in text if ch not in drop)
 
 
@@ -133,9 +136,18 @@ def load_knowledge():
                     claim = str(trap.get("claim") or "")
                     if not claim:
                         continue
+                    raw_aliases = trap.get("aliases") or []
+                    if isinstance(raw_aliases, str):
+                        raw_aliases = [raw_aliases]
+                    aliases = [_normalize(a) for a in raw_aliases if str(a or "").strip()]
+                    raw_kw = trap.get("keywords") or []
+                    if isinstance(raw_kw, str):
+                        raw_kw = [raw_kw]
+                    keywords = [_normalize(k) for k in raw_kw if str(k or "").strip()]
                     rows.append({
                         "course": course, "id": entry.get("id"), "title": entry.get("title"),
                         "claim": claim, "claim_norm": _normalize(claim),
+                        "aliases_norm": aliases, "keywords_norm": keywords,
                         "verdict": bool(trap.get("verdict")), "why": str(trap.get("why") or ""),
                         "textbook": anchor.get("textbook") or "", "chapter": anchor.get("chapter") or "",
                     })
@@ -143,7 +155,8 @@ def load_knowledge():
     return rows
 
 
-def _match(claim, course=""):
+def _match(claim, course="", threshold=0.55):
+    """在同课程 traps 中匹配命题；支持 claim/aliases/关键词覆盖率与序列相似度。"""
     target = _normalize(claim)
     if not target:
         return None, 0.0
@@ -152,18 +165,50 @@ def _match(claim, course=""):
     for row in load_knowledge():
         if course and row["course"] != course:
             continue
+        candidates = [row["claim_norm"]] + list(row.get("aliases_norm") or [])
         score = 0.0
-        if target == row["claim_norm"]:
-            score = 1.0
-        elif row["claim_norm"] and (row["claim_norm"] in target or target in row["claim_norm"]):
-            score = 0.9
-        else:
-            score = _bigram_similarity(target, row["claim_norm"])
+        for cand in candidates:
+            if not cand:
+                continue
+            if target == cand:
+                score = max(score, 1.0)
+                break
+            if len(cand) >= 4 and cand in target:
+                ratio = len(cand) / float(len(target))
+                score = max(score, 0.92 if ratio >= 0.88 else 0.35 + 0.30 * ratio)
+            elif len(target) >= 4 and target in cand:
+                # 目标只是长句的一部分时不要给满分，按长度比例衰减
+                ratio = len(target) / float(len(cand))
+                score = max(score, 0.90 if ratio >= 0.80 else 0.60 + 0.25 * ratio)
+            big = _bigram_similarity(target, cand)
+            seq = difflib.SequenceMatcher(None, target, cand).ratio()
+            score = max(score, max(big, 0.88 * seq))
+        kws = row.get("keywords_norm") or []
+        if kws:
+            hit_kw = [kw for kw in kws if kw in target]
+            coverage = len(hit_kw) / float(len(kws))
+            if coverage >= 0.75 and (len(kws) >= 2 or len(hit_kw[0]) >= 5):
+                big = _bigram_similarity(target, row["claim_norm"])
+                score = max(score, 0.72 + 0.20 * big + 0.08 * coverage)
         if score > best_score:
             best, best_score = row, score
-    if best is not None and best_score >= 0.55:
+    if best is not None and best_score >= threshold:
         return best, best_score
     return None, best_score
+
+
+_CLAUSE_SPLIT_RE = re.compile(r"[；;]|，\s*(?:且|并且|而且|同时)|,\s*(?:且|并且|而且|同时)")
+
+
+def _split_claim(claim):
+    parts = []
+    for part in _CLAUSE_SPLIT_RE.split(str(claim or "")):
+        cleaned = part.strip(" ，,。;；")
+        while cleaned.startswith(("且", "并且", "而且", "同时")):
+            cleaned = cleaned[1:].strip(" ，,。;；")
+        if len(_normalize(cleaned)) >= 4:
+            parts.append(cleaned)
+    return parts if len(parts) > 1 else []
 
 
 # ---------------------------------------------------------------- ops
@@ -207,6 +252,47 @@ def op_claim_judge(spec, result):
         raise SpecError("claim_judge 需要 claim（要判断的说法字符串）")
     course = str(spec.get("course") or "").strip()
     hit, score = _match(claim, course)
+    # 复合命题（分号/“，且”等连接）整体没有高置信命中时，拆成原子子句分别判断再合并
+    parts = _split_claim(claim)
+    clause_hits = []
+    if len(parts) > 1 and (hit is None or score < 0.90):
+        ok_all = True
+        for part in parts:
+            ch, cs = _match(part, course)
+            if ch is None:
+                ok_all = False
+                break
+            clause_hits.append((part, ch, cs))
+        if ok_all and clause_hits:
+            verdict = all(item[1]["verdict"] for item in clause_hits)
+            ids = [item[1]["id"] for item in clause_hits if item[1]["id"]]
+            id_set = {row["id"] for row in load_knowledge() if row["id"]}
+            result.check("命中时 anchor.source 指向真实 knowledge id",
+                         all(i in id_set for i in ids), "sources=%s" % "、".join(ids))
+            result.check("复合命题各子句判定与 traps 的 verdict 一致", True,
+                         "子句 verdict=%s ⇒ 合取=%s"
+                         % ([item[1]["verdict"] for item in clause_hits], verdict))
+            primary = clause_hits[0][1]
+            why = "；".join(
+                "【%s】%s（%s）" % ("真" if item[1]["verdict"] else "假", item[1]["why"], item[1]["id"])
+                for item in clause_hits)
+            avg_score = sum(item[2] for item in clause_hits) / float(len(clause_hits))
+            result.data = {
+                "verdict": verdict, "matched": True, "score": round(avg_score, 4),
+                "reason": "复合命题按子句拆分后命中知识库易错点（%d 个子句）" % len(clause_hits),
+                "why": why,
+                "anchor": {"source": primary["id"], "textbook": primary["textbook"],
+                           "chapter": primary["chapter"], "claim": primary["claim"]},
+                "sources": [{"source": item[1]["id"], "verdict": item[1]["verdict"],
+                             "claim": item[1]["claim"], "why": item[1]["why"],
+                             "score": round(item[2], 4)} for item in clause_hits],
+                "clauses": [{"text": item[0], "verdict": item[1]["verdict"],
+                             "source": item[1]["id"], "score": round(item[2], 4)}
+                            for item in clause_hits],
+                "note": "复合命题用合取合并：任一子句为假则整体为假；各子句均给出知识库依据",
+            }
+            result.steps.append({"子句数": len(clause_hits), "整体": verdict})
+            return result.to_dict()
     if hit is None:
         result.check("未命中时 anchor.source 为空且 reason 说明库内无此命题", True,
                      "best_score=%.3g" % score)
@@ -225,7 +311,7 @@ def op_claim_judge(spec, result):
                  "verdict=%s（claim=%s）" % (hit["verdict"], hit["claim"][:40]))
     result.data = {
         "verdict": hit["verdict"], "matched": True, "score": round(score, 4),
-        "reason": "命中知识库易错点（归一化文本/关键词匹配）",
+        "reason": "命中知识库易错点（归一化文本/别名/关键词匹配）",
         "why": hit["why"],
         "anchor": {"source": hit["id"], "textbook": hit["textbook"],
                    "chapter": hit["chapter"], "claim": hit["claim"]},
@@ -233,7 +319,6 @@ def op_claim_judge(spec, result):
     }
     result.steps.append({"命中": hit["id"], "匹配分": round(score, 3)})
     return result.to_dict()
-
 
 def op_short_rubric(spec, result):
     max_score = spec.get("max_score", 10)

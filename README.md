@@ -14,7 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.4**（教材级原理图引擎攻坚：运放模板重写 + 单管模板 + 端口锚点）
+> 版本 **3.8.5**
+>
+> **3.8.5 电磁场与微波能力补全（2026-12-24）**：针对 v3.8.2 实测报告修复 `rf:fresnel` TM 约定/PEC 极限、`rf:polarization` 旋向 RHCP/LHCP、`rf:transmission_line` 短路 λ/4 等效开路与 lmin1/lmax1/zmax/zmin、`rf:s_params` 无耗/回波损耗/插入损耗、`em:maxwell_boundary` TM 符号与 PEC、`em:magnetostatics` 圆柱内部场、`em:electrostatics`/`em:coax` 同轴线、`em:poynting`/`em:energy_density` 能量密度；新增 `rf:quarter_wave/smith_chart/normal_incidence/directional_coupler/circulator/magic_tee/wilkinson`；知识库 em 由 79 扩至 94 条、判断题 13/13 命中并支持复合命题拆分；op 总数 327、golden 579 条、§2 探针覆盖 327/327。（电磁场/微波能力补全：判断/数值/概念全覆盖 + 新算子与口径修正）
 >
 > **3.8.4 认证增强（2026-12-22）**：新增抽象模块行为级接口契约 `verify/behavioral.py`（19 家族/95 张全过）、非线性直流工作点求解器 `verify/nonlinear.py`（30 个静态器件家族/150 张全过，含 JFET 自偏置/源极跟随器）、瞬态/振荡求解器 `verify/transient.py`（RC/LC 时间常数与周期、555 无稳态/单稳态 20 张全过）、端口全排列及确定性多候选门级布局选优、通用 RC/RL/LC 无源梯形网络专用版式（修复三阶 RC+并联 RL 的 DRC-006 短路）、共基/共栅输入支路下移消除 B×E / G×S 交叉（`common_base`/`nmos_cg` 10 张 92→95）；`api._native_pipeline` 对 gate 块自动选择交叉最少、无开路、线长最短的端口/镜像/列内排列组合，`and4`/`or4` 10 张消除唯一交叉（92→95），新增惠斯通电桥整块识别与教材式桥式布局（`wheatstone` 5 张 92→95/0 交叉，输出端左右分侧出图），新增 `verify/readability.py` 按 routed 实际 pose 计算引脚/本体几何（修复此前用默认 pose 导致全部导线拐点被误判 off_grid 的计量缺陷），并豁免引脚逃逸/器件安全间距通道上的合法正交拐点；`tools/schc_fuzz_test.py` 覆盖 20 个随机 DAG（min 92、avg 97.10、20/20 clean、最大 2 交叉）与 5 类故障注入；全量认证口径：电气 725、数字功能 260、线性模拟 180、器件拓扑 190、行为契约 95、非线性 DC 150、瞬态 20，DRC/ERC 全 0；全量 725 张最低 94、平均 99.14（100:480，99:60，98:105，97:15，96:30，95:25，94:10），DRC/ERC/标签问题全 0，仅余 35 张各 1 处交叉，均为固定引脚标准门符号下的拓扑必要交叉，已按用户确认的验收口径保留。
 > **3.8.4 电气与功能认证（2026-12-22）**：新增 `verify/electrical.py`（ELEC-001..012 净表级电气契约，已接入 `schc.api.render()` 返回 `electrical` 字段，`strict_electrical` 可强拦截）、`verify/functional.py`（组合逻辑真值表 + 时序状态机）、`verify/analog.py`（numpy MNA 直流/交流求解），并建立 145 家族 / 725 张全量认证：电气 725/725、数字 255/255、线性模拟 180/180、器件拓扑 190/190、抽象模块 95/95，修正 `zener_reg` 稳压管反偏、`sr_latch` S/R 极性、`rlc_bandstop` 真带阻三处网表。
@@ -155,7 +157,7 @@ v3.4.0 在不改算子、不改参数契约的前提下，从三个层面压缩�
 |---|---|---|
 | ![电路原理图](assets/examples/schematic-divider.png) | ![弯矩图](assets/examples/bending-moment.png) | ![原图标注](assets/examples/annotate-on-problem.png) |
 | JSON 网表 → 教材级原理图；叠加 MNA 节点电压/支路电流 | 简支梁弯矩图，含极值标注（`mech_analyze` 结论） | 在学生题目照片上圈重点、画箭头、加尺寸线 |
-> 16 个工具 · 318 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
+> 16 个工具 · 327 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
 ---
 
@@ -205,7 +207,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.4**
+- 版本：**3.8.5**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -398,4 +400,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.4 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.5 · **DSH 要求**：≥ 0.2.2

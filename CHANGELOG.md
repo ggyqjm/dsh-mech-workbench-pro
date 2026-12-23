@@ -3,6 +3,38 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.5] - 2026-12-24
+
+主题：**电磁场与微波模块正确率/覆盖面修复 + 通信 rf 算子扩充 + 概念判断题判定增强**
+
+### Fixed（电磁场与微波）
+- **`rf:fresnel`**：默认采用教材符号约定，TM 波 `Γ=(η₂cosθt−η₁cosθi)/(η₂cosθt+η₁cosθi)`，空气→`n=2` 正入射得 `Γ=−1/3`；理想导体（PEC）走精确分支 `Γ=−1, τ=0, R=1, T=0`，不再出现 Brewster 自检失败。
+- **`rf:polarization`**：补齐传播方向、旋向判别、倾角与 Stokes 参数；按本校教材约定 `E=ex·Ex·cos(ωt−kz)+ey·Ey·cos(ωt−kz+Δφ)`，+z 方向 `Δφ=−90°→RHCP`、`+90°→LHCP`，修正圆极化不区分 RHCP/LHCP 与椭圆旋向相反的问题。
+- **`rf:transmission_line`**：短路 `λ/4` 保留 `zin:null,vswr:null`（数学上趋于无穷）并新增 `zin_equivalent:"open", is_open:true, is_short:true`；补齐 `beta`/`electrical_length_mod_deg`/`gamma_in`/`rho`/归一化阻抗与导纳/波状态/`zmax,zmin,lmax1,lmin1`/`v_plus,v_minus`/`p_load` 等字段。
+- **`rf:s_params`**：新增无耗/有耗判定、幺正误差、功率比、回波损耗 RL、插入损耗 IL、失配损耗、匹配状态与 VSWR；修正无耗判定口径（`|S21|=1` 的 90° 移相器为无耗，`|S21|=0.707` 的 3 dB 衰减器为有耗）。
+- **`em:maxwell_boundary`**：修正 TM 反射系数符号公式；PEC 分支精确返回 `Γ=−1, τ=0`。
+- **`em:magnetostatics`**：无限长圆柱导线支持 `r<R` 内场 `H=Ir/(2πR²)`，并区分表面/内部/外部区域，不再对内部套外部公式。
+- **`em:poynting` / `em:energy_density`**：补齐 `er/eps_r`、`mur/mu_r` 别名读取与能量密度字段；负 `sigma` 明确报错。
+- **`em:electrostatics`**：支持 `er/eps_r` 别名；点电荷增补通量与电位移矢量；新增同轴线 `coax` 分支（`C₁=2πε/ln(b/a)`、`L₁=μ/(2π)ln(b/a)`、`Z₀=η/(2π)ln(b/a)`），并新增 `em:coax` 别名算子。
+- **`_cnum` 复数输入**：支持 `{amp,phase_deg}` / `{amp,phase}` 形式。
+
+### Added（算子与知识库）
+- **新增 9 个算子（318→327 op）**：`rf:quarter_wave`、`rf:smith_chart`、`rf:normal_incidence`、`rf:directional_coupler`、`rf:circulator`、`rf:magic_tee`、`rf:wilkinson`、`em:energy_density`、`em:coax`；`op_examples.json` 同步补充示例与 6 组 branch seed（Fresnel PEC、Maxwell PEC、短路 λ/4 传输线、无耗移相器 S 参数、同轴线、圆柱内场）。
+- **电磁场知识库 79→94 条**：新增同轴线、圆柱内场、静电导体、分界面边界条件、麦克斯韦方程、坡印廷能量、理想导体垂直入射、TEM 波能量、极化旋向、趋肤效应、Smith 圆图、传输线行驻波/变换器、S 参数、微波器件、保守场与电位 15 个条目；报告 13 道判断题写入 traps 并补充 aliases/keywords。
+- **概念题判定 `scripts/concept.py`**：归一化与匹配增强（精确+子串长度惩罚+bigram SequenceMatcher+关键词覆盖），支持 `；/；/，且/并且/而且/同时` 拆句与复合命题合取逻辑；未命中仍返回 `unknown` 不编造出处。
+- **探针**：新增 `tools/probes_v2/em_fix385.json` 19 条手算锚点探针，更新 `em_l16.json` 的极化学说断言；电磁场探针覆盖 116/116、全插件 op 探针覆盖 327/327。
+
+### Changed / Docs
+- 版本 3.8.4→3.8.5；`README.md`、`index.js`、`lib/tool_schema.js`、`docs/tool-reference.md`、`skills/electrical-signals-circuits/SKILL.md`、`skills/engineering-problem-solving/SKILL.md` 同步新算子、op 总数与 v3.8.5 口径说明。
+- 重建 `test/golden/ops_308.json`（579 条 = op_default 327 + op_seed 242 + preset 10）与 `test/cases/fixtures/coverage_legacy_baseline.txt`。
+- 本机安装说明：如需让 DSH 生效，安装/重启 DSH 后重新加载本插件（v3.8.5）。
+
+### Verification
+- `test/cases/rf_cases.py` 38/38；`test/concept_cases.py` 28/28；`test/cases/coverage_v2_cases.py` 9/9；`golden_check.py` 0 diff（579 条）；`node tools/coverage.mjs` 14 门课全 OK，电磁场 116/116、知识 94/94、探针覆盖 327/327。
+- 电磁场实测报告复跑：24 组算子中 23 组 `ok=true`（仅 `A1_17_image` 因原题 spec 场点与源电荷重合 `rho=0,z=h=0.1`，旧版同样失败，属题面 spec 问题）；13 道判断题 13/13 与 gold 一致。
+- `tools/probe_audit.py`：电磁场 §2 合规 116/116、知识覆盖 94/94。
+- `test/run_all.py` 全量 86 项：78 通过、3 跳过、5 失败；其中 `coverage_v2_cases.py` 已随固定基线更新修复并单独重跑 9/9，其余 4 项均为 figure 相关，因当前云主机 matplotlib 字体缺 `₁/₂` 字形触发缺字形告警，与本次 em/rf 改动无关；`knowledge_audit.mjs` 仍仅报历史 `ee:*` 85 条 branch_seed 缺失（既有 EE 问题，无 em/rf 条目）。
+
 ## [3.8.4] - 2026-12-22
 
 主题：**教材级原理图绘制引擎攻坚（运放模板重写 / 单管模板 / 端口锚点）+ 电气与功能认证**

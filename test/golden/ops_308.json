@@ -1,10 +1,10 @@
 {
  "format": "mech-golden/1",
  "counts": {
-  "op_default": 318,
-  "op_seed": 236,
+  "op_default": 327,
+  "op_seed": 242,
   "preset": 10,
-  "total": 564
+  "total": 579
  },
  "entries": [
   {
@@ -315,7 +315,7 @@
       "first": [
        {
         "eb_n0_db": 0.0,
-        "pe": 0.07864960352514255
+        "pe": 0.07864960352514257
        },
        {
         "eb_n0_db": 2.0,
@@ -325,17 +325,17 @@
       "last": [
        {
         "eb_n0_db": 10.0,
-        "pe": 3.872108215522038e-06
+        "pe": 3.872108215522037e-06
        },
        {
         "eb_n0_db": 12.0,
-        "pe": 9.006010350628752e-09
+        "pe": 9.00601035062875e-09
        }
       ]
      },
      "gamma_linear": 10.0,
-     "pe": 3.872108215522038e-06,
-     "pe_awgn_reference": 3.872108215522038e-06,
+     "pe": 3.872108215522037e-06,
+     "pe_awgn_reference": 3.872108215522037e-06,
      "scheme": "AWGN",
      "snr_db": 10.0
     },
@@ -345,7 +345,7 @@
      "head": []
     }
    },
-   "sha256": "25f5f91dc6a31f34da381a11ba579376e19f1ce6c7a3efb3e089a04a463c7d96"
+   "sha256": "7701085b7e1f94fd7adcf7626dec216ad92b6d2d3a4a988e57e1b68de933a278"
   },
   {
    "id": "comm:channel_coding",
@@ -463,13 +463,13 @@
      },
      "gamma_linear": 10.0,
      "pe": 0.023268705377203824,
-     "pe_awgn_reference": 3.872108215522038e-06,
+     "pe_awgn_reference": 3.872108215522037e-06,
      "scheme": "RAYLEIGH",
      "snr_db": 10.0
     },
     "ok": "true"
    },
-   "sha256": "f2be668f9ac494b007b23d280aff5de637a24948df3c2d519c49e7c851d140fe"
+   "sha256": "74d7b9c976c5735a69c92e8fbc33b364f1fb9f844dac369268ed10a40a2368fb"
   },
   {
    "id": "comm:coding",
@@ -582,8 +582,8 @@
      "eb_n0_db": 10.0,
      "eb_n0_linear": 10.0,
      "es_n0_linear": 10.0,
-     "pe_bit": 3.872108215522038e-06,
-     "pe_symbol": 3.872108215522038e-06,
+     "pe_bit": 3.872108215522037e-06,
+     "pe_symbol": 3.872108215522037e-06,
      "scheme": "BPSK"
     },
     "ok": "true",
@@ -592,7 +592,7 @@
      "head": []
     }
    },
-   "sha256": "6b23e3a2a7d7f9f31495765c930ce525085b96c095891d9c9205d4b10e00d4da"
+   "sha256": "552a268ae2bca9857452e2608c1da82ed809ca96eed43dbc24bfb4987a12be27"
   },
   {
    "id": "comm:entropy",
@@ -947,8 +947,8 @@
      "eb_n0_db": 10.0,
      "eb_n0_linear": 10.0,
      "es_n0_linear": 10.0,
-     "pe_bit": 3.872108215522038e-06,
-     "pe_symbol": 3.872108215522038e-06,
+     "pe_bit": 3.872108215522037e-06,
+     "pe_symbol": 3.872108215522037e-06,
      "scheme": "BPSK"
     },
     "ok": "true",
@@ -957,7 +957,7 @@
      "head": []
     }
    },
-   "sha256": "7cfb83d44be4b57c6c0308ee03ec6e80121cc4a8293bf33137725e8a62929467"
+   "sha256": "14d9797cfd422ead9b42da6da942653452e3ad88644134241bbf22c957cd1cb1"
   },
   {
    "id": "comm:modulation",
@@ -1200,9 +1200,9 @@
     "data": {
      "eb_n0_db": 9.6,
      "kind": "carrier",
-     "pe_degraded": 1.0527290076034249e-05,
-     "pe_ideal": 9.736176018578629e-06,
-     "penalty_db": 0.33928173117354254
+     "pe_degraded": 1.052729007603425e-05,
+     "pe_ideal": 9.736176018578632e-06,
+     "penalty_db": 0.33928173117354166
     },
     "ok": "true",
     "warnings": {
@@ -1210,7 +1210,7 @@
      "head": []
     }
    },
-   "sha256": "c44556315e9f61490b01f3afe3ace1b199cc1770f811c3a64d6dfde648d24250"
+   "sha256": "237494fdd4b7f7e21870cb62fab876f64347bc28e372ce019450ac5beee3ad4b"
   },
   {
    "id": "concept:claim_judge",
@@ -2064,21 +2064,21 @@
      "h_taps": {
       "len": 17,
       "head": [
-       0.005242721832087124,
-       -0.011275466886852752,
-       0.005382140478283961,
-       0.016046884903186627,
-       -0.0514931292977685,
-       0.09459799482328918,
+       0.005242721832087137,
+       -0.011275466886852742,
+       0.00538214047828396,
+       0.016046884903186547,
+       -0.05149312929776853,
+       0.09459799482328919,
        -0.13592251850501483,
-       0.16565666677043567
+       0.1656566667704357
       ]
      },
      "n": 17,
      "passband_bins": 7,
-     "passband_ripple_max": 0.03464531786560632,
-     "stop_peak": 0.05802884119229339,
-     "stop_peak_hann_win": 0.10193496900868042
+     "passband_ripple_max": 0.034645317865605985,
+     "stop_peak": 0.05802884119229349,
+     "stop_peak_hann_win": 0.10193496900868076
     },
     "ok": "true",
     "warnings": {
@@ -2086,7 +2086,7 @@
      "head": []
     }
    },
-   "sha256": "fd252f02c52b697133756f08c158863d6322f6510eeb2c0af1278a7747c20453"
+   "sha256": "9541b24fa1750d6c096f2d9f9bb1cf3eae1f2cb9594dc073fad23248967a6aa0"
   },
   {
    "id": "dsp:quantization_error",
@@ -2112,10 +2112,10 @@
      "noise_power": 5.086263020833333e-06,
      "numeric_demo": {
       "bins_used": 1025,
-      "error_power_num": 5.211615516640599e-06,
+      "error_power_num": 5.211615516640601e-06,
       "fin_hz": 1000.0,
       "fs_hz": 8000.0,
-      "rel_dev": 0.02464530349567501,
+      "rel_dev": 0.02464530349567534,
       "theory_q2_12": 5.086263020833333e-06
      },
      "q_step_v": 0.0078125,
@@ -2124,7 +2124,7 @@
     },
     "ok": "true"
    },
-   "sha256": "2ae2dabf7b86ca7e70800d529846e8e125fff06eff66f4c130f297550af591eb"
+   "sha256": "e3053f0f0e40eac57ea538f14d8d74faa21e6f99334423a266504fb799de4993"
   },
   {
    "id": "dsp:window_compare",
@@ -2148,7 +2148,7 @@
      "table": {
       "blackman": {
        "mainlobe_3db_bins": 14.0,
-       "sidelobe_db": -58.25811463989359,
+       "sidelobe_db": -58.25811463989355,
        "sidelobe_theory_db": -58.11
       },
       "boxcar": {
@@ -2158,17 +2158,17 @@
       },
       "hamming": {
        "mainlobe_3db_bins": 12.0,
-       "sidelobe_db": -42.674902732049574,
+       "sidelobe_db": -42.67490273204959,
        "sidelobe_theory_db": -42.67
       },
       "hann": {
        "mainlobe_3db_bins": 12.0,
-       "sidelobe_db": -31.47285695609377,
+       "sidelobe_db": -31.47285695609378,
        "sidelobe_theory_db": -31.47
       },
       "kaiser": {
        "mainlobe_3db_bins": 14.0,
-       "sidelobe_db": -63.42189767004379,
+       "sidelobe_db": -63.42189767004384,
        "sidelobe_theory_db": null
       }
      },
@@ -2176,7 +2176,7 @@
     },
     "ok": "true"
    },
-   "sha256": "14ef5df3e28e709834ee8edcb66862b024237dda4575ca69f12748788fff992a"
+   "sha256": "d7c565058906ae2f00a014ed10ed89ea492a411bfcf25495070da05455ffd572"
   },
   {
    "id": "ee:ac",
@@ -2716,7 +2716,7 @@
      "卷积交换律：(f∗g)(t)=(g∗f)(t)（两条独立数值积分，相对偏差 ≤1e-9）": 1,
      "面积守恒：∫(f∗g)dt=(∫f)(∫g)（截断支撑约定下的离散恒等式）": 1,
      "t 处数值卷积：直接梯形 vs 离散卷积中点（相对偏差 ≤5e-3，两种数值方法的网格误差量级）": 1,
-     "解析 vs 数值（sympy 积分在 t 处求值，相对偏差 ≤1e-5）": 1
+     "解析 vs 数值（解析积分在 t 处求值，相对偏差 ≤1e-5）": 1
     },
     "data": {
      "conv_at_t": 0.43233239444544436,
@@ -2726,7 +2726,7 @@
     },
     "ok": "true"
    },
-   "sha256": "e7adb431922b0f20d9edc66ae997a125ba9e2c9962c01f100757a78690678340"
+   "sha256": "e92fb761f070b812d3b70da175b4067dc16b31954cff5782322e8b14b0a1fd32"
   },
   {
    "id": "ee:coupled",
@@ -3534,8 +3534,8 @@
      "t_high_s": 0.03950938929191688,
      "t_low_s": 0.03405447870928625,
      "t_pd": null,
-     "tran_freq_hz": 13.392296174139666,
-     "tran_vs_formula_pct": 1.4810892012572017,
+     "tran_freq_hz": 13.592081653784435,
+     "tran_vs_formula_pct": 0.011389935942720208,
      "v_high": 3.333333333333333,
      "v_low": 1.6666666666666665,
      "v_oh": 5.0,
@@ -3546,7 +3546,7 @@
     },
     "ok": "true"
    },
-   "sha256": "93e6e57dbb83de98e1f02a216dc696def1514b98403f4f28afd370466ba0cfa6"
+   "sha256": "945351d5d520a5c3c2b197d52d73c3d56318273bd7f6478dd13be0c9ae2f1dcb"
   },
   {
    "id": "ee:pa",
@@ -3852,39 +3852,39 @@
     "data": {
      "compare": {
       "exp_v": 14.513240647017055,
-      "exp_vs_tran_abs": 0.8937151763391884,
-      "exp_vs_tran_pct": -0.8937151763391884,
+      "exp_vs_tran_abs": 0.8937825825930796,
+      "exp_vs_tran_pct": -0.8937825825930796,
       "linear_v": 14.434199112113506,
-      "linear_vs_tran_abs": 1.4334645721890058,
-      "linear_vs_tran_pct": -1.4334645721890058,
-      "tran_v": 14.644117346180792
+      "linear_vs_tran_abs": 1.4335316113371694,
+      "linear_vs_tran_pct": -1.4335316113371694,
+      "tran_v": 14.644127306253102
      },
-     "conduction_angle_deg": 63.93996210153485,
+     "conduction_angle_deg": 63.00000000000105,
      "cycles": 69,
      "f_ripple_hz": 100.0,
-     "i_peak_diode": 5.019921785683456,
+     "i_peak_diode": 5.021376837727109,
      "piv": 17.670562748477142,
-     "points": 28188,
+     "points": 110401,
      "rd": 0.02,
-     "ripple": 1.8907491838504757,
+     "ripple": 1.8908976165224,
      "ripple_exp": 2.1146442029201746,
      "ripple_linear": 2.272727272727273,
-     "steady_state_err": 0.0006985631718645635,
-     "t_charge": 0.0017761100583759681,
+     "steady_state_err": 1.4210854715202004e-14,
+     "t_charge": 0.0017500000000000293,
      "tstop": 0.6900000000000001,
      "type": "full",
-     "v_avg": 14.644117346180792,
+     "v_avg": 14.644127306253102,
      "v_dc_exp": 14.513240647017055,
      "v_dc_linear": 14.434199112113506,
-     "v_max": 15.543960133703928,
-     "v_min": 13.653210949853452,
+     "v_max": 15.54408095225132,
+     "v_min": 13.65318333572892,
      "v_pk_out": 15.570562748477142,
-     "v_rms_out": 14.655105289528576,
+     "v_rms_out": 14.655114845358446,
      "von": 0.7
     },
     "ok": "true"
    },
-   "sha256": "4f6e812989a65ea01e5c0d1d686ef41351fb07a2862676a33522289f19f39144"
+   "sha256": "f27001920812624062d3654c982323d0c8733a74339977313615b2d10d035ffe"
   },
   {
    "id": "ee:regulator",
@@ -4259,8 +4259,8 @@
      "t_high_s": 1.3862943611198904,
      "t_low_s": 0.7245633767933243,
      "t_pd": null,
-     "tran_freq_hz": 0.4201691839690049,
-     "tran_vs_formula_pct": 11.308262678634504,
+     "tran_freq_hz": 0.42017310721949014,
+     "tran_vs_formula_pct": 11.307434536270044,
      "v_high": 3.333333333333333,
      "v_low": 1.6666666666666665,
      "v_oh": 5.0,
@@ -4275,7 +4275,7 @@
      "head": []
     }
    },
-   "sha256": "adb85f874307e3939ea33e1dee61079930316f0c47ca1f7bc8f25ba82d839acf"
+   "sha256": "9e5206ec796a22c714270b160ac229a371b2340630b8b4bafb7039f31771c4ad"
   },
   {
    "id": "ee:tran",
@@ -4825,6 +4825,38 @@
    "sha256": "2e14c0c09f0679ee68eb005e86d3beff59ef299c98023f1cefe7aa490939c9b8"
   },
   {
+   "id": "em:coax",
+   "kind": "op_default",
+   "op": "coax",
+   "spec": {
+    "op": "coax",
+    "a": 0.001,
+    "b": 0.003,
+    "er": 2
+   },
+   "out": {
+    "checks": {
+     "Z0=√(L1/C1)=η/(2π)·ln(b/a)（双式一致）": 1,
+     "L1·C1=με（TEM 波速 v=1/√(με)）": 1,
+     "C1=2πε/ln(b/a)": 1
+    },
+    "data": {
+     "a_m": 0.001,
+     "b_m": 0.003,
+     "c1_f_m": 1.0127777265285528e-10,
+     "er": 2.0,
+     "eta_ohm": 266.38855932735174,
+     "kind": "coax",
+     "l1_h_m": 2.1972245773362196e-07,
+     "ln_b_over_a": 1.0986122886681098,
+     "mur": 1.0,
+     "z0_ohm": 46.577926725034224
+    },
+    "ok": "true"
+   },
+   "sha256": "87359f16a2bf05b55b74ac0263f9eabb73489c7d6468ca3a593aa0e611f1db3a"
+  },
+  {
    "id": "em:dipole_radiation",
    "kind": "op_default",
    "op": "dipole_radiation",
@@ -4884,6 +4916,40 @@
     "ok": "true"
    },
    "sha256": "ef167639329be570e494de74a9bd7be618b35a0596ebc7da1a5391e18425d5b0"
+  },
+  {
+   "id": "em:energy_density",
+   "kind": "op_default",
+   "op": "energy_density",
+   "spec": {
+    "op": "energy_density",
+    "e": 10,
+    "h": 0.0265,
+    "er": 1,
+    "mur": 1,
+    "sigma": 0
+   },
+   "out": {
+    "checks": {
+     "w_e=½ε|E|² 回代一致": 1,
+     "w_m=½μ|H|² 回代一致": 1
+    },
+    "data": {
+     "e_amp_v_m": 10.0,
+     "er": 1.0,
+     "eta_ohm": 376.73031346177066,
+     "h_amp_a_m": 0.0265,
+     "mur": 1.0,
+     "p_loss_peak_w_m3": null,
+     "sigma_s_m": 0.0,
+     "w_e_over_w_m": 1.003337670515006,
+     "w_e_peak_j_m3": 4.4270939088101946e-10,
+     "w_m_peak_j_m3": 4.4123668819668646e-10,
+     "w_total_peak_j_m3": 8.83946079077706e-10
+    },
+    "ok": "true"
+   },
+   "sha256": "e94977266ab364276811a808a6fd22aff2c902a552b0155b24a49de5fb2bed91"
   },
   {
    "id": "em:image_method",
@@ -4970,14 +5036,15 @@
      "eta1": 376.73031346177066,
      "eta2": 188.36515673088533,
      "gamma_te": -0.3819660112501052,
-     "gamma_tm": 0.28285965272742564,
+     "gamma_tm": -0.3819660112501052,
      "tau_te": 0.6180339887498948,
-     "tau_tm": 1.2828596527274256,
+     "tau_tm": 0.6180339887498948,
+     "theta_i_deg": 29.999999999999996,
      "theta_t_deg": 14.477512185929925
     },
     "ok": "true"
    },
-   "sha256": "9789fb6fc3ed2d50d68c0e03c7bcfccf9a3412d9433e18cdd775489e3cc83857"
+   "sha256": "4d8a2ae99aea867ebe78bd1d3c60fbf2ee6a1278bef281781247042ee54ac666"
   },
   {
    "id": "em:poynting",
@@ -4993,21 +5060,28 @@
     "checks": {
      "S_avg=½Re(E·H*)": 1,
      "|S|≤½|E||H|（功率因数上界）": 1,
-     "面积分功率=|S|·A（均匀平面波）": 1
+     "面积分功率=|S|·A（均匀平面波）": 1,
+     "能量密度 w_e=½ε|E|²、w_m=½μ|H|²（峰值口径）": 1
     },
     "data": {
      "area_m2": 0.5,
+     "er": 1.0,
+     "mur": 1.0,
      "phase_deg": 0.0,
      "power_w": 0.06625,
      "s_avg": {
       "im": 0.0,
       "re": 0.1325
      },
-     "s_mag": 0.1325
+     "s_mag": 0.1325,
+     "w_e_over_w_m": 1.003337670515006,
+     "w_e_peak_j_m3": 4.4270939088101946e-10,
+     "w_m_peak_j_m3": 4.4123668819668646e-10,
+     "w_total_peak_j_m3": 8.83946079077706e-10
     },
     "ok": "true"
    },
-   "sha256": "8e17affcd9e42a05958db30494f6d43423324d7582f552bd95a091439799709a"
+   "sha256": "a645888dd71139916fa7d4b9c1df1150c1a40acbbe4828fba070caea20c3a74e"
   },
   {
    "id": "hf:hf_power_amp",
@@ -6504,18 +6578,18 @@
        -240.0,
        -60.382870665677686,
        -48.34552894546235,
-       -41.3115358074156,
+       -41.31153580741561,
        -36.33426881814887,
        -32.49551565357286,
        -29.391941953127624,
-       -26.814417306433253
+       -26.814417306433256
       ]
      },
      "beta_deg": 0.0,
      "d_over_lambda": 0.5,
      "n_elements": 8,
      "peak_theta_deg": 0.0,
-     "sll_db": -13.440245576071217,
+     "sll_db": -13.44024557607122,
      "theta_deg": {
       "len": 91,
       "head": [
@@ -6532,7 +6606,186 @@
     },
     "ok": "true"
    },
-   "sha256": "17e407fc86a38a6ad3e52faac5e9da890e69a82c2282662d05df208a48a48323"
+   "sha256": "c934eea528944edd587e62f7198059ff5f1e58361730b9bbbc0f442b47c9ff24"
+  },
+  {
+   "id": "rf:circulator",
+   "kind": "op_default",
+   "op": "circulator",
+   "spec": {
+    "op": "circulator"
+   },
+   "out": {
+    "checks": {
+     "理想环行器匹配（S11=S22=S33=0）": 1,
+     "理想环行器无耗（S^H S=I，幺正）": 1,
+     "环行器非互易（S21≠S12）": 1
+    },
+    "data": {
+     "mapping": {
+      "1": 2,
+      "2": 3,
+      "3": 1
+     },
+     "reverse_ports": {
+      "isolation_db": null
+     },
+     "s_matrix": {
+      "len": 3,
+      "head": [
+       {
+        "len": 3,
+        "head": [
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 1.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 1.0
+         }
+        ]
+       },
+       {
+        "len": 3,
+        "head": [
+         {
+          "abs": 1.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 1.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         }
+        ]
+       },
+       {
+        "len": 3,
+        "head": [
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 1.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 1.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         }
+        ]
+       }
+      ]
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "990d083294e898bd316f51ea0d84b6b6defd772f7bacb45b0d65fc2a55d3f0a5"
+  },
+  {
+   "id": "rf:directional_coupler",
+   "kind": "op_default",
+   "op": "directional_coupler",
+   "spec": {
+    "op": "directional_coupler",
+    "coupling_db": 10,
+    "directivity_db": 20
+   },
+   "out": {
+    "checks": {
+     "隔离度 I=C+D 且 D=20log10|S31/S41|": 1,
+     "理想无耗定向耦合器：|S21|²+|S31|²+|S41|²=1": 1
+    },
+    "data": {
+     "coupling_db": 10.0,
+     "coupling_power_ratio": 0.1,
+     "coupling_voltage_ratio": 0.316227766017,
+     "directivity_db": 20.0,
+     "directivity_ratio": 10.0,
+     "ideal_conditions": {
+      "len": 2,
+      "head": []
+     },
+     "isolation_db": 30.0,
+     "isolation_power_ratio": 0.001,
+     "s21_mag": 0.948156105291,
+     "s31_mag": 0.316227766017,
+     "s41_mag": 0.031622776602,
+     "s_matrix_mag": {
+      "len": 4,
+      "head": [
+       {
+        "len": 4,
+        "head": [
+         0.0,
+         0.9481561053,
+         0.316227766,
+         0.0316227766
+        ]
+       },
+       {
+        "len": 4,
+        "head": [
+         0.9481561053,
+         0.0,
+         0.0,
+         0.0
+        ]
+       },
+       {
+        "len": 4,
+        "head": [
+         0.316227766,
+         0.0,
+         0.0,
+         0.0
+        ]
+       },
+       {
+        "len": 4,
+        "head": [
+         0.0316227766,
+         0.0,
+         0.0,
+         0.0
+        ]
+       }
+      ]
+     },
+     "through_loss_db": 0.462403083,
+     "through_power_ratio": 0.899,
+     "through_voltage_ratio": 0.948156105291
+    },
+    "ok": "true"
+   },
+   "sha256": "d86fa8ccc574cf932f63d55f277cde62775dca9a4b925ddd450417a89fc36a5c"
   },
   {
    "id": "rf:fresnel",
@@ -6675,14 +6928,191 @@
       "im": 0.0,
       "re": 0.2
      },
-     "nf_db": 0.627142406497258,
+     "nf_db": 0.6271424064972582,
      "nfmin_db": 0.5,
      "rn_ohm": 10.0,
      "z0": 50.0
     },
     "ok": "true"
    },
-   "sha256": "e78b5bdfecafd84f0da9d51bb5c7c185eb1d95a54637ff0cb3deb83d5b2973b1"
+   "sha256": "4ea5f4116f34c4d28fe6864483d5e0fe94523f8a547e8a59a2a4d0a3b3801071"
+  },
+  {
+   "id": "rf:magic_tee",
+   "kind": "op_default",
+   "op": "magic_tee",
+   "spec": {
+    "op": "magic_tee"
+   },
+   "out": {
+    "checks": {
+     "魔 T 各端口匹配（对角=0）": 1,
+     "魔 T 无耗幺正（S^H S=I）": 1,
+     "魔 T 互易（S=S^T）": 1
+    },
+    "data": {
+     "collinear_arms": {
+      "len": 2,
+      "head": [
+       3,
+       4
+      ]
+     },
+     "difference_arm": 1,
+     "e_arm_coupling": {
+      "to_3": 0.7071067811865475,
+      "to_4": -0.7071067811865475
+     },
+     "h_arm_coupling": {
+      "to_3": 0.7071067811865475,
+      "to_4": 0.7071067811865475
+     },
+     "isolated_pairs": {
+      "len": 2,
+      "head": [
+       {
+        "len": 2,
+        "head": [
+         1,
+         2
+        ]
+       },
+       {
+        "len": 2,
+        "head": [
+         3,
+         4
+        ]
+       }
+      ]
+     },
+     "port_order": {},
+     "s_matrix": {
+      "len": 4,
+      "head": [
+       {
+        "len": 4,
+        "head": [
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.7071067812
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": 180.0,
+          "im": 0.0,
+          "re": -0.7071067812
+         }
+        ]
+       },
+       {
+        "len": 4,
+        "head": [
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.7071067812
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.7071067812
+         }
+        ]
+       },
+       {
+        "len": 4,
+        "head": [
+         {
+          "abs": 0.7071067812,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.7071067812
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.7071067812
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         }
+        ]
+       },
+       {
+        "len": 4,
+        "head": [
+         {
+          "abs": 0.7071067812,
+          "deg": 180.0,
+          "im": 0.0,
+          "re": -0.7071067812
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.7071067812
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         }
+        ]
+       }
+      ]
+     },
+     "sum_arm": 2
+    },
+    "ok": "true"
+   },
+   "sha256": "67c660cb41cdf775f5de057a6c3f8b15f4456172415ad90264b83a007e023878"
   },
   {
    "id": "rf:matching",
@@ -6852,6 +7282,72 @@
    "sha256": "2da882b88d00f19f0cd296d0c035e9ee643a7224dbdd9de0955c3e211769c3ba"
   },
   {
+   "id": "rf:normal_incidence",
+   "kind": "op_default",
+   "op": "normal_incidence",
+   "spec": {
+    "op": "normal_incidence",
+    "e0": 5,
+    "omega_rad_s": 1000000000,
+    "beta_rad_m": 6.283185307179586,
+    "pec": true
+   },
+   "out": {
+    "checks": {
+     "功率守恒 R+T=1（|Γ|²+|τ|² 反射/透射功率）": 1,
+     "βλ=2π": 1,
+     "PEC：Γ=−1、τ=0、表面电场为波节、Sav=0": 1
+    },
+    "data": {
+     "R": 1.0,
+     "T": 0.0,
+     "beta_rad_m": 6.283185307179586,
+     "e0_v_m": 5.0,
+     "emax_over_emin": null,
+     "emax_v_m": 10.0,
+     "emin_v_m": 0.0,
+     "er1": 1.0,
+     "eta1_ohm": 376.73031366686166,
+     "eta2_ohm": 0.0,
+     "f_hz": 159154943.09189534,
+     "first_antinode_from_surface_m": 0.25,
+     "first_node_from_surface_m": 0.0,
+     "gamma": {
+      "abs": 1.0,
+      "deg": 180.0,
+      "im": 0.0,
+      "re": -1.0
+     },
+     "gamma_mag": 1.0,
+     "incident_s_avg_w_m2": 0.03318023409991267,
+     "lambda_m": 1.0,
+     "mur1": 1.0,
+     "omega_rad_s": 1000000000.0,
+     "reflected_s_avg_w_m2": 0.03318023409991267,
+     "s_avg_w_m2": 0.0,
+     "standing_wave": {
+      "e_h_phase_diff_deg": 90.0
+     },
+     "surface_current_a_m": 0.02654418727993014,
+     "tau": {
+      "abs": 0.0,
+      "deg": 0.0,
+      "im": 0.0,
+      "re": 0.0
+     },
+     "transmitted_s_avg_w_m2": 0.0,
+     "v_m_s": 159154943.09189534,
+     "vswr": null
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "562b417200c3389f87d90669daf6150ed260a2b88698cf7d4cbe2c5ed7b97f07"
+  },
+  {
    "id": "rf:onchip_inductor",
    "kind": "op_default",
    "op": "onchip_inductor",
@@ -6980,6 +7476,7 @@
     "data": {
      "alpha_np_m": 0.0,
      "beta_rad_m": 209.58450219516362,
+     "e0_v_m": null,
      "er": 1.0,
      "eta": {
       "abs": 376.7303136669,
@@ -6988,8 +7485,11 @@
       "re": 376.7303136669
      },
      "f_hz": 10000000000.0,
+     "h0_a_m": null,
      "loss_tangent": 0.0,
      "mur": 1.0,
+     "omega_rad_s": 62831853071.79586,
+     "s_avg_w_m2": null,
      "sigma_s_m": 0.0,
      "skin_depth_m": null,
      "vp_m_s": 299792458.0000065,
@@ -7001,7 +7501,7 @@
      "head": []
     }
    },
-   "sha256": "49587d2e0845372a9ca11d9d45859f0890017c4830757a9e1efd8d35c9eade8d"
+   "sha256": "a8377b73951a05f2d667c63f87146c05d07c0df56bf734a36323f3162bde2543"
   },
   {
    "id": "rf:polarization",
@@ -7016,7 +7516,8 @@
    "out": {
     "checks": {
      "Stokes 恒等式 S0²=S1²+S2²+S3²（完全极化 ≤1e-12）": 1,
-     "轴比 AR=E_max/E_min 与 Stokes 一致": 1
+     "轴比 AR=E_max/E_min 与 Stokes 一致": 1,
+     "圆极化旋向必须给出 RHCP/LHCP（不能只给“圆极化”）": 1
     },
     "data": {
      "axial_ratio": 1.0,
@@ -7029,11 +7530,70 @@
       "S1": 0.0,
       "S2": 1.2246467991473532e-16,
       "S3": 2.0
-     }
+     },
+     "tilt_angle_deg": 45.0
     },
     "ok": "true"
    },
-   "sha256": "d9ab58cf4420fc273fedea7656742917652f2524137d0bc40812a9fb64351c34"
+   "sha256": "3727b4eaa4fd9b2a873782673b0512fb389f09c3beb5f51eb9b50d4e2876112e"
+  },
+  {
+   "id": "rf:quarter_wave",
+   "kind": "op_default",
+   "op": "quarter_wave",
+   "spec": {
+    "op": "quarter_wave",
+    "z0": 50,
+    "zl": "80+50j",
+    "f": 1000000000
+   },
+   "out": {
+    "checks": {
+     "Z0'=√(Z0·Rmin) 回代：Z0'^2/Rmin=Z0（相对差 ≤1e-12）": 1,
+     "位置 lmin1 回代：Zin(lmin1)=Rmin+j0（相对差 ≤1e-9）": 1
+    },
+    "data": {
+     "er": 1.0,
+     "f_hz": 1000000000.0,
+     "gamma_l": {
+      "abs": 0.4186379485,
+      "deg": 37.998732,
+      "im": 0.2577319588,
+      "re": 0.3298969072
+     },
+     "gamma_mag": 0.4186379485411743,
+     "lambda_m": 0.299792458,
+     "lambda_over_4_m": 0.0749481145,
+     "lmax1_m": 0.015821851944198353,
+     "lmax1_over_lambda": 0.052776017281256464,
+     "lmin1_m": 0.09076996644419835,
+     "lmin1_over_lambda": 0.30277601728125647,
+     "placement_from_load_m": 0.09076996644419835,
+     "r_min_ohm": 20.490148739382615,
+     "rho": 2.440197025212348,
+     "transformer_length_m": 0.0749481145,
+     "transformer_length_over_lambda": 0.25,
+     "vswr": 2.440197025212348,
+     "z0_ohm": 50.0,
+     "z0_transformer_ohm": 32.00792772063088,
+     "zin_at_lmin_ohm": {
+      "abs": 20.4901487394,
+      "deg": -0.0,
+      "im": -0.0,
+      "re": 20.4901487394
+     },
+     "zl": {
+      "abs": 94.3398113206,
+      "deg": 32.005383,
+      "im": 50.0,
+      "re": 80.0
+     },
+     "zmax_ohm": 122.00985126061741,
+     "zmin_ohm": 20.490148739382615
+    },
+    "ok": "true"
+   },
+   "sha256": "a85fb00459ef90ff3e137fa512f50fc05fa23bd3e28412a91304a28514b8ad78"
   },
   {
    "id": "rf:resonator",
@@ -7082,13 +7642,24 @@
     "checks": {
      "与 ABCD 互转一致（S→ABCD→S 误差 ≤1e-9）": 1,
      "互易性判据（S12=S21）": 1,
-     "无源条件 |S11|²+|S21|²≤1 且 |S12|²+|S22|²≤1": 1
+     "无源条件 |S11|²+|S21|²≤1 且 |S12|²+|S22|²≤1": 1,
+     "无耗判据计算自洽（S^H S=I 与功率和/列正交同口径）": 1
     },
     "data": {
+     "insertion_loss_db": 30.45757490560675,
      "match_point": {
       "vswr_in": 1.251753719240485,
       "vswr_out": 1.1238400942172446
      },
+     "mismatch_loss_db_in": 0.05462895701502137,
+     "mismatch_loss_db_out": 0.014791171649618719,
+     "power_ratio": {
+      "col_orthogonality": 0.0016155494421403512,
+      "port1": 0.013400000000000002,
+      "port2": 0.0043
+     },
+     "return_loss_db_in": 19.030899869919434,
+     "return_loss_db_out": 24.685210829577446,
      "s11": {
       "abs": 0.1118033989,
       "deg": 26.565051,
@@ -7113,11 +7684,98 @@
       "im": 0.03,
       "re": -0.05
      },
+     "unitarity_error": 0.9957,
+     "vswr_in": 1.251753719240485,
+     "vswr_out": 1.1238400942172446,
      "z0": 50.0
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "cb1733189444bef2e6460551110a53cb5b1dffdd753b94cc41d0d6bdc68ded15"
+  },
+  {
+   "id": "rf:smith_chart",
+   "kind": "op_default",
+   "op": "smith_chart",
+   "spec": {
+    "op": "smith_chart",
+    "z_norm": "0.5+0.5j",
+    "distance_over_lambda": 0.1
+   },
+   "out": {
+    "checks": {
+     "Γ→z_norm→Γ 回代一致（≤1e-12）": 1,
+     "导纳点 Γ_Y=−Γ_Z（旋转 180°）": 1
+    },
+    "data": {
+     "admittance_rotation_deg": 180.0,
+     "distance_over_lambda": 0.1,
+     "gamma": {
+      "abs": 0.4472135955,
+      "deg": 116.565051,
+      "im": 0.4,
+      "re": -0.2
+     },
+     "gamma_after_distance": {
+      "abs": 0.4472135955,
+      "deg": 44.565051,
+      "im": 0.313818101,
+      "re": 0.3186192076
+     },
+     "gamma_mag": 0.4472135954999579,
+     "gamma_y": {
+      "abs": 0.4472135955,
+      "deg": -63.434949,
+      "im": -0.4,
+      "re": 0.2
+     },
+     "reference_points": {
+      "match": {
+       "gamma": {
+        "im": 0.0,
+        "re": 0.0
+       },
+       "z_norm": 1.0
+      },
+      "open": {
+       "gamma": {
+        "im": 0.0,
+        "re": 1.0
+       },
+       "z_norm": null
+      },
+      "short": {
+       "gamma": {
+        "im": 0.0,
+        "re": -1.0
+       },
+       "z_norm": 0.0
+      }
+     },
+     "return_loss_db": 6.989700043360188,
+     "swr": 2.6180339887498945,
+     "toward_generator_rotation_deg": -72.0,
+     "y_norm": {
+      "abs": 1.4142135624,
+      "deg": -45.0,
+      "im": -1.0,
+      "re": 1.0
+     },
+     "z0_ohm": 50.0,
+     "z_norm": {
+      "abs": 0.7071067812,
+      "deg": 45.0,
+      "im": 0.5,
+      "re": 0.5
+     }
     },
     "ok": "true"
    },
-   "sha256": "3b9c99fa0e4aab792f9c862a5c1192d89aca673d9184b66f2e5deb9b7357b998"
+   "sha256": "d95b718930a96570d4fced52b027b1903cd18bcb6907cf585922b6c476358795"
   },
   {
    "id": "rf:snell",
@@ -7218,19 +7876,51 @@
      "Zin 双算法：指数式 vs ABCD 矩阵（相对偏差 ≤ 1e-9）": 1
     },
     "data": {
+     "beta_rad_m": 20.95845021951682,
      "electrical_length_deg": 90.0,
+     "electrical_length_mod_deg": 90.0,
      "er": 1.0,
      "f_hz": 1000000000.0,
+     "gamma_in": {
+      "abs": 0.242535625,
+      "deg": -104.036243,
+      "im": -0.2352941176,
+      "re": -0.0588235294
+     },
+     "gamma_in_deg": -104.036243,
      "gamma_l": {
       "abs": 0.242535625,
       "deg": 75.963757,
       "im": 0.2352941176,
       "re": 0.0588235294
      },
+     "gamma_l_deg": 75.963757,
      "gamma_mag": 0.24253562503633297,
      "lambda0_m": 0.299792458,
      "length_m": 0.0749481145,
+     "lmax1_m": 0.0316296685,
+     "lmax1_over_lambda": 0.10550522,
+     "lmin1_m": 0.106577783,
+     "lmin1_over_lambda": 0.35550522,
+     "p_load_w": null,
+     "p_minus_w": null,
+     "p_plus_w": null,
+     "rho": 1.6403882,
+     "v_minus_m": null,
+     "v_plus_m": null,
      "vswr": 1.6403882,
+     "y_in_normalized": {
+      "abs": 1.1180339887,
+      "deg": 26.565051,
+      "im": 0.5,
+      "re": 1.0
+     },
+     "yl_normalized": {
+      "abs": 0.894427191,
+      "deg": -26.565051,
+      "im": -0.4,
+      "re": 0.8
+     },
      "z0_ohm": 50.0,
      "zin": {
       "abs": 44.72135955,
@@ -7238,16 +7928,30 @@
       "im": -20.0,
       "re": 40.0
      },
+     "zin_normalized": {
+      "abs": 0.894427191,
+      "deg": -26.565051,
+      "im": -0.4,
+      "re": 0.8
+     },
      "zl": {
       "abs": 55.9016994375,
       "deg": 26.565051,
       "im": 25.0,
       "re": 50.0
-     }
+     },
+     "zl_normalized": {
+      "abs": 1.1180339887,
+      "deg": 26.565051,
+      "im": 0.5,
+      "re": 1.0
+     },
+     "zmax_ohm": 82.01941016,
+     "zmin_ohm": 30.48058984
     },
     "ok": "true"
    },
-   "sha256": "865609387024495ac4685c15c0e375599a69d7d18ddc22b96562aaa0f1441a51"
+   "sha256": "4d7231a41c8cdce7f6d42949a70d89e048435f3053767d8b692e0c06cd4b9b25"
   },
   {
    "id": "rf:vco_tuning",
@@ -7381,6 +8085,107 @@
    "sha256": "26618100d1ad5ef4a73276888603ab4d07fc65c544d03351841db561568f4464"
   },
   {
+   "id": "rf:wilkinson",
+   "kind": "op_default",
+   "op": "wilkinson",
+   "spec": {
+    "op": "wilkinson",
+    "z0": 50
+   },
+   "out": {
+    "checks": {
+     "Wilkinson 各端口匹配（S11=S22=S33=0）": 1,
+     "输入功率等分 |S21|²=|S31|²=1/2": 1,
+     "理想 Wilkinson 输出端口隔离 S23=S32=0（隔离度 ∞）": 1
+    },
+    "data": {
+     "isolation_resistor_ohm": 100.0,
+     "output_isolation_db": null,
+     "power_split": {
+      "port2": 0.4999999999999999,
+      "port3": 0.4999999999999999
+     },
+     "s_matrix": {
+      "len": 3,
+      "head": [
+       {
+        "len": 3,
+        "head": [
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": -90.0,
+          "im": -0.7071067812,
+          "re": 0.0
+         },
+         {
+          "abs": 0.7071067812,
+          "deg": -90.0,
+          "im": -0.7071067812,
+          "re": 0.0
+         }
+        ]
+       },
+       {
+        "len": 3,
+        "head": [
+         {
+          "abs": 0.7071067812,
+          "deg": -90.0,
+          "im": -0.7071067812,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         }
+        ]
+       },
+       {
+        "len": 3,
+        "head": [
+         {
+          "abs": 0.7071067812,
+          "deg": -90.0,
+          "im": -0.7071067812,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         },
+         {
+          "abs": 0.0,
+          "deg": 0.0,
+          "im": 0.0,
+          "re": 0.0
+         }
+        ]
+       }
+      ]
+     },
+     "z0_ohm": 50.0
+    },
+    "ok": "true"
+   },
+   "sha256": "92f61759c7446ccbc35847543aef0b7e357ee3dfece159001176c7bcac2cbbb2"
+  },
+  {
    "id": "rf:yparams",
    "kind": "op_default",
    "op": "yparams",
@@ -7466,7 +8271,7 @@
      "gbw_hz": 1000000.0,
      "overshoot_pct": 16.283651386132828,
      "pm_closed_deg": 45.05729576041449,
-     "pm_numeric_deg": 51.90019003049327,
+     "pm_numeric_deg": 51.90019003049328,
      "t_dc_vv": 0.999000999000999,
      "ts_1pct_s": 1.5102000820380433e-06,
      "verdict": "稳定，裕度一般",
@@ -7475,7 +8280,7 @@
     },
     "ok": "true"
    },
-   "sha256": "20f0e6bb7b5ef2bcc0ed23746f4928793cfc7b1250adb5fef1dc5407bcd1df2a"
+   "sha256": "14969aeeedee52ac6682f6bef595091ad441b1efe9df84767ac5462dd72b603f"
   },
   {
    "id": "semi:avalanche",
@@ -8746,9 +9551,9 @@
      "boltzmann_ok_eta_threshold": -2.500000000000001,
      "eta": 0.0,
      "n_boltzmann_cm3": 2.8e+19,
-     "n_fd_cm3": 2.1423312285047132e+19,
+     "n_fd_cm3": 2.1423312285047288e+19,
      "nc_cm3": 2.8e+19,
-     "ratio_fd_over_boltzmann": 0.7651182958945404
+     "ratio_fd_over_boltzmann": 0.7651182958945459
     },
     "ok": "true",
     "warnings": {
@@ -8756,7 +9561,7 @@
      "head": []
     }
    },
-   "sha256": "1b2e7b3ced3aec45890a7cd423fbab321ca9e9e578de8aad90b78163f7c6c401"
+   "sha256": "4577d17bff6f1962c8d1f40ad26e918e76e588a04802142b69d263fbeb3ceecf"
   },
   {
    "id": "semi:fermi_dirac",
@@ -8779,9 +9584,9 @@
      "boltzmann_ok_eta_threshold": -2.500000000000001,
      "eta": 0.0,
      "n_boltzmann_cm3": 2.8e+19,
-     "n_fd_cm3": 2.1423312285047132e+19,
+     "n_fd_cm3": 2.1423312285047288e+19,
      "nc_cm3": 2.8e+19,
-     "ratio_fd_over_boltzmann": 0.7651182958945404
+     "ratio_fd_over_boltzmann": 0.7651182958945459
     },
     "ok": "true",
     "warnings": {
@@ -8789,7 +9594,7 @@
      "head": []
     }
    },
-   "sha256": "979ee61edba110f685226cb1087960db0d4e0d57bf333fb525fe229800d8e1e6"
+   "sha256": "73ec9d5f01074f6a8ddb80a2a1f45fa79ac7c7c4a28e70ebb4800950631237ea"
   },
   {
    "id": "semi:fermi_temperature",
@@ -12110,7 +12915,7 @@
        0.18189093
       ]
      },
-     "coef_dual_dev": 1.454494842010785e-16,
+     "coef_dual_dev": 1.307236549300988e-16,
      "n": 7,
      "recon_err_norm": 0.9981689453125001,
      "w0_rad_s": 1.0
@@ -12121,7 +12926,7 @@
      "head": []
     }
    },
-   "sha256": "9c3bfeaa0f811c19fe679edaa2733e2aae615069d002cbe237f2ee65c4da4088"
+   "sha256": "481edb7881cd5bdd2b5d7dfead753d1e43a48148c0e97adfc40c2530b71d7b6f"
   },
   {
    "id": "signal:fourier_transform",
@@ -12160,15 +12965,15 @@
        },
        {
         "abs_X": 0.65204933,
-        "phase_rad": -0.0,
+        "phase_rad": 0.0,
         "w": 2.0
        }
       ]
      },
-     "energy_freq": 1.2533141373158978,
+     "energy_freq": 1.2533141368962402,
      "energy_time": 1.2533141373155003,
-     "parseval_dev": 3.1712707212186526e-13,
-     "recon_rel_err": 0.008007719524273189,
+     "parseval_dev": 3.3452122627880647e-10,
+     "recon_rel_err": 7.804899761444016e-06,
      "spectrum_abs": {
       "len": 256,
       "head": [
@@ -12212,7 +13017,7 @@
     },
     "ok": "true"
    },
-   "sha256": "e9111245276af398352b11108f1c05e402919a0e4543e44495cc93407314b54d"
+   "sha256": "9bc801e835f77498c20235a99a510b0296f1587f9b4e2a5845078c22a114f730"
   },
   {
    "id": "signal:iztransform",
@@ -12426,14 +13231,14 @@
      "psd": {
       "len": 129,
       "head": [
-       4.3966856993508406e-14,
-       9.059971810925069e-14,
-       9.871898420861294e-14,
-       1.1266421818008976e-13,
-       1.3308741091826776e-13,
-       1.609697287292922e-13,
-       1.9769929931489377e-13,
-       2.451864044361657e-13
+       4.396685699338673e-14,
+       9.059971810905052e-14,
+       9.87189842087431e-14,
+       1.1266421817981462e-13,
+       1.330874109182689e-13,
+       1.6096972872957572e-13,
+       1.9769929931488105e-13,
+       2.451864044365857e-13
       ]
      },
      "segment": 256,
@@ -12442,7 +13247,7 @@
     },
     "ok": "true"
    },
-   "sha256": "b539ea7503cdd22e9d541a9333d31513bba8729eadba388e6c4da18aaad8e4a8"
+   "sha256": "0c4719220c8f299082ae68ba08d2191a879c19f06ab6cbcd6b3b70f78de469cd"
   },
   {
    "id": "signal:sampling",
@@ -15112,7 +15917,7 @@
       "first": [
        {
         "eb_n0_db": 0.0,
-        "pe": 0.07864960352514255
+        "pe": 0.07864960352514257
        },
        {
         "eb_n0_db": 2.0,
@@ -15122,17 +15927,17 @@
       "last": [
        {
         "eb_n0_db": 10.0,
-        "pe": 3.872108215522038e-06
+        "pe": 3.872108215522037e-06
        },
        {
         "eb_n0_db": 12.0,
-        "pe": 9.006010350628752e-09
+        "pe": 9.00601035062875e-09
        }
       ]
      },
      "gamma_linear": 10.0,
-     "pe": 3.872108215522038e-06,
-     "pe_awgn_reference": 3.872108215522038e-06,
+     "pe": 3.872108215522037e-06,
+     "pe_awgn_reference": 3.872108215522037e-06,
      "scheme": "AWGN",
      "snr_db": 10.0
     },
@@ -15142,7 +15947,7 @@
      "head": []
     }
    },
-   "sha256": "25f5f91dc6a31f34da381a11ba579376e19f1ce6c7a3efb3e089a04a463c7d96"
+   "sha256": "7701085b7e1f94fd7adcf7626dec216ad92b6d2d3a4a988e57e1b68de933a278"
   },
   {
    "id": "comm:channel#scheme=rayleigh",
@@ -15189,7 +15994,7 @@
      },
      "gamma_linear": 10.0,
      "pe": 0.023268705377203824,
-     "pe_awgn_reference": 3.872108215522038e-06,
+     "pe_awgn_reference": 3.872108215522037e-06,
      "scheme": "RAYLEIGH",
      "snr_db": 10.0
     },
@@ -15199,7 +16004,7 @@
      "head": []
     }
    },
-   "sha256": "d88c153201697472d4f80b3531486ab058733b22dc661c5453841e945b67fa4c"
+   "sha256": "8bf1b7532fcd7be81e1e16538100bfbcf9e94bc1f50508da264a797ff9d2f486"
   },
   {
    "id": "comm:channel_coding#kind=conv",
@@ -15360,7 +16165,7 @@
       "first": [
        {
         "eb_n0_db": 0.0,
-        "pe": 0.07864960352514255
+        "pe": 0.07864960352514257
        },
        {
         "eb_n0_db": 2.0,
@@ -15370,17 +16175,17 @@
       "last": [
        {
         "eb_n0_db": 10.0,
-        "pe": 3.872108215522038e-06
+        "pe": 3.872108215522037e-06
        },
        {
         "eb_n0_db": 12.0,
-        "pe": 9.006010350628752e-09
+        "pe": 9.00601035062875e-09
        }
       ]
      },
      "gamma_linear": 10.0,
-     "pe": 3.872108215522038e-06,
-     "pe_awgn_reference": 3.872108215522038e-06,
+     "pe": 3.872108215522037e-06,
+     "pe_awgn_reference": 3.872108215522037e-06,
      "scheme": "AWGN",
      "snr_db": 10.0
     },
@@ -15390,7 +16195,7 @@
      "head": []
     }
    },
-   "sha256": "1d43dcaf754bc13c333796e28155c59596490a774d076711b3d380e35ac488bf"
+   "sha256": "cf66aca21d60e7ee5edeb373f99f22f96828ed2e8c48345f8838accae3d31415"
   },
   {
    "id": "comm:coding#kind=conv",
@@ -15616,7 +16421,7 @@
      "eb_n0_db": 10.0,
      "eb_n0_linear": 10.0,
      "es_n0_linear": 20.0,
-     "pe_bit": 3.872108215522038e-06,
+     "pe_bit": 3.872108215522037e-06,
      "pe_symbol": 7.74420143778709e-06,
      "scheme": "QPSK"
     },
@@ -15626,7 +16431,7 @@
      "head": []
     }
    },
-   "sha256": "bd8cdeff53eecbba3db629698988a587d6f4fb5a80540a1b72cc688cca365eaf"
+   "sha256": "33966c98f520dc0e2945d58a3d06abb3df362a695a521966e71ccd2ff2902619"
   },
   {
    "id": "comm:gain_system#scheme=dsb",
@@ -15762,8 +16567,8 @@
      "eb_n0_db": 10.0,
      "eb_n0_linear": 10.0,
      "es_n0_linear": 10.0,
-     "pe_bit": 3.872108215522038e-06,
-     "pe_symbol": 3.872108215522038e-06,
+     "pe_bit": 3.872108215522037e-06,
+     "pe_symbol": 3.872108215522037e-06,
      "scheme": "BPSK"
     },
     "ok": "true",
@@ -15772,7 +16577,7 @@
      "head": []
     }
    },
-   "sha256": "7cfb83d44be4b57c6c0308ee03ec6e80121cc4a8293bf33137725e8a62929467"
+   "sha256": "14d9797cfd422ead9b42da6da942653452e3ad88644134241bbf22c957cd1cb1"
   },
   {
    "id": "comm:modem#scheme=qpsk",
@@ -15822,7 +16627,7 @@
      "eb_n0_db": 10.0,
      "eb_n0_linear": 10.0,
      "es_n0_linear": 20.0,
-     "pe_bit": 3.872108215522038e-06,
+     "pe_bit": 3.872108215522037e-06,
      "pe_symbol": 7.74420143778709e-06,
      "scheme": "QPSK"
     },
@@ -15832,7 +16637,7 @@
      "head": []
     }
    },
-   "sha256": "0bb5206ed6d198edf08e3a8183f8ecbfb897250e87da2348fd619e0236b880dd"
+   "sha256": "1484ba1a2075b9e9776f1ea56995b0f2d9398c14bb62ca00a6876741e1ba1c60"
   },
   {
    "id": "comm:modulation#kind=fm",
@@ -20289,39 +21094,39 @@
     "data": {
      "compare": {
       "exp_v": 14.287689431094336,
-      "exp_vs_tran_abs": 0.2785484915465349,
-      "exp_vs_tran_pct": -0.2785484915465349,
+      "exp_vs_tran_abs": 0.2788282020708492,
+      "exp_vs_tran_pct": -0.2788282020708492,
       "linear_v": 13.99783547574987,
-      "linear_vs_tran_abs": 2.301594785477819,
-      "linear_vs_tran_pct": -2.301594785477819,
-      "tran_v": 14.327598741262964
+      "linear_vs_tran_abs": 2.30186882152256,
+      "linear_vs_tran_pct": -2.30186882152256,
+      "tran_v": 14.327638929119603
      },
-     "conduction_angle_deg": 43.539940651061706,
+     "conduction_angle_deg": 43.65000000000019,
      "cycles": 36,
      "f_ripple_hz": 50.0,
-     "i_peak_diode": 7.565937202871053,
+     "i_peak_diode": 7.558489218974762,
      "piv": 16.970562748477143,
-     "points": 14838,
+     "points": 57601,
      "rd": 0.02,
-     "ripple": 4.011401119727916,
+     "ripple": 4.01141893083398,
      "ripple_exp": 3.9657466347656163,
      "ripple_linear": 4.545454545454546,
-     "steady_state_err": 3.299227557818085e-11,
-     "t_charge": 0.00241888559172565,
+     "steady_state_err": 5.329070518200751e-15,
+     "t_charge": 0.0024250000000000105,
      "tstop": 0.72,
      "type": "half",
-     "v_avg": 14.327598741262964,
+     "v_avg": 14.327638929119603,
      "v_dc_exp": 14.287689431094336,
      "v_dc_linear": 13.99783547574987,
-     "v_max": 16.258911463159503,
-     "v_min": 12.247510343431587,
+     "v_max": 16.25891147349057,
+     "v_min": 12.247492542656591,
      "v_pk_out": 16.270562748477143,
-     "v_rms_out": 14.376680592375255,
+     "v_rms_out": 14.376718558952717,
      "von": 0.7
     },
     "ok": "true"
    },
-   "sha256": "3922d79fbadef800b2a4f3c2ab55fd97aac58cbcf168d15720343b1bb967abe4"
+   "sha256": "b41ac81e61d2da25a0ea36b810ecdf2937fc71ff1b0d429c40716d85fd20f3fd"
   },
   {
    "id": "ee:resonance#kind=par",
@@ -22008,14 +22813,49 @@
     },
     "data": {
      "c": 5.5632502802680915e-12,
+     "d_c_m2": 3.183098861837907e-08,
      "e": 3595.020714947271,
+     "flux_e_v_m": 112.94090667581473,
      "kind": "point",
      "v": 179.75103574736357,
      "w": 8.98755178736818e-08
     },
     "ok": "true"
    },
-   "sha256": "589c1d818aee7d390c0313332ca7963b897dd6bd0b7e601ba5d2191fc4b1877a"
+   "sha256": "71b5be51aee64851791e2868969188b76dd1fc6d134b8faca5a8d5da6decbcb9"
+  },
+  {
+   "id": "em:electrostatics#kind=coax",
+   "kind": "op_seed",
+   "op": "electrostatics",
+   "spec": {
+    "op": "electrostatics",
+    "kind": "coax",
+    "a": 0.001,
+    "b": 0.003,
+    "er": 2
+   },
+   "out": {
+    "checks": {
+     "Z0=√(L1/C1)=η/(2π)·ln(b/a)（双式一致）": 1,
+     "L1·C1=με（TEM 波速 v=1/√(με)）": 1,
+     "C1=2πε/ln(b/a)": 1
+    },
+    "data": {
+     "a_m": 0.001,
+     "b_m": 0.003,
+     "c1_f_m": 1.0127777265285528e-10,
+     "er": 2.0,
+     "eta_ohm": 266.38855932735174,
+     "kind": "coax",
+     "l1_h_m": 2.1972245773362196e-07,
+     "ln_b_over_a": 1.0986122886681098,
+     "mur": 1.0,
+     "z0_ohm": 46.577926725034224
+    },
+    "ok": "true"
+   },
+   "sha256": "87359f16a2bf05b55b74ac0263f9eabb73489c7d6468ca3a593aa0e611f1db3a"
   },
   {
    "id": "em:electrostatics#kind=plane",
@@ -22086,14 +22926,16 @@
     },
     "data": {
      "c": 5.5632502802680915e-12,
+     "d_c_m2": 3.183098861837907e-08,
      "e": 3595.020714947271,
+     "flux_e_v_m": 112.94090667581473,
      "kind": "point",
      "v": 179.75103574736357,
      "w": 8.98755178736818e-08
     },
     "ok": "true"
    },
-   "sha256": "589c1d818aee7d390c0313332ca7963b897dd6bd0b7e601ba5d2191fc4b1877a"
+   "sha256": "71b5be51aee64851791e2868969188b76dd1fc6d134b8faca5a8d5da6decbcb9"
   },
   {
    "id": "em:electrostatics#kind=sheet",
@@ -22202,6 +23044,37 @@
    "sha256": "4b2e923dd2a3d2e41b9a30ff34058287a8659337643fb63d0da8a475bd9c7974"
   },
   {
+   "id": "em:magnetostatics#kind=cylinder",
+   "kind": "op_seed",
+   "op": "magnetostatics",
+   "spec": {
+    "op": "magnetostatics",
+    "kind": "cylinder",
+    "i": 10,
+    "R": 0.02,
+    "r": 0.01
+   },
+   "out": {
+    "checks": {
+     "内部 r<R：∮H·dl=H·2πr=I·r²/R²": 1,
+     "B=μH（μr=1）": 1,
+     "表面连续性：B_in(R)=B_out(R)=μI/(2πR)": 1
+    },
+    "data": {
+     "R_m": 0.02,
+     "b": 4.9999999999999996e-05,
+     "b_surface_t": 9.999999999999999e-05,
+     "h": 39.78873577297383,
+     "h_surface_a_m": 79.57747154594766,
+     "kind": "cylinder",
+     "r_m": 0.01,
+     "region": "inside"
+    },
+    "ok": "true"
+   },
+   "sha256": "2350e4afce5972fc8fb5aad636a1d486a6a2964e66d36f2804db0ecda314a9f3"
+  },
+  {
    "id": "em:magnetostatics#kind=line",
    "kind": "op_seed",
    "op": "magnetostatics",
@@ -22217,13 +23090,20 @@
      "B=μH": 1
     },
     "data": {
+     "R_m": null,
      "b": 8.000000000000001e-06,
      "h": 6.366197723675814,
-     "kind": "wire"
+     "kind": "wire",
+     "r_m": 0.05,
+     "region": "external_unspecified"
     },
-    "ok": "true"
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
    },
-   "sha256": "ca96985bab26eb19eced4c6191a156c955536560d9693369643111d1768c6a84"
+   "sha256": "bbde76c3216edf00429753e866ec6c69a41d369d82134fc6b0ef6e2e33904f1f"
   },
   {
    "id": "em:magnetostatics#kind=wire",
@@ -22241,13 +23121,61 @@
      "B=μH": 1
     },
     "data": {
+     "R_m": null,
      "b": 8.000000000000001e-06,
      "h": 6.366197723675814,
-     "kind": "wire"
+     "kind": "wire",
+     "r_m": 0.05,
+     "region": "external_unspecified"
     },
-    "ok": "true"
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
    },
-   "sha256": "ca96985bab26eb19eced4c6191a156c955536560d9693369643111d1768c6a84"
+   "sha256": "bbde76c3216edf00429753e866ec6c69a41d369d82134fc6b0ef6e2e33904f1f"
+  },
+  {
+   "id": "em:maxwell_boundary#pec=true",
+   "kind": "op_seed",
+   "op": "maxwell_boundary",
+   "spec": {
+    "op": "maxwell_boundary",
+    "er1": 1,
+    "er2": 1000000000,
+    "theta_i": 0
+   },
+   "out": {
+    "checks": {
+     "切向 E 连续（1+Γ=τ，TE/TM 均成立）": 1,
+     "PEC 极限：Γ_TE=Γ_TM=−1、τ=0（表面切向 E=0）": 1,
+     "相位匹配：PEC 内无透射波（不适用 Snell 折射）": 1,
+     "法向 D/B 在无面电荷、无面电流时连续（Dn、Bn 均连续）": 1
+    },
+    "data": {
+     "boundary_conditions": {
+      "len": 4,
+      "head": []
+     },
+     "eps1": 8.854187817620389e-12,
+     "eps2": 0.00885418781762039,
+     "eta1": 376.73031346177066,
+     "eta2": 0.0,
+     "gamma_te": -1.0,
+     "gamma_tm": -1.0,
+     "tau_te": 0.0,
+     "tau_tm": 0.0,
+     "theta_i_deg": 0.0,
+     "theta_t_deg": null
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "f0316d286e1cc46e5d7cb2e6e4cffdd6d2f4668ae439c314947499c02dda21ed"
   },
   {
    "id": "hf:oscillator#kind=crystal",
@@ -23182,6 +24110,42 @@
    "sha256": "61dd39e3756ba90e34a2b5ee87332b5f9776181653db9d058bc9d7866720aef1"
   },
   {
+   "id": "rf:fresnel#pec=true",
+   "kind": "op_seed",
+   "op": "fresnel",
+   "spec": {
+    "op": "fresnel",
+    "n1": 1,
+    "pec": true,
+    "theta_i": 0,
+    "pol": "te"
+   },
+   "out": {
+    "checks": {
+     "TE：PEC 极限 Γ=−1、τ=0、R=1、T=0": 1
+    },
+    "data": {
+     "brewster_angle_deg": null,
+     "critical_angle_deg": null,
+     "n1": 1.0,
+     "te": {
+      "R": 1.0,
+      "T": 0.0,
+      "r_field": -1.0,
+      "t_field": 0.0
+     },
+     "theta_i_deg": 0.0,
+     "theta_t_deg": 0.0
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "887eddab19914db1293bf38f8dca5204711d0488e7d717280d276f6fb4d7d976"
+  },
+  {
    "id": "rf:fresnel_multilayer#pol=tm",
    "kind": "op_seed",
    "op": "fresnel_multilayer",
@@ -23257,6 +24221,149 @@
     "ok": "true"
    },
    "sha256": "b2677f7d958576325d3f6ecb636cb998b7df13cc70d44f07c301fbd9d7fd5454"
+  },
+  {
+   "id": "rf:s_params#lossless",
+   "kind": "op_seed",
+   "op": "s_params",
+   "spec": {
+    "op": "s_params",
+    "s11": "0",
+    "s12": "0-1j",
+    "s21": "0-1j",
+    "s22": "0"
+   },
+   "out": {
+    "checks": {
+     "与 ABCD 互转一致（S→ABCD→S 误差 ≤1e-9）": 1,
+     "互易性判据（S12=S21）": 1,
+     "无源条件 |S11|²+|S21|²≤1 且 |S12|²+|S22|²≤1": 1,
+     "无耗判据计算自洽（S^H S=I 与功率和/列正交同口径）": 1
+    },
+    "data": {
+     "insertion_loss_db": -0.0,
+     "match_point": {
+      "vswr_in": 1.0,
+      "vswr_out": 1.0
+     },
+     "mismatch_loss_db_in": -0.0,
+     "mismatch_loss_db_out": -0.0,
+     "power_ratio": {
+      "col_orthogonality": 0.0,
+      "port1": 1.0,
+      "port2": 1.0
+     },
+     "return_loss_db_in": null,
+     "return_loss_db_out": null,
+     "s11": {
+      "abs": 0.0,
+      "deg": 0.0,
+      "im": 0.0,
+      "re": 0.0
+     },
+     "s12": {
+      "abs": 1.0,
+      "deg": -90.0,
+      "im": -1.0,
+      "re": 0.0
+     },
+     "s21": {
+      "abs": 1.0,
+      "deg": -90.0,
+      "im": -1.0,
+      "re": 0.0
+     },
+     "s22": {
+      "abs": 0.0,
+      "deg": 0.0,
+      "im": 0.0,
+      "re": 0.0
+     },
+     "unitarity_error": 0.0,
+     "vswr_in": 1.0,
+     "vswr_out": 1.0,
+     "z0": 50.0
+    },
+    "ok": "true"
+   },
+   "sha256": "a25f4edff6a42b6b8ce60c1a3b4361e6435d01488651d09abb10cdb0c0ac3e4c"
+  },
+  {
+   "id": "rf:transmission_line#zl=0,length=lambda/4",
+   "kind": "op_seed",
+   "op": "transmission_line",
+   "spec": {
+    "op": "transmission_line",
+    "z0": 50,
+    "zl": 0,
+    "f": 1000000000,
+    "length": 0.0749481145
+   },
+   "out": {
+    "checks": {
+     "Zin 双算法：指数式 vs ABCD 矩阵（相对偏差 ≤ 1e-9）": 1
+    },
+    "data": {
+     "beta_rad_m": 20.95845021951682,
+     "electrical_length_deg": 90.0,
+     "electrical_length_mod_deg": 90.0,
+     "er": 1.0,
+     "f_hz": 1000000000.0,
+     "gamma_in": {
+      "abs": 1.0,
+      "deg": 0.0,
+      "im": 0.0,
+      "re": 1.0
+     },
+     "gamma_in_deg": 0.0,
+     "gamma_l": {
+      "abs": 1.0,
+      "deg": 180.0,
+      "im": 0.0,
+      "re": -1.0
+     },
+     "gamma_l_deg": 180.0,
+     "gamma_mag": 1.0,
+     "lambda0_m": 0.299792458,
+     "length_m": 0.0749481145,
+     "lmax1_m": 0.0749481145,
+     "lmax1_over_lambda": 0.25,
+     "lmin1_m": 0.0,
+     "lmin1_over_lambda": 0.0,
+     "p_load_w": null,
+     "p_minus_w": null,
+     "p_plus_w": null,
+     "rho": null,
+     "v_minus_m": null,
+     "v_plus_m": null,
+     "vswr": null,
+     "y_in_normalized": null,
+     "yl_normalized": null,
+     "z0_ohm": 50.0,
+     "zin": null,
+     "zin_normalized": null,
+     "zl": {
+      "abs": 0.0,
+      "deg": 0.0,
+      "im": 0.0,
+      "re": 0.0
+     },
+     "zl_normalized": {
+      "abs": 0.0,
+      "deg": 0.0,
+      "im": 0.0,
+      "re": 0.0
+     },
+     "zmax_ohm": null,
+     "zmin_ohm": null
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 2,
+     "head": []
+    }
+   },
+   "sha256": "d0d9886243c1fc8931b0d3b81c41f58cc7769093a377830c5c1de98d2241511c"
   },
   {
    "id": "semi:counter#direction=down",
@@ -27509,11 +28616,11 @@
           "y": {
            "len": 81,
            "head": [
-            8.512175844457753e-06,
+            8.512175844457751e-06,
             1.2023770295775646e-05,
             1.698403162167676e-05,
-            2.3990591601586776e-05,
-            3.388762986522445e-05,
+            2.3990591601586773e-05,
+            3.388762986522444e-05,
             4.786758641711893e-05,
             6.761483667415779e-05,
             9.550864241051733e-05
@@ -27573,7 +28680,7 @@
     },
     "title": null
    },
-   "sha256": "e4ab7efcb17f308fb6c1cf9f7b4f152727340e269693e50e7577dddd72e15ff9"
+   "sha256": "6d61f3e4a80f5619c00d670510cb159b48abf0d391d23015f725703a9036255b"
   },
   {
    "id": "figure:constellation@a3_16qam",

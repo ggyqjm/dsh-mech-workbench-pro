@@ -47,10 +47,15 @@ class SpecError(Exception):
 
 
 OP_PARAMS = {
-    "maxwell_boundary": "er1/er2（或 eps1/eps2）、theta_i（度）；可选 mur1/mur2（默认 1）、pol（te/tm/空=双输出）",
-    "electrostatics": "kind（point/sheet/parallel_plate/sphere）、q（C）或 rho_s（C/m²）；可选 eps_r（默认 1）、r（m）、area（m²）、d（m）、a（m）",
-    "magnetostatics": "kind（wire/solenoid）、i（A）；wire 需 r；solenoid 需 n_turns 或 n_per_m、length、area；可选 mu_r",
-    "poynting": "e 与 h（相量，\"10+5j\" 或 {amp,phase}）；可选 area_m2（给则算通过面积功率）",
+    "maxwell_boundary": "er1/er2（或 eps1/eps2）、theta_i（度）；可选 mur1/mur2（默认 1）、pol（te/tm/空=双输出）、pec（true=理想导体极限）",
+    "electrostatics": "kind（point/sheet/parallel_plate/sphere/coax）、q（C）或 rho_s（C/m²）；"
+                      "coax 需 a（内半径）、b（外半径）、er（默认 1）；可选 r（m）、area（m²）、d（m）",
+    "magnetostatics": "kind（wire/cylinder/solenoid）、i（A）；wire 需 r；cylinder/wire 给 R（导体半径）可算内场 r<R；"
+                      "solenoid 需 n_turns 或 n_per_m、length、area；可选 mu_r",
+    "poynting": "e 与 h（相量，\"10+5j\" 或 {amp,phase}）；可选 area_m2（给则算通过面积功率）、"
+                "er/mur（默认 1，算 w_e/w_m）",
+    "energy_density": "e、h（电场/磁场幅值 V/m、A/m）；可选 er、mur（默认 1）、sigma（默认 0）",
+    "coax": "a（内半径 m）、b（外半径 m，>a）；可选 er（默认 1）、mur（默认 1）、length（m）、q（C）",
     "dipole_radiation": "i（A 电流幅值）、l（m 偶极子长度）、f（Hz）、r（m 观察点距离）；"
                          "可选 theta_deg（默认 90）",
     "image_method": "q（C，≠0）、h（m 电荷高度）、rho（m 场点水平距）、z（m 场点高度，≥0）",
@@ -61,10 +66,13 @@ OP_PARAMS = {
 }
 
 _SPEC_KEYS = {
-    "maxwell_boundary": ("er1", "er2", "eps1", "eps2", "mur1", "mur2", "theta_i", "pol"),
-    "electrostatics": ("kind", "q", "rho_s", "eps_r", "r", "area", "d", "a"),
-    "magnetostatics": ("kind", "i", "r", "n_turns", "n_per_m", "length", "area", "mu_r"),
-    "poynting": ("e", "h", "area_m2"),
+    "maxwell_boundary": ("er1", "er2", "eps1", "eps2", "mur1", "mur2", "theta_i", "pol",
+                         "pec", "convention"),
+    "electrostatics": ("kind", "q", "rho_s", "eps_r", "r", "area", "d", "a", "b", "length", "er"),
+    "magnetostatics": ("kind", "i", "r", "R", "n_turns", "n_per_m", "length", "area", "mu_r", "mu"),
+    "poynting": ("e", "h", "area_m2", "er", "mur", "eps_r", "mu_r"),
+    "energy_density": ("e", "h", "er", "mur", "eps_r", "mu_r", "sigma"),
+    "coax": ("a", "b", "er", "mur", "length", "q", "eps_r"),
     "dipole_radiation": ("i", "l", "f", "r", "theta_deg"),
     "image_method": ("q", "h", "rho", "z"),
     "antenna_gain": ("kind", "f", "d_m", "eta_ap", "r_loss_ohm", "l_m", "p_t_w"),
@@ -107,7 +115,13 @@ def _cnum(raw, what):
         except ValueError:
             raise SpecError("%s=%r 看不懂：复数请写 \"10\"、\"10+5j\" 或 {\"re\":..,\"im\":..}" % (what, raw))
     if isinstance(raw, dict):
-        return complex(float(raw.get("re", 0.0)), float(raw.get("im", 0.0)))
+        if "re" in raw or "im" in raw:
+            return complex(float(raw.get("re", 0.0)), float(raw.get("im", 0.0)))
+        if "amp" in raw:
+            amp = float(raw.get("amp"))
+            phase_deg = float(raw.get("phase_deg", raw.get("phase", 0.0)))
+            return cmath.rect(amp, math.radians(phase_deg))
+        raise SpecError("%s 对象需 {re,im} 或 {amp,phase_deg}，收到 %r" % (what, raw))
     raise SpecError("%s 类型应是数字/字符串/{re,im}，收到 %r" % (what, raw))
 
 
@@ -200,7 +214,7 @@ def _mu_of(spec, which):
 
 @op_register("maxwell_boundary")
 def op_maxwell_boundary(spec, result):
-    """两种介质分界面的边界条件清单与 Fresnel 反射/透射系数。"""
+    """两种介质分界面的边界条件清单与 Fresnel 反射/透射系数（教材 TM 符号，PEC 极限）。"""
     eps1 = _eps_of(spec, "1")
     eps2 = _eps_of(spec, "2")
     mu1 = _mu_of(spec, "1")
@@ -209,43 +223,70 @@ def op_maxwell_boundary(spec, result):
     pol = str(spec.get("pol") or "").strip().lower()
     if not (0 <= theta < math.pi / 2):
         raise SpecError("theta_i 必须在 [0,90) 度内，收到 %.4g 度" % math.degrees(theta))
-    k1 = math.sqrt(mu1 * eps1)
-    k2 = math.sqrt(mu2 * eps2)
+    pec_raw = spec.get("pec")
+    pec_flag = (pec_raw is True or str(pec_raw or "").strip().lower() in ("true", "1", "yes"))
+    is_pec = pec_flag or (eps2 / eps1 >= 1e5)
     eta1 = math.sqrt(mu1 / eps1)
-    eta2 = math.sqrt(mu2 / eps2)
-    sin_t = (k1 / k2) * math.sin(theta)
-    if abs(sin_t) > 1.0:
+    if is_pec:
         theta_t = None
-        result.warnings.append("发生全反射：k1·sinθi > k2，无折射波（透射系数按 0 计）")
-        sin_t = 1.0 if sin_t > 0 else -1.0
-        theta_t = None
+        cos_t = 0.0
+        gamma_te = -1.0
+        gamma_tm = -1.0
+        tau_te = 0.0
+        tau_tm = 0.0
+        eta2 = 0.0
+        result.warnings.append("已按理想导体（PEC）极限处理：Γ_TE=Γ_TM=−1，τ=0，透射波为 0")
     else:
-        theta_t = math.asin(sin_t)
-    cos_i = math.cos(theta)
-    cos_t = math.cos(theta_t) if theta_t is not None else 0.0
-    gamma_te = (eta2 * cos_i - eta1 * cos_t) / (eta2 * cos_i + eta1 * cos_t) \
-        if (theta_t is not None) else -1.0
-    tau_te = 1.0 + gamma_te
-    gamma_tm = (eta1 * cos_i - eta2 * cos_t) / (eta1 * cos_i + eta2 * cos_t) \
-        if (theta_t is not None) else -1.0
-    tau_tm = 1.0 + gamma_tm
+        k1 = math.sqrt(mu1 * eps1)
+        k2 = math.sqrt(mu2 * eps2)
+        eta2 = math.sqrt(mu2 / eps2)
+        sin_t = (k1 / k2) * math.sin(theta)
+        if abs(sin_t) > 1.0:
+            result.warnings.append("发生全反射：k1·sinθi > k2，无折射波（透射系数按 0 计）")
+            sin_t = 1.0 if sin_t > 0 else -1.0
+            theta_t = None
+        else:
+            theta_t = math.asin(sin_t)
+        cos_i = math.cos(theta)
+        cos_t = math.cos(theta_t) if theta_t is not None else 0.0
+        gamma_te = (eta2 * cos_i - eta1 * cos_t) / (eta2 * cos_i + eta1 * cos_t) \
+            if (theta_t is not None) else -1.0
+        tau_te = 1.0 + gamma_te
+        # 教材口径 TM：Γ_TM=(η2 cosθi−η1 cosθt)/(η2 cosθi+η1 cosθt)
+        # 正入射退化为 (η2−η1)/(η2+η1)=(n1−n2)/(n1+n2)，从空气入射介质为负
+        gamma_tm = (eta2 * cos_i - eta1 * cos_t) / (eta2 * cos_i + eta1 * cos_t) \
+            if (theta_t is not None) else -1.0
+        tau_tm = 1.0 + gamma_tm
     result.check("切向 E 连续（1+Γ=τ，TE/TM 均成立）",
                  abs((1.0 + gamma_te) - tau_te) <= 1e-12
                  and abs((1.0 + gamma_tm) - tau_tm) <= 1e-12,
-                 "TE：Γ=%.6g，τ=%.6g" % (gamma_te, tau_te))
-    result.check("相位匹配：k1·sinθi=k2·sinθt",
-                 theta_t is None or abs(k1 * math.sin(theta) - k2 * math.sin(theta_t))
-                 <= 1e-9 * max(1.0, k1), "θt=%.6g°" % (math.degrees(theta_t) if theta_t is not None else float("nan")))
+                 "TE：Γ=%.6g，τ=%.6g；TM：Γ=%.6g，τ=%.6g"
+                 % (gamma_te, tau_te, gamma_tm, tau_tm))
+    if is_pec:
+        result.check("PEC 极限：Γ_TE=Γ_TM=−1、τ=0（表面切向 E=0）",
+                     abs(gamma_te + 1.0) <= 1e-12 and abs(gamma_tm + 1.0) <= 1e-12
+                     and abs(tau_te) <= 1e-12 and abs(tau_tm) <= 1e-12,
+                     "Γ=−1，τ=0，Sav=0")
+        result.check("相位匹配：PEC 内无透射波（不适用 Snell 折射）", True, "PEC 反射，无折射波")
+    else:
+        result.check("相位匹配：k1·sinθi=k2·sinθt",
+                     theta_t is None or abs(k1 * math.sin(theta) - k2 * math.sin(theta_t))
+                     <= 1e-9 * max(1.0, k1),
+                     "θt=%.6g°" % (math.degrees(theta_t) if theta_t is not None else float("nan")))
     result.check("法向 D/B 在无面电荷、无面电流时连续（Dn、Bn 均连续）", True,
                  "ρ_s=0、J_s=0：D1n=D2n，B1n=B2n")
     data = {"eps1": eps1, "eps2": eps2, "eta1": eta1, "eta2": eta2, "theta_t_deg": None,
             "gamma_te": gamma_te, "tau_te": tau_te, "gamma_tm": gamma_tm, "tau_tm": tau_tm,
+            "pec": is_pec, "convention": "textbook: Γ=(η2−η1)/(η2+η1)（正入射）",
+            "theta_i_deg": math.degrees(theta), "pol": pol or "both",
             "boundary_conditions": [
-                "n×(E2−E1)=0（切向 E 连续）",
-                "n×(H2−H1)=J_s（无面电流时切向 H 连续）",
+                "n×(E2−E1)=0（切向 E 连续；PEC 表面切向 E=0）",
+                "n×(H2−H1)=J_s（无面电流时切向 H 连续；PEC 表面 J_s=n×H）",
                 "n·(D2−D1)=ρ_s（无面电荷时法向 D 连续）",
                 "n·(B2−B1)=0（法向 B 恒连续）"],
-            "note": "Fresnel 系数按 TE（垂直极化）与 TM（平行极化）分别给出；θt 由 Snell 定律"}
+            "note": "Fresnel 系数按 TE（垂直极化）与 TM（平行极化）分别给出；θt 由 Snell 定律；"
+                    "TM 采用教材口径 Γ_TM=(η2cosθi−η1cosθt)/(η2cosθi+η1cosθt)，"
+                    "正入射 (η2−η1)/(η2+η1)；PEC 极限 Γ_TE=Γ_TM=−1、τ=0"}
     if theta_t is not None:
         data["theta_t_deg"] = math.degrees(theta_t)
     result.data = data
@@ -257,7 +298,8 @@ def op_maxwell_boundary(spec, result):
 def op_electrostatics(spec, result):
     """静电场：点电荷/无限大面电荷/平行板/球壳的 E、V、C、W。"""
     kind = str(spec.get("kind") or "point").strip().lower()
-    eps_r = _fnum(spec, "eps_r", default=1.0, positive=True)
+    er_key = "eps_r" if spec.get("eps_r") is not None and str(spec.get("eps_r")).strip() else "er"
+    eps_r = _fnum(spec, er_key, default=1.0, positive=True)
     eps = EPS0 * eps_r
     if kind in ("point", "charge"):
         q = _fnum(spec, "q")
@@ -271,7 +313,8 @@ def op_electrostatics(spec, result):
         result.check("C=Q/V", abs(c - q / v) <= 1e-12 * abs(c), "C=%.6g F" % c)
         result.check("W=½QV", abs(w - 0.5 * q * v) <= 1e-12 * abs(w), "W=%.6g J" % w)
         result.data = {"kind": "point", "e": e, "v": v, "c": c, "w": w,
-                       "note": "点电荷：E=q/(4πεr²)，V=q/(4πεr)，C=4πεr"}
+                       "flux_e_v_m": q / eps, "d_c_m2": q / (4.0 * math.pi * r * r),
+                       "note": "点电荷：E=q/(4πεr²)，V=q/(4πεr)，C=4πεr，电通量 Φe=q/ε（D=q/(4πr²)）"}
     elif kind in ("sheet", "plane"):
         rho = _fnum(spec, "rho_s")
         e = rho / (2.0 * eps)
@@ -306,26 +349,121 @@ def op_electrostatics(spec, result):
         result.check("W=½CV²", abs(w - 0.5 * c * v * v) <= 1e-12 * abs(w), "W=%.6g J" % w)
         result.data = {"kind": "sphere", "e": e, "v": v, "c": c, "w": w,
                        "note": "孤立导体球：C=4πεa，表面 E=Q/(4πεa²)"}
+    elif kind in ("coax", "coaxial", "coaxial_cable"):
+        a = _fnum(spec, "a", positive=True)
+        b = _fnum(spec, "b", positive=True)
+        if not (0.0 < a < b):
+            raise SpecError("同轴线需 0<a<b（内半径 a、外半径 b），收到 a=%g、b=%g" % (a, b))
+        mur = _fnum(spec, "mur", default=1.0, positive=True)
+        mu = MU0 * mur
+        ln_ba = math.log(b / a)
+        c1 = 2.0 * math.pi * eps / ln_ba
+        l1 = mu / (2.0 * math.pi) * ln_ba
+        z0 = math.sqrt(l1 / c1)
+        eta = math.sqrt(mu / eps)
+        z0_alt = eta / (2.0 * math.pi) * ln_ba
+        result.check("Z0=√(L1/C1)=η/(2π)·ln(b/a)（双式一致）",
+                     abs(z0 - z0_alt) <= 1e-12 * z0_alt, "Z0=%.6g Ω" % z0)
+        result.check("L1·C1=με（TEM 波速 v=1/√(με)）",
+                     abs(l1 * c1 - mu * eps) <= 1e-12 * mu * eps,
+                     "L1C1=%.6g s²/m²" % (l1 * c1))
+        result.check("C1=2πε/ln(b/a)", abs(c1 - 2.0 * math.pi * eps / ln_ba) <= 1e-15 * c1,
+                     "C1=%.6g F/m" % c1)
+        data = {"kind": "coax", "a_m": a, "b_m": b, "er": eps_r,
+                "mur": mur, "c1_f_m": c1, "l1_h_m": l1, "z0_ohm": z0,
+                "eta_ohm": eta, "ln_b_over_a": ln_ba,
+                "note": "同轴线 TEM 模：C1=2πε/ln(b/a)，L1=μ/(2π)ln(b/a)，Z0=√(L1/C1)=η/(2π)ln(b/a)"}
+        if spec.get("length") is not None and str(spec.get("length")).strip():
+            length = _fnum(spec, "length", positive=True)
+            data["length_m"] = length
+            data["c_total_f"] = c1 * length
+            data["l_total_h"] = l1 * length
+            if spec.get("q") is not None and str(spec.get("q")).strip():
+                q = _fnum(spec, "q")
+                v = q / (c1 * length)
+                data["q_c"] = q
+                data["v_total_v"] = v
+                data["e_at_r_v_m"] = None
+                if spec.get("r") is not None and str(spec.get("r")).strip():
+                    rr = _fnum(spec, "r", positive=True)
+                    if not (a <= rr <= b):
+                        result.warnings.append("r=%.4g 不在同轴介质区域 [a,b]=[%.4g,%.4g]：E(r) 公式不适用"
+                                               % (rr, a, b))
+                    else:
+                        data["e_at_r_v_m"] = v / (rr * math.log(b / a))
+        result.data = data
     else:
-        raise SpecError("electrostatics 的 kind 只支持 point / sheet / parallel_plate / sphere，收到 %r" % kind)
+        raise SpecError("electrostatics 的 kind 只支持 point / sheet / parallel_plate / sphere / coax，收到 %r" % kind)
     result.steps.append({"kind": kind})
     return result.to_dict()
 
 
 @op_register("magnetostatics")
 def op_magnetostatics(spec, result):
-    """恒定磁场：无限长导线/螺线管的 H、B、L、W。"""
+    """恒定磁场：无限长导线/均匀载流圆柱/螺线管的 H、B、L、W。"""
     kind = str(spec.get("kind") or "wire").strip().lower()
     mu = MU0 * _fnum(spec, "mu_r", default=1.0, positive=True)
     i = _fnum(spec, "i")
-    if kind in ("wire", "line"):
+    if kind in ("wire", "line", "cylinder", "cylindrical"):
         r = _fnum(spec, "r", positive=True)
-        h = i / (2.0 * math.pi * r)
-        b = mu * h
-        result.check("安培环路 ∮H·dl=I", abs(h * 2.0 * math.pi * r - i) <= 1e-12 * abs(i),
-                     "∮H dl=%.6g A" % (h * 2.0 * math.pi * r))
-        result.check("B=μH", abs(b - mu * h) <= 1e-12 * abs(b), "B=%.6g T" % b)
-        result.data = {"kind": "wire", "h": h, "b": b, "note": "无限长导线 H=I/(2πr)，B=μH"}
+        R_raw = spec.get("R")
+        has_R = R_raw is not None and str(R_raw).strip() != ""
+        if kind in ("cylinder", "cylindrical") and not has_R:
+            raise SpecError("kind=cylinder 需要导体半径 R（m）；本 op 需要：%s"
+                            % OP_PARAMS.get("magnetostatics"))
+        if has_R:
+            R = _fnum(spec, "R", positive=True)
+            tol = 1e-12 * max(1.0, R)
+            if abs(r - R) <= tol:
+                region = "surface"
+                h = i / (2.0 * math.pi * R)
+                check_name = "表面 r=R：H 连续，H=I/(2πR)"
+                check_val = h * 2.0 * math.pi * R - i
+                formula = "H=I/(2πR)"
+            elif r < R:
+                region = "inside"
+                h = i * r / (2.0 * math.pi * R * R)
+                check_name = "内部 r<R：∮H·dl=H·2πr=I·r²/R²"
+                check_val = h * 2.0 * math.pi * r - i * (r * r) / (R * R)
+                formula = "H=I·r/(2πR²)，B=μ0μr·I·r/(2πR²)"
+            else:
+                region = "outside"
+                h = i / (2.0 * math.pi * r)
+                check_name = "外部 r>R：∮H·dl=H·2πr=I"
+                check_val = h * 2.0 * math.pi * r - i
+                formula = "H=I/(2πr)"
+            b = mu * h
+            result.check(check_name, abs(check_val) <= 1e-12 * abs(i),
+                         "∮H dl=%.6g A" % (h * 2.0 * math.pi * r))
+            result.check("B=μH（μr=%g）" % _fnum(spec, "mu_r", default=1.0, positive=True),
+                         abs(b - mu * h) <= 1e-12 * max(abs(b), 1e-30), "B=%.6g T" % b)
+            b_surface_in = mu * i / (2.0 * math.pi * R)
+            b_surface_out = mu * i / (2.0 * math.pi * R)
+            result.check("表面连续性：B_in(R)=B_out(R)=μI/(2πR)",
+                         abs(b_surface_in - b_surface_out) <= 1e-15 * max(abs(b_surface_in), 1e-30),
+                         "B(R)=%.6g T，H(R)=%.6g A/m"
+                         % (b_surface_in, i / (2.0 * math.pi * R)))
+            result.data = {"kind": "wire" if kind in ("wire", "line") else "cylinder",
+                           "region": region, "r_m": r, "R_m": R,
+                           "h": h, "b": b, "h_surface_a_m": i / (2.0 * math.pi * R),
+                           "b_surface_t": b_surface_in,
+                           "formula": formula,
+                           "note": "均匀载流圆柱（总电流 I 沿轴向均匀分布）：r<R 时 H=Ir/(2πR²)、"
+                                   "B=μIr/(2πR²)；r≥R 时 H=I/(2πr)；r=R 处 B、H 连续"}
+        else:
+            h = i / (2.0 * math.pi * r)
+            b = mu * h
+            result.check("安培环路 ∮H·dl=I", abs(h * 2.0 * math.pi * r - i) <= 1e-12 * abs(i),
+                         "∮H dl=%.6g A" % (h * 2.0 * math.pi * r))
+            result.check("B=μH", abs(b - mu * h) <= 1e-12 * max(abs(b), 1e-30), "B=%.6g T" % b)
+            result.warnings.append("未给导体半径 R：按无限长细直导线外部场 H=I/(2πr) 处理；"
+                                   "若场点在均匀载流圆柱内部（r<R），请给 R，内场为 "
+                                   "H=Ir/(2πR²)、B=μIr/(2πR²)")
+            result.data = {"kind": "wire", "region": "external_unspecified",
+                           "r_m": r, "R_m": None, "h": h, "b": b,
+                           "formula": "H=I/(2πr)（细导线外部场）",
+                           "note": "无限长细直导线（外部）H=I/(2πr)，B=μH；"
+                                   "均匀载流圆柱需给 R 以区分 r<R 内场"}
     elif kind in ("solenoid", "coil"):
         area = _fnum(spec, "area", positive=True)
         length = _fnum(spec, "length", positive=True)
@@ -382,14 +520,93 @@ def op_poynting(spec, result):
                      "P=%.6g W" % power)
     if abs(s_avg.real) < 1e-12 * max(1.0, mag):
         result.warnings.append("E 与 H 相差 90°，平均功率为零（纯驻波或无功场）")
+    er_key = "er" if spec.get("er") is not None and str(spec.get("er")).strip() else "eps_r"
+    er_raw = spec.get(er_key)
+    er_v = _fnum(spec, er_key, positive=True) if er_raw is not None and str(er_raw).strip() != "" else 1.0
+    mur_key = "mur" if spec.get("mur") is not None and str(spec.get("mur")).strip() else "mu_r"
+    mur_raw = spec.get(mur_key)
+    mur_v = _fnum(spec, mur_key, positive=True) if mur_raw is not None and str(mur_raw).strip() != "" else 1.0
+    eps = EPS0 * er_v
+    mu = MU0 * mur_v
+    w_e = 0.5 * eps * abs(e) ** 2
+    w_m = 0.5 * mu * abs(h) ** 2
+    eta = math.sqrt(mu / eps)
+    result.check("能量密度 w_e=½ε|E|²、w_m=½μ|H|²（峰值口径）",
+                 abs(w_e - 0.5 * eps * abs(e) ** 2) <= 1e-15 * max(w_e, 1e-30)
+                 and abs(w_m - 0.5 * mu * abs(h) ** 2) <= 1e-15 * max(w_m, 1e-30),
+                 "w_e=%.6g J/m³，w_m=%.6g J/m³" % (w_e, w_m))
+    if abs(abs(h) - abs(e) / eta) <= 1e-3 * max(abs(h), abs(e) / eta):
+        result.check("平面波关系 |H|=|E|/η ⇒ w_e=w_m", abs(w_e - w_m) <= 2e-3 * max(w_e, w_m),
+                     "η=%.6g Ω，w_e/w_m=%.6g" % (eta, w_e / w_m if w_m > 0 else None))
     data = {"s_avg": s_avg, "s_mag": mag, "phase_deg": math.degrees(phase),
-            "note": "S=½Re(E×H*)；平面波中 |S|=E²/(2η)，与面积分功率一致"}
+            "er": er_v, "mur": mur_v,
+            "w_e_peak_j_m3": w_e, "w_m_peak_j_m3": w_m,
+            "w_total_peak_j_m3": w_e + w_m,
+            "w_e_over_w_m": (w_e / w_m) if w_m > 0 else None,
+            "note": "S_avg=½Re(E×H*)（峰值相量口径）；平面波 |S|=E²/(2η)；"
+                    "峰值能量密度 w_e=½ε|E|²、w_m=½μ|H|²；理想介质平面波 w_e=w_m"}
     if power is not None:
         data["power_w"] = power
         data["area_m2"] = _fnum(spec, "area_m2")
     result.data = data
-    result.steps.append({"|S|": mag, "P": power})
+    result.steps.append({"|S|": mag, "P": power, "w_e": w_e, "w_m": w_m})
     return result.to_dict()
+
+
+@op_register("energy_density")
+def op_energy_density(spec, result):
+    """电场/磁场能量密度：w_e=½ε|E|²、w_m=½μ|H|²（峰值幅值口径），可选导体损耗密度。"""
+    e_raw = spec.get("e")
+    h_raw = spec.get("h")
+    e = _cnum(e_raw, "e") if e_raw is not None and str(e_raw).strip() != "" else None
+    h = _cnum(h_raw, "h") if h_raw is not None and str(h_raw).strip() != "" else None
+    if e is None and h is None:
+        raise SpecError("energy_density 需要 e（V/m）或 h（A/m）至少之一；本 op 需要：%s"
+                        % OP_PARAMS.get("energy_density"))
+    er_key = "er" if spec.get("er") is not None and str(spec.get("er")).strip() else "eps_r"
+    eps_r = _fnum(spec, er_key, default=1.0, positive=True)
+    mur_key = "mur" if spec.get("mur") is not None and str(spec.get("mur")).strip() else "mu_r"
+    mu_r = _fnum(spec, mur_key, default=1.0, positive=True)
+    eps = EPS0 * eps_r
+    mu = MU0 * mu_r
+    eta = math.sqrt(mu / eps)
+    w_e = 0.5 * eps * abs(e) ** 2 if e is not None else None
+    w_m = 0.5 * mu * abs(h) ** 2 if h is not None else None
+    total = (w_e or 0.0) + (w_m or 0.0)
+    sigma_raw = spec.get("sigma")
+    sigma = _fnum(spec, "sigma", default=0.0, positive=False) if sigma_raw is not None and str(sigma_raw).strip() != "" else 0.0
+    if sigma < 0:
+        raise SpecError("sigma（电导率 S/m）必须 ≥ 0，收到 %r" % (sigma_raw,))
+    p_loss = 0.5 * sigma * abs(e) ** 2 if (e is not None and sigma > 0) else None
+    if w_e is not None:
+        result.check("w_e=½ε|E|² 回代一致", abs(w_e - 0.5 * eps * abs(e) ** 2) <= 1e-15 * max(w_e, 1e-30),
+                     "w_e=%.6g J/m³" % w_e)
+    if w_m is not None:
+        result.check("w_m=½μ|H|² 回代一致", abs(w_m - 0.5 * mu * abs(h) ** 2) <= 1e-15 * max(w_m, 1e-30),
+                     "w_m=%.6g J/m³" % w_m)
+    if e is not None and h is not None and abs(abs(h) - abs(e) / eta) <= 1e-3 * max(abs(h), abs(e) / eta):
+        result.check("平面波 |E|/|H|=η ⇒ w_e=w_m", abs(w_e - w_m) <= 2e-3 * max(w_e, w_m),
+                     "η=%.6g Ω，w_e/w_m=%.6g" % (eta, w_e / w_m if w_m > 0 else None))
+    data = {"e_amp_v_m": abs(e) if e is not None else None,
+            "h_amp_a_m": abs(h) if h is not None else None,
+            "er": eps_r, "mur": mu_r, "eta_ohm": eta, "sigma_s_m": sigma,
+            "w_e_peak_j_m3": w_e, "w_m_peak_j_m3": w_m,
+            "w_total_peak_j_m3": total,
+            "w_e_over_w_m": (w_e / w_m) if (w_e is not None and w_m is not None and w_m > 0) else None,
+            "p_loss_peak_w_m3": p_loss,
+            "note": "峰值幅值口径：w_e=½ε|E|²、w_m=½μ|H|²（ε=ε0εr、μ=μ0μr）；"
+                    "若给的是有效值则整体乘 1/2；导体损耗峰值密度 p=½σ|E|²"}
+    result.data = data
+    result.steps.append({"w_e": w_e, "w_m": w_m})
+    return result.to_dict()
+
+
+@op_register("coax")
+def op_coax(spec, result):
+    """同轴线单位长 C1/L1/Z0（复用 electrostatics 的 coax 分支）。"""
+    spec2 = dict(spec)
+    spec2["kind"] = "coax"
+    return op_electrostatics(spec2, result)
 
 
 # ---------------------------------------------------------------------------

@@ -398,7 +398,7 @@
         },
         {
           "path": "data.handedness",
-          "equals": "圆极化"
+          "equals": "LHCP"
         }
       ]
     },

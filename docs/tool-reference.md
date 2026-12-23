@@ -176,7 +176,7 @@
 
 ## `rf_analyze`
 
-高频电子线路 / 电磁场确定性求解内核（公式引擎+独立复核，常数用 CODATA-2018 库）。op：resonator、matching、transmission_line、plane_wave、waveguide、antenna、microstrip、fresnel、yparams、mixer、phasenoise、stability、fresnel_multilayer、waveguide_mode、polarization、array_factor、lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor。复数阻抗写 "50+25j" 或 {"re":..,"im":..}。例 {op:"resonator",kind:"series",L:1e-6,C:1e-12,R:1}；其余 op 参数名见 scripts/rf.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。
+高频电子线路 / 电磁场确定性求解内核（公式引擎+独立复核，常数用 CODATA-2018 库）。op：resonator、matching、transmission_line、plane_wave、waveguide、antenna、microstrip、fresnel、yparams、mixer、phasenoise、stability、fresnel_multilayer、waveguide_mode、polarization、array_factor、lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor、quarter_wave、smith_chart、normal_incidence、directional_coupler、circulator、magic_tee、wilkinson。复数阻抗写 "50+25j" 或 {"re":..,"im":..}。例 {op:"resonator",kind:"series",L:1e-6,C:1e-12,R:1}；其余 op 参数名见 scripts/rf.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|

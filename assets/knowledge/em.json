@@ -2651,6 +2651,1008 @@
         }
       ],
       "notes": "定义：矩形谐振腔——金属封闭的微波谐振器，f_mnp=(c/2√μr)√((m/a)²+(n/b)²+(p/d)²)；TE 需 m、n 不同时为零且 p≥1，Q=ω·储能/壁损耗。易错说法「矩形谐振腔的 TM 模可以取 m=0」不成立。"
+    },
+    {
+      "id": "em.base.ch02.coax",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "同轴线与电容",
+      "title": "同轴线单位长参数",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "calc"
+      ],
+      "required_ops": [
+        "em:coax"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "同轴线与电容",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "同轴线单位长电容、电感与特性阻抗由内外半径比决定",
+          "verdict": true,
+          "why": "同轴线 TEM 模：C1=2πε/ln(b/a)，L1=μ/(2π)ln(b/a)，Z0=√(L1/C1)=η/(2π)ln(b/a)，只取决于介质参数与 b/a",
+          "aliases": [
+            "同轴电缆特性阻抗公式",
+            "同轴线C1L1Z0",
+            "同轴线电容电感只与半径比有关"
+          ]
+        },
+        {
+          "claim": "同轴线特性阻抗与内外导体半径比无关",
+          "verdict": false,
+          "why": "Z0=(η/2π)ln(b/a)：b/a 增大则 Z0 增大，几何尺寸直接影响单位长电容和电感"
+        },
+        {
+          "claim": "同轴线中传输的主模是 TEM 模",
+          "verdict": true,
+          "why": "同轴结构满足 TEM 模传输条件，C1=2πε/ln(b/a)、L1=μ/(2π)ln(b/a)、Z0=η/(2π)ln(b/a)"
+        }
+      ],
+      "notes": "同轴线 TEM 模单位长参数：C1=2πε/ln(b/a)，L1=μ/(2π)·ln(b/a)，Z0=√(L1/C1)=η/(2π)·ln(b/a)；也可由 em:coax 或 em:electrostatics kind=coax 计算。"
+    },
+    {
+      "id": "em.base.ch04.cylinder_internal",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 恒定磁场",
+      "section": "均匀载流圆柱导体",
+      "title": "均匀载流圆柱的磁场",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "em:magnetostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第4章 恒定磁场",
+        "section": "均匀载流圆柱导体",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "均匀载流圆柱导体内部磁场沿半径线性增大，外部按 1/r 衰减",
+          "verdict": true,
+          "why": "设总电流 I 均匀分布于半径 R 的截面：r<R 时安培环路只包围 I·r²/R²，H=Ir/(2πR²)、B=μIr/(2πR²)；r≥R 时 H=I/(2πr)",
+          "aliases": [
+            "均匀载流圆柱内部磁场公式",
+            "圆柱导体B(r)分布",
+            "载流圆柱内场随r线性增加"
+          ]
+        },
+        {
+          "claim": "均匀载流圆柱内部磁场公式为 B=μ0I/(2πr)",
+          "verdict": false,
+          "why": "B=μ0I/(2πr) 只适用于 r≥R 的外部；r<R 内部是 B=μ0Ir/(2πR²)，在 r=R 处两者都等于 μ0I/(2πR)，磁场连续",
+          "aliases": [
+            "载流圆柱内部用外部公式",
+            "r<R用I/2πr"
+          ]
+        },
+        {
+          "claim": "均匀载流圆柱表面 r=R 处磁场发生跳变不连续",
+          "verdict": false,
+          "why": "内部式在 r=R 给 μ0IR/(2πR²)=μ0I/(2πR)，外部式也给 μ0I/(2πR)，B 与 H 在表面连续"
+        },
+        {
+          "claim": "无限长均匀载流圆柱内部 r<R 的 B=μ0Ir/(2πR²)",
+          "verdict": true,
+          "why": "安培环路定律：H·2πr=I(r²/R²)，得 H=Ir/(2πR²)，B=μH=μ0Ir/(2πR²)（非磁性导体 μr=1）",
+          "aliases": [
+            "圆柱内部磁感应强度",
+            "μ0Ir/2πR²"
+          ]
+        }
+      ],
+      "notes": "均匀载流圆柱：r<R 时 B=μ0Ir/(2πR²)（H=Ir/(2πR²)），r≥R 时 B=μ0I/(2πr)，r=R 处连续为 μ0I/(2πR)；调用 em:magnetostatics 时给 kind=cylinder 与 R（或 kind=wire 且给 R）。"
+    },
+    {
+      "id": "em.base.ch02.electrostatic_conductor",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "静电平衡导体",
+      "title": "静电平衡导体性质",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "静电平衡导体",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "导体达到静电平衡时，是等势体、内部场强处处为零；且电荷均匀分布在导体内部。",
+          "verdict": false,
+          "why": "静电平衡时导体是等势体且内部场强为零，但净电荷只分布在导体外表面（表面曲率大处面电荷密度大），不会均匀分布在导体内部",
+          "aliases": [
+            "静电平衡等势体内部场强为零且电荷均匀分布在导体内部",
+            "静电平衡电荷分布"
+          ]
+        },
+        {
+          "claim": "静电平衡时导体内部电场处处为零，导体是等势体",
+          "verdict": true,
+          "why": "若内部 E 不为零，自由电荷会继续移动，直到内部场强为零、整个导体等电位",
+          "aliases": [
+            "导体达到静电平衡时是等势体、内部场强处处为零",
+            "导体静电平衡时内部场强为零是等势体"
+          ],
+          "keywords": [
+            "静电平衡",
+            "等势体",
+            "内部电场为零"
+          ]
+        },
+        {
+          "claim": "静电平衡时导体所带净电荷均匀分布在导体内部",
+          "verdict": false,
+          "why": "静电平衡导体内部净电荷为零，电荷只分布在外表面；表面曲率越大面电荷密度越高",
+          "aliases": [
+            "电荷均匀分布在导体内部",
+            "静电平衡净电荷均匀分布在导体内部"
+          ],
+          "keywords": [
+            "电荷",
+            "均匀分布",
+            "导体内部"
+          ]
+        },
+        {
+          "claim": "静电平衡导体内部净电荷为零，电荷只分布在外表面",
+          "verdict": true,
+          "why": "高斯面取在导体内部紧贴外表面，内部无净电荷，感应/净电荷分布在外表面"
+        }
+      ],
+      "notes": "静电平衡导体：内部 E=0、等势体；净电荷只分布在外表面（不内部均匀分布）；表面 E 法向，曲率大处 σ 大。"
+    },
+    {
+      "id": "em.base.ch02.boundary_conditions",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 静电场",
+      "section": "理想介质分界面边界条件",
+      "title": "分界面边界条件",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:maxwell_boundary",
+        "rf:fresnel"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第2章 静电场",
+        "section": "理想介质分界面边界条件",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "两种理想介质的分界面上（无自由面电荷），边界条件为 E1n = E2n，D1t = D2t。",
+          "verdict": false,
+          "why": "无自由面电荷时正确边界条件是切向 E 连续 E1t=E2t、法向 D 连续 D1n=D2n（以及 B1n=B2n、无面电流时 H1t=H2t）；题述把切向/法向弄反了",
+          "aliases": [
+            "理想介质分界面E1n=E2n和D1t=D2t",
+            "分界面边界条件切向法向"
+          ]
+        },
+        {
+          "claim": "两种理想介质分界面上无自由面电荷时，E1t=E2t，D1n=D2n",
+          "verdict": true,
+          "why": "由 n×(E2−E1)=0 得切向 E 连续；由 n·(D2−D1)=ρs=0 得法向 D 连续",
+          "keywords": [
+            "理想介质",
+            "分界面",
+            "切向",
+            "法向",
+            "连续"
+          ]
+        },
+        {
+          "claim": "两种理想介质分界面上无自由面电荷时，法向电场 E1n=E2n 总成立",
+          "verdict": false,
+          "why": "法向连续的是 D：ε1E1n=ε2E2n；只有 ε1=ε2 时才有 E1n=E2n，通常 E1n=(ε2/ε1)E2n"
+        },
+        {
+          "claim": "理想介质分界面上无面电流时切向磁场 H1t=H2t",
+          "verdict": true,
+          "why": "n×(H2−H1)=Js，无面电流 Js=0 时切向 H 连续；法向 B 恒连续 B1n=B2n"
+        }
+      ],
+      "notes": "无自由面电荷、无面电流的理想介质界面：E1t=E2t，H1t=H2t，D1n=D2n，B1n=B2n；不能写成 E1n=E2n 或 D1t=D2t。"
+    },
+    {
+      "id": "em.base.ch05.maxwell_equations",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "麦克斯韦方程物理意义",
+      "title": "麦克斯韦方程与位移电流",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "concept:claim_judge"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "麦克斯韦方程物理意义",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "∇·B = 0 表明磁场是无源场，自然界中不存在磁荷（磁单极子）。",
+          "verdict": true,
+          "why": "恒定磁场与电介质中的磁感应线闭合，∇·B=0 表示 B 无散度，磁通连续性；迄今未发现磁单极子",
+          "aliases": [
+            "磁通连续性方程物理意义",
+            "磁场无源",
+            "不存在磁单极子"
+          ]
+        },
+        {
+          "claim": "电磁感应定律 ∇×E = −∂B/∂t 表明变化的电场产生磁场。",
+          "verdict": false,
+          "why": "法拉第电磁感应定律说的是变化的磁场产生涡旋电场（∇×E=−∂B/∂t）；变化的电场产生磁场是安培—麦克斯韦定律 ∇×H=J+∂D/∂t 中的位移电流项",
+          "aliases": [
+            "电磁感应定律变化电场产生磁场",
+            "法拉第定律含义"
+          ]
+        },
+        {
+          "claim": "位移电流的本质是自由电荷的定向移动。",
+          "verdict": false,
+          "why": "位移电流 Jd=∂D/∂t 的本质是变化的电场（电位移通量变化），不是自由电荷定向移动；传导电流才是自由电荷定向移动",
+          "aliases": [
+            "位移电流本质自由电荷定向移动",
+            "位移电流物理意义"
+          ]
+        },
+        {
+          "claim": "变化的磁场产生涡旋电场，变化的电场产生磁场",
+          "verdict": true,
+          "why": "法拉第定律 ∇×E=−∂B/∂t 给出感应电场；麦克斯韦位移电流项 ∂D/∂t 使变化电场激发磁场"
+        },
+        {
+          "claim": "位移电流是变化的电场产生的等效电流，不伴随自由电荷定向移动",
+          "verdict": true,
+          "why": "Jd=∂D/∂t，量纲同电流密度，产生磁场但不焦耳耗散；在导体中很小，在电容器极板间可连续电流"
+        },
+        {
+          "claim": "麦克斯韦方程组中 ∇×H=J+∂D/∂t 表明传导电流和位移电流都是磁场的源",
+          "verdict": true,
+          "why": "全电流定律：传导电流密度 J 与位移电流密度 ∂D/∂t 共同作为磁场涡旋源；∇·(J+∂D/∂t)=0 保证全电流连续"
+        }
+      ],
+      "notes": "麦克斯韦方程意义：∇·D=ρ（电位移有源，电荷产生电场）；∇·B=0（无磁荷，B 无源）；∇×E=−∂B/∂t（变化磁场产生涡旋电场）；∇×H=J+∂D/∂t（传导电流和位移电流产生磁场）；位移电流 Jd=∂D/∂t 非自由电荷移动。"
+    },
+    {
+      "id": "em.base.ch05.poynting_energy",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 时变电磁场",
+      "section": "坡印廷定理与能量密度",
+      "title": "坡印廷定理和能量密度",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "em:poynting",
+        "em:energy_density"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第5章 时变电磁场",
+        "section": "坡印廷定理与能量密度",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "坡印廷矢量的方向是电磁能量流动方向；平均坡印廷矢量表示平均能流密度",
+          "verdict": true,
+          "why": "S=E×H 瞬时能流密度，S_avg=½Re(E×H*) 为平均能流密度；方向由 E×H 右手定则确定"
+        },
+        {
+          "claim": "坡印廷定理表明进入体积的净电磁功率等于体积内储能增加率与焦耳损耗之和",
+          "verdict": true,
+          "why": "积分形式：−∮S·dA=∫(∂w/∂t+J·E)dV，符合能量守恒；w=½εE²+½μH²"
+        },
+        {
+          "claim": "电场能量密度为 w_e=½εE²，磁场能量密度为 w_m=½μH²",
+          "verdict": true,
+          "why": "瞬时/峰值幅值口径：w_e=½εE²、w_m=½μH²；理想介质平面波 w_e=w_m"
+        },
+        {
+          "claim": "理想介质均匀平面波中磁场能量密度等于电场能量密度",
+          "verdict": true,
+          "why": "平面波 E/H=η=√(μ/ε)，故 ½εE²=½μH²；总能量密度 w=εE²"
+        },
+        {
+          "claim": "坡印廷矢量 E×H 中 E、H 可以直接取任意时间函数，平均功率就等于 ½Re(E×H*)",
+          "verdict": false,
+          "why": "½Re(E×H*) 只在 E、H 为同一频率的复相量（峰值口径）时成立；一般时变场要用瞬时 S=E(t)×H(t) 取时间平均"
+        }
+      ],
+      "notes": "坡印廷定理：电磁能流 S=E×H，平均 S_avg=½Re(E×H*)；能量密度 w_e=½εE²、w_m=½μH²；进入体积的净功率=储能增加+焦耳损耗。em:poynting 与 em:energy_density 给数值。"
+    },
+    {
+      "id": "em.base.ch06.pec_normal",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "垂直入射与理想导体",
+      "title": "理想导体垂直入射和驻波",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "rf:normal_incidence",
+        "em:maxwell_boundary"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "垂直入射与理想导体",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "平面波从空气垂直入射到理想导体表面：电场反射系数 Γ = −1，发生全反射，电场波节位于导体表面。",
+          "verdict": true,
+          "why": "PEC 表面切向电场为零：E_i+E_r=0 ⇒ Γ=−1、τ=0、R=1（全反射）；导体表面 z=0 处 E_total=0 为电场波节",
+          "aliases": [
+            "理想导体垂直入射Γ=-1",
+            "PEC垂直入射全反射电场波节在表面"
+          ],
+          "keywords": [
+            "理想导体",
+            "垂直入射",
+            "反射系数",
+            "电场波节",
+            "导体表面"
+          ]
+        },
+        {
+          "claim": "平面波垂直入射到理想导体，反射系数 Γ=+1，导体表面是电场波腹",
+          "verdict": false,
+          "why": "PEC 表面切向 E=0，故 Γ=−1，表面是电场波节、磁场波腹；Γ=+1 对应开路/磁壁极限"
+        },
+        {
+          "claim": "理想导体表面电场切向为零，驻波电场第一个波腹距导体表面 λ/4",
+          "verdict": true,
+          "why": "E_total=2E0 sin(βz)sin(ωt)，z=0 为波节；远离表面（入射侧）第一波腹在距表面 λ/4 处"
+        },
+        {
+          "claim": "理想导体垂直入射驻波中 E 与 H 相位差 90°，平均坡印廷矢量为零",
+          "verdict": true,
+          "why": "纯驻波 E、H 时间相位差 90°，无净能量传输，Sav=0；表面 Js=n×H 幅值 2E0/η"
+        },
+        {
+          "claim": "理想导体表面切向电场最大、表面电流为零",
+          "verdict": false,
+          "why": "PEC 表面切向 E=0（电场波节），切向 H 加倍（磁场波腹），表面电流 Js=n×H_s 最大幅值 2E0/η"
+        },
+        {
+          "claim": "理想导体垂直入射合成电场 E_total=2E0 sin(βz)sin(ωt)",
+          "verdict": true,
+          "why": "Γ=−1：E_total=E0(e^{−jβz}−e^{jβz})=−2jE0 sinβz，时域 2E0 sinβz sinωt（符号随参考面相移）"
+        },
+        {
+          "claim": "理想导体垂直入射合成磁场 H_total=−(2E0/η0)cos(βz)cos(ωt)",
+          "verdict": true,
+          "why": "H_total=H_i+H_r，反射波磁场反相使 H 在表面加倍；时域 −(2E0/η0)cosβz cosωt"
+        }
+      ],
+      "notes": "PEC 垂直入射：Γ=−1，τ=0，R=1；E_total=2E0 sinβz sinωt（E 波节在 z=0，第一波腹距表面 λ/4），H_total=−(2E0/η)cosβz cosωt（H 波腹在表面）；E/H 时间相位差 90°；Sav=0；表面电流 Js=n×H_s 幅值 2E0/η。"
+    },
+    {
+      "id": "em.base.ch06.plane_wave_tem",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "均匀平面波性质",
+      "title": "均匀平面波TEM与能量关系",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:plane_wave",
+        "rf:polarization"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "均匀平面波性质",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "均匀平面电磁波是横电磁波（TEM 波）：E、H 均垂直于传播方向，且 E⊥H。",
+          "verdict": true,
+          "why": "均匀平面波中 E、H、k 两两垂直且 E×H 指向传播方向；这是 TEM 波定义",
+          "aliases": [
+            "均匀平面波TEM",
+            "E H垂直于传播方向"
+          ],
+          "keywords": [
+            "均匀平面波",
+            "横电磁波",
+            "tem",
+            "e和h垂直"
+          ]
+        },
+        {
+          "claim": "均匀平面波平均坡印廷矢量大小为 E0²/(2η)，若电场振幅 E0 增大为 2 倍，平均功率密度变为 4 倍。",
+          "verdict": true,
+          "why": "Sav=E0²/(2η)（峰值振幅 E0）；S∝E0²，振幅加倍功率密度变 4 倍",
+          "aliases": [
+            "平均坡印廷矢量E0平方除2η",
+            "电场振幅2倍功率4倍"
+          ]
+        },
+        {
+          "claim": "在良导体中传播的电磁波衰减很快，磁场相位滞后电场 45°，且波长比在自由空间中变长。",
+          "verdict": false,
+          "why": "良导体中衰减快、H 相位滞后 E 45° 都对，但相位常数 β≈√(πfμσ) 远大于自由空间 k0，波长 λ=2π/β 比自由空间短而不是变长",
+          "aliases": [
+            "良导体磁场滞后电场45度波长变长",
+            "良导体相位关系波长"
+          ]
+        },
+        {
+          "claim": "理想介质中均匀平面波 E 与 H 同相位，波阻抗为实数",
+          "verdict": true,
+          "why": "理想介质 σ=0，η=√(μ/ε) 为实数，E/H 相位差 0，E、H同相"
+        },
+        {
+          "claim": "良导体中磁场相位滞后电场 45°",
+          "verdict": true,
+          "why": "良导体 η=(1+j)√(πfμ/σ) 阻抗角 45°，H=E/η 比 E 滞后 45°；E 超前 H 45°"
+        },
+        {
+          "claim": "良导体中平面波波长比自由空间长",
+          "verdict": false,
+          "why": "良导体 β≈α≈√(πfμσ)≫k0，λ=2π/β≪λ0，波长变短；同时衰减很快"
+        },
+        {
+          "claim": "自由空间平面波 η0=√(μ0/ε0)≈376.73 Ω，Sav=E0²/(2η0)",
+          "verdict": true,
+          "why": "η0=120π≈376.730 Ω（精确 376.730313668 Ω）；Sav=E0²/(2η0)"
+        },
+        {
+          "claim": "良导体中电磁波波长比自由空间短",
+          "verdict": true,
+          "why": "良导体 β≈√(πfμσ)≫k0，λ=2π/β≪λ0，波长比自由空间短（不是变长）",
+          "aliases": [
+            "良导体中平面波波长比自由空间短",
+            "良导体中波长变短",
+            "波长在良导体中变短",
+            "良导体波长变短"
+          ],
+          "keywords": [
+            "良导体",
+            "波长",
+            "短"
+          ]
+        }
+      ],
+      "notes": "均匀平面波：TEM，E⊥H⊥k，E×H 指传播方向；理想介质 η 实数、E/H 同相；良导体 η 角 45°、H 滞后 E 45°、λ 比自由空间短；Sav=E0²/(2η)。"
+    },
+    {
+      "id": "em.base.ch06.polarization",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "平面波极化",
+      "title": "极化类型与旋向",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "rf:polarization"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "平面波极化",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "相位差 Δφ=φy−φx=−90° 且 Ex=Ey 时，沿 +z 传播的均匀平面波为右旋圆极化（RHCP）",
+          "verdict": true,
+          "why": "教材约定 E=ex Ex cos(ωt−kz)+ey Ey cos(ωt−kz+Δφ)，沿 +z 传播、Δφ=−90° 为右旋圆极化（RHCP）；+90° 为左旋（LHCP）",
+          "aliases": [
+            "圆极化旋向判断",
+            "右旋圆极化相位差",
+            "RHCP LHCP判断"
+          ]
+        },
+        {
+          "claim": "沿 +z 传播的圆极化波，Δφ=+90° 为右旋圆极化",
+          "verdict": false,
+          "why": "本教材约定 +z 传播时 Δφ=−90° 为右旋（RHCP），Δφ=+90° 为左旋（LHCP）；沿 −z 传播时旋向互换"
+        },
+        {
+          "claim": "椭圆极化的旋向由 Stokes 参数 S3 的符号决定，轴向比 AR=Emax/Emin",
+          "verdict": true,
+          "why": "S3=2ExEy sinΔφ；AR=Emin/Emax? 本内核 AR=Emax/Emin；S3<0 对应 +z 右旋，S3>0 左旋"
+        },
+        {
+          "claim": "线极化波的旋向可以判为右旋或左旋",
+          "verdict": false,
+          "why": "线极化 |S3|≈0、轴比无穷大，无旋向概念；只有圆/椭圆极化才区分极化旋向"
+        }
+      ],
+      "notes": "极化：E=ex Ex cos(ωt−kz)+ey Ey cos(ωt−kz+Δφ)，Δφ=φy−φx；+z 传播 Δφ=−90°→RHCP，+90°→LHCP；−z 传播旋向互换；Stokes S3 判旋向，AR=Emax/Emin。"
+    },
+    {
+      "id": "em.base.ch06.skin_effect",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "趋肤效应",
+      "title": "趋肤效应与良导体近似",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "趋肤效应",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "趋肤效应是高频电流集中于导体表面的现象，频率越高或电导率越大趋肤深度越浅",
+          "verdict": true,
+          "why": "趋肤深度 δ=√(2/(ωμσ))=1/α；f、σ、μ 越大 δ 越小，导体有效截面减小、交流电阻增大",
+          "aliases": [
+            "趋肤效应定义",
+            "趋肤深度与频率电导率关系",
+            "高频电流表面"
+          ]
+        },
+        {
+          "claim": "趋肤深度随频率升高而增大",
+          "verdict": false,
+          "why": "δ=1/√(πfμσ) 与 √f 成反比，频率越高 δ 越小；例如铜 50Hz δ≈9.3mm、1MHz δ≈0.066mm"
+        },
+        {
+          "claim": "良导体中电磁波衰减常数 α 与相位常数 β 近似相等",
+          "verdict": true,
+          "why": "良导体 α≈β≈√(πfμσ)，波阻抗 η≈(1+j)√(πfμσ/σ) 相角 45°"
+        },
+        {
+          "claim": "趋肤效应使高频时导体交流电阻比直流电阻小",
+          "verdict": false,
+          "why": "高频电流集中在表面薄层，有效截面减小，交流电阻增大（R_ac≈R_dc·a/(2δ) 当 δ≪a）"
+        },
+        {
+          "claim": "良导体中电磁波衰减很快",
+          "verdict": true,
+          "why": "良导体中 α≈β≈√(πfμσ) 很大，电磁波进入导体后按 e^{−αz} 指数快速衰减，集中于表面薄层",
+          "aliases": [
+            "良导体中电磁波衰减快",
+            "良导体电磁波衰减很快",
+            "良导体衰减很快"
+          ],
+          "keywords": [
+            "良导体",
+            "衰减",
+            "很快"
+          ]
+        }
+      ],
+      "notes": "趋肤效应：高频电流集中在导体表面，δ=√(2/(ωμσ))=1/√(πfμσ)；f↑、σ↑、μ↑ → δ↓，交流电阻增大；良导体 α≈β≈√(πfμσ)，η 相角 45°。"
+    },
+    {
+      "id": "em.base.ch07.smith",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "史密斯圆图",
+      "title": "史密斯圆图构成与读数",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "rf:smith_chart"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "史密斯圆图",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "史密斯圆图的最外圆（|Γ| = 1）对应全反射，匹配点位于圆图中心；圆图可用于阻抗—导纳变换。",
+          "verdict": true,
+          "why": "Smith 圆图是 Γ 平面无源单位圆：|Γ|=1 外圆为全反射（纯电抗边界），中心 Γ=0 对应匹配 z=1；沿等反射系数圆转 180° 可将阻抗点变导纳点",
+          "aliases": [
+            "史密斯圆图最外圆全反射匹配点中心",
+            "Smith圆图阻抗导纳变换"
+          ]
+        },
+        {
+          "claim": "史密斯圆图的圆心对应全反射，最外圆对应匹配",
+          "verdict": false,
+          "why": "中心 Γ=0 是匹配点（z=1）；最外圆 |Γ|=1 是全反射圆（纯电抗负载）"
+        },
+        {
+          "claim": "史密斯圆图上向电源方向移动对应反射系数顺时针旋转，旋转角为 2βl=4πl/λ",
+          "verdict": true,
+          "why": "Γ(l)=ΓL e^{−2γl}；无耗线向电源移动 l 使 Γ 在 Γ 平面顺时针转 2βl=4πl/λ（一周为 λ/2）"
+        },
+        {
+          "claim": "史密斯圆图可以直接读出归一化阻抗的实部和虚部，但不能同时直接读导纳",
+          "verdict": false,
+          "why": "同一圆图可读归一化阻抗；导纳点为阻抗点绕圆心旋转 180°（Γ_Y=−Γ_Z），或使用对偶的导纳圆图"
+        },
+        {
+          "claim": "Smith 圆图中心是匹配点，最外圆表示全反射",
+          "verdict": true,
+          "why": "Γ=0 位于圆心对应匹配 z=1；|Γ|=1 的最外圆对应全反射（纯电抗边界）；圆图可做阻抗—导纳变换",
+          "aliases": [
+            "smith圆图中心是匹配点最外圆表示全反射",
+            "圆图中心匹配点最外圆全反射",
+            "smith圆图中心匹配最外圆全反射"
+          ],
+          "keywords": [
+            "smith圆图",
+            "中心",
+            "匹配",
+            "最外圆",
+            "全反射"
+          ]
+        }
+      ],
+      "notes": "Smith 圆图：Γ 平面单位圆，中心 Γ=0 匹配 z=1，外圆 |Γ|=1 全反射；z=(1+Γ)/(1−Γ)，y=1/z；导纳点旋转 180°（Γ_Y=−Γ_Z）；向电源移动 l 顺时针转 2βl=4πl/λ；一周 λ/2。"
+    },
+    {
+      "id": "em.base.ch07.transmission_line",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 传输线",
+      "section": "传输线工作状态",
+      "title": "传输线行波驻波与变换器",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "rf:transmission_line",
+        "rf:quarter_wave"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第7章 传输线",
+        "section": "传输线工作状态",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "无耗传输线上反射系数模值沿线不变，驻波比也沿线不变",
+          "verdict": true,
+          "why": "无耗线 |Γ(l)|=|ΓL|，VSWR=(1+|ΓL|)/(1−|ΓL|) 沿线不变；只有相位变化"
+        },
+        {
+          "claim": "无耗传输线短路终端或开路终端的反射系数模值都等于 1，形成纯驻波",
+          "verdict": true,
+          "why": "短路 ΓL=−1、开路 ΓL=+1，|Γ|=1；无耗线纯驻波，VSWR 无穷大，线上无净有功功率"
+        },
+        {
+          "claim": "短路终端经 λ/4 理想无损线后输入阻抗等效为短路",
+          "verdict": false,
+          "why": "λ/4 阻抗变换 Zin=Z0²/ZL：ZL=0 时 Zin→∞ 等效开路（不是短路）；开路经 λ/4 变短路"
+        },
+        {
+          "claim": "特性阻抗为 Z0=50Ω 的传输线接 ZL=50Ω 时无反射，VSWR=1",
+          "verdict": true,
+          "why": "ZL=Z0 时 ΓL=0，行波状态，VSWR=1，输入阻抗处处 Z0"
+        },
+        {
+          "claim": "负载阻抗 ZL=80+j50Ω 接 Z0=50Ω 时，最小电压点输入阻抗为纯电阻 Z0/ρ",
+          "verdict": true,
+          "why": "VSWR ρ=(1+|Γ|)/(1−|Γ|)，电压波节 lmin1 处 Zin=Z0/ρ=Rmin；可接 λ/4 变换器 Z0'=√(Z0·Rmin) 匹配"
+        },
+        {
+          "claim": "λ/4 变换器只能用于匹配纯电阻负载",
+          "verdict": false,
+          "why": "λ/4 变换器要求接入点输入阻抗为纯实数；先选距负载 lmin1 处（或 lmax1+λ/4）变纯阻 Rmin，再接 Z0'=√(Z0Rmin) 的 λ/4 线"
+        }
+      ],
+      "notes": "传输线：ΓL=(ZL−Z0)/(ZL+Z0)，VSWR=(1+|Γ|)/(1−|Γ|)，lmin1=lmax1+λ/4；短路/开路 |Γ|=1 纯驻波；λ/4 变换：Zin=Z0²/ZL（短路↔开路），匹配 Rmin 用 Z0'=√(Z0Rmin)。"
+    },
+    {
+      "id": "em.base.ch10.s_params",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 微波网络",
+      "section": "S参数与网络性质",
+      "title": "二端口S参数互易无耗",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short",
+        "calc"
+      ],
+      "required_ops": [
+        "rf:s_params"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第10章 微波网络",
+        "section": "S参数与网络性质",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "互易二端口微波网络的 S 参数应满足 S21 = S12；无耗二端口网络满足 |S11|² + |S21|² = 1。",
+          "verdict": true,
+          "why": "互易网络 S=S^T ⇒ S21=S12；无耗匹配二端口 S^H S=I，端口1列功率 |S11|²+|S21|²=1（配合列正交）",
+          "aliases": [
+            "互易二端口S21=S12无耗条件",
+            "S参数互易性和无耗判据"
+          ],
+          "keywords": [
+            "互易二端口",
+            "s21",
+            "s12",
+            "无耗",
+            "s11",
+            "功率和"
+          ]
+        },
+        {
+          "claim": "互易二端口网络的 S 参数满足 S12=−S21",
+          "verdict": false,
+          "why": "互易网络由对称的 Z/Y 参数导出 S=S^T，即 S12=S21；S12=−S21 对应反相/非互易结构，不是互易判据"
+        },
+        {
+          "claim": "无耗二端口网络一定满足 |S11|²+|S21|²=1 且 |S12|²+|S22|²=1，并且列正交",
+          "verdict": true,
+          "why": "无耗网络 S^H S=I：各列功率和为1且不同列内积为0；两端口时 |S11|²+|S21|²=|S12|²+|S22|²=1，S11*S12+S21*S22=0"
+        },
+        {
+          "claim": "S 参数都是无量纲复数，其中 S21 表示端口1到端口2的传输系数",
+          "verdict": true,
+          "why": "Sij=V_i^−/V_j^+（端口 j 入射到端口 i 出射）；S21 为正向传输系数，S11 为输入反射系数"
+        },
+        {
+          "claim": "有耗二端口网络仍一定满足 |S11|²+|S21|²=1",
+          "verdict": false,
+          "why": "有耗网络端口功率和 <1：|S11|²+|S21|²=1−P_loss/P_in <1；等于1只是无耗（且匹配）条件"
+        }
+      ],
+      "notes": "S 参数：Sij=V_i^−/V_j^+；互易 S12=S21；无源端口功率和≤1；无耗 S^H S=I（两端口 |S11|²+|S21|²=1 且列正交）；RL=−20log10|S11|、IL=−20log10|S21|。"
+    },
+    {
+      "id": "em.base.ch10.microwave_components",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 微波网络",
+      "section": "环行器与定向耦合器",
+      "title": "环行器、定向耦合器、魔T与Wilkinson",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:circulator",
+        "rf:directional_coupler",
+        "rf:magic_tee",
+        "rf:wilkinson"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第10章 微波网络",
+        "section": "环行器与定向耦合器",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "定向耦合器是一种非互易器件；环形器是互易三端口器件。",
+          "verdict": false,
+          "why": "无源定向耦合器是互易器件（Sij=Sji）；环行器是三端口非互易器件（S21=S32=S13=1，反向隔离），二者说反了",
+          "aliases": [
+            "定向耦合器非互易环形器互易",
+            "环行器互易性定向耦合器互易性"
+          ],
+          "keywords": [
+            "定向耦合器",
+            "非互易",
+            "环形器",
+            "互易",
+            "三端口"
+          ]
+        },
+        {
+          "claim": "理想三端口环行器的 S 矩阵为 S21=S32=S13=1，其余为 0，非互易且匹配无耗",
+          "verdict": true,
+          "why": "按 1→2→3→1 环行：S21=S32=S13=1；S12=S23=S31=0；对角为0，S^H S=I；常用于收发双工"
+        },
+        {
+          "claim": "理想定向耦合器的耦合度 C=−20log10|S31|，方向性 D=20log10|S31/S41|，隔离度 I=C+D",
+          "verdict": true,
+          "why": "C 衡量耦合口功率相对输入；D 衡量耦合口与隔离口之比；I 衡量隔离口相对输入，I=C+D（dB）"
+        },
+        {
+          "claim": "理想魔 T 的 E 臂是差臂（到侧臂等幅反相），H 臂是和臂（到侧臂等幅同相）",
+          "verdict": true,
+          "why": "匹配双 T：端口1=E 臂（差），端口2=H 臂（和），侧臂3/4；S13=1/√2、S14=−1/√2，S23=S24=1/√2；E/H 臂互相隔离"
+        },
+        {
+          "claim": "Wilkinson 功分器的两个输出端口之间完全无隔离。",
+          "verdict": false,
+          "why": "理想等分 Wilkinson 两输出端口隔离 S23=0（隔离度∞），隔离电阻 R=2Z0（50Ω 系统 100Ω）；输入等分 S21=S31=−j/√2",
+          "aliases": [
+            "Wilkinson功分器两个输出端口之间完全无隔离",
+            "wilkinson输出端口完全无隔离"
+          ],
+          "keywords": [
+            "wilkinson",
+            "输出端口",
+            "隔离"
+          ]
+        },
+        {
+          "claim": "理想 Wilkinson 等分功分器两输出端口完全隔离，隔离电阻为 2Z0",
+          "verdict": true,
+          "why": "奇模激励被 2Z0 隔离电阻吸收，S23=0（隔离度∞）；输入1到输出2/3等幅同相（−j/√2），功率各 1/2"
+        }
+      ],
+      "notes": "微波器件：环行器非互易（1→2→3→1，S21=S32=S13=1）；定向耦合器互易，C=−20lg|S31|、D=20lg|S31/S41|、I=C+D；魔T E臂差、H臂和；Wilkinson 等分 S21=S31=−j/√2、S23=0（隔离∞）、隔离电阻2Z0。"
+    },
+    {
+      "id": "em.base.ch01.conservative_potential",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第1章 矢量分析",
+      "section": "保守场与电位",
+      "title": "保守场、电位函数与参考点",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "em:electrostatics"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第1章 矢量分析",
+        "section": "保守场与电位",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [],
+      "traps": [
+        {
+          "claim": "静电场是保守场（无旋场），∮E·dl=0，因此可引入电位函数 φ 使 E=−∇φ",
+          "verdict": true,
+          "why": "静电场旋度为零，闭合路径做功为零；电位差与路径无关，定义 φ=∫∞^P E·dl，E=−∇φ"
+        },
+        {
+          "claim": "电位参考点选择不同会改变空间中两点间的电位差",
+          "verdict": false,
+          "why": "参考点只给电位加同一常数，φ'=φ+C；两点电位差 φA−φB 与参考点无关，电场 E=−∇φ 也不变"
+        },
+        {
+          "claim": "保守场沿任意闭合路径的环量恒为零",
+          "verdict": true,
+          "why": "保守场旋度处处为零且在单连通区域内，∮E·dl=0；这是引入单值电位函数的前提"
+        },
+        {
+          "claim": "静电场线可以是闭合曲线",
+          "verdict": false,
+          "why": "静电场是无旋场、有源场，起始于正电荷终止于负电荷（或无穷远），不能形成闭合曲线；闭合电场线对应时变感应电场"
+        }
+      ],
+      "notes": "静电场保守：∇×E=0、∮E·dl=0，可引入 φ 且 E=−∇φ；两点电位差与参考点无关；静电场线不闭合。"
     }
   ]
 }

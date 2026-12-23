@@ -1,0 +1,27 @@
+name: apply-v388
+
+on:
+  push:
+    branches: [fix/em-coverage-v385]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: contains(github.event.head_commit.message, 'v388 workflow')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply v3.8.6-v3.8.8 patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          curl -fsSL "https://aka.doubaocdn.com/s/ROSw84ULiI" -o /tmp/v388.patch.xz
+          xz -d -c /tmp/v388.patch.xz > /tmp/v388.patch
+          git am /tmp/v388.patch
+          git push origin HEAD:fix/em-coverage-v385

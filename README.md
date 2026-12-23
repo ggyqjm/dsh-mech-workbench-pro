@@ -14,7 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.6**
+> 版本 **3.8.7**
+>
+> **3.8.7 14 门课内核大修（2026-12-24）**：修复 7 个已确认 P0 硬错（rf:fresnel_multilayer TE/TM、em:maxwell_boundary TM、analog:schmitt、analog:bode_stability 展开相位、ic:single_stage cd 输出电阻、dsp:frequency_sampling 奇偶 N、semi:hall 符号）；修补 6 项契约（rf theta_i/theta_i_deg 别名、digital:kmap_minimize POS 和项、gate_cost 单变量、semi:ald 半饱和语义、mcu:memory_map 十六进制、mcu:interrupt STC8H 向量）；新增/扩展 5 个高频算子 `analog:bjt_amp`（CE/CC/CB 整题）、`digital:msi_logic`（74LS138/74LS151）、`semi:cmos_inverter`（VTC/噪声容限）、`semi:band mode=polynomial`（任意 E(k) 有效质量）、`mcu:asm_delay`（MCS-51/STC8H 循环延时）；新增独立解析对账门 `kernel_v387_analytic_cases.py`（81 项）；op 总数 342、coverage 14/14 达标、golden 600 条 0 diff。
 >
 > **3.8.6 半导体物理能力补全（2026-12-24）**：新增 5 个算子 `semi:ionization`（不完全电离/反查 ND/反解温度）、`semi:resistivity`（ρ→净掺杂/ni）、`semi:schottky`（金半接触 φB/Ws/qVD/Xd/J）、`semi:band`（双能谷/余弦能带/布洛赫动力学）、`semi:surface_diffusion`（表面扩散 Δp(x)/Lp/Jp(0)）；教材口径默认 Si/Ge ni=1.5e10/2.3e13 cm⁻³，Si 默认 Caughey–Thomas 掺杂迁移率，`semiconductor/pn_junction/mos_cap/mos_cv/srh/conductivity` 支持题面 ni/eg/Nc/Nv 覆盖与 `mobility_model="constant"`；`mos_cap` 无 `vfb` 时按 φms/Nit/Qf 推导平带电压；`hall` 支持由 Vx 直接算 ρ；`concept.py` 判断反义翻转（阈值 0.68）、新增 `knowledge_lookup` 与 `short_rubric` 检索；知识库 semi 74→86 条，op 总数 338、golden 590 条、§2 探针覆盖 338/338。
 >
@@ -159,7 +161,7 @@ v3.4.0 在不改算子、不改参数契约的前提下，从三个层面压缩�
 |---|---|---|
 | ![电路原理图](assets/examples/schematic-divider.png) | ![弯矩图](assets/examples/bending-moment.png) | ![原图标注](assets/examples/annotate-on-problem.png) |
 | JSON 网表 → 教材级原理图；叠加 MNA 节点电压/支路电流 | 简支梁弯矩图，含极值标注（`mech_analyze` 结论） | 在学生题目照片上圈重点、画箭头、加尺寸线 |
-> 16 个工具 · 338 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
+> 16 个工具 · 342 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
 ---
 
@@ -209,7 +211,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.6**
+- 版本：**3.8.7**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -402,4 +404,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.6 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.7 · **DSH 要求**：≥ 0.2.2

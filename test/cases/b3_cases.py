@@ -111,19 +111,19 @@ check("  └ 含 cmrr_psrr 交叉（Acm=1/(2gm·ro_tail) 约定）",
 run_err("diff_amp_cmrr：缺 ro_tail", "analog",
         {"op": "diff_amp_cmrr", "iss": 2e-4, "kn": 1e-4, "wl": 20}, "ro_tail")
 
-_v = run_ok("schmitt：r1=10k/r2=20k/vom=12 → VT±=±4V、回差 8V",
+_v = run_ok("schmitt：r1=10k/r2=20k/vom=12 → VT±=±8V、回差 16V",
             "analog", {"op": "schmitt", "r1": 1e4, "r2": 2e4, "vom": 12.0},
-            lambda d: abs(d["vt_plus_v"] - 4.0) < 1e-9
-            and abs(d["vt_minus_v"] + 4.0) < 1e-9
-            and abs(d["hysteresis_v"] - 8.0) < 1e-9,
-            "回差=2·R1/(R1+R2)·Vom")
+            lambda d: abs(d["vt_plus_v"] - 8.0) < 1e-9
+            and abs(d["vt_minus_v"] + 8.0) < 1e-9
+            and abs(d["hysteresis_v"] - 16.0) < 1e-9,
+            "VT±=±R2/(R1+R2)·Vom，回差=2·R2/(R1+R2)·Vom")
 check("  └ 最小输入回归：含行为级仿真交叉（数值翻转点=解析门限）",
       has_cross(_v, "行为级仿真交叉"))
-_v = run_ok("schmitt：vref=2 → 门限上移 VT+=5.333/VT−=−2.667、回差不变 8V",
+_v = run_ok("schmitt：vref=2 → 门限上移 VT+=8.667/VT−=−7.333、回差不变 16V",
             "analog", {"op": "schmitt", "r1": 1e4, "r2": 2e4, "vom": 12.0, "vref": 2.0},
-            lambda d: abs(d["vt_plus_v"] - 16.0 / 3.0) < 1e-9
-            and abs(d["vt_minus_v"] + 8.0 / 3.0) < 1e-9
-            and abs(d["hysteresis_v"] - 8.0) < 1e-9,
+            lambda d: abs(d["vt_plus_v"] - 26.0 / 3.0) < 1e-9
+            and abs(d["vt_minus_v"] + 22.0 / 3.0) < 1e-9
+            and abs(d["hysteresis_v"] - 16.0) < 1e-9,
             "Vref 只平移窗口不改回差")
 run_err("schmitt：缺 r2", "analog", {"op": "schmitt", "r1": 1e4, "vom": 12.0}, "r2")
 
@@ -212,21 +212,21 @@ run_err("encoder_decoder：inputs 长度≠8", "digital",
         {"op": "encoder_decoder", "mode": "encoder", "inputs": [0, 1, 2]}, "长度 8")
 
 # ------------------------------------------------------------------ ic（analog_ic）
-_v = run_ok("single_stage：CS kn=1e-4/WL=10/Vov=0.2/λ=0.05/VDS=0.5 → Av=−195.12",
+_v = run_ok("single_stage：CS kn=1e-4/WL=10/Vov=0.2/λ=0.05/VDS=0.5 → Av=−200",
             "ic", {"op": "single_stage", "kind": "cs", "kn": 1e-4, "wl": 10,
                    "vov": 0.2, "lambda": 0.05, "vds": 0.5},
-            lambda d: abs(d["gm_s"] - 2e-4) < 1e-12
-            and abs(d["av_vv"] + 195.12195121951217) < 1e-6
+            lambda d: abs(d["gm_s"] - 2.05e-4) < 1e-12
+            and abs(d["av_vv"] + 200.0) < 1e-6
             and abs(d["ro_ohm"] - 1.0 / (0.05 * 0.5 * (1e-4 * 10) * (0.2 ** 2) * 1.025)) < 1e-6,
-            "gm=knWL·Vov、ro=1/(λ·ID)")
+            "gm=knWL·Vov(1+λVDS)、ro=1/(λ·ID)，Av=-2/(λVov)=-200")
 check("  └ 最小输入回归：含 semi:mos_op 交叉（gm/ro 同工作点）",
       has_cross(_v, "mos_op"))
-_v = run_ok("single_stage：cascode → Rout≈gm·ro² 量级（1.92e8 Ω）",
+_v = run_ok("single_stage：cascode → Rout≈gm·ro² 量级（1.9707e8 Ω）",
             "ic", {"op": "single_stage", "kind": "cascode", "kn": 1e-4, "wl": 10,
                    "vov": 0.2, "lambda": 0.05, "vds": 0.5},
-            lambda d: abs(d["rout_ohm"] - 192314099.17312613) < 1e3
-            and abs(d["av_vv"] + 2e-4 * 192314099.17312613) < 1e3,
-            "Rout=2ro+gm·ro²")
+            lambda d: abs(d["rout_ohm"] - 197073170.73170733) < 1e3
+            and abs(d["av_vv"] + 40400.0) < 1.0,
+            "ro=1/(λ·ID)；Rout=2ro+gm·ro²")
 run_err("single_stage：lambda=0", "ic",
         {"op": "single_stage", "kind": "cs", "kn": 1e-4, "wl": 10, "vov": 0.2,
          "lambda": 0}, "必须 > 0")

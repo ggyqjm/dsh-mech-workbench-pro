@@ -1,10 +1,10 @@
 {
  "format": "mech-golden/1",
  "counts": {
-  "op_default": 333,
-  "op_seed": 247,
+  "op_default": 337,
+  "op_seed": 253,
   "preset": 10,
-  "total": 590
+  "total": 600
  },
  "entries": [
   {
@@ -40,6 +40,53 @@
    "sha256": "6d414d5fa543fb115b59b28d0b07d0dba6d92dcb577ce33a7e85ff73b3d08b7f"
   },
   {
+   "id": "analog:bjt_amp",
+   "kind": "op_default",
+   "op": "bjt_amp",
+   "spec": {
+    "op": "bjt_amp",
+    "config": "ce",
+    "vcc": 12,
+    "r1": 10000,
+    "r2": 2200,
+    "rc": 1000,
+    "re": 470,
+    "beta": 150,
+    "rl": 2000
+   },
+   "out": {
+    "checks": {
+     "直流基极回路 KVL：V_TH=I_B·R_TH+V_BE+I_E·R_E（≤1e-9 V）": 1,
+     "直流输出回路 KVL：VCC=I_C·R_C+V_CE+I_E·R_E（≤1e-9 V）": 1,
+     "直流 KCL：I_E=I_C+I_B（≤1e-9）": 1,
+     "gm=I_C/V_T（≤1e-12）": 1,
+     "rπ=β/gm（≤1e-12）": 1,
+     "CE（Re 旁路、ro∞）Av=−gm·(R_C‖R_L) 闭式对账（≤1e-9）": 1,
+     "Ri/Ro 为正有限值": 1
+    },
+    "data": {
+     "av_vv": -77.77471805628015,
+     "avs_vv": -77.77471805628015,
+     "gm_s": 0.11666207708442024,
+     "ib_a": 2.011637310578329e-05,
+     "ic_a": 0.0030174559658674937,
+     "ie_a": 0.003037572338973277,
+     "ri_ohm": 750.585850021414,
+     "rl_ohm": 2000.0,
+     "ro_ohm": null,
+     "ro_ohm_output": 1000.0,
+     "rpi_ohm": 1285.7648667737626,
+     "rs_ohm": 0.0,
+     "rth_ohm": 1803.27868852459,
+     "vcc_v": 12.0,
+     "vce_v": 7.554885034815065,
+     "vth_v": 2.1639344262295084
+    },
+    "ok": "true"
+   },
+   "sha256": "2434de776a397b0d501b37a9a3e5e8b3c0e5997c32985fbe90819bbcdd423418"
+  },
+  {
    "id": "analog:bode_stability",
    "kind": "op_default",
    "op": "bode_stability",
@@ -55,12 +102,15 @@
    "out": {
     "checks": {
      "PM>0 判稳定": 1,
-     "穿越频率与 PM 一致（|A|=1 处相位）": 1
+     "穿越频率与 PM 一致（|A|=1 处相位）": 1,
+     "GM=-20log|A(jω180)|（相位 −180° 处，≤1e-9）": 1,
+     "相位穿越点相位 = −180°（≤1e-6°）": 1
     },
     "data": {
      "dc_gain": 10000.0,
-     "gm_db": null,
+     "gm_db": 20.095195883701255,
      "phase_at_unity_deg": -163.77912323800237,
+     "phase_crossover_hz": 10005048.725518499,
      "pm_deg": 16.22087676199763,
      "poles_hz": {
       "len": 3,
@@ -82,7 +132,7 @@
      "head": []
     }
    },
-   "sha256": "5eaf558c6d92c4c8f28b92cb98dea19b9308ee4f0033051944024e9d6fc13354"
+   "sha256": "bed4c1205f863895c55dc461daa92383fef3dcf8830d82005733da4aff5d338c"
   },
   {
    "id": "analog:diff_amp_cmrr",
@@ -171,23 +221,23 @@
    },
    "out": {
     "checks": {
-     "回差两路径：VT+−VT− = 2·R1/(R1+R2)·Vom（≤1e-12）": 1,
+     "回差两路径：VT+−VT− = 2·R2/(R1+R2)·Vom（≤1e-12）": 1,
      "vref=0 门限对称锚点：|VT+|=|VT−|（≤1e-12）": 1,
      "行为级仿真交叉：上行/下行数值翻转点 = 解析 VT+/VT−（≤1e-6）": 1
     },
     "data": {
-     "divider_ratio": 0.3333333333333333,
-     "hysteresis_v": 8.0,
-     "sim_down_v": -4.0,
-     "sim_up_v": 4.0,
+     "divider_ratio": 0.6666666666666666,
+     "hysteresis_v": 16.0,
+     "sim_down_v": -8.0,
+     "sim_up_v": 8.0,
      "vom_v": 12.0,
      "vref_v": 0.0,
-     "vt_minus_v": -4.0,
-     "vt_plus_v": 4.0
+     "vt_minus_v": -8.0,
+     "vt_plus_v": 8.0
     },
     "ok": "true"
    },
-   "sha256": "63e3baa1c206f6be6620067d5c8ee04aa5c1a367c51589e8762a4d8a4ec38d64"
+   "sha256": "084f1cc85194f9e4f0491754bc3c8ada4b2ee2622c23eca60622b55e24dba9d9"
   },
   {
    "id": "comm:alaw",
@@ -1889,6 +1939,216 @@
     "ok": "true"
    },
    "sha256": "1eda4a63c03618fede5c1d4caa06d5d11f6a4b95527b82fcb03682b211066b5f"
+  },
+  {
+   "id": "digital:msi_logic",
+   "kind": "op_default",
+   "op": "msi_logic",
+   "spec": {
+    "op": "msi_logic",
+    "chip": "74ls138",
+    "address": 5,
+    "minterms": [
+     1,
+     3,
+     5
+    ]
+   },
+   "out": {
+    "checks": {
+     "74LS138 使能条件：EN=G1·(G2A)'·(G2B)'": 1,
+     "使能时每个地址恰好一路低有效（one-hot）": 1,
+     "指定地址译码：Y_a=0 且其余为 1（使能时）": 1,
+     "74LS138+NAND 实现 F=Σm：逐最小项真值表一致": 1
+    },
+    "data": {
+     "address": 5,
+     "enables": {
+      "len": 3,
+      "head": [
+       1,
+       0,
+       0
+      ]
+     },
+     "f_table": {
+      "len": 8,
+      "head": [
+       0,
+       1,
+       0,
+       1,
+       0,
+       1,
+       0,
+       0
+      ]
+     },
+     "minterms": {
+      "len": 3,
+      "head": [
+       1,
+       3,
+       5
+      ]
+     },
+     "synthesis": {
+      "connections": {
+       "len": 3,
+       "head": []
+      },
+      "type": "74LS138 + 3输入NAND"
+     },
+     "truth_table": {
+      "len": 8,
+      "head": [
+       {
+        "address": 0,
+        "y": {
+         "len": 8,
+         "head": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+         ]
+        }
+       },
+       {
+        "address": 1,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+         ]
+        }
+       },
+       {
+        "address": 2,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          1,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1
+         ]
+        }
+       },
+       {
+        "address": 3,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          1,
+          1,
+          0,
+          1,
+          1,
+          1,
+          1
+         ]
+        }
+       },
+       {
+        "address": 4,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          1,
+          1,
+          1,
+          0,
+          1,
+          1,
+          1
+         ]
+        }
+       },
+       {
+        "address": 5,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          1,
+          1
+         ]
+        }
+       },
+       {
+        "address": 6,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          1
+         ]
+        }
+       },
+       {
+        "address": 7,
+        "y": {
+         "len": 8,
+         "head": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0
+         ]
+        }
+       }
+      ]
+     },
+     "y": {
+      "len": 8,
+      "head": [
+       1,
+       1,
+       1,
+       1,
+       1,
+       0,
+       1,
+       1
+      ]
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "cb94819c3d9303060bcef7e1806ee22e4ca3600d459daa9f0bd83baa229b291e"
   },
   {
    "id": "digital:truth_table",
@@ -5133,29 +5393,35 @@
    },
    "out": {
     "checks": {
-     "切向 E 连续（1+Γ=τ，TE/TM 均成立）": 1,
+     "切向 E 连续（TE：1+Γ=τ；TM：(1+Γ)cosθi=τcosθt）": 1,
      "相位匹配：k1·sinθi=k2·sinθt": 1,
-     "法向 D/B 在无面电荷、无面电流时连续（Dn、Bn 均连续）": 1
+     "法向 D/B 在无面电荷、无面电流时连续（Dn、Bn 均连续）": 1,
+     "能量守恒 R+T=1（TE/TM 均成立，≤1e-9）": 1
     },
     "data": {
      "boundary_conditions": {
       "len": 4,
       "head": []
      },
+     "brewster_angle_deg": 63.43494882292201,
      "eps1": 8.854187817620389e-12,
      "eps2": 3.5416751270481557e-11,
      "eta1": 376.73031346177066,
      "eta2": 188.36515673088533,
      "gamma_te": -0.3819660112501052,
-     "gamma_tm": -0.3819660112501052,
+     "gamma_tm": -0.28285965272742564,
+     "r_power_te": 0.1458980337503155,
+     "r_power_tm": 0.08000958314107982,
+     "t_power_te": 0.8541019662496845,
+     "t_power_tm": 0.9199904168589201,
      "tau_te": 0.6180339887498948,
-     "tau_tm": 0.6180339887498948,
+     "tau_tm": 0.6414298263637128,
      "theta_i_deg": 29.999999999999996,
      "theta_t_deg": 14.477512185929925
     },
     "ok": "true"
    },
-   "sha256": "4d8a2ae99aea867ebe78bd1d3c60fbf2ee6a1278bef281781247042ee54ac666"
+   "sha256": "93c7bba96819375fbd154c5fb7f743db3ffad92d66e18e0e431eb0e5af39cb02"
   },
   {
    "id": "em:poynting",
@@ -5800,6 +6066,41 @@
     "ok": "true"
    },
    "sha256": "700e86fe64ac9f0633ab97bfe5e0d74c3ca52ef67d23467999eb36c47da69db9"
+  },
+  {
+   "id": "mcu:asm_delay",
+   "kind": "op_default",
+   "op": "asm_delay",
+   "spec": {
+    "op": "asm_delay",
+    "variant": "mcs51",
+    "f_osc_hz": 12000000,
+    "kind": "single_loop",
+    "count": 250
+   },
+   "out": {
+    "checks": {
+     "single_loop 周期：闭式 vs 逐次累加（mcs51 1+2N；stc8h 1+3(N−1)+2）": 1,
+     "延时=周期数×机器周期（≤1e-12 相对）": 1
+    },
+    "data": {
+     "clock_cycles_per_machine_cycle": 12.0,
+     "count": 250,
+     "count_imm8": 250,
+     "cycles": 501,
+     "delay_ms": 0.5009999999999999,
+     "delay_s": 0.0005009999999999999,
+     "delay_us": 500.99999999999994,
+     "f_osc_hz": 12000000.0,
+     "machine_cycle_s": 1e-06,
+     "program": {
+      "len": 2,
+      "head": []
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "b5ebe2ae4c9489d07a9f4a0731c783922a52b4384ad959645d8f0189ba2c1349"
   },
   {
    "id": "mcu:battery",
@@ -6447,7 +6748,7 @@
    "out": {
     "checks": {
      "厚度/GPC 回代 = 循环数（≤1e-12）": 1,
-     "Langmuir 锚点 θ(d_sat)=1/2（≤1e-12）": 1,
+     "Langmuir 半饱和锚点 θ(sat_dose)=1/2（≤1e-12）": 1,
      "gpc = gpc_max·θ 一致（≤1e-9）": 1
     },
     "data": {
@@ -6465,7 +6766,7 @@
      "head": []
     }
    },
-   "sha256": "fc57ebea5a9930fb63b9d422cda309c27dd6c104f21bbf11fdbf249092277647"
+   "sha256": "3a4dbac8c410e349498df8cecc390569d3bafcda3bea3791471772fcd2a5008b"
   },
   {
    "id": "process:cmos_flow",
@@ -6954,30 +7255,32 @@
    "out": {
     "checks": {
      "N=1、d=0 退化到单界面 Fresnel（≤1e-12）": 1,
+     "零厚度与单界面闭式解一致（TE，独立解析锚点 ≤1e-9）": 1,
      "无耗多层 R+T=1（≤1e-9）": 1
     },
     "data": {
+     "brewster_angle_deg": null,
      "gamma": {
-      "abs": 0.1588998003,
+      "abs": 0.2404082058,
       "deg": 180.0,
       "im": 0.0,
-      "re": -0.1588998003
+      "re": -0.2404082058
      },
      "n_in": 1.0,
      "n_out": 1.5,
-     "r_power": 0.025249146548429992,
-     "t_power": 0.97475085345157,
+     "r_power": 0.057796105403213074,
+     "t_power": 0.9422038945967869,
      "theta_i_deg": 29.999999999999996,
      "zin": {
-      "abs": 236.7898306428,
+      "abs": 266.3885594732,
       "deg": 0.0,
       "im": 0.0,
-      "re": 236.7898306428
+      "re": 266.3885594732
      }
     },
     "ok": "true"
    },
-   "sha256": "f1252a3a7f3a9cf423e514260a2275b1b50d70d0cbffced89f23cc05827bbe9a"
+   "sha256": "4c218ed15e785d3a51ce2f4694d3601d225a0db6a6079296e8bc6b78b53c597e"
   },
   {
    "id": "rf:iip3",
@@ -8830,6 +9133,86 @@
    "sha256": "c85f85b9980f08e79f389fdddf35e5bb4a724158c072e48a956f72b079560bb4"
   },
   {
+   "id": "semi:cmos_inverter",
+   "kind": "op_default",
+   "op": "cmos_inverter",
+   "spec": {
+    "op": "cmos_inverter",
+    "vdd": 5,
+    "vtn": 0.7,
+    "vtp": 0.7,
+    "kn": 0.0001,
+    "kp": 0.0001
+   },
+   "out": {
+    "checks": {
+     "VM 处输出节点 KCL：I_DN(VM,VM)−I_DP(VM,VM)≈0": 1,
+     "端点：VOH≈VDD、VOL≈0（误差≤1e-9 V）": 1,
+     "对称条件 kn=kp、Vtn=Vtp：VM=VDD/2（独立对账）": 1,
+     "噪声容限 NML、NMH 均为正": 1,
+     "单位增益点 VIL < VM < VIH": 1
+    },
+    "data": {
+     "gain_at_vm_vv": 14378.473319254084,
+     "kn_a_v2": 0.0001,
+     "kp_a_v2": 0.0001,
+     "lambda_per_v": 0.0,
+     "nmh_v": 2.050000002139806,
+     "nml_v": 2.050000002139807,
+     "vdd_v": 5.0,
+     "vih_v": 2.949999997860194,
+     "vil_v": 2.050000002139807,
+     "vm_v": 2.499999999552074,
+     "voh_v": 5.0,
+     "vol_v": 0.0,
+     "vout_at_vih_v": 0.4500000021403139,
+     "vout_at_vil_v": 4.549999997859686,
+     "vout_at_vm_v": 2.499999999552074,
+     "vtc": {
+      "len": 101,
+      "head": [
+       {
+        "vin_v": 0.0,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.05,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.1,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.15,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.2,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.25,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.3,
+        "vout_v": 5.0
+       },
+       {
+        "vin_v": 0.35,
+        "vout_v": 5.0
+       }
+      ]
+     },
+     "vtn_v": 0.7,
+     "vtp_v": 0.7
+    },
+    "ok": "true"
+   },
+   "sha256": "3123a75ca62025b9d4876d61902ff9f77fba31ae12361492fd747754b0bbe917"
+  },
+  {
    "id": "semi:cmp",
    "kind": "op_default",
    "op": "cmp",
@@ -10263,15 +10646,19 @@
      "mu_cm2_vs": 1000.0000000000002,
      "n_cm3": 6241509074460762.0,
      "n_m3": 6.241509074460762e+21,
-     "rh_cm3_per_c": 1000.0000000000002,
-     "rh_m3_per_c": 0.0010000000000000002,
+     "rh_cm3_per_c": -1000.0000000000002,
+     "rh_m3_per_c": -0.0010000000000000002,
      "rho_from_vx_ohm_cm": null,
      "rho_ohm_cm": 1,
      "v_h_v": 0.005
     },
-    "ok": "true"
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
    },
-   "sha256": "f9a47cee07037270d34b4bf19f70282f11f58e14783f76758b095a74b3583a91"
+   "sha256": "c430add00d88e096a19092177006e937170dcce6b631f6f0be68bd087c8ed60a"
   },
   {
    "id": "semi:hall_effect",
@@ -10296,19 +10683,19 @@
      "mu_cm2_vs": null,
      "n_cm3": 1248301814.8921528,
      "n_m3": 1248301814892152.8,
-     "rh_cm3_per_c": 5000000000.0,
-     "rh_m3_per_c": 5000.0,
+     "rh_cm3_per_c": -5000000000.0,
+     "rh_m3_per_c": -5000.0,
      "rho_from_vx_ohm_cm": null,
      "rho_ohm_cm": null,
      "v_h_v": 5.0
     },
     "ok": "true",
     "warnings": {
-     "len": 2,
+     "len": 3,
      "head": []
     }
    },
-   "sha256": "6380e3be7c57b7d65aa1f7ed606bd3b42779963d3b2e05c3a6349f6e0bb424be"
+   "sha256": "f07e7b767ffe6a10537af778cb18fe983fb099a03570f9ab8811289b1e577635"
   },
   {
    "id": "semi:hetero",
@@ -15795,6 +16182,99 @@
    "sha256": "6665b88c05a2d275012289a35b8235e9963479944cb1e15f363291c692cc94ea"
   },
   {
+   "id": "analog:bjt_amp#cb",
+   "kind": "op_seed",
+   "op": "bjt_amp",
+   "spec": {
+    "op": "bjt_amp",
+    "config": "cb",
+    "vcc": 12,
+    "r1": 10000,
+    "r2": 2200,
+    "rc": 1000,
+    "re": 470,
+    "beta": 150,
+    "rl": 2000
+   },
+   "out": {
+    "checks": {
+     "直流基极回路 KVL：V_TH=I_B·R_TH+V_BE+I_E·R_E（≤1e-9 V）": 1,
+     "直流输出回路 KVL：VCC=I_C·R_C+V_CE+I_E·R_E（≤1e-9 V）": 1,
+     "直流 KCL：I_E=I_C+I_B（≤1e-9）": 1,
+     "gm=I_C/V_T（≤1e-12）": 1,
+     "rπ=β/gm（≤1e-12）": 1,
+     "Ri/Ro 为正有限值": 1
+    },
+    "data": {
+     "av_vv": 77.77471805628015,
+     "avs_vv": 77.77471805628015,
+     "gm_s": 0.11666207708442024,
+     "ib_a": 2.011637310578329e-05,
+     "ic_a": 0.0030174559658674937,
+     "ie_a": 0.003037572338973277,
+     "ri_ohm": 8.363477827657116,
+     "rl_ohm": 2000.0,
+     "ro_ohm": null,
+     "ro_ohm_output": 1000.0,
+     "rpi_ohm": 1285.7648667737626,
+     "rs_ohm": 0.0,
+     "rth_ohm": 1803.27868852459,
+     "vcc_v": 12.0,
+     "vce_v": 7.554885034815065,
+     "vth_v": 2.1639344262295084
+    },
+    "ok": "true"
+   },
+   "sha256": "8437061827dc364dcd31fee1922029de9cedb1a05638b4880500959596c1cbfb"
+  },
+  {
+   "id": "analog:bjt_amp#cc",
+   "kind": "op_seed",
+   "op": "bjt_amp",
+   "spec": {
+    "op": "bjt_amp",
+    "config": "cc",
+    "vcc": 12,
+    "r1": 10000,
+    "r2": 2200,
+    "rc": 1000,
+    "re": 470,
+    "beta": 150,
+    "rl": 2000
+   },
+   "out": {
+    "checks": {
+     "直流基极回路 KVL：V_TH=I_B·R_TH+V_BE+I_E·R_E（≤1e-9 V）": 1,
+     "直流输出回路 KVL：VCC=I_C·R_C+V_CE+I_E·R_E（≤1e-9 V）": 1,
+     "直流 KCL：I_E=I_C+I_B（≤1e-9）": 1,
+     "gm=I_C/V_T（≤1e-12）": 1,
+     "rπ=β/gm（≤1e-12）": 1,
+     "CC（ro∞）Av=(1+β)R_E'/(rπ+(1+β)R_E') 闭式对账（≤1e-9）": 1,
+     "Ri/Ro 为正有限值": 1
+    },
+    "data": {
+     "av_vv": 0.9781151441635799,
+     "avs_vv": 0.9781151441635799,
+     "gm_s": 0.11666207708442024,
+     "ib_a": 2.011637310578329e-05,
+     "ic_a": 0.0030174559658674937,
+     "ie_a": 0.003037572338973277,
+     "ri_ohm": 1759.3702895988208,
+     "rl_ohm": 2000.0,
+     "ro_ohm": null,
+     "ro_ohm_output": 8.363477827657116,
+     "rpi_ohm": 1285.7648667737626,
+     "rs_ohm": 0.0,
+     "rth_ohm": 1803.27868852459,
+     "vcc_v": 12.0,
+     "vce_v": 7.554885034815065,
+     "vth_v": 2.1639344262295084
+    },
+    "ok": "true"
+   },
+   "sha256": "4f575caf6e2d84825db83a23b5c06efe62cbe85159b7a05aef34a85ceafcceda"
+  },
+  {
    "id": "analog:feedback_type#compare=parallel",
    "kind": "op_seed",
    "op": "feedback_type",
@@ -17367,6 +17847,117 @@
     "ok": "true"
    },
    "sha256": "bfc8fc7469047a3d9f0dc124a02bcbed166778eddb1532f0c17060043a620e10"
+  },
+  {
+   "id": "digital:msi_logic#74ls151",
+   "kind": "op_seed",
+   "op": "msi_logic",
+   "spec": {
+    "op": "msi_logic",
+    "chip": "74ls151",
+    "address": 6,
+    "minterms": [
+     0,
+     2,
+     6
+    ]
+   },
+   "out": {
+    "checks": {
+     "74LS151 使能：Y=D_addr 且 Y'=1−Y": 1,
+     "指定地址：选中 D_a 并送到 Y": 1,
+     "74LS151 实现 F=Σm：D_i=m_i 时 Y 真值表一致": 1
+    },
+    "data": {
+     "address": 6,
+     "data": {
+      "len": 8,
+      "head": [
+       1,
+       0,
+       1,
+       0,
+       0,
+       0,
+       1,
+       0
+      ]
+     },
+     "enable": 0,
+     "minterms": {
+      "len": 3,
+      "head": [
+       0,
+       2,
+       6
+      ]
+     },
+     "synthesis": {
+      "connections": {
+       "len": 8,
+       "head": []
+      },
+      "type": "74LS151 数据选择器实现组合函数"
+     },
+     "truth_table": {
+      "len": 8,
+      "head": [
+       {
+        "address": 0,
+        "d_value": 1,
+        "y": 1,
+        "ybar": 0
+       },
+       {
+        "address": 1,
+        "d_value": 0,
+        "y": 0,
+        "ybar": 1
+       },
+       {
+        "address": 2,
+        "d_value": 1,
+        "y": 1,
+        "ybar": 0
+       },
+       {
+        "address": 3,
+        "d_value": 0,
+        "y": 0,
+        "ybar": 1
+       },
+       {
+        "address": 4,
+        "d_value": 0,
+        "y": 0,
+        "ybar": 1
+       },
+       {
+        "address": 5,
+        "d_value": 0,
+        "y": 0,
+        "ybar": 1
+       },
+       {
+        "address": 6,
+        "d_value": 1,
+        "y": 1,
+        "ybar": 0
+       },
+       {
+        "address": 7,
+        "d_value": 0,
+        "y": 0,
+        "ybar": 1
+       }
+      ]
+     },
+     "y": 1,
+     "ybar": 0
+    },
+    "ok": "true"
+   },
+   "sha256": "81200d45e299f008934efa16bec2921c15140b602ac824c08c5799541fa4e94a"
   },
   {
    "id": "ee:ac#type=C",
@@ -23491,7 +24082,7 @@
    },
    "out": {
     "checks": {
-     "切向 E 连续（1+Γ=τ，TE/TM 均成立）": 1,
+     "切向 E 连续（TE：1+Γ=τ；PEC/全反射时透射波为 0）": 1,
      "PEC 极限：Γ_TE=Γ_TM=−1、τ=0（表面切向 E=0）": 1,
      "相位匹配：PEC 内无透射波（不适用 Snell 折射）": 1,
      "法向 D/B 在无面电荷、无面电流时连续（Dn、Bn 均连续）": 1
@@ -23501,12 +24092,17 @@
       "len": 4,
       "head": []
      },
+     "brewster_angle_deg": null,
      "eps1": 8.854187817620389e-12,
      "eps2": 0.00885418781762039,
      "eta1": 376.73031346177066,
      "eta2": 0.0,
      "gamma_te": -1.0,
      "gamma_tm": -1.0,
+     "r_power_te": 1.0,
+     "r_power_tm": 1.0,
+     "t_power_te": 0.0,
+     "t_power_tm": 0.0,
      "tau_te": 0.0,
      "tau_tm": 0.0,
      "theta_i_deg": 0.0,
@@ -23518,7 +24114,7 @@
      "head": []
     }
    },
-   "sha256": "f0316d286e1cc46e5d7cb2e6e4cffdd6d2f4668ae439c314947499c02dda21ed"
+   "sha256": "e62af8511c874b9a47dbc6169050fddab3f53c6c4abee03000f7641b027dbe48"
   },
   {
    "id": "hf:oscillator#kind=crystal",
@@ -23646,7 +24242,8 @@
    "out": {
     "checks": {
      "与 semi:mos_op op 交叉：同工作点 gm/ro 一致（≤1e-9）": 1,
-     "CD 增益两路径：分压式 vs 1/(1+1/(gm_eff·ro))（≤1e-12）": 1
+     "CD 增益两路径：分压式 vs 1/(1+1/(gm_eff·ro))（≤1e-12）": 1,
+     "CD 输出电阻：rout=1/(gm+gmb+1/ro)=(1/gm_eff)‖ro（≤1e-12）": 1
     },
     "data": {
      "av_vv": 0.9950248756218906,
@@ -23658,7 +24255,7 @@
      "kn_a_v2": 0.0001,
      "lambda_v": 0.05,
      "ro_ohm": 975609.7560975609,
-     "rout_ohm": 0.0002049999999569244,
+     "rout_ohm": 4853.779881082392,
      "vds_v": 0.5,
      "vov_v": 0.2,
      "wl": 10.0
@@ -23669,7 +24266,7 @@
      "head": []
     }
    },
-   "sha256": "adf49ab8d3bac3f230d7f199f5175a2d1af0a4beb4b388efea1d77e9477af801"
+   "sha256": "2da96e20fff1ca53360abb458026fcd500e1be1bed9513db0bd5c0113c4f813e"
   },
   {
    "id": "ic:single_stage#kind=cg",
@@ -23711,6 +24308,44 @@
     }
    },
    "sha256": "d7cff2687bd5e90d0f92168b406ed42fac812786150b354bb3d9b6c1cf96322f"
+  },
+  {
+   "id": "mcu:asm_delay#stc8h_nested",
+   "kind": "op_seed",
+   "op": "asm_delay",
+   "spec": {
+    "op": "asm_delay",
+    "variant": "stc8h",
+    "f_osc_hz": 24000000,
+    "kind": "nested_loop",
+    "outer": 10,
+    "inner": 200
+   },
+   "out": {
+    "checks": {
+     "nested_loop 周期：闭式 vs 逐外层累加": 1,
+     "延时=周期数×机器周期（≤1e-12 相对）": 1
+    },
+    "data": {
+     "clock_cycles_per_machine_cycle": 1.0,
+     "cycles": 6030,
+     "delay_ms": 0.25125000000000003,
+     "delay_s": 0.00025125,
+     "delay_us": 251.25,
+     "f_osc_hz": 24000000.0,
+     "inner": 200,
+     "inner_imm8": 200,
+     "machine_cycle_s": 4.166666666666667e-08,
+     "outer": 10,
+     "outer_imm8": 10,
+     "program": {
+      "len": 4,
+      "head": []
+     }
+    },
+    "ok": "true"
+   },
+   "sha256": "1a51661b07666ddd120ef33bbd848d41117aeda7db6fd44ef017d9e71c8d059b"
   },
   {
    "id": "mcu:capture_compare#mode=capture",
@@ -24509,30 +25144,33 @@
    "out": {
     "checks": {
      "N=1、d=0 退化到单界面 Fresnel（≤1e-12）": 1,
+     "零厚度与单界面闭式解一致（TM，独立解析锚点 ≤1e-9）": 1,
+     "Brewster 角处 TM 反射系数为 0（≤1e-9）": 1,
      "无耗多层 R+T=1（≤1e-9）": 1
     },
     "data": {
+     "brewster_angle_deg": 56.309932474020215,
      "gamma": {
-      "abs": 0.2404082058,
+      "abs": 0.1588998003,
       "deg": 180.0,
       "im": 0.0,
-      "re": -0.2404082058
+      "re": -0.1588998003
      },
      "n_in": 1.0,
      "n_out": 1.5,
-     "r_power": 0.057796105403213074,
-     "t_power": 0.9422038945967869,
+     "r_power": 0.025249146548429992,
+     "t_power": 0.97475085345157,
      "theta_i_deg": 29.999999999999996,
      "zin": {
-      "abs": 266.3885594732,
+      "abs": 236.7898306428,
       "deg": 0.0,
       "im": 0.0,
-      "re": 266.3885594732
+      "re": 236.7898306428
      }
     },
     "ok": "true"
    },
-   "sha256": "81fefaf2e6b1a9adbe70616452d72a9b79d7c2ec40ad0282bad167102c64a992"
+   "sha256": "ca5801bd74aa19661fad62d0595bb4cb5e3595fff91ad2121e4afa92e25698b0"
   },
   {
    "id": "rf:resonator#kind=parallel",
@@ -24765,6 +25403,154 @@
     "ok": "true"
    },
    "sha256": "73609fea1a702c4ed5e46f39edcb879ac8a509cf2a2b6d27c265cc9aad16dd79"
+  },
+  {
+   "id": "semi:band#polynomial",
+   "kind": "op_seed",
+   "op": "band",
+   "spec": {
+    "op": "band",
+    "mode": "polynomial",
+    "ec_coeffs_ev": [
+     1.12,
+     0,
+     0.5
+    ],
+    "ev_coeffs_ev": [
+     0,
+     0,
+     -0.8
+    ],
+    "k_range": [
+     -1,
+     1
+    ]
+   },
+   "out": {
+    "checks": {
+     "导带底：E_c(k_min) ≤ 端点值且 E''>0（电子有效质量为正）": 1,
+     "价带顶：E_v(k_max) ≥ 端点值且 E''<0（空穴有效质量为正）": 1,
+     "Eg = min E_c − max E_v（独立扫描/黄金分割结果直接相减）": 1
+    },
+    "data": {
+     "bandgap_ev": 1.1200000000000003,
+     "d2ec_ev_per_k2": 1.0,
+     "d2ev_ev_per_k2": -1.6,
+     "ec_coeffs_ev": {
+      "len": 3,
+      "head": [
+       1.12,
+       0.0,
+       0.5
+      ]
+     },
+     "ec_min_ev": 1.1200000000000003,
+     "ev_coeffs_ev": {
+      "len": 3,
+      "head": [
+       0.0,
+       0.0,
+       -0.8
+      ]
+     },
+     "ev_max_ev": -2.0529236972505206e-30,
+     "k_ec_min": -1.490116153440441e-08,
+     "k_ev_max": -1.601922164639453e-15,
+     "k_range": {
+      "len": 2,
+      "head": [
+       -1.0,
+       1.0
+      ]
+     },
+     "mn_ratio_m0": 0.07619964222971921,
+     "mode": "polynomial",
+     "mp_ratio_m0": 0.04762477639357451
+    },
+    "ok": "true"
+   },
+   "sha256": "3960702bd9abb8f042ffa3fa91bdde86a90f661a6f4ce5375448b5134735acc6"
+  },
+  {
+   "id": "semi:cmos_inverter#asymmetric_lambda",
+   "kind": "op_seed",
+   "op": "cmos_inverter",
+   "spec": {
+    "op": "cmos_inverter",
+    "vdd": 3.3,
+    "vtn": 0.6,
+    "vtp": 0.7,
+    "kn": 0.0002,
+    "kp": 0.0001,
+    "lambda": 0.1,
+    "n_points": 51
+   },
+   "out": {
+    "checks": {
+     "VM 处输出节点 KCL：I_DN(VM,VM)−I_DP(VM,VM)≈0": 1,
+     "端点：VOH≈VDD、VOL≈0（误差≤1e-9 V）": 1,
+     "噪声容限 NML、NMH 均为正": 1,
+     "单位增益点 VIL < VM < VIH": 1
+    },
+    "data": {
+     "gain_at_vm_vv": 23.925560390163398,
+     "kn_a_v2": 0.0002,
+     "kp_a_v2": 0.0001,
+     "lambda_per_v": 0.1,
+     "nmh_v": 1.6122761873177291,
+     "nml_v": 1.065211022942662,
+     "vdd_v": 3.3,
+     "vih_v": 1.6877238126822707,
+     "vil_v": 1.065211022942662,
+     "vm_v": 1.4373017222089852,
+     "voh_v": 3.3,
+     "vol_v": 0.0,
+     "vout_at_vih_v": 0.27784189342241905,
+     "vout_at_vil_v": 3.1064945734232885,
+     "vout_at_vm_v": 1.437301722205984,
+     "vtc": {
+      "len": 51,
+      "head": [
+       {
+        "vin_v": 0.0,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.066,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.132,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.19799999999999998,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.264,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.33,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.39599999999999996,
+        "vout_v": 3.3
+       },
+       {
+        "vin_v": 0.46199999999999997,
+        "vout_v": 3.3
+       }
+      ]
+     },
+     "vtn_v": 0.6,
+     "vtp_v": 0.7
+    },
+    "ok": "true"
+   },
+   "sha256": "976c885d4c37128bbe4518bd646df29ab1d52069d7ffb162d3c7501877c98919"
   },
   {
    "id": "semi:counter#direction=down",
@@ -25318,19 +26104,19 @@
      "mu_cm2_vs": null,
      "n_cm3": 1248301814.8921528,
      "n_m3": 1248301814892152.8,
-     "rh_cm3_per_c": 5000000000.0,
-     "rh_m3_per_c": 5000.0,
+     "rh_cm3_per_c": -5000000000.0,
+     "rh_m3_per_c": -5000.0,
      "rho_from_vx_ohm_cm": null,
      "rho_ohm_cm": null,
      "v_h_v": 5.0
     },
     "ok": "true",
     "warnings": {
-     "len": 2,
+     "len": 3,
      "head": []
     }
    },
-   "sha256": "6380e3be7c57b7d65aa1f7ed606bd3b42779963d3b2e05c3a6349f6e0bb424be"
+   "sha256": "f07e7b767ffe6a10537af778cb18fe983fb099a03570f9ab8811289b1e577635"
   },
   {
    "id": "semi:hall_effect#carrier=hole",

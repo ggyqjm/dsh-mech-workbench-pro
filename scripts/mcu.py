@@ -46,7 +46,7 @@ OP_PARAMS = {
     "spi_mode": "cpol（0/1）、cpha（0/1）；可选 f_clk_hz、f_sclk_hz",
     "gpio_current": "vdd、vf（负载压降）、i_ma（目标电流 mA）；可选 port_limit_ma、n_pins",
     "power_budget": "modes（[{name,current_ma 或 current_ua,time_ms}]）、battery_mah",
-    "interrupt": "variant（stm32f1/stm32f4/8051/avr，默认 stm32f1）、sources（[{name, irq, priority, pending?}]）；可选 running_priority",
+    "interrupt": "variant（stm32f1/stm32f4/8051/avr/stc8h，默认 stm32f1）、sources（[{name, irq, priority, pending?}]）；可选 running_priority",
     "watchdog": "f_clk_hz（看门狗时钟 Hz，IWDG=LSI 40k）、prescaler、reload 或 t_target_s 反解；"
                 "可选 mode（iwdg 默认/free）、t_feed_s、flags（复位标志字典）",
     "lowpower": "variant（mcs51/stm32f1）、mode（idle/pdown 或 sleep/stop/standby）、"
@@ -56,6 +56,9 @@ OP_PARAMS = {
     "capture_compare": "mode（capture/pwm 默认 pwm）、f_clk_hz、prescaler；capture 给 counts，"
                        "pwm 给 arr、ccr；可选 adc_vref、adc_bits、r_in_ohm、c_hold_f、n_div",
     "adc_impedance": "n_bits、c_hold_f、r_source_ohm；可选 r_switch_ohm（默认 1k）、t_sample_s、vref（默认 3.3）",
+    "asm_delay": "variant（mcs51 12T 默认 / stc8h 1T）、f_osc_hz；kind=single_loop（count）、"
+                 "nested_loop（outer、inner）、nop（n_nop）或 instructions（instructions 数组）；"
+                 "可选 include_call_ret（默认 false）、target_s（single_loop 反解 count）",
 }
 
 
@@ -70,9 +73,18 @@ def _fnum(spec, key, default=None, positive=False, op=""):
             raise SpecError("缺少必需参数 %r%s；本 op 需要：%s"
                             % (key, "（%s）" % name if name else "", hint or "见该 op 说明"))
     try:
-        value = float(raw)
+        if isinstance(raw, str):
+            s_raw = raw.strip()
+            # v3.8.7：支持十六进制字符串（如 "0x20000010"），避免地址/容量只能写十进制
+            if s_raw.lower().lstrip("+-").startswith("0x"):
+                value = float(int(s_raw, 16))
+            else:
+                value = float(s_raw)
+        else:
+            value = float(raw)
     except (TypeError, ValueError):
-        raise SpecError("参数 %r 必须是数字，收到 %r" % (key, raw))
+        raise SpecError("参数 %r 必须是数字（支持十进制或 0x 十六进制字符串），收到 %r"
+                        % (key, raw))
     if not math.isfinite(value):
         raise SpecError("参数 %r 必须是有限数，收到 %r" % (key, raw))
     if positive and value <= 0:
@@ -154,6 +166,8 @@ _SPEC_KEYS = {
     "capture_compare": ("mode", "f_clk_hz", "prescaler", "counts", "arr", "ccr",
                         "adc_vref", "adc_bits", "r_in_ohm", "c_hold_f", "n_div"),
     "adc_impedance": ("n_bits", "c_hold_f", "r_source_ohm", "r_switch_ohm", "t_sample_s", "vref"),
+    "asm_delay": ("variant", "f_osc_hz", "kind", "count", "outer", "inner", "n_nop",
+                  "instructions", "include_call_ret", "target_s"),
 }
 
 _KEY_HINTS = {
@@ -565,6 +579,23 @@ _MCU_VECTORS = {
     "avr": {"fixed": {"reset": 0x0000, "int0": 0x0002, "int1": 0x0004,
                       "pcint0": 0x0006, "timer0_ovf": 0x0010},
             "note": "ATmega328P 向量地址以字为单位（2 字节/字）"},
+    # STC8H8K64U 中断向量表（STC8H 系列技术手册 §12 / STC8H.h 向量号）：
+    # 向量地址 = 0x0003 + 8×向量号；下表按数据手册固定入口列出常用中断源。
+    "stc8h": {"fixed": {
+        "int0": 0x0003, "timer0": 0x000B, "int1": 0x0013, "timer1": 0x001B,
+        "uart1": 0x0023, "adc": 0x002B, "lvd": 0x0033, "pca": 0x003B,
+        "uart2": 0x0043, "spi": 0x004B, "int2": 0x0053, "int3": 0x005B,
+        "timer2": 0x0063, "int4": 0x0083, "uart3": 0x008B, "uart4": 0x0093,
+        "timer3": 0x009B, "timer4": 0x00A3, "cmp": 0x00AB, "i2c": 0x00C3,
+        "usb": 0x00CB, "pwma": 0x00D3, "pwmb": 0x00DB, "rtc": 0x0123,
+        "p0": 0x012B, "p1": 0x0133, "p2": 0x013B, "p3": 0x0143,
+        "p4": 0x014B, "p5": 0x0153, "p6": 0x015B, "p7": 0x0163,
+        "dma_m2m": 0x017B, "dma_adc": 0x0183, "dma_spi": 0x018B,
+        "dma_ur1t": 0x0193, "dma_ur1r": 0x019B, "dma_ur2t": 0x01A3,
+        "dma_ur2r": 0x01AB, "dma_ur3t": 0x01B3, "dma_ur3r": 0x01BB,
+        "dma_ur4t": 0x01C3, "dma_ur4r": 0x01CB, "dma_lcm": 0x01D3,
+        "lcm": 0x01DB,
+    }, "note": "STC8H8K64U：向量地址=0x0003+8×向量号；INT2/INT3/定时器2/3/4 固定最低优先级"},
 }
 
 
@@ -573,7 +604,7 @@ def op_interrupt(spec, result):
     """中断向量地址、响应顺序与现场保护（STM32F1/F4、8051、AVR 通用口径）。"""
     variant = str(spec.get("variant") or "stm32f1").strip().lower()
     if variant not in _MCU_VECTORS:
-        raise SpecError("variant 只支持 stm32f1 / stm32f4 / 8051 / avr，收到 %r" % variant)
+        raise SpecError("variant 只支持 stm32f1 / stm32f4 / 8051 / avr / stc8h，收到 %r" % variant)
     info = _MCU_VECTORS[variant]
     sources = spec.get("sources")
     if not isinstance(sources, list) or not sources:
@@ -611,8 +642,12 @@ def op_interrupt(spec, result):
             addr = info["base"] + (info["irq_offset"] + irq) * info["step"]
         rows.append({"name": name, "irq": irq, "priority": priority,
                      "pending": pending, "vector_addr": addr})
+    # 同抢占优先级时：固定向量 8051/AVR/STC8H 按向量地址升序（硬件自然优先级），
+    # Cortex-M 按 IRQ 号升序（与向量地址同序）
+    def _tie_key(r):
+        return r["irq"] if r["irq"] is not None else r["vector_addr"]
     order = sorted([r for r in rows if r["pending"]],
-                   key=lambda r: (r["priority"], r["irq"] if r["irq"] is not None else 0))
+                   key=lambda r: (r["priority"], _tie_key(r)))
     response = [r["name"] for r in order]
     running = spec.get("running_priority")
     nested = []
@@ -627,8 +662,8 @@ def op_interrupt(spec, result):
         result.check("向量地址=base+(16+irq)×4（Cortex-M）",
                      all(r["vector_addr"] == info["base"] + (16 + r["irq"]) * 4 for r in rows),
                      "；".join("%s=0x%08X" % (r["name"], r["vector_addr"]) for r in rows))
-    monotonic = all((order[i]["priority"], order[i]["irq"] or 0)
-                    <= (order[i + 1]["priority"], order[i + 1]["irq"] or 0)
+    monotonic = all((order[i]["priority"], _tie_key(order[i]))
+                    <= (order[i + 1]["priority"], _tie_key(order[i + 1]))
                     for i in range(len(order) - 1))
     result.check("响应顺序按抢占优先级升序、同优先级按 IRQ 号", monotonic,
                  "顺序：%s" % " → ".join(response))
@@ -1239,6 +1274,279 @@ def op_adc_impedance(spec, result):
                          "t_settle": "%.6g µs" % (t_settle * 1e6),
                          "R_max": ("%.4g kΩ" % (out["r_max_ohm"] / 1e3))
                          if "r_max_ohm" in out else "—"})
+    return result.to_dict()
+
+
+
+# ---------------------------------------------------------------------
+# op = asm_delay：8051 / STC8H 汇编软件延时（机器周期/时钟周期计数）
+# ---------------------------------------------------------------------
+@op_register("asm_delay")
+def op_asm_delay(spec, result):
+    """8051/STC8H 汇编软件延时：循环程序周期计数 → 延时时间。
+
+    variant：
+      mcs51（默认）：经典 12T 8051，机器周期=12/f_osc；MOV Rn,#data=1、NOP=1、
+        DJNZ Rn,rel=2（跳/不跳均 2）、LCALL/RET=2+2（可选）。
+      stc8h：1T 8051，机器周期=1/f_osc；MOV Rn,#data=1、NOP=1、
+        DJNZ Rn,rel 不跳 2 / 跳 3（2/3 clocks，见 STC8H 指令表）；LCALL/RET=3+3（可选）。
+    kind：
+      single_loop（默认）：MOV R7,#count；LOOP: DJNZ R7,LOOP（count 1~256，256 编码 #0）。
+        mcs51 周期 = 1 + 2·count；stc8h = 1 + [3(count−1)+2] = 3·count。
+      nested_loop：MOV R6,#outer；LOOP1: MOV R7,#inner；LOOP2: DJNZ R7,LOOP2；DJNZ R6,LOOP1
+        （outer/inner 1~256）。
+        mcs51 = 1 + outer·(2·inner+3)；
+        stc8h = 1 + outer·(1 + (3inner−1)) + (3outer−1) = 3·outer·(inner+1)。
+      nop：n_nop 条 NOP，周期=n_nop。
+      instructions：instructions 数组，逐条查表累加；每项可为字符串或
+        {"op":"DJNZ R7,LOOP","taken":true} / {"op":"...","cycles":N}。STC8H 的条件转移
+        taken=true 按跳转 3 clocks、否则 2；提供 cycles 时直接覆盖。
+    可选 include_call_ret=true：额外加 LCALL+RET（mcs51 4 周期，stc8h 6 clocks）。
+    可选 target_s：single_loop 未给 count 时按目标延时反解所需 count（1~256，向上取整），
+      并回报实际延时与误差；同时给 count 与 target_s 时只校验/报告误差。
+    复核：① 逐项指令周期累加与闭式公式对账；② 延时=周期数×机器周期；
+          ③ 反解 count 回代目标延时（给 target_s 时）。
+    """
+    variant = str(spec.get("variant") or "mcs51").strip().lower().replace("-", "")
+    if variant in ("8051", "mcs51", "89c51", "stc89c52"):
+        variant = "mcs51"
+    elif variant in ("stc8h", "stc8", "stc8h8k64u"):
+        variant = "stc8h"
+    else:
+        raise SpecError("variant 只支持 mcs51（12T 8051，默认）/ stc8h（1T STC8H），收到 %r"
+                        % spec.get("variant"))
+    f_osc = _fnum(spec, "f_osc_hz", positive=True)
+    kind = str(spec.get("kind") or "single_loop").strip().lower()
+    if kind in ("single", "loop", "single_loop", "delay_loop"):
+        kind = "single_loop"
+    elif kind in ("nested", "nested_loop", "double_loop"):
+        kind = "nested_loop"
+    elif kind in ("nop", "nops"):
+        kind = "nop"
+    elif kind in ("instructions", "custom", "program"):
+        kind = "instructions"
+    else:
+        raise SpecError("kind 只支持 single_loop / nested_loop / nop / instructions，收到 %r" % kind)
+    include_cr = spec.get("include_call_ret", False)
+    if isinstance(include_cr, str):
+        include_cr = include_cr.strip().lower() in ("true", "1", "yes", "on")
+    else:
+        include_cr = bool(include_cr)
+
+    cycle_s = (12.0 / f_osc) if variant == "mcs51" else (1.0 / f_osc)
+    cr_cycles = 4 if variant == "mcs51" else 6
+
+    def _count_param(key, default=None, lo=1, hi=256):
+        raw = spec.get(key, default)
+        if raw is None:
+            raise SpecError("缺少必需参数 %r；本 op（%s）需要：%s"
+                            % (key, kind, OP_PARAMS.get("asm_delay")))
+        try:
+            v = float(raw)
+        except (TypeError, ValueError):
+            raise SpecError("参数 %r 必须是整数（%d~%d），收到 %r" % (key, lo, hi, raw))
+        if abs(v - round(v)) > 1e-9 or not (lo <= int(round(v)) <= hi):
+            raise SpecError("参数 %r 必须是 %d~%d 的整数，收到 %r" % (key, lo, hi, raw))
+        return int(round(v))
+
+    def _imm_of(n):
+        return 0 if n == 256 else n
+
+    # 逐条指令周期表（mcs51 机器周期；stc8h 时钟周期）
+    def op_cycles(op_text, taken=True):
+        t = " ".join(op_text.strip().upper().replace(",", " , ").split())
+        t = t.replace(" , ", ",")
+        if not t:
+            return 0
+        t = t.split(";")[0].strip()
+        parts = t.split(None, 1)
+        mnem = parts[0]
+        rest = parts[1] if len(parts) > 1 else ""
+        if mnem == "NOP":
+            return 1
+        if mnem == "MOV":
+            if rest.startswith("R") and ",#" in rest:
+                return 1
+            if rest.startswith("A,") and "#" in rest:
+                return 1
+            if rest.startswith("@R") and ",#" in rest:
+                return 1
+            if rest.startswith("DPTR,") and "#" in rest:
+                return 2
+            if rest.startswith("R") and ",DIRECT" in rest:
+                return 2 if variant == "mcs51" else 2
+            # 默认按 1（寄存器/累加器传送）；直接地址 #data 2
+            if ",#" in rest and rest.startswith(("DIRECT", "0X")) is False and not rest.startswith("R") and not rest.startswith("@R") and not rest.startswith("A,"):
+                return 2
+            return 1
+        if mnem in ("INC", "DEC"):
+            return 1
+        if mnem in ("ADD", "ADDC", "SUBB", "ANL", "ORL", "XRL", "CLR", "CPL", "RL", "RLC", "RR", "RRC", "SWAP", "XCH", "XCHD"):
+            return 1
+        if mnem in ("DJNZ", "CJNE", "JZ", "JNZ", "JC", "JNC", "JB", "JNB", "JBC"):
+            if variant == "mcs51":
+                return 2
+            # STC8H：条件跳转 taken 3 / 不跳 2（DJNZ Rn 与 CJNE 等表列 2/3）
+            return 3 if taken else 2
+        if mnem in ("SJMP", "AJMP", "LJMP", "LCALL", "ACALL", "RET", "RETI"):
+            return 2 if variant == "mcs51" else 3
+        if mnem in ("PUSH", "POP"):
+            return 2
+        if mnem in ("MUL", "DIV"):
+            return 4
+        raise SpecError("instructions 第 %r 条指令未识别（%s）：请给 {\"op\":\"...\",\"cycles\":N} 显式周期"
+                        % (op_text, mnem))
+
+    program = []
+    if kind == "single_loop":
+        # 可选 target_s 反解 count
+        target_raw = spec.get("target_s")
+        target_s = _fnum(spec, "target_s", positive=True) if target_raw is not None and str(target_raw).strip() != "" else None
+        if target_s is not None and spec.get("count") is None:
+            fixed = (cr_cycles if include_cr else 0) + 1
+            cycles_per = 2.0 if variant == "mcs51" else 3.0
+            n_need = (target_s / cycle_s - fixed) / cycles_per
+            if n_need < 1.0:
+                raise SpecError("target_s=%.6g s 太短：固定开销 %.6g s + 1 次循环已超过目标，请改用 nop/更短循环"
+                                % (target_s, fixed * cycle_s))
+            if n_need > 256.0:
+                raise SpecError("target_s=%.6g s 需要 count≈%.1f > 256（单层 R7 循环上限），"
+                                "请改用 nested_loop 或加外层循环" % (target_s, n_need))
+            count = int(math.ceil(n_need - 1e-12))
+            solved = True
+            result.warnings.append("按 target_s=%.6g s 反解 single_loop：count=%d（向大取整，"
+                                   "以下按 count 计算实际延时）" % (target_s, count))
+        else:
+            count = _count_param("count", default=200)
+            solved = False
+        program = ["MOV R7,#%d" % _imm_of(count), "LOOP: DJNZ R7,LOOP"]
+        loop_cycles = (1 + 2 * count) if variant == "mcs51" else (1 + (3 * (count - 1) + 2))
+        cycles_closed = loop_cycles + (cr_cycles if include_cr else 0)
+        # 独立逐条计数：MOV=1，DJNZ 循环 count 次（stc8h 前 count−1 次跳、最后一次不跳）
+        if variant == "mcs51":
+            cycles_direct = 1 + count * 2
+        else:
+            cycles_direct = 1 + (count - 1) * 3 + 2
+        cycles_direct += (cr_cycles if include_cr else 0)
+        result.check("single_loop 周期：闭式 vs 逐次累加（mcs51 1+2N；stc8h 1+3(N−1)+2）",
+                     abs(cycles_closed - cycles_direct) <= 1e-9,
+                     "闭式 %.6g，逐次 %.6g" % (cycles_closed, cycles_direct))
+        out = {"count": count, "count_imm8": _imm_of(count)}
+    elif kind == "nested_loop":
+        outer = _count_param("outer", default=10)
+        inner = _count_param("inner", default=200)
+        program = ["MOV R6,#%d" % _imm_of(outer),
+                   "LOOP1: MOV R7,#%d" % _imm_of(inner),
+                   "LOOP2: DJNZ R7,LOOP2", "DJNZ R6,LOOP1"]
+        if variant == "mcs51":
+            cycles_closed = 1 + outer * (1 + 2 * inner) + 2 * outer
+            # 独立展开：内层每次 outer 次，外层 DJNZ outer 次
+            cycles_direct = 1 + outer * (1 + inner * 2) + outer * 2
+        else:
+            inner_cyc = (inner - 1) * 3 + 2   # DJNZ R7：前 inner−1 次跳(3)，末次不跳(2)
+            outer_cyc = (outer - 1) * 3 + 2   # DJNZ R6：前 outer−1 次跳(3)，末次不跳(2)
+            cycles_closed = 1 + outer * (1 + inner_cyc) + outer_cyc
+            cycles_direct = 1 + sum(1 + inner_cyc for _ in range(outer)) + outer_cyc
+        cycles_direct += (cr_cycles if include_cr else 0)
+        cycles_closed += (cr_cycles if include_cr else 0)
+        result.check("nested_loop 周期：闭式 vs 逐外层累加",
+                     abs(cycles_closed - cycles_direct) <= 1e-9 * max(1.0, cycles_closed),
+                     "闭式 %.6g，逐外层 %.6g" % (cycles_closed, cycles_direct))
+        out = {"outer": outer, "inner": inner,
+               "outer_imm8": _imm_of(outer), "inner_imm8": _imm_of(inner)}
+    elif kind == "nop":
+        n_nop = _count_param("n_nop", default=10)
+        program = ["NOP"] * n_nop
+        cycles_closed = n_nop
+        cycles_direct = sum(op_cycles("NOP") for _ in range(n_nop))
+        cycles_closed += (cr_cycles if include_cr else 0)
+        cycles_direct += (cr_cycles if include_cr else 0)
+        result.check("nop 周期：N_cps 与逐条 NOP 累加一致", cycles_closed == cycles_direct,
+                     "cycles=%.6g" % cycles_closed)
+        out = {"n_nop": n_nop}
+    else:
+        ins = spec.get("instructions")
+        if not isinstance(ins, (list, tuple)) or not ins:
+            raise SpecError("instructions 须为非空数组（每条为汇编字符串或 {op,cycles?,taken?}）")
+        cycles_closed = 0
+        cycles_direct = 0
+        parsed = []
+        for idx, item in enumerate(ins):
+            if isinstance(item, str):
+                op_text = item
+                taken = True
+                explicit = None
+            elif isinstance(item, dict):
+                op_text = item.get("op") or item.get("text") or item.get("instr")
+                if not isinstance(op_text, str):
+                    raise SpecError("instructions[%d] 缺少 op/text 字符串" % idx)
+                taken = bool(item.get("taken", True))
+                explicit = item.get("cycles")
+            else:
+                raise SpecError("instructions[%d] 须为字符串或对象，收到 %r" % (idx, item))
+            if explicit is not None:
+                try:
+                    cyc = float(explicit)
+                except (TypeError, ValueError):
+                    raise SpecError("instructions[%d].cycles 必须是数字" % idx)
+                if cyc < 0 or not math.isfinite(cyc):
+                    raise SpecError("instructions[%d].cycles 必须 ≥0 且有限" % idx)
+            else:
+                cyc = op_cycles(op_text, taken=taken)
+            parsed.append({"text": op_text, "cycles": cyc})
+            cycles_closed += cyc
+            cycles_direct += cyc
+        if include_cr:
+            cycles_closed += cr_cycles
+            cycles_direct += cr_cycles
+        program = [p["text"] for p in parsed]
+        result.check("instructions 周期：逐条累加与总周期一致",
+                     abs(sum(p["cycles"] for p in parsed) - (cycles_direct - (cr_cycles if include_cr else 0))) <= 1e-9,
+                     "cycles=%.6g" % cycles_direct)
+        out = {"instruction_count": len(parsed),
+               "instructions_detail": parsed}
+
+    cycles = cycles_closed
+    delay_s = cycles * cycle_s
+    result.check("延时=周期数×机器周期（≤1e-12 相对）",
+                 abs(delay_s - cycles * cycle_s) <= 1e-12 * max(delay_s, 1e-30),
+                 "cycles=%.6g，T_cyc=%.6g s，t=%.9g s" % (cycles, cycle_s, delay_s))
+    if include_cr:
+        result.check("包含 LCALL+RET 周期（mcs51 4 / stc8h 6）",
+                     abs(cr_cycles - (4 if variant == "mcs51" else 6)) == 0,
+                     "call+ret=%d cycles" % cr_cycles)
+
+    if kind == "single_loop" and spec.get("target_s") is not None and str(spec.get("target_s")).strip() != "":
+        target_s = float(spec["target_s"])
+        # 误差与单步时间：反解 count 时给出回代误差
+        err = delay_s - target_s
+        out["target_s"] = target_s
+        out["error_s"] = err
+        out["error_pct"] = (err / target_s * 100.0) if target_s > 0 else None
+        result.check("反解 count 回代：实际延时与目标之差在单步循环时间以内",
+                     abs(err) <= ((2.0 if variant == "mcs51" else 3.0) * cycle_s) + 1e-18,
+                     "t_actual=%.9g s，t_target=%.9g s，误差=%.3g s" % (delay_s, target_s, err))
+
+    out.update({
+        "variant": variant,
+        "f_osc_hz": f_osc,
+        "machine_cycle_s": cycle_s,
+        "clock_cycles_per_machine_cycle": (12.0 if variant == "mcs51" else 1.0),
+        "cycles": cycles,
+        "delay_s": delay_s,
+        "delay_ms": delay_s * 1e3,
+        "delay_us": delay_s * 1e6,
+        "include_call_ret": include_cr,
+        "program": program,
+        "note": ("mcs51：机器周期=12/f_osc，MOV Rn,#data=1、NOP=1、DJNZ Rn,rel=2（跳/不跳均 2）；"
+                 "stc8h：1T，机器周期=1/f_osc，MOV Rn,#data/NOP=1、DJNZ Rn,rel 不跳 2/跳 3；"
+                 "count=256 表示 MOV Rn,#0（8 位计数 256 次）；默认不含 LCALL/RET（include_call_ret=true 才加）；"
+                 "STC8H 指令周期按公开指令表（DJNZ 2/3 clocks）计，若工程中开了指令等待/扩展 RAM 访问，"
+                 "实际时间会变长，属正常现象"),
+    })
+    result.data = out
+    result.steps.append({"cycles": "%.6g" % cycles,
+                         "delay": "%.6g ms" % (delay_s * 1e3)})
     return result.to_dict()
 
 

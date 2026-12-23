@@ -1009,10 +1009,10 @@
         "carrier": "electron"
       },
       "expected": {
-        "rh_m3_per_c": 0.00025000000000000006
+        "rh_m3_per_c": -0.00025000000000000006
       },
       "tolerance": 1e-09,
-      "handcheck": "RH = VH·d/(I·B) = 1.25e-3×1e-4/(1e-3×0.5) = 0.00025000000000000006 m³/C",
+      "handcheck": "电子型霍尔系数 R_H=−VH·d/(I·B) = −1.25e−3×1e−4/(1e−3×0.5) = −0.00025 m³/C（教材 R_H=E_y/(J_x B_z) 对电子为负；霍尔迁移率取 |R_H|/ρ = 250 cm²/(V·s)）",
       "evidence": "data"
     },
     {
@@ -1197,6 +1197,37 @@
       },
       "tolerance": 1e-09,
       "handcheck": "E1 = ħ²π²/(2m*w²) = (1.054571817e-34)²π²/(2×0.067×9.1093837015e-31×(6e-9)²)/1.602176634e-19 = 0.15589973555387052 eV",
+      "evidence": "data"
+    },
+    {
+      "id": "semi_physics-v387-001",
+      "course": "semi_physics",
+      "point": "semi_physics.base.ch09.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "刘恩科《半导体物理学》",
+        "chapter": "第9章 MOS 结构",
+        "page": null,
+        "note": "对称 CMOS 反相器 VTC/噪声容限教材模型"
+      },
+      "cap": "对称 CMOS 反相器（VDD=5V、Vtn=Vtp=0.7V、kn=kp=1e−4A/V²）的 VM、VIL/VIH 与 NML/NMH",
+      "spec": {
+        "op": "cmos_inverter",
+        "vdd": 5,
+        "vtn": 0.7,
+        "vtp": 0.7,
+        "kn": 0.0001,
+        "kp": 0.0001
+      },
+      "expected": {
+        "vm_v": 2.5,
+        "vil_v": 2.05,
+        "vih_v": 2.95,
+        "nml_v": 2.05,
+        "nmh_v": 2.05
+      },
+      "tolerance": 1e-06,
+      "handcheck": "对称 kn=kp、Vtn=Vtp → VM=VDD/2=2.5V；Vov=1.8V；dVout/dVin=−1 数值解 VIL≈2.05V、VIH≈2.95V；NML=VIL−0=2.05V，NMH=5−VIH=2.05V",
       "evidence": "data"
     }
   ]

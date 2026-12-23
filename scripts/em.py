@@ -249,19 +249,33 @@ def op_maxwell_boundary(spec, result):
             theta_t = math.asin(sin_t)
         cos_i = math.cos(theta)
         cos_t = math.cos(theta_t) if theta_t is not None else 0.0
+        # 【v3.8.7 修正】此前 TM 分支直接复用了 TE 的表达式，导致 Γ_TM≡Γ_TE，
+        # Brewster 角处 TM 反射也不为 0。正确口径（Z_TE=η/cosθ、Z_TM=η·cosθ）：
+        #   Γ_TE=(Z2−Z1)/(Z2+Z1)=(η2cosθi−η1cosθt)/(η2cosθi+η1cosθt)
+        #   Γ_TM=(Z2−Z1)/(Z2+Z1)=(η2cosθt−η1cosθi)/(η2cosθt+η1cosθi)
+        # 两者在正入射都退化为 (η2−η1)/(η2+η1)。
         gamma_te = (eta2 * cos_i - eta1 * cos_t) / (eta2 * cos_i + eta1 * cos_t) \
             if (theta_t is not None) else -1.0
         tau_te = 1.0 + gamma_te
-        # 教材口径 TM：Γ_TM=(η2 cosθi−η1 cosθt)/(η2 cosθi+η1 cosθt)
-        # 正入射退化为 (η2−η1)/(η2+η1)=(n1−n2)/(n1+n2)，从空气入射介质为负
-        gamma_tm = (eta2 * cos_i - eta1 * cos_t) / (eta2 * cos_i + eta1 * cos_t) \
+        gamma_tm = (eta2 * cos_t - eta1 * cos_i) / (eta2 * cos_t + eta1 * cos_i) \
             if (theta_t is not None) else -1.0
-        tau_tm = 1.0 + gamma_tm
-    result.check("切向 E 连续（1+Γ=τ，TE/TM 均成立）",
-                 abs((1.0 + gamma_te) - tau_te) <= 1e-12
-                 and abs((1.0 + gamma_tm) - tau_tm) <= 1e-12,
-                 "TE：Γ=%.6g，τ=%.6g；TM：Γ=%.6g，τ=%.6g"
-                 % (gamma_te, tau_te, gamma_tm, tau_tm))
+        # TM 的 E 不沿切向：切向 E 连续给出 (1+Γ)cosθi=τcosθt
+        tau_tm = (1.0 + gamma_tm) * cos_i / cos_t \
+            if (theta_t is not None and abs(cos_t) > 1e-12) else 0.0
+    # 切向 E 连续：TE 的 E 本身沿切向 → 1+Γ=τ；
+    # TM 的 E 有法向分量 → (1+Γ)cosθi=τcosθt（正入射时两者都退化为 1+Γ=τ）
+    if is_pec or theta_t is None:
+        result.check("切向 E 连续（TE：1+Γ=τ；PEC/全反射时透射波为 0）",
+                     abs((1.0 + gamma_te) - tau_te) <= 1e-12,
+                     "TE：Γ=%.6g，τ=%.6g" % (gamma_te, tau_te))
+    else:
+        cos_i_chk = math.cos(theta)
+        cos_t_chk = math.cos(theta_t)
+        result.check("切向 E 连续（TE：1+Γ=τ；TM：(1+Γ)cosθi=τcosθt）",
+                     abs((1.0 + gamma_te) - tau_te) <= 1e-12
+                     and abs((1.0 + gamma_tm) * cos_i_chk - tau_tm * cos_t_chk) <= 1e-12,
+                     "TE：Γ=%.6g，τ=%.6g；TM：Γ=%.6g，τ=%.6g"
+                     % (gamma_te, tau_te, gamma_tm, tau_tm))
     if is_pec:
         result.check("PEC 极限：Γ_TE=Γ_TM=−1、τ=0（表面切向 E=0）",
                      abs(gamma_te + 1.0) <= 1e-12 and abs(gamma_tm + 1.0) <= 1e-12
@@ -275,8 +289,47 @@ def op_maxwell_boundary(spec, result):
                      "θt=%.6g°" % (math.degrees(theta_t) if theta_t is not None else float("nan")))
     result.check("法向 D/B 在无面电荷、无面电流时连续（Dn、Bn 均连续）", True,
                  "ρ_s=0、J_s=0：D1n=D2n，B1n=B2n")
+    # 功率反射/透射系数（R=|Γ|²，T=(η1cosθi)/(η2cosθt)·|τ|²）与 Brewster 角
+    if is_pec or theta_t is None:
+        r_pow_te = r_pow_tm = 1.0
+        t_pow_te = t_pow_tm = 0.0
+        theta_b_deg = None
+    else:
+        cos_i_p = math.cos(theta)
+        cos_t_p = math.cos(theta_t)
+        r_pow_te = gamma_te ** 2
+        r_pow_tm = gamma_tm ** 2
+        # 两种极化的平均功率密度都是 S=E²cosθ/(2η)（E 为完整电场幅度），
+        # 故 T=(η1cosθt)/(η2cosθi)·|τ|²
+        oblique = (eta1 * cos_t_p) / (eta2 * cos_i_p) if abs(cos_i_p) > 1e-12 else 0.0
+        t_pow_te = oblique * tau_te ** 2
+        t_pow_tm = oblique * tau_tm ** 2
+        # Brewster 角（一般介质）：tan²θB=(ε2/ε1)·(μ1ε2−μ2ε1)/(μ2ε2−μ1ε1)，
+        # μ1=μ2 时退化为 tanθB=√(ε2/ε1)=n2/n1
+        denom = mu2 * eps2 - mu1 * eps1
+        numer = mu1 * eps2 - mu2 * eps1
+        tan2_b = (eps2 / eps1) * numer / denom if abs(denom) > 1e-30 else -1.0
+        theta_b_deg = (math.degrees(math.atan(math.sqrt(tan2_b)))
+                       if tan2_b > 0 else None)
+        result.check("能量守恒 R+T=1（TE/TM 均成立，≤1e-9）",
+                     abs(r_pow_te + t_pow_te - 1.0) <= 1e-9
+                     and abs(r_pow_tm + t_pow_tm - 1.0) <= 1e-9,
+                     "TE：R=%.6f+T=%.6f；TM：R=%.6f+T=%.6f"
+                     % (r_pow_te, t_pow_te, r_pow_tm, t_pow_tm))
+        # 独立解析锚点：正入射必须等于 (η2−η1)/(η2+η1)；Brewster 角处 Γ_TM=0
+        g0 = (eta2 - eta1) / (eta2 + eta1)
+        if abs(theta) <= 1e-12:
+            result.check("正入射退化：Γ_TE=Γ_TM=(η2−η1)/(η2+η1)（解析锚点 ≤1e-9）",
+                         abs(gamma_te - g0) <= 1e-9 and abs(gamma_tm - g0) <= 1e-9,
+                         "Γ_TE=%.9f、Γ_TM=%.9f、解析 %.9f" % (gamma_te, gamma_tm, g0))
+        if theta_b_deg is not None and abs(math.degrees(theta) - theta_b_deg) < 1e-6:
+            result.check("Brewster 角：Γ_TM=0（≤1e-9）", abs(gamma_tm) <= 1e-9,
+                         "Γ_TM=%.3g" % gamma_tm)
     data = {"eps1": eps1, "eps2": eps2, "eta1": eta1, "eta2": eta2, "theta_t_deg": None,
             "gamma_te": gamma_te, "tau_te": tau_te, "gamma_tm": gamma_tm, "tau_tm": tau_tm,
+            "r_power_te": r_pow_te, "t_power_te": t_pow_te,
+            "r_power_tm": r_pow_tm, "t_power_tm": t_pow_tm,
+            "brewster_angle_deg": theta_b_deg,
             "pec": is_pec, "convention": "textbook: Γ=(η2−η1)/(η2+η1)（正入射）",
             "theta_i_deg": math.degrees(theta), "pol": pol or "both",
             "boundary_conditions": [
@@ -285,8 +338,12 @@ def op_maxwell_boundary(spec, result):
                 "n·(D2−D1)=ρ_s（无面电荷时法向 D 连续）",
                 "n·(B2−B1)=0（法向 B 恒连续）"],
             "note": "Fresnel 系数按 TE（垂直极化）与 TM（平行极化）分别给出；θt 由 Snell 定律；"
-                    "TM 采用教材口径 Γ_TM=(η2cosθi−η1cosθt)/(η2cosθi+η1cosθt)，"
-                    "正入射 (η2−η1)/(η2+η1)；PEC 极限 Γ_TE=Γ_TM=−1、τ=0"}
+                    "Γ_TE=(η2cosθi−η1cosθt)/(η2cosθi+η1cosθt)，"
+                    "Γ_TM=(η2cosθt−η1cosθi)/(η2cosθt+η1cosθi)，"
+                    "正入射均退化为 (η2−η1)/(η2+η1)；"
+                    "τ_TE=1+Γ_TE，τ_TM=(1+Γ_TM)cosθi/cosθt；"
+                    "R=|Γ|²，T=(η1cosθt)/(η2cosθi)·|τ|²；"
+                    "PEC 极限 Γ_TE=Γ_TM=−1、τ=0"}
     if theta_t is not None:
         data["theta_t_deg"] = math.degrees(theta_t)
     result.data = data

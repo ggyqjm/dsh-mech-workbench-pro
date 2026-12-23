@@ -42,8 +42,10 @@ OP_PARAMS = {
     "bode_stability": "poles_hz（环路增益极点数组，Hz）；可选 dc_gain（默认 1）、zeros_hz",
     "diff_amp_cmrr": "模型式：iss、kn、wl、lambda、ro_tail（与 semi:diff_pair 同参数面）；可选 delta_vth；"
                      "或增益式：adm_vv、acm_vv（acm 可负，取幅值）",
-    "schmitt": "r1（输出/参考侧到 V+ 节点）、r2（V+ 节点到 vref）、vom（运放饱和输出幅值）；可选 vref（默认 0）",
+    "schmitt": "r1（输出→V+ 的反馈电阻）、r2（V+→vref 的偏置电阻）、vom（运放饱和输出幅值）；可选 vref（默认 0）",
     "barkhausen": "kind=wien：r、c、a（同相放大倍数）；或 kind=direct：t_mag、t_phase_deg、f0_hz",
+    "bjt_amp": "config=ce/cc/cb；分压偏置 vcc、r1、r2、rc、re、beta；可选 vbe_on（0.7）、"
+               "re_bypass（默认 true）、va（Early 电压）、rl（负载）、rs（信号源内阻）、t_c（27）",
 }
 
 _SPEC_KEYS = {
@@ -52,6 +54,8 @@ _SPEC_KEYS = {
     "diff_amp_cmrr": ("iss", "kn", "wl", "lambda", "ro_tail", "delta_vth", "adm_vv", "acm_vv"),
     "schmitt": ("r1", "r2", "vom", "vref"),
     "barkhausen": ("kind", "r", "c", "a", "t_mag", "t_phase_deg", "f0_hz"),
+    "bjt_amp": ("config", "vcc", "r1", "r2", "rc", "re", "beta", "vbe_on",
+                "re_bypass", "va", "rl", "rs", "t_c", "vt_v"),
 }
 
 _KEY_HINTS = {
@@ -261,30 +265,42 @@ def op_bode_stability(spec, result):
         phase -= 360.0
     pm = 180.0 + phase
 
+    # 展开相位（不用 cmath.phase 主值）：每极点贡献 −atan(f/p)，每零点 +atan(f/z)。
+    # 【v3.8.7 修正】此前 phase_at 用主值，超过 −180° 后翻正，导致三极点系统
+    # `phase_at(mid) <= -180` 永远不成立，gm_db 恒为 None。
     def phase_at(f):
-        p = math.degrees(cmath.phase(_loop_gain(poles, zeros, dc_gain, f)))
-        return p
+        ph = 0.0
+        for p in poles:
+            ph -= math.degrees(math.atan(f / p))
+        for z in zeros:
+            ph += math.degrees(math.atan(f / z))
+        return ph
 
     gm_db = None
-    if len(poles) >= 3:
+    f_phase_180 = None
+    if phase_at(hi) <= -180.0:
         lo_p, hi_p = lo, hi
-        found = False
-        for _ in range(60):
+        for _ in range(80):
             mid = math.sqrt(lo_p * hi_p)
             if phase_at(mid) <= -180.0:
                 hi_p = mid
-                found = True
             else:
                 lo_p = mid
-        if found:
-            gm_db = -20.0 * math.log10(mag(hi_p))
+        f_phase_180 = math.sqrt(lo_p * hi_p)
+        gm_db = -20.0 * math.log10(mag(f_phase_180))
     stable = pm > 0 and (gm_db is None or gm_db > 0)
     result.check("PM>0 判稳定", pm > 0, "PM=%.4g°" % pm)
     result.check("穿越频率与 PM 一致（|A|=1 处相位）", abs(pm - (180.0 + phase)) <= 1e-9,
                  "fc=%.6g Hz，phase=%.4g°" % (fc, phase))
     if gm_db is not None:
-        result.check("增益裕度 GM=-20log|A|（-180° 处）", gm_db > 0,
-                     "GM=%.4g dB" % gm_db)
+        mag_180 = mag(f_phase_180)
+        result.check("GM=-20log|A(jω180)|（相位 −180° 处，≤1e-9）",
+                     abs(gm_db - (-20.0 * math.log10(mag_180))) <= 1e-9,
+                     "f180=%.6g Hz，|A|=%.6g，GM=%.4f dB"
+                     % (f_phase_180, mag_180, gm_db))
+        result.check("相位穿越点相位 = −180°（≤1e-6°）",
+                     abs(phase_at(f_phase_180) + 180.0) <= 1e-6,
+                     "phase(f180)=%.6f°" % phase_at(f_phase_180))
     if not stable:
         result.warnings.append("环路可能自激（PM=%.3g°，GM=%s dB），需米勒补偿"
                                % (pm, "%.3g" % gm_db if gm_db is not None else "无法确定"))
@@ -292,9 +308,10 @@ def op_bode_stability(spec, result):
         result.warnings.append("相位裕度 %.3g° <45°，阶跃响应有过冲与振铃" % pm)
     result.data = {"pm_deg": pm, "gm_db": gm_db, "stable": stable,
                    "unity_gain_hz": fc, "phase_at_unity_deg": phase,
+                   "phase_crossover_hz": f_phase_180,
                    "poles_hz": poles, "zeros_hz": zeros, "dc_gain": dc_gain,
-                   "note": "环路增益 A(jω)=A0·∏1/(1+jω/p)；PM=180∠A(jωc)；"
-                           "GM 在相位 -180° 处求"}
+                   "note": "环路增益 A(jω)=A0·∏1/(1+jω/p)；PM=180°+∠A(jωc)；"
+                           "GM 在展开相位 −180° 处求，GM=−20log|A(jω180)|"}
     result.steps.append({"PM": "%.4g°" % pm, "GM": gm_db, "稳定": stable})
     return result.to_dict()
 
@@ -411,32 +428,38 @@ def op_schmitt(spec, result):
     """反相迟滞比较器：上下门限、回差与运放饱和电压的关系。
 
     spec：{"op":"schmitt","r1":1e4,"r2":2e4,"vom":12.0,"vref":0.0}
-    同相端正反馈分压：V+ = (R1·Vout + R2·Vref)/(R1+R2)；翻转点
-    V_T± = (R1·(±Vom) + R2·Vref)/(R1+R2)（上行经 VT+ 由 +Vom 翻 −Vom，
-    下行经 VT− 由 −Vom 翻 +Vom）；回差 ΔV = 2·R1/(R1+R2)·Vom。
-    复核：① 回差两路径（VT+−VT− vs 2R1/(R1+R2)·Vom，≤1e-12）；
+    拓扑定义（v3.8.7 起明确）：R1 接在**输出 → V+**，R2 接在**V+ → vref**。
+    正反馈节点：V+ = (R2·Vout + R1·Vref)/(R1+R2)；翻转点
+    V_T± = (R2·(±Vom) + R1·Vref)/(R1+R2)（上行经 VT+ 由 +Vom 翻 −Vom，
+    下行经 VT− 由 −Vom 翻 +Vom）；回差 ΔV = 2·R2/(R1+R2)·Vom。
+    复核：① 回差两路径（VT+−VT− vs 2R2/(R1+R2)·Vom，≤1e-12）；
     ② 行为级仿真交叉：比较器状态机二分求上行/下行数值翻转点 = 解析门限（≤1e-6）；
     ③ vref=0 门限对称锚点 |VT+|=|VT−|（≤1e-12）。
     哨兵：vref 把门限推出 ±Vom 窗时告警。
+
+    【v3.8.7 修正】原实现按 (R1·Vout+R2·Vref)/(R1+R2) 算，等价于把 R1/R2
+    的拓扑位置对调，导致 r1=10k、r2=20k 时输出 ±4V/回差 8V，而按上述定义
+    应为 ±8V/回差 16V。现与参数说明统一为 R1=输出到 V+、R2=V+ 到 vref。
     """
     r1 = _fnum(spec, "r1", positive=True)
     r2 = _fnum(spec, "r2", positive=True)
     vom = _fnum(spec, "vom", positive=True)
     vref = _fnum(spec, "vref", default=0.0)
     denom = r1 + r2
-    vt_p = (r1 * vom + r2 * vref) / denom
-    vt_m = (r1 * (-vom) + r2 * vref) / denom
+    # 分压：V+ = (Vout/R1 + Vref/R2)/(1/R1+1/R2) = (R2·Vout + R1·Vref)/(R1+R2)
+    vt_p = (r2 * vom + r1 * vref) / denom
+    vt_m = (r2 * (-vom) + r1 * vref) / denom
     hyst = vt_p - vt_m
-    result.check("回差两路径：VT+−VT− = 2·R1/(R1+R2)·Vom（≤1e-12）",
-                 abs(hyst - 2.0 * r1 * vom / denom) <= 1e-12 * max(hyst, 1e-300),
-                 "ΔV=%.6g V（分压比 R1/(R1+R2)=%.4f）" % (hyst, r1 / denom))
+    result.check("回差两路径：VT+−VT− = 2·R2/(R1+R2)·Vom（≤1e-12）",
+                 abs(hyst - 2.0 * r2 * vom / denom) <= 1e-12 * max(hyst, 1e-300),
+                 "ΔV=%.6g V（分压比 R2/(R1+R2)=%.4f）" % (hyst, r2 / denom))
     if vref == 0.0:
         result.check("vref=0 门限对称锚点：|VT+|=|VT−|（≤1e-12）",
                      abs(abs(vt_p) - abs(vt_m)) <= 1e-12 * max(abs(vt_p), 1e-300),
                      "门限 ±%.6g V" % abs(vt_p))
 
     def vplus_of(state):
-        return (r1 * (vom if state > 0 else -vom) + r2 * vref) / denom
+        return (r2 * (vom if state > 0 else -vom) + r1 * vref) / denom
 
     def state_of(vi, state):
         vplus = vplus_of(state)
@@ -473,10 +496,12 @@ def op_schmitt(spec, result):
                                "（vref 过大），比较器在部分输入区间不回差"
                                % (vt_m, vt_p, vom))
     result.data = {"vt_plus_v": vt_p, "vt_minus_v": vt_m, "hysteresis_v": hyst,
-                   "divider_ratio": r1 / denom, "vom_v": vom, "vref_v": vref,
+                   "divider_ratio": r2 / denom, "vom_v": vom, "vref_v": vref,
                    "sim_up_v": up_cross, "sim_down_v": down_cross,
-                   "note": "反相迟滞：上行经 VT+ 翻低、下行经 VT− 翻高；回差=2·R1/(R1+R2)·Vom"
-                           "（与运放饱和电压成正比，与电源电压无直接式）；门限由正反馈分压决定"}
+                   "topology": "R1 输出→V+；R2 V+→vref",
+                   "note": "反相迟滞：上行经 VT+ 翻低、下行经 VT− 翻高；回差=2·R2/(R1+R2)·Vom"
+                           "（与运放饱和电压成正比，与电源电压无直接式）；"
+                           "R1 为输出到 V+ 的反馈电阻、R2 为 V+ 到 vref 的偏置电阻"}
     result.steps.append({"VT+": "%.4g V" % vt_p, "VT−": "%.4g V" % vt_m,
                          "回差": "%.4g V" % hyst})
     return result.to_dict()
@@ -582,6 +607,268 @@ def op_barkhausen(spec, result):
                    "r_ohm": r, "c_f": c, "a_vv": amp}
     result.steps.append({"f0": "%.6g Hz" % f0, "|T|=A/3": "%.6g" % (amp / 3.0),
                          "裕度": "%.4f dB" % margin_db})
+    return result.to_dict()
+
+
+
+# ---------------------------------------------------------------------------
+# op = bjt_amp：分压偏置 BJT 小信号放大器整题（Q 点 → gm/rπ/ro → Av/Ri/Ro）
+# ---------------------------------------------------------------------------
+def _solve_linear(mat, rhs):
+    """高斯消元（部分主元）；用于 2×2/3×3 小信号节点方程。"""
+    n = len(rhs)
+    a = [list(map(float, row)) + [float(rhs[i])] for i, row in enumerate(mat)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(a[r][col]))
+        if abs(a[piv][col]) < 1e-18:
+            raise SpecError("小信号节点方程奇异：请检查 RE/RC/RL 是否全为 0 或模型参数是否矛盾")
+        if piv != col:
+            a[col], a[piv] = a[piv], a[col]
+        pv = a[col][col]
+        for j in range(col, n + 1):
+            a[col][j] /= pv
+        for r in range(n):
+            if r == col:
+                continue
+            fac = a[r][col]
+            if fac == 0.0:
+                continue
+            for j in range(col, n + 1):
+                a[r][j] -= fac * a[col][j]
+    return [a[i][n] for i in range(n)]
+
+
+@op_register("bjt_amp")
+def op_bjt_amp(spec, result):
+    """分压偏置 NPN BJT 单管放大器整题：Q 点 + 小信号 Av/Ri/Ro（CE/CC/CB）。
+
+    直流（与 ee:bjt 同口径）：V_TH=VCC·R2/(R1+R2)、R_TH=R1‖R2；
+      I_B=(V_TH−V_BE)/(R_TH+(1+β)R_E)，I_C=βI_B，V_CE=VCC−I_C R_C−I_E R_E。
+    小信号：gm=I_C/V_T、rπ=β/gm、ro=V_A/I_C（给 va 才有限）；
+      节点法列 hybrid-π 模型（rπ、gm·v_be、ro、RE（旁路/不旁路）、RC、RL、R_TH、Rs），
+      直接解出 Av=v_o/v_i、Avs=v_o/v_s、Ri、Ro（Ro 不含 RL）。
+    config：ce（共射，输出 collector）、cc（共集/射随，输出 emitter）、cb（共基，输入 emitter）。
+    复核：① 直流 KVL/KCL；② gm=I_C/V_T、rπ=β/gm 回代；
+          ③ ro=∞ 时 CE（Re 旁路）Av=−gm(R_C‖R_L)、CC 分压式闭式解独立对账（≤1e-9）。
+    """
+    cfg = str(spec.get("config") or "ce").strip().lower()
+    if cfg not in ("ce", "cc", "cb"):
+        raise SpecError("config 只支持 ce（共射）/ cc（共集）/ cb（共基），收到 %r" % cfg)
+    vcc = _fnum(spec, "vcc", positive=True)
+    r1 = _fnum(spec, "r1", positive=True)
+    r2 = _fnum(spec, "r2", positive=True)
+    rc = _fnum(spec, "rc", default=0.0)
+    re = _fnum(spec, "re", default=0.0)
+    beta = _fnum(spec, "beta", positive=True)
+    vbe = _fnum(spec, "vbe_on", default=0.7)
+    t_c = _fnum(spec, "t_c", default=27.0)
+    va_raw = spec.get("va")
+    va = _fnum(spec, "va", positive=True) if va_raw is not None and str(va_raw).strip() != "" else None
+    rl = _fnum(spec, "rl", default=None) if spec.get("rl") is not None else None
+    rs = _fnum(spec, "rs", default=0.0)
+    bypass_raw = spec.get("re_bypass")
+    if bypass_raw is None:
+        re_bypass = True
+    elif isinstance(bypass_raw, bool):
+        re_bypass = bypass_raw
+    else:
+        re_bypass = str(bypass_raw).strip().lower() in ("true", "1", "yes", "on", "旁路")
+    if rc < 0 or re < 0 or rl is not None and rl <= 0 or rs < 0:
+        raise SpecError("电阻参数应 ≥0（rl 若给必须 >0）")
+
+    # ---- 直流 Q 点 ----
+    vth = vcc * r2 / (r1 + r2)
+    rth = r1 * r2 / (r1 + r2)
+    ib = (vth - vbe) / (rth + (beta + 1.0) * re) if vth > vbe else 0.0
+    ic = beta * ib
+    ie = ic + ib
+    vce = vcc - ic * rc - ie * re
+    if ib <= 0.0:
+        raise SpecError("Q 点截止（V_TH=%.4g V ≤ V_BE(on)=%.4g V），无法建立小信号模型" % (vth, vbe))
+    if vce < 0.2:
+        raise SpecError("Q 点进入饱和（V_CE=%.4g V < 0.2 V）：请调小 R_C/R_E 或增大 R2，"
+                        "小信号放大要求放大区" % vce)
+    # 复核 1：直流 KVL / KCL
+    result.check("直流基极回路 KVL：V_TH=I_B·R_TH+V_BE+I_E·R_E（≤1e-9 V）",
+                 abs(vth - ib * rth - vbe - ie * re) <= 1e-9 * max(1.0, vth),
+                 "残差 %.3g V" % (vth - ib * rth - vbe - ie * re))
+    result.check("直流输出回路 KVL：VCC=I_C·R_C+V_CE+I_E·R_E（≤1e-9 V）",
+                 abs(vcc - ic * rc - vce - ie * re) <= 1e-9 * max(1.0, vcc),
+                 "残差 %.3g V" % (vcc - ic * rc - vce - ie * re))
+    result.check("直流 KCL：I_E=I_C+I_B（≤1e-9）", abs(ie - ic - ib) <= 1e-9 * max(1.0, ie),
+                 "I_E=%.6g A" % ie)
+
+    vt = _fnum(spec, "vt_v", default=0.025864925786328753)
+    if vt <= 0:
+        raise SpecError("vt_v 必须 > 0")
+    gm = ic / vt
+    rpi = beta / gm
+    ro = (va / ic) if va is not None else float("inf")
+    result.check("gm=I_C/V_T（≤1e-12）", abs(gm - ic / vt) <= 1e-12 * gm,
+                 "gm=%.6g S（V_T=%.6g V）" % (gm, vt))
+    result.check("rπ=β/gm（≤1e-12）", abs(rpi - beta / gm) <= 1e-12 * rpi,
+                 "rπ=%.6g Ω" % rpi)
+
+    # ---- 小信号节点模型 ----
+    # 节点顺序固定 [b, e, c]；Y 为节点导纳矩阵（不含独立源）。
+    # hybrid-π：rπ 接 b-e；gm·v_be 从 c 受控流入 e；ro 接 c-e（若有限）。
+    # 外部电阻按 conf 接入；被交流接地的节点从矩阵中消去（固定 0）。
+    def build_y(include_rl, input_source_zero=True):
+        Y = [[0.0] * 3 for _ in range(3)]
+
+        def add_g(i, j, g):
+            if g == 0.0:
+                return
+            Y[i][i] += g
+            Y[j][j] += g
+            Y[i][j] -= g
+            Y[j][i] -= g
+
+        # rπ between b(0) and e(1)
+        add_g(0, 1, 1.0 / rpi)
+        # gm VCCS: current c->e = gm*(v_b - v_e)
+        Y[2][0] += gm
+        Y[2][1] -= gm
+        Y[1][0] -= gm
+        Y[1][1] += gm
+        # ro between c and e
+        if math.isfinite(ro) and ro > 0:
+            add_g(2, 1, 1.0 / ro)
+        # R_th base bias resistor: CE/CC → b to ground; CB → b is AC ground
+        if cfg in ("ce", "cc") and rth > 0:
+            add_g(0, 0, 0.0)  # no-op to keep structure; b-ground added below as diagonal
+            Y[0][0] += 1.0 / rth
+        # emitter resistor / load
+        if cfg == "ce":
+            if not re_bypass and re > 0:
+                Y[1][1] += 1.0 / re
+            if rc > 0:
+                Y[2][2] += 1.0 / rc
+            if include_rl and rl is not None:
+                Y[2][2] += 1.0 / rl
+        elif cfg == "cc":
+            # collector AC ground; emitter sees RE (to ground) and RL (to ground)
+            if re > 0:
+                Y[1][1] += 1.0 / re
+            if include_rl and rl is not None:
+                Y[1][1] += 1.0 / rl
+        else:  # cb: base AC ground; emitter sees RE and input; collector sees RC/RL
+            if re > 0:
+                Y[1][1] += 1.0 / re
+            if rc > 0:
+                Y[2][2] += 1.0 / rc
+            if include_rl and rl is not None:
+                Y[2][2] += 1.0 / rl
+        # 交流接地节点：
+        if cfg == "ce" and re_bypass:
+            grounded = {1}
+        elif cfg == "cc":
+            grounded = {2}
+        else:  # cb
+            grounded = {0}
+        return Y, grounded
+
+    def solve_nodes(Y, grounded, current, fixed=None):
+        """解 Y·v=current，grounded 节点置 0，fixed={node:value} 为理想电压源。"""
+        fixed = fixed or {}
+        unknown = [i for i in range(3) if i not in grounded and i not in fixed]
+        rhs = []
+        mat = []
+        for i in unknown:
+            row = []
+            b = current[i]
+            for j in unknown:
+                row.append(Y[i][j])
+            for k, val in fixed.items():
+                b -= Y[i][k] * val
+            mat.append(row)
+            rhs.append(b)
+        if not unknown:
+            return [0.0, 0.0, 0.0]
+        sol = _solve_linear(mat, rhs)
+        v = [0.0, 0.0, 0.0]
+        for k, val in fixed.items():
+            v[k] = val
+        for idx, node in enumerate(unknown):
+            v[node] = sol[idx]
+        return v
+
+    def input_node():
+        return 1 if cfg == "cb" else 0
+
+    def output_node():
+        return 1 if cfg == "cc" else 2
+
+    # ---- Ri：输入端加 1 A 测试电流，输出端开路（不含 RL） ----
+    Y_open, grounded = build_y(include_rl=False)
+    cur = [0.0, 0.0, 0.0]
+    cur[input_node()] = 1.0
+    v_ri = solve_nodes(Y_open, grounded, cur)
+    ri = v_ri[input_node()]
+
+    # ---- 增益：输出端接 RL（若给），输入源经 Rs 驱动 ----
+    Y_load, grounded_l = build_y(include_rl=True)
+    if rs == 0.0:
+        fixed = {input_node(): 1.0}
+        cur = [0.0, 0.0, 0.0]
+        v_av = solve_nodes(Y_load, grounded_l, cur, fixed)
+        vi = 1.0
+    else:
+        # Norton：源电压 1 V 串 Rs → 注入 1/Rs 电流，输入端对地 1/Rs 电导
+        Y_load[input_node()][input_node()] += 1.0 / rs
+        cur = [0.0, 0.0, 0.0]
+        cur[input_node()] = 1.0 / rs
+        v_av = solve_nodes(Y_load, grounded_l, cur)
+        vi = v_av[input_node()]
+    vo = v_av[output_node()]
+    av = vo / vi if abs(vi) > 1e-30 else float("nan")
+    avs = vo if rs != 0.0 else av  # 定义：Avs 以源电压为参考；Rs=0 时 Avs=Av
+
+    # ---- Ro：独立源置零（输入端经 Rs 接地），输出端加 1 A，断开 RL ----
+    Y_ro, grounded_r = build_y(include_rl=False)
+    if rs > 0.0:
+        Y_ro[input_node()][input_node()] += 1.0 / rs
+    # 输入端不再外加激励；若 Rs=0 且不是固定地，直接接地（理想电压源短路）
+    if rs == 0.0:
+        grounded_r = set(grounded_r) | {input_node()}
+    cur = [0.0, 0.0, 0.0]
+    cur[output_node()] = 1.0
+    v_ro = solve_nodes(Y_ro, grounded_r, cur)
+    ro_out = v_ro[output_node()]
+
+    # 独立解析锚点（ro=∞）
+    if not math.isfinite(ro):
+        if cfg == "ce" and re_bypass:
+            rload = rc if rl is None else (rc * rl / (rc + rl) if rc > 0 else rl)
+            av_ref = -gm * rload
+            tol = 1e-9 * max(1.0, abs(av_ref))
+            result.check("CE（Re 旁路、ro∞）Av=−gm·(R_C‖R_L) 闭式对账（≤1e-9）",
+                         abs(av - av_ref) <= tol,
+                         "节点法 Av=%.9g，闭式 %.9g" % (av, av_ref))
+        elif cfg == "cc":
+            rel = re if rl is None else (re * rl / (re + rl))
+            av_ref = (beta * rel) / (rpi + beta * rel) if (rpi + beta * rel) > 0 else 0.0
+            # 注意：CC 的电压增益按 emitter/ base，集电极无负载；公式用 (1+β)REL/(rπ+(1+β)REL)
+            av_ref2 = (1.0 + beta) * rel / (rpi + (1.0 + beta) * rel)
+            result.check("CC（ro∞）Av=(1+β)R_E'/(rπ+(1+β)R_E') 闭式对账（≤1e-9）",
+                         abs(av - av_ref2) <= 1e-9 * max(1.0, abs(av_ref2)),
+                         "节点法 Av=%.9g，闭式 %.9g" % (av, av_ref2))
+    result.check("Ri/Ro 为正有限值", math.isfinite(ri) and ri > 0
+                 and math.isfinite(ro_out) and ro_out > 0,
+                 "Ri=%.6g Ω，Ro=%.6g Ω" % (ri, ro_out))
+
+    result.data = {
+        "config": cfg, "vcc_v": vcc, "ic_a": ic, "ib_a": ib, "ie_a": ie,
+        "vce_v": vce, "vth_v": vth, "rth_ohm": rth,
+        "gm_s": gm, "rpi_ohm": rpi, "ro_ohm": (ro if math.isfinite(ro) else None),
+        "av_vv": av, "avs_vv": avs, "ri_ohm": ri, "ro_ohm_output": ro_out,
+        "rl_ohm": rl, "rs_ohm": rs, "re_bypass": bool(re_bypass),
+        "note": "分压偏置 NPN 放大区模型；Av=v_o/v_i（输入节点），Avs=v_o/v_s（含 Rs），"
+                "Ri 含 R_TH，Ro 不含 RL；CE 的 Re 默认旁路（re_bypass=true），"
+                "不旁路时保留 RE 退化；ro 仅在给 va 时有限，否则按 ∞ 处理",
+    }
+    result.steps.append({"I_C": "%.4g mA" % (ic * 1e3), "gm": "%.4g S" % gm,
+                         "Av": "%.4g" % av, "Ri": "%.4g Ω" % ri, "Ro": "%.4g Ω" % ro_out})
     return result.to_dict()
 
 

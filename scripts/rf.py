@@ -67,13 +67,13 @@ _SPEC_KEYS = {
     "waveguide": ("a", "b", "m", "n", "f", "er"),
     "antenna": ("f", "length"),
     "microstrip": ("w", "h", "t", "er", "tanD", "freq", "z0_target"),
-    "fresnel": ("n1", "n2", "er1", "er2", "theta_i", "pol", "convention", "pec"),
+    "fresnel": ("n1", "n2", "er1", "er2", "theta_i", "theta_i_deg", "pol", "convention", "pec"),
     "yparams": ("y11", "y12", "y21", "y22", "f_hz", "s11", "s12", "s21", "s22",
                 "gm_s", "cpi_f", "cmu_f"),
     "mixer": ("f_rf_hz", "f_lo_hz", "p_rf_mw", "p_if_mw", "p1db_dbm", "image_reject_db"),
     "phasenoise": ("f0_hz", "q", "f_offset_hz", "p0_w", "f_noise", "f_corner_1f_hz", "T"),
     "stability": ("s11", "s12", "s21", "s22"),
-    "fresnel_multilayer": ("n_in", "n_out", "layers", "theta_i_deg", "lambda0_m", "pol"),
+    "fresnel_multilayer": ("n_in", "n_out", "layers", "theta_i", "theta_i_deg", "lambda0_m", "pol"),
     "waveguide_mode": ("a_m", "b_m", "m", "n", "f_hz", "er"),
     "polarization": ("ex_v_m", "ey_v_m", "phase_deg", "direction"),
     "array_factor": ("n_elements", "d_over_lambda", "beta_deg"),
@@ -921,7 +921,7 @@ def op_fresnel(spec, result):
     n2 = _finite_num(n2, "n2")
     if n1 <= 0 or n2 <= 0:
         raise SpecError("n1/n2 必须 > 0")
-    theta_i_deg = _fnum(spec, "theta_i", default=0.0)
+    theta_i_deg = _theta_deg(spec, "fresnel")
     if not (0.0 <= theta_i_deg < 90.0):
         raise SpecError("theta_i（入射角，度）必须在 [0, 90)，收到 %r" % theta_i_deg)
     pol = str(spec.get("pol") or "").strip().lower()
@@ -1060,14 +1060,16 @@ OP_PARAMS = {
     "waveguide": "a、b（宽/窄边 m）、m、n（模式指标）、f、er（默认 1）",
     "antenna": "f；可选 length（m，给 l/λ 比值与公式区判断）",
     "microstrip": "w、h、er、freq；可选 t（导体厚，默认 0）、tanD（默认 0）、z0_target（给则反解宽度）",
-    "fresnel": "n1/n2（或 er1/er2）、theta_i（度）；可选 pol（te/tm，空=双输出）、"
+    "fresnel": "n1/n2（或 er1/er2）、theta_i 或 theta_i_deg（度，两个名字等价，"
+               "同时给出且不等会报错）；可选 pol（te/tm，空=双输出）、"
                "convention（textbook 默认/hecht）、pec（true=理想导体极限）",
     "yparams": "y11/y12/y21/y22（复数 \"a+bj\" 或 {re,im}）；可选 f_hz、s11..s22（算 K）、"
                "gm_s/cpi_f/cmu_f（算 fT）",
     "mixer": "f_rf_hz、f_lo_hz；可选 p_rf_mw、p_if_mw（算 CL）、p1db_dbm、image_reject_db",
     "phasenoise": "f0_hz、q、f_offset_hz、p0_w；可选 f_noise、f_corner_1f_hz、T",
     "stability": "s11/s12/s21/s22（复数）；输出 K/Δ/稳定圆",
-    "fresnel_multilayer": "n_out、layers（[{n,d_m,kappa?}]）、theta_i_deg；可选 n_in、lambda0_m、pol",
+    "fresnel_multilayer": "n_out、layers（[{n,d_m,kappa?}]）、theta_i 或 theta_i_deg"
+                          "（度，两个名字等价）；可选 n_in、lambda0_m、pol",
     "waveguide_mode": "a_m、f_hz、m、n；可选 b_m、er",
     "polarization": "ex_v_m；可选 ey_v_m、phase_deg（Δφ=φy−φx）、direction（+z 默认/−z）",
     "array_factor": "n_elements、d_over_lambda、beta_deg",
@@ -1260,16 +1262,50 @@ def op_stability(spec, result):
 # op = fresnel_multilayer：多层介质特征矩阵
 # ---------------------------------------------------------------------------
 def _z_wave(n_complex, cos_theta, pol):
+    """斜入射波阻抗（教材口径）。
+
+    TE（s 偏振，电场垂直入射面）：Z_TE = η / cosθ
+    TM（p 偏振，电场平行入射面）：Z_TM = η · cosθ
+    其中 η = η0 / n。
+
+    【v3.8.7 修正】此前 TE 写成 η·cosθ、TM 写成 η/cosθ（两者互换），导致
+    fresnel_multilayer 的 TE/TM 反射率互换，且与单界面 fresnel 在 N=1、d=0
+    时互相矛盾。正确性锚点：Γ=(Z2−Z1)/(Z2+Z1)，TE 化简为
+    (n1cosθi−n2cosθt)/(n1cosθi+n2cosθt)，TM 化简为
+    (n1cosθt−n2cosθi)/(n1cosθt+n2cosθi)，与单界面 fresnel 完全一致。
+    """
     eta0 = 376.730313668
     eta = eta0 / n_complex
-    return eta * cos_theta if pol == "te" else eta / cos_theta
+    return eta / cos_theta if pol == "te" else eta * cos_theta
+
+
+def _theta_deg(spec, op_name):
+    """入射角统一入口：theta_i 与 theta_i_deg 两个名字都认，且都不再被静默忽略。
+
+    【v3.8.7 修正】fresnel 只认 theta_i、fresnel_multilayer 只认 theta_i_deg，
+    传错名字会被静默当成 0°（正入射）给出错误结果而不报错。现在：
+    - 只有一个名字出现 → 用它；
+    - 两个都出现且相等 → 用它；
+    - 两个都出现但不等 → SpecError（避免"看起来算了其实取了另一个"）。
+    """
+    has_a = spec.get("theta_i") is not None and str(spec.get("theta_i")).strip() != ""
+    has_b = (spec.get("theta_i_deg") is not None
+             and str(spec.get("theta_i_deg")).strip() != "")
+    if not has_a and not has_b:
+        return 0.0
+    val_a = _fnum(spec, "theta_i") if has_a else None
+    val_b = _fnum(spec, "theta_i_deg") if has_b else None
+    if val_a is not None and val_b is not None and abs(val_a - val_b) > 1e-12:
+        raise SpecError("theta_i=%.6g 与 theta_i_deg=%.6g 同时给出且不相等，"
+                        "请只保留一个（%s）" % (val_a, val_b, op_name))
+    return val_a if val_a is not None else val_b
 
 
 @_reg("fresnel_multilayer")
 def op_fresnel_multilayer(spec, result):
     n_in = _fnum(spec, "n_in", default=1.0, positive=True)
     n_out = _fnum(spec, "n_out", positive=True)
-    theta = math.radians(_fnum(spec, "theta_i_deg", default=0.0))
+    theta = math.radians(_theta_deg(spec, "fresnel_multilayer"))
     pol = str(spec.get("pol") or "te").strip().lower()
     if pol not in ("te", "tm"):
         raise SpecError("pol 只支持 te / tm")
@@ -1307,13 +1343,44 @@ def op_fresnel_multilayer(spec, result):
         gamma_single = (z_out - z_in) / (z_out + z_in)
         result.check("N=1、d=0 退化到单界面 Fresnel（≤1e-12）",
                      abs(gamma - gamma_single) <= 1e-12, "Γ 差 %.2g" % abs(gamma - gamma_single))
+    # 退化自检 B（独立解析锚点，v3.8.7 新增）：与单界面 fresnel 的**闭式解**对账，
+    # 不用本 op 自己的 z_in/z_out 反推，避免"同一套错公式自洽"。
+    total_d = 0.0
+    for layer in layers:
+        if isinstance(layer, dict):
+            try:
+                total_d += float(layer.get("d_m") or 0.0)
+            except (TypeError, ValueError):
+                pass
+    sin_t = n_in / n_out * math.sin(theta)
+    if total_d == 0.0 and abs(sin_t) <= 1.0:
+        cos_i = math.cos(theta)
+        cos_t = math.sqrt(1.0 - sin_t * sin_t)
+        if pol == "te":
+            g_ref = (n_in * cos_i - n_out * cos_t) / (n_in * cos_i + n_out * cos_t)
+        else:
+            g_ref = (n_in * cos_t - n_out * cos_i) / (n_in * cos_t + n_out * cos_i)
+        result.check("零厚度与单界面闭式解一致（%s，独立解析锚点 ≤1e-9）" % pol.upper(),
+                     abs(gamma - g_ref) <= 1e-9,
+                     "矩阵法 Γ=%.9f，闭式 Γ=%.9f" % (gamma.real, g_ref))
+        theta_b = math.atan(n_out / n_in)
+        sin_tb = n_in / n_out * math.sin(theta_b)
+        if pol == "tm" and abs(sin_tb) <= 1.0:
+            cos_tb = math.sqrt(1.0 - sin_tb * sin_tb)
+            g_b = (n_in * cos_tb - n_out * math.cos(theta_b)) / (
+                n_in * cos_tb + n_out * math.cos(theta_b))
+            result.check("Brewster 角处 TM 反射系数为 0（≤1e-9）",
+                         abs(g_b) <= 1e-9, "Γ_TM(θB)=%.3g" % g_b)
     result.check("无耗多层 R+T=1（≤1e-9）", abs(r_power + t_power - 1.0) <= 1e-9,
                  "R=%.6f、T=%.6f" % (r_power, t_power))
     result.data = {"n_in": n_in, "n_out": n_out, "theta_i_deg": math.degrees(theta),
                    "pol": pol, "r_power": r_power, "t_power": t_power,
                    "gamma": _cx(gamma), "zin": _cx(z_in_total),
+                   "brewster_angle_deg": (math.degrees(math.atan(n_out / n_in))
+                                          if pol == "tm" else None),
                    "note": "特征矩阵法：每层 [cosδ, jZsinδ; jsinδ/Z, cosδ]，"
-                           "δ=2πn d cosθ/λ0；有耗层用 ñ=n(1−jκ)"}
+                           "δ=2πn d cosθ/λ0；有耗层用 ñ=n(1−jκ)；"
+                           "波阻抗 Z_TE=η/cosθ、Z_TM=η·cosθ（η=η0/n）"}
     result.steps.append({"R": r_power, "T": t_power})
     return result.to_dict()
 

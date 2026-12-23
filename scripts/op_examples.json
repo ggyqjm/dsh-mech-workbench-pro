@@ -3239,6 +3239,28 @@
         "r_source_ohm": 5000,
         "op": "adc_impedance"
       }
+    },
+    "asm_delay": {
+      "spec": {
+        "op": "asm_delay",
+        "variant": "mcs51",
+        "f_osc_hz": 12000000,
+        "kind": "single_loop",
+        "count": 250
+      },
+      "branch_seeds": [
+        {
+          "branch": "stc8h_nested",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "stc8h",
+            "f_osc_hz": 24000000,
+            "kind": "nested_loop",
+            "outer": 10,
+            "inner": 200
+          }
+        }
+      ]
     }
   },
   "rf": {
@@ -5574,6 +5596,27 @@
             "a_nm": 0.25,
             "e_v_m": 100.0
           }
+        },
+        {
+          "branch": "polynomial",
+          "spec": {
+            "op": "band",
+            "mode": "polynomial",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
         }
       ]
     },
@@ -5588,6 +5631,31 @@
         "type": "n",
         "delta_p_target": 1000000000000.0
       }
+    },
+    "cmos_inverter": {
+      "spec": {
+        "op": "cmos_inverter",
+        "vdd": 5,
+        "vtn": 0.7,
+        "vtp": 0.7,
+        "kn": 0.0001,
+        "kp": 0.0001
+      },
+      "branch_seeds": [
+        {
+          "branch": "asymmetric_lambda",
+          "spec": {
+            "op": "cmos_inverter",
+            "vdd": 3.3,
+            "vtn": 0.6,
+            "vtp": 0.7,
+            "kn": 0.0002,
+            "kp": 0.0001,
+            "lambda": 0.1,
+            "n_points": 51
+          }
+        }
+      ]
     }
   },
   "signal": {
@@ -7263,6 +7331,49 @@
           }
         }
       ]
+    },
+    "bjt_amp": {
+      "spec": {
+        "op": "bjt_amp",
+        "config": "ce",
+        "vcc": 12,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150,
+        "rl": 2000
+      },
+      "branch_seeds": [
+        {
+          "branch": "cc",
+          "spec": {
+            "op": "bjt_amp",
+            "config": "cc",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150,
+            "rl": 2000
+          }
+        },
+        {
+          "branch": "cb",
+          "spec": {
+            "op": "bjt_amp",
+            "config": "cb",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150,
+            "rl": 2000
+          }
+        }
+      ]
     }
   },
   "process": {
@@ -7564,6 +7675,33 @@
           ]
         }
       }
+    },
+    "msi_logic": {
+      "spec": {
+        "op": "msi_logic",
+        "chip": "74ls138",
+        "address": 5,
+        "minterms": [
+          1,
+          3,
+          5
+        ]
+      },
+      "branch_seeds": [
+        {
+          "branch": "74ls151",
+          "spec": {
+            "op": "msi_logic",
+            "chip": "74ls151",
+            "address": 6,
+            "minterms": [
+              0,
+              2,
+              6
+            ]
+          }
+        }
+      ]
     }
   },
   "ic": {

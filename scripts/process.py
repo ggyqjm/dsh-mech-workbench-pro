@@ -346,11 +346,13 @@ def op_epitaxy(spec, result):
 # ---------------------------------------------------------------------------
 @op_register("ald")
 def op_ald(spec, result):
-    """ALD：厚度=GPC×循环数；Langmuir 饱和度 θ=d/(d+d_sat)；保形性按自限制机理报告。
+    """ALD：厚度=GPC×循环数；Langmuir 饱和度 θ=d/(d+d_half)；保形性按自限制机理报告。
 
     spec：{"op":"ald","gpc_nm":0.11,"cycles":500}
     或带饱和核对：{"op":"ald","gpc_max_nm":0.12,"dose":2.0,"sat_dose":1.0,"cycles":500}
-    （dose/sat_dose 无量纲同基准；θ(d_sat)=0.5 是解析锚点）。
+    （dose/sat_dose 无量纲同基准）。**sat_dose 是半饱和剂量（Langmuir 常数 K）**：
+    dose=sat_dose 时 θ=0.5；dose=2·sat_dose 时 θ=0.667；θ≥0.95 需要 dose≥19·sat_dose。
+    它不是"达到饱和的阈值剂量"；旧文档把它写成饱和阈值与公式矛盾，v3.8.7 已统一口径。
     复核：① 厚度=GPC×循环数 回代（≤1e-12）；② θ(d_sat)=1/2 锚点（≤1e-12）；
     ③ 给 gpc_max+dose+sat_dose 时：gpc=gpc_max·θ 一致（≤1e-9）。
     哨兵：Al₂O₃/TMA-H₂O 的 GPC 窗 [0.08, 0.13] nm/cyc；剂量欠饱和告警；深孔深宽比告警。
@@ -383,24 +385,35 @@ def op_ald(spec, result):
             d_f = _fnum(spec, "dose", positive=True)
             s_f = _fnum(spec, "sat_dose", positive=True)
             theta = d_f / (d_f + s_f)
+    # 契约修补：用户同时给 dose/sat_dose 时，无论是否给 gpc_max_nm 都应回报 θ，
+    # 不能因为 gpc_nm 已给出就静默忽略剂量信息。
+    if theta is None and (dose is not None or sat_dose is not None):
+        if dose is None or sat_dose is None:
+            raise SpecError("dose 与 sat_dose 必须同时给出（算 Langmuir 饱和度 θ）")
+        d_f = _fnum(spec, "dose", positive=True)
+        s_f = _fnum(spec, "sat_dose", positive=True)
+        theta = d_f / (d_f + s_f)
     thickness = gpc_f * cycles
     result.check("厚度/GPC 回代 = 循环数（≤1e-12）",
                  abs(thickness / cycles - gpc_f) <= 1e-12 * gpc_f,
                  "t=%.4g nm，t/cycles=%.6g vs GPC %.6g nm/cyc" % (thickness, thickness / cycles, gpc_f))
     if theta is not None:
         theta_anchor = s_f / (s_f + s_f)  # 公式在 d=d_sat 处的解析值
-        result.check("Langmuir 锚点 θ(d_sat)=1/2（≤1e-12）",
+        result.check("Langmuir 半饱和锚点 θ(sat_dose)=1/2（≤1e-12）",
                      abs(theta_anchor - 0.5) <= 1e-12,
-                     "θ(d)=d/(d+d_sat)：d=d_sat → %.6f" % theta_anchor)
-        gpc_pred = gpc_max_f * theta
-        result.check("gpc = gpc_max·θ 一致（≤1e-9）",
-                     abs(gpc_f - gpc_pred) <= 1e-9 * max(gpc_f, gpc_pred, 1e-300),
-                     "gpc=%.6g vs gpc_max·θ=%.6g nm/cyc" % (gpc_f, gpc_pred))
+                     "θ(d)=d/(d+sat_dose)（sat_dose 为半饱和剂量）：d=sat_dose → %.6f"
+                     % theta_anchor)
+        if gpc_max_f is not None:
+            gpc_pred = gpc_max_f * theta
+            result.check("gpc = gpc_max·θ 一致（≤1e-9）",
+                         abs(gpc_f - gpc_pred) <= 1e-9 * max(gpc_f, gpc_pred, 1e-300),
+                         "gpc=%.6g vs gpc_max·θ=%.6g nm/cyc" % (gpc_f, gpc_pred))
     if not (0.08 <= gpc_f <= 0.13) and gpc_max_f is None:
         result.warnings.append("量级哨兵：GPC=%.4g nm/cyc 超出 Al₂O₃/TMA-H₂O 常见窗"
                                " [0.08, 0.13]（其他体系请忽略本条）" % gpc_f)
     if theta is not None and theta < 0.95:
-        result.warnings.append("欠饱和告警：θ=%.3f < 0.95：GPC 随剂量变化，厚度不再是"
+        result.warnings.append("欠饱和告警：θ=%.3f < 0.95（sat_dose 为半饱和剂量，"
+                               "θ≥0.95 需 dose≥19×sat_dose）：GPC 随剂量变化，厚度不再是"
                                "纯循环数控制（理想 ALD 应工作在饱和区）" % theta)
     ar = spec.get("ar")
     if ar is not None:
@@ -411,8 +424,10 @@ def op_ald(spec, result):
     out = {
         "gpc_nm": gpc_f, "cycles": int(cycles), "thickness_nm": gpc_f * cycles,
         "theta": theta,
-        "note": "t=GPC×cycles（自限制线性）；θ=d/(d+d_sat)（Langmuir 饱和度）；"
-                "理想 ALD 保形性 100%（表面饱和自限制），欠饱和时保形性随剂量下降",
+        "note": "t=GPC×cycles（自限制线性）；θ=dose/(dose+sat_dose)（Langmuir 饱和度，"
+                "sat_dose 为半饱和剂量：dose=sat_dose→θ=0.5，dose=2sat→0.667，"
+                "θ≥0.95 需 dose≥19sat）；理想 ALD 保形性 100%（表面饱和自限制），"
+                "欠饱和时保形性随剂量下降",
     }
     if theta is not None:
         out.update({"dose": d_f, "sat_dose": s_f})

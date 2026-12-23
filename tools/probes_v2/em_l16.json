@@ -304,22 +304,22 @@
         "pol": "te"
       },
       "expected": {
-        "data.r_power": 0.025249146548429992,
-        "data.t_power": 0.97475085345157
+        "data.r_power": 0.057796105403213074,
+        "data.t_power": 0.9422038945967869
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（textbook→textbook_example）：多层 Fresnel 退化到单界面；代入 n_out=1.5、theta_i_deg=30 得 data.r_power=0.025249146548429992；锚点校验 1×1=1",
+      "handcheck": "n_in=1→n_out=1.5，θi=30°，TE：cosθt=sqrt(1−(sin30/1.5)²)=0.942809；Γ=(n1cosi−n2cost)/(n1cosi+n2cost)=(0.866025−1.414214)/(0.866025+1.414214)=−0.240408；R=Γ²=0.057796，T=1−R=0.942204",
       "evidence": ".",
       "op": "rf:fresnel_multilayer",
       "expect": [
         {
           "path": "data.r_power",
-          "value": 0.025249146548429992,
+          "value": 0.057796105403213074,
           "rel": 1e-09
         },
         {
           "path": "data.t_power",
-          "value": 0.97475085345157,
+          "value": 0.9422038945967869,
           "rel": 1e-09
         }
       ]

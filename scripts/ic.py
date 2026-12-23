@@ -266,10 +266,18 @@ def op_single_stage(spec, result):
     elif kind == "cd":
         gm_eff = gm + gmb
         av = gm_eff * ro / (1.0 + gm_eff * ro)
-        rout = 1.0 / (1.0 / gm_eff + 1.0 / ro)
+        # 【v3.8.7 修正】此前误写为 1/(1/gm_eff+1/ro)，量纲变成 Ω（实际把 gm_eff
+        # 当成了电阻），输出约 0.000245 Ω；正确输出电阻为 ro 与 1/(gm+gmb) 并联：
+        #   rout = 1/(gm+gmb+1/ro) = (1/gm_eff)‖ro ≈ 1/(gm+gmb)（当 gm·ro≫1）
+        rout = 1.0 / (gm_eff + 1.0 / ro)
         result.check("CD 增益两路径：分压式 vs 1/(1+1/(gm_eff·ro))（≤1e-12）",
                      abs(av - 1.0 / (1.0 + 1.0 / (gm_eff * ro))) <= 1e-12 * av,
                      "Av=%.9g（跟随器，<1）" % av)
+        result.check("CD 输出电阻：rout=1/(gm+gmb+1/ro)=(1/gm_eff)‖ro（≤1e-12）",
+                     abs(rout - (1.0 / gm_eff) * ro / (1.0 / gm_eff + ro))
+                     <= 1e-12 * max(rout, 1e-300),
+                     "rout=%.6g Ω（1/gm_eff=%.6g Ω，ro=%.6g Ω）"
+                     % (rout, 1.0 / gm_eff, ro))
         out.update({"av_vv": av, "rout_ohm": rout})
     else:
         rout = ro + ro + gm * ro * ro

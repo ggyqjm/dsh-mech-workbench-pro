@@ -19,6 +19,37 @@
 
 # Changelog
 
+## [3.8.7] - 2026-12-24
+
+主题：**14 门课本科/考研内核大修（7 个 P0 + 契约 + 高频题型 + 独立解析对账）**
+
+### 修复（P0 硬错）
+- `rf:fresnel_multilayer`：TE 波阻抗改回 `η/cosθ`、TM 改回 `η·cosθ`；30° 由 n=1→2 得 TE R=0.145898、TM R=0.080010；补零厚度闭式锚点、Brewster 角与 `theta_i/theta_i_deg` 统一（冲突报错）。
+- `em:maxwell_boundary`：TM 反射系数改为 `(η2cosθt−η1cosθi)/(η2cosθt+η1cosθi)`，补 `tau_tm=(1+Γ_tm)cosθi/cosθt`、功率反射/透射与 Brewster 检查；30° 时 Γ_TE=−0.381966、Γ_TM=−0.282860。
+- `analog:schmitt`：按“R1 输出→V+、R2 V+→Vref”修正门限 `VT±=(±R2·Vom+R1·Vref)/(R1+R2)`；r1=10k/r2=20k/Vom=12 得 ±8V、回差 16V。
+- `analog:bode_stability`：改用展开相位（每极点 −atan(f/p)、每零点 +atan(f/z)）求相位穿越与 GM；三极点 `[1e3,1e6,1e8]`、DC=10000 得 PM≈16.2209°、GM≈20.0952dB、f180≈10.005MHz。
+- `ic:single_stage kind=cd`：输出电阻由错误的 `1/(1/gm_eff+1/ro)` 改为 `rout=1/(gm_eff+1/ro)=(1/gm_eff)‖ro`，量纲恢复为 Ω。
+- `dsp:frequency_sampling`：奇数 N 默认 `passband_bins=max(1,N//2−1)`；支持偶数 N Type II（`A[N−k]=−A[k]`、`h_mag[N/2]=0`），输出 `linear_phase_type`。
+- `semi:hall`：`R_H=E_y/(J_xB_z)` 按教材约定电子为负、空穴为正；`rh_abs=abs(v_h)d/(IB)` 保持幅值。
+
+### 修复（契约/参数）
+- `rf:fresnel`、`rf:fresnel_multilayer` 同时接受 `theta_i`/`theta_i_deg` 并加入已知参数表，冲突报错。
+- `digital:kmap_minimize.pos.clauses` 改为和项文本（如 `"C' + D'"`）；`digital:gate_cost` 单变量/单文字特例（F=C→0 门 0 级）。
+- `semi:ald` 明确 `sat_dose` 为 Langmuir 半饱和剂量（θ=d/(d+sat)），`gpc_nm+dose+sat_dose` 也回报 θ，不再静默忽略剂量。
+- `mcu:memory_map` 接受 `"0x20000010"` 十六进制字符串；`mcu:interrupt` 支持 `variant=stc8h` 向量表并补全已知参数。
+
+### 新增/扩展算子（高频本科与考研题型）
+- `analog:bjt_amp`：分压偏置 NPN 单管放大器整题（CE/CC/CB，Q 点、gm/rπ/ro、Av/Avs/Ri/Ro，节点法求解）。
+- `digital:msi_logic`：74LS138（使能/低有效 Y0~Y7/最小项综合）与 74LS151（8 选 1/最小项直接映射）。
+- `semi:cmos_inverter`：CMOS 反相器 VTC/VM/VIL/VIH/NML/NMH（Shichman-Hodges，支持 λ）。
+- `semi:band mode=polynomial`：任意多项式 E(k) 的导带底/价带顶、mn*/mp*、Eg。
+- `mcu:asm_delay`：MCS-51（12T）与 STC8H（1T）单层/嵌套循环、NOP/自定义指令序列、目标时间反解。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v387_analytic_cases.py` 并接入 `run_all.py`：81 项独立解析对账（不复用 golden/probe 自洽），覆盖全部 P0、契约与新增算子。
+- 更新 `b3_cases.py` 中已淘汰的施密特与 single_stage 旧断言；更新 probes/op_examples；重生成 `test/golden/ops_308.json`（600 条）并 0 diff；`coverage.mjs` 14/14 门课、342/342 op 探针、`coverage_v2_cases.py` 全过。
+
+
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 

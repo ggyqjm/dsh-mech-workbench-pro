@@ -392,9 +392,7 @@ def op_frequency_sampling(spec, result):
     n = len(raw)
     if n > 1024:
         raise SpecError("h_mag 长度 ≤1024（DFT 回查 O(N²) 保护），收到 %d" % n)
-    if n % 2 == 0:
-        raise SpecError("N=%d 为偶数：线性相位约定（Type I）要求 N 为奇数，"
-                        "请补或删一个采样点" % n)
+    # N 奇 → Type I；N 偶 → Type II（要求 Nyquist 采样 A[N/2]=0，天然成立时自动通过）
     mags = []
     for idx, item in enumerate(raw):
         try:
@@ -406,10 +404,26 @@ def op_frequency_sampling(spec, result):
         mags.append(v)
     if max(mags) <= 1e-15:
         raise SpecError("h_mag 全零：请给至少一个非零采样（如低通通带置 1）")
-    # 线性相位（Type I，N 奇）：幅度先镜像 A[N−k]=A[k]，再乘 H_k = A_k·e^{−jπk(N−1)/N}
+    # 线性相位：幅度先镜像 A[N−k]=A[k]，再乘 H_k=A_k·e^{−jπk(N−1)/N}。
+    # v3.8.7：同时支持奇 N（Type I）与偶 N（Type II，要求 A[N/2]=0），
+    # 不再把 N≥8 的偶数输入一律拒绝。
+    is_even = (n % 2 == 0)
+    if is_even and abs(mags[n // 2]) > 1e-12:
+        raise SpecError("N=%d 为偶数（Type II 线性相位）：Nyquist 采样 h_mag[N/2]=%g "
+                        "必须为 0（偶长对称 FIR 在 ω=π 处必有 H(π)=0）；"
+                        "请把 h_mag[%d] 置 0，或改用奇数 N（Type I）"
+                        % (n, mags[n // 2], n // 2))
     a_arr = np.asarray(mags, dtype=float).copy()
-    for k in range(1, n // 2 + 1):
-        a_arr[n - k] = a_arr[k]
+    if is_even:
+        # Type II：实对称偶长 FIR 的零相位幅度谱满足 A(2π−Ω)=−A(Ω)（半样本对称
+        # 带来 2π 反周期），因此镜像必须是**负**的 A[N−k]=−A[k]，且 A[N/2]=0；
+        # 这样 H_k=A_k e^{−jπk(N−1)/N} 才满足共轭对称，IDFT 才是实对称 h[n]。
+        for k in range(1, n // 2):
+            a_arr[n - k] = -a_arr[k]
+        a_arr[n // 2] = 0.0
+    else:
+        for k in range(1, n // 2 + 1):
+            a_arr[n - k] = a_arr[k]
     ph = np.exp(-1j * math.pi * np.arange(n) * (n - 1) / n)
     h_complex = a_arr * ph
     h_taps = np.real(np.fft.ifft(h_complex))
@@ -417,13 +431,16 @@ def op_frequency_sampling(spec, result):
     result.check("h[n] 线性相位对称（max|h[n]−h[N−1−n]| ≤1e-12）",
                  sym_err <= 1e-12,
                  "对称偏差 %.3g" % sym_err)
-    back = np.abs(np.fft.fft(h_taps))[:n // 2 + 1]
-    want = np.abs(h_complex)[:n // 2 + 1]
+    back = np.abs(np.fft.fft(h_taps))
+    want = np.abs(h_complex)
     rel_err = float(np.max(np.abs(back - want))) / max(1e-30, float(np.max(want)))
     result.check("采样点回查：|DFT(h)[k]| = h_mag[k]（相对偏差 ≤1e-9）",
                  rel_err <= 1e-9,
                  "最大相对偏差 %.3g" % rel_err)
-    passband_bins = int(_fnum(spec, "passband_bins", default=float((n - 1) // 2)))
+    # 默认取不超过允许上限的最大通带 bin：min((N−1)//2, N//2−1)
+    # （v3.8.7 修正：旧默认 (N−1)//2 在奇数 N 时恰好比上限 N//2−1 大 1，必抛错）
+    default_bins = float(max(1, n // 2 - 2 if is_even else n // 2 - 1))
+    passband_bins = int(_fnum(spec, "passband_bins", default=default_bins))
     if passband_bins < 1 or passband_bins >= n // 2:
         raise SpecError("passband_bins 应在 [1, %d]，收到 %d" % (n // 2 - 1, passband_bins))
     grid_n = int(_fnum(spec, "grid", default=4096.0))
@@ -432,7 +449,8 @@ def op_frequency_sampling(spec, result):
     big = np.abs(np.fft.fft(h_taps, grid_n)) / (float(np.max(np.abs(np.fft.fft(h_taps, grid_n))))
                                                / max(1e-30, float(np.max(mags))))
     half_g = grid_n // 2
-    stop_zone = big[(passband_bins + 1) * grid_n // n: half_g]
+    stop_start = (passband_bins + 1) * grid_n // n
+    stop_zone = big[stop_start: half_g]
     stop_peak = float(np.max(stop_zone)) if stop_zone.size else 0.0
     ip = np.arange(min(passband_bins + 1, len(want)))
     big_at = big[ip * grid_n // n]
@@ -445,7 +463,8 @@ def op_frequency_sampling(spec, result):
     h_win = m_ideal * w_hann
     big_win = np.abs(np.fft.fft(h_win, grid_n))
     big_win = big_win / float(np.max(big_win)) * float(np.max(mags))
-    stop_win = float(np.max(big_win[(passband_bins + 1) * grid_n // n: half_g]))
+    stop_win_zone = big_win[stop_start: half_g]
+    stop_win = float(np.max(stop_win_zone)) if stop_win_zone.size else 0.0
     result.check("阻带峰值有限且非负（构造完整性）",
                  stop_peak >= 0.0 and math.isfinite(stop_peak),
                  "频率采样法阻带峰值 |H|=%.4g；hann 窗法=%.4g（信息对照）"
@@ -457,8 +476,10 @@ def op_frequency_sampling(spec, result):
     result.data = {"n": n, "h_taps": [float(v) for v in h_taps],
                    "stop_peak": stop_peak, "stop_peak_hann_win": stop_win,
                    "passband_ripple_max": ripple, "passband_bins": passband_bins,
+                   "linear_phase_type": "II" if is_even else "I",
                    "note": "频率采样法：h=IDFT(共轭对称的 H_k)；采样点上频响精确等于设计值，"
-                           "非采样点由内插决定；与窗函数法的阻带对照见 stop_peak 两项"}
+                           "非采样点由内插决定；与窗函数法的阻带对照见 stop_peak 两项；"
+                           "N 奇为 Type I，N 偶为 Type II（要求 h_mag[N/2]=0）"}
     result.steps.append({"N": n, "阻带峰": "%.4g" % stop_peak,
                          "hann窗法": "%.4g" % stop_win})
     return result.to_dict()

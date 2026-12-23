@@ -109,7 +109,9 @@ OP_PARAMS = {
                    "doping 模式可给 mun/mup（常数）或 mobility_model=doping 反解净掺杂",
     "schottky": "phi_m_ev、chi_s_ev、nd；可选 T、nc_cm3、eps_r、a_star/a_star_ratio、v_f",
     "band": "mode=two_valley（a_nm）/ cosine_band（e0_ev、a_m、a_cos、b_sin）/ "
-            "bloch_time（a_nm、e_v_m）",
+            "bloch_time（a_nm、e_v_m）/ polynomial（ec_coeffs_ev、ev_coeffs_ev、"
+            "k_unit=per_nm/per_m、k_range）",
+    "cmos_inverter": "vdd、vtn、vtp、kn、kp（A/V²）；可选 lambda（默认 0）、n_points（默认 101）",
     "surface_diffusion": "delta_p0、tau_s、type（n/p）；可选 rho_ohm_cm、nd/na、mun/mup、"
                          "dp_cm2_s、delta_p_target、x_cm",
     "fermi_dirac": "material、T；可选 eta（无量纲）或 ef_minus_ec_ev（eV）",
@@ -339,7 +341,9 @@ _SPEC_KEYS = {
                     "mobility_model", "na", "nd"),
     "schottky": ("material", "T", "phi_m_ev", "chi_s_ev", "nd", "nc_cm3", "eps_r",
                  "a_star", "a_star_ratio", "v_f"),
-    "band": ("mode", "a_nm", "e0_ev", "a_m", "a_cos", "b_sin", "e_v_m"),
+    "band": ("mode", "a_nm", "e0_ev", "a_m", "a_cos", "b_sin", "e_v_m",
+             "ec_coeffs_ev", "ev_coeffs_ev", "k_unit", "k_range"),
+    "cmos_inverter": ("vdd", "vtn", "vtp", "kn", "kp", "lambda", "n_points"),
     "surface_diffusion": ("material", "T", "rho_ohm_cm", "delta_p0", "tau_s", "type",
                           "nd", "na", "mun", "mup", "dp_cm2_s", "delta_p_target",
                           "x_cm", "mobility_model"),
@@ -2941,8 +2945,15 @@ def op_hall(spec, result):
 
     spec：{"op":"hall","i_a":1e-3,"b_t":0.5,"d_m":1e-4,"v_h_v":1.25e-3,
            "rho_ohm_cm":1.0,"carrier":"electron"}
-    R_H = V_H·d/(I·B)；单载流子 n = 1/(R_H·q)（m⁻³ → cm⁻³）；μ = R_H/ρ（给 ρ 才算）；
+    R_H = V_H·d/(I·B)；单载流子 n = 1/(|R_H|·q)（m⁻³ → cm⁻³）；μ = |R_H|/ρ（给 ρ 才算）；
     carrier：electron/hole（决定 R_H 符号口径）。复核：① 回代 V_H；② 单载流子假设声明。
+
+    【v3.8.7 修正】此前代码直接用带符号 V_H 算 R_H，electron/hole 同时给正号，
+    与教材约定不符。按 R_H=E_y/(J_x B_z)=V_H·d/(I·B)：
+      electron（n 型）→ R_H = −1/(nq) < 0；
+      hole（p 型）    → R_H = +1/(pq) > 0。
+    探针反接会让实测 V_H 整体变号，因此这里以 |V_H| 定幅值、由 carrier 定符号；
+    若输入 V_H 符号与 carrier 的教材约定相反，给出 warning 提醒核对探针/类型。
     """
     i_a = _fnum(spec, "i_a", positive=True)
     b_t = _fnum(spec, "b_t", positive=True)
@@ -2953,7 +2964,16 @@ def op_hall(spec, result):
     if carrier not in ("electron", "hole"):
         raise SpecError("carrier 只支持 electron / hole")
     q = _c.PHYS["q"]
-    rh = v_h * d_m / (i_a * b_t)                # m³/C
+    rh_abs = abs(v_h) * d_m / (i_a * b_t)        # |R_H| m³/C
+    # 教材符号：电子 −、空穴 +
+    rh = -rh_abs if carrier == "electron" else rh_abs
+    expected_sign = -1.0 if carrier == "electron" else 1.0
+    if v_h != 0.0 and (1.0 if v_h > 0 else -1.0) != expected_sign:
+        result.warnings.append(
+            "输入 V_H=%.4g V 的符号与 carrier=%s 的教材约定（%s）相反："
+            "已按 |V_H| 与 carrier 定 R_H 符号；若 V_H 是实测值而非幅值，"
+            "请核对探针极性或载流子类型"
+            % (v_h, carrier, "电子 R_H<0" if carrier == "electron" else "空穴 R_H>0"))
     n_m3 = 1.0 / (abs(rh) * q)
     n_cm3 = n_m3 / 1e6
     rho_from_geo = None
@@ -2992,7 +3012,8 @@ def op_hall(spec, result):
         "mu_cm2_vs": (mu * 1e4) if mu is not None else None,
         "note": "R_H=V_H·d/(I·B)；n=1/(|R_H|·q)；μ=|R_H|/ρ；ρ 可由 vx_v/length_cm/width_cm "
                 "按 ρ=Vx·W·d/(I·L) 直接算出（L、W、d 同一长度单位，本式用 cm）；"
-                "符号由 carrier 声明（实测 V_H 极性判类型，工具不替你猜）",
+                "符号按教材约定由 carrier 决定：electron → R_H<0，hole → R_H>0；"
+                "V_H 按幅值处理，探针反接引起的整体变号不影响浓度/迁移率",
     }
     result.steps.append({"R_H": "%.6g cm³/C" % (rh * 1e6), "n": "%.6g cm^-3" % n_cm3})
     return result.to_dict()
@@ -5652,6 +5673,9 @@ def op_band(spec, result):
       cosine_band：E(k)=E0[1−A·cos(ka)−B·sin(ka)]，给 e0_ev、a_m、a_cos、b_sin；
                   输出带宽、带底位置、带底/带顶有效质量。
       bloch_time：电子从能带底到顶的时间 t=h/(2qEa)，给 a_nm、e_v_m。
+      polynomial：任意多项式色散 E(k)=Σ c_n k^n（eV，k 单位由 k_unit 给，默认 nm^-1）；
+                  给 ec_coeffs_ev 和/或 ev_coeffs_ev、可选 k_range（单位同 k_unit）；
+                  扫描/黄金分割找导带底与价带顶，输出 Eg、极值 k、mn*/mp*（二阶导）。
     """
     mode = str(spec.get("mode") or "two_valley").strip().lower()
     h = _c.PHYS.get("h", 6.62607015e-34)
@@ -5726,7 +5750,160 @@ def op_band(spec, result):
                        "note": "半经典 F=h·dk/dt=qE；从带底 k=0 到带顶（第一 BZ 边界 k=1/(2a)）"
                                "时间 t=h/(2qEa)"}
         return result.to_dict()
-    raise SpecError("band 的 mode 只支持 two_valley / cosine_band / bloch_time，收到 %r" % mode)
+
+    if mode in ("polynomial", "poly", "general"):
+        def read_coeffs(key):
+            raw = spec.get(key)
+            if raw is None:
+                return None
+            if not isinstance(raw, (list, tuple)) or len(raw) < 2:
+                raise SpecError("%s 须为至少 2 项的多项式系数数组 [c0,c1,c2,...]（eV，按 k^0,k^1,...），收到 %r"
+                                % (key, raw))
+            out = []
+            for x in raw:
+                try:
+                    v = float(x)
+                except (TypeError, ValueError):
+                    raise SpecError("%s 的系数须为数字，收到 %r" % (key, x))
+                if not math.isfinite(v):
+                    raise SpecError("%s 的系数须为有限数，收到 %r" % (key, x))
+                out.append(v)
+            while len(out) > 2 and out[-1] == 0.0:
+                out.pop()
+            if len(out) < 2:
+                raise SpecError("%s 至少需要 k^1（或更高）非零项，才能定义有效质量" % key)
+            return out
+        ec_c = read_coeffs("ec_coeffs_ev")
+        ev_c = read_coeffs("ev_coeffs_ev")
+        if ec_c is None and ev_c is None:
+            raise SpecError("polynomial 模式至少需要 ec_coeffs_ev 或 ev_coeffs_ev 之一")
+        k_unit = str(spec.get("k_unit") or "per_nm").strip().lower()
+        if k_unit in ("per_nm", "nm^-1", "nm-1", "1/nm"):
+            unit_factor = 1e9
+            default_range = (-1.0, 1.0)
+        elif k_unit in ("per_m", "m^-1", "m-1", "1/m"):
+            unit_factor = 1.0
+            default_range = (-1e9, 1e9)
+        else:
+            raise SpecError("k_unit 只支持 per_nm（默认，k 以 nm^-1 计）/ per_m（k 以 m^-1 计），收到 %r"
+                            % k_unit)
+        kr = spec.get("k_range")
+        if kr is None:
+            k_lo, k_hi = default_range
+        else:
+            if not isinstance(kr, (list, tuple)) or len(kr) != 2:
+                raise SpecError("k_range 须为 [k_min, k_max] 两元素数组（单位同 k_unit），收到 %r" % (kr,))
+            k_lo, k_hi = float(kr[0]), float(kr[1])
+            if not (math.isfinite(k_lo) and math.isfinite(k_hi)) or k_lo >= k_hi:
+                raise SpecError("k_range 须满足有限数 k_min < k_max，收到 %r" % (kr,))
+
+        def peval(c, x):
+            acc = 0.0
+            for coef in reversed(c):
+                acc = acc * x + coef
+            return acc
+
+        def pder2(c, x):
+            acc = 0.0
+            for n in range(len(c) - 1, 1, -1):
+                acc += n * (n - 1) * c[n] * (x ** (n - 2))
+            return acc
+
+        def golden_extreme(c, a, b, want_min):
+            # 黄金分割在 [a,b] 内找单峰极值（多项式局部邻域足够）
+            gr = (math.sqrt(5.0) - 1.0) / 2.0
+            x1 = b - gr * (b - a)
+            x2 = a + gr * (b - a)
+            f1, f2 = peval(c, x1), peval(c, x2)
+            for _ in range(80):
+                if (f1 <= f2) if want_min else (f1 >= f2):
+                    b, x2, f2 = x2, x1, f1
+                    x1 = b - gr * (b - a)
+                    f1 = peval(c, x1)
+                else:
+                    a, x1, f1 = x1, x2, f2
+                    x2 = a + gr * (b - a)
+                    f2 = peval(c, x2)
+                if abs(b - a) <= 1e-14 * max(1.0, abs(a), abs(b)):
+                    break
+            xm = 0.5 * (a + b)
+            return xm, peval(c, xm)
+
+        def extremum(c, want_min):
+            ngrid = 4001
+            xs = [k_lo + (k_hi - k_lo) * i / (ngrid - 1) for i in range(ngrid)]
+            vals = [peval(c, x) for x in xs]
+            idx = min(range(ngrid), key=lambda i: vals[i]) if want_min else max(range(ngrid), key=lambda i: vals[i])
+            a = xs[max(0, idx - 1)]
+            b = xs[min(ngrid - 1, idx + 1)]
+            xm, ym = golden_extreme(c, a, b, want_min) if b > a else (xs[idx], vals[idx])
+            return xm, ym, idx in (0, ngrid - 1)
+
+        out = {"mode": "polynomial", "k_unit": k_unit, "k_range": [k_lo, k_hi],
+               "ec_coeffs_ev": ec_c, "ev_coeffs_ev": ev_c}
+        hbar_val = hbar
+        k_factor = unit_factor  # per unit → per m
+        mass_const = hbar_val * hbar_val * k_factor * k_factor / (q * m0)  # m*/m0 = mass_const / (d²E/dk_unit² / eV)
+
+        def mass_ratio(c, x, kind):
+            d2 = pder2(c, x)  # eV per unit²
+            if abs(d2) < 1e-300:
+                raise SpecError("能带极值处二阶导为 0：色散在该点为线性/拐点，有效质量发散（无穷大）")
+            ratio = mass_const / d2
+            if kind == "electron":
+                if d2 <= 0:
+                    result.warnings.append("导带极值处 E''≤0（为局部极大而非极小），电子有效质量符号异常；请检查系数或 k_range")
+                    return None, d2
+                return ratio, d2
+            # valence top: E'' < 0; hole mass = -hbar²/E'' > 0
+            if d2 >= 0:
+                result.warnings.append("价带极值处 E''≥0（为局部极小而非极大），空穴有效质量符号异常；请检查系数或 k_range")
+                return None, d2
+            return -ratio, d2
+
+        if ec_c is not None:
+            kec, eec, edge_c = extremum(ec_c, True)
+            out["ec_min_ev"] = eec
+            out["k_ec_min"] = kec
+            mn_r, d2c = mass_ratio(ec_c, kec, "electron")
+            out["mn_ratio_m0"] = mn_r
+            out["d2ec_ev_per_k2"] = d2c
+            # 复核：网格扫描的最小值不高于两端点，且黄金分割点不劣于邻域网格点
+            result.check("导带底：E_c(k_min) ≤ 端点值且 E''>0（电子有效质量为正）",
+                         d2c > 0 and eec <= min(peval(ec_c, k_lo), peval(ec_c, k_hi)) + 1e-12,
+                         "k_min=%.6g %s，E_c=%.9g eV，E''=%.6g eV/unit²"
+                         % (kec, k_unit, eec, d2c))
+            if edge_c:
+                result.warnings.append("导带极小值落在 k_range 边界，建议扩大 k_range 后再判断带底/有效质量")
+        if ev_c is not None:
+            kve, eev, edge_v = extremum(ev_c, False)
+            out["ev_max_ev"] = eev
+            out["k_ev_max"] = kve
+            mp_r, d2v = mass_ratio(ev_c, kve, "hole")
+            out["mp_ratio_m0"] = mp_r
+            out["d2ev_ev_per_k2"] = d2v
+            result.check("价带顶：E_v(k_max) ≥ 端点值且 E''<0（空穴有效质量为正）",
+                         d2v < 0 and eev >= max(peval(ev_c, k_lo), peval(ev_c, k_hi)) - 1e-12,
+                         "k_max=%.6g %s，E_v=%.9g eV，E''=%.6g eV/unit²"
+                         % (kve, k_unit, eev, d2v))
+            if edge_v:
+                result.warnings.append("价带极大值落在 k_range 边界，建议扩大 k_range 后再判断带顶/有效质量")
+        if ec_c is not None and ev_c is not None:
+            out["bandgap_ev"] = out["ec_min_ev"] - out["ev_max_ev"]
+            if out["bandgap_ev"] <= 0:
+                result.warnings.append("E_c 最小值 ≤ E_v 最大值（Eg≤0）：当前系数/范围下两带重叠或不是同一 k 点，请检查数据")
+            result.check("Eg = min E_c − max E_v（独立扫描/黄金分割结果直接相减）",
+                         abs(out["bandgap_ev"] - (eec - eev)) <= 1e-12 * max(1.0, abs(out["bandgap_ev"])),
+                         "Eg=%.9g eV" % out["bandgap_ev"])
+        out["note"] = ("E(k)=Σ c_n·k^n，k 单位 %s；m*/m0=ħ²/(q·m0·k_factor²·E''_eV)；"
+                       "导带取极小、电子 m*=+ħ²/E''，价带取极大、空穴 m*=−ħ²/E''；"
+                       "极值由 4001 点扫描定位邻域后黄金分割细化；系数过高或 k_range 过窄会改变极值位置，"
+                       "请按题目给定色散/范围输入" % k_unit)
+        result.data = out
+        result.steps.append({"E_c_min": "%.6g eV" % out.get("ec_min_ev", float("nan")),
+                             "k_min": out.get("k_ec_min"), "m_n*": out.get("mn_ratio_m0")})
+        return result.to_dict()
+    raise SpecError("band 的 mode 只支持 two_valley / cosine_band / bloch_time / polynomial，收到 %r" % mode)
 
 
 @op_register("surface_diffusion", "surface_recombination_current")
@@ -5818,6 +5995,217 @@ def op_surface_diffusion(spec, result):
 
 
 # ---------------------------------------------------------------------
+
+@op_register("cmos_inverter")
+def op_cmos_inverter(spec, result):
+    """CMOS 反相器电压传输特性（VTC）与噪声容限。
+
+    输入：vdd、vtn、vtp（PMOS 阈值取正幅值）、kn、kp（A/V²，Shichman-Hodges 的
+      β_n=μnCox(W/L)n、β_p=μpCox(W/L)p）；可选 lambda（默认 0，沟长调制）、n_points（默认 101）。
+    模型：NMOS 源极接地、PMOS 源极接 VDD，输出节点 KCL 解 I_DN=I_DP（二分法，tol≤1e-12 V）。
+      截止：vgs<vt → 0；饱和：vds≥vgs−vt → 0.5β(vgs−vt)²(1+λvds)；
+      线性：vds<vgs−vt → β[(vgs−vt)vds−0.5vds²](1+λvds)。
+    输出：VOH、VOL、VM（v_o=v_i）、VIL/VIH（dV_o/dV_i=−1 两点，数值微分二分）、
+      NML=VIL−VOL、NMH=VOH−VIH、VTC 采样点、翻转区增益。
+    复核：① 端点 VOH=VDD、VOL=0；② VM 处 KCL 残差 I_DN−I_DP≈0；
+          ③ kn=kp、vtn=vtp（且 λ 对称）时 VM=VDD/2（对称性独立对账）；
+          ④ NML、NMH > 0。
+    """
+    vdd = _fnum(spec, "vdd", positive=True)
+    vtn = _fnum(spec, "vtn", default=0.7, positive=True)
+    vtp = _fnum(spec, "vtp", default=0.7, positive=True)
+    kn = _fnum(spec, "kn", default=1e-4, positive=True)
+    kp = _fnum(spec, "kp", default=1e-4, positive=True)
+    lam = _fnum(spec, "lambda", default=0.0)
+    if lam < 0:
+        raise SpecError("lambda 必须 ≥0")
+    if vtn >= vdd or vtp >= vdd:
+        raise SpecError("阈值须小于 vdd（当前 vdd=%.3g, vtn=%.3g, vtp=%.3g）：否则器件无法开启"
+                        % (vdd, vtn, vtp))
+    npts = int(_fnum(spec, "n_points", default=101))
+    if npts < 11 or npts > 2001:
+        raise SpecError("n_points 须在 11~2001 之间，收到 %r" % npts)
+    if (vtn + vtp) >= vdd:
+        result.warnings.append("Vtn+Vtp≥VDD：反相器翻转区可能不存在/无法同时导通，请检查阈值")
+
+    def idn(vin, vout):
+        vgs = vin
+        vds = vout
+        vov = vgs - vtn
+        if vov <= 0.0:
+            return 0.0
+        if vds <= 0.0:
+            return 0.0
+        if vds >= vov:
+            return 0.5 * kn * vov * vov * (1.0 + lam * vds)
+        return kn * (vov * vds - 0.5 * vds * vds) * (1.0 + lam * vds)
+
+    def idp(vin, vout):
+        vsg = vdd - vin
+        vsd = vdd - vout
+        vov = vsg - vtp
+        if vov <= 0.0:
+            return 0.0
+        if vsd <= 0.0:
+            return 0.0
+        if vsd >= vov:
+            return 0.5 * kp * vov * vov * (1.0 + lam * vsd)
+        return kp * (vov * vsd - 0.5 * vsd * vsd) * (1.0 + lam * vsd)
+
+    tol_v = 1e-12 * max(1.0, vdd)
+
+    def vout_of(vin):
+        if vin <= 0.0:
+            return vdd
+        if vin >= vdd:
+            return 0.0
+        f0 = idn(vin, 0.0) - idp(vin, 0.0)
+        f1 = idn(vin, vdd) - idp(vin, vdd)
+        if f0 >= 0.0:
+            return 0.0
+        if f1 <= 0.0:
+            return vdd
+        lo, hi = 0.0, vdd
+        for _ in range(100):
+            mid = 0.5 * (lo + hi)
+            fm = idn(vin, mid) - idp(vin, mid)
+            if fm > 0.0:
+                hi = mid
+            else:
+                lo = mid
+            if hi - lo <= tol_v:
+                break
+        return 0.5 * (lo + hi)
+
+    def vout_of(vin):
+        if vin <= 0.0:
+            return vdd
+        if vin >= vdd:
+            return 0.0
+        # λ=0 时若两管饱和电流恰好相等（即理想翻转点 VM），输出在整个重叠区间
+        # [Vovn, VDD−Vovp] 都满足 KCL（VTC 垂直段）；先取区间中点，避免二分落到边界。
+        vovn0 = vin - vtn
+        vovp0 = (vdd - vin) - vtp
+        if lam == 0.0 and vovn0 > 0.0 and vovp0 > 0.0:
+            in_sat = 0.5 * kn * vovn0 * vovn0
+            ip_sat = 0.5 * kp * vovp0 * vovp0
+            lo_s, hi_s = vovn0, vdd - vovp0
+            if hi_s > lo_s and abs(in_sat - ip_sat) <= 1e-9 * max(in_sat, ip_sat, 1e-30):
+                return 0.5 * (lo_s + hi_s)
+        f0 = idn(vin, 0.0) - idp(vin, 0.0)
+        f1 = idn(vin, vdd) - idp(vin, vdd)
+        if f0 >= 0.0:
+            return 0.0
+        if f1 <= 0.0:
+            return vdd
+        lo, hi = 0.0, vdd
+        for _ in range(100):
+            mid = 0.5 * (lo + hi)
+            fm = idn(vin, mid) - idp(vin, mid)
+            if fm > 0.0:
+                hi = mid
+            else:
+                lo = mid
+            if hi - lo <= tol_v:
+                break
+        return 0.5 * (lo + hi)
+
+    def slope(vin):
+        h = 1e-5 * vdd
+        a = max(0.0, vin - h)
+        b = min(vdd, vin + h)
+        return (vout_of(b) - vout_of(a)) / (b - a)
+
+    # ---- VTC 采样 ----
+    vtc_v = [vdd * i / (npts - 1) for i in range(npts)]
+    vtc_o = [vout_of(x) for x in vtc_v]
+    voh = vout_of(0.0)
+    vol = vout_of(vdd)
+
+    # ---- 翻转阈值 VM：v_o(v_i)=v_i ----
+    lo, hi = 0.0, vdd
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if vout_of(mid) - mid > 0.0:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= tol_v:
+            break
+    vm = 0.5 * (lo + hi)
+    vo_vm = vout_of(vm)
+    res_vm = idn(vm, vo_vm) - idp(vm, vo_vm)
+    scale_i = max(kn, kp) * vdd * vdd
+    result.check("VM 处输出节点 KCL：I_DN(VM,VM)−I_DP(VM,VM)≈0",
+                 abs(res_vm) <= 1e-6 * scale_i + 1e-15,
+                 "残差 %.3g A（相对 %.3g）" % (res_vm, abs(res_vm) / max(scale_i, 1e-30)))
+    result.check("端点：VOH≈VDD、VOL≈0（误差≤1e-9 V）",
+                 abs(voh - vdd) <= 1e-9 * max(1.0, vdd) and abs(vol) <= 1e-9 * max(1.0, vdd),
+                 "VOH=%.9g V，VOL=%.9g V" % (voh, vol))
+
+    # ---- 单位增益点 VIL/VIH：g(v)=slope+1 的两个过零点 ----
+    ng = 801
+    gx = [vdd * (0.004 + 0.992 * i / (ng - 1)) for i in range(ng)]
+    gval = [slope(x) + 1.0 for x in gx]
+    roots = []
+    for i in range(ng - 1):
+        if gval[i] == 0.0:
+            roots.append(gx[i])
+        elif gval[i] * gval[i + 1] < 0.0:
+            a, b = gx[i], gx[i + 1]
+            ga, gb = gval[i], gval[i + 1]
+            for _ in range(60):
+                m = 0.5 * (a + b)
+                gm = slope(m) + 1.0
+                if (ga > 0) == (gm > 0):
+                    a, ga = m, gm
+                else:
+                    b, gb = m, gm
+                if b - a <= 1e-10 * max(1.0, vdd):
+                    break
+            roots.append(0.5 * (a + b))
+    # 去重（相邻网格重复命中）
+    uniq = []
+    for r in roots:
+        if not uniq or abs(r - uniq[-1]) > 1e-6 * max(1.0, vdd):
+            uniq.append(r)
+    if len(uniq) < 2:
+        raise SpecError("VTC 未找到两个单位增益点（dV_o/dV_i=−1）："
+                        "可能 kn/kp 极端使翻转过缓，请检查参数；已找到 %s" % uniq)
+    vil, vih = uniq[0], uniq[-1]
+    vout_vil, vout_vih = vout_of(vil), vout_of(vih)
+    nml = vil - vol
+    nmh = voh - vih
+
+    # 对称性独立对账
+    if abs(kn - kp) <= 1e-12 * max(kn, kp) and abs(vtn - vtp) <= 1e-12 * max(vtn, vtp):
+        result.check("对称条件 kn=kp、Vtn=Vtp：VM=VDD/2（独立对账）",
+                     abs(vm - 0.5 * vdd) <= 1e-5 * vdd,
+                     "VM=%.9g V，VDD/2=%.9g V" % (vm, 0.5 * vdd))
+    result.check("噪声容限 NML、NMH 均为正", nml > 0.0 and nmh > 0.0,
+                 "NML=%.6g V，NMH=%.6g V" % (nml, nmh))
+    result.check("单位增益点 VIL < VM < VIH", vil < vm < vih,
+                 "VIL=%.6g V，VM=%.6g V，VIH=%.6g V" % (vil, vm, vih))
+
+    gain_vm = -slope(vm)
+    gain_vm_out = gain_vm if math.isfinite(gain_vm) and abs(gain_vm) < 1e12 else None
+    result.data = {
+        "vdd_v": vdd, "vtn_v": vtn, "vtp_v": vtp, "kn_a_v2": kn, "kp_a_v2": kp,
+        "lambda_per_v": lam,
+        "voh_v": voh, "vol_v": vol, "vm_v": vm, "vout_at_vm_v": vo_vm,
+        "vil_v": vil, "vih_v": vih, "vout_at_vil_v": vout_vil, "vout_at_vih_v": vout_vih,
+        "nml_v": nml, "nmh_v": nmh,
+        "gain_at_vm_vv": gain_vm_out,
+        "vtc": [{"vin_v": vtc_v[i], "vout_v": vtc_o[i]} for i in range(npts)],
+        "note": "CMOS 反相器 Shichman-Hodges 模型：饱和 0.5β(vgs−Vt)²(1+λvds)，线性 β[(vgs−Vt)vds−0.5vds²](1+λvds)；"
+                "PMOS 阈值取正幅值；VIL/VIH 取 dVo/dVi=−1 的左右两点；VOH=VDD、VOL=0；"
+                "NML=VIL−VOL，NMH=VOH−VIH（λ=0 且 kn=kp、Vtn=Vtp 时严格对称）",
+    }
+    result.steps.append({"VM": "%.6g V" % vm, "VIL/VIH": "%.6g / %.6g V" % (vil, vih),
+                         "NML/NMH": "%.6g / %.6g V" % (nml, nmh)})
+    return result.to_dict()
+
+
 def _load_spec(argv):
     if "--spec-json" in argv:
         raw = argv[argv.index("--spec-json") + 1]

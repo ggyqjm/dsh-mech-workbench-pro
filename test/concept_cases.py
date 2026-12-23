@@ -62,7 +62,7 @@ for line in lines:
         ops.append(json.loads(line)["op"])
     except Exception:
         pass
-check("--list-ops 恰好 3 个 op", sorted(ops) == ["claim_judge", "claim_split", "short_rubric"],
+check("--list-ops 恰好 4 个 op", sorted(ops) == ["claim_judge", "claim_split", "knowledge_lookup", "short_rubric"],
       "ops=%s" % ops)
 
 # ---------------------------------------------------------------- claim_judge 命中（false）
@@ -221,9 +221,9 @@ for row in rows:
         replayed += 1
     else:
         replay_bad.append("%s：回放失败（%s）" % (row.get("op"), str(value.get("error"))[:50]))
-check("--list-ops 的 example_spec 原样回放（3 个 op 全部跑通）",
-      replayed == 3 and not replay_bad,
-      "回放 %d/3；%s" % (replayed, "；".join(replay_bad)[:70]))
+check("--list-ops 的 example_spec 原样回放（4 个 op 全部跑通）",
+      replayed == 4 and not replay_bad,
+      "回放 %d/4；%s" % (replayed, "；".join(replay_bad)[:70]))
 
 print("=" * 78)
 print("共 %d 项检查，%d 项失败（概念题通道）" % (CHECKS, len(FAILURES)))

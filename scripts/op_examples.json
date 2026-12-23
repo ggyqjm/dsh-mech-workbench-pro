@@ -5477,6 +5477,117 @@
           }
         }
       ]
+    },
+    "ionization": {
+      "spec": {
+        "op": "ionization",
+        "material": "Si",
+        "T": 300,
+        "nd": 1e+18,
+        "ed_ev": 0.05
+      },
+      "branch_seeds": [
+        {
+          "branch": "inverse_nd",
+          "spec": {
+            "op": "ionization",
+            "material": "Si",
+            "T": 300,
+            "ed_ev": 0.04,
+            "fraction": 0.5
+          }
+        },
+        {
+          "branch": "solve_temperature",
+          "spec": {
+            "op": "ionization",
+            "material": "Si",
+            "T": 300,
+            "nd": 1e+18,
+            "ed_ev": 0.05,
+            "fraction": 0.5,
+            "solve_for": "temperature"
+          }
+        }
+      ]
+    },
+    "resistivity": {
+      "spec": {
+        "op": "resistivity",
+        "material": "Si",
+        "T": 300,
+        "rho_ohm_cm": 3,
+        "type": "n"
+      },
+      "branch_seeds": [
+        {
+          "branch": "intrinsic_ni",
+          "spec": {
+            "op": "resistivity",
+            "material": "Ge",
+            "T": 300,
+            "rho_ohm_cm": 47,
+            "mun": 3900,
+            "mup": 1900,
+            "target": "ni"
+          }
+        }
+      ]
+    },
+    "schottky": {
+      "spec": {
+        "op": "schottky",
+        "material": "Si",
+        "T": 300,
+        "phi_m_ev": 4.7,
+        "chi_s_ev": 4.0,
+        "nd": 1000000000000000.0,
+        "nc_cm3": 1e+19,
+        "eps_r": 12,
+        "a_star": 252,
+        "v_f": 0.2
+      }
+    },
+    "band": {
+      "spec": {
+        "op": "band",
+        "mode": "two_valley",
+        "a_nm": 0.314
+      },
+      "branch_seeds": [
+        {
+          "branch": "cosine_band",
+          "spec": {
+            "op": "band",
+            "mode": "cosine_band",
+            "e0_ev": 3,
+            "a_m": 5e-11,
+            "a_cos": 0.1,
+            "b_sin": 0.3
+          }
+        },
+        {
+          "branch": "bloch_time",
+          "spec": {
+            "op": "band",
+            "mode": "bloch_time",
+            "a_nm": 0.25,
+            "e_v_m": 100.0
+          }
+        }
+      ]
+    },
+    "surface_diffusion": {
+      "spec": {
+        "op": "surface_diffusion",
+        "material": "Si",
+        "T": 300,
+        "rho_ohm_cm": 3,
+        "delta_p0": 10000000000000.0,
+        "tau_s": 5e-06,
+        "type": "n",
+        "delta_p_target": 1000000000000.0
+      }
     }
   },
   "signal": {
@@ -6634,6 +6745,14 @@
         "op": "short_rubric",
         "question": "简述 AM 调制效率与调制度的关系",
         "max_score": 10
+      }
+    },
+    "knowledge_lookup": {
+      "spec": {
+        "op": "knowledge_lookup",
+        "query": "俄歇复合",
+        "course": "semi_physics",
+        "top_k": 3
       }
     }
   },

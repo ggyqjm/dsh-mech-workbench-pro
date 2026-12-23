@@ -1,3 +1,22 @@
+## [3.8.6] - 2026-12-24
+
+### 修复（可信本科题目实测暴露）
+- 教材口径统一：300 K Si/Ge 默认 `ni=1.5e10/2.3e13 cm⁻³`（刘恩科锚定，温度按 Varshni 形状缩放），支持题面 `ni_cm3/eg_ev/nc_cm3/nv_cm3` 覆盖并回报 `ni_source`。
+- Si 默认启用 Caughey–Thomas 掺杂迁移率（`mobility_model="constant"` 可关闭），修正重掺杂/补偿电阻率系统偏差。
+- `semiconductor` 重写：支持杂质部分电离与简并（Fermi–Dirac F1/2 + 电中性二分），输出 `ef_ev/ec_minus_ef_ev/mobility_model/nd_ion_cm3/na_ion_cm3` 等。
+- `pn_junction`、`mos_cap`、`mos_cv`、`srh` 接入统一 `_resolve_band`；`mos_cap` 支持由 `phi_ms_v/nit_cm2_ev/qf_c_cm2` 推导 `VFB`。
+- `conductivity` 支持本征/光照（`delta_n/delta_p`），输出 `sigma_light_s_cm/delta_sigma_s_cm` 并与 `semiconductor` 交叉校验。
+- `hall` 支持 `vx_v+length_cm+width_cm` 直接计算 `rho_from_vx_ohm_cm`。
+- `concept.py` 概念判断阈值 0.55→0.68，新增反义翻转与显式 `polarity_flipped`；新增 `knowledge_lookup`，`short_rubric` 支持知识库检索生成要点。
+
+### 新增算子
+- `semi:ionization`（含 `incomplete_ionization` 别名）、`semi:resistivity`（含 `rho_inverse`）、`semi:schottky`（含 `metal_semiconductor`）、`semi:band`（含 `band_structure`）、`semi:surface_diffusion`（含 `surface_recombination_current`）。
+
+### 知识库与测试
+- `assets/knowledge/semi_physics.json` 修正 ch02.s02e01 错误 trap，新增 12 条（总数 74→86）。
+- `semi_cases` 110/110、`b2_cases` 49/49、`constants_cases` 31/31、golden 590 条 0 diff、§2 探针覆盖 338/338，14/14 课程达标。
+- 版本 3.8.5→3.8.6；README/docs/skills/tool_schema 同步新算子与口径。
+
 # Changelog
 
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，

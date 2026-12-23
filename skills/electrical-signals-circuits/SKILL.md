@@ -128,6 +128,7 @@ op：`fourier_series、fourier_transform、ztransform、iztransform、convolutio
 ### rf_analyze（`scripts/rf.py`）
 op：`resonator、matching、transmission_line、plane_wave、waveguide、antenna、microstrip、fresnel、yparams、mixer、phasenoise、stability、fresnel_multilayer、waveguide_mode、polarization、array_factor、lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor、quarter_wave、smith_chart、normal_incidence、directional_coupler、circulator、magic_tee、wilkinson`。
 复数阻抗写 `"50+25j"` 或 `{"re":..,"im":..}`。例：`{"op":"resonator","kind":"series","L":100e-6,"C":100e-12,"R":10}`；`{"op":"transmission_line","z0":50,"zl":"100","f":1e9,"length":0.0749}`。单位：L H、C F、R/Z0 Ω、f Hz、尺寸 m、sigma S/m。参数见 `scripts/rf.py` 的 `OP_PARAMS`。
+- **口径（v3.8.6 半导体物理教材约定）**：300 K 默认 `ni`：Si 1.5e10、Ge 2.3e13 cm⁻³（可用 `ni_cm3` 覆盖）；Si 默认 Caughey–Thomas 掺杂迁移率（`mobility_model="constant"` 关闭）；`semiconductor/pn_junction/mos_cap/mos_cv/srh/conductivity` 支持 `eg_ev/nc_cm3/nv_cm3` 覆盖；`mos_cap` 无 `vfb` 时可传 `phi_ms_v/nit_cm2_ev/qf_c_cm2` 自动推导；`ionization`（不完全电离/反查 ND/反解温度）、`resistivity`（ρ→净掺杂或 ni）、`schottky`（φB/Ws/qVD/Xd/J）、`band`（双能谷/余弦能带/布洛赫动力学）、`surface_diffusion`（Δp(x)/Lp/Jp(0)）；`concept` 支持 `knowledge_lookup` 与反义翻转。
 - **口径（v3.8.5 教材约定）**：`fresnel` 默认 `convention="textbook"`，TM 正入射与 TE 同号 `Γ=(n1−n2)/(n1+n2)`（空气→介质为负）；`pec=true` 直接给 `Γ=−1、R=1、T=0`。`polarization` 相位差 `Δφ=φy−φx`，+z 传播 `Δφ=−90°→RHCP`、`+90°→LHCP`，`direction` 可反转。`transmission_line` 短路 λ/4 仍置 `zin=null/vswr=null`，同时给 `zin_equivalent="open"/is_open=true` 与 `lmin1/lmax1/zmax/zmin`；`s_params` 给 `lossless/lossy/unitarity_error/return_loss_db_*/insertion_loss_db/mismatch_loss_db_*/vswr_*`。新 op：`quarter_wave`（λ/4 变换器设计）、`smith_chart`（圆图读数与向源旋转）、`normal_incidence`（PEC/介质垂直入射驻波）、`directional_coupler`、`circulator`、`magic_tee`、`wilkinson`。
 
 ### em_analyze（`scripts/em.py`，经 `mech_analyze` 写 `op:"em:<op>"`）
@@ -152,7 +153,7 @@ op：`uart_baud、timer_config、adc_spec、pwm_config、i2c_timing、spi_mode�
 ## 运行时调用建议（v3.7.0）
 
 - **自动原理图首选原生引擎**：复杂模电/数电电路（运放、滤波器、整流、晶体管放大、门级/时序逻辑）直接给 JSON 网表并传 `engine:"schc"`，无需 `nodes` 坐标；无 tectonic 时加 `render_backend:"svg"`，输出 PNG+SVG 并附 ERC/DRC/可读性 `report`。单级 NPN 共射（固定/分压偏置）会自动套教材模板；若只需单环矩形小图或 MNA 红色标注，不走 `engine:"schc"`，按上文传统通道调用。
-- **327 op 全示例**：`scripts/op_examples.json` 已覆盖 `ee/semi/signal/rf/comm/mcu/digital/analog/dsp/em/ic/process/hf` 全部 op，首次使用不熟悉的 op 先查示例。
+- **338 op 全示例**：`scripts/op_examples.json` 已覆盖 `ee/semi/signal/rf/comm/mcu/digital/analog/dsp/em/ic/process/hf` 全部 op，首次使用不熟悉的 op 先查示例。
 - **表达式类 signal op 不再冷加载 sympy**：`fourier_series`、`fourier_transform`、`sysresp` 等表达式求值走 `exprsafe` 纯 NumPy 快路径；只有 `solve_math` 的符号精确路径需要 sympy。
 - **热点 op 已有快路径**：`ee:convolution_continuous`（初等解析积分，约 13 ms）、`signal:sysresp`（约 5 ms）、`semi:fermi_*`（约 3–5 ms）；其他复杂组合自动回退精确算法，结果与旧版一致，可放心调用。
 - **重复验证命中缓存**：同 spec 第二次调用亚毫秒返回；同键并发请求会合并为一次 worker 执行。并发独立电路可同时调用（worker 池默认每解释器 3 个，按需扩容）。

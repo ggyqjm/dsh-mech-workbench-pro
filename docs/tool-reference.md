@@ -156,7 +156,7 @@
 
 ## `semi_analyze`
 
-微电子器件与工艺确定性求解内核（材料常数内置）。op：semiconductor、pn_junction、mos_cap、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、logic_effort、power、mos_iv、bjt_iv、diode_iv、sta、elmore、transistor_sizing、noise、mismatch、ff_timing、fsm、fermi_dirac、hall、srh、heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、etch、cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、opamp_design、noise_breakdown、cmrr_psrr、output_swing、sta_multi、parasitic、power_breakdown、clock_tree、conductivity、diffusion_current、lifetime、fermi_temperature、gummel、early_voltage、clm、dibl、mos_cv。例 {op:"mos_op",kn:2e-4,lambda:0,vds:3,vgs:1.5,vth:1,wl:10}；其余 op 参数名见 scripts/semi.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。
+微电子器件与工艺确定性求解内核（材料常数内置）。op：semiconductor、pn_junction、mos_cap、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、logic_effort、power、mos_iv、bjt_iv、diode_iv、sta、elmore、transistor_sizing、noise、mismatch、ff_timing、fsm、fermi_dirac、hall、srh、heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、etch、cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、opamp_design、noise_breakdown、cmrr_psrr、output_swing、sta_multi、parasitic、power_breakdown、clock_tree、conductivity、diffusion_current、lifetime、fermi_temperature、gummel、early_voltage、clm、dibl、mos_cv、ionization、resistivity、schottky、band、surface_diffusion、knowledge_lookup。例 {op:"mos_op",kn:2e-4,lambda:0,vds:3,vgs:1.5,vth:1,wl:10}；其余 op 参数名见 scripts/semi.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。
 
 | 参数 | 类型 | 必填 | 说明 |
 |---|---|---|---|

@@ -1853,7 +1853,7 @@ function registerTools(ctx) {
     name: 'semi_analyze',
     description:
       '微电子器件与工艺确定性求解内核（材料常数内置）。op：' +
-      'semiconductor、pn_junction、mos_cap、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、' +
+      'semiconductor、pn_junction、mos_cap、ionization、resistivity、schottky、band、surface_diffusion、knowledge_lookup、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、' +
       'logic_effort、power、mos_iv、bjt_iv、diode_iv、sta、elmore、transistor_sizing、noise、mismatch、ff_timing、fsm、' +
       'fermi_dirac、hall、srh、heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、' +
       'etch、cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、' +

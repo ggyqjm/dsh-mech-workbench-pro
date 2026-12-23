@@ -84,17 +84,21 @@ def run_err(name, kernel, spec, expect):
 
 
 # ------------------------------------------------------------------ semi_physics
-run_ok("conductivity：Si 300K nd=1e15 → σ=0.2163 S/cm、ρ=4.623 Ω·cm",
+run_ok("conductivity：Si 300K nd=1e15 → σ=0.2085 S/cm、ρ=4.797 Ω·cm（CT 掺杂迁移率）",
        "semi", {"op": "conductivity", "material": "Si", "T": 300, "nd": 1e15, "t2": 350},
-       lambda d: abs(d["sigma_s_cm"] - 0.21629384560097137) < 1e-9
-       and abs(d["rho_ohm_cm"] - 4.623340054921605) < 1e-9
-       and abs(d["sigma_ratio_t2_over_t"] - 0.6886345313590108) < 1e-9,
-       "杂质区温度标度 σ(350)/σ(300)=μn 比（内核已交叉 semiconductor op）")
-run_ok("conductivity：p 型 na=1e16 → σ=0.7690 S/cm",
+       lambda d: abs(d["sigma_s_cm"] - 0.2084722665432631) < 1e-9
+       and abs(d["rho_ohm_cm"] - 4.796801112115676) < 1e-9
+       and abs(d["sigma_ratio_t2_over_t"] - 0.6888866875028145) < 1e-9
+       and "doping" in d["mobility_model"],
+       "掺杂迁移率模型下 σ(350)/σ(300) 仍≈μn 比（内核已交叉 semiconductor op）")
+run_ok("conductivity：p 型 na=1e16 → σ=0.6319 S/cm（μp≈394）",
        "semi", {"op": "conductivity", "material": "Si", "T": 300, "na": 1e16},
-       lambda d: abs(d["sigma_s_cm"] - 0.769044784321097) < 1e-9)
-run_err("conductivity：掺杂全缺", "semi",
-        {"op": "conductivity", "material": "Si", "T": 300}, "至少给一个")
+       lambda d: abs(d["sigma_s_cm"] - 0.6319032106593119) < 1e-9)
+run_ok("conductivity：na=nd=0 本征 Si → σ≈4.398e-6 S/cm（ni=1.5e10）",
+       "semi", {"op": "conductivity", "material": "Si", "T": 300},
+       lambda d: abs(d["sigma_s_cm"] - 4.39797486033e-06) < 1e-12 and d["type"] == "本征")
+run_err("conductivity：负掺杂给可读错误", "semi",
+        {"op": "conductivity", "material": "Si", "T": 300, "nd": -1}, "必须 ≥ 0")
 run_err("conductivity：材料无载流子数据", "semi",
         {"op": "conductivity", "material": "Cu", "T": 300, "nd": 1e15}, "没有能带")
 
@@ -236,15 +240,15 @@ check("  └ 且含摆幅口径 check（S 代入库亚阈模型 → 每降 S 恰
 run_ok("mos_cv：tox=10nm、na=1e16 → Cox=3.453e-7、Cmin/Cox=0.0884",
        "semi", {"op": "mos_cv", "tox_nm": 10, "na": 1e16, "vfb": -0.9, "n_points": 41},
        lambda d: abs(d["cox_f_cm2"] - 3.453133246992001e-07) < 1e-12
-       and abs(d["c_min_over_cox"] - 0.08842039218537805) < 1e-6
-       and abs(d["wd_max_um"] - 0.3092882485422978) < 1e-9
-       and abs(d["vth_v"] + 0.016768166664965944) < 1e-9,
+       and abs(d["c_min_over_cox"] - 0.09106467569393922) < 1e-6
+       and abs(d["wd_max_um"] - 0.29943619215015377) < 1e-9
+       and abs(d["vth_v"] + 0.06771531633700578) < 1e-9,
        "与 mos_cap 交叉 Cox/Vth/C_HF_min（内核）")
 run_ok("mos_cv：pmos 镜像 → Vth 幅值一致、曲线 Cmin 比一致",
        "semi", {"op": "mos_cv", "tox_nm": 10, "nd": 1e16, "vfb": 0.9,
                 "polarity": "pmos", "n_points": 21},
-       lambda d: abs(d["vth_v"] - 0.016768166664965944) < 1e-9
-       and abs(d["c_min_over_cox"] - 0.08842039218537805) < 1e-6)
+       lambda d: abs(d["vth_v"] - 0.06771531633700578) < 1e-9
+       and abs(d["c_min_over_cox"] - 0.09106467569393922) < 1e-6)
 run_err("mos_cv：缺 vfb", "semi",
         {"op": "mos_cv", "tox_nm": 10, "na": 1e16}, "vfb")
 

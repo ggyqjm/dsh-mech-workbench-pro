@@ -21,7 +21,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          curl -fsSL "https://aka.doubaocdn.com/s/ROSw84ULiI" -o /tmp/v388.patch.xz
+          curl -fsSL "https://aka.doubaocdn.com/s/DPbGLT1ECc" -o /tmp/v388.patch.xz
           xz -d -c /tmp/v388.patch.xz > /tmp/v388.patch
           git am /tmp/v388.patch
           git push origin HEAD:fix/em-coverage-v385

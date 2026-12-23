@@ -366,6 +366,8 @@ add("kernel_v387_analytic_cases.py（v3.8.7 独立解析对账：Fresnel/Maxwell
     [PY, os.path.join(HERE, "cases", "kernel_v387_analytic_cases.py")])
 add("kernel_v388_cases.py（v3.8.8 独立解析对账：连续卷积因果截断、AM 调制指数别名、PLL 频率合成）",
     [PY, os.path.join(HERE, "cases", "kernel_v388_cases.py")])
+add("kernel_v389_cases.py（v3.8.9 独立解析对账：耦合器 s41/S 参数/电通量/复振幅与坡印廷表达式/知识检索）",
+    [PY, os.path.join(HERE, "cases", "kernel_v389_cases.py")])
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])

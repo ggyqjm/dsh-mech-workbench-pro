@@ -3,6 +3,22 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.9] - 2026-12-24
+
+主题：**v3.8.8 复测剩余问题收口（复振幅/坡印廷表达式、s41、无耗 |S21|、电通量、知识检索）**
+
+### 修复与补全
+- `rf:normal_incidence`：补入射/反射/总场三套复振幅数组（`incident_*_phasor_v_m`、`reflected_*_phasor_v_m`、总场）与 `incident_wave_expr`/`reflected_wave_expr`/`complex_amplitude_expr`/`e_phasor_expr`/`h_phasor_expr`/`s_instant_expr`；修正非 PEC `h_total_expr` 为 `−x·(E0/η1)[e^(−jβz)−Γe^(+jβz)]`；PEC 时 `S(z,t)=z·(E0²/η1)sin(2βz)sin(2ωt)`，时间平均为 0。`standing_wave` 同步携带复振幅与 `S(t)` 表达式。
+- `rf:plane_wave`：补 `e_phasor_v_m`/`h_phasor_v_m`（3 分量复数数组，未给 `e0` 时为 null）与 `e_phasor_expr`/`h_phasor_expr`/`complex_amplitude_expr`/`s_instant_expr`；按传播方向给出默认极化轴与 `S(z,t)` 表达式。
+- `rf:directional_coupler`：读取 `s31_mag`/`s41_mag` 直接反算 C/D/I 与 `through_voltage_ratio`；校验 `s41≤s31`，与 `directivity_db`/`isolation_db` 冲突报 `SpecError`。
+- `rf:s_params`：新增 `lossless_reciprocal_s21_mag`、`s21_mag_if_lossless`、`s21_mag_if_lossless_reciprocal`（`√(1−|S11|²)`）及对应 check。
+- `em:electrostatics`：点电荷分支新增数值字段 `flux_e`/`flux_e_c`/`phi_e`（`Φe=q/ε0`，单位 C）。
+- `concept:knowledge_lookup`：检索合并条目 `aliases`，标题/别名整词命中额外 +0.95；`assets/knowledge/em.json` 新增 `em.base.ch06.s03e03`（色散效应），`em.base.ch07.s01e02` 补“特性阻抗/波阻抗 Z0/characteristic impedance”别名。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v389_cases.py`（31 项独立解析对账）并接入 `test/run_all.py`；新增 `tools/probes_v2/em_v389.json` 7 条 probe，电磁场知识覆盖 95/95。
+- 重生成 `test/golden/ops_308.json`（603 条 0 diff）与 `coverage_legacy_baseline.txt`（em supported 95）。
+
 ## [3.8.8] - 2026-12-24
 
 主题：**核心建模陷阱修复 + 高频 PLL 频率合成算子（v3.8.7 审计边界收口）**

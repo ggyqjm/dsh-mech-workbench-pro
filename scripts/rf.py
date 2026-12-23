@@ -226,6 +226,11 @@ def _cx(value):
             "abs": round(abs(value), 10), "deg": round(math.degrees(cmath.phase(value)), 6)}
 
 
+def _vec_cx(vec):
+    """三维复振幅矢量 → JSON 友好 dict 列表。"""
+    return [_cx(x) for x in vec]
+
+
 # ---------------------------------------------------------------------------
 # op = resonator：LC 谐振回路 f0/Q/BW（Q、BW 各两条公式互检）
 # ---------------------------------------------------------------------------
@@ -546,6 +551,17 @@ def op_plane_wave(spec, result):
     direction = str(spec.get("direction") or "+z").strip().lower().replace(" ", "")
     if direction not in ("+z", "-z", "+x", "-x", "+y", "-y"):
         raise SpecError("direction 只支持 ±x / ±y / ±z，收到 %r" % spec.get("direction"))
+    # 默认极化约定：E 沿第一个横向轴，H 沿 second，使 k̂×Ê 指向 H 方向
+    _dir_map = {
+        "+z": ((1, 0, 0), (0, 1, 0), "x", "y", "z"),
+        "-z": ((1, 0, 0), (0, -1, 0), "x", "−y", "z"),
+        "+x": ((0, 1, 0), (0, 0, 1), "y", "z", "x"),
+        "-x": ((0, 1, 0), (0, 0, -1), "y", "−z", "x"),
+        "+y": ((0, 0, 1), (1, 0, 0), "z", "x", "y"),
+        "-y": ((0, 0, 1), (-1, 0, 0), "z", "−x", "y"),
+    }
+    e_axis, h_axis, e_lbl, h_lbl, coord = _dir_map[direction]
+    k_lbl = direction.replace("+", "+").replace("-", "−")
     omega = 2.0 * math.pi * f
     mu = MU0 * mur
     eps = EPS0 * er
@@ -604,6 +620,36 @@ def op_plane_wave(spec, result):
                          "η0=%.9g" % eta_lossless)
     h0 = (abs(e0) / abs(eta)) if e0 is not None else None
     sav0 = (abs(e0) ** 2 / (2.0 * abs(eta))) if e0 is not None else None
+    # 复振幅矢量与瞬时表达式（z=0 参考面；时间因子 e^(jωt)）
+    e_phasor_v = None
+    h_phasor_v = None
+    if e0 is not None:
+        ev = [0j, 0j, 0j]
+        hv = [0j, 0j, 0j]
+        for idx in range(3):
+            ev[idx] = complex(e0 * e_axis[idx], 0.0)
+            hv[idx] = (e0 * h_axis[idx]) / eta
+        e_phasor_v = _vec_cx(ev)
+        h_phasor_v = _vec_cx(hv)
+    plus = direction.startswith("+")
+    phase_fac = ("e^(−γ·%s)" % coord) if plus else ("e^(+γ·%s)" % coord)
+    time_phase = ("ωt−β·%s" % coord) if plus else ("ωt+β·%s" % coord)
+    if e0 is not None:
+        e_head = "Ẽ(%s) = %s·(%g)·%s" % (coord, e_lbl, e0, phase_fac)
+        h_head = "H̃(%s) = %s·(%g∠−θη)·%s" % (coord, h_lbl, abs(e0) / abs(eta), phase_fac)
+    else:
+        e_head = "Ẽ(%s) = %s·E0·%s（E0 为 z=0 处复振幅）" % (coord, e_lbl, phase_fac)
+        h_head = "H̃(%s) = %s·(E0/η)·%s" % (coord, h_lbl, phase_fac)
+    e_expr = e_head + "（默认沿 %s 极化，时间因子 e^(jωt)）" % e_lbl
+    h_expr = h_head + "（%s = k̂×%s；有耗时 η 带相角 θη）" % (h_lbl, e_lbl)
+    coef_txt = ("%.6g" % (abs(e0) ** 2 / abs(eta))) if e0 is not None else "|E0|²/|η|"
+    if sigma == 0:
+        s_inst_expr = ("S(%s,t)=E×H = %s·[%s W/m²]·cos²(%s)（无耗 α=0、η 实数，时间平均 %s·%s/2）"
+                       % (coord, k_lbl, coef_txt, time_phase, k_lbl, coef_txt))
+    else:
+        s_inst_expr = ("S(%s,t)=E×H = %s·[%s W/m²]·e^(−2α%s)·cos(%s)·cos(%s−θη)"
+                       "（有耗；时间平均 %s·%s/2）"
+                       % (coord, k_lbl, coef_txt, coord, time_phase, time_phase, k_lbl, coef_txt))
     result.data = {
         "f_hz": f, "omega_rad_s": omega, "er": er, "mur": mur, "sigma_s_m": sigma,
         "eta": _cx(eta), "alpha_np_m": alpha, "beta_rad_m": beta,
@@ -615,9 +661,15 @@ def op_plane_wave(spec, result):
         "e0_v_m": abs(e0) if e0 is not None else None,
         "h0_a_m": h0,
         "s_avg_w_m2": sav0,
+        "e_phasor_v_m": e_phasor_v, "h_phasor_v_m": h_phasor_v,
+        "e_phasor_expr": e_expr, "h_phasor_expr": h_expr,
+        "complex_amplitude_expr": {"e": e_expr, "h": h_expr},
+        "s_instant_expr": s_inst_expr,
+        "instantaneous_poynting_expr": s_inst_expr,
         "note": "γ=√(jωμ(σ+jωε))、η=√(jωμ/(σ+jωε))；δ=1/α；tanδ=σ/(ωε)；"
                 "弱耗/良导体近似只在对应区间做对照复核；给 e0 时 H0=|E0|/|η|、"
-                "Sav=|E0|²/(2|η|)（平面波幅值口径，默认传播方向 +z）",
+                "Sav=|E0|²/(2|η|)（平面波幅值口径，默认传播方向 +z）；"
+                "e_phasor_v_m/h_phasor_v_m 为参考面处三维复振幅矢量，复表达式与瞬时 S 式见对应字符串字段",
     }
     result.steps.append({"区间": result.data["regime"], "|η|": "%.6g Ω" % abs(eta),
                          "δ": ("%.6g m" % skin_depth) if skin_depth is not None else "∞（无耗）"})
@@ -1080,7 +1132,7 @@ OP_PARAMS = {
     "quarter_wave": "z0、zl（复数）、f（Hz）、er（默认 1）：设计 λ/4 变换器（Z0' 与 lmin1）",
     "smith_chart": "gamma 或 z_norm 或 z（+z0）之一；可选 distance_over_lambda",
     "normal_incidence": "f（Hz）或 omega_rad_s（rad/s）、可选 e0（默认 1）、er1/mur1（默认 1）、beta_rad_m（直接给题目 k）；默认 PEC，或给 er2/mur2/n2",
-    "directional_coupler": "coupling_db 或 coupling_ratio 或 s31_mag；可选 directivity_db 或 isolation_db",
+    "directional_coupler": "coupling_db 或 coupling_ratio 或 s31_mag；可选 s41_mag（隔离端幅度，直接给 D/I）或 directivity_db/isolation_db",
     "circulator": "可选 direction（1-2-3 默认 / 1-3-2）",
     "magic_tee": "无必填参数（理想匹配双 T，端口1=E 臂、2=H 臂、3/4 侧臂）",
     "wilkinson": "可选 z0（参考阻抗，默认 50Ω）",
@@ -1747,6 +1799,14 @@ def op_s_params(spec, result):
              if abs(s11) < 1.0 else None)
     ml_out = (-10.0 * math.log10(1.0 - abs(s22) ** 2)
               if abs(s22) < 1.0 else None)
+    # 若同一 S11 的网络无耗（且互易），端口 1 列满足 |S11|²+|S21|²=1
+    s21_if_lossless = (math.sqrt(max(0.0, 1.0 - abs(s11) ** 2))
+                       if abs(s11) <= 1.0 else None)
+    if s21_if_lossless is not None:
+        result.check("无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）",
+                     abs(s21_if_lossless ** 2 + abs(s11) ** 2 - 1.0) <= 1e-12,
+                     "|S21|_无耗=%.6g（当前网络 lossless=%s, reciprocal=%s）"
+                     % (s21_if_lossless, lossless, reciprocal))
     result.data = {"form": form, "z0": z0,
                    "s11": _cx(s11), "s21": _cx(s21), "s12": _cx(s12), "s22": _cx(s22),
                    "reciprocal": reciprocal, "passive": passive,
@@ -1762,9 +1822,13 @@ def op_s_params(spec, result):
                    "matched_out": abs(s22) <= 1e-9,
                    "vswr_in": vswr1, "vswr_out": vswr2,
                    "match_point": {"vswr_in": vswr1, "vswr_out": vswr2},
+                   "lossless_reciprocal_s21_mag": s21_if_lossless,
+                   "s21_mag_if_lossless": s21_if_lossless,
+                   "s21_mag_if_lossless_reciprocal": s21_if_lossless,
                    "note": "S 参数以 z0 归一；ABCD↔S 与 Z↔S 为标准换算式；"
                            "互易要求 S12=S21；无源要求端口功率和 ≤1；"
                            "无耗要求 S^H S=I（功率和=1 且列正交）；"
+                           "同 S11 下若网络无耗且互易，|S21|=√(1−|S11|²)（见 s21_mag_if_lossless）；"
                            "RL=−20log10|S11|、IL=−20log10|S21|（dB），理想匹配/零传输时置 null"}
     result.steps.append({"S11": _cx(s11), "S21": _cx(s21), "互易": reciprocal,
                          "无耗": lossless})
@@ -2000,6 +2064,26 @@ def op_normal_incidence(spec, result):
         result.check("Emax/Emin=(1+|Γ|)/(1−|Γ|)=VSWR",
                      abs((emax / emin) - vswr) <= 1e-9 * vswr,
                      "ρ=%.6g，Emax=%.6g，Emin=%.6g" % (vswr, emax, emin))
+    # 复振幅矢量（z=0 参考面，时间因子 e^(jωt)）与入射/反射/总场表达式
+    inc_e = [0j, complex(e0, 0.0), 0j]
+    ref_e = [0j, gamma * e0, 0j]
+    tot_e = [inc_e[i] + ref_e[i] for i in range(3)]
+    inc_h = [complex(-e0 / eta1, 0.0), 0j, 0j]
+    ref_h = [gamma * e0 / eta1, 0j, 0j]
+    tot_h = [inc_h[i] + ref_h[i] for i in range(3)]
+    inc_expr = {"e": "E_i = y·E0·e^(−jβz)·e^(jωt)", "h": "H_i = −x·(E0/η1)·e^(−jβz)·e^(jωt)"}
+    ref_expr = {"e": "E_r = y·ΓE0·e^(+jβz)·e^(jωt)",
+                "h": "H_r = x·Γ(E0/η1)·e^(+jβz)·e^(jωt)"}
+    if pec:
+        e_phasor_expr = "Ẽ(z) = y·E0(e^(−jβz)−e^(+jβz)) = −y·j2E0 sin(βz)（z≤0，PEC）"
+        h_phasor_expr = "H̃(z) = −x·(E0/η1)(e^(−jβz)+e^(+jβz)) = −x·(2E0/η1)cos(βz)"
+        s_inst_expr = ("S(z,t)=E×H = z·(E0²/η1) sin(2βz) sin(2ωt)（PEC 驻波；"
+                       "时间平均 Sav=0，不传输净功率）")
+    else:
+        e_phasor_expr = "Ẽ(z) = y·E0[e^(−jβz)+Γe^(+jβz)]（z≤0）"
+        h_phasor_expr = "H̃(z) = −x·(E0/η1)[e^(−jβz)−Γe^(+jβz)]（z≤0）"
+        s_inst_expr = ("S(z,t)=E×H；z 分量时间平均 <S_z>=z·|E0|²(1−|Γ|²)/(2η1)"
+                       "（=|E0|²/(2η1)−|ΓE0|²/(2η1)，即入射减反射）")
     result.data = {
         "e0_v_m": e0, "f_hz": f, "omega_rad_s": omega,
         "er1": er1, "mur1": mur1, "eta1_ohm": eta1, "beta_rad_m": beta, "lambda_m": lam,
@@ -2014,17 +2098,32 @@ def op_normal_incidence(spec, result):
         "incident_s_avg_w_m2": inc_s,
         "reflected_s_avg_w_m2": inc_s * R,
         "transmitted_s_avg_w_m2": inc_s * T,
+        "incident_e_phasor_v_m": _vec_cx(inc_e),
+        "reflected_e_phasor_v_m": _vec_cx(ref_e),
+        "e_phasor_v_m": _vec_cx(tot_e),
+        "incident_h_phasor_v_m": _vec_cx(inc_h),
+        "reflected_h_phasor_v_m": _vec_cx(ref_h),
+        "h_phasor_v_m": _vec_cx(tot_h),
+        "e_phasor_expr": e_phasor_expr, "h_phasor_expr": h_phasor_expr,
+        "complex_amplitude_expr": {"incident": inc_expr, "reflected": ref_expr,
+                                   "total": {"e": e_phasor_expr, "h": h_phasor_expr}},
+        "incident_wave_expr": inc_expr, "reflected_wave_expr": ref_expr,
+        "s_instant_expr": s_inst_expr, "instantaneous_poynting_expr": s_inst_expr,
         "standing_wave": {
             "e_total_expr": ("E_total = y·2E0 sin(βz) sin(ωt)（z<0，PEC 在 z=0；E 波节在表面）"
-                             if pec else "E_total = y·E0[e^(−jβz)+Γe^(+jβz)]"),
+                             if pec else "E_total = y·E0[e^(−jβz)+Γe^(+jβz)]（复振幅，乘 e^(jωt) 取实部）"),
             "h_total_expr": ("H_total = −x·(2E0/η1) cos(βz) cos(ωt)（PEC 表面切向 E 为 0，H 加倍的磁波腹在表面）"
-                             if pec else "H_total = x·(E0/η1)[e^(−jβz)−Γe^(+jβz)]"),
+                             if pec else "H_total = −x·(E0/η1)[e^(−jβz)−Γe^(+jβz)]（复振幅，乘 e^(jωt) 取实部）"),
+            "e_phasor_expr": e_phasor_expr, "h_phasor_expr": h_phasor_expr,
+            "s_instant_expr": s_inst_expr,
             "e_h_phase_diff_deg": 90.0 if pec else None,
             "first_antinode_note": "从导体表面向入射侧量 λ/4；若波沿 +z 入射、表面在 z=0，则坐标为 z=−λ/4",
         },
         "note": "界面 z=0，波从 z<0 沿 +z 垂直入射；Γ=(η2−η1)/(η2+η1)，PEC 极限 Γ=−1；"
                 "PEC：E_total=2E0 sin(βz) sin(ωt)，H_total=−(2E0/η1) cos(βz) cos(ωt)，"
-                "E 波节在 z=0，第一波腹距表面 λ/4，Sav=0，表面电流 Js=n×H_s 幅值 2E0/η1",
+                "E 波节在 z=0，第一波腹距表面 λ/4，Sav=0，表面电流 Js=n×H_s 幅值 2E0/η1；"
+                "复振幅矢量以 z=0 为参考面（e_phasor_v_m/h_phasor_v_m 为总场，另列入射/反射分量），"
+                "PEC 时 S(z,t)=z·(E0²/η1)sin(2βz)sin(2ωt)、时间平均为 0",
     }
     result.steps.append({"Γ": _cx(gamma), "VSWR": vswr, "Sav": "%.4g W/m²" % sav})
     return result.to_dict()
@@ -2059,26 +2158,51 @@ def op_directional_coupler(spec, result):
     c_vol = math.sqrt(c_pow)
     d_db_in = _opt("directivity_db")
     i_db_in = _opt("isolation_db")
-    if d_db_in is not None:
+    s41_in = _opt("s41_mag")
+    D = I = None
+    if s41_in is not None:
+        s41 = _fnum(spec, "s41_mag", positive=True, op="directional_coupler")
+        if s41 > 1.0:
+            raise SpecError("s41_mag=|S41| 应在 (0,1]，收到 %r" % s41)
+        if s41 > c_vol + 1e-12:
+            raise SpecError("s41_mag 应 ≤ s31_mag（无源定向耦合器隔离端小于耦合端），"
+                            "收到 |S41|=%r > |S31|=%r" % (s41, c_vol))
+        d_ratio = c_vol / s41
+        D = 20.0 * math.log10(d_ratio)
+        I = -20.0 * math.log10(s41)
+        if d_db_in is not None:
+            d_in = _fnum(spec, "directivity_db", op="directional_coupler")
+            if abs(d_in - D) > 1e-6:
+                raise SpecError("directivity_db=%r 与 s31_mag/s41_mag 推出的 D=%.9g dB 不一致"
+                                % (d_in, D))
+        if i_db_in is not None:
+            i_in = _fnum(spec, "isolation_db", op="directional_coupler")
+            if abs(i_in - I) > 1e-6:
+                raise SpecError("isolation_db=%r 与 s31_mag/s41_mag 推出的 I=%.9g dB 不一致"
+                                % (i_in, I))
+    elif d_db_in is not None:
         D = _fnum(spec, "directivity_db", op="directional_coupler")
         if D < 0:
             raise SpecError("directivity_db 应 ≥0，收到 %r" % D)
         I = C + D
+        if i_db_in is not None:
+            i_in = _fnum(spec, "isolation_db", op="directional_coupler")
+            if abs(i_in - I) > 1e-6:
+                raise SpecError("isolation_db=%r 与 coupling_db+directivity_db=%.9g dB 不一致"
+                                % (i_in, I))
+        d_ratio = 10.0 ** (D / 20.0)
+        s41 = c_vol / d_ratio
     elif i_db_in is not None:
         I = _fnum(spec, "isolation_db", op="directional_coupler")
         if I < C - 1e-12:
             raise SpecError("isolation_db 应 ≥ coupling_db（无源定向耦合器），收到 I=%r < C=%r"
                             % (I, C))
         D = I - C
-    else:
-        D = None
-        I = None
-    if D is None:
-        s41 = 0.0
-        d_ratio = None
-    else:
         d_ratio = 10.0 ** (D / 20.0)
         s41 = c_vol / d_ratio
+    else:
+        s41 = 0.0
+        d_ratio = None
     through = math.sqrt(max(0.0, 1.0 - c_vol * c_vol - s41 * s41))
     through_loss_db = -20.0 * math.log10(through) if through > 0 else None
     if D is not None:

@@ -390,15 +390,22 @@ def _lookup_entries(query, course="", top_k=3):
         if course and entry.get("course") != course:
             continue
         title = _normalize(entry.get("title") or "")
+        raw_aliases = entry.get("aliases") or []
+        if isinstance(raw_aliases, str):
+            raw_aliases = [raw_aliases]
+        alias_norms = [_normalize(a) for a in raw_aliases if str(a or "").strip()]
         notes = _normalize(entry.get("notes") or "")
         formulas = " ".join(str(x) for x in (entry.get("formulas") or []))
         traps = " ".join(str((t or {}).get("claim") or "") for t in (entry.get("traps") or [])[:3])
-        full = _normalize(" ".join([title, notes, formulas, traps]))
+        full = _normalize(" ".join([title, " ".join(alias_norms), notes, formulas, traps]))
         if not full:
             continue
         tgrams = {full[i:i + 2] for i in range(max(0, len(full) - 1))}
         cov = len(qgrams & tgrams) / float(max(1, len(qgrams)))
+        # 别名/标题整词出现在问句中时优先命中，避免短问题被长条目里的旁支关键词抢走
+        exact_name = 0.95 if any(name and name in qn for name in ([title] + alias_norms)) else 0.0
         score = max(
+            exact_name,
             0.90 * _bigram_similarity(qn, title) if title else 0.0,
             0.78 * _bigram_similarity(qn, _normalize(traps)) if traps else 0.0,
             0.60 * _bigram_similarity(qn, notes[:120]) if notes else 0.0,

@@ -14,9 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.8**
+> 版本 **3.8.9**
 >
-> **3.8.8 核心建模陷阱修复 + PLL 算子（2026-12-24）**：`signal:convolution` 连续卷积默认 `causal_x/causal_h=true` 截断非因果段（显式 `false` 可关闭），修正指数输入结果数量级爆炸；`comm:modulation` AM 支持 `m`/`mod_index` 别名并校验冲突；新增 `rf:pll` 整数/分数分频锁相环频率合成（反解 N、量化误差、VCO 范围告警）；新增 `kernel_v388_cases.py`（35 项）并接入 `run_all.py`；op 总数 **343**、coverage 14/14 达标、golden **603 条** 0 diff。
+> **3.8.9 复测剩余问题收口（2026-12-24）**：`normal_incidence`/`plane_wave` 补入射/反射/总场复振幅矢量与瞬时坡印廷矢量表达式，修正非 PEC `H_total` 的 `−Γ` 符号；`directional_coupler` 支持 `s41_mag` 直接反算 C/D/I；`s_params` 新增无耗互易 `|S21|=√(1−|S11|²)` 派生字段；`electrostatics` 点电荷补 `flux_e/phi_e` 数值；`knowledge_lookup` 支持 aliases 与整词加权，新增“色散效应”条目并补“特性阻抗”别名；新增 `kernel_v389_cases.py`（31 项）、`probes_v2/em_v389.json`（7 条）；op 总数 **343**、coverage 14/14 达标、golden **603 条** 0 diff。
 >
 > **3.8.7 14 门课内核大修（2026-12-24）**：修复 7 个已确认 P0 硬错（rf:fresnel_multilayer TE/TM、em:maxwell_boundary TM、analog:schmitt、analog:bode_stability 展开相位、ic:single_stage cd 输出电阻、dsp:frequency_sampling 奇偶 N、semi:hall 符号）；修补 6 项契约（rf theta_i/theta_i_deg 别名、digital:kmap_minimize POS 和项、gate_cost 单变量、semi:ald 半饱和语义、mcu:memory_map 十六进制、mcu:interrupt STC8H 向量）；新增/扩展 5 个高频算子 `analog:bjt_amp`（CE/CC/CB 整题）、`digital:msi_logic`（74LS138/74LS151）、`semi:cmos_inverter`（VTC/噪声容限）、`semi:band mode=polynomial`（任意 E(k) 有效质量）、`mcu:asm_delay`（MCS-51/STC8H 循环延时）；新增独立解析对账门 `kernel_v387_analytic_cases.py`（81 项）；op 总数 342、coverage 14/14 达标、golden 600 条 0 diff。
 >
@@ -213,7 +213,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.8**
+- 版本：**3.8.9**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -406,4 +406,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.8 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.9 · **DSH 要求**：≥ 0.2.2

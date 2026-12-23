@@ -369,9 +369,12 @@ def op_electrostatics(spec, result):
                      "通量=%.6g" % (e * 4.0 * math.pi * r * r))
         result.check("C=Q/V", abs(c - q / v) <= 1e-12 * abs(c), "C=%.6g F" % c)
         result.check("W=½QV", abs(w - 0.5 * q * v) <= 1e-12 * abs(w), "W=%.6g J" % w)
+        flux_e = q / eps
         result.data = {"kind": "point", "e": e, "v": v, "c": c, "w": w,
-                       "flux_e_v_m": q / eps, "d_c_m2": q / (4.0 * math.pi * r * r),
-                       "note": "点电荷：E=q/(4πεr²)，V=q/(4πεr)，C=4πεr，电通量 Φe=q/ε（D=q/(4πr²)）"}
+                       "flux_e_v_m": flux_e, "flux_e": flux_e, "flux_e_c": flux_e,
+                       "phi_e": flux_e, "flux_e_unit": "C（=V·m）",
+                       "d_c_m2": q / (4.0 * math.pi * r * r),
+                       "note": "点电荷：E=q/(4πεr²)，V=q/(4πεr)，C=4πεr，电通量 Φe=∮D·dS=q/ε（C 或 V·m，与包围球半径无关），D=q/(4πr²)"}
     elif kind in ("sheet", "plane"):
         rho = _fnum(spec, "rho_s")
         e = rho / (2.0 * eps)

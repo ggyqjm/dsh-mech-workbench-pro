@@ -702,32 +702,32 @@
     },
     "data": {
      "delta": 1,
-     "isi_max_ratio": 0.19753086419753094,
+     "isi_max_ratio": 0.1975308641975309,
      "kind": "ZF",
-     "main_tap": 0.952941176470588,
+     "main_tap": 0.9529411764705881,
      "mse": null,
      "n_taps": 3,
      "w_taps": {
       "len": 3,
       "head": [
-       0.02352941176470578,
-       0.9411764705882351,
-       -0.37647058823529417
+       0.02352941176470574,
+       0.9411764705882352,
+       -0.3764705882352941
       ]
      },
      "y_equalized": {
       "len": 4,
       "head": [
-       0.02352941176470578,
-       0.952941176470588,
-       0.09411764705882336,
-       -0.18823529411764708
+       0.02352941176470574,
+       0.9529411764705881,
+       0.09411764705882347,
+       -0.18823529411764706
       ]
      }
     },
     "ok": "true"
    },
-   "sha256": "e0727e3239b9be9443e2aa51dbaf994820185e5e82debe0e8107ded7c2548954"
+   "sha256": "ea0a590ba822918fcbe66f327e1ed6933f59805f1146eb3498f5de0b0bd16d8d"
   },
   {
    "id": "comm:fdm_tdm",
@@ -1400,7 +1400,7 @@
          "len": 1,
          "head": []
         },
-        "score": 0.5,
+        "score": 0.95,
         "traps": {
          "len": 1,
          "head": [
@@ -1457,7 +1457,7 @@
     },
     "ok": "true"
    },
-   "sha256": "a17efa42d8c5a1cc07ffae9a0ec1f111b60332b34cd679ed929bd14bd0b14ab1"
+   "sha256": "05b42e24c78e1da5aeab7520a8704ec30b7acbf6dfd2181b01aaddd6855ca6a6"
   },
   {
    "id": "digital:adc_dac",
@@ -7716,7 +7716,35 @@
      "R": 1.0,
      "T": 0.0,
      "beta_rad_m": 6.283185307179586,
+     "complex_amplitude_expr": {
+      "incident": {},
+      "reflected": {},
+      "total": {}
+     },
      "e0_v_m": 5.0,
+     "e_phasor_v_m": {
+      "len": 3,
+      "head": [
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       }
+      ]
+     },
      "emax_over_emin": null,
      "emax_v_m": 10.0,
      "emin_v_m": 0.0,
@@ -7733,11 +7761,128 @@
       "re": -1.0
      },
      "gamma_mag": 1.0,
+     "h_phasor_v_m": {
+      "len": 3,
+      "head": [
+       {
+        "abs": 0.0265441873,
+        "deg": 180.0,
+        "im": 0.0,
+        "re": -0.0265441873
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       }
+      ]
+     },
+     "incident_e_phasor_v_m": {
+      "len": 3,
+      "head": [
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 5.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 5.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       }
+      ]
+     },
+     "incident_h_phasor_v_m": {
+      "len": 3,
+      "head": [
+       {
+        "abs": 0.0132720936,
+        "deg": 180.0,
+        "im": 0.0,
+        "re": -0.0132720936
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       }
+      ]
+     },
      "incident_s_avg_w_m2": 0.03318023409991267,
+     "incident_wave_expr": {},
      "lambda_m": 1.0,
      "mur1": 1.0,
      "omega_rad_s": 1000000000.0,
+     "reflected_e_phasor_v_m": {
+      "len": 3,
+      "head": [
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 5.0,
+        "deg": 180.0,
+        "im": 0.0,
+        "re": -5.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       }
+      ]
+     },
+     "reflected_h_phasor_v_m": {
+      "len": 3,
+      "head": [
+       {
+        "abs": 0.0132720936,
+        "deg": 180.0,
+        "im": 0.0,
+        "re": -0.0132720936
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       },
+       {
+        "abs": 0.0,
+        "deg": 0.0,
+        "im": 0.0,
+        "re": 0.0
+       }
+      ]
+     },
      "reflected_s_avg_w_m2": 0.03318023409991267,
+     "reflected_wave_expr": {},
      "s_avg_w_m2": 0.0,
      "standing_wave": {
       "e_h_phase_diff_deg": 90.0
@@ -7759,7 +7904,7 @@
      "head": []
     }
    },
-   "sha256": "562b417200c3389f87d90669daf6150ed260a2b88698cf7d4cbe2c5ed7b97f07"
+   "sha256": "7d8c26e7e5505c704af0942fcb3b32873ebae3bdce3dcec6da28ff0b2c823c56"
   },
   {
    "id": "rf:onchip_inductor",
@@ -7890,7 +8035,9 @@
     "data": {
      "alpha_np_m": 0.0,
      "beta_rad_m": 209.58450219516362,
+     "complex_amplitude_expr": {},
      "e0_v_m": null,
+     "e_phasor_v_m": null,
      "er": 1.0,
      "eta": {
       "abs": 376.7303136669,
@@ -7900,6 +8047,7 @@
      },
      "f_hz": 10000000000.0,
      "h0_a_m": null,
+     "h_phasor_v_m": null,
      "loss_tangent": 0.0,
      "mur": 1.0,
      "omega_rad_s": 62831853071.79586,
@@ -7915,7 +8063,7 @@
      "head": []
     }
    },
-   "sha256": "a8377b73951a05f2d667c63f87146c05d07c0df56bf734a36323f3162bde2543"
+   "sha256": "4559ac14bcb42365634c81f7b3f1f1075d1844961b12a56766e90851f2857ec7"
   },
   {
    "id": "rf:pll",
@@ -8104,10 +8252,12 @@
      "与 ABCD 互转一致（S→ABCD→S 误差 ≤1e-9）": 1,
      "互易性判据（S12=S21）": 1,
      "无源条件 |S11|²+|S21|²≤1 且 |S12|²+|S22|²≤1": 1,
-     "无耗判据计算自洽（S^H S=I 与功率和/列正交同口径）": 1
+     "无耗判据计算自洽（S^H S=I 与功率和/列正交同口径）": 1,
+     "无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）": 1
     },
     "data": {
      "insertion_loss_db": 30.45757490560675,
+     "lossless_reciprocal_s21_mag": 0.9937303457175896,
      "match_point": {
       "vswr_in": 1.251753719240485,
       "vswr_out": 1.1238400942172446
@@ -8139,6 +8289,8 @@
       "im": 0.0,
       "re": 0.03
      },
+     "s21_mag_if_lossless": 0.9937303457175896,
+     "s21_mag_if_lossless_reciprocal": 0.9937303457175896,
      "s22": {
       "abs": 0.0583095189,
       "deg": 149.036243,
@@ -8156,7 +8308,7 @@
      "head": []
     }
    },
-   "sha256": "cb1733189444bef2e6460551110a53cb5b1dffdd753b94cc41d0d6bdc68ded15"
+   "sha256": "d7c528c5eff27d35ea0517610b8637417e89a1b670c59e30149cbb158d729063"
   },
   {
    "id": "rf:smith_chart",
@@ -10140,9 +10292,9 @@
      "boltzmann_ok_eta_threshold": -2.500000000000001,
      "eta": 0.0,
      "n_boltzmann_cm3": 2.8e+19,
-     "n_fd_cm3": 2.1423312285047288e+19,
+     "n_fd_cm3": 2.1423312285047284e+19,
      "nc_cm3": 2.8e+19,
-     "ratio_fd_over_boltzmann": 0.7651182958945459
+     "ratio_fd_over_boltzmann": 0.7651182958945458
     },
     "ok": "true",
     "warnings": {
@@ -10150,7 +10302,7 @@
      "head": []
     }
    },
-   "sha256": "4577d17bff6f1962c8d1f40ad26e918e76e588a04802142b69d263fbeb3ceecf"
+   "sha256": "b1252398735b04cb0f7b65c301cc98da4eeae78d4c28ee40d1cd6b4a8cb225ae"
   },
   {
    "id": "semi:fermi_dirac",
@@ -10173,9 +10325,9 @@
      "boltzmann_ok_eta_threshold": -2.500000000000001,
      "eta": 0.0,
      "n_boltzmann_cm3": 2.8e+19,
-     "n_fd_cm3": 2.1423312285047288e+19,
+     "n_fd_cm3": 2.1423312285047284e+19,
      "nc_cm3": 2.8e+19,
-     "ratio_fd_over_boltzmann": 0.7651182958945459
+     "ratio_fd_over_boltzmann": 0.7651182958945458
     },
     "ok": "true",
     "warnings": {
@@ -10183,7 +10335,7 @@
      "head": []
     }
    },
-   "sha256": "73ec9d5f01074f6a8ddb80a2a1f45fa79ac7c7c4a28e70ebb4800950631237ea"
+   "sha256": "7ad03b96c8cad280f26d9cfe2bde0742ebf42eb9a8be06e77c19bf91e58031a8"
   },
   {
    "id": "semi:fermi_temperature",
@@ -10951,7 +11103,7 @@
      "g_d": 2.0,
      "ionization_fraction_na": null,
      "ionization_fraction_nd": 0.73244157801197,
-     "n0_cm3": 7.324415780119707e+17,
+     "n0_cm3": 7.324415780119699e+17,
      "na_cm3": 0.0,
      "na_ion_cm3": 0.0,
      "nd_cm3": 1e+18,
@@ -10961,7 +11113,7 @@
     },
     "ok": "true"
    },
-   "sha256": "7165a81c9ba08abd6d3f384ae385b44939886ac4063b3e637c66a493f1897124"
+   "sha256": "134727be56a1f8ff4f7d7d2005a4931ef6774b276776b4af0d6d57a9e9e965f4"
   },
   {
    "id": "semi:junction",
@@ -23796,14 +23948,17 @@
      "c": 5.5632502802680915e-12,
      "d_c_m2": 3.183098861837907e-08,
      "e": 3595.020714947271,
+     "flux_e": 112.94090667581473,
+     "flux_e_c": 112.94090667581473,
      "flux_e_v_m": 112.94090667581473,
      "kind": "point",
+     "phi_e": 112.94090667581473,
      "v": 179.75103574736357,
      "w": 8.98755178736818e-08
     },
     "ok": "true"
    },
-   "sha256": "71b5be51aee64851791e2868969188b76dd1fc6d134b8faca5a8d5da6decbcb9"
+   "sha256": "5bd05670141413f1d7b9cb4203609aab7462fdda2a588ff9bafe13e0d5032f72"
   },
   {
    "id": "em:electrostatics#kind=coax",
@@ -23909,14 +24064,17 @@
      "c": 5.5632502802680915e-12,
      "d_c_m2": 3.183098861837907e-08,
      "e": 3595.020714947271,
+     "flux_e": 112.94090667581473,
+     "flux_e_c": 112.94090667581473,
      "flux_e_v_m": 112.94090667581473,
      "kind": "point",
+     "phi_e": 112.94090667581473,
      "v": 179.75103574736357,
      "w": 8.98755178736818e-08
     },
     "ok": "true"
    },
-   "sha256": "71b5be51aee64851791e2868969188b76dd1fc6d134b8faca5a8d5da6decbcb9"
+   "sha256": "5bd05670141413f1d7b9cb4203609aab7462fdda2a588ff9bafe13e0d5032f72"
   },
   {
    "id": "em:electrostatics#kind=sheet",
@@ -25343,10 +25501,12 @@
      "与 ABCD 互转一致（S→ABCD→S 误差 ≤1e-9）": 1,
      "互易性判据（S12=S21）": 1,
      "无源条件 |S11|²+|S21|²≤1 且 |S12|²+|S22|²≤1": 1,
-     "无耗判据计算自洽（S^H S=I 与功率和/列正交同口径）": 1
+     "无耗判据计算自洽（S^H S=I 与功率和/列正交同口径）": 1,
+     "无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）": 1
     },
     "data": {
      "insertion_loss_db": -0.0,
+     "lossless_reciprocal_s21_mag": 1.0,
      "match_point": {
       "vswr_in": 1.0,
       "vswr_out": 1.0
@@ -25378,6 +25538,8 @@
       "im": -1.0,
       "re": 0.0
      },
+     "s21_mag_if_lossless": 1.0,
+     "s21_mag_if_lossless_reciprocal": 1.0,
      "s22": {
       "abs": 0.0,
       "deg": 0.0,
@@ -25391,7 +25553,7 @@
     },
     "ok": "true"
    },
-   "sha256": "a25f4edff6a42b6b8ce60c1a3b4361e6435d01488651d09abb10cdb0c0ac3e4c"
+   "sha256": "98944f13b9a797e917c6c2daf51502dfcb69aa4105b169f29ae7b05c969bc7ef"
   },
   {
    "id": "rf:transmission_line#zl=0,length=lambda/4",
@@ -26446,15 +26608,15 @@
      "ef_ev": 1.0665999900054266,
      "fraction_target": 0.5,
      "ionization_fraction_nd": 0.4999999999999994,
-     "n0_cm3": 2.8734258988476396e+18,
+     "n0_cm3": 2.873425898847638e+18,
      "na_cm3": 0.0,
-     "nd_cm3": 5.746851797695279e+18,
-     "nd_ion_cm3": 2.873425898847636e+18,
-     "p0_cm3": 12.558487172674814
+     "nd_cm3": 5.746851797695276e+18,
+     "nd_ion_cm3": 2.8734258988476344e+18,
+     "p0_cm3": 12.558487172674822
     },
     "ok": "true"
    },
-   "sha256": "b2784cfedef6649d656ae67509045f81f0604d53b600fb713d9c892736a80da9"
+   "sha256": "b75d84621fab4e3a43bd419e0387681ac0b5af417fa3bf3a5b19633b6d1a6a10"
   },
   {
    "id": "semi:ionization#solve_temperature",
@@ -26482,16 +26644,16 @@
      "fraction_target": 0.5,
      "ionization_fraction_na": null,
      "ionization_fraction_nd": 0.5000000000000037,
-     "n0_cm3": 4.999999999999951e+17,
+     "n0_cm3": 4.999999999999948e+17,
      "na_cm3": 0.0,
      "na_ion_cm3": 0.0,
      "nd_cm3": 1e+18,
      "nd_ion_cm3": 5.0000000000000365e+17,
-     "p0_cm3": 4.4219665277451575e-08
+     "p0_cm3": 4.421966527745154e-08
     },
     "ok": "true"
    },
-   "sha256": "b8988c9557bbfd0932867b5973ed630d6b72dfa59a7e1690675b02e1d3efeff7"
+   "sha256": "38cddeb5270f1d6671bedfac263d4d760eb9d6e62569359c75a4394b15cb53ab"
   },
   {
    "id": "semi:lifetime#kind=p",

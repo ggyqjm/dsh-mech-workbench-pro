@@ -1781,6 +1781,53 @@
       "notes": ""
     },
     {
+      "id": "em.base.ch06.s03e03",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 平面电磁波",
+      "section": "衰减与色散",
+      "title": "色散效应",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "rf:plane_wave"
+      ],
+      "status": "supported",
+      "aliases": [
+        "色散",
+        "色散现象",
+        "dispersion",
+        "频率色散"
+      ],
+      "anchor": {
+        "textbook": "xie_em5",
+        "chapter": "第6章 平面电磁波",
+        "section": "衰减与色散",
+        "page": null
+      },
+      "formulas": [
+        "v_p(ω)=ω/β(ω)",
+        "v_g=dω/dβ"
+      ],
+      "traps": [
+        {
+          "claim": "色散效应只发生在有耗介质中",
+          "verdict": false,
+          "why": "色散指相速随频率变化，无耗介质的 ε(ω)（如等离子体、光学介质）和波导/传输线的结构色散都会产生色散；有耗只是其中一种来源"
+        },
+        {
+          "claim": "无色散介质中信号群速度与相速度一定不相等",
+          "verdict": false,
+          "why": "理想无色散介质 β=ω√(με) 与频率无关，vp=vg=1/√(με)；只有色散介质中 vg=dω/dβ 才一般不同于 vp"
+        }
+      ],
+      "notes": "定义：色散效应是电磁波在介质中相速度 vp=ω/β 随频率改变的现象，源于媒质的 ε(ω)、μ(ω)（材料色散/频率色散）或波导、传输线的几何边界（结构色散）。无色散介质中 β=ω√(με)，vp=1/√(με) 与频率无关；色散时群速度 vg=dω/dβ，脉冲包络按 vg 传播并发生波形展宽（群时延色散），不同频率分量到达时间不同。"
+    },
+    {
       "id": "em.base.ch07.s01e01",
       "layer": "base",
       "applies": null,
@@ -1845,7 +1892,12 @@
           "why": "特性阻抗只由单位长度电感电容决定，与线长无关，线长只影响相位"
         }
       ],
-      "notes": ""
+      "notes": "",
+      "aliases": [
+        "特性阻抗",
+        "波阻抗 Z0",
+        "characteristic impedance"
+      ]
     },
     {
       "id": "em.base.ch07.s01e03",

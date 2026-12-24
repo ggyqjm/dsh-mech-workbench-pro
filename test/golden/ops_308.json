@@ -702,32 +702,32 @@
     },
     "data": {
      "delta": 1,
-     "isi_max_ratio": 0.1975308641975309,
+     "isi_max_ratio": 0.19753086419753094,
      "kind": "ZF",
-     "main_tap": 0.9529411764705881,
+     "main_tap": 0.952941176470588,
      "mse": null,
      "n_taps": 3,
      "w_taps": {
       "len": 3,
       "head": [
-       0.02352941176470574,
-       0.9411764705882352,
-       -0.3764705882352941
+       0.02352941176470578,
+       0.9411764705882351,
+       -0.37647058823529417
       ]
      },
      "y_equalized": {
       "len": 4,
       "head": [
-       0.02352941176470574,
-       0.9529411764705881,
-       0.09411764705882347,
-       -0.18823529411764706
+       0.02352941176470578,
+       0.952941176470588,
+       0.09411764705882336,
+       -0.18823529411764708
       ]
      }
     },
     "ok": "true"
    },
-   "sha256": "ea0a590ba822918fcbe66f327e1ed6933f59805f1146eb3498f5de0b0bd16d8d"
+   "sha256": "e0727e3239b9be9443e2aa51dbaf994820185e5e82debe0e8107ded7c2548954"
   },
   {
    "id": "comm:fdm_tdm",
@@ -8055,6 +8055,7 @@
      "s_avg_w_m2": null,
      "sigma_s_m": 0.0,
      "skin_depth_m": null,
+     "skin_effect_qualitative": null,
      "vp_m_s": 299792458.0000065,
      "wavelength_m": 0.02997924580000065
     },
@@ -8064,7 +8065,7 @@
      "head": []
     }
    },
-   "sha256": "4559ac14bcb42365634c81f7b3f1f1075d1844961b12a56766e90851f2857ec7"
+   "sha256": "90cdb049089692afff2462de7395d1ee624dd26eb436c13e1fdf4e53bd2e642a"
   },
   {
    "id": "rf:pll",
@@ -10293,9 +10294,9 @@
      "boltzmann_ok_eta_threshold": -2.500000000000001,
      "eta": 0.0,
      "n_boltzmann_cm3": 2.8e+19,
-     "n_fd_cm3": 2.1423312285047284e+19,
+     "n_fd_cm3": 2.1423312285047288e+19,
      "nc_cm3": 2.8e+19,
-     "ratio_fd_over_boltzmann": 0.7651182958945458
+     "ratio_fd_over_boltzmann": 0.7651182958945459
     },
     "ok": "true",
     "warnings": {
@@ -10303,7 +10304,7 @@
      "head": []
     }
    },
-   "sha256": "b1252398735b04cb0f7b65c301cc98da4eeae78d4c28ee40d1cd6b4a8cb225ae"
+   "sha256": "4577d17bff6f1962c8d1f40ad26e918e76e588a04802142b69d263fbeb3ceecf"
   },
   {
    "id": "semi:fermi_dirac",
@@ -10326,9 +10327,9 @@
      "boltzmann_ok_eta_threshold": -2.500000000000001,
      "eta": 0.0,
      "n_boltzmann_cm3": 2.8e+19,
-     "n_fd_cm3": 2.1423312285047284e+19,
+     "n_fd_cm3": 2.1423312285047288e+19,
      "nc_cm3": 2.8e+19,
-     "ratio_fd_over_boltzmann": 0.7651182958945458
+     "ratio_fd_over_boltzmann": 0.7651182958945459
     },
     "ok": "true",
     "warnings": {
@@ -10336,7 +10337,7 @@
      "head": []
     }
    },
-   "sha256": "7ad03b96c8cad280f26d9cfe2bde0742ebf42eb9a8be06e77c19bf91e58031a8"
+   "sha256": "73ec9d5f01074f6a8ddb80a2a1f45fa79ac7c7c4a28e70ebb4800950631237ea"
   },
   {
    "id": "semi:fermi_temperature",
@@ -11104,7 +11105,7 @@
      "g_d": 2.0,
      "ionization_fraction_na": null,
      "ionization_fraction_nd": 0.73244157801197,
-     "n0_cm3": 7.324415780119699e+17,
+     "n0_cm3": 7.324415780119707e+17,
      "na_cm3": 0.0,
      "na_ion_cm3": 0.0,
      "nd_cm3": 1e+18,
@@ -11114,7 +11115,7 @@
     },
     "ok": "true"
    },
-   "sha256": "134727be56a1f8ff4f7d7d2005a4931ef6774b276776b4af0d6d57a9e9e965f4"
+   "sha256": "7165a81c9ba08abd6d3f384ae385b44939886ac4063b3e637c66a493f1897124"
   },
   {
    "id": "semi:junction",
@@ -26601,15 +26602,15 @@
      "ef_ev": 1.0665999900054266,
      "fraction_target": 0.5,
      "ionization_fraction_nd": 0.4999999999999994,
-     "n0_cm3": 2.873425898847638e+18,
+     "n0_cm3": 2.8734258988476396e+18,
      "na_cm3": 0.0,
-     "nd_cm3": 5.746851797695276e+18,
-     "nd_ion_cm3": 2.8734258988476344e+18,
-     "p0_cm3": 12.558487172674822
+     "nd_cm3": 5.746851797695279e+18,
+     "nd_ion_cm3": 2.873425898847636e+18,
+     "p0_cm3": 12.558487172674814
     },
     "ok": "true"
    },
-   "sha256": "b75d84621fab4e3a43bd419e0387681ac0b5af417fa3bf3a5b19633b6d1a6a10"
+   "sha256": "b2784cfedef6649d656ae67509045f81f0604d53b600fb713d9c892736a80da9"
   },
   {
    "id": "semi:ionization#solve_temperature",
@@ -26637,16 +26638,16 @@
      "fraction_target": 0.5,
      "ionization_fraction_na": null,
      "ionization_fraction_nd": 0.5000000000000037,
-     "n0_cm3": 4.999999999999948e+17,
+     "n0_cm3": 4.999999999999951e+17,
      "na_cm3": 0.0,
      "na_ion_cm3": 0.0,
      "nd_cm3": 1e+18,
      "nd_ion_cm3": 5.0000000000000365e+17,
-     "p0_cm3": 4.421966527745154e-08
+     "p0_cm3": 4.4219665277451575e-08
     },
     "ok": "true"
    },
-   "sha256": "38cddeb5270f1d6671bedfac263d4d760eb9d6e62569359c75a4394b15cb53ab"
+   "sha256": "b8988c9557bbfd0932867b5973ed630d6b72dfa59a7e1690675b02e1d3efeff7"
   },
   {
    "id": "semi:lifetime#kind=p",

@@ -3,6 +3,17 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.11] - 2026-12-24
+
+主题：**电磁场复测收尾（plane_wave 极化轴入参 + 趋肤效应定性结论）**
+
+### 新增与修复
+- `rf:plane_wave`：新增可选 `pol_axis`（`x/y/z`，兼容 `ex/ey/ez`），要求垂直于传播方向，否则报 `SpecError`；给定后 E 复振幅矢量、H=k̂×E/η 复振幅矢量、轴名与表达式同步切换，输出 `pol_axis`/`e_axis`/`h_axis`；缺省行为与旧版一致。
+- `rf:plane_wave`：有耗介质（σ>0）输出 `skin_effect_qualitative`，含 `delta_scaling`（δ∝1/√f）、`current_distribution`（高频电流集中在导体表面）、`effective_resistance`（有效电阻增大、R_eff∝√f）与 `fill_blanks` 三空直答；理想介质返回 null，不虚报趋肤结论。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v3811_cases.py`（11 项独立解析核对）并接入 `run_all.py`；重生成 golden。
+
 ## [3.8.10] - 2026-12-24
 
 主题：**全内核缺陷复检（温度单位、有载 Q、电荷分享、白名单、格式化崩溃）**

@@ -370,6 +370,8 @@ add("kernel_v389_cases.py（v3.8.9 独立解析对账：耦合器 s41/S 参数/�
     [PY, os.path.join(HERE, "cases", "kernel_v389_cases.py")])
 add("kernel_v3810_cases.py（v3.8.10 跨内核独立复检：温度单位/有载 Q/电荷分享/白名单与四门锚点）",
     [PY, os.path.join(HERE, "cases", "kernel_v3810_cases.py")])
+add("kernel_v3811_cases.py（v3.8.11 rf:plane_wave 极化轴 pol_axis 与趋肤效应定性三空）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3811_cases.py")])
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])

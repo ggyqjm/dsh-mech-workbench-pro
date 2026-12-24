@@ -14,7 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.10**
+> 版本 **3.8.11**
+>
+> **3.8.11 电磁场复测收尾（2026-12-24）**：`rf:plane_wave` 新增 `pol_axis`（`x/y/z`，须垂直于传播方向，缺省保留默认横向轴），轴名/复振幅矢量/表达式/H=k̂×E 随极化轴自动切换，输出 `pol_axis/e_axis/h_axis`；有耗介质新增 `skin_effect_qualitative`（`δ∝1/√f`、电流集中在表面、有效电阻增大三空直答）；新增 `kernel_v3811_cases.py`（11 项）。
 >
 > **3.8.10 全内核缺陷复检（2026-12-24）**：修复 `semi:cvd`/`semi:thermal_budget` 把 `t_c`（°C）当 K 直接代入 Arrhenius 的单位错误（CVD 速率与热预算扩散系数偏小数百倍，旧探针曾用“t_c=973”绕过）；`hf:lc_resonant_amp` 外接负载后 `Q_loaded/BW/选择性` 仍用空载 Q；`ic:tg_dynamic` 补真正的电荷分享计算（`c_other_f+v_other_v`）；`analog:diff_amp_cmrr` 的越界告警 `%` 格式化崩溃；`mcu:spi_mode` 将已支持的 `bit_order` 纳入白名单并修正 `memory_map` 的 IRQ0(WWDG) 标注；`process:epitaxy` 补齐 `t_diff_c` 参数白名单；同步修正 `miller_comp` 文档判据。新增 `kernel_v3810_cases.py`（24 项跨内核独立复检），重生成 golden 603 条。
 > **3.8.9 复测剩余问题收口（2026-12-24）**：`normal_incidence`/`plane_wave` 补入射/反射/总场复振幅矢量与瞬时坡印廷矢量表达式，修正非 PEC `H_total` 的 `−Γ` 符号；`directional_coupler` 支持 `s41_mag` 直接反算 C/D/I；`s_params` 新增无耗互易 `|S21|=√(1−|S11|²)` 派生字段；`electrostatics` 点电荷补 `flux_e/phi_e` 数值；`knowledge_lookup` 支持 aliases 与整词加权，新增“色散效应”条目并补“特性阻抗”别名；新增 `kernel_v389_cases.py`（31 项）、`probes_v2/em_v389.json`（7 条）；op 总数 **343**、coverage 14/14 达标、golden **603 条** 0 diff。
@@ -214,7 +216,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.10**
+- 版本：**3.8.11**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -407,4 +409,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.10 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.11 · **DSH 要求**：≥ 0.2.2

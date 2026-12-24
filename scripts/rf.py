@@ -63,7 +63,7 @@ _SPEC_KEYS = {
     "resonator": ("kind", "L", "C", "R"),
     "matching": ("mode", "f", "r_source", "r_load", "q"),
     "transmission_line": ("z0", "zl", "f", "er", "length", "v_max", "v_plus"),
-    "plane_wave": ("f", "er", "mur", "sigma", "e0", "direction"),
+    "plane_wave": ("f", "er", "mur", "sigma", "e0", "direction", "pol_axis"),
     "waveguide": ("a", "b", "m", "n", "f", "er"),
     "antenna": ("f", "length"),
     "microstrip": ("w", "h", "t", "er", "tanD", "freq", "z0_target"),
@@ -561,6 +561,39 @@ def op_plane_wave(spec, result):
         "-y": ((0, 0, 1), (-1, 0, 0), "z", "−x", "y"),
     }
     e_axis, h_axis, e_lbl, h_lbl, coord = _dir_map[direction]
+    _k_vec = {
+        "+z": (0, 0, 1), "-z": (0, 0, -1),
+        "+x": (1, 0, 0), "-x": (-1, 0, 0),
+        "+y": (0, 1, 0), "-y": (0, -1, 0),
+    }[direction]
+    pol_raw = spec.get("pol_axis")
+    pol_given = pol_raw is not None and str(pol_raw).strip() != ""
+    if pol_given:
+        raw = str(pol_raw).strip().lower().replace("e_", "").replace("e", "") if str(pol_raw).strip().lower().startswith("e") and str(pol_raw).strip().lower() in ("ex", "ey", "ez", "e_x", "e_y", "e_z") else str(pol_raw).strip().lower()
+        raw = {"x": "x", "y": "y", "z": "z"}.get(raw)
+        if raw is None:
+            raise SpecError("pol_axis 只支持 x / y / z（或 ex/ey/ez），收到 %r" % pol_raw)
+        axes = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}
+        ev = axes[raw]
+        if sum(a * b for a, b in zip(ev, _k_vec)) != 0:
+            raise SpecError("pol_axis=%s 与传播方向 %s 平行：平面波 E 必须垂直于 k" % (raw, direction))
+
+        def _cross(a, b):
+            return (a[1] * b[2] - a[2] * b[1],
+                    a[2] * b[0] - a[0] * b[2],
+                    a[0] * b[1] - a[1] * b[0])
+
+        def _lbl(v):
+            for idx, ch in enumerate("xyz"):
+                if v[idx] == 1:
+                    return ch
+                if v[idx] == -1:
+                    return "−" + ch
+            raise SpecError("无法确定极化轴标签")
+
+        hv = _cross(_k_vec, ev)
+        e_axis, h_axis = ev, hv
+        e_lbl, h_lbl = _lbl(ev), _lbl(hv)
     k_lbl = direction.replace("+", "+").replace("-", "−")
     omega = 2.0 * math.pi * f
     mu = MU0 * mur
@@ -640,7 +673,8 @@ def op_plane_wave(spec, result):
     else:
         e_head = "Ẽ(%s) = %s·E0·%s（E0 为 z=0 处复振幅）" % (coord, e_lbl, phase_fac)
         h_head = "H̃(%s) = %s·(E0/η)·%s" % (coord, h_lbl, phase_fac)
-    e_expr = e_head + "（默认沿 %s 极化，时间因子 e^(jωt)）" % e_lbl
+    pol_note = ("沿 %s 轴极化" % e_lbl) if pol_given else ("默认沿 %s 极化" % e_lbl)
+    e_expr = e_head + "（%s，时间因子 e^(jωt)）" % pol_note
     h_expr = h_head + "（%s = k̂×%s；有耗时 η 带相角 θη）" % (h_lbl, e_lbl)
     coef_txt = ("%.6g" % (abs(e0) ** 2 / abs(eta))) if e0 is not None else "|E0|²/|η|"
     if sigma == 0:
@@ -661,14 +695,22 @@ def op_plane_wave(spec, result):
         "e0_v_m": abs(e0) if e0 is not None else None,
         "h0_a_m": h0,
         "s_avg_w_m2": sav0,
+        "pol_axis": e_lbl, "e_axis": e_lbl, "h_axis": h_lbl,
         "e_phasor_v_m": e_phasor_v, "h_phasor_v_m": h_phasor_v,
         "e_phasor_expr": e_expr, "h_phasor_expr": h_expr,
         "complex_amplitude_expr": {"e": e_expr, "h": h_expr},
         "s_instant_expr": s_inst_expr,
         "instantaneous_poynting_expr": s_inst_expr,
+        "skin_effect_qualitative": ({
+            "delta_scaling": "δ∝1/√f（同种导体材料，δ=√(2/(ωμσ))）",
+            "current_distribution": "高频电流集中在导体表面附近薄层内（趋肤效应）",
+            "effective_resistance": "高频有效电阻大于直流电阻，且随频率升高而增大（R_eff∝√f）",
+            "fill_blanks": ["δ∝1/√f", "电流集中在导体表面", "有效电阻增大"],
+        } if sigma > 0 else None),
         "note": "γ=√(jωμ(σ+jωε))、η=√(jωμ/(σ+jωε))；δ=1/α；tanδ=σ/(ωε)；"
                 "弱耗/良导体近似只在对应区间做对照复核；给 e0 时 H0=|E0|/|η|、"
-                "Sav=|E0|²/(2|η|)（平面波幅值口径，默认传播方向 +z）；"
+                "Sav=|E0|²/(2|η|)；pol_axis 可指定 E 的横向极化轴 x/y/z（须垂直于传播方向），"
+                "缺省取默认轴，H 方向由 k̂×E 自动确定；"
                 "e_phasor_v_m/h_phasor_v_m 为参考面处三维复振幅矢量，复表达式与瞬时 S 式见对应字符串字段",
     }
     result.steps.append({"区间": result.data["regime"], "|η|": "%.6g Ω" % abs(eta),
@@ -1109,7 +1151,7 @@ OP_PARAMS = {
     "matching": "mode（L/pi）、f、r_source、r_load；pi 另需 q（负载 Q）",
     "transmission_line": "z0、zl（复数 \"50+25j\" 或 {re,im}）、f、length（m）、er（默认 1）；"
                         "可选 v_max（峰值电压 V）或 v_plus（入射峰值电压 V）算功率",
-    "plane_wave": "f、er、mur（默认 1）、sigma（S/m，默认 0）；可选 e0（V/m，算 H0 与 Sav）、direction（默认 +z）",
+    "plane_wave": "f、er、mur（默认 1）、sigma（S/m，默认 0）；可选 e0（V/m，算 H0 与 Sav）、direction（默认 +z）、pol_axis（E 极化轴 x/y/z，缺省按传播方向取默认横向轴）",
     "waveguide": "a、b（宽/窄边 m）、m、n（模式指标）、f、er（默认 1）",
     "antenna": "f；可选 length（m，给 l/λ 比值与公式区判断）",
     "microstrip": "w、h、er、freq；可选 t（导体厚，默认 0）、tanD（默认 0）、z0_target（给则反解宽度）",

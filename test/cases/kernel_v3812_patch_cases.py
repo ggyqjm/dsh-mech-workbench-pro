@@ -201,15 +201,39 @@ check("poisson_1d 支持 rho_expr=\"x\"（sympy 双积分）",
       d and close(d["phi_v"], (1 / (6 * EPS0)) * 0.5 * (1 - 0.25)) and close(d["e_x_v_m"], (1 / (6 * EPS0)) * (3 * 0.25 - 1)),
       d and d["phi_v"])
 
-om_b = 1e5
-d = data("em", {"op": "field_relations", "kind": "nonuniform_magnetic_field", "b0": 1.0, "k": 5e-3,
-                "y1": 0.0, "y2": 1.0, "x_length": 2.0, "omega_rad_s": om_b, "t_s": 2e-6})
-phi0_b = 2.0 / 5e-3 * (1 - math.cos(5e-3))
-check("nonuniform_magnetic_field 时变：Φ(t)=Φ0 cosωt",
-      d and close(d["flux_at_t_wb"], phi0_b * math.cos(om_b * 2e-6)), d and d["flux_at_t_wb"])
-check("nonuniform_magnetic_field 时变：emf=ωΦ0 sinωt、E_z 输出",
-      d and close(d["emf_v"], om_b * phi0_b * math.sin(om_b * 2e-6))
-      and close(d["e_z_amplitude_v_m"], -1.0 * om_b / 5e-3), d and d["emf_v"])
+# P8-三.3 独立推导（∇×H=ε∂E/∂t，不使用 Faraday E_z 公式）：
+# B_x=B0 sin(ky)cosωt，H_x=B_x/μ；E_z=−B0*k/(ωμε)cos(ky)sinωt
+b0_n = 0.003; k_n = 5e-3; om_n = 2e5; mu_n = 5e-6; eps_n = 8e-12; t_n = 2e-6
+y1_n = 0.0; y2_n = 100.0
+phi0_n = 0.0202121
+L_n = phi0_n * k_n / (b0_n * (math.cos(k_n * y1_n) - math.cos(k_n * y2_n)))
+ez_amp_exp = -b0_n * k_n / (om_n * mu_n * eps_n)
+emf_amp_exp = -(b0_n * k_n * L_n / (om_n * mu_n * eps_n)) * (math.cos(k_n * y1_n) - math.cos(k_n * y2_n))
+raw_n = run("em", {"op": "field_relations", "kind": "nonuniform_magnetic_field", "b0": b0_n, "k": k_n,
+                   "y1": y1_n, "y2": y2_n, "x_length": L_n, "omega_rad_s": om_n, "t_s": t_n,
+                   "eps": eps_n, "mu": mu_n, "y_m": 0.0})
+d = raw_n.get("data") if raw_n.get("ok") else None
+check("nonuniform_magnetic_field 题面路线：E_z 幅值=−B0k/(ωμε)=−1.875×10⁶ V/m",
+      d and close(d["e_z_amplitude_v_m"], ez_amp_exp, 1e-9), d and d["e_z_amplitude_v_m"])
+check("nonuniform_magnetic_field 题面路线：E_z(2μs)=−730159.4 V/m",
+      d and close(d["e_z_at_t_v_m"], ez_amp_exp * math.sin(om_n * t_n), 1e-9), d and d["e_z_at_t_v_m"])
+check("nonuniform_magnetic_field 题面路线：Φ(t)=0.0186166 Wb",
+      d and close(d["flux_at_t_wb"], phi0_n * math.cos(om_n * t_n), 1e-9), d and d["flux_at_t_wb"])
+check("nonuniform_magnetic_field 题面路线：∮E·dl=−63162.8 sinωt → −24596.8 V",
+      d and close(d["emf_amplitude_v"], emf_amp_exp, 1e-9)
+      and close(d["emf_v"], emf_amp_exp * math.sin(om_n * t_n), 1e-9), d and d["emf_v"])
+check("nonuniform_magnetic_field 数据不自洽：k²/(ω²με)=15.625，faraday_emf=+1574.19 V 且给 warning",
+      d and close(d["dispersion_ratio_k2_over_w2_mu_eps"], 15.625, 1e-9)
+      and d["route_consistent"] is False
+      and close(d["faraday_emf_v"], om_n * phi0_n * math.sin(om_n * t_n), 1e-9)
+      and any("k²/(ω²με)=15.625" in w for w in (raw_n.get("warnings") or [])),
+      raw_n.get("warnings"))
+d2 = data("em", {"op": "field_relations", "kind": "nonuniform_magnetic_field", "b0": b0_n, "k": k_n,
+                 "y1": y1_n, "y2": y2_n, "x_length": L_n, "omega_rad_s": om_n, "t_s": t_n,
+                 "er": eps_n / EPS0, "mur": mu_n / 5e-7 / (4 * math.pi) if False else mu_n / 1.2566370614359172e-6})
+check("nonuniform_magnetic_field er/mur 与 eps/mu 结果一致",
+      d2 and close(d2["e_z_amplitude_v_m"], ez_amp_exp, 1e-9)
+      and close(d2["emf_v"], emf_amp_exp * math.sin(om_n * t_n), 1e-9), d2 and d2["e_z_amplitude_v_m"])
 
 d = data("rf", {"op": "s_params", "s11": "0.7071067811865476", "reciprocal": True, "lossless": True})
 check("s_params 仅给 S11=1/√2：给出 ± 两组符号解",

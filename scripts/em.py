@@ -77,8 +77,8 @@ OP_PARAMS = {
                         "coax_poynting: v、i、a、b、r + 可选 er/mur；"
                         "standing_wave: v_plus、v_minus（复振幅）+ beta_rad_m 或 f_hz + 可选 z_m；"
                         "radial_coax_current: e0/e_coeff、sigma、er、length_m、f_hz/omega_rad_s（可选 r_m）；"
-                        "nonuniform_magnetic_field: b0、k、y1、y2、x_length；"
-                        "poisson_1d: rho_v、er、length_m、phi0、phi_d（可选 x_m）",
+                        "nonuniform_magnetic_field: b0、k、y1、y2、x_length，时变加 omega_rad_s/f_hz + er/mur 或 eps/mu（或 eps_f_m/mu_h_m）、t_s（可选 y_m）；"
+                        "poisson_1d: rho_v 或 rho_expr、er、length_m、phi0、phi_d（可选 x_m）",
 }
 
 _SPEC_KEYS = {
@@ -105,7 +105,9 @@ _SPEC_KEYS = {
                         "v", "voltage_v", "i", "current_a", "a", "b", "r", "v_plus", "v_minus",
                         "beta_rad_m", "z_m", "mur", "e0", "e_coeff", "ecoeff", "r_m",
                         "b0", "k", "y1", "y2", "x_length", "rho_v", "rho", "rho_expr", "phi0", "phi_d",
-                        "phi_at_0", "phi_at_d", "x_m", "d", "t_s", "y_m"),
+                        "phi_at_0", "phi_at_d", "x_m", "d", "t_s", "y_m",
+                        "mu_r", "mu", "mu_abs", "mu_h_m", "permeability_h_m", "permeability",
+                        "eps_abs", "eps_f_m", "eps", "epsilon_f_m", "epsilon"),
 }
 
 _KEY_HINTS = {
@@ -2144,42 +2146,104 @@ def op_field_relations(spec, result):
         ez_amp = None
         ez_val = None
         ez_expr = None
+        # 媒质本构参数：er/mur 或绝对 eps/mu（也接受 eps_f_m/mu_h_m 等别名）
+        def _pick_nonempty(*names):
+            for nm in names:
+                v = spec.get(nm)
+                if v is not None and str(v).strip() != "":
+                    return nm, v
+            return None, None
+        eps_nm, eps_raw = _pick_nonempty("eps_f_m", "eps_abs", "eps", "epsilon_f_m", "epsilon")
+        mu_nm, mu_raw = _pick_nonempty("mu_h_m", "mu_abs", "permeability_h_m", "permeability", "mu")
+        er_nm, er_raw = _pick_nonempty("er", "eps_r")
+        mur_nm, mur_raw = _pick_nonempty("mur", "mu_r")
+        er_val = float(er_raw) if er_raw is not None else 1.0
+        mur_val = float(mur_raw) if mur_raw is not None else 1.0
+        eps_med = float(eps_raw) if eps_raw is not None else EPS0 * er_val
+        mu_med = float(mu_raw) if mu_raw is not None else MU0 * mur_val
+        if eps_med <= 0 or mu_med <= 0:
+            raise SpecError("nonuniform_magnetic_field 的 ε、μ 必须为正，收到 eps=%r、mu=%r" % (eps_med, mu_med))
+        if eps_raw is not None and er_raw is not None:
+            if abs(eps_med / (EPS0 * er_val) - 1.0) > 1e-6:
+                raise SpecError("同时给了 er 与绝对 ε 且不一致：ε=%g F/m ≠ ε0·er=%g F/m" % (eps_med, EPS0 * er_val))
+        if mu_raw is not None and mur_raw is not None:
+            if abs(mu_med / (MU0 * mur_val) - 1.0) > 1e-6:
+                raise SpecError("同时给了 mur 与绝对 μ 且不一致：μ=%g H/m ≠ μ0·mur=%g H/m" % (mu_med, MU0 * mur_val))
+        route_consistent = None
+        dispersion_ratio = None
+        emf_faraday = None
+        emf_amp = None
+        ez_faraday_amp = None
         if omega_b is not None:
             cos_ot = math.cos(omega_b * t_val)
             sin_ot = math.sin(omega_b * t_val)
             flux_t = phi * cos_ot
-            emf_t = omega_b * phi * sin_ot
-            ez_amp = -b0 * omega_b / k
+            # 题面路线：∇×H=ε∂E/∂t（H_x=B_x/μ）→ E_z=−B0·k/(ωμε)·cos(ky)·sinωt
+            ez_amp = -b0 * k / (omega_b * mu_med * eps_med)
             y_raw = spec.get("y_m")
             y_pt = float(y_raw) if y_raw is not None and str(y_raw).strip() != "" else 0.0
             ez_at_y_peak = ez_amp * math.cos(k * y_pt)
             ez_val = ez_at_y_peak * sin_ot
-            ez_expr = "E_z(y,t)=−(B0·ω/k)·cos(ky)·sin(ωt)"
-            result.check("时变磁场：Φ(t)=Φ0 cos(ωt)、∮E·dl=−dΦ/dt=ωΦ0 sin(ωt)",
+            ez_expr = "E_z(y,t)=−(B0·k/(ω·μ·ε))·cos(ky)·sin(ωt)"
+            # ∮E·dl 沿题面边界（法向 −x 的边界正向）：−B0·k·L/(ωμε)·[cos(ky1)−cos(ky2)]·sinωt
+            emf_amp = -(b0 * k * x_len / (omega_b * mu_med * eps_med)) * (math.cos(k * y1) - math.cos(k * y2))
+            emf_t = emf_amp * sin_ot
+            # 备查：−dΦ/dt 路线
+            emf_faraday = omega_b * phi * sin_ot
+            ez_faraday_amp = -b0 * omega_b / k
+            dispersion_ratio = (k * k) / (omega_b * omega_b * mu_med * eps_med)
+            route_consistent = abs(dispersion_ratio - 1.0) <= 1e-6
+            if not route_consistent:
+                result.warnings.append(
+                    "k²/(ω²με)=%.6g ≠ 1：题面数据不满足色散关系。E_z 与 ∮E·dl 按 ∇×H=ε∂E/∂t 计算"
+                    "（emf_v=%.6g V）；−dΦ/dt 法留给 faraday_emf_v=%.6g V，两者不自洽，答卷建议注明采用路线"
+                    % (dispersion_ratio, emf_t, emf_faraday))
+            result.check("安培-麦克斯韦路线：E_z=−B0k/(ωμε)cos(ky)sinωt，∮E·dl 由 E_z 沿边界积分",
+                         abs(ez_amp + b0 * k / (omega_b * mu_med * eps_med))
+                         <= 1e-15 * max(abs(ez_amp), 1e-30)
+                         and abs(emf_t - (-b0 * k * x_len / (omega_b * mu_med * eps_med))
+                                 * (math.cos(k * y1) - math.cos(k * y2)) * sin_ot)
+                         <= 1e-15 * max(abs(emf_t), 1e-30),
+                         "E_z 峰值=%.6g V/m，∮E·dl=%.6g V，Φ=%.6g Wb" % (ez_amp, emf_t, flux_t))
+            result.check("磁通 Φ(t)=Φ0 cosωt；−dΦ/dt=ωΦ0 sinωt 仅作 faraday_emf_v 备查",
                          abs(flux_t - phi * cos_ot) <= 1e-14 * max(abs(phi), 1e-30)
-                         and abs(emf_t - omega_b * phi * sin_ot) <= 1e-14 * max(abs(emf_t), 1e-30),
-                         "Φ(t=%.4g)=%.6g Wb，emf=%.6g V" % (t_val, flux_t, emf_t))
-            result.check("E_z(y,t)=−(B0·ω/k)cos(ky)sin(ωt)（由 A_z 或 ∮E·dl=−dΦ/dt）",
-                         True, "峰值 %.6g V/m（y=0）" % ez_amp)
+                         and abs(emf_faraday - omega_b * phi * sin_ot) <= 1e-14 * max(abs(emf_faraday), 1e-30),
+                         "Φ(t=%.4g)=%.6g Wb，faraday_emf=%.6g V" % (t_val, flux_t, emf_faraday))
+        else:
+            emf_faraday = None
+            emf_t = None
+            emf_amp = None
+            ez_amp = None
+            ez_faraday_amp = None
         result.data = {"kind": "nonuniform_magnetic_field", "b0_t": b0, "k_per_m": k,
                        "y1_m": y1, "y2_m": y2, "x_length_m": x_len,
                        "b_x_y1_t": bx1, "b_x_y2_t": bx2,
                        "phi_wb": phi, "flux_wb": phi, "line_integral_b_t_m": circ,
                        "a_z_at_y1_wb_m": az,
                        "omega_rad_s": omega_b, "t_s": t_val,
+                       "eps_f_m": eps_med, "mu_h_m": mu_med, "er": eps_med / EPS0, "mur": mu_med / MU0,
+                       "eps_input_key": eps_nm or er_nm or "default_vacuum",
+                       "mu_input_key": mu_nm or mur_nm or "default_vacuum",
                        "flux_amplitude_wb": phi,
                        "flux_at_t_wb": flux_t,
-                       "emf_amplitude_v": omega_b * phi if omega_b is not None else None,
+                       "emf_amplitude_v": emf_amp,
                        "emf_v": emf_t,
+                       "faraday_emf_amplitude_v": (omega_b * phi) if omega_b is not None else None,
+                       "faraday_emf_v": emf_faraday,
                        "e_z_amplitude_v_m": ez_amp,
                        "e_z_at_t_v_m": ez_val,
                        "e_z_expr": ez_expr,
-                       "formula": "B_x(y)=B0 sin(ky)；B·dS 矩形通量 Φ=L B0/k·[cos(ky1)−cos(ky2)]；"
-                                  "∮B·dl=L B0[sin(ky1)−sin(ky2)]；A_z(y)=−(B0/k)cos(ky)；"
-                                  "时变：Φ(t)=Φ0 cosωt，emf=ωΦ0 sinωt，E_z=−(B0ω/k)cos(ky)sinωt",
-                       "note": "非均匀磁场（仅 B_x 随 y 正弦变化）穿过 x∈[0,L]、y∈[y1,y2] 矩形；"
-                               "线积分为沿该矩形逆时针的 ∮B·dl；A_z 为对应库仑规范矢量势分量；"
-                               "给 omega_rad_s 或 f_hz 时输出 t 时刻磁通、感应电动势与 E_z"}
+                       "faraday_e_z_amplitude_v_m": ez_faraday_amp,
+                       "dispersion_ratio_k2_over_w2_mu_eps": dispersion_ratio,
+                       "route_consistent": route_consistent,
+                       "formula": "B_x(y,t)=B0 sin(ky)cosωt；Φ=L B0/k·[cos(ky1)−cos(ky2)]cosωt；"
+                                  "H_x=B0/μ sin(ky)cosωt；∇×H=ε∂E/∂t ⇒ E_z=−B0k/(ωμε)cos(ky)sinωt；"
+                                  "∮E·dl（法向 −x 边界正向）=−B0kL/(ωμε)[cos(ky1)−cos(ky2)]sinωt；"
+                                  "备查 −dΦ/dt=ωΦ0 sinωt",
+                       "note": "非均匀磁场 B_x 随 y 正弦变化并随时间余弦变化；E_z 按题面 ∇×H=ε∂E/∂t 路线，"
+                               "emf_v 为同一 E_z 沿边界的 ∮E·dl；faraday_emf_v 仅为 −dΦ/dt 备查。"
+                               "本题数据 k²≠ω²με 时两者不等，插件会给出 warning；"
+                               "ε/μ 优先取 eps_f_m/mu_h_m（或 eps/mu），否则用 er/mur×真空常数"}
     elif kind in ("poisson_1d", "poisson"):
         # 【补缺】一维泊松方程 Φ″=−ρ(x)/ε：支持常数 rho_v 或表达式 rho_expr（如 "x"）
         import sympy as sp

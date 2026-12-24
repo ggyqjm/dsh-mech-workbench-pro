@@ -17,6 +17,10 @@
 - `rf:s_params`：支持部分 S 元 + `reciprocal/lossless=true` 反求未知 S 元（S12/S21/S22/S11），输出 `solved_missing/assumptions`。
 - 新增 `test/cases/kernel_v3812_patch_cases.py`（27 项独立解析复算）。
 
+### v3.8.12 补丁（第三轮复测后修复，版本号保持 3.8.12，2026-12-24）
+- `em:field_relations:nonuniform_magnetic_field`：`E_z` 改为题面指定的 `∇×H=ε∂E/∂t` 路线：`E_z=−B0·k/(ωμε)·cos(ky)·sinωt`；`emf_v` 改为同一 `E_z` 沿边界的 `∮E·dl=−B0kL/(ωμε)[cos(ky1)−cos(ky2)]sinωt`；新增 `eps`/`mu`（及 `eps_f_m`/`mu_h_m` 等）与 `er`/`mur` 入参；`−dΦ/dt` 另存 `faraday_emf_v`；当 `k²≠ω²με` 时输出 warning 与 `dispersion_ratio_k2_over_w2_mu_eps`。
+- `test/cases/kernel_v3812_patch_cases.py` 增至 36 项（按独立推导断言 P8-三.3 的 E_z=−1.875×10⁶ V/m、E_z(2μs)=−730159.4 V/m、∮E·dl=−63162.8 sinωt→−24596.8 V，及 k²/(ω²με)=15.625 的 warning）。
+
 ### v3.8.12 补丁（第二轮复测后修复，版本号保持 3.8.12，2026-12-24）
 - `em:maxwell_boundary`：新增 `mode`，默认 `static` 按静场边界 `E2t=E1t`、`E2n=ε1E1n/ε2`、`H2t=H1t`、`H2n=μ1H1n/μ2`；仅在显式 `mode="wave"` 时才乘 `τ_TE`。P16-三 `er1=1, er2=5, E1=(10,40,50), normal=x` 现输出 `E2=(2,40,50)` V/m，8 条 checks 全过。
 - `em:field_relations`：`poisson_1d` 支持 `rho_expr`（如 `"x"`）用 sympy 对 Φ″=−ρ(x)/ε 精确积分两次并解边值，输出 `phi_expr_sympy/e_expr_sympy`；常数 `rho_v` 仍兼容。

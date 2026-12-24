@@ -14,7 +14,9 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.11**
+> 版本 **3.8.12**
+>
+> **3.8.12 历年卷缺口大补（2026-12-24）**：`rf:transmission_line` 新增 `v_min` 反推 `|V+|`/`PL`；`rf:plane_wave` 支持任意双分量复矢量 `e_components`、给定 `gamma=α+jβ`、初相 `phi0_deg`；`rf:normal_incidence` 支持 `direction`、`pol_axis`、`e_components`；`em:electrostatics` 新增均匀/介质带电球、同心球壳、线电荷、带电圆柱、`ρ=k/r` 球壳与线电荷镜像；`em:magnetostatics` 新增轴线线电流、同轴/平行双线/圆环/空心面电流圆柱，`mu` 绝对磁导率生效；新增 `em:vector_calculus`（散度/旋度/梯度/方向导数/拉普拉斯/恒等式）与 `em:field_relations`（位移电流/磁通/线积分/弛豫时间/同轴能流/驻波 sin-cos 分解）；`em:maxwell_boundary` 支持场矢量法向/切向分解；新增 `kernel_v3812_cases.py`（53 项）。
 >
 > **3.8.11 电磁场复测收尾（2026-12-24）**：`rf:plane_wave` 新增 `pol_axis`（`x/y/z`，须垂直于传播方向，缺省保留默认横向轴），轴名/复振幅矢量/表达式/H=k̂×E 随极化轴自动切换，输出 `pol_axis/e_axis/h_axis`；有耗介质新增 `skin_effect_qualitative`（`δ∝1/√f`、电流集中在表面、有效电阻增大三空直答）；新增 `kernel_v3811_cases.py`（11 项）。
 >
@@ -216,7 +218,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.11**
+- 版本：**3.8.12**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -409,4 +411,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.11 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.12 · **DSH 要求**：≥ 0.2.2

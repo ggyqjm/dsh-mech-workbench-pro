@@ -3,6 +3,22 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.12] - 2026-12-24
+
+主题：**桂电历年卷缺口补齐（平面波输入、静场分布、恒定磁场、矢量分析与场关系）**
+
+### 新增与修复
+- `rf:transmission_line`：新增 `v_min`（/`vmin`）输入，`|V+|=Vmin/(1−|Γ|)`、`Vmax=Vmin·VSWR`，继续输出 `p_load_w`；与 `v_max`/`v_plus` 同时给报错。
+- `rf:plane_wave`：新增 `e_components`（/`e_vec`/`ex,ey,ez`）任意横向复矢量输入、`gamma` 直接给 α+jβ、`phi0_deg` 初相；校验 E⊥k；`Sav=½|E|²Re(1/η*)` 有功口径；`e_phasor_v_m/h_phasor_v_m` 与表达式同步。
+- `rf:normal_incidence`：新增 `direction=±x/±y/±z`、`pol_axis`、`e_components`；入射/反射/总场复振幅矢量与轴名随方向/极化旋转，`-z` 入射不再算成 `+z`。
+- `em:electrostatics`：新增 `uniform_sphere`/`dielectric_sphere`（均匀带电体/介质球，支持 `er_in`/`er_out`）、`concentric_shells`、`line_charge`、`charged_cylinder`、`rho_k_over_r`（ρ=k/r 球壳分段 E/D/φ）；`sphere` 明确为导体球；缺参数报可读错误。
+- `em:magnetostatics`：新增 `axis_line`/`current_distribution=line`（轴线上线电流 H=I/(2πr)，不再误用均匀体电流）、`coax`、`parallel_wires`（叠加与双线回路 L'）、`loop`、`surface_cylinder`（轴向/周向面电流）；`mu` 绝对磁导率真正生效（与 `mu_r` 二选一）。
+- `em:image_method`：新增 `kind=line` 无限长线电荷镜像（E、φ、σ、F'）。
+- 新增 `em:vector_calculus`：散度/旋度/梯度/方向导数/拉普拉斯/恒等式（sympy 精确化简、可选点值）。
+- 新增 `em:field_relations`：位移电流 Jd、磁通 Φ、线积分 ∫E·dl、弛豫时间 τ 与 5τ；后续补 `coax_poynting`（同轴 Eρ/Hφ/Sρ 与截面功率=VI）与 `standing_wave`（V(z)=A cosβz+B sinβz 分解）。
+- `em:maxwell_boundary`：可选 `e_components` + `normal` + `direction`，输出入射 E/H 的法向/切向分解并复核 Dn/Bn 连续。
+- 新增 `tools/probes_v2/em_v3812.json` 与 `test/cases/kernel_v3812_cases.py`（49 项独立解析复算）。
+
 ## [3.8.11] - 2026-12-24
 
 主题：**电磁场复测收尾（plane_wave 极化轴入参 + 趋肤效应定性结论）**

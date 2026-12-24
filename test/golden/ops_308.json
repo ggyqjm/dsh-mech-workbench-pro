@@ -5375,11 +5375,13 @@
      "h": 20000.0,
      "kind": "solenoid",
      "l": 0.0012566370614359175,
+     "mu_h_m": 1.2566370614359173e-06,
+     "mu_r": 1.0,
      "w": 0.002513274122871835
     },
     "ok": "true"
    },
-   "sha256": "4b2e923dd2a3d2e41b9a30ff34058287a8659337643fb63d0da8a475bd9c7974"
+   "sha256": "903071f8450d191778c7aa72e054b344db9621850a31754f11eeeb86467abf77"
   },
   {
    "id": "em:maxwell_boundary",
@@ -7833,6 +7835,14 @@
      },
      "incident_s_avg_w_m2": 0.03318023409991267,
      "incident_wave_expr": {},
+     "k_hat": {
+      "len": 3,
+      "head": [
+       0,
+       0,
+       1
+      ]
+     },
      "lambda_m": 1.0,
      "mur1": 1.0,
      "omega_rad_s": 1000000000.0,
@@ -7841,9 +7851,9 @@
       "head": [
        {
         "abs": 0.0,
-        "deg": 0.0,
+        "deg": 180.0,
         "im": 0.0,
-        "re": 0.0
+        "re": -0.0
        },
        {
         "abs": 5.0,
@@ -7853,9 +7863,9 @@
        },
        {
         "abs": 0.0,
-        "deg": 0.0,
+        "deg": 180.0,
         "im": 0.0,
-        "re": 0.0
+        "re": -0.0
        }
       ]
      },
@@ -7870,8 +7880,8 @@
        },
        {
         "abs": 0.0,
-        "deg": 0.0,
-        "im": 0.0,
+        "deg": -0.0,
+        "im": -0.0,
         "re": 0.0
        },
        {
@@ -7905,7 +7915,7 @@
      "head": []
     }
    },
-   "sha256": "7d8c26e7e5505c704af0942fcb3b32873ebae3bdce3dcec6da28ff0b2c823c56"
+   "sha256": "78b11425a229f9d3acf6f2a2627c8ad2f3151f69949a29fcba9cfa866af7a6ae"
   },
   {
    "id": "rf:onchip_inductor",
@@ -8038,6 +8048,7 @@
      "beta_rad_m": 209.58450219516362,
      "complex_amplitude_expr": {},
      "e0_v_m": null,
+     "e_components_v_m": null,
      "e_phasor_v_m": null,
      "er": 1.0,
      "eta": {
@@ -8047,11 +8058,18 @@
       "re": 376.7303136669
      },
      "f_hz": 10000000000.0,
+     "gamma": {
+      "abs": 209.5845021952,
+      "deg": 90.0,
+      "im": 209.5845021952,
+      "re": 0.0
+     },
      "h0_a_m": null,
      "h_phasor_v_m": null,
      "loss_tangent": 0.0,
      "mur": 1.0,
      "omega_rad_s": 62831853071.79586,
+     "phi0_deg": 0.0,
      "s_avg_w_m2": null,
      "sigma_s_m": 0.0,
      "skin_depth_m": null,
@@ -8065,7 +8083,7 @@
      "head": []
     }
    },
-   "sha256": "90cdb049089692afff2462de7395d1ee624dd26eb436c13e1fdf4e53bd2e642a"
+   "sha256": "c393646dbcea5cc6b1ce891da93bdf900a5f6a146759a7d0bdf5c19add48fb54"
   },
   {
    "id": "rf:pll",
@@ -8521,6 +8539,8 @@
      "p_minus_w": null,
      "p_plus_w": null,
      "rho": 1.6403882,
+     "v_max_m": null,
+     "v_min_m": null,
      "v_minus_m": null,
      "v_plus_m": null,
      "vswr": 1.6403882,
@@ -8566,7 +8586,7 @@
     },
     "ok": "true"
    },
-   "sha256": "4d7231a41c8cdce7f6d42949a70d89e048435f3053767d8b692e0c06cd4b9b25"
+   "sha256": "4a10e6e5cba6590b33e94b11e5287ac4b659abbe15444a7b9d114a4b0f121808"
   },
   {
    "id": "rf:vco_tuning",
@@ -24010,12 +24030,13 @@
      "两侧场强等值反向（对称性）": 1
     },
     "data": {
+     "d_c_m2": 5e-07,
      "e": 56470.45333790736,
      "kind": "sheet"
     },
     "ok": "true"
    },
-   "sha256": "df03d8765ea49e6751616ec5707925b47ccce391eeddb09c557c3433614f89b0"
+   "sha256": "fcab09b931e44c19fe001f12cf228451335da5f3a4fea6268b375ea22e40e5d1"
   },
   {
    "id": "em:electrostatics#kind=plate",
@@ -24093,12 +24114,13 @@
      "两侧场强等值反向（对称性）": 1
     },
     "data": {
+     "d_c_m2": 5e-07,
      "e": 56470.45333790736,
      "kind": "sheet"
     },
     "ok": "true"
    },
-   "sha256": "df03d8765ea49e6751616ec5707925b47ccce391eeddb09c557c3433614f89b0"
+   "sha256": "fcab09b931e44c19fe001f12cf228451335da5f3a4fea6268b375ea22e40e5d1"
   },
   {
    "id": "em:electrostatics#kind=shell",
@@ -24119,13 +24141,15 @@
     "data": {
      "c": 2.2253001121072365e-12,
      "e": 22468.879468420444,
-     "kind": "sphere",
+     "e_surface_v_m": 22468.879468420444,
+     "kind": "conducting_sphere",
      "v": 449.3775893684089,
+     "v_surface_v": 449.3775893684089,
      "w": 2.2468879468420447e-07
     },
     "ok": "true"
    },
-   "sha256": "df6655bb8bcdde9e01b38b74ad5378765b9ec518ebc38b866780ee1c7eaa3294"
+   "sha256": "eaf27913d72679829736734db667b6332adb484df53fe5e417cda9753db0af51"
   },
   {
    "id": "em:electrostatics#kind=sphere",
@@ -24146,13 +24170,15 @@
     "data": {
      "c": 2.2253001121072365e-12,
      "e": 22468.879468420444,
-     "kind": "sphere",
+     "e_surface_v_m": 22468.879468420444,
+     "kind": "conducting_sphere",
      "v": 449.3775893684089,
+     "v_surface_v": 449.3775893684089,
      "w": 2.2468879468420447e-07
     },
     "ok": "true"
    },
-   "sha256": "df6655bb8bcdde9e01b38b74ad5378765b9ec518ebc38b866780ee1c7eaa3294"
+   "sha256": "eaf27913d72679829736734db667b6332adb484df53fe5e417cda9753db0af51"
   },
   {
    "id": "em:magnetostatics#kind=coil",
@@ -24178,11 +24204,13 @@
      "h": 20000.0,
      "kind": "solenoid",
      "l": 0.0012566370614359175,
+     "mu_h_m": 1.2566370614359173e-06,
+     "mu_r": 1.0,
      "w": 0.002513274122871835
     },
     "ok": "true"
    },
-   "sha256": "4b2e923dd2a3d2e41b9a30ff34058287a8659337643fb63d0da8a475bd9c7974"
+   "sha256": "903071f8450d191778c7aa72e054b344db9621850a31754f11eeeb86467abf77"
   },
   {
    "id": "em:magnetostatics#kind=cylinder",
@@ -24198,8 +24226,7 @@
    "out": {
     "checks": {
      "内部 r<R：∮H·dl=H·2πr=I·r²/R²": 1,
-     "B=μH（μr=1）": 1,
-     "表面连续性：B_in(R)=B_out(R)=μI/(2πR)": 1
+     "B=μH（μr=1）": 1
     },
     "data": {
      "R_m": 0.02,
@@ -24208,12 +24235,14 @@
      "h": 39.78873577297383,
      "h_surface_a_m": 79.57747154594766,
      "kind": "cylinder",
+     "mu_h_m": 1.2566370614359173e-06,
+     "mu_r": 1.0,
      "r_m": 0.01,
      "region": "inside"
     },
     "ok": "true"
    },
-   "sha256": "2350e4afce5972fc8fb5aad636a1d486a6a2964e66d36f2804db0ecda314a9f3"
+   "sha256": "fad8da81fe54861483d74f9e9a946b6b4144c8563e65a3f2921ccab40874af42"
   },
   {
    "id": "em:magnetostatics#kind=line",
@@ -24235,6 +24264,8 @@
      "b": 8.000000000000001e-06,
      "h": 6.366197723675814,
      "kind": "wire",
+     "mu_h_m": 1.2566370614359173e-06,
+     "mu_r": 1.0,
      "r_m": 0.05,
      "region": "external_unspecified"
     },
@@ -24244,7 +24275,7 @@
      "head": []
     }
    },
-   "sha256": "bbde76c3216edf00429753e866ec6c69a41d369d82134fc6b0ef6e2e33904f1f"
+   "sha256": "e65a8adf9dc65c6a98a39e98177bdea2f762ae21455c591388ad8d3d86ea3340"
   },
   {
    "id": "em:magnetostatics#kind=wire",
@@ -24266,6 +24297,8 @@
      "b": 8.000000000000001e-06,
      "h": 6.366197723675814,
      "kind": "wire",
+     "mu_h_m": 1.2566370614359173e-06,
+     "mu_r": 1.0,
      "r_m": 0.05,
      "region": "external_unspecified"
     },
@@ -24275,7 +24308,7 @@
      "head": []
     }
    },
-   "sha256": "bbde76c3216edf00429753e866ec6c69a41d369d82134fc6b0ef6e2e33904f1f"
+   "sha256": "e65a8adf9dc65c6a98a39e98177bdea2f762ae21455c591388ad8d3d86ea3340"
   },
   {
    "id": "em:maxwell_boundary#pec=true",
@@ -25595,6 +25628,8 @@
      "p_minus_w": null,
      "p_plus_w": null,
      "rho": null,
+     "v_max_m": null,
+     "v_min_m": null,
      "v_minus_m": null,
      "v_plus_m": null,
      "vswr": null,
@@ -25624,7 +25659,7 @@
      "head": []
     }
    },
-   "sha256": "d0d9886243c1fc8931b0d3b81c41f58cc7769093a377830c5c1de98d2241511c"
+   "sha256": "851634a4ed2c21aee4a76ac388d5b2c65b6cb92e4b827901032967e50a07e570"
   },
   {
    "id": "semi:band#bloch_time",

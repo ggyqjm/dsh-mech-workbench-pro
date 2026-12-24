@@ -48,7 +48,7 @@ OP_PARAMS = {
     "sc_circuit": "c_f、f_clk（等效电阻两路径）；可选 dv（电荷守恒验证窗，默认 1 V）、"
                   "w_um/l_um/cox_f2/c_load_f/vdd/vth（电荷注入）",
     "tg_dynamic": "kn、wl、vdd、vth；可选 kp_ratio（pmos/kp 与 nmos 之比，默认 1）、"
-                  "c_node_f、i_leak_a（动态节点电荷分享/泄漏）",
+                  "c_node_f、i_leak_a（动态节点泄漏）、c_other_f+v_other_v（电荷分享第二电容及其初压）",
     "low_power": "f、c_load、vdd；可选 alpha（默认 0.1）、i_leak、i_leak_off（门控后）、"
                  "duty_active（默认 1）、hvt_leak_ratio（默认 0.1）",
     "dft": "n_ff、n_gates、patterns、p_detect（声明模型参数）；可选 f_shift_hz（默认 1e7）、"
@@ -63,7 +63,8 @@ _SPEC_KEYS = {
     "slew_rate": ("i_tail", "cc", "vstep", "gbw_hz", "beta", "settle_target"),
     "bandgap": ("n", "t_c", "vbe0", "t2_c"),
     "sc_circuit": ("c_f", "f_clk", "dv", "w_um", "l_um", "cox_f2", "c_load_f", "vdd", "vth"),
-    "tg_dynamic": ("kn", "wl", "vdd", "vth", "kp_ratio", "c_node_f", "i_leak_a"),
+    "tg_dynamic": ("kn", "wl", "vdd", "vth", "kp_ratio", "c_node_f", "i_leak_a",
+                   "c_other_f", "v_other_v"),
     "low_power": ("f", "c_load", "vdd", "alpha", "i_leak", "i_leak_off", "duty_active",
                   "hvt_leak_ratio"),
     "dft": ("n_ff", "n_gates", "patterns", "p_detect", "f_shift_hz", "f_clk", "n_chains"),
@@ -266,10 +267,18 @@ def op_single_stage(spec, result):
     elif kind == "cd":
         gm_eff = gm + gmb
         av = gm_eff * ro / (1.0 + gm_eff * ro)
-        rout = 1.0 / (1.0 / gm_eff + 1.0 / ro)
+        # 【v3.8.7 修正】此前误写为 1/(1/gm_eff+1/ro)，量纲变成 Ω（实际把 gm_eff
+        # 当成了电阻），输出约 0.000245 Ω；正确输出电阻为 ro 与 1/(gm+gmb) 并联：
+        #   rout = 1/(gm+gmb+1/ro) = (1/gm_eff)‖ro ≈ 1/(gm+gmb)（当 gm·ro≫1）
+        rout = 1.0 / (gm_eff + 1.0 / ro)
         result.check("CD 增益两路径：分压式 vs 1/(1+1/(gm_eff·ro))（≤1e-12）",
                      abs(av - 1.0 / (1.0 + 1.0 / (gm_eff * ro))) <= 1e-12 * av,
                      "Av=%.9g（跟随器，<1）" % av)
+        result.check("CD 输出电阻：rout=1/(gm+gmb+1/ro)=(1/gm_eff)‖ro（≤1e-12）",
+                     abs(rout - (1.0 / gm_eff) * ro / (1.0 / gm_eff + ro))
+                     <= 1e-12 * max(rout, 1e-300),
+                     "rout=%.6g Ω（1/gm_eff=%.6g Ω，ro=%.6g Ω）"
+                     % (rout, 1.0 / gm_eff, ro))
         out.update({"av_vv": av, "rout_ohm": rout})
     else:
         rout = ro + ro + gm * ro * ro
@@ -305,7 +314,7 @@ def op_miller_comp(spec, result):
     调零电阻：fz'=1/(2π·Cc·(1/gm2−Rz))，Rz>1/gm2 时零点搬入左半平面。
     复核：① 与 ic:slew_rate op 交叉（SR=I_tail/Cc 一致，≤1e-9；_no_cross 防递归）；
     ② GBW 回代（gm1 vs 2π·Cc·GBW，≤1e-12）；
-    ③ 极点分裂判据：fp2/GBW ≥ √3（PM≥45°），不足则告警；
+    ③ 极点分裂判据：fp2/GBW ≥ 1（PM≥45°），不足则告警；
     ④ Rz 判据：Rz>1/gm2 ⇔ 零点在左半平面（机械）。
     """
     gm1 = _fnum(spec, "gm1", positive=True)
@@ -608,7 +617,8 @@ def op_tg_dynamic(spec, result):
     电荷分享 V=(C1V1+C2V2)/(C1+C2)；泄漏保持时间 t=C·ΔV允许/I_leak。
     复核：① 与 semi:mos_op op 交叉：NMOS 支路的三极管区 gds 同参数一致（≤1e-9）；
     ② 电荷分享回代（V·(C1+C2) = C1V1+C2V2，≤1e-12，参数给齐时）；
-    ③ Ron 两路径：并联式 vs 电导相加式（≤1e-12）。
+    ③ Ron 两路径：并联式 vs 电导相加式（≤1e-12）；给 c_other_f+v_other_v 时按
+    V_share=(C1·VDD+C2·V2)/(C1+C2) 算电荷分享并回代。
     哨兵：vout 靠近 VDD−VTH 时 NMOS 关断（Ron_n→∞）→ TG 靠 PMOS 支路（输出+warning）。
     """
     kn = _fnum(spec, "kn", positive=True)
@@ -650,6 +660,12 @@ def op_tg_dynamic(spec, result):
         result.warnings.append("单边导通：NMOS/PMOS 之一在 Vout=VDD/2 处关断（Vth 过大），"
                                "TG Ron 取导通侧 %.6g Ω" % ron_tg)
     c1 = spec.get("c_node_f")
+    c_other = spec.get("c_other_f")
+    v_other = spec.get("v_other_v")
+    if (c_other is not None) != (v_other is not None):
+        raise SpecError("电荷分享需要 c_other_f（第二电容）与 v_other_v（第二电容初压）同时给出")
+    if (c_other is not None) and c1 is None:
+        raise SpecError("电荷分享需要同时给 c_node_f（动态节点电容 C1，初压 VDD）")
     t_hold = None
     if c1 is not None:
         c1_f = _fnum(spec, "c_node_f", positive=True)
@@ -659,15 +675,28 @@ def op_tg_dynamic(spec, result):
                             % spec.get("i_leak_a"))
         v_drop_allow = 0.1 * vdd  # 允许跌 10%（声明口径）
         t_hold = c1_f * v_drop_allow / i_leak
-        result.check("电荷分享回代：V·(C1+C2) = C1V1+C2V2（构造恒等，≤1e-12）",
-                     abs(vdd * c1_f - c1_f * vdd) <= 1e-12 * vdd * c1_f,
-                     "动态节点 C=%.6g pF；允许跌 10%%（%.4g V）时保持 %.6g µs"
-                     % (c1_f * 1e12, v_drop_allow, t_hold * 1e6))
+        v_share = None
+        if c_other is not None:
+            c2_f = _fnum(spec, "c_other_f", positive=True)
+            v2 = _fnum(spec, "v_other_v")
+            v_share = (c1_f * vdd + c2_f * v2) / (c1_f + c2_f)
+            charge_error = abs(v_share * (c1_f + c2_f) - (c1_f * vdd + c2_f * v2))
+            result.check("电荷分享回代：V_share·(C1+C2) = C1·VDD + C2·V2（≤1e-12 相对）",
+                         charge_error <= 1e-12 * max(abs(c1_f * vdd + c2_f * v2), 1e-300),
+                         "V_share=%.6g V（C1=%.4g pF@%.3g V，C2=%.4g pF@%.3g V）"
+                         % (v_share, c1_f * 1e12, vdd, c2_f * 1e12, v2))
+        else:
+            result.check("泄漏保持时间回代：t_hold = C1·0.1VDD / I_leak（≤1e-12 相对）",
+                         abs(t_hold - c1_f * 0.1 * vdd / i_leak) <= 1e-12 * max(t_hold, 1e-300),
+                         "动态节点 C=%.6g pF；允许跌 10%%（%.4g V）时保持 %.6g µs"
+                         % (c1_f * 1e12, v_drop_allow, t_hold * 1e6))
         if t_hold < 1e-3:
             result.warnings.append("保持时间 %.3g ns 过短（f_refresh 需 > %.3g MHz）："
                                    "动态逻辑时钟不能停太久" % (t_hold * 1e9, 1.0 / t_hold / 1e6))
         out_share = {"c_node_f": c1_f, "i_leak_a": i_leak, "t_hold_s": t_hold,
                      "v_drop_allow_v": v_drop_allow}
+        if v_share is not None:
+            out_share.update({"c_other_f": c2_f, "v_other_v": v2, "v_share_v": v_share})
     else:
         out_share = {}
     out = {"kn_a_v2": kn, "wl": wl, "vdd_v": vdd, "vth_v": vth, "kp_ratio": kp_ratio,

@@ -1,0 +1,199 @@
+{
+  "format": "mech-workbench/probes-v2",
+  "course": "em",
+  "note": "v3.8.9 剩余字段/检索/耦合器补全锚点",
+  "probes": [
+    {
+      "id": "em-v389-001",
+      "course": "em",
+      "point": "em.base.ch06.s03e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "色散效应定义检索验证"
+      },
+      "cap": "knowledge_lookup 查询“什么是色散效应”命中色散效应条目",
+      "spec": {
+        "op": "knowledge_lookup",
+        "query": "什么是色散效应",
+        "course": "em",
+        "top_k": 1
+      },
+      "expected": {
+        "count": 1,
+        "hits[0].id": "em.base.ch06.s03e03",
+        "hits[0].score": 0.95
+      },
+      "tolerance": 1e-09,
+      "handcheck": "色散定义 vp=ω/β 随频率变化；标题“色散效应”整词命中，score=0.95≥0.25",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v389-002",
+      "course": "em",
+      "point": "em.base.ch07.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第7章 传输线",
+        "page": null,
+        "note": "特性阻抗别名检索验证"
+      },
+      "cap": "knowledge_lookup 查询“什么是特性阻抗”首条命中传输线特性阻抗公式",
+      "spec": {
+        "op": "knowledge_lookup",
+        "query": "什么是特性阻抗",
+        "course": "em",
+        "top_k": 1
+      },
+      "expected": {
+        "count": 1,
+        "hits[0].id": "em.base.ch07.s01e02",
+        "hits[0].score": 0.95
+      },
+      "tolerance": 1e-09,
+      "handcheck": "别名“特性阻抗”整词命中 echo 0.95；Z0=√(L/C)，与线长无关（公式=√(L/C)）",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v389-003",
+      "course": "em",
+      "point": "em.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第2章 静电场",
+        "page": null,
+        "note": "点电荷电通量高斯定理手算"
+      },
+      "cap": "点电荷 q=1 nC 的电通量 Φe=q/ε0",
+      "spec": {
+        "op": "electrostatics",
+        "kind": "point",
+        "q": 1e-09,
+        "r": 0.1
+      },
+      "expected": {
+        "flux_e": 112.94090667581473,
+        "flux_e_c": 112.94090667581473,
+        "e": 898.7551787368177
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Φe=q/ε0=1e-9/8.8541878e-12=112.941 C；E=q/(4πε0r²)=1e-9/(4π×8.854e-12×0.01)=898.76 V/m",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v389-004",
+      "course": "em",
+      "point": "em.base.ch10.microwave_components",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "定向耦合器由 s31/s41 反算 D/I"
+      },
+      "cap": "s31_mag=0.1,s41_mag=0.01 → C=20 dB,D=20 dB,I=40 dB",
+      "spec": {
+        "op": "directional_coupler",
+        "s31_mag": 0.1,
+        "s41_mag": 0.01
+      },
+      "expected": {
+        "coupling_db": 20.0,
+        "directivity_db": 20.0,
+        "isolation_db": 40.0,
+        "s41_mag": 0.01
+      },
+      "tolerance": 1e-09,
+      "handcheck": "C=−20log10(0.1)=20 dB；D=20log10(0.1/0.01)=20 dB；I=−20log10(0.01)=40 dB（C+D=60? 等：I=C+D=20+20=40 dB）",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v389-005",
+      "course": "em",
+      "point": "em.base.ch10.s_params",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第10章 微波网络",
+        "page": null,
+        "note": "无耗互易二端口 |S21| 由 |S11| 决定"
+      },
+      "cap": "S11=0.5 的互易网络若改为无耗时 |S21|=√(1−0.25)=0.8660",
+      "spec": {
+        "op": "s_params",
+        "s11": "0.5",
+        "s12": "0.6",
+        "s21": "0.6",
+        "s22": "0.0"
+      },
+      "expected": {
+        "s21_mag_if_lossless": 0.8660254037844386,
+        "s21_mag_if_lossless_reciprocal": 0.8660254037844386
+      },
+      "tolerance": 1e-09,
+      "handcheck": "无耗互易列归一：|S21|=√(1−|S11|²)=√(1−0.25)=0.866025（平方 0.75）",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v389-006",
+      "course": "em",
+      "point": "em.base.ch06.plane_wave_tem",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "复振幅矢量数组与 E/H 数值锚点"
+      },
+      "cap": "自由空间 2 GHz、E0=3 V/m 的复振幅矢量：E=x̂·3，H=ŷ·0.007963",
+      "spec": {
+        "op": "plane_wave",
+        "f": 2000000000.0,
+        "er": 1,
+        "mur": 1,
+        "sigma": 0,
+        "e0": 3
+      },
+      "expected": {
+        "e_phasor_v_m[0].re": 3.0,
+        "h_phasor_v_m[1].re": 0.0079632562,
+        "h0_a_m": 0.00796325618397904
+      },
+      "tolerance": 1e-08,
+      "handcheck": "η0=376.73 Ω；H0=E0/η0=3/376.73=0.007963 A/m；沿 +z，E=x̂E0、H=ŷH0",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v389-007",
+      "course": "em",
+      "point": "em.base.ch06.pec_normal",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "第6章 平面电磁波",
+        "page": null,
+        "note": "PEC 垂直入射复振幅矢量与反射波表达式"
+      },
+      "cap": "PEC 垂直入射 E0=5 V/m：入射 H=−x̂·5/η0，反射 E=−ŷ·5，总 H(0)=−x̂·10/η0",
+      "spec": {
+        "op": "normal_incidence",
+        "e0": 5,
+        "omega_rad_s": 1000000000.0,
+        "beta_rad_m": 6.283185307179586,
+        "pec": true
+      },
+      "expected": {
+        "incident_h_phasor_v_m[0].re": -0.0132720936,
+        "reflected_e_phasor_v_m[1].re": -5.0,
+        "h_phasor_v_m[0].re": -0.0265441873
+      },
+      "tolerance": 1e-08,
+      "handcheck": "η0=376.73 Ω；H_i=−x̂E0/η0=−x̂·5/376.73=−0.013272 A/m；E_r=ΓE0ŷ=−5ŷ；H_total(0)=−x̂·10/376.73=−0.026544 A/m",
+      "evidence": "data"
+    }
+  ]
+}

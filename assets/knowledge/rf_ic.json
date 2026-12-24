@@ -2510,6 +2510,48 @@
       "notes": "公式：C(V)=Cj0(1+V/φ)^(−m)、f=1/(2π√(LC(V)))、局部 Kvco=f·m/(2φ(1+V/φ))。易错说法「Kvco 越大越好」不成立：相噪与非线性都随 Kvco 恶化。"
     },
     {
+      "id": "rf_ic.base.ch10.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 振荡器与 PLL",
+      "section": "PLL 频率合成",
+      "title": "锁相环频率合成与分频比",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc"
+      ],
+      "required_ops": [
+        "rf:pll"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "razavi_rf2",
+        "chapter": "第10章 振荡器与 PLL",
+        "section": "PLL 频率合成",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "f_out = (n + frac_num/frac_den) * f_ref / r",
+        "step = f_ref / r",
+        "resolution = f_ref / (r * frac_den)"
+      ],
+      "traps": [
+        {
+          "claim": "整数 N 锁相环的频率步进等于参考频率 f_ref",
+          "verdict": false,
+          "why": "步进等于鉴相频率 f_comp=f_ref/R；参考分频比 R 把步进缩小 R 倍，这是整数 N 合成器兼顾信道间隔的常用手段"
+        },
+        {
+          "claim": "分数分频的 N 可以取任意实数而不影响杂散",
+          "verdict": false,
+          "why": "分数分频虽把分辨率提高到 f_comp/frac_den，但会引入小数杂散，需要用 ΣΔ 调制或杂散抵消；本题只做频率关系计算"
+        }
+      ],
+      "notes": "公式：f_out=(N+F)·f_ref/R，F=frac_num/frac_den（0≤F<1）；整数 N 步进 f_comp=f_ref/R，分数分频分辨率 f_comp/frac_den。给目标 f_out 时取最近整数 N 并回报量化误差（≤f_comp/2）。"
+    },
+    {
       "id": "rf_ic.base.ch11.s01e05",
       "layer": "base",
       "applies": null,

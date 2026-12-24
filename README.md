@@ -14,7 +14,20 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.4**（教材级原理图引擎攻坚：运放模板重写 + 单管模板 + 端口锚点）
+> 版本 **3.8.12**
+>
+> **3.8.12 历年卷缺口大补（2026-12-24）**：`rf:transmission_line` 新增 `v_min` 反推 `|V+|`/`PL`；`rf:plane_wave` 支持任意双分量复矢量 `e_components`、给定 `gamma=α+jβ`、初相 `phi0_deg`；`rf:normal_incidence` 支持 `direction`、`pol_axis`、`e_components`；`em:electrostatics` 新增均匀/介质带电球、同心球壳、线电荷、带电圆柱、`ρ=k/r` 球壳与线电荷镜像；`em:magnetostatics` 新增轴线线电流、同轴/平行双线/圆环/空心面电流圆柱，`mu` 绝对磁导率生效；新增 `em:vector_calculus`（散度/旋度/梯度/方向导数/拉普拉斯/恒等式）与 `em:field_relations`（位移电流/磁通/线积分/弛豫时间/同轴能流/驻波 sin-cos 分解）；`em:maxwell_boundary` 支持场矢量法向/切向分解；新增 `kernel_v3812_cases.py`（53 项）；同日补丁（仍为 3.8.12）修复 `maxwell_boundary` 法向 E 误报、`plane_wave` 给 `gamma` 时 η/H/Sav、复矢量极化判定，并补 `charged_shell`、`hollow_cylinder`、`radial_coax_current`、`nonuniform_magnetic_field`、`poisson_1d`、部分 S 元反求与 `charged_cylinder` 双介质（`kernel_v3812_patch_cases.py` 27 项）；第二轮补丁（仍为 3.8.12）修 `maxwell_boundary` 默认静场 `E2t=E1t/E2n=ε1E1n/ε2`（`mode="wave"` 才走 τ_TE）、`poisson_1d` 支持 `rho_expr="x"`、`nonuniform_magnetic_field` 输出时变 `flux_at_t/emf/E_z`、`s_params` 仅给 `S11` 给出 ± 两组符号解（测试增至 32 项）；第三轮补丁（仍为 3.8.12）修正 `nonuniform_magnetic_field` 的 `E_z/emf` 为 `∇×H=ε∂E/∂t` 路线并支持 `eps/mu`（或 `er/mur`），`−dΦ/dt` 另存 `faraday_emf_v` 且 `k²≠ω²με` 时给 warning（测试增至 36 项）。
+>
+> **3.8.11 电磁场复测收尾（2026-12-24）**：`rf:plane_wave` 新增 `pol_axis`（`x/y/z`，须垂直于传播方向，缺省保留默认横向轴），轴名/复振幅矢量/表达式/H=k̂×E 随极化轴自动切换，输出 `pol_axis/e_axis/h_axis`；有耗介质新增 `skin_effect_qualitative`（`δ∝1/√f`、电流集中在表面、有效电阻增大三空直答）；新增 `kernel_v3811_cases.py`（11 项）。
+>
+> **3.8.10 全内核缺陷复检（2026-12-24）**：修复 `semi:cvd`/`semi:thermal_budget` 把 `t_c`（°C）当 K 直接代入 Arrhenius 的单位错误（CVD 速率与热预算扩散系数偏小数百倍，旧探针曾用“t_c=973”绕过）；`hf:lc_resonant_amp` 外接负载后 `Q_loaded/BW/选择性` 仍用空载 Q；`ic:tg_dynamic` 补真正的电荷分享计算（`c_other_f+v_other_v`）；`analog:diff_amp_cmrr` 的越界告警 `%` 格式化崩溃；`mcu:spi_mode` 将已支持的 `bit_order` 纳入白名单并修正 `memory_map` 的 IRQ0(WWDG) 标注；`process:epitaxy` 补齐 `t_diff_c` 参数白名单；同步修正 `miller_comp` 文档判据。新增 `kernel_v3810_cases.py`（24 项跨内核独立复检），重生成 golden 603 条。
+> **3.8.9 复测剩余问题收口（2026-12-24）**：`normal_incidence`/`plane_wave` 补入射/反射/总场复振幅矢量与瞬时坡印廷矢量表达式，修正非 PEC `H_total` 的 `−Γ` 符号；`directional_coupler` 支持 `s41_mag` 直接反算 C/D/I；`s_params` 新增无耗互易 `|S21|=√(1−|S11|²)` 派生字段；`electrostatics` 点电荷补 `flux_e/phi_e` 数值；`knowledge_lookup` 支持 aliases 与整词加权，新增“色散效应”条目并补“特性阻抗”别名；新增 `kernel_v389_cases.py`（31 项）、`probes_v2/em_v389.json`（7 条）；op 总数 **343**、coverage 14/14 达标、golden **603 条** 0 diff。
+>
+> **3.8.7 14 门课内核大修（2026-12-24）**：修复 7 个已确认 P0 硬错（rf:fresnel_multilayer TE/TM、em:maxwell_boundary TM、analog:schmitt、analog:bode_stability 展开相位、ic:single_stage cd 输出电阻、dsp:frequency_sampling 奇偶 N、semi:hall 符号）；修补 6 项契约（rf theta_i/theta_i_deg 别名、digital:kmap_minimize POS 和项、gate_cost 单变量、semi:ald 半饱和语义、mcu:memory_map 十六进制、mcu:interrupt STC8H 向量）；新增/扩展 5 个高频算子 `analog:bjt_amp`（CE/CC/CB 整题）、`digital:msi_logic`（74LS138/74LS151）、`semi:cmos_inverter`（VTC/噪声容限）、`semi:band mode=polynomial`（任意 E(k) 有效质量）、`mcu:asm_delay`（MCS-51/STC8H 循环延时）；新增独立解析对账门 `kernel_v387_analytic_cases.py`（81 项）；op 总数 342、coverage 14/14 达标、golden 600 条 0 diff。
+>
+> **3.8.6 半导体物理能力补全（2026-12-24）**：新增 5 个算子 `semi:ionization`（不完全电离/反查 ND/反解温度）、`semi:resistivity`（ρ→净掺杂/ni）、`semi:schottky`（金半接触 φB/Ws/qVD/Xd/J）、`semi:band`（双能谷/余弦能带/布洛赫动力学）、`semi:surface_diffusion`（表面扩散 Δp(x)/Lp/Jp(0)）；教材口径默认 Si/Ge ni=1.5e10/2.3e13 cm⁻³，Si 默认 Caughey–Thomas 掺杂迁移率，`semiconductor/pn_junction/mos_cap/mos_cv/srh/conductivity` 支持题面 ni/eg/Nc/Nv 覆盖与 `mobility_model="constant"`；`mos_cap` 无 `vfb` 时按 φms/Nit/Qf 推导平带电压；`hall` 支持由 Vx 直接算 ρ；`concept.py` 判断反义翻转（阈值 0.68）、新增 `knowledge_lookup` 与 `short_rubric` 检索；知识库 semi 74→86 条，op 总数 338、golden 590 条、§2 探针覆盖 338/338。
+>
+> **3.8.5 电磁场与微波能力补全（2026-12-24）**：针对 v3.8.2 实测报告修复 `rf:fresnel` TM 约定/PEC 极限、`rf:polarization` 旋向 RHCP/LHCP、`rf:transmission_line` 短路 λ/4 等效开路与 lmin1/lmax1/zmax/zmin、`rf:s_params` 无耗/回波损耗/插入损耗、`em:maxwell_boundary` TM 符号与 PEC、`em:magnetostatics` 圆柱内部场、`em:electrostatics`/`em:coax` 同轴线、`em:poynting`/`em:energy_density` 能量密度；新增 `rf:quarter_wave/smith_chart/normal_incidence/directional_coupler/circulator/magic_tee/wilkinson`；知识库 em 由 79 扩至 94 条、判断题 13/13 命中并支持复合命题拆分；op 总数 327、golden 579 条、§2 探针覆盖 327/327。（电磁场/微波能力补全：判断/数值/概念全覆盖 + 新算子与口径修正）
 >
 > **3.8.4 认证增强（2026-12-22）**：新增抽象模块行为级接口契约 `verify/behavioral.py`（19 家族/95 张全过）、非线性直流工作点求解器 `verify/nonlinear.py`（30 个静态器件家族/150 张全过，含 JFET 自偏置/源极跟随器）、瞬态/振荡求解器 `verify/transient.py`（RC/LC 时间常数与周期、555 无稳态/单稳态 20 张全过）、端口全排列及确定性多候选门级布局选优、通用 RC/RL/LC 无源梯形网络专用版式（修复三阶 RC+并联 RL 的 DRC-006 短路）、共基/共栅输入支路下移消除 B×E / G×S 交叉（`common_base`/`nmos_cg` 10 张 92→95）；`api._native_pipeline` 对 gate 块自动选择交叉最少、无开路、线长最短的端口/镜像/列内排列组合，`and4`/`or4` 10 张消除唯一交叉（92→95），新增惠斯通电桥整块识别与教材式桥式布局（`wheatstone` 5 张 92→95/0 交叉，输出端左右分侧出图），新增 `verify/readability.py` 按 routed 实际 pose 计算引脚/本体几何（修复此前用默认 pose 导致全部导线拐点被误判 off_grid 的计量缺陷），并豁免引脚逃逸/器件安全间距通道上的合法正交拐点；`tools/schc_fuzz_test.py` 覆盖 20 个随机 DAG（min 92、avg 97.10、20/20 clean、最大 2 交叉）与 5 类故障注入；全量认证口径：电气 725、数字功能 260、线性模拟 180、器件拓扑 190、行为契约 95、非线性 DC 150、瞬态 20，DRC/ERC 全 0；全量 725 张最低 94、平均 99.14（100:480，99:60，98:105，97:15，96:30，95:25，94:10），DRC/ERC/标签问题全 0，仅余 35 张各 1 处交叉，均为固定引脚标准门符号下的拓扑必要交叉，已按用户确认的验收口径保留。
 > **3.8.4 电气与功能认证（2026-12-22）**：新增 `verify/electrical.py`（ELEC-001..012 净表级电气契约，已接入 `schc.api.render()` 返回 `electrical` 字段，`strict_electrical` 可强拦截）、`verify/functional.py`（组合逻辑真值表 + 时序状态机）、`verify/analog.py`（numpy MNA 直流/交流求解），并建立 145 家族 / 725 张全量认证：电气 725/725、数字 255/255、线性模拟 180/180、器件拓扑 190/190、抽象模块 95/95，修正 `zener_reg` 稳压管反偏、`sr_latch` S/R 极性、`rlc_bandstop` 真带阻三处网表。
@@ -155,7 +168,7 @@ v3.4.0 在不改算子、不改参数契约的前提下，从三个层面压缩�
 |---|---|---|
 | ![电路原理图](assets/examples/schematic-divider.png) | ![弯矩图](assets/examples/bending-moment.png) | ![原图标注](assets/examples/annotate-on-problem.png) |
 | JSON 网表 → 教材级原理图；叠加 MNA 节点电压/支路电流 | 简支梁弯矩图，含极值标注（`mech_analyze` 结论） | 在学生题目照片上圈重点、画箭头、加尺寸线 |
-> 16 个工具 · 318 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
+> 16 个工具 · 343 个学科内核 op · 6 个随包技能 · 完整离线依赖（.pylibs + TikZ 缓存）
 
 ---
 
@@ -205,7 +218,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.4**
+- 版本：**3.8.12**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -398,4 +411,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.4 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.8.12 · **DSH 要求**：≥ 0.2.2

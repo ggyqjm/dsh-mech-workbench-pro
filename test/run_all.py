@@ -361,6 +361,21 @@ else:
 # golden 数值快照（P0-R2）：op 数值 / check 记录面任何变化必须在此显性暴露（0 diff 才过）
 add("golden_check.py（数值快照比对：op_default 308 + op_seed + preset，0 diff 才过）",
     [PY, os.path.join(HERE, "..", "tools", "golden_check.py")])
+# v3.8.7 独立解析对账门：不依赖 golden/probe 自洽，直接用解析公式复核 P0 修复与新增高频算子
+add("kernel_v387_analytic_cases.py（v3.8.7 独立解析对账：Fresnel/Maxwell/施密特/Bode/CD/频率采样/Hall/BJT/74LS/CMOS/asm_delay）",
+    [PY, os.path.join(HERE, "cases", "kernel_v387_analytic_cases.py")])
+add("kernel_v388_cases.py（v3.8.8 独立解析对账：连续卷积因果截断、AM 调制指数别名、PLL 频率合成）",
+    [PY, os.path.join(HERE, "cases", "kernel_v388_cases.py")])
+add("kernel_v389_cases.py（v3.8.9 独立解析对账：耦合器 s41/S 参数/电通量/复振幅与坡印廷表达式/知识检索）",
+    [PY, os.path.join(HERE, "cases", "kernel_v389_cases.py")])
+add("kernel_v3810_cases.py（v3.8.10 跨内核独立复检：温度单位/有载 Q/电荷分享/白名单与四门锚点）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3810_cases.py")])
+add("kernel_v3811_cases.py（v3.8.11 rf:plane_wave 极化轴 pol_axis 与趋肤效应定性三空）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3811_cases.py")])
+add("kernel_v3812_cases.py（v3.8.12 历年卷缺口：v_min、复矢量/方向、静场分布、磁路、矢量分析、场关系）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3812_cases.py")])
+add("kernel_v3812_patch_cases.py（v3.8.12 补丁：maxwell 法向 E、gamma η/H/Sav、复矢量极化、6 类考点）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3812_patch_cases.py")])
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])

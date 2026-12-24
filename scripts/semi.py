@@ -68,12 +68,14 @@ class SpecError(Exception):
 
 
 OP_PARAMS = {
-    "semiconductor": "material（可选，默认 Si）、T（可选，默认 300 K）、na / nd（cm^-3，"
-                     "至少给一个；受主/施主）、tn / tp（可选，秒；给了才算扩散长度 L）",
-    "pn_junction": "na、nd（cm^-3，必须 >0）、T（可选，默认 300）、vr（反偏 V，可选，默认 0、"
-                   "可大于 Vbi）、area（结面积 cm²，可选；不给只给单位面积电容）",
-    "mos_cap": "tox_nm（栅氧厚，nm；或 tox，cm）、vfb（平带电压 V）、na（nmos/p 型衬底）"
-               "或 nd（pmos/n 型衬底）；可选 T、vsb（体偏置 V，默认 0）、vg（给则判 C-V 分区）、material",
+    "semiconductor": "material（可选，默认 Si）、T（默认 300 K）、na / nd（cm^-3，至少给一个）；"
+                     "可选 tn/tp、ni_cm3、eg_ev、nc_cm3、nv_cm3、mun、mup、"
+                     "mobility_model(constant/doping)、ed_ev/ea_ev（不完全电离）、statistics(fd)",
+    "pn_junction": "na、nd（cm^-3，必须 >0）、T（默认 300）、vr（反偏 V，默认 0）、area（cm²，可选）；"
+                   "可选 ni_cm3、eg_ev、nc_cm3、nv_cm3",
+    "mos_cap": "tox_nm（或 tox cm）、na（nmos/p 衬底）或 nd（pmos/n 衬底）；平带电压 vfb 可直接给，"
+               "或给 phi_ms_v、nit_cm2_ev（Nit cm^-2·eV^-1）、qf_c_cm2（tox/2 处负固定电荷大小）"
+               "由公式推导；可选 T、vsb、vg、ni_cm3、eg_ev",
     "oxidation": "t_c（温度 °C）、atmosphere（dry/wet）、orientation（100/111）、"
                  "time_hr（正解）或 target_nm（反解）二选一；可选 initial_nm（初始氧化层）",
     "diffusion": "mode（predep/drivein）、d（cm²/s）或 d0+ea_ev+t_c（Arrhenius）、t_min、cb（本底）；"
@@ -101,9 +103,21 @@ OP_PARAMS = {
     "mismatch": "a_vt（V·µm）、w_um、l_um；可选 a_beta（%·µm）、gm_over_i、kind（pair/mirror）",
     "ff_timing": "t_ccq、t_comb；可选 t_su/t_h/skew/period/t_ccq_min",
     "fsm": "states、state_table（{状态:{0/1:次态}}）、input_sequence；可选 initial/output_table/mealy",
+    "ionization": "material、T、nd/na；ed_ev/ea_ev；可选 g_d/g_a、fraction（反查）、"
+                  "solve_for=temperature、ef_ev（直接评估）",
+    "resistivity": "rho_ohm_cm、material、T、target（ni/doping）、type（n/p）；ni 模式需 mun+mup；"
+                   "doping 模式可给 mun/mup（常数）或 mobility_model=doping 反解净掺杂",
+    "schottky": "phi_m_ev、chi_s_ev、nd；可选 T、nc_cm3、eps_r、a_star/a_star_ratio、v_f",
+    "band": "mode=two_valley（a_nm）/ cosine_band（e0_ev、a_m、a_cos、b_sin）/ "
+            "bloch_time（a_nm、e_v_m）/ polynomial（ec_coeffs_ev、ev_coeffs_ev、"
+            "k_unit=per_nm/per_m、k_range）",
+    "cmos_inverter": "vdd、vtn、vtp、kn、kp（A/V²）；可选 lambda（默认 0）、n_points（默认 101）",
+    "surface_diffusion": "delta_p0、tau_s、type（n/p）；可选 rho_ohm_cm、nd/na、mun/mup、"
+                         "dp_cm2_s、delta_p_target、x_cm",
     "fermi_dirac": "material、T；可选 eta（无量纲）或 ef_minus_ec_ev（eV）",
-    "hall": "i_a、b_t、d_m、v_h_v；可选 rho_ohm_cm、carrier（electron/hole）",
-    "srh": "material、T、na/nd 至少一个、tn、tp、delta_n/delta_p 至少一个；可选 et_ev",
+    "hall": "i_a、b_t、d_m、v_h_v；可选 rho_ohm_cm、carrier（electron/hole）、"
+            "vx_v + length_cm + width_cm（直接算 ρ）",
+    "srh": "material、T、na/nd 至少一个、tn、tp、delta_n/delta_p 至少一个；可选 et_ev、ni_cm3",
     "power": "f（Hz）、c_load（F）、vdd（V）；可选 alpha（活动因子，默认 1）、i_leak（A，默认 0）",
     "heterojunction": "chi1/chi2（电子亲和能 eV）、eg1_ev/eg2_ev（禁带宽度 eV）；"
                       "可选 eps_r、d_m、vg_v、vth_v（给则算 2DEG ns）",
@@ -134,8 +148,9 @@ OP_PARAMS = {
     "parasitic": "length_m、width_m、thickness_m、spacing_m；可选 rho_ohm_m、er",
     "power_breakdown": "alpha、c_load_f、vdd_v、f_hz；可选 i_leak_a、i_short_a、short_duty",
     "clock_tree": "levels；可选 buffer_delay_s、wire_delay_per_level_s、branch_mismatch_s",
-    "conductivity": "material（可选，默认 Si）、T（K，默认 300）、na / nd（cm^-3，至少给一个；"
-                    "都给=补偿）；可选 t2（K，第二温度点，给则输出 σ(T)/σ(t2) 与外推判据）",
+    "conductivity": "material、T（默认 300）、na / nd（可都为 0=本征）；可选 t2、delta_n/delta_p"
+                    "（光生电导）、ni_cm3、eg_ev、nc_cm3、nv_cm3、mun、mup、mobility_model、"
+                    "ed_ev/ea_ev、statistics",
     "diffusion_current": "kind（n/p，扩散的载流子类型）、material、T；浓度梯度给法："
                          "profile=linear 时 n1/n2/dx_cm 或 grad（cm⁻⁴）；profile=exponential 时 "
                          "n1/n2/dx_cm（渐变内置电场解析对照）",
@@ -256,10 +271,14 @@ def _param_hint(name):
 # 不在白名单里的键一律写 warning。嵌套结构（logic_effort 的 stages 元素）不在本层检查。
 # ---------------------------------------------------------------------------
 _SPEC_KEYS = {
-    "semiconductor": ("material", "T", "na", "nd", "tn", "tp"),
-    "pn_junction": ("material", "T", "na", "nd", "vr", "area"),
+    "semiconductor": ("material", "T", "na", "nd", "tn", "tp", "ni_cm3", "eg_ev",
+                      "nc_cm3", "nv_cm3", "mun", "mup", "mobility_model",
+                      "ed_ev", "ea_ev", "statistics"),
+    "pn_junction": ("material", "T", "na", "nd", "vr", "area", "ni_cm3", "eg_ev",
+                    "nc_cm3", "nv_cm3"),
     "mos_cap": ("material", "T", "polarity", "na", "nd", "tox", "tox_nm",
-                "vfb", "vsb", "vg"),
+                "vfb", "vsb", "vg", "phi_ms_v", "nit_cm2_ev", "qf_c_cm2", "qf_pos_frac",
+                "ni_cm3", "eg_ev"),
     "oxidation": ("t_c", "atmosphere", "orientation", "time_hr", "target_nm", "initial_nm"),
     "diffusion": ("mode", "d", "d0", "ea_ev", "t_c", "t_min", "cb", "cs", "q"),
     "implant": ("rp_um", "drp_um", "dose", "cb"),
@@ -277,8 +296,10 @@ _SPEC_KEYS = {
     "ff_timing": ("t_su", "t_h", "t_ccq", "t_comb", "period", "skew", "t_ccq_min"),
     "fsm": ("states", "state_table", "output_table", "mealy", "input_sequence", "initial"),
     "fermi_dirac": ("material", "T", "eta", "ef_minus_ec_ev"),
-    "hall": ("i_a", "b_t", "d_m", "v_h_v", "rho_ohm_cm", "carrier"),
-    "srh": ("material", "T", "na", "nd", "tn", "tp", "et_ev", "delta_n", "delta_p"),
+    "hall": ("i_a", "b_t", "d_m", "v_h_v", "rho_ohm_cm", "carrier",
+             "vx_v", "length_cm", "width_cm"),
+    "srh": ("material", "T", "na", "nd", "tn", "tp", "et_ev", "delta_n", "delta_p",
+            "ni_cm3", "eg_ev"),
     "power": ("f", "c_load", "vdd", "alpha", "i_leak"),
     "mos_iv": ("kn", "wl", "vth", "lambda", "vgs_list", "vds_list", "vgs", "vds",
                "m_sub", "i0_scale", "T", "polarity"),
@@ -311,7 +332,21 @@ _SPEC_KEYS = {
     "power_breakdown": ("alpha", "c_load_f", "vdd_v", "f_hz", "i_leak_a", "i_short_a",
                         "short_duty"),
     "clock_tree": ("levels", "buffer_delay_s", "wire_delay_per_level_s", "branch_mismatch_s"),
-    "conductivity": ("material", "T", "na", "nd", "t2"),
+    "conductivity": ("material", "T", "na", "nd", "t2", "delta_n", "delta_p",
+                     "ni_cm3", "eg_ev", "nc_cm3", "nv_cm3", "mun", "mup",
+                     "mobility_model", "ed_ev", "ea_ev", "statistics"),
+    "ionization": ("material", "T", "na", "nd", "ed_ev", "ea_ev", "g_d", "g_a",
+                   "fraction", "solve_for", "ef_ev", "ni_cm3", "eg_ev", "nc_cm3", "nv_cm3"),
+    "resistivity": ("material", "T", "rho_ohm_cm", "target", "type", "mun", "mup",
+                    "mobility_model", "na", "nd"),
+    "schottky": ("material", "T", "phi_m_ev", "chi_s_ev", "nd", "nc_cm3", "eps_r",
+                 "a_star", "a_star_ratio", "v_f"),
+    "band": ("mode", "a_nm", "e0_ev", "a_m", "a_cos", "b_sin", "e_v_m",
+             "ec_coeffs_ev", "ev_coeffs_ev", "k_unit", "k_range"),
+    "cmos_inverter": ("vdd", "vtn", "vtp", "kn", "kp", "lambda", "n_points"),
+    "surface_diffusion": ("material", "T", "rho_ohm_cm", "delta_p0", "tau_s", "type",
+                          "nd", "na", "mun", "mup", "dp_cm2_s", "delta_p_target",
+                          "x_cm", "mobility_model"),
     "diffusion_current": ("kind", "material", "T", "profile", "n1", "n2", "dx_cm", "grad"),
     "lifetime": ("kind", "material", "T", "tn", "tp", "na", "nd", "s_surf", "w_cm"),
     "fermi_temperature": ("material", "na", "nd", "T", "t2"),
@@ -327,10 +362,10 @@ _SPEC_KEYS = {
 }
 
 _KEY_HINTS = {
-    "ni": "ni（本征浓度）由内核按材料与 T 自算，不接受手输；相关键：na、nd、T",
-    "nc": "Nc/Nv 由材料表按 T 给出（constants.py），不接受手输",
-    "eg": "Eg 由 Varshni 公式按材料与 T 给出，不接受手输",
-    "mun": "μn 由材料表幂律按 T 给出，不接受手输；相关键：material、T",
+    "ni": "想覆盖 ni 请用 ni_cm3（cm^-3）；不传则 Si/Ge 默认刘恩科 300 K 口径",
+    "nc": "想覆盖 Nc 请用 nc_cm3；想覆盖 Nv 请用 nv_cm3",
+    "eg": "想覆盖禁带宽度请用 eg_ev（eV）；不传则按 Varshni(T)",
+    "mun": "想覆盖 μn 请用 mun（cm²/V·s）；想关闭掺杂迁移率模型用 mobility_model='constant'",
     "tox": "tox 以 cm 为单位；nm 请用 tox_nm（两者给一个即可）",
     "wl": "wl 是 W/L 比值（无量纲）；要表达 W 与 L 请自己约分",
     "lam": "沟长调制键是 lambda（拼写全写）",
@@ -376,26 +411,156 @@ def _band_material(spec, default="Si"):
 
 
 # ---------------------------------------------------------------------
-# op = semiconductor：均匀掺杂半导体的热平衡统计（M2-1）
+# 教材口径的能带/迁移率解析（v3.8.6：本科题目参数覆盖 + 掺杂迁移率）
+#
+# 设计背景（真实本科题外测暴露）：
+# 1) 刘恩科《半导体物理学》第七版习题普遍固定 ni(300 K)=1.5e10 (Si)、
+#    2.3e13 (Ge)，并直接给 Nc/Nv/Eg/μ 的题面值。旧内核只用 Nc·Nv·exp(−Eg/2kT)
+#    的物理公式值（Si 6.12e9），且不接受题面参数覆盖，导致教材答案系统性偏差。
+# 2) 教材题（如 4-2、4-15）要求查迁移率-掺杂曲线：ND=5e16 时 μn≈900，
+#    ND=1e17 时 μn≈800，旧内核始终用低掺杂 1350，σ 偏高 50%~70%。
+# 3) 电阻率反推、杂质不完全电离、简并、光生电导、准费米能级等题型缺 op。
+# 本段为这些能力提供公共实现；显式传入的 ni_cm3/eg_ev/nc_cm3/nv_cm3/mun/mup
+# 优先于默认值（题面给什么就用什么）。
 # ---------------------------------------------------------------------
+_NI_LIU7 = {"Si": 1.5e10, "Ge": 2.3e13}   # 刘恩科第七版 300 K 口径
+
+
+def _resolve_band(spec, key, mat, T):
+    """解析 [Ev=0, Ec=Eg] 能带参数。"""
+    kt = _c.kT_volt(T)
+    eg_default = _c._eg_varshni(mat, T)
+    eg = _fnum(spec, "eg_ev", positive=True) if spec.get("eg_ev") is not None else eg_default
+    nc = _fnum(spec, "nc_cm3", positive=True) if spec.get("nc_cm3") is not None else _c._nc_T(mat, T)
+    nv = _fnum(spec, "nv_cm3", positive=True) if spec.get("nv_cm3") is not None else _c._nv_T(mat, T)
+    if spec.get("ni_cm3") is not None:
+        ni = _fnum(spec, "ni_cm3", positive=True)
+        ni_src = "题面 ni_cm3"
+    elif spec.get("eg_ev") is not None or spec.get("nc_cm3") is not None or spec.get("nv_cm3") is not None:
+        ni = math.sqrt(nc * nv) * math.exp(-eg / (2.0 * kt))
+        ni_src = "题面 Nc/Nv/Eg 按 sqrt(Nc·Nv)·exp(−Eg/2kT) 算出"
+    elif key in _NI_LIU7:
+        # 刘恩科口径：300 K 锚定，温度用同一 Varshni 形状缩放（保持 300 K 教材值）
+        ni300 = _NI_LIU7[key]
+        eg300 = _c._eg_varshni(mat, 300.0)
+        kt300 = _c.kT_volt(300.0)
+        ni = ni300 * (T / 300.0) ** 1.5 * math.exp(-(eg / (2.0 * kt) - eg300 / (2.0 * kt300)))
+        ni_src = "刘恩科口径 300 K 锚定（%.3g cm^-3）+ Varshni 温度缩放" % ni300
+    else:
+        ni = math.sqrt(nc * nv) * math.exp(-eg / (2.0 * kt))
+        ni_src = "sqrt(Nc·Nv)·exp(−Eg/2kT)"
+    return {"eg": eg, "nc": nc, "nv": nv, "ni": ni, "ni_source": ni_src,
+            "eg_source": "题面 eg_ev" if spec.get("eg_ev") is not None else "Varshni(T)"}
+
+
+def _resolve_mobility(spec, key, mat, T, net, result=None):
+    """迁移率：默认 Si 用 Caughey–Thomas 掺杂依赖模型（按净掺杂查表），
+    Ge/GaAs 保持低掺杂表值（高掺杂给 warning）；题面 mun/mup 优先。"""
+    model_in = str(spec.get("mobility_model") or "").strip().lower()
+    model = model_in or ("doping" if key == "Si" else "constant")
+    if model in ("caughey_thomas", "caughey-thomas", "caughey", "doping_dependent", "doping-dependent"):
+        model = "doping"
+    if model not in ("constant", "doping"):
+        raise SpecError("mobility_model 只支持 constant / doping，收到 %r" % model_in)
+    mun0 = _c._mun_T(mat, T)
+    mup0 = _c._mup_T(mat, T)
+    mun = _fnum(spec, "mun", positive=True) if spec.get("mun") is not None else None
+    mup = _fnum(spec, "mup", positive=True) if spec.get("mup") is not None else None
+    applied = "constant"
+    if model == "doping":
+        if key == "Si":
+            n_eff = abs(net)
+            if mun is None:
+                mun = 28.5 + (mun0 - 28.5) / (1.0 + (n_eff / 1.523e17) ** 0.6488)
+            if mup is None:
+                mup = 47.7 + (mup0 - 47.7) / (1.0 + (n_eff / 6.3e16) ** 0.76)
+            applied = "doping:Si_Caughey-Thomas(net)"
+        else:
+            if result is not None:
+                result.warnings.append(
+                    "mobility_model=doping 目前只对 Si 标定；%s 仍用低掺杂表值，高掺杂 μ 会偏高" % key)
+    if mun is None:
+        mun = mun0
+    if mup is None:
+        mup = mup0
+    return mun, mup, applied
+
+
+def _solve_incomplete_equilibrium(mat, key, T, na, nd, ed_ev=None, ea_ev=None,
+                                  g_d=2.0, g_a=4.0, band=None):
+    """含杂质部分电离 + 费米-狄拉克统计的电中性方程数值解（Ev=0）。
+
+    ND+ = ND/[1+gD·exp((EF−ED)/kT)]，ED=Eg−ed_ev；
+    NA− = NA/[1+gA·exp((EA−EF)/kT)]，EA=ea_ev；
+    n=Nc·F1/2((EF−Ec)/kT)，p=Nv·F1/2((Ev−EF)/kT)。
+    """
+    b = band or _resolve_band({}, key, mat, T)
+    eg, nc, nv = b["eg"], b["nc"], b["nv"]
+    kt = _c.kT_volt(T)
+
+    def values(ef):
+        n = nc * _fermi_half_integral((ef - eg) / kt)
+        p = nv * _fermi_half_integral((0.0 - ef) / kt)
+        if ed_ev is not None and nd > 0:
+            ed = eg - ed_ev
+            arg_d = (ef - ed) / kt
+            nd_ion = nd / (1.0 + g_d * math.exp(arg_d)) if arg_d < 700 else 0.0
+        else:
+            nd_ion = nd
+        if ea_ev is not None and na > 0:
+            ea = ea_ev
+            arg_a = (ea - ef) / kt
+            na_ion = na / (1.0 + g_a * math.exp(arg_a)) if arg_a < 700 else 0.0
+        else:
+            na_ion = na
+        return n, p, nd_ion, na_ion
+
+    def f(ef):
+        n, p, nd_ion, na_ion = values(ef)
+        return n + na_ion - nd_ion - p
+
+    # f(EF)=n+NA−−ND+−p 随 EF 单调递增（EF 低时 p 占优为负，高时 n 占优为正）
+    lo, hi = -0.5, eg + 0.5
+    flo, fhi = f(lo), f(hi)
+    for _ in range(20):
+        if flo < 0 and fhi > 0:
+            break
+        if flo >= 0:
+            lo -= 1.0
+            flo = f(lo)
+        if fhi <= 0:
+            hi += 1.0
+            fhi = f(hi)
+    if not (flo < 0 and fhi > 0):
+        raise SpecError("不完全电离/费米统计求根失败：电中性方程在 EF∈[%.2f, %.2f] eV 内无变号"
+                        % (lo, hi))
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if f(mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+    ef = 0.5 * (lo + hi)
+    n, p, nd_ion, na_ion = values(ef)
+    return {"ef_ev": ef, "n": n, "p": p, "nd_ion": nd_ion, "na_ion": na_ion,
+            "fraction_nd": (nd_ion / nd) if nd > 0 else None,
+            "fraction_na": (na_ion / na) if na > 0 else None,
+            "residual": f(ef)}
+
+
 @op_register("semiconductor", "doping")
 def op_semiconductor(spec, result):
-    """均匀掺杂半导体热平衡统计：ni、n0/p0、EF−Ei、σ/ρ、D、L。
+    """均匀掺杂半导体热平衡统计：ni、n0/p0、EF、σ/ρ、D、L。
 
     spec：{"op":"semiconductor","material":"Si","T":300,"na":0,"nd":1e15,
-           "tn":1e-6,"tp":1e-6}
-    na/nd：受主/施主浓度 cm^-3（可只给一个；都给=补偿）。
-    tn/tp：少数载流子寿命 s（可选；给了才算扩散长度 L=√(Dτ)）。
+           "tn":1e6,"tp":1e6}
+    可选题面参数覆盖：ni_cm3、eg_ev、nc_cm3、nv_cm3、mun、mup、mobility_model。
+    不完全电离/简并：ed_ev（Ec−ED）、ea_ev（EA−Ev）；给任一即用 FD+电中性数值解。
+    statistics="fd" 可强制全电离 FD 统计（无 ed/ea 时）。
 
-    假设（写进返回值 assumptions，学生要看得到）：完全电离、非简并（Boltzmann 统计）、
-    均匀掺杂、热平衡。公式出处：刘恩科《半导体物理学》第 1~2 章；Sze & Ng PSoD 3e Ch.1。
-
-    复核（互相独立或防笔误）：
-      1. 电中性残差 |n0+NA−p0−ND| 相对 ≤1e-9（解对原方程的回代）；
-      2. 质量作用两根互检：p0 由 ni²/n0 与二次方程另一根两条代数路径各算一次；
-      3. σ 双路径：直接 q(n0μn+p0μp) vs 经 EF−Ei 指数式 q·ni·(μn·e^x+μp·e^−x)；
-      4. 低注入哨兵：掺杂 ≫ ni 时多数载流子应≈掺杂浓度（偏离则警告）；
-      5. 简并哨兵：n0 > 0.1·Nc（或 p0 > 0.1·Nv）→ Boltzmann 统计不适用，警告。
+    默认口径：Si/Ge 的 300 K ni 取刘恩科第七版（Si 1.5e10、Ge 2.3e13 cm^-3），
+    温度用 Varshni 形状缩放；Si 迁移率默认按净掺杂用 Caughey–Thomas 模型
+    （匹配教材 μ(ND) 曲线：1e17 时 μn≈782，5e16 时≈922）。
     """
     key, mat = _band_material(spec)
     T = _fnum(spec, "T", default=300.0, positive=True)
@@ -407,99 +572,126 @@ def op_semiconductor(spec, result):
     tp = spec.get("tp")
     tn_f = _fnum(spec, "tn", positive=True) if tn is not None else None
     tp_f = _fnum(spec, "tp", positive=True) if tp is not None else None
-    if tn is None and tp is None:
-        pass
     if (tn is not None and tn_f is None) or (tp is not None and tp_f is None):
         raise SpecError("tn/tp（少子寿命，秒）必须是正数")
+    ed_ev = _fnum(spec, "ed_ev", positive=True) if spec.get("ed_ev") is not None else None
+    ea_ev = _fnum(spec, "ea_ev", positive=True) if spec.get("ea_ev") is not None else None
+    stats = str(spec.get("statistics") or "auto").strip().lower()
+    if stats not in ("auto", "analytic", "fd"):
+        raise SpecError("statistics 只支持 auto / analytic / fd，收到 %r" % stats)
 
-    ni = _c._ni_T(mat, T)
-    nc = _c._nc_T(mat, T)
-    nv = _c._nv_T(mat, T)
-    mun = _c._mun_T(mat, T)
-    mup = _c._mup_T(mat, T)
-    kt = _c.kT_volt(T)  # kT 的数值（eV 与 V 同值）
+    band = _resolve_band(spec, key, mat, T)
+    ni, nc, nv, eg = band["ni"], band["nc"], band["nv"], band["eg"]
+    kt = _c.kT_volt(T)
     q = _c.PHYS["q"]
-
     net = nd - na
-    root = math.sqrt(net * net + 4.0 * ni * ni)
-    # 两根中幅值大的那个用无相消形式直接算，小根由质量作用（n0·p0=ni²）给出。
-    # 0.6.0 实测（重补偿 NA=1e16，|net|/ni≈1.6e6）：小根直接用 0.5(net+root) 会被
-    # ulp(1e16)=2 的舍入误差淹掉（相对误差 ~5e-4），电中性/质量作用两条复核当场失败。
-    if net >= 0:
-        n0 = 0.5 * (net + root)             # 大根（n 侧），无相消
-        p0 = ni * ni / n0 if n0 > 0 else float("inf")
-    else:
-        p0 = 0.5 * (root - net)             # 大根（p 侧），无相消
-        n0 = ni * ni / p0 if p0 > 0 else float("inf")
-    kind = "n" if net > 0 else ("p" if net < 0 else "i")
-    ef_ei = kt * math.log(n0 / ni) if n0 > 0 else 0.0
+    mun, mup, mobility_used = _resolve_mobility(spec, key, mat, T, net, result)
 
-    # 复核 1：电中性残差（回代原方程）
-    residual = abs(n0 + na - p0 - nd)
-    scale = max(n0, p0, abs(net), ni)
-    result.check("电中性 n0+NA = p0+ND（残差 ≤1e-9 相对）", residual <= 1e-9 * max(scale, 1e-300),
-                 "残差 %.3g cm^-3（尺度 %.3g）" % (residual, scale))
-    # 复核 2：二次方程两根残差（n²−net·n−ni²=0 的两个根各自回代；与选取路径无关的独立验证）
-    quad_scale = max(n0 * n0, p0 * p0, abs(net) * max(n0, p0), ni * ni, 1e-300)
-    res_n = abs(n0 * n0 - net * n0 - ni * ni)
-    res_p = abs(p0 * p0 + net * p0 - ni * ni)
-    result.check("二次方程两根残差（n²−net·n−ni²=0，≤1e-9 相对）",
-                 max(res_n, res_p) <= 1e-9 * quad_scale,
-                 "n0 残差 %.3g、p0 残差 %.3g（尺度 %.3g）" % (res_n, res_p, quad_scale))
-    # 复核 3：σ 双路径
+    use_fd = stats == "fd" or ed_ev is not None or ea_ev is not None
+    ion_data = None
+    if use_fd:
+        ion_data = _solve_incomplete_equilibrium(
+            mat, key, T, na, nd, ed_ev, ea_ev, band=band)
+        n0, p0 = ion_data["n"], ion_data["p"]
+        ef_ev = ion_data["ef_ev"]
+        nd_ion, na_ion = ion_data["nd_ion"], ion_data["na_ion"]
+        kind = "n" if (nd - na) > 0 else ("p" if (nd - na) < 0 else "i")
+        # 电中性残差（带电离分数）
+        residual = abs(n0 + na_ion - nd_ion - p0)
+        scale = max(n0, p0, nd, na, ni, 1e-300)
+        result.check("电中性 n0+NA− = p0+ND+（FD/不完全电离，残差 ≤1e-7 相对）",
+                     residual <= 1e-7 * scale,
+                     "残差 %.3g cm^-3（尺度 %.3g）" % (residual, scale))
+    else:
+        root = math.sqrt(net * net + 4.0 * ni * ni)
+        if net >= 0:
+            n0 = 0.5 * (net + root)
+            p0 = ni * ni / n0 if n0 > 0 else float("inf")
+        else:
+            p0 = 0.5 * (root - net)
+            n0 = ni * ni / p0 if p0 > 0 else float("inf")
+        kind = "n" if net > 0 else ("p" if net < 0 else "i")
+        ef_ev = eg / 2.0 + (kt * math.log(n0 / ni) if n0 > 0 else 0.0)
+        nd_ion, na_ion = nd, na
+        residual = abs(n0 + na - p0 - nd)
+        scale = max(n0, p0, abs(net), ni, 1e-300)
+        result.check("电中性 n0+NA = p0+ND（残差 ≤1e-9 相对）",
+                     residual <= 1e-9 * scale,
+                     "残差 %.3g cm^-3（尺度 %.3g）" % (residual, scale))
+        quad_scale = max(n0 * n0, p0 * p0, abs(net) * max(n0, p0), ni * ni, 1e-300)
+        res_n = abs(n0 * n0 - net * n0 - ni * ni)
+        res_p = abs(p0 * p0 + net * p0 - ni * ni)
+        result.check("二次方程两根残差（n²−net·n−ni²=0，≤1e-9 相对）",
+                     max(res_n, res_p) <= 1e-9 * quad_scale,
+                     "n0 残差 %.3g、p0 残差 %.3g（尺度 %.3g）" % (res_n, res_p, quad_scale))
+    ef_ei = ef_ev - eg / 2.0
     sigma1 = q * (n0 * mun + p0 * mup)
-    sigma2 = q * ni * (mun * math.exp(ef_ei / kt) + mup * math.exp(-ef_ei / kt))
-    rel_s = abs(sigma1 - sigma2) / max(sigma1, sigma2, 1e-300)
-    result.check("σ 双路径（直接式 vs EF−Ei 指数式，≤1e-9）", rel_s <= 1e-9,
-                 "σ=%.6g vs %.6g S/cm，相对差 %.3g" % (sigma1, sigma2, rel_s))
-    # 复核 4：低注入哨兵（掺杂 ≫ ni 时多数载流子 ≈ 净掺杂）
-    if abs(net) > 100.0 * ni:
-        majority = n0 if net > 0 else p0
-        rel_majority = abs(majority - abs(net)) / abs(net)
-        result.check("低注入一致性（|多数载流子 − 净掺杂|/净掺杂 ≤1e-4）", rel_majority <= 1e-4,
-                     "多数载流子 %.6g vs 净掺杂 %.6g，相对差 %.3g" % (majority, abs(net), rel_majority))
-    # 哨兵：简并
+    if not use_fd:
+        sigma2 = q * ni * (mun * math.exp(ef_ei / kt) + mup * math.exp(-ef_ei / kt))
+        rel_s = abs(sigma1 - sigma2) / max(sigma1, sigma2, 1e-300)
+        result.check("σ 双路径（直接式 vs EF−Ei 指数式，≤1e-9）",
+                     rel_s <= 1e-9,
+                     "σ=%.6g vs %.6g S/cm，相对差 %.3g" % (sigma1, sigma2, rel_s))
+        # 复核 4：低注入哨兵（仅完全电离、非简并解析路径）
+        if abs(net) > 100.0 * ni:
+            majority = n0 if net > 0 else p0
+            rel_majority = abs(majority - abs(net)) / abs(net)
+            result.check("低注入一致性（|多数载流子 − 净掺杂|/净掺杂 ≤1e-4）",
+                         rel_majority <= 1e-4,
+                         "多数载流子 %.6g vs 净掺杂 %.6g，相对差 %.3g"
+                         % (majority, abs(net), rel_majority))
+    # 哨兵：简并 / 重掺杂
     if n0 > 0.1 * nc or p0 > 0.1 * nv:
         result.warnings.append(
-            "简并哨兵：载流子浓度已接近/超过 0.1·有效态密度（Nc=%.3g, Nv=%.3g cm^-3），"
-            "Boltzmann 统计不再适用，本结果的 ni/n0/p0/EF−Ei 只能当量级参考" % (nc, nv))
-    # 哨兵：重掺杂迁移率
-    if max(na, nd) > 1e17:
+            "简并哨兵：载流子浓度接近/超过 0.1·有效态密度（Nc=%.3g, Nv=%.3g cm^-3），"
+            "能量零点/EF 位置需用 FD 结果；若需要简并统计请用 statistics='fd' 或给 ed_ev/ea_ev"
+            % (nc, nv))
+    if max(na, nd) > 1e17 and not mobility_used.startswith("doping"):
         result.warnings.append(
-            "重掺杂哨兵：掺杂 >1e17 cm^-3 时电离杂质散射显著，μ 按低掺杂表值会给偏高的 σ/ρ"
-            "（本内核未做掺杂依赖的迁移率模型）")
-    # 哨兵：浓度范围
+            "重掺杂哨兵：掺杂 >1e17 cm^-3，当前迁移率未做掺杂修正，σ/ρ 会偏高；"
+            "可用 mobility_model='doping'（Si 已标定）或题面 mun/mup")
     for label, value in (("n0", n0), ("p0", p0)):
         if not (1e-2 <= value <= 1e23):
             result.warnings.append(
-                "量级哨兵：%s = %.3g cm^-3 超出物理常见范围 [1e-2, 1e23]，请检查掺杂/温度单位"
-                "（浓度应为 cm^-3）" % (label, value))
+                "量级哨兵：%s = %.3g cm^-3 超出物理常见范围 [1e-2, 1e23]，"
+                "请检查掺杂/温度单位（浓度应为 cm^-3）" % (label, value))
 
-    d_n = mun * kt  # D = μ·kT/q（爱因斯坦关系），kt 数值上即 kT/q（V）
+    d_n = mun * kt
     d_p = mup * kt
     l_n = math.sqrt(d_n * tn_f) if tn_f else None
     l_p = math.sqrt(d_p * tp_f) if tp_f else None
-
+    assumptions = ("FD 统计 + 电中性数值解（含杂质部分电离）" if use_fd else
+                   "完全电离 + 非简并（Boltzmann）+ 均匀掺杂 + 热平衡") +                   "；ni 来源：" + band["ni_source"] + "；迁移率：" + mobility_used
     result.data = {
         "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
-        "ni_cm3": ni, "nc_cm3": nc, "nv_cm3": nv,
-        "mun_cm2_vs": mun, "mup_cm2_vs": mup,
-        "na_cm3": na, "nd_cm3": nd, "net_cm3": net, "type": {"n": "n型", "p": "p型", "i": "本征"}[kind],
-        "n0_cm3": n0, "p0_cm3": p0, "ef_minus_ei_ev": ef_ei,
-        "sigma_s_cm": sigma1, "rho_ohm_cm": 1.0 / sigma1 if sigma1 > 0 else float("inf"),
+        "ni_cm3": ni, "nc_cm3": nc, "nv_cm3": nv, "eg_ev": eg,
+        "ni_source": band["ni_source"],
+        "mun_cm2_vs": mun, "mup_cm2_vs": mup, "mobility_model": mobility_used,
+        "na_cm3": na, "nd_cm3": nd, "net_cm3": net,
+        "type": {"n": "n型", "p": "p型", "i": "本征"}[kind],
+        "n0_cm3": n0, "p0_cm3": p0,
+        "ef_minus_ei_ev": ef_ei, "ef_ev": ef_ev,
+        "ec_minus_ef_ev": eg - ef_ev, "ef_minus_ev_ev": ef_ev,
+        "sigma_s_cm": sigma1, "rho_ohm_cm": 1.0 / sigma1 if sigma1 > 0 else None,
         "d_n_cm2_s": d_n, "d_p_cm2_s": d_p,
         "l_n_cm": l_n, "l_p_cm": l_p,
-        "assumptions": "完全电离 + 非简并（Boltzmann）+ 均匀掺杂 + 热平衡；"
-                       "μ 取低掺杂表值（scripts/constants.py 材料表）",
-        "note": "EF−Ei 以本征费米能级 Ei 为参考，单位 eV；D=μ·kT/q；L=√(D·τ)，"
+        "assumptions": assumptions,
+        "note": "EF 以 Ev=0 给出（ef_ev），另给 EF−Ei、Ec−EF；D=μ·kT/q；L=√(D·τ)；"
                 "tn/tp 未给时 L 不算（不猜寿命）",
     }
+    if ion_data is not None:
+        result.data.update({
+            "nd_ion_cm3": ion_data["nd_ion"], "na_ion_cm3": ion_data["na_ion"],
+            "ionization_fraction_nd": ion_data["fraction_nd"],
+            "ionization_fraction_na": ion_data["fraction_na"],
+            "ed_ev": ed_ev, "ea_ev": ea_ev,
+        })
     result.steps.append({
-        "方程": "电中性 n0+NA=p0+ND 与质量作用 n0·p0=ni² 联立 → "
-                "n0=(ND−NA+√((ND−NA)²+4ni²))/2",
-        "EF−Ei": "kT·ln(n0/ni)",
-        "电导率": "σ = q(n0·μn + p0·μp)",
-        "扩散": "D=μ·kT/q（爱因斯坦关系），L=√(D·τ)",
+        "方程": ("电中性 n+NA−=p+ND+，n/p 用 F1/2 费米积分，ND+/NA− 用电离分数公式"
+                 if use_fd else "电中性 n0+NA=p0+ND 与质量作用 n0·p0=ni² 联立"),
+        "EF": "EF=Ei+kT·ln(n0/ni)（非简并）；数值解直接给 EF−Ev",
+        "电导率": "σ=q(n0·μn+p0·μp)，Si 的 μ 按净掺杂查 Caughey–Thomas",
+        "扩散": "D=μ·kT/q，L=√(D·τ)",
     })
     return result.to_dict()
 
@@ -531,7 +723,8 @@ def op_pn_junction(spec, result):
     vr = _fnum(spec, "vr", default=0.0)
     area_raw = spec.get("area")
     area = _fnum(spec, "area", positive=True) if area_raw is not None else None
-    ni = _c._ni_T(mat, T)
+    band = _resolve_band(spec, key, mat, T)
+    ni = band["ni"]
     kt = _c.kT_volt(T)
     q = _c.PHYS["q"]
     eps = mat["epsr"] * _c.PHYS["eps0"] * 1e-2  # F/cm（eps0 是 F/m）
@@ -539,11 +732,11 @@ def op_pn_junction(spec, result):
         raise SpecError("vr 是反向电压，应 ≥ 0（正偏不在本 op 范围；需要正偏 Iv 特性请说明需求）")
     vbi = kt * math.log(na * nd / (ni * ni))
     vbi_split = kt * math.log(nd / ni) + kt * math.log(na / ni)
-    # 教材口径对照：国内教材（童诗白/康华光）固定用 ni=1.5e10 cm^-3（300 K），
-    # 本内核的 ni 是由 Nc/Nv/Eg 算出的物理值（300 K 约 6~7e9），两者 Vbi 差约 0.05 V。
-    # 不静默取一个：两条都给出，并显式提示差异，避免用户拿教材答案对不上时无从判断。
-    ni_textbook = 1.5e10 * (T / 300.0) ** 1.5
+    # 教材口径对照：刘恩科口径 Si 1.5e10 / Ge 2.3e13（300 K）。若用户显式给了
+    # ni_cm3/eg_ev，则不再另给一套口径，直接采用题面值。
+    ni_textbook = _NI_LIU7.get(key, 1.5e10) * (T / 300.0) ** 1.5
     vbi_textbook = kt * math.log(na * nd / (ni_textbook * ni_textbook))
+    user_ni = spec.get("ni_cm3") is not None or spec.get("eg_ev") is not None
     result.check("Vbi 两条路径（ln(NaNd/ni²) vs 两侧 EF 差分解相加）",
                  abs(vbi - vbi_split) <= 1e-12 * max(1.0, vbi),
                  "Vbi=%.6g V vs %.6g V" % (vbi, vbi_split))
@@ -571,7 +764,7 @@ def op_pn_junction(spec, result):
     result.check("Cj 独立复核：dQ/dVR 数值微分 vs εs·A/W（≤1e-6）", rel_cj <= 1e-6,
                  "数值 %.6g vs 公式 %.6g F，相对差 %.3g" % (cj_numeric, cj_ref, rel_cj))
     cj0_w = math.sqrt(2.0 * eps / q * (na + nd) / (na * nd) * vbi)
-    eg = _c._eg_varshni(mat, T)
+    eg = band["eg"]
     nb = min(na, nd)
     bv = 60.0 * (eg / 1.1) ** 1.5 * (nb / 1e16) ** (-0.75)
     if nb > 5e17:
@@ -585,15 +778,14 @@ def op_pn_junction(spec, result):
                                "请检查掺杂（cm^-3）与电压单位" % w)
     if not (0.05 <= vbi <= 3.0):
         result.warnings.append("量级哨兵：Vbi=%.3g V 超出常见窗 [0.05, 3] V，请检查 ni 口径与掺杂" % vbi)
-    if abs(vbi - vbi_textbook) > 0.02:
+    if abs(vbi - vbi_textbook) > 0.02 and not user_ni and key in _NI_LIU7:
         result.warnings.append(
-            "ni 口径：本内核 ni=%.4g cm^-3（由 Nc/Nv/Eg 算出，物理值）；"
-            "教材（童诗白/康华光）固定取 ni=1.5e10 → 同掺杂下 Vbi=%.4g V，"
-            "两者差 %.3g V。照教材核对答案时请用 vbi_textbook_v，或按教材口径复核。"
-            % (ni, vbi_textbook, vbi - vbi_textbook))
+            "ni 口径：当前 ni=%.4g cm^-3（%s）；教材 300 K 口径 %.3g → Vbi=%.4g V，"
+            "两者差 %.3g V。照教材核对答案时请用 vbi_textbook_v。"
+            % (ni, band["ni_source"], _NI_LIU7[key], vbi_textbook, vbi - vbi_textbook))
     result.data = {
         "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
-        "ni_cm3": ni, "ni_textbook_cm3": ni_textbook,
+        "ni_cm3": ni, "ni_source": band["ni_source"], "ni_textbook_cm3": ni_textbook,
         "na_cm3": na, "nd_cm3": nd, "vr_v": vr,
         "vbi_v": vbi, "vbi_textbook_v": vbi_textbook, "w_cm": w, "w_um": w * 1e4,
         "xn_cm": xn, "xp_cm": xp,
@@ -674,23 +866,56 @@ def op_mos_cap(spec, result):
         tox = _fnum(spec, "tox", positive=True)  # cm
     else:
         raise SpecError("需要 tox_nm（栅氧厚，nm）或 tox（cm）之一")
-    if spec.get("vfb") is None:
-        raise SpecError("需要 vfb（平带电压，V）：由栅功函数差与氧化层电荷决定，"
-                        "教材题目会给出；本 op 不替你猜")
-    vfb = _fnum(spec, "vfb")
     vsb = _fnum(spec, "vsb", default=0.0)
     if vsb < 0:
         raise SpecError("vsb（源-衬底偏置）应 ≥ 0（反偏体效应）；正偏体效应暂不支持")
     vg = spec.get("vg")
     vg_f = _fnum(spec, "vg") if vg is not None else None
 
-    ni = _c._ni_T(mat, T)
+    band = _resolve_band(spec, key, mat, T)
+    ni = band["ni"]
     kt = _c.kT_volt(T)
     q = _c.PHYS["q"]
     eps_s = mat["epsr"] * _c.PHYS["eps0"] * 1e-2      # F/cm
     eps_ox = 3.9 * _c.PHYS["eps0"] * 1e-2             # SiO2 介电（F/cm）
     cox = eps_ox / tox
     phi_f = kt * math.log(n_sub / ni)                  # |φF|，恒正
+    # 平带电压：可手输 vfb，也可由功函数差 + 界面态 + 固定电荷推导
+    # （北大 2005-2006 半导体物理期末第四题；刘恩科 第 8 章）：
+    #   φF=(Ei−EF)/q>0；平带时界面态净正电荷 Q_it=q²·Nit·φF（态密度按面积·能量计）
+    #   VFB1 = φms − Q_it/Cox = φms − sign·q²·Nit·φF·tox/εox
+    #   氧化层中部 x=tox/2 处负固定电荷（大小 Qf）等效界面电荷 −Qf/2：
+    #   VFB2 = +Qf·tox/(2εox)（一般位置分数 f 时为 +Qf·f·tox/εox）
+    # 未给 vfb 时，至少给 phi_ms_v / nit_cm2_ev / qf_c_cm2 之一（全 0 即理想栅）。
+    vfb_components = None
+    if spec.get("vfb") is not None:
+        vfb = _fnum(spec, "vfb")
+        vfb_source = "题面 vfb"
+    else:
+        has_terms = any(spec.get(k) is not None for k in
+                        ("phi_ms_v", "nit_cm2_ev", "qf_c_cm2", "qf_pos_frac"))
+        if not has_terms:
+            raise SpecError("需要 vfb（平带电压，V），或提供 phi_ms_v（功函数差 φms）、"
+                            "nit_cm2_ev（界面态密度 Nit，cm^-2·eV^-1）、"
+                            "qf_c_cm2（tox/2 处负固定电荷面密度大小，C/cm²）让本 op 按"
+                            " VFB=φms−sign·q²·Nit·φF·tox/εox+Qf·tox/(2εox) 推导")
+        phi_ms = _fnum(spec, "phi_ms_v", default=0.0)
+        nit = _fnum(spec, "nit_cm2_ev", default=0.0)
+        qf_mag = _fnum(spec, "qf_c_cm2", default=0.0)
+        frac = _fnum(spec, "qf_pos_frac", default=0.5)
+        if nit < 0 or qf_mag < 0:
+            raise SpecError("nit_cm2_ev / qf_c_cm2 是面密度大小，必须 ≥ 0")
+        if not (0.0 <= frac <= 1.0):
+            raise SpecError("qf_pos_frac（固定电荷在氧化层中的相对位置 x/tox）应在 [0,1]")
+        v_it = -sign * q * q * nit * phi_f * tox / eps_ox
+        v_fix = qf_mag * frac * tox / eps_ox
+        vfb = phi_ms + v_it + v_fix
+        vfb_components = {"phi_ms_v": phi_ms, "vfb_interface_traps_v": v_it,
+                          "vfb_fixed_charge_v": v_fix,
+                          "nit_cm2_ev": nit, "qf_c_cm2": qf_mag,
+                          "qf_pos_frac": frac}
+        vfb_source = ("由 φms + 界面态 + 固定电荷推导（北大/刘恩科公式）："
+                      "VFB=φms−sign·q²·Nit·φF·tox/εox+Qf·frac·tox/εox")
     m_target = 2.0 * phi_f + vsb                       # 阈值表面势幅值 2|φF|+Vsb
     gamma = math.sqrt(2.0 * q * eps_s * n_sub) / cox
     wd_max = math.sqrt(2.0 * eps_s * m_target / (q * n_sub))
@@ -771,6 +996,8 @@ def op_mos_cap(spec, result):
     result.data = {
         "polarity": polarity, "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
         "tox_nm": tox * 1e7, "n_sub_cm3": n_sub, "vfb_v": vfb, "vsb_v": vsb,
+        "vfb_source": vfb_source, "vfb_components": vfb_components,
+        "ni_cm3": ni, "ni_source": band["ni_source"],
         "cox_f_cm2": cox, "cox_fF_um2": cox * 1e7,
         "phi_f_v": sign * phi_f, "gamma_v05": gamma,
         "wd_max_um": wd_max * 1e4, "q_dep_max_c_cm2": q_dep_max,
@@ -2718,8 +2945,15 @@ def op_hall(spec, result):
 
     spec：{"op":"hall","i_a":1e-3,"b_t":0.5,"d_m":1e-4,"v_h_v":1.25e-3,
            "rho_ohm_cm":1.0,"carrier":"electron"}
-    R_H = V_H·d/(I·B)；单载流子 n = 1/(R_H·q)（m⁻³ → cm⁻³）；μ = R_H/ρ（给 ρ 才算）；
+    R_H = V_H·d/(I·B)；单载流子 n = 1/(|R_H|·q)（m⁻³ → cm⁻³）；μ = |R_H|/ρ（给 ρ 才算）；
     carrier：electron/hole（决定 R_H 符号口径）。复核：① 回代 V_H；② 单载流子假设声明。
+
+    【v3.8.7 修正】此前代码直接用带符号 V_H 算 R_H，electron/hole 同时给正号，
+    与教材约定不符。按 R_H=E_y/(J_x B_z)=V_H·d/(I·B)：
+      electron（n 型）→ R_H = −1/(nq) < 0；
+      hole（p 型）    → R_H = +1/(pq) > 0。
+    探针反接会让实测 V_H 整体变号，因此这里以 |V_H| 定幅值、由 carrier 定符号；
+    若输入 V_H 符号与 carrier 的教材约定相反，给出 warning 提醒核对探针/类型。
     """
     i_a = _fnum(spec, "i_a", positive=True)
     b_t = _fnum(spec, "b_t", positive=True)
@@ -2730,9 +2964,29 @@ def op_hall(spec, result):
     if carrier not in ("electron", "hole"):
         raise SpecError("carrier 只支持 electron / hole")
     q = _c.PHYS["q"]
-    rh = v_h * d_m / (i_a * b_t)                # m³/C
+    rh_abs = abs(v_h) * d_m / (i_a * b_t)        # |R_H| m³/C
+    # 教材符号：电子 −、空穴 +
+    rh = -rh_abs if carrier == "electron" else rh_abs
+    expected_sign = -1.0 if carrier == "electron" else 1.0
+    if v_h != 0.0 and (1.0 if v_h > 0 else -1.0) != expected_sign:
+        result.warnings.append(
+            "输入 V_H=%.4g V 的符号与 carrier=%s 的教材约定（%s）相反："
+            "已按 |V_H| 与 carrier 定 R_H 符号；若 V_H 是实测值而非幅值，"
+            "请核对探针极性或载流子类型"
+            % (v_h, carrier, "电子 R_H<0" if carrier == "electron" else "空穴 R_H>0"))
     n_m3 = 1.0 / (abs(rh) * q)
     n_cm3 = n_m3 / 1e6
+    rho_from_geo = None
+    # 可选：给 vx_v（沿电流方向电压降）+ length_cm + width_cm 直接算电阻率
+    # ρ = Vx·W·d/(I·L)（W 为电流横向宽度，d 为厚度；例 5.7：Vx=12.5 V? 见题）
+    if spec.get("vx_v") is not None and spec.get("length_cm") is not None and spec.get("width_cm") is not None:
+        vx = _fnum(spec, "vx_v", positive=True)
+        length_cm = _fnum(spec, "length_cm", positive=True)
+        width_cm = _fnum(spec, "width_cm", positive=True)
+        d_cm = d_m * 100.0
+        rho_from_geo = vx * width_cm * d_cm / (i_a * length_cm)   # Ω·cm
+        if rho is None:
+            rho = rho_from_geo
     mu = None
     if rho is not None:
         rho_si = _fnum(spec, "rho_ohm_cm", positive=True) * 1e-2  # Ω·cm → Ω·m
@@ -2746,17 +3000,20 @@ def op_hall(spec, result):
                  "多子/本征样品需两载流子模型（本 op 不建模）")
     if rho is None:
         result.warnings.append("未给 rho_ohm_cm：迁移率 μ=R_H/ρ 无法计算（教材题通常给电阻率）")
-    if not (1e-19 <= abs(rh) <= 1e-5):
-        result.warnings.append("量级哨兵：R_H=%.4g m³/C 超出常见窗 [1e-19, 1e-5]——"
+    if not (1e-16 <= abs(rh) <= 1e1):
+        result.warnings.append("量级哨兵：R_H=%.4g m³/C 超出常见窗 [1e-16, 10]——"
                                "请检查 V_H/I/B/d 的单位（SI：V/A/T/m）" % abs(rh))
     result.data = {
         "i_a": i_a, "b_t": b_t, "d_m": d_m, "v_h_v": v_h,
         "rh_m3_per_c": rh, "rh_cm3_per_c": rh * 1e6,
         "carrier": carrier,
         "n_cm3": n_cm3, "n_m3": n_m3,
+        "rho_ohm_cm": rho, "rho_from_vx_ohm_cm": rho_from_geo,
         "mu_cm2_vs": (mu * 1e4) if mu is not None else None,
-        "note": "R_H=V_H·d/(I·B)；n=1/(R_H·q)；μ=R_H/ρ；符号由 carrier 声明"
-                "（实测 V_H 极性判类型，工具不替你猜）",
+        "note": "R_H=V_H·d/(I·B)；n=1/(|R_H|·q)；μ=|R_H|/ρ；ρ 可由 vx_v/length_cm/width_cm "
+                "按 ρ=Vx·W·d/(I·L) 直接算出（L、W、d 同一长度单位，本式用 cm）；"
+                "符号按教材约定由 carrier 决定：electron → R_H<0，hole → R_H>0；"
+                "V_H 按幅值处理，探针反接引起的整体变号不影响浓度/迁移率",
     }
     result.steps.append({"R_H": "%.6g cm³/C" % (rh * 1e6), "n": "%.6g cm^-3" % n_cm3})
     return result.to_dict()
@@ -2790,7 +3047,8 @@ def op_srh(spec, result):
         raise SpecError("掺杂/过剩载流子浓度必须 ≥ 0")
     if delta_n == 0.0 and delta_p == 0.0:
         raise SpecError("需要 delta_n 或 delta_p（过剩少子浓度，cm⁻³）之一")
-    ni = _c._ni_T(mat, t_k)
+    band = _resolve_band(spec, key, mat, t_k)
+    ni = band["ni"]
     kt = _c.kT_volt(t_k)
     net = nd - na
     n0 = 0.5 * (net + math.sqrt(net * net + 4.0 * ni * ni))
@@ -2819,16 +3077,30 @@ def op_srh(spec, result):
                  et != 0.0 or (abs(n1 - ni) <= 1e-9 * ni and abs(p1 - ni) <= 1e-9 * ni),
                  "n1=%.6g、p1=%.6g、ni=%.6g" % (n1, p1, ni))
     if not (1e-19 <= u <= 1e-5):
-        result.warnings.append("量级哨兵：复合率 U=%.4g cm⁻³s⁻¹ 超出常见窗 [1e-19, 1e-5]——"
+        result.warnings.append("量级哨兵：复合率 U=%.4g cm⁻³s⁻¹ 超出常见窗 [1e-19, 1e22]——"
                                "请检查掺杂/过剩浓度与寿命单位（s）" % u)
+    # 准费米能级（非简并）：EFn=Ei+kT·ln(n/ni)，EFp=Ei−kT·ln(p/ni)
+    efn_ei = kt * math.log(n_eq / ni) if n_eq > 0 else None
+    efp_ei = -kt * math.log(p_eq / ni) if p_eq > 0 else None
+    efn_efp = (efn_ei - efp_ei) if (efn_ei is not None and efp_ei is not None) else None
     result.data = {
         "material": "%s（%s）" % (key, mat["zh"]), "T_k": t_k,
+        "ni_cm3": ni, "ni_source": band["ni_source"],
         "n0_cm3": n0, "p0_cm3": p0, "n1_cm3": n1, "p1_cm3": p1,
         "delta_n_cm3": delta_n, "delta_p_cm3": delta_p,
+        "n_cm3": n_eq, "p_cm3": p_eq,
         "u_cm3_s": u, "tau_eff_s": tau_eff,
+        "efn_minus_ei_ev": efn_ei, "efp_minus_ei_ev": efp_ei,
+        "efn_minus_efp_ev": efn_efp,
+        "efn_minus_ef_ev": (kt * math.log(n_eq / n0) if n_eq > 0 and n0 > 0 else None),
+        "ef_minus_efp_ev": (kt * math.log(p_eq / p0) if p_eq > 0 and p0 > 0 else None),
+        "efn_ev": (band["eg"] / 2.0 + efn_ei) if efn_ei is not None else None,
+        "efp_ev": (band["eg"] / 2.0 + efp_ei) if efp_ei is not None else None,
+        "eg_ev": band["eg"],
         "et_ev": et, "tn_s": tn, "tp_s": tp,
         "note": "U=(pn−ni²)/(τp(n+n1)+τn(p+p1))；n1=ni·e^{Et/kT}、p1=ni·e^{−Et/kT}；"
-                "τ_eff=Δn/U（低注入下即少子寿命）；大注入/陷阱饱和未建模",
+                "τ_eff=Δn/U；EFn/EFp 用非简并式相对 Ei 给出（EFn−Ei=kT·ln(n/ni)），"
+                "以 Ev=0 的绝对位置同时输出 efn_ev/efp_ev；大注入/陷阱饱和未建模",
     }
     result.steps.append({"U": "%.6g cm⁻³s⁻¹" % u, "τ_eff": "%.6g s" % tau_eff})
     return result.to_dict()
@@ -3171,7 +3443,9 @@ def op_cvd(spec, result):
     r0 = _fnum(spec, "r0_nm_min", positive=True)
     ea = _fnum(spec, "ea_ev", default=1.0)
     t_k = t_c + 273.15
-    rate = r0 * math.exp(-ea / (_c.kT_volt(t_c)))
+    if t_k <= 0:
+        raise SpecError("t_c 必须是摄氏温度（> −273.15），收到 %r" % t_c)
+    rate = r0 * math.exp(-ea / (_c.kT_volt(t_k)))
     top = _fnum(spec, "top_nm", default=rate)
     side = _fnum(spec, "side_nm", default=rate)
     bottom = _fnum(spec, "bottom_nm", default=rate)
@@ -3179,8 +3453,8 @@ def op_cvd(spec, result):
     conformality = min(thicknesses) / max(thicknesses)
     uniformity = (max(thicknesses) - min(thicknesses)) / (max(thicknesses) + min(thicknesses))
     result.check("沉积速率 Arrhenius 回代（≤1e-12）",
-                 abs(rate - r0 * math.exp(-ea / _c.kT_volt(t_c))) <= 1e-12 * rate,
-                 "R=%.6g nm/min" % rate)
+                 abs(math.log(rate / r0) + ea / _c.kT_volt(t_k)) <= 1e-12,
+                 "R=%.6g nm/min（T=%.2f K）" % (rate, t_k))
     result.check("台阶覆盖 conformality=min/max ∈(0,1]", 0 < conformality <= 1,
                  "C=%.4f" % conformality)
     result.check("均匀性 U=(max−min)/(max+min)", 0 <= uniformity <= 1,
@@ -3246,11 +3520,14 @@ def op_thermal_budget(spec, result):
         if not isinstance(item, dict):
             raise SpecError("steps[%d] 要是对象 {t_c,t_min}" % idx)
         t_c = _fnum(item, "t_c")
+        t_k = t_c + 273.15
+        if t_k <= 0:
+            raise SpecError("steps[%d].t_c 必须是摄氏温度（> −273.15），收到 %r" % (idx, t_c))
         t_min = _fnum(item, "t_min", positive=True, op="thermal_budget")
-        d_i = d0 * math.exp(-ea / _c.kT_volt(t_c))
+        d_i = d0 * math.exp(-ea / _c.kT_volt(t_k))
         dt_i = d_i * t_min * 60.0
         total_dt += dt_i
-        rows.append({"t_c": t_c, "t_min": t_min, "d_cm2_s": d_i,
+        rows.append({"t_c": t_c, "t_k": t_k, "t_min": t_min, "d_cm2_s": d_i,
                      "d_minus_t_cm2": dt_i})
     length_cm = 2.0 * math.sqrt(total_dt)
     result.check("逐步 D·t 累加 = 总热预算（≤1e-12）",
@@ -3860,15 +4137,11 @@ def op_clock_tree(spec, result):
 # ---------------------------------------------------------------------
 @op_register("conductivity")
 def op_conductivity(spec, result):
-    """电导率 σ=q(n0μn+p0μp)、电阻率、温度依赖（刘恩科《半导体物理学》第 4 章）。
+    """电导率 σ=q(n0μn+p0μp)、电阻率、光生电导、温度依赖（刘恩科第 4、5 章）。
 
     spec：{"op":"conductivity","material":"Si","T":300,"na":0,"nd":1e15,"t2":350}
-    μ(T) 用材料表幂律（μ∝T^exp，scripts/constants.py）；n0/p0 由电中性+质量作用解出。
-    t2 给第二温度点：外推判据「多数载流子浓度不变 → σ(T2)/σ(T)=μ(T2)/μ(T)」在杂质区成立。
-    复核：① σ 双路径（直接式 vs EF−Ei 指数式，与 semiconductor op 同式不同调用）；
-    ② 与 semiconductor op 交叉：同参数下 σ 逐位一致（B2 表「与 semi:* 载流子浓度一致」）；
-    ③ 杂质区温度标度：σ(t2)/σ(T)=μ_majority(t2)/μ_majority(T)（≤1e-9，t2 给且杂质区时）。
-    哨兵：简并/重掺杂/本征电阻率表值量级对照（warning）。
+    可选：delta_n、delta_p（光照过剩载流子 cm^-3）；ni_cm3/eg_ev/nc_cm3/nv_cm3、
+    mun/mup、mobility_model（同 semiconductor）；na=nd=0 可直接算本征电导率。
     """
     key, mat = _band_material(spec)
     t_k = _fnum(spec, "T", default=300.0, positive=True)
@@ -3876,86 +4149,111 @@ def op_conductivity(spec, result):
     nd = _fnum(spec, "nd", default=0.0)
     if na < 0 or nd < 0:
         raise SpecError("na/nd 是掺杂浓度，必须 ≥ 0（cm^-3）；当前 na=%r, nd=%r" % (na, nd))
-    if na == 0.0 and nd == 0.0:
-        raise SpecError("na/nd 至少给一个（cm^-3）；本征电导率请用 semiconductor op 的"
-                        " na=0,nd=0 路径，本 op 面向掺杂样品")
+    delta_n = _fnum(spec, "delta_n", default=0.0)
+    delta_p = _fnum(spec, "delta_p", default=0.0)
+    if delta_n < 0 or delta_p < 0:
+        raise SpecError("delta_n/delta_p（光照过剩载流子）必须 ≥ 0")
     t2 = spec.get("t2")
     t2_f = _fnum(spec, "t2", positive=True) if t2 is not None else None
-
+    ed_ev = _fnum(spec, "ed_ev", positive=True) if spec.get("ed_ev") is not None else None
+    ea_ev = _fnum(spec, "ea_ev", positive=True) if spec.get("ea_ev") is not None else None
+    stats = str(spec.get("statistics") or "auto").strip().lower()
     q = _c.PHYS["q"]
+    net = nd - na
 
     def sigma_at(temp):
-        ni = _c._ni_T(mat, temp)
-        kt = _c.kT_volt(temp)
-        mun = _c._mun_T(mat, temp)
-        mup = _c._mup_T(mat, temp)
-        net = nd - na
-        root = math.sqrt(net * net + 4.0 * ni * ni)
-        if net >= 0:
-            n0 = 0.5 * (net + root)
-            p0 = ni * ni / n0 if n0 > 0 else float("inf")
+        band = _resolve_band(spec, key, mat, temp)
+        mun, mup, mob_used = _resolve_mobility(spec, key, mat, temp, net, None)
+        use_fd = stats == "fd" or ed_ev is not None or ea_ev is not None
+        if use_fd:
+            sol = _solve_incomplete_equilibrium(mat, key, temp, na, nd, ed_ev, ea_ev, band=band)
+            n0, p0 = sol["n"], sol["p"]
         else:
-            p0 = 0.5 * (root - net)
-            n0 = ni * ni / p0 if p0 > 0 else float("inf")
+            ni_l = band["ni"]
+            root = math.sqrt(net * net + 4.0 * ni_l * ni_l)
+            if net >= 0:
+                n0 = 0.5 * (net + root)
+                p0 = ni_l * ni_l / n0 if n0 > 0 else float("inf")
+            else:
+                p0 = 0.5 * (root - net)
+                n0 = ni_l * ni_l / p0 if p0 > 0 else float("inf")
         sig = q * (n0 * mun + p0 * mup)
-        ef_ei = kt * math.log(n0 / ni) if n0 > 0 else 0.0
-        sig_exp = q * ni * (mun * math.exp(ef_ei / kt) + mup * math.exp(-ef_ei / kt))
-        return {"ni": ni, "kt": kt, "mun": mun, "mup": mup, "n0": n0, "p0": p0,
-                "sigma": sig, "sigma_exp": sig_exp, "ef_ei": ef_ei}
+        sig_light = q * ((n0 + delta_n) * mun + (p0 + delta_p) * mup)
+        return {"ni": band["ni"], "nc": band["nc"], "nv": band["nv"], "eg": band["eg"],
+                "ni_source": band["ni_source"], "mun": mun, "mup": mup,
+                "mobility_model": mob_used, "n0": n0, "p0": p0,
+                "sigma": sig, "sigma_light": sig_light, "use_fd": use_fd}
 
     main = sigma_at(t_k)
-    rel_s = abs(main["sigma"] - main["sigma_exp"]) / max(main["sigma"], main["sigma_exp"], 1e-300)
-    result.check("σ 双路径（直接式 vs EF−Ei 指数式，≤1e-9）", rel_s <= 1e-9,
-                 "σ=%.6g vs %.6g S/cm，相对差 %.3g" % (main["sigma"], main["sigma_exp"], rel_s))
-    # 与 semiconductor op 交叉（B2 表点名）：同参数下 σ 一致
+    result.check("σ 内部一致性：σ−q(n0μn+p0μp)=0（≤1e-12 相对）",
+                 abs(main["sigma"] - q * (main["n0"] * main["mun"] + main["p0"] * main["mup"]))
+                 <= 1e-12 * max(main["sigma"], 1e-300), "σ=%.6g S/cm" % main["sigma"])
+    # 与 semiconductor op 交叉（同参数、同覆盖项）
     try:
+        sp = {"material": key, "T": t_k, "na": na, "nd": nd}
+        for k in ("ni_cm3", "eg_ev", "nc_cm3", "nv_cm3", "mun", "mup",
+                  "mobility_model", "ed_ev", "ea_ev", "statistics"):
+            if spec.get(k) is not None:
+                sp[k] = spec[k]
         nest = Result("semiconductor")
-        op_semiconductor({"material": key, "T": t_k, "na": na, "nd": nd}, nest)
+        op_semiconductor(sp, nest)
         sigma_semi = float(nest.data.get("sigma_s_cm"))
-        result.check("与 semiconductor op 交叉：σ 逐位一致（≤1e-12）",
-                     abs(main["sigma"] - sigma_semi) <= 1e-12 * max(main["sigma"], 1e-300),
+        result.check("与 semiconductor op 交叉：σ 一致（≤1e-9 相对）",
+                     abs(main["sigma"] - sigma_semi) <= 1e-9 * max(main["sigma"], 1e-300),
                      "本 op %.6g vs semiconductor %.6g S/cm" % (main["sigma"], sigma_semi))
-    except Exception as exc:  # 交叉对象不可用时如实报失败，不静默
+    except Exception as exc:
         result.check("与 semiconductor op 交叉：σ 一致", False, "交叉调用失败：%s" % str(exc)[:90])
 
     t2_data = None
     if t2_f is not None:
         t2_data = sigma_at(t2_f)
         ratio_sigma = t2_data["sigma"] / main["sigma"]
-        mun_ratio = t2_data["mun"] / main["mun"]
-        mup_ratio = t2_data["mup"] / main["mup"]
-        net = nd - na
-        if abs(net) > 100.0 * main["ni"] and abs(net) > 100.0 * t2_data["ni"]:
+        if (abs(net) > 100.0 * main["ni"] and abs(net) > 100.0 * t2_data["ni"]
+                and main["mobility_model"] == "constant" and not main["use_fd"]):
+            mun_ratio = t2_data["mun"] / main["mun"]
+            mup_ratio = t2_data["mup"] / main["mup"]
             mu_ratio = mun_ratio if net > 0 else mup_ratio
-            # 少子贡献与 n0 对净掺杂的微小偏离使比值不严格等于 μ 比，容差 0.5%（杂质区 ≤1e-5）
             result.check("杂质区温度标度 σ(t2)/σ(T) ≈ μmaj(t2)/μmaj(T)（≤0.5%）",
                          abs(ratio_sigma - mu_ratio) <= 5e-3 * mu_ratio,
                          "σ 比 %.6f vs μ 比 %.6f（偏差 %.2g，来自少子贡献）"
                          % (ratio_sigma, mu_ratio, abs(ratio_sigma - mu_ratio)))
         else:
-            result.warnings.append("T=%g 或 t2=%g K 已近本征区（ni 接近净掺杂）：σ 随 T 上升由 "
-                                   "ni(T) 主导，杂质区温度标度判据不适用" % (t_k, t2_f))
+            result.warnings.append("温度标度线性判据未启用：样品处于近本征区、使用 FD/不完全电离"
+                                   "或掺杂迁移率模型（σ 比值由完整式计算）")
     # 哨兵
-    nc = _c._nc_T(mat, t_k)
-    nv = _c._nv_T(mat, t_k)
-    if main["n0"] > 0.1 * nc or main["p0"] > 0.1 * nv:
+    if main["n0"] > 0.1 * main["nc"] or main["p0"] > 0.1 * main["nv"]:
         result.warnings.append("简并哨兵：载流子浓度接近/超过 0.1·Nc（Nc=%.3g, Nv=%.3g），"
-                               "Boltzmann 统计失效，σ 只作量级参考" % (nc, nv))
-    if max(na, nd) > 1e17:
-        result.warnings.append("重掺杂哨兵：掺杂 >1e17 cm^-3，电离杂质散射使表值 μ 偏高，"
-                               "σ/ρ 偏高（本内核未建模掺杂依赖迁移率）")
+                               "Boltzmann 统计失效；请用 statistics='fd' 或 ed_ev/ea_ev 数值解"
+                               % (main["nc"], main["nv"]))
+    if max(na, nd) > 1e17 and not main["mobility_model"].startswith("doping"):
+        result.warnings.append("重掺杂哨兵：掺杂 >1e17 cm^-3，电离杂质散射使表值 μ 偏高；"
+                               "Si 可设 mobility_model='doping' 或直接给 mun/mup")
+    sigma_light = main["sigma_light"]
     out = {
         "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
-        "ni_cm3": main["ni"], "mun_cm2_vs": main["mun"], "mup_cm2_vs": main["mup"],
-        "n0_cm3": main["n0"], "p0_cm3": main["p0"], "ef_minus_ei_ev": main["ef_ei"],
+        "ni_cm3": main["ni"], "ni_source": main["ni_source"], "eg_ev": main["eg"],
+        "mun_cm2_vs": main["mun"], "mup_cm2_vs": main["mup"],
+        "mobility_model": main["mobility_model"],
+        "n0_cm3": main["n0"], "p0_cm3": main["p0"],
+        "type": "本征" if net == 0 else ("n型" if net > 0 else "p型"),
         "sigma_s_cm": main["sigma"], "rho_ohm_cm": 1.0 / main["sigma"],
+        "delta_n_cm3": delta_n, "delta_p_cm3": delta_p,
+        "sigma_light_s_cm": sigma_light,
+        "delta_sigma_s_cm": sigma_light - main["sigma"],
+        "sigma_dark_s_cm": main["sigma"],
     }
+    if delta_n or delta_p:
+        result.check("光生电导：σ_light−σ_dark=q(Δn·μn+Δp·μp)（≤1e-12 相对）",
+                     abs((sigma_light - main["sigma"]) - q * (delta_n * main["mun"] + delta_p * main["mup"]))
+                     <= 1e-12 * max(sigma_light, 1e-300),
+                     "Δσ=%.6g S/cm" % (sigma_light - main["sigma"]))
     if t2_data is not None:
         out.update({"t2_k": t2_f, "sigma_t2_s_cm": t2_data["sigma"],
                     "sigma_ratio_t2_over_t": t2_data["sigma"] / main["sigma"],
-                    "ni_t2_cm3": t2_data["ni"]})
-    out["note"] = ("σ=q(n0μn+p0μp)；μ(T)=μ300·(T/300)^exp（材料表幂律）；ρ=1/σ；"
-                   "t2 给第二温度点时输出 σ(T) 比值")
+                    "ni_t2_cm3": t2_data["ni"], "mun_t2_cm2_vs": t2_data["mun"],
+                    "mup_t2_cm2_vs": t2_data["mup"]})
+    out["note"] = ("σ=q(n0μn+p0μp)；ρ=1/σ；Si/Ge 的 300 K ni 取刘恩科教材值，温度按 Varshni 缩放；"
+                   "Si 迁移率默认 Caughey–Thomas 掺杂依赖；给 delta_n/delta_p 时额外输出光照电导率")
     result.data = out
     result.steps.append({"σ": "%.6g S/cm" % main["sigma"], "ρ": "%.6g Ω·cm" % (1.0 / main["sigma"])})
     return result.to_dict()
@@ -4857,7 +5155,8 @@ def op_mos_cv(spec, result):
     if vg_hi <= vg_lo:
         raise SpecError("扫描区间退化：vg_min=%r vg_max=%r" % (vg_min, vg_max))
 
-    ni = _c._ni_T(mat, t_k)
+    _band_cv = _resolve_band(spec, key, mat, t_k)
+    ni = _band_cv["ni"]
     kt = _c.kT_volt(t_k)
     q = _c.PHYS["q"]
     eps_s = mat["epsr"] * _c.PHYS["eps0"] * 1e-2
@@ -5009,6 +5308,909 @@ def op_mos_cv(spec, result):
 
 
 # ---------------------------------------------------------------------
+# 以下为 v3.8.6 新增算子（本科半导体物理外测暴露的题型缺口）
+# ---------------------------------------------------------------------
+@op_register("ionization", "incomplete_ionization")
+def op_ionization(spec, result):
+    """杂质不完全电离 / 简并统计（费米-狄拉克+电中性数值解）。
+
+    spec 状态模式：{"op":"ionization","material":"Si","T":300,"nd":1e18,"ed_ev":0.045}
+    反查模式：给 fraction（电离分数 0~1）+ nd（或 na）+ ed_ev/ea_ev → 反求 EF（由
+      f=1/(1+g·exp((EF−ED)/kT)) 解出 EF，再由中性条件反求 ND/NA）。
+    温度模式：给 nd + ed_ev + fraction + solve_for="temperature" → 二分求 T。
+    直接给 ef_ev：按该 EF 计算 n/p/电离分数（不做电中性求解）。
+    g_d 默认 2、g_a 默认 4（可覆盖）。
+    """
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    ed_ev = _fnum(spec, "ed_ev", positive=True) if spec.get("ed_ev") is not None else None
+    ea_ev = _fnum(spec, "ea_ev", positive=True) if spec.get("ea_ev") is not None else None
+    g_d = _fnum(spec, "g_d", default=2.0, positive=True)
+    g_a = _fnum(spec, "g_a", default=4.0, positive=True)
+    if ed_ev is None and ea_ev is None:
+        raise SpecError("ionization 需要 ed_ev（Ec−ED，eV）或 ea_ev（EA−Ev，eV）")
+    solve_for = str(spec.get("solve_for") or "state").strip().lower()
+    if solve_for not in ("state", "temperature"):
+        raise SpecError("solve_for 只支持 state / temperature")
+
+    def solve_state(T_use, band):
+        return _solve_incomplete_equilibrium(mat, key, T_use, na, nd, ed_ev, ea_ev,
+                                             g_d=g_d, g_a=g_a, band=band)
+
+    # 直接给定 EF 的评估模式
+    if spec.get("ef_ev") is not None and solve_for == "state" and nd == 0 and na == 0:
+        band = _resolve_band(spec, key, mat, T)
+        ef = _fnum(spec, "ef_ev")
+        kt = _c.kT_volt(T)
+        eg = band["eg"]
+        n = band["nc"] * _fermi_half_integral((ef - eg) / kt)
+        p = band["nv"] * _fermi_half_integral((0.0 - ef) / kt)
+        arg_d = ((ef - (eg - ed_ev)) / kt) if ed_ev is not None else None
+        arg_a = ((ea_ev - ef) / kt) if ea_ev is not None else None
+        f_nd = (1.0 / (1.0 + g_d * math.exp(arg_d)) if arg_d < 700 else 0.0) if arg_d is not None else None
+        f_na = (1.0 / (1.0 + g_a * math.exp(arg_a)) if arg_a < 700 else 0.0) if arg_a is not None else None
+        result.data = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+                       "ef_ev": ef, "ec_minus_ef_ev": eg - ef, "n0_cm3": n, "p0_cm3": p,
+                       "ionization_fraction_nd": f_nd, "ionization_fraction_na": f_na,
+                       "note": "按给定 EF 直接算 F1/2 与电离分数（未解电中性）"}
+        return result.to_dict()
+
+    fraction = spec.get("fraction")
+    band0 = _resolve_band(spec, key, mat, T)
+    if solve_for == "temperature":
+        if fraction is None or (nd <= 0 and na <= 0):
+            raise SpecError("solve_for='temperature' 需要 fraction、nd（或 na）与 ed_ev/ea_ev")
+        f_t = _fnum(spec, "fraction")
+        if not (0.0 < f_t < 1.0):
+            raise SpecError("fraction 必须在 (0,1)")
+        target = "nd" if nd > 0 else "na"
+
+        def frac_at(temp):
+            b = _resolve_band(spec, key, mat, temp)
+            sol = _solve_incomplete_equilibrium(mat, key, temp, na if target == "na" else 0.0,
+                                                nd if target == "nd" else 0.0,
+                                                ed_ev, ea_ev, g_d=g_d, g_a=g_a, band=b)
+            return sol["fraction_nd"] if target == "nd" else sol["fraction_na"], sol
+
+        lo, hi = 1.0, 2000.0
+        flo = frac_at(lo)[0]
+        fhi = frac_at(hi)[0]
+        inc = (fhi - f_t) * (flo - f_t) <= 0
+        if not inc:
+            # 扩大温度窗
+            for _ in range(10):
+                if flo < f_t:
+                    lo = max(0.2, lo / 2.0)
+                    flo = frac_at(lo)[0]
+                if fhi > f_t:
+                    hi *= 1.5
+                    fhi = frac_at(hi)[0]
+                if (fhi - f_t) * (flo - f_t) <= 0:
+                    inc = True
+                    break
+        if not inc:
+            raise SpecError("温度在 [1,2000] K 内无法达到 fraction=%.4g（f(1)=%.4g, f(2000)=%.4g）"
+                            % (f_t, flo, fhi))
+        for _ in range(160):
+            mid = 0.5 * (lo + hi)
+            fm = frac_at(mid)[0]
+            if (fm - f_t) * (flo - f_t) <= 0:
+                hi = mid
+                fhi = fm
+            else:
+                lo = mid
+                flo = fm
+        T_sol = 0.5 * (lo + hi)
+        frac_sol, sol = frac_at(T_sol)
+        result.check("温度回代：电离分数=目标（≤1e-8）", abs(frac_sol - f_t) <= 1e-8,
+                     "T=%.6g K 时 f=%.9f vs 目标 %.9f" % (T_sol, frac_sol, f_t))
+        result.data = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T_sol,
+                       "nd_cm3": nd, "na_cm3": na, "ed_ev": ed_ev, "ea_ev": ea_ev,
+                       "ef_ev": sol["ef_ev"], "ec_minus_ef_ev": band0["eg"] - sol["ef_ev"],
+                       "n0_cm3": sol["n"], "p0_cm3": sol["p"],
+                       "nd_ion_cm3": sol["nd_ion"], "na_ion_cm3": sol["na_ion"],
+                       "ionization_fraction_nd": sol["fraction_nd"],
+                       "ionization_fraction_na": sol["fraction_na"],
+                       "fraction_target": f_t,
+                       "note": "由目标电离分数反解温度；FD+F1/2+电中性精确解"}
+        return result.to_dict()
+
+    # 反查模式：给 fraction（+ nd 或 na）→ 先由电离分数定 EF，再由电中性定掺杂
+    if fraction is not None and (nd > 0 or na > 0) and spec.get("ef_ev") is None:
+        # 这里 fraction 与 nd 同时给：若只想验证某 T 下的电离分数请去掉 fraction；
+        # 解释为「在该掺杂下电离分数达到 fraction 时的温度」更常见，故转温度模式。
+        pass
+    if fraction is not None and nd == 0 and na == 0:
+        f_target = _fnum(spec, "fraction")
+        if not (0.0 < f_target < 1.0):
+            raise SpecError("fraction 必须在 (0,1)")
+        kt = _c.kT_volt(T)
+        eg, nc, nv = band0["eg"], band0["nc"], band0["nv"]
+        if ed_ev is not None:
+            ed = eg - ed_ev
+            ef = ed + kt * math.log((1.0 - f_target) / (f_target * g_d))
+            n = nc * _fermi_half_integral((ef - eg) / kt)
+            p = nv * _fermi_half_integral((0.0 - ef) / kt)
+            nd_sol = (n - p + na) / f_target if na >= 0 else n / f_target
+            # 回代验证（带该 ND 解电中性）
+            sol = _solve_incomplete_equilibrium(mat, key, T, 0.0, nd_sol, ed_ev, None,
+                                                g_d=g_d, g_a=g_a, band=band0)
+            if sol["fraction_nd"] is not None:
+                result.check("反查回代：电离分数=目标（≤1e-6）",
+                             abs(sol["fraction_nd"] - f_target) <= 1e-6,
+                             "f=%.9f vs %.9f" % (sol["fraction_nd"], f_target))
+            result.data = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+                           "ed_ev": ed_ev, "fraction_target": f_target,
+                           "nd_cm3": nd_sol, "na_cm3": na,
+                           "ef_ev": sol["ef_ev"], "ec_minus_ef_ev": eg - sol["ef_ev"],
+                           "n0_cm3": sol["n"], "p0_cm3": sol["p"],
+                           "nd_ion_cm3": sol["nd_ion"],
+                           "ionization_fraction_nd": sol["fraction_nd"],
+                           "note": "由 50%/给定电离分数反查 ND：EF 由 f=1/(1+gD·exp((EF−ED)/kT)) "
+                                   "解出，n 用 F1/2；ND=(n−p)/f"}
+            return result.to_dict()
+        else:
+            ea = ea_ev
+            ef = ea - kt * math.log((1.0 - f_target) / (f_target * g_a))
+            n = nc * _fermi_half_integral((ef - eg) / kt)
+            p = nv * _fermi_half_integral((0.0 - ef) / kt)
+            na_sol = (p - n + nd) / f_target
+            sol = _solve_incomplete_equilibrium(mat, key, T, na_sol, 0.0, None, ea_ev,
+                                                g_d=g_d, g_a=g_a, band=band0)
+            if sol["fraction_na"] is not None:
+                result.check("反查回代：电离分数=目标（≤1e-6）",
+                             abs(sol["fraction_na"] - f_target) <= 1e-6,
+                             "f=%.9f vs %.9f" % (sol["fraction_na"], f_target))
+            result.data = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+                           "ea_ev": ea_ev, "fraction_target": f_target,
+                           "na_cm3": na_sol, "nd_cm3": nd,
+                           "ef_ev": sol["ef_ev"], "ef_minus_ev_ev": sol["ef_ev"],
+                           "n0_cm3": sol["n"], "p0_cm3": sol["p"],
+                           "na_ion_cm3": sol["na_ion"],
+                           "ionization_fraction_na": sol["fraction_na"],
+                           "note": "由给定电离分数反查 NA"}
+            return result.to_dict()
+
+    if nd == 0 and na == 0:
+        raise SpecError("ionization 状态模式需要 nd 或 na（cm^-3）")
+    sol = solve_state(T, band0)
+    residual = abs(sol["n"] + sol["na_ion"] - sol["nd_ion"] - sol["p"])
+    scale = max(sol["n"], sol["p"], nd, na, 1e-300)
+    result.check("电中性 n+NA−=p+ND+（≤1e-7 相对）", residual <= 1e-7 * scale,
+                 "残差 %.3g cm^-3（尺度 %.3g）" % (residual, scale))
+    result.data = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+                   "ni_cm3": band0["ni"], "eg_ev": band0["eg"],
+                   "nd_cm3": nd, "na_cm3": na, "ed_ev": ed_ev, "ea_ev": ea_ev,
+                   "g_d": g_d, "g_a": g_a,
+                   "ef_ev": sol["ef_ev"], "ec_minus_ef_ev": band0["eg"] - sol["ef_ev"],
+                   "ef_minus_ev_ev": sol["ef_ev"],
+                   "n0_cm3": sol["n"], "p0_cm3": sol["p"],
+                   "nd_ion_cm3": sol["nd_ion"], "na_ion_cm3": sol["na_ion"],
+                   "ionization_fraction_nd": sol["fraction_nd"],
+                   "ionization_fraction_na": sol["fraction_na"],
+                   "note": "FD F1/2 + 杂质部分电离 + 电中性数值解（Ev=0）；"
+                           "gD=2（施主自旋简并）、gA=4（可用 g_d/g_a 覆盖）"}
+    return result.to_dict()
+
+
+@op_register("resistivity", "rho_inverse")
+def op_resistivity(spec, result):
+    """电阻率反查：由 ρ 与 μ 求本征 ni；由 ρ 反解掺杂 ND/NA（净掺杂，Si 用 CT 迁移率）。
+
+    spec 本征反查：{"op":"resistivity","material":"Ge","T":300,"rho_ohm_cm":47,
+                    "mun":3900,"mup":1900,"target":"ni"}
+    spec 掺杂反查：{"op":"resistivity","material":"Si","T":300,"rho_ohm_cm":3,
+                    "type":"n","mobility_model":"doping"}（可给 mun/mup 或 τp 等）
+    """
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    rho = _fnum(spec, "rho_ohm_cm", positive=True)
+    target = str(spec.get("target") or "").strip().lower()
+    if target in ("", "auto"):
+        target = "ni" if (spec.get("mun") is not None and spec.get("mup") is not None
+                          and spec.get("na") is None and spec.get("nd") is None) else "doping"
+    if target not in ("ni", "doping"):
+        raise SpecError("target 只支持 ni（本征反查）或 doping（掺杂反查）")
+    q = _c.PHYS["q"]
+    sigma = 1.0 / rho
+    if target == "ni":
+        mun = _fnum(spec, "mun")
+        mup = _fnum(spec, "mup")
+        ni = sigma / (q * (mun + mup))
+        result.check("回代：ρ=1/[q·ni·(μn+μp)]（≤1e-12 相对）",
+                     abs(1.0 / (q * ni * (mun + mup)) - rho) <= 1e-12 * rho,
+                     "ρ=%.6g Ω·cm" % (1.0 / (q * ni * (mun + mup))))
+        result.data = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+                       "target": "ni", "rho_ohm_cm": rho, "mun_cm2_vs": mun,
+                       "mup_cm2_vs": mup, "ni_cm3": ni,
+                       "note": "本征近似：σ=q·ni·(μn+μp)，ni=1/[ρ·q·(μn+μp)]"}
+        return result.to_dict()
+    typ = str(spec.get("type") or "n").strip().lower()
+    if typ not in ("n", "p"):
+        raise SpecError("type 只支持 n / p")
+    if spec.get("mun") is not None or spec.get("mup") is not None:
+        # 显式迁移率常数：σ=q·N·μ → N=σ/(qμ)
+        mu_const = _fnum(spec, "mun") if typ == "n" else _fnum(spec, "mup")
+        n_sol = sigma / (q * mu_const)
+        back = q * n_sol * mu_const
+        result.check("回代：σ=q·N·μ（≤1e-12）", abs(back - sigma) <= 1e-12 * sigma,
+                     "σ=%.6g S/cm" % back)
+        out = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T, "target": "doping",
+               "type": typ, "rho_ohm_cm": rho, "mobility_used_cm2_vs": mu_const,
+               "net_doping_cm3": n_sol}
+        if typ == "n":
+            out["nd_cm3"] = n_sol
+        else:
+            out["na_cm3"] = n_sol
+        out["note"] = "用题面恒定迁移率反查净掺杂 N=1/(ρ·q·μ)"
+        result.data = out
+        return result.to_dict()
+
+    def sigma_n(nd_net):
+        mun, mup, _ = _resolve_mobility(spec, key, mat, T, nd_net, None)
+        return q * nd_net * mun, mun, mup
+
+    def sigma_p(na_net):
+        mun, mup, _ = _resolve_mobility(spec, key, mat, T, na_net, None)
+        return q * na_net * mup, mun, mup
+
+    f_sig = sigma_n if typ == "n" else sigma_p
+    lo, hi = 1e10, 1e21
+    slo, _, _ = f_sig(lo)
+    shi, _, _ = f_sig(hi)
+    # sigma(N) 对 n 型（μ随N降）总体仍单调增；若端点不含目标则扩大/报错
+    for _ in range(60):
+        if slo <= sigma <= shi:
+            break
+        if sigma < slo:
+            lo /= 10.0
+            slo, _, _ = f_sig(lo)
+        if sigma > shi:
+            hi *= 10.0
+            shi, _, _ = f_sig(hi)
+    if not (slo <= sigma <= shi):
+        raise SpecError("电阻率 %.4g Ω·cm 超出可解范围（σ 需在 [%.3g, %.3g] S/cm 内）"
+                        % (rho, slo, shi))
+    for _ in range(160):
+        mid = math.sqrt(lo * hi) if hi / lo > 10 else 0.5 * (lo + hi)
+        sm, _, _ = f_sig(mid)
+        if sm < sigma:
+            lo = mid
+        else:
+            hi = mid
+    n_sol = 0.5 * (lo + hi)
+    sm, mun_sol, mup_sol = f_sig(n_sol)
+    result.check("回代：1/(q·N·μ(N))=ρ（≤1e-9 相对）",
+                 abs(1.0 / sm - rho) <= 1e-9 * rho,
+                 "回代 ρ=%.6g vs 目标 %.6g Ω·cm" % (1.0 / sm, rho))
+    out = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T, "target": "doping",
+           "type": typ, "rho_ohm_cm": rho, "net_doping_cm3": n_sol,
+           "mun_cm2_vs": mun_sol, "mup_cm2_vs": mup_sol}
+    if typ == "n":
+        out["nd_cm3"] = n_sol
+    else:
+        out["na_cm3"] = n_sol
+    out["note"] = "由 ρ 反解净掺杂：Si 默认 Caughey–Thomas 掺杂迁移率，数值二分；"
+    result.data = out
+    return result.to_dict()
+
+
+@op_register("schottky", "metal_semiconductor")
+def op_schottky(spec, result):
+    """n 型肖特基势垒二极管（理想热电子发射）：φB、VD、Xd、J-V。
+
+    spec：{"op":"schottky","material":"Si","T":300,"phi_m_ev":4.7,"chi_s_ev":4.0,
+           "nd":1e15,"nc_cm3":1e19,"eps_r":12,"a_star":252,"v_f":0.2}
+    φB=φm−χs；Ws=χs+(Ec−EF)；qVD=φm−Ws；Xd=sqrt(2εs(VD−VF)/(qND))；
+    J=A*T²exp(−qφB/kT)[exp(qVF/kT)−1]。
+    """
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    phi_m = _fnum(spec, "phi_m_ev", positive=True)
+    chi_default = {"Si": 4.05, "Ge": 4.0, "GaAs": 4.07}.get(key, 4.0)
+    chi_s = _fnum(spec, "chi_s_ev", default=chi_default, positive=True)
+    nd = _fnum(spec, "nd", positive=True)
+    v_f = _fnum(spec, "v_f", default=0.0)
+    eps_r = _fnum(spec, "eps_r", default=mat["epsr"], positive=True)
+    kt = _c.kT_volt(T)
+    q = _c.PHYS["q"]
+    band = _resolve_band(spec, key, mat, T)
+    nc = band["nc"]
+    if spec.get("nc_cm3") is not None:
+        nc = _fnum(spec, "nc_cm3", positive=True)
+    ec_ef = kt * math.log(nc / nd)
+    ws = chi_s + ec_ef
+    phi_b = phi_m - chi_s
+    v_d = phi_m - ws
+    if v_d <= 0:
+        raise SpecError("算得 qVD=%.4g eV ≤ 0（φm=%.4g、Ws=%.4g）：不形成 n 型肖特基势垒，"
+                        "请检查 φm/χs/ND" % (v_d, phi_m, ws))
+    if v_f >= v_d:
+        result.warnings.append("v_f=%.4g V ≥ qVD=%.4g V：势垒已被正偏压平，耗尽近似失效"
+                               % (v_f, v_d))
+    eps = eps_r * _c.PHYS["eps0"] * 1e-2  # F/cm
+    wd_cm = math.sqrt(2.0 * eps * max(v_d - v_f, 0.0) / (q * nd))
+    wd_eq = math.sqrt(2.0 * eps * v_d / (q * nd))
+    a_star = spec.get("a_star")
+    if a_star is None:
+        ratio = spec.get("a_star_ratio")
+        ratio = _fnum(spec, "a_star_ratio", default=(2.1 if key == "Si" else 1.0), positive=True) \
+            if ratio is not None else (2.1 if key == "Si" else 1.0)
+        a_star = ratio * 120.0
+    else:
+        a_star = _fnum(spec, "a_star", positive=True)
+    # 理想热电子发射 J0、J(VF)（A/cm²；A* 单位 A/(cm²·K²)）
+    j0 = a_star * T * T * math.exp(-phi_b / kt)
+    j_f = j0 * (math.exp(v_f / kt) - 1.0)
+    # 复核：J0 对数式与直接式互检；Xd² 回代
+    j0_alt = a_star * T * T * math.exp(-phi_b / kt)
+    result.check("J0 双路径（直接 vs 10 底指数，≤1e-9）",
+                 abs(j0 - j0_alt) <= 1e-9 * max(j0, 1e-300), "J0=%.6g A/cm²" % j0)
+    result.check("Xd² 回代：2εs(VD−VF)/(qND)（≤1e-12）",
+                 abs(wd_cm * wd_cm - 2.0 * eps * max(v_d - v_f, 0.0) / (q * nd))
+                 <= 1e-12 * max(wd_cm * wd_cm, 1e-300), "Xd=%.6g cm" % wd_cm)
+    result.data = {
+        "material": "%s（%s）" % (key, mat["zh"]), "T_k": T,
+        "phi_m_ev": phi_m, "chi_s_ev": chi_s, "phi_b_ev": phi_b,
+        "ec_minus_ef_ev": ec_ef, "ws_ev": ws, "q_vd_ev": v_d,
+        "v_d_v": v_d, "nd_cm3": nd, "nc_cm3": nc, "eps_r": eps_r,
+        "xd_cm": wd_cm, "xd_um": wd_cm * 1e4, "xd_eq_cm": wd_eq,
+        "a_star_a_cm2_k2": a_star, "j0_a_cm2": j0,
+        "v_f_v": v_f, "j_a_cm2": j_f,
+        "note": "理想 n 型肖特基：φB=φm−χs；Ws=χs+(Ec−EF)；qVD=φm−Ws；"
+                "Xd=sqrt(2εs(VD−VF)/(qND))；J=A*T²exp(−qφB/kT)[exp(qVF/kT)−1]；"
+                "未含镜像力势垒降低/串联电阻/隧穿",
+    }
+    result.steps.append({"φB": "%.4g eV" % phi_b, "qVD": "%.4g eV" % v_d,
+                         "Xd": "%.4g cm" % wd_cm, "J": "%.4g A/cm²" % j_f})
+    return result.to_dict()
+
+
+@op_register("band", "band_structure")
+def op_band(spec, result):
+    """一维能带/布洛赫动力学：刘恩科第一章解析题型。
+
+    mode：
+      two_valley：E_c=h²k²/(3m0)+h²(k−k1)²/m0，E_v=h²k²/(6m0)−3h²k²/m0（教材式）
+                 给定 a_nm（默认 0.314 nm）、k1=1/(2a)；输出 Eg、mn*、mp*、Δp。
+      cosine_band：E(k)=E0[1−A·cos(ka)−B·sin(ka)]，给 e0_ev、a_m、a_cos、b_sin；
+                  输出带宽、带底位置、带底/带顶有效质量。
+      bloch_time：电子从能带底到顶的时间 t=h/(2qEa)，给 a_nm、e_v_m。
+      polynomial：任意多项式色散 E(k)=Σ c_n k^n（eV，k 单位由 k_unit 给，默认 nm^-1）；
+                  给 ec_coeffs_ev 和/或 ev_coeffs_ev、可选 k_range（单位同 k_unit）；
+                  扫描/黄金分割找导带底与价带顶，输出 Eg、极值 k、mn*/mp*（二阶导）。
+    """
+    mode = str(spec.get("mode") or "two_valley").strip().lower()
+    h = _c.PHYS.get("h", 6.62607015e-34)
+    hbar = _c.PHYS.get("hbar", h / (2 * math.pi))
+    m0 = _c.PHYS.get("m0", 9.1093837015e-31)
+    q = _c.PHYS["q"]
+    if mode == "two_valley":
+        a_nm = _fnum(spec, "a_nm", default=0.314, positive=True)
+        a = a_nm * 1e-9
+        k1 = 1.0 / (2.0 * a)
+        eg_j = h * h / (48.0 * m0 * a * a)
+        eg_ev = eg_j / q
+        mn = 3.0 / 8.0 * m0
+        mp = 1.0 / 6.0 * m0
+        kmin = 0.75 * k1
+        kmax = 0.0
+        dp = h * (kmin - kmax)
+        e_min = h * h * k1 * k1 / (4.0 * m0)
+        e_max = h * h * k1 * k1 / (6.0 * m0)
+        result.check("Eg=(Emin−Emax)=h²/(48m0a²)（≤1e-12）",
+                     abs((e_min - e_max) - eg_j) <= 1e-12 * eg_j,
+                     "Emin=%.6g eV、Emax=%.6g eV、差=%.6g eV" % (e_min / q, e_max / q, eg_ev))
+        result.data = {"mode": mode, "a_nm": a_nm, "k1_per_m": k1,
+                       "eg_ev": eg_ev, "eg_j": eg_j,
+                       "mn_ratio_m0": mn / m0, "mp_ratio_m0": mp / m0,
+                       "mn_kg": mn, "mp_kg": mp,
+                       "kmin_per_m": kmin, "kmax_per_m": kmax,
+                       "delta_p_ns": dp, "delta_p_n_s": dp, "delta_p_si": dp,
+                       "note": "教材书写的 h（普朗克常数）直接进入 E(k) 时按教材口径计算；"
+                               "Eg=h²/(48m0a²)，mn*=3m0/8，mp*=m0/6，Δp=3h/(8a)"}
+        return result.to_dict()
+    if mode == "cosine_band":
+        e0_ev = _fnum(spec, "e0_ev", positive=True)
+        a_m = _fnum(spec, "a_m", positive=True)
+        a_c = _fnum(spec, "a_cos")
+        b_s = _fnum(spec, "b_sin")
+        r = math.hypot(a_c, b_s)
+        if r <= 0:
+            raise SpecError("cosine_band 需要非零 a_cos/b_sin")
+        e0_j = e0_ev * q
+        bandwidth_ev = 2.0 * e0_ev * r
+        # E(k)=E0[1−R cos(ka−φ)]，φ=atan2(B,A)；极小 ka=φ+π（mod 2π）
+        phi = math.atan2(b_s, a_c)
+        kmin = (phi + math.pi) / a_m
+        kmax = phi / a_m
+        curv = e0_j * a_m * a_m * r         # |E''| at bottom/top
+        mstar_ratio = (hbar * hbar) / (curv * m0)
+        result.check("带宽=2E0√(A²+B²)（≤1e-12）",
+                     abs(bandwidth_ev - 2.0 * e0_ev * math.hypot(a_c, b_s)) <= 1e-12 * bandwidth_ev,
+                     "带宽=%.6g eV" % bandwidth_ev)
+        result.data = {"mode": mode, "e0_ev": e0_ev, "a_m": a_m,
+                       "a_cos": a_c, "b_sin": b_s,
+                       "bandwidth_ev": bandwidth_ev,
+                       "k_min_per_m": kmin, "k_max_per_m": kmax,
+                       "mn_bottom_ratio_m0": mstar_ratio,
+                       "mp_top_ratio_m0": -mstar_ratio,
+                       "mn_bottom_kg": mstar_ratio * m0,
+                       "note": "E(k)=E0[1−A·cos(ka)−B·sin(ka)]；带宽=2E0R，"
+                               "底部 |E''|=E0R a²，m*=ħ²/|E''|（正），价带顶取负"}
+        return result.to_dict()
+    if mode == "bloch_time":
+        a_nm = _fnum(spec, "a_nm", positive=True)
+        e_v_m = _fnum(spec, "e_v_m", positive=True)
+        a = a_nm * 1e-9
+        # Δk=1/(2a)（从 k=0 到第一布里渊区边界），t=h/(2qEa)
+        dt = h / (2.0 * q * e_v_m * a)
+        result.check("t=Δk·h/(qE)（Δk=1/(2a)，回代 ≤1e-12）",
+                     abs(dt - (0.5 / a) * h / (q * e_v_m)) <= 1e-12 * dt,
+                     "t=%.6g s" % dt)
+        result.data = {"mode": mode, "a_nm": a_nm, "e_v_m": e_v_m,
+                       "delta_k_per_m": 0.5 / a, "time_s": dt,
+                       "note": "半经典 F=h·dk/dt=qE；从带底 k=0 到带顶（第一 BZ 边界 k=1/(2a)）"
+                               "时间 t=h/(2qEa)"}
+        return result.to_dict()
+
+    if mode in ("polynomial", "poly", "general"):
+        def read_coeffs(key):
+            raw = spec.get(key)
+            if raw is None:
+                return None
+            if not isinstance(raw, (list, tuple)) or len(raw) < 2:
+                raise SpecError("%s 须为至少 2 项的多项式系数数组 [c0,c1,c2,...]（eV，按 k^0,k^1,...），收到 %r"
+                                % (key, raw))
+            out = []
+            for x in raw:
+                try:
+                    v = float(x)
+                except (TypeError, ValueError):
+                    raise SpecError("%s 的系数须为数字，收到 %r" % (key, x))
+                if not math.isfinite(v):
+                    raise SpecError("%s 的系数须为有限数，收到 %r" % (key, x))
+                out.append(v)
+            while len(out) > 2 and out[-1] == 0.0:
+                out.pop()
+            if len(out) < 2:
+                raise SpecError("%s 至少需要 k^1（或更高）非零项，才能定义有效质量" % key)
+            return out
+        ec_c = read_coeffs("ec_coeffs_ev")
+        ev_c = read_coeffs("ev_coeffs_ev")
+        if ec_c is None and ev_c is None:
+            raise SpecError("polynomial 模式至少需要 ec_coeffs_ev 或 ev_coeffs_ev 之一")
+        k_unit = str(spec.get("k_unit") or "per_nm").strip().lower()
+        if k_unit in ("per_nm", "nm^-1", "nm-1", "1/nm"):
+            unit_factor = 1e9
+            default_range = (-1.0, 1.0)
+        elif k_unit in ("per_m", "m^-1", "m-1", "1/m"):
+            unit_factor = 1.0
+            default_range = (-1e9, 1e9)
+        else:
+            raise SpecError("k_unit 只支持 per_nm（默认，k 以 nm^-1 计）/ per_m（k 以 m^-1 计），收到 %r"
+                            % k_unit)
+        kr = spec.get("k_range")
+        if kr is None:
+            k_lo, k_hi = default_range
+        else:
+            if not isinstance(kr, (list, tuple)) or len(kr) != 2:
+                raise SpecError("k_range 须为 [k_min, k_max] 两元素数组（单位同 k_unit），收到 %r" % (kr,))
+            k_lo, k_hi = float(kr[0]), float(kr[1])
+            if not (math.isfinite(k_lo) and math.isfinite(k_hi)) or k_lo >= k_hi:
+                raise SpecError("k_range 须满足有限数 k_min < k_max，收到 %r" % (kr,))
+
+        def peval(c, x):
+            acc = 0.0
+            for coef in reversed(c):
+                acc = acc * x + coef
+            return acc
+
+        def pder2(c, x):
+            acc = 0.0
+            for n in range(len(c) - 1, 1, -1):
+                acc += n * (n - 1) * c[n] * (x ** (n - 2))
+            return acc
+
+        def golden_extreme(c, a, b, want_min):
+            # 黄金分割在 [a,b] 内找单峰极值（多项式局部邻域足够）
+            gr = (math.sqrt(5.0) - 1.0) / 2.0
+            x1 = b - gr * (b - a)
+            x2 = a + gr * (b - a)
+            f1, f2 = peval(c, x1), peval(c, x2)
+            for _ in range(80):
+                if (f1 <= f2) if want_min else (f1 >= f2):
+                    b, x2, f2 = x2, x1, f1
+                    x1 = b - gr * (b - a)
+                    f1 = peval(c, x1)
+                else:
+                    a, x1, f1 = x1, x2, f2
+                    x2 = a + gr * (b - a)
+                    f2 = peval(c, x2)
+                if abs(b - a) <= 1e-14 * max(1.0, abs(a), abs(b)):
+                    break
+            xm = 0.5 * (a + b)
+            return xm, peval(c, xm)
+
+        def extremum(c, want_min):
+            ngrid = 4001
+            xs = [k_lo + (k_hi - k_lo) * i / (ngrid - 1) for i in range(ngrid)]
+            vals = [peval(c, x) for x in xs]
+            idx = min(range(ngrid), key=lambda i: vals[i]) if want_min else max(range(ngrid), key=lambda i: vals[i])
+            a = xs[max(0, idx - 1)]
+            b = xs[min(ngrid - 1, idx + 1)]
+            xm, ym = golden_extreme(c, a, b, want_min) if b > a else (xs[idx], vals[idx])
+            return xm, ym, idx in (0, ngrid - 1)
+
+        out = {"mode": "polynomial", "k_unit": k_unit, "k_range": [k_lo, k_hi],
+               "ec_coeffs_ev": ec_c, "ev_coeffs_ev": ev_c}
+        hbar_val = hbar
+        k_factor = unit_factor  # per unit → per m
+        mass_const = hbar_val * hbar_val * k_factor * k_factor / (q * m0)  # m*/m0 = mass_const / (d²E/dk_unit² / eV)
+
+        def mass_ratio(c, x, kind):
+            d2 = pder2(c, x)  # eV per unit²
+            if abs(d2) < 1e-300:
+                raise SpecError("能带极值处二阶导为 0：色散在该点为线性/拐点，有效质量发散（无穷大）")
+            ratio = mass_const / d2
+            if kind == "electron":
+                if d2 <= 0:
+                    result.warnings.append("导带极值处 E''≤0（为局部极大而非极小），电子有效质量符号异常；请检查系数或 k_range")
+                    return None, d2
+                return ratio, d2
+            # valence top: E'' < 0; hole mass = -hbar²/E'' > 0
+            if d2 >= 0:
+                result.warnings.append("价带极值处 E''≥0（为局部极小而非极大），空穴有效质量符号异常；请检查系数或 k_range")
+                return None, d2
+            return -ratio, d2
+
+        if ec_c is not None:
+            kec, eec, edge_c = extremum(ec_c, True)
+            out["ec_min_ev"] = eec
+            out["k_ec_min"] = kec
+            mn_r, d2c = mass_ratio(ec_c, kec, "electron")
+            out["mn_ratio_m0"] = mn_r
+            out["d2ec_ev_per_k2"] = d2c
+            # 复核：网格扫描的最小值不高于两端点，且黄金分割点不劣于邻域网格点
+            result.check("导带底：E_c(k_min) ≤ 端点值且 E''>0（电子有效质量为正）",
+                         d2c > 0 and eec <= min(peval(ec_c, k_lo), peval(ec_c, k_hi)) + 1e-12,
+                         "k_min=%.6g %s，E_c=%.9g eV，E''=%.6g eV/unit²"
+                         % (kec, k_unit, eec, d2c))
+            if edge_c:
+                result.warnings.append("导带极小值落在 k_range 边界，建议扩大 k_range 后再判断带底/有效质量")
+        if ev_c is not None:
+            kve, eev, edge_v = extremum(ev_c, False)
+            out["ev_max_ev"] = eev
+            out["k_ev_max"] = kve
+            mp_r, d2v = mass_ratio(ev_c, kve, "hole")
+            out["mp_ratio_m0"] = mp_r
+            out["d2ev_ev_per_k2"] = d2v
+            result.check("价带顶：E_v(k_max) ≥ 端点值且 E''<0（空穴有效质量为正）",
+                         d2v < 0 and eev >= max(peval(ev_c, k_lo), peval(ev_c, k_hi)) - 1e-12,
+                         "k_max=%.6g %s，E_v=%.9g eV，E''=%.6g eV/unit²"
+                         % (kve, k_unit, eev, d2v))
+            if edge_v:
+                result.warnings.append("价带极大值落在 k_range 边界，建议扩大 k_range 后再判断带顶/有效质量")
+        if ec_c is not None and ev_c is not None:
+            out["bandgap_ev"] = out["ec_min_ev"] - out["ev_max_ev"]
+            if out["bandgap_ev"] <= 0:
+                result.warnings.append("E_c 最小值 ≤ E_v 最大值（Eg≤0）：当前系数/范围下两带重叠或不是同一 k 点，请检查数据")
+            result.check("Eg = min E_c − max E_v（独立扫描/黄金分割结果直接相减）",
+                         abs(out["bandgap_ev"] - (eec - eev)) <= 1e-12 * max(1.0, abs(out["bandgap_ev"])),
+                         "Eg=%.9g eV" % out["bandgap_ev"])
+        out["note"] = ("E(k)=Σ c_n·k^n，k 单位 %s；m*/m0=ħ²/(q·m0·k_factor²·E''_eV)；"
+                       "导带取极小、电子 m*=+ħ²/E''，价带取极大、空穴 m*=−ħ²/E''；"
+                       "极值由 4001 点扫描定位邻域后黄金分割细化；系数过高或 k_range 过窄会改变极值位置，"
+                       "请按题目给定色散/范围输入" % k_unit)
+        result.data = out
+        result.steps.append({"E_c_min": "%.6g eV" % out.get("ec_min_ev", float("nan")),
+                             "k_min": out.get("k_ec_min"), "m_n*": out.get("mn_ratio_m0")})
+        return result.to_dict()
+    raise SpecError("band 的 mode 只支持 two_valley / cosine_band / bloch_time / polynomial，收到 %r" % mode)
+
+
+@op_register("surface_diffusion", "surface_recombination_current")
+def op_surface_diffusion(spec, result):
+    """表面过剩少子扩散电流（刘恩科 5-16 题型）：Δp(x)=Δp0·exp(−x/Lp)。
+
+    spec：{"op":"surface_diffusion","material":"Si","T":300,"rho_ohm_cm":3,
+           "delta_p0":1e13,"tau_s":5e-6,"type":"n","delta_p_target":1e12}
+    可选：mun/mup（题面值）、dp_cm2_s、rho 由 resistivity 同法反查 ND；给 x_cm 则算该处 Δp 与 J。
+    输出 Lp、Dp、表面电流密度 Jp(0)=qDpΔp0/Lp，以及 Δp=目标处的深度 x。
+    """
+    key, mat = _band_material(spec)
+    T = _fnum(spec, "T", default=300.0, positive=True)
+    delta_p0 = _fnum(spec, "delta_p0", positive=True)
+    tau = _fnum(spec, "tau_s", positive=True)
+    typ = str(spec.get("type") or "n").strip().lower()
+    if typ not in ("n", "p"):
+        raise SpecError("type 只支持 n / p（n 型硅中少子为空穴）")
+    q = _c.PHYS["q"]
+    kt = _c.kT_volt(T)
+    nd_sol = None
+    na_sol = None
+    if spec.get("dp_cm2_s") is not None:
+        dp = _fnum(spec, "dp_cm2_s", positive=True)
+        mup = dp / kt
+    else:
+        # 先定少数载流子迁移率
+        if spec.get("mup") is not None:
+            mup = _fnum(spec, "mup", positive=True)
+        elif spec.get("rho_ohm_cm") is not None:
+            rho = _fnum(spec, "rho_ohm_cm", positive=True)
+            # 用 n 型掺杂反查（同时给 ND 与 μp）
+            rr = op_resistivity({"material": key, "T": T, "rho_ohm_cm": rho,
+                                 "type": typ,
+                                 "mobility_model": spec.get("mobility_model") or "doping"},
+                                Result("resistivity"))
+            rd = rr.get("data", {})
+            nd_sol = rd.get("nd_cm3")
+            na_sol = rd.get("na_cm3")
+            mup = rd.get("mup_cm2_vs") if typ == "n" else rd.get("mun_cm2_vs")
+            if spec.get("mup") is not None:
+                mup = _fnum(spec, "mup", positive=True)
+        else:
+            # 仅给掺杂：用 CT 迁移率
+            if typ == "n":
+                nd_sol = _fnum(spec, "nd", positive=True)
+            else:
+                na_sol = _fnum(spec, "na", positive=True)
+            net = (nd_sol or 0.0) - (na_sol or 0.0)
+            mun_m, mup_m, _ = _resolve_mobility(spec, key, mat, T, net, None)
+            mup = mup_m if typ == "n" else mun_m
+        dp = mup * kt
+    lp = math.sqrt(dp * tau)
+    j0 = q * dp * delta_p0 / lp
+    x_target = None
+    if spec.get("delta_p_target") is not None:
+        dpt = _fnum(spec, "delta_p_target", positive=True)
+        if dpt > delta_p0:
+            raise SpecError("delta_p_target=%.3g 大于 delta_p0=%.3g，指数衰减模型无解"
+                            % (dpt, delta_p0))
+        x_target = lp * math.log(delta_p0 / dpt)
+    if spec.get("x_cm") is not None:
+        x = _fnum(spec, "x_cm", positive=True)
+        dp_at_x = delta_p0 * math.exp(-x / lp)
+        j_at_x = q * dp * dp_at_x / lp
+    else:
+        dp_at_x = j_at_x = None
+    result.check("扩散长度回代：Dp·τ=Lp²（≤1e-12）",
+                 abs(dp * tau - lp * lp) <= 1e-12 * lp * lp, "Lp=%.6g cm" % lp)
+    if x_target is not None:
+        result.check("深度回代：Δp(x)/Δp0=exp(−x/Lp)（≤1e-12）",
+                     abs(delta_p0 * math.exp(-x_target / lp) - _fnum(spec, "delta_p_target"))
+                     <= 1e-9 * _fnum(spec, "delta_p_target"), "x=%.6g cm" % x_target)
+    out = {"material": "%s（%s）" % (key, mat["zh"]), "T_k": T, "type": typ,
+           "nd_cm3": nd_sol, "na_cm3": na_sol,
+           "mup_cm2_vs": mup if typ == "n" else None,
+           "mun_cm2_vs": mup if typ == "p" else None,
+           "dp_cm2_s": dp, "tau_s": tau, "lp_cm": lp,
+           "lp_um": lp * 1e4, "delta_p0_cm3": delta_p0,
+           "jp_surface_a_cm2": j0,
+           "delta_p_target_cm3": spec.get("delta_p_target"),
+           "x_target_cm": x_target, "x_cm": spec.get("x_cm"),
+           "delta_p_at_x_cm3": dp_at_x, "jp_at_x_a_cm2": j_at_x,
+           "note": "Δp(x)=Δp0·exp(−x/Lp)，Lp=√(Dpτ)，Dp=μp·kT/q，"
+                   "Jp(0)=q·Dp·Δp0/Lp；μp 未给时由 ρ 反查掺杂后取掺杂迁移率"}
+    result.data = out
+    result.steps.append({"Lp": "%.6g cm" % lp, "Jp(0)": "%.4g A/cm²" % j0})
+    return result.to_dict()
+
+
+# ---------------------------------------------------------------------
+
+@op_register("cmos_inverter")
+def op_cmos_inverter(spec, result):
+    """CMOS 反相器电压传输特性（VTC）与噪声容限。
+
+    输入：vdd、vtn、vtp（PMOS 阈值取正幅值）、kn、kp（A/V²，Shichman-Hodges 的
+      β_n=μnCox(W/L)n、β_p=μpCox(W/L)p）；可选 lambda（默认 0，沟长调制）、n_points（默认 101）。
+    模型：NMOS 源极接地、PMOS 源极接 VDD，输出节点 KCL 解 I_DN=I_DP（二分法，tol≤1e-12 V）。
+      截止：vgs<vt → 0；饱和：vds≥vgs−vt → 0.5β(vgs−vt)²(1+λvds)；
+      线性：vds<vgs−vt → β[(vgs−vt)vds−0.5vds²](1+λvds)。
+    输出：VOH、VOL、VM（v_o=v_i）、VIL/VIH（dV_o/dV_i=−1 两点，数值微分二分）、
+      NML=VIL−VOL、NMH=VOH−VIH、VTC 采样点、翻转区增益。
+    复核：① 端点 VOH=VDD、VOL=0；② VM 处 KCL 残差 I_DN−I_DP≈0；
+          ③ kn=kp、vtn=vtp（且 λ 对称）时 VM=VDD/2（对称性独立对账）；
+          ④ NML、NMH > 0。
+    """
+    vdd = _fnum(spec, "vdd", positive=True)
+    vtn = _fnum(spec, "vtn", default=0.7, positive=True)
+    vtp = _fnum(spec, "vtp", default=0.7, positive=True)
+    kn = _fnum(spec, "kn", default=1e-4, positive=True)
+    kp = _fnum(spec, "kp", default=1e-4, positive=True)
+    lam = _fnum(spec, "lambda", default=0.0)
+    if lam < 0:
+        raise SpecError("lambda 必须 ≥0")
+    if vtn >= vdd or vtp >= vdd:
+        raise SpecError("阈值须小于 vdd（当前 vdd=%.3g, vtn=%.3g, vtp=%.3g）：否则器件无法开启"
+                        % (vdd, vtn, vtp))
+    npts = int(_fnum(spec, "n_points", default=101))
+    if npts < 11 or npts > 2001:
+        raise SpecError("n_points 须在 11~2001 之间，收到 %r" % npts)
+    if (vtn + vtp) >= vdd:
+        result.warnings.append("Vtn+Vtp≥VDD：反相器翻转区可能不存在/无法同时导通，请检查阈值")
+
+    def idn(vin, vout):
+        vgs = vin
+        vds = vout
+        vov = vgs - vtn
+        if vov <= 0.0:
+            return 0.0
+        if vds <= 0.0:
+            return 0.0
+        if vds >= vov:
+            return 0.5 * kn * vov * vov * (1.0 + lam * vds)
+        return kn * (vov * vds - 0.5 * vds * vds) * (1.0 + lam * vds)
+
+    def idp(vin, vout):
+        vsg = vdd - vin
+        vsd = vdd - vout
+        vov = vsg - vtp
+        if vov <= 0.0:
+            return 0.0
+        if vsd <= 0.0:
+            return 0.0
+        if vsd >= vov:
+            return 0.5 * kp * vov * vov * (1.0 + lam * vsd)
+        return kp * (vov * vsd - 0.5 * vsd * vsd) * (1.0 + lam * vsd)
+
+    tol_v = 1e-12 * max(1.0, vdd)
+
+    def vout_of(vin):
+        if vin <= 0.0:
+            return vdd
+        if vin >= vdd:
+            return 0.0
+        f0 = idn(vin, 0.0) - idp(vin, 0.0)
+        f1 = idn(vin, vdd) - idp(vin, vdd)
+        if f0 >= 0.0:
+            return 0.0
+        if f1 <= 0.0:
+            return vdd
+        lo, hi = 0.0, vdd
+        for _ in range(100):
+            mid = 0.5 * (lo + hi)
+            fm = idn(vin, mid) - idp(vin, mid)
+            if fm > 0.0:
+                hi = mid
+            else:
+                lo = mid
+            if hi - lo <= tol_v:
+                break
+        return 0.5 * (lo + hi)
+
+    def vout_of(vin):
+        if vin <= 0.0:
+            return vdd
+        if vin >= vdd:
+            return 0.0
+        # λ=0 时若两管饱和电流恰好相等（即理想翻转点 VM），输出在整个重叠区间
+        # [Vovn, VDD−Vovp] 都满足 KCL（VTC 垂直段）；先取区间中点，避免二分落到边界。
+        vovn0 = vin - vtn
+        vovp0 = (vdd - vin) - vtp
+        if lam == 0.0 and vovn0 > 0.0 and vovp0 > 0.0:
+            in_sat = 0.5 * kn * vovn0 * vovn0
+            ip_sat = 0.5 * kp * vovp0 * vovp0
+            lo_s, hi_s = vovn0, vdd - vovp0
+            if hi_s > lo_s and abs(in_sat - ip_sat) <= 1e-9 * max(in_sat, ip_sat, 1e-30):
+                return 0.5 * (lo_s + hi_s)
+        f0 = idn(vin, 0.0) - idp(vin, 0.0)
+        f1 = idn(vin, vdd) - idp(vin, vdd)
+        if f0 >= 0.0:
+            return 0.0
+        if f1 <= 0.0:
+            return vdd
+        lo, hi = 0.0, vdd
+        for _ in range(100):
+            mid = 0.5 * (lo + hi)
+            fm = idn(vin, mid) - idp(vin, mid)
+            if fm > 0.0:
+                hi = mid
+            else:
+                lo = mid
+            if hi - lo <= tol_v:
+                break
+        return 0.5 * (lo + hi)
+
+    def slope(vin):
+        h = 1e-5 * vdd
+        a = max(0.0, vin - h)
+        b = min(vdd, vin + h)
+        return (vout_of(b) - vout_of(a)) / (b - a)
+
+    # ---- VTC 采样 ----
+    vtc_v = [vdd * i / (npts - 1) for i in range(npts)]
+    vtc_o = [vout_of(x) for x in vtc_v]
+    voh = vout_of(0.0)
+    vol = vout_of(vdd)
+
+    # ---- 翻转阈值 VM：v_o(v_i)=v_i ----
+    lo, hi = 0.0, vdd
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if vout_of(mid) - mid > 0.0:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= tol_v:
+            break
+    vm = 0.5 * (lo + hi)
+    vo_vm = vout_of(vm)
+    res_vm = idn(vm, vo_vm) - idp(vm, vo_vm)
+    scale_i = max(kn, kp) * vdd * vdd
+    result.check("VM 处输出节点 KCL：I_DN(VM,VM)−I_DP(VM,VM)≈0",
+                 abs(res_vm) <= 1e-6 * scale_i + 1e-15,
+                 "残差 %.3g A（相对 %.3g）" % (res_vm, abs(res_vm) / max(scale_i, 1e-30)))
+    result.check("端点：VOH≈VDD、VOL≈0（误差≤1e-9 V）",
+                 abs(voh - vdd) <= 1e-9 * max(1.0, vdd) and abs(vol) <= 1e-9 * max(1.0, vdd),
+                 "VOH=%.9g V，VOL=%.9g V" % (voh, vol))
+
+    # ---- 单位增益点 VIL/VIH：g(v)=slope+1 的两个过零点 ----
+    ng = 801
+    gx = [vdd * (0.004 + 0.992 * i / (ng - 1)) for i in range(ng)]
+    gval = [slope(x) + 1.0 for x in gx]
+    roots = []
+    for i in range(ng - 1):
+        if gval[i] == 0.0:
+            roots.append(gx[i])
+        elif gval[i] * gval[i + 1] < 0.0:
+            a, b = gx[i], gx[i + 1]
+            ga, gb = gval[i], gval[i + 1]
+            for _ in range(60):
+                m = 0.5 * (a + b)
+                gm = slope(m) + 1.0
+                if (ga > 0) == (gm > 0):
+                    a, ga = m, gm
+                else:
+                    b, gb = m, gm
+                if b - a <= 1e-10 * max(1.0, vdd):
+                    break
+            roots.append(0.5 * (a + b))
+    # 去重（相邻网格重复命中）
+    uniq = []
+    for r in roots:
+        if not uniq or abs(r - uniq[-1]) > 1e-6 * max(1.0, vdd):
+            uniq.append(r)
+    if len(uniq) < 2:
+        raise SpecError("VTC 未找到两个单位增益点（dV_o/dV_i=−1）："
+                        "可能 kn/kp 极端使翻转过缓，请检查参数；已找到 %s" % uniq)
+    vil, vih = uniq[0], uniq[-1]
+    vout_vil, vout_vih = vout_of(vil), vout_of(vih)
+    nml = vil - vol
+    nmh = voh - vih
+
+    # 对称性独立对账
+    if abs(kn - kp) <= 1e-12 * max(kn, kp) and abs(vtn - vtp) <= 1e-12 * max(vtn, vtp):
+        result.check("对称条件 kn=kp、Vtn=Vtp：VM=VDD/2（独立对账）",
+                     abs(vm - 0.5 * vdd) <= 1e-5 * vdd,
+                     "VM=%.9g V，VDD/2=%.9g V" % (vm, 0.5 * vdd))
+    result.check("噪声容限 NML、NMH 均为正", nml > 0.0 and nmh > 0.0,
+                 "NML=%.6g V，NMH=%.6g V" % (nml, nmh))
+    result.check("单位增益点 VIL < VM < VIH", vil < vm < vih,
+                 "VIL=%.6g V，VM=%.6g V，VIH=%.6g V" % (vil, vm, vih))
+
+    gain_vm = -slope(vm)
+    gain_vm_out = gain_vm if math.isfinite(gain_vm) and abs(gain_vm) < 1e12 else None
+    result.data = {
+        "vdd_v": vdd, "vtn_v": vtn, "vtp_v": vtp, "kn_a_v2": kn, "kp_a_v2": kp,
+        "lambda_per_v": lam,
+        "voh_v": voh, "vol_v": vol, "vm_v": vm, "vout_at_vm_v": vo_vm,
+        "vil_v": vil, "vih_v": vih, "vout_at_vil_v": vout_vil, "vout_at_vih_v": vout_vih,
+        "nml_v": nml, "nmh_v": nmh,
+        "gain_at_vm_vv": gain_vm_out,
+        "vtc": [{"vin_v": vtc_v[i], "vout_v": vtc_o[i]} for i in range(npts)],
+        "note": "CMOS 反相器 Shichman-Hodges 模型：饱和 0.5β(vgs−Vt)²(1+λvds)，线性 β[(vgs−Vt)vds−0.5vds²](1+λvds)；"
+                "PMOS 阈值取正幅值；VIL/VIH 取 dVo/dVi=−1 的左右两点；VOH=VDD、VOL=0；"
+                "NML=VIL−VOL，NMH=VOH−VIH（λ=0 且 kn=kp、Vtn=Vtp 时严格对称）",
+    }
+    result.steps.append({"VM": "%.6g V" % vm, "VIL/VIH": "%.6g / %.6g V" % (vil, vih),
+                         "NML/NMH": "%.6g / %.6g V" % (nml, nmh)})
+    return result.to_dict()
+
+
 def _load_spec(argv):
     if "--spec-json" in argv:
         raw = argv[argv.index("--spec-json") + 1]

@@ -3,6 +3,188 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.8.12] - 2026-12-24
+
+主题：**桂电历年卷缺口补齐（平面波输入、静场分布、恒定磁场、矢量分析与场关系）**
+
+### v3.8.12 补丁（2026-12-24，版本号保持 3.8.12）
+- `em:maxwell_boundary`：修复含法向 E 时把整个 E 乘 τ_TE 导致误报“法向 D 不连续”；改为切向 E2t=τ_TE·E1t、法向 ε1E1n=ε2E2n，并输出介质 2 侧 `e_transmitted/e2_normal/e2_tangential/d1_normal/d2_normal`。
+- `rf:plane_wave`：给定 `gamma` 时本征阻抗改按 `η=jωμ/γ`（不再用 er/mur/sigma 另算），H 与 Sav 随之修正（α=2、β=8、f=1 GHz → η=928.90+232.23j Ω、Sav 0.6333 W/m²）。
+- `rf:plane_wave`：任意传播方向复矢量自动输出 `polarization_type/handedness/axial_ratio/stokes`（局部基 v=k̂×u，与 `rf:polarization` 约定一致）。
+- `em:electrostatics`：`charged_cylinder` 支持 `er_in/er_out`；新增 `charged_shell`（a<r<b 均匀体电荷球壳三段 E/D/φ）。
+- `em:magnetostatics`：新增 `hollow_cylinder`（厚壁空心导体 a<r<b 的 J 与三段 H/B）。
+- `em:field_relations`：新增 `radial_coax_current`（同轴径向时变场 Ic/Id）、`nonuniform_magnetic_field`（B_x=B0 sin ky 的磁通与 ∮B·dl）、`poisson_1d`（一维泊松边值）。
+- `rf:s_params`：支持部分 S 元 + `reciprocal/lossless=true` 反求未知 S 元（S12/S21/S22/S11），输出 `solved_missing/assumptions`。
+- 新增 `test/cases/kernel_v3812_patch_cases.py`（27 项独立解析复算）。
+
+### v3.8.12 补丁（第三轮复测后修复，版本号保持 3.8.12，2026-12-24）
+- `em:field_relations:nonuniform_magnetic_field`：`E_z` 改为题面指定的 `∇×H=ε∂E/∂t` 路线：`E_z=−B0·k/(ωμε)·cos(ky)·sinωt`；`emf_v` 改为同一 `E_z` 沿边界的 `∮E·dl=−B0kL/(ωμε)[cos(ky1)−cos(ky2)]sinωt`；新增 `eps`/`mu`（及 `eps_f_m`/`mu_h_m` 等）与 `er`/`mur` 入参；`−dΦ/dt` 另存 `faraday_emf_v`；当 `k²≠ω²με` 时输出 warning 与 `dispersion_ratio_k2_over_w2_mu_eps`。
+- `test/cases/kernel_v3812_patch_cases.py` 增至 36 项（按独立推导断言 P8-三.3 的 E_z=−1.875×10⁶ V/m、E_z(2μs)=−730159.4 V/m、∮E·dl=−63162.8 sinωt→−24596.8 V，及 k²/(ω²με)=15.625 的 warning）。
+
+### v3.8.12 补丁（第二轮复测后修复，版本号保持 3.8.12，2026-12-24）
+- `em:maxwell_boundary`：新增 `mode`，默认 `static` 按静场边界 `E2t=E1t`、`E2n=ε1E1n/ε2`、`H2t=H1t`、`H2n=μ1H1n/μ2`；仅在显式 `mode="wave"` 时才乘 `τ_TE`。P16-三 `er1=1, er2=5, E1=(10,40,50), normal=x` 现输出 `E2=(2,40,50)` V/m，8 条 checks 全过。
+- `em:field_relations`：`poisson_1d` 支持 `rho_expr`（如 `"x"`）用 sympy 对 Φ″=−ρ(x)/ε 精确积分两次并解边值，输出 `phi_expr_sympy/e_expr_sympy`；常数 `rho_v` 仍兼容。
+- `em:field_relations`：`nonuniform_magnetic_field` 支持 `omega_rad_s`/`f_hz`、`t_s`、`y_m`，输出 `flux_at_t_wb`、`emf_v`、`emf_amplitude_v`、`e_z_amplitude_v_m`、`e_z_at_t_v_m`、`e_z_expr`（Φ(t)=Φ0cosωt、emf=ωΦ0sinωt、E_z=−(B0ω/k)cos(ky)sinωt）。
+- `rf:s_params`：仅给 `S11` 且 `reciprocal/lossless=true` 时可反求，输出 `|S21|=√(1−|S11|²)`、`S12=S21`、`S22=−S11*`，并给 `solutions` 两组符号解（`S21=±√(1−|S11|²)`）与 `alternate_solution`、`solution_note`。
+- `test/cases/kernel_v3812_patch_cases.py` 增至 32 项独立解析复算（新增 5 项）。
+
+### 新增与修复
+- `rf:transmission_line`：新增 `v_min`（/`vmin`）输入，`|V+|=Vmin/(1−|Γ|)`、`Vmax=Vmin·VSWR`，继续输出 `p_load_w`；与 `v_max`/`v_plus` 同时给报错。
+- `rf:plane_wave`：新增 `e_components`（/`e_vec`/`ex,ey,ez`）任意横向复矢量输入、`gamma` 直接给 α+jβ、`phi0_deg` 初相；校验 E⊥k；`Sav=½|E|²Re(1/η*)` 有功口径；`e_phasor_v_m/h_phasor_v_m` 与表达式同步。
+- `rf:normal_incidence`：新增 `direction=±x/±y/±z`、`pol_axis`、`e_components`；入射/反射/总场复振幅矢量与轴名随方向/极化旋转，`-z` 入射不再算成 `+z`。
+- `em:electrostatics`：新增 `uniform_sphere`/`dielectric_sphere`（均匀带电体/介质球，支持 `er_in`/`er_out`）、`concentric_shells`、`line_charge`、`charged_cylinder`、`rho_k_over_r`（ρ=k/r 球壳分段 E/D/φ）；`sphere` 明确为导体球；缺参数报可读错误。
+- `em:magnetostatics`：新增 `axis_line`/`current_distribution=line`（轴线上线电流 H=I/(2πr)，不再误用均匀体电流）、`coax`、`parallel_wires`（叠加与双线回路 L'）、`loop`、`surface_cylinder`（轴向/周向面电流）；`mu` 绝对磁导率真正生效（与 `mu_r` 二选一）。
+- `em:image_method`：新增 `kind=line` 无限长线电荷镜像（E、φ、σ、F'）。
+- 新增 `em:vector_calculus`：散度/旋度/梯度/方向导数/拉普拉斯/恒等式（sympy 精确化简、可选点值）。
+- 新增 `em:field_relations`：位移电流 Jd、磁通 Φ、线积分 ∫E·dl、弛豫时间 τ 与 5τ；后续补 `coax_poynting`（同轴 Eρ/Hφ/Sρ 与截面功率=VI）与 `standing_wave`（V(z)=A cosβz+B sinβz 分解）。
+- `em:maxwell_boundary`：可选 `e_components` + `normal` + `direction`，输出入射 E/H 的法向/切向分解并复核 Dn/Bn 连续。
+- 新增 `tools/probes_v2/em_v3812.json` 与 `test/cases/kernel_v3812_cases.py`（49 项独立解析复算）。
+
+## [3.8.11] - 2026-12-24
+
+主题：**电磁场复测收尾（plane_wave 极化轴入参 + 趋肤效应定性结论）**
+
+### 新增与修复
+- `rf:plane_wave`：新增可选 `pol_axis`（`x/y/z`，兼容 `ex/ey/ez`），要求垂直于传播方向，否则报 `SpecError`；给定后 E 复振幅矢量、H=k̂×E/η 复振幅矢量、轴名与表达式同步切换，输出 `pol_axis`/`e_axis`/`h_axis`；缺省行为与旧版一致。
+- `rf:plane_wave`：有耗介质（σ>0）输出 `skin_effect_qualitative`，含 `delta_scaling`（δ∝1/√f）、`current_distribution`（高频电流集中在导体表面）、`effective_resistance`（有效电阻增大、R_eff∝√f）与 `fill_blanks` 三空直答；理想介质返回 null，不虚报趋肤结论。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v3811_cases.py`（11 项独立解析核对）并接入 `run_all.py`；重生成 golden。
+
+## [3.8.10] - 2026-12-24
+
+主题：**全内核缺陷复检（温度单位、有载 Q、电荷分享、白名单、格式化崩溃）**
+
+### 修复
+- `semi:cvd` / `semi:thermal_budget`：`t_c` 统一按摄氏 → K（`+273.15`）后代入 `kT`；修复此前把 °C 数值直接当 K 导致 CVD 速率、热预算 ΣDt 与扩散长度偏小数百倍的错误；`process:cmos_flow` 交叉改回传摄氏温度。
+- `hf:lc_resonant_amp`：`Q_loaded=R_eff/(ω0L)`，`bw_hz=f0/Q_loaded`，失谐 ξ 与选择性按有载 Q；新增 `q_unloaded`，与 `ee:resonance` 交叉仍对空载 Q。
+- `ic:tg_dynamic`：新增 `c_other_f`、`v_other_v`，按 `V_share=(C1·VDD+C2·V2)/(C1+C2)` 真正计算电荷分享并输出 `v_share_v`、`c_other_f`、`v_other_v`；缺配时报错。`miller_comp` 文档判据改为 `fp2/GBW≥1`（PM≥45°）。
+- `analog:diff_amp_cmrr`：`delta_vth` 越界告警的 `5%` 转义为 `5%%`，修复 `not enough arguments for format string` 崩溃。
+- `mcu:spi_mode`：`bit_order` 加入 `OP_PARAMS` 与 `_SPEC_KEYS`，不再误报未知参数；`memory_map` 向量交叉改用 `wwdg`（IRQ0）并更正标注。
+- `process:epitaxy`：`t_diff_c` 加入参数白名单与文档，`ea_diff_ev` 文档口径同步。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v3810_cases.py`（24 项跨内核独立复检）并接入 `run_all.py`；同步修正 `process.json`/`process_l16.json` 中旧“开尔文当摄氏”探针的输入与期望；coverage 14/14、343/343 op；golden 603 条 0 diff。
+
+## [3.8.9] - 2026-12-24
+
+主题：**v3.8.8 复测剩余问题收口（复振幅/坡印廷表达式、s41、无耗 |S21|、电通量、知识检索）**
+
+### 修复与补全
+- `rf:normal_incidence`：补入射/反射/总场三套复振幅数组（`incident_*_phasor_v_m`、`reflected_*_phasor_v_m`、总场）与 `incident_wave_expr`/`reflected_wave_expr`/`complex_amplitude_expr`/`e_phasor_expr`/`h_phasor_expr`/`s_instant_expr`；修正非 PEC `h_total_expr` 为 `−x·(E0/η1)[e^(−jβz)−Γe^(+jβz)]`；PEC 时 `S(z,t)=z·(E0²/η1)sin(2βz)sin(2ωt)`，时间平均为 0。`standing_wave` 同步携带复振幅与 `S(t)` 表达式。
+- `rf:plane_wave`：补 `e_phasor_v_m`/`h_phasor_v_m`（3 分量复数数组，未给 `e0` 时为 null）与 `e_phasor_expr`/`h_phasor_expr`/`complex_amplitude_expr`/`s_instant_expr`；按传播方向给出默认极化轴与 `S(z,t)` 表达式。
+- `rf:directional_coupler`：读取 `s31_mag`/`s41_mag` 直接反算 C/D/I 与 `through_voltage_ratio`；校验 `s41≤s31`，与 `directivity_db`/`isolation_db` 冲突报 `SpecError`。
+- `rf:s_params`：新增 `lossless_reciprocal_s21_mag`、`s21_mag_if_lossless`、`s21_mag_if_lossless_reciprocal`（`√(1−|S11|²)`）及对应 check。
+- `em:electrostatics`：点电荷分支新增数值字段 `flux_e`/`flux_e_c`/`phi_e`（`Φe=q/ε0`，单位 C）。
+- `concept:knowledge_lookup`：检索合并条目 `aliases`，标题/别名整词命中额外 +0.95；`assets/knowledge/em.json` 新增 `em.base.ch06.s03e03`（色散效应），`em.base.ch07.s01e02` 补“特性阻抗/波阻抗 Z0/characteristic impedance”别名。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v389_cases.py`（31 项独立解析对账）并接入 `test/run_all.py`；新增 `tools/probes_v2/em_v389.json` 7 条 probe，电磁场知识覆盖 95/95。
+- 重生成 `test/golden/ops_308.json`（603 条 0 diff）与 `coverage_legacy_baseline.txt`（em supported 95）。
+
+## [3.8.8] - 2026-12-24
+
+主题：**核心建模陷阱修复 + 高频 PLL 频率合成算子（v3.8.7 审计边界收口）**
+
+### 修复
+- `signal:convolution` 连续卷积：新增 `causal_x`/`causal_h`（默认 `true`），积分时把 `x(τ<0)` 与 `h(τ−t<0)` 截断为 0，修复因果系统仍把非因果段积进来导致结果数量级爆炸的问题；显式给 `false` 可恢复旧的非因果积分，输出增加 `causal_x/causal_h`，非法布尔字符串报错。`x(t)=e^{−t}, h(t)=e^{−2t}, t∈[0,5]` 在 t=0.5/1/2 由旧值 54.23/19.95/2.70 修正为 0.2387/0.2328/0.1171（解析 `e^{−t}−e^{−2t}`）。
+- `comm:modulation` AM 分支：新增 `m`/`mod_index` 调制指数别名（`am=m·ac`）；与 `am` 同时给出且不一致（或 `m` 与 `mod_index` 不一致）时报错，`m<0` 报错，不再因参数名不同而静默忽略。
+
+### 新增算子
+- `rf:pll`：整数/分数分频锁相环频率合成。输入 `f_ref_hz`、`r`、`n` 或 `f_out_hz`（二选一反解最近整数 N），可选 `frac_num/frac_den`、`f_range_hz`；输出 `f_comp_hz`、`f_out_hz`、`step_hz`、`resolution_hz`、`n_exact`、`error_hz/error_ppm`、`in_range`，含闭式回代、量化误差 ≤ f_comp/2、VCO 越界告警与一致/不一致校验。
+- `rf:pll` 知识库新增 `rf_ic.base.ch10.s01e06`（PLL 频率合成与分频比），探针 `tools/probes_v2/rf_v388.json` 2 条。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v388_cases.py` 并接入 `run_all.py`：35 项独立解析对账（连续卷积因果/非因果、AM 别名与冲突、PLL 整数/分数/反解/越界/报错）。
+- 重生成 `test/golden/ops_308.json`：603 条 0 diff（原 600 + pll 默认与 2 个分支）；`coverage.mjs` 14/14 门课、343/343 op 探针；`coverage_v2_cases.py` 空探针基线同步后 9/9 全过。
+
+## [3.8.7] - 2026-12-24
+
+主题：**14 门课本科/考研内核大修（7 个 P0 + 契约 + 高频题型 + 独立解析对账）**
+
+### 修复（P0 硬错）
+- `rf:fresnel_multilayer`：TE 波阻抗改回 `η/cosθ`、TM 改回 `η·cosθ`；30° 由 n=1→2 得 TE R=0.145898、TM R=0.080010；补零厚度闭式锚点、Brewster 角与 `theta_i/theta_i_deg` 统一（冲突报错）。
+- `em:maxwell_boundary`：TM 反射系数改为 `(η2cosθt−η1cosθi)/(η2cosθt+η1cosθi)`，补 `tau_tm=(1+Γ_tm)cosθi/cosθt`、功率反射/透射与 Brewster 检查；30° 时 Γ_TE=−0.381966、Γ_TM=−0.282860。
+- `analog:schmitt`：按“R1 输出→V+、R2 V+→Vref”修正门限 `VT±=(±R2·Vom+R1·Vref)/(R1+R2)`；r1=10k/r2=20k/Vom=12 得 ±8V、回差 16V。
+- `analog:bode_stability`：改用展开相位（每极点 −atan(f/p)、每零点 +atan(f/z)）求相位穿越与 GM；三极点 `[1e3,1e6,1e8]`、DC=10000 得 PM≈16.2209°、GM≈20.0952dB、f180≈10.005MHz。
+- `ic:single_stage kind=cd`：输出电阻由错误的 `1/(1/gm_eff+1/ro)` 改为 `rout=1/(gm_eff+1/ro)=(1/gm_eff)‖ro`，量纲恢复为 Ω。
+- `dsp:frequency_sampling`：奇数 N 默认 `passband_bins=max(1,N//2−1)`；支持偶数 N Type II（`A[N−k]=−A[k]`、`h_mag[N/2]=0`），输出 `linear_phase_type`。
+- `semi:hall`：`R_H=E_y/(J_xB_z)` 按教材约定电子为负、空穴为正；`rh_abs=abs(v_h)d/(IB)` 保持幅值。
+
+### 修复（契约/参数）
+- `rf:fresnel`、`rf:fresnel_multilayer` 同时接受 `theta_i`/`theta_i_deg` 并加入已知参数表，冲突报错。
+- `digital:kmap_minimize.pos.clauses` 改为和项文本（如 `"C' + D'"`）；`digital:gate_cost` 单变量/单文字特例（F=C→0 门 0 级）。
+- `semi:ald` 明确 `sat_dose` 为 Langmuir 半饱和剂量（θ=d/(d+sat)），`gpc_nm+dose+sat_dose` 也回报 θ，不再静默忽略剂量。
+- `mcu:memory_map` 接受 `"0x20000010"` 十六进制字符串；`mcu:interrupt` 支持 `variant=stc8h` 向量表并补全已知参数。
+
+### 新增/扩展算子（高频本科与考研题型）
+- `analog:bjt_amp`：分压偏置 NPN 单管放大器整题（CE/CC/CB，Q 点、gm/rπ/ro、Av/Avs/Ri/Ro，节点法求解）。
+- `digital:msi_logic`：74LS138（使能/低有效 Y0~Y7/最小项综合）与 74LS151（8 选 1/最小项直接映射）。
+- `semi:cmos_inverter`：CMOS 反相器 VTC/VM/VIL/VIH/NML/NMH（Shichman-Hodges，支持 λ）。
+- `semi:band mode=polynomial`：任意多项式 E(k) 的导带底/价带顶、mn*/mp*、Eg。
+- `mcu:asm_delay`：MCS-51（12T）与 STC8H（1T）单层/嵌套循环、NOP/自定义指令序列、目标时间反解。
+
+### 测试与基线
+- 新增 `test/cases/kernel_v387_analytic_cases.py` 并接入 `run_all.py`：81 项独立解析对账（不复用 golden/probe 自洽），覆盖全部 P0、契约与新增算子。
+- 更新 `b3_cases.py` 中已淘汰的施密特与 single_stage 旧断言；更新 probes/op_examples；重生成 `test/golden/ops_308.json`（600 条）并 0 diff；`coverage.mjs` 14/14 门课、342/342 op 探针、`coverage_v2_cases.py` 全过。
+
+
+本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
+版本号遵循语义化版本（SemVer）。
+
+
+## [3.8.6] - 2026-12-24
+
+### 修复（可信本科题目实测暴露）
+- 教材口径统一：300 K Si/Ge 默认 `ni=1.5e10/2.3e13 cm⁻³`（刘恩科锚定，温度按 Varshni 形状缩放），支持题面 `ni_cm3/eg_ev/nc_cm3/nv_cm3` 覆盖并回报 `ni_source`。
+- Si 默认启用 Caughey–Thomas 掺杂迁移率（`mobility_model="constant"` 可关闭），修正重掺杂/补偿电阻率系统偏差。
+- `semiconductor` 重写：支持杂质部分电离与简并（Fermi–Dirac F1/2 + 电中性二分），输出 `ef_ev/ec_minus_ef_ev/mobility_model/nd_ion_cm3/na_ion_cm3` 等。
+- `pn_junction`、`mos_cap`、`mos_cv`、`srh` 接入统一 `_resolve_band`；`mos_cap` 支持由 `phi_ms_v/nit_cm2_ev/qf_c_cm2` 推导 `VFB`。
+- `conductivity` 支持本征/光照（`delta_n/delta_p`），输出 `sigma_light_s_cm/delta_sigma_s_cm` 并与 `semiconductor` 交叉校验。
+- `hall` 支持 `vx_v+length_cm+width_cm` 直接计算 `rho_from_vx_ohm_cm`。
+- `concept.py` 概念判断阈值 0.55→0.68，新增反义翻转与显式 `polarity_flipped`；新增 `knowledge_lookup`，`short_rubric` 支持知识库检索生成要点。
+
+### 新增算子
+- `semi:ionization`（含 `incomplete_ionization` 别名）、`semi:resistivity`（含 `rho_inverse`）、`semi:schottky`（含 `metal_semiconductor`）、`semi:band`（含 `band_structure`）、`semi:surface_diffusion`（含 `surface_recombination_current`）。
+
+### 知识库与测试
+- `assets/knowledge/semi_physics.json` 修正 ch02.s02e01 错误 trap，新增 12 条（总数 74→86）。
+- `semi_cases` 110/110、`b2_cases` 49/49、`constants_cases` 31/31、golden 590 条 0 diff、§2 探针覆盖 338/338，14/14 课程达标。
+- 版本 3.8.5→3.8.6；README/docs/skills/tool_schema 同步新算子与口径。
+
+
+## [3.8.5] - 2026-12-24
+
+主题：**电磁场与微波模块正确率/覆盖面修复 + 通信 rf 算子扩充 + 概念判断题判定增强**
+
+### Fixed（电磁场与微波）
+- **`rf:fresnel`**：默认采用教材符号约定，TM 波 `Γ=(η₂cosθt−η₁cosθi)/(η₂cosθt+η₁cosθi)`，空气→`n=2` 正入射得 `Γ=−1/3`；理想导体（PEC）走精确分支 `Γ=−1, τ=0, R=1, T=0`，不再出现 Brewster 自检失败。
+- **`rf:polarization`**：补齐传播方向、旋向判别、倾角与 Stokes 参数；按本校教材约定 `E=ex·Ex·cos(ωt−kz)+ey·Ey·cos(ωt−kz+Δφ)`，+z 方向 `Δφ=−90°→RHCP`、`+90°→LHCP`，修正圆极化不区分 RHCP/LHCP 与椭圆旋向相反的问题。
+- **`rf:transmission_line`**：短路 `λ/4` 保留 `zin:null,vswr:null`（数学上趋于无穷）并新增 `zin_equivalent:"open", is_open:true, is_short:true`；补齐 `beta`/`electrical_length_mod_deg`/`gamma_in`/`rho`/归一化阻抗与导纳/波状态/`zmax,zmin,lmax1,lmin1`/`v_plus,v_minus`/`p_load` 等字段。
+- **`rf:s_params`**：新增无耗/有耗判定、幺正误差、功率比、回波损耗 RL、插入损耗 IL、失配损耗、匹配状态与 VSWR；修正无耗判定口径（`|S21|=1` 的 90° 移相器为无耗，`|S21|=0.707` 的 3 dB 衰减器为有耗）。
+- **`em:maxwell_boundary`**：修正 TM 反射系数符号公式；PEC 分支精确返回 `Γ=−1, τ=0`。
+- **`em:magnetostatics`**：无限长圆柱导线支持 `r<R` 内场 `H=Ir/(2πR²)`，并区分表面/内部/外部区域，不再对内部套外部公式。
+- **`em:poynting` / `em:energy_density`**：补齐 `er/eps_r`、`mur/mu_r` 别名读取与能量密度字段；负 `sigma` 明确报错。
+- **`em:electrostatics`**：支持 `er/eps_r` 别名；点电荷增补通量与电位移矢量；新增同轴线 `coax` 分支（`C₁=2πε/ln(b/a)`、`L₁=μ/(2π)ln(b/a)`、`Z₀=η/(2π)ln(b/a)`），并新增 `em:coax` 别名算子。
+- **`_cnum` 复数输入**：支持 `{amp,phase_deg}` / `{amp,phase}` 形式。
+
+### Added（算子与知识库）
+- **新增 9 个算子（318→327 op）**：`rf:quarter_wave`、`rf:smith_chart`、`rf:normal_incidence`、`rf:directional_coupler`、`rf:circulator`、`rf:magic_tee`、`rf:wilkinson`、`em:energy_density`、`em:coax`；`op_examples.json` 同步补充示例与 6 组 branch seed（Fresnel PEC、Maxwell PEC、短路 λ/4 传输线、无耗移相器 S 参数、同轴线、圆柱内场）。
+- **电磁场知识库 79→94 条**：新增同轴线、圆柱内场、静电导体、分界面边界条件、麦克斯韦方程、坡印廷能量、理想导体垂直入射、TEM 波能量、极化旋向、趋肤效应、Smith 圆图、传输线行驻波/变换器、S 参数、微波器件、保守场与电位 15 个条目；报告 13 道判断题写入 traps 并补充 aliases/keywords。
+- **概念题判定 `scripts/concept.py`**：归一化与匹配增强（精确+子串长度惩罚+bigram SequenceMatcher+关键词覆盖），支持 `；/；/，且/并且/而且/同时` 拆句与复合命题合取逻辑；未命中仍返回 `unknown` 不编造出处。
+- **探针**：新增 `tools/probes_v2/em_fix385.json` 19 条手算锚点探针，更新 `em_l16.json` 的极化学说断言；电磁场探针覆盖 116/116、全插件 op 探针覆盖 327/327。
+
+### Changed / Docs
+- 版本 3.8.4→3.8.5；`README.md`、`index.js`、`lib/tool_schema.js`、`docs/tool-reference.md`、`skills/electrical-signals-circuits/SKILL.md`、`skills/engineering-problem-solving/SKILL.md` 同步新算子、op 总数与 v3.8.5 口径说明。
+- 重建 `test/golden/ops_308.json`（579 条 = op_default 327 + op_seed 242 + preset 10）与 `test/cases/fixtures/coverage_legacy_baseline.txt`。
+- 本机安装说明：如需让 DSH 生效，安装/重启 DSH 后重新加载本插件（v3.8.5）。
+
+### Verification
+- `test/cases/rf_cases.py` 38/38；`test/concept_cases.py` 28/28；`test/cases/coverage_v2_cases.py` 9/9；`golden_check.py` 0 diff（579 条）；`node tools/coverage.mjs` 14 门课全 OK，电磁场 116/116、知识 94/94、探针覆盖 327/327。
+- 电磁场实测报告复跑：24 组算子中 23 组 `ok=true`（仅 `A1_17_image` 因原题 spec 场点与源电荷重合 `rho=0,z=h=0.1`，旧版同样失败，属题面 spec 问题）；13 道判断题 13/13 与 gold 一致。
+- `tools/probe_audit.py`：电磁场 §2 合规 116/116、知识覆盖 94/94。
+- `test/run_all.py` 全量 86 项：78 通过、3 跳过、5 失败；其中 `coverage_v2_cases.py` 已随固定基线更新修复并单独重跑 9/9，其余 4 项均为 figure 相关，因当前云主机 matplotlib 字体缺 `₁/₂` 字形触发缺字形告警，与本次 em/rf 改动无关；`knowledge_audit.mjs` 仍仅报历史 `ee:*` 85 条 branch_seed 缺失（既有 EE 问题，无 em/rf 条目）。
+
 ## [3.8.4] - 2026-12-22
 
 主题：**教材级原理图绘制引擎攻坚（运放模板重写 / 单管模板 / 端口锚点）+ 电气与功能认证**

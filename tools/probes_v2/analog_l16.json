@@ -1080,16 +1080,16 @@
         "vom": 12
       },
       "expected": {
-        "data.hysteresis_v": 8.0
+        "data.hysteresis_v": 16.0
       },
       "tolerance": 1e-06,
-      "handcheck": "迁移自存量（knowledge→exam）：迟滞比较器门限回差（知识映射）；代入 r1=10000、r2=20000 得 data.hysteresis_v=8.0；锚点校验 1×1=1",
+      "handcheck": "迟滞比较器门限回差（知识映射）：R1=10k（输出→V+）、R2=20k（V+→Vref）、Vom=12 V；ΔV=2R2/(R1+R2)·Vom=2×20/30×12=16 V",
       "evidence": ".",
       "op": "analog:schmitt",
       "expect": [
         {
           "path": "data.hysteresis_v",
-          "value": 8,
+          "value": 16,
           "rel": 1e-06
         }
       ]

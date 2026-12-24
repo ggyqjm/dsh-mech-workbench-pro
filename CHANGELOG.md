@@ -7,6 +7,16 @@
 
 主题：**桂电历年卷缺口补齐（平面波输入、静场分布、恒定磁场、矢量分析与场关系）**
 
+### v3.8.12 补丁（2026-12-24，版本号保持 3.8.12）
+- `em:maxwell_boundary`：修复含法向 E 时把整个 E 乘 τ_TE 导致误报“法向 D 不连续”；改为切向 E2t=τ_TE·E1t、法向 ε1E1n=ε2E2n，并输出介质 2 侧 `e_transmitted/e2_normal/e2_tangential/d1_normal/d2_normal`。
+- `rf:plane_wave`：给定 `gamma` 时本征阻抗改按 `η=jωμ/γ`（不再用 er/mur/sigma 另算），H 与 Sav 随之修正（α=2、β=8、f=1 GHz → η=928.90+232.23j Ω、Sav 0.6333 W/m²）。
+- `rf:plane_wave`：任意传播方向复矢量自动输出 `polarization_type/handedness/axial_ratio/stokes`（局部基 v=k̂×u，与 `rf:polarization` 约定一致）。
+- `em:electrostatics`：`charged_cylinder` 支持 `er_in/er_out`；新增 `charged_shell`（a<r<b 均匀体电荷球壳三段 E/D/φ）。
+- `em:magnetostatics`：新增 `hollow_cylinder`（厚壁空心导体 a<r<b 的 J 与三段 H/B）。
+- `em:field_relations`：新增 `radial_coax_current`（同轴径向时变场 Ic/Id）、`nonuniform_magnetic_field`（B_x=B0 sin ky 的磁通与 ∮B·dl）、`poisson_1d`（一维泊松边值）。
+- `rf:s_params`：支持部分 S 元 + `reciprocal/lossless=true` 反求未知 S 元（S12/S21/S22/S11），输出 `solved_missing/assumptions`。
+- 新增 `test/cases/kernel_v3812_patch_cases.py`（27 项独立解析复算）。
+
 ### 新增与修复
 - `rf:transmission_line`：新增 `v_min`（/`vmin`）输入，`|V+|=Vmin/(1−|Γ|)`、`Vmax=Vmin·VSWR`，继续输出 `p_load_w`；与 `v_max`/`v_plus` 同时给报错。
 - `rf:plane_wave`：新增 `e_components`（/`e_vec`/`ex,ey,ez`）任意横向复矢量输入、`gamma` 直接给 α+jβ、`phi0_deg` 初相；校验 E⊥k；`Sav=½|E|²Re(1/η*)` 有功口径；`e_phasor_v_m/h_phasor_v_m` 与表达式同步。

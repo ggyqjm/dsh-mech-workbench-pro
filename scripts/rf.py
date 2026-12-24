@@ -79,7 +79,8 @@ _SPEC_KEYS = {
     "polarization": ("ex_v_m", "ey_v_m", "phase_deg", "direction"),
     "array_factor": ("n_elements", "d_over_lambda", "beta_deg"),
     "s_params": ("z0", "s11", "s12", "s21", "s22", "a", "b", "c", "d",
-                 "z11", "z12", "z21", "z22"),
+                 "z11", "z12", "z21", "z22", "reciprocal", "lossless",
+                 "assume_reciprocal", "assume_lossless"),
     "quarter_wave": ("z0", "zl", "f", "er"),
     "quarter_wave_transformer": ("z0", "zl", "f", "er"),
     "smith_chart": ("z_norm", "z", "z0", "gamma", "distance_over_lambda"),
@@ -683,8 +684,15 @@ def op_plane_wave(spec, result):
             raise SpecError("gamma 需为 α+jβ 且 β>0，收到 %s" % _cfmt(gamma_override))
     # 精确：γ = α+jβ = √(jωμ(σ+jωε))；η = √(jωμ/(σ+jωε))
     gamma_calc = cmath.sqrt(1j * omega * mu * (sigma + 1j * omega * eps))
-    eta = cmath.sqrt(1j * omega * mu / (sigma + 1j * omega * eps)) if (sigma > 0 or omega > 0) \
-        else cmath.sqrt(mu / eps)
+    if gamma_override is not None:
+        # 【修正】题目直接给 γ=α+jβ 时，本征阻抗必须由 η=jωμ/γ 决定，
+        # 不能再拿 er/mur/sigma 另算（否则 η、H、Sav 都与给定 γ 矛盾）。
+        eta = 1j * omega * mu / gamma_override
+        eta_source = "gamma"
+    else:
+        eta = cmath.sqrt(1j * omega * mu / (sigma + 1j * omega * eps)) if (sigma > 0 or omega > 0) \
+            else cmath.sqrt(mu / eps)
+        eta_source = "er_mur_sigma"
     gamma = gamma_override if gamma_override is not None else gamma_calc
     alpha, beta = gamma.real, gamma.imag
     if gamma_override is not None and abs(gamma_override - gamma_calc) > 1e-6 * max(1.0, abs(gamma_calc)):
@@ -757,6 +765,53 @@ def op_plane_wave(spec, result):
         h0 = e_amp_mag / abs(eta)
         sav0 = 0.5 * e_amp_mag * e_amp_mag * (eta.real / (abs(eta) ** 2))
         # 无耗时虚部为 0，退化为 |E|²/(2η)
+    # 【修正】任意传播方向的复矢量极化判定：在横向正交基 (u, v=k̂×u) 上取 Stokes 参数，
+    # 与 rf:polarization 的 +z 约定一致（Δφ=φv−φu，S3<0 → RHCP、S3>0 → LHCP）。
+    pol_data = None
+    if ev is not None and e_amp_mag is not None and e_amp_mag > 0:
+        khat = tuple(_k_vec)
+        ref = (1.0, 0.0, 0.0) if abs(khat[0]) < 0.9 else (0.0, 1.0, 0.0)
+        rdotk = sum(ref[i] * khat[i] for i in range(3))
+        uvec = [ref[i] - rdotk * khat[i] for i in range(3)]
+        unorm = math.sqrt(sum(x * x for x in uvec))
+        uvec = tuple(x / unorm for x in uvec)
+        vvec = _cross(khat, uvec)
+        eu = sum(ev[i] * uvec[i] for i in range(3))
+        evv = sum(ev[i] * vvec[i] for i in range(3))
+        au, av = abs(eu), abs(evv)
+        du = cmath.phase(eu) if au > 1e-15 * e_amp_mag else 0.0
+        dv = cmath.phase(evv) if av > 1e-15 * e_amp_mag else 0.0
+        delta_deg = math.degrees(dv - du)
+        s0 = au * au + av * av
+        s1 = au * au - av * av
+        s2 = 2.0 * au * av * math.cos(math.radians(delta_deg))
+        s3 = 2.0 * au * av * math.sin(math.radians(delta_deg))
+        emax2 = (s0 + math.sqrt(s1 * s1 + s2 * s2)) / 2.0
+        emin2 = (s0 - math.sqrt(s1 * s1 + s2 * s2)) / 2.0
+        is_lin = emin2 <= 1e-12 * max(1e-30, s0)
+        if is_lin:
+            ptype = "线极化"
+            handed = "线极化"
+            ar_val = None
+            ar_db = None
+            tilt_deg = 0.0
+        else:
+            ar_val = math.sqrt(emax2 / emin2)
+            ar_db = 20.0 * math.log10(ar_val)
+            ptype = "圆极化" if abs(ar_val - 1.0) < 0.05 else "椭圆极化"
+            handed = "RHCP" if s3 < 0 else "LHCP"
+            tilt_deg = round(0.5 * math.degrees(math.atan2(s2, s1)), 6)
+        pol_data = {
+            "type": ptype, "polarization_type": ptype, "handedness": handed,
+            "direction": direction, "k_hat": list(khat),
+            "basis_u": [round(x, 12) for x in uvec],
+            "basis_v": [round(x, 12) for x in vvec],
+            "delta_deg": round(delta_deg, 6),
+            "stokes": {"S0": s0, "S1": s1, "S2": s2, "S3": s3},
+            "axial_ratio": ar_val, "axial_ratio_db": ar_db,
+            "tilt_angle_deg": tilt_deg,
+            "convention": "textbook: 局部基 v=k̂×u，Δφ=φv−φu；S3<0→RHCP、S3>0→LHCP",
+        }
     sv = None
     if e_phasor_v is not None:
         sv = [e_phasor_v[i] for i in range(3)] if False else None
@@ -802,7 +857,13 @@ def op_plane_wave(spec, result):
         "loss_tangent": loss_tangent, "direction": direction,
         "gamma": _cx(gamma),
         "gamma_source": "given" if gamma_override is not None else "computed",
+        "eta_source": eta_source,
         "phi0_deg": phi0_deg,
+        "polarization_type": pol_data["polarization_type"] if pol_data else None,
+        "handedness": pol_data["handedness"] if pol_data else None,
+        "axial_ratio": pol_data["axial_ratio"] if pol_data else None,
+        "polarization": pol_data,
+        "stokes": pol_data["stokes"] if pol_data else None,
         "regime": ("无耗" if sigma == 0 and alpha == 0 else
                    ("良导体" if ratio > 100 else
                     ("弱耗" if ratio < 0.01 else "过渡区"))),
@@ -824,7 +885,9 @@ def op_plane_wave(spec, result):
             "effective_resistance": "高频有效电阻大于直流电阻，且随频率升高而增大（R_eff∝√f）",
             "fill_blanks": ["δ∝1/√f", "电流集中在导体表面", "有效电阻增大"],
         } if alpha > 0 else None),
-        "note": "γ=√(jωμ(σ+jωε))（可用 gamma 输入直接覆盖 γ=α+jβ）、η=√(jωμ/(σ+jωε))；δ=1/α；tanδ=σ/(ωε)；"
+        "note": "γ=√(jωμ(σ+jωε))（可用 gamma 输入直接覆盖 γ=α+jβ；给 gamma 时 η=jωμ/γ）；"
+                "未给 gamma 时 η=√(jωμ/(σ+jωε))；δ=1/α；tanδ=σ/(ωε)；"
+                "复矢量极化按局部横向基 Stokes 判线/圆/椭圆与 RHCP/LHCP；"
                 "弱耗/良导体近似只在对应区间做对照复核；给 e0 时 H0=|E0|/|η|、"
                 "Sav=½|E|²Re(1/η*)（沿 k 的有功功率流）；"
                 "极化可用 pol_axis=x/y/z 或任意复矢量 e_components=[Ex,Ey,Ez]（须 E⊥k），"
@@ -1288,7 +1351,7 @@ OP_PARAMS = {
     "waveguide_mode": "a_m、f_hz、m、n；可选 b_m、er",
     "polarization": "ex_v_m；可选 ey_v_m、phase_deg（Δφ=φy−φx）、direction（+z 默认/−z）",
     "array_factor": "n_elements、d_over_lambda、beta_deg",
-    "s_params": "z0（参考阻抗，默认 50）；网络三选一：s11/s12/s21/s22、a/b/c/d（ABCD）、z11/z12/z21/z22",
+    "s_params": "z0（参考阻抗，默认 50）；网络三选一：s11/s12/s21/s22（可留空未知元 + reciprocal/lossless=true 反求）、a/b/c/d（ABCD）、z11/z12/z21/z22",
     "quarter_wave": "z0、zl（复数）、f（Hz）、er（默认 1）：设计 λ/4 变换器（Z0' 与 lmin1）",
     "smith_chart": "gamma 或 z_norm 或 z（+z0）之一；可选 distance_over_lambda",
     "normal_incidence": "f（Hz）或 omega_rad_s（rad/s）、可选 e0（默认 1）、direction（±x/±y/±z，默认 +z）、pol_axis、e_components（三维复矢量）、er1/mur1（默认 1）、beta_rad_m（直接给题目 k）；默认 PEC，或给 er2/mur2/n2",
@@ -1899,9 +1962,56 @@ def _s_from_z(z11, z12, z21, z22, z0):
 def op_s_params(spec, result):
     """S 参数：由 S/ABCD/Z 三入口求 s11/s21/s12/s22，并复核互易/无源/无耗/互转。"""
     z0 = _fnum(spec, "z0", default=50.0, positive=True)
-    if all(k in spec for k in ("s11", "s12", "s21", "s22")):
-        s11, s12, s21, s22 = (_cnum(spec, k) for k in ("s11", "s12", "s21", "s22"))
+    def _flag(name):
+        v = spec.get(name)
+        return v is True or str(v or "").strip().lower() in ("true", "1", "yes", "y", "on")
+    s_keys = ("s11", "s12", "s21", "s22")
+    def _given(k):
+        v = spec.get(k)
+        return v is not None and str(v).strip() not in ("", "?", "null", "None", "nan")
+    s_flags = [k in spec for k in s_keys]
+    s_present = [_given(k) for k in s_keys]
+    solved_missing = []
+    assumptions = []
+    if all(s_present):
+        s11, s12, s21, s22 = (_cnum(spec, k) for k in s_keys)
         form = "s"
+    elif any(s_present) and not all(k in spec for k in ("a", "b", "c", "d")) \
+            and not all(k in spec for k in ("z11", "z12", "z21", "z22")):
+        # 【补缺】已知部分 S 元 + 互易/无耗条件，反求未知元
+        form = "s_partial"
+        assume_rec = _flag("reciprocal") or _flag("assume_reciprocal")
+        assume_loss = _flag("lossless") or _flag("assume_lossless")
+        vals = {k: (_cnum(spec, k, what=k) if _given(k) else None) for k in s_keys}
+        if assume_rec:
+            assumptions.append("reciprocal: S12=S21")
+        if assume_loss:
+            assumptions.append("lossless: S^H S=I")
+        if vals["s12"] is None and vals["s21"] is not None and assume_rec:
+            vals["s12"] = vals["s21"]; solved_missing.append("s12")
+        if vals["s21"] is None and vals["s12"] is not None and assume_rec:
+            vals["s21"] = vals["s12"]; solved_missing.append("s21")
+        if vals["s22"] is None and vals["s11"] is not None and vals["s21"] is not None \
+                and assume_loss and assume_rec and abs(vals["s21"]) > 1e-30:
+            vals["s22"] = -(vals["s11"].conjugate() * vals["s21"]) / vals["s21"].conjugate()
+            solved_missing.append("s22")
+        if vals["s11"] is None and vals["s22"] is not None and vals["s21"] is not None \
+                and assume_loss and assume_rec and abs(vals["s21"]) > 1e-30:
+            vals["s11"] = -(vals["s21"] * vals["s22"].conjugate()) / vals["s21"].conjugate()
+            solved_missing.append("s11")
+        if vals["s21"] is None and vals["s11"] is not None and vals["s22"] is not None \
+                and assume_loss and assume_rec and abs(vals["s11"]) >= 1e-30 and abs(vals["s11"]) <= 1.0:
+            r21 = math.sqrt(max(0.0, 1.0 - abs(vals["s11"]) ** 2))
+            theta = 0.5 * cmath.phase(-vals["s22"] / vals["s11"].conjugate())
+            vals["s21"] = cmath.rect(r21, theta)
+            vals["s12"] = vals["s21"]
+            solved_missing.extend(["s21", "s12"])
+        missing = [k for k in s_keys if vals[k] is None]
+        if missing:
+            raise SpecError("s_params 缺少 %s：部分 S 元反求需要同时给足互补元并声明 reciprocal/lossless "
+                            "（如给 s11/s21 求 s12/s22，或给 s11/s22 求 s21）；本 op 需要：%s"
+                            % ("/".join(missing), OP_PARAMS.get("s_params")))
+        s11, s12, s21, s22 = (vals[k] for k in s_keys)
     elif all(k in spec for k in ("a", "b", "c", "d")):
         a, b, c, d = (_cnum(spec, k) for k in ("a", "b", "c", "d"))
         s11, s12, s21, s22 = _s_from_abcd(a, b, c, d, z0)
@@ -1970,6 +2080,7 @@ def op_s_params(spec, result):
     result.data = {"form": form, "z0": z0,
                    "s11": _cx(s11), "s21": _cx(s21), "s12": _cx(s12), "s22": _cx(s22),
                    "reciprocal": reciprocal, "passive": passive,
+                   "solved_missing": solved_missing, "assumptions": assumptions,
                    "lossless": lossless, "lossy": lossy,
                    "unitarity_error": max(abs(passive_p1 - 1.0),
                                          abs(passive_p2 - 1.0), col_orth),

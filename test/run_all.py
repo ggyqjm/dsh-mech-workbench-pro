@@ -374,6 +374,8 @@ add("kernel_v3811_cases.py（v3.8.11 rf:plane_wave 极化轴 pol_axis 与趋肤�
     [PY, os.path.join(HERE, "cases", "kernel_v3811_cases.py")])
 add("kernel_v3812_cases.py（v3.8.12 历年卷缺口：v_min、复矢量/方向、静场分布、磁路、矢量分析、场关系）",
     [PY, os.path.join(HERE, "cases", "kernel_v3812_cases.py")])
+add("kernel_v3812_patch_cases.py（v3.8.12 补丁：maxwell 法向 E、gamma η/H/Sav、复矢量极化、6 类考点）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3812_patch_cases.py")])
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])

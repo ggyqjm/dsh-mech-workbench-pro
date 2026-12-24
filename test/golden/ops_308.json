@@ -8045,6 +8045,7 @@
     },
     "data": {
      "alpha_np_m": 0.0,
+     "axial_ratio": null,
      "beta_rad_m": 209.58450219516362,
      "complex_amplitude_expr": {},
      "e0_v_m": null,
@@ -8066,14 +8067,18 @@
      },
      "h0_a_m": null,
      "h_phasor_v_m": null,
+     "handedness": null,
      "loss_tangent": 0.0,
      "mur": 1.0,
      "omega_rad_s": 62831853071.79586,
      "phi0_deg": 0.0,
+     "polarization": null,
+     "polarization_type": null,
      "s_avg_w_m2": null,
      "sigma_s_m": 0.0,
      "skin_depth_m": null,
      "skin_effect_qualitative": null,
+     "stokes": null,
      "vp_m_s": 299792458.0000065,
      "wavelength_m": 0.02997924580000065
     },
@@ -8083,7 +8088,7 @@
      "head": []
     }
    },
-   "sha256": "c393646dbcea5cc6b1ce891da93bdf900a5f6a146759a7d0bdf5c19add48fb54"
+   "sha256": "24c68742059d41d86e3ef3f8b62706351369917ab14c3179419c6053edc5e50c"
   },
   {
    "id": "rf:pll",
@@ -8276,6 +8281,10 @@
      "无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）": 1
     },
     "data": {
+     "assumptions": {
+      "len": 0,
+      "head": []
+     },
      "insertion_loss_db": 30.45757490560675,
      "lossless_reciprocal_s21_mag": 0.9937303457175896,
      "match_point": {
@@ -8317,6 +8326,10 @@
       "im": 0.03,
       "re": -0.05
      },
+     "solved_missing": {
+      "len": 0,
+      "head": []
+     },
      "unitarity_error": 0.9957,
      "vswr_in": 1.251753719240485,
      "vswr_out": 1.1238400942172446,
@@ -8328,7 +8341,7 @@
      "head": []
     }
    },
-   "sha256": "d7c528c5eff27d35ea0517610b8637417e89a1b670c59e30149cbb158d729063"
+   "sha256": "719d46bb501c63246385ed96d4eec03488cd7d226ab3d4f5f3f2d30b8b82a999"
   },
   {
    "id": "rf:smith_chart",
@@ -25532,6 +25545,10 @@
      "无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）": 1
     },
     "data": {
+     "assumptions": {
+      "len": 0,
+      "head": []
+     },
      "insertion_loss_db": -0.0,
      "lossless_reciprocal_s21_mag": 1.0,
      "match_point": {
@@ -25573,6 +25590,10 @@
       "im": 0.0,
       "re": 0.0
      },
+     "solved_missing": {
+      "len": 0,
+      "head": []
+     },
      "unitarity_error": 0.0,
      "vswr_in": 1.0,
      "vswr_out": 1.0,
@@ -25580,7 +25601,7 @@
     },
     "ok": "true"
    },
-   "sha256": "98944f13b9a797e917c6c2daf51502dfcb69aa4105b169f29ae7b05c969bc7ef"
+   "sha256": "09341b4f2a92e71a7f974b8f0f6884de3eeee35f367b1095f7d1e927c02d6cdb"
   },
   {
    "id": "rf:transmission_line#zl=0,length=lambda/4",

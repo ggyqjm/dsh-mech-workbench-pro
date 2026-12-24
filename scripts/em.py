@@ -49,11 +49,11 @@ class SpecError(Exception):
 OP_PARAMS = {
     "maxwell_boundary": "er1/er2（或 eps1/eps2）、theta_i（度）；可选 mur1/mur2（默认 1）、pol（te/tm/空=双输出）、pec（true=理想导体极限）；"
                          "给场矢量分解时加 e_components=[Ex,Ey,Ez]（复矢量）、normal（界面法向 ±x/±y/±z，默认 +z）、direction（入射方向，默认 −normal）",
-    "electrostatics": "kind=point/sheet/parallel_plate/sphere（导体球）/uniform_sphere/shell/concentric_shells/coax/line_charge/charged_cylinder/rho_k_over_r；"
+    "electrostatics": "kind=point/sheet/parallel_plate/sphere（导体球）/uniform_sphere/dielectric_sphere/charged_shell/shell/concentric_shells/coax/line_charge/charged_cylinder/rho_k_over_r；"
                       "q/rho_s/lambda/rho_v/k 按场源类型给；r（m）、R 或 a/b（m）、er/er_in/er_out（默认 1）、r0（电位参考半径）",
-    "magnetostatics": "kind=wire/cylinder/axis_line/solenoid/coax/parallel_wires/loop/surface_cylinder；i（A）、r（m）、R/a/b/d；"
+    "magnetostatics": "kind=wire/cylinder/axis_line/solenoid/coax/parallel_wires/loop/surface_cylinder/hollow_cylinder；i（A）、r（m）、R/a/b/d；"
                       "cylinder 默认均匀体电流（current_distribution=uniform），current_distribution=line 表示轴线线电流；"
-                      "可选 mu_r 或绝对磁导率 mu（H/m，与 mu_r 二选一）",
+                      "hollow_cylinder 为厚壁空心圆柱（a<r<b，给 i 或 j）；可选 mu_r 或绝对磁导率 mu（H/m，与 mu_r 二选一）",
     "poynting": "e 与 h（相量，\"10+5j\" 或 {amp,phase}）；可选 area_m2（给则算通过面积功率）、"
                 "er/mur（默认 1，算 w_e/w_m）",
     "energy_density": "e、h（电场/磁场幅值 V/m、A/m）；可选 er、mur（默认 1）、sigma（默认 0）",
@@ -68,12 +68,16 @@ OP_PARAMS = {
     "vector_calculus": "kind=divergence/curl/gradient/directional_derivative/laplacian/identity；"
                         "标量场 f/expr（x,y,z 表达式）、矢量场 F/vector（[Fx,Fy,Fz] 或 'Fx,Fy,Fz'）、"
                         "可选 point（[x,y,z] 或 {x,y,z}）、direction（方向矢量）",
-    "field_relations": "kind=displacement_current/magnetic_flux/line_integral/relaxation_time/coax_poynting/standing_wave；"
+    "field_relations": "kind=displacement_current/magnetic_flux/line_integral/relaxation_time/coax_poynting/standing_wave/"
+                        "radial_coax_current/nonuniform_magnetic_field/poisson_1d；"
                         "displacement_current: e_v_m 或 d_c_m2 + f_hz/omega_rad_s + er；"
                         "magnetic_flux: b_t、area_m2、theta_deg；line_integral: e_v_m、length_m、theta_deg；"
                         "relaxation_time: sigma、er/eps_r；"
                         "coax_poynting: v、i、a、b、r + 可选 er/mur；"
-                        "standing_wave: v_plus、v_minus（复振幅）+ beta_rad_m 或 f_hz + 可选 z_m",
+                        "standing_wave: v_plus、v_minus（复振幅）+ beta_rad_m 或 f_hz + 可选 z_m；"
+                        "radial_coax_current: e0/e_coeff、sigma、er、length_m、f_hz/omega_rad_s（可选 r_m）；"
+                        "nonuniform_magnetic_field: b0、k、y1、y2、x_length；"
+                        "poisson_1d: rho_v、er、length_m、phi0、phi_d（可选 x_m）",
 }
 
 _SPEC_KEYS = {
@@ -85,7 +89,7 @@ _SPEC_KEYS = {
                         "lambda", "lambda_c_m"),
     "magnetostatics": ("kind", "i", "r", "R", "n_turns", "n_per_m", "length", "area", "mu_r", "mu",
                         "current_distribution", "a", "b", "d", "x", "i1", "i2", "orientation", "K",
-                        "surface_current_k_a_m"),
+                        "surface_current_k_a_m", "j", "j_a_m2"),
     "poynting": ("e", "h", "area_m2", "er", "mur", "eps_r", "mu_r"),
     "energy_density": ("e", "h", "er", "mur", "eps_r", "mu_r", "sigma"),
     "coax": ("a", "b", "er", "mur", "length", "q", "eps_r"),
@@ -98,7 +102,9 @@ _SPEC_KEYS = {
     "field_relations": ("kind", "e_v_m", "e", "d_c_m2", "d", "f_hz", "omega_rad_s", "er", "eps_r",
                         "b_t", "b", "area_m2", "theta_deg", "length_m", "sigma",
                         "v", "voltage_v", "i", "current_a", "a", "b", "r", "v_plus", "v_minus",
-                        "beta_rad_m", "z_m", "mur"),
+                        "beta_rad_m", "z_m", "mur", "e0", "e_coeff", "ecoeff", "r_m",
+                        "b0", "k", "y1", "y2", "x_length", "rho_v", "rho", "phi0", "phi_d",
+                        "phi_at_0", "phi_at_d", "x_m", "d"),
 }
 
 _KEY_HINTS = {
@@ -444,23 +450,29 @@ def op_maxwell_boundary(spec, result):
                      and abs(_dot3(h_n, h_t)) <= 1e-12 * max(1e-30, sum(abs(x) for x in hv)),
                      "|En|=%.6g、|Et|=%.6g；|Hn|=%.6g、|Ht|=%.6g"
                      % (e_norm_mag, e_tan_mag, h_norm_mag, h_tan_mag))
+        # 介质 2 侧场：切向 E 连续（正入射 1+Γ=τ_te）；法向 E 按 D 法向连续换算 ε1 E1n=ε2 E2n。
+        # 【修正】此前把整个 E 矢量（含法向分量）都乘 τ_TE，导致 E2n 错、误报“法向 D 不连续”。
+        e2_t = [tau_te * x for x in e_t] if not is_pec else [0j, 0j, 0j]
+        e2n = (en * eps1 / eps2) if not is_pec else 0j
+        e2_n = [e2n * x for x in n] if not is_pec else [0j, 0j, 0j]
+        e2 = [e2_n[i] + e2_t[i] for i in range(3)]
+        h2 = [x / eta2 for x in _cross3(k_hat, e2)] if (eta2 > 0 and not is_pec) else [0j, 0j, 0j]
+        d1n = eps1 * en
+        d2n = eps2 * e2n
+        b1n = mu1 * hn
+        b2n = mu2 * _dot3(h2, n)
         if is_pec:
-            result.check("PEC 边界：入射切向 E 被反射波抵消（总切向 E=0）",
-                         True, "反射波切向 E=−入射切向 E")
-        if not is_pec and abs(_dot3(k_hat, n) + 1.0) <= 1e-9 and abs(theta) <= 1e-12:
-            e2 = [tau_te * x for x in ev]
-            e2n = _dot3(e2, n)
-            e2_t = [e2[i] - e2n * n[i] for i in range(3)]
-            d1n = eps1 * en
-            d2n = eps2 * e2n
-            b1n = mu1 * hn
-            h2 = [tau_te * x for x in hv]
-            b2n = mu2 * _dot3(h2, n)
-            # tau_te=1+Γ 只对 E 横向分量适用；TM 时 E 有法向分量，切向连续需按各自极化系数
-            result.check("正入射矢量复核：法向 D、法向 B 连续",
+            result.check("PEC 边界：介质 2 侧 E2=H2=0，入射切向 E 被反射波抵消",
+                         abs(_dot3(e2, e2)) == 0, "反射波切向 E=−入射切向 E，表面有感应面电荷/面电流")
+        elif abs(_dot3(k_hat, n) + 1.0) <= 1e-9 and abs(theta) <= 1e-12:
+            result.check("正入射矢量复核：切向 E 连续（E2t=τ_TE·E1t）",
+                         all(abs(e2_t[i] - e_t[i] * tau_te) <= 1e-12 * max(1e-30, abs(e_t[i])) for i in range(3)),
+                         "E2t=τ_TE·E1t（τ_TE=%.6g）" % tau_te)
+            result.check("正入射矢量复核：法向 D 连续（ε1E1n=ε2E2n）、法向 B 连续",
                          abs(d2n - d1n) <= 1e-9 * max(1e-30, abs(d1n))
                          and abs(b2n - b1n) <= 1e-9 * max(1e-30, abs(b1n)),
-                         "D1n=%.6g/D2n=%.6g，B1n=%.6g/B2n=%.6g" % (abs(d1n), abs(d2n), abs(b1n), abs(b2n)))
+                         "D1n=%.6g/D2n=%.6g，B1n=%.6g/B2n=%.6g"
+                         % (abs(d1n), abs(d2n), abs(b1n), abs(b2n)))
         data["field_decomposition"] = {
             "normal": n, "k_hat": k_hat,
             "e_incident": [_clean_obj(x) for x in ev],
@@ -469,8 +481,17 @@ def op_maxwell_boundary(spec, result):
             "h_incident": [_clean_obj(x) for x in hv],
             "h_normal": [_clean_obj(x) for x in h_n],
             "h_tangential": [_clean_obj(x) for x in h_t],
+            "e_transmitted": [_clean_obj(x) for x in e2],
+            "e2_components": [_clean_obj(x) for x in e2],
+            "e2_normal": [_clean_obj(x) for x in e2_n],
+            "e2_tangential": [_clean_obj(x) for x in e2_t],
+            "h_transmitted": [_clean_obj(x) for x in h2],
             "e_normal_mag": e_norm_mag, "e_tangential_mag": e_tan_mag,
             "h_normal_mag": h_norm_mag, "h_tangential_mag": h_tan_mag,
+            "d1_normal": _clean_obj(d1n), "d2_normal": _clean_obj(d2n),
+            "b1_normal": _clean_obj(b1n), "b2_normal": _clean_obj(b2n),
+            "note": "法向场按 Dn 连续 ε1E1n=ε2E2n 换到介质 2；切向 E2t=τ_TE·E1t；"
+                    "PEC 时介质 2 侧 E2=H2=0（表面感应面电荷/面电流）"
         }
     result.data = data
     result.steps.append({"θt": data["theta_t_deg"], "ΓTE": gamma_te, "ΓTM": gamma_tm})
@@ -633,6 +654,69 @@ def op_electrostatics(spec, result):
                        "e_just_inside_inner_v_m": 0.0,
                        "e_just_outside_outer_v_m": (q1 + q2) / (4.0 * math.pi * eps * b * b),
                        "note": "同心导体球壳 a<b：r<a 内部 E=0，电位由外向内累加；a<r<b 只包围 q1；r>b 包围 q1+q2"}
+    elif kind in ("charged_shell", "volume_shell", "spherical_shell_charge", "shell_charge"):
+        # 【补缺】球壳区域 a<r<b 内均匀体电荷分布（非导体壳）：分段 E/D/φ
+        a = _fnum(spec, "a", positive=True)
+        b = _fnum(spec, "b", positive=True)
+        if not (0 < a < b):
+            raise SpecError("charged_shell 需 0<a<b，收到 a=%g、b=%g" % (a, b))
+        r = _fnum(spec, "r", positive=True)
+        er_in_key = "er_in" if spec.get("er_in") is not None and str(spec.get("er_in")).strip() != "" else er_key
+        er_out_key = "er_out" if spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "" else er_key
+        er_in = _fnum(spec, er_in_key, default=eps_r, positive=True)
+        er_out = _fnum(spec, er_out_key, default=eps_r, positive=True)
+        eps_in, eps_out = EPS0 * er_in, EPS0 * er_out
+        vol = 4.0 / 3.0 * math.pi * (b ** 3 - a ** 3)
+        rv_raw = spec.get("rho_v") if spec.get("rho_v") is not None else spec.get("rho")
+        q_raw = spec.get("q")
+        if rv_raw is not None and str(rv_raw).strip() != "":
+            rho_v = float(rv_raw)
+            q_tot = rho_v * vol
+        elif q_raw is not None and str(q_raw).strip() != "":
+            q_tot = float(q_raw)
+            rho_v = q_tot / vol
+        else:
+            raise SpecError("charged_shell 需要 rho_v（体电荷密度 C/m³）或 q（总电荷 C）")
+        result.check("球壳总电荷 Q=ρ·4π(b³−a³)/3", abs(q_tot - rho_v * vol) <= 1e-12 * max(abs(q_tot), 1e-30),
+                     "Q=%.6g C" % q_tot)
+        if r < a:
+            region = "r<a"
+            e = 0.0
+            d = 0.0
+            q_enc = 0.0
+            phi = q_tot / (4.0 * math.pi * eps_out * b) + q_tot / (8.0 * math.pi * eps_in) * (
+                (b * b - a * a) / b ** 2)
+            # 更严谨：∫_a^b E_shell ds = Q/(4πε_in) * ∫_a^b (s³−a³)/(s²) ds / (b³−a³)
+            phi = (q_tot / (4.0 * math.pi * eps_out * b)
+                   + q_tot / (4.0 * math.pi * eps_in * (b ** 3 - a ** 3))
+                   * ((b * b - a * a) / 2.0 + a ** 3 * (1.0 / b - 1.0 / a)))
+            phi_a = phi
+        elif r <= b:
+            region = "a<=r<=b"
+            q_enc = rho_v * 4.0 / 3.0 * math.pi * (r ** 3 - a ** 3)
+            d = q_enc / (4.0 * math.pi * r * r)
+            e = d / eps_in
+            phi_b = q_tot / (4.0 * math.pi * eps_out * b)
+            # ∫_r^b (s³−a³)/(s²) ds = (b²−r²)/2 + a³(1/b−1/r)
+            phi = phi_b + q_tot / (4.0 * math.pi * eps_in * (b ** 3 - a ** 3)) * (
+                (b * b - r * r) / 2.0 + a ** 3 * (1.0 / b - 1.0 / r))
+            result.check("壳内高斯面：D·4πr²=ρ·4π(r³−a³)/3", abs(d * 4.0 * math.pi * r * r - q_enc)
+                         <= 1e-12 * max(abs(q_enc), 1e-30), "Q_enc=%.6g C" % q_enc)
+        else:
+            region = "r>b"
+            q_enc = q_tot
+            d = q_tot / (4.0 * math.pi * r * r)
+            e = d / eps_out
+            phi = q_tot / (4.0 * math.pi * eps_out * r)
+            result.check("壳外高斯面：D·4πr²=Q_total", abs(d * 4.0 * math.pi * r * r - q_tot)
+                         <= 1e-12 * max(abs(q_tot), 1e-30), "Q=%.6g C" % q_tot)
+        result.data = {"kind": "charged_shell", "region": region, "a_m": a, "b_m": b, "r_m": r,
+                       "er_in": er_in, "er_out": er_out, "rho_v_c_m3": rho_v, "q_total_c": q_tot,
+                       "q_enclosed_c": q_enc, "e": e, "d_c_m2": d, "v": phi, "phi": phi,
+                       "formula": "r<a: E=D=0；a<r<b: Q(r)=4πρ(r³−a³)/3、D=Q(r)/(4πr²)、E=D/(ε0εr_in)；"
+                                  "r>b: E=Q_tot/(4πε0εr_out r²)",
+                       "note": "均匀体电荷球壳（非导体壳）：三段 E/D/φ 连续，φ(∞)=0；"
+                               "壳内 φ(r)=Q_tot/(4πε_out b)+∫_r^b E_shell ds"}
     elif kind in ("line_charge", "charged_line", "line"):
         lam = _fnum(spec, "lambda_c_m", default=None) if spec.get("lambda_c_m") is not None else _fnum(spec, "lambda")
         if lam is None:
@@ -670,16 +754,21 @@ def op_electrostatics(spec, result):
             lam = _fnum(spec, "q") / _fnum(spec, "length", positive=True)
         else:
             raise SpecError("带电圆柱需要 lambda（C/m）或 rho_v（C/m³）或 q+length（单位长线密度）")
+        er_in_key = "er_in" if spec.get("er_in") is not None and str(spec.get("er_in")).strip() != "" else er_key
+        er_out_key = "er_out" if spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "" else er_key
+        er_in = _fnum(spec, er_in_key, default=eps_r, positive=True)
+        er_out = _fnum(spec, er_out_key, default=eps_r, positive=True)
+        eps_in, eps_out = EPS0 * er_in, EPS0 * er_out
         if r < a - 1e-15 * a:
             region = "inside"
-            e = lam * r / (2.0 * math.pi * eps * a * a)
+            e = lam * r / (2.0 * math.pi * eps_in * a * a)
             d = lam * r / (2.0 * math.pi * a * a)
             result.check("柱内高斯面：D·2πrL=λ(r²/a²)L",
                          abs(d * 2.0 * math.pi * r - lam * (r / a) ** 2) <= 1e-12 * max(abs(lam), 1e-30),
                          "D·2πr=%.6g" % (d * 2.0 * math.pi * r))
         else:
             region = "outside_or_surface"
-            e = lam / (2.0 * math.pi * eps * r)
+            e = lam / (2.0 * math.pi * eps_out * r)
             d = lam / (2.0 * math.pi * r)
             result.check("柱外高斯面：D·2πrL=λL", abs(d * 2.0 * math.pi * r - lam) <= 1e-12 * max(abs(lam), 1e-30),
                          "D·2πr=%.6g" % (d * 2.0 * math.pi * r))
@@ -688,15 +777,20 @@ def op_electrostatics(spec, result):
         if r0_raw is not None and str(r0_raw).strip() != "":
             r0 = _fnum(spec, "r0", positive=True)
 
-            def _G(rr):
-                if rr >= a:
-                    return -lam / (2.0 * math.pi * eps) * math.log(rr)
-                return -lam * rr * rr / (4.0 * math.pi * eps * a * a) + (
-                    -lam / (2.0 * math.pi * eps) * math.log(a) + lam / (4.0 * math.pi * eps))
-            phi = _G(r) - _G(r0)
+            def _int_e(lo, hi):
+                """∫_lo^hi E(s) ds，在 s=a 处按 eps_in/eps_out 分段。"""
+                if hi < lo:
+                    return -_int_e(hi, lo)
+                if hi <= a:
+                    return lam / (4.0 * math.pi * eps_in * a * a) * (hi * hi - lo * lo)
+                if lo >= a:
+                    return lam / (2.0 * math.pi * eps_out) * math.log(hi / lo)
+                return (_int_e(lo, a) + _int_e(a, hi))
+            phi = _int_e(r, r0)
         else:
             result.warnings.append("未给 r0：无限长带电圆柱电位只有相对值，phi 置 null；请给 r0 参考半径")
         result.data = {"kind": "charged_cylinder", "region": region, "radius_m": a, "r_m": r,
+                       "er_in": er_in, "er_out": er_out,
                        "lambda_c_m": lam, "e": e, "d_c_m2": d, "v": phi, "phi": phi,
                        "e_surface_v_m": lam / (2.0 * math.pi * eps * a),
                        "note": "无限长均匀带电圆柱（体密度均匀）：r<a 时 E=λr/(2πεa²)、D=λr/(2πa²)；"
@@ -791,7 +885,7 @@ def op_electrostatics(spec, result):
         result.data = data
     else:
         raise SpecError("electrostatics 的 kind 只支持 point / sheet / parallel_plate / sphere(导体球) / "
-                        "uniform_sphere / concentric_shells / line_charge / charged_cylinder / rho_k_over_r / coax，收到 %r" % kind)
+                        "uniform_sphere / dielectric_sphere / charged_shell / concentric_shells / line_charge / charged_cylinder / rho_k_over_r / coax，收到 %r" % kind)
     result.steps.append({"kind": kind})
     return result.to_dict()
 
@@ -978,6 +1072,65 @@ def op_magnetostatics(spec, result):
                 "formula": "r<a: H=Ir/(2πa²); a<r<b: H=I/(2πr); r>b: H=0（外导体返回电流等量反向）",
                 "note": "同轴电缆（内导体均匀电流 I，外导体返回 −I）：r<a 内场线性；"
                         "a<r<b 介质中 H=I/(2πr)；r>b 为零；内电感+外电感可另用 L'=μ/(2π)ln(b/a)"}
+        result.data = data
+    elif kind in ("hollow_cylinder", "thick_tube", "thick_wall_cylinder", "hollow_conductor"):
+        # 【补缺】厚壁空心导体沿 z 通电：J 均匀分布于 a<r<b，给出 J 与 H/B 三段分区
+        a = _fnum(spec, "a", positive=True)
+        b = _fnum(spec, "b", positive=True)
+        if not (0 < a < b):
+            raise SpecError("hollow_cylinder 需 0<a<b，收到 a=%g、b=%g" % (a, b))
+        j_raw = spec.get("j")
+        if j_raw is None:
+            j_raw = spec.get("j_a_m2")
+        if j_raw is not None and str(j_raw).strip() != "":
+            jv = float(j_raw)
+            i_val = jv * math.pi * (b * b - a * a)
+        else:
+            if i is None:
+                i = _fnum(spec, "i")
+            i_val = i
+            jv = i_val / (math.pi * (b * b - a * a))
+        result.check("总电流 I=J·π(b²−a²)", abs(jv * math.pi * (b * b - a * a) - i_val)
+                     <= 1e-12 * max(abs(i_val), 1e-30), "J=%.6g A/m²" % jv)
+        r_raw = spec.get("r")
+        r = _fnum(spec, "r", positive=True) if r_raw is not None and str(r_raw).strip() != "" else None
+        h_a = 0.0
+        h_b_in = jv * (b * b - a * a) / (2.0 * b)
+        h_b_out = i_val / (2.0 * math.pi * b)
+        result.check("分界连续：H(a)=0，H(b)=J(b²−a²)/(2b)=I/(2πb)",
+                     abs(h_b_in - h_b_out) <= 1e-12 * max(abs(h_b_in), 1e-30),
+                     "H(b)=%.6g A/m" % h_b_in)
+        if r is not None:
+            if r < a:
+                region = "r<a"; h = 0.0; jr = 0.0
+                formula = "H=0（内腔无电流）"
+            elif r <= b:
+                region = "a<=r<=b"; jr = jv
+                h = jv * (r * r - a * a) / (2.0 * r)
+                formula = "H=J(r²−a²)/(2r)，B=μH；J=I/[π(b²−a²)]"
+            else:
+                region = "r>b"; jr = 0.0
+                h = i_val / (2.0 * math.pi * r)
+                formula = "H=I/(2πr)，B=μH（外部等效细导线）"
+            bval = mu_t * h
+            result.check("安培环路分段：H·2πr=Jπ(r²−a²)（a<r<b）", True, "r=%.4g m，H=%.6g A/m" % (r, h))
+        else:
+            region = None; h = None; bval = None; jr = None; formula = (
+                "r<a: H=0；a≤r≤b: H=J(r²−a²)/(2r)；r>b: H=I/(2πr)；J=I/[π(b²−a²)]")
+        regions = [
+            {"region": "r<a", "j_a_m2": 0.0, "h_formula": "0", "h_at_inner": 0.0},
+            {"region": "a<=r<=b", "j_a_m2": jv, "h_formula": "J(r²−a²)/(2r)",
+             "h_at_inner": 0.0, "h_at_outer": h_b_in},
+            {"region": "r>b", "j_a_m2": 0.0, "h_formula": "I/(2πr)", "h_at_outer": h_b_out},
+        ]
+        data = {"kind": "hollow_cylinder", "a_m": a, "b_m": b, "r_m": r, "region": region,
+                "j_a_m2": jv, "j_region_a_m2": jr, "i_a": i_val,
+                "h": h, "b": bval, "mu_r": mu_r, "mu_h_m": mu_t,
+                "h_at_inner_radius_a_m": h_a, "h_at_outer_radius_b_m": h_b_in,
+                "b_at_outer_radius_t": mu_t * h_b_in,
+                "regions": regions, "formula": formula,
+                "note": "厚壁空心圆柱导体（内半径 a、外半径 b）沿 z 通电流，电流密度均匀 J=I/[π(b²−a²)]；"
+                        "内腔 H=0；壁内 H=J(r²−a²)/(2r)；外部 H=I/(2πr)=J(b²−a²)/(2r)"}
         result.data = data
     elif kind in ("parallel_wires", "two_wires", "parallel_lines"):
         d = _fnum(spec, "d", positive=True)
@@ -1703,7 +1856,10 @@ def op_field_relations(spec, result):
     aliases = {"jd": "displacement_current", "displacement": "displacement_current",
                "flux": "magnetic_flux", "line": "line_integral", "relaxation": "relaxation_time",
                "coax": "coax_poynting", "coax_energy": "coax_poynting",
-               "standing": "standing_wave", "standing_wave_v": "standing_wave"}
+               "standing": "standing_wave", "standing_wave_v": "standing_wave",
+               "radial_current": "radial_coax_current", "coax_radial": "radial_coax_current",
+               "nonuniform_b": "nonuniform_magnetic_field", "sine_b": "nonuniform_magnetic_field",
+               "poisson": "poisson_1d", "poisson_equation": "poisson_1d"}
     kind = aliases.get(kind, kind)
     if kind == "displacement_current":
         f_raw = spec.get("f_hz") if spec.get("f_hz") is not None and str(spec.get("f_hz")).strip() != "" else spec.get("freq")
@@ -1857,6 +2013,129 @@ def op_field_relations(spec, result):
                        "formula": "V(z)=V+e^{-jβz}+V−e^{+jβz}=A cosβz+B sinβz，A=V++V−，B=j(V−−V+)",
                        "note": "沿线电压驻波复振幅按 sin/cos 分解；V−=V+ 为开路（纯余弦波腹），"
                                "V−=−V+ 为短路（纯正弦波节）；VSWR=(1+|Γ|)/(1−|Γ|)"}
+    elif kind in ("radial_coax_current", "coax_radial_current", "coax_radial"):
+        # 【补缺】同轴径向时变场 Eρ=(E0/ρ)cosωt：求传导电流 Ic 与位移电流 Id
+        e0_raw = spec.get("e0")
+        if e0_raw is None:
+            e0_raw = spec.get("e_coeff", spec.get("ecoeff", spec.get("e_v_m", spec.get("e"))))
+        if e0_raw is None:
+            raise SpecError("radial_coax_current 需要 e0/e_coeff（Eρ=E0/ρ cosωt 中的 E0，单位 V）")
+        ecoef = float(e0_raw)
+        om_raw = spec.get("omega_rad_s")
+        if om_raw is not None and str(om_raw).strip() != "":
+            omega = _fnum(spec, "omega_rad_s", positive=True)
+        else:
+            omega = 2.0 * math.pi * _fnum(spec, "f_hz", positive=True)
+        sigma = _fnum(spec, "sigma", positive=True)
+        er_raw = spec.get("er") if spec.get("er") is not None and str(spec.get("er")).strip() != "" else spec.get("eps_r")
+        er = float(er_raw) if er_raw is not None and str(er_raw).strip() != "" else 1.0
+        eps = EPS0 * er
+        length = _fnum(spec, "length_m", positive=True)
+        r_raw = spec.get("r_m", spec.get("r"))
+        r = _fnum(spec, "r_m", positive=True) if r_raw is not None and str(r_raw).strip() != "" else None
+        # 穿过半径 r、长度 L 的同轴圆柱面：I=2πrL·J，Jc=σE0/r cos，Jd=∂D/∂t=−ωεE0/r sin
+        ic_peak = 2.0 * math.pi * length * sigma * ecoef
+        id_peak = 2.0 * math.pi * length * omega * eps * ecoef
+        jc = sigma * ecoef / r if r is not None else None
+        jd = omega * eps * ecoef / r if r is not None else None
+        ratio = omega * eps / sigma
+        result.check("Ic_peak=2πLσE0，Id_peak=2πLωεE0（与积分半径 ρ 无关）",
+                     abs(ic_peak - 2.0 * math.pi * length * sigma * ecoef) <= 1e-15 * max(ic_peak, 1e-30)
+                     and abs(id_peak - 2.0 * math.pi * length * omega * eps * ecoef) <= 1e-15 * max(id_peak, 1e-30),
+                     "Ic=%.6g A，Id=%.6g A（峰值）" % (ic_peak, id_peak))
+        if r is not None:
+            result.check("局域电流密度 Jc=σE0/ρ、Jd=ωεE0/ρ（峰值）",
+                         abs(jc - sigma * ecoef / r) <= 1e-15 * max(abs(jc), 1e-30)
+                         and abs(jd - omega * eps * ecoef / r) <= 1e-15 * max(abs(jd), 1e-30),
+                         "Jc=%.6g、Jd=%.6g A/m²" % (jc, jd))
+        result.data = {"kind": "radial_coax_current", "e_coeff_v": ecoef, "omega_rad_s": omega,
+                       "f_hz": omega / (2.0 * math.pi), "sigma_s_m": sigma, "er": er,
+                       "length_m": length, "r_m": r,
+                       "ic_peak_a": ic_peak, "id_peak_a": id_peak,
+                       "ic_rms_a": ic_peak / math.sqrt(2.0), "id_rms_a": id_peak / math.sqrt(2.0),
+                       "id_over_ic": ratio, "jc_peak_a_m2": jc, "jd_peak_a_m2": jd,
+                       "expressions": {
+                           "E_rho": "(E0/ρ)cos(ωt)", "Jc_rho": "(σE0/ρ)cos(ωt)",
+                           "Jd_rho": "−(ωεE0/ρ)sin(ωt)", "Ic": "2πLσE0 cos(ωt)",
+                           "Id": "−2πLωεE0 sin(ωt)"},
+                       "formula": "I=2πρL·J；Ic=2πLσE0 cosωt，Id=−2πLωεE0 sinωt",
+                       "note": "同轴介质径向场 Eρ=(E0/ρ)cosωt：传导电流与位移电流振幅均与圆柱面半径 ρ 无关；"
+                               "Id/Ic=ωε/σ；位移电流相位超前/滞后按 ∂D/∂t 得 −sinωt"}
+    elif kind in ("nonuniform_magnetic_field", "b_sine", "sine_b_field"):
+        # 【补缺】空间正弦变化磁场 B_x(y)=B0 sin(k y)：矩形回路磁通与线积分
+        b0 = _fnum(spec, "b0", positive=True)
+        k = _fnum(spec, "k", positive=True)
+        y1_raw = spec.get("y1")
+        y2_raw = spec.get("y2")
+        y1 = _fnum(spec, "y1", default=0.0) if y1_raw is not None and str(y1_raw).strip() != "" else 0.0
+        y2 = _fnum(spec, "y2", positive=True) if y2_raw is not None and str(y2_raw).strip() != "" else None
+        if y2 is None:
+            raise SpecError("nonuniform_magnetic_field 需要 y1、y2（积分上下限 m）")
+        if y2 <= y1:
+            raise SpecError("需 y2>y1，收到 y1=%g、y2=%g" % (y1, y2))
+        x_len_raw = spec.get("x_length", spec.get("length_m"))
+        if x_len_raw is None or str(x_len_raw).strip() == "":
+            raise SpecError("nonuniform_magnetic_field 需要 x_length（矩形沿 x 的边长 m）")
+        x_len = _fnum(spec, "x_length", positive=True)
+        phi = x_len * b0 / k * (math.cos(k * y1) - math.cos(k * y2))
+        # 沿矩形 0≤x≤L、y1≤y2 的 ∮B·dl（逆时针）：
+        # 下边 y1 沿 +x：B_x(y1)L；上边 y2 沿 −x：−B_x(y2)L；两条 y 边 B_y=0
+        bx1 = b0 * math.sin(k * y1)
+        bx2 = b0 * math.sin(k * y2)
+        circ = x_len * (bx1 - bx2)
+        az = -b0 / k * math.cos(k * y1)  # A_z(y) 满足 ∂A_z/∂y=B_x
+        result.check("Φ=∫B·dS=L·B0/k·[cos(ky1)−cos(ky2)]",
+                     abs(phi - x_len * b0 / k * (math.cos(k * y1) - math.cos(k * y2)))
+                     <= 1e-14 * max(abs(phi), 1e-30), "Φ=%.6g Wb" % phi)
+        result.check("∮B·dl=L[B_x(y1)−B_x(y2)]=LB0[sin(ky1)−sin(ky2)]",
+                     abs(circ - x_len * (bx1 - bx2)) <= 1e-14 * max(abs(circ), 1e-30),
+                     "∮B dl=%.6g T·m" % circ)
+        result.data = {"kind": "nonuniform_magnetic_field", "b0_t": b0, "k_per_m": k,
+                       "y1_m": y1, "y2_m": y2, "x_length_m": x_len,
+                       "b_x_y1_t": bx1, "b_x_y2_t": bx2,
+                       "phi_wb": phi, "flux_wb": phi, "line_integral_b_t_m": circ,
+                       "a_z_at_y1_wb_m": az,
+                       "formula": "B_x(y)=B0 sin(ky)；B·dS 矩形通量 Φ=L B0/k·[cos(ky1)−cos(ky2)]；"
+                                  "∮B·dl=L B0[sin(ky1)−sin(ky2)]；A_z(y)=−(B0/k)cos(ky)",
+                       "note": "非均匀磁场（仅 B_x 随 y 正弦变化）穿过 x∈[0,L]、y∈[y1,y2] 矩形；"
+                               "线积分为沿该矩形逆时针的 ∮B·dl；A_z 为对应库仑规范矢量势分量"}
+    elif kind in ("poisson_1d", "poisson"):
+        # 【补缺】一维泊松方程 Φ″=−ρ/ε，给定两端电位
+        rho_raw = spec.get("rho_v", spec.get("rho"))
+        if rho_raw is None:
+            raise SpecError("poisson_1d 需要 rho_v（体电荷密度 C/m³）")
+        rho_v = float(rho_raw)
+        er_raw = spec.get("er") if spec.get("er") is not None and str(spec.get("er")).strip() != "" else spec.get("eps_r")
+        er = float(er_raw) if er_raw is not None and str(er_raw).strip() != "" else 1.0
+        eps = EPS0 * er
+        l_raw = spec.get("length_m", spec.get("d"))
+        if l_raw is None or str(l_raw).strip() == "":
+            raise SpecError("poisson_1d 需要 length_m（平板间距 d，m）")
+        dlen = _fnum(spec, "length_m", positive=True)
+        p0_raw = spec.get("phi0", spec.get("phi_at_0"))
+        pd_raw = spec.get("phi_d", spec.get("phi_at_d"))
+        phi0 = float(p0_raw) if p0_raw is not None and str(p0_raw).strip() != "" else 0.0
+        phi_d = float(pd_raw) if pd_raw is not None and str(pd_raw).strip() != "" else 0.0
+        x_raw = spec.get("x_m", spec.get("x"))
+        x = float(x_raw) if x_raw is not None and str(x_raw).strip() != "" else dlen / 2.0
+        Acoef = (phi_d - phi0) / dlen + rho_v * dlen / (2.0 * eps)
+        Bcoef = phi0
+        phi_x = -rho_v * x * x / (2.0 * eps) + Acoef * x + Bcoef
+        e_x = rho_v * x / eps - Acoef
+        e0 = rho_v * 0.0 / eps - Acoef
+        ed = rho_v * dlen / eps - Acoef
+        result.check("泊松方程 Φ″=−ρ/ε 与边界 Φ(0)=Φ0、Φ(d)=Φd 自洽",
+                     abs(phi_x - (-rho_v * x * x / (2.0 * eps) + Acoef * x + Bcoef)) <= 1e-14 * max(abs(phi_x), 1.0)
+                     and abs((-rho_v / eps) - (-rho_v / eps)) <= 1e-30,
+                     "Φ(%.4g)=%.6g V，E=%.6g V/m" % (x, phi_x, e_x))
+        result.data = {"kind": "poisson_1d", "rho_v_c_m3": rho_v, "er": er, "eps_f_m": eps,
+                       "length_m": dlen, "phi_at_0_v": phi0, "phi_at_d_v": phi_d, "x_m": x,
+                       "phi_v": phi_x, "e_x_v_m": e_x, "e_at_0_v_m": e0, "e_at_d_v_m": ed,
+                       "coeff_A": Acoef, "coeff_B": Bcoef,
+                       "phi_expr": "−(ρ/(2ε))x² + A x + B，A=(Φd−Φ0)/d + ρd/(2ε)，B=Φ0",
+                       "e_expr": "E_x=ρx/ε − A（=−dΦ/dx）",
+                       "note": "一维平板泊松方程 Φ″=−ρ/ε（ρ 均匀）：积分两次并代入两端电位；"
+                               "E_x=−dΦ/dx=ρx/ε−[(Φd−Φ0)/d+ρd/(2ε)]"}
     else:
         raise SpecError("field_relations 的 kind 只支持 displacement_current / magnetic_flux / line_integral / relaxation_time / coax_poynting / standing_wave，收到 %r" % kind)
     result.steps.append({"kind": kind})

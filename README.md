@@ -16,7 +16,7 @@
 
 > 版本 **3.8.12**
 >
-> **3.8.12 历年卷缺口大补（2026-12-24）**：`rf:transmission_line` 新增 `v_min` 反推 `|V+|`/`PL`；`rf:plane_wave` 支持任意双分量复矢量 `e_components`、给定 `gamma=α+jβ`、初相 `phi0_deg`；`rf:normal_incidence` 支持 `direction`、`pol_axis`、`e_components`；`em:electrostatics` 新增均匀/介质带电球、同心球壳、线电荷、带电圆柱、`ρ=k/r` 球壳与线电荷镜像；`em:magnetostatics` 新增轴线线电流、同轴/平行双线/圆环/空心面电流圆柱，`mu` 绝对磁导率生效；新增 `em:vector_calculus`（散度/旋度/梯度/方向导数/拉普拉斯/恒等式）与 `em:field_relations`（位移电流/磁通/线积分/弛豫时间/同轴能流/驻波 sin-cos 分解）；`em:maxwell_boundary` 支持场矢量法向/切向分解；新增 `kernel_v3812_cases.py`（53 项）。
+> **3.8.12 历年卷缺口大补（2026-12-24）**：`rf:transmission_line` 新增 `v_min` 反推 `|V+|`/`PL`；`rf:plane_wave` 支持任意双分量复矢量 `e_components`、给定 `gamma=α+jβ`、初相 `phi0_deg`；`rf:normal_incidence` 支持 `direction`、`pol_axis`、`e_components`；`em:electrostatics` 新增均匀/介质带电球、同心球壳、线电荷、带电圆柱、`ρ=k/r` 球壳与线电荷镜像；`em:magnetostatics` 新增轴线线电流、同轴/平行双线/圆环/空心面电流圆柱，`mu` 绝对磁导率生效；新增 `em:vector_calculus`（散度/旋度/梯度/方向导数/拉普拉斯/恒等式）与 `em:field_relations`（位移电流/磁通/线积分/弛豫时间/同轴能流/驻波 sin-cos 分解）；`em:maxwell_boundary` 支持场矢量法向/切向分解；新增 `kernel_v3812_cases.py`（53 项）；同日补丁（仍为 3.8.12）修复 `maxwell_boundary` 法向 E 误报、`plane_wave` 给 `gamma` 时 η/H/Sav、复矢量极化判定，并补 `charged_shell`、`hollow_cylinder`、`radial_coax_current`、`nonuniform_magnetic_field`、`poisson_1d`、部分 S 元反求与 `charged_cylinder` 双介质（`kernel_v3812_patch_cases.py` 27 项）。
 >
 > **3.8.11 电磁场复测收尾（2026-12-24）**：`rf:plane_wave` 新增 `pol_axis`（`x/y/z`，须垂直于传播方向，缺省保留默认横向轴），轴名/复振幅矢量/表达式/H=k̂×E 随极化轴自动切换，输出 `pol_axis/e_axis/h_axis`；有耗介质新增 `skin_effect_qualitative`（`δ∝1/√f`、电流集中在表面、有效电阻增大三空直答）；新增 `kernel_v3811_cases.py`（11 项）。
 >

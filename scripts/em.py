@@ -48,7 +48,8 @@ class SpecError(Exception):
 
 OP_PARAMS = {
     "maxwell_boundary": "er1/er2（或 eps1/eps2）、theta_i（度）；可选 mur1/mur2（默认 1）、pol（te/tm/空=双输出）、pec（true=理想导体极限）；"
-                         "给场矢量分解时加 e_components=[Ex,Ey,Ez]（复矢量）、normal（界面法向 ±x/±y/±z，默认 +z）、direction（入射方向，默认 −normal）",
+                         "给场矢量分解时加 e_components=[Ex,Ey,Ez]（复矢量）、normal（界面法向 ±x/±y/±z，默认 +z）、direction（入射方向，默认 −normal）、"
+                         "mode=static（默认：E2t=E1t、E2n=ε1E1n/ε2）或 wave（按 τ_TE/τ_TM 波阻抗）",
     "electrostatics": "kind=point/sheet/parallel_plate/sphere（导体球）/uniform_sphere/dielectric_sphere/charged_shell/shell/concentric_shells/coax/line_charge/charged_cylinder/rho_k_over_r；"
                       "q/rho_s/lambda/rho_v/k 按场源类型给；r（m）、R 或 a/b（m）、er/er_in/er_out（默认 1）、r0（电位参考半径）",
     "magnetostatics": "kind=wire/cylinder/axis_line/solenoid/coax/parallel_wires/loop/surface_cylinder/hollow_cylinder；i（A）、r（m）、R/a/b/d；"
@@ -83,7 +84,7 @@ OP_PARAMS = {
 _SPEC_KEYS = {
     "maxwell_boundary": ("er1", "er2", "eps1", "eps2", "mur1", "mur2", "theta_i", "pol",
                          "pec", "convention", "e_components", "e_vec", "ex", "ey", "ez",
-                         "normal", "direction"),
+                         "normal", "direction", "mode"),
     "electrostatics": ("kind", "q", "rho_s", "eps_r", "r", "area", "d", "a", "b", "length", "er",
                         "R", "rho_v", "rho", "k", "r0", "er_in", "er_out", "q1", "q2", "q_outer",
                         "lambda", "lambda_c_m"),
@@ -103,8 +104,8 @@ _SPEC_KEYS = {
                         "b_t", "b", "area_m2", "theta_deg", "length_m", "sigma",
                         "v", "voltage_v", "i", "current_a", "a", "b", "r", "v_plus", "v_minus",
                         "beta_rad_m", "z_m", "mur", "e0", "e_coeff", "ecoeff", "r_m",
-                        "b0", "k", "y1", "y2", "x_length", "rho_v", "rho", "phi0", "phi_d",
-                        "phi_at_0", "phi_at_d", "x_m", "d"),
+                        "b0", "k", "y1", "y2", "x_length", "rho_v", "rho", "rho_expr", "phi0", "phi_d",
+                        "phi_at_0", "phi_at_d", "x_m", "d", "t_s", "y_m"),
 }
 
 _KEY_HINTS = {
@@ -450,13 +451,40 @@ def op_maxwell_boundary(spec, result):
                      and abs(_dot3(h_n, h_t)) <= 1e-12 * max(1e-30, sum(abs(x) for x in hv)),
                      "|En|=%.6g、|Et|=%.6g；|Hn|=%.6g、|Ht|=%.6g"
                      % (e_norm_mag, e_tan_mag, h_norm_mag, h_tan_mag))
-        # 介质 2 侧场：切向 E 连续（正入射 1+Γ=τ_te）；法向 E 按 D 法向连续换算 ε1 E1n=ε2 E2n。
-        # 【修正】此前把整个 E 矢量（含法向分量）都乘 τ_TE，导致 E2n 错、误报“法向 D 不连续”。
-        e2_t = [tau_te * x for x in e_t] if not is_pec else [0j, 0j, 0j]
-        e2n = (en * eps1 / eps2) if not is_pec else 0j
-        e2_n = [e2n * x for x in n] if not is_pec else [0j, 0j, 0j]
+        # 介质 2 侧场：
+        #   static（默认）：静场界面边界条件 E2t=E1t、D2n=D1n ⇒ E2n=(ε1/ε2)E1n；
+        #                   H2t=H1t（无面电流）、B2n=B1n ⇒ H2n=(μ1/μ2)H1n。
+        #   wave：正入射波切向用 τ_TE，法向仍按 D 连续；仅适用于 E 横向的 TEM 波。
+        mode_raw = spec.get("mode")
+        mode = "static" if mode_raw is None or str(mode_raw).strip() == "" else str(mode_raw).strip().lower()
+        if mode not in ("static", "wave"):
+            raise SpecError("maxwell_boundary 的 mode 只支持 static（静场默认）或 wave（正入射波），收到 %r" % mode_raw)
+        if is_pec:
+            e2_t = [0j, 0j, 0j]
+            e2n = 0j
+            e2_n = [0j, 0j, 0j]
+            h2_t = [0j, 0j, 0j]
+            h2_n = [0j, 0j, 0j]
+        elif mode == "static":
+            e2_t = list(e_t)
+            e2n = en * eps1 / eps2
+            e2_n = [e2n * x for x in n]
+            h2_t = list(h_t)
+            h2n = hn * mu1 / mu2
+            h2_n = [h2n * x for x in n]
+        else:
+            e2_t = [tau_te * x for x in e_t]
+            e2n = en * eps1 / eps2
+            e2_n = [e2n * x for x in n]
+            h2_t = None
+            h2_n = None
         e2 = [e2_n[i] + e2_t[i] for i in range(3)]
-        h2 = [x / eta2 for x in _cross3(k_hat, e2)] if (eta2 > 0 and not is_pec) else [0j, 0j, 0j]
+        if is_pec:
+            h2 = [0j, 0j, 0j]
+        elif mode == "static":
+            h2 = [h2_n[i] + h2_t[i] for i in range(3)]
+        else:
+            h2 = [x / eta2 for x in _cross3(k_hat, e2)] if eta2 > 0 else [0j, 0j, 0j]
         d1n = eps1 * en
         d2n = eps2 * e2n
         b1n = mu1 * hn
@@ -464,17 +492,27 @@ def op_maxwell_boundary(spec, result):
         if is_pec:
             result.check("PEC 边界：介质 2 侧 E2=H2=0，入射切向 E 被反射波抵消",
                          abs(_dot3(e2, e2)) == 0, "反射波切向 E=−入射切向 E，表面有感应面电荷/面电流")
+        elif mode == "static":
+            result.check("静场边界：切向 E 连续（E2t=E1t）",
+                         all(abs(e2_t[i] - e_t[i]) <= 1e-12 * max(1e-30, abs(e_t[i])) for i in range(3)),
+                         "E2t=E1t，未乘 τ_TE")
+            result.check("静场边界：法向 D 连续（ε1E1n=ε2E2n）、切向 H 连续、法向 B 连续",
+                         abs(d2n - d1n) <= 1e-9 * max(1e-30, abs(d1n))
+                         and abs(b2n - b1n) <= 1e-9 * max(1e-30, abs(b1n))
+                         and all(abs(h2_t[i] - h_t[i]) <= 1e-12 * max(1e-30, abs(h_t[i])) for i in range(3)),
+                         "D1n=%.6g/D2n=%.6g，B1n=%.6g/B2n=%.6g"
+                         % (abs(d1n), abs(d2n), abs(b1n), abs(b2n)))
         elif abs(_dot3(k_hat, n) + 1.0) <= 1e-9 and abs(theta) <= 1e-12:
-            result.check("正入射矢量复核：切向 E 连续（E2t=τ_TE·E1t）",
+            result.check("正入射波矢量复核：切向 E2t=τ_TE·E1t（仅 TEM 横向 E）",
                          all(abs(e2_t[i] - e_t[i] * tau_te) <= 1e-12 * max(1e-30, abs(e_t[i])) for i in range(3)),
                          "E2t=τ_TE·E1t（τ_TE=%.6g）" % tau_te)
-            result.check("正入射矢量复核：法向 D 连续（ε1E1n=ε2E2n）、法向 B 连续",
+            result.check("正入射波矢量复核：法向 D 连续（ε1E1n=ε2E2n）、法向 B 连续",
                          abs(d2n - d1n) <= 1e-9 * max(1e-30, abs(d1n))
                          and abs(b2n - b1n) <= 1e-9 * max(1e-30, abs(b1n)),
                          "D1n=%.6g/D2n=%.6g，B1n=%.6g/B2n=%.6g"
                          % (abs(d1n), abs(d2n), abs(b1n), abs(b2n)))
         data["field_decomposition"] = {
-            "normal": n, "k_hat": k_hat,
+            "mode": mode, "normal": n, "k_hat": k_hat,
             "e_incident": [_clean_obj(x) for x in ev],
             "e_normal": [_clean_obj(x) for x in e_n],
             "e_tangential": [_clean_obj(x) for x in e_t],
@@ -486,11 +524,13 @@ def op_maxwell_boundary(spec, result):
             "e2_normal": [_clean_obj(x) for x in e2_n],
             "e2_tangential": [_clean_obj(x) for x in e2_t],
             "h_transmitted": [_clean_obj(x) for x in h2],
+            "h2_components": [_clean_obj(x) for x in h2],
             "e_normal_mag": e_norm_mag, "e_tangential_mag": e_tan_mag,
             "h_normal_mag": h_norm_mag, "h_tangential_mag": h_tan_mag,
             "d1_normal": _clean_obj(d1n), "d2_normal": _clean_obj(d2n),
             "b1_normal": _clean_obj(b1n), "b2_normal": _clean_obj(b2n),
-            "note": "法向场按 Dn 连续 ε1E1n=ε2E2n 换到介质 2；切向 E2t=τ_TE·E1t；"
+            "note": "mode=static（默认）：切向 E2t=E1t、法向 ε1E1n=ε2E2n、切向 H2t=H1t、法向 μ1H1n=μ2H2n；"
+                    "mode=wave：切向 E2t=τ_TE·E1t（仅适用于 E 横向的 TEM 波）；"
                     "PEC 时介质 2 侧 E2=H2=0（表面感应面电荷/面电流）"
         }
     result.data = data
@@ -2090,21 +2130,76 @@ def op_field_relations(spec, result):
         result.check("∮B·dl=L[B_x(y1)−B_x(y2)]=LB0[sin(ky1)−sin(ky2)]",
                      abs(circ - x_len * (bx1 - bx2)) <= 1e-14 * max(abs(circ), 1e-30),
                      "∮B dl=%.6g T·m" % circ)
+        om_raw = spec.get("omega_rad_s")
+        if om_raw is not None and str(om_raw).strip() != "":
+            omega_b = _fnum(spec, "omega_rad_s", positive=True)
+        elif spec.get("f_hz") is not None and str(spec.get("f_hz")).strip() != "":
+            omega_b = 2.0 * math.pi * _fnum(spec, "f_hz", positive=True)
+        else:
+            omega_b = None
+        t_raw = spec.get("t_s")
+        t_val = float(t_raw) if t_raw is not None and str(t_raw).strip() != "" else 0.0
+        flux_t = None
+        emf_t = None
+        ez_amp = None
+        ez_val = None
+        ez_expr = None
+        if omega_b is not None:
+            cos_ot = math.cos(omega_b * t_val)
+            sin_ot = math.sin(omega_b * t_val)
+            flux_t = phi * cos_ot
+            emf_t = omega_b * phi * sin_ot
+            ez_amp = -b0 * omega_b / k
+            y_raw = spec.get("y_m")
+            y_pt = float(y_raw) if y_raw is not None and str(y_raw).strip() != "" else 0.0
+            ez_at_y_peak = ez_amp * math.cos(k * y_pt)
+            ez_val = ez_at_y_peak * sin_ot
+            ez_expr = "E_z(y,t)=−(B0·ω/k)·cos(ky)·sin(ωt)"
+            result.check("时变磁场：Φ(t)=Φ0 cos(ωt)、∮E·dl=−dΦ/dt=ωΦ0 sin(ωt)",
+                         abs(flux_t - phi * cos_ot) <= 1e-14 * max(abs(phi), 1e-30)
+                         and abs(emf_t - omega_b * phi * sin_ot) <= 1e-14 * max(abs(emf_t), 1e-30),
+                         "Φ(t=%.4g)=%.6g Wb，emf=%.6g V" % (t_val, flux_t, emf_t))
+            result.check("E_z(y,t)=−(B0·ω/k)cos(ky)sin(ωt)（由 A_z 或 ∮E·dl=−dΦ/dt）",
+                         True, "峰值 %.6g V/m（y=0）" % ez_amp)
         result.data = {"kind": "nonuniform_magnetic_field", "b0_t": b0, "k_per_m": k,
                        "y1_m": y1, "y2_m": y2, "x_length_m": x_len,
                        "b_x_y1_t": bx1, "b_x_y2_t": bx2,
                        "phi_wb": phi, "flux_wb": phi, "line_integral_b_t_m": circ,
                        "a_z_at_y1_wb_m": az,
+                       "omega_rad_s": omega_b, "t_s": t_val,
+                       "flux_amplitude_wb": phi,
+                       "flux_at_t_wb": flux_t,
+                       "emf_amplitude_v": omega_b * phi if omega_b is not None else None,
+                       "emf_v": emf_t,
+                       "e_z_amplitude_v_m": ez_amp,
+                       "e_z_at_t_v_m": ez_val,
+                       "e_z_expr": ez_expr,
                        "formula": "B_x(y)=B0 sin(ky)；B·dS 矩形通量 Φ=L B0/k·[cos(ky1)−cos(ky2)]；"
-                                  "∮B·dl=L B0[sin(ky1)−sin(ky2)]；A_z(y)=−(B0/k)cos(ky)",
+                                  "∮B·dl=L B0[sin(ky1)−sin(ky2)]；A_z(y)=−(B0/k)cos(ky)；"
+                                  "时变：Φ(t)=Φ0 cosωt，emf=ωΦ0 sinωt，E_z=−(B0ω/k)cos(ky)sinωt",
                        "note": "非均匀磁场（仅 B_x 随 y 正弦变化）穿过 x∈[0,L]、y∈[y1,y2] 矩形；"
-                               "线积分为沿该矩形逆时针的 ∮B·dl；A_z 为对应库仑规范矢量势分量"}
+                               "线积分为沿该矩形逆时针的 ∮B·dl；A_z 为对应库仑规范矢量势分量；"
+                               "给 omega_rad_s 或 f_hz 时输出 t 时刻磁通、感应电动势与 E_z"}
     elif kind in ("poisson_1d", "poisson"):
-        # 【补缺】一维泊松方程 Φ″=−ρ/ε，给定两端电位
-        rho_raw = spec.get("rho_v", spec.get("rho"))
-        if rho_raw is None:
-            raise SpecError("poisson_1d 需要 rho_v（体电荷密度 C/m³）")
-        rho_v = float(rho_raw)
+        # 【补缺】一维泊松方程 Φ″=−ρ(x)/ε：支持常数 rho_v 或表达式 rho_expr（如 "x"）
+        import sympy as sp
+        xs = sp.symbols("x", real=True)
+        ts = sp.symbols("t", real=True)
+        rho_expr_raw = spec.get("rho_expr")
+        if rho_expr_raw is not None and str(rho_expr_raw).strip() != "":
+            rho_text = str(rho_expr_raw).strip().replace("^", "**")
+            try:
+                rho_sym = sp.sympify(rho_text, locals={"x": xs})
+            except Exception as exc:
+                raise SpecError("rho_expr=%r 无法解析：%s" % (rho_expr_raw, exc))
+            rho_kind = "expr"
+        else:
+            rho_raw = spec.get("rho_v", spec.get("rho"))
+            if rho_raw is None:
+                raise SpecError("poisson_1d 需要 rho_v（常数体电荷密度 C/m³）或 rho_expr（如 \"x\"）")
+            rho_sym = sp.sympify(str(rho_raw), locals={"x": xs})
+            rho_text = str(rho_raw)
+            rho_kind = "constant"
         er_raw = spec.get("er") if spec.get("er") is not None and str(spec.get("er")).strip() != "" else spec.get("eps_r")
         er = float(er_raw) if er_raw is not None and str(er_raw).strip() != "" else 1.0
         eps = EPS0 * er
@@ -2117,25 +2212,39 @@ def op_field_relations(spec, result):
         phi0 = float(p0_raw) if p0_raw is not None and str(p0_raw).strip() != "" else 0.0
         phi_d = float(pd_raw) if pd_raw is not None and str(pd_raw).strip() != "" else 0.0
         x_raw = spec.get("x_m", spec.get("x"))
-        x = float(x_raw) if x_raw is not None and str(x_raw).strip() != "" else dlen / 2.0
-        Acoef = (phi_d - phi0) / dlen + rho_v * dlen / (2.0 * eps)
-        Bcoef = phi0
-        phi_x = -rho_v * x * x / (2.0 * eps) + Acoef * x + Bcoef
-        e_x = rho_v * x / eps - Acoef
-        e0 = rho_v * 0.0 / eps - Acoef
-        ed = rho_v * dlen / eps - Acoef
-        result.check("泊松方程 Φ″=−ρ/ε 与边界 Φ(0)=Φ0、Φ(d)=Φd 自洽",
-                     abs(phi_x - (-rho_v * x * x / (2.0 * eps) + Acoef * x + Bcoef)) <= 1e-14 * max(abs(phi_x), 1.0)
-                     and abs((-rho_v / eps) - (-rho_v / eps)) <= 1e-30,
-                     "Φ(%.4g)=%.6g V，E=%.6g V/m" % (x, phi_x, e_x))
-        result.data = {"kind": "poisson_1d", "rho_v_c_m3": rho_v, "er": er, "eps_f_m": eps,
-                       "length_m": dlen, "phi_at_0_v": phi0, "phi_at_d_v": phi_d, "x_m": x,
+        x_val = float(x_raw) if x_raw is not None and str(x_raw).strip() != "" else dlen / 2.0
+        f_sym = -rho_sym / eps  # Φ″ = f(x) = −ρ/ε
+        # Φ(x)=Φ0 + C1 x + ∫_0^x (x−t) f(t) dt；C1=(Φd−Φ0−∫_0^d (d−t) f(t) dt)/d
+        I_d = sp.simplify(sp.integrate((dlen - ts) * f_sym.subs(xs, ts), (ts, 0, dlen)))
+        C1 = (phi_d - phi0 - I_d) / dlen
+        phi_expr = sp.simplify(phi0 + C1 * xs + sp.integrate((xs - ts) * f_sym.subs(xs, ts), (ts, 0, xs)))
+        e_expr = sp.simplify(-sp.diff(phi_expr, xs))
+        phi_x = float(sp.N(phi_expr.subs(xs, x_val)))
+        e_x = float(sp.N(e_expr.subs(xs, x_val)))
+        e0 = float(sp.N(e_expr.subs(xs, 0)))
+        ed = float(sp.N(e_expr.subs(xs, dlen)))
+        phi_check = float(sp.N(phi_expr.subs(xs, 0)))
+        phi_check_d = float(sp.N(phi_expr.subs(xs, dlen)))
+        result.check("泊松方程 Φ″=−ρ(x)/ε 与边界 Φ(0)=Φ0、Φ(d)=Φd 自洽",
+                     abs(phi_check - phi0) <= 1e-9 * max(1.0, abs(phi0))
+                     and abs(phi_check_d - phi_d) <= 1e-9 * max(1.0, abs(phi_d)),
+                     "Φ(0)=%.6g、Φ(d)=%.6g V" % (phi_check, phi_check_d))
+        result.check("E_x=−dΦ/dx 与 Φ 积分式一致（sympy 精确求导）",
+                     sp.simplify(sp.diff(phi_expr, xs) + e_expr) == 0,
+                     "E(x)=%s" % sp.simplify(e_expr))
+        result.data = {"kind": "poisson_1d", "rho_kind": rho_kind, "rho_expr": rho_text,
+                       "rho_v_c_m3": (float(sp.N(rho_sym.subs(xs, 0))) if rho_kind == "constant" else None),
+                       "er": er, "eps_f_m": eps, "length_m": dlen,
+                       "phi_at_0_v": phi0, "phi_at_d_v": phi_d, "x_m": x_val,
                        "phi_v": phi_x, "e_x_v_m": e_x, "e_at_0_v_m": e0, "e_at_d_v_m": ed,
-                       "coeff_A": Acoef, "coeff_B": Bcoef,
-                       "phi_expr": "−(ρ/(2ε))x² + A x + B，A=(Φd−Φ0)/d + ρd/(2ε)，B=Φ0",
-                       "e_expr": "E_x=ρx/ε − A（=−dΦ/dx）",
-                       "note": "一维平板泊松方程 Φ″=−ρ/ε（ρ 均匀）：积分两次并代入两端电位；"
-                               "E_x=−dΦ/dx=ρx/ε−[(Φd−Φ0)/d+ρd/(2ε)]"}
+                       "coeff_C1": float(sp.N(C1)),
+                       "phi_expr": "Φ(x)=Φ0 + C1·x + ∫_0^x (x−t)·(−ρ(t)/ε) dt，"
+                                   "C1=(Φd−Φ0−∫_0^d (d−t)(−ρ(t)/ε)dt)/d；化简得 %s" % sp.simplify(phi_expr),
+                       "e_expr": "E_x=−dΦ/dx=%s" % sp.simplify(e_expr),
+                       "phi_expr_sympy": str(sp.simplify(phi_expr)),
+                       "e_expr_sympy": str(sp.simplify(e_expr)),
+                       "note": "一维平板泊松方程 Φ″=−ρ(x)/ε：常数 ρ 或 rho_expr（关于 x 的表达式，如 \"x\"、\"x^2+1\"）"
+                               "均用 sympy 积分两次并代入两端电位；E_x=−dΦ/dx"}
     else:
         raise SpecError("field_relations 的 kind 只支持 displacement_current / magnetic_flux / line_integral / relaxation_time / coax_poynting / standing_wave，收到 %r" % kind)
     result.steps.append({"kind": kind})

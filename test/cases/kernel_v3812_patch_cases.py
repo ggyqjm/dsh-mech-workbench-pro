@@ -184,6 +184,40 @@ check("s_params 给 S11、S21：反求 S12=S21、S22=−S11*S21/S21*",
       d and close(abs(cx(d["s12"]) - cx(d["s21"])), 0.0, abs_=1e-12) and close(s22.real, 0.5, 1e-6),
       d and d["s22"])
 
+# 11. 第二轮复测补漏：静场切向 E、rho(x)=x、时变非均匀磁场、仅 S11 反求
+d = data("em", {"op": "maxwell_boundary", "er1": 1, "er2": 5, "e_components": [10, 40, 50],
+                "normal": "x"})
+if d and d.get("field_decomposition"):
+    e2 = [cx(c) for c in d["field_decomposition"]["e2_components"]]
+    check("maxwell_boundary 默认 static：E1=(10,40,50)→E2=(2,40,50)",
+          close(e2[0].real, 2.0) and close(e2[1].real, 40.0) and close(e2[2].real, 50.0),
+          [c.real for c in e2])
+else:
+    check("maxwell_boundary 默认 static：E1=(10,40,50)→E2=(2,40,50)", False, d)
+
+d = data("em", {"op": "field_relations", "kind": "poisson_1d", "rho_expr": "x", "er": 1,
+                "length_m": 1, "phi0": 0, "phi_d": 0, "x_m": 0.5})
+check("poisson_1d 支持 rho_expr=\"x\"（sympy 双积分）",
+      d and close(d["phi_v"], (1 / (6 * EPS0)) * 0.5 * (1 - 0.25)) and close(d["e_x_v_m"], (1 / (6 * EPS0)) * (3 * 0.25 - 1)),
+      d and d["phi_v"])
+
+om_b = 1e5
+d = data("em", {"op": "field_relations", "kind": "nonuniform_magnetic_field", "b0": 1.0, "k": 5e-3,
+                "y1": 0.0, "y2": 1.0, "x_length": 2.0, "omega_rad_s": om_b, "t_s": 2e-6})
+phi0_b = 2.0 / 5e-3 * (1 - math.cos(5e-3))
+check("nonuniform_magnetic_field 时变：Φ(t)=Φ0 cosωt",
+      d and close(d["flux_at_t_wb"], phi0_b * math.cos(om_b * 2e-6)), d and d["flux_at_t_wb"])
+check("nonuniform_magnetic_field 时变：emf=ωΦ0 sinωt、E_z 输出",
+      d and close(d["emf_v"], om_b * phi0_b * math.sin(om_b * 2e-6))
+      and close(d["e_z_amplitude_v_m"], -1.0 * om_b / 5e-3), d and d["emf_v"])
+
+d = data("rf", {"op": "s_params", "s11": "0.7071067811865476", "reciprocal": True, "lossless": True})
+check("s_params 仅给 S11=1/√2：给出 ± 两组符号解",
+      d and len(d.get("solutions") or []) == 2
+      and close(abs(cx(d["solutions"][0]["s21"])), math.sqrt(0.5))
+      and close(abs(cx(d["solutions"][1]["s21"])), math.sqrt(0.5))
+      and close(cx(d["s22"]).real, -math.sqrt(0.5)), d and d.get("solutions"))
+
 print("\n%d checks, %d failures" % (CHECKS, len(FAILURES)))
 if FAILURES:
     print("FAILED:", "; ".join(FAILURES))

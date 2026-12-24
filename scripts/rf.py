@@ -1973,6 +1973,7 @@ def op_s_params(spec, result):
     s_present = [_given(k) for k in s_keys]
     solved_missing = []
     assumptions = []
+    solutions = []
     if all(s_present):
         s11, s12, s21, s22 = (_cnum(spec, k) for k in s_keys)
         form = "s"
@@ -2006,6 +2007,22 @@ def op_s_params(spec, result):
             vals["s21"] = cmath.rect(r21, theta)
             vals["s12"] = vals["s21"]
             solved_missing.extend(["s21", "s12"])
+        if (vals["s11"] is not None and vals["s21"] is None and vals["s12"] is None
+                and vals["s22"] is None and assume_loss and assume_rec):
+            # 只给 S11：无耗互易下 |S21|=√(1−|S11|²)，取 S21 实数相位的两组符号解
+            if abs(vals["s11"]) > 1.0 + 1e-12:
+                raise SpecError("|S11|>1：无耗无源网络不可能，收到 %r" % spec.get("s11"))
+            r21 = math.sqrt(max(0.0, 1.0 - abs(vals["s11"]) ** 2))
+            for sgn, label in ((1.0, "plus"), (-1.0, "minus")):
+                s21c = complex(sgn * r21, 0.0)
+                s22c = -(vals["s11"].conjugate())
+                solutions.append({"branch": label, "s12": _cx(s21c), "s21": _cx(s21c),
+                                  "s22": _cx(s22c)})
+            vals["s21"] = complex(r21, 0.0)
+            vals["s12"] = complex(r21, 0.0)
+            vals["s22"] = -(vals["s11"].conjugate())
+            solved_missing.extend(["s21", "s12", "s22"])
+            assumptions.append("只给 S11：取 S21 为实数相位的两组符号解；一般相位族 S21→S21·e^{jθ}")
         missing = [k for k in s_keys if vals[k] is None]
         if missing:
             raise SpecError("s_params 缺少 %s：部分 S 元反求需要同时给足互补元并声明 reciprocal/lossless "
@@ -2081,6 +2098,10 @@ def op_s_params(spec, result):
                    "s11": _cx(s11), "s21": _cx(s21), "s12": _cx(s12), "s22": _cx(s22),
                    "reciprocal": reciprocal, "passive": passive,
                    "solved_missing": solved_missing, "assumptions": assumptions,
+                   "solutions": solutions,
+                   "alternate_solution": solutions[1] if len(solutions) > 1 else None,
+                   "solution_note": ("只给 S11 时无耗互易有相位族；已列 S21 实数相位 ± 两组符号解"
+                                     if solutions else None),
                    "lossless": lossless, "lossy": lossy,
                    "unitarity_error": max(abs(passive_p1 - 1.0),
                                          abs(passive_p2 - 1.0), col_orth),

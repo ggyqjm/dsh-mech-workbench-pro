@@ -8281,6 +8281,7 @@
      "无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）": 1
     },
     "data": {
+     "alternate_solution": null,
      "assumptions": {
       "len": 0,
       "head": []
@@ -8326,6 +8327,11 @@
       "im": 0.03,
       "re": -0.05
      },
+     "solution_note": null,
+     "solutions": {
+      "len": 0,
+      "head": []
+     },
      "solved_missing": {
       "len": 0,
       "head": []
@@ -8341,7 +8347,7 @@
      "head": []
     }
    },
-   "sha256": "719d46bb501c63246385ed96d4eec03488cd7d226ab3d4f5f3f2d30b8b82a999"
+   "sha256": "1e8cfb5b7499bd87aae5b2567cc9a04929a4d445d6354991a1369bc9d997aec4"
   },
   {
    "id": "rf:smith_chart",
@@ -25545,6 +25551,7 @@
      "无耗互易二端口：|S21|=√(1−|S11|²)（端口1 列功率归一）": 1
     },
     "data": {
+     "alternate_solution": null,
      "assumptions": {
       "len": 0,
       "head": []
@@ -25590,6 +25597,11 @@
       "im": 0.0,
       "re": 0.0
      },
+     "solution_note": null,
+     "solutions": {
+      "len": 0,
+      "head": []
+     },
      "solved_missing": {
       "len": 0,
       "head": []
@@ -25601,7 +25613,7 @@
     },
     "ok": "true"
    },
-   "sha256": "09341b4f2a92e71a7f974b8f0f6884de3eeee35f367b1095f7d1e927c02d6cdb"
+   "sha256": "575ee743866d919ded9aa572a5b5736ed85778bf4e21ab236a60f84e726321c5"
   },
   {
    "id": "rf:transmission_line#zl=0,length=lambda/4",

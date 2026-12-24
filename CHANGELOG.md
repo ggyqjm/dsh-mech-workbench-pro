@@ -17,6 +17,13 @@
 - `rf:s_params`：支持部分 S 元 + `reciprocal/lossless=true` 反求未知 S 元（S12/S21/S22/S11），输出 `solved_missing/assumptions`。
 - 新增 `test/cases/kernel_v3812_patch_cases.py`（27 项独立解析复算）。
 
+### v3.8.12 补丁（第二轮复测后修复，版本号保持 3.8.12，2026-12-24）
+- `em:maxwell_boundary`：新增 `mode`，默认 `static` 按静场边界 `E2t=E1t`、`E2n=ε1E1n/ε2`、`H2t=H1t`、`H2n=μ1H1n/μ2`；仅在显式 `mode="wave"` 时才乘 `τ_TE`。P16-三 `er1=1, er2=5, E1=(10,40,50), normal=x` 现输出 `E2=(2,40,50)` V/m，8 条 checks 全过。
+- `em:field_relations`：`poisson_1d` 支持 `rho_expr`（如 `"x"`）用 sympy 对 Φ″=−ρ(x)/ε 精确积分两次并解边值，输出 `phi_expr_sympy/e_expr_sympy`；常数 `rho_v` 仍兼容。
+- `em:field_relations`：`nonuniform_magnetic_field` 支持 `omega_rad_s`/`f_hz`、`t_s`、`y_m`，输出 `flux_at_t_wb`、`emf_v`、`emf_amplitude_v`、`e_z_amplitude_v_m`、`e_z_at_t_v_m`、`e_z_expr`（Φ(t)=Φ0cosωt、emf=ωΦ0sinωt、E_z=−(B0ω/k)cos(ky)sinωt）。
+- `rf:s_params`：仅给 `S11` 且 `reciprocal/lossless=true` 时可反求，输出 `|S21|=√(1−|S11|²)`、`S12=S21`、`S22=−S11*`，并给 `solutions` 两组符号解（`S21=±√(1−|S11|²)`）与 `alternate_solution`、`solution_note`。
+- `test/cases/kernel_v3812_patch_cases.py` 增至 32 项独立解析复算（新增 5 项）。
+
 ### 新增与修复
 - `rf:transmission_line`：新增 `v_min`（/`vmin`）输入，`|V+|=Vmin/(1−|Γ|)`、`Vmax=Vmin·VSWR`，继续输出 `p_load_w`；与 `v_max`/`v_plus` 同时给报错。
 - `rf:plane_wave`：新增 `e_components`（/`e_vec`/`ex,ey,ez`）任意横向复矢量输入、`gamma` 直接给 α+jβ、`phi0_deg` 初相；校验 E⊥k；`Sav=½|E|²Re(1/η*)` 有功口径；`e_phasor_v_m/h_phasor_v_m` 与表达式同步。

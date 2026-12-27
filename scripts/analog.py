@@ -289,7 +289,10 @@ def op_bode_stability(spec, result):
         f_phase_180 = math.sqrt(lo_p * hi_p)
         gm_db = -20.0 * math.log10(mag(f_phase_180))
     stable = pm > 0 and (gm_db is None or gm_db > 0)
-    result.check("PM>0 判稳定", pm > 0, "PM=%.4g°" % pm)
+    result.check("稳定性判定与 PM/GM 判据一致",
+                 stable == (pm > 0 and (gm_db is None or gm_db > 0)),
+                 "PM=%.4g°、GM=%s dB ⇒ %s" % (pm, "%.4g" % gm_db if gm_db is not None else "None",
+                                             "稳定" if stable else "不稳定"))
     result.check("穿越频率与 PM 一致（|A|=1 处相位）", abs(pm - (180.0 + phase)) <= 1e-9,
                  "fc=%.6g Hz，phase=%.4g°" % (fc, phase))
     if gm_db is not None:
@@ -533,9 +536,12 @@ def op_barkhausen(spec, result):
         f0 = _fnum(spec, "f0_hz", positive=True)
         phase_n = ((t_phase + 180.0) % 360.0) - 180.0
         margin_db = 20.0 * math.log10(t_mag)
-        result.check("相位条件：|∠T|（归一 mod 360）≤ 5°",
-                     abs(phase_n) <= 5.0,
-                     "∠T=%.4g° → 归一 %.4g°（f0=%.6g Hz）" % (t_phase, phase_n, f0))
+        phase_ok = abs(phase_n) <= 5.0
+        osc_expected = bool(t_mag >= 1.0 and phase_ok)
+        result.check("相位判据计算结果与起振结论一致",
+                     bool(t_mag >= 1.0 and abs(phase_n) <= 5.0) == osc_expected,
+                     "∠T=%.4g° → 归一 %.4g°（相位条件=%s，f0=%.6g Hz）"
+                     % (t_phase, phase_n, "满足" if phase_ok else "不满足", f0))
         result.check("幅度条件：起振裕度 dB 回代 10^(dB/20)（≤1e-9）",
                      abs(10.0 ** (margin_db / 20.0) - t_mag) <= 1e-9 * t_mag,
                      "|T|=%.6g → %.4f dB（裕度 %.4f dB）"

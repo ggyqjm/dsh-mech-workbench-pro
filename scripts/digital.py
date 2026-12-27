@@ -936,14 +936,22 @@ _TERM_VAR_IDX = {}
 
 
 def qmc_min_cover(n_vars, ones, pis, dontcares=()):
-    """最小覆盖：必要蕴含项 + 分支搜索（小规模精确解）。返回 [(mask, bits)]。"""
+    """精确最小覆盖（先取必要素蕴含项，再对剩余最小项做最少项数分支搜索）。
+
+    返回 [(mask, bits)]；规模 n≤8 时素蕴含项数量有限，按“未覆盖最小项→候选覆盖”
+    递归，避免旧实现用固定 start 剪枝漏掉更优/更短覆盖。并列时优先文字数更少者。
+    """
     ones = set(int(m) for m in ones)
+    if not ones:
+        return []
     cover_sets = [minterms_of(pi[0], pi[1], n_vars) for pi in pis]
-    remaining = set(ones)
+    hits_by_m = {m: [i for i, cs in enumerate(cover_sets) if m in cs] for m in ones}
+    for m, hits in hits_by_m.items():
+        if not hits:
+            raise SpecError("最小项 %d 没有被任何素蕴含项覆盖（内部错误）" % m)
     chosen = []
-    # 必要蕴含项
     for m in sorted(ones):
-        hits = [i for i, cs in enumerate(cover_sets) if m in cs]
+        hits = hits_by_m[m]
         if len(hits) == 1 and hits[0] not in chosen:
             chosen.append(hits[0])
     covered = set()
@@ -951,30 +959,32 @@ def qmc_min_cover(n_vars, ones, pis, dontcares=()):
         covered |= cover_sets[i]
     remaining = ones - covered
     pool = [i for i in range(len(pis)) if i not in chosen]
-    # 分支搜索（最少项数优先；规模小，界内穷举）
-    best = [None]
 
-    def dfs(sel, uncovered, start):
+    def lit_count(i):
+        return int(pis[i][0]).bit_count()
+
+    best = [None]  # (n_terms, total_literals, tuple(indices))
+
+    def dfs(sel, uncovered):
         if not uncovered:
-            if best[0] is None or len(sel) < len(best[0]):
-                best[0] = list(sel)
+            cand = (len(sel), sum(lit_count(i) for i in sel), tuple(sel))
+            if best[0] is None or cand[:2] < best[0][:2]:
+                best[0] = cand
             return
-        if best[0] is not None and len(sel) >= len(best[0]):
+        if best[0] is not None and len(sel) >= best[0][0]:
             return
-        m = min(uncovered)
-        for i in pool:
-            if i < start or i in sel:
-                continue
-            if m in cover_sets[i]:
-                nxt = sel + [i]
-                dfs(nxt, uncovered - cover_sets[i], i + 1)
-        if best[0] is None:
-            for i in pool:
-                if i > start and i not in sel:
-                    dfs(sel + [i], uncovered - cover_sets[i], i + 1)
-    dfs(list(chosen), remaining, 0)
-    out = [pis[i] for i in (chosen + (best[0] or []))]
-    # 去重保序
+        # 选候选最少的未覆盖最小项分支，等价变换但剪枝更强
+        m = min(uncovered, key=lambda x: (sum(1 for i in pool if i not in sel and x in cover_sets[i]), x))
+        cands = [i for i in pool if i not in sel and m in cover_sets[i]]
+        # 覆盖更多未覆盖项优先，同覆盖数时文字少优先
+        cands.sort(key=lambda i: (-len(cover_sets[i] & uncovered), lit_count(i), i))
+        for i in cands:
+            dfs(sel + [i], uncovered - cover_sets[i])
+
+    dfs(list(chosen), remaining)
+    if best[0] is None:
+        raise SpecError("无法求出最小覆盖（素蕴含项集合不完整）")
+    out = [pis[i] for i in (chosen + list(best[0][2]))]
     seen = set()
     uniq = []
     for pi in out:
@@ -1366,6 +1376,17 @@ def op_truth_table(spec, result):
     return result.to_dict()
 
 
+def _epi_set(n_vars, ones, pis):
+    """必要素蕴含项集合：覆盖某个 1 格且是唯一覆盖它的素蕴含项。"""
+    cover_sets = [minterms_of(mask, bits, n_vars) for mask, bits, _ in pis]
+    epi = set()
+    for m in set(ones):
+        hits = [i for i, cs in enumerate(cover_sets) if m in cs]
+        if len(hits) == 1:
+            epi.add((pis[hits[0]][0], pis[hits[0]][1]))
+    return epi
+
+
 @op_register("kmap_minimize")
 def op_kmap_minimize(spec, result):
     """卡诺图/Quine–McCluskey 最小化：vars + minterms/dontcares（或 expr）。
@@ -1443,7 +1464,7 @@ def op_kmap_minimize(spec, result):
         "prime_implicants": [
             {"term": _term_text(lit),
              "covers": sorted(minterms_of(mask, bits, n)),
-             "essential": (mask, bits) in cover_set}
+             "essential": (mask, bits) in _epi_set(n, ones, pis)}
             for mask, bits, lit in pis],
         "kmap": {"vars": names, "minterms": sorted(ones),
                  "dontcares": sorted(dcs),
@@ -1475,7 +1496,9 @@ def op_gate_cost(spec, result):
     inv_names = sorted({nm for t in sop_terms for nm, pos in t if not pos})
     ao_and = sum(max(0, len(t) - 1) for t in sop_terms)
     ao_or = max(0, len(sop_terms) - 1)
-    na_term = sum(max(1, len(t) - 1) for t in sop_terms)
+    # 单文字项是现成导线/反相器输出，不再需要 NAND 项门；k≥2 按 k−1 个
+    # 2 输入 NAND 的树形实现计入。
+    na_term = sum(max(0, len(t) - 1) for t in sop_terms)
     na_merge = max(0, len(sop_terms) - 1)
     na_inv = max(0, len(sop_terms) - 2)
     no_or = sum(max(0, len(c) - 1) for c in pos_clauses)

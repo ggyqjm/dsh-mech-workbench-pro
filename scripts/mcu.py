@@ -37,9 +37,8 @@ class SpecError(Exception):
 
 
 OP_PARAMS = {
-    "uart_baud": "f_osc_hz（晶振 Hz）、baud（目标波特率）；可选 double_speed（默认 false，U2X）",
-    "timer_config": "f_clk_hz（定时器时钟 Hz）、prescaler（分频）、t_target_s（目标定时）或 counts；"
-                    "可选 bits（默认 16）",
+    "uart_baud": "f_osc_hz（晶振/外设时钟 Hz）、baud；可选 variant（avr 默认/mcs51/stm32）、double_speed/smod、machine_cycles（8051 默认 12）、pclk_hz/oversampling（STM32）",
+    "timer_config": "f_clk_hz（定时器时钟 Hz）、prescaler、t_target_s 或 counts；可选 bits（默认 16）、variant（generic 默认/mcs51/stm32/avr）、timer_mode（8051: 1/2/0）、machine_cycles（8051 默认 12）",
     "adc_spec": "vref（参考电压 V）、n_bits（位数）；可选 f_sample_hz、r_in_ohm、c_hold_f",
     "pwm_config": "f_clk_hz、prescaler；给 n_bits（默认 8）或 f_target_hz 反解 TOP",
     "i2c_timing": "mode（standard/fast）；可选 vdd、vol、iol_a、tr_s、c_bus_f",
@@ -150,8 +149,9 @@ def op_register(*names):
 
 
 _SPEC_KEYS = {
-    "uart_baud": ("f_osc_hz", "baud", "double_speed"),
-    "timer_config": ("f_clk_hz", "prescaler", "t_target_s", "counts", "bits"),
+    "uart_baud": ("f_osc_hz", "baud", "double_speed", "variant", "smod", "machine_cycles",
+                  "pclk_hz", "oversampling"),
+    "timer_config": ("f_clk_hz", "prescaler", "t_target_s", "counts", "bits", "variant", "timer_mode", "machine_cycles"),
     "adc_spec": ("vref", "n_bits", "f_sample_hz", "r_in_ohm", "c_hold_f"),
     "pwm_config": ("f_clk_hz", "prescaler", "n_bits", "f_target_hz"),
     "i2c_timing": ("mode", "vdd", "vol", "iol_a", "tr_s", "c_bus_f"),
@@ -203,9 +203,67 @@ def _unknown_key_warnings(spec, op):
 # ---------------------------------------------------------------------
 @op_register("uart_baud", "uart")
 def op_uart_baud(spec, result):
-    f_osc = _fnum(spec, "f_osc_hz", positive=True)
+    """串口波特率：AVR UBRR / 8051 定时器1方式2 / STM32 USARTDIV 三种口径。"""
+    variant = str(spec.get("variant") or "avr").strip().lower()
+    if variant not in ("avr", "mcs51", "8051", "stm32"):
+        raise SpecError("variant 只支持 avr / mcs51 / stm32，收到 %r" % spec.get("variant"))
     baud = _fnum(spec, "baud", positive=True)
     double = bool(spec.get("double_speed"))
+    if variant == "stm32":
+        f_osc = _fnum(spec, "f_osc_hz", default=spec.get("pclk_hz"), positive=True)
+    else:
+        f_osc = _fnum(spec, "f_osc_hz", positive=True)
+    if variant == "mcs51" or variant == "8051":
+        variant = "mcs51"
+        smod = int(spec.get("smod", 1 if double else 0))
+        if smod not in (0, 1):
+            raise SpecError("8051 smod 只能是 0 或 1，收到 %r" % smod)
+        machine_cycles = _fnum(spec, "machine_cycles", default=12.0, positive=True)
+        timer_clk = f_osc / machine_cycles
+        reload_raw = 256.0 - (2 ** smod) * timer_clk / (32.0 * baud)
+        reload = int(round(reload_raw))
+        if reload < 0 or reload > 255:
+            raise SpecError("8051 TH1 重装值 %.3f 超出 [0, 255]：请核对晶振/波特率/SMOD" % reload_raw)
+        actual = (2 ** smod) * timer_clk / (32.0 * (256.0 - reload))
+        error_pct = (actual - baud) / baud * 100.0
+        result.check("TH1 反推波特率 = 2^SMOD·f_timer/(32·(256−TH1))",
+                     abs(actual - (2 ** smod) * timer_clk / (32.0 * (256 - reload)))
+                     <= 1e-12 * actual, "实际 %.4f Bd" % actual)
+        if abs(error_pct) > 2.0:
+            result.warnings.append("波特率误差 %+.3f%% > 2%%：建议换晶振或改用 SMOD=1" % error_pct)
+        result.data = {"variant": "mcs51", "f_osc_hz": f_osc, "machine_cycles": machine_cycles,
+                       "timer_clk_hz": timer_clk, "smod": smod, "baud_target": baud,
+                       "th1_reload": reload, "th1_raw": reload_raw, "baud_actual": actual,
+                       "error_pct": error_pct,
+                       "note": "8051 串口方式1/3（定时器1方式2）：TH1=256−2^SMOD·f_timer/(32·baud)，"
+                               "f_timer=f_osc/machine_cycles（经典 12T）；SMOD=1 波特率加倍"}
+        result.steps.append({"TH1": reload, "实际": "%.4f Bd" % actual,
+                             "误差": "%+.4f%%" % error_pct})
+        return result.to_dict()
+    if variant == "stm32":
+        pclk = _fnum(spec, "pclk_hz", default=f_osc, positive=True)
+        oversampling = int(spec.get("oversampling", 16))
+        if oversampling not in (8, 16):
+            raise SpecError("STM32 oversampling 只支持 8 或 16，收到 %r" % oversampling)
+        usartdiv_raw = pclk / (oversampling * baud)
+        brr = int(round(usartdiv_raw))
+        if brr < 1 or brr > 65535:
+            raise SpecError("STM32 BRR=%d 超出 [1, 65535]" % brr)
+        actual = pclk / (oversampling * brr)
+        error_pct = (actual - baud) / baud * 100.0
+        result.check("BRR 反推波特率 = f_pclk/(OVER8/16·BRR)",
+                     abs(actual - pclk / (oversampling * brr)) <= 1e-12 * actual,
+                     "实际 %.4f Bd" % actual)
+        if abs(error_pct) > 2.0:
+            result.warnings.append("波特率误差 %+.3f%% > 2%%：请核对 PCLK 与分频" % error_pct)
+        result.data = {"variant": "stm32", "pclk_hz": pclk, "oversampling": oversampling,
+                       "baud_target": baud, "brr": brr, "brr_raw": usartdiv_raw,
+                       "baud_actual": actual, "error_pct": error_pct,
+                       "note": "STM32 USART BRR 整数近似：BRR=round(f_pclk/(16·baud))（OVER8=0）；"
+                               "OVER8=1 时按 8 倍过采样；小数分频误差未逐位展开"}
+        result.steps.append({"BRR": brr, "实际": "%.4f Bd" % actual,
+                             "误差": "%+.4f%%" % error_pct})
+        return result.to_dict()
     divisor = 8.0 if double else 16.0
     ubrr_raw = f_osc / (divisor * baud) - 1.0
     ubrr = int(round(ubrr_raw))
@@ -214,11 +272,9 @@ def op_uart_baud(spec, result):
                         % (ubrr_raw, f_osc, baud))
     actual = f_osc / (divisor * (ubrr + 1))
     error_pct = (actual - baud) / baud * 100.0
-    # 复核 1：UBRR 反推波特率
     result.check("UBRR 反推波特率一致（≤1e-12 相对）",
                  abs(actual - f_osc / (divisor * (ubrr + 1))) <= 1e-12 * actual,
                  "实际 %.4f Bd" % actual)
-    # 复核 2：误差定义 = (实际−目标)/目标
     result.check("误差百分比重算一致（≤1e-9）",
                  abs(error_pct - (actual - baud) / baud * 100.0) <= 1e-9,
                  "误差 %+.4f%%" % error_pct)
@@ -227,10 +283,10 @@ def op_uart_baud(spec, result):
                                "建议改用双倍速或换晶振）" % error_pct)
     if 1e-19 <= abs(error_pct) <= 1e-5:
         result.warnings.append("量级哨兵：误差 %.4g%% 落 1e-19~1e-5 窗，有效数字完整" % abs(error_pct))
-    result.data = {"f_osc_hz": f_osc, "baud_target": baud, "double_speed": double,
-                   "ubrr": ubrr, "ubrr_raw": ubrr_raw, "baud_actual": actual,
-                   "error_pct": error_pct,
-                   "note": "UBRR=round(f/(16·baud))−1（U2X 时 8）；"
+    result.data = {"variant": "avr", "f_osc_hz": f_osc, "baud_target": baud,
+                   "double_speed": double, "ubrr": ubrr, "ubrr_raw": ubrr_raw,
+                   "baud_actual": actual, "error_pct": error_pct,
+                   "note": "AVR：UBRR=round(f/(16·baud))−1（U2X 时 8）；"
                            "实际波特率=f/(16·(UBRR+1))；误差 >2% 给 warning"}
     result.steps.append({"UBRR": ubrr, "实际": "%.4f Bd" % actual,
                          "误差": "%+.4f%%" % error_pct})
@@ -242,8 +298,57 @@ def op_uart_baud(spec, result):
 # ---------------------------------------------------------------------
 @op_register("timer_config", "timer")
 def op_timer_config(spec, result):
+    """定时器初值/周期：通用向上计数、8051 方式0/1/2、STM32/AVR 自动重装口径。"""
+    variant = str(spec.get("variant") or "generic").strip().lower()
+    if variant not in ("generic", "avr", "stm32", "mcs51", "8051", "stc8h"):
+        raise SpecError("variant 只支持 generic / avr / stm32 / mcs51 / stc8h，收到 %r" % spec.get("variant"))
+    is_stc8h = variant == "stc8h"
+    if variant in ("8051", "stc8h"):
+        variant = "mcs51"
     f_clk = _fnum(spec, "f_clk_hz", positive=True)
-    prescaler = _fnum(spec, "prescaler", positive=True)
+    prescaler = _fnum(spec, "prescaler", default=1.0, positive=True)
+    if variant == "mcs51":
+        mode = int(spec.get("timer_mode", 1))
+        if mode not in (0, 1, 2):
+            raise SpecError("8051 timer_mode 只支持 0（13 位）/1（16 位）/2（8 位自动重装），收到 %r" % mode)
+        bits = {0: 13, 1: 16, 2: 8}[mode]
+        machine_cycles = _fnum(spec, "machine_cycles",
+                              default=(1.0 if is_stc8h else 12.0), positive=True)
+        f_timer = f_clk / (prescaler * machine_cycles)
+        modulus = {0: 8192, 1: 65536, 2: 256}[mode]
+        raw_key = "th1_tl1" if mode in (0, 1) else "th1"
+        if spec.get("counts") is not None:
+            counts = _int(spec, "counts")
+            if counts < 0 or counts >= modulus:
+                raise SpecError("8051 计数初值超出范围 [0, %d]，收到 %d" % (modulus - 1, counts))
+            period = (modulus - counts) / f_timer
+            target_val = None
+        else:
+            target_val = _fnum(spec, "t_target_s", positive=True)
+            raw = modulus - target_val * f_timer
+            counts = int(round(raw))
+            if counts < 0 or counts >= modulus:
+                raise SpecError("8051 计数初值 %.2f 超出 [0, %d]：请改分频或方式" % (raw, modulus - 1))
+            period = (modulus - counts) / f_timer
+        max_period = modulus / f_timer
+        result.check("8051 周期=(模值−初值)/f_timer 回代一致",
+                     abs(period - (modulus - counts) / f_timer) <= 1e-12 * period,
+                     "周期 %.6g s，f_timer=%.6g Hz" % (period, f_timer))
+        n_overflow = 1 if period <= max_period else int(math.ceil(period / max_period))
+        if n_overflow > 1:
+            result.warnings.append("目标周期超过单次溢出范围：需 %d 次溢出中断累计" % n_overflow)
+        result.data = {"variant": ("stc8h" if is_stc8h else "mcs51"), "timer_mode": mode, "bits": bits,
+                       "f_clk_hz": f_clk, "prescaler": prescaler,
+                       "machine_cycles": machine_cycles, "f_timer_hz": f_timer,
+                       "counts": counts, "initial_value": counts, raw_key: counts,
+                       "modulus": modulus, "period_s": period,
+                       "period_target_s": target_val, "max_period_s": max_period,
+                       "overflow_count": n_overflow,
+                       "note": "8051：方式1 的16位计数初值=65536−t·f_timer，"
+                               "方式2 的8位重装初值=256−t·f_timer，方式0为13位；"
+                               "f_timer=f_clk/(prescaler·machine_cycles)（经典 12T，STC8H 可给 1）"}
+        result.steps.append({"初值": counts, "周期": "%.6g s" % period})
+        return result.to_dict()
     bits = _int(spec, "bits", default=16)
     if not 8 <= bits <= 32:
         raise SpecError("bits 应在 [8, 32]，收到 %d" % bits)
@@ -261,16 +366,14 @@ def op_timer_config(spec, result):
         period = (counts + 1) * prescaler / f_clk
     max_period = (1 << bits) * prescaler / f_clk
     n_overflow = 1 if period <= max_period else int(math.ceil(period / max_period))
-    # 复核 1：counts 回代周期
     result.check("counts 回代周期一致（≤1e-12 相对）",
                  abs(period - (counts + 1) * prescaler / f_clk) <= 1e-12 * period,
                  "周期 %.6g s" % period)
-    # 复核 2：最大定时范围 = 2^bits·pre/f
     result.check("最大定时 = 2^bits·pre/f_clk", abs(max_period - (1 << bits) * prescaler / f_clk)
                  <= 1e-12 * max_period, "最大 %.6g s" % max_period)
     if n_overflow > 1:
         result.warnings.append("目标周期超过单次溢出范围：需 %d 次溢出中断累计" % n_overflow)
-    result.data = {"f_clk_hz": f_clk, "prescaler": prescaler, "bits": bits,
+    result.data = {"variant": variant, "f_clk_hz": f_clk, "prescaler": prescaler, "bits": bits,
                    "counts": counts, "period_s": period, "period_target_s":
                    _fnum(spec, "t_target_s") if spec.get("t_target_s") is not None else None,
                    "max_period_s": max_period, "overflow_count": n_overflow,
@@ -300,21 +403,36 @@ def op_adc_spec(spec, result):
     result.check("ENOB=(SNR−1.76)/6.02 与 n 一致（≤1e-12）", abs(enob - n_bits) <= 1e-12,
                  "ENOB=%.4f bit" % enob)
     settling = None
+    settling_tau = (n_bits + 1.0) * math.log(2.0)
     r_in = spec.get("r_in_ohm")
     c_hold = spec.get("c_hold_f")
     if r_in is not None and c_hold is not None:
         r_in_f = _fnum(spec, "r_in_ohm", positive=True)
         c_f = _fnum(spec, "c_hold_f", positive=True)
-        settling = 9.0 * r_in_f * c_f  # 12 bit 建立到 0.5 LSB 约需 9τ
-        result.check("采样保持建立时间 ≈ 9τ（12 bit 半 LSB 判据）",
-                     settling > 0, "t_s=%.3g s" % settling)
+        tau = r_in_f * c_f
+        settling = settling_tau * tau  # (n+1)·ln2·τ 才能建立到半 LSB
+        result.check("采样保持建立时间 = (n+1)·ln2·τ（半 LSB 判据）",
+                     abs(settling - settling_tau * tau) <= 1e-12 * settling,
+                     "τ=%.3g s，t_s=%.3g s（n=%d）" % (tau, settling, n_bits))
+    fs = None
+    sample_period = None
+    if spec.get("f_sample_hz") is not None:
+        fs = _fnum(spec, "f_sample_hz", positive=True)
+        sample_period = 1.0 / fs
+        if settling is not None and settling > sample_period:
+            result.warnings.append(
+                "采样率过高：建立时间 %.3g s 大于采样周期 %.3g s，采样值未建立到半 LSB"
+                % (settling, sample_period))
     if n_bits >= 16:
         result.warnings.append("n_bits=%d 为理论上限：实际 ADC 受 ENOB/噪声限制" % n_bits)
     result.data = {"vref_v": vref, "n_bits": n_bits, "levels": 2 ** n_bits,
                    "lsb_v": lsb, "lsb_mv": lsb_mv, "quant_error_pm_v": lsb / 2.0,
                    "snr_db": snr_db, "enob_bits": enob, "settling_s": settling,
+                   "settling_tau": settling_tau if settling is not None else None,
+                   "f_sample_hz": fs, "sample_period_s": sample_period,
+                   "nyquist_hz": (fs / 2.0) if fs is not None else None,
                    "note": "LSB=Vref/2^n；量化误差 ±½LSB；SNR=6.02n+1.76 dB（满幅正弦）；"
-                           "ENOB=(SNR−1.76)/6.02"}
+                           "ENOB=(SNR−1.76)/6.02；建立时间=(n+1)·ln2·R·C（半 LSB）"}
     result.steps.append({"LSB": "%.4f mV" % lsb_mv, "SNR": "%.2f dB" % snr_db})
     return result.to_dict()
 
@@ -331,27 +449,34 @@ def op_pwm_config(spec, result):
         top_raw = f_clk / (prescaler * f_target) - 1.0
         top = int(round(top_raw))
         if top < 0 or top > 65535:
-            raise SpecError("反解 TOP=%d 超出 [0, 65535]" % top)
-        n_bits = int(round(math.log2(top + 1))) if top + 1 > 0 else 0
+            raise SpecError("反解 TOP=%.3f 超出 [0, 65535]：请调 prescaler 或无法精确达到该频率"
+                            % top_raw)
+        # TOP 不一定是 2^m-1：分辨率是 log2(TOP+1) 位，不能强行取整成“位数”
+        n_bits = int(math.ceil(math.log2(top + 1))) if top + 1 > 0 else 0
+        resolution_bits = math.log2(top + 1) if top + 1 > 0 else 0.0
         f_actual = f_clk / (prescaler * (top + 1))
     else:
         n_bits = _int(spec, "n_bits", default=8)
         if not 1 <= n_bits <= 16:
             raise SpecError("n_bits 应在 [1, 16]，收到 %d" % n_bits)
         top = (1 << n_bits) - 1
+        resolution_bits = float(n_bits)
         f_actual = f_clk / (prescaler * (top + 1))
     duty_step = 1.0 / (top + 1)
     # 复核 1：f 回代
     result.check("f=f_clk/(pre·(TOP+1)) 回代一致", abs(f_actual - f_clk / (prescaler * (top + 1)))
                  <= 1e-12 * f_actual, "f=%.6g Hz" % f_actual)
-    # 复核 2：分辨率位数 vs TOP
-    result.check("分辨率 n=log2(TOP+1) 自洽", abs((1 << n_bits) - (top + 1)) <= 1
-                 if spec.get("f_target_hz") is None else True,
-                 "n=%d、TOP=%d" % (n_bits, top))
+    # 复核 2：分辨率 = log2(TOP+1)，反解分支不强求 TOP=2^m−1
+    result.check("分辨率 resolution_bits=log2(TOP+1) 自洽",
+                 abs(resolution_bits - math.log2(top + 1)) <= 1e-12 if top + 1 > 0 else False,
+                 "resolution=%.4f bit、TOP=%d" % (resolution_bits, top))
     if f_actual < 20.0:
         result.warnings.append("PWM 频率 %.3g Hz < 20 Hz：人眼会看到闪烁/电机抖动" % f_actual)
     result.data = {"f_clk_hz": f_clk, "prescaler": prescaler, "n_bits": n_bits,
-                   "top": top, "f_pwm_hz": f_actual, "duty_step": duty_step,
+                   "resolution_bits": resolution_bits, "top": top, "f_target_hz":
+                   _fnum(spec, "f_target_hz") if spec.get("f_target_hz") is not None else None,
+                   "f_pwm_hz": f_actual, "f_error_pct": ((f_actual - _fnum(spec, "f_target_hz")) / _fnum(spec, "f_target_hz") * 100.0)
+                   if spec.get("f_target_hz") is not None else None, "duty_step": duty_step,
                    "duty_error_max": duty_step / 2.0,
                    "note": "快速 PWM：f=f_clk/(pre·(TOP+1))；8 位 TOP=255；"
                            "占空比量化台阶 1/(TOP+1)"}
@@ -575,7 +700,7 @@ _MCU_VECTORS = {
                 "note": "Cortex-M4：与 M3 相同的向量表布局"},
     "8051": {"fixed": {"int0": 0x0003, "timer0": 0x000B, "int1": 0x0013,
                        "timer1": 0x001B, "uart": 0x0023},
-             "note": "8051 五个中断源向量固定，两级优先级"},
+             "note": "8051 五个中断源向量固定，传统 8051 两级优先级（1 高于 0，同级按查询顺序）"},
     "avr": {"fixed": {"reset": 0x0000, "int0": 0x0002, "int1": 0x0004,
                       "pcint0": 0x0006, "timer0_ovf": 0x0010},
             "note": "ATmega328P 向量地址以字为单位（2 字节/字）"},
@@ -601,7 +726,7 @@ _MCU_VECTORS = {
 
 @op_register("interrupt")
 def op_interrupt(spec, result):
-    """中断向量地址、响应顺序与现场保护（STM32F1/F4、8051、AVR 通用口径）。"""
+    """中断向量、响应顺序与抢占：区分 Cortex-M（数值越小越高）、8051/STC8H（数值越大越高）。"""
     variant = str(spec.get("variant") or "stm32f1").strip().lower()
     if variant not in _MCU_VECTORS:
         raise SpecError("variant 只支持 stm32f1 / stm32f4 / 8051 / avr / stc8h，收到 %r" % variant)
@@ -610,6 +735,9 @@ def op_interrupt(spec, result):
     if not isinstance(sources, list) or not sources:
         raise SpecError("缺少必需参数 'sources'（[{name, irq 或固定向量名, priority}]）；"
                         "本 op 需要：%s" % OP_PARAMS.get("interrupt"))
+    # 优先级方向：Cortex-M/AVR 数值越小越高；8051/STC8H 数值越大越高
+    high_is_big = variant in ("8051", "stc8h")
+    fixed_low = {"int2", "int3", "timer2", "timer3", "timer4"} if variant == "stc8h" else set()
     rows = []
     for k, item in enumerate(sources):
         if not isinstance(item, dict):
@@ -640,20 +768,40 @@ def op_interrupt(spec, result):
             if irq < 0 or irq > 200:
                 raise SpecError("sources[%d].irq=%d 超出合理范围 0-200" % (k, irq))
             addr = info["base"] + (info["irq_offset"] + irq) * info["step"]
+        # 合法优先级范围校验（传统 8051 两级；STC8H 四级；Cortex 0..15）
+        if variant == "8051" and priority not in (0.0, 1.0):
+            raise SpecError("传统 8051 只有两级优先级 [0,1]（1 高于 0），收到 priority=%r" % priority)
+        if variant == "stc8h" and priority not in (0.0, 1.0, 2.0, 3.0):
+            raise SpecError("STC8H 优先级为 0~3 级（0 最低、3 最高），收到 %r" % priority)
+        if variant in ("stm32f1", "stm32f4") and not (0 <= priority <= 15):
+            raise SpecError("Cortex-M NVIC 抢占优先级范围为 0~15，收到 %r" % priority)
+        effective = priority
+        overridden = False
+        if variant == "stc8h" and name.lower() in fixed_low:
+            effective = -1.0
+            overridden = True
         rows.append({"name": name, "irq": irq, "priority": priority,
+                     "effective_priority": effective, "fixed_lowest": overridden,
                      "pending": pending, "vector_addr": addr})
-    # 同抢占优先级时：固定向量 8051/AVR/STC8H 按向量地址升序（硬件自然优先级），
-    # Cortex-M 按 IRQ 号升序（与向量地址同序）
+    # 同抢占优先级时按固定向量/IRQ 号升序（硬件自然优先级）
     def _tie_key(r):
         return r["irq"] if r["irq"] is not None else r["vector_addr"]
+
+    def _pri_key(r):
+        p = r["effective_priority"]
+        return -p if high_is_big else p
+
     order = sorted([r for r in rows if r["pending"]],
-                   key=lambda r: (r["priority"], _tie_key(r)))
+                   key=lambda r: (_pri_key(r), _tie_key(r)))
     response = [r["name"] for r in order]
     running = spec.get("running_priority")
     nested = []
     if running is not None and str(running).strip():
         cur = float(running)
-        nested = [r["name"] for r in order if r["priority"] < cur]
+        if high_is_big:
+            nested = [r["name"] for r in order if r["effective_priority"] > cur]
+        else:
+            nested = [r["name"] for r in order if r["effective_priority"] < cur]
     if "fixed" in info:
         result.check("向量地址与 %s 固定向量表一致" % variant,
                      all(r["vector_addr"] == info["fixed"][r["name"].lower()] for r in rows),
@@ -662,16 +810,26 @@ def op_interrupt(spec, result):
         result.check("向量地址=base+(16+irq)×4（Cortex-M）",
                      all(r["vector_addr"] == info["base"] + (16 + r["irq"]) * 4 for r in rows),
                      "；".join("%s=0x%08X" % (r["name"], r["vector_addr"]) for r in rows))
-    monotonic = all((order[i]["priority"], _tie_key(order[i]))
-                    <= (order[i + 1]["priority"], _tie_key(order[i + 1]))
+    monotonic = all((_pri_key(order[i]), _tie_key(order[i]))
+                    <= (_pri_key(order[i + 1]), _tie_key(order[i + 1]))
                     for i in range(len(order) - 1))
-    result.check("响应顺序按抢占优先级升序、同优先级按 IRQ 号", monotonic,
+    result.check("响应顺序按抢占优先级（%s优先）+ 同优先级按固定查询/IRQ 号升序"
+                 % ("大数" if high_is_big else "小数"), monotonic,
                  "顺序：%s" % " → ".join(response))
     if running is not None and str(running).strip():
-        result.check("嵌套判据：新中断优先级数值更小才可抢占", True,
-                     "可抢占：%s" % ("、".join(nested) or "（无）"))
+        expect = ([r["name"] for r in order if r["effective_priority"] > cur]
+                  if high_is_big else [r["name"] for r in order if r["effective_priority"] < cur])
+        result.check("嵌套判据：新中断优先级%s当前优先级才可抢占"
+                     % ("高于" if high_is_big else "高于（数值更小）"),
+                     nested == expect,
+                     "可抢占：%s（%s：运行级=%g）"
+                     % ("、".join(nested) or "（无）", variant, cur))
+    if any(r["fixed_lowest"] for r in rows):
+        result.warnings.append("STC8H 的 INT2/INT3/TIMER2/TIMER3/TIMER4 固定为最低优先级，"
+                               "已强制按最低级参与排序（忽略输入 priority）")
     result.data = {"variant": variant, "sources": rows, "response_order": response,
                    "nested": nested,
+                   "priority_direction": "higher_number_higher" if high_is_big else "lower_number_higher",
                    "context_save": ["PC", "xPSR", "R0-R3", "R12", "LR"] if "fixed" not in info
                    else ["PC", "PSW/ACC 等由硬件压栈"],
                    "note": "%s；%s" % (variant, info["note"])}
@@ -996,6 +1154,9 @@ def op_memory_map(spec, result):
             raise SpecError("bit_num 应在 [0, 7]，收到 %d" % bit_num)
         if byte_offset < 0 or byte_offset >= _MM_BITBAND_SPAN:
             raise SpecError("byte_offset 应在 [0, 1 MB)，收到 0x%X" % byte_offset)
+        if region == "sram" and byte_offset >= sram_size:
+            raise SpecError("SRAM 位带 byte_offset=0x%X 超出实际 SRAM 大小 0x%X 字节"
+                            % (byte_offset, sram_size))
         alias_base = _MM_SRAM_ALIAS if region == "sram" else _MM_PERIPH_ALIAS
         region_base = _MM_SRAM_BASE if region == "sram" else _MM_PERIPH_BASE
         alias_direct = alias_base + byte_offset * 32 + bit_num * 4

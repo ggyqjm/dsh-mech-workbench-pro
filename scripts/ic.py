@@ -198,7 +198,7 @@ def op_single_stage(spec, result):
     gm=kn·WL·Vov·(1+λVDS)=2Id/Vov；ID=½knWL·Vov²·(1+λVDS)；ro=1/(λ·ID)；体效应 gmb=η·gm（CG/CD 用）。
     CS：Av=−gm·ro=−2/(λ·Vov)（教材本征增益）、Rout=ro；CG：Av=(gm+gmb)·ro、Rout=ro；
     CD：Av=(gm+gmb)·ro/(1+(gm+gmb)·ro)、Rout=1/(gm+gmb)‖ro；
-    cascode：Rout=ro1+ro2+gm2·ro1·ro2、Av=−gm1·Rout（同参数双管）。
+    cascode：Rout=ro1+ro2+gm2_eff·ro1·ro2、Av=−gm1·Rout（同参数双管，gm2_eff=gm2·(1+η)）。
     复核：① 与 semi:mos_op op 交叉（同 kn/WL/Vov/VDS/λ 的 gm 与 ro，≤1e-9）；
     ② 增益两路径（gm·ro vs 闭式 2/(λ·Vov)，≤1e-9）；
     ③ cascode：Rout 精确和 vs 近似 gm2·ro1·ro2（偏差以 1/(gm2·ro1) 为界）。
@@ -241,7 +241,7 @@ def op_single_stage(spec, result):
     out = {"kind": kind, "kn_a_v2": kn, "wl": wl, "vov_v": vov, "lambda_v": lam,
            "vds_v": vds_f, "id0_a": id0, "id_a": id_op, "gm_s": gm, "ro_ohm": ro,
            "gmb_s": gmb if eta > 0 else None,
-           "note": "gm=knWL·Vov(1+λVDS)（v1.8.0 F1 精确微分）、ro=1/(λ·ID)；体效应 gmb=η·gm 只进 CG/CD；"
+           "note": "gm=knWL·Vov(1+λVDS)（v1.8.0 F1 精确微分）、ro=1/(λ·ID)；体效应 gmb=η·gm 进 CG/CD/cascode；"
                    "cascode 为同参数双管理想偏置口径（未含摆幅/共源共栅堆叠偏置细节）"}
     if kind == "cs":
         av = -gm * ro
@@ -281,15 +281,17 @@ def op_single_stage(spec, result):
                      % (rout, 1.0 / gm_eff, ro))
         out.update({"av_vv": av, "rout_ohm": rout})
     else:
-        rout = ro + ro + gm * ro * ro
+        gm2_eff = gm * (1.0 + eta)
+        rout = ro + ro + gm2_eff * ro * ro
         av = -gm * rout
-        approx = gm * ro * ro
+        approx = gm2_eff * ro * ro
         bound = abs(approx - rout) / rout
-        result.check("cascode Rout：精确和 vs 近似 gm2·ro1·ro2（相对差 ≤ 2/(gm2·ro1)）",
-                     bound <= 2.0 / (gm * ro) + 1e-12,
+        result.check("cascode Rout：精确和 vs 近似 gm2_eff·ro1·ro2（相对差 ≤ 2/(gm2_eff·ro1)）",
+                     bound <= 2.0 / (gm2_eff * ro) + 1e-12,
                      "Rout=%.9g Ω，近似 %.9g Ω（相对差 %.2g ≤ %.2g）"
-                     % (rout, approx, bound, 2.0 / (gm * ro)))
-        out.update({"av_vv": av, "rout_ohm": rout, "rout_approx_ohm": approx})
+                     % (rout, approx, bound, 2.0 / (gm2_eff * ro)))
+        out.update({"av_vv": av, "rout_ohm": rout, "rout_approx_ohm": approx,
+                    "gm2_eff_s": gm2_eff})
     if abs(out["av_vv"]) < 1.0:
         result.warnings.append("|Av|=%.3g < 1：增益小于 1，检查 Vov/λ 量级（本征增益 "
                                "gm·ro 应 ≫ 1）" % abs(out["av_vv"]))
@@ -364,15 +366,15 @@ def op_miller_comp(spec, result):
     if fp2 / gbw < 10.0:
         result.warnings.append("fp2/GBW=%.3f < 10：PM 估算 %.1f° 偏紧，负载电容或 Cc 需调整"
                                % (fp2 / gbw, pm))
-    if rz_f == 0.0 and gm2 / gm1 < 10.0:
+    if fz > 0.0 and gm2 / gm1 < 10.0:
         result.warnings.append("gm2/gm1=%.3f < 10：RHP 零点 fz=%.6g 只在 %.2f×GBW 外，"
                                "米勒补偿规则建议 ≥10×（加大 gm2 或加调零电阻）"
                                % (gm2 / gm1, fz, fz / gbw))
     out = {"gm1_s": gm1, "gm2_s": gm2, "cc_f": cc, "cl_f": cl, "i_tail_a": i_tail,
-           "gbw_hz": gbw, "fp2_hz": fp2, "fz_hz": fz, "fz_rhp": bool(rz_f == 0.0),
+           "gbw_hz": gbw, "fp2_hz": fp2, "fz_hz": fz, "fz_rhp": bool(fz > 0.0),
            "pm_est_deg": pm, "sr_v_s": i_tail / cc,
-           "note": "GBW=gm1/(2π·Cc)；无 Rz 的 RHP 零点 fz=gm2/(2π·Cc)（有源路径馈通）；"
-                   "Rz>1/gm2 把零点搬入左半平面；PM 估算口径=90°−atan(GBW/fp2)，"
+           "note": "GBW=gm1/(2π·Cc)；零点 fz=gm2/(2π·Cc·(gm2·Rz−1))（正=RHP，负=LHP）；"
+                   "0≤Rz<1/gm2 零点仍在 RHP，Rz=1/gm2 推至无穷远，Rz>1/gm2 搬入左半平面；PM 估算口径=90°−atan(GBW/fp2)，"
                    "未含 fp1 相位（极点分裂保证 fp1≪GBW）"}
     if rz_f > 0.0:
         result.check("调零电阻判据：Rz>1/gm2 ⇔ 零点在左半平面",

@@ -1219,10 +1219,10 @@ def op_statespace(spec, result):
         # 传递函数 → 能控标准型（相变量实现）
         scale = den_in[0]
         den_m = [v / scale for v in den_in]
-        num_s = list(num_in)
+        num_s = [v / scale for v in num_in]
         d_direct = 0.0
         if len(num_s) == len(den_m):
-            d_direct = num_s[0] / scale
+            d_direct = num_s[0]
             num_s = num_s[1:]
         n = len(den_m) - 1
         if not (1 <= n <= 8):
@@ -1293,7 +1293,7 @@ def op_statespace(spec, result):
             # 复核 3a：Leverrier tf vs 输入 tf（den 归一 monic 后逐项比）
             k_norm = den_in[0]
             den_ref = [x / k_norm for x in den_in]
-            num_ref = list(num_in)
+            num_ref = [x / k_norm for x in num_in]
             if len(num_ref) == len(den_ref):
                 num_ref = num_ref[1:]
             while len(num_ref) < len(num_s):
@@ -2150,7 +2150,16 @@ def op_sysresp(spec, result):
     ts, ys, h = _simulate_step(num, den, t_max, n_pts)
     poles = np.roots(den)
     metrics = {}
-    if zeta is not None and zeta < 1:
+    # 标准二阶解析式只适用于 H(ωn²/(s²+2ζωn s+ωn²))——分子必须为常数
+    # 且直流增益为 1。含零点/非单位增益时过冲与峰值时刻会改变，不能套标准式。
+    a0_den = float(den[0])
+    num_norm = [float(x) / a0_den for x in num]
+    den_norm = [float(x) / a0_den for x in den]
+    standard_second = False
+    if zeta is not None and zeta < 1 and len(poles) == 2:
+        if len(num_norm) == 1 and abs(den_norm[-1]) > 1e-300:
+            standard_second = abs(num_norm[0] / den_norm[-1] - 1.0) <= 1e-8
+    if standard_second:
         wd = wn * math.sqrt(1 - zeta * zeta)
         metrics.update({
             "overshoot_pct": math.exp(-math.pi * zeta / math.sqrt(1 - zeta * zeta)) * 100.0,
@@ -2177,6 +2186,16 @@ def op_sysresp(spec, result):
         result.check("终值 → H(0)（终值定理复核）", abs(ys[-1] - dc) <= 0.02 * max(abs(dc), 1e-12),
                      "y(T)=%.6f vs H(0)=%.6f" % (ys[-1], dc))
         result.check("极点由 den 求根（np.roots）", len(poles) >= 1, "极点 %d 个" % len(poles))
+        peak_idx = int(np.argmax(ys))
+        peak = float(ys[peak_idx])
+        final = float(ys[-1])
+        metrics.update({
+            "wn_rad_s": round(float(wn), 12) if wn is not None else None,
+            "zeta": round(float(zeta), 12) if zeta is not None else None,
+            "tp_numeric_s": float(ts[peak_idx]),
+            "overshoot_numeric_pct": ((peak - final) / abs(final) * 100.0) if abs(final) > 1e-12 else None,
+            "note": "含零点或非单位直流增益：标准二阶 overshoot/tp 公式不适用，仅给数值指标",
+        })
     if not np.all(np.isfinite(ys)):
         raise SpecError("阶跃响应出现非有限值（系统不稳定？）")
     result.data = {
@@ -2196,6 +2215,35 @@ def op_sysresp(spec, result):
 # ---------------------------------------------------------------------------
 # op = sys_interconnect：系统互联（级联/并联/反馈）
 # ---------------------------------------------------------------------------
+def _poly_minreal(num, den, tol=1e-8):
+    """约去分子/分母公共根（浮点容差），返回 (num_r, den_r, canceled_roots)。"""
+    num = [float(x) for x in num]
+    den = [float(x) for x in den]
+    while len(num) > 1 and abs(num[0]) < 1e-300:
+        num.pop(0)
+    zeros = list(np.roots(num)) if len(num) > 1 else []
+    poles = list(np.roots(den)) if len(den) > 1 else []
+    rem_p = list(poles)
+    rem_z = []
+    canceled = []
+    for z in zeros:
+        hit = None
+        for j, p in enumerate(rem_p):
+            if abs(p - z) <= tol * max(1.0, abs(z), abs(p)):
+                hit = j
+                break
+        if hit is None:
+            rem_z.append(z)
+        else:
+            canceled.append(complex(rem_p.pop(hit)))
+    num_r = list(np.real_if_close(np.array([num[0]]) * np.poly(rem_z) if rem_z else np.array([num[0]]), tol=1e6))
+    den_r = list(np.real_if_close(np.array([den[0]]) * np.poly(rem_p) if rem_p else np.array([den[0]]), tol=1e6))
+    # 保证复数根共轭误差不污染 JSON
+    num_r = [float(np.real(x)) for x in num_r]
+    den_r = [float(np.real(x)) for x in den_r]
+    return num_r, den_r, canceled
+
+
 def op_sys_interconnect(spec, result):
     mode = str(spec.get("mode") or "series").strip().lower()
     if mode not in ("series", "parallel", "feedback"):
@@ -2232,6 +2280,7 @@ def op_sys_interconnect(spec, result):
             return hh1 / (1.0 + hh1 * hh2)
     num = [float(x) for x in num]
     den = [float(x) for x in den]
+    num, den, canceled = _poly_minreal(num, den)
     # 复核 1：组合传递函数与逐点复频域计算一致
     worst = 0.0
     for w in (0.1, 1.0, 10.0, 100.0):
@@ -2247,9 +2296,10 @@ def op_sys_interconnect(spec, result):
     result.data = {"mode": mode, "num": num, "den": den,
                    "poles": [{"re": float(p.real), "im": float(p.imag)} for p in poles],
                    "dc_gain": dc,
+                   "canceled_roots": [{"re": float(z.real), "im": float(z.imag)} for z in canceled],
                    "stable": bool(np.all(np.real(poles) < 0)),
                    "note": "series=H1·H2、parallel=H1+H2、feedback=H1/(1+H1H2)（负反馈）；"
-                           "分子分母按 s 降幂"}
+                           "分子分母按 s 降幂；先约去公共零极点（minreal），避免被抵消的不稳定极点误判"}
     result.steps.append({"阶数": len(den) - 1, "dc": dc})
     return result.to_dict()
 

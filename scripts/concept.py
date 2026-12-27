@@ -167,7 +167,11 @@ _ANTONYM_PAIRS = [
 
 
 def _polarity_opposite(a, b):
-    """判断两句是否在至少一个反义维度上方向相反（忽略相同维度）。"""
+    """判断两句是否在反义维度上方向相反，且除反义词外主体文本高度相似。
+
+    仅凭共享“增大/减小”就翻转会把“电感电压超前电流”与“电容电压滞后电流”
+    这类主题不同的命题误判成同一结论，所以附加正文相似度门槛。
+    """
     opp = same = 0
     for plus, minus in _ANTONYM_PAIRS:
         da = a.count(plus) - a.count(minus)
@@ -178,7 +182,16 @@ def _polarity_opposite(a, b):
             opp += 1
         else:
             same += 1
-    return opp >= 1 and opp >= same
+    if not (opp >= 1 and opp >= same):
+        return False
+    aa, bb = a, b
+    for plus, minus in _ANTONYM_PAIRS:
+        aa = aa.replace(plus, "").replace(minus, "")
+        bb = bb.replace(plus, "").replace(minus, "")
+    if len(aa) < 3 or len(bb) < 3:
+        return False
+    ratio = difflib.SequenceMatcher(None, aa, bb).ratio()
+    return ratio >= 0.75
 
 
 def _match(claim, course="", threshold=0.68):
@@ -307,7 +320,7 @@ def op_claim_judge(spec, result):
             if ch is None:
                 ok_all = False
                 break
-            clause_hits.append((part, ch, cs))
+            clause_hits.append((part, ch, cs, cf))
         if ok_all and clause_hits:
             verdict = all(((not item[1]["verdict"]) if item[3] else item[1]["verdict"])
                           for item in clause_hits)

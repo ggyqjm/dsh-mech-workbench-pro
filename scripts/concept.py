@@ -315,11 +315,13 @@ def op_claim_judge(spec, result):
     clause_hits = []
     if len(parts) > 1 and (hit is None or score < 0.90):
         ok_all = True
+        clause_missing = []
         for part in parts:
             ch, cs, cf = _match(part, course)
             if ch is None:
                 ok_all = False
-                break
+                clause_missing.append(part)
+                continue
             clause_hits.append((part, ch, cs, cf))
         if ok_all and clause_hits:
             verdict = all(((not item[1]["verdict"]) if item[3] else item[1]["verdict"])
@@ -359,6 +361,28 @@ def op_claim_judge(spec, result):
             }
             result.steps.append({"子句数": len(clause_hits), "整体": verdict})
             return result.to_dict()
+        # 复合命题有子句未命中：不能用整句的弱匹配或已命中子句的 verdict 代替整体结论
+        result.check("复合命题部分/全部子句未命中时整体判 unknown", True,
+                     "命中 %d/%d 子句，未命中：%s"
+                     % (len(clause_hits), len(parts), "；".join(clause_missing)[:120]))
+        result.data = {
+            "verdict": "unknown", "matched": False,
+            "score": round(sum(item[2] for item in clause_hits) / len(clause_hits), 4)
+            if clause_hits else 0.0,
+            "reason": "库内无此命题（复合命题仅部分子句命中知识库，不能可靠合成整体真值）："
+                      "命中 %d/%d 子句" % (len(clause_hits), len(parts)),
+            "why": "",
+            "anchor": {"source": "", "textbook": "", "chapter": "", "claim": ""},
+            "clauses": [{"text": item[0],
+                         "verdict": (not item[1]["verdict"]) if item[3] else item[1]["verdict"],
+                         "polarity_flipped": item[3],
+                         "source": item[1]["id"], "score": round(item[2], 4)}
+                        for item in clause_hits],
+            "unmatched_clauses": clause_missing,
+            "note": "复合命题只有全部子句都能在库内判定时才合成合取结论；部分命中不猜测",
+        }
+        result.steps.append({"子句数": len(parts), "命中": len(clause_hits), "整体": "unknown"})
+        return result.to_dict()
     if hit is None:
         result.check("未命中时 anchor.source 为空且 reason 说明库内无此命题", True,
                      "best_score=%.3g" % score)

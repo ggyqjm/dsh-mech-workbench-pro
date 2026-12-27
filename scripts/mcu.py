@@ -242,25 +242,47 @@ def op_uart_baud(spec, result):
         return result.to_dict()
     if variant == "stm32":
         pclk = _fnum(spec, "pclk_hz", default=f_osc, positive=True)
-        oversampling = int(spec.get("oversampling", 16))
+        os_raw = _fnum(spec, "oversampling", default=16.0)
+        if abs(os_raw - round(os_raw)) > 1e-9:
+            raise SpecError("oversampling 必须是整数 8 或 16，收到 %r" % spec.get("oversampling"))
+        oversampling = int(round(os_raw))
         if oversampling not in (8, 16):
             raise SpecError("STM32 oversampling 只支持 8 或 16，收到 %r" % oversampling)
         usartdiv_raw = pclk / (oversampling * baud)
-        brr = int(round(usartdiv_raw))
-        if brr < 1 or brr > 65535:
-            raise SpecError("STM32 BRR=%d 超出 [1, 65535]" % brr)
-        actual = pclk / (oversampling * brr)
+        # USARTDIV 的量化分辨率是 1/oversampling：BRR 编码的是小数分频值，而不是整数 USARTDIV
+        # OVER16: USARTDIV=Mantissa.DIV_Fraction/16，BRR=(mantissa<<4)|fraction
+        # OVER8 : USARTDIV=Mantissa.DIV_Fraction/8 ，BRR=(mantissa<<4)|fraction（bit3=0）
+        fixed_raw = usartdiv_raw * oversampling
+        if fixed_raw < oversampling or fixed_raw > (65535 if oversampling == 16 else 32767):
+            raise SpecError("STM32 USARTDIV=%.4f 超出 BRR 可表示范围（mantissa 1..4095）"
+                            % usartdiv_raw)
+        fixed = int(round(fixed_raw))
+        mantissa = fixed // oversampling
+        fraction = fixed % oversampling
+        if mantissa < 1 or mantissa > 0xFFF:
+            raise SpecError("STM32 USARTDIV=%.4f 的尾数 %d 超出 12 位 [1, 4095]"
+                            % (usartdiv_raw, mantissa))
+        brr = (mantissa << 4) | fraction
+        actual = pclk / (oversampling * (mantissa + fraction / float(oversampling)))
         error_pct = (actual - baud) / baud * 100.0
-        result.check("BRR 反推波特率 = f_pclk/(OVER8/16·BRR)",
-                     abs(actual - pclk / (oversampling * brr)) <= 1e-12 * actual,
-                     "实际 %.4f Bd" % actual)
+        result.check("USARTDIV=BRR 位域反推波特率 = f_pclk/(OVER·USARTDIV)（≤1e-12）",
+                     abs(actual - pclk / (oversampling * (mantissa + fraction / float(oversampling))))
+                     <= 1e-12 * actual,
+                     "USARTDIV=%.6f（mantissa=%d、fraction=%d）、实际 %.4f Bd"
+                     % (usartdiv_raw, mantissa, fraction, actual))
+        result.check("BRR 编码自洽：brr=(mantissa<<4)|fraction",
+                     brr == ((mantissa << 4) | fraction),
+                     "BRR=0x%04X（%d）" % (brr, brr))
         if abs(error_pct) > 2.0:
             result.warnings.append("波特率误差 %+.3f%% > 2%%：请核对 PCLK 与分频" % error_pct)
         result.data = {"variant": "stm32", "pclk_hz": pclk, "oversampling": oversampling,
-                       "baud_target": baud, "brr": brr, "brr_raw": usartdiv_raw,
+                       "baud_target": baud, "usartdiv": usartdiv_raw,
+                       "mantissa": mantissa, "fraction": fraction,
+                       "brr": brr, "brr_raw": usartdiv_raw,
                        "baud_actual": actual, "error_pct": error_pct,
-                       "note": "STM32 USART BRR 整数近似：BRR=round(f_pclk/(16·baud))（OVER8=0）；"
-                               "OVER8=1 时按 8 倍过采样；小数分频误差未逐位展开"}
+                       "note": "STM32 USART BRR 含小数分频：USARTDIV=round(f/(OVER·baud)·OVER)/OVER，"
+                               "OVER16 时 fraction 为 1/16 位，OVER8 时为 1/8 位；"
+                               "BRR=(mantissa<<4)|fraction；实际波特率按 USARTDIV 反推"}
         result.steps.append({"BRR": brr, "实际": "%.4f Bd" % actual,
                              "误差": "%+.4f%%" % error_pct})
         return result.to_dict()
@@ -447,6 +469,9 @@ def op_pwm_config(spec, result):
     if spec.get("f_target_hz") is not None:
         f_target = _fnum(spec, "f_target_hz", positive=True)
         top_raw = f_clk / (prescaler * f_target) - 1.0
+        if top_raw < 0.0:
+            raise SpecError("反解 TOP=%.6f < 0：目标频率 %.6g Hz 超过 f_clk/prescaler=%.6g Hz 的上限"
+                            % (top_raw, f_target, f_clk / prescaler))
         top = int(round(top_raw))
         if top < 0 or top > 65535:
             raise SpecError("反解 TOP=%.3f 超出 [0, 65535]：请调 prescaler 或无法精确达到该频率"
@@ -494,6 +519,9 @@ def op_i2c_timing(spec, result):
         raise SpecError("mode 只支持 standard(100 kHz) / fast(400 kHz)，收到 %r" % mode)
     vdd = _fnum(spec, "vdd", default=3.3, positive=True)
     vol = _fnum(spec, "vol", default=0.4)
+    if vol < 0.0 or vol >= vdd:
+        raise SpecError("i2c_timing 要求 0 ≤ vol < vdd，收到 vol=%r、vdd=%r"
+                        % (spec.get("vol", 0.4), spec.get("vdd", 3.3)))
     iol = _fnum(spec, "iol_a", default=3e-3, positive=True)
     tr = _fnum(spec, "tr_s", default=300e-9, positive=True)
     c_bus = _fnum(spec, "c_bus_f", default=400e-12, positive=True)
@@ -648,13 +676,23 @@ def op_power_budget(spec, result):
         total_charge_mas += current_ma * time_ms
     avg_ma = total_charge_mas / total_ms
     avg_ua = avg_ma * 1000.0
-    lifetime_h = battery_mah / avg_ma
-    lifetime_years = lifetime_h / 8760.0
     # 复核 1：时间占比加权 = 电荷加权（同一量的两种写法）
     weighted = sum(item["current_ma"] * item["time_ms"] / total_ms for item in rows)
     result.check("加权平均电流 = ΣI·t/Σt（≤1e-9 相对）",
                  abs(avg_ma - weighted) <= 1e-9 * max(avg_ma, 1e-300),
                  "I_avg=%.6g mA" % avg_ma)
+    if avg_ma <= 0.0:
+        lifetime_h = lifetime_years = None
+        result.warnings.append("平均电流为 0：理想无损下电池寿命无穷大（未计自放电/漏电）")
+        result.data = {"modes": rows, "period_ms": total_ms, "avg_current_ma": avg_ma,
+                       "avg_current_ua": avg_ua, "battery_mah": battery_mah,
+                       "lifetime_h": None, "lifetime_years": None,
+                       "note": "平均电流=Σ(I·t)/Σt；平均电流为 0 时寿命不可定义（无穷大）；"
+                               "唤醒开销与 DC-DC 效率未计入"}
+        result.steps.append({"平均": "%.4g µA" % avg_ua, "寿命": "∞"})
+        return result.to_dict()
+    lifetime_h = battery_mah / avg_ma
+    lifetime_years = lifetime_h / 8760.0
     # 复核 2：电池寿命 = 容量/平均电流（单位换算正确）
     result.check("寿命 = 容量/平均电流（mAh/mA→h）",
                  abs(lifetime_h - battery_mah / avg_ma) <= 1e-9 * lifetime_h,
@@ -871,13 +909,15 @@ def op_watchdog(spec, result):
     if reload_in is None and t_target is None:
         raise SpecError("watchdog 需要 reload 或 t_target_s 之一；本 op 需要：%s"
                         % OP_PARAMS.get("watchdog"))
+    t_target_val = _fnum(spec, "t_target_s", positive=True) if t_target is not None else None
+    reload_from_target = reload_in is None
     if reload_in is not None:
         reload_cnt = _int(spec, "reload")
         hi = 4095 if mode == "iwdg" else 65535
         if reload_cnt < 0 or reload_cnt > hi:
             raise SpecError("%s 口径 reload 应在 [0, %d]，收到 %d" % (mode.upper(), hi, reload_cnt))
     else:
-        t_val = _fnum(spec, "t_target_s", positive=True)
+        t_val = t_target_val
         reload_cnt = int(round(t_val * f_clk / prescaler)) - 1
         hi = 4095 if mode == "iwdg" else 65535
         if reload_cnt < 0 or reload_cnt > hi:
@@ -899,13 +939,23 @@ def op_watchdog(spec, result):
     except Exception as exc:
         result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     quantized = None
-    if t_target is not None:
-        t_target_val = _fnum(spec, "t_target_s", positive=True)
+    if t_target_val is not None:
         quantized = abs(t_timeout - t_target_val)
-        result.check("反解回代：reload 量化误差 ≤ 半个节拍 pre/(2f)（机械）",
-                     quantized <= 0.5 * t_tick * (1.0 + 1e-9),
-                     "|%.6g−%.6g|=%.3g µs ≤ %.3g µs"
-                     % (t_timeout, t_target_val, quantized * 1e6, 0.5 * t_tick * 1e6))
+        if reload_from_target:
+            result.check("反解回代：reload 量化误差 ≤ 半个节拍 pre/(2f)（机械）",
+                         quantized <= 0.5 * t_tick * (1.0 + 1e-9),
+                         "|%.6g−%.6g|=%.3g µs ≤ %.3g µs"
+                         % (t_timeout, t_target_val, quantized * 1e6, 0.5 * t_tick * 1e6))
+        else:
+            result.check("同时给 reload 与 t_target：量化偏差 |t_timeout−t_target| 机械回代",
+                         abs(quantized - abs(t_timeout - t_target_val)) <= 1e-15 * max(1.0, t_target_val),
+                         "|%.6g−%.6g|=%.3g µs（给定 reload 不被改写，偏差只是对照）"
+                         % (t_timeout, t_target_val, quantized * 1e6))
+            if quantized > 0.5 * t_tick * (1.0 + 1e-9):
+                result.warnings.append("给定 reload=%d 对应超时 %.6g s 与 t_target_s=%.6g s 相差 "
+                                       "%.3g µs > 半节拍：以 reload 为准；要按目标反解请只给 t_target_s"
+                                       % (reload_cnt, t_timeout, t_target_val,
+                                          quantized * 1e6))
     feed_flag = None
     t_feed = spec.get("t_feed_s")
     if t_feed is not None:
@@ -936,7 +986,7 @@ def op_watchdog(spec, result):
            "note": "t=(reload+1)·pre/f（IWDG 12 位/LSI 口径）；喂狗建议留 ≥50% 裕量；"
                    "喂狗过晚是合法结论进 data+warning；复位源按声明优先级查表"}
     if quantized is not None:
-        out["t_target_s"] = t_val
+        out["t_target_s"] = t_target_val
         out["quant_error_s"] = quantized
     if feed_flag is not None:
         out["t_feed_s"] = _fnum(spec, "t_feed_s", positive=True)
@@ -1021,10 +1071,10 @@ def op_lowpower(spec, result):
                                "实际随电压/温度变化）" % i_mode_ua)
     t_sleep = t_period - t_active
     avg_ua = (active_ma * 1000.0 * t_active + i_mode_ua * t_sleep) / t_period
-    pb_spec = {"modes": [
-        {"name": "active", "current_ma": active_ma, "time_ms": t_active},
-        {"name": mode, "current_ua": i_mode_ua, "time_ms": t_sleep},
-    ]}
+    pb_modes = [{"name": "active", "current_ma": active_ma, "time_ms": t_active}]
+    if t_sleep > 0.0:
+        pb_modes.append({"name": mode, "current_ua": i_mode_ua, "time_ms": t_sleep})
+    pb_spec = {"modes": pb_modes}
     battery_mah = spec.get("battery_mah")
     have_battery = battery_mah is not None
     pb_spec["battery_mah"] = _fnum(spec, "battery_mah", positive=True) if have_battery else 1000.0
@@ -1037,10 +1087,13 @@ def op_lowpower(spec, result):
                      "本 op %.6g µA vs power_budget %.6g µA" % (avg_ua, pb_avg))
         if have_battery:
             life_pb = float(nest.data["lifetime_h"])
-            life_own = pb_spec["battery_mah"] / (avg_ua / 1000.0)
-            result.check("电池寿命两路径：本 op 直算 vs power_budget（≤1e-9 相对）",
-                         abs(life_pb - life_own) <= 1e-9 * max(life_own, 1e-300),
-                         "%.6g h（%.2f 年）" % (life_own, life_own / 8760.0))
+            if avg_ua <= 0.0:
+                result.warnings.append("平均电流为 0：电池寿命无穷大（未计自放电）")
+            else:
+                life_own = pb_spec["battery_mah"] / (avg_ua / 1000.0)
+                result.check("电池寿命两路径：本 op 直算 vs power_budget（≤1e-9 相对）",
+                             abs(life_pb - life_own) <= 1e-9 * max(life_own, 1e-300),
+                             "%.6g h（%.2f 年）" % (life_own, life_own / 8760.0))
     except Exception as exc:
         result.check("与 power_budget op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     wake_vec = None

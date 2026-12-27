@@ -207,7 +207,10 @@ def op_fourier_series(spec, result):
     var = str(spec.get("var") or "t")
     func = _expr_func(spec, var, "周期信号表达式")
     T = _fnum(spec, "T", positive=True, op="fourier_series")
-    n_max = int(_fnum(spec, "n", default=5, op="fourier_series"))
+    n_raw = _fnum(spec, "n", default=5, op="fourier_series")
+    if abs(n_raw - round(n_raw)) > 1e-9:
+        raise SpecError("n（谐波个数）必须是整数，收到 %r" % spec.get("n"))
+    n_max = int(round(n_raw))
     if not (1 <= n_max <= 64):
         raise SpecError("n（谐波个数）应在 [1, 64]，收到 %d" % n_max)
     n_pts = 8192
@@ -633,7 +636,10 @@ def op_ztransform(spec, result):
 def op_iztransform(spec, result):
     b = _flist(spec, "b", "分子系数 b", min_len=1)
     a = _flist(spec, "a", "分母系数 a", min_len=1)
-    n_pts = int(_fnum(spec, "n", default=32, op="iztransform"))
+    n_raw = _fnum(spec, "n", default=32, op="iztransform")
+    if abs(n_raw - round(n_raw)) > 1e-9:
+        raise SpecError("n（输出长度）必须是整数，收到 %r" % spec.get("n"))
+    n_pts = int(round(n_raw))
     if not (1 <= n_pts <= 4096):
         raise SpecError("n（输出长度）应在 [1, 4096]，收到 %d" % n_pts)
     if a[0] == 0:
@@ -937,10 +943,20 @@ def op_dft(spec, result):
     thd = None
     k0 = spec.get("fundamental_bin")
     if k0 is not None:
-        if not isinstance(k0, int) or not (1 <= k0 < n // 2):
+        if isinstance(k0, bool) or not isinstance(k0, int) or not (1 <= k0 < n // 2):
             raise SpecError("fundamental_bin 要是 [1, N/2) 的整数（基波所在的 FFT bin）")
-        m = int(spec.get("harmonics") or 3)
-        harm_bins = [min(k0 * j, n - 1) for j in range(2, m + 2)]
+        m_raw = spec.get("harmonics")
+        m = 3 if m_raw is None or m_raw == "" else _fnum(spec, "harmonics")
+        if abs(m - round(m)) > 1e-9:
+            raise SpecError("harmonics（谐波数）必须是整数，收到 %r" % m_raw)
+        m = int(round(m))
+        if m < 1 or m > 50:
+            raise SpecError("harmonics 应在 [1, 50]，收到 %d" % m)
+        if k0 * (m + 1) >= n // 2:
+            raise SpecError("THD 谐波次数过高：第 %d 次谐波 bin=%d 达到/超过 Nyquist bin=%d，"
+                            "后续谐波会混叠；请减小 harmonics 或增大 N/减小基波 bin"
+                            % (m + 1, k0 * (m + 1), n // 2))
+        harm_bins = [k0 * j for j in range(2, m + 2)]
         fund = abs(X[k0])
         harm_power = sum(abs(X[bi]) ** 2 for bi in harm_bins)
         thd = math.sqrt(harm_power) / fund if fund > 0 else None
@@ -1214,6 +1230,9 @@ def op_statespace(spec, result):
         den_in = _flist(tf_in, "den", "传递函数分母 den", min_len=2)
         if abs(den_in[0]) < 1e-300:
             raise SpecError("tf.den 首项（s^n 系数）不能为 0")
+        if A is not None and len(den_in) - 1 != n:
+            raise SpecError("同时给 A 与 tf 时阶数必须一致：A 为 %d 阶，tf 分母长度为 %d（%d 阶）"
+                            % (n, len(den_in), len(den_in) - 1))
     realization = "输入 A/B/C/D"
     if A is None:
         # 传递函数 → 能控标准型（相变量实现）
@@ -1298,11 +1317,14 @@ def op_statespace(spec, result):
                 num_ref = num_ref[1:]
             while len(num_ref) < len(num_s):
                 num_ref.insert(0, 0.0)
-            dev_tf = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(num_s, num_ref))
-            dev_den = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(den_s, den_ref))
-            result.check("Leverrier tf vs 输入 tf（num/den 相对偏差 ≤1e-6）",
-                         dev_tf <= 1e-6 and dev_den <= 1e-6,
-                         "num 偏差 %.2g、den 偏差 %.2g" % (dev_tf, dev_den))
+            len_ok = (len(num_ref) == len(num_s) and len(den_ref) == len(den_s))
+            dev_tf = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(num_s, num_ref)) if len_ok else float("inf")
+            dev_den = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(den_s, den_ref)) if len_ok else float("inf")
+            result.check("Leverrier tf vs 输入 tf（num/den 相对偏差 ≤1e-6 且阶数一致）",
+                         len_ok and dev_tf <= 1e-6 and dev_den <= 1e-6,
+                         ("num 偏差 %.2g、den 偏差 %.2g" % (dev_tf, dev_den)) if len_ok else
+                         "阶数不一致：输入 num/den=%d/%d，状态矩阵阶 n=%d（需 %d/%d）"
+                         % (len(num_in), len(den_in), n, len(num_s), len(den_s)))
             # 复核 3b：状态矩阵特征值 vs np.roots(den)
             poles_tf = np.roots(den_ref)
             matched = 0
@@ -1786,7 +1808,10 @@ def _filter_design_iir_prototype(spec, result, fs, fc, type_):
         zeros = [z * ws_prewarp for z in zeros]
         dc_target = 1.0 if order % 2 else 10.0 ** (-rp / 20.0)
         b, a = _bilinear_ba(zeros, poles, fs, dc_target)
-        f_stop_hz = (fs / math.pi) * math.atan((ws_prewarp / math.sqrt(m_sel)) / (2.0 * fs))
+        if order == 1 or m_sel is None:
+            f_stop_hz = None  # 一阶椭圆原型退化为普通一阶低通，无有限阻带边缘
+        else:
+            f_stop_hz = (fs / math.pi) * math.atan((ws_prewarp / math.sqrt(m_sel)) / (2.0 * fs))
 
     def mag_at(f_hz):
         return float(_filter_mag(b, a, [f_hz], fs)[0])
@@ -1804,18 +1829,30 @@ def _filter_design_iir_prototype(spec, result, fs, fc, type_):
     result.check("通带上界 |H| ≤ 1+1e-6（等波纹峰值不超 1）", all(v <= 1.0 + 1e-6 for v in pb_mags),
                  "通带取样最大 %.9f" % max(pb_mags))
     sb_mags = None
+    def _upper_probe(f_lo):
+        """选两个严格高于 f_lo、严格低于 0.49fs 的探针频率（不越过 Nyquist 产生假混叠）。"""
+        if 4.0 * f_lo < 0.49 * fs:
+            return 2.0 * f_lo, 4.0 * f_lo
+        span = 0.49 * fs - f_lo
+        return f_lo + span / 3.0, f_lo + span * 2.0 / 3.0
+
     if type_ == "cheby1":
         result.check("|H(fc)| = 10^(−rp/20)（≤1e-3）",
                      abs(mag_at(fc) - 10.0 ** (-rp / 20.0)) <= 1e-3 * 10.0 ** (-rp / 20.0),
                      "|H(fc)|=%.6f（%.4f dB，目标 −%.2f dB）" % (mag_at(fc), 20 * math.log10(mag_at(fc)), rp))
-        m2, m4 = mag_at(2 * fc), mag_at(4 * fc)
-        result.check("阻带单调滚降 |H(2fc)| > |H(4fc)|", m2 > m4,
-                     "|H(2fc)|=%.6g > |H(4fc)|=%.6g" % (m2, m4))
+        f_hi1, f_hi2 = _upper_probe(fc)
+        m2, m4 = mag_at(f_hi1), mag_at(f_hi2)
+        result.check("阻带单调滚降 |H(fc)| > |H(f_hi1)| > |H(f_hi2)|（探针 < Nyquist）", m2 > m4,
+                     "|H(%.4g Hz)|=%.6g > |H(%.4g Hz)|=%.6g" % (f_hi1, m2, f_hi2, m4))
     elif type_ == "cheby2":
         result.check("|H(fc)| = 10^(−rs/20)（fc=阻带边缘，≤1e-3）",
                      abs(mag_at(fc) - 10.0 ** (-rs / 20.0)) <= 1e-3 * 10.0 ** (-rs / 20.0),
                      "|H(fc)|=%.6f（%.4f dB，目标 −%.2f dB）" % (mag_at(fc), 20 * math.log10(mag_at(fc)), rs))
-        sb_pts = [1.15 * fc, 1.5 * fc, 2.0 * fc]
+        if 2.0 * fc < 0.49 * fs:
+            sb_pts = [1.15 * fc, 1.5 * fc, 2.0 * fc]
+        else:
+            span = 0.49 * fs - fc
+            sb_pts = [fc + 0.25 * span, fc + 0.5 * span, fc + span]
         sb_mags = [mag_at(f) for f in sb_pts]
         result.check("阻带包络 |H| ≤ 10^(−rs/20)·1.1（取样点）",
                      all(v <= 10.0 ** (-rs / 20.0) * 1.1 for v in sb_mags),
@@ -1828,19 +1865,27 @@ def _filter_design_iir_prototype(spec, result, fs, fc, type_):
         result.check("|H(fc)| = 10^(−rp/20)（≤1e-3）",
                      abs(mag_at(fc) - 10.0 ** (-rp / 20.0)) <= 1e-3 * 10.0 ** (-rp / 20.0),
                      "|H(fc)|=%.6f（%.4f dB）" % (mag_at(fc), 20 * math.log10(mag_at(fc))))
-        result.check("|H(Ωs)| = 10^(−rs/20)（≤1e-3，Ωs 由度方程解出）",
-                     abs(mag_at(f_stop_hz) - 10.0 ** (-rs / 20.0)) <= 1e-3 * 10.0 ** (-rs / 20.0),
-                     "阻带边 %.4f Hz 处 %.4f dB（目标 −%.2f）"
-                     % (f_stop_hz, 20 * math.log10(mag_at(f_stop_hz)), rs))
-        mp = _mp()
-        m1 = (10.0 ** (rp / 10.0) - 1.0) / (10.0 ** (rs / 10.0) - 1.0)
-        with mp.workdps(40):
-            lhs = float(mp.ellipk(m_sel) / mp.ellipk(1 - m_sel))
-            rhs = order * float(mp.ellipk(m1) / mp.ellipk(1 - m1))
-        result.check("度方程 n·K(m)/K'(m)=K1(m1)/K1'(m1)（≤1e-6）", abs(lhs - rhs) / rhs <= 1e-6,
-                     "K(m)/K'(m)=%.9f vs %.9f" % (lhs, rhs))
-    rc_pts = [0.0, 0.5 * fc, fc, 2.0 * fc, 4.0 * fc]
-    if f_stop_hz is not None and f_stop_hz not in rc_pts:
+        if order == 1 or f_stop_hz is None or m_sel is None:
+            result.warnings.append("ellip 一阶原型退化为普通一阶低通：无有限阻带边缘与选择性 k，"
+                                   "已跳过 Ωs 衰减/度方程复核（fc 处 −rp dB 锚点仍成立）")
+        else:
+            result.check("|H(Ωs)| = 10^(−rs/20)（≤1e-3，Ωs 由度方程解出）",
+                         abs(mag_at(f_stop_hz) - 10.0 ** (-rs / 20.0)) <= 1e-3 * 10.0 ** (-rs / 20.0),
+                         "阻带边 %.4f Hz 处 %.4f dB（目标 −%.2f）"
+                         % (f_stop_hz, 20 * math.log10(mag_at(f_stop_hz)), rs))
+            mp = _mp()
+            m1 = (10.0 ** (rp / 10.0) - 1.0) / (10.0 ** (rs / 10.0) - 1.0)
+            with mp.workdps(40):
+                lhs = float(mp.ellipk(m_sel) / mp.ellipk(1 - m_sel))
+                rhs = order * float(mp.ellipk(m1) / mp.ellipk(1 - m1))
+            result.check("度方程 n·K(m)/K'(m)=K1(m1)/K1'(m1)（≤1e-6）", abs(lhs - rhs) / rhs <= 1e-6,
+                         "K(m)/K'(m)=%.9f vs %.9f" % (lhs, rhs))
+    rc_pts = [0.0, 0.5 * fc, fc]
+    for f_mul in (2.0, 4.0):
+        f_pt = f_mul * fc
+        if f_pt < 0.5 * fs:
+            rc_pts.append(f_pt)
+    if f_stop_hz is not None and f_stop_hz < 0.5 * fs and f_stop_hz not in rc_pts:
         rc_pts.append(f_stop_hz)
     result.data = {
         "mode": "iir", "type": type_, "fs_hz": fs, "fc_hz": fc, "order": order,
@@ -1991,9 +2036,14 @@ def op_filter_design(spec, result):
     result.check("IIR 回代 |H(dc)| = 1（偏差 ≤ 1e-6）", abs(mag_dc - 1.0) <= 1e-6, "|H(0)|=%.9g" % mag_dc)
     result.check("IIR 回代 |H(fc)| = 1/√2（−3 dB，偏差 ≤ 1e-3）", abs(mag_fc - 1 / math.sqrt(2)) <= 1e-3,
                  "|H(fc)|=%.9g（%.4f dB）" % (mag_fc, 20 * math.log10(mag_fc)))
-    mags_mid = [float(v) for v in mag_response(b_out, a_out, [fc * 0.5, fc * 2, fc * 4])]
+    if 4.0 * fc < 0.49 * fs:
+        f_hi1, f_hi2 = 2.0 * fc, 4.0 * fc
+    else:
+        span = 0.49 * fs - fc
+        f_hi1, f_hi2 = fc + span / 3.0, fc + span * 2.0 / 3.0
+    mags_mid = [float(v) for v in mag_response(b_out, a_out, [fc * 0.5, f_hi1, f_hi2])]
     monotonic = mags_mid[0] > mag_fc > mags_mid[1] > mags_mid[2]
-    result.check("Butterworth 单调滚降（|H(fc/2)| > |H(fc)| > |H(2fc)| > |H(4fc)|）",
+    result.check("Butterworth 单调滚降（|H(fc/2)| > |H(fc)| > |H(f_hi1)| > |H(f_hi2)|，探针 < Nyquist）",
                  monotonic, "%.4g > %.4g > %.4g > %.4g" % (mags_mid[0], mag_fc, mags_mid[1], mags_mid[2]))
     if abs(mag_fc - 1 / math.sqrt(2)) > 1e-3 or not monotonic:
         result.warnings.append("回代指标未达（|H(fc)|=%.6g、单调=%s）：本设计结果不可用，"
@@ -2002,7 +2052,7 @@ def op_filter_design(spec, result):
         "mode": "iir", "fs_hz": fs, "fc_hz": fc, "order": order,
         "b": b_out, "a": a_out,
         "response_check": [{"f_hz": round(f, 6), "abs_H": round(m, 8)} for f, m in
-                           [(0.0, mag_dc), (fc, mag_fc), (fc * 2, mags_mid[1]), (fc * 4, mags_mid[2])]],
+                           [(0.0, mag_dc), (fc, mag_fc), (f_hi1, mags_mid[1]), (f_hi2, mags_mid[2])]],
         "note": "双线性变换（预畸 Ωc=(fs/π)tan(πfc/fs)）Butterworth 低通；b/a 按 z^{-1} 升幂、a[0]=1；"
                 "回代锚点 |H(dc)|=1、|H(fc)|=1/√2（−3dB 教科书事实）",
     }
@@ -2144,7 +2194,10 @@ def op_sysresp(spec, result):
         else:
             zeta = None
     t_max = _fnum(spec, "t_max_s", default=(8.0 / (zeta * wn) if zeta else 10.0), positive=True)
-    n_pts = int(_fnum(spec, "n_pts", default=4001))
+    n_pts_raw = _fnum(spec, "n_pts", default=4001)
+    if abs(n_pts_raw - round(n_pts_raw)) > 1e-9:
+        raise SpecError("n_pts 必须是整数，收到 %r" % spec.get("n_pts"))
+    n_pts = int(round(n_pts_raw))
     if n_pts < 101 or n_pts > 200001:
         raise SpecError("n_pts 应在 [101, 200001]，收到 %d" % n_pts)
     ts, ys, h = _simulate_step(num, den, t_max, n_pts)
@@ -2312,16 +2365,20 @@ def op_multirate(spec, result):
     if mode not in ("decimate", "interpolate"):
         raise SpecError("mode 只支持 decimate / interpolate，收到 %r" % mode)
     x = _flist(spec, "x", "x", min_len=2)
-    factor = int(_fnum(spec, "factor", positive=True))
+    factor_raw = _fnum(spec, "factor", positive=True)
+    if abs(factor_raw - round(factor_raw)) > 1e-9:
+        raise SpecError("factor 必须是整数，收到 %r" % spec.get("factor"))
+    factor = int(round(factor_raw))
     if factor < 1 or factor > 64:
         raise SpecError("factor 应在 [1, 64]，收到 %d" % factor)
     if mode == "decimate":
         h = np.ones(factor) / factor
-        filtered = np.convolve(x, h, mode="full")[:len(x)]
+        # 保留因果 FIR 尾部（full 卷积）再按 L-1 起始抽取：输出长度严格 = ceil(N/L)
+        filtered = np.convolve(x, h, mode="full")
         y = filtered[factor - 1::factor]
         expected_len = int(math.ceil(len(x) / factor))
-        result.check("抽取后长度 = ceil(N/factor)", abs(len(y) - expected_len) <= 1,
-                     "len=%d" % len(y))
+        result.check("抽取后长度 = ceil(N/factor)（严格一致）", len(y) == expected_len,
+                     "len=%d，期望 %d" % (len(y), expected_len))
         # 复核：常数输入经抗混叠滤波后仍为常数（dc 增益 1）
         const = [1.0] * 64
         yc = np.convolve(const, h, mode="full")[:64][factor - 1::factor]
@@ -2365,12 +2422,18 @@ def op_psd_welch(spec, result):
     else:
         var = str(spec.get("var") or "t")
         func = _expr_func(spec, var, "信号表达式")
-        n_pts = int(_fnum(spec, "n_pts", default=1024))
+        n_pts_raw = _fnum(spec, "n_pts", default=1024)
+        if abs(n_pts_raw - round(n_pts_raw)) > 1e-9:
+            raise SpecError("n_pts 必须是整数，收到 %r" % spec.get("n_pts"))
+        n_pts = int(round(n_pts_raw))
         if n_pts < 16 or n_pts > 65536:
             raise SpecError("n_pts 应在 [16, 65536]，收到 %d" % n_pts)
         ts = np.arange(n_pts) / fs
         x = np.asarray(func(ts), dtype=float)
-    seg = int(_fnum(spec, "segment", default=256))
+    seg_raw = _fnum(spec, "segment", default=256)
+    if abs(seg_raw - round(seg_raw)) > 1e-9:
+        raise SpecError("segment 必须是整数，收到 %r" % spec.get("segment"))
+    seg = int(round(seg_raw))
     if seg < 16 or seg > len(x):
         raise SpecError("segment 应在 [16, N]，收到 %d（N=%d）" % (seg, len(x)))
     overlap = _fnum(spec, "overlap", default=0.5)
@@ -2387,7 +2450,10 @@ def op_psd_welch(spec, result):
         chunk = chunk - np.mean(chunk)
         spec_ = np.fft.rfft(chunk * w)
         p = (np.abs(spec_) ** 2) * scale
-        p[1:-1] *= 2.0
+        if seg % 2 == 0:
+            p[1:-1] *= 2.0  # 偶数段：DC 与 Nyquist 不翻倍
+        else:
+            p[1:] *= 2.0    # 奇数段：最后一个 bin 不是 Nyquist，需单边翻倍
         psd_sum += p
         count += 1
     if count == 0:
@@ -2414,7 +2480,7 @@ def op_psd_welch(spec, result):
                    "df_hz": df, "freq_hz": [round(float(f), 6) for f in freqs],
                    "psd": [float(v) for v in psd],
                    "peak_hz": peak_hz, "total_power": total_power,
-                   "note": "Welch：分段（默认 256）+ Hamming/Hann 窗 + 50% 重叠 + 单边谱；"
+                   "note": "Welch：分段（默认 256）+ 默认 Hann 窗 + 50% 重叠 + 单边谱（奇偶段均正确归一）；"
                            "Parseval 与峰位为独立复核"}
     result.steps.append({"段数": count, "峰": "%.6g Hz" % peak_hz})
     return result.to_dict()
@@ -2432,11 +2498,17 @@ def op_lms(spec, result):
         # R 加固：LMS 内层是 epochs×N 步 Python 循环（实测 2e5 点 50 轮 55s）——封顶
         raise SpecError("序列有 %d 个点，超过 20000 上限（LMS 是 epochs×N 步逐点迭代，"
                         "实测 2e5 点需 55s）；请截短序列或减小 epochs" % len(x))
-    order = int(_fnum(spec, "order", default=4))
+    order_raw = _fnum(spec, "order", default=4)
+    if abs(order_raw - round(order_raw)) > 1e-9:
+        raise SpecError("order 必须是整数，收到 %r" % spec.get("order"))
+    order = int(round(order_raw))
     if not 1 <= order <= 32:
         raise SpecError("order 应在 [1, 32]，收到 %d" % order)
     mu = _fnum(spec, "mu", positive=True)
-    epochs = int(_fnum(spec, "epochs", default=50))
+    epochs_raw = _fnum(spec, "epochs", default=50)
+    if abs(epochs_raw - round(epochs_raw)) > 1e-9:
+        raise SpecError("epochs 必须是整数，收到 %r" % spec.get("epochs"))
+    epochs = int(round(epochs_raw))
     if not 1 <= epochs <= 1000:
         raise SpecError("epochs 应在 [1, 1000]，收到 %d" % epochs)
     xv = np.asarray(x)

@@ -275,8 +275,13 @@ run_ok("frequency_sampling：N=17 低通 → 采样点回查精确、h 对称、
                "h_mag": [1, 1, 1, 1, 1, 1, 1, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0],
                "passband_bins": 7},
        lambda d: abs(d["h_taps"][8] - 0.8235294117647058) < 1e-9)
-run_err("frequency_sampling：N 偶数（Type I 要求奇）",
-        "dsp", {"op": "frequency_sampling", "h_mag": [1.0] * 8 + [0.0] * 8}, "N 为奇数")
+run_ok("frequency_sampling：N=16 偶数 Type II（Nyquist 样值=0）→ 实对称、中心两样值=0.610187",
+       "dsp", {"op": "frequency_sampling", "h_mag": [1.0] * 7 + [0.0] * 9, "passband_bins": 7},
+       lambda d: abs(d["h_taps"][7] - 0.6101868589735376) < 1e-9
+       and abs(d["h_taps"][8] - d["h_taps"][7]) < 1e-12
+       and max(abs(a - b) for a, b in zip(d["h_taps"], d["h_taps"][::-1])) < 1e-12)
+run_err("frequency_sampling：N 偶数 Type II 但 Nyquist 样值非零 → 拒绝",
+        "dsp", {"op": "frequency_sampling", "h_mag": [1.0] * 9 + [0.0] * 7}, "必须为 0")
 
 run_ok("quantization_error：vp=1,n=8 → q=0.0078125、SQNR=49.92、数值演示 ≤5% 偏差",
        "dsp", {"op": "quantization_error", "vp": 1, "n_bits": 8, "fin_hz": 1000,

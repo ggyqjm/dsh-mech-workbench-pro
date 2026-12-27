@@ -101,7 +101,7 @@
    },
    "out": {
     "checks": {
-     "PM>0 判稳定": 1,
+     "稳定性判定与 PM/GM 判据一致": 1,
      "穿越频率与 PM 一致（|A|=1 处相位）": 1,
      "GM=-20log|A(jω180)|（相位 −180° 处，≤1e-9）": 1,
      "相位穿越点相位 = −180°（≤1e-6°）": 1
@@ -132,7 +132,7 @@
      "head": []
     }
    },
-   "sha256": "bed4c1205f863895c55dc461daa92383fef3dcf8830d82005733da4aff5d338c"
+   "sha256": "9268403a8ea56dfe54f012dd270d7e7762d8dbcbf70288db651d194cf7f338a1"
   },
   {
    "id": "analog:diff_amp_cmrr",
@@ -5776,7 +5776,7 @@
     "checks": {
      "与 semi:power op 交叉：P_dyn/P_static/P_total 一致（≤1e-9）": 1,
      "门控节省两路径：直接式 vs 基准−门控 重算（≤1e-12）": 1,
-     "门控节省锚点：duty=1 → 0 节省；duty<1 → 正节省（方向判据）": 1
+     "门控节省锚点：duty=1 或漏电无差 → 0 节省；否则 duty<1 → 正节省（方向判据）": 1
     },
     "data": {
      "alpha": 0.1,
@@ -5795,7 +5795,7 @@
     },
     "ok": "true"
    },
-   "sha256": "5d634d80258902777cf86048767a2d438b0d119650529e96335bfee58aef02b1"
+   "sha256": "d51ccdeb7abe5c39d24475fe0e0cdb7d96ae6cb6c40b9a2f92de19aaf25a11b0"
   },
   {
    "id": "ic:miller_comp",
@@ -5999,18 +5999,22 @@
     },
     "data": {
      "enob_bits": 8.0,
+     "f_sample_hz": null,
      "levels": 256,
      "lsb_mv": 3.90625,
      "lsb_v": 0.00390625,
      "n_bits": 8,
+     "nyquist_hz": null,
      "quant_error_pm_v": 0.001953125,
+     "sample_period_s": null,
      "settling_s": null,
+     "settling_tau": null,
      "snr_db": 49.919999999999995,
      "vref_v": 1.0
     },
     "ok": "true"
    },
-   "sha256": "11c2392af2c45963f3e30708a694a334c25496cc254d2a674ca89a5d4c487d46"
+   "sha256": "1b90955c304702a1e79e09577cd9570289e3873a2ff9ca6cd2b9e551c6b07892"
   },
   {
    "id": "mcu:adc_impedance",
@@ -6057,18 +6061,22 @@
     },
     "data": {
      "enob_bits": 10.0,
+     "f_sample_hz": null,
      "levels": 1024,
      "lsb_mv": 4.8828125,
      "lsb_v": 0.0048828125,
      "n_bits": 10,
+     "nyquist_hz": null,
      "quant_error_pm_v": 0.00244140625,
+     "sample_period_s": null,
      "settling_s": null,
+     "settling_tau": null,
      "snr_db": 61.959999999999994,
      "vref_v": 5.0
     },
     "ok": "true"
    },
-   "sha256": "700e86fe64ac9f0633ab97bfe5e0d74c3ca52ef67d23467999eb36c47da69db9"
+   "sha256": "0faa1f5df229895dffd6922a3c21fe2244cb25ac022336ffb7d476e6b9d05d56"
   },
   {
    "id": "mcu:asm_delay",
@@ -6332,7 +6340,7 @@
    "out": {
     "checks": {
      "向量地址=base+(16+irq)×4（Cortex-M）": 1,
-     "响应顺序按抢占优先级升序、同优先级按 IRQ 号": 1
+     "响应顺序按抢占优先级（小数优先）+ 同优先级按固定查询/IRQ 号升序": 1
     },
     "data": {
      "context_save": {
@@ -6351,11 +6359,13 @@
       "len": 2,
       "head": [
        {
+        "effective_priority": 2.0,
         "irq": 6,
         "priority": 2.0,
         "vector_addr": 134217816
        },
        {
+        "effective_priority": 1.0,
         "irq": 28,
         "priority": 1.0,
         "vector_addr": 134217904
@@ -6365,7 +6375,7 @@
     },
     "ok": "true"
    },
-   "sha256": "e614922cda333e02024b89b8574086c2014f7121ac67ad9834557a795811a98c"
+   "sha256": "98521bf43c5cd608c30c5d5e0ea88e3d6094ffbbfbe24db8a51d87ac94bf980c"
   },
   {
    "id": "mcu:lowpower",
@@ -6500,20 +6510,23 @@
    "out": {
     "checks": {
      "f=f_clk/(pre·(TOP+1)) 回代一致": 1,
-     "分辨率 n=log2(TOP+1) 自洽": 1
+     "分辨率 resolution_bits=log2(TOP+1) 自洽": 1
     },
     "data": {
      "duty_error_max": 0.001953125,
      "duty_step": 0.00390625,
      "f_clk_hz": 16000000.0,
+     "f_error_pct": null,
      "f_pwm_hz": 7812.5,
+     "f_target_hz": null,
      "n_bits": 8,
      "prescaler": 8.0,
+     "resolution_bits": 8.0,
      "top": 255
     },
     "ok": "true"
    },
-   "sha256": "2ee09af4ea18b82ddd6b7f9677f8de2f635f34c44ad082ddfd9fbab11d7e60fe"
+   "sha256": "216acdf523ddfc9cefd885b13d1293ab2e2b3a50ddc94e32a9317b52ff761f71"
   },
   {
    "id": "mcu:pwm_config",
@@ -6528,20 +6541,23 @@
    "out": {
     "checks": {
      "f=f_clk/(pre·(TOP+1)) 回代一致": 1,
-     "分辨率 n=log2(TOP+1) 自洽": 1
+     "分辨率 resolution_bits=log2(TOP+1) 自洽": 1
     },
     "data": {
      "duty_error_max": 0.001953125,
      "duty_step": 0.00390625,
      "f_clk_hz": 16000000.0,
+     "f_error_pct": null,
      "f_pwm_hz": 976.5625,
+     "f_target_hz": null,
      "n_bits": 8,
      "prescaler": 64.0,
+     "resolution_bits": 8.0,
      "top": 255
     },
     "ok": "true"
    },
-   "sha256": "9f3ffe6df14a07dcbc2ead950ce0c6cd18c0951d0ea6fe451db1abf3db8d9480"
+   "sha256": "677cd3cce54dec2be83b9a189c0c487069708d2e5119d9cfb084b526b127f6e1"
   },
   {
    "id": "mcu:spi",
@@ -14142,7 +14158,7 @@
    },
    "out": {
     "checks": {
-     "抽取后长度 = ceil(N/factor)": 1,
+     "抽取后长度 = ceil(N/factor)（严格一致）": 1,
      "dc 增益 1（常数输入 → 常数输出）": 1
     },
     "data": {
@@ -14162,7 +14178,7 @@
     },
     "ok": "true"
    },
-   "sha256": "3d9b446b5314259302993781d45f553f1dc8ef8de1cdbd15bd03a50c67f21faf"
+   "sha256": "75ccfddbcd910baa90e06c28c497dc8eb7477c071301ca0711fdeed68e7cdd79"
   },
   {
    "id": "signal:psd_welch",
@@ -14388,6 +14404,10 @@
      "极点由组合 den 求根": 1
     },
     "data": {
+     "canceled_roots": {
+      "len": 0,
+      "head": []
+     },
      "dc_gain": 0.5,
      "den": {
       "len": 3,
@@ -14420,7 +14440,7 @@
     },
     "ok": "true"
    },
-   "sha256": "2dee9bbc51c46ada85345cb72477e20b516739daf163e912ad2a8f02163da73e"
+   "sha256": "957b1aa33a147b8cd25ab99b120b4e08e34a719369773d388ce9e0b2ba64d6f8"
   },
   {
    "id": "signal:sysresp",
@@ -16402,7 +16422,7 @@
    },
    "out": {
     "checks": {
-     "相位条件：|∠T|（归一 mod 360）≤ 5°": 1,
+     "相位判据计算结果与起振结论一致": 1,
      "幅度条件：起振裕度 dB 回代 10^(dB/20)（≤1e-9）": 1
     },
     "data": {
@@ -16419,7 +16439,7 @@
      "head": []
     }
    },
-   "sha256": "6665b88c05a2d275012289a35b8235e9963479944cb1e15f363291c692cc94ea"
+   "sha256": "99fb04c3d55e2f6722bbd660288bee5406b391bd146431d77f18c247c1b46c21"
   },
   {
    "id": "analog:bjt_amp#cb",
@@ -24463,10 +24483,11 @@
    "out": {
     "checks": {
      "与 semi:mos_op op 交叉：同工作点 gm/ro 一致（≤1e-9）": 1,
-     "cascode Rout：精确和 vs 近似 gm2·ro1·ro2（相对差 ≤ 2/(gm2·ro1)）": 1
+     "cascode Rout：精确和 vs 近似 gm2_eff·ro1·ro2（相对差 ≤ 2/(gm2_eff·ro1)）": 1
     },
     "data": {
      "av_vv": -40399.999999999985,
+     "gm2_eff_s": 0.000205,
      "gm_s": 0.000205,
      "gmb_s": null,
      "id0_a": 2e-05,
@@ -24483,7 +24504,7 @@
     },
     "ok": "true"
    },
-   "sha256": "99f4569ec926e6cfce4211d7afd855cd84fe432addb57629bb7314fdd1f591dc"
+   "sha256": "1e1c6267faa21d44c20b5c01f676055e25ae743c845b69368af034ddc202bc11"
   },
   {
    "id": "ic:single_stage#kind=cd",
@@ -24714,14 +24735,14 @@
      },
      {
       "name": "timer0",
-      "priority": 2
+      "priority": 0
      }
     ]
    },
    "out": {
     "checks": {
      "向量地址与 8051 固定向量表一致": 1,
-     "响应顺序按抢占优先级升序、同优先级按 IRQ 号": 1
+     "响应顺序按抢占优先级（大数优先）+ 同优先级按固定查询/IRQ 号升序": 1
     },
     "data": {
      "context_save": {
@@ -24740,13 +24761,15 @@
       "len": 2,
       "head": [
        {
+        "effective_priority": 1.0,
         "irq": null,
         "priority": 1.0,
         "vector_addr": 3
        },
        {
+        "effective_priority": 0.0,
         "irq": null,
-        "priority": 2.0,
+        "priority": 0.0,
         "vector_addr": 11
        }
       ]
@@ -24754,7 +24777,7 @@
     },
     "ok": "true"
    },
-   "sha256": "9a5094b2d4b73b7a216f4ab7bcd6cdcf41af18ae0c7366dbacb1eb10f37b7cab"
+   "sha256": "6333bb0eb75193932b5fa065c49f5d70d01d1a57eb54912ea68aacdea76f2545"
   },
   {
    "id": "mcu:interrupt#variant=avr",
@@ -24777,7 +24800,7 @@
    "out": {
     "checks": {
      "向量地址与 avr 固定向量表一致": 1,
-     "响应顺序按抢占优先级升序、同优先级按 IRQ 号": 1
+     "响应顺序按抢占优先级（小数优先）+ 同优先级按固定查询/IRQ 号升序": 1
     },
     "data": {
      "context_save": {
@@ -24796,11 +24819,13 @@
       "len": 2,
       "head": [
        {
+        "effective_priority": 1.0,
         "irq": null,
         "priority": 1.0,
         "vector_addr": 2
        },
        {
+        "effective_priority": 2.0,
         "irq": null,
         "priority": 2.0,
         "vector_addr": 16
@@ -24810,7 +24835,7 @@
     },
     "ok": "true"
    },
-   "sha256": "6e1c40f0355826774137ecfc7e02214839c0b299c3c6e0754a9f270a682d5169"
+   "sha256": "6e752be1c4636c4b6e02bf912537c8c7ec11325c6b4ce153e4b0da65f1f8fc7f"
   },
   {
    "id": "mcu:interrupt#variant=stm32f4",
@@ -24835,7 +24860,7 @@
    "out": {
     "checks": {
      "向量地址=base+(16+irq)×4（Cortex-M）": 1,
-     "响应顺序按抢占优先级升序、同优先级按 IRQ 号": 1
+     "响应顺序按抢占优先级（小数优先）+ 同优先级按固定查询/IRQ 号升序": 1
     },
     "data": {
      "context_save": {
@@ -24854,11 +24879,13 @@
       "len": 2,
       "head": [
        {
+        "effective_priority": 2.0,
         "irq": 6,
         "priority": 2.0,
         "vector_addr": 134217816
        },
        {
+        "effective_priority": 1.0,
         "irq": 28,
         "priority": 1.0,
         "vector_addr": 134217904
@@ -24868,7 +24895,7 @@
     },
     "ok": "true"
    },
-   "sha256": "e614922cda333e02024b89b8574086c2014f7121ac67ad9834557a795811a98c"
+   "sha256": "98521bf43c5cd608c30c5d5e0ea88e3d6094ffbbfbe24db8a51d87ac94bf980c"
   },
   {
    "id": "mcu:lowpower#mode=idle+variant=mcs51",
@@ -28717,7 +28744,7 @@
     "checks": {
      "IIR 回代 |H(dc)| = 1（偏差 ≤ 1e-6）": 1,
      "IIR 回代 |H(fc)| = 1/√2（−3 dB，偏差 ≤ 1e-3）": 1,
-     "Butterworth 单调滚降（|H(fc/2)| > |H(fc)| > |H(2fc)| > |H(4fc)|）": 1
+     "Butterworth 单调滚降（|H(fc/2)| > |H(fc)| > |H(f_hi1)| > |H(f_hi2)|，探针 < Nyquist）": 1
     },
     "data": {
      "a": {
@@ -28768,7 +28795,7 @@
     },
     "ok": "true"
    },
-   "sha256": "fd1b985938c98ba44e3a7972e92db91b809d46cfdcdd27e3a26f5024cd2d4e8b"
+   "sha256": "0f3eeff727ef6a976a9269844b172cd564398e4421685beef27360c9eae6d73e"
   },
   {
    "id": "signal:filter_design#type=cheby1",
@@ -29051,13 +29078,17 @@
      "极点由组合 den 求根": 1
     },
     "data": {
-     "dc_gain": 0.6666666666666666,
+     "canceled_roots": {
+      "len": 0,
+      "head": []
+     },
+     "dc_gain": 0.6666666666666663,
      "den": {
       "len": 3,
       "head": [
        1.0,
-       3.0,
-       3.0
+       3.000000000000001,
+       3.0000000000000018
       ]
      },
      "mode": "feedback",
@@ -29072,19 +29103,19 @@
       "len": 2,
       "head": [
        {
-        "im": 0.8660254037844389,
-        "re": -1.5000000000000004
+        "im": 0.866025403784439,
+        "re": -1.5000000000000007
        },
        {
-        "im": -0.8660254037844389,
-        "re": -1.5000000000000004
+        "im": -0.866025403784439,
+        "re": -1.5000000000000007
        }
       ]
      }
     },
     "ok": "true"
    },
-   "sha256": "46d1bcd4ec182f2bf01e0fcc4366c574d3fbabc3d8cf526bfe2a4b4a9072c5f4"
+   "sha256": "c3b1f99bff209e22d97dcd040f94b986fd682043d4e84254d08b355de46183dd"
   },
   {
    "id": "signal:sys_interconnect#mode=parallel",
@@ -29118,6 +29149,10 @@
      "极点由组合 den 求根": 1
     },
     "data": {
+     "canceled_roots": {
+      "len": 0,
+      "head": []
+     },
      "dc_gain": 1.5,
      "den": {
       "len": 3,
@@ -29151,7 +29186,7 @@
     },
     "ok": "true"
    },
-   "sha256": "408a036f6f9f9f67bd0c74973244a7f79bd2192c285a65a7651f3085f36433aa"
+   "sha256": "0c3c5e33f53d026fecd60b600c54b0e0dc134b0ab606b33d52caad7a4777743e"
   },
   {
    "id": "symbolic:boolmin#form=pos",

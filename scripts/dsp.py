@@ -284,7 +284,10 @@ def op_fir_linear_phase(spec, result):
 @op_register("window_compare")
 def op_window_compare(spec, result):
     """五种窗的主瓣宽/旁瓣电平对比表（数值 FFT 实测 vs 教材理论值）。"""
-    n = int(_fnum(spec, "n", default=1024.0))
+    n_raw = _fnum(spec, "n", default=1024.0)
+    if abs(n_raw - round(n_raw)) > 1e-9:
+        raise SpecError("n（窗长）必须是整数，收到 %r" % spec.get("n"))
+    n = int(round(n_raw))
     if n < 64 or n > 4096:
         raise SpecError("n（窗长）应在 [64, 4096]，收到 %d" % n)
     beta = _fnum(spec, "beta", default=8.6)
@@ -440,10 +443,16 @@ def op_frequency_sampling(spec, result):
     # 默认取不超过允许上限的最大通带 bin：min((N−1)//2, N//2−1)
     # （v3.8.7 修正：旧默认 (N−1)//2 在奇数 N 时恰好比上限 N//2−1 大 1，必抛错）
     default_bins = float(max(1, n // 2 - 2 if is_even else n // 2 - 1))
-    passband_bins = int(_fnum(spec, "passband_bins", default=default_bins))
+    pbb_raw = _fnum(spec, "passband_bins", default=default_bins)
+    if abs(pbb_raw - round(pbb_raw)) > 1e-9:
+        raise SpecError("passband_bins 必须是整数，收到 %r" % spec.get("passband_bins"))
+    passband_bins = int(round(pbb_raw))
     if passband_bins < 1 or passband_bins >= n // 2:
         raise SpecError("passband_bins 应在 [1, %d]，收到 %d" % (n // 2 - 1, passband_bins))
-    grid_n = int(_fnum(spec, "grid", default=4096.0))
+    grid_raw = _fnum(spec, "grid", default=4096.0)
+    if abs(grid_raw - round(grid_raw)) > 1e-9:
+        raise SpecError("grid 必须是整数，收到 %r" % spec.get("grid"))
+    grid_n = int(round(grid_raw))
     if grid_n < 512 or grid_n > 65536:
         raise SpecError("grid（对比网格）应在 [512, 65536]，收到 %d" % grid_n)
     big = np.abs(np.fft.fft(h_taps, grid_n)) / (float(np.max(np.abs(np.fft.fft(h_taps, grid_n))))
@@ -489,7 +498,10 @@ def op_frequency_sampling(spec, result):
 def op_quantization_error(spec, result):
     """均匀量化：步长 q、噪声功率 q²/12、SQNR=6.02n+1.76，正弦数值演示对照。"""
     vp = _fnum(spec, "vp", positive=True)
-    nb = int(_fnum(spec, "n_bits"))
+    nb_raw = _fnum(spec, "n_bits")
+    if abs(nb_raw - round(nb_raw)) > 1e-9:
+        raise SpecError("n_bits 必须是整数，收到 %r" % spec.get("n_bits"))
+    nb = int(round(nb_raw))
     if nb < 1 or nb > 24:
         raise SpecError("n_bits 应在 [1,24]，收到 %d" % nb)
     q_step = 2.0 * vp / (2.0 ** nb)
@@ -573,7 +585,13 @@ def op_circular_conv(spec, result):
         h_in.append(v)
     n_out = spec.get("n_out")
     n_min = max(len(x_in), len(h_in))
-    n_circ = n_min if n_out is None or str(n_out).strip() == "" else int(_fnum(spec, "n_out"))
+    if n_out is None or str(n_out).strip() == "":
+        n_circ = n_min
+    else:
+        n_out_raw = _fnum(spec, "n_out")
+        if abs(n_out_raw - round(n_out_raw)) > 1e-9:
+            raise SpecError("n_out 必须是整数，收到 %r" % spec.get("n_out"))
+        n_circ = int(round(n_out_raw))
     if n_circ < n_min:
         raise SpecError("n_out=%d 不能小于 max(len(x), len(h))=%d" % (n_circ, n_min))
     if n_circ > 4096:

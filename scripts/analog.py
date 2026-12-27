@@ -260,9 +260,9 @@ def op_bode_stability(spec, result):
     if mag(hi) > 1.0:
         raise SpecError("高频环路增益仍 >1，环路发散（极点数量不足或直流增益过高）")
     fc = _crossing(mag, 1.0, lo, hi)
-    phase = math.degrees(cmath.phase(_loop_gain(poles, zeros, dc_gain, fc)))
-    if phase > 0:
-        phase -= 360.0
+    # 直接用展开相位式（每极点 −atan、每零点 +atan），避免 cmath.phase 主值在 ≤−360° 时回卷
+    phase = (-sum(math.degrees(math.atan(fc / p)) for p in poles)
+             + sum(math.degrees(math.atan(fc / z)) for z in zeros))
     pm = 180.0 + phase
 
     # 展开相位（不用 cmath.phase 主值）：每极点贡献 −atan(f/p)，每零点 +atan(f/z)。
@@ -681,6 +681,12 @@ def op_bjt_amp(spec, result):
         re_bypass = str(bypass_raw).strip().lower() in ("true", "1", "yes", "on", "旁路")
     if rc < 0 or re < 0 or rl is not None and rl <= 0 or rs < 0:
         raise SpecError("电阻参数应 ≥0（rl 若给必须 >0）")
+    if cfg in ("ce", "cb") and rc == 0.0 and rl is None:
+        raise SpecError("%s 组态需要 rc>0 或接负载 rl>0 给集电极直流通路/交流负载；"
+                        "当前 rc=0 且 rl 未给，输出节点无导纳" % cfg.upper())
+    if cfg == "cc" and re == 0.0 and rl is None:
+        raise SpecError("CC（射随）需要 re>0 或 rl>0 给发射极直流通路/交流负载；"
+                        "当前 re=0 且 rl 未给，输出节点无导纳")
 
     # ---- 直流 Q 点 ----
     vth = vcc * r2 / (r1 + r2)

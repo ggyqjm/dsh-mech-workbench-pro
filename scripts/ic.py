@@ -338,17 +338,18 @@ def op_miller_comp(spec, result):
     else:
         fz = gm2 / (2.0 * math.pi * cc)  # 右半平面零点（正值表示 RHP）
     pm = 90.0 - math.degrees(math.atan(gbw / fp2))
-    # ① 与 ic:slew_rate op 交叉（同文件互检；_no_cross 防递归）
-    try:
-        nest = Result("slew_rate")
-        op_slew_rate({"i_tail": i_tail, "cc": cc, "vstep": 1.0, "_no_cross": True}, nest)
-        sr_ref = float(nest.data["sr_v_s"])
-        sr_self = i_tail / cc
-        result.check("与 ic:slew_rate op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
-                     abs(sr_ref - sr_self) <= 1e-9 * sr_self,
-                     "本 op %.9g vs slew_rate %.9g V/s" % (sr_self, sr_ref))
-    except Exception as exc:
-        result.check("与 ic:slew_rate op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    # ① 与 ic:slew_rate op 交叉（同文件互检；_no_cross 真防递归，不依赖 RecursionError 兜底）
+    if not spec.get("_no_cross"):
+        try:
+            nest = Result("slew_rate")
+            op_slew_rate({"i_tail": i_tail, "cc": cc, "vstep": 1.0, "_no_cross": True}, nest)
+            sr_ref = float(nest.data["sr_v_s"])
+            sr_self = i_tail / cc
+            result.check("与 ic:slew_rate op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
+                         abs(sr_ref - sr_self) <= 1e-9 * sr_self,
+                         "本 op %.9g vs slew_rate %.9g V/s" % (sr_self, sr_ref))
+        except Exception as exc:
+            result.check("与 ic:slew_rate op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     result.check("GBW 回代：gm1 = 2π·Cc·GBW（≤1e-12）",
                  abs(2.0 * math.pi * cc * gbw - gm1) <= 1e-12 * gm1,
                  "GBW=%.9g Hz（Cc=%.6g pF）" % (gbw, cc * 1e12))
@@ -418,16 +419,17 @@ def op_slew_rate(spec, result):
     result.check("SR 单位锚点：SR·Cc = I_tail（回代 ≤1e-12）",
                  abs(sr * cc - i_tail) <= 1e-12 * i_tail,
                  "SR=%.6g V/s（%.4g V/µs）" % (sr, sr / 1e6))
-    try:
-        nest = Result("miller_comp")
-        op_miller_comp({"gm1": 1e-3, "gm2": 2e-3, "cc": cc, "cl": 1e-12,
-                        "i_tail": i_tail, "_no_cross": True}, nest)
-        sr_ref = float(nest.data["sr_v_s"])
-        result.check("与 ic:miller_comp op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
-                     abs(sr_ref - sr) <= 1e-9 * sr,
-                     "本 op %.9g vs miller_comp %.9g V/s" % (sr, sr_ref))
-    except Exception as exc:
-        result.check("与 ic:miller_comp op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    if not spec.get("_no_cross"):
+        try:
+            nest = Result("miller_comp")
+            op_miller_comp({"gm1": 1e-3, "gm2": 2e-3, "cc": cc, "cl": 1e-12,
+                            "i_tail": i_tail, "_no_cross": True}, nest)
+            sr_ref = float(nest.data["sr_v_s"])
+            result.check("与 ic:miller_comp op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
+                         abs(sr_ref - sr) <= 1e-9 * sr,
+                         "本 op %.9g vs miller_comp %.9g V/s" % (sr, sr_ref))
+        except Exception as exc:
+            result.check("与 ic:miller_comp op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     out = {"i_tail_a": i_tail, "cc_f": cc, "vstep_v": vstep, "sr_v_s": sr,
            "sr_v_us": sr / 1e6, "beta": beta,
            "note": "SR=I_tail/Cc（一级尾电流全部给 Cc 充电）；建立时间=压摆段+指数段；"
@@ -554,6 +556,8 @@ def op_sc_circuit(spec, result):
     c_f = _fnum(spec, "c_f", positive=True)
     f_clk = _fnum(spec, "f_clk", positive=True)
     dv = _fnum(spec, "dv", default=1.0)
+    if dv <= 0.0:
+        raise SpecError("dv（每周期电压摆幅）必须 > 0，收到 %r" % spec.get("dv"))
     req = 1.0 / (f_clk * c_f)
     i_avg = c_f * dv * f_clk
     req_via_i = dv / i_avg
@@ -635,22 +639,28 @@ def op_tg_dynamic(spec, result):
     v_out = vdd / 2.0
     vov_n = vdd - vth - v_out
     vov_p = v_out - vth
+    if vov_n <= 0.0 and vov_p <= 0.0:
+        raise SpecError("VDD/2=%.3g V ≤ VTH=%.3g V：NMOS 与 PMOS 在中点均关断，"
+                        "传输门无导通支路（要求 VDD > 2·VTH）" % (v_out, vth))
     ron_n = 1.0 / (kn * wl * vov_n) if vov_n > 0 else float("inf")
     kp = kn * kp_ratio
     ron_p = 1.0 / (kp * wl * vov_p) if vov_p > 0 else float("inf")
     # ① 与 semi:mos_op 交叉：NMOS 支路（vgs=VDD、vds=vout、三极管区 gds）
-    try:
-        import semi as _semi
-        nest = _semi.Result("mos_op")
-        _semi.op_mos_op({"kn": kn, "wl": wl, "vgs": vdd, "vds": v_out, "vth": vth,
-                         "lambda": 0.0}, nest)
-        gds_ref = float(nest.data["gds_s"])
-        gds_self = kn * wl * vov_n
-        result.check("与 semi:mos_op op 交叉：NMOS 三极管区 gds=kn·WL·(Vov−VDS) 一致（≤1e-9）",
-                     abs(gds_ref - gds_self) <= 1e-9 * gds_self,
-                     "gds %.9g vs %.9g S（Ron_n=%.6g Ω）" % (gds_self, gds_ref, ron_n))
-    except Exception as exc:
-        result.check("与 semi:mos_op op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    if vov_n > 0.0:
+        try:
+            import semi as _semi
+            nest = _semi.Result("mos_op")
+            _semi.op_mos_op({"kn": kn, "wl": wl, "vgs": vdd, "vds": v_out, "vth": vth,
+                             "lambda": 0.0}, nest)
+            gds_ref = float(nest.data["gds_s"])
+            gds_self = kn * wl * vov_n
+            result.check("与 semi:mos_op op 交叉：NMOS 三极管区 gds=kn·WL·(Vov−VDS) 一致（≤1e-9）",
+                         abs(gds_ref - gds_self) <= 1e-9 * gds_self,
+                         "gds %.9g vs %.9g S（Ron_n=%.6g Ω）" % (gds_self, gds_ref, ron_n))
+        except Exception as exc:
+            result.check("与 semi:mos_op op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    else:
+        result.warnings.append("NMOS 在中点已关断（VDD/2 ≤ VTH）：跳过 NMOS 支路与 semi:mos_op 交叉")
     if math.isfinite(ron_n) and math.isfinite(ron_p):
         ron_tg = ron_n * ron_p / (ron_n + ron_p)
         ron_tg2 = 1.0 / (1.0 / ron_n + 1.0 / ron_p)
@@ -659,8 +669,8 @@ def op_tg_dynamic(spec, result):
                      "Ron_n=%.6g Ω、Ron_p=%.6g Ω → TG=%.6g Ω" % (ron_n, ron_p, ron_tg))
     else:
         ron_tg = min(ron_n, ron_p)
-        result.warnings.append("单边导通：NMOS/PMOS 之一在 Vout=VDD/2 处关断（Vth 过大），"
-                               "TG Ron 取导通侧 %.6g Ω" % ron_tg)
+        result.warnings.append("单边导通：仅 %s 在 Vout=VDD/2 处导通（Vth 偏大），"
+                               "TG Ron 取导通侧 %.6g Ω" % ("NMOS" if math.isfinite(ron_n) else "PMOS", ron_tg))
     c1 = spec.get("c_node_f")
     c_other = spec.get("c_other_f")
     v_other = spec.get("v_other_v")
@@ -736,6 +746,8 @@ def op_low_power(spec, result):
     if not (0.0 <= alpha <= 1.0):
         raise SpecError("alpha（活动因子）应在 [0,1]，收到 %r" % spec.get("alpha"))
     i_leak = _fnum(spec, "i_leak", default=0.0)
+    if i_leak < 0.0:
+        raise SpecError("i_leak（漏电流）不能为负，收到 %r" % spec.get("i_leak"))
     duty = _fnum(spec, "duty_active", default=1.0)
     if not (0.0 < duty <= 1.0):
         raise SpecError("duty_active 应在 (0,1]，收到 %r" % spec.get("duty_active"))
@@ -766,10 +778,11 @@ def op_low_power(spec, result):
                  abs(saving - saving2) <= 1e-12 * max(saving, 1e-300),
                  "节省 %.6g mW（duty=%.2f、ΔI_leak=%.3g µA）"
                  % (saving * 1e3, duty, (i_leak - i_leak_off_f) * 1e6))
-    result.check("门控节省锚点：duty=1 → 0 节省；duty<1 → 正节省（方向判据）",
-                 (abs(saving) <= 1e-12 * max(p_static, 1e-300)) if duty == 1.0
+    result.check("门控节省锚点：duty=1 或漏电无差 → 0 节省；否则 duty<1 → 正节省（方向判据）",
+                 (abs(saving) <= 1e-12 * max(p_static, 1e-300)) if (duty == 1.0 or i_leak == i_leak_off_f)
                  else (saving > 0.0),
-                 "duty=%.2f → 节省 %.6g mW" % (duty, saving * 1e3))
+                 "duty=%.2f、ΔI_leak=%.3g µA → 节省 %.6g mW"
+                 % (duty, (i_leak - i_leak_off_f) * 1e6, saving * 1e3))
     hvt_ratio = _fnum(spec, "hvt_leak_ratio", default=0.1)
     if not (0.0 < hvt_ratio <= 1.0):
         raise SpecError("hvt_leak_ratio 应在 (0,1]，收到 %r" % spec.get("hvt_leak_ratio"))
@@ -822,7 +835,10 @@ def op_dft(spec, result):
     n_ff, n_gates, patterns = int(n_ff), int(n_gates), int(patterns)
     f_shift = _fnum(spec, "f_shift_hz", default=1e7, positive=True)
     f_clk = _fnum(spec, "f_clk", default=1e7, positive=True)
-    n_chains = int(_fnum(spec, "n_chains", default=1.0))
+    n_chains_raw = _fnum(spec, "n_chains", default=1.0)
+    if abs(n_chains_raw - round(n_chains_raw)) > 1e-9:
+        raise SpecError("n_chains 必须是整数，收到 %r" % spec.get("n_chains"))
+    n_chains = int(round(n_chains_raw))
     if n_chains < 1 or n_ff % n_chains != 0:
         raise SpecError("n_chains 应 ≥1 且整除 n_ff（等长链假设），收到 %r" % spec.get("n_chains"))
     shift_cycles = n_ff // n_chains

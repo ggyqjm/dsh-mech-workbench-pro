@@ -310,7 +310,9 @@ def op_memory_size(spec, result):
                  "addr_bits=%d → 寻址空间 %d 字，浪费 %.3g%%"
                  % (addr_bits, addr_space, (1.0 - depth / addr_space) * 100.0))
     # ③ 与 encoder_decoder op 交叉（行译码：n 位地址 → 2ⁿ 条字线，one-hot）
-    if addr_bits <= 8:
+    if addr_bits == 0:
+        result.warnings.append("depth=1：只需 0 位地址、1 条字线，跳过寄存器译码交叉")
+    elif addr_bits <= 8:
         try:
             nest = Result("encoder_decoder")
             op_encoder_decoder({"mode": "decoder", "in_bits": addr_bits}, nest)
@@ -411,7 +413,10 @@ def op_level_interface(spec, result):
         raise SpecError("receiver 只支持 %s，收到 %r%s" % ("、".join(sorted(_LEVELS)), rcv_key, hint))
     d = _LEVELS[drv_key]
     r = _LEVELS[rcv_key]
-    fanout = int(_fnum(spec, "fanout", default=1.0))
+    fanout_raw = _fnum(spec, "fanout", default=1.0)
+    if abs(fanout_raw - round(fanout_raw)) > 1e-9:
+        raise SpecError("fanout 必须是整数，收到 %r" % spec.get("fanout"))
+    fanout = int(round(fanout_raw))
     if fanout < 1 or fanout > 64:
         raise SpecError("fanout 应在 [1,64]，收到 %d" % fanout)
     nmh = d["voh"] - r["vih"]
@@ -575,7 +580,10 @@ def op_encoder_decoder(spec, result):
         result.steps.append({"输入": "".join(str(b) for b in bits),
                              "码": "".join(str(b) for b in out_bits) if valid else "—"})
         return result.to_dict()
-    in_bits = int(_fnum(spec, "in_bits", positive=True))
+    in_raw = _fnum(spec, "in_bits", positive=True)
+    if abs(in_raw - round(in_raw)) > 1e-9:
+        raise SpecError("in_bits 必须是整数，收到 %r" % spec.get("in_bits"))
+    in_bits = int(round(in_raw))
     if not (1 <= in_bits <= 8):
         raise SpecError("in_bits 应在 [1,8]，收到 %r" % spec.get("in_bits"))
     n_out = 2 ** in_bits
@@ -1044,15 +1052,25 @@ def _dec_addr(raw, n, name="address"):
     if isinstance(raw, str):
         t = raw.strip().lower()
         try:
-            val = int(t, 2) if t.startswith("0b") else int(t)
+            if t.startswith("0b"):
+                val = int(t, 2)
+            elif len(t) == n and all(c in "01" for c in t):
+                val = int(t, 2)  # 恰好 n 位的 0/1 串按二进制解释（与文档一致）
+            else:
+                val = int(t)
         except ValueError:
             raise SpecError("%s 须为整数（0~%d）或 %d 位二进制字符串，收到 %r"
                             % (name, (1 << n) - 1, n, raw))
     else:
+        if isinstance(raw, bool):
+            raise SpecError("%s 须为整数（0~%d），收到布尔值 %r" % (name, (1 << n) - 1, raw))
         try:
-            val = int(raw)
+            fv = float(raw)
         except (TypeError, ValueError):
             raise SpecError("%s 须为整数（0~%d），收到 %r" % (name, (1 << n) - 1, raw))
+        if not math.isfinite(fv) or abs(fv - round(fv)) > 1e-9:
+            raise SpecError("%s 须为整数（0~%d），收到非整数 %r" % (name, (1 << n) - 1, raw))
+        val = int(round(fv))
     if val < 0 or val >= (1 << n):
         raise SpecError("%s 超出 %d 位范围（0~%d）：%r" % (name, n, (1 << n) - 1, raw))
     return val
@@ -1063,10 +1081,15 @@ def _parse_minterms(raw, nv=3):
         raise SpecError("minterms 须为非空整数数组（0~%d）" % ((1 << nv) - 1))
     vals = []
     for x in raw:
+        if isinstance(x, bool):
+            raise SpecError("minterms 元素须为整数，收到布尔值 %r" % (x,))
         try:
-            m = int(x)
+            fv = float(x)
         except (TypeError, ValueError):
             raise SpecError("minterms 元素须为整数，收到 %r" % (x,))
+        if not math.isfinite(fv) or abs(fv - round(fv)) > 1e-9:
+            raise SpecError("minterms 元素须为整数，收到 %r" % (x,))
+        m = int(round(fv))
         if m < 0 or m >= (1 << nv):
             raise SpecError("minterm 超出 %d 变量范围（0~%d）：%r" % (nv, (1 << nv) - 1, x))
         if m in vals:
@@ -1280,10 +1303,28 @@ def _bool_setup(spec, max_vars=6):
             if eval_expr(str(spec["expr"]), env):
                 ones.add(mask)
     else:
-        for m in (spec.get("minterms") or []):
-            ones.add(int(m))
-        for m in (spec.get("dontcares") or []):
-            dcs.add(int(m))
+        def _int_set(raw, label):
+            if raw is None:
+                return set()
+            if not isinstance(raw, (list, tuple)):
+                raise SpecError("%s 应为整数数组，收到 %r" % (label, raw))
+            out = set()
+            for x in raw:
+                if isinstance(x, bool):
+                    raise SpecError("%s 元素须为整数，收到布尔值 %r" % (label, x))
+                try:
+                    fv = float(x)
+                except (TypeError, ValueError):
+                    raise SpecError("%s 元素须为整数，收到 %r" % (label, x))
+                if not math.isfinite(fv) or abs(fv - round(fv)) > 1e-9:
+                    raise SpecError("%s 元素须为整数，收到 %r" % (label, x))
+                out.add(int(round(fv)))
+            return out
+        ones = _int_set(spec.get("minterms"), "minterms")
+        dcs = _int_set(spec.get("dontcares"), "dontcares")
+        overlap = ones & dcs
+        if overlap:
+            raise SpecError("minterms 与 dontcares 不能重叠：%s" % sorted(overlap))
     for m in ones | dcs:
         if not 0 <= m < (1 << n):
             raise SpecError("最小项 %d 超出 %d 变量编号范围（0~%d）"
@@ -1348,7 +1389,23 @@ def op_truth_table(spec, result):
     names, n, ones, dcs = _bool_setup(spec)
     if spec.get("expr") is not None and (spec.get("minterms") is not None
                                          or spec.get("dontcares") is not None):
-        m_from_list = set(int(m) for m in (spec.get("minterms") or []))
+        if spec.get("dontcares") is not None and len(spec.get("dontcares") or []) > 0:
+            raise SpecError("expr 已把全部 2ⁿ 个输入定义完毕，不能再给 dontcares（会覆盖 expr 的确定值）")
+        m_raw = spec.get("minterms")
+        m_from_list = set()
+        if m_raw is not None:
+            if not isinstance(m_raw, (list, tuple)):
+                raise SpecError("minterms 应为整数数组，收到 %r" % (m_raw,))
+            for x in m_raw:
+                if isinstance(x, bool):
+                    raise SpecError("minterms 元素须为整数，收到布尔值 %r" % (x,))
+                try:
+                    fv = float(x)
+                except (TypeError, ValueError):
+                    raise SpecError("minterms 元素须为整数，收到 %r" % (x,))
+                if not math.isfinite(fv) or abs(fv - round(fv)) > 1e-9:
+                    raise SpecError("minterms 元素须为整数，收到 %r" % (x,))
+                m_from_list.add(int(round(fv)))
         if m_from_list != ones:
             raise SpecError("expr 与 minterms 同时给出但不一致：expr 的 1 项=%s，"
                             "minterms=%s" % (sorted(ones), sorted(m_from_list)))

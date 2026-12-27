@@ -128,7 +128,7 @@
     {
       "branch": "variant=8051",
       "why": "8051 用固定向量源名（int0/timer0），无 irq 字段；stm32f1 的 EXTI0 源不存在",
-      "spec": {"op": "interrupt", "variant": "8051", "sources": [{"name": "int0", "priority": 1}, {"name": "timer0", "priority": 2}]}
+      "spec": {"op": "interrupt", "variant": "8051", "sources": [{"name": "int0", "priority": 1}, {"name": "timer0", "priority": 0}]}
     },
     {
       "branch": "variant=avr",

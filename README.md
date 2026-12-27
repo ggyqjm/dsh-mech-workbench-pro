@@ -14,7 +14,14 @@
 - **画** 任意学科的图（一个通用引擎 + 19 种通用系列类型），力学标准图只是数据化预设
 - **验** 每一步都有独立复核，复核不过就 `pass:false` 并给出 warning，**绝不静默给错答案**
 
-> 版本 **3.8.12**
+> 版本 **3.9.0**
+>
+> **3.9.0 全内核大版本（2026-12-28）**：三组内核修复合并发布——15 门课全面普查（禁止抽样）、audit-b 五内核补丁、9-kernels 两轮逐 op 审计；当前 op 总数 **350**、知识条目 **1255**（15/15 课 supported 100%）、golden **895 条** 0 diff、全量 op_examples+branch_seeds **885 条** 0 error / 0 check fail、112 个枚举 op / 554 分支值缺 0。
+>
+> - **通信/电磁/射频/信号**：`comm` 修 equalizer 并新增 `line_code`/`huffman`/`partial_response`/`noncoherent`/`cyclic_code`；`em` 拆分电通量（V·m 与 C 口径）、修同心球壳包围电荷/偶极子轴向场/介质腔体 `eps_r`；`rf` 修短偶极子 `Rr=20π²(l/λ)²`、微带修正与损耗、Mohan 系数、有耗多层 Fresnel T/R/A、`s_params` 无耗互易校验；`signal:filter_design` 补齐 FIR 六窗/Kaiser/模板自动定阶与 IIR butter/cheby1/cheby2/ellip × LP/HP/BP/BS、脉冲响应不变法，修 `statespace` 分子归一、DFT 越 Nyquist 校验及 sysresp/multirate/psd/lms 边界。
+> - **模电/数电/IC/半导体/工艺/微机/MCU/高频**：修 Shockley 软导通整流纹波、三相不平衡 Y/Δ 口径、Routh 临界增益/Bode 展开相位、555 极端参数；`digital:kmap_minimize` 支持 POS/多输出公共项共享与表达式化简、修 `memory_size` 0 位地址与 9 项边界；`semi` 修费米口径/Hall 回读/温度系数/异质结/STA-FF skew/opamp PM/Pelgrom/Mealy/ICMR/BJT 连续性；`ic` Miller RHP/LHP 零点相移与 cascode 体效应；`mcu` 新增 8051/STC8H/STM32/AVR `variant`、`timer_config mode=arr/initial`、ADC 建立通式与 `capture_compare` 输入捕获/输出比较全套；`process` 修外延互斥/负热预算/掩膜 sigma 缺省。
+> - **DSP/概念/知识库**：`dsp:fir_linear_phase` 重写四型对称 FIR 判定、强制零点、幅度闭式与群延迟回代，补多个边界校验；`concept:claim_judge` 重写否定/量词/反义极性并加主干相似度门槛，复合命题部分子句未命中判 unknown、不编造来源。
+> - **回归门**：新增 `kernel_v39_census_cases.py`（29 项）、`kernel_v3813_audit_b_cases.py`（94 项）、`kernel_9audit_cases.py`（13 项）、`kernel_9audit_r2_cases.py`（32 项）；`selftest` 38/38、e2e 35/35、内核 15 套回归与知识库审计全部通过。
 >
 > **3.8.12 历年卷缺口大补（2026-12-24）**：`rf:transmission_line` 新增 `v_min` 反推 `|V+|`/`PL`；`rf:plane_wave` 支持任意双分量复矢量 `e_components`、给定 `gamma=α+jβ`、初相 `phi0_deg`；`rf:normal_incidence` 支持 `direction`、`pol_axis`、`e_components`；`em:electrostatics` 新增均匀/介质带电球、同心球壳、线电荷、带电圆柱、`ρ=k/r` 球壳与线电荷镜像；`em:magnetostatics` 新增轴线线电流、同轴/平行双线/圆环/空心面电流圆柱，`mu` 绝对磁导率生效；新增 `em:vector_calculus`（散度/旋度/梯度/方向导数/拉普拉斯/恒等式）与 `em:field_relations`（位移电流/磁通/线积分/弛豫时间/同轴能流/驻波 sin-cos 分解）；`em:maxwell_boundary` 支持场矢量法向/切向分解；新增 `kernel_v3812_cases.py`（53 项）；同日补丁（仍为 3.8.12）修复 `maxwell_boundary` 法向 E 误报、`plane_wave` 给 `gamma` 时 η/H/Sav、复矢量极化判定，并补 `charged_shell`、`hollow_cylinder`、`radial_coax_current`、`nonuniform_magnetic_field`、`poisson_1d`、部分 S 元反求与 `charged_cylinder` 双介质（`kernel_v3812_patch_cases.py` 27 项）；第二轮补丁（仍为 3.8.12）修 `maxwell_boundary` 默认静场 `E2t=E1t/E2n=ε1E1n/ε2`（`mode="wave"` 才走 τ_TE）、`poisson_1d` 支持 `rho_expr="x"`、`nonuniform_magnetic_field` 输出时变 `flux_at_t/emf/E_z`、`s_params` 仅给 `S11` 给出 ± 两组符号解（测试增至 32 项）；第三轮补丁（仍为 3.8.12）修正 `nonuniform_magnetic_field` 的 `E_z/emf` 为 `∇×H=ε∂E/∂t` 路线并支持 `eps/mu`（或 `er/mur`），`−dΦ/dt` 另存 `faraday_emf_v` 且 `k²≠ω²με` 时给 warning（测试增至 36 项）。 当前 op 总数 **345**、golden **603 条** 0 diff、§2 探针覆盖 **345/345**、14/14 课覆盖达标。
 >
@@ -218,7 +225,7 @@ dsh plugin --profile desktop add "link:<克隆目录绝对路径>"
 重启后进入「插件」页，应看到：
 
 - 名称：**dsh-mech-workbench-pro**
-- 版本：**3.8.12**
+- 版本：**3.9.0**
 - 状态：**运行中**（绿点）
 
 对话里 `mech_read_problem`、`mech_analyze`、`viz_figure` 等 16 个工具可直接调用。
@@ -411,4 +418,4 @@ A：仓库本体约 **78 MB**（源码 + 纯 Python 依赖 sympy/mpmath/schemdra
 
 ---
 
-**作者**：ggyqjm · **版本**：3.8.12 · **DSH 要求**：≥ 0.2.2
+**作者**：ggyqjm · **版本**：3.9.0 · **DSH 要求**：≥ 0.2.2

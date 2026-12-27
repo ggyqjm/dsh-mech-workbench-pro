@@ -173,11 +173,18 @@ check("poisson_1d Φ(x)=−ρx²/(2ε)+Ax+B", d and close(d["phi_v"], phi_exp), 
 check("poisson_1d E_x=ρx/ε−A=−dΦ/dx", d and close(d["e_x_v_m"], e_exp), d and d["e_x_v_m"])
 
 # 10. P15-三.3 互易无耗反求未知 S 元
-d = data("rf", {"op": "s_params", "s11": "0.5", "s22": "0", "reciprocal": True, "lossless": True})
+# 只给 S11=0.5 的无耗互易网络可解：|S21|=|S12|=√0.75、S22=−S11*=−0.5
+d = data("rf", {"op": "s_params", "s11": "0.5", "reciprocal": True, "lossless": True})
 s21 = cx(d["s21"]) if d else 0
-check("s_params 给 S11、S22=0：无耗互易反求 |S21|=√(1−|S11|²)",
-      d and close(abs(s21), math.sqrt(0.75), 1e-9) and d["solved_missing"] == ["s21", "s12"],
-      d and d["s21"])
+check("s_params 仅给 S11=0.5：无耗互易反求 |S21|=√(1−|S11|²)、S22=−S11*",
+      d and close(abs(s21), math.sqrt(0.75), 1e-9) and close(cx(d["s22"]).real, -0.5, 1e-9)
+      and set(d["solved_missing"]) == {"s21", "s12", "s22"},
+      d and (d["s21"], d["s22"]))
+# 同时硬指定 S11=0.5 与 S22=0 的无耗互易网络物理上不存在（无耗互易要求 S22=−S11*），必须报错
+d_bad = run("rf", {"op": "s_params", "s11": "0.5", "s22": "0", "reciprocal": True, "lossless": True})
+check("s_params S11=0.5、S22=0 与 lossless+reciprocal 矛盾必报错",
+      d_bad.get("ok") is False and "矛盾" in str(d_bad.get("error", "")),
+      str(d_bad.get("error", ""))[:80])
 d = data("rf", {"op": "s_params", "s11": "0.5", "s21": "0.8660254037844j", "reciprocal": True, "lossless": True})
 s22 = cx(d["s22"]) if d else 0
 check("s_params 给 S11、S21：反求 S12=S21、S22=−S11*S21/S21*",

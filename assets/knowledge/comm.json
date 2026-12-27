@@ -1566,7 +1566,7 @@
         "judge"
       ],
       "required_ops": [
-        "signal:dft"
+        "comm:line_code"
       ],
       "status": "supported",
       "anchor": {
@@ -1576,7 +1576,10 @@
         "unverified": false,
         "section": "基带码型设计"
       },
-      "formulas": [],
+      "formulas": [
+        "AMI: 1→±1 交替，0→0",
+        "HDB3: 每 4 连零→000V（至上次 V 的 1 数为奇）或 B00V（为偶）"
+      ],
       "traps": [
         {
           "claim": "AMI 码没有直流分量但能检测所有错误",
@@ -1585,6 +1588,42 @@
         }
       ],
       "notes": "适用条件：AMI 码用正负交替三电平表示 1，无直流且连 0 可检。易错说法「AMI 码没有直流分量但能检测所有错误」不成立：无直流属实，但检错依赖交替规律，部分错误模式检不出来。"
+    },
+    {
+      "id": "comm.base.ch06.hdb3",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第6章 数字基带传输系统",
+      "section": "HDB3 码",
+      "title": "HDB3 编码规则",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:line_code"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第6章 数字基带传输系统",
+        "page": null,
+        "unverified": true,
+        "section": "HDB3 码"
+      },
+      "formulas": [
+        "4 连零替换：至上次 V 的 1 的个数为奇→000V；为偶→B00V（B 与 V 同极性，V 与前一非零脉冲同极性）"
+      ],
+      "traps": [
+        {
+          "claim": "HDB3 允许 4 个连零原样传输",
+          "verdict": false,
+          "why": "每 4 个连零必须替换以限制连零数≤3并保证直流平衡"
+        }
+      ],
+      "notes": "HDB3 在 AMI 基础上打破连零：每遇到 4 个连零，若自上次 V 后 1 的个数为奇数用 000V，否则用 B00V；V 脉冲与前一非零脉冲同极性（破坏 AMI 规律）作为接收端识别标志。编码后连零数 ≤3 且无直流分量。工具：comm:line_code code=hdb3。"
     },
     {
       "id": "comm.base.ch06.nyquist",
@@ -1807,7 +1846,7 @@
         "judge"
       ],
       "required_ops": [
-        "signal:filter_design"
+        "comm:partial_response"
       ],
       "status": "supported",
       "anchor": {
@@ -1817,7 +1856,11 @@
         "unverified": false,
         "section": "部分响应系统"
       },
-      "formulas": [],
+      "formulas": [
+        "duobinary: y_n=b_n+b_{n−1}（电平 0,1,2）",
+        "modified duobinary: y_n=b_n−b_{n−1}（电平 −1,0,1）",
+        "理想频带利用率 2 bps/Hz（B=Rb/2）"
+      ],
       "traps": [
         {
           "claim": "部分响应以牺牲带宽换取无 ISI",
@@ -1977,7 +2020,8 @@
         "calc"
       ],
       "required_ops": [
-        "comm:digital_mod"
+        "comm:digital_mod",
+        "comm:noncoherent"
       ],
       "status": "supported",
       "anchor": {
@@ -2046,7 +2090,8 @@
         "calc"
       ],
       "required_ops": [
-        "comm:digital_mod"
+        "comm:digital_mod",
+        "comm:noncoherent"
       ],
       "status": "supported",
       "anchor": {
@@ -2184,7 +2229,8 @@
         "calc"
       ],
       "required_ops": [
-        "comm:digital_mod"
+        "comm:digital_mod",
+        "comm:noncoherent"
       ],
       "status": "supported",
       "anchor": {
@@ -2205,6 +2251,45 @@
         }
       ],
       "notes": "与 2PSK 同为 formula 级但结论不同（差分译码约 3 dB 损失），属合法分层，不是凑数拆分"
+    },
+    {
+      "id": "comm.base.ch07.noncoherent",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 数字带通传输系统",
+      "section": "非相干解调误码率",
+      "title": "非相干/差分相干解调误码率",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:noncoherent",
+        "comm:digital_mod"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第7章 数字带通传输系统",
+        "page": null,
+        "unverified": true,
+        "section": "非相干解调误码率"
+      },
+      "formulas": [
+        "2ASK 包络检波：Pe=½exp(−r/4)",
+        "2FSK 包络检波：Pe=½exp(−r/2)",
+        "2DPSK 差分相干检波：Pe=½exp(−r)（r=Eb/N0）"
+      ],
+      "traps": [
+        {
+          "claim": "非相干解调与相干解调误码率完全相同",
+          "verdict": false,
+          "why": "非相干包络检波无载波相位信息，同 r 下性能劣于相干解调"
+        }
+      ],
+      "notes": "r=Eb/N0 为每比特能量与单边噪声功率谱密度之比。非相干解调不需恢复载波相位，实现简单但性能有损失：2ASK 包络检波 Pe=½e^(−r/4)，2FSK 包络检波 Pe=½e^(−r/2)，2DPSK 差分相干 Pe=½e^(−r)。同 r 下 2DPSK 优于 2FSK 约 3 dB、优于 2ASK 约 6 dB（高 SNR）。工具：comm:noncoherent。"
     },
     {
       "id": "comm.base.ch07.compare",
@@ -2931,6 +3016,44 @@
       "notes": ""
     },
     {
+      "id": "comm.base.ch10.huffman",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第10章 信源编码",
+      "section": "哈夫曼编码",
+      "title": "哈夫曼（Huffman）编码",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:huffman",
+        "comm:entropy"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第10章 信源编码",
+        "page": null,
+        "unverified": true,
+        "section": "哈夫曼编码"
+      },
+      "formulas": [
+        "每次合并概率最小的两棵子树（等概率按稳定次序 tie-break）",
+        "平均码长 L=Σp_i l_i，编码效率 η=H/L，冗余 L−H<1 bit"
+      ],
+      "traps": [
+        {
+          "claim": "哈夫曼码一定是唯一的最短码",
+          "verdict": false,
+          "why": "等概率叶子交换左右分支可得多组等价最优码，码长分配不唯一但平均码长相同"
+        }
+      ],
+      "notes": "Huffman 构造二元最优前缀码：反复取概率最小的两个节点合并为父节点直至根；左 0 右 1（约定可换）。性质：Kraft 和=1、前缀码、L≥H 且 L<H+1；概率按降序排列可减少不定性。工具：comm:huffman。"
+    },
+    {
       "id": "comm.base.ch11.concept",
       "layer": "base",
       "applies": null,
@@ -3012,6 +3135,7 @@
         "judge"
       ],
       "required_ops": [
+        "comm:cyclic_code",
         "comm:channel_coding"
       ],
       "status": "supported",
@@ -3031,6 +3155,43 @@
         }
       ],
       "notes": "定义：循环码的码字循环移位仍是码字，生成多项式 g(x) 是 x^n−1 的因式。易错说法「循环码的生成多项式可以是任意多项式」不成立：必须整除 x^n−1 且次数为监督位数，可选项有限。"
+    },
+    {
+      "id": "comm.base.ch11.cyclic_code",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第11章 差错控制编码",
+      "section": "循环码编译码",
+      "title": "系统循环码编码与伴随式译码",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "calc",
+        "short"
+      ],
+      "required_ops": [
+        "comm:cyclic_code"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "fan7",
+        "chapter": "第11章 差错控制编码",
+        "page": null,
+        "unverified": true,
+        "section": "循环码编译码"
+      },
+      "formulas": [
+        "系统编码 c(x)=x^r m(x)+[x^r m(x) mod g(x)]",
+        "接收多项式 r(x)=c(x)+e(x)，伴随式 S(x)=r(x) mod g(x)"
+      ],
+      "traps": [
+        {
+          "claim": "循环码只需检查信息位即可译码",
+          "verdict": false,
+          "why": "(n,k) 循环码 n=k+r，必须利用全部 n 位计算伴随式并定位错误"
+        }
+      ],
+      "notes": "生成多项式 g(x) 次数 r=n−k 且整除 x^n−1、首项 1。系统码：信息位在前 k 位，后 r 位为 x^r m(x) 除以 g(x) 的余式；译码计算伴随式 S(x)=r(x) mod g(x)，单错时查伴随式表翻转对应位（(7,4) 循环码 g=1101）。工具：comm:cyclic_code。"
     },
     {
       "id": "comm.base.ch11.crc_poly",

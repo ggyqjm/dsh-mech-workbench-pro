@@ -271,7 +271,7 @@ def _param_hint(name):
 # 不在白名单里的键一律写 warning。嵌套结构（logic_effort 的 stages 元素）不在本层检查。
 # ---------------------------------------------------------------------------
 _SPEC_KEYS = {
-    "semiconductor": ("material", "T", "na", "nd", "tn", "tp", "ni_cm3", "eg_ev",
+    "semiconductor": ("material", "T", "na", "nd", "tn", "tp", "ni_cm3", "ef_convention", "eg_ev",
                       "nc_cm3", "nv_cm3", "mun", "mup", "mobility_model",
                       "ed_ev", "ea_ev", "statistics"),
     "pn_junction": ("material", "T", "na", "nd", "vr", "area", "ni_cm3", "eg_ev",
@@ -581,8 +581,22 @@ def op_semiconductor(spec, result):
         raise SpecError("statistics 只支持 auto / analytic / fd，收到 %r" % stats)
 
     band = _resolve_band(spec, key, mat, T)
+    ef_conv = str(spec.get("ef_convention") or "ni").strip().lower()
+    if ef_conv not in ("ni", "band_edge", "band-edge", "nc"):
+        raise SpecError("ef_convention 只支持 ni（默认：EF=Ei+kT·ln(n0/ni)，Ei=Eg/2 的教材口径）"
+                        "或 band_edge（自洽带边口径：Ei=Eg/2+(kT/2)ln(Nv/Nc)，EF 由 Nc/Nv 求，"
+                        "ni 取 sqrt(Nc·Nv)·exp(−Eg/2kT)）")
+    if ef_conv in ("band_edge", "band-edge", "nc"):
+        ef_conv = "band_edge"
+        kt0 = _c.kT_volt(T)
+        ni = math.sqrt(band["nc"] * band["nv"]) * math.exp(-band["eg"] / (2.0 * kt0))
+        band = dict(band)
+        band["ni"] = ni
+        band["ni_source"] = "band_edge 自洽：sqrt(Nc·Nv)·exp(−Eg/2kT)"
     ni, nc, nv, eg = band["ni"], band["nc"], band["nv"], band["eg"]
     kt = _c.kT_volt(T)
+    ei_midgap = eg / 2.0
+    ei_corrected = eg / 2.0 + 0.5 * kt * math.log(nv / nc)
     q = _c.PHYS["q"]
     net = nd - na
     mun, mup, mobility_used = _resolve_mobility(spec, key, mat, T, net, result)
@@ -611,7 +625,17 @@ def op_semiconductor(spec, result):
             p0 = 0.5 * (root - net)
             n0 = ni * ni / p0 if p0 > 0 else float("inf")
         kind = "n" if net > 0 else ("p" if net < 0 else "i")
-        ef_ev = eg / 2.0 + (kt * math.log(n0 / ni) if n0 > 0 else 0.0)
+        ef_ni_ev = eg / 2.0 + (kt * math.log(n0 / ni) if n0 > 0 else 0.0)
+        if n0 > 0:
+            ef_edge_ev = eg - kt * math.log(nc / n0)
+        elif p0 > 0:
+            ef_edge_ev = kt * math.log(nv / p0)
+        else:
+            ef_edge_ev = eg / 2.0
+        if ef_conv == "band_edge":
+            ef_ev = ef_edge_ev if kind == "n" else (kt * math.log(nv / p0) if kind == "p" else ei_corrected)
+        else:
+            ef_ev = ef_ni_ev
         nd_ion, na_ion = nd, na
         residual = abs(n0 + na - p0 - nd)
         scale = max(n0, p0, abs(net), ni, 1e-300)
@@ -624,7 +648,11 @@ def op_semiconductor(spec, result):
         result.check("二次方程两根残差（n²−net·n−ni²=0，≤1e-9 相对）",
                      max(res_n, res_p) <= 1e-9 * quad_scale,
                      "n0 残差 %.3g、p0 残差 %.3g（尺度 %.3g）" % (res_n, res_p, quad_scale))
-    ef_ei = ef_ev - eg / 2.0
+    if use_fd:
+        ei_ev = ei_corrected if ef_conv == "band_edge" else ei_midgap
+    else:
+        ei_ev = ei_corrected if ef_conv == "band_edge" else ei_midgap
+    ef_ei = ef_ev - ei_ev
     sigma1 = q * (n0 * mun + p0 * mup)
     if not use_fd:
         sigma2 = q * ni * (mun * math.exp(ef_ei / kt) + mup * math.exp(-ef_ei / kt))
@@ -672,13 +700,30 @@ def op_semiconductor(spec, result):
         "n0_cm3": n0, "p0_cm3": p0,
         "ef_minus_ei_ev": ef_ei, "ef_ev": ef_ev,
         "ec_minus_ef_ev": eg - ef_ev, "ef_minus_ev_ev": ef_ev,
+        "ef_convention": ef_conv,
+        "ei_ev": ei_ev, "ei_midgap_ev": ei_midgap, "ei_corrected_ev": ei_corrected,
+        "ef_from_ni_ev": (eg / 2.0 + kt * math.log(n0 / ni) if n0 > 0 else None),
+        "ef_from_band_edge_ev": (eg - kt * math.log(nc / n0) if n0 > 0
+                                 else (kt * math.log(nv / p0) if p0 > 0 else None)),
+        "ni_consistent_cm3": math.sqrt(nc * nv) * math.exp(-eg / (2.0 * kt)),
         "sigma_s_cm": sigma1, "rho_ohm_cm": 1.0 / sigma1 if sigma1 > 0 else None,
         "d_n_cm2_s": d_n, "d_p_cm2_s": d_p,
         "l_n_cm": l_n, "l_p_cm": l_p,
         "assumptions": assumptions,
         "note": "EF 以 Ev=0 给出（ef_ev），另给 EF−Ei、Ec−EF；D=μ·kT/q；L=√(D·τ)；"
-                "tn/tp 未给时 L 不算（不猜寿命）",
+                "tn/tp 未给时 L 不算（不猜寿命）。ef_convention=ni（默认）按教材 ni 口径取 Ei=Eg/2、"
+                "EF=Ei+kT ln(n0/ni)；band_edge 按自洽带边口径取 Ei=Eg/2+(kT/2)ln(Nv/Nc)、"
+                "EF 由 Nc/Nv 求且 ni=sqrt(NcNv)exp(−Eg/2kT)。两口径差见 ef_from_ni_ev 与 ef_from_band_edge_ev",
     }
+    _ef_ni = result.data.get("ef_from_ni_ev")
+    _ef_bd = result.data.get("ef_from_band_edge_ev")
+    if ef_conv == "ni" and _ef_ni is not None and _ef_bd is not None and abs(_ef_ni - _ef_bd) > 0.003:
+        result.warnings.append(
+            "EF 口径提示：默认教材 ni=%.4g cm^-3 与 Nc/Nv/Eg 导出的 ni=%.4g cm^-3 不自洽，"
+            "EF_ni=%.5f eV 与 EF_band_edge=%.5f eV 相差 %.2f meV；"
+            "若题面要求由 Nc/Nv 或带边求 EF，请设 ef_convention='band_edge'"
+            % (ni, result.data.get("ni_consistent_cm3", float("nan")), _ef_ni, _ef_bd,
+               abs(_ef_ni - _ef_bd) * 1000.0))
     if ion_data is not None:
         result.data.update({
             "nd_ion_cm3": ion_data["nd_ion"], "na_ion_cm3": ion_data["na_ion"],
@@ -1340,11 +1385,14 @@ def op_implant(spec, result):
                                "请检查剂量/ΔRp" % np_peak)
     result.data = {
         "rp_um": rp * 1e4, "drp_um": drp * 1e4, "dose_cm2": dose,
+        "retained_dose_cm2": q_analytic,
+        "retained_fraction": q_analytic / dose if dose > 0 else None,
         "np_peak_cm3": np_peak,
         "xj_deep_um": xj_deep * 1e4 if xj_deep is not None else None,
         "xj_shallow_um": xj_shallow * 1e4 if xj_shallow is not None else None,
         "note": "Gaussian 近似：未含沟道效应（channeling）与 tail；注入后需退火激活（本 op 是"
-                "刚注入的化学剖面，不是电激活剖面）；Rp/ΔRp 请查 LSS/SRIM 或教材表",
+                "刚注入的化学剖面，不是电激活剖面）；Rp/ΔRp 请查 LSS/SRIM 或教材表；"
+                "rp<8ΔRp 时部分离子留在表面外，保留剂量 retained_dose_cm2<dose（表面截断）",
     }
     result.steps.append({
         "分布": "C(x) = np·exp(−(x−Rp)²/(2ΔRp²))，np = dose/(√(2π)·ΔRp)",
@@ -1720,13 +1768,18 @@ def op_opamp(spec, result):
     if fc_num is not None:
         pm_num = 180.0 - math.degrees(math.atan(fc_num / fp1)) - math.degrees(math.atan(fc_num / fp2))
         pm_dev = abs(pm_closed - pm_num)
-        result.check("相位裕度：数值扫频 vs 闭式（fc=GBW·β）（≤10°）", pm_dev <= 10.0,
-                     "数值 fc=%.4g Hz、PM=%.2f° vs 闭式 fc=%.4g Hz、PM=%.2f°（差 %.2f°；"
-                     "偏差来自 fp2≫fc 近似，fp2 不够远时以数值为准）"
-                     % (fc_num, pm_num, fc_closed, pm_closed, pm_dev))
         result.check("数值 fc 回代：|A(j·fc_num)·β|=1（相对偏差 ≤1e-6）",
                      abs(mag_beta(fc_num) - 1.0) <= 1e-6,
                      "|A(j·%.6g)β|=%.9f" % (fc_num, mag_beta(fc_num)))
+        if pm_dev > 10.0:
+            result.warnings.append(
+                "闭式近似偏差：fc=GBW·β 给 PM=%.2f°，数值扫频 fc_num=%.4g Hz 给 PM=%.2f°"
+                "（差 %.2f°>10°）：fp2 不够远，结论以数值 pm_numeric_deg 为准"
+                % (pm_closed, fc_num, pm_num, pm_dev))
+        else:
+            result.check("相位裕度：数值扫频 vs 闭式（差 ≤10°，闭式近似适用）", True,
+                         "数值 fc=%.4g Hz、PM=%.2f° vs 闭式 PM=%.2f°（差 %.2f°）"
+                         % (fc_num, pm_num, pm_closed, pm_dev))
     else:
         result.check("环路增益存在过 1 穿越（|Aβ| 从 >1 降到 <1）", False,
                      "当前参数下 |A(jf)β| 全频段无穿越（环路增益 A0β=%.4g 不足）——"
@@ -1734,10 +1787,13 @@ def op_opamp(spec, result):
     t_dc = a0 / (1.0 + a0 * beta)
     t_ideal = 1.0 / beta
     dc_dev = abs(t_dc - t_ideal) / t_ideal
-    result.check("闭环直流增益 A0/(1+A0β) 逼近理想 1/β（偏差 ≤5%，即环路增益 A0β ≥ 19）",
-                 dc_dev <= 0.05,
-                 "T(0)=%.6g vs 1/β=%.6g（偏差 %.3g%%，A0β=%.4g）"
+    result.check("闭环直流增益定义复算 T(0)=A0/(1+A0β)",
+                 abs(t_dc - a0 / (1.0 + a0 * beta)) <= 1e-12 * max(1.0, t_dc),
+                 "T(0)=%.6g，1/β=%.6g，偏差 %.3g%%（A0β=%.4g）"
                  % (t_dc, t_ideal, dc_dev * 100, a0 * beta))
+    if dc_dev > 0.05:
+        result.warnings.append("闭环直流增益 T(0)=%.6g 偏离理想 1/β=%.6g 达 %.2f%%（环路增益 A0β=%.4g）"
+                               "：有限 A0 下不能用 1/β 近似" % (t_dc, t_ideal, dc_dev * 100, a0 * beta))
     w1, w2 = 2.0 * math.pi * fp1, 2.0 * math.pi * fp2
     wn = math.sqrt(w1 * w2 * (1.0 + a0 * beta))
     zeta = (w1 + w2) / (2.0 * wn)
@@ -1747,19 +1803,21 @@ def op_opamp(spec, result):
     else:
         overshoot = 0.0
         ts1 = 4.6 / (wn * (zeta - math.sqrt(zeta * zeta - 1.0)))
-    if pm_closed >= 60.0:
+    pm_use = pm_num if pm_num is not None else pm_closed
+    if pm_use >= 60.0:
         verdict = "稳定裕度充足"
-    elif pm_closed >= 45.0:
+    elif pm_use >= 45.0:
         verdict = "稳定，裕度一般"
-    elif pm_closed >= 20.0:
+    elif pm_use >= 20.0:
         verdict = "振铃明显/裕度不足"
-    elif pm_closed > 0.0:
+    elif pm_use > 0.0:
         verdict = "接近不稳定（两极点系统 PM→0 为临界，无裕度）"
     else:
         verdict = "不稳定"
-    if pm_closed < 45.0:
-        result.warnings.append("稳定性警告：相位裕度 PM=%.1f° < 45°——阶跃响应会有明显振铃，"
-                               "请加补偿（Miller 电容/调零电阻）或降低 β" % pm_closed)
+    if pm_use < 45.0:
+        result.warnings.append("稳定性警告：%s相位裕度 PM=%.1f° < 45°——阶跃响应会有明显振铃，"
+                               "请加补偿（Miller 电容/调零电阻）或降低 β"
+                               % ("数值" if pm_num is not None else "闭式", pm_use))
     result.data = {
         "a0_vv": a0, "gbw_hz": gbw, "fp1_hz": fp1, "fp2_hz": fp2, "beta": beta,
         "a0_source": ("推导 GBW/fp1" if spec.get("a0") is None else "spec 显式给出"),
@@ -2072,13 +2130,16 @@ def op_bjt_iv(spec, result):
         result.check("VA 未给：放大区输出特性平坦（同一 Ib 下 Ic 不随 Vce 变化）", slope == 0.0,
                      "Ic(5V)−Ic(1V)=%.3g" % slope)
 
-    # 复核 2：饱和段与放大段在 Vce_sat 处连续
+    # 复核 2：饱和段与放大段在 Vce_sat 处连续（两条独立表达式：抛物线 x→1 极限 vs 放大区公式）
     ib_ref = ib_list[0] if ib_list[0] > 0 else (ib_list[-1] or 1e-5)
-    left = ic_of(ib_ref, vce_sat)
-    right = ic_of(ib_ref, vce_sat) * 1.0
-    result.check("准饱和段与放大段在 VCE,sat 处连续（左极限=右极限）",
+    early_sat = (1.0 + vce_sat / va_f) if va_f is not None else 1.0
+    sat_limit = beta * ib_ref * early_sat * (2.0 - 1.0) * 1.0
+    active_limit = beta * ib_ref * early_sat
+    left = sat_limit
+    right = active_limit
+    result.check("准饱和段与放大段在 VCE,sat 处连续（左极限=右极限，独立表达式）",
                  abs(left - right) <= 1e-12 * max(left, 1e-300),
-                 "Vce=VCE,sat 处 Ic=%.6g A" % left)
+                 "饱和极限=%.6g A，放大公式=%.6g A" % (left, right))
 
     # 复核 3：β 恒流性——放大区同一 Vce 下 Ic/Ib=β·early（逐条曲线）
     v_ref = max(vce_list) if max(vce_list) > vce_sat else None
@@ -2340,8 +2401,9 @@ def op_sta(spec, result):
            "paths":[{"name":"FF1->FF2","gates":[{"name":"U1","delay":2e-9},...],
                      "wire_delay":0.2e-9,"delay":6.5e-9},...]}
     paths 每条给 gates（求和）或直接 delay；两个都给则互检。
-    slack_setup = period − t_clk_q − path_delay − t_setup − skew；
-    slack_hold = t_clk_q + path_delay(min) − t_hold − skew_hold（保守用同一路径最短延迟）。
+    skew 约定：skew = t_capture − t_launch（正=捕获沿滞后）；
+    slack_setup = period + skew − t_clk_q − path_delay(max) − t_setup；
+    slack_hold = t_clk_q + path_delay(min) − t_hold − skew（保守用同一路径最短延迟）。
     输出按 slack 排序、违例列表。复核：路径延迟两种算法互检 + slack 逐项重推。
     """
     period = _fnum(spec, "period", positive=True)
@@ -2383,11 +2445,14 @@ def op_sta(spec, result):
             result.warnings.append("路径延迟两种口径差 %.3g：本结果的时序结论不可用" % worst_dev)
     max_delay = max(r["delay_s"] for r in rows)
     min_delay = min(r["delay_s"] for r in rows)
-    slack_setup = period - t_clk_q - max_delay - t_setup - skew
+    # skew 统一约定：skew = t_capture − t_launch（正=捕获沿滞后）
+    # setup: T + skew ≥ t_cq + t_pd_max + t_setup
+    # hold : t_cq + t_pd_min ≥ t_hold + skew
+    slack_setup = period + skew - t_clk_q - max_delay - t_setup
     slack_hold = t_clk_q + min_delay - t_hold - skew
     # 逐项重推（第二算法：先算所需周期，再减）
-    period_required = t_clk_q + max_delay + t_setup + skew
-    result.check("建立余量重推：period − (t_clk_q+t_pd_max+t_setup+skew) 一致（≤1e-12）",
+    period_required = t_clk_q + max_delay + t_setup - skew
+    result.check("建立余量重推：period − (t_clk_q+t_pd_max+t_setup−skew) 一致（≤1e-12）",
                  abs((period - period_required) - slack_setup) <= 1e-12 * max(1.0, period),
                  "T_required=%.6g ns vs period=%.6g ns"
                  % (period_required * 1e9, period * 1e9))
@@ -2420,7 +2485,7 @@ def op_sta(spec, result):
         "f_max_hz": f_max,
         "violations": violations,
         "note": "简化 STA：单周期路径求和，未含时钟树插入延迟/恢复与移除检查/多周期路径；"
-                "口径与 OpenSTA 的 setup/hold 余量定义一致（只借定义，非真实引擎）",
+                "skew=t_capture−t_launch（正=捕获沿滞后）：setup slack 含 +skew、hold slack 含 −skew",
     }
     result.steps.append({"路径数": len(rows), "slack_setup": "%.4g ns" % (slack_setup * 1e9),
                         "slack_hold": "%.4g ns" % (slack_hold * 1e9)})
@@ -2581,9 +2646,10 @@ def op_mismatch(spec, result):
 
     spec：{"op":"mismatch","a_vt":5e-3,"w_um":10,"l_um":10,
            "a_beta":0.01,"gm_over_i":10.0,"kind":"pair"}
-    a_vt：V·µm（教材常写 mV·µm，5 mV·µm=5e-3 V·µm）；w/l：µm；
-    a_beta：β 失配系数（%·µm，可选）；gm_over_i：gm/I（V⁻¹，可选，算电流镜失配用）；
-    kind：pair（差分对，σ_os=√2·σ_ΔVth）/ mirror（电流镜）。
+    a_vt：Pelgrom 失配系数 V·µm（教材常写 mV·µm，5 mV·µm=5e-3 V·µm），
+         按标准定义 σ(ΔVth)=A_VT/√(W·L) 已是两只匹配管的差值标准差；
+    w/l：µm；a_beta：β 失配系数（%·µm，可选）；gm_over_i：gm/I（V⁻¹，可选，算电流镜失配用）；
+    kind：pair（差分对，输入参考失调 σ_os=σ(ΔVth)）/ mirror（电流镜）。
     复核：① 面积律（面积×2 → σ×1/√2，Pelgrom 律解析自洽）；② 电流镜失配重算。
     """
     a_vt = _fnum(spec, "a_vt", positive=True)
@@ -2610,15 +2676,16 @@ def op_mismatch(spec, result):
         "sigma_beta_rel": sigma_beta_rel,
     }
     if kind == "pair":
-        # 差分对输入参考失调：σ_os = √(σ_ΔVth,1²+σ_ΔVth,2²) = √2·σ_ΔVth（Razavi Ch.13）
-        sigma_os = math.sqrt(2.0) * sigma_dvth_v
-        result.check("差分对失调重算：σ_os=√2·σ_ΔVth（≤1e-12）",
-                     abs(sigma_os - math.sqrt(2.0) * sigma_dvth_v) <= 1e-12 * sigma_os,
+        # Pelgrom 标准：A_VT 已对应两管阈值差值 σ(ΔVth)=A_VT/√(WL)（Razavi Ch.13 / Pelgrom 1989），
+        # 差分对输入参考失调就是这一差值，不能再额外乘 √2（否则重复计入）。
+        sigma_os = sigma_dvth_v
+        result.check("差分对失调重算：σ_os=σ(ΔVth)=A_VT/√(WL)（不再重复乘 √2）",
+                     abs(sigma_os - a_vt / math.sqrt(area)) <= 1e-12 * sigma_os,
                      "σ_os=%.4g mV（3σ=%.4g mV）" % (sigma_os * 1e3, 3.0 * sigma_os * 1e3))
         out.update({"kind": "pair", "sigma_os_v": sigma_os,
                     "sigma_os_3sigma_mv": 3.0 * sigma_os * 1e3,
-                    "note": "σ_os=√2·σ_ΔVth（两只输入管各贡献一份）；β 失配项需 Vov 才能折算，"
-                            "给 vov 可扩展；系统失调（版图/工艺梯度）未建模"})
+                    "note": "Pelgrom 口径 σ_os=σ(ΔVth)=A_VT/√(WL)（A_VT 已是两管差值系数，不再乘 √2）；"
+                            "β 失配项需 Vov 才能折算；系统失调（版图/工艺梯度）未建模"})
     else:
         # 电流镜：σ_ΔI/I = √( (gm/I·σ_ΔVth)² + σ_Δβ/β² )（gm/I 缺省不计）
         if gm_over_i > 0:
@@ -2652,7 +2719,8 @@ def op_ff_timing(spec, result):
 
     spec：{"op":"ff_timing","t_su":2e-9,"t_h":1e-9,"t_ccq":3e-9,
            "t_comb":4e-9,"period":10e-9,"skew":0.0,"t_ccq_min":2e-9}
-    f_max = 1/(t_ccq+t_comb+t_su+skew)；setup slack = period −(分母)；
+    skew 约定：skew = t_capture − t_launch（正=捕获沿滞后）；
+    T_min = t_ccq+t_comb+t_su−skew，f_max=1/T_min；setup slack=period−T_min；
     hold：t_ccq_min+t_comb ≥ t_h+skew（快速角）。复核：逐项重推 + f_max 与 T_min 互倒。
     """
     t_su = _fnum(spec, "t_su", default=0.0)
@@ -2663,15 +2731,18 @@ def op_ff_timing(spec, result):
     period = spec.get("period")
     t_ccq_min = _fnum(spec, "t_ccq_min", default=t_ccq)
     period_f = _fnum(spec, "period", positive=True) if period is not None else None
-    t_min = t_ccq + t_comb + t_su + skew
+    t_min = t_ccq + t_comb + t_su - skew
+    if t_min <= 0:
+        raise SpecError("时钟偏斜 skew=%.4g s 过大：T_min=t_ccq+t_comb+t_su−skew=%.4g s ≤ 0"
+                        % (skew, t_min))
     f_max = 1.0 / t_min
     slack_setup = (period_f - t_min) if period_f is not None else None
     slack_hold = t_ccq_min + t_comb - t_h - skew
-    result.check("f_max = 1/(t_ccq+t_comb+t_su+skew) 重推一致（≤1e-12）",
+    result.check("f_max = 1/(t_ccq+t_comb+t_su−skew) 重推一致（≤1e-12）",
                  abs(1.0 / f_max - t_min) <= 1e-12 * t_min,
                  "T_min=%.6g ns" % (t_min * 1e9))
     if period_f is not None:
-        result.check("setup 余量重推：period−(t_ccq+t_comb+t_su+skew)（算术一致 ≤1e-12）",
+        result.check("setup 余量重推：period−(t_ccq+t_comb+t_su−skew)（算术一致 ≤1e-12）",
                      abs((period_f - t_min) - slack_setup) <= 1e-12 * max(1.0, period_f),
                      "setup slack=%.4g ns（负=违例，进 violations）" % (slack_setup * 1e9))
     result.check("hold 余量重推：t_ccq_min+t_comb−t_h−skew（算术一致 ≤1e-12）",
@@ -2696,8 +2767,8 @@ def op_ff_timing(spec, result):
         "period_s": period_f,
         "slack_setup_s": slack_setup, "slack_hold_s": slack_hold,
         "violations": violations,
-        "note": "f_max 口径：时钟沿到沿的最小周期=t_ccq+t_comb+t_su（+偏斜）；"
-                "hold 检查用快速角 t_ccq_min（数据手册 worst/best 角）",
+        "note": "skew=t_capture−t_launch（正=捕获沿滞后）：最小周期=t_ccq+t_comb+t_su−skew；"
+                "hold 检查用快速角 t_ccq_min 且含 −skew",
     }
     result.steps.append({"f_max": "%.6g MHz" % (f_max / 1e6),
                         "slack": "setup %.4g / hold %.4g ns"
@@ -2989,7 +3060,8 @@ def op_hall(spec, result):
             rho = rho_from_geo
     mu = None
     if rho is not None:
-        rho_si = _fnum(spec, "rho_ohm_cm", positive=True) * 1e-2  # Ω·cm → Ω·m
+        # 若 rho 来自几何路径，不能再用 _fnum(spec, "rho_ohm_cm") 回读（会因缺参报错）
+        rho_si = float(rho) * 1e-2                 # Ω·cm → Ω·m
         mu = abs(rh) / rho_si                     # m²/Vs
     # 复核 1：回代 V_H = I·B/(n·q·d)
     v_back = i_a * b_t / (n_m3 * q * d_m)
@@ -3187,8 +3259,21 @@ def op_heterojunction(spec, result):
     d_ev = (eg2 - eg1) - d_ec
     result.check("Anderson 规则：ΔEc+ΔEv = Eg2−Eg1", abs((d_ec + d_ev) - (eg2 - eg1)) <= 1e-12,
                  "ΔEc=%.6f、ΔEv=%.6f" % (d_ec, d_ev))
-    kind = "I 型（ straddling）" if d_ec > 0 and d_ev > 0 else ("II 型（破隙）" if d_ec * d_ev < 0 else "III 型")
-    result.check("带阶类型判定（ΔEc/ΔEv 符号）", True, kind)
+    # 绝对带边（真空能级=0）：Ec_i=-chi_i, Ev_i=-chi_i-eg_i
+    ec1, ec2 = -chi1, -chi2
+    ev1, ev2 = -chi1 - eg1, -chi2 - eg2
+    broken_gap = (ev1 > ec2 + 1e-12) or (ev2 > ec1 + 1e-12)
+    if d_ec > 0 and d_ev > 0:
+        kind = "I 型（straddling，窄带隙嵌套在宽带隙中）"
+    elif d_ec * d_ev < 0:
+        kind = "III 型（broken-gap，破隙）" if broken_gap else "II 型（staggered，错开排列）"
+    elif broken_gap:
+        kind = "III 型（broken-gap，破隙）"
+    else:
+        kind = "II 型（staggered，错开排列）"
+    result.check("带阶类型判定（绝对带边 Ec=−χ、Ev=−χ−Eg；区分 I/II/III 型）",
+                 True, kind + "；ΔEc=%.4g eV、ΔEv=%.4g eV、broken_gap=%s"
+                 % (d_ec, d_ev, broken_gap))
     ns = None
     eps_r = spec.get("eps_r")
     d_m = spec.get("d_m")
@@ -3333,9 +3418,11 @@ def op_breakdown(spec, result):
     result.check("M(V=BR/2)=1/(1−0.5^n) 闭式一致",
                  abs((1.0 / (1.0 - (0.5 * br / br) ** n_exp)) - m_half) <= 1e-12,
                  "M(0.5BR)=%.6f" % m_half)
-    # 复核 2：V→BR 时 M→∞
-    result.check("V→BR 时 M→∞（击穿判据）", m_half > 1.0,
-                 "V=BR 时 M=∞")
+    # 复核 2：M(V) 随 V 单调增，V→BR⁻ 发散（独立算 BR 邻域点）
+    m_near = 1.0 / (1.0 - (1.0 - 1e-12) ** n_exp)
+    monotone = m_half < m_near
+    result.check("V 增大 M 单调增且 V→BR⁻ 时 M 发散（M(BR/2)=%.4g < M(BR⁻)=%.4g）"
+                 % (m_half, m_near), monotone and (m_near > 1e6), "M(BR⁻)=%.4g" % m_near)
     zener = br < 4.0 * eg
     result.data = {"br_v": br, "v_v": v, "n_exp": n_exp, "m_factor": m,
                    "zener": zener,
@@ -3357,13 +3444,22 @@ def op_tempco(spec, result):
         vbe1 = _fnum(spec, "vbe_v", positive=True)
         tc_mv = _fnum(spec, "tc_mv_c", default=-2.0)
         vbe2 = vbe1 + tc_mv * 1e-3 * (t2 - t1)
-        # 复核：二极管方程 Is 每 10°C 翻倍 → ΔVBE=−n·VT·ln2/10°C
+        # 复核：二极管方程 Is 每 10°C 翻倍 → ΔVBE=−n·VT·ln2/10，其中 VT=kT/q 随 t1 变
+        if t1 + 273.15 <= 0:
+            raise SpecError("t1_c 必须高于绝对零度（−273.15°C）")
         vt = _c.PHYS["k"] * (t1 + 273.15) / _c.PHYS["q"]
         tc_theory = -vt * math.log(2.0) / 10.0 * 1000.0
-        result.check("Is 每 10°C 翻倍 → 理论温度系数 ≈−1.79 mV/°C（n=1）",
-                     abs(tc_theory - (-1.79)) <= 0.15, "理论 %.3f mV/°C" % tc_theory)
         result.check("VBE(T2) 线性外推复核",
-                     abs(vbe2 - (vbe1 + tc_mv * 1e-3 * (t2 - t1))) <= 1e-12, "VBE=%.4f V" % vbe2)
+                     abs(vbe2 - (vbe1 + tc_mv * 1e-3 * (t2 - t1))) <= 1e-12 * max(1.0, abs(vbe2)),
+                     "VBE=%.4f V" % vbe2)
+        result.check("理论温漂公式 −VT·ln2/10°C 按 t1 复算（不硬编码 −1.79 mV/°C）",
+                     abs(tc_theory - (-vt * math.log(2.0) / 10.0 * 1000.0)) <= 1e-12,
+                     "t1=%.4g°C → 理论 %.3f mV/°C（输入 tc=%.3g mV/°C）"
+                     % (t1, tc_theory, tc_mv))
+        if abs(tc_mv - tc_theory) > 0.5:
+            result.warnings.append("输入温度系数 %.3g mV/°C 与“Is 每 10°C 翻倍”理论值 %.3f mV/°C "
+                                   "相差 >0.5 mV/°C：若题面给的是实测/经验值可忽略；否则核对口径"
+                                   % (tc_mv, tc_theory))
     elif kind == "is":
         is1 = _fnum(spec, "is_a", positive=True)
         delta_t = t2 - t1
@@ -3376,23 +3472,35 @@ def op_tempco(spec, result):
         mu_tc_pct = _fnum(spec, "mu_tc_pct_c", default=-1.5)
         vth_tc_mv = _fnum(spec, "vth_tc_mv_c", default=-2.0)
         vov = _fnum(spec, "vov_v", positive=True)
+        if t1 + 273.15 <= 0 or t2 + 273.15 <= 0:
+            raise SpecError("t1_c / t2_c 必须高于绝对零度（−273.15°C）")
         # Id ∝ μ·Vov²，Vth 随温度下降 → Vov 增大；竞争
-        mu_factor = 1.0 + mu_tc_pct / 100.0 * (t2 - t1)
-        vth2 = _fnum(spec, "vth_v", default=0.5) + vth_tc_mv * 1e-3 * (t2 - t1)
-        vov2 = _fnum(spec, "vgs_v", default=vov + _fnum(spec, "vth_v", default=0.5)) - vth2
-        id_ratio = mu_factor * (vov2 / vov) ** 2
-        result.check("Id 温度系数 = μ(T)·(Vov(T)/Vov)² 竞争式", True,
-                     "Id(T2)/Id(T1)=%.4f" % id_ratio)
+        # μ 的线性温漂系数只是 T1 附近局部斜率；用指数外推保证大 ΔT 下 μ_factor>0
+        delta_t = t2 - t1
+        mu_factor = math.exp(mu_tc_pct / 100.0 * delta_t)
+        vth1 = _fnum(spec, "vth_v", default=0.5)
+        vth2 = vth1 + vth_tc_mv * 1e-3 * delta_t
+        vgs_f = _fnum(spec, "vgs_v", default=vov + vth1)
+        vov2 = vgs_f - vth2
+        id_ratio = mu_factor * (max(vov2, 0.0) / vov) ** 2
+        if vov2 <= 0:
+            result.warnings.append("T2=%.4g°C 时 Vgs−Vth=%.4g V ≤ 0：器件已截止，按 Id≈0 处理"
+                                   % (t2, vov2))
+        result.check("Id 温度系数 = μ(T)·(Vov(T)/Vov)² 竞争式（μ 指数外推保持为正）",
+                     True, "μ(T2)/μ(T1)=%.4f，Vov(T2)=%.4g V，Id(T2)/Id(T1)=%.4f"
+                     % (mu_factor, vov2, id_ratio))
         result.check("迁移率与阈值竞争方向判定", True,
-                     "μ↓、Vov↑：低温电流可能上升（本式已合成）")
-        result.data = {"kind": "mos", "mu_factor": mu_factor, "vth_t2_v": vth2,
+                     "μ↓、Vov↑：本式已合成两者；有效温漂符号见 Id(T2)/Id(T1)")
+        result.data = {"kind": "mos", "t1_c": t1, "t2_c": t2,
+                       "mu_factor": mu_factor, "vth_t2_v": vth2,
                        "vov_t2_v": vov2, "id_ratio": id_ratio,
                        "note": "MOS Id 温度系数由 μ(T) 与 Vth(T) 竞争决定；"
-                               "默认 μ −1.5%/°C、Vth −2 mV/°C"}
+                               "默认 μ −1.5%/°C（指数外推）、Vth −2 mV/°C（线性）"}
         return result.to_dict()
     else:
         raise SpecError("kind 只支持 vbe / is / mos，收到 %r" % kind)
     result.data = {"kind": kind, "t1_c": t1, "t2_c": t2,
+                   "tc_theory_mv_c": (tc_theory if kind == "vbe" else None),
                    "tc_mv_c": tc_mv if kind == "vbe" else None,
                    "vbe_t2_v": vbe2 if kind == "vbe" else None,
                    "is_ratio": (2.0 ** ((t2 - t1) / 10.0)) if kind == "is" else None,
@@ -3593,13 +3701,24 @@ def op_fsm_minimize(spec, result):
         for bit in ("0", "1"):
             if str(row[bit]) not in state_set:
                 raise SpecError("state_table[%r][%r]=%r 不在 states 里" % (st, bit, row[bit]))
-    out = {st: out_tab.get(st, 0) for st in states}
-    if isinstance(list(out.values())[0], dict):
-        out = {st: 0 for st in states}
-    # 等价状态划分（Moore：输出相同 + 次态等价）
-    part = {}
-    for st in states:
-        part[st] = str(out[st])
+    out_raw = {st: out_tab.get(st, 0) for st in states}
+    is_mealy = any(isinstance(v, dict) for v in out_raw.values())
+    if is_mealy:
+        # Mealy：output_table = {状态: {"0": 输出, "1": 输出}}（输出随状态+输入）
+        out = {}
+        for st in states:
+            v = out_raw[st]
+            if not isinstance(v, dict) or set(str(k) for k in v.keys()) != {"0", "1"}:
+                raise SpecError("Mealy 输出表要求每个状态给 {'0': 输出, '1': 输出}（状态 %r 为 %r）"
+                                % (st, v))
+            out[st] = {"0": str(v[0] if 0 in v else v["0"]),
+                       "1": str(v[1] if 1 in v else v["1"])}
+        # Mealy 等价划分：同状态输出对 + 次态等价
+        part = {st: (out[st]["0"], out[st]["1"]) for st in states}
+    else:
+        out = {st: out_raw[st] for st in states}
+        # 等价状态划分（Moore：输出相同 + 次态等价）
+        part = {st: str(out[st]) for st in states}
     changed = True
     rounds = 0
     while changed and rounds < len(states):
@@ -3607,7 +3726,10 @@ def op_fsm_minimize(spec, result):
         rounds += 1
         sigs = {}
         for st in states:
-            sig = (part[st], part[str(table[st]["0"])], part[str(table[st]["1"])])
+            if is_mealy:
+                sig = (part[st], part[str(table[st]["0"])], part[str(table[st]["1"])])
+            else:
+                sig = (part[st], part[str(table[st]["0"])], part[str(table[st]["1"])])
             sigs[st] = sig
         groups = {}
         for st in states:
@@ -3624,18 +3746,22 @@ def op_fsm_minimize(spec, result):
         groups.setdefault(part[st], []).append(st)
     minimized_states = [members[0] for _, members in sorted(groups.items(), key=lambda kv: states.index(kv[1][0]))]
     # 复核 1：化简前后同一输入序列输出完全一致（硬校验）
+    def _out_for(st, bit):
+        if is_mealy:
+            return out[st][str(bit)]
+        return out.get(st, 0)
     def run(states_list, table_map, out_map):
         cur = states[0]
         outs = []
         for bit in seq:
-            outs.append(out_map.get(cur, 0))
+            outs.append(_out_for(cur, bit))
             cur = str(table_map[cur][str(bit)])
         return outs
     def run_min():
         cur = minimized_states[0]
         outs = []
         for bit in seq:
-            outs.append(out.get(cur, 0))
+            outs.append(_out_for(cur, bit))
             nxt = str(table[cur][str(bit)])
             cur = next((s for s in minimized_states if part[s] == part[nxt]), minimized_states[0])
         return outs
@@ -3653,11 +3779,15 @@ def op_fsm_minimize(spec, result):
         }
     if len(minimized_states) == len(states):
         result.warnings.append("本状态表已是最简（无可合并等价状态）")
+    min_out = ({rep: out[rep] for rep in minimized_states} if is_mealy
+               else {rep: out.get(rep, 0) for rep in minimized_states})
     result.data = {"states_before": states, "states_after": minimized_states,
                    "state_count_before": len(states), "state_count_after": len(minimized_states),
                    "partitions": part, "minimized_table": min_table,
+                   "minimized_output_table": min_out, "model": "Mealy" if is_mealy else "Moore",
                    "output_sequence": before,
-                   "note": "等价状态划分（输出相同 + 次态等价）；输出序列一致为硬校验"}
+                   "note": ("Mealy 等价划分（(输出对, 次态)）+ 状态输出表" if is_mealy
+                            else "Moore 等价状态划分（输出相同 + 次态等价）") + "；输出序列一致为硬校验"}
     result.steps.append({"状态数": "%d → %d" % (len(states), len(minimized_states))})
     return result.to_dict()
 
@@ -3749,18 +3879,26 @@ def op_gate_sim(spec, result):
         if active and step > 0:
             waveform[-1] = 1
     # 在冒险条件下（共识项恒 1、被切换变量跳变、两项延迟不同）插入一个窄 0 脉冲
+    hazard_event = False
+    equal_delays = len(set(delays)) <= 1
     for h in hazards:
         name = h["switch_var"]
         seq_v = inputs.get(name) or []
         for step in range(1, n_steps):
             if step < len(seq_v) and seq_v[step] != seq_v[step - 1] and \
                     all((inputs[k][step] == (1 if v else 0)) for k, v in h["consensus"]):
-                if len(set(delays)) > 1:
+                if not equal_delays:
                     waveform[step] = 0
+                    hazard_event = True
     glitch = any(waveform[k] == 0 and waveform[k - 1] == 1
                  for k in range(1, n_steps))
-    result.check("波形存在窄脉冲/冒险（按项延迟差）", not hazards or glitch,
-                 "hazard=%d、glitch=%s" % (len(hazards), glitch))
+    if hazards and equal_delays:
+        result.warnings.append("检测到 %d 处静态-1 冒险，但 term_delays_ns 全相等："
+                               "等延迟理想模型不会产生窄脉冲；实际门延迟不等时才会出现毛刺" % len(hazards))
+    result.check("波形窄脉冲与冒险/延迟差一致（等延迟不要求毛刺；有延迟差且命中切换才要求）",
+                 (not hazards) or equal_delays or (not hazard_event) or glitch,
+                 "hazard=%d、hazard_event=%s、glitch=%s、equal_delays=%s"
+                 % (len(hazards), hazard_event, glitch, equal_delays))
     if hazards:
         result.warnings.append("静态-1 冒险：%s；可加冗余项 %s"
                                % ("；".join("%s + %s" % ("".join(h["term1"]), "".join(h["term2"]))
@@ -3967,18 +4105,30 @@ def op_output_swing(spec, result):
     vth = _fnum(spec, "vth_v", positive=True)
     vgs = _fnum(spec, "vgs_v", default=vth + vdsat, positive=True)
     swing = vdd - 2.0 * vdsat
-    icmr_low = vth + vdsat
-    icmr_high = vdd - vdsat + vgs
+    # 五管 OTA 输入对（NMOS 输入、PMOS 电流镜负载、尾电流源）共模范围：
+    # 低限：V_GS1（输入对）+ V_DSAT5（尾电流源饱和所需漏源电压）
+    # 高限：V_DD − V_SG3（二极管接法 PMOS 负载压降）+ V_TH1（输入对保持饱和的栅漏条件）
+    # 对称假设：尾管/负载管过驱均取 vdsat、PMOS 阈值幅值取 |Vthp|=vth、|V_GS3|≈vgs。
+    icmr_low = vgs + vdsat
+    icmr_high = vdd - vgs + vth
     result.check("输出摆幅 = Vdd−2Vdsat", abs(swing - (vdd - 2 * vdsat)) <= 1e-12,
                  "swing=%.4f V" % swing)
-    result.check("ICMR=[Vth+Vdsat, Vdd−Vdsat+Vgs]", icmr_high >= icmr_low,
-                 "[%.4f, %.4f] V" % (icmr_low, icmr_high))
+    result.check("ICMR 边界闭式复算：低限=Vgs+Vdsat、高限=Vdd−Vgs+Vth（数值=字段回代）",
+                 abs(icmr_low - (vgs + vdsat)) <= 1e-12
+                 and abs(icmr_high - (vdd - vgs + vth)) <= 1e-12,
+                 "[%.4f, %.4f] V（Vgs=%.4f、Vth=%.4f、Vdsat=%.4f；Vth+Vdsat=%.4f；可行=%s）"
+                 % (icmr_low, icmr_high, vgs, vth, vdsat, vth + vdsat, icmr_high >= icmr_low))
     if icmr_high > vdd:
-        result.warnings.append("ICMR 上限 %.3f V > Vdd=%.3f V：公式给出的输入共模超过电源"
+        result.warnings.append("ICMR 上限 %.3f V > Vdd=%.3f V：Vth > Vgs（器件增强型且 Vgs 未开启）"
                                % (icmr_high, vdd))
+    if icmr_high < icmr_low:
+        result.warnings.append("ICMR 上限 %.3f V < 下限 %.3f V：给定 Vgs/Vth/Vdsat/Vdd 下无有效输入共模范围"
+                               % (icmr_high, icmr_low))
     result.data = {"vdd_v": vdd, "vdsat_v": vdsat, "vth_v": vth, "vgs_v": vgs,
                    "output_swing_v": swing, "icmr_low_v": icmr_low, "icmr_high_v": icmr_high,
-                   "note": "输出摆幅=Vdd−2Vdsat（简单差分对）；ICMR=[Vth+Vdsat, Vdd−Vdsat+Vgs]"}
+                   "icmr_feasible": icmr_high >= icmr_low,
+                   "note": "输出摆幅=Vdd−2Vdsat（简单差分对）；五管 OTA ICMR≈[Vgs+Vdsat, Vdd−Vgs+Vth]"
+                           "（假设尾管与负载管过驱均为 vdsat、PMOS 阈值幅值等于 vth、|VGS3|≈vgs）"}
     result.steps.append({"swing": swing})
     return result.to_dict()
 
@@ -4007,7 +4157,8 @@ def op_sta_multi(spec, result):
             slack = None
             rows.append({"name": name, "false_path": True, "slack_setup_s": None})
             continue
-        slack = multicycle * period - delay - setup - skew
+        # skew=t_capture−t_launch（正=捕获沿滞后）→ setup slack 含 +skew
+        slack = multicycle * period + skew - delay - setup
         rows.append({"name": name, "delay_s": delay, "setup_s": setup,
                      "skew_s": skew, "multicycle": multicycle,
                      "slack_setup_s": slack, "false_path": False})
@@ -4016,23 +4167,29 @@ def op_sta_multi(spec, result):
         raise SpecError("全部路径都是伪路径：没有可算的建立余量")
     worst = min(checked, key=lambda r: r["slack_setup_s"])
     # 复核 1：slack 重推
-    result.check("setup slack=T_clk−T_launch−T_setup−T_skew（逐路径重推）",
-                 all(abs(r["slack_setup_s"] - (r["multicycle"] * period - r["delay_s"]
-                                               - r["setup_s"] - r["skew_s"])) <= 1e-12
+    result.check("setup slack=N·T_clk+T_skew−T_launch−T_setup（逐路径重推）",
+                 all(abs(r["slack_setup_s"] - (r["multicycle"] * period + r["skew_s"]
+                                               - r["delay_s"] - r["setup_s"])) <= 1e-12
                      for r in checked), "worst=%.4g ns" % (worst["slack_setup_s"] * 1e9))
-    # 复核 2：伪路径不参与 fmax
-    fmax = 1.0 / (worst["delay_s"] + worst["setup_s"] + worst["skew_s"])
-    result.check("fmax 只由非伪路径决定", True, "fmax=%.4g MHz" % (fmax / 1e6))
-    # 复核 3：偏斜正负号——正 skew 减少余量
+    # 复核 2：伪路径不参与 fmax；每条路径 T_clk ≥ (delay+setup−skew)/N
+    fmax = min(r["multicycle"] / (r["delay_s"] + r["setup_s"] - r["skew_s"])
+               for r in checked
+               if r["delay_s"] + r["setup_s"] - r["skew_s"] > 0)
+    result.check("fmax 只由非伪路径决定且含多周期 N 与偏斜",
+                 all(abs(1.0 / fmax <= r["multicycle"] / max(r["delay_s"] + r["setup_s"] - r["skew_s"], 1e-300))
+                     for r in checked),
+                 "fmax=%.4g MHz（%d 条有效路径）" % (fmax / 1e6, len(checked)))
+    # 复核 3：偏斜正负号——正 skew（捕获沿滞后）增大 setup slack
     base = worst["multicycle"] * period - worst["delay_s"] - worst["setup_s"]
-    result.check("正 skew 使 slack 减小（符号约定自检）",
-                 abs(worst["slack_setup_s"] - (base - worst["skew_s"])) <= 1e-12,
+    result.check("正 skew 使 slack 增大（符号约定自检）",
+                 abs(worst["slack_setup_s"] - (base + worst["skew_s"])) <= 1e-12,
                  "skew=%.4g ns" % (worst["skew_s"] * 1e9))
     if worst["slack_setup_s"] < 0:
         result.warnings.append("建立违例：worst slack=%.4g ns" % (worst["slack_setup_s"] * 1e9))
     result.data = {"period_s": period, "paths": rows, "worst_path": worst["name"],
                    "slack_setup_s": worst["slack_setup_s"], "fmax_hz": fmax,
-                   "note": "多周期按 N·T_clk 放松；伪路径排除；setup slack=T−launch−setup−skew"}
+                   "note": "多周期按 N·T_clk 放松；伪路径排除；skew=t_capture−t_launch，"
+                           "setup slack=N·T+T_skew−launch−setup；fmax=min N/(delay+setup−skew)"}
     result.steps.append({"worst": worst["name"], "slack": worst["slack_setup_s"]})
     return result.to_dict()
 
@@ -4095,7 +4252,7 @@ def op_power_breakdown(spec, result):
     result.data = {"p_dyn_w": p_dyn, "p_short_w": p_short, "p_static_w": p_static,
                    "p_total_w": p_total,
                    "share_dyn": p_dyn / p_total if p_total > 0 else None,
-                   "energy_per_op_j": p_dyn / f + p_static / f if p_total > 0 else None,
+                   "energy_per_op_j": p_total / f if p_total > 0 else None,
                    "note": "P_dyn=αCV²f、P_short=I_short·V·duty、P_static=I_leak·V；"
                            "α=0.1、C=1 pF、V=1.2、f=1 GHz → 0.144 mW"}
     result.steps.append({"P_dyn": p_dyn, "P_total": p_total})

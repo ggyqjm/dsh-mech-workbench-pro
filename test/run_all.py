@@ -376,6 +376,14 @@ add("kernel_v3812_cases.py（v3.8.12 历年卷缺口：v_min、复矢量/方向�
     [PY, os.path.join(HERE, "cases", "kernel_v3812_cases.py")])
 add("kernel_v3812_patch_cases.py（v3.8.12 补丁：maxwell 法向 E、gamma η/H/Sav、复矢量极化、6 类考点）",
     [PY, os.path.join(HERE, "cases", "kernel_v3812_patch_cases.py")])
+add("kernel_v39_census_cases.py（v3.9 全面普查：新算子/定时初值口径/Shockley 整流/介质腔体/FIR 四类型）",
+    [PY, os.path.join(HERE, "cases", "kernel_v39_census_cases.py")])
+add("kernel_v3813_audit_b_cases.py（v3.8.13 审计 B：kmap/linear_phase/filter_design/claim_judge/capture_compare 94 项）",
+    [PY, os.path.join(HERE, "cases", "kernel_v3813_audit_b_cases.py")])
+add("kernel_9audit_cases.py（v3.9 第二组内核审计：9 门课首轮独立复算 13 项）",
+    [PY, os.path.join(HERE, "cases", "kernel_9audit_cases.py")])
+add("kernel_9audit_r2_cases.py（v3.9 第二组内核审计：第二轮边界/退化分支 32 项）",
+    [PY, os.path.join(HERE, "cases", "kernel_9audit_r2_cases.py")])
 # probe 审计（P0）：§2 判据反例门（坏 probe 必抓 / 好 probe 零违规）+ 全库现状盘点
 add("probe_cases.py（probe_audit 反例门 + 存量 probe 现状盘点）",
     [PY, os.path.join(HERE, "cases", "probe_cases.py")])

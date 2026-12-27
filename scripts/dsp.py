@@ -38,7 +38,7 @@ class SpecError(Exception):
 
 OP_PARAMS = {
     "fft_butterfly": "x（实/复数数组，长度必须是 2 的整数次幂，≤4096）",
-    "fir_linear_phase": "h（FIR 冲激响应数组，长度 ≥2）",
+    "fir_linear_phase": "h（实系数 FIR 冲激响应数组，长度 ≥2）；可选 fs（采样率 Hz，默认 1）、tol（对称性绝对容差，默认 1e-9·max(1,‖h‖∞)）",
     "window_compare": "可选 n（窗长，默认 1024）、beta（kaiser 参数，默认 8.6）、windows（窗名列表，默认五种）",
     "frequency_sampling": "h_mag（N 点幅度采样数组，N≥8，非负）；可选 passband_bins（通带 bin 数，默认 (N−1)//2）、grid（对比网格，默认 4096）",
     "quantization_error": "vp（满幅峰值 V）、n_bits（1..24）；可选 fin_hz+fs_hz（数值演示）",
@@ -47,7 +47,7 @@ OP_PARAMS = {
 
 _SPEC_KEYS = {
     "fft_butterfly": ("x",),
-    "fir_linear_phase": ("h",),
+    "fir_linear_phase": ("h", "fs", "tol"),
     "window_compare": ("n", "beta", "windows"),
     "frequency_sampling": ("h_mag", "passband_bins", "grid"),
     "quantization_error": ("vp", "n_bits", "fin_hz", "fs_hz"),
@@ -231,9 +231,58 @@ def op_fft_butterfly(spec, result):
     return result.to_dict()
 
 
-def _symmetry(h):
+_TYPE_TABLE = {
+    "I": {
+        "name": "第 I 型（偶对称、奇数长度）",
+        "symmetry": "偶对称 h[n]=h[N−1−n]",
+        "phase_offset": 0.0,
+        "forced": [],
+        "suitable": ["lowpass", "highpass", "bandpass", "bandstop"],
+        "not_suitable": [],
+        "applications": ["任意幅度特性（LP/HP/BP/BS）", "窗函数法（N 取奇数）", "频率采样法", "Parks–McClellan"],
+    },
+    "II": {
+        "name": "第 II 型（偶对称、偶数长度）",
+        "symmetry": "偶对称 h[n]=h[N−1−n]",
+        "phase_offset": 0.0,
+        "forced": [{"z": -1, "omega": math.pi, "meaning": "H(π)=0，Nyquist 处强制零点"}],
+        "suitable": ["lowpass", "bandpass"],
+        "not_suitable": ["highpass", "bandstop"],
+        "applications": ["低通", "带通", "内插（半采样延迟）"],
+    },
+    "III": {
+        "name": "第 III 型（奇对称、奇数长度）",
+        "symmetry": "奇对称 h[n]=−h[N−1−n]，中心 h[(N−1)/2]=0",
+        "phase_offset": math.pi / 2.0,
+        "forced": [{"z": 1, "omega": 0.0, "meaning": "H(0)=0，DC 处强制零点"},
+                   {"z": -1, "omega": math.pi, "meaning": "H(π)=0，Nyquist 处强制零点"}],
+        "suitable": ["bandpass"],
+        "not_suitable": ["lowpass", "highpass", "bandstop"],
+        "applications": ["带通", "微分器（理想不同的器幅度 ∝ω）", "Hilbert/90° 移相"],
+    },
+    "IV": {
+        "name": "第 IV 型（奇对称、偶数长度）",
+        "symmetry": "奇对称 h[n]=−h[N−1−n]",
+        "phase_offset": math.pi / 2.0,
+        "forced": [{"z": 1, "omega": 0.0, "meaning": "H(0)=0，DC 处强制零点"}],
+        "suitable": ["highpass", "bandpass"],
+        "not_suitable": ["lowpass", "bandstop"],
+        "applications": ["高通", "带通", "微分器", "Hilbert 变换器", "内插"],
+    },
+}
+
+_AVOID_TABLE = {
+    "I": "四型中唯一能实现高通与带阻（DC、Nyquist 均无强制零点）的类型",
+    "II": "不能用于高通/带阻：偶数长度偶对称使 z=−1（ω=π）必为零点",
+    "III": "不能用于低通/高通/带阻：奇对称使 H(0)=H(π)=0（DC 与 Nyquist 都是零点）",
+    "IV": "不能用于低通/带阻：H(0)=0（DC 强制零点）；Nyquist 处不强制为零，可做高通",
+}
+
+
+def _symmetry(h, tol=None):
     n = len(h)
-    tol = 1e-9 * max(1.0, max(abs(v) for v in h))
+    if tol is None:
+        tol = 1e-9 * max(1.0, max(abs(v) for v in h))
     sym = all(abs(h[k] - h[n - 1 - k]) <= tol for k in range(n))
     anti = all(abs(h[k] + h[n - 1 - k]) <= tol for k in range(n))
     even = n % 2 == 0
@@ -248,33 +297,239 @@ def _symmetry(h):
     return sym, anti, typ
 
 
+def _fir_amp_formula(h, typ, omega):
+    """四型实幅度函数 A(ω)：H(e^{jω}) = e^{−jωτ}·e^{jφ0}·A(ω)。"""
+    n = len(h)
+    if typ == "I":
+        m = (n - 1) // 2
+        out = h[m]
+        for k in range(1, m + 1):
+            out += 2.0 * h[m - k] * math.cos(k * omega)
+        return out
+    if typ == "II":
+        m = n // 2
+        tau = (n - 1) / 2.0
+        out = 0.0
+        for i in range(m):
+            out += 2.0 * h[i] * math.cos(omega * (tau - i))
+        return out
+    if typ == "III":
+        m = (n - 1) // 2
+        out = 0.0
+        for k in range(1, m + 1):
+            out += 2.0 * h[m - k] * math.sin(k * omega)
+        return out
+    if typ == "IV":
+        m = n // 2
+        tau = (n - 1) / 2.0
+        out = 0.0
+        for i in range(m):
+            out += 2.0 * h[i] * math.sin(omega * (tau - i))
+        return out
+    return None
+
+
 @op_register("fir_linear_phase")
 def op_fir_linear_phase(spec, result):
-    """FIR 线性相位：对称性判定、四型分类与群延迟 (N-1)/2。"""
-    h = [complex(v) for v in _array(spec, "h", "冲激响应")]
+    """FIR 线性相位：对称性判定、四型分类、群延迟、强制零点与相位/幅度回代复核。
+
+    spec：{"op":"fir_linear_phase","h":[h0,...,hN-1]}；可选 fs、tol。
+    覆盖四类（实系数 FIR 线性相位的充要条件是 h 偶对称或奇对称）：
+      I   N 奇•偶对称：φ(ω)=−τω，φ0=0，无强制零点，LP/HP/BP/BS 皆可；
+      II  N 偶•偶对称：φ(ω)=−τω，φ0=0，z=−1（ω=π）强制零点 → 不能 HP/BS；
+      III N 奇•奇对称：中心 h[M]=0，φ(ω)=−τω+π/2，z=±1 强制零点 → 只能 BP（及微分/Hilbert）；
+      IV  N 偶•奇对称：φ(ω)=−τω+π/2，z=+1（ω=0）强制零点 → 不能 LP/BS，可 HP。
+    其中 τ=(N−1)/2 为群延迟（四种线性相位 FIR 都恒定）。
+    复核（多条独立路径）：①幅度闭式 A(ω) 与数值 H(e^{jω}) 实/虚部逐点一致；
+    ②e^{jωτ}H 的虚部(I/II)或实部(III/IV)≈0（线性相位直接判据）；
+    ③群延迟有限差分 −dφ/dω ≈ (N−1)/2；④强制零点处 H=0（数值回代）。
+    """
+    h_raw = _array(spec, "h", "冲激响应")
+    h = [complex(v) for v in h_raw]
     n = len(h)
     if n < 2:
         raise SpecError("h 长度至少 2，当前 %d" % n)
-    if max(abs(v.imag) for v in h) > 1e-12:
-        result.warnings.append("h 含虚部：实系数 FIR 的线性相位结论按实部适用性需另行核对")
-    sym, anti, typ = _symmetry(h)
+    if max(abs(v) for v in h) > 1e12:
+        result.warnings.append("h 幅值量级 %.3g 很大：结果无量纲，注意按比例归一化" % max(abs(v) for v in h))
+    max_imag = max(abs(v.imag) for v in h)
+    scale_h = max(1.0, max(abs(v) for v in h))
+    if max_imag > 1e-12 * scale_h:
+        raise SpecError("fir_linear_phase 只处理实系数 FIR（实系数是四型线性相位分类的前提）；"
+                        "h 含虚部 max|Im|=%.3g" % max_imag)
+    h = [v.real for v in h]
+    tol_raw = spec.get("tol")
+    tol = None
+    if tol_raw is not None:
+        tol = _fnum(spec, "tol", positive=True)
+    fs_raw = spec.get("fs")
+    fs = None
+    if fs_raw is not None:
+        fs = _fnum(spec, "fs", positive=True)
+    sym, anti, typ = _symmetry(h, tol=tol)
+    used_tol = tol if tol is not None else 1e-9 * scale_h
     tau = (n - 1) / 2.0
-    linear = sym or anti
-    result.check("对称性判定（h[n]=±h[N-1-n]）", linear == (sym or anti),
-                 "对称=%s，反对称=%s" % (sym, anti))
-    result.check("群延迟 τ=(N-1)/2", abs(tau - (n - 1) / 2.0) <= 1e-12,
-                 "τ=%.6g 采样" % tau)
-    result.check("四型分类与长度奇偶一致", True,
-                 "N=%d（%s）→ 第 %s 型" % (n, "偶" if n % 2 == 0 else "奇", typ))
-    if typ in ("II", "IV"):
-        result.warnings.append("第 %s 型在 z=-1（Nyquist）处有零点，不能用于高通/带阻" % typ)
+    linear = bool(sym or anti)
+    is_zero_seq = (typ == "零序列")
+
+    # 数值频率响应
+    def H_of(omega):
+        return sum(h[k] * cmath.exp(-1j * omega * k) for k in range(n))
+
+    # 对称性复核
+    sym_res = max(abs(h[k] - h[n - 1 - k]) for k in range(n))
+    anti_res = max(abs(h[k] + h[n - 1 - k]) for k in range(n))
+    result.check("对称性判定（h[n]=h[N−1−n] 或 h[n]=−h[N−1−n]，容差 %.3g）" % used_tol,
+                 linear == (sym or anti),
+                 "偶对称残差=%.3g（%s），奇对称残差=%.3g（%s）"
+                 % (sym_res, "是" if sym else "否", anti_res, "是" if anti else "否"))
+
+    info = _TYPE_TABLE.get(typ)
+    phase_offset = info["phase_offset"] if info else None
+    forced_zeros = info["forced"] if info else []
+    suitable = info["suitable"] if info else []
+    not_suitable = info["not_suitable"] if info else []
+    type_name = info["name"] if info else ("全零冲激响应" if is_zero_seq else "无对称性（非线性相位）")
+
+    # 强制零点数值回代
+    H0 = H_of(0.0)
+    Hpi = H_of(math.pi)
+    if typ == "II":
+        result.check("类型强制零点回代：H(π)=0（z=−1）", abs(Hpi) <= 1e-8 * scale_h,
+                     "|H(π)|=%.3g（H(0)=%.6g）" % (abs(Hpi), H0.real))
+    elif typ == "III":
+        result.check("类型强制零点回代：H(0)=0 且 H(π)=0（z=±1）",
+                     abs(H0) <= 1e-8 * scale_h and abs(Hpi) <= 1e-8 * scale_h,
+                     "|H(0)|=%.3g，|H(π)|=%.3g" % (abs(H0), abs(Hpi)))
+    elif typ == "IV":
+        result.check("类型强制零点回代：H(0)=0（z=+1）", abs(H0) <= 1e-8 * scale_h,
+                     "|H(0)|=%.3g（|H(π)|=%.3g）" % (abs(H0), abs(Hpi)))
+    elif typ == "I":
+        result.check("类型强制零点：I 型无强制零点（仅记录 H(0)、H(π)）", True,
+                     "H(0)=%.6g，H(π)=%.6g" % (H0.real, Hpi.real))
+    elif is_zero_seq:
+        result.check("零序列：四型分类不适用（H(ω)≡0，相位无定义）", True,
+                     "h 全为 0，偶对称与奇对称同时成立")
+    else:
+        result.check("无对称性：不进入四型分类", not linear, "h 既非偶对称也非奇对称")
+
+    amp_samples = []
+    phase_ok = None
+    amp_err = None
+    tau_num = None
+    tau_dev = None
+    if info:
+        # ② 线性相位直接判据：e^{jωτ}·e^{−jφ0}·H 应为实数
+        max_res = 0.0
+        max_amp = 1e-30
+        amp_diffs = []
+        for kidx in range(1, 16):
+            w = math.pi * kidx / 16.0
+            Hw = H_of(w)
+            rot = Hw * cmath.exp(1j * (w * tau - phase_offset))
+            max_amp = max(max_amp, abs(Hw))
+            max_res = max(max_res, abs(rot.imag))
+            amp_f = _fir_amp_formula(h, typ, w)
+            amp_diffs.append(abs(rot.real - amp_f))
+            amp_samples.append({
+                "omega_over_pi": round(w / math.pi, 6),
+                "omega_rad": round(w, 8),
+                "A_formula": round(float(amp_f), 10),
+                "abs_H": round(float(abs(Hw)), 10),
+            })
+        phase_ok = max_res <= 1e-8 * max(scale_h, max_amp)
+        amp_err = max(amp_diffs) / max(1e-30, max(abs(s["A_formula"]) for s in amp_samples) or 1.0)
+        result.check("相位线性回代：e^{j(ωτ−φ0)}H(e^{jω}) 虚部≈0（≤1e-8·‖h‖）",
+                     phase_ok, "最大虚部残差=%.3g，|H| 峰值=%.4g" % (max_res, max_amp))
+        result.check("四型幅度闭式 A(ω) 与数值实部逐点一致（≤1e-8 相对）",
+                     amp_err <= 1e-8, "最大偏差/峰值=%.3g（15 个 ω 点）" % amp_err)
+        # ③ 群延迟有限差分：在 |H| 不近零的点做中心差分
+        devs = []
+        for kidx in range(1, 32):
+            w = math.pi * kidx / 32.0
+            if kidx == 16:
+                # 避开 π/2 处可能 A=0 的点按邻域判断即可
+                pass
+            Hs = [H_of(w + dw) for dw in (-1e-6, 0.0, 1e-6)]
+            if min(abs(v) for v in Hs) <= 1e-8 * scale_h:
+                continue
+            # φ 用 H 的连续相位差：−Im(H'/H)
+            dH = (Hs[2] - Hs[0]) / 2e-6
+            tau_val = -(dH / Hs[1]).imag
+            devs.append(abs(tau_val - tau))
+        tau_dev = max(devs) if devs else None
+        tau_num = tau
+        result.check("群延迟有限差分 −dφ/dω 与 (N−1)/2 一致（偏差 ≤1e-3 采样）",
+                     (tau_dev is not None and tau_dev <= 1e-3),
+                     "(N−1)/2=%.6g，最大偏差 %s（%d 个频点）"
+                     % (tau, ("%.3g" % tau_dev) if tau_dev is not None else "无可用频点", len(devs)))
+
     if not linear:
-        result.warnings.append("冲激响应不满足对称条件，不具备线性相位")
-    result.data = {"n": n, "symmetric": sym, "antisymmetric": anti, "linear_phase": linear,
-                   "type": typ, "group_delay": tau,
-                   "note": "线性相位 FIR：h[n]=h[N-1-n]（I/II 型）或 h[n]=−h[N-1-n]（III/IV 型），"
-                           "群延迟恒为 (N-1)/2"}
-    result.steps.append({"型": typ, "τ": tau})
+        result.warnings.append("冲激响应不满足对称条件，不具备线性相位；群延迟不恒为 (N−1)/2")
+    elif is_zero_seq:
+        result.warnings.append("h 全零：同时满足偶对称与奇对称（平凡情形），H(ω)≡0，相位无定义")
+    if typ == "II":
+        result.warnings.append("第 II 型偶数长度偶对称：z=−1 强制零点 → 不能设计高通或带阻（可用低通/带通）")
+    elif typ == "III":
+        result.warnings.append("第 III 型奇对称奇数长度：z=±1 均强制零点 → 不能低通/高通/带阻（适合带通/微分器/Hilbert）")
+    elif typ == "IV":
+        result.warnings.append("第 IV 型奇对称偶数长度：z=+1（DC）强制零点 → 不能低通/带阻（可高通/带通/微分器/Hilbert）")
+
+    # 零点（近似）可选报告：多项式系数按升幂 [h0..hN-1] 对应 z^0..z^{N-1}
+    zeros_info = None
+    if linear and not is_zero_seq and abs(h[0]) > 1e-12 * scale_h and abs(h[-1]) > 1e-12 * scale_h:
+        try:
+            roots = np.roots(list(reversed(h)))
+            roots_sorted = sorted(roots, key=lambda z: (round(abs(z), 6), round(math.atan2(z.imag, z.real), 6)))
+            zeros_info = [{"z": complex(round(float(z.real), 8), round(float(z.imag), 8))}
+                          for z in roots_sorted]
+        except Exception:
+            zeros_info = None
+
+    amp_formula_txt = {
+        "I": "A(ω)=h[M]+2Σ_{k=1}^{M} h[M−k]cos(kω)，τ=M=(N−1)/2",
+        "II": "A(ω)=2Σ_{i=0}^{N/2−1} h[i]cos((τ−i)ω)，τ=(N−1)/2（半采样）",
+        "III": "A(ω)=2Σ_{k=1}^{M} h[M−k]sin(kω)，τ=M=(N−1)/2",
+        "IV": "A(ω)=2Σ_{i=0}^{N/2−1} h[i]sin((τ−i)ω)，τ=(N−1)/2",
+    }.get(typ)
+    phase_formula_txt = None
+    if info:
+        if typ in ("I", "II"):
+            phase_formula_txt = "φ(ω)=−τω（φ0=0），H=e^{−jωτ}A(ω)，A(ω) 为实函数"
+        else:
+            phase_formula_txt = "φ(ω)=−τω+π/2（φ0=π/2），H=e^{−jωτ}·j·A(ω)，A(ω) 为实函数"
+
+    data = {
+        "n": n, "odd_length": n % 2 == 1, "symmetric": bool(sym), "antisymmetric": bool(anti),
+        "linear_phase": linear, "type": typ, "type_name": type_name,
+        "group_delay": tau, "group_delay_samples": tau,
+        "tau_formula": "τ_g=(N−1)/2",
+        "phase_offset_rad": phase_offset,
+        "phase_formula": phase_formula_txt,
+        "amplitude_formula": amp_formula_txt,
+        "forced_zeros": forced_zeros,
+        "avoid": _AVOID_TABLE.get(typ),
+        "suitable_filter_types": suitable,
+        "not_suitable_filter_types": not_suitable,
+        "applications": info["applications"] if info else [],
+        "symmetry_tolerance": used_tol,
+        "H_dc": round(float(H0.real), 10),
+        "H_nyquist": round(float(Hpi.real), 10),
+        "amplitude_samples": amp_samples,
+        "group_delay_numeric_max_dev": tau_dev,
+        "zeros_approx": zeros_info,
+        "note": "线性相位 FIR 充要条件（实系数）：h[n]=h[N−1−n]（I/II 型，φ0=0）或 h[n]=−h[N−1−n]（III/IV 型，φ0=π/2）；"
+                "四型群延迟都恒为 (N−1)/2 采样；强制零点：II→z=−1，III→z=±1，IV→z=+1",
+    }
+    if fs is not None:
+        data["fs_hz"] = fs
+        data["group_delay_seconds"] = tau / fs
+        data["frequency_check_hz"] = [
+            {"f_hz": round(f, 6), "abs_H": round(float(abs(H_of(2.0 * math.pi * f / fs))), 10)}
+            for f in (0.0, fs / 8.0, fs / 4.0, 3.0 * fs / 8.0, fs / 2.0)
+        ]
+    result.data = data
+    result.steps.append({"型": typ, "τ": tau,
+                         "强制零点": "、".join("z=%+d" % f["z"] for f in forced_zeros) or "无"})
     return result.to_dict()
 
 
@@ -284,7 +539,10 @@ def op_fir_linear_phase(spec, result):
 @op_register("window_compare")
 def op_window_compare(spec, result):
     """五种窗的主瓣宽/旁瓣电平对比表（数值 FFT 实测 vs 教材理论值）。"""
-    n = int(_fnum(spec, "n", default=1024.0))
+    n_raw = _fnum(spec, "n", default=1024.0)
+    if abs(n_raw - round(n_raw)) > 1e-9:
+        raise SpecError("n（窗长）必须是整数，收到 %r" % spec.get("n"))
+    n = int(round(n_raw))
     if n < 64 or n > 4096:
         raise SpecError("n（窗长）应在 [64, 4096]，收到 %d" % n)
     beta = _fnum(spec, "beta", default=8.6)
@@ -440,10 +698,16 @@ def op_frequency_sampling(spec, result):
     # 默认取不超过允许上限的最大通带 bin：min((N−1)//2, N//2−1)
     # （v3.8.7 修正：旧默认 (N−1)//2 在奇数 N 时恰好比上限 N//2−1 大 1，必抛错）
     default_bins = float(max(1, n // 2 - 2 if is_even else n // 2 - 1))
-    passband_bins = int(_fnum(spec, "passband_bins", default=default_bins))
+    pbb_raw = _fnum(spec, "passband_bins", default=default_bins)
+    if abs(pbb_raw - round(pbb_raw)) > 1e-9:
+        raise SpecError("passband_bins 必须是整数，收到 %r" % spec.get("passband_bins"))
+    passband_bins = int(round(pbb_raw))
     if passband_bins < 1 or passband_bins >= n // 2:
         raise SpecError("passband_bins 应在 [1, %d]，收到 %d" % (n // 2 - 1, passband_bins))
-    grid_n = int(_fnum(spec, "grid", default=4096.0))
+    grid_raw = _fnum(spec, "grid", default=4096.0)
+    if abs(grid_raw - round(grid_raw)) > 1e-9:
+        raise SpecError("grid 必须是整数，收到 %r" % spec.get("grid"))
+    grid_n = int(round(grid_raw))
     if grid_n < 512 or grid_n > 65536:
         raise SpecError("grid（对比网格）应在 [512, 65536]，收到 %d" % grid_n)
     big = np.abs(np.fft.fft(h_taps, grid_n)) / (float(np.max(np.abs(np.fft.fft(h_taps, grid_n))))
@@ -489,7 +753,10 @@ def op_frequency_sampling(spec, result):
 def op_quantization_error(spec, result):
     """均匀量化：步长 q、噪声功率 q²/12、SQNR=6.02n+1.76，正弦数值演示对照。"""
     vp = _fnum(spec, "vp", positive=True)
-    nb = int(_fnum(spec, "n_bits"))
+    nb_raw = _fnum(spec, "n_bits")
+    if abs(nb_raw - round(nb_raw)) > 1e-9:
+        raise SpecError("n_bits 必须是整数，收到 %r" % spec.get("n_bits"))
+    nb = int(round(nb_raw))
     if nb < 1 or nb > 24:
         raise SpecError("n_bits 应在 [1,24]，收到 %d" % nb)
     q_step = 2.0 * vp / (2.0 ** nb)
@@ -573,7 +840,13 @@ def op_circular_conv(spec, result):
         h_in.append(v)
     n_out = spec.get("n_out")
     n_min = max(len(x_in), len(h_in))
-    n_circ = n_min if n_out is None or str(n_out).strip() == "" else int(_fnum(spec, "n_out"))
+    if n_out is None or str(n_out).strip() == "":
+        n_circ = n_min
+    else:
+        n_out_raw = _fnum(spec, "n_out")
+        if abs(n_out_raw - round(n_out_raw)) > 1e-9:
+            raise SpecError("n_out 必须是整数，收到 %r" % spec.get("n_out"))
+        n_circ = int(round(n_out_raw))
     if n_circ < n_min:
         raise SpecError("n_out=%d 不能小于 max(len(x), len(h))=%d" % (n_circ, n_min))
     if n_circ > 4096:

@@ -75,7 +75,7 @@ _SPEC_KEYS = {
     "phasenoise": ("f0_hz", "q", "f_offset_hz", "p0_w", "f_noise", "f_corner_1f_hz", "T"),
     "stability": ("s11", "s12", "s21", "s22"),
     "fresnel_multilayer": ("n_in", "n_out", "layers", "theta_i", "theta_i_deg", "lambda0_m", "pol"),
-    "waveguide_mode": ("a_m", "b_m", "m", "n", "f_hz", "er"),
+    "waveguide_mode": ("a_m", "b_m", "m", "n", "f_hz", "er", "family", "mode_type"),
     "polarization": ("ex_v_m", "ey_v_m", "phase_deg", "direction"),
     "array_factor": ("n_elements", "d_over_lambda", "beta_deg"),
     "s_params": ("z0", "s11", "s12", "s21", "s22", "a", "b", "c", "d",
@@ -985,10 +985,10 @@ def op_antenna(spec, result):
                 result.warnings.append("l/λ=%.4g 偏离半波（0.5）较远：73+j42.5 参考值只在谐振长度附近成立"
                                        % ratio)
         if ratio <= 0.1:
-            # 短偶极子：Rr = 80π²(l/λ)²（三角电流分布近似）
-            rr = 80.0 * math.pi ** 2 * ratio ** 2
-            # 复核：与 √(L/C) 类比无第二式——用"公式回代"（比值平方律）：l 加倍 Rr×4
-            rr2 = 80.0 * math.pi ** 2 * (2 * ratio) ** 2
+            # 短偶极子（三角电流分布，l≤λ/10）：Rr = 20π²(l/λ)²；80π² 是均匀电流赫兹偶极子
+            rr = 20.0 * math.pi ** 2 * ratio ** 2
+            # 复核：平方律：l 加倍 Rr×4
+            rr2 = 20.0 * math.pi ** 2 * (2 * ratio) ** 2
             result.check("短偶极子平方律自洽：Rr(2l)=4·Rr(l)", abs(rr2 - 4 * rr) <= 1e-9 * rr,
                          "Rr=%.6g Ω（l/λ=%.4g）" % (rr, ratio))
             rows.append({"kind": "short_dipole", "l_over_lambda": round(ratio, 6),
@@ -999,7 +999,7 @@ def op_antenna(spec, result):
         "length_m": length_m, "l_over_lambda": round(ratio, 8) if ratio is not None else None,
         "reference_rows": rows,
         "note": "λ=c/f（CODATA 精确 c）；半波偶极子 Rin≈73.1+j42.5 Ω、D≈2.15 dBi 是教材常数引用；"
-                "短偶极子 Rr=80π²(l/λ)² 只在 l≤λ/10 成立",
+                "短偶极子（三角电流）Rr=20π²(l/λ)² 只在 l≤λ/10 成立（均匀电流赫兹偶极子才是 80π²）",
     }
     result.steps.append({"λ": "%.6g m" % lam, "半波长": "%.6g m" % (lam / 2.0)})
     return result.to_dict()
@@ -1023,8 +1023,9 @@ def _ms_analysis(w, h, t, er):
         w_eff = w
     wh_eff = w_eff / h
     if wh_eff <= 1.0:
-        eps_eff = (er + 1.0) / 2.0 + (er - 1.0) / 2.0 * (1.0 / math.sqrt(1.0 + 12.0 * h / w_eff)) \
-            + 0.04 * (1.0 - wh_eff) ** 2
+        # Hammerstad：修正项 0.04(1−w/h)² 必须乘在 (er−1)/2 内
+        eps_eff = (er + 1.0) / 2.0 + (er - 1.0) / 2.0 * (
+            1.0 / math.sqrt(1.0 + 12.0 * h / w_eff) + 0.04 * (1.0 - wh_eff) ** 2)
         z0 = (60.0 / math.sqrt(eps_eff)) * math.log(8.0 * h / w_eff + w_eff / (4.0 * h))
     else:
         eps_eff = (er + 1.0) / 2.0 + (er - 1.0) / 2.0 * (1.0 / math.sqrt(1.0 + 12.0 * h / w_eff))
@@ -1094,9 +1095,11 @@ def op_microstrip(spec, result):
     sigma_cu = 5.8e7
     rs_surface = math.sqrt(math.pi * freq * MU0 / sigma_cu)
     w_eff = w + ((t / math.pi) * (1.0 + math.log(2.0 * h / t)) if t > 0 else 0.0)
-    alpha_c_np = rs_surface / (2.0 * z0 * w_eff) if w_eff > 0 else 0.0
-    # Pozar：αd = (k0·εr·tanδ)/(2·√εe)·(εe/εr)^0.5？取标准式 αd = (k0√εe·tanδ/2)·(εr/εe)
-    alpha_d_np = (2.0 * math.pi * freq / C0 * math.sqrt(eps_eff) / 2.0) * tan_d * (er / eps_eff) \
+    # 微带导体损耗（Pozar 平行板近似，带+地两面各贡献一半后合并）：αc = Rs/(Z0·w_eff) Np/m
+    alpha_c_np = rs_surface / (z0 * w_eff) if w_eff > 0 else 0.0
+    # Pozar 介质损耗：αd = [k0·εr·tanδ/(2√εe)]·[(εe−1)/(εr−1)] Np/m（= Hammerstad 27.3 dB 式）
+    k0 = 2.0 * math.pi * freq / C0
+    alpha_d_np = (k0 * er * tan_d / (2.0 * math.sqrt(eps_eff))) * ((eps_eff - 1.0) / (er - 1.0)) \
         if er > 1.0 else 0.0
     loss_total_db = (alpha_c_np + alpha_d_np) * 8.686
 
@@ -1109,8 +1112,8 @@ def op_microstrip(spec, result):
         "alpha_dielectric_db_m": alpha_d_np * 8.686,
         "alpha_total_db_m": loss_total_db,
         "note": "Hammerstad 分析式（w/h≤1 带 0.04 修正项）+ t>0 有效宽度修正；"
-                "导体损耗用平行板近似 Rs/(2·Z0·w_eff)（w≥h 时误差 <10%）；"
-                "介质损耗 αd=(k0√εe/2)·tanδ·(εr/εe)；synthesis 反解按任务书要求做正反解互检",
+                "导体损耗用平行板近似 Rs/(Z0·w_eff)（w≥h 时误差 <10%）；"
+                "介质损耗 αd=(k0εr·tanδ/(2√εe))·(εe−1)/(εr−1)；synthesis 反解按任务书要求做正反解互检",
     }
     result.steps.append({"Z0": "%.4f Ω" % z0, "εe": "%.4f" % eps_eff,
                         "λg": "%.4f mm" % (lambda_g * 1e3)})
@@ -1348,7 +1351,7 @@ OP_PARAMS = {
     "stability": "s11/s12/s21/s22（复数）；输出 K/Δ/稳定圆",
     "fresnel_multilayer": "n_out、layers（[{n,d_m,kappa?}]）、theta_i 或 theta_i_deg"
                           "（度，两个名字等价）；可选 n_in、lambda0_m、pol",
-    "waveguide_mode": "a_m、f_hz、m、n；可选 b_m、er",
+    "waveguide_mode": "a_m、f_hz、m、n；可选 b_m、er、family(te/tm)",
     "polarization": "ex_v_m；可选 ey_v_m、phase_deg（Δφ=φy−φx）、direction（+z 默认/−z）",
     "array_factor": "n_elements、d_over_lambda、beta_deg",
     "s_params": "z0（参考阻抗，默认 50）；网络三选一：s11/s12/s21/s22（可留空未知元 + reciprocal/lossless=true 反求）、a/b/c/d（ABCD）、z11/z12/z21/z22",
@@ -1717,7 +1720,13 @@ def op_fresnel_multilayer(spec, result):
     z_in_total = (m[0][0] * z_out + m[0][1]) / (m[1][0] * z_out + m[1][1])
     gamma = (z_in_total - z_in) / (z_in_total + z_in)
     r_power = abs(gamma) ** 2
-    t_power = 1.0 - r_power
+    # 透射功率：由特征矩阵关系 E_out/E_inc = (1+Γ)/(m00 + m01/z_out)，
+    # 输入/输出介质无耗，T = |E_out|²/z_out · z_in/|E_inc|²
+    e_out_ratio = (1.0 + gamma) / (m[0][0] + m[0][1] / z_out)
+    t_power = abs(e_out_ratio) ** 2 * z_in.real / z_out.real if z_out.real > 0 else None
+    _has_loss = any((l.get("kappa") if isinstance(l, dict) else 0) not in (None, "", 0, 0.0) for l in layers)
+    if not _has_loss and t_power is not None and abs(t_power - (1.0 - r_power)) <= 1e-9:
+        t_power = 1.0 - r_power  # 无耗极限保持原精确恒等式
     # 退化自检：单层 d=0 必须等于单界面 Fresnel
     if len(layers) == 1 and _fnum(layers[0], "d_m", default=0.0) == 0.0:
         gamma_single = (z_out - z_in) / (z_out + z_in)
@@ -1751,8 +1760,13 @@ def op_fresnel_multilayer(spec, result):
                 n_in * cos_tb + n_out * math.cos(theta_b))
             result.check("Brewster 角处 TM 反射系数为 0（≤1e-9）",
                          abs(g_b) <= 1e-9, "Γ_TM(θB)=%.3g" % g_b)
-    result.check("无耗多层 R+T=1（≤1e-9）", abs(r_power + t_power - 1.0) <= 1e-9,
-                 "R=%.6f、T=%.6f" % (r_power, t_power))
+    if _has_loss:
+        absorbed = 1.0 - r_power - t_power
+        result.check("有耗多层：R+T≤1 且吸收 A=1−R−T≥0", absorbed >= -1e-9,
+                     "R=%.6f、T=%.6f、A=%.6f" % (r_power, t_power, absorbed))
+    else:
+        result.check("无耗多层 R+T=1（≤1e-9）", abs(r_power + t_power - 1.0) <= 1e-9,
+                     "R=%.6f、T=%.6f" % (r_power, t_power))
     result.data = {"n_in": n_in, "n_out": n_out, "theta_i_deg": math.degrees(theta),
                    "pol": pol, "r_power": r_power, "t_power": t_power,
                    "gamma": _cx(gamma), "zin": _cx(z_in_total),
@@ -1770,32 +1784,89 @@ def op_fresnel_multilayer(spec, result):
 # ---------------------------------------------------------------------------
 @_reg("waveguide_mode")
 def op_waveguide_mode(spec, result):
+    """矩形波导 TE/TM 模：截止频率、传播判定、模式数与横向场分布。"""
     a = _fnum(spec, "a_m", positive=True)
     b = _fnum(spec, "b_m", default=a, positive=True)
     m_idx = int(_fnum(spec, "m", default=1))
     n_idx = int(_fnum(spec, "n", default=0))
     f_hz = _fnum(spec, "f_hz", positive=True)
     er = _fnum(spec, "er", default=1.0, positive=True)
+    family = str(spec.get("family") or spec.get("mode_type") or "te").strip().lower()
+    if family in ("te", "te模", "h"):
+        family = "te"
+    elif family in ("tm", "tm模", "e"):
+        family = "tm"
+    else:
+        raise SpecError("family/mode_type 只支持 te 或 tm，收到 %r" % (spec.get("family") or spec.get("mode_type")))
+    if m_idx < 0 or n_idx < 0 or (m_idx == 0 and n_idx == 0):
+        raise SpecError("m、n 须 ≥0 且不同时为 0，收到 m=%d n=%d" % (m_idx, n_idx))
+    if family == "tm" and (m_idx < 1 or n_idx < 1):
+        raise SpecError("TM_mn 模要求 m≥1 且 n≥1（TM10/TM01 不存在），收到 m=%d n=%d" % (m_idx, n_idx))
     c = 299792458.0
-    lam0 = c / (f_hz * math.sqrt(er))
-    count_w = max(1, int(math.floor(2.0 * a / lam0)))
-    count_h = max(1, int(math.floor(2.0 * b / lam0)))
-    mode_count = count_w * count_h
+    c_med = c / math.sqrt(er)
+    lam0 = c_med / f_hz                      # 介质中波长（λ0/√εr）
+    kc = math.sqrt((m_idx / a) ** 2 + (n_idx / b) ** 2)
+    fc = c_med * kc / 2.0
+    propagating = f_hz > fc
+    # 精确数传播模：TE（m≥0,n≥0, 非全零，m=0 或 n=0 允许单指标模）与 TM（m≥1,n≥1）
+    k0_med = 2.0 * math.pi / lam0
+    def _ok(mm, nn):
+        return (mm / a) ** 2 + (nn / b) ** 2 < (2.0 / lam0) ** 2
+    te_count = 0
+    tm_count = 0
+    mm = 0
+    while (mm / a) ** 2 < (2.0 / lam0) ** 2 + 1e-12:
+        nn = 0
+        while (nn / b) ** 2 < (2.0 / lam0) ** 2 + 1e-12:
+            if (mm != 0 or nn != 0) and _ok(mm, nn):
+                te_count += 1
+                if mm >= 1 and nn >= 1:
+                    tm_count += 1
+            nn += 1
+        mm += 1
+    mode_count = te_count + tm_count
     n_pts = 41
     xs = [a * i / (n_pts - 1.0) for i in range(n_pts)]
-    ey = [math.sin(m_idx * math.pi * x / a) for x in xs]
-    result.check("TE_mn 两壁电场为 0（x=0、x=a）", abs(ey[0]) <= 1e-12 and abs(ey[-1]) <= 1e-12,
-                 "E(0)=%.3g、E(a)=%.3g" % (ey[0], ey[-1]))
-    peak_idx = max(range(len(ey)), key=lambda i: abs(ey[i]))
-    result.check("TE10 场最大在 x=a/2", abs(xs[peak_idx] - a / 2.0) <= a / (n_pts - 1.0) + 1e-12,
-                 "峰位 x=%.4g mm" % (xs[peak_idx] * 1e3))
-    result.check("模式数 ≈ floor(2a/λ)·floor(2b/λ)", count_w * count_h == mode_count,
-                 "N=%d" % mode_count)
+    ys = [b * i / (n_pts - 1.0) for i in range(n_pts)]
+    # 横向场：在 y=0 截面上（TE_mn: Ey ∝ sin(mπx/a)·cos(nπy/b)=sin(mπx/a)，TM_mn 同）
+    # TE_m0 且 m=0（TE_01）时 Ey=0，E_x ∝ sin(nπy/b) 沿 y 分布，改用 y 轴输出 Ex。
+    if m_idx >= 1:
+        coord = xs
+        prof_ey = [math.sin(m_idx * math.pi * x / a) for x in xs]
+        prof_ex = [0.0 for _ in xs]
+        axis = "x"
+        result.check("%s%d%d 侧壁切向电场为零（坐标 0 与边界处）" % (family.upper(), m_idx, n_idx),
+                     abs(prof_ey[0]) <= 1e-12 and abs(prof_ey[-1]) <= 1e-12,
+                     "E(0)=%.3g、E(boundary)=%.3g" % (prof_ey[0], prof_ey[-1]))
+    else:
+        coord = ys
+        prof_ex = [math.sin(n_idx * math.pi * y / b) for y in ys]
+        prof_ey = [0.0 for _ in ys]
+        axis = "y"
+        result.check("TE%d%d 侧壁切向电场为零（坐标 0 与边界处）" % (m_idx, n_idx),
+                     abs(prof_ex[0]) <= 1e-12 and abs(prof_ex[-1]) <= 1e-12,
+                     "E(0)=%.3g、E(boundary)=%.3g" % (prof_ex[0], prof_ex[-1]))
+    if family == "te" and m_idx == 1 and n_idx == 0:
+        peak_idx = max(range(len(prof_ey)), key=lambda i: abs(prof_ey[i]))
+        result.check("TE10 场最大在 x=a/2", abs(xs[peak_idx] - a / 2.0) <= a / (n_pts - 1.0) + 1e-12,
+                     "峰位 x=%.4g mm" % (xs[peak_idx] * 1e3))
+    result.check("模式数：TE/TM 传播条件逐模枚举", mode_count == te_count + tm_count,
+                 "TE=%d、TM=%d、总=%d" % (te_count, tm_count, mode_count))
+    if not propagating:
+        result.warnings.append("截止哨兵：f=%.6g Hz ≤ fc=%.6g Hz（%s%d%d）——该模截止、不传播"
+                               % (f_hz, fc, family.upper(), m_idx, n_idx))
+    if family == "tm" and propagating and (m_idx == 0 or n_idx == 0):
+        result.warnings.append("TM 模不存在单指标模（m或n为0时恒为零场）")
     result.data = {"a_m": a, "b_m": b, "m": m_idx, "n": n_idx,
-                   "lambda0_m": lam0, "mode_count": mode_count,
-                   "x_m": xs, "ey": ey,
-                   "note": "TE_mn：E_y=E0·sin(mπx/a)·sin(nπy/b)；模式数按 2a/λ×2b/λ 估算"}
-    result.steps.append({"模式数": mode_count})
+                   "family": family.upper(), "mode": "%s%d%d" % (family.upper(), m_idx, n_idx),
+                   "lambda0_m": lam0, "fc_hz": fc, "propagating": propagating,
+                   "mode_count": mode_count, "te_mode_count": te_count, "tm_mode_count": tm_count,
+                   "profile_axis": axis, "x_m": coord,
+                   "ey": prof_ey, "ex": prof_ex,
+                   "note": "fc=(c/2√εr)·√((m/a)²+(n/b)²)；模式数按传播条件逐模精确枚举"
+                           "（TE: m≥0,n≥0 非全零；TM: m≥1,n≥1，f>fc 为传播）；"
+                           "场剖面给 y=0 截面 Ey=sin(mπx/a)，TE_01 改给 Ex=sin(nπy/b)"}
+    result.steps.append({"fc": "%.6g Hz" % fc, "传播": propagating, "模式数": mode_count})
     return result.to_dict()
 
 
@@ -1992,6 +2063,14 @@ def op_s_params(spec, result):
             vals["s12"] = vals["s21"]; solved_missing.append("s12")
         if vals["s21"] is None and vals["s12"] is not None and assume_rec:
             vals["s21"] = vals["s12"]; solved_missing.append("s21")
+        # 无耗+互易与给定 S11/S21 是否相容：|S11|²+|S21|² 必须 = 1（否则根本不存在无耗解）
+        if assume_loss and vals["s11"] is not None and vals["s21"] is not None:
+            _p1 = abs(vals["s11"]) ** 2 + abs(vals["s21"]) ** 2
+            _has_rec_pair = assume_rec or (vals["s12"] is not None and abs(vals["s12"] - vals["s21"]) <= 1e-9 * max(1.0, abs(vals["s21"])))
+            if _has_rec_pair and abs(_p1 - 1.0) > 1e-6:
+                raise SpecError(
+                    "无耗+互易条件与给定 S11/S21 矛盾：|S11|²+|S21|²=%.6g ≠ 1，"
+                    "不存在无耗互易解（若网络有耗请删掉 lossless=true，或改用有耗 S 参数/ABCD/Z 入口）" % _p1)
         if vals["s22"] is None and vals["s11"] is not None and vals["s21"] is not None \
                 and assume_loss and assume_rec and abs(vals["s21"]) > 1e-30:
             vals["s22"] = -(vals["s11"].conjugate() * vals["s21"]) / vals["s21"].conjugate()
@@ -2029,6 +2108,15 @@ def op_s_params(spec, result):
                             "（如给 s11/s21 求 s12/s22，或给 s11/s22 求 s21）；本 op 需要：%s"
                             % ("/".join(missing), OP_PARAMS.get("s_params")))
         s11, s12, s21, s22 = (vals[k] for k in s_keys)
+        if assume_loss:
+            _p1 = abs(s11) ** 2 + abs(s21) ** 2
+            _p2 = abs(s12) ** 2 + abs(s22) ** 2
+            _orth = abs(s11.conjugate() * s12 + s21.conjugate() * s22)
+            if max(abs(_p1 - 1.0), abs(_p2 - 1.0), _orth) > 1e-6:
+                raise SpecError(
+                    "声明 lossless=true 但按给定/反求的 S 参数不满足 S^H S=I："
+                    "端口1功率和=%.6g、端口2功率和=%.6g、列正交=%.6g；"
+                    "给定的 S 元与无耗互易假设矛盾，请检查数据或去掉 lossless" % (_p1, _p2, _orth))
     elif all(k in spec for k in ("a", "b", "c", "d")):
         a, b, c, d = (_cnum(spec, k) for k in ("a", "b", "c", "d"))
         s11, s12, s21, s22 = _s_from_abcd(a, b, c, d, z0)
@@ -3205,7 +3293,7 @@ def op_onchip_inductor(spec, result):
 
     spec：{"op":"onchip_inductor","n_turns":6,"w_um":5,"s_um":2,"d_out_um":200,"freq_hz":1e9}
       d_in=d_out−2[n·w+(n−1)·s]；d_avg=(d_out+d_in)/2；ρ=(d_out−d_in)/(d_out+d_in)；
-      L=(μ0·n²·d_avg·c1/2)·(ln(c2/ρ)+c3·ρ+c4·ρ²)（方形 c1=0.9,c2=2.07,c3=0.18,c4=0，
+      L=(μ0·n²·d_avg·c1/2)·(ln(c2/ρ)+c3·ρ+c4·ρ²)（方形 c1=1.27,c2=2.07,c3=0.18,c4=0.13，
       Mohan current-sheet 口径）；l≈4n(d_out−w)−4(w+s)n(n−1)；
       R=ρ·l/(w·t)（DC，k_skin 经验系数默认 1）；Q=ωL/R（DC 上限口径）；
       C_par≈ε_ox·n·w²/t_ox（下穿线交叠，声明）；SRF=1/(2π√(L·C_par))。
@@ -3240,7 +3328,8 @@ def op_onchip_inductor(spec, result):
     d_in = d_in_um * 1e-6
     d_avg = 0.5 * (d_out + d_in)
     rho_fill = (d_out - d_in) / (d_out + d_in)
-    c1, c2, c3, c4 = 0.9, 2.07, 0.18, 0.0
+    # Mohan current-sheet 方形系数（Mohan et al., IEEE JSSC 1999, Table I）
+    c1, c2, c3, c4 = 1.27, 2.07, 0.18, 0.13
     mu0 = _c.PHYS["mu0"]
     ln_term = math.log(c2 / rho_fill) + c3 * rho_fill + c4 * rho_fill ** 2
     l_main = (mu0 * n * n * d_avg * c1 / 2.0) * ln_term
@@ -3285,7 +3374,7 @@ def op_onchip_inductor(spec, result):
            "freq_hz": freq, "l_h": l_main, "l_nh": l_main * 1e9,
            "length_m": l_closed, "r_dc_ohm": r_dc, "r_eff_ohm": r_eff,
            "k_skin": k_skin, "q_est": q_est, "c_par_f": c_par, "f_srf_hz": f_srf,
-           "note": "Mohan current-sheet 方形口径（c1=0.9,c2=2.07,c3=0.18,c4=0），"
+           "note": "Mohan current-sheet 方形口径（c1=1.27,c2=2.07,c3=0.18,c4=0.13），"
                    "独立模型，与 rf:microstrip 传输线模型无关；"
                    "C_par 只计下穿交叠（衬底/fringe 未建模）；Q 为 DC 上限口径"}
     result.data = out

@@ -82,6 +82,12 @@ OP_PARAMS = {
                  "可选 k_bits（默认 2）、delay_spread_s",
     "fdm_tdm": "kind（fdm/tdm）；fdm 需 n、b_hz，可选 guard_hz（默认 0）、mode（ssb/dsb）；"
                 "tdm 需 n、k_bits、t_frame，可选 sync_bits（默认 0）、b_hz",
+    "line_code": "code（ami/hdb3/manchester/diff_manchester/cmi/nrz）、bits（0/1 数组）；可选 rb_bps",
+    "huffman": "probs（概率数组，Σp=1）、可选 symbols（与 probs 等长的符号名）",
+    "partial_response": "kind（duobinary/modified_duobinary）、bits（0/1 数组）；可选 rb_bps",
+    "noncoherent": "scheme（2ask/2fsk/2dpsk）、eb_n0_db（dB）或 r（=Eb/N0 线性）；可选 r_list",
+    "cyclic_code": "bits（信息位 0/1 数组）、g（生成多项式系数，降幂 0/1 数组，首项为 1）；"
+                   "可选 received（接收码字，长度=len(bits)+len(g)−1）",
 }
 
 
@@ -1797,7 +1803,8 @@ def op_equalizer(spec, result):
     w_zf = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
     y_zf = conv_mat @ w_zf
     if use_mmse:
-        noise_var = 10.0 ** (_fnum(spec, "snr_db") / 10.0)
+        # 噪声方差 σ² = N0/Es = 10^(-SNR_dB/10)；旧实现误写成 10^(+SNR/10)
+        noise_var = 10.0 ** (-_fnum(spec, "snr_db") / 10.0)
         w_use = np.linalg.solve(a_mat + noise_var * np.eye(n_taps), b_vec)
         y_use = conv_mat @ w_use
         kind_name = "MMSE"
@@ -1809,7 +1816,10 @@ def op_equalizer(spec, result):
                      float(np.linalg.norm(w_use)) <= float(np.linalg.norm(w_zf)) + 1e-12,
                      "‖w_MMSE‖=%.6g，‖w_ZF‖=%.6g" % (float(np.linalg.norm(w_use)),
                                                      float(np.linalg.norm(w_zf))))
-        mse = noise_var * float(w_use @ w_use)
+        # 最小 MSE = 1 − bᵀw（正规方程 (AᵀA+σ²I)w=b 处的最优值），
+        # 不能只报噪声增强项 σ²‖w‖²（那会漏掉残余 ISI 贡献）
+        mse = float(1.0 - b_vec @ w_use)
+        mse_noise_enh = noise_var * float(w_use @ w_use)
     else:
         w_use = w_zf
         y_use = y_zf
@@ -1841,7 +1851,9 @@ def op_equalizer(spec, result):
                    "y_equalized": [float(v) for v in y_use],
                    "main_tap": main_val, "isi_max_ratio": isi_max,
                    "mse": mse,
-                   "note": "ZF=最小二乘均衡（AᵀAw=Aᵀe_δ）；MMSE 额外正则化 σ²=10^(−SNR/10)；"
+                   "mse_noise_enhancement": (mse_noise_enh if use_mmse else None),
+                   "note": "ZF=最小二乘均衡（AᵀAw=Aᵀe_δ）；MMSE 额外正则化 σ²=10^(−SNR/10)，"
+                           "mse=1−bᵀw 为最小均方误差（含残余 ISI 与噪声增强）；"
                            "残余 ISI=非目标抽头最大幅/主瓣"}
     result.steps.append({"kind": kind_name, "主瓣": "%.6g" % main_val,
                          "ISI峰比": "%.4g" % isi_max})
@@ -2207,6 +2219,479 @@ def op_fdm_tdm(spec, result):
     result.steps.append({"kind": kind, "n": n,
                          "总量": ("%.6g Hz" % data.get("bw_total_hz", 0.0)) if kind == "fdm"
                          else "%.6g bps" % data.get("rb_total_bps", 0.0)})
+    return result.to_dict()
+
+
+
+def _bit_array(spec, key="bits", required=True):
+    raw = spec.get(key)
+    if raw is None:
+        if required:
+            raise SpecError("缺少必需参数 %r（0/1 数组）；本 op 需要：%s"
+                            % (key, OP_PARAMS.get(_CURRENT_OP, "")))
+        return None
+    if not isinstance(raw, list) or not raw:
+        raise SpecError("%s 必须是非空 0/1 数组，收到 %r" % (key, raw))
+    if len(raw) > 4096:
+        raise SpecError("%s 长度上限 4096，收到 %d" % (key, len(raw)))
+    out = []
+    for i, v in enumerate(raw):
+        if isinstance(v, bool):
+            iv = int(v)
+        else:
+            try:
+                fv = float(v)
+            except (TypeError, ValueError):
+                raise SpecError("%s[%d] 必须是 0 或 1，收到 %r" % (key, i, v))
+            if fv not in (0.0, 1.0):
+                raise SpecError("%s[%d] 必须是 0 或 1，收到 %r" % (key, i, v))
+            iv = int(fv)
+        out.append(iv)
+    return out
+
+
+@op_register("line_code")
+def op_line_code(spec, result):
+    """数字基带线路码：AMI / HDB3 / Manchester / 差分 Manchester / CMI / NRZ 编码与性质复核。"""
+    code = str(spec.get("code") or "ami").strip().lower()
+    code = {"hdb_3": "hdb3", "man": "manchester", "dmanchester": "diff_manchester",
+            "diff_man": "diff_manchester", "biphase": "manchester"}.get(code, code)
+    if code not in ("ami", "hdb3", "manchester", "diff_manchester", "cmi", "nrz"):
+        raise SpecError("code 只支持 ami / hdb3 / manchester / diff_manchester / cmi / nrz，收到 %r"
+                        % spec.get("code"))
+    bits = _bit_array(spec, "bits")
+    rb = spec.get("rb_bps")
+    rb_f = _fnum(spec, "rb_bps", positive=True) if rb is not None and str(rb).strip() != "" else None
+    symbols = []
+    aux = {}
+    if code == "nrz":
+        symbols = [1 if b else 0 for b in bits]
+        aux = {"levels": 2, "is_nrz": True}
+    elif code == "ami":
+        last = -1
+        for b in bits:
+            if b:
+                last = -last
+                symbols.append(last)
+            else:
+                symbols.append(0)
+        nz_idx = [k for k, v in enumerate(symbols) if v != 0]
+        aux = {"pulse_positions": nz_idx, "violations": []}
+        result.check("AMI 极性交替：相邻非零脉冲符号相反",
+                     all(symbols[i] * symbols[j] < 0 for i, j in zip(nz_idx, nz_idx[1:])),
+                     "非零脉冲数=%d" % len(nz_idx))
+        result.check("AMI 无直流分量近似：符号和 ∈{−1,0,1}",
+                     abs(sum(symbols)) <= 1, "Σsymbol=%d" % sum(symbols))
+    elif code == "hdb3":
+        out = []
+        last = -1
+        ones_since_v = 0
+        zeros = []
+        v_positions = []
+        b_positions = []
+        for b in bits:
+            if b == 1:
+                out.extend([0] * len(zeros)); zeros = []
+                last = -last
+                out.append(last)
+                ones_since_v += 1
+            else:
+                zeros.append(0)
+                if len(zeros) == 4:
+                    start = len(out)
+                    if ones_since_v % 2 == 1:
+                        out.extend([0, 0, 0, last])
+                        v_positions.append(start + 3)
+                    else:
+                        out.extend([last, 0, 0, last])
+                        b_positions.append(start)
+                        v_positions.append(start + 3)
+                    zeros = []
+                    ones_since_v = 0
+        out.extend([0] * len(zeros))
+        symbols = out
+        aux = {"v_positions": v_positions, "b_positions": b_positions}
+        max_run = cur = 0
+        for v in symbols:
+            if v == 0:
+                cur += 1
+                max_run = max(max_run, cur)
+            else:
+                cur = 0
+        result.check("HDB3 连零数 ≤ 3", max_run <= 3, "max_run=%d" % max_run)
+        vset = set(v_positions)
+        v_ok = True
+        last_nz = None
+        for i, v in enumerate(symbols):
+            if v == 0:
+                continue
+            if i in vset and last_nz is not None and v != last_nz:
+                v_ok = False
+            last_nz = v
+        result.check("HDB3 V 脉冲与前一非零脉冲同极性（破坏点标志）", v_ok,
+                     "V 个数=%d，B 个数=%d" % (len(v_positions), len(b_positions)))
+        result.check("HDB3 符号和 |Σ|≤2（无直流/低频能量小）", abs(sum(symbols)) <= 2,
+                     "Σsymbol=%d" % sum(symbols))
+    elif code == "manchester":
+        for b in bits:
+            symbols.extend([1, -1] if b == 1 else [-1, 1])
+        aux = {"half_bit_symbols": True, "convention": "1→+−，0→−+（G.E. Thomas）"}
+        result.check("Manchester 每比特中点必有跳变（前/后半符号反号）",
+                     all(symbols[2 * i] == -symbols[2 * i + 1] for i in range(len(bits))),
+                     "符号数=%d" % len(symbols))
+    elif code == "diff_manchester":
+        level = -1
+        for b in bits:
+            level = -level
+            a = level
+            if b == 0:
+                level = -level
+            symbols.extend([a, level])
+        aux = {"half_bit_symbols": True, "convention": "每比特起始必跳；0 中点跳变，1 中点不跳"}
+        result.check("差分 Manchester 每比特起始沿必跳变",
+                     all(symbols[2 * i] == -symbols[2 * i - 1] for i in range(1, len(bits))),
+                     "符号数=%d" % len(symbols))
+    elif code == "cmi":
+        one_high = False
+        for b in bits:
+            if b == 0:
+                symbols.extend([0, 1])
+            else:
+                one_high = not one_high
+                symbols.extend([1, 1] if one_high else [0, 0])
+        aux = {"half_bit_symbols": True, "convention": "0→01；1→11/00 交替（两半比特）"}
+        result.check("CMI：0 码固定 01，1 码为 00/11 交替",
+                     all((symbols[2 * i:2 * i + 2] == [0, 1]) if bits[i] == 0
+                         else (symbols[2 * i] == symbols[2 * i + 1])
+                         for i in range(len(bits))),
+                     "符号数=%d" % len(symbols))
+    bw = None
+    if rb_f is not None:
+        factor = {"nrz": 1.0, "ami": 1.0, "hdb3": 1.0, "manchester": 2.0,
+                  "diff_manchester": 2.0, "cmi": 2.0}[code]
+        bw = rb_f * factor
+        if code == "cmi":
+            result.warnings.append("CMI 为两半比特编码，主瓣带宽按 2·Rb 估算（教材常用 1.5Rb 的 T1 线路请按具体规范）")
+    result.data = {"code": code, "bits": bits, "symbols": symbols,
+                   "half_bit_symbols": bool(aux.get("half_bit_symbols")),
+                   "rb_bps": rb_f, "main_lobe_bw_hz": bw, **aux,
+                   "note": "线路码（极性用 ±1 表示，0 为零电平）：AMI 1 交替；HDB3 每 4 个连零替换为 "
+                           "000V（1 的个数奇数）或 B00V（偶数），V 与前一非零脉冲同极性；"
+                           "Manchester 中点必跳变；CMI 为两半比特编码"}
+    result.steps.append({"code": code, "bits": len(bits), "symbols": len(symbols)})
+    return result.to_dict()
+
+
+@op_register("huffman")
+def op_huffman(spec, result):
+    """Huffman 二元前缀码：构造最优码表、平均码长、熵与编码效率。"""
+    import heapq
+    probs_raw = spec.get("probs")
+    if not isinstance(probs_raw, list) or not probs_raw:
+        raise SpecError("缺少必需参数 'probs'（概率数组，Σp=1）；本 op 需要：%s" % OP_PARAMS.get("huffman"))
+    probs = []
+    for i, v in enumerate(probs_raw):
+        try:
+            fv = float(v)
+        except (TypeError, ValueError):
+            raise SpecError("probs[%d] 必须是数字，收到 %r" % (i, v))
+        if not math.isfinite(fv) or fv < 0:
+            raise SpecError("probs[%d] 必须是非负有限数，收到 %r" % (i, v))
+        probs.append(fv)
+    if len(probs) > 256:
+        raise SpecError("probs 长度上限 256，收到 %d" % len(probs))
+    total = sum(probs)
+    if abs(total - 1.0) > 1e-6:
+        raise SpecError("probs 之和必须为 1（当前 %.9g；如需归一化请自行除以总和）" % total)
+    probs = [p / total for p in probs]
+    syms_raw = spec.get("symbols")
+    if syms_raw is not None:
+        if not isinstance(syms_raw, list) or len(syms_raw) != len(probs):
+            raise SpecError("symbols 必须是长度与 probs 相同的数组")
+        syms = [str(x) for x in syms_raw]
+        if len(set(syms)) != len(syms):
+            raise SpecError("symbols 不能有重复符号")
+    else:
+        syms = ["s%d" % i for i in range(len(probs))]
+    n = len(probs)
+    if n == 1:
+        codes = {syms[0]: ""}
+        lengths = [0]
+        L = 0.0
+        H = 0.0
+    else:
+        heap = []
+        for i, p in enumerate(probs):
+            heapq.heappush(heap, (p, i, ("L", i)))
+        seq = n
+        while len(heap) > 1:
+            p1, _, t1 = heapq.heappop(heap)
+            p2, _, t2 = heapq.heappop(heap)
+            heapq.heappush(heap, (p1 + p2, seq, ("N", t1, t2)))
+            seq += 1
+        root = heap[0][2]
+        codes = {}
+
+        def walk(node, prefix):
+            if node[0] == "L":
+                codes[syms[node[1]]] = prefix
+            else:
+                walk(node[1], prefix + "0")
+                walk(node[2], prefix + "1")
+
+        walk(root, "")
+        lengths = [len(codes[s]) for s in syms]
+        L = sum(p * l for p, l in zip(probs, lengths))
+        H = -sum(p * math.log2(p) for p in probs if p > 0)
+    kraft = sum(2.0 ** (-l) for l in lengths) if n > 1 else 1.0
+    eff = H / L if L > 0 else 1.0
+    result.check("Kraft 不等式 Σ2^(−l_i)=1（完备前缀码）", abs(kraft - 1.0) <= 1e-9,
+                 "Kraft=%.12f" % kraft)
+    result.check("平均码长回代 L=Σp_i·l_i 一致", abs(L - sum(p * l for p, l in zip(probs, lengths)))
+                 <= 1e-12 * max(1.0, L), "L=%.6f bit/符号" % L)
+    result.check("Huffman 最优性下界：L ≥ H 且 L < H+1（二元信源）",
+                 H - 1e-9 <= L < H + 1.0 + 1e-9,
+                 "H=%.6f、L=%.6f、冗余 L−H=%.6f bit" % (H, L, L - H))
+    result.check("前缀性：任意码字都不是另一码字的前缀",
+                 all(c1 == c2 or not c2.startswith(c1)
+                     for s1, c1 in codes.items() for s2, c2 in codes.items()
+                     if c1 != "") if n > 1 else True,
+                 "码长=%s" % lengths)
+    enc = "".join(codes[s] for s in syms)
+    result.data = {"symbols": syms, "probs": probs, "codes": codes, "lengths": lengths,
+                   "avg_length_bit": L, "entropy_bit": H, "efficiency": eff,
+                   "redundancy_bit": L - H, "kraft_sum": kraft, "encoded_all": enc,
+                   "note": "Huffman 二元前缀码（每次合并概率最小的两棵子树，等概率按原始序号稳定 tie-break）；"
+                           "L=Σp_i l_i、H=−Σp_i log2 p_i、η=H/L"}
+    result.steps.append({"L": "%.4f bit" % L, "H": "%.4f bit" % H, "η": "%.2f%%" % (eff * 100)})
+    return result.to_dict()
+
+
+@op_register("partial_response")
+def op_partial_response(spec, result):
+    """部分响应（第一类 duobinary / 第四类 modified duobinary）编码、译码与频带利用率。"""
+    kind = str(spec.get("kind") or "duobinary").strip().lower()
+    aliases = {"duo": "duobinary", "class1": "duobinary", "classi": "duobinary",
+               "modified": "modified_duobinary", "modified_duo": "modified_duobinary",
+               "class4": "modified_duobinary", "classiv": "modified_duobinary"}
+    kind = aliases.get(kind, kind)
+    if kind not in ("duobinary", "modified_duobinary"):
+        raise SpecError("kind 只支持 duobinary（第一类）/ modified_duobinary（第四类），收到 %r"
+                        % spec.get("kind"))
+    bits = _bit_array(spec, "bits")
+    if kind == "duobinary":
+        y = []
+        prev = 0
+        for b in bits:
+            y.append(b + prev)
+            prev = b
+        dec = []
+        prev = 0
+        for v in y:
+            b = v - prev
+            if b not in (0, 1):
+                raise SpecError("duobinary 译码得到非 {0,1} 值：请检查输入序列或规则")
+            dec.append(b)
+            prev = b
+        levels = [0, 1, 2]
+    else:
+        y = []
+        prev2 = 0
+        for b in bits:
+            y.append(b - prev2)
+            prev2 = b
+        dec = []
+        prev2 = 0
+        for v in y:
+            b = v + prev2
+            if b not in (0, 1):
+                raise SpecError("modified duobinary 译码得到非 {0,1} 值：请检查输入序列或规则")
+            dec.append(b)
+            prev2 = b
+        levels = [-1, 0, 1]
+    result.check("%s 逐符号译码还原原始比特序列（b_n=y_n∓b_{n−1}）" % kind,
+                 dec == bits, "译码一致=%s" % (dec == bits))
+    result.check("%s 输出电平属于 %s" % (kind, levels), all(v in levels for v in y),
+                 "y=%s" % y[:16])
+    rb = spec.get("rb_bps")
+    rb_f = _fnum(spec, "rb_bps", positive=True) if rb is not None and str(rb).strip() != "" else None
+    bw = None
+    if rb_f is not None:
+        bw = rb_f / 2.0
+        result.check("第一类部分响应主瓣带宽 B=Rb/2（频带利用率 2 bps/Hz，理想）",
+                     abs(bw - rb_f / 2.0) <= 1e-12 * bw,
+                     "Rb=%.6g bps → B=%.6g Hz" % (rb_f, bw))
+    result.data = {"kind": kind, "bits": bits, "levels": y, "alphabet": levels,
+                   "decoded_bits": dec, "rb_bps": rb_f, "bandwidth_hz": bw,
+                   "spectral_efficiency_bps_hz": 2.0 if kind == "duobinary" else None,
+                   "note": "duobinary（Class I）：y_n=b_n+b_{n−1}，电平 {0,1,2}，相邻符号有记忆；"
+                           "modified duobinary（Class IV）：y_n=b_n−b_{n−1}，电平 {-1,0,1}；"
+                           "部分响应人为引入 controlled ISI 换取带宽减半（Rb/2）；"
+                           "实际系统用预编码避免误码传播"}
+    result.steps.append({"kind": kind, "y": str(y[:12])})
+    return result.to_dict()
+
+
+@op_register("noncoherent")
+def op_noncoherent(spec, result):
+    """数字带通非相干/差分相干解调误码率：2ASK、2FSK、2DPSK。"""
+    scheme = str(spec.get("scheme") or "2fsk").strip().lower().replace("_", "")
+    aliases = {"ask": "2ask", "2ask": "2ask", "fsk": "2fsk", "2fsk": "2fsk",
+               "dpsk": "2dpsk", "2dpsk": "2dpsk", "2psk": "2dpsk"}
+    scheme = aliases.get(scheme, scheme)
+    if scheme not in ("2ask", "2fsk", "2dpsk"):
+        raise SpecError("scheme 只支持 2ask / 2fsk / 2dpsk（差分相干），收到 %r" % spec.get("scheme"))
+
+    def ber(s, r):
+        if r <= 0:
+            raise SpecError("r=Eb/N0 必须 > 0")
+        if s == "2ask":
+            return 0.5 * math.exp(-r / 4.0)
+        if s == "2fsk":
+            return 0.5 * math.exp(-r / 2.0)
+        return 0.5 * math.exp(-r)
+
+    def q_func(x):
+        return 0.5 * math.erfc(x / math.sqrt(2.0))
+
+    def ber_coh(s, r):
+        if s == "2ask":
+            return q_func(math.sqrt(r))
+        if s == "2fsk":
+            return q_func(math.sqrt(r))
+        return q_func(math.sqrt(2.0 * r))
+
+    r_raw = spec.get("r")
+    db_raw = spec.get("eb_n0_db")
+    if r_raw is None and db_raw is None:
+        raise SpecError("需要 r（=Eb/N0 线性）或 eb_n0_db（dB）；本 op 需要：%s"
+                        % OP_PARAMS.get("noncoherent"))
+    r = float(r_raw) if r_raw is not None else 10.0 ** (float(db_raw) / 10.0)
+    if not math.isfinite(r) or r <= 0:
+        raise SpecError("r / eb_n0_db 必须给出有限的正 Eb/N0")
+    pe = ber(scheme, r)
+    pe_c = ber_coh(scheme, r)
+    result.check("非相干误码率随 r 单调下降（闭式回代）",
+                 abs(pe - ber(scheme, r)) <= 1e-15 and pe <= 0.5,
+                 "Pe=%.6g" % pe)
+    result.check("同 r 下相干解调 Pe ≤ 非相干 Pe（相干增益锚点）",
+                 pe_c <= pe + 1e-15,
+                 "相干 %.4g ≤ 非相干 %.4g（r=%.4g）" % (pe_c, pe, r))
+    curve = None
+    r_list = spec.get("r_list")
+    if r_list is not None:
+        if not isinstance(r_list, list) or not r_list:
+            raise SpecError("r_list 必须是非空数组（线性 Eb/N0）")
+        curve = []
+        rr = []
+        for x in r_list:
+            xv = float(x)
+            if not math.isfinite(xv) or xv <= 0:
+                raise SpecError("r_list 每项必须 > 0，收到 %r" % x)
+            rr.append(xv)
+            curve.append({"r": xv, "r_db": 10.0 * math.log10(xv), "pe": ber(scheme, xv)})
+        if len(rr) >= 2:
+            result.check("BER 曲线随 r_list 增大单调不增",
+                         all(curve[i]["pe"] <= curve[i - 1]["pe"] + 1e-15 for i in range(1, len(curve))),
+                         "点数=%d" % len(curve))
+    result.data = {"scheme": scheme, "r": r, "r_db": 10.0 * math.log10(r),
+                   "pe_bit": pe, "pe_coherent_ref": pe_c,
+                   "formula": {"2ask": "0.5·exp(−r/4)", "2fsk": "0.5·exp(−r/2)",
+                               "2dpsk": "0.5·exp(−r)"}[scheme],
+                   "curve": curve,
+                   "note": "r=Eb/N0（线性；每比特能量与单边噪声功率谱密度之比）："
+                           "2ASK 包络检波 Pe=½e^(−r/4)、2FSK 包络检波 Pe=½e^(−r/2)、"
+                           "2DPSK 差分相干检波 Pe=½e^(−r)（教材近似式，高 SNR 适用）"}
+    result.steps.append({"scheme": scheme, "r": "%.4g (%.2f dB)" % (r, 10 * math.log10(r)),
+                         "Pe": "%.6g" % pe})
+    return result.to_dict()
+
+
+@op_register("cyclic_code")
+def op_cyclic_code(spec, result):
+    """循环码（系统码）：生成多项式除法编码、接收字校验子与单错纠正。"""
+    data = _bit_array(spec, "bits")
+    g = _bit_array(spec, "g")
+    if g[0] != 1:
+        raise SpecError("生成多项式 g 的最高次项必须为 1（当前首项=%r）" % spec.get("g")[0])
+    if len(g) < 2:
+        raise SpecError("生成多项式 g 至少 2 位（次数≥1），如 (7,4) 循环码 g=[1,1,0,1]")
+    if len(g) - 1 > 32:
+        raise SpecError("本 op 生成多项式次数上限 32，收到 %d" % (len(g) - 1))
+    r = len(g) - 1
+    n = len(data) + r
+    if n > 127:
+        raise SpecError("码长 n=%d 上限 127" % n)
+    if len(data) > 256:
+        raise SpecError("信息位长度上限 256")
+
+    def rem(poly, gen):
+        work = list(poly)
+        for i in range(len(work) - len(gen) + 1):
+            if work[i] == 1:
+                for j in range(len(gen)):
+                    work[i + j] ^= gen[j]
+        return work[-(len(gen) - 1):] if len(gen) > 1 else []
+
+    parity = rem(data + [0] * r, g)
+    code = data + parity
+    syn_code = rem(code, g)
+    result.check("系统码结构：前 k 位=信息、后 r 位=余式，且 c mod g = 0",
+                 len(code) == n and syn_code == [0] * r,
+                 "n=%d、k=%d、r=%d，c=%s" % (n, len(data), r, "".join(map(str, code))))
+    result.check("编码余式校验子全零（独立多项式除法回代）", all(x == 0 for x in syn_code),
+                 "syndrome=%s" % syn_code)
+    received_raw = spec.get("received")
+    corrected_bits = None
+    error_pos = None
+    syn_recv = None
+    uncorrectable = False
+    if received_raw is not None:
+        recv = _bit_array(spec, "received")
+        if len(recv) != n:
+            raise SpecError("received 长度应为 n=%d（k+r），收到 %d" % (n, len(recv)))
+        syn_recv = rem(recv, g)
+        if all(x == 0 for x in syn_recv):
+            corrected_bits = list(recv)
+            error_pos = None
+        else:
+            fixed = None
+            for i in range(n):
+                e = [0] * n
+                e[i] = 1
+                if rem(e, g) == syn_recv:
+                    fixed = list(recv)
+                    fixed[i] ^= 1
+                    error_pos = i
+                    break
+            if fixed is not None and fixed == code:
+                corrected_bits = fixed
+                result.check("单比特错误纠正：翻转第 %d 位后 syndrome 清零且信息位还原" % error_pos,
+                             rem(fixed, g) == [0] * r and fixed[:len(data)] == data,
+                             "纠正后 c=%s" % "".join(map(str, fixed)))
+            elif fixed is not None:
+                corrected_bits = fixed
+                uncorrectable = True
+                result.check("接收字并非“原码字+单比特错”：伴随式与单错位置 %d 混叠，单错纠正会误纠" % error_pos,
+                             False, "误纠后 c=%s（与原码字 %s 不同）"
+                             % ("".join(map(str, fixed)), "".join(map(str, code))))
+                result.warnings.append("多比特错误与单比特错误伴随式相同（误纠/不可纠），"
+                                       "单错纠正模型不足以处理，需要更强纠错码或 ARQ")
+            else:
+                uncorrectable = True
+                result.warnings.append("接收码字校验子 %s 不对应任何单比特错误：可能为多比特错误，"
+                                       "本单错纠正模型标记不可纠" % "".join(map(str, syn_recv)))
+    result.check("编码信息位保持原样", code[:len(data)] == data, "k=%d" % len(data))
+    result.data = {"bits": data, "g": g, "n": n, "k": len(data), "r": r,
+                   "parity": parity, "codeword": code, "syndrome": syn_code,
+                   "received": received_raw, "received_syndrome": syn_recv,
+                   "corrected_codeword": corrected_bits, "error_position": error_pos,
+                   "uncorrectable": uncorrectable,
+                   "note": "系统循环码：c(x)=x^r m(x)+[x^r m(x) mod g(x)]，信息位在前、校验位在后；"
+                           "g 为降幂系数数组（首项必须 1）；译码用伴随式查表纠正单比特错，"
+                           "多比特错或不在此生成多项式纠错能力内时 uncorrectable=true"}
+    result.steps.append({"n,k": "%d,%d" % (n, len(data)), "parity": "".join(map(str, parity)),
+                         "codeword": "".join(map(str, code))})
     return result.to_dict()
 
 

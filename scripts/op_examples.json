@@ -488,6 +488,198 @@
         "t_frame": 0.000125,
         "sync_bits": 8
       }
+    },
+    "line_code": {
+      "spec": {
+        "op": "line_code",
+        "code": "hdb3",
+        "bits": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "rb_bps": 1000
+      },
+      "branch_seeds": [
+        {
+          "branch": "code=ami",
+          "spec": {
+            "op": "line_code",
+            "code": "ami",
+            "bits": [
+              1,
+              0,
+              1,
+              1,
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "code=manchester",
+          "spec": {
+            "op": "line_code",
+            "code": "manchester",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "code=diff_manchester",
+          "spec": {
+            "op": "line_code",
+            "code": "diff_manchester",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "code=cmi",
+          "spec": {
+            "op": "line_code",
+            "code": "cmi",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "code=nrz",
+          "spec": {
+            "op": "line_code",
+            "code": "nrz",
+            "bits": [
+              1,
+              0,
+              1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    "huffman": {
+      "spec": {
+        "op": "huffman",
+        "probs": [
+          0.4,
+          0.2,
+          0.2,
+          0.1,
+          0.1
+        ]
+      }
+    },
+    "partial_response": {
+      "spec": {
+        "op": "partial_response",
+        "kind": "duobinary",
+        "bits": [
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          1
+        ],
+        "rb_bps": 1000
+      },
+      "branch_seeds": [
+        {
+          "branch": "kind=modified_duobinary",
+          "spec": {
+            "op": "partial_response",
+            "kind": "modified_duobinary",
+            "bits": [
+              1,
+              0,
+              1,
+              1,
+              0,
+              0,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    "noncoherent": {
+      "spec": {
+        "op": "noncoherent",
+        "scheme": "2fsk",
+        "eb_n0_db": 10,
+        "r_list": [
+          1,
+          2,
+          4,
+          8,
+          16
+        ]
+      },
+      "branch_seeds": [
+        {
+          "branch": "scheme=2ask",
+          "spec": {
+            "op": "noncoherent",
+            "scheme": "2ask",
+            "eb_n0_db": 10
+          }
+        },
+        {
+          "branch": "scheme=2dpsk",
+          "spec": {
+            "op": "noncoherent",
+            "scheme": "2dpsk",
+            "eb_n0_db": 10
+          }
+        }
+      ]
+    },
+    "cyclic_code": {
+      "spec": {
+        "op": "cyclic_code",
+        "bits": [
+          1,
+          0,
+          1,
+          1
+        ],
+        "g": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "received": [
+          1,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0
+        ]
+      }
     }
   },
   "ee": {
@@ -1335,6 +1527,46 @@
             "op": "filter",
             "topology": "sk_lp"
           }
+        },
+        {
+          "branch": "series=E12",
+          "spec": {
+            "fc": 1,
+            "op": "filter",
+            "series": "E12"
+          }
+        },
+        {
+          "branch": "series=E24",
+          "spec": {
+            "fc": 1,
+            "op": "filter",
+            "series": "E24"
+          }
+        },
+        {
+          "branch": "series=E48",
+          "spec": {
+            "fc": 1,
+            "op": "filter",
+            "series": "E48"
+          }
+        },
+        {
+          "branch": "series=E6",
+          "spec": {
+            "fc": 1,
+            "op": "filter",
+            "series": "E6"
+          }
+        },
+        {
+          "branch": "series=E96",
+          "spec": {
+            "fc": 1,
+            "op": "filter",
+            "series": "E96"
+          }
         }
       ]
     },
@@ -1881,6 +2113,60 @@
             "vcc_v": 5,
             "class": "b"
           }
+        },
+        {
+          "branch": "load_type=choke",
+          "spec": {
+            "op": "pa",
+            "rl_ohm": 1000,
+            "vcc_v": 5,
+            "load_type": "choke"
+          }
+        },
+        {
+          "branch": "load_type=current_source",
+          "spec": {
+            "op": "pa",
+            "rl_ohm": 1000,
+            "vcc_v": 5,
+            "load_type": "current_source"
+          }
+        },
+        {
+          "branch": "load_type=inductor",
+          "spec": {
+            "op": "pa",
+            "rl_ohm": 1000,
+            "vcc_v": 5,
+            "load_type": "inductor"
+          }
+        },
+        {
+          "branch": "load_type=resistive",
+          "spec": {
+            "op": "pa",
+            "rl_ohm": 1000,
+            "vcc_v": 5,
+            "load_type": "resistive"
+          }
+        },
+        {
+          "branch": "load_type=transformer",
+          "spec": {
+            "op": "pa",
+            "rl_ohm": 1000,
+            "vcc_v": 5,
+            "load_type": "transformer"
+          }
+        },
+        {
+          "branch": "load_type=transformer_coupled",
+          "spec": {
+            "op": "pa",
+            "rl_ohm": 1000,
+            "vcc_v": 5,
+            "load_type": "transformer_coupled"
+          }
         }
       ]
     },
@@ -2042,7 +2328,7 @@
         "op": "power_amp",
         "rl_ohm": 8,
         "vcc_v": 12,
-        "vp_v": 10
+        "vp_v": 6.0
       },
       "branch_seeds": [
         {
@@ -2052,7 +2338,7 @@
             "op": "power_amp",
             "rl_ohm": 8,
             "vcc_v": 12,
-            "vp_v": 10
+            "vp_v": 6.0
           }
         },
         {
@@ -2063,6 +2349,72 @@
             "rl_ohm": 8,
             "vcc_v": 12,
             "vp_v": 10
+          }
+        },
+        {
+          "branch": "load_type=choke",
+          "spec": {
+            "class": "b",
+            "op": "power_amp",
+            "rl_ohm": 8,
+            "vcc_v": 12,
+            "vp_v": 6.0,
+            "load_type": "choke"
+          }
+        },
+        {
+          "branch": "load_type=current_source",
+          "spec": {
+            "class": "b",
+            "op": "power_amp",
+            "rl_ohm": 8,
+            "vcc_v": 12,
+            "vp_v": 6.0,
+            "load_type": "current_source"
+          }
+        },
+        {
+          "branch": "load_type=inductor",
+          "spec": {
+            "class": "b",
+            "op": "power_amp",
+            "rl_ohm": 8,
+            "vcc_v": 12,
+            "vp_v": 6.0,
+            "load_type": "inductor"
+          }
+        },
+        {
+          "branch": "load_type=resistive",
+          "spec": {
+            "class": "b",
+            "op": "power_amp",
+            "rl_ohm": 8,
+            "vcc_v": 12,
+            "vp_v": 6.0,
+            "load_type": "resistive"
+          }
+        },
+        {
+          "branch": "load_type=transformer",
+          "spec": {
+            "class": "b",
+            "op": "power_amp",
+            "rl_ohm": 8,
+            "vcc_v": 12,
+            "vp_v": 6.0,
+            "load_type": "transformer"
+          }
+        },
+        {
+          "branch": "load_type=transformer_coupled",
+          "spec": {
+            "class": "b",
+            "op": "power_amp",
+            "rl_ohm": 8,
+            "vcc_v": 12,
+            "vp_v": 6.0,
+            "load_type": "transformer_coupled"
           }
         }
       ]
@@ -2152,6 +2504,42 @@
             "type": "half",
             "v_rms": 12
           }
+        },
+        {
+          "branch": "diode_model=ideal",
+          "spec": {
+            "c": 0.0022,
+            "f_mains": 50,
+            "i_load": 0.5,
+            "op": "rectifier",
+            "type": "full",
+            "v_rms": 12,
+            "diode_model": "ideal"
+          }
+        },
+        {
+          "branch": "diode_model=piecewise",
+          "spec": {
+            "c": 0.0022,
+            "f_mains": 50,
+            "i_load": 0.5,
+            "op": "rectifier",
+            "type": "full",
+            "v_rms": 12,
+            "diode_model": "piecewise"
+          }
+        },
+        {
+          "branch": "diode_model=shockley",
+          "spec": {
+            "c": 0.0022,
+            "f_mains": 50,
+            "i_load": 0.5,
+            "op": "rectifier",
+            "type": "full",
+            "v_rms": 12,
+            "diode_model": "shockley"
+          }
         }
       ]
     },
@@ -2219,6 +2607,46 @@
             "op": "sallenkey",
             "topology": "sk_lp"
           }
+        },
+        {
+          "branch": "series=E12",
+          "spec": {
+            "fc": 1,
+            "op": "sallenkey",
+            "series": "E12"
+          }
+        },
+        {
+          "branch": "series=E24",
+          "spec": {
+            "fc": 1,
+            "op": "sallenkey",
+            "series": "E24"
+          }
+        },
+        {
+          "branch": "series=E48",
+          "spec": {
+            "fc": 1,
+            "op": "sallenkey",
+            "series": "E48"
+          }
+        },
+        {
+          "branch": "series=E6",
+          "spec": {
+            "fc": 1,
+            "op": "sallenkey",
+            "series": "E6"
+          }
+        },
+        {
+          "branch": "series=E96",
+          "spec": {
+            "fc": 1,
+            "op": "sallenkey",
+            "series": "E96"
+          }
         }
       ]
     },
@@ -2254,6 +2682,51 @@
             "v_phase_v": 5,
             "z_load_ohm": 1000,
             "connection": "y"
+          }
+        },
+        {
+          "branch": "load_type=c",
+          "spec": {
+            "op": "three-phase",
+            "v_phase_v": 5,
+            "z_load_ohm": 1000,
+            "load_type": "c"
+          }
+        },
+        {
+          "branch": "load_type=cap",
+          "spec": {
+            "op": "three-phase",
+            "v_phase_v": 5,
+            "z_load_ohm": 1000,
+            "load_type": "cap"
+          }
+        },
+        {
+          "branch": "load_type=capacitive",
+          "spec": {
+            "op": "three-phase",
+            "v_phase_v": 5,
+            "z_load_ohm": 1000,
+            "load_type": "capacitive"
+          }
+        },
+        {
+          "branch": "sequence=abc",
+          "spec": {
+            "op": "three-phase",
+            "v_phase_v": 5,
+            "z_load_ohm": 1000,
+            "sequence": "abc"
+          }
+        },
+        {
+          "branch": "sequence=acb",
+          "spec": {
+            "op": "three-phase",
+            "v_phase_v": 5,
+            "z_load_ohm": 1000,
+            "sequence": "acb"
           }
         }
       ]
@@ -2300,6 +2773,86 @@
               20,
               30
             ]
+          }
+        },
+        {
+          "branch": "load_type=c",
+          "spec": {
+            "connection": "y",
+            "op": "three_phase",
+            "pf": 0.8,
+            "v_phase_v": 220,
+            "z_load_ohm": 10,
+            "z_loads": [
+              10,
+              20,
+              30
+            ],
+            "load_type": "c"
+          }
+        },
+        {
+          "branch": "load_type=cap",
+          "spec": {
+            "connection": "y",
+            "op": "three_phase",
+            "pf": 0.8,
+            "v_phase_v": 220,
+            "z_load_ohm": 10,
+            "z_loads": [
+              10,
+              20,
+              30
+            ],
+            "load_type": "cap"
+          }
+        },
+        {
+          "branch": "load_type=capacitive",
+          "spec": {
+            "connection": "y",
+            "op": "three_phase",
+            "pf": 0.8,
+            "v_phase_v": 220,
+            "z_load_ohm": 10,
+            "z_loads": [
+              10,
+              20,
+              30
+            ],
+            "load_type": "capacitive"
+          }
+        },
+        {
+          "branch": "sequence=abc",
+          "spec": {
+            "connection": "y",
+            "op": "three_phase",
+            "pf": 0.8,
+            "v_phase_v": 220,
+            "z_load_ohm": 10,
+            "z_loads": [
+              10,
+              20,
+              30
+            ],
+            "sequence": "abc"
+          }
+        },
+        {
+          "branch": "sequence=acb",
+          "spec": {
+            "connection": "y",
+            "op": "three_phase",
+            "pf": 0.8,
+            "v_phase_v": 220,
+            "z_load_ohm": 10,
+            "z_loads": [
+              10,
+              20,
+              30
+            ],
+            "sequence": "acb"
           }
         }
       ]
@@ -2761,7 +3314,439 @@
         "probe": [
           "out"
         ]
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "init=0",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "init": "0"
+          }
+        },
+        {
+          "branch": "init=dc",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "init": "dc"
+          }
+        },
+        {
+          "branch": "init=ic",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "init": "ic"
+          }
+        },
+        {
+          "branch": "method=backward-euler",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "backward-euler"
+          }
+        },
+        {
+          "branch": "method=backward_euler",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "backward_euler"
+          }
+        },
+        {
+          "branch": "method=be",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "be"
+          }
+        },
+        {
+          "branch": "method=trap",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "trap"
+          }
+        },
+        {
+          "branch": "method=trapezoidal",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "trapezoidal"
+          }
+        },
+        {
+          "branch": "method=后向欧拉",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "后向欧拉"
+          }
+        },
+        {
+          "branch": "method=梯形",
+          "spec": {
+            "op": "tran",
+            "tstop": 0.005,
+            "dt_max": 5e-05,
+            "reltol": 1e-06,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 5
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06,
+                "v0": 0
+              }
+            ],
+            "probe": [
+              "out"
+            ],
+            "method": "梯形"
+          }
+        }
+      ]
     },
     "ac_sweep": {
       "spec": {
@@ -2803,7 +3788,1153 @@
           "amp": 1
         },
         "output": "out"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "sweep=dec",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "dec"
+          }
+        },
+        {
+          "branch": "sweep=lin",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "lin"
+          }
+        },
+        {
+          "branch": "sweep=linear",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "linear"
+          }
+        },
+        {
+          "branch": "sweep=log",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "log"
+          }
+        },
+        {
+          "branch": "sweep=logarithmic",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "logarithmic"
+          }
+        },
+        {
+          "branch": "sweep=oct",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "oct"
+          }
+        },
+        {
+          "branch": "sweep=对数",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "对数"
+          }
+        },
+        {
+          "branch": "sweep=线性",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "sweep": "线性"
+          }
+        },
+        {
+          "branch": "type=C",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "C"
+          }
+        },
+        {
+          "branch": "type=CMP",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "CMP"
+          }
+        },
+        {
+          "branch": "type=D",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "D"
+          }
+        },
+        {
+          "branch": "type=E",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "E"
+          }
+        },
+        {
+          "branch": "type=F",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "F"
+          }
+        },
+        {
+          "branch": "type=G",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "G"
+          }
+        },
+        {
+          "branch": "type=H",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "H"
+          }
+        },
+        {
+          "branch": "type=I",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "I"
+          }
+        },
+        {
+          "branch": "type=L",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "L"
+          }
+        },
+        {
+          "branch": "type=OP",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "OP"
+          }
+        },
+        {
+          "branch": "type=Q",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "Q"
+          }
+        },
+        {
+          "branch": "type=SR",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "SR"
+          }
+        },
+        {
+          "branch": "type=SW",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "SW"
+          }
+        },
+        {
+          "branch": "type=V",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "V"
+          }
+        },
+        {
+          "branch": "type=i",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "i"
+          }
+        },
+        {
+          "branch": "type=isource",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "isource"
+          }
+        },
+        {
+          "branch": "type=v",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "v"
+          }
+        },
+        {
+          "branch": "type=vsource",
+          "spec": {
+            "op": "ac_sweep",
+            "f_start": 1,
+            "f_stop": 100000,
+            "points": 51,
+            "elements": [
+              {
+                "type": "V",
+                "name": "V1",
+                "nodes": [
+                  "in",
+                  "0"
+                ],
+                "value": 1
+              },
+              {
+                "type": "R",
+                "name": "R1",
+                "nodes": [
+                  "in",
+                  "out"
+                ],
+                "value": 1000
+              },
+              {
+                "type": "C",
+                "name": "C1",
+                "nodes": [
+                  "out",
+                  "0"
+                ],
+                "value": 1e-06
+              }
+            ],
+            "input": {
+              "source": "V1",
+              "amp": 1
+            },
+            "output": "out",
+            "type": "vsource"
+          }
+        }
+      ]
     }
   },
   "mcu": {
@@ -3008,7 +5139,69 @@
         "op": "timer",
         "prescaler": 8,
         "t_target_s": 0.001
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "variant=8051",
+          "spec": {
+            "f_clk_hz": 16000000,
+            "op": "timer",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "8051"
+          }
+        },
+        {
+          "branch": "variant=avr",
+          "spec": {
+            "f_clk_hz": 16000000,
+            "op": "timer",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "avr"
+          }
+        },
+        {
+          "branch": "variant=generic",
+          "spec": {
+            "f_clk_hz": 16000000,
+            "op": "timer",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "generic"
+          }
+        },
+        {
+          "branch": "variant=mcs51",
+          "spec": {
+            "f_clk_hz": 16000000,
+            "op": "timer",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "mcs51"
+          }
+        },
+        {
+          "branch": "variant=stc8h",
+          "spec": {
+            "f_clk_hz": 16000000,
+            "op": "timer",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "stc8h"
+          }
+        },
+        {
+          "branch": "variant=stm32",
+          "spec": {
+            "f_clk_hz": 16000000,
+            "op": "timer",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "stm32"
+          }
+        }
+      ]
     },
     "timer_config": {
       "spec": {
@@ -3016,21 +5209,170 @@
         "op": "timer_config",
         "prescaler": 8,
         "t_target_s": 0.001
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "mode=initial",
+          "spec": {
+            "op": "timer_config",
+            "f_clk_hz": 12000000,
+            "prescaler": 12,
+            "bits": 16,
+            "t_target_s": 0.05,
+            "mode": "initial"
+          }
+        },
+        {
+          "branch": "variant=8051",
+          "spec": {
+            "f_clk_hz": 8000000,
+            "op": "timer_config",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "8051"
+          }
+        },
+        {
+          "branch": "variant=avr",
+          "spec": {
+            "f_clk_hz": 8000000,
+            "op": "timer_config",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "avr"
+          }
+        },
+        {
+          "branch": "variant=generic",
+          "spec": {
+            "f_clk_hz": 8000000,
+            "op": "timer_config",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "generic"
+          }
+        },
+        {
+          "branch": "variant=mcs51",
+          "spec": {
+            "f_clk_hz": 8000000,
+            "op": "timer_config",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "mcs51"
+          }
+        },
+        {
+          "branch": "variant=stc8h",
+          "spec": {
+            "f_clk_hz": 8000000,
+            "op": "timer_config",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "stc8h"
+          }
+        },
+        {
+          "branch": "variant=stm32",
+          "spec": {
+            "f_clk_hz": 8000000,
+            "op": "timer_config",
+            "prescaler": 8,
+            "t_target_s": 0.001,
+            "variant": "stm32"
+          }
+        }
+      ]
     },
     "uart": {
       "spec": {
         "baud": 9600,
         "f_osc_hz": 16000000,
         "op": "uart"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "variant=8051",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart",
+            "variant": "8051"
+          }
+        },
+        {
+          "branch": "variant=avr",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart",
+            "variant": "avr"
+          }
+        },
+        {
+          "branch": "variant=mcs51",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart",
+            "variant": "mcs51"
+          }
+        },
+        {
+          "branch": "variant=stm32",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart",
+            "variant": "stm32"
+          }
+        }
+      ]
     },
     "uart_baud": {
       "spec": {
         "baud": 9600,
         "f_osc_hz": 16000000,
         "op": "uart_baud"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "variant=8051",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart_baud",
+            "variant": "8051"
+          }
+        },
+        {
+          "branch": "variant=avr",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart_baud",
+            "variant": "avr"
+          }
+        },
+        {
+          "branch": "variant=mcs51",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart_baud",
+            "variant": "mcs51"
+          }
+        },
+        {
+          "branch": "variant=stm32",
+          "spec": {
+            "baud": 9600,
+            "f_osc_hz": 16000000,
+            "op": "uart_baud",
+            "variant": "stm32"
+          }
+        }
+      ]
     },
     "interrupt": {
       "spec": {
@@ -3062,7 +5404,7 @@
               },
               {
                 "name": "timer0",
-                "priority": 2
+                "priority": 0
               }
             ]
           }
@@ -3099,6 +5441,23 @@
                 "name": "TIM2",
                 "irq": 28,
                 "priority": 1
+              }
+            ]
+          }
+        },
+        {
+          "branch": "variant=stc8h",
+          "spec": {
+            "op": "interrupt",
+            "variant": "stc8h",
+            "sources": [
+              {
+                "name": "int0",
+                "priority": 1
+              },
+              {
+                "name": "timer0",
+                "priority": 2
               }
             ]
           }
@@ -3229,6 +5588,66 @@
             "prescaler": 72.0,
             "counts": 1000
           }
+        },
+        {
+          "branch": "compare_mode=pwm1",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "pwm1"
+          }
+        },
+        {
+          "branch": "compare_mode=pwm2",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "pwm2"
+          }
+        },
+        {
+          "branch": "compare_mode=toggle",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "toggle"
+          }
+        },
+        {
+          "branch": "oc_mode=freeze",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "freeze"
+          }
+        },
+        {
+          "branch": "oc_mode=frozen",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "frozen"
+          }
         }
       ]
     },
@@ -3258,6 +5677,130 @@
             "kind": "nested_loop",
             "outer": 10,
             "inner": 200
+          }
+        },
+        {
+          "branch": "kind=delay_loop",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "delay_loop",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=double_loop",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "double_loop",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=loop",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "loop",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=nested",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "nested",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=nop",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "nop",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=nops",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "nops",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=single",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000,
+            "kind": "single",
+            "count": 250
+          }
+        },
+        {
+          "branch": "kind=custom",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000.0,
+            "kind": "custom",
+            "instructions": [
+              {
+                "op": "MOV R7,#10"
+              },
+              {
+                "op": "DJNZ R7,LOOP",
+                "taken": false
+              }
+            ]
+          }
+        },
+        {
+          "branch": "kind=instructions",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000.0,
+            "kind": "instructions",
+            "instructions": [
+              {
+                "op": "MOV R7,#10"
+              },
+              {
+                "op": "DJNZ R7,LOOP",
+                "taken": false
+              }
+            ]
+          }
+        },
+        {
+          "branch": "kind=program",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "mcs51",
+            "f_osc_hz": 12000000.0,
+            "kind": "program",
+            "instructions": [
+              {
+                "op": "MOV R7,#10"
+              },
+              {
+                "op": "DJNZ R7,LOOP",
+                "taken": false
+              }
+            ]
           }
         }
       ]
@@ -3295,6 +5838,61 @@
             "pec": true,
             "theta_i": 0,
             "pol": "te"
+          }
+        },
+        {
+          "branch": "convention=hecht",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "fresnel",
+            "pol": "te",
+            "theta_i": 30,
+            "convention": "hecht"
+          }
+        },
+        {
+          "branch": "convention=optics",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "fresnel",
+            "pol": "te",
+            "theta_i": 30,
+            "convention": "optics"
+          }
+        },
+        {
+          "branch": "convention=textbook",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "fresnel",
+            "pol": "te",
+            "theta_i": 30,
+            "convention": "textbook"
+          }
+        },
+        {
+          "branch": "pec=1",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "fresnel",
+            "pol": "te",
+            "theta_i": 30,
+            "pec": "1"
+          }
+        },
+        {
+          "branch": "pec=yes",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "fresnel",
+            "pol": "te",
+            "theta_i": 30,
+            "pec": "yes"
           }
         }
       ]
@@ -3425,7 +6023,75 @@
         "op": "snell",
         "pol": "te",
         "theta_i": 45
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "convention=hecht",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "snell",
+            "pol": "te",
+            "theta_i": 45,
+            "convention": "hecht"
+          }
+        },
+        {
+          "branch": "convention=optics",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "snell",
+            "pol": "te",
+            "theta_i": 45,
+            "convention": "optics"
+          }
+        },
+        {
+          "branch": "convention=textbook",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "snell",
+            "pol": "te",
+            "theta_i": 45,
+            "convention": "textbook"
+          }
+        },
+        {
+          "branch": "pec=1",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "snell",
+            "pol": "te",
+            "theta_i": 45,
+            "pec": "1"
+          }
+        },
+        {
+          "branch": "pec=true",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "snell",
+            "pol": "te",
+            "theta_i": 45,
+            "pec": "true"
+          }
+        },
+        {
+          "branch": "pec=yes",
+          "spec": {
+            "n1": 1,
+            "n2": 1.5,
+            "op": "snell",
+            "pol": "te",
+            "theta_i": 45,
+            "pec": "yes"
+          }
+        }
+      ]
     },
     "stability": {
       "spec": {
@@ -3475,7 +6141,84 @@
         "m": 1,
         "n": 0,
         "op": "waveguide_mode"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "family=h",
+          "spec": {
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "f_hz": 10000000000,
+            "m": 1,
+            "n": 0,
+            "op": "waveguide_mode",
+            "family": "h"
+          }
+        },
+        {
+          "branch": "family=te",
+          "spec": {
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "f_hz": 10000000000,
+            "m": 1,
+            "n": 0,
+            "op": "waveguide_mode",
+            "family": "te"
+          }
+        },
+        {
+          "branch": "family=te模",
+          "spec": {
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "f_hz": 10000000000,
+            "m": 1,
+            "n": 0,
+            "op": "waveguide_mode",
+            "family": "te模"
+          }
+        },
+        {
+          "branch": "family=e",
+          "spec": {
+            "op": "waveguide_mode",
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "m": 1,
+            "n": 1,
+            "f_hz": 12000000000.0,
+            "er": 1,
+            "family": "e"
+          }
+        },
+        {
+          "branch": "family=tm",
+          "spec": {
+            "op": "waveguide_mode",
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "m": 1,
+            "n": 1,
+            "f_hz": 12000000000.0,
+            "er": 1,
+            "family": "tm"
+          }
+        },
+        {
+          "branch": "family=tm模",
+          "spec": {
+            "op": "waveguide_mode",
+            "a_m": 0.02286,
+            "b_m": 0.01016,
+            "m": 1,
+            "n": 1,
+            "f_hz": 12000000000.0,
+            "er": 1,
+            "family": "tm模"
+          }
+        }
+      ]
     },
     "yparams": {
       "spec": {
@@ -3579,7 +6322,39 @@
         "omega_rad_s": 1000000000,
         "beta_rad_m": 6.283185307179586,
         "pec": true
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "pec=1",
+          "spec": {
+            "op": "normal_incidence",
+            "e0": 5,
+            "omega_rad_s": 1000000000,
+            "beta_rad_m": 6.283185307179586,
+            "pec": "1"
+          }
+        },
+        {
+          "branch": "pec=true",
+          "spec": {
+            "op": "normal_incidence",
+            "e0": 5,
+            "omega_rad_s": 1000000000,
+            "beta_rad_m": 6.283185307179586,
+            "pec": "true"
+          }
+        },
+        {
+          "branch": "pec=yes",
+          "spec": {
+            "op": "normal_incidence",
+            "e0": 5,
+            "omega_rad_s": 1000000000,
+            "beta_rad_m": 6.283185307179586,
+            "pec": "yes"
+          }
+        }
+      ]
     },
     "directional_coupler": {
       "spec": {
@@ -3957,7 +6732,65 @@
       "spec": {
         "levels": 4,
         "op": "doping"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "ef_convention=band-edge",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "ef_convention": "band-edge"
+          }
+        },
+        {
+          "branch": "ef_convention=band_edge",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "ef_convention": "band_edge"
+          }
+        },
+        {
+          "branch": "ef_convention=nc",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "ef_convention": "nc"
+          }
+        },
+        {
+          "branch": "ef_convention=ni",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "ef_convention": "ni"
+          }
+        },
+        {
+          "branch": "statistics=analytic",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "statistics": "analytic"
+          }
+        },
+        {
+          "branch": "statistics=auto",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "statistics": "auto"
+          }
+        },
+        {
+          "branch": "statistics=fd",
+          "spec": {
+            "levels": 4,
+            "op": "doping",
+            "statistics": "fd"
+          }
+        }
+      ]
     },
     "elmore": {
       "spec": {
@@ -5085,7 +7918,100 @@
         "op": "semiconductor",
         "tn": 1e-06,
         "tp": 1e-06
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "ef_convention=band-edge",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "ef_convention": "band-edge"
+          }
+        },
+        {
+          "branch": "ef_convention=band_edge",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "ef_convention": "band_edge"
+          }
+        },
+        {
+          "branch": "ef_convention=nc",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "ef_convention": "nc"
+          }
+        },
+        {
+          "branch": "ef_convention=ni",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "ef_convention": "ni"
+          }
+        },
+        {
+          "branch": "statistics=analytic",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "statistics": "analytic"
+          }
+        },
+        {
+          "branch": "statistics=auto",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "statistics": "auto"
+          }
+        },
+        {
+          "branch": "statistics=fd",
+          "spec": {
+            "T": 300,
+            "material": "Si",
+            "na": 0,
+            "nd": 1000000000000000,
+            "op": "semiconductor",
+            "tn": 1e-06,
+            "tp": 1e-06,
+            "statistics": "fd"
+          }
+        }
+      ]
     },
     "shift_register": {
       "spec": {
@@ -5239,9 +8165,10 @@
     "swing": {
       "spec": {
         "op": "swing",
-        "vdd_v": 5,
-        "vdsat_v": 5,
-        "vth_v": 5
+        "vdd_v": 1.8,
+        "vdsat_v": 0.2,
+        "vth_v": 0.4,
+        "vgs_v": 0.6
       }
     },
     "tempco": {
@@ -5564,6 +8491,17 @@
             "fraction": 0.5,
             "solve_for": "temperature"
           }
+        },
+        {
+          "branch": "solve_for=state",
+          "spec": {
+            "op": "ionization",
+            "material": "Si",
+            "T": 300,
+            "nd": 1e+18,
+            "ed_ev": 0.05,
+            "solve_for": "state"
+          }
         }
       ]
     },
@@ -5586,6 +8524,27 @@
             "mun": 3900,
             "mup": 1900,
             "target": "ni"
+          }
+        },
+        {
+          "branch": "target=doping",
+          "spec": {
+            "op": "resistivity",
+            "material": "Si",
+            "T": 300,
+            "rho_ohm_cm": 3,
+            "type": "n",
+            "target": "doping"
+          }
+        },
+        {
+          "branch": "type=p",
+          "spec": {
+            "op": "resistivity",
+            "material": "Si",
+            "T": 300,
+            "rho_ohm_cm": 3,
+            "type": "p"
           }
         }
       ]
@@ -5651,6 +8610,120 @@
               1
             ]
           }
+        },
+        {
+          "branch": "k_unit=1/m",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "1/m"
+          }
+        },
+        {
+          "branch": "k_unit=1/nm",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "1/nm"
+          }
+        },
+        {
+          "branch": "k_unit=m-1",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "m-1"
+          }
+        },
+        {
+          "branch": "k_unit=m^-1",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "m^-1"
+          }
+        },
+        {
+          "branch": "k_unit=nm-1",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "nm-1"
+          }
+        },
+        {
+          "branch": "k_unit=nm^-1",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "nm^-1"
+          }
+        },
+        {
+          "branch": "k_unit=per_m",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "per_m"
+          }
+        },
+        {
+          "branch": "k_unit=per_nm",
+          "spec": {
+            "op": "band",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "per_nm"
+          }
+        },
+        {
+          "branch": "mode=general",
+          "spec": {
+            "op": "band",
+            "mode": "general",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "mode=poly",
+          "spec": {
+            "op": "band",
+            "mode": "poly",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
         }
       ]
     },
@@ -5664,7 +8737,22 @@
         "tau_s": 5e-06,
         "type": "n",
         "delta_p_target": 1000000000000.0
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "type=p",
+          "spec": {
+            "op": "surface_diffusion",
+            "material": "Si",
+            "T": 300,
+            "rho_ohm_cm": 3,
+            "delta_p0": 10000000000000.0,
+            "tau_s": 5e-06,
+            "type": "p",
+            "delta_p_target": 1000000000000.0
+          }
+        }
+      ]
     },
     "cmos_inverter": {
       "spec": {
@@ -5687,6 +8775,267 @@
             "kp": 0.0001,
             "lambda": 0.1,
             "n_points": 51
+          }
+        }
+      ]
+    },
+    "band_structure": {
+      "spec": {
+        "op": "band_structure",
+        "mode": "two_valley",
+        "a_nm": 0.314
+      },
+      "branch_seeds": [
+        {
+          "branch": "cosine_band",
+          "spec": {
+            "op": "band_structure",
+            "mode": "cosine_band",
+            "e0_ev": 3,
+            "a_m": 5e-11,
+            "a_cos": 0.1,
+            "b_sin": 0.3
+          }
+        },
+        {
+          "branch": "bloch_time",
+          "spec": {
+            "op": "band_structure",
+            "mode": "bloch_time",
+            "a_nm": 0.25,
+            "e_v_m": 100.0
+          }
+        },
+        {
+          "branch": "polynomial",
+          "spec": {
+            "op": "band_structure",
+            "mode": "polynomial",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "k_unit=1/m",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "1/m"
+          }
+        },
+        {
+          "branch": "k_unit=1/nm",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "1/nm"
+          }
+        },
+        {
+          "branch": "k_unit=m-1",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "m-1"
+          }
+        },
+        {
+          "branch": "k_unit=m^-1",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "m^-1"
+          }
+        },
+        {
+          "branch": "k_unit=nm-1",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "nm-1"
+          }
+        },
+        {
+          "branch": "k_unit=nm^-1",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "nm^-1"
+          }
+        },
+        {
+          "branch": "k_unit=per_m",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "per_m"
+          }
+        },
+        {
+          "branch": "k_unit=per_nm",
+          "spec": {
+            "op": "band_structure",
+            "mode": "two_valley",
+            "a_nm": 0.314,
+            "k_unit": "per_nm"
+          }
+        },
+        {
+          "branch": "mode=general",
+          "spec": {
+            "op": "band_structure",
+            "mode": "general",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
+        },
+        {
+          "branch": "mode=poly",
+          "spec": {
+            "op": "band_structure",
+            "mode": "poly",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    "incomplete_ionization": {
+      "spec": {
+        "op": "incomplete_ionization",
+        "material": "Si",
+        "T": 300,
+        "nd": 1e+16,
+        "ed_ev": 0.045
+      },
+      "branch_seeds": [
+        {
+          "branch": "solve_for=state",
+          "spec": {
+            "op": "incomplete_ionization",
+            "material": "Si",
+            "T": 300,
+            "nd": 1e+16,
+            "ed_ev": 0.045,
+            "solve_for": "state"
+          }
+        },
+        {
+          "branch": "solve_for=temperature",
+          "spec": {
+            "op": "incomplete_ionization",
+            "material": "Si",
+            "T": 300,
+            "nd": 1e+16,
+            "ed_ev": 0.045,
+            "fraction": 0.5,
+            "solve_for": "temperature"
+          }
+        }
+      ]
+    },
+    "rho_inverse": {
+      "spec": {
+        "op": "rho_inverse",
+        "material": "Si",
+        "T": 300,
+        "rho_ohm_cm": 3,
+        "type": "n",
+        "mobility_model": "doping",
+        "target": "doping"
+      },
+      "branch_seeds": [
+        {
+          "branch": "target=ni",
+          "spec": {
+            "op": "rho_inverse",
+            "material": "Ge",
+            "T": 300,
+            "rho_ohm_cm": 47,
+            "mun": 3900,
+            "mup": 1900,
+            "target": "ni"
+          }
+        },
+        {
+          "branch": "type=p",
+          "spec": {
+            "op": "rho_inverse",
+            "material": "Si",
+            "T": 300,
+            "rho_ohm_cm": 3,
+            "type": "p",
+            "mobility_model": "doping"
+          }
+        }
+      ]
+    },
+    "surface_recombination_current": {
+      "spec": {
+        "op": "surface_recombination_current",
+        "material": "Si",
+        "T": 300,
+        "rho_ohm_cm": 3,
+        "delta_p0": 10000000000000.0,
+        "tau_s": 5e-06,
+        "type": "n",
+        "delta_p_target": 1000000000000.0
+      },
+      "branch_seeds": [
+        {
+          "branch": "type=p",
+          "spec": {
+            "op": "surface_recombination_current",
+            "material": "Si",
+            "T": 300,
+            "rho_ohm_cm": 3,
+            "delta_p0": 10000000000000.0,
+            "tau_s": 5e-06,
+            "type": "p",
+            "delta_p_target": 1000000000000.0
           }
         }
       ]
@@ -5838,6 +9187,44 @@
             "q": 0.7071,
             "topology": "sallen_key_lp",
             "type": "ellip"
+          }
+        },
+        {
+          "branch": "filter_type=highpass",
+          "spec": {
+            "op": "filter_design",
+            "mode": "fir",
+            "fs": 8000,
+            "fc": 1500,
+            "filter_type": "highpass",
+            "n_taps": 31,
+            "window": "hamming"
+          }
+        },
+        {
+          "branch": "filter_type=bandpass",
+          "spec": {
+            "op": "filter_design",
+            "mode": "fir",
+            "fs": 8000,
+            "fc": 1000,
+            "fc2": 2500,
+            "filter_type": "bandpass",
+            "n_taps": 61,
+            "window": "hamming"
+          }
+        },
+        {
+          "branch": "filter_type=bandstop",
+          "spec": {
+            "op": "filter_design",
+            "mode": "fir",
+            "fs": 8000,
+            "fc": 1000,
+            "fc2": 2500,
+            "filter_type": "bandstop",
+            "n_taps": 61,
+            "window": "hamming"
           }
         }
       ]
@@ -6425,14 +9812,54 @@
         "op": "max",
         "expr": "sin(x)",
         "var": "x"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "mode=max",
+          "spec": {
+            "op": "max",
+            "expr": "sin(x)",
+            "var": "x",
+            "mode": "max"
+          }
+        },
+        {
+          "branch": "mode=min",
+          "spec": {
+            "op": "max",
+            "expr": "sin(x)",
+            "var": "x",
+            "mode": "min"
+          }
+        }
+      ]
     },
     "min": {
       "spec": {
         "op": "min",
         "expr": "sin(x)",
         "var": "x"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "mode=max",
+          "spec": {
+            "op": "min",
+            "expr": "sin(x)",
+            "var": "x",
+            "mode": "max"
+          }
+        },
+        {
+          "branch": "mode=min",
+          "spec": {
+            "op": "min",
+            "expr": "sin(x)",
+            "var": "x",
+            "mode": "min"
+          }
+        }
+      ]
     },
     "ode": {
       "spec": {
@@ -6452,7 +9879,18 @@
         "mode": "min",
         "expr": "x**2",
         "var": "x"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "mode=max",
+          "spec": {
+            "op": "optimize",
+            "mode": "max",
+            "expr": "x**2",
+            "var": "x"
+          }
+        }
+      ]
     },
     "pos": {
       "spec": {
@@ -6671,6 +10109,91 @@
               2
             ]
           }
+        },
+        {
+          "branch": "action=cond",
+          "spec": {
+            "op": "decompose",
+            "action": "cond",
+            "a": [
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          }
+        },
+        {
+          "branch": "action=lu",
+          "spec": {
+            "op": "decompose",
+            "action": "lu",
+            "a": [
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          }
+        },
+        {
+          "branch": "action=norm",
+          "spec": {
+            "op": "decompose",
+            "action": "norm",
+            "a": [
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          }
+        },
+        {
+          "branch": "action=pinv",
+          "spec": {
+            "op": "decompose",
+            "action": "pinv",
+            "a": [
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          }
+        },
+        {
+          "branch": "action=qr",
+          "spec": {
+            "op": "decompose",
+            "action": "qr",
+            "a": [
+              [
+                3,
+                0
+              ],
+              [
+                0,
+                4
+              ]
+            ]
+          }
         }
       ]
     },
@@ -6735,6 +10258,62 @@
             "p": 0.3,
             "query": "quantile",
             "q": 0.5
+          }
+        },
+        {
+          "branch": "query=mean",
+          "spec": {
+            "op": "dist",
+            "dist": "binomial",
+            "n": 10,
+            "p": 0.3,
+            "query": "mean",
+            "x": 3
+          }
+        },
+        {
+          "branch": "query=pdf",
+          "spec": {
+            "op": "dist",
+            "dist": "binomial",
+            "n": 10,
+            "p": 0.3,
+            "query": "pdf",
+            "x": 3
+          }
+        },
+        {
+          "branch": "query=sample",
+          "spec": {
+            "op": "dist",
+            "dist": "binomial",
+            "n": 10,
+            "p": 0.3,
+            "query": "sample",
+            "x": 3,
+            "seed": 42
+          }
+        },
+        {
+          "branch": "query=std",
+          "spec": {
+            "op": "dist",
+            "dist": "binomial",
+            "n": 10,
+            "p": 0.3,
+            "query": "std",
+            "x": 3
+          }
+        },
+        {
+          "branch": "query=var",
+          "spec": {
+            "op": "dist",
+            "dist": "binomial",
+            "n": 10,
+            "p": 0.3,
+            "query": "var",
+            "x": 3
           }
         }
       ]
@@ -6813,6 +10392,91 @@
             "absorbing": [
               0
             ]
+          }
+        },
+        {
+          "branch": "action=n_step",
+          "spec": {
+            "op": "markov",
+            "p": [
+              [
+                0.7,
+                0.3
+              ],
+              [
+                0.4,
+                0.6
+              ]
+            ],
+            "action": "n_step"
+          }
+        },
+        {
+          "branch": "action=power",
+          "spec": {
+            "op": "markov",
+            "p": [
+              [
+                0.7,
+                0.3
+              ],
+              [
+                0.4,
+                0.6
+              ]
+            ],
+            "action": "power"
+          }
+        },
+        {
+          "branch": "action=steady",
+          "spec": {
+            "op": "markov",
+            "p": [
+              [
+                0.7,
+                0.3
+              ],
+              [
+                0.4,
+                0.6
+              ]
+            ],
+            "action": "steady"
+          }
+        },
+        {
+          "branch": "action=steady_state",
+          "spec": {
+            "op": "markov",
+            "p": [
+              [
+                0.7,
+                0.3
+              ],
+              [
+                0.4,
+                0.6
+              ]
+            ],
+            "action": "steady_state"
+          }
+        },
+        {
+          "branch": "action=step",
+          "spec": {
+            "op": "markov",
+            "p": [
+              [
+                0.7,
+                0.3
+              ],
+              [
+                0.4,
+                0.6
+              ]
+            ],
+            "action": "step"
           }
         }
       ]
@@ -6960,6 +10624,265 @@
             "b": 0.003,
             "er": 2
           }
+        },
+        {
+          "branch": "kind=conducting_sphere",
+          "spec": {
+            "q": 1e-09,
+            "a": 0.1,
+            "op": "electrostatics",
+            "kind": "conducting_sphere"
+          }
+        },
+        {
+          "branch": "kind=conductor_sphere",
+          "spec": {
+            "q": 1e-09,
+            "a": 0.1,
+            "op": "electrostatics",
+            "kind": "conductor_sphere"
+          }
+        },
+        {
+          "branch": "kind=uniform_sphere",
+          "spec": {
+            "q": 1e-09,
+            "a": 0.1,
+            "r": 0.05,
+            "op": "electrostatics",
+            "kind": "uniform_sphere"
+          }
+        },
+        {
+          "branch": "kind=solid_sphere",
+          "spec": {
+            "q": 1e-09,
+            "a": 0.1,
+            "r": 0.05,
+            "op": "electrostatics",
+            "kind": "solid_sphere"
+          }
+        },
+        {
+          "branch": "kind=charged_sphere",
+          "spec": {
+            "q": 1e-09,
+            "a": 0.1,
+            "r": 0.05,
+            "op": "electrostatics",
+            "kind": "charged_sphere"
+          }
+        },
+        {
+          "branch": "kind=dielectric_sphere",
+          "spec": {
+            "q": 1e-09,
+            "a": 0.1,
+            "r": 0.05,
+            "op": "electrostatics",
+            "kind": "dielectric_sphere"
+          }
+        },
+        {
+          "branch": "kind=concentric_shells",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q1": 1e-09,
+            "q2": -5e-10,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "concentric_shells"
+          }
+        },
+        {
+          "branch": "kind=shells",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q1": 1e-09,
+            "q2": -5e-10,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "shells"
+          }
+        },
+        {
+          "branch": "kind=concentric_spherical_shells",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q1": 1e-09,
+            "q2": -5e-10,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "concentric_spherical_shells"
+          }
+        },
+        {
+          "branch": "kind=charged_shell",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q": 1e-09,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "charged_shell"
+          }
+        },
+        {
+          "branch": "kind=volume_shell",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q": 1e-09,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "volume_shell"
+          }
+        },
+        {
+          "branch": "kind=spherical_shell_charge",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q": 1e-09,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "spherical_shell_charge"
+          }
+        },
+        {
+          "branch": "kind=shell_charge",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "q": 1e-09,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "shell_charge"
+          }
+        },
+        {
+          "branch": "kind=line_charge",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "r": 0.1,
+            "r0": 1.0,
+            "op": "electrostatics",
+            "kind": "line_charge"
+          }
+        },
+        {
+          "branch": "kind=charged_line",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "r": 0.1,
+            "r0": 1.0,
+            "op": "electrostatics",
+            "kind": "charged_line"
+          }
+        },
+        {
+          "branch": "kind=line",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "r": 0.1,
+            "r0": 1.0,
+            "op": "electrostatics",
+            "kind": "line"
+          }
+        },
+        {
+          "branch": "kind=charged_cylinder",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "a": 0.05,
+            "r": 0.1,
+            "op": "electrostatics",
+            "kind": "charged_cylinder"
+          }
+        },
+        {
+          "branch": "kind=dielectric_cylinder",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "a": 0.05,
+            "r": 0.1,
+            "op": "electrostatics",
+            "kind": "dielectric_cylinder"
+          }
+        },
+        {
+          "branch": "kind=solid_cylinder",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "a": 0.05,
+            "r": 0.1,
+            "op": "electrostatics",
+            "kind": "solid_cylinder"
+          }
+        },
+        {
+          "branch": "kind=cylinder",
+          "spec": {
+            "lambda_c_m": 1e-08,
+            "a": 0.05,
+            "r": 0.1,
+            "op": "electrostatics",
+            "kind": "cylinder"
+          }
+        },
+        {
+          "branch": "kind=rho_k_over_r",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "k": 1e-08,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "rho_k_over_r"
+          }
+        },
+        {
+          "branch": "kind=shell_rho_k_over_r",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "k": 1e-08,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "shell_rho_k_over_r"
+          }
+        },
+        {
+          "branch": "kind=rho_k_shell",
+          "spec": {
+            "a": 0.05,
+            "b": 0.1,
+            "k": 1e-08,
+            "r": 0.075,
+            "op": "electrostatics",
+            "kind": "rho_k_shell"
+          }
+        },
+        {
+          "branch": "kind=coaxial",
+          "spec": {
+            "a": 0.01,
+            "b": 0.03,
+            "op": "electrostatics",
+            "kind": "coaxial"
+          }
+        },
+        {
+          "branch": "kind=coaxial_cable",
+          "spec": {
+            "a": 0.01,
+            "b": 0.03,
+            "op": "electrostatics",
+            "kind": "coaxial_cable"
+          }
         }
       ]
     },
@@ -7011,6 +10934,277 @@
             "R": 0.02,
             "r": 0.01
           }
+        },
+        {
+          "branch": "orientation=axial",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "axial"
+          }
+        },
+        {
+          "branch": "orientation=azimuthal",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "azimuthal"
+          }
+        },
+        {
+          "branch": "orientation=circumferential",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "circumferential"
+          }
+        },
+        {
+          "branch": "orientation=longitudinal",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "longitudinal"
+          }
+        },
+        {
+          "branch": "orientation=phi",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "phi"
+          }
+        },
+        {
+          "branch": "orientation=solenoid",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "solenoid"
+          }
+        },
+        {
+          "branch": "orientation=z",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "solenoid",
+            "i": 2,
+            "n_turns": 1000,
+            "length": 0.1,
+            "area": 0.0001,
+            "orientation": "z"
+          }
+        },
+        {
+          "branch": "kind=axis_line",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "axis_line",
+            "i": 10,
+            "R": 0.02,
+            "r": 0.01
+          }
+        },
+        {
+          "branch": "kind=line_in_cylinder",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "line_in_cylinder",
+            "i": 10,
+            "R": 0.02,
+            "r": 0.01
+          }
+        },
+        {
+          "branch": "kind=cylindrical",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "cylindrical",
+            "i": 10,
+            "R": 0.02,
+            "r": 0.01
+          }
+        },
+        {
+          "branch": "kind=coax",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "coax",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=coaxial",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "coaxial",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=coaxial_cable",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "coaxial_cable",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=hollow_cylinder",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "hollow_cylinder",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=thick_tube",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "thick_tube",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=thick_wall_cylinder",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "thick_wall_cylinder",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=hollow_conductor",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "hollow_conductor",
+            "i": 10,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02
+          }
+        },
+        {
+          "branch": "kind=surface_cylinder",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "surface_cylinder",
+            "i": 10,
+            "R": 0.02,
+            "r": 0.01
+          }
+        },
+        {
+          "branch": "kind=cylindrical_shell",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "cylindrical_shell",
+            "i": 10,
+            "R": 0.02,
+            "r": 0.01
+          }
+        },
+        {
+          "branch": "kind=loop",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "loop",
+            "i": 10,
+            "R": 0.05,
+            "x": 0.02
+          }
+        },
+        {
+          "branch": "kind=circular_loop",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "circular_loop",
+            "i": 10,
+            "R": 0.05,
+            "x": 0.02
+          }
+        },
+        {
+          "branch": "kind=ring",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "ring",
+            "i": 10,
+            "R": 0.05,
+            "x": 0.02
+          }
+        },
+        {
+          "branch": "kind=parallel_wires",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "parallel_wires",
+            "i": 10,
+            "d": 0.1,
+            "x": 0.05
+          }
+        },
+        {
+          "branch": "kind=two_wires",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "two_wires",
+            "i": 10,
+            "d": 0.1,
+            "x": 0.05
+          }
+        },
+        {
+          "branch": "kind=parallel_lines",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "parallel_lines",
+            "i": 10,
+            "d": 0.1,
+            "x": 0.05
+          }
         }
       ]
     },
@@ -7038,7 +11232,42 @@
         "h": 0.1,
         "rho": 0.1,
         "z": 0.05
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "kind=line",
+          "spec": {
+            "op": "image_method",
+            "kind": "line",
+            "lambda_c_m": 1e-08,
+            "h": 0.1,
+            "rho": 0.1,
+            "z": 0.05
+          }
+        },
+        {
+          "branch": "kind=line_charge",
+          "spec": {
+            "op": "image_method",
+            "kind": "line_charge",
+            "lambda_c_m": 1e-08,
+            "h": 0.1,
+            "rho": 0.1,
+            "z": 0.05
+          }
+        },
+        {
+          "branch": "kind=charged_line",
+          "spec": {
+            "op": "image_method",
+            "kind": "charged_line",
+            "lambda_c_m": 1e-08,
+            "h": 0.1,
+            "rho": 0.1,
+            "z": 0.05
+          }
+        }
+      ]
     },
     "antenna_gain": {
       "spec": {
@@ -7110,6 +11339,280 @@
         "mur": 1,
         "sigma": 0
       }
+    },
+    "field_relations": {
+      "spec": {
+        "e_v_m": 10,
+        "f_hz": 1000000.0,
+        "er": 1,
+        "op": "field_relations",
+        "kind": "displacement_current"
+      },
+      "branch_seeds": [
+        {
+          "branch": "kind=jd",
+          "spec": {
+            "e_v_m": 10,
+            "f_hz": 1000000.0,
+            "er": 1,
+            "op": "field_relations",
+            "kind": "jd"
+          }
+        },
+        {
+          "branch": "kind=displacement",
+          "spec": {
+            "e_v_m": 10,
+            "f_hz": 1000000.0,
+            "er": 1,
+            "op": "field_relations",
+            "kind": "displacement"
+          }
+        },
+        {
+          "branch": "kind=magnetic_flux",
+          "spec": {
+            "b_t": 1,
+            "area_m2": 0.01,
+            "theta_deg": 0,
+            "op": "field_relations",
+            "kind": "magnetic_flux"
+          }
+        },
+        {
+          "branch": "kind=flux",
+          "spec": {
+            "b_t": 1,
+            "area_m2": 0.01,
+            "theta_deg": 0,
+            "op": "field_relations",
+            "kind": "flux"
+          }
+        },
+        {
+          "branch": "kind=line_integral",
+          "spec": {
+            "e_v_m": 10,
+            "length_m": 1,
+            "theta_deg": 0,
+            "op": "field_relations",
+            "kind": "line_integral"
+          }
+        },
+        {
+          "branch": "kind=line",
+          "spec": {
+            "e_v_m": 10,
+            "length_m": 1,
+            "theta_deg": 0,
+            "op": "field_relations",
+            "kind": "line"
+          }
+        },
+        {
+          "branch": "kind=relaxation_time",
+          "spec": {
+            "sigma": 0.001,
+            "er": 1,
+            "op": "field_relations",
+            "kind": "relaxation_time"
+          }
+        },
+        {
+          "branch": "kind=relaxation",
+          "spec": {
+            "sigma": 0.001,
+            "er": 1,
+            "op": "field_relations",
+            "kind": "relaxation"
+          }
+        },
+        {
+          "branch": "kind=coax_poynting",
+          "spec": {
+            "v": 10,
+            "i": 1,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02,
+            "op": "field_relations",
+            "kind": "coax_poynting"
+          }
+        },
+        {
+          "branch": "kind=coax_poynting_flux",
+          "spec": {
+            "v": 10,
+            "i": 1,
+            "a": 0.01,
+            "b": 0.03,
+            "r": 0.02,
+            "op": "field_relations",
+            "kind": "coax_poynting_flux"
+          }
+        },
+        {
+          "branch": "kind=standing_wave",
+          "spec": {
+            "v_plus": 1,
+            "v_minus": 0.2,
+            "f_hz": 1000000000.0,
+            "er": 1,
+            "op": "field_relations",
+            "kind": "standing_wave"
+          }
+        },
+        {
+          "branch": "kind=standing",
+          "spec": {
+            "v_plus": 1,
+            "v_minus": 0.2,
+            "f_hz": 1000000000.0,
+            "er": 1,
+            "op": "field_relations",
+            "kind": "standing"
+          }
+        },
+        {
+          "branch": "kind=radial_coax_current",
+          "spec": {
+            "e0": 10,
+            "f_hz": 1000000.0,
+            "sigma": 0.001,
+            "er": 1,
+            "length_m": 1,
+            "r_m": 0.02,
+            "op": "field_relations",
+            "kind": "radial_coax_current"
+          }
+        },
+        {
+          "branch": "kind=coax_radial_current",
+          "spec": {
+            "e0": 10,
+            "f_hz": 1000000.0,
+            "sigma": 0.001,
+            "er": 1,
+            "length_m": 1,
+            "r_m": 0.02,
+            "op": "field_relations",
+            "kind": "coax_radial_current"
+          }
+        },
+        {
+          "branch": "kind=coax_radial",
+          "spec": {
+            "e0": 10,
+            "f_hz": 1000000.0,
+            "sigma": 0.001,
+            "er": 1,
+            "length_m": 1,
+            "r_m": 0.02,
+            "op": "field_relations",
+            "kind": "coax_radial"
+          }
+        },
+        {
+          "branch": "kind=nonuniform_magnetic_field",
+          "spec": {
+            "b0": 1,
+            "k": 1,
+            "y1": 0,
+            "y2": 1,
+            "x_length": 1,
+            "op": "field_relations",
+            "kind": "nonuniform_magnetic_field"
+          }
+        },
+        {
+          "branch": "kind=b_sine",
+          "spec": {
+            "b0": 1,
+            "k": 1,
+            "y1": 0,
+            "y2": 1,
+            "x_length": 1,
+            "op": "field_relations",
+            "kind": "b_sine"
+          }
+        },
+        {
+          "branch": "kind=sine_b_field",
+          "spec": {
+            "b0": 1,
+            "k": 1,
+            "y1": 0,
+            "y2": 1,
+            "x_length": 1,
+            "op": "field_relations",
+            "kind": "sine_b_field"
+          }
+        },
+        {
+          "branch": "kind=poisson_1d",
+          "spec": {
+            "rho_v": 1e-06,
+            "er": 1,
+            "length_m": 0.01,
+            "phi0": 0,
+            "phi_d": 10,
+            "x_m": 0.005,
+            "op": "field_relations",
+            "kind": "poisson_1d"
+          }
+        },
+        {
+          "branch": "kind=poisson",
+          "spec": {
+            "rho_v": 1e-06,
+            "er": 1,
+            "length_m": 0.01,
+            "phi0": 0,
+            "phi_d": 10,
+            "x_m": 0.005,
+            "op": "field_relations",
+            "kind": "poisson"
+          }
+        },
+        {
+          "branch": "kind=poisson_equation",
+          "spec": {
+            "rho_v": 1e-06,
+            "er": 1,
+            "length_m": 0.01,
+            "phi0": 0,
+            "phi_d": 10,
+            "x_m": 0.005,
+            "op": "field_relations",
+            "kind": "poisson_equation"
+          }
+        }
+      ]
+    },
+    "vector_calculus": {
+      "spec": {
+        "op": "vector_calculus",
+        "kind": "gradient",
+        "f": "x^2+y^2+z^2"
+      },
+      "branch_seeds": [
+        {
+          "branch": "kind=identity",
+          "spec": {
+            "op": "vector_calculus",
+            "kind": "identity",
+            "f": "x^2+y^2+z^2"
+          }
+        },
+        {
+          "branch": "kind=identities",
+          "spec": {
+            "op": "vector_calculus",
+            "kind": "identities",
+            "f": "x^2+y^2+z^2"
+          }
+        }
+      ]
     }
   },
   "dsp": {

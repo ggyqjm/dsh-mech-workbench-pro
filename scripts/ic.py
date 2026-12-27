@@ -198,7 +198,7 @@ def op_single_stage(spec, result):
     gm=kn·WL·Vov·(1+λVDS)=2Id/Vov；ID=½knWL·Vov²·(1+λVDS)；ro=1/(λ·ID)；体效应 gmb=η·gm（CG/CD 用）。
     CS：Av=−gm·ro=−2/(λ·Vov)（教材本征增益）、Rout=ro；CG：Av=(gm+gmb)·ro、Rout=ro；
     CD：Av=(gm+gmb)·ro/(1+(gm+gmb)·ro)、Rout=1/(gm+gmb)‖ro；
-    cascode：Rout=ro1+ro2+gm2·ro1·ro2、Av=−gm1·Rout（同参数双管）。
+    cascode：Rout=ro1+ro2+gm2_eff·ro1·ro2、Av=−gm1·Rout（同参数双管，gm2_eff=gm2·(1+η)）。
     复核：① 与 semi:mos_op op 交叉（同 kn/WL/Vov/VDS/λ 的 gm 与 ro，≤1e-9）；
     ② 增益两路径（gm·ro vs 闭式 2/(λ·Vov)，≤1e-9）；
     ③ cascode：Rout 精确和 vs 近似 gm2·ro1·ro2（偏差以 1/(gm2·ro1) 为界）。
@@ -241,7 +241,7 @@ def op_single_stage(spec, result):
     out = {"kind": kind, "kn_a_v2": kn, "wl": wl, "vov_v": vov, "lambda_v": lam,
            "vds_v": vds_f, "id0_a": id0, "id_a": id_op, "gm_s": gm, "ro_ohm": ro,
            "gmb_s": gmb if eta > 0 else None,
-           "note": "gm=knWL·Vov(1+λVDS)（v1.8.0 F1 精确微分）、ro=1/(λ·ID)；体效应 gmb=η·gm 只进 CG/CD；"
+           "note": "gm=knWL·Vov(1+λVDS)（v1.8.0 F1 精确微分）、ro=1/(λ·ID)；体效应 gmb=η·gm 进 CG/CD/cascode；"
                    "cascode 为同参数双管理想偏置口径（未含摆幅/共源共栅堆叠偏置细节）"}
     if kind == "cs":
         av = -gm * ro
@@ -281,15 +281,17 @@ def op_single_stage(spec, result):
                      % (rout, 1.0 / gm_eff, ro))
         out.update({"av_vv": av, "rout_ohm": rout})
     else:
-        rout = ro + ro + gm * ro * ro
+        gm2_eff = gm * (1.0 + eta)
+        rout = ro + ro + gm2_eff * ro * ro
         av = -gm * rout
-        approx = gm * ro * ro
+        approx = gm2_eff * ro * ro
         bound = abs(approx - rout) / rout
-        result.check("cascode Rout：精确和 vs 近似 gm2·ro1·ro2（相对差 ≤ 2/(gm2·ro1)）",
-                     bound <= 2.0 / (gm * ro) + 1e-12,
+        result.check("cascode Rout：精确和 vs 近似 gm2_eff·ro1·ro2（相对差 ≤ 2/(gm2_eff·ro1)）",
+                     bound <= 2.0 / (gm2_eff * ro) + 1e-12,
                      "Rout=%.9g Ω，近似 %.9g Ω（相对差 %.2g ≤ %.2g）"
-                     % (rout, approx, bound, 2.0 / (gm * ro)))
-        out.update({"av_vv": av, "rout_ohm": rout, "rout_approx_ohm": approx})
+                     % (rout, approx, bound, 2.0 / (gm2_eff * ro)))
+        out.update({"av_vv": av, "rout_ohm": rout, "rout_approx_ohm": approx,
+                    "gm2_eff_s": gm2_eff})
     if abs(out["av_vv"]) < 1.0:
         result.warnings.append("|Av|=%.3g < 1：增益小于 1，检查 Vov/λ 量级（本征增益 "
                                "gm·ro 应 ≫ 1）" % abs(out["av_vv"]))
@@ -310,11 +312,13 @@ def op_miller_comp(spec, result):
     spec：{"op":"miller_comp","gm1":1e-3,"gm2":2e-3,"cc":1e-12,"cl":2e-12,
            "i_tail":2e-5,"rz_ohm":0}
     GBW=gm1/(2π·Cc)；无 Rz 时 RHP 零点 fz=gm2/(2π·Cc)；第二极点 fp2=gm2/(2π·CL)；
-    PM 估算 = 90°−atan(GBW/fp2)（主极点贡献 90°，fp1≫GBW 由极点分裂保证，声明口径）。
+    PM 估算 = 90° − atan(GBW/fp2) + 零点相移（fp1≫GBW 由极点分裂保证，声明口径）：
+      无 Rz / Rz<1/gm2 → RHP 零点，相移 = −atan(GBW/fz)（额外滞后、降低 PM）；
+      Rz>1/gm2 → LHP 零点，相移 = +atan(GBW/|fz|)（超前、提升 PM）。
     调零电阻：fz'=1/(2π·Cc·(1/gm2−Rz))，Rz>1/gm2 时零点搬入左半平面。
     复核：① 与 ic:slew_rate op 交叉（SR=I_tail/Cc 一致，≤1e-9；_no_cross 防递归）；
     ② GBW 回代（gm1 vs 2π·Cc·GBW，≤1e-12）；
-    ③ 极点分裂判据：fp2/GBW ≥ 1（PM≥45°），不足则告警；
+    ③ PM 组成：仅极点项 vs 含零点相移项，机械核对符号；
     ④ Rz 判据：Rz>1/gm2 ⇔ 零点在左半平面（机械）。
     """
     gm1 = _fnum(spec, "gm1", positive=True)
@@ -335,45 +339,61 @@ def op_miller_comp(spec, result):
         fz = 1.0 / (2.0 * math.pi * cc * fz_den)  # 负值=左半平面
     else:
         fz = gm2 / (2.0 * math.pi * cc)  # 右半平面零点（正值表示 RHP）
-    pm = 90.0 - math.degrees(math.atan(gbw / fp2))
-    # ① 与 ic:slew_rate op 交叉（同文件互检；_no_cross 防递归）
-    try:
-        nest = Result("slew_rate")
-        op_slew_rate({"i_tail": i_tail, "cc": cc, "vstep": 1.0, "_no_cross": True}, nest)
-        sr_ref = float(nest.data["sr_v_s"])
-        sr_self = i_tail / cc
-        result.check("与 ic:slew_rate op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
-                     abs(sr_ref - sr_self) <= 1e-9 * sr_self,
-                     "本 op %.9g vs slew_rate %.9g V/s" % (sr_self, sr_ref))
-    except Exception as exc:
-        result.check("与 ic:slew_rate op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    pm_poles_only = 90.0 - math.degrees(math.atan(gbw / fp2))
+    if fz > 0.0:
+        zero_phase = -math.degrees(math.atan(gbw / fz))   # RHP 零点：相位滞后
+    else:
+        zero_phase = math.degrees(math.atan(gbw / abs(fz)))  # LHP 零点：相位超前
+    pm = pm_poles_only + zero_phase
+    # ① 与 ic:slew_rate op 交叉（同文件互检；_no_cross 真防递归）
+    if not spec.get("_no_cross"):
+        try:
+            nest = Result("slew_rate")
+            op_slew_rate({"i_tail": i_tail, "cc": cc, "vstep": 1.0, "_no_cross": True}, nest)
+            sr_ref = float(nest.data["sr_v_s"])
+            sr_self = i_tail / cc
+            result.check("与 ic:slew_rate op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
+                         abs(sr_ref - sr_self) <= 1e-9 * sr_self,
+                         "本 op %.9g vs slew_rate %.9g V/s" % (sr_self, sr_ref))
+        except Exception as exc:
+            result.check("与 ic:slew_rate op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     result.check("GBW 回代：gm1 = 2π·Cc·GBW（≤1e-12）",
                  abs(2.0 * math.pi * cc * gbw - gm1) <= 1e-12 * gm1,
                  "GBW=%.9g Hz（Cc=%.6g pF）" % (gbw, cc * 1e12))
-    # PM≥45° 是设计判据：不满足是合法结论（该补偿方案不达标），进 data+warning，
-    # 不做成红 check（B4 返单网格扫描修正，与 level_interface 同范式）
-    result.check("极点分裂判据机械验证：pm_ok 标志与 PM≥45° 比较一致",
-                 (pm >= 45.0) == (fp2 / gbw >= 1.0),
-                 "fp2=%.6g MHz、GBW=%.6g MHz（比值 %.3f，PM 估算 %.2f°）→ %s"
-                 % (fp2 / 1e6, gbw / 1e6, fp2 / gbw, pm,
-                    "达标" if pm >= 45.0 else "未达标"))
+    # PM≥45° 是设计判据：不满足是合法结论（该补偿方案不达标），进 data+warning。
+    # 注意 RHP 零点会额外降低 PM，因此“fp2/GBW≥1”并不等价于 PM≥45°。
+    result.check("PM 组成机械核对：仅极点项 + 零点相移项 = PM_est（含 RHP 滞后/LHP 超前）",
+                 abs((pm_poles_only + zero_phase) - pm) <= 1e-12,
+                 "仅极点=%.4f°、零点相移=%+.4f°（%s）→ PM=%.2f°；fp2/GBW=%.3f"
+                 % (pm_poles_only, zero_phase, "RHP" if fz > 0 else "LHP", pm, fp2 / gbw))
+    if fz > 0.0 and abs(zero_phase) > 1e-9:
+        result.check("RHP 零点相移为负（相位滞后，使 PM 低于仅极点估算）",
+                     pm < pm_poles_only and abs(pm_poles_only + zero_phase - pm) <= 1e-12,
+                     "PM %.2f° < 仅极点 %.2f°（fz=%.6g Hz，%.3f×GBW）"
+                     % (pm, pm_poles_only, fz, fz / gbw))
+    elif fz < 0.0:
+        result.check("LHP 零点相移为正（相位超前，使 PM 高于仅极点估算）",
+                     pm > pm_poles_only, "PM %.2f° > 仅极点 %.2f°（|fz|=%.6g Hz）"
+                     % (pm, pm_poles_only, abs(fz)))
     if pm < 45.0:
-        result.warnings.append("PM 估算 %.1f° < 45°：极点分裂不充分（fp2/GBW=%.3f），"
-                               "该补偿方案相位裕度不达标——合法结论，需增大 Cc 或 gm2/gm1 比"
-                               % (pm, fp2 / gbw))
+        result.warnings.append("PM 估算 %.1f° < 45°：极点分裂/零点相位不足（fp2/GBW=%.3f、%s 零点 %.3g×GBW），"
+                               "该补偿方案相位裕度不达标——合法结论，需增大 Cc、提高 gm2/gm1 或加调零电阻"
+                               % (pm, fp2 / gbw, "RHP" if fz > 0 else "LHP", abs(fz) / gbw))
     if fp2 / gbw < 10.0:
         result.warnings.append("fp2/GBW=%.3f < 10：PM 估算 %.1f° 偏紧，负载电容或 Cc 需调整"
                                % (fp2 / gbw, pm))
-    if rz_f == 0.0 and gm2 / gm1 < 10.0:
+    if fz > 0.0 and gm2 / gm1 < 10.0:
         result.warnings.append("gm2/gm1=%.3f < 10：RHP 零点 fz=%.6g 只在 %.2f×GBW 外，"
                                "米勒补偿规则建议 ≥10×（加大 gm2 或加调零电阻）"
                                % (gm2 / gm1, fz, fz / gbw))
     out = {"gm1_s": gm1, "gm2_s": gm2, "cc_f": cc, "cl_f": cl, "i_tail_a": i_tail,
-           "gbw_hz": gbw, "fp2_hz": fp2, "fz_hz": fz, "fz_rhp": bool(rz_f == 0.0),
-           "pm_est_deg": pm, "sr_v_s": i_tail / cc,
-           "note": "GBW=gm1/(2π·Cc)；无 Rz 的 RHP 零点 fz=gm2/(2π·Cc)（有源路径馈通）；"
-                   "Rz>1/gm2 把零点搬入左半平面；PM 估算口径=90°−atan(GBW/fp2)，"
-                   "未含 fp1 相位（极点分裂保证 fp1≪GBW）"}
+           "gbw_hz": gbw, "fp2_hz": fp2, "fz_hz": fz, "fz_rhp": bool(fz > 0.0),
+           "pm_est_deg": pm, "pm_poles_only_deg": pm_poles_only,
+           "zero_phase_deg": zero_phase, "sr_v_s": i_tail / cc,
+           "pm_ok": bool(pm >= 45.0),
+           "note": "GBW=gm1/(2π·Cc)；零点 fz=gm2/(2π·Cc·(gm2·Rz−1))（正=RHP，负=LHP）；"
+                   "Rz>1/gm2 把零点搬入左半平面；PM 估算口径=90°−atan(GBW/fp2)+零点相移"
+                   "（RHP −atan(GBW/fz)、LHP +atan(GBW/|fz|)），未含 fp1 相位（极点分裂保证 fp1≪GBW）"}
     if rz_f > 0.0:
         result.check("调零电阻判据：Rz>1/gm2 ⇔ 零点在左半平面",
                      (fz < 0.0) == (rz_f > 1.0 / gm2),
@@ -416,16 +436,17 @@ def op_slew_rate(spec, result):
     result.check("SR 单位锚点：SR·Cc = I_tail（回代 ≤1e-12）",
                  abs(sr * cc - i_tail) <= 1e-12 * i_tail,
                  "SR=%.6g V/s（%.4g V/µs）" % (sr, sr / 1e6))
-    try:
-        nest = Result("miller_comp")
-        op_miller_comp({"gm1": 1e-3, "gm2": 2e-3, "cc": cc, "cl": 1e-12,
-                        "i_tail": i_tail, "_no_cross": True}, nest)
-        sr_ref = float(nest.data["sr_v_s"])
-        result.check("与 ic:miller_comp op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
-                     abs(sr_ref - sr) <= 1e-9 * sr,
-                     "本 op %.9g vs miller_comp %.9g V/s" % (sr, sr_ref))
-    except Exception as exc:
-        result.check("与 ic:miller_comp op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    if not spec.get("_no_cross"):
+        try:
+            nest = Result("miller_comp")
+            op_miller_comp({"gm1": 1e-3, "gm2": 2e-3, "cc": cc, "cl": 1e-12,
+                            "i_tail": i_tail, "_no_cross": True}, nest)
+            sr_ref = float(nest.data["sr_v_s"])
+            result.check("与 ic:miller_comp op 交叉：SR=I_tail/Cc 一致（≤1e-9）",
+                         abs(sr_ref - sr) <= 1e-9 * sr,
+                         "本 op %.9g vs miller_comp %.9g V/s" % (sr, sr_ref))
+        except Exception as exc:
+            result.check("与 ic:miller_comp op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     out = {"i_tail_a": i_tail, "cc_f": cc, "vstep_v": vstep, "sr_v_s": sr,
            "sr_v_us": sr / 1e6, "beta": beta,
            "note": "SR=I_tail/Cc（一级尾电流全部给 Cc 充电）；建立时间=压摆段+指数段；"
@@ -552,6 +573,8 @@ def op_sc_circuit(spec, result):
     c_f = _fnum(spec, "c_f", positive=True)
     f_clk = _fnum(spec, "f_clk", positive=True)
     dv = _fnum(spec, "dv", default=1.0)
+    if dv <= 0.0:
+        raise SpecError("dv（每周期电压摆幅）必须 > 0，收到 %r" % spec.get("dv"))
     req = 1.0 / (f_clk * c_f)
     i_avg = c_f * dv * f_clk
     req_via_i = dv / i_avg
@@ -633,22 +656,28 @@ def op_tg_dynamic(spec, result):
     v_out = vdd / 2.0
     vov_n = vdd - vth - v_out
     vov_p = v_out - vth
+    if vov_n <= 0.0 and vov_p <= 0.0:
+        raise SpecError("VDD/2=%.3g V ≤ VTH=%.3g V：NMOS 与 PMOS 在中点均关断，"
+                        "传输门无导通支路（要求 VDD > 2·VTH）" % (v_out, vth))
     ron_n = 1.0 / (kn * wl * vov_n) if vov_n > 0 else float("inf")
     kp = kn * kp_ratio
     ron_p = 1.0 / (kp * wl * vov_p) if vov_p > 0 else float("inf")
     # ① 与 semi:mos_op 交叉：NMOS 支路（vgs=VDD、vds=vout、三极管区 gds）
-    try:
-        import semi as _semi
-        nest = _semi.Result("mos_op")
-        _semi.op_mos_op({"kn": kn, "wl": wl, "vgs": vdd, "vds": v_out, "vth": vth,
-                         "lambda": 0.0}, nest)
-        gds_ref = float(nest.data["gds_s"])
-        gds_self = kn * wl * vov_n
-        result.check("与 semi:mos_op op 交叉：NMOS 三极管区 gds=kn·WL·(Vov−VDS) 一致（≤1e-9）",
-                     abs(gds_ref - gds_self) <= 1e-9 * gds_self,
-                     "gds %.9g vs %.9g S（Ron_n=%.6g Ω）" % (gds_self, gds_ref, ron_n))
-    except Exception as exc:
-        result.check("与 semi:mos_op op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    if vov_n > 0.0:
+        try:
+            import semi as _semi
+            nest = _semi.Result("mos_op")
+            _semi.op_mos_op({"kn": kn, "wl": wl, "vgs": vdd, "vds": v_out, "vth": vth,
+                             "lambda": 0.0}, nest)
+            gds_ref = float(nest.data["gds_s"])
+            gds_self = kn * wl * vov_n
+            result.check("与 semi:mos_op op 交叉：NMOS 三极管区 gds=kn·WL·(Vov−VDS) 一致（≤1e-9）",
+                         abs(gds_ref - gds_self) <= 1e-9 * gds_self,
+                         "gds %.9g vs %.9g S（Ron_n=%.6g Ω）" % (gds_self, gds_ref, ron_n))
+        except Exception as exc:
+            result.check("与 semi:mos_op op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+    else:
+        result.warnings.append("NMOS 在中点已关断（VDD/2 ≤ VTH）：跳过 NMOS 支路与 semi:mos_op 交叉")
     if math.isfinite(ron_n) and math.isfinite(ron_p):
         ron_tg = ron_n * ron_p / (ron_n + ron_p)
         ron_tg2 = 1.0 / (1.0 / ron_n + 1.0 / ron_p)
@@ -657,8 +686,8 @@ def op_tg_dynamic(spec, result):
                      "Ron_n=%.6g Ω、Ron_p=%.6g Ω → TG=%.6g Ω" % (ron_n, ron_p, ron_tg))
     else:
         ron_tg = min(ron_n, ron_p)
-        result.warnings.append("单边导通：NMOS/PMOS 之一在 Vout=VDD/2 处关断（Vth 过大），"
-                               "TG Ron 取导通侧 %.6g Ω" % ron_tg)
+        result.warnings.append("单边导通：仅 %s 在 Vout=VDD/2 处导通（Vth 偏大），"
+                               "TG Ron 取导通侧 %.6g Ω" % ("NMOS" if math.isfinite(ron_n) else "PMOS", ron_tg))
     c1 = spec.get("c_node_f")
     c_other = spec.get("c_other_f")
     v_other = spec.get("v_other_v")
@@ -734,6 +763,8 @@ def op_low_power(spec, result):
     if not (0.0 <= alpha <= 1.0):
         raise SpecError("alpha（活动因子）应在 [0,1]，收到 %r" % spec.get("alpha"))
     i_leak = _fnum(spec, "i_leak", default=0.0)
+    if i_leak < 0.0:
+        raise SpecError("i_leak（漏电流）不能为负，收到 %r" % spec.get("i_leak"))
     duty = _fnum(spec, "duty_active", default=1.0)
     if not (0.0 < duty <= 1.0):
         raise SpecError("duty_active 应在 (0,1]，收到 %r" % spec.get("duty_active"))
@@ -764,10 +795,15 @@ def op_low_power(spec, result):
                  abs(saving - saving2) <= 1e-12 * max(saving, 1e-300),
                  "节省 %.6g mW（duty=%.2f、ΔI_leak=%.3g µA）"
                  % (saving * 1e3, duty, (i_leak - i_leak_off_f) * 1e6))
-    result.check("门控节省锚点：duty=1 → 0 节省；duty<1 → 正节省（方向判据）",
-                 (abs(saving) <= 1e-12 * max(p_static, 1e-300)) if duty == 1.0
-                 else (saving > 0.0),
-                 "duty=%.2f → 节省 %.6g mW" % (duty, saving * 1e3))
+    result.check("门控节省锚点：duty=1 或漏电无差 → 0 节省；否则符号与 (I_leak−I_leak_off) 一致",
+                 (abs(saving) <= 1e-12 * max(p_static, 1e-300)) if (duty == 1.0 or i_leak_off_f == i_leak)
+                 else (saving * (i_leak - i_leak_off_f) > 0.0),
+                 "duty=%.2f、ΔI_leak=%.3g µA → 节省 %.6g mW"
+                 % (duty, (i_leak - i_leak_off_f) * 1e6, saving * 1e3))
+    if duty < 1.0 and i_leak_off_f == i_leak:
+        result.warnings.append("i_leak_off 等于 i_leak：关断后漏电未降低，门控节省为 0")
+    elif saving < 0.0:
+        result.warnings.append("i_leak_off > i_leak：门控后漏电反而增大，节省为负（该门控方案不节能）")
     hvt_ratio = _fnum(spec, "hvt_leak_ratio", default=0.1)
     if not (0.0 < hvt_ratio <= 1.0):
         raise SpecError("hvt_leak_ratio 应在 (0,1]，收到 %r" % spec.get("hvt_leak_ratio"))
@@ -820,7 +856,10 @@ def op_dft(spec, result):
     n_ff, n_gates, patterns = int(n_ff), int(n_gates), int(patterns)
     f_shift = _fnum(spec, "f_shift_hz", default=1e7, positive=True)
     f_clk = _fnum(spec, "f_clk", default=1e7, positive=True)
-    n_chains = int(_fnum(spec, "n_chains", default=1.0))
+    n_chains_raw = _fnum(spec, "n_chains", default=1.0)
+    if abs(n_chains_raw - round(n_chains_raw)) > 1e-9:
+        raise SpecError("n_chains 必须是整数，收到 %r" % spec.get("n_chains"))
+    n_chains = int(round(n_chains_raw))
     if n_chains < 1 or n_ff % n_chains != 0:
         raise SpecError("n_chains 应 ≥1 且整除 n_ff（等长链假设），收到 %r" % spec.get("n_chains"))
     shift_cycles = n_ff // n_chains

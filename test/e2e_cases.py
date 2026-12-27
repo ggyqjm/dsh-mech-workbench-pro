@@ -88,13 +88,22 @@ def case_compute():
     # 线电压 V_L = √3 · V_phase
     check("计算：线电压 V_L=√3·220≈381.05", near(d.get("v_line_v"), 220.0 * math.sqrt(3), 1e-6),
           "v_line_v=%s" % d.get("v_line_v"))
-    # A 相相电流 I_A = V_phase / Z_A = 220/10 = 22 A
-    check("计算：A 相相电流 220/10=22 A", near(d.get("i_phase_a"), 22.0, 1e-6),
-          "i_phase_a=%s" % d.get("i_phase_a"))
-    # 三相总有功 P = √3·V_L·I_L·cosφ（平衡近似；I_L≈I_A）
-    p_expected = math.sqrt(3) * d.get("v_line_v", 0) * d.get("i_phase_a", 0) * 0.8
-    check("计算：总有功 P=√3·V_L·I_L·cosφ≈%.0f W" % p_expected,
-          near(d.get("p_total_w"), p_expected, 1e-3),
+    # 三相三线制 Y 不平衡负载：中性点位移 Vn≠0（无中性线 In≈0），
+    # 各相负载电压=U_phase−Vn，故 I_A≠220/10；用节点方程独立复算
+    Zs = [complex(8.0, 6.0), complex(16.0, 12.0), complex(24.0, 18.0)]
+    Vs = [220.0, 220.0 * complex(-0.5, -math.sqrt(3) / 2), 220.0 * complex(-0.5, math.sqrt(3) / 2)]
+    Ysum = sum(1.0 / z for z in Zs)
+    Vn = sum(v / z for v, z in zip(Vs, Zs)) / Ysum
+    Iph = [(v - Vn) / z for v, z in zip(Vs, Zs)]
+    check("计算：不平衡 Y 中性点位移 Vn≈%.4f V（|Vn|≈72.11 V）" % abs(Vn),
+          near(abs(Vn), 72.11102550927981, 1e-6), "Vn=%s" % Vn)
+    check("计算：A 相电流 |(Ua−Vn)/Z_A|≈15.0997 A",
+          near(abs(Iph[0]), 15.099668870541498, 1e-6), "i_phase_a=%s" % d.get("i_phase_a"))
+    check("计算：三相电流相量和≈0（三线制 In≈0）",
+          abs(sum(Iph)) <= 1e-9, "sumI=%s" % sum(Iph))
+    p_expected = sum(abs(i) ** 2 * z.real for i, z in zip(Iph, Zs))
+    check("计算：总有功 P=ΣI_k²R_k≈%.3f W（不平衡不能套√3VLILcosφ）" % p_expected,
+          near(d.get("p_total_w"), p_expected, 1e-6),
           "p_total_w=%s" % d.get("p_total_w"))
 
 

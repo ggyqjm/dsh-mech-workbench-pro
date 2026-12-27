@@ -3,6 +3,23 @@
 本文件记录 dsh-mech-workbench 的版本变更。格式遵循 Keep a Changelog，
 版本号遵循语义化版本（SemVer）。
 
+## [3.9.0] - 2026-12-28
+
+主题：**全内核大版本：15 门课全面普查 + audit-b 五内核补丁 + 9-kernels 两轮逐 op 审计合并发布**
+
+### 规模与验收
+- 合并三组修复：本地 v3.9 全内核普查、`fix/audit-b-kernels`、`fix/9-kernels-audit`。
+- op 总数 **350**；知识条目 **1255**（15/15 课 supported 100%）；golden **895 条** 0 diff；全量 op_examples+branch_seeds **885 条** 0 error / 0 check fail；112 个枚举 op / 554 分支值缺 0。
+- 新增/接入回归：`kernel_v39_census_cases.py`（29 项）、`kernel_v3813_audit_b_cases.py`（94 项）、`kernel_9audit_cases.py`（13 项）、`kernel_9audit_r2_cases.py`（32 项）；`selftest` 38/38、`e2e` 35/35、15 套内核回归与知识库审计全部通过。
+
+### 主要变更
+- **通信（comm）**：修 equalizer；新增 `line_code`（AMI/HDB3/Manchester/差分 Manchester）、`huffman`、`partial_response`、`noncoherent`（2DPSK/DPSK）、`cyclic_code`（系统循环码/单错纠正）；补知识条目 98→102。
+- **电磁场（em）**：电通量拆分为 `flux_e_v_m`/`phi_e`/`flux_e`（q/ε₀，V·m）与 `flux_e_c`/`flux_d_c`（q，C）；修同心球壳 q_enc、偶极子轴向场、`er_out` 默认 1；`cavity` 支持 `eps_r`；补齐别名分支种子。
+- **射频与微波（rf）**：修短偶极子 `Rr=20π²(l/λ)²`、微带修正项/损耗与 Mohan 系数、重写 `waveguide_mode`、有耗多层 Fresnel T/R/A、`s_params` 无耗互易矛盾报错与 S^H S=I 校验。
+- **信号（signal）**：`filter_design` 支持 FIR 六种窗函数/Kaiser/模板自动定阶、IIR butter/cheby1/cheby2/ellip × LP/HP/BP/BS 模板定阶与脉冲响应不变法；修 `statespace` 分子同步归一、DFT 谐波越 Nyquist 校验、`sysresp`/`sys_interconnect`/`multirate`/`psd_welch`/`lms` 边界；`dsp:fir_linear_phase` 重写四型对称 FIR 判定、强制零点、幅度闭式与群延迟回代。
+- **模电/数电/IC/半导体/工艺/微机/MCU/高频**：修 Shockley 整流纹波、三相不平衡口径、Routh 临界增益、Bode 展开相位、555 时域极端参数；`digital:kmap_minimize` 支持 POS/多输出公共项共享与表达式化简、修 0 位地址与多项边界；`semi` 修费米口径/Hall 回读/温度系数/异质结/STA-FF skew/opamp PM/Pelgrom/Mealy/ICMR/BJT 连续性；`ic` 修 Miller RHP/LHP 零点相移与 cascode 体效应；`mcu` 加 `variant=8051|stc8h|stm32|avr`、`timer_config mode=arr|initial`、ADC 建立通式、`capture_compare` 捕获/比较全套并修高/低计数校验；`process` 修外延互斥/负热预算/掩膜 sigma 缺省。
+- **概念（concept）**：`claim_judge` 重写否定/量词/反义极性并加主干相似度门槛；复合命题部分子句未命中判 unknown、不编造来源。
+
 ## [3.8.12] - 2026-12-24
 
 主题：**桂电历年卷缺口补齐（平面波输入、静场分布、恒定磁场、矢量分析与场关系）**

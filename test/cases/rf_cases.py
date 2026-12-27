@@ -257,11 +257,11 @@ run_ok("antenna：l=1.5m@100MHz ≈ λ/2 → 教材参考值 73.1+j42.5Ω、2.15
                      for r in d["reference_rows"]),
        "Balanis Ch.8 常数，如实标注非计算值")
 
-run_ok("antenna：短偶极子 l=0.15m → Rr=80π²(l/λ)²≈1.977Ω（平方律自洽复核）",
+run_ok("antenna：短偶极子 l=0.15m → Rr=20π²(l/λ)²≈0.494Ω（三角电流；80π²为均匀电流）",
        {"op": "antenna", "f": 100e6, "length": 0.15},
        lambda d: abs(d["reference_rows"][0]["rr_ohm"]
-                     - 80 * math.pi ** 2 * (0.15 / 2.99792458) ** 2) < 1e-6,
-       "l/λ=0.05 ≤ 0.1 适用")
+                     - 20 * math.pi ** 2 * (0.15 / 2.99792458) ** 2) < 1e-6,
+       "l/λ=0.05 ≤ 0.1 适用（三角电流短振子）")
 
 value = run({"op": "antenna", "f": 100e6, "length": 5.0})
 check("antenna：l/λ=1.67 > 1 → 电长天线哨兵（超出简单公式适用区）",

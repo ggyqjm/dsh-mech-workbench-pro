@@ -97,7 +97,7 @@ _SPEC_KEYS = {
     "dipole_radiation": ("i", "l", "f", "r", "theta_deg"),
     "image_method": ("kind", "q", "h", "rho", "z", "lambda", "lambda_c_m"),
     "antenna_gain": ("kind", "f", "d_m", "eta_ap", "r_loss_ohm", "l_m", "p_t_w"),
-    "cavity": ("a", "b", "d", "m", "n", "p", "kind", "sigma", "mu_r"),
+    "cavity": ("a", "b", "d", "m", "n", "p", "kind", "sigma", "mu_r", "eps_r"),
     "vector_calculus": ("kind", "f", "expr", "F", "vector", "point", "direction", "identity",
                         "x", "y", "z", "vars"),
     "field_relations": ("kind", "e_v_m", "e", "d_c_m2", "d", "f_hz", "omega_rad_s", "er", "eps_r",
@@ -558,12 +558,16 @@ def op_electrostatics(spec, result):
                      "通量=%.6g" % (e * 4.0 * math.pi * r * r))
         result.check("C=Q/V", abs(c - q / v) <= 1e-12 * abs(c), "C=%.6g F" % c)
         result.check("W=½QV", abs(w - 0.5 * q * v) <= 1e-12 * abs(w), "W=%.6g J" % w)
-        flux_e = q / eps
+        flux_e = q / eps          # ∮E·dS，单位 V·m（= q/ε）
+        flux_d = q                # ∮D·dS，单位 C
         result.data = {"kind": "point", "e": e, "v": v, "c": c, "w": w,
-                       "flux_e_v_m": flux_e, "flux_e": flux_e, "flux_e_c": flux_e,
-                       "phi_e": flux_e, "flux_e_unit": "C（=V·m）",
+                       "flux_e_v_m": flux_e, "flux_e": flux_e, "flux_e_c": flux_d,
+                       "flux_d_c": flux_d, "phi_e": flux_e,
+                       "flux_e_unit": "V·m（∮E·dS）；∮D·dS 见 flux_e_c，单位 C",
                        "d_c_m2": q / (4.0 * math.pi * r * r),
-                       "note": "点电荷：E=q/(4πεr²)，V=q/(4πεr)，C=4πεr，电通量 Φe=∮D·dS=q/ε（C 或 V·m，与包围球半径无关），D=q/(4πr²)"}
+                       "note": "点电荷：E=q/(4πεr²)，V=q/(4πεr)，C=4πεr；"
+                               "∮E·dS=q/ε（V·m，与包围球半径无关，见 flux_e_v_m），"
+                               "∮D·dS=q（C，见 flux_e_c）；D=q/(4πr²)"}
     elif kind in ("sheet", "plane"):
         rho = _fnum(spec, "rho_s")
         e = rho / (2.0 * eps)
@@ -623,7 +627,7 @@ def op_electrostatics(spec, result):
         er_in_key = "er_in" if spec.get("er_in") is not None and str(spec.get("er_in")).strip() != "" else er_key
         er_in = _fnum(spec, er_in_key, default=eps_r, positive=True)
         er_out_key = "er_out" if spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "" else er_key
-        er_out = _fnum(spec, er_out_key, default=eps_r, positive=True)
+        er_out = _fnum(spec, "er_out", default=1.0, positive=True) if (spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "") else 1.0  # 只给 er 时外部真空
         eps_in, eps_out = EPS0 * er_in, EPS0 * er_out
         if r < a - 1e-15 * a:
             region = "inside"
@@ -687,8 +691,10 @@ def op_electrostatics(spec, result):
             {"region": "r>b", "e_formula": "(q1+q2)/(4πεr²)", "d_formula": "(q1+q2)/(4πr²)",
              "v_formula": "(q1+q2)/(4πεr)"},
         ]
-        result.check("r>b 高斯面电荷=q1+q2", abs(d * 4.0 * math.pi * r * r - (q1 + q2)) <= 1e-10 * max(abs(q1 + q2), 1.0),
-                     "D·4πr²=%.6g" % (d * 4.0 * math.pi * r * r))
+        q_enc_expected = 0.0 if r < a else (q1 if r < b else q1 + q2)
+        result.check("高斯面电荷=%s" % ("0（r<a）" if r < a else ("q1（a<r<b）" if r < b else "q1+q2（r>b）")),
+                     abs(d * 4.0 * math.pi * r * r - q_enc_expected) <= 1e-10 * max(abs(q1) + abs(q2), 1e-30),
+                     "D·4πr²=%.6g C（期望 %.6g C）" % (d * 4.0 * math.pi * r * r, q_enc_expected))
         result.data = {"kind": "concentric_shells", "region": region, "a_m": a, "b_m": b,
                        "q1_c": q1, "q2_c": q2, "r_m": r,
                        "e": e, "d_c_m2": d, "v": v, "regions": regions,
@@ -706,7 +712,7 @@ def op_electrostatics(spec, result):
         er_in_key = "er_in" if spec.get("er_in") is not None and str(spec.get("er_in")).strip() != "" else er_key
         er_out_key = "er_out" if spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "" else er_key
         er_in = _fnum(spec, er_in_key, default=eps_r, positive=True)
-        er_out = _fnum(spec, er_out_key, default=eps_r, positive=True)
+        er_out = _fnum(spec, "er_out", default=1.0, positive=True) if (spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "") else 1.0  # 只给 er 时外部真空
         eps_in, eps_out = EPS0 * er_in, EPS0 * er_out
         vol = 4.0 / 3.0 * math.pi * (b ** 3 - a ** 3)
         rv_raw = spec.get("rho_v") if spec.get("rho_v") is not None else spec.get("rho")
@@ -799,7 +805,7 @@ def op_electrostatics(spec, result):
         er_in_key = "er_in" if spec.get("er_in") is not None and str(spec.get("er_in")).strip() != "" else er_key
         er_out_key = "er_out" if spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "" else er_key
         er_in = _fnum(spec, er_in_key, default=eps_r, positive=True)
-        er_out = _fnum(spec, er_out_key, default=eps_r, positive=True)
+        er_out = _fnum(spec, "er_out", default=1.0, positive=True) if (spec.get("er_out") is not None and str(spec.get("er_out")).strip() != "") else 1.0  # 只给 er 时外部真空
         eps_in, eps_out = EPS0 * er_in, EPS0 * er_out
         if r < a - 1e-15 * a:
             region = "inside"
@@ -1415,9 +1421,14 @@ def op_dipole_radiation(spec, result):
     h_phi = e_theta / eta0
     r_rad = 2.0 * math.pi * eta0 / 3.0 * (l / lam) ** 2
     p_rad = 0.5 * cur * cur * r_rad
-    result.check("E/H = η0（本征阻抗，由 √(μ0/ε0) 独立重算）",
-                 abs(e_theta / h_phi - eta0) <= 1e-12 * eta0,
-                 "η0=%.6g Ω" % eta0)
+    if abs(math.sin(theta)) < 1e-15:
+        # θ=0°/180°：轴向严格零辐射，E=H=0；不能做 E/H（0/0）
+        result.check("轴向无辐射：Eθ=Hφ=0（F(θ)=sinθ=0）", e_theta == 0.0 and h_phi == 0.0,
+                     "θ=%g°，Eθ=Hφ=0" % theta_deg)
+    else:
+        result.check("E/H = η0（本征阻抗，由 √(μ0/ε0) 独立重算）",
+                     abs(e_theta / h_phi - eta0) <= 1e-12 * eta0,
+                     "η0=%.6g Ω" % eta0)
     # 坡印廷球面积分（数值）对照 ½I²Rr：p(θ)=|E|²/(2η0)，P=∫∫p·r²sinθ dθdφ
     n_theta = 2000
     th = np.linspace(0.0, math.pi, n_theta)
@@ -1649,6 +1660,7 @@ def op_cavity(spec, result):
     b = _fnum(spec, "b", positive=True)
     d = _fnum(spec, "d", positive=True)
     mu_r = _fnum(spec, "mu_r", default=1.0, positive=True)
+    eps_r = _fnum(spec, "eps_r", default=1.0, positive=True)
     kind = str(spec.get("kind") or "te").strip().lower()
     dims = []
     for key in ("m", "n", "p"):
@@ -1669,20 +1681,22 @@ def op_cavity(spec, result):
             raise SpecError("TE_0np 模要求 m、n 不同时为 0（TE_00 不存在）")
     else:
         raise SpecError("kind 只支持 te / tm，收到 %r" % kind)
-    c_med = C0 / math.sqrt(mu_r)
+    c_med = C0 / math.sqrt(mu_r * eps_r)
     f_mnp = c_med / 2.0 * math.sqrt((m_i / a) ** 2 + (n_i / b) ** 2 + (p_i / d) ** 2)
     f_c = c_med / 2.0 * math.sqrt((m_i / a) ** 2 + (n_i / b) ** 2)
     f_p = c_med * p_i / (2.0 * d)
     result.check("f_mnp² = f_c²(m,n) + f_p²(p)（直接公式 vs 截止/轴向合成，两条路径）",
                  abs(f_mnp * f_mnp - (f_c * f_c + f_p * f_p)) <= 1e-9 * f_mnp * f_mnp,
                  "f_mnp=%.6g Hz，f_c=%.6g Hz，f_p=%.6g Hz" % (f_mnp, f_c, f_p))
-    beta = 2.0 * math.pi * f_mnp / C0 * math.sqrt(mu_r) * math.sqrt(max(0.0, 1.0 - (f_c / f_mnp) ** 2))
+    beta = 2.0 * math.pi * f_mnp / C0 * math.sqrt(mu_r * eps_r) * math.sqrt(max(0.0, 1.0 - (f_c / f_mnp) ** 2))
     lam_g = 2.0 * math.pi / beta if beta > 0 else None
-    z_te = math.sqrt(MU0 * mu_r / (EPS0 * 1.0)) / math.sqrt(max(1e-18, 1.0 - (f_c / f_mnp) ** 2))
+    z_te = math.sqrt(MU0 * mu_r / (EPS0 * eps_r)) / math.sqrt(max(1e-18, 1.0 - (f_c / f_mnp) ** 2))
     data = {"kind": "TE" if kind == "te" else "TM", "m": m_i, "n": n_i, "p": p_i,
+            "mu_r": mu_r, "eps_r": eps_r,
             "f_mnp_hz": f_mnp, "f_c_hz": f_c, "lambda_g_m": lam_g, "z_te_ohm": z_te,
             "mode_name": "%s_%d%d%d" % ("TE" if kind == "te" else "TM", m_i, n_i, p_i),
-            "note": "f_mnp=(c/2√μr)·√((m/a)²+(n/b)²+(p/d)²)；TE 需 m,n 不同时为 0，TM 需 m,n≥1，p≥1"}
+            "note": "f_mnp=(c/2√(μr·εr))·√((m/a)²+(n/b)²+(p/d)²)；TE 需 m,n 不同时为 0，TM 需 m,n≥1，p≥1；"
+                    "TE10p 壁损耗 Q 假定腔内为均匀介质 (μr, εr)，壁面外侧空气/真空"}
     if abs(a - b) < 1e-12 and m_i != n_i:
         result.warnings.append("a=b：TE/TM_%d%d%d 与 %d%d%d 简并（频率相同）" % (m_i, n_i, p_i, n_i, m_i, p_i))
     q_c = None
@@ -1695,7 +1709,7 @@ def op_cavity(spec, result):
             # H_x=(paH0/d)·sin(πx/a)·sin(pπz/d)，E_y=(ωμaH0/π)·sin(πx/a)·cos(pπz/d)
             omega = 2.0 * math.pi * f_mnp
             mu_cav = MU0 * mu_r
-            eps_cav = EPS0  # 介质取真空介电常数（μr 独立给出）
+            eps_cav = EPS0 * eps_r
             e0 = omega * mu_cav * a / math.pi
             w_e = eps_cav * e0 * e0 * a * b * d / 16.0
             w_m = mu_cav * a * b * d / 16.0 * ((p_i * a / d) ** 2 + 1.0)

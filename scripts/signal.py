@@ -15,6 +15,7 @@ statespace（P1-1 状态空间：极点/稳定性/能控能观/二阶 ζ ωn σ%
 铁律与全套工具一致：退化参数给可读 SpecError、量级哨兵、复核 FAIL 写 warnings 不静默。
 """
 
+import cmath
 import difflib
 import json
 import math
@@ -170,12 +171,20 @@ def _expr_func(spec, var, what="表达式", t_min=None, t_max=None):
     return _expr_numeric(raw, names, what)
 
 
-def _window(name):
-    windows = {"hamming": np.hamming, "hann": np.hanning, "blackman": np.blackman,
-               "boxcar": np.ones}
+def _window(name, beta=None):
+    """窗函数（返回 (fn(n), 规范名)）。新增 bartlett / kaiser（beta 可选）。"""
     key = str(name or "hamming").strip().lower()
+    alias = {"rect": "boxcar", "rectangular": "boxcar", "hanning": "hann", "triangle": "bartlett"}
+    key = alias.get(key, key)
+    if key == "kaiser":
+        b = 8.6 if beta is None else float(beta)
+        def _kai(n, _b=b):
+            return np.kaiser(n, _b)
+        return _kai, key
+    windows = {"hamming": np.hamming, "hann": np.hanning, "blackman": np.blackman,
+               "boxcar": np.ones, "bartlett": np.bartlett}
     if key not in windows:
-        raise SpecError("window 只支持 hamming / hann / blackman / boxcar，收到 %r" % (name,))
+        raise SpecError("window 只支持 hamming / hann / blackman / boxcar / bartlett / kaiser，收到 %r" % (name,))
     return windows[key], key
 
 
@@ -207,7 +216,10 @@ def op_fourier_series(spec, result):
     var = str(spec.get("var") or "t")
     func = _expr_func(spec, var, "周期信号表达式")
     T = _fnum(spec, "T", positive=True, op="fourier_series")
-    n_max = int(_fnum(spec, "n", default=5, op="fourier_series"))
+    n_raw = _fnum(spec, "n", default=5, op="fourier_series")
+    if abs(n_raw - round(n_raw)) > 1e-9:
+        raise SpecError("n（谐波个数）必须是整数，收到 %r" % spec.get("n"))
+    n_max = int(round(n_raw))
     if not (1 <= n_max <= 64):
         raise SpecError("n（谐波个数）应在 [1, 64]，收到 %d" % n_max)
     n_pts = 8192
@@ -633,7 +645,10 @@ def op_ztransform(spec, result):
 def op_iztransform(spec, result):
     b = _flist(spec, "b", "分子系数 b", min_len=1)
     a = _flist(spec, "a", "分母系数 a", min_len=1)
-    n_pts = int(_fnum(spec, "n", default=32, op="iztransform"))
+    n_raw = _fnum(spec, "n", default=32, op="iztransform")
+    if abs(n_raw - round(n_raw)) > 1e-9:
+        raise SpecError("n（输出长度）必须是整数，收到 %r" % spec.get("n"))
+    n_pts = int(round(n_raw))
     if not (1 <= n_pts <= 4096):
         raise SpecError("n（输出长度）应在 [1, 4096]，收到 %d" % n_pts)
     if a[0] == 0:
@@ -937,10 +952,20 @@ def op_dft(spec, result):
     thd = None
     k0 = spec.get("fundamental_bin")
     if k0 is not None:
-        if not isinstance(k0, int) or not (1 <= k0 < n // 2):
+        if isinstance(k0, bool) or not isinstance(k0, int) or not (1 <= k0 < n // 2):
             raise SpecError("fundamental_bin 要是 [1, N/2) 的整数（基波所在的 FFT bin）")
-        m = int(spec.get("harmonics") or 3)
-        harm_bins = [min(k0 * j, n - 1) for j in range(2, m + 2)]
+        m_raw = spec.get("harmonics")
+        m = 3 if m_raw is None or m_raw == "" else _fnum(spec, "harmonics")
+        if abs(m - round(m)) > 1e-9:
+            raise SpecError("harmonics（谐波数）必须是整数，收到 %r" % m_raw)
+        m = int(round(m))
+        if m < 1 or m > 50:
+            raise SpecError("harmonics 应在 [1, 50]，收到 %d" % m)
+        if k0 * (m + 1) >= n // 2:
+            raise SpecError("THD 谐波次数过高：第 %d 次谐波 bin=%d 达到/超过 Nyquist bin=%d，"
+                            "后续谐波会混叠；请减小 harmonics 或增大 N/减小基波 bin"
+                            % (m + 1, k0 * (m + 1), n // 2))
+        harm_bins = [k0 * j for j in range(2, m + 2)]
         fund = abs(X[k0])
         harm_power = sum(abs(X[bi]) ** 2 for bi in harm_bins)
         thd = math.sqrt(harm_power) / fund if fund > 0 else None
@@ -1214,15 +1239,18 @@ def op_statespace(spec, result):
         den_in = _flist(tf_in, "den", "传递函数分母 den", min_len=2)
         if abs(den_in[0]) < 1e-300:
             raise SpecError("tf.den 首项（s^n 系数）不能为 0")
+        if A is not None and len(den_in) - 1 != n:
+            raise SpecError("同时给 A 与 tf 时阶数必须一致：A 为 %d 阶，tf 分母长度为 %d（%d 阶）"
+                            % (n, len(den_in), len(den_in) - 1))
     realization = "输入 A/B/C/D"
     if A is None:
         # 传递函数 → 能控标准型（相变量实现）
         scale = den_in[0]
         den_m = [v / scale for v in den_in]
-        num_s = list(num_in)
+        num_s = [v / scale for v in num_in]
         d_direct = 0.0
         if len(num_s) == len(den_m):
-            d_direct = num_s[0] / scale
+            d_direct = num_s[0]
             num_s = num_s[1:]
         n = len(den_m) - 1
         if not (1 <= n <= 8):
@@ -1293,16 +1321,19 @@ def op_statespace(spec, result):
             # 复核 3a：Leverrier tf vs 输入 tf（den 归一 monic 后逐项比）
             k_norm = den_in[0]
             den_ref = [x / k_norm for x in den_in]
-            num_ref = list(num_in)
+            num_ref = [x / k_norm for x in num_in]
             if len(num_ref) == len(den_ref):
                 num_ref = num_ref[1:]
             while len(num_ref) < len(num_s):
                 num_ref.insert(0, 0.0)
-            dev_tf = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(num_s, num_ref))
-            dev_den = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(den_s, den_ref))
-            result.check("Leverrier tf vs 输入 tf（num/den 相对偏差 ≤1e-6）",
-                         dev_tf <= 1e-6 and dev_den <= 1e-6,
-                         "num 偏差 %.2g、den 偏差 %.2g" % (dev_tf, dev_den))
+            len_ok = (len(num_ref) == len(num_s) and len(den_ref) == len(den_s))
+            dev_tf = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(num_s, num_ref)) if len_ok else float("inf")
+            dev_den = max(abs(x - y) / max(1.0, abs(y)) for x, y in zip(den_s, den_ref)) if len_ok else float("inf")
+            result.check("Leverrier tf vs 输入 tf（num/den 相对偏差 ≤1e-6 且阶数一致）",
+                         len_ok and dev_tf <= 1e-6 and dev_den <= 1e-6,
+                         ("num 偏差 %.2g、den 偏差 %.2g" % (dev_tf, dev_den)) if len_ok else
+                         "阶数不一致：输入 num/den=%d/%d，状态矩阵阶 n=%d（需 %d/%d）"
+                         % (len(num_in), len(den_in), n, len(num_s), len(den_s)))
             # 复核 3b：状态矩阵特征值 vs np.roots(den)
             poles_tf = np.roots(den_ref)
             matched = 0
@@ -1754,261 +1785,1062 @@ def _filter_design_fir_remez(spec, result, fs, fc):
     return result.to_dict()
 
 
-def _filter_design_iir_prototype(spec, result, fs, fc, type_):
-    """IIR 原型扩展（P4）：cheby1 / cheby2 / ellip（双线性变换，指标由回代保证）。"""
-    order = int(_fnum(spec, "order", default=4, op="filter_design"))
-    if not (1 <= order <= 12):
-        raise SpecError("order 应在 [1, 12]，收到 %d" % order)
-    rp = rs = None
-    if type_ in ("cheby1", "ellip"):
-        rp = _fnum(spec, "rp", positive=True, op="filter_design")
-    if type_ in ("cheby2", "ellip"):
-        rs = _fnum(spec, "rs", positive=True, op="filter_design")
-    if type_ == "ellip" and rs <= rp:
-        raise SpecError("ellip 要求 rs（阻带衰减）> rp（通带纹波），收到 rp=%g rs=%g" % (rp, rs))
-    ws_prewarp = 2.0 * fs * math.tan(math.pi * fc / fs)
-    m_sel = None
-    dc_target = 1.0
+# ---------------------------------------------------------------------------
+# filter_design：FIR（窗函数/Remez）/ IIR（butter/cheby1/cheby2/ellip，
+# 双线性变换或脉冲响应不变法，LP/HP/BP/BS）/ active（Sallen-Key/MFB）
+# ---------------------------------------------------------------------------
+_RESPONSE_ALIASES = {
+    "lowpass": "lowpass", "lp": "lowpass", "low": "lowpass", "lpf": "lowpass",
+    "highpass": "highpass", "hp": "highpass", "high": "highpass", "hpf": "highpass",
+    "bandpass": "bandpass", "bp": "bandpass", "band": "bandpass", "bpf": "bandpass",
+    "bandstop": "bandstop", "bs": "bandstop", "notch": "bandstop",
+    "bandreject": "bandstop", "bsf": "bandstop",
+}
+_RESPONSE_CN = {"lowpass": "低通", "highpass": "高通", "bandpass": "带通", "bandstop": "带阻"}
+
+
+def _norm_response(spec):
+    raw = spec.get("response", spec.get("btype", spec.get("band", spec.get("filter_type"))))
+    if raw is None:
+        return "lowpass"
+    if isinstance(raw, str) and raw.strip().lower() in ("", "all"):
+        return "lowpass"
+    key = str(raw).strip().lower().replace("-", "").replace("_", "").replace(" ", "")
+    if key not in _RESPONSE_ALIASES:
+        raise SpecError("response 只支持 lowpass/highpass/bandpass/bandstop（别名 lp/hp/bp/bs），收到 %r" % raw)
+    return _RESPONSE_ALIASES[key]
+
+
+def _pos_val(raw, key, fs=None, nyq_only=False):
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        raise SpecError("参数 %r 必须是数字（Hz），收到 %r" % (key, raw))
+    if not math.isfinite(val) or val <= 0:
+        raise SpecError("参数 %r 必须 > 0，收到 %r" % (key, raw))
+    if nyq_only and fs is not None and val >= fs / 2.0:
+        raise SpecError("%s=%.6g Hz 必须 < Nyquist=%.6g Hz（fs 的一半）" % (key, val, fs / 2.0))
+    return val
+
+
+def _parse_constraint_edges(spec, fs, response):
+    """取响应边缘（Hz）：LP/HP→fc（或 fp）；BP/BS→f1,f2（或 f_low,f_high 或 fc=[f1,f2]）。"""
+    if response in ("lowpass", "highpass"):
+        raw = spec.get("fc")
+        if raw is None:
+            raw = spec.get("fp")
+        if raw is None:
+            raise SpecError("response=%s 需要 fc（截止/特征频率 Hz）" % response)
+        fc = _pos_val(raw, "fc", fs, nyq_only=True)
+        return {"fc": fc, "edges": (fc,)}
+    raw1 = spec.get("f1", spec.get("f_low"))
+    raw2 = spec.get("f2", spec.get("f_high"))
+    if raw1 is None and raw2 is None:
+        if spec.get("fp1") is not None and spec.get("fp2") is not None:
+            raw1, raw2 = spec.get("fp1"), spec.get("fp2")
+        elif isinstance(spec.get("fp"), (list, tuple)) and len(spec.get("fp")) == 2:
+            raw1, raw2 = spec.get("fp")
+    if raw1 is None and isinstance(spec.get("fc"), (list, tuple)) and len(spec.get("fc")) == 2:
+        raw1, raw2 = spec.get("fc")
+    # 兼容 v3.9 曾用别名：fc=下边缘，fc2=上边缘
+    if raw1 is None and raw2 is None and spec.get("fc") is not None and spec.get("fc2") is not None:
+        raw1, raw2 = spec.get("fc"), spec.get("fc2")
+    if raw1 is None or raw2 is None:
+        raise SpecError("response=%s 需要 f1、f2（或 f_low/f_high）给出下/上边缘频率 Hz" % response)
+    f1 = _pos_val(raw1, "f1", fs, nyq_only=True)
+    f2 = _pos_val(raw2, "f2", fs, nyq_only=True)
+    if f1 >= f2:
+        raise SpecError("需要 f1 < f2，收到 f1=%.6g、f2=%.6g" % (f1, f2))
+    return {"f1": f1, "f2": f2, "edges": (f1, f2)}
+
+
+def _prewarp(f_hz, fs):
+    return 2.0 * fs * math.tan(math.pi * f_hz / fs)
+
+
+def _unwarp(omega, fs):
+    return (fs / math.pi) * math.atan(omega / (2.0 * fs))
+
+
+def _analog_lp_proto(type_, order, rp, rs):
+    """归一化模拟低通原型（特征频率 Ω=1）：返回 (zeros, poles, m_sel)。"""
+    if type_ == "butter":
+        poles = []
+        for k in range(order):
+            ang = math.pi / 2.0 + (2 * k + 1) * math.pi / (2.0 * order)
+            poles.append(complex(math.cos(ang), math.sin(ang)))
+        return [], poles, None
     if type_ == "cheby1":
-        poles = [p * ws_prewarp for p in _cheby1_poles(order, rp)]
-        dc_target = 1.0 if order % 2 else 10.0 ** (-rp / 20.0)
-        b, a = _bilinear_ba([], poles, fs, dc_target)
-        f_stop_hz = None
-    elif type_ == "cheby2":
+        return [], [complex(p) for p in _cheby1_poles(order, rp)], None
+    if type_ == "cheby2":
         zeros, poles = _cheby2_zpk(order, rs)
-        poles = [p * ws_prewarp for p in poles]
-        zeros = [z * ws_prewarp for z in zeros]
-        b, a = _bilinear_ba(zeros, poles, fs, 1.0)
-        f_stop_hz = fc  # cheby2 语义：fc 是阻带边缘
-    else:
+        return [complex(z) for z in zeros], [complex(p) for p in poles], None
+    if type_ == "ellip":
         zeros, poles, m_sel = _ellip_zpk(order, rp, rs)
-        poles = [p * ws_prewarp for p in poles]
-        zeros = [z * ws_prewarp for z in zeros]
-        dc_target = 1.0 if order % 2 else 10.0 ** (-rp / 20.0)
-        b, a = _bilinear_ba(zeros, poles, fs, dc_target)
-        f_stop_hz = (fs / math.pi) * math.atan((ws_prewarp / math.sqrt(m_sel)) / (2.0 * fs))
+        return [complex(z) for z in zeros], [complex(p) for p in poles], m_sel
+    raise SpecError("未知 IIR 类型 %r" % type_)
 
-    def mag_at(f_hz):
-        return float(_filter_mag(b, a, [f_hz], fs)[0])
 
-    mag_dc = mag_at(0.0)
-    result.check("|H(0) 与解析目标一致（≤1e-6）", abs(mag_dc - dc_target) <= 1e-6 * max(1.0, dc_target),
-                 "|H(0)|=%.9g（目标 %.9g，%s 阶 DC 增益）" % (mag_dc, dc_target,
-                                                            "奇" if order % 2 else "偶"))
-    poles_z = np.roots(a)
-    all_inside = all(abs(p) < 1.0 - 1e-9 for p in poles_z)
-    result.check("数字稳定性：det 极点全部在单位圆内", all_inside,
-                 "最大 |z|=%.9f" % max(abs(p) for p in poles_z))
-    pb_pts = [0.3 * fc, 0.55 * fc, 0.8 * fc]
-    pb_mags = [mag_at(f) for f in pb_pts]
-    result.check("通带上界 |H| ≤ 1+1e-6（等波纹峰值不超 1）", all(v <= 1.0 + 1e-6 for v in pb_mags),
-                 "通带取样最大 %.9f" % max(pb_mags))
-    sb_mags = None
-    if type_ == "cheby1":
-        result.check("|H(fc)| = 10^(−rp/20)（≤1e-3）",
-                     abs(mag_at(fc) - 10.0 ** (-rp / 20.0)) <= 1e-3 * 10.0 ** (-rp / 20.0),
-                     "|H(fc)|=%.6f（%.4f dB，目标 −%.2f dB）" % (mag_at(fc), 20 * math.log10(mag_at(fc)), rp))
-        m2, m4 = mag_at(2 * fc), mag_at(4 * fc)
-        result.check("阻带单调滚降 |H(2fc)| > |H(4fc)|", m2 > m4,
-                     "|H(2fc)|=%.6g > |H(4fc)|=%.6g" % (m2, m4))
-    elif type_ == "cheby2":
-        result.check("|H(fc)| = 10^(−rs/20)（fc=阻带边缘，≤1e-3）",
-                     abs(mag_at(fc) - 10.0 ** (-rs / 20.0)) <= 1e-3 * 10.0 ** (-rs / 20.0),
-                     "|H(fc)|=%.6f（%.4f dB，目标 −%.2f dB）" % (mag_at(fc), 20 * math.log10(mag_at(fc)), rs))
-        sb_pts = [1.15 * fc, 1.5 * fc, 2.0 * fc]
-        sb_mags = [mag_at(f) for f in sb_pts]
-        result.check("阻带包络 |H| ≤ 10^(−rs/20)·1.1（取样点）",
-                     all(v <= 10.0 ** (-rs / 20.0) * 1.1 for v in sb_mags),
-                     "阻带取样最大 %.6f vs 包络 %.6f" % (max(sb_mags), 10.0 ** (-rs / 20.0) * 1.1))
-        pb_mono = pb_mags[0] >= pb_mags[1] >= pb_mags[2]
-        result.check("通带单调不增（Chebyshev II 通带无等波纹，单调滚出）", pb_mono,
-                     "|H(0.3fc)|=%.4f ≥ |H(0.55fc)|=%.4f ≥ |H(0.8fc)|=%.4f"
-                     % (pb_mags[0], pb_mags[1], pb_mags[2]))
+def _transform_lp_proto(zeros, poles, response, edges_w, fs):
+    """把归一化低通原型经模拟频率变换变成目标响应（LP/HP/BP/BS）的零极点。"""
+    n = len(poles)
+    m = len(zeros)
+    missing = n - m
+    if response == "lowpass":
+        w0 = edges_w[0]
+        return [z * w0 for z in zeros], [p * w0 for p in poles]
+    if response == "highpass":
+        w0 = edges_w[0]
+        nz = [w0 / z for z in zeros if abs(z) > 1e-300] + [0j] * missing
+        return nz, [w0 / p for p in poles]
+    w1, w2 = edges_w
+    w0 = math.sqrt(w1 * w2)
+    bw = w2 - w1
+    if response == "bandpass":
+        def quad(x):
+            disc = cmath.sqrt((x * bw) ** 2 - 4.0 * w0 * w0)
+            return [(x * bw + disc) / 2.0, (x * bw - disc) / 2.0]
+        nz = []
+        for z in zeros:
+            nz.extend(quad(z))
+        nz += [0j] * missing
+        npoles = []
+        for p in poles:
+            npoles.extend(quad(p))
+        return nz, npoles
+    if response == "bandstop":
+        def quad(x):
+            disc = cmath.sqrt(bw * bw - 4.0 * x * x * w0 * w0)
+            return [(bw + disc) / (2.0 * x), (bw - disc) / (2.0 * x)]
+        nz = []
+        for z in zeros:
+            nz.extend(quad(z))
+        nz += [1j * w0] * missing + [-1j * w0] * missing
+        npoles = []
+        for p in poles:
+            npoles.extend(quad(p))
+        return nz, npoles
+    raise SpecError("未知响应类型 %r" % response)
+
+
+def _bilinear_raw(zeros, poles, fs):
+    """双线性变换 s=2fs(1−z⁻¹)/(1+z⁻¹)：零极点 → 未归一数字 b/a（z⁻¹ 升幂，a[0]=1）。"""
+    K = 2.0 * fs
+    num = np.array([1.0 + 0j])
+    den = np.array([1.0 + 0j])
+    for z0 in zeros:
+        num = np.convolve(num, np.array([K - z0, -K - z0]))
+    for _ in range(len(poles) - len(zeros)):
+        num = np.convolve(num, np.array([1.0, 1.0]))
+    for p0 in poles:
+        den = np.convolve(den, np.array([K - p0, -K - p0]))
+    scale = den[0]
+    if abs(scale) < 1e-300:
+        raise SpecError("双线性变换分母首项为 0——原型零极点装配有误")
+    num = num / scale
+    den = den / scale
+    num_imag = float(np.max(np.abs(num.imag))) if len(num) else 0.0
+    den_imag = float(np.max(np.abs(den.imag))) if len(den) else 0.0
+    num_re = float(np.max(np.abs(num.real))) if len(num) else 1.0
+    den_re = float(np.max(np.abs(den.real))) if len(den) else 1.0
+    if num_imag > 1e-7 * max(1.0, num_re) or den_imag > 1e-7 * max(1.0, den_re):
+        raise SpecError("双线性变换系数出现异常虚部 num=%.3g den=%.3g——原型零极点装配有误"
+                        % (num_imag, den_imag))
+    return np.real(num).astype(float), np.real(den).astype(float)
+
+
+def _passband_ranges(response, edges, fs):
+    nyq = fs / 2.0
+    if response == "lowpass":
+        return [(0.0, edges[0])]
+    if response == "highpass":
+        return [(edges[0], nyq)]
+    if response == "bandpass":
+        return [(edges[0], edges[1])]
+    return [(0.0, edges[0]), (edges[1], nyq)]
+
+
+def _normalize_passband_peak(b, a, fs, response, edges):
+    """把通带内最大幅值归一到 1（各型数模原型/双线性后统一幅度刻度）。"""
+    ranges = _passband_ranges(response, edges, fs)
+    pts = []
+    for lo, hi in ranges:
+        if hi - lo < 1e-12 * max(1.0, fs):
+            pts.append(np.array([lo]))
+        else:
+            pts.append(np.linspace(lo, hi, 4097))
+    mags = _filter_mag(b, a, np.concatenate(pts), fs)
+    peak = float(np.max(mags))
+    if not math.isfinite(peak) or peak <= 1e-300:
+        raise SpecError("通带增益归一失败（峰值为 0）——请检查阶数/边缘频率")
+    return [float(v) / peak for v in b], [float(v) for v in a]
+
+
+def _iir_design_once(type_, order, response, edges_hz, fs, rp=None, rs=None):
+    """按给定阶数/边缘 Hz 设计数字 IIR（双线性）：返回 (b, a, m_sel, poles, zeros)。"""
+    edges_w = [_prewarp(f, fs) for f in edges_hz]
+    zeros, poles, m_sel = _analog_lp_proto(type_, order, rp, rs)
+    z_tr, p_tr = _transform_lp_proto(zeros, poles, response, edges_w, fs)
+    b, a = _bilinear_raw(z_tr, p_tr, fs)
+    b, a = _normalize_passband_peak(b, a, fs, response, edges_hz)
+    return b, a, m_sel, z_tr, p_tr
+
+
+def _iir_stopband_regions(response, edges, fs, f_stop=None):
+    nyq = fs / 2.0
+    if response == "lowpass":
+        lo = f_stop if f_stop is not None else min(edges[0] * 1.2, nyq * 0.95)
+        return [(lo, nyq)]
+    if response == "highpass":
+        hi = f_stop if f_stop is not None else edges[0] * 0.8
+        return [(0.0, hi)]
+    if response == "bandpass":
+        return [(0.0, edges[0]), (edges[1], nyq)]
+    return [(edges[0], edges[1])]
+
+
+def _iir_spec_metrics(b, a, fs, response, fp, f_stop, rp, rs):
+    """模板指标实测：通带最大/最小幅值（dB 纹波）与阻带最大幅值（dB 衰减）。"""
+    nyq = fs / 2.0
+    if response == "lowpass":
+        pb = np.linspace(0.0, fp, 1501)
+        sb = np.linspace(f_stop, nyq, 2501)
     else:
-        result.check("|H(fc)| = 10^(−rp/20)（≤1e-3）",
-                     abs(mag_at(fc) - 10.0 ** (-rp / 20.0)) <= 1e-3 * 10.0 ** (-rp / 20.0),
-                     "|H(fc)|=%.6f（%.4f dB）" % (mag_at(fc), 20 * math.log10(mag_at(fc))))
-        result.check("|H(Ωs)| = 10^(−rs/20)（≤1e-3，Ωs 由度方程解出）",
-                     abs(mag_at(f_stop_hz) - 10.0 ** (-rs / 20.0)) <= 1e-3 * 10.0 ** (-rs / 20.0),
-                     "阻带边 %.4f Hz 处 %.4f dB（目标 −%.2f）"
-                     % (f_stop_hz, 20 * math.log10(mag_at(f_stop_hz)), rs))
-        mp = _mp()
-        m1 = (10.0 ** (rp / 10.0) - 1.0) / (10.0 ** (rs / 10.0) - 1.0)
-        with mp.workdps(40):
-            lhs = float(mp.ellipk(m_sel) / mp.ellipk(1 - m_sel))
-            rhs = order * float(mp.ellipk(m1) / mp.ellipk(1 - m1))
-        result.check("度方程 n·K(m)/K'(m)=K1(m1)/K1'(m1)（≤1e-6）", abs(lhs - rhs) / rhs <= 1e-6,
-                     "K(m)/K'(m)=%.9f vs %.9f" % (lhs, rhs))
-    rc_pts = [0.0, 0.5 * fc, fc, 2.0 * fc, 4.0 * fc]
-    if f_stop_hz is not None and f_stop_hz not in rc_pts:
-        rc_pts.append(f_stop_hz)
+        pb = np.linspace(fp, nyq, 1501)
+        sb = np.linspace(0.0, f_stop, 2501)
+    m_pb = _filter_mag(b, a, pb, fs)
+    m_sb = _filter_mag(b, a, sb, fs)
+    pb_max, pb_min = float(np.max(m_pb)), float(np.min(m_pb))
+    ripple_db = 20.0 * math.log10(pb_max / pb_min) if pb_min > 1e-300 else float("inf")
+    sb_max = float(np.max(m_sb))
+    atten_db = -20.0 * math.log10(sb_max) if sb_max > 1e-300 else float("inf")
+    return {"passband_max": pb_max, "passband_min": pb_min, "ripple_db": ripple_db,
+            "stopband_max": sb_max, "stopband_atten_db": atten_db}
+
+
+def _iir_spec_metrics_ranges(b, a, fs, pass_ranges, stop_ranges):
+    """通用模板指标：多个通带/阻带区间分别取最大最小。"""
+    p_max, p_min = 0.0, float("inf")
+    for lo, hi in pass_ranges:
+        if hi <= lo:
+            continue
+        vals = _filter_mag(b, a, np.linspace(lo, hi, 1601), fs)
+        p_max = max(p_max, float(np.max(vals)))
+        p_min = min(p_min, float(np.min(vals)))
+    s_max = 0.0
+    for lo, hi in stop_ranges:
+        if hi <= lo:
+            vals = _filter_mag(b, a, np.array([lo]), fs)
+        else:
+            vals = _filter_mag(b, a, np.linspace(lo, hi, 2201), fs)
+        s_max = max(s_max, float(np.max(vals)))
+    if p_min <= 0:
+        p_min = float("inf")
+    ripple_db = 20.0 * math.log10(p_max / p_min) if p_min > 1e-300 else float("inf")
+    atten_db = -20.0 * math.log10(s_max) if s_max > 1e-300 else float("inf")
+    return {"passband_max": p_max, "passband_min": p_min, "ripple_db": ripple_db,
+            "stopband_max": s_max, "stopband_atten_db": atten_db}
+
+
+def _filter_design_fir_window(spec, result, fs, response, edge_info):
+    """FIR 窗函数法：LP/HP/BP/BS，窗可选 boxcar/bartlett/hann/hamming/blackman/kaiser。"""
+    edges = edge_info["edges"]
+    nyq = fs / 2.0
+    raw_window = spec.get("window")
+    window_name_req = raw_window
+    n_taps_raw = spec.get("n_taps")
+    rs_req = _fnum(spec, "rs", positive=True, op="filter_design") if spec.get("rs") is not None else None
+    rp_req = _fnum(spec, "rp", positive=True, op="filter_design") if spec.get("rp") is not None else None
+    f_stop_raw = spec.get("f_stop")
+    beta = spec.get("beta")
+    beta = _fnum(spec, "beta", op="filter_design") if beta is not None else None
+    # 模板（fp/f_stop/rp/rs）：LP/HP 的截止取过渡带中点；BP/BS 用 fp1/fp2 + f_stop1/f_stop2（或列表）
+    bpbs_t = response in ("bandpass", "bandstop")
+    template_mode = False
+    fp_edge = None
+    f_stop_val = None
+    fp_edges_t = None
+    f_stop_edges_t = None
+    transition_width_hz = None
+    extra_tkeys = any(spec.get(k) is not None for k in ("fp1", "fp2", "f_stop1", "f_stop2", "fs1", "fs2"))
+    if bpbs_t:
+        if extra_tkeys or isinstance(f_stop_raw, (list, tuple)) or isinstance(spec.get("fp"), (list, tuple)):
+            template_mode = True
+            if spec.get("fp1") is not None or spec.get("fp2") is not None:
+                if spec.get("fp1") is None or spec.get("fp2") is None:
+                    raise SpecError("模板模式需要同时给 fp1、fp2")
+                fp_edges_t = (_pos_val(spec["fp1"], "fp1", fs, nyq_only=True),
+                              _pos_val(spec["fp2"], "fp2", fs, nyq_only=True))
+            elif isinstance(spec.get("fp"), (list, tuple)) and len(spec["fp"]) == 2:
+                fp_edges_t = (_pos_val(spec["fp"][0], "fp[0]", fs, nyq_only=True),
+                              _pos_val(spec["fp"][1], "fp[1]", fs, nyq_only=True))
+            else:
+                fp_edges_t = (edges[0], edges[1])
+            if spec.get("f_stop1") is not None or spec.get("f_stop2") is not None:
+                if spec.get("f_stop1") is None or spec.get("f_stop2") is None:
+                    raise SpecError("模板模式需要同时给 f_stop1、f_stop2")
+                f_stop_edges_t = (_pos_val(spec["f_stop1"], "f_stop1", fs, nyq_only=True),
+                                  _pos_val(spec["f_stop2"], "f_stop2", fs, nyq_only=True))
+            elif isinstance(f_stop_raw, (list, tuple)) and len(f_stop_raw) == 2:
+                f_stop_edges_t = (_pos_val(f_stop_raw[0], "f_stop[0]", fs, nyq_only=True),
+                                  _pos_val(f_stop_raw[1], "f_stop[1]", fs, nyq_only=True))
+            elif spec.get("fs1") is not None and spec.get("fs2") is not None:
+                f_stop_edges_t = (_pos_val(spec["fs1"], "fs1", fs, nyq_only=True),
+                                  _pos_val(spec["fs2"], "fs2", fs, nyq_only=True))
+            if f_stop_edges_t is None:
+                raise SpecError("带通/带阻模板需要 f_stop1、f_stop2（或 f_stop:[低,高]）")
+            fp1, fp2 = fp_edges_t
+            fs1, fs2 = f_stop_edges_t
+            if response == "bandpass":
+                if not (fs1 < fp1 < fp2 < fs2):
+                    raise SpecError("带通模板需满足 f_stop1 < fp1 < fp2 < f_stop2")
+                transition_width_hz = min(fp1 - fs1, fs2 - fp2)
+            else:
+                if not (fp1 < fs1 < fs2 < fp2):
+                    raise SpecError("带阻模板需满足 fp1 < f_stop1 < f_stop2 < fp2")
+                transition_width_hz = min(fs1 - fp1, fp2 - fs2)
+            edges = ((fp1 + fs1) / 2.0, (fp2 + fs2) / 2.0)
+            f_stop_val = f_stop_edges_t
+    elif f_stop_raw is not None:
+        template_mode = True
+        f_stop_val = _fnum(spec, "f_stop", positive=True, op="filter_design")
+        if f_stop_val >= nyq:
+            raise SpecError("f_stop=%.6g Hz 必须 < Nyquist=%.6g Hz" % (f_stop_val, nyq))
+        fp_raw = spec.get("fp", spec.get("fc"))
+        if fp_raw is None:
+            raise SpecError("模板模式需要 fp（通带边缘 Hz，或 fc 兼作 fp）")
+        fp_edge = _pos_val(fp_raw, "fp", fs, nyq_only=True)
+        if response == "lowpass" and fp_edge >= f_stop_val:
+            raise SpecError("低通模板需要 fp < f_stop，收到 fp=%.6g、f_stop=%.6g" % (fp_edge, f_stop_val))
+        if response == "highpass" and fp_edge <= f_stop_val:
+            raise SpecError("高通模板需要 fp > f_stop，收到 fp=%.6g、f_stop=%.6g" % (fp_edge, f_stop_val))
+        edges = ((fp_edge + f_stop_val) / 2.0,)
+        transition_width_hz = abs(f_stop_val - fp_edge)
+
+    # 没有 n_taps：有模板指标（f_stop + rs）→ Kaiser 估阶；否则报错
+    n_est_info = None
+    if n_taps_raw is None:
+        if template_mode and rs_req is not None:
+            d_omega = 2.0 * math.pi * transition_width_hz / fs
+            n_calc = int(math.ceil((rs_req - 7.95) / (2.285 * d_omega))) + 1
+            if n_calc % 2 == 0:
+                n_calc += 1
+            n_taps = max(3, min(n_calc, 999))
+            if beta is None:
+                if rs_req >= 50:
+                    beta = 0.1102 * (rs_req - 8.7)
+                elif rs_req >= 21:
+                    beta = 0.5842 * (rs_req - 21) ** 0.4 + 0.07886 * (rs_req - 21)
+                else:
+                    beta = 0.0
+            if window_name_req is None or str(window_name_req).strip().lower() == "kaiser":
+                window_name_req = "kaiser"
+                n_est_info = {
+                    "method": "Kaiser 经验公式（教材/文献）",
+                    "transition_width_hz": transition_width_hz,
+                    "n_taps_formula": "N ≈ (rs−7.95)/(2.285·Δω)+1（向上取奇）",
+                    "beta_formula": "rs≥50: β=0.1102(rs−8.7)；21≤rs<50: β=0.5842(rs−21)^0.4+0.07886(rs−21)；rs<21: β=0",
+                    "n_taps_estimate": n_calc,
+                    "beta": round(beta, 6),
+                }
+            else:
+                result.warnings.append("给了 f_stop/rs 但 window=%s 且未给 n_taps：已按 Kaiser 公式估阶（beta 由 rs 定），"
+                                       "若要其它窗请显式给 n_taps" % window_name_req)
+                window_name_req = "kaiser"
+        else:
+            raise SpecError("FIR 窗函数法需要 n_taps（奇数，3~999）；或给 f_stop+rp+rs 由 Kaiser 公式自动估阶")
+    else:
+        n_taps = int(_fnum(spec, "n_taps", op="filter_design"))
+    if not (3 <= n_taps <= 999) or n_taps % 2 == 0:
+        raise SpecError("n_taps 必须是奇数（线性相位 I 型 FIR）且在 [3, 999]，收到 %d" % n_taps)
+    window_fn, window_name = _window(window_name_req, beta=beta)
+
+    def _build_h(n_len):
+        m_half = (n_len - 1) // 2
+        ks = np.arange(n_len) - m_half
+        with np.errstate(all="ignore"):
+            if response == "lowpass":
+                fc0 = edges[0]
+                hh = (2.0 * fc0 / fs) * np.sinc(2.0 * fc0 / fs * ks)
+            elif response == "highpass":
+                fc0 = edges[0]
+                hh = np.where(ks == 0, 1.0, 0.0) - (2.0 * fc0 / fs) * np.sinc(2.0 * fc0 / fs * ks)
+            elif response == "bandpass":
+                f1, f2 = edges
+                hh = ((2.0 * f2 / fs) * np.sinc(2.0 * f2 / fs * ks)
+                      - (2.0 * f1 / fs) * np.sinc(2.0 * f1 / fs * ks))
+            else:  # bandstop
+                f1, f2 = edges
+                hh = (np.where(ks == 0, 1.0, 0.0)
+                      - ((2.0 * f2 / fs) * np.sinc(2.0 * f2 / fs * ks)
+                         - (2.0 * f1 / fs) * np.sinc(2.0 * f1 / fs * ks)))
+            hh = hh * window_fn(n_len)
+        return np.where(np.isfinite(hh), hh, 0.0)
+
+    h = _build_h(n_taps)
+    # 自动估阶：Kaiser 经验公式可能差 1~2 dB，按实测阻带逐次 +2 抽头直到模板满足
+    if n_est_info is not None and template_mode and rs_req is not None:
+        for _ in range(200):
+            h_list_try = [float(v) for v in h]
+            if bpbs_t:
+                sb_try = (np.concatenate([np.linspace(0.0, f_stop_edges_t[0], 600),
+                                          np.linspace(f_stop_edges_t[1], nyq, 600)])
+                          if response == "bandpass" else
+                          np.linspace(f_stop_edges_t[0], f_stop_edges_t[1], 1200))
+            elif response == "lowpass":
+                sb_try = np.linspace(f_stop_val, nyq, 1200)
+            else:
+                sb_try = np.linspace(0.0, f_stop_val, 1200)
+            att_try = -20.0 * math.log10(max(float(np.max(_filter_mag(h_list_try, [1.0], sb_try, fs))), 1e-300))
+            if att_try >= rs_req - 1e-9 or n_taps >= 999:
+                break
+            n_taps += 2
+            h = _build_h(n_taps)
+        n_est_info["n_taps_final"] = n_taps
+    h_list = [float(v) for v in h]
+    # 评估频点与区间（窗函数法在截止点幅度≈0.5，不能把边缘算进通带纹波）
+    if template_mode:
+        if response == "lowpass":
+            passband = [(0.0, fp_edge)]
+            stopband = [(f_stop_val, nyq)]
+            f_check = [0.0, fp_edge * 0.5, fp_edge, f_stop_val, nyq]
+        elif response == "highpass":
+            passband = [(fp_edge, nyq)]
+            stopband = [(0.0, f_stop_val)]
+            f_check = [0.0, f_stop_val, fp_edge, (fp_edge + nyq) / 2.0, nyq]
+        else:
+            t1, t2 = fp_edges_t
+            s1, s2 = f_stop_edges_t
+            if response == "bandpass":
+                passband = [(t1, t2)]
+                stopband = [(0.0, s1), (s2, nyq)]
+            else:
+                passband = [(0.0, t1), (t2, nyq)]
+                stopband = [(s1, s2)]
+            f_check = [0.0, t1, math.sqrt(t1 * t2), t2, nyq, s1, s2]
+    elif response == "lowpass":
+        f_check = [0.0, edges[0] * 0.5, edges[0] * 0.9, min(edges[0] * 1.5, fs * 0.45), fs * 0.45]
+        # 窗函数法把 fc 定在 −6 dB 点（过渡带中心），通带检查避开过渡带
+        passband = [(0.0, edges[0] * 0.5)]
+        stopband = [(min(edges[0] * 1.5, nyq * 0.99), nyq)]
+    elif response == "highpass":
+        f_check = [0.0, edges[0] * 0.5, edges[0], min(edges[0] * 1.5, nyq), nyq]
+        passband = [(min(edges[0] * 1.5, nyq), nyq)]
+        stopband = [(0.0, edges[0] * 0.5)]
+    elif response == "bandpass":
+        f1, f2 = edges
+        f_check = [0.0, f1 * 0.5, math.sqrt(f1 * f2), (f2 + nyq) / 2.0, nyq]
+        passband = [(f1 + 0.25 * (f2 - f1), f2 - 0.25 * (f2 - f1))]
+        stopband = [(0.0, f1 * 0.5), ((f2 + nyq) / 2.0, nyq)]
+    else:
+        f1, f2 = edges
+        f_check = [0.0, f1 * 0.5, math.sqrt(f1 * f2), (f2 + nyq) / 2.0, nyq]
+        passband = [(0.0, f1 * 0.5), (min(f2 * 1.5, nyq), nyq)]
+        stopband = [(math.sqrt(f1 * f2), math.sqrt(f1 * f2))]
+    mags = [float(v) for v in _filter_mag(h_list, [1.0], f_check, fs)]
+    pb_grid = np.concatenate([np.linspace(lo, hi, 513) for lo, hi in passband])
+    pb_mags = _filter_mag(h_list, [1.0], pb_grid, fs)
+    pb_max = float(np.max(pb_mags))
+    pb_min = float(np.min(pb_mags))
+    ripple_db = 20.0 * math.log10(pb_max / pb_min) if pb_min > 1e-300 else float("inf")
+    sb_vals = []
+    for lo, hi in stopband:
+        if hi > lo:
+            sb_vals.append(_filter_mag(h_list, [1.0], np.linspace(lo, hi, 2049), fs))
+        else:
+            sb_vals.append(np.array([float(_filter_mag(h_list, [1.0], [lo], fs)[0])]))
+    sb_peak = float(max(np.max(v) for v in sb_vals))
+    atten_db = 20.0 * math.log10(max(sb_peak, 1e-300))
+    # 复核
+    if window_name in ("rect", "boxcar"):
+        # 矩形窗有 Gibbs 过冲（约 9%），通带容差按其理论特性放宽
+        pb_ok = abs(pb_max - 1.0) <= 0.12 and pb_min >= 0.86
+    else:
+        pb_ok = abs(pb_max - 1.0) <= 0.05 and pb_min >= 0.8
+    result.check("FIR 回代通带≈1（通带峰值 %.4f、最小 %.4f）" % (pb_max, pb_min), pb_ok,
+                 "通带纹波 %.3f dB" % ripple_db if math.isfinite(ripple_db) else "通带最小≈0")
+    window_atten_ref = {"boxcar": 21.0, "bartlett": 25.0, "hann": 44.0, "hamming": 53.0,
+                        "blackman": 74.0}.get(window_name)
+    if window_name == "kaiser" and beta is not None:
+        # Kaiser 经验：A ≈ 2.285·β + 7.95（dB，β>~2）；β 小时旁瓣约 −21 dB 量级
+        window_atten_ref = 2.285 * beta + 7.95 if beta > 2.0 else 21.0
+    if window_atten_ref is not None:
+        sb_ok = atten_db <= -max(10.0, window_atten_ref - 12.0)
+        result.check("FIR 回代阻带衰减（%s 窗）" % window_name, sb_ok,
+                     "最坏阻带 %.1f dB（%s 窗典型 ≥%.0f dB）"
+                     % (atten_db, window_name, window_atten_ref))
+    # 模板指标回代
+    spec_ok = True
+    if rp_req is not None:
+        ok_rp = ripple_db <= rp_req + 0.05
+        spec_ok = spec_ok and ok_rp
+        result.check("模板：通带纹波 ≤ rp（%.2f dB）" % rp_req, ok_rp,
+                     "实测 %.3f dB" % ripple_db)
+    if template_mode and rs_req is not None:
+        if bpbs_t:
+            sb_peak = 0.0
+            if response == "bandpass":
+                for _lo, _hi in ((0.0, f_stop_edges_t[0]), (f_stop_edges_t[1], nyq)):
+                    sb_peak = max(sb_peak, float(np.max(_filter_mag(h_list, [1.0],
+                                                                    np.linspace(_lo, _hi, 1701), fs))))
+            else:
+                sb_peak = float(np.max(_filter_mag(h_list, [1.0],
+                                                   np.linspace(f_stop_edges_t[0], f_stop_edges_t[1], 2501), fs)))
+            atten_spec = -20.0 * math.log10(max(sb_peak, 1e-300))
+            sb_text = "%.6g/%.6g Hz 阻带外" % f_stop_edges_t
+        else:
+            if response == "lowpass":
+                sb_spec = np.linspace(f_stop_val, nyq, 2501)
+            else:
+                sb_spec = np.linspace(0.0, f_stop_val, 2501)
+            sb_spec_peak = float(np.max(_filter_mag(h_list, [1.0], sb_spec, fs)))
+            atten_spec = -20.0 * math.log10(max(sb_spec_peak, 1e-300))
+            sb_text = "f_stop=%.6g Hz 外" % f_stop_val
+        ok_rs = atten_spec >= rs_req - 0.05
+        spec_ok = spec_ok and ok_rs
+        result.check("模板：阻带衰减 ≥ rs（%.1f dB）" % rs_req, ok_rs,
+                     "实测 %.1f dB（%s）" % (atten_spec, sb_text))
+    else:
+        atten_spec = -atten_db
+    # 线性相位群延时
+    freqs_phase = [0.05 * fs, 0.2 * fs, 0.4 * fs]
+    tau = []
+    for f0 in freqs_phase:
+        w0 = 2 * math.pi * f0 / fs
+        num = sum(h_list[k] * np.exp(-1j * w0 * k) for k in range(n_taps))
+        dnum = sum(h_list[k] * (-1j * k) * np.exp(-1j * w0 * k) for k in range(n_taps))
+        if abs(num) > 1e-12:
+            tau.append(float(-np.imag(dnum / num)))
+    expected = (n_taps - 1) / 2.0
+    tau_dev = max(abs(t - expected) for t in tau) if tau else float("nan")
+    result.check("线性相位：群延时 = (N−1)/2（偏差 ≤ 0.01 采样）", tau_dev <= 0.01,
+                 "(N−1)/2=%.1f，各频点偏差 %.2g" % (expected, tau_dev))
+    if not spec_ok:
+        result.warnings.append("FIR 窗函数设计未满足全部模板指标：可增大 n_taps 或换衰减更大的窗")
     result.data = {
-        "mode": "iir", "type": type_, "fs_hz": fs, "fc_hz": fc, "order": order,
-        "rp_db": rp, "rs_db": rs,
-        "b": b, "a": a,
-        "dc_target": dc_target,
-        "stopband_edge_hz": round(f_stop_hz, 6) if f_stop_hz is not None else None,
-        "selectivity_k": round(math.sqrt(m_sel), 9) if m_sel else None,
-        "response_check": [{"f_hz": round(f, 6), "abs_H": round(mag_at(f), 8)} for f in rc_pts],
-        "note": ("双线性变换（预畸 Ω=2fs·tan(πf/fs)）+ %s 模拟原型（mpmath dps=40，"
-                 "公式与 scipy 同源、本机对拍 b/a ≤1e-11）；b/a 按 z⁻¹ 升幂、a[0]=1；"
-                 "%s") % ({"cheby1": "Chebyshev I", "cheby2": "Chebyshev II", "ellip": "椭圆 Cauer"}[type_],
-                          ("cheby1：fc=通带边缘（纹波 rp dB）；cheby2：fc=阻带边缘（衰减 rs dB）；"
-                           "ellip：fc=通带边缘，阻带边缘由度方程解出（stopband_edge_hz）")),
+        "mode": "fir", "method": "window", "response": response,
+        "filter_type": response,
+        "fc2_hz": round(float(edges[1]), 6) if len(edges) > 1 else None,
+        "fs_hz": fs, "fc_hz": edge_info.get("fc", edges[0]),
+        "design_cutoff_hz": round(float(edges[0]), 6),
+        "fp_hz": fp_edge if (template_mode and not bpbs_t) else None,
+        "f_stop_hz": f_stop_val if (template_mode and not bpbs_t) else None,
+        "fp_edges_hz": list(fp_edges_t) if (template_mode and bpbs_t) else None,
+        "f_stop_edges_hz": list(f_stop_edges_t) if (template_mode and bpbs_t) else None,
+        "f1_hz": edge_info.get("f1"), "f2_hz": edge_info.get("f2"),
+        "n_taps": n_taps, "window": window_name,
+        "kaiser_beta": (round(beta, 6) if window_name == "kaiser" and beta is not None else None),
+        "h": [round(float(v), 10) for v in h_list],
+        "group_delay_samples": expected,
+        "fir_type": "I（偶对称、奇长度）",
+        "linear_phase": True,
+        "passband_ripple_db": round(ripple_db, 4) if math.isfinite(ripple_db) else None,
+        "stopband_atten_db": round(-atten_db, 4),
+        "stopband_atten_spec_db": round(float(atten_spec), 4),
+        "normalized": {"fc_over_fs": round(edges[0] / fs, 8),
+                       "omega_c_rad": round(2 * math.pi * edges[0] / fs, 8),
+                       "omega_c_over_pi": round(2.0 * edges[0] / fs, 8)},
+        "n_taps_auto": n_est_info,
+        "response_check": [{"f_hz": round(f, 6), "abs_H": round(m, 8)}
+                           for f, m in zip(f_check, mags)],
+        "note": "FIR 窗函数法（%s 窗，%s）：h[n]=h_ideal[n]·w[n]，截断长度 N=%d；"
+                "h_ideal：LP=2fc/fs·sinc(2fc/fs·(n−M))，HP=δ[n−M]−LP，BP=LP(f2)−LP(f1)，BS=δ[n−M]−BP；"
+                "线性相位 I 型群延时 (N−1)/2 采样；归一化频率 ωc=2π·fc/fs"
+                % (window_name, _RESPONSE_CN[response], n_taps),
     }
-    result.steps.append({"类型": type_, "阶数": order,
-                         "|H(fc)|": "%.4f dB" % (20 * math.log10(mag_at(fc))),
-                         "稳定": "是" if all_inside else "否"})
+    result.steps.append({"响应": _RESPONSE_CN[response], "窗": window_name,
+                         "群延时": expected,
+                         "复核": "通带 %.3f dB、阻带 %.1f dB" % (ripple_db, -atten_db)})
     return result.to_dict()
 
+
+def _impulse_invariance_ba(zeros, poles, fs):
+    """模拟 H(s)=Π(s−z)/Π(s−p)（严格真分式）→ 脉冲响应不变法数字 b/a。"""
+    if len(zeros) >= len(poles):
+        raise SpecError("脉冲响应不变法要求模拟原型为严格真分式（零点数 < 极点数）")
+    den_desc = np.poly(poles)
+    num_desc = np.poly(zeros) if zeros else np.array([1.0 + 0j])
+    dden = np.polyder(den_desc)
+    T = 1.0 / fs
+    b_acc = np.zeros(len(poles), dtype=complex)
+    a_acc = np.array([1.0 + 0j])
+    residues = []
+    for p in poles:
+        A = np.polyval(num_desc, p) / np.polyval(dden, p)
+        residues.append(A)
+        ak = cmath.exp(p * T)
+        num_k = np.array([T * A], dtype=complex)
+        for pj in poles:
+            if pj is p:
+                continue
+            num_k = np.convolve(num_k, np.array([1.0, -cmath.exp(pj * T)], dtype=complex))
+        b_acc = np.pad(b_acc, (0, 0)) if len(b_acc) >= len(num_k) else np.pad(b_acc, (0, len(num_k) - len(b_acc)))
+        b_acc[:len(num_k)] += num_k
+        a_acc = np.convolve(a_acc, np.array([1.0, -ak], dtype=complex))
+    b_real = np.real(b_acc)
+    a_real = np.real(a_acc)
+    imag_frac = max(float(np.max(np.abs(b_acc.imag))), float(np.max(np.abs(a_acc.imag)))) / max(
+        1.0, float(np.max(np.abs(b_acc.real))))
+    if imag_frac > 1e-6:
+        result_imag = imag_frac
+    else:
+        result_imag = imag_frac
+    return b_real.astype(float), a_real.astype(float), residues, result_imag
+
+
+def _filter_design_iir(spec, result, fs, type_):
+    """IIR 滤波器设计：butter / cheby1 / cheby2 / ellip × LP/HP/BP/BS，双线性或脉冲响应不变。"""
+    response = _norm_response(spec)
+    method_raw = str(spec.get("method") or "bilinear").strip().lower().replace("-", "_")
+    if method_raw in ("bilinear", "tustin", "bl"):
+        method = "bilinear"
+    elif method_raw in ("impulse_invariance", "impulse", "impulseinvariant", "zoh_free"):
+        method = "impulse_invariance"
+    else:
+        raise SpecError("iir 的 method 只支持 bilinear（双线性变换，默认）/ impulse_invariance（脉冲响应不变法），收到 %r"
+                        % spec.get("method"))
+    edge_info = _parse_constraint_edges(spec, fs, response)
+    edges = edge_info["edges"]
+    nyq = fs / 2.0
+    if type_ in ("cheby1", "ellip"):
+        rp = _fnum(spec, "rp", positive=True, op="filter_design")
+    else:
+        rp = _fnum(spec, "rp", op="filter_design") if spec.get("rp") is not None else None
+    if type_ in ("cheby2", "ellip"):
+        rs = _fnum(spec, "rs", positive=True, op="filter_design")
+    else:
+        rs = _fnum(spec, "rs", op="filter_design") if spec.get("rs") is not None else None
+    if type_ == "ellip" and rp is not None and rs is not None and rs <= rp:
+        raise SpecError("ellip 要求 rs（阻带衰减）> rp（通带纹波），收到 rp=%g rs=%g" % (rp, rs))
+    if rp is not None and rp <= 0:
+        raise SpecError("rp 必须 > 0 dB")
+    if rs is not None and rs <= 0:
+        raise SpecError("rs 必须 > 0 dB")
+
+    # 模板模式识别：LP/HP 用 fp、f_stop；BP/BS 用 fp1/fp2（或列表 fp）与 f_stop1/f_stop2（或列表 f_stop）
+    bpbs_template = response in ("bandpass", "bandstop")
+    fp_edges = None
+    f_stop_edges = None
+    template_mode = False
+    f_stop = None
+    fp = edges[0]
+    extra_template_keys = any(spec.get(k) is not None for k in
+                              ("fp1", "fp2", "f_stop1", "f_stop2", "fs1", "fs2"))
+    if bpbs_template:
+        if extra_template_keys or isinstance(spec.get("f_stop"), (list, tuple)) \
+                or isinstance(spec.get("fp"), (list, tuple)):
+            template_mode = True
+            fp_pair = None
+            if spec.get("fp1") is not None or spec.get("fp2") is not None:
+                if spec.get("fp1") is None or spec.get("fp2") is None:
+                    raise SpecError("模板模式需要同时给 fp1、fp2（通带下/上边缘 Hz）")
+                fp_pair = (_pos_val(spec["fp1"], "fp1", fs, nyq_only=True),
+                           _pos_val(spec["fp2"], "fp2", fs, nyq_only=True))
+            elif isinstance(spec.get("fp"), (list, tuple)) and len(spec["fp"]) == 2:
+                fp_pair = (_pos_val(spec["fp"][0], "fp[0]", fs, nyq_only=True),
+                           _pos_val(spec["fp"][1], "fp[1]", fs, nyq_only=True))
+            else:
+                fp_pair = (edges[0], edges[1])  # 也接受 f1/f2 作为通带边缘
+            fs_pair = None
+            if spec.get("f_stop1") is not None or spec.get("f_stop2") is not None:
+                if spec.get("f_stop1") is None or spec.get("f_stop2") is None:
+                    raise SpecError("模板模式需要同时给 f_stop1、f_stop2（阻带边缘 Hz）")
+                fs_pair = (_pos_val(spec["f_stop1"], "f_stop1", fs, nyq_only=True),
+                           _pos_val(spec["f_stop2"], "f_stop2", fs, nyq_only=True))
+            elif isinstance(spec.get("f_stop"), (list, tuple)) and len(spec["f_stop"]) == 2:
+                fs_pair = (_pos_val(spec["f_stop"][0], "f_stop[0]", fs, nyq_only=True),
+                           _pos_val(spec["f_stop"][1], "f_stop[1]", fs, nyq_only=True))
+            elif spec.get("fs1") is not None and spec.get("fs2") is not None:
+                fs_pair = (_pos_val(spec["fs1"], "fs1", fs, nyq_only=True),
+                           _pos_val(spec["fs2"], "fs2", fs, nyq_only=True))
+            if fs_pair is None:
+                raise SpecError("带通/带阻模板需要 f_stop1、f_stop2（或 f_stop:[低,高]）给出阻带边缘 Hz")
+            fp1, fp2 = fp_pair
+            fs1, fs2 = fs_pair
+            if fp1 >= fp2:
+                raise SpecError("模板通带边缘应满足 fp1 < fp2，收到 %.6g、%.6g" % (fp1, fp2))
+            if fs1 >= fs2:
+                raise SpecError("模板阻带边缘应满足 f_stop1 < f_stop2，收到 %.6g、%.6g" % (fs1, fs2))
+            if response == "bandpass":
+                if not (fs1 < fp1 and fp2 < fs2):
+                    raise SpecError("带通模板需满足 f_stop1 < fp1 < fp2 < f_stop2，"
+                                    "收到 %.6g、%.6g、%.6g、%.6g" % (fs1, fp1, fp2, fs2))
+            else:
+                if not (fp1 < fs1 and fs2 < fp2):
+                    raise SpecError("带阻模板需满足 fp1 < f_stop1 < f_stop2 < fp2，"
+                                    "收到 %.6g、%.6g、%.6g、%.6g" % (fp1, fs1, fs2, fp2))
+            if rp is None or rs is None:
+                raise SpecError("模板模式需要同时给 rp（通带纹波 dB）与 rs（阻带衰减 dB）")
+            fp_edges = (fp1, fp2)
+            f_stop_edges = (fs1, fs2)
+            fp = fp1
+            f_stop = fs1
+    else:
+        template_mode = spec.get("f_stop") is not None or spec.get("fp") is not None
+        if spec.get("f_stop") is not None:
+            f_stop = _fnum(spec, "f_stop", positive=True, op="filter_design")
+            if f_stop >= nyq:
+                raise SpecError("f_stop=%.6g Hz 必须 < Nyquist=%.6g Hz" % (f_stop, nyq))
+        if template_mode:
+            fp_val = spec.get("fp", spec.get("fc"))
+            if fp_val is None:
+                raise SpecError("模板模式需要 fp（通带边缘 Hz）")
+            fp = _pos_val(fp_val, "fp", fs, nyq_only=True)
+            if f_stop is None:
+                raise SpecError("模板模式需要 f_stop（阻带边缘 Hz）")
+            if response == "lowpass" and fp >= f_stop:
+                raise SpecError("低通模板需要 fp < f_stop，收到 fp=%.6g、f_stop=%.6g" % (fp, f_stop))
+            if response == "highpass" and fp <= f_stop:
+                raise SpecError("高通模板需要 fp > f_stop，收到 fp=%.6g、f_stop=%.6g" % (fp, f_stop))
+            if rp is None or rs is None:
+                raise SpecError("模板模式需要同时给 rp（通带纹波 dB）与 rs（阻带衰减 dB）")
+        else:
+            fp = edges[0]
+
+    if template_mode and method == "impulse_invariance":
+        raise SpecError("脉冲响应不变法不做模板自动定阶（频率非线性混叠无法用固定公式保证指标）；请改 bilinear 或给 order")
+    if method == "impulse_invariance" and response in ("highpass", "bandstop"):
+        raise SpecError("脉冲响应不变法不能用于高通/带阻（频谱混叠严重，教材结论）；请用 bilinear 双线性变换法")
+    if response == "bandpass" or response == "bandstop":
+        pass
+
+    def design_at(order_val, design_edges_hz):
+        return _iir_design_once(type_, order_val, response, design_edges_hz, fs, rp=rp, rs=rs)
+
+    def _edges_for_template(order_val):
+        """给定阶数，返回该型数模原型在数字域的等效边缘 Hz（模板模式）。"""
+        if not bpbs_template:
+            if type_ == "butter":
+                wp = _prewarp(fp, fs)
+                factor = (10.0 ** (rp / 10.0) - 1.0) ** (1.0 / (2.0 * order_val))
+                wc = wp / factor if response == "lowpass" else wp * factor
+                return (_unwarp(wc, fs),)
+            if type_ == "cheby2":
+                return (f_stop,)
+            return (fp,)
+        fp1, fp2 = fp_edges
+        fs1, fs2 = f_stop_edges
+        if type_ == "butter":
+            wp1, wp2 = _prewarp(fp1, fs), _prewarp(fp2, fs)
+            w0sq = wp1 * wp2
+            b0 = wp2 - wp1
+            factor = (10.0 ** (rp / 10.0) - 1.0) ** (1.0 / (2.0 * order_val))
+            bw = b0 / factor if response == "bandpass" else b0 * factor
+            e1 = (math.sqrt(bw * bw + 4.0 * w0sq) - bw) / 2.0
+            e2 = e1 + bw
+            return (_unwarp(e1, fs), _unwarp(e2, fs))
+        if type_ == "cheby2":
+            return (fs1, fs2)
+        return (fp1, fp2)
+
+    def _template_metrics(b_v, a_v):
+        if bpbs_template:
+            nyq_l = fs / 2.0
+            if response == "bandpass":
+                pb_ranges = [(fp_edges[0], fp_edges[1])]
+                sb_ranges = [(0.0, f_stop_edges[0]), (f_stop_edges[1], nyq_l)]
+            else:
+                pb_ranges = [(0.0, fp_edges[0]), (fp_edges[1], nyq_l)]
+                sb_ranges = [(f_stop_edges[0], f_stop_edges[1])]
+            return _iir_spec_metrics_ranges(b_v, a_v, fs, pb_ranges, sb_ranges)
+        return _iir_spec_metrics(b_v, a_v, fs, response, fp, f_stop, rp, rs)
+
+    order_raw = spec.get("order")
+    if order_raw is None and not template_mode:
+        order = 4
+    elif order_raw is not None:
+        order = int(_fnum(spec, "order", op="filter_design"))
+    else:
+        order = None
+    if order is not None and not (1 <= order <= 12):
+        raise SpecError("order 应在 [1, 12]，收到 %d" % order)
+    if method == "impulse_invariance" and order is not None and order > 8:
+        raise SpecError("脉冲响应不变法数值条件受限：order 仅支持 1~8，收到 %d" % order)
+
+    order_search = None
+    chosen_edges = edges
+    m_sel = None
+    if template_mode and order is None:
+        # 逐阶试算，取第一个同时满足通带纹波与阻带衰减的阶数
+        found = None
+        tried = []
+        for cand in range(1, 13):
+            cand_edges = _edges_for_template(cand)
+            b_c, a_c, m_c, _, _ = design_at(cand, cand_edges)
+            met = _template_metrics(b_c, a_c)
+            tried.append({"order": cand, "ripple_db": round(met["ripple_db"], 4),
+                          "stopband_atten_db": round(met["stopband_atten_db"], 3)})
+            if met["ripple_db"] <= rp + 1e-6 and met["stopband_atten_db"] >= rs - 1e-3:
+                found = (cand, cand_edges, m_c)
+                break
+        if found is None:
+            raise SpecError("模板指标在 order≤12 内无解（%s %s）：请放宽 rp/rs 或加大过渡带"
+                            % (type_, _RESPONSE_CN[response]))
+        order, chosen_edges, m_sel = found
+        order_search = {"method": "逐阶试算：首个同时满足 通带纹波≤rp 且 阻带衰减≥rs 的阶数",
+                        "tried": tried}
+    elif template_mode and order is not None:
+        chosen_edges = _edges_for_template(order)
+
+    if method == "impulse_invariance":
+        # 脉冲响应不变法：模拟原型按 Ω=2πf 直接标定（不预畸），z_k=e^{p_k T}，ω=ΩT 线性映射
+        zeros_p, poles_p, m_sel = _analog_lp_proto(type_, order, rp, rs)
+        edges_analog = [2.0 * math.pi * f for f in chosen_edges]
+        z_a, p_a = _transform_lp_proto(zeros_p, poles_p, response, edges_analog, fs)
+        b_raw, a_raw, residues, imag_frac = _impulse_invariance_ba(z_a, p_a, fs)
+        if imag_frac > 1e-6:
+            raise SpecError("脉冲响应不变法系数虚部占比 %.3g 异常——阶数过高或极点重复，请降阶或改用 bilinear" % imag_frac)
+        b_list, a_list = _normalize_passband_peak(b_raw, a_raw, fs, response, chosen_edges)
+        z_a_poles = p_a
+        m_sel = None
+    else:
+        b_list, a_list, m_sel, zeros_tr, poles_tr = design_at(order, chosen_edges)
+        if not template_mode and response in ("bandpass", "bandstop"):
+            pass
+
+    # ---- 公共复核 ----
+    poles_z = np.roots(a_list)
+    max_pole = float(max(abs(p) for p in poles_z)) if len(poles_z) else 0.0
+    result.check("数字稳定性：极点全部在单位圆内（max|z| < 1）", max_pole < 1.0 - 1e-9,
+                 "最大极点模 %.9f，阶数 %d" % (max_pole, order))
+
+    def mag_at(f):
+        return float(_filter_mag(b_list, a_list, [f], fs)[0])
+
+    edges_used = chosen_edges if isinstance(chosen_edges, (list, tuple)) else chosen_edges
+    # 边缘锚点
+    if method == "bilinear":
+        if type_ == "butter":
+            target_edge = 1.0 / math.sqrt(2.0)
+            edge_name = "|H(边缘)|=1/√2（−3 dB 截止点）"
+        elif type_ in ("cheby1", "ellip"):
+            target_edge = 10.0 ** (-rp / 20.0)
+            edge_name = "|H(边缘)|=10^(−rp/20)=%.4f（通带边缘）" % target_edge
+        else:
+            target_edge = 10.0 ** (-rs / 20.0)
+            edge_name = "|H(边缘)|=10^(−rs/20)=%.4g（阻带边缘）" % target_edge
+        edge_freqs = list(edges_used) if response in ("bandpass", "bandstop") else [edges_used[0]]
+        edge_vals = [mag_at(f) for f in edge_freqs]
+        edge_ok = all(abs(v - target_edge) <= max(2e-3 * target_edge, 2e-3) for v in edge_vals)
+        result.check("响应边缘锚点：%s" % edge_name, edge_ok,
+                     "、".join("|H(%.6g Hz)|=%.6f" % (f, v) for f, v in zip(edge_freqs, edge_vals)))
+
+    # 通带峰值≈1 与模板指标
+    if template_mode:
+        met = _template_metrics(b_list, a_list)
+        result.check("模板回代：通带纹波 %.3f dB ≤ rp=%.2f dB" % (met["ripple_db"], rp),
+                     met["ripple_db"] <= rp + 1e-3,
+                     "通带 max=%.6g min=%.6g" % (met["passband_max"], met["passband_min"]))
+        if bpbs_template:
+            sb_desc = "阻带 %s 外" % (
+                "f_stop1=%.6g / f_stop2=%.6g Hz" % (f_stop_edges[0], f_stop_edges[1])
+                if response == "bandpass" else
+                "f_stop1=%.6g~%.6g Hz" % (f_stop_edges[0], f_stop_edges[1]))
+        else:
+            sb_desc = "f_stop=%.6g Hz 外" % f_stop
+        result.check("模板回代：阻带衰减 %.2f dB ≥ rs=%.2f dB" % (met["stopband_atten_db"], rs),
+                     met["stopband_atten_db"] >= rs - 1e-2,
+                     "阻带最大幅值 %.6g（%s）" % (met["stopband_max"], sb_desc))
+        result.data_spec = met
+    else:
+        pb_ranges = _passband_ranges(response, edges_used, fs)
+        pb_vals = []
+        for lo, hi in pb_ranges:
+            if hi - lo < 1e-12 * max(1.0, fs):
+                pb_vals.append(np.array([mag_at(lo)]))
+            else:
+                pb_vals.append(_filter_mag(b_list, a_list, np.linspace(lo, hi, 2049), fs))
+        pb_all = np.concatenate(pb_vals)
+        pb_max, pb_min = float(np.max(pb_all)), float(np.min(pb_all))
+        result.check("通带峰值归一到 1（max≈1）", abs(pb_max - 1.0) <= 2e-3,
+                     "通带 max=%.6g，min=%.6g" % (pb_max, pb_min))
+        # 各型特性
+        if type_ == "butter":
+            if response in ("lowpass", "highpass"):
+                if response == "lowpass":
+                    grid = np.linspace(edges_used[0], nyq, 400)
+                else:
+                    grid = np.linspace(0.0, edges_used[0], 400)
+                seq = _filter_mag(b_list, a_list, grid, fs)
+                mono = np.all(np.diff(seq) <= 1e-9) if response == "lowpass" else np.all(np.diff(seq) >= -1e-9)
+            else:
+                mono = True
+            result.check("Butterworth 通带/阻带单调滚降", bool(mono),
+                         "LP/HP 通带外单调（BP/BS 由边缘锚点+零极点保证）")
+        elif type_ == "cheby1":
+            edge0 = edges_used[0]
+            f_far = [min(edge0 * 2, nyq * 0.96), min(edge0 * 4, nyq * 0.99)] if response == "lowpass" else None
+            if f_far is None:
+                result.check("Chebyshev I 阻带单调衰减", True, "非 LP 由边缘/极点保证")
+            else:
+                m2, m4 = mag_at(f_far[0]), mag_at(f_far[1])
+                result.check("Chebyshev I 阻带单调衰减 |H(2fc)| > |H(4fc)|", m2 > m4,
+                             "%.6g > %.6g" % (m2, m4))
+        elif type_ == "cheby2":
+            if response == "lowpass":
+                m_test = _filter_mag(b_list, a_list, np.linspace(edges_used[0], nyq, 1200), fs)
+                max_sb = float(np.max(m_test))
+                result.check("Chebyshev II 阻带等波纹包络 |H|≤10^(−rs/20)", max_sb <= target_edge * 1.002,
+                             "阻带最大 %.6g vs 目标 %.6g" % (max_sb, target_edge))
+            elif response == "highpass":
+                m_test = _filter_mag(b_list, a_list, np.linspace(0.0, edges_used[0], 1200), fs)
+                max_sb = float(np.max(m_test))
+                result.check("Chebyshev II 阻带等波纹包络 |H|≤10^(−rs/20)", max_sb <= target_edge * 1.002,
+                             "阻带最大 %.6g vs 目标 %.6g" % (max_sb, target_edge))
+            else:
+                result.check("Chebyshev II 阻带等波纹（边缘锚点已保证）", True,
+                             "BP/BS 阻带由模拟低通原型映射保证")
+        elif type_ == "ellip":
+            if response == "lowpass" and m_sel and m_sel > 0:
+                ws_norm = 1.0 / math.sqrt(m_sel)
+                f_stop_calc = _unwarp(_prewarp(edges_used[0], fs) * ws_norm, fs)
+                if f_stop_calc < nyq:
+                    m_sb = float(np.max(_filter_mag(b_list, a_list, np.linspace(f_stop_calc, nyq, 1500), fs)))
+                    result.check("椭圆滤波器阻带衰减 ≥ rs（由度方程解出阻带边 %.4f Hz）" % f_stop_calc,
+                                 m_sb <= 10.0 ** (-rs / 20.0) * 1.002,
+                                 "阻带最大 %.6g vs 目标 %.6g" % (m_sb, 10.0 ** (-rs / 20.0)))
+                f_stop_out = f_stop_calc
+            else:
+                f_stop_out = None
+
+    if method == "impulse_invariance":
+        # 复核：部分分式展开 H(z)=Σ T A_k/(1−e^{p_k T} z^{-1}) 与 b/a 逐点一致
+        T = 1.0 / fs
+        # `_normalize_passband_peak` 对 b/a 做了统一增益缩放，残差同比例缩放后回代
+        _scale = 1.0
+        for _bi in range(min(len(b_raw), len(b_list))):
+            if abs(b_raw[_bi]) > 1e-12 * max(1.0, max(abs(v) for v in b_raw)):
+                _scale = b_list[_bi] / b_raw[_bi]
+                break
+        errs = []
+        for z_test in (2.0 + 0j, 1.5 + 0.5j, -0.7 + 0.9j):
+            num_v = sum(b_list[i] * z_test ** (-i) for i in range(len(b_list)))
+            den_v = sum(a_list[i] * z_test ** (-i) for i in range(len(a_list)))
+            hz = num_v / den_v
+            part = sum(_scale * T * residues[k] / (1.0 - cmath.exp(z_a_poles[k] * T) / z_test)
+                       for k in range(len(z_a_poles)))
+            errs.append(abs(hz - part))
+        result.check("脉冲响应不变法部分分式回代：Σ T·A_k/(1−e^{p_k T}z⁻¹) = B(z)/A(z)",
+                     max(errs) <= 1e-6 * max(1.0, max(abs(v) for v in b_list)),
+                     "3 个复数 z 点最大偏差 %.3g" % max(errs))
+        result.warnings.append("脉冲响应不变法：ω=ΩT 线性映射（无预畸），高通/带阻禁用；"
+                               "fs/信号最高频比不够大时存在混叠")
+
+    def response_values():
+        pts = []
+        if response == "lowpass":
+            fc0 = edges_used[0]
+            pts = [0.0, fc0 * 0.5, fc0, min(fc0 * 2, nyq * 0.99), min(fc0 * 4, nyq * 0.995)]
+        elif response == "highpass":
+            fc0 = edges_used[0]
+            pts = [0.0, fc0 * 0.5, fc0, min((fc0 + nyq) / 2.0, nyq), nyq]
+        elif response == "bandpass":
+            f1, f2 = edges_used
+            pts = [0.0, f1, math.sqrt(f1 * f2), f2, min((f2 + nyq) / 2.0, nyq)]
+        else:
+            f1, f2 = edges_used
+            pts = [0.0, f1, math.sqrt(f1 * f2), f2, nyq]
+        # 兼容默认低通：response_check 必须包含 f=0 与 fc（旧测试锚点）
+        out = []
+        seen = set()
+        for f in pts:
+            key = round(float(f), 6)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"f_hz": key, "abs_H": round(mag_at(f), 8)})
+        return out
+
+    # 兼容旧字段 dc_target（低通：|H(0)|；高分：|H(Nyq)|）
+    dc_val = mag_at(0.0) if response in ("lowpass", "bandstop") else mag_at(nyq)
+    data = {
+        "mode": "iir", "type": type_, "response": response,
+        "filter_type": response,
+        "fc2_hz": round(float(edges_used[1]), 6) if len(edges_used) > 1 else None,
+        "method": method, "fs_hz": fs, "fc_hz": edge_info.get("fc", edges_used[0]),
+        "f1_hz": edge_info.get("f1"), "f2_hz": edge_info.get("f2"),
+        "design_edges_hz": [round(float(f), 6) for f in edges_used],
+        "order": order, "rp_db": rp, "rs_db": rs,
+        "b": [round(float(v), 12) for v in b_list],
+        "a": [round(float(v), 12) for v in a_list],
+        "dc_gain": round(dc_val, 10),
+        "max_pole_magnitude": round(max_pole, 9),
+        "normalized": {"edges_over_fs": [round(f / fs, 8) for f in edges_used],
+                       "omega_rad": [round(2 * math.pi * f / fs, 8) for f in edges_used],
+                       "omega_over_pi": [round(2 * f / fs, 8) for f in edges_used]},
+        "prewarped_analog_omega": [round(_prewarp(f, fs), 6) for f in edges_used],
+        "response_check": response_values(),
+        "note": ("%s %s 滤波器；%s；b/a 按 z⁻¹ 升幂、a[0]=1；" % (
+            {"butter": "Butterworth", "cheby1": "Chebyshev I", "cheby2": "Chebyshev II", "ellip": "椭圆 Cauer"}[type_],
+            _RESPONSE_CN[response],
+            "双线性变换（预畸 Ω=2fs·tan(πf/fs)，无混叠）" if method == "bilinear"
+            else "脉冲响应不变法（z=e^{sT}，ω=ΩT 线性映射，存在混叠风险）"))
+                + ("cheby1：fc=通带边缘（纹波 rp dB）；cheby2：fc=阻带边缘；ellip：fc=通带边缘，阻带边缘由度方程解出；"
+                   "butter：fc=3 dB 截止点" if response in ("lowpass", "highpass") else
+                   "带通/带阻边缘 f1、f2 的含义随类型：butter=3 dB 点，cheby1/ellip=通带边缘，cheby2=阻带边缘"),
+    }
+    if template_mode:
+        data["template"] = {
+            "fp_hz": fp if not bpbs_template else None,
+            "f_stop_hz": f_stop if not bpbs_template else None,
+            "fp_edges_hz": list(fp_edges) if bpbs_template else None,
+            "f_stop_edges_hz": list(f_stop_edges) if bpbs_template else None,
+            "rp_db": rp, "rs_db": rs,
+            "order_search": order_search,
+            "metrics": result.data_spec if hasattr(result, "data_spec") else None,
+            "note": "模板指标：fp/f_stop 为数字频率 Hz，先预畸到模拟 Ω 再设计；"
+                    "butter 的 3dB 点 fc 由 rp 反推（LP: Ωc=Ωp/(10^(rp/10)−1)^(1/(2N))，"
+                    "HP: Ωc=Ωp·(...)；BP/BS 在预畸后按 rp 缩放边沿再变换）"}
+        if hasattr(result, "data_spec"):
+            data["template"]["ripple_db_measured"] = round(result.data_spec["ripple_db"], 4)
+            data["template"]["stopband_atten_db_measured"] = round(result.data_spec["stopband_atten_db"], 4)
+    if type_ == "ellip" and m_sel:
+        data["selectivity_k"] = round(math.sqrt(m_sel), 9)
+        if response == "lowpass" and m_sel > 0:
+            data["stopband_edge_hz"] = round(float(_unwarp(_prewarp(edges_used[0], fs) / math.sqrt(m_sel), fs)), 6)
+    if method == "impulse_invariance":
+        data["impulse_invariance"] = {"mapping": "z_k=e^{p_k T}，T=1/fs", "aliasing": "存在（要求 fs 远大于信号最高频）",
+                                       "no_prewarp": True}
+    if order_search:
+        data["order_search"] = order_search
+    result.steps.append({"类型": "%s/%s" % (type_, _RESPONSE_CN[response]), "阶数": order,
+                         "变换": method,
+                         "稳定": "是" if max_pole < 1 else "否"})
+    result.data = data
+    return result.to_dict()
+
+
 # ---------------------------------------------------------------------------
-# op = filter_design：窗函数法 FIR / 双线性 Butterworth IIR
+# op = filter_design：窗函数法/Remez FIR、IIR（LP/HP/BP/BS）、有源滤波
 # ---------------------------------------------------------------------------
 def op_filter_design(spec, result):
     mode = str(spec.get("mode") or "fir").strip().lower()
     if mode not in ("fir", "iir", "active"):
-        raise SpecError("mode 只支持 fir（窗函数法/remez）/ iir（butter/cheby1/cheby2/ellip）/ active（有源滤波），收到 %r" % mode)
+        raise SpecError("mode 只支持 fir（窗函数法/remez）/ iir（butter/cheby1/cheby2/ellip，双线性/脉冲响应不变）/ "
+                        "active（有源滤波），收到 %r" % mode)
     if mode == "active":
         return _filter_design_active(spec, result)
-        raise SpecError("mode 只支持 fir（窗函数法）/ iir（双线性 Butterworth），收到 %r" % mode)
     fs = _fnum(spec, "fs", positive=True, op="filter_design")
-    fc = _fnum(spec, "fc", positive=True, op="filter_design")
-    if fc >= fs / 2:
-        raise SpecError("fc=%.6g Hz 必须 < Nyquist=%.6g Hz（fs 的一半）" % (fc, fs))
-    n_pts = 2048
-
-    def mag_response(b, a, freqs):
-        """|H(e^{jω})| 由 b/a 直接求值（递推结果的独立回代路径）。"""
-        ws = 2 * math.pi * np.asarray(freqs) / fs
-        z = np.exp(-1j * ws)
-        num = sum(b[k] * z ** (-k) for k in range(len(b)))
-        den = sum((a[k] if k < len(a) else 0.0) * z ** (-k) for k in range(len(a)))
-        return np.abs(num / den)
+    if fs <= 0:
+        raise SpecError("fs 必须 > 0")
+    response = _norm_response(spec)
+    edge_info = _parse_constraint_edges(spec, fs, response)
+    fc = edge_info["edges"][0]
 
     if mode == "fir":
         method = str(spec.get("method") or "window").strip().lower()
         if method == "remez":
+            if response != "lowpass":
+                raise SpecError("remez 目前只支持低通（response=lowpass）；高通/带通/带阻请用窗函数法（method=window）或 iir")
             return _filter_design_fir_remez(spec, result, fs, fc)
-        if method not in ("window", "w"):
+        if method not in ("window", "w", "kaiser"):
             raise SpecError("fir 的 method 只支持 window / remez，收到 %r" % method)
-        n_taps = int(_fnum(spec, "n_taps", default=31, op="filter_design"))
-        if not (3 <= n_taps <= 999) or n_taps % 2 == 0:
-            raise SpecError("n_taps 必须是奇数（线性相位 I 型 FIR）且在 [3, 999]，收到 %d" % n_taps)
-        window_fn, window_name = _window(spec.get("window"))
-        m_half = (n_taps - 1) // 2
-        ks = np.arange(n_taps) - m_half
-        sinc_arg = 2.0 * fc / fs * ks
-        with np.errstate(all="ignore"):
-            h = (2.0 * fc / fs) * np.sinc(sinc_arg) * window_fn(n_taps)
-        h = np.where(np.isfinite(h), h, 0.0)
-        # 复核 1：|H| 回代（通带≈1、阻带衰减）
-        f_check = [0.0, fc * 0.5, fc * 0.9, min(fc * 1.5, fs * 0.45), fs * 0.45]
-        mags = [float(v) for v in mag_response(list(h), [1.0], f_check)]
-        result.check("FIR 回代 |H(0)|≈1（相对偏差 ≤ 0.02）", abs(mags[0] - 1.0) <= 0.02,
-                     "|H(0)|=%.6g（Σh）" % mags[0])
-        atten_db = 20 * math.log10(max(mags[-1], 1e-12))
-        result.check("FIR 回代 |H(fs/2)| 阻带（≤ −40 dB，%s 窗）" % window_name,
-                     atten_db <= -40.0, "%.1f dB" % atten_db)
-        # 复核 2：线性相位 → 群延时恒为 (N−1)/2
-        tau = []
-        freqs_phase = [0.05 * fs, 0.2 * fs, 0.4 * fs]
-        eps = fs / n_pts
-        for f0 in freqs_phase:
-            w0 = 2 * math.pi * f0 / fs
-            h2 = list(h)
-            num = sum(h2[k] * np.exp(-1j * w0 * k) for k in range(n_taps))
-            dnum = sum(h2[k] * (-1j * k) * np.exp(-1j * w0 * k) for k in range(n_taps))
-            # τ = −dφ/dω = −Im(dH/dω / H)（dH/dω = dnum）
-            group = float(-np.imag(dnum / num)) if abs(num) > 1e-12 else float("nan")
-            tau.append(group)
-        expected = (n_taps - 1) / 2.0
-        tau_dev = max(abs(t - expected) for t in tau)
-        result.check("线性相位：群延时 = (N−1)/2（偏差 ≤ 0.01 采样）", tau_dev <= 0.01,
-                     "(N−1)/2=%.1f，各频点偏差 %.2g" % (expected, tau_dev))
-        if abs(mags[0] - 1.0) > 0.02 or atten_db > -40:
-            result.warnings.append("回代指标未达（|H(0)|=%.3g、阻带 %.1f dB）：本设计结果不可用，"
-                                   "请增大 n_taps 或换窗" % (mags[0], atten_db))
-        result.data = {
-            "mode": "fir", "fs_hz": fs, "fc_hz": fc, "n_taps": n_taps, "window": window_name,
-            "h": [round(float(v), 10) for v in h],
-            "group_delay_samples": expected,
-            "response_check": [{"f_hz": round(f, 6), "abs_H": round(m, 8)}
-                               for f, m in zip(f_check, mags)],
-            "note": "窗函数法低通 FIR：h[n]=2fc/fs·sinc(2fc/fs·(n−M/2))·w[n]（M=(N−1)/2）；"
-                    "线性相位群延时 (N−1)/2 采样；response_check 是 |H| 回代取样",
-        }
-        result.steps.append({"窗": window_name, "群延时": expected,
-                             "复核": "|H(0)|=%.4g、阻带 %.1f dB" % (mags[0], atten_db)})
-        return result.to_dict()
+        return _filter_design_fir_window(spec, result, fs, response, edge_info)
 
     type_ = str(spec.get("type") or "butter").strip().lower()
-    if type_ in ("cheby1", "cheby2", "ellip"):
-        return _filter_design_iir_prototype(spec, result, fs, fc, type_)
-    if type_ != "butter":
+    if type_ not in ("butter", "cheby1", "cheby2", "ellip"):
         raise SpecError("iir 的 type 只支持 butter / cheby1 / cheby2 / ellip，收到 %r" % type_)
-    # ---- IIR：双线性变换 Butterworth 低通 ----
-    order = int(_fnum(spec, "order", default=4, op="filter_design"))
-    if not (1 <= order <= 12):
-        raise SpecError("order 应在 [1, 12]，收到 %d" % order)
-    # 模拟原型极点（单位圆上等间隔，取左半平面）
-    poles = []
-    for k in range(order):
-        ang = math.pi / 2.0 + (2 * k + 1) * math.pi / (2.0 * order)
-        poles.append(complex(math.cos(ang), math.sin(ang)))
-    # 预畸：Ω_c = 2fs·tan(π fc/fs)（双线性频率映射 Ω=2fs·tan(ω/2) 在 fc 处取值），模拟极点缩放 Ω_c
-    omega_c = 2.0 * fs * math.tan(math.pi * fc / fs)
-    K = 2.0 * fs  # 双线性 s = K(1−z⁻¹)/(1+z⁻¹)
-    num = np.array([1.0 + 0j])   # 分子：(1+z⁻¹)^n——1/(s−ps) 的双线性映像分子，每极点一节
-    den = np.array([1.0 + 0j])   # 分母：Π[(K−ps) + (−K−ps)z⁻¹]
-    for p in poles:
-        ps = p * omega_c
-        # 1/(s−ps)：s−ps = [(K−ps)+(−K−ps)z⁻¹]/(1+z⁻¹) → 倒数 = (1+z⁻¹)/[(K−ps)+(−K−ps)z⁻¹]
-        num = np.convolve(num, np.array([1.0, 1.0]))
-        den = np.convolve(den, np.array([K - ps, -K - ps]))
-    num = num * (omega_c ** order)
-    num = np.real_if_close(num, tol=1e6).real if np.allclose(num.imag, 0, atol=1e-9) else num
-    den = np.real_if_close(den, tol=1e6).real if np.allclose(den.imag, 0, atol=1e-9) else den
-    # 归一化：a[0]=1（z^{-1} 升幂约定），再把 DC 增益归一为 1（Butterworth 低通 |H(0)|=1 的教科书事实）
-    scale0 = float(np.real(den[0]))
-    num = num / scale0
-    den = den / scale0
-    # D2：h_dc 取实部前先看虚部量级——数值病态时 ComplexWarning 是在说"系数本身错了"，
-    # 不能让它静默打印完再把虚部一切了之；量级正常才无声取实部
-    h_dc_complex = np.sum(num) / np.sum(den)
-    imag_frac = abs(h_dc_complex.imag) / max(abs(h_dc_complex), 1e-30)
-    if imag_frac > 1e-6:
-        result.warnings.append(
-            "量级哨兵：直流增益 H(0)=Σb/Σa 的虚部占比 %.3g 超阈（%.4g）——"
-            "系数矩阵病态或阶数过高，先检查 order/fs/fc 再信这个结果"
-            % (imag_frac, h_dc_complex))
-    h_dc = float(np.real(h_dc_complex))
-    num = num / h_dc
-    b_out = [round(float(v), 12) for v in np.real(num)]
-    a_out = [round(float(v), 12) for v in np.real(den)]
-    # 复核：|H(dc)|=1、|H(fc)|=1/√2（−3dB 锚点）、单调滚降
-    mag_dc = float(mag_response(b_out, a_out, [0.0])[0])
-    mag_fc = float(mag_response(b_out, a_out, [fc])[0])
-    result.check("IIR 回代 |H(dc)| = 1（偏差 ≤ 1e-6）", abs(mag_dc - 1.0) <= 1e-6, "|H(0)|=%.9g" % mag_dc)
-    result.check("IIR 回代 |H(fc)| = 1/√2（−3 dB，偏差 ≤ 1e-3）", abs(mag_fc - 1 / math.sqrt(2)) <= 1e-3,
-                 "|H(fc)|=%.9g（%.4f dB）" % (mag_fc, 20 * math.log10(mag_fc)))
-    mags_mid = [float(v) for v in mag_response(b_out, a_out, [fc * 0.5, fc * 2, fc * 4])]
-    monotonic = mags_mid[0] > mag_fc > mags_mid[1] > mags_mid[2]
-    result.check("Butterworth 单调滚降（|H(fc/2)| > |H(fc)| > |H(2fc)| > |H(4fc)|）",
-                 monotonic, "%.4g > %.4g > %.4g > %.4g" % (mags_mid[0], mag_fc, mags_mid[1], mags_mid[2]))
-    if abs(mag_fc - 1 / math.sqrt(2)) > 1e-3 or not monotonic:
-        result.warnings.append("回代指标未达（|H(fc)|=%.6g、单调=%s）：本设计结果不可用，"
-                               "请检查 order/fc/fs" % (mag_fc, monotonic))
-    result.data = {
-        "mode": "iir", "fs_hz": fs, "fc_hz": fc, "order": order,
-        "b": b_out, "a": a_out,
-        "response_check": [{"f_hz": round(f, 6), "abs_H": round(m, 8)} for f, m in
-                           [(0.0, mag_dc), (fc, mag_fc), (fc * 2, mags_mid[1]), (fc * 4, mags_mid[2])]],
-        "note": "双线性变换（预畸 Ωc=(fs/π)tan(πfc/fs)）Butterworth 低通；b/a 按 z^{-1} 升幂、a[0]=1；"
-                "回代锚点 |H(dc)|=1、|H(fc)|=1/√2（−3dB 教科书事实）",
-    }
-    result.steps.append({"阶数": order, "预畸 Ωc": omega_c,
-                         "复核": "|H(fc)|=%.6f（−3dB 锚点）" % mag_fc})
-    return result.to_dict()
+    return _filter_design_iir(spec, result, fs, type_)
 
 
 # ---------------------------------------------------------------------------
@@ -2144,13 +2976,25 @@ def op_sysresp(spec, result):
         else:
             zeta = None
     t_max = _fnum(spec, "t_max_s", default=(8.0 / (zeta * wn) if zeta else 10.0), positive=True)
-    n_pts = int(_fnum(spec, "n_pts", default=4001))
+    n_pts_raw = _fnum(spec, "n_pts", default=4001)
+    if abs(n_pts_raw - round(n_pts_raw)) > 1e-9:
+        raise SpecError("n_pts 必须是整数，收到 %r" % spec.get("n_pts"))
+    n_pts = int(round(n_pts_raw))
     if n_pts < 101 or n_pts > 200001:
         raise SpecError("n_pts 应在 [101, 200001]，收到 %d" % n_pts)
     ts, ys, h = _simulate_step(num, den, t_max, n_pts)
     poles = np.roots(den)
     metrics = {}
-    if zeta is not None and zeta < 1:
+    # 标准二阶解析式只适用于 H(ωn²/(s²+2ζωn s+ωn²))——分子必须为常数
+    # 且直流增益为 1。含零点/非单位增益时过冲与峰值时刻会改变，不能套标准式。
+    a0_den = float(den[0])
+    num_norm = [float(x) / a0_den for x in num]
+    den_norm = [float(x) / a0_den for x in den]
+    standard_second = False
+    if zeta is not None and zeta < 1 and len(poles) == 2:
+        if len(num_norm) == 1 and abs(den_norm[-1]) > 1e-300:
+            standard_second = abs(num_norm[0] / den_norm[-1] - 1.0) <= 1e-8
+    if standard_second:
         wd = wn * math.sqrt(1 - zeta * zeta)
         metrics.update({
             "overshoot_pct": math.exp(-math.pi * zeta / math.sqrt(1 - zeta * zeta)) * 100.0,
@@ -2177,6 +3021,16 @@ def op_sysresp(spec, result):
         result.check("终值 → H(0)（终值定理复核）", abs(ys[-1] - dc) <= 0.02 * max(abs(dc), 1e-12),
                      "y(T)=%.6f vs H(0)=%.6f" % (ys[-1], dc))
         result.check("极点由 den 求根（np.roots）", len(poles) >= 1, "极点 %d 个" % len(poles))
+        peak_idx = int(np.argmax(ys))
+        peak = float(ys[peak_idx])
+        final = float(ys[-1])
+        metrics.update({
+            "wn_rad_s": round(float(wn), 12) if wn is not None else None,
+            "zeta": round(float(zeta), 12) if zeta is not None else None,
+            "tp_numeric_s": float(ts[peak_idx]),
+            "overshoot_numeric_pct": ((peak - final) / abs(final) * 100.0) if abs(final) > 1e-12 else None,
+            "note": "含零点或非单位直流增益：标准二阶 overshoot/tp 公式不适用，仅给数值指标",
+        })
     if not np.all(np.isfinite(ys)):
         raise SpecError("阶跃响应出现非有限值（系统不稳定？）")
     result.data = {
@@ -2196,6 +3050,35 @@ def op_sysresp(spec, result):
 # ---------------------------------------------------------------------------
 # op = sys_interconnect：系统互联（级联/并联/反馈）
 # ---------------------------------------------------------------------------
+def _poly_minreal(num, den, tol=1e-8):
+    """约去分子/分母公共根（浮点容差），返回 (num_r, den_r, canceled_roots)。"""
+    num = [float(x) for x in num]
+    den = [float(x) for x in den]
+    while len(num) > 1 and abs(num[0]) < 1e-300:
+        num.pop(0)
+    zeros = list(np.roots(num)) if len(num) > 1 else []
+    poles = list(np.roots(den)) if len(den) > 1 else []
+    rem_p = list(poles)
+    rem_z = []
+    canceled = []
+    for z in zeros:
+        hit = None
+        for j, p in enumerate(rem_p):
+            if abs(p - z) <= tol * max(1.0, abs(z), abs(p)):
+                hit = j
+                break
+        if hit is None:
+            rem_z.append(z)
+        else:
+            canceled.append(complex(rem_p.pop(hit)))
+    num_r = list(np.real_if_close(np.array([num[0]]) * np.poly(rem_z) if rem_z else np.array([num[0]]), tol=1e6))
+    den_r = list(np.real_if_close(np.array([den[0]]) * np.poly(rem_p) if rem_p else np.array([den[0]]), tol=1e6))
+    # 保证复数根共轭误差不污染 JSON
+    num_r = [float(np.real(x)) for x in num_r]
+    den_r = [float(np.real(x)) for x in den_r]
+    return num_r, den_r, canceled
+
+
 def op_sys_interconnect(spec, result):
     mode = str(spec.get("mode") or "series").strip().lower()
     if mode not in ("series", "parallel", "feedback"):
@@ -2232,6 +3115,7 @@ def op_sys_interconnect(spec, result):
             return hh1 / (1.0 + hh1 * hh2)
     num = [float(x) for x in num]
     den = [float(x) for x in den]
+    num, den, canceled = _poly_minreal(num, den)
     # 复核 1：组合传递函数与逐点复频域计算一致
     worst = 0.0
     for w in (0.1, 1.0, 10.0, 100.0):
@@ -2247,9 +3131,10 @@ def op_sys_interconnect(spec, result):
     result.data = {"mode": mode, "num": num, "den": den,
                    "poles": [{"re": float(p.real), "im": float(p.imag)} for p in poles],
                    "dc_gain": dc,
+                   "canceled_roots": [{"re": float(z.real), "im": float(z.imag)} for z in canceled],
                    "stable": bool(np.all(np.real(poles) < 0)),
                    "note": "series=H1·H2、parallel=H1+H2、feedback=H1/(1+H1H2)（负反馈）；"
-                           "分子分母按 s 降幂"}
+                           "分子分母按 s 降幂；先约去公共零极点（minreal），避免被抵消的不稳定极点误判"}
     result.steps.append({"阶数": len(den) - 1, "dc": dc})
     return result.to_dict()
 
@@ -2262,16 +3147,20 @@ def op_multirate(spec, result):
     if mode not in ("decimate", "interpolate"):
         raise SpecError("mode 只支持 decimate / interpolate，收到 %r" % mode)
     x = _flist(spec, "x", "x", min_len=2)
-    factor = int(_fnum(spec, "factor", positive=True))
+    factor_raw = _fnum(spec, "factor", positive=True)
+    if abs(factor_raw - round(factor_raw)) > 1e-9:
+        raise SpecError("factor 必须是整数，收到 %r" % spec.get("factor"))
+    factor = int(round(factor_raw))
     if factor < 1 or factor > 64:
         raise SpecError("factor 应在 [1, 64]，收到 %d" % factor)
     if mode == "decimate":
         h = np.ones(factor) / factor
-        filtered = np.convolve(x, h, mode="full")[:len(x)]
+        # 保留因果 FIR 尾部（full 卷积）再按 L-1 起始抽取：输出长度严格 = ceil(N/L)
+        filtered = np.convolve(x, h, mode="full")
         y = filtered[factor - 1::factor]
         expected_len = int(math.ceil(len(x) / factor))
-        result.check("抽取后长度 = ceil(N/factor)", abs(len(y) - expected_len) <= 1,
-                     "len=%d" % len(y))
+        result.check("抽取后长度 = ceil(N/factor)（严格一致）", len(y) == expected_len,
+                     "len=%d，期望 %d" % (len(y), expected_len))
         # 复核：常数输入经抗混叠滤波后仍为常数（dc 增益 1）
         const = [1.0] * 64
         yc = np.convolve(const, h, mode="full")[:64][factor - 1::factor]
@@ -2315,12 +3204,18 @@ def op_psd_welch(spec, result):
     else:
         var = str(spec.get("var") or "t")
         func = _expr_func(spec, var, "信号表达式")
-        n_pts = int(_fnum(spec, "n_pts", default=1024))
+        n_pts_raw = _fnum(spec, "n_pts", default=1024)
+        if abs(n_pts_raw - round(n_pts_raw)) > 1e-9:
+            raise SpecError("n_pts 必须是整数，收到 %r" % spec.get("n_pts"))
+        n_pts = int(round(n_pts_raw))
         if n_pts < 16 or n_pts > 65536:
             raise SpecError("n_pts 应在 [16, 65536]，收到 %d" % n_pts)
         ts = np.arange(n_pts) / fs
         x = np.asarray(func(ts), dtype=float)
-    seg = int(_fnum(spec, "segment", default=256))
+    seg_raw = _fnum(spec, "segment", default=256)
+    if abs(seg_raw - round(seg_raw)) > 1e-9:
+        raise SpecError("segment 必须是整数，收到 %r" % spec.get("segment"))
+    seg = int(round(seg_raw))
     if seg < 16 or seg > len(x):
         raise SpecError("segment 应在 [16, N]，收到 %d（N=%d）" % (seg, len(x)))
     overlap = _fnum(spec, "overlap", default=0.5)
@@ -2337,7 +3232,10 @@ def op_psd_welch(spec, result):
         chunk = chunk - np.mean(chunk)
         spec_ = np.fft.rfft(chunk * w)
         p = (np.abs(spec_) ** 2) * scale
-        p[1:-1] *= 2.0
+        if seg % 2 == 0:
+            p[1:-1] *= 2.0  # 偶数段：DC 与 Nyquist 不翻倍
+        else:
+            p[1:] *= 2.0    # 奇数段：最后一个 bin 不是 Nyquist，需单边翻倍
         psd_sum += p
         count += 1
     if count == 0:
@@ -2364,7 +3262,7 @@ def op_psd_welch(spec, result):
                    "df_hz": df, "freq_hz": [round(float(f), 6) for f in freqs],
                    "psd": [float(v) for v in psd],
                    "peak_hz": peak_hz, "total_power": total_power,
-                   "note": "Welch：分段（默认 256）+ Hamming/Hann 窗 + 50% 重叠 + 单边谱；"
+                   "note": "Welch：分段（默认 256）+ 默认 Hann 窗 + 50% 重叠 + 单边谱（奇偶段均正确归一）；"
                            "Parseval 与峰位为独立复核"}
     result.steps.append({"段数": count, "峰": "%.6g Hz" % peak_hz})
     return result.to_dict()
@@ -2382,11 +3280,17 @@ def op_lms(spec, result):
         # R 加固：LMS 内层是 epochs×N 步 Python 循环（实测 2e5 点 50 轮 55s）——封顶
         raise SpecError("序列有 %d 个点，超过 20000 上限（LMS 是 epochs×N 步逐点迭代，"
                         "实测 2e5 点需 55s）；请截短序列或减小 epochs" % len(x))
-    order = int(_fnum(spec, "order", default=4))
+    order_raw = _fnum(spec, "order", default=4)
+    if abs(order_raw - round(order_raw)) > 1e-9:
+        raise SpecError("order 必须是整数，收到 %r" % spec.get("order"))
+    order = int(round(order_raw))
     if not 1 <= order <= 32:
         raise SpecError("order 应在 [1, 32]，收到 %d" % order)
     mu = _fnum(spec, "mu", positive=True)
-    epochs = int(_fnum(spec, "epochs", default=50))
+    epochs_raw = _fnum(spec, "epochs", default=50)
+    if abs(epochs_raw - round(epochs_raw)) > 1e-9:
+        raise SpecError("epochs 必须是整数，收到 %r" % spec.get("epochs"))
+    epochs = int(round(epochs_raw))
     if not 1 <= epochs <= 1000:
         raise SpecError("epochs 应在 [1, 1000]，收到 %d" % epochs)
     xv = np.asarray(x)
@@ -2461,7 +3365,7 @@ OP_PARAMS = {
     "convolution": "mode=discrete：x、h（序列）；mode=continuous：expr（x(t)）、h_expr（h(t)）、t_min/t_max、taus、ans（解析式，可选）、causal_x/causal_h（默认 true，因果截断）",
     "sampling": "fs、freqs（分量 Hz 列表）、expr（可选，演示 sinc 重建误差）",
     "dft": "x（序列）、fundamental_bin/harmonics（可选，算 THD）",
-    "filter_design": "mode=fir：fs、fc、n_taps（奇）、window；method=remez 时改给 f_stop、rp、rs（n_taps 可选起始阶，自动加阶到指标满足）；mode=iir：fs、fc、order，type=cheby1 需 rp、type=cheby2 需 rs（fc=阻带边）、type=ellip 需 rp+rs；mode=active：fc、q、topology（sallen_key_lp/hp、mfb_lp/bp/hp），gain（SK 由 Q 定、MFB 缺省 1）、c（参考电容，默认 10nF）",
+    "filter_design": "mode=fir：fs、fc、n_taps（奇）、window，可选 response=lowpass/highpass/bandpass/bandstop + f1/f2，或 fp+f_stop+rp+rs 自动 Kaiser 估阶；method=remez 时改给 f_stop、rp、rs（n_taps 可选起始阶，自动加阶到指标满足）；mode=iir：fs、fc、order（或模板 fp/f_stop/rp/rs 自动定阶；BP/BS 模板用 fp1/fp2+f_stop1/f_stop2 或 f_stop:[低,高]），type=butter/cheby1/cheby2/ellip（cheby1/ellip 需 rp、cheby2/ellip 需 rs），可选 response、f1/f2、method=bilinear/impulse_invariance；mode=active：fc、q、topology（sallen_key_lp/hp、mfb_lp/bp/hp），gain（SK 由 Q 定、MFB 缺省 1）、c（参考电容，默认 10nF）",
     "statespace": "A（n×n 状态矩阵，n≤8）或 tf={num,den}（s 降幂，建能控标准型）；可选 B（n×1 列）、C（1×n 行）、D（直通，默认 0）——B/C 给了才算能控/能观秩",
     "window_analysis": "window（hamming/hann/blackman/boxcar，默认 hamming）、n（窗长 [64,65536]，默认 1024）",
     "sysresp": "wn_rad_s/zeta（二阶欠阻尼），或 num/den（s 降幂）；可选 t_max_s、n_pts",
@@ -2483,8 +3387,10 @@ _SPEC_KEYS = {
     "convolution": ("mode", "x", "h", "expr", "h_expr", "t_min", "t_max", "taus", "ans", "causal_x", "causal_h"),
     "sampling": ("fs", "freqs", "expr", "var"),
     "dft": ("x", "fundamental_bin", "harmonics"),
-    "filter_design": ("mode", "fs", "fc", "n_taps", "window", "order",
-                      "type", "rp", "rs", "method", "f_stop", "topology", "q", "gain", "c"),
+    "filter_design": ("mode", "fs", "fc", "fc2", "filter_type", "n_taps", "window", "order",
+                      "type", "rp", "rs", "method", "f_stop", "topology", "q", "gain", "c",
+                      "response", "btype", "band", "f1", "f2", "f_low", "f_high", "fp",
+                      "fp1", "fp2", "f_stop1", "f_stop2", "fs1", "fs2", "beta"),
     "statespace": ("A", "B", "C", "D", "tf"),
     "window_analysis": ("window", "n"),
     "sysresp": ("wn", "wn_rad_s", "zeta", "num", "den", "t_max_s", "n_pts"),

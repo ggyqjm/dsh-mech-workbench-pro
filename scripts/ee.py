@@ -231,9 +231,9 @@ _SPEC_KEYS = {
     "osc555": ("ra", "rb", "c", "vcc", "v_sat", "v_ol", "v_oh", "vth_tol", "i_thresh", "t_pd"),
     "two_port": ("form", "p", "abcd2", "zl_ohm"),
     "coupled": ("l1_h", "l2_h", "k", "f_hz", "z2_ohm"),
-    "three_phase": ("connection", "v_phase_v", "z_load_ohm", "pf", "z_loads"),
+    "three_phase": ("connection", "v_phase_v", "z_load_ohm", "pf", "z_loads", "sequence", "load_type"),
     "regulator": ("vin_v", "vout_v", "i_load_a", "vref_v", "r1_ohm", "r2_ohm"),
-    "power_amp": ("class", "vcc_v", "rl_ohm", "vp_v"),
+    "power_amp": ("class", "vcc_v", "rl_ohm", "vp_v", "load_type", "iq_a"),
     "opamp_nonideal": ("vos_mv", "ib_na", "cmrr_db", "psrr_db", "sr_v_us", "vp_v",
                        "f_hz", "closed_loop_gain", "gbw_hz"),
     "transient_first": ("r", "c", "l", "vs", "v0", "t"),
@@ -2570,7 +2570,9 @@ def _sk_lp_unity(r1, r2, c1, c2):
 def _sk_hp_unity(c1, c2, r1, r2):
     """unity 增益 Sallen-Key 高通：H(s)=a·s²/(a·s²+b·s+1)。返回 (num, den, w0, q)。"""
     a = r1 * r2 * c1 * c2
-    b = r2 * c2 + r1 * (c1 + c2)
+    # 单位增益 Sallen-Key 高通（C1 输入串联、C2 接运放同相端、R1 输出反馈到中间节点、R2 同相端到地）：
+    # 归一化分母 a·s² + b·s + 1 中 b = R1·(C1+C2)，与 R2 无关
+    b = r1 * (c1 + c2)
     w0 = 1.0 / math.sqrt(a)
     q = 1.0 / (w0 * b)
     return [a, 0.0, 0.0], [a, b, 1.0], w0, q
@@ -2711,9 +2713,13 @@ def op_filter(spec, result):
     rel_fc = abs(fc_chk - fc) / fc
     result.check("ω0 重算与要求的 fc 一致（≤0.1%）", rel_fc <= 1e-3,
                  "重算 fc=%.6g Hz（要求 %.6g）" % (fc_chk, fc))
-    rel_q = abs(q_chk - q) / q
-    result.check("Q 重算与要求一致（≤0.1%）", rel_q <= 1e-3,
-                 "重算 Q=%.6g（要求 %.6g）" % (q_chk, q))
+    if topology in ("rc_lp", "rc_hp", "first_order_lp", "first_order_hp"):
+        result.check("一阶 RC 无 Q 参数（q=0.5 仅作二阶等效占位，不做 Q 匹配）", True,
+                     "一阶响应 w0=1/(RC)，无共轭极点")
+    else:
+        rel_q = abs(q_chk - q) / q
+        result.check("Q 重算与要求一致（≤0.1%）", rel_q <= 1e-3,
+                     "重算 Q=%.6g（要求 %.6g）" % (q_chk, q))
 
     # ---- 系列化取整：两元件联合遍历（不是各自就近） ----
     series = str(spec.get("series") or "E24").strip().upper()
@@ -3144,11 +3150,23 @@ def op_rectifier(spec, result):
         result.check("电荷平衡 ∮i_d dt = I_load·T（≤0.5%）", q_ok,
                      "注入 %.6g C vs 负载 %.6g C（偏差 %.3f%%）"
                      % (q_in, q_out, (q_in - q_out) / q_out * 100.0))
-        t_dis = max(T - t_charge, 0.0)
-        v_min_pred = v_max - i_load * t_dis / cap
+        # 电容电荷平衡预测 v_min：从 v_max 到 v_min 积分 (I_load−i_d)dt/C。
+        # 不能假设“非导通区间恒流放电、导通瞬间充满”：Shockley 指数二极管是软导通，
+        # i_d 在 0<i_d<I_load 的区间电容仍在放电，用 T−t_charge 会把 t_charge 高估
+        # （新分支种子 diode_model=shockley 曾因此误报 13.70 vs 14.06 V）。
+        iv_max = int(np.argmax(v_c))
+        iv_min = int(np.argmin(v_c))
+        net = (i_load - i_d) / cap
+        if iv_min >= iv_max:
+            drop_pred = _trapz(net[iv_max:iv_min + 1], t_c[iv_max:iv_min + 1])
+        else:
+            drop_pred = (_trapz(net[iv_max:], t_c[iv_max:])
+                         + _trapz(net[:iv_min + 1], t_c[:iv_min + 1]))
+        v_min_pred = v_max - drop_pred
         dv_ok = abs(v_min - v_min_pred) <= 0.02 * max(ripple, 1e-12)
-        result.check("最低点 = 峰值 − I_load·(T−t_charge)/C（≤2% 纹波）", dv_ok,
-                     "实测 %.6g V vs 放电预测 %.6g V" % (v_min, v_min_pred))
+        result.check("最低点电荷积分预测 v_max−∫(I_load−i_d)dt/C（≤2% 纹波）", dv_ok,
+                     "实测 %.6g V vs 积分预测 %.6g V（i_d 软导通区间照常放电）"
+                     % (v_min, v_min_pred))
 
     piv_ok = piv >= v_pk - 1e-12 * max(abs(piv), abs(v_pk), 1.0)
     result.check("PIV 复核（桥式 PIV=V_pk_in；半波同）",
@@ -3296,7 +3314,10 @@ def op_osc555(spec, result):
     # ② 专用事件驱动时域求解：CMP×2 + SR + SW(ron/roff) + RA/RB/C。
     # 每个充/放电区间都是线性一阶 RC 段，直接解析推进到阈值过冲事件，不再用
     # 通用 MNA 在整段时间上按固定步长扫描（旧版 4 周期约 0.5 s）。
-    ron, roff = 0.1, 1e9
+    # SW 的导通电阻 ron 必须远小于源电阻尺度；否则 ra=rb=1Ω 这类极端参数下
+    # ron=0.1Ω 会与 RA/RB 可比，解析公式（按理想 0 欧开关推导）与时域模型差 >10%。
+    ron = min(0.1, 1e-4 * min(ra, rb))
+    roff = max(1e9, 1e6 * max(ra, rb))
 
     def r_eq_off():
         # q=低电平：SW 近似断开；节点 dis 为 RA 与 roff 分压，再经 RB 驱动 C
@@ -3454,6 +3475,10 @@ def op_two_port(spec, result):
         abcd = [[-_det2(m) / m[1][0], -m[0][0] / m[1][0]],
                 [-m[1][1] / m[1][0], -1.0 / m[1][0]]]
     z_det = _det2(z)
+    if abs(z_det) < 1e-30 * max(1.0, abs(z[0][0] * z[1][1]), abs(z[0][1] * z[1][0])):
+        raise SpecError("Z 矩阵奇异（det Z≈0）：无法唯一转换为 Y/H 参数，请检查输入参数")
+    if abs(z[1][1]) < 1e-30 * max(1.0, abs(z[0][0]), abs(z[0][1]), abs(z[1][0])):
+        raise SpecError("z22≈0：无法转换为 H 参数（h 定义含 1/z22），请检查输入参数")
     y = [[z[1][1] / z_det, -z[0][1] / z_det], [-z[1][0] / z_det, z[0][0] / z_det]]
     h = [[z_det / z[1][1], z[0][1] / z[1][1]], [-z[1][0] / z[1][1], 1.0 / z[1][1]]]
     a2 = z[0][0] / z[1][0]
@@ -3465,10 +3490,13 @@ def op_two_port(spec, result):
     scale = max(1.0, max(abs(x) for row in abcd for x in row))
     result.check("ABCD ↔ Z 往返一致（≤1e-9）", worst <= 1e-9 * scale,
                  "最大绝对差 %.2g" % worst)
-    result.check("Z ↔ Y 互逆（Z·Y=I，≤1e-9）",
-                 abs(z[0][0] * y[0][0] + z[0][1] * y[1][0] - 1.0) <= 1e-9
-                 and abs(z[1][0] * y[0][1] + z[1][1] * y[1][1] - 1.0) <= 1e-9,
-                 "互易性 z12/z21=%.4g/%.4g" % (z[0][1], z[1][0]))
+    zy_err = max(abs(z[i][0] * y[0][j] + z[i][1] * y[1][j] - (1.0 if i == j else 0.0))
+                 for i in range(2) for j in range(2))
+    scale_zy = max(1.0, abs(z[0][0] * y[0][0]), abs(z[0][1] * y[1][0]),
+                   abs(z[1][0] * y[0][1]), abs(z[1][1] * y[1][1]))
+    result.check("Z ↔ Y 互逆（Z·Y=I 四元素，≤1e-9）",
+                 zy_err <= 1e-9 * scale_zy,
+                 "max|ZY−I|=%.3g；互易性 z12/z21=%.4g/%.4g" % (zy_err, z[0][1], z[1][0]))
     if abs(z[0][1] - z[1][0]) > 1e-12:
         result.warnings.append("非互易网络：z12=%.4g ≠ z21=%.4g（含受控源时正常，"
                                "但不能用互易近似）" % (z[0][1], z[1][0]))
@@ -3533,6 +3561,7 @@ def op_coupled(spec, result):
 # ---------------------------------------------------------------------------
 @op_register("three_phase", "three-phase")
 def op_three_phase(spec, result):
+    """三相交流电路：Y/Δ 平衡与不平衡负载的相/线电压电流、复功率、中性点位移。"""
     conn = str(spec.get("connection") or "y").strip().lower()
     if conn not in ("y", "delta", "d"):
         raise SpecError("connection 只支持 y / delta，收到 %r" % conn)
@@ -3541,40 +3570,119 @@ def op_three_phase(spec, result):
     pf = _fnum(spec, "pf", default=1.0)
     if not 0 < pf <= 1:
         raise SpecError("pf 应在 (0, 1]，收到 %r" % pf)
-    if conn == "y":
-        i_phase = v_phase / z_load
-        v_line = math.sqrt(3.0) * v_phase
-        i_line = i_phase
+    phase_seq = str(spec.get("sequence") or "abc").strip().lower()
+    if phase_seq not in ("abc", "acb"):
+        raise SpecError("sequence 只支持 abc（正序，默认）或 acb（负序），收到 %r" % phase_seq)
+    pf_sign = -1.0 if str(spec.get("load_type") or "inductive").strip().lower() in ("capacitive", "cap", "c") else 1.0
+    pf_angle = pf_sign * math.acos(pf)
+
+    def _parse_load(raw, name):
+        """数字/数值字符串：视为阻抗模值并套用 pf；含 j/∠ 或 dict：视为实际复阻抗。"""
+        if isinstance(raw, bool):
+            raise SpecError("%s 不能是布尔值" % name)
+        if isinstance(raw, (int, float)):
+            z = float(raw)
+            if z <= 0:
+                raise SpecError("%s 阻抗模值必须 >0，收到 %r" % (name, raw))
+            return z * complex(pf, pf_sign * math.sin(pf_angle))
+        if isinstance(raw, str):
+            text = raw.strip()
+            if ("j" in text.lower()) or ("∠" in text) or text.startswith("{"):
+                z = _cnum(raw, name)
+                if abs(z) <= 0:
+                    raise SpecError("%s 阻抗不能为 0" % name)
+                return z
+            try:
+                z = float(text)
+            except ValueError:
+                raise SpecError("%s=%r 看不懂：请写阻抗模值（数字）或复数阻抗（如 \"10+5j\"、\"10∠30\"）" % (name, raw))
+            if z <= 0:
+                raise SpecError("%s 阻抗模值必须 >0，收到 %r" % (name, raw))
+            return z * complex(pf, pf_sign * math.sin(pf_angle))
+        if isinstance(raw, dict):
+            z = _cnum(raw, name)
+            if abs(z) <= 0:
+                raise SpecError("%s 阻抗不能为 0" % name)
+            return z
+        raise SpecError("%s 类型不支持：%r" % (name, raw))
+
+    loads_raw = spec.get("z_loads")
+    if loads_raw is not None and not isinstance(loads_raw, list):
+        raise SpecError("z_loads 必须是三相阻抗列表（3 项）")
+    if isinstance(loads_raw, list) and len(loads_raw) != 3:
+        raise SpecError("z_loads 必须恰好 3 项（A/B/C 相或 AB/BC/CA 支路），收到 %d 项" % len(loads_raw))
+    unbalanced = isinstance(loads_raw, list) and len(loads_raw) == 3
+    ang = [0.0, -2.0 * math.pi / 3.0, 2.0 * math.pi / 3.0]
+    if phase_seq == "acb":
+        ang = [0.0, 2.0 * math.pi / 3.0, -2.0 * math.pi / 3.0]
+    vs_phase = [v_phase * complex(math.cos(a), math.sin(a)) for a in ang]
+    if unbalanced:
+        zs = [_parse_load(loads_raw[i], "z_loads[%d]" % i) for i in range(3)]
     else:
-        i_phase = v_phase / z_load
-        v_line = v_phase
-        i_line = math.sqrt(3.0) * i_phase
-    s_total = math.sqrt(3.0) * v_line * i_line
-    p_total = s_total * pf
-    q_total = s_total * math.sqrt(max(0.0, 1.0 - pf * pf))
-    result.check("Y：V_L=√3Vp、I_L=Ip；Δ：V_L=Vp、I_L=√3Ip", True,
-                 "V_L=%.4g V、I_L=%.4g A" % (v_line, i_line))
-    result.check("P=√3·V_L·I_L·cosφ", abs(p_total - s_total * pf) <= 1e-12 * max(p_total, 1e-300),
-                 "P=%.4g W" % p_total)
-    neutral_shift = None
-    loads = spec.get("z_loads")
-    if isinstance(loads, list) and len(loads) == 3:
-        zs = [float(x) for x in loads]
-        if any(z <= 0 for z in zs):
-            raise SpecError("z_loads 三相阻抗必须 > 0")
-        angles = [0.0, -2.0 * math.pi / 3.0, -4.0 * math.pi / 3.0]
+        z_bal = z_load * complex(pf, pf_sign * math.sin(pf_angle))
+        zs = [z_bal, z_bal, z_bal]
+    if conn == "y":
+        v_line_mag = math.sqrt(3.0) * v_phase
         adm = [1.0 / z for z in zs]
-        num = sum(v_phase * complex(math.cos(a), math.sin(a)) * ad for a, ad in zip(angles, adm))
-        den = sum(adm)
-        neutral_shift = abs(num / den)
+        vn = sum(v * a for v, a in zip(vs_phase, adm)) / sum(adm)
+        vl = [v - vn for v in vs_phase]
+        cur = [vl[i] / zs[i] for i in range(3)]
+        i_n = -sum(cur)
+        neutral_shift = abs(vn)
+        neutral_current = abs(i_n)
+        v_phase_out = [abs(v) for v in vl]
+        i_phase_out = [abs(i) for i in cur]
+        i_line_out = list(i_phase_out)
+        s_comps = [vl[i] * cur[i].conjugate() for i in range(3)]
+    else:
+        v_line_mag = math.sqrt(3.0) * v_phase
+        v_ll = [math.sqrt(3.0) * v_phase * complex(math.cos(a + math.pi / 6.0), math.sin(a + math.pi / 6.0)) for a in ang]
+        i_br = [v_ll[i] / zs[i] for i in range(3)]
+        cur = [i_br[0] - i_br[2], i_br[1] - i_br[0], i_br[2] - i_br[1]]
+        s_comps = [v_ll[i] * i_br[i].conjugate() for i in range(3)]
+        neutral_shift = None
+        neutral_current = None
+        v_phase_out = [abs(v_ll[i]) for i in range(3)]
+        i_phase_out = [abs(i) for i in i_br]
+        i_line_out = [abs(i) for i in cur]
+    s_complex = sum(s_comps)
+    p_total = s_complex.real
+    q_total = s_complex.imag
+    s_total = abs(s_complex)
+    pf_total = p_total / s_total if s_total > 1e-30 else None
+    i_phase_show = i_phase_out[0]
+    i_line_show = i_line_out[0]
+    result.check("复功率求和：S=√(P²+Q²)", abs(s_total - math.hypot(p_total, q_total)) <= 1e-9 * max(s_total, 1e-30),
+                 "P=%.4g W、Q=%.4g var、S=%.4g VA" % (p_total, q_total, s_total))
+    if not unbalanced:
+        result.check("平衡三相 P=√3·V_L·I_L·cosφ", abs(p_total - math.sqrt(3.0) * v_line_mag * i_line_show * pf) <= 1e-9 * max(abs(p_total), 1e-30),
+                     "P=%.4g W（cosφ=%.4g）" % (p_total, pf))
+    else:
+        if conn == "y":
+            result.check("不平衡 Y：三相电流相量和=−In，中性点位移=Σ(Vk/Zk)/Σ(1/Zk)",
+                         abs(sum(cur) + i_n) <= 1e-12 * max(sum(i_phase_out), 1e-30),
+                         "Vn=%.4g V、|In|=%.4g A" % (neutral_shift, neutral_current))
+        else:
+            result.check("不平衡 Δ：线电流=相邻支路电流之差（KCL）",
+                         abs(cur[0] + cur[1] + cur[2]) <= 1e-12 * max(sum(i_line_out), 1e-30),
+                         "Ia+Ib+Ic=0")
     result.data = {"connection": "Y" if conn == "y" else "Δ",
-                   "v_phase_v": v_phase, "v_line_v": v_line,
-                   "i_phase_a": i_phase, "i_line_a": i_line,
+                   "v_phase_v": v_phase, "v_line_v": v_line_mag,
+                   "i_phase_a": i_phase_show, "i_line_a": i_line_show,
+                   "i_phase_abc_a": i_phase_out, "i_line_abc_a": i_line_out,
+                   "v_phase_load_abc_v": v_phase_out,
                    "p_total_w": p_total, "q_total_var": q_total, "s_total_va": s_total,
+                   "pf_total": pf_total,
                    "neutral_shift_v": neutral_shift,
-                   "note": "Y：V_L=√3Vp、I_L=Ip；Δ：I_L=√3Ip、V_L=Vp；"
-                           "P=√3·V_L·I_L·cosφ；z_loads 三相不等时给中性点位移"}
-    result.steps.append({"V_L": "%.4g V" % v_line, "I_L": "%.4g A" % i_line})
+                   "neutral_current_a": neutral_current,
+                   "unbalanced": unbalanced,
+                   "loads": [{"re": z.real, "im": z.imag, "mag": abs(z), "angle_deg": math.degrees(cmath.phase(z))} for z in zs],
+                   "note": "输入 v_phase_v 为电源相电压：Y 负载 V_L=√3Vp、I_L=Ip；Δ 负载线电压 V_L=√3Vp"
+                           "（即 Δ 每相支路电压）、I_L=√3Ip；P=√3V_L I_L cosφ（平衡）；"
+                           "z_loads 给 3 个阻抗时按不对称负载完整重算各相电压/电流/中性点位移 Vn 与中性线电流 In；"
+                           "z_loads 为数字时按阻抗模值套用 pf（默认感性，load_type='capacitive' 可改容性），"
+                           "也可直接给复数阻抗如 \"10+5j\" 或 \"10∠30\"；对称负载也可直接给 z_loads=[Z,Z,Z]"}
+    result.steps.append({"P": "%.4g W" % p_total, "Q": "%.4g var" % q_total, "S": "%.4g VA" % s_total})
     return result.to_dict()
 
 
@@ -3622,32 +3730,85 @@ def op_regulator(spec, result):
 # ---------------------------------------------------------------------------
 @op_register("power_amp", "pa")
 def op_power_amp(spec, result):
+    """功率放大器：甲类（电阻负载/变压器耦合）与乙类/甲乙类推挽的 Pout、Pdc、效率、管耗。"""
     cls = str(spec.get("class") or "b").strip().lower()
     if cls not in ("a", "b", "ab"):
         raise SpecError("class 只支持 a / b / ab，收到 %r" % cls)
     vcc = _fnum(spec, "vcc_v", positive=True)
     rl = _fnum(spec, "rl_ohm", positive=True)
-    vp = _fnum(spec, "vp_v", default=vcc, positive=True)
-    eta_max = math.pi / 4.0 * 100.0 if cls == "b" else (25.0 if cls == "a" else 50.0)
-    pout = vp * vp / (2.0 * rl)
-    pdc = 2.0 * vcc * vp / (math.pi * rl) if cls == "b" else vcc * vcc / (2.0 * rl)
-    eta = pout / pdc * 100.0 if pdc > 0 else 0.0
-    pd_max = vcc * vcc / (math.pi * math.pi * rl) if cls == "b" else vcc * vcc / (2.0 * rl)
-    crossover = {"ab": 1.4, "b": 0.7, "a": 0.0}[cls]
-    result.check("乙类 η_max=π/4=78.5%", abs(math.pi / 4.0 * 100.0 - 78.53981633974483) <= 1e-12,
-                 "η_max=%.4f%%" % (math.pi / 4.0 * 100.0))
-    result.check("Pout=Vp²/(2RL)", abs(pout - vp * vp / (2.0 * rl)) <= 1e-12 * pout,
+    load_type = str(spec.get("load_type") or ("resistive" if cls == "a" else "push_pull")).strip().lower()
+    if cls == "a" and load_type in ("choke", "inductor", "current_source", "transformer_coupled"):
+        load_type = "transformer"
+    if cls == "a" and load_type not in ("resistive", "transformer"):
+        raise SpecError("甲类 load_type 只支持 resistive（电阻负载，默认）或 transformer（变压器/扼流圈耦合），收到 %r" % load_type)
+    if cls != "a":
+        load_type = "push_pull"
+    eta_max_b = math.pi / 4.0 * 100.0
+    if cls == "a" and load_type == "resistive":
+        # 电阻负载甲类：静态工作点 VCEQ=Vcc/2、ICQ=Vcc/(2RL)，最大不失真峰值 Vp≤Vcc/2
+        vmax = vcc / 2.0
+        vp = _fnum(spec, "vp_v", default=vmax, positive=True)
+        if vp > vmax * (1.0 + 1e-9):
+            raise SpecError("甲类电阻负载最大不失真峰值 Vp=%g V（Vcc/2）；收到 vp_v=%g V。"
+                            "若为变压器/扼流圈耦合请设 load_type='transformer'" % (vmax, vp))
+        icq = vcc / (2.0 * rl)
+        pout = vp * vp / (2.0 * rl)
+        pdc = vcc * icq
+        eta = pout / pdc * 100.0
+        eta_max = 25.0
+        pd_max = vcc * vcc / (4.0 * rl)       # 静态时管子耗散最大（另一半在负载电阻上）
+        pd_max_total = pd_max
+        pd_max_per = pd_max
+        note = ("甲类电阻负载：VCEQ=Vcc/2、ICQ=Vcc/(2RL)、Vp≤Vcc/2；Pout=Vp²/(2RL)，"
+                "Pdc=Vcc²/(2RL)，ηmax=25%，管耗最大在静态 Pd=Vcc²/(4RL)（负载电阻另耗一半）")
+    elif cls == "a" and load_type == "transformer":
+        vmax = vcc
+        vp = _fnum(spec, "vp_v", default=vmax, positive=True)
+        if vp > vmax * (1.0 + 1e-9):
+            raise SpecError("甲类变压器耦合最大峰值 Vp≤Vcc=%g V，收到 vp_v=%g V" % (vmax, vp))
+        icq = vp / rl
+        pout = vp * vp / (2.0 * rl)
+        pdc = vcc * icq
+        eta = pout / pdc * 100.0
+        eta_max = 50.0
+        pd_max = vcc * icq                   # 静态（无信号）管耗最大
+        pd_max_total = pd_max
+        pd_max_per = pd_max
+        note = ("甲类变压器/扼流圈耦合：Icq=Vp/RL（最大摆幅时 Icq=Vcc/RL）；Pout=Vp²/(2RL)，"
+                "Pdc=Vcc·Icq，η=Vp/(2Vcc)≤50%，静态管耗最大 Pd=Vcc·Icq")
+    else:
+        # 乙类/甲乙类推挽：忽略饱和压降；甲乙类可给静态偏置电流 iq_a（默认 0，即乙类极限）
+        vmax = vcc
+        vp = _fnum(spec, "vp_v", default=vmax, positive=True)
+        if vp > vmax * (1.0 + 1e-9):
+            raise SpecError("乙类/甲乙类推挽最大峰值 Vp≤Vcc=%g V，收到 vp_v=%g V（若为过驱动/升压拓扑请改题面模型）" % (vmax, vp))
+        iq = _fnum(spec, "iq_a", default=0.0, nonneg=True) if spec.get("iq_a") is not None else 0.0
+        pout = vp * vp / (2.0 * rl)
+        pdc = 2.0 * vcc * vp / (math.pi * rl) + vcc * iq
+        eta = pout / pdc * 100.0 if pdc > 0 else 0.0
+        eta_max = eta_max_b
+        pd_max_total = 2.0 * vcc * vcc / (math.pi * math.pi * rl) + vcc * iq
+        pd_max_per = pd_max_total / 2.0
+        pd_max = pd_max_total
+        icq = iq
+        note = ("乙类/甲乙类推挽：Pout=Vp²/(2RL)，Pdc=2Vcc·Vp/(πRL)+Vcc·Iq；"
+                "η=πVp/(4Vcc)（随 Vp 增大），ηmax=π/4=78.54%；最大总管耗 2Vcc²/(π²RL) 出现在 Vp=2Vcc/π，"
+                "每管一半；甲乙类静态偏置 Iq 抬高 Pdc、降低效率，理想极限仍为 π/4")
+    if cls == "ab" and spec.get("iq_a") is None:
+        result.warnings.append("甲乙类未给静态偏置电流 iq_a：按 iq_a=0 的乙类极限计算 Pdc/效率（理想上限）")
+    result.check("Pout=Vp²/(2RL)", abs(pout - vp * vp / (2.0 * rl)) <= 1e-12 * max(pout, 1e-30),
                  "Pout=%.4f W" % pout)
-    result.check("工作点效率 ≤ η_max", eta <= eta_max + 1e-9,
+    result.check("工作点效率 ≤ η_max 且 Pout/Pdc 自洽",
+                 eta <= eta_max + 1e-6 and abs(eta - pout / pdc * 100.0) <= 1e-9 * max(eta, 1.0),
                  "η=%.2f%%（上限 %.2f%%）" % (eta, eta_max))
-    if eta > 100:
-        result.warnings.append("效率 %.2f%% > 100%%：Vp/Vcc 组合不合物理" % eta)
-    result.data = {"class": cls.upper(), "vcc_v": vcc, "rl_ohm": rl, "vp_v": vp,
+    result.data = {"class": cls.upper(), "load_type": load_type,
+                   "vcc_v": vcc, "rl_ohm": rl, "vp_v": vp, "vp_max_v": vmax,
+                   "icq_a": icq,
                    "pout_w": pout, "pdc_w": pdc, "efficiency_pct": eta,
                    "eta_max_pct": eta_max, "pd_max_w": pd_max,
-                   "crossover_dead_zone_v": crossover,
-                   "note": "甲类 η_max=25%、乙类 π/4=78.5%、甲乙类介于其间；"
-                           "Pout=Vp²/(2RL)；乙类管耗最大点 Vp=2Vcc/π"}
+                   "pd_max_total_w": pd_max_total, "pd_max_per_transistor_w": pd_max_per,
+                   "crossover_dead_zone_v": {"ab": 1.4, "b": 0.7, "a": 0.0}[cls],
+                   "note": note}
     result.steps.append({"Pout": "%.4g W" % pout, "η": "%.2f%%" % eta})
     return result.to_dict()
 
@@ -4647,45 +4808,90 @@ def op_stability_routh(spec, result):
 
     grid = np.linspace(k_min, k_max, steps)
     chs = [_changes_at(float(kv)) for kv in grid]
-    k_crit = None
-    if chs[0] > 0:
-        result.warnings.append("k_min=%.6g 已不稳定：临界增益不在此扫描区间内（可加大 k_min）" % k_min)
-        k_crit = k_min
+
+    def _bisect_change(a, b, want_unstable_at_b):
+        # 在 [a,b] 上二分符号变化次数跳变点
+        lo, hi = a, b
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            unstable = _changes_at(mid) > 0
+            if unstable == want_unstable_at_b:
+                hi = mid
+            else:
+                lo = mid
+        return 0.5 * (lo + hi)
+
+    k_enter = None     # 首次进入稳定区（chs==0）的增益；若 k_min 已稳定则等于 k_min
+    k_crit = None      # 首次由稳定跌回不稳定（chs>0）的增益
+    if all(c > 0 for c in chs):
+        result.warnings.append("扫描区间 [%.6g, %.6g] 内全不稳定（首列符号变化数恒 >0）"
+                               % (k_min, k_max))
+    elif all(c == 0 for c in chs):
+        k_enter = k_min
     else:
-        for j in range(1, steps):
+        first_stable = next(j for j, c in enumerate(chs) if c == 0)
+        if first_stable > 0:
+            k_enter = _bisect_change(float(grid[first_stable - 1]), float(grid[first_stable]), False)
+        else:
+            k_enter = k_min
+        start = first_stable
+        for j in range(start + 1, steps):
             if chs[j] > 0:
-                lo, hi = float(grid[j - 1]), float(grid[j])
-                for _ in range(50):
-                    mid = 0.5 * (lo + hi)
-                    if _changes_at(mid) > 0:
-                        hi = mid
-                    else:
-                        lo = mid
-                k_crit = hi
+                # 在 grid[j-1](stable) 与 grid[j](unstable) 间定位临界增益
+                k_crit = _bisect_change(float(grid[j - 1]), float(grid[j]), True)
                 break
     k_crit_ana = None
     if len(nums) == 4 and k_pos is not None:
+        # 三阶 a3 s^3+a2 s^2+a1 s+a0：Routh 稳定条件 a3>0,a2>0,a1>0,a0>0 且 a2*a1 > a3*a0
         a3, a2, a1, a0 = nums
         if k_pos == 3 and None not in (a1, a2, a3):
+            # a3 s^3+a2 s^2+a1 s+K：a1*a2 > a3*K → Kcrit = a1*a2/a3
             k_crit_ana = a1 * a2 / a3
         elif k_pos == 2 and None not in (a0, a2, a3):
-            k_crit_ana = a2 * a0 / a3
+            # a3 s^3+a2 s^2+K s+a0：a2*K > a3*a0 → Kcrit = a3*a0/a2
+            k_crit_ana = a3 * a0 / a2
         elif k_pos == 1 and None not in (a0, a1, a3):
-            k_crit_ana = a1 * a0 / a3
-    if k_crit is not None and k_crit_ana is not None and k_crit > k_min:
-        result.check("临界增益：扫描+二分 vs 3 阶解析判据（相对偏差 ≤1e-6）",
-                     abs(k_crit - k_crit_ana) <= 1e-6 * max(1e-18, abs(k_crit_ana)),
-                     "扫描=%.8g，解析=%.8g" % (k_crit, k_crit_ana))
+            # a3 s^3+K s^2+a1 s+a0：K*a1 > a3*a0 → Kcrit = a3*a0/a1
+            k_crit_ana = a3 * a0 / a1
+    # 三阶解析阈值的含义：k 在常数项 a0 → 上界（稳定要求 K<K_ana）；
+    # k 在 a2/a1 项 → 下界（稳定要求 K>K_ana，因该项必须为正且 a2a1>a3a0）
+    k_crit_is_upper = (k_pos == 3)
+    if len(nums) == 4 and k_pos is not None and k_crit_ana is not None:
+        if k_crit_is_upper and k_crit is not None:
+            result.check("临界增益上界：扫描+二分 vs 3 阶解析判据 a1·a2/a3（相对偏差 ≤1e-6）",
+                         abs(k_crit - k_crit_ana) <= 1e-6 * max(1e-18, abs(k_crit_ana)),
+                         "扫描=%.8g，解析=%.8g" % (k_crit, k_crit_ana))
+        elif (not k_crit_is_upper) and k_enter is not None and k_enter > k_min:
+            result.check("临界增益下界：扫描+二分 vs 3 阶解析判据（相对偏差 ≤1e-6）",
+                         abs(k_enter - k_crit_ana) <= 1e-6 * max(1e-18, abs(k_crit_ana)),
+                         "扫描入稳定区=%.8g，解析=%.8g" % (k_enter, k_crit_ana))
     elif len(nums) != 4:
         result.warnings.append("阶数≠3：本版仅对 3 阶特征多项式提供解析临界增益对照，"
                                "结果以扫描为准")
+    if k_pos is not None and k_pos != 3 and len(nums) == 4 and k_crit_ana is not None:
+        # 对该类 K 灵敏度，K_ana 是下界：K<下界时特征多项式常数/中间项不全为正必不稳定
+        if k_enter is not None and k_enter <= k_min:
+            result.warnings.append("k_min 已在稳定区内：解析下界 K_min=%.8g ≤ k_min，未在扫描中二分到"
+                                   % k_crit_ana)
     ref_rows, ref_col, ref_ch, _, _ = _routh_table(_poly_at(0.5 * k_crit) if k_crit else _poly_at(0.0))[:5]
-    result.data = {"k_crit": k_crit, "k_crit_analytic": k_crit_ana,
-                   "stable_range": "K < %.8g（K≥0）" % k_crit if k_crit else "扫描区间内全稳定",
+    if k_enter is None:
+        stable_range = "扫描区间内无稳定区"
+    elif k_crit is not None:
+        lo_txt = "K ≥ %.8g" % k_enter if k_enter > k_min else "K ≥ %.8g（k_min）" % k_min
+        stable_range = "%s 且 K < %.8g" % (lo_txt, k_crit)
+    else:
+        stable_range = ("K ≥ %.8g（扫描内未失稳）" % k_enter if k_enter > k_min
+                        else "扫描区间内全稳定")
+    result.data = {"k_enter": k_enter, "k_crit": k_crit, "k_crit_analytic": k_crit_ana,
+                   "k_crit_type": ("upper" if k_crit_is_upper else "lower") if k_pos is not None else None,
+                   "stable_range": stable_range,
                    "routh_rows_at_half_kcrit": ref_rows,
-                   "note": "临界增益由「首列符号变化数 0→1」二分定位；3 阶解析：K 使某行首元素为 0"}
-    result.steps.append({"K_crit": "%.8g" % k_crit if k_crit else "未找到",
-                         "K_crit_解析": "%.8g" % k_crit_ana if k_crit_ana else "—"})
+                   "note": "临界增益由「首列符号变化数 0↔>0」二分定位；K 在常数项 a0 时解析值"
+                           " a1a2/a3 是稳定上界，K 在 s^2/s 系数时解析值 a3a0/a(对应项) 是稳定下界；"
+                           "扫描可定位进入/退出稳定区的两个边界"}
+    result.steps.append({"K_enter": "%.8g" % k_enter if k_enter is not None else "无稳定区",
+                         "K_crit": "%.8g" % k_crit if k_crit is not None else "未失稳/未找到",
+                         "K_解析阈值": "%.8g" % k_crit_ana if k_crit_ana is not None else "—"})
     return result.to_dict()
 
 

@@ -2490,8 +2490,14 @@ def op_dist(spec, result):
         value = _dist_quantile(name, params, q)
         result.emit(value)
         back = _dist_cdf(name, params, value)
-        result.check("F(F⁻¹(q)) ≈ q", abs(back - q) <= max(1e-6, 0.02),
-                     "回代 CDF = %.6g，目标 %.6g" % (back, q))
+        if name in ("binomial", "poisson"):
+            left = _dist_cdf(name, params, value - 1.0)
+            result.check("离散分位点：F(v)≥q 且 F(v−1)<q",
+                         back >= q - 1e-9 and left < q + 1e-9,
+                         "F(v)=%.6g，F(v−1)=%.6g，q=%.6g" % (back, left, q))
+        else:
+            result.check("F(F⁻¹(q)) ≈ q", abs(back - q) <= max(1e-6, 0.02),
+                         "回代 CDF = %.6g，目标 %.6g" % (back, q))
     elif query == "sample":
         count = spec.get("n_samples", spec.get("size", 1000))
         try:

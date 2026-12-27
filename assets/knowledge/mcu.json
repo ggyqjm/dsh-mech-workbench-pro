@@ -617,9 +617,14 @@
           "claim": "定时器只能定时不能计数",
           "verdict": false,
           "why": "可对内部时钟定时或外部脉冲计数"
+        },
+        {
+          "claim": "定时器输入捕获与输出比较的时间基准都是计数器时钟 tick=prescaler/f_clk",
+          "verdict": true,
+          "why": "两者共用同一个时基计数器，捕获锁存 CNT、比较在 CNT=CCR 触发动作"
         }
       ],
-      "notes": "定义：定时器/计数器的核心是一个计数器：对内部时钟节拍计数即为定时，对外部引脚脉冲计数即为计数。易错说法「定时器只能定时不能计数」不成立：把时钟源切到外部引脚就是计数器模式，同一套硬件。"
+      "notes": "定义：定时器/计数器的核心是一个计数器：对内部时钟节拍计数即为定时，对外部引脚脉冲计数即为计数。易错说法「定时器只能定时不能计数」不成立：把时钟源切到外部引脚就是计数器模式，同一套硬件。 补充考点：定时器输入捕获与输出比较的时间基准都是计数器时钟 tick=prescaler/f_clk"
     },
     {
       "id": "mcu.base.4.timer_prescaler",
@@ -658,9 +663,14 @@
           "claim": "预分频越大定时越短",
           "verdict": false,
           "why": "预分频越大计数时钟越慢，定时越长"
+        },
+        {
+          "claim": "STM32 定时器预分频值 PSC=0 表示不分频",
+          "verdict": true,
+          "why": "实际分频系数为 PSC+1，因此 PSC=0 为 1 分频"
         }
       ],
-      "notes": "章节号待核：通用原理按主题归章（教材版本待确认）"
+"notes": "章节号待核：通用原理按主题归章（教材版本待确认） 注意区分 8051/STC8H 计数初值口径（mode=\"initial\"，周期=(2^bits−counts)·pre/f）与 STM32 ARR 口径（mode=\"arr\"，周期=(counts+1)·pre/f）。补充考点：STM32 定时器预分频值 PSC=0 表示不分频"
     },
     {
       "id": "mcu.base.4.timer_overflow",
@@ -738,9 +748,19 @@
           "claim": "输入捕获与输出比较是同一功能",
           "verdict": false,
           "why": "捕获测外部事件时刻，比较产生输出动作"
+        },
+        {
+          "claim": "输入捕获双边沿模式下相邻两次边沿间隔就是一个完整周期",
+          "verdict": false,
+          "why": "双边沿依次捕获上升沿与下降沿，相邻间隔只是半周期（或高低电平之一），整周期需高低两段相加"
+        },
+        {
+          "claim": "输入捕获可以测 PWM 信号的高电平脉宽与周期",
+          "verdict": true,
+          "why": "用上升/下降沿分别锁存计数值，脉宽=差值·pre/f，占空比=高电平时间/周期"
         }
       ],
-      "notes": "定义：输入捕获把外部边沿时刻的计数值锁存下来，输出比较在计数值匹配设定值时触发动作。易错说法「输入捕获与输出比较是同一功能」不成立：前者记录外部事件、后者按设定产生输出，数据流向相反。"
+      "notes": "定义：输入捕获把外部边沿时刻的计数值锁存下来，输出比较在计数值匹配设定值时触发动作。易错说法「输入捕获与输出比较是同一功能」不成立：前者记录外部事件、后者按设定产生输出，数据流向相反。 补充考点：输入捕获双边沿模式下相邻两次边沿间隔就是一个完整周期；输入捕获可以测 PWM 信号的高电平脉宽与周期"
     },
     {
       "id": "mcu.base.5.uart_frame",
@@ -1342,9 +1362,24 @@
           "claim": "改变占空比会改变频率",
           "verdict": false,
           "why": "在定时器周期不变时占空比不影响频率"
+        },
+        {
+          "claim": "边沿对齐 PWM 周期等于 (ARR+1)·prescaler/f_clk",
+          "verdict": true,
+          "why": "计数器从 0 计到 ARR 共 ARR+1 个 tick 后溢出"
+        },
+        {
+          "claim": "中心对齐 PWM 在相同 ARR 下的频率与边沿对齐相同",
+          "verdict": false,
+          "why": "中心对齐一个周期为 2·ARR 个 tick，同 ARR 下频率约为边沿对齐的一半"
+        },
+        {
+          "claim": "PWM 模式 1 与 PWM 模式 2 在相同 CCR 下占空比互补",
+          "verdict": true,
+          "why": "PWM1 在 CNT<CCR 有效，PWM2 在 CNT≥CCR 有效；同 CCR 下有效电平宽度互补"
         }
       ],
-      "notes": "与 PWM 计算条目为 concept/formula 跨级分层（概念定义 vs 计算公式），属合法分层"
+      "notes": "与 PWM 计算条目为 concept/formula 跨级分层（概念定义 vs 计算公式），属合法分层 补充考点：边沿对齐 PWM 周期等于 (ARR+1)·prescaler/f_clk；中心对齐 PWM 在相同 ARR 下的频率与边沿对齐相同"
     },
     {
       "id": "mcu.base.8.pwm_resolution",
@@ -2098,7 +2133,7 @@
           "why": "高四位管 T1、低四位管 T0"
         }
       ],
-      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核） 注意区分 8051/STC8H 计数初值口径（mode=\"initial\"，周期=(2^bits−counts)·pre/f）与 STM32 ARR 口径（mode=\"arr\"，周期=(counts+1)·pre/f）。"
     },
     {
       "id": "mcu.variant.mcs51.timer_mode1",
@@ -2126,7 +2161,8 @@
         "section": "方式 1 定时初值"
       },
       "formulas": [
-        "t = (65536 - th_tl)*12/f_osc"
+        "X = 65536 - t*f_osc/12",
+        "t = (65536 - X)*12/f_osc"
       ],
       "traps": [
         {
@@ -2135,7 +2171,7 @@
           "why": "方式 1 为 16 位"
         }
       ],
-      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+      "notes": "方式 1 为 16 位向上计数：初值 X=65536−t·f_osc/12，从 X 计到 65535 溢出，定时 t=(65536−X)·12/f_osc。工具 mcu:timer_config 需显式传 mode=\"initial\"（默认 mode=\"arr\" 是 STM32 ARR 的 counts=t·f/pre−1 口径，二者不可混用）。"
     },
     {
       "id": "mcu.variant.mcs51.timer_mode2",
@@ -2163,7 +2199,10 @@
         "unverified": true,
         "section": "方式 2 自动重装"
       },
-      "formulas": [],
+      "formulas": [
+        "初值 X = 256 - t*f_osc/12",
+        "t = (256 - X)*12/f_osc（TH 自动重装 TL）"
+      ],
       "traps": [
         {
           "claim": "方式 2 需要软件重装初值",
@@ -2171,7 +2210,7 @@
           "why": "方式 2 硬件自动重装"
         }
       ],
-      "notes": "定义：方式 2 是 8 位自动重装模式，溢出瞬间硬件把 TH 重新载入 TL。易错说法「方式 2 需要软件重装初值」不成立：重装由硬件完成且无间隙，这正是它常被选作波特率发生器的原因。"
+      "notes": "方式 2 为 8 位自动重装：IL=256−t·f_osc/12，TH 保存重装初值、TL 计数，溢出时硬件把 TH 装入 TL（无软件重装间隙）。工具 mcu:timer_config 对 8 位初值用 mode=\"initial\"、bits=8。"
     },
     {
       "id": "mcu.variant.mcs51.uart_scon",
@@ -3061,9 +3100,19 @@
           "claim": "CCR 越大占空比越小",
           "verdict": false,
           "why": "有效电平配置下 CCR 越大占空比越大"
+        },
+        {
+          "claim": "PWM 输出有效电平由极性配置决定，CCR 越大占空比不一定越大",
+          "verdict": true,
+          "why": "还需看 PWM 模式与有效极性；CCR 与占空比的关系随模式和极性变化"
+        },
+        {
+          "claim": "PWM 模式下 CCR=0 时输出可以恒为无效电平",
+          "verdict": true,
+          "why": "CNT<0 永不成立（PWM1 高有效），占空比 0%；PWM2/低有效组合需具体分析"
         }
       ],
-      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核）"
+      "notes": "章节号待核：按寄存器/功能主题归类（手册版本待核） 补充考点：PWM 输出有效电平由极性配置决定，CCR 越大占空比不一定越大；PWM 模式下 CCR=0 时输出可以恒为无效电平"
     },
     {
       "id": "mcu.variant.stm32f1.tim_capture",

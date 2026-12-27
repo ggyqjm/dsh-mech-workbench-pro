@@ -451,8 +451,9 @@ def row11():
     p_r2 = 3.0 * 220.0 * i_ph_r2 * 0.8
     dev = rel_dev(d_y.get("p_total_w"), p_r2)
     # R3：同一负载与线电压下 P_Δ = 3·P_Y（精确）
+    # v_phase_v 口径统一为电源相电压：Δ 每相支路电压=线电压=√3·v_phase_v
     d_d = data_of(run_op("ee", {"op": "three_phase", "connection": "delta",
-                                "v_phase_v": v_l_r2, "z_load_ohm": 10.0, "pf": 0.8}))
+                                "v_phase_v": 220.0, "z_load_ohm": 10.0, "pf": 0.8}))
     p_d = d_d.get("p_total_w")
     r3_ok = p_d is not None and rel_dev(p_d, 3.0 * p_r2) <= 1e-12
     ok = dev <= 0.005 and r3_ok

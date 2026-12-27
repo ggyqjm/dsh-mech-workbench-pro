@@ -385,8 +385,10 @@ def op_hf_power_amp(spec, result):
 
     spec：{"op":"hf_power_amp","vcc":24,"i_max":2.0,"conduction_angle_deg":120,
            "v_sat":1.0}
-      θc=导通角/2；余弦脉冲 i=I_max(cos ωt−cos θc)（|ωt|<θc）；
-      I_dc=(I_max/π)(sinθc−θc·cosθc)、I_1=(I_max/π)(θc−sinθc·cosθc)（闭式），
+      θc=导通角/2；I_max 为脉冲峰值（ωt=0 处），余弦脉冲
+      i=I_max·(cos ωt−cos θc)/(1−cos θc)（|ωt|<θc）；
+      I_dc=I_max·(sinθc−θc·cosθc)/(π(1−cosθc))、
+      I_1=I_max·(θc−sinθc·cosθc)/(π(1−cosθc))（闭式），
       数值积分另作独立路径；P_dc=V_cc·I_dc、P_out=I_1·(V_cc−V_sat)/2、η=P_out/P_dc；
       R_opt=(V_cc−V_sat)²/(2P_out)。
     复核：① I_dc/I_1 闭式 vs 数值积分（≤1e-6 相对，独立路径）；
@@ -408,13 +410,14 @@ def op_hf_power_amp(spec, result):
         raise SpecError("v_sat=%.4g 必须 < vcc=%.4g" % (v_sat, vcc))
     theta_c = math.radians(angle / 2.0)
     cos_t = math.cos(theta_c)
-    i_dc = i_max * (math.sin(theta_c) - theta_c * cos_t) / math.pi
-    i_1 = i_max * (theta_c - math.sin(theta_c) * cos_t) / math.pi
+    one_minus_cos = 1.0 - cos_t
+    i_dc = i_max * (math.sin(theta_c) - theta_c * cos_t) / (math.pi * one_minus_cos)
+    i_1 = i_max * (theta_c - math.sin(theta_c) * cos_t) / (math.pi * one_minus_cos)
     n_pts = 4000
     h = theta_c / (n_pts / 2.0)
 
     def pulse(x):
-        return i_max * (math.cos(x) - cos_t) if abs(x) < theta_c else 0.0
+        return i_max * (math.cos(x) - cos_t) / one_minus_cos if abs(x) < theta_c else 0.0
 
     s_dc = pulse(-theta_c) + pulse(theta_c)
     s_1 = (pulse(-theta_c) + pulse(theta_c)) * math.cos(theta_c)
@@ -432,6 +435,7 @@ def op_hf_power_amp(spec, result):
                  % (i_dc, i_dc_num, i_1, i_1_num))
 
     def eta_of(angle_deg):
+        # 1−cosθ 因子在 I1/Idc 中约去；效率与脉冲峰值的归一化无关
         th = math.radians(angle_deg / 2.0)
         return (th - math.sin(th) * math.cos(th)) / (2.0 * (math.sin(th) - th * math.cos(th)))
 

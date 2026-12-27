@@ -105,7 +105,9 @@ d = ok_data("点电荷电通量", "em", {"op": "electrostatics", "kind": "point"
 if d:
     phi = 1e-9 / 8.8541878128e-12
     check("flux_e=q/eps0=112.941", close(d["flux_e"], phi), d["flux_e"])
-    check("phi_e/flux_e_c 同步", close(d["phi_e"], phi) and close(d["flux_e_c"], phi))
+    # ∮E·dS=q/ε0（V·m）与 ∮D·dS=q（C）单位不同：flux_e_c 必须是库仑，不能与 phi_e 同值
+    check("phi_e/flux_e_c 分口径同步：phi_e=flux_e=q/ε0，flux_e_c=∮D·dS=q",
+          close(d["phi_e"], phi) and close(d["flux_e"], phi) and close(d["flux_e_c"], 1e-9))
     check("E=q/(4*pi*eps0*r^2)=898.755", close(d["e"], 898.7551787368177), d["e"])
 
 # 4. 平面波复振幅矢量与 S(t) 表达式

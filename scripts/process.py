@@ -203,6 +203,8 @@ def op_epitaxy(spec, result):
     """
     t_c = spec.get("t_c")
     r0 = spec.get("r0_um_min")
+    if r0 is not None and spec.get("rate_um_min") is not None:
+        raise SpecError("rate_um_min（直接给速率）与 r0_um_min（Arrhenius 前置因子）互斥，请只给一种")
     if r0 is not None:
         if t_c is None:
             raise SpecError("给 r0_um_min（Arrhenius 前置因子）时必须给 t_c（生长温度 °C）")
@@ -284,7 +286,10 @@ def op_epitaxy(spec, result):
             t_diff_c = spec.get("t_diff_c")
             if t_diff_c is None:
                 raise SpecError("给 d0_cm2_s（Arrhenius）时必须给 t_diff_c（扩散温度 °C）")
-            d_f = d0_f * math.exp(-ea_d / _c.kT_volt(_fnum(spec, "t_diff_c") + 273.15))
+            t_diff_c_f = _fnum(spec, "t_diff_c")
+            if t_diff_c_f <= -273.15:
+                raise SpecError("t_diff_c 必须高于绝对零度（> −273.15 °C），收到 %r" % t_diff_c)
+            d_f = d0_f * math.exp(-ea_d / _c.kT_volt(t_diff_c_f + 273.15))
         else:
             raise SpecError("剖面需要 d_cm2_s，或 d0_cm2_s+ea_diff_ev+t_diff_c 二选一")
         t_diff_min = spec.get("t_diff_min")
@@ -312,6 +317,8 @@ def op_epitaxy(spec, result):
                      "解析=%.6g vs 数值=%.6g cm⁻²" % (dose_ana, dose_num))
         # ④ 过渡区宽度：N(x)=n_epi 的深度（erfc 单调减，二分）
         lo, hi = 0.0, 12.0 * dt_sqrt
+        while n_at(hi) > n_epi_f and hi < 1e6 * dt_sqrt:
+            hi *= 2.0  # 极端 n_s/n_epi 下 12√Dt 尾部仍可能高于 n_epi，扩展上界
         for _ in range(200):
             mid = 0.5 * (lo + hi)
             if n_at(mid) > n_epi_f:
@@ -617,11 +624,19 @@ def op_cmos_flow(spec, result):
         for idx, item in enumerate(steps_in):
             if not isinstance(item, dict):
                 raise SpecError("steps[%d] 要是对象 {name,kind,mask,t_c,t_min}" % idx)
+            t_c_i = _fnum(item, "t_c", op="cmos_flow")
+            t_min_i = _fnum(item, "t_min", op="cmos_flow")
+            if t_c_i <= -273.15:
+                raise SpecError("steps[%d].t_c 必须高于绝对零度（> −273.15 °C），收到 %r"
+                                % (idx, item.get("t_c")))
+            if t_min_i < 0.0:
+                raise SpecError("steps[%d].t_min 不能为负（热预算时间），收到 %r"
+                                % (idx, item.get("t_min")))
             steps.append({"name": str(item.get("name") or "step%d" % idx),
                           "kind": str(item.get("kind") or "—"),
                           "mask": bool(item.get("mask")),
-                          "t_c": _fnum(item, "t_c", op="cmos_flow"),
-                          "t_min": _fnum(item, "t_min", op="cmos_flow")})
+                          "t_c": t_c_i,
+                          "t_min": t_min_i})
         base_masks = None
     else:
         if variant not in _FLOW:
@@ -758,14 +773,18 @@ def op_mask(spec, result):
     if sigma_a is not None:
         sigma_a_f = _fnum(spec, "sigma_a_nm", positive=True)
         sigma_b = spec.get("sigma_b_nm")
-        sigma_b_f = _fnum(spec, "sigma_b_nm", positive=True) if sigma_b is not None else sigma_a_f
+        # 未给第二项时按 0 处理（单一误差源），不能擅自复制 sigma_a 使方差翻倍
+        sigma_b_f = _fnum(spec, "sigma_b_nm", positive=True) if sigma_b is not None else 0.0
         sigma_total = math.sqrt(sigma_a_f * sigma_a_f + sigma_b_f * sigma_b_f)
         result.check("σ_total=√(σa²+σb²)（回代 ≤1e-12）",
                      abs(sigma_total - math.sqrt(sigma_a_f ** 2 + sigma_b_f ** 2))
                      <= 1e-12 * sigma_total,
                      "σ_total=%.4g nm ≤ 最坏叠加 %.4g nm（RSS 减半原则）"
                      % (sigma_total, sigma_a_f + sigma_b_f))
-        n_layers = int(_fnum(spec, "overlay_layers", default=1.0)) if overlay_layers is not None else 1
+        n_layers_raw = _fnum(spec, "overlay_layers", default=1.0) if overlay_layers is not None else 1.0
+        if abs(n_layers_raw - round(n_layers_raw)) > 1e-9:
+            raise SpecError("overlay_layers 必须是整数，收到 %r" % spec.get("overlay_layers"))
+        n_layers = int(round(n_layers_raw))
         if n_layers < 1:
             raise SpecError("overlay_layers 应 ≥ 1，收到 %d" % n_layers)
         sigma_layer = sigma_total / math.sqrt(n_layers)
@@ -782,12 +801,20 @@ def op_mask(spec, result):
                                    "吃掉了设计容差，需对准标记/更好的匹配机台"
                                    % (sigma_total, feature / 3.0))
     else:
-        n_layers = int(_fnum(spec, "overlay_layers", default=1.0)) if overlay_layers is not None else 1
+        n_layers_raw = _fnum(spec, "overlay_layers", default=1.0) if overlay_layers is not None else 1.0
+        if abs(n_layers_raw - round(n_layers_raw)) > 1e-9:
+            raise SpecError("overlay_layers 必须是整数，收到 %r" % spec.get("overlay_layers"))
+        n_layers = int(round(n_layers_raw))
+        if n_layers < 1:
+            raise SpecError("overlay_layers 应 ≥ 1，收到 %d" % n_layers)
         sigma_layer = None
         result.warnings.append("未给 sigma_a_nm：套刻部分只输出 R/DOF 与掩模数")
     # 掩模数：与 cmos_flow 交叉
     variant = str(spec.get("variant") or "nwell").strip().lower()
-    n_metal = int(_fnum(spec, "n_metal", default=1.0))
+    n_metal_raw = _fnum(spec, "n_metal", default=1.0)
+    if abs(n_metal_raw - round(n_metal_raw)) > 1e-9:
+        raise SpecError("n_metal 必须是整数，收到 %r" % spec.get("n_metal"))
+    n_metal = int(round(n_metal_raw))
     if n_metal < 1:
         raise SpecError("n_metal 应 ≥ 1，收到 %d" % n_metal)
     try:

@@ -646,23 +646,29 @@ def main():
     check("fp2 靠近（1.2 MHz）：闭式 PM≈50.2°、数值 PM≈55.5°（两路径差被量化）", ok,
           "pm闭=%r pm数=%r" % (data.get("pm_closed_deg"), data.get("pm_numeric_deg")))
 
-    result = run_op({"op": "opamp", "a0": 1e5, "gbw_hz": 1e6, "fp1_hz": 10, "fp2_hz": 0.9e6})
+    # A0·fp1=GBW 自洽；闭环后次极点与 GBW 同量级时，用数值穿越频率的 PM 判定
+    result = run_op({"op": "opamp", "a0": 1e5, "gbw_hz": 1e6, "fp1_hz": 10, "fp2_hz": 0.5e6})
     warns = result.get("warnings", [])
     data = result.get("data") or {}
-    ok = (result.get("ok") and data.get("pm_closed_deg") is not None
-          and data["pm_closed_deg"] < 45.0 and any("稳定性警告" in item for item in warns))
-    check("PM<45° 触发稳定性警告", ok, "pm=%r" % data.get("pm_closed_deg"))
+    ok = (result.get("ok") and data.get("pm_numeric_deg") is not None
+          and data["pm_numeric_deg"] < 45.0 and any("稳定性警告" in item for item in warns))
+    check("数值 PM<45° 触发稳定性警告（不再用失真的闭式 PM 误判）", ok,
+          "pm_num=%r pm_closed=%r verdict=%r" % (data.get("pm_numeric_deg"),
+                                                 data.get("pm_closed_deg"), data.get("verdict")))
 
-    result = run_op({"op": "opamp", "a0": 1e5, "gbw_hz": 1e7, "fp1_hz": 10, "fp2_hz": 1e6})
+    # 参数自洽（A0=1e6, fp1=10 → A0·fp1=GBW=1e7）；fp2=1MHz 时数值穿越 PM≈18°
+    result = run_op({"op": "opamp", "a0": 1e6, "gbw_hz": 1e7, "fp1_hz": 10, "fp2_hz": 1e6})
     data = result.get("data") or {}
     ok = (result.get("ok")
           and 4.0 <= data.get("pm_closed_deg", 90) <= 8.0
-          and 14.0 <= data.get("overshoot_pct", 0) <= 19.0
+          and 14.0 <= data.get("pm_numeric_deg", 0) <= 24.0
+          and 55.0 <= data.get("overshoot_pct", 0) <= 66.0
           and 1.3e-6 <= data.get("ts_1pct_s", 0) <= 1.8e-6
-          and "不稳定" in str(data.get("verdict")))
-    check("次极点过低：PM≈5.7°、过冲≈16%、ts≈1.5 μs、判接近不稳定", ok,
-          "pm=%r os=%r ts=%r 判=%r" % (data.get("pm_closed_deg"), data.get("overshoot_pct"),
-                                       data.get("ts_1pct_s"), data.get("verdict")))
+          and ("接近不稳定" in str(data.get("verdict")) or "振铃" in str(data.get("verdict"))))
+    check("次极点过低（自洽参数）：数值 PM≈18°、过冲≈60%、ts≈1.47 μs、判接近不稳定", ok,
+          "pm闭=%r pm数=%r os=%r ts=%r 判=%r" % (data.get("pm_closed_deg"), data.get("pm_numeric_deg"),
+                                                data.get("overshoot_pct"), data.get("ts_1pct_s"),
+                                                data.get("verdict")))
 
     result = run_op({"op": "opamp", "a0": 1e5, "gbw_hz": 1e6, "fp1_hz": 10, "fp2_hz": 5})
     ok = (not result.get("ok")) and ("fp2" in result.get("error", ""))

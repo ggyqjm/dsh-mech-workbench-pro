@@ -1,0 +1,177 @@
+{
+  "format": "mech-workbench/probes-v2",
+  "course": "em",
+  "note": "v3.8.12 矢量分析与场关系新算子锚点",
+  "probes": [
+    {
+      "id": "em-v3812-001",
+      "course": "em",
+      "point": "em.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "电磁场基础",
+        "page": null,
+        "note": "v3.8.12 新算子独立手算锚点"
+      },
+      "cap": "散度 div F，F=(xy,yz,zx) 在 (1,2,3) 处",
+      "spec": {
+        "op": "vector_calculus",
+        "kind": "divergence",
+        "F": [
+          "x*y",
+          "y*z",
+          "z*x"
+        ],
+        "point": [
+          1,
+          2,
+          3
+        ]
+      },
+      "expected": {
+        "value": 6.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "div F=y+z+x=2+3+1=6",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v3812-002",
+      "course": "em",
+      "point": "em.base.ch01.s01e02",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "电磁场基础",
+        "page": null,
+        "note": "v3.8.12 新算子独立手算锚点"
+      },
+      "cap": "方向导数 ∂f/∂x·û，f=x²+y²，方向 (1,0,0)，点 (1,2,0)",
+      "spec": {
+        "op": "vector_calculus",
+        "kind": "directional_derivative",
+        "f": "x^2+y^2",
+        "direction": [
+          1,
+          0,
+          0
+        ],
+        "point": [
+          1,
+          2,
+          0
+        ]
+      },
+      "expected": {
+        "value": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "∇f=(2x,2y,0)=(2,4,0)，û=(1,0,0)，点积=2",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v3812-003",
+      "course": "em",
+      "point": "em.base.ch06.s01e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "电磁场基础",
+        "page": null,
+        "note": "v3.8.12 新算子独立手算锚点"
+      },
+      "cap": "位移电流峰值 Jd=ωε0E，E=10 V/m，f=1 GHz",
+      "spec": {
+        "op": "field_relations",
+        "kind": "displacement_current",
+        "e_v_m": 10,
+        "f_hz": 1000000000.0,
+        "er": 1
+      },
+      "expected": {
+        "jd_peak_a_m2": 0.5563250280268092
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Jd=2π×1e9×8.8541878176e-12×10=0.556325028 A/m²",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v3812-004",
+      "course": "em",
+      "point": "em.base.ch05.s02e01",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "电磁场基础",
+        "page": null,
+        "note": "v3.8.12 新算子独立手算锚点"
+      },
+      "cap": "磁通 Φ=BScosθ，B=0.5 T，S=0.1 m²，θ=60°",
+      "spec": {
+        "op": "field_relations",
+        "kind": "magnetic_flux",
+        "b_t": 0.5,
+        "area_m2": 0.1,
+        "theta_deg": 60
+      },
+      "expected": {
+        "phi_wb": 0.025
+      },
+      "tolerance": 1e-09,
+      "handcheck": "Φ=0.5×0.1×cos60°=0.025 Wb",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v3812-005",
+      "course": "em",
+      "point": "em.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "电磁场基础",
+        "page": null,
+        "note": "v3.8.12 新算子独立手算锚点"
+      },
+      "cap": "均匀场线积分 ∫E·dl，E=10 V/m，L=0.2 m，θ=0",
+      "spec": {
+        "op": "field_relations",
+        "kind": "line_integral",
+        "e_v_m": 10,
+        "length_m": 0.2,
+        "theta_deg": 0
+      },
+      "expected": {
+        "line_integral_v": 2.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "∫E·dl=10×0.2×1=2 V",
+      "evidence": "data"
+    },
+    {
+      "id": "em-v3812-006",
+      "course": "em",
+      "point": "em.base.ch02.s01e03",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《电磁场与电磁波》谢处方等",
+        "chapter": "电磁场基础",
+        "page": null,
+        "note": "v3.8.12 新算子独立手算锚点"
+      },
+      "cap": "弛豫时间 τ=ε0εr/σ，er=80，σ=1e-4 S/m",
+      "spec": {
+        "op": "field_relations",
+        "kind": "relaxation_time",
+        "er": 80,
+        "sigma": 0.0001
+      },
+      "expected": {
+        "tau_s": 7.083350254096311e-06
+      },
+      "tolerance": 1e-09,
+      "handcheck": "τ=80×8.8541878176e-12/1e-4=7.083350254e-6 s",
+      "evidence": "data"
+    }
+  ]
+}

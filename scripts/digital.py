@@ -46,6 +46,9 @@ OP_PARAMS = {
                        "（默认 1）、pullup（0/1，默认自动判定是否需要）",
     "encoder_decoder": "mode（encoder/decoder）；encoder：inputs（8 位 0/1 数组，I7 优先级最高）；"
                        "decoder：in_bits（1~8）、可选 addr（单地址演示）",
+    "msi_logic": "chip=74ls138/74ls151；74ls138：可选 address（0~7）、enables=[G1,G2A,G2B]（默认[1,0,0]）、"
+                 "minterms；74ls151：可选 address（0~7）、enable（0 低有效，默认 0）、"
+                 "data（D0~D7）或 minterms；输出真值表/综合连接",
 }
 
 _SPEC_KEYS = {
@@ -57,6 +60,7 @@ _SPEC_KEYS = {
     "kmap_minimize": ("vars", "minterms", "dontcares", "expr"),
     "gate_cost": ("vars", "minterms", "dontcares", "expr"),
     "logic_verify": ("expr", "net"),
+    "msi_logic": ("chip", "address", "enables", "enable", "data", "minterms"),
 }
 
 _KEY_HINTS = {
@@ -1002,6 +1006,219 @@ def or_text(clauses):
 
 def and_text(clauses):
     return " · ".join(clauses) if clauses else "1"
+
+# ---------------------------------------------------------------------------
+# op = msi_logic：74LS138（3-8 译码器）/ 74LS151（8 选 1 数据选择器）
+# ---------------------------------------------------------------------------
+def _bit_list(raw, n, name):
+    if isinstance(raw, str):
+        t = raw.strip().replace(" ", "").replace("_", "")
+        if t.lower().startswith("0b"):
+            t = t[2:]
+        if len(t) == n and all(c in "01" for c in t):
+            return [int(c) for c in t]
+        raise SpecError("%s 须为 %d 位 0/1 或长度 %d 的 0/1 数组/字符串，收到 %r"
+                        % (name, n, n, raw))
+    if not isinstance(raw, (list, tuple)) or len(raw) != n:
+        raise SpecError("%s 须为长度 %d 的 0/1 数组或 %d 位字符串，收到 %r"
+                        % (name, n, n, raw))
+    out = []
+    for x in raw:
+        if x not in (0, 1, True, False, "0", "1"):
+            raise SpecError("%s 的每一位须为 0/1，收到 %r" % (name, x))
+        out.append(int(x))
+    return out
+
+
+def _dec_addr(raw, n, name="address"):
+    if isinstance(raw, str):
+        t = raw.strip().lower()
+        try:
+            val = int(t, 2) if t.startswith("0b") else int(t)
+        except ValueError:
+            raise SpecError("%s 须为整数（0~%d）或 %d 位二进制字符串，收到 %r"
+                            % (name, (1 << n) - 1, n, raw))
+    else:
+        try:
+            val = int(raw)
+        except (TypeError, ValueError):
+            raise SpecError("%s 须为整数（0~%d），收到 %r" % (name, (1 << n) - 1, raw))
+    if val < 0 or val >= (1 << n):
+        raise SpecError("%s 超出 %d 位范围（0~%d）：%r" % (name, n, (1 << n) - 1, raw))
+    return val
+
+
+def _parse_minterms(raw, nv=3):
+    if not isinstance(raw, (list, tuple)) or not raw:
+        raise SpecError("minterms 须为非空整数数组（0~%d）" % ((1 << nv) - 1))
+    vals = []
+    for x in raw:
+        try:
+            m = int(x)
+        except (TypeError, ValueError):
+            raise SpecError("minterms 元素须为整数，收到 %r" % (x,))
+        if m < 0 or m >= (1 << nv):
+            raise SpecError("minterm 超出 %d 变量范围（0~%d）：%r" % (nv, (1 << nv) - 1, x))
+        if m in vals:
+            raise SpecError("minterms 有重复项：%r" % (m,))
+        vals.append(m)
+    return sorted(vals)
+
+
+@op_register("msi_logic")
+def op_msi_logic(spec, result):
+    """中规模集成组合逻辑：74LS138（3-8 译码器）与 74LS151（8 选 1 MUX）。
+
+    chip=74ls138：
+      使能 EN = G1·(G2A)'·(G2B)'（G1 高有效，G2A/G2B 低有效；enables=[G1,G2A,G2B]，默认[1,0,0]）。
+      EN=1 时，地址 i 的 Y_i=0、其余 Y=1；EN=0 时 Y0~Y7 全为 1。
+      给出 minterms 时：用 74LS138 的对应低有效输出 Y_i 接一个 NAND 门实现
+        F=Σm_i = (Y_i1·Y_i2·…·Y_ik)'（因 Y_i=m_i'，NAND 后 = Σm_i）。
+    chip=74ls151：
+      enable=0 时 Y=D_addr、Y'=Ȳ；enable=1 时 Y=0、Y'=1（低有效使能 G）。
+      给 data（D0~D7，8 位 0/1）直接查表；给 minterms 时自动接 D_i=m_i 实现最小项之和
+      （若同时给 data 与 minterms，两者须一致）。
+    """
+    chip = str(spec.get("chip") or "").strip().lower().replace("-", "")
+    if chip in ("74ls138", "ls138", "138", "decoder3to8"):
+        chip = "74ls138"
+    elif chip in ("74ls151", "ls151", "151", "mux8to1"):
+        chip = "74ls151"
+    else:
+        raise SpecError("chip 只支持 74ls138（3-8 译码器）/ 74ls151（8 选 1 数据选择器），收到 %r"
+                        % spec.get("chip"))
+    minterms_raw = spec.get("minterms")
+    minterms = _parse_minterms(minterms_raw) if minterms_raw is not None else None
+
+    if chip == "74ls138":
+        en_raw = spec.get("enables")
+        if en_raw is None:
+            enables = [1, 0, 0]
+        else:
+            enables = _bit_list(en_raw, 3, "enables")
+        enabled = bool(enables[0] and not enables[1] and not enables[2])
+        rows = []
+        for addr in range(8):
+            y = [1] * 8
+            if enabled:
+                y[addr] = 0
+            rows.append({"address": addr, "addr_bits": format(addr, "03b"), "y": y})
+        data = {"chip": "74ls138", "enables": enables, "enabled": enabled,
+                "outputs_active_low": True, "truth_table": rows}
+        result.check("74LS138 使能条件：EN=G1·(G2A)'·(G2B)'",
+                     enabled == bool(enables[0] == 1 and enables[1] == 0 and enables[2] == 0),
+                     "G1=%d,G2A=%d,G2B=%d → EN=%d" % (enables[0], enables[1], enables[2], int(enabled)))
+        if enabled:
+            lows = [sum(1 for v in r["y"] if v == 0) for r in rows]
+            result.check("使能时每个地址恰好一路低有效（one-hot）", all(n == 1 for n in lows),
+                         "各地址低电平输出数=%s" % set(lows))
+        else:
+            result.check("禁止时 Y0~Y7 全为高电平", all(all(v == 1 for v in r["y"]) for r in rows),
+                         "8 行全 1")
+        # 单地址演示
+        if spec.get("address") is not None:
+            a = _dec_addr(spec.get("address"), 3)
+            y = rows[a]["y"]
+            data["address"] = a
+            data["addr_bits"] = format(a, "03b")
+            data["y"] = y
+            data["selected_output"] = ("Y%d" % a) if enabled else None
+            result.check("指定地址译码：Y_a=0 且其余为 1（使能时）",
+                         (not enabled) or (y[a] == 0 and sum(y) == 7),
+                         "address=%d → Y=%s" % (a, y))
+        if minterms is not None:
+            if not enabled:
+                raise SpecError("minterms 综合要求 74LS138 使能（enables=[1,0,0]），当前被禁止")
+            k = len(minterms)
+            # NAND(selected Y_i)：输入全为 1 → 输出 0；任一为 0 → 输出 1
+            # 注意 Y_i=m_i'，所以 NAND(Y_i) = Σm_i（高有效）
+            table = []
+            for m in range(8):
+                selected_y = [rows[m]["y"][i] for i in minterms]
+                f = 0 if all(v == 1 for v in selected_y) else 1
+                table.append(f)
+            got = [m for m in range(8) if table[m] == 1]
+            result.check("74LS138+NAND 实现 F=Σm：逐最小项真值表一致",
+                         got == minterms,
+                         "期望 %s，得到 %s" % (minterms, got))
+            data["minterms"] = minterms
+            data["synthesis"] = {
+                "type": "74LS138 + %d输入NAND" % k,
+                "connections": ["Y%d → NAND输入" % m for m in minterms],
+                "nand_output": "F=Σm(%s)" % ",".join(map(str, minterms)),
+                "note": "74LS138 输出低有效 Y_i=(m_i)'；NAND(Y_i1,…,Y_ik) = Σm_i（高有效）",
+            }
+            data["f_table"] = table
+        result.data = data
+        result.steps.append({"使能": "EN=%d" % int(enabled),
+                             "Y_a": str(data.get("y", "见 truth_table"))})
+        return result.to_dict()
+
+    # ---- 74LS151 ----
+    en_raw = spec.get("enable")
+    if en_raw is None:
+        enable = 0
+    elif isinstance(en_raw, (list, tuple)):
+        enable = _bit_list(en_raw, 1, "enable")[0]
+    else:
+        enable = _bit_list([en_raw], 1, "enable")[0]
+    data_raw = spec.get("data")
+    if data_raw is None and minterms is None:
+        raise SpecError("74LS151 至少需要 data（D0~D7）或 minterms 之一")
+    if minterms is not None:
+        synth_data = [1 if i in minterms else 0 for i in range(8)]
+    else:
+        synth_data = None
+    if data_raw is not None:
+        data_bits = _bit_list(data_raw, 8, "data")
+        if synth_data is not None and data_bits != synth_data:
+            raise SpecError("data=%s 与 minterms=%s 不一致（要求 D_i=1 当且仅当 i∈minterms）"
+                            % (data_bits, minterms))
+    else:
+        data_bits = synth_data
+
+    rows = []
+    for a in range(8):
+        y = data_bits[a] if enable == 0 else 0
+        rows.append({"address": a, "addr_bits": format(a, "03b"),
+                     "selected_data": "D%d" % a, "d_value": data_bits[a],
+                     "y": y, "ybar": 1 - y})
+    out = {"chip": "74LS151", "enable": enable, "enabled": enable == 0,
+           "data": data_bits, "truth_table": rows}
+    if enable == 0:
+        result.check("74LS151 使能：Y=D_addr 且 Y'=1−Y",
+                     all(r["y"] == data_bits[r["address"]] and r["ybar"] == 1 - data_bits[r["address"]]
+                         for r in rows),
+                     "8 个地址全部一致")
+    else:
+        result.check("74LS151 禁止：Y=0、Y'=1",
+                     all(r["y"] == 0 and r["ybar"] == 1 for r in rows), "8 行均为 0/1")
+    if spec.get("address") is not None:
+        a = _dec_addr(spec.get("address"), 3)
+        r = rows[a]
+        out.update({"address": a, "addr_bits": format(a, "03b"),
+                    "selected_data": "D%d" % a, "y": r["y"], "ybar": r["ybar"]})
+        result.check("指定地址：选中 D_a 并送到 Y",
+                     r["selected_data"] == "D%d" % a and r["y"] == (data_bits[a] if enable == 0 else 0),
+                     "address=%d → %s=%d, Y=%d" % (a, r["selected_data"], data_bits[a], r["y"]))
+    if minterms is not None:
+        got = [r["address"] for r in rows if r["y"] == 1] if enable == 0 else []
+        result.check("74LS151 实现 F=Σm：D_i=m_i 时 Y 真值表一致",
+                     got == (minterms if enable == 0 else []),
+                     "期望 %s，得到 %s" % (minterms, got))
+        out["minterms"] = minterms
+        out["synthesis"] = {
+            "type": "74LS151 数据选择器实现组合函数",
+            "connections": ["D%d=%d" % (i, data_bits[i]) for i in range(8)],
+            "enable": "G'=0（enable=0）" if enable == 0 else "注意当前 enable=1 禁止，Y 恒 0",
+            "note": "A2A1A0 为地址，Y=D_addr；按 minterms 令 D_i=m_i 即得 Σm（高有效）",
+        }
+    result.data = out
+    result.steps.append({"选中": str(out.get("selected_data", "见 truth_table")),
+                         "Y": str(out.get("y", "见 truth_table"))})
+    return result.to_dict()
+
+
 def _load_spec(argv):
     if "--spec-json" in argv:
         raw = argv[argv.index("--spec-json") + 1]
@@ -1180,9 +1397,11 @@ def op_kmap_minimize(spec, result):
     for mask, bits in cover0:
         lit = next(ll for m, b, ll in pis0 if (m, b) == (mask, bits))
         pos_clauses.append(lit)
-    pos_expr = (" · ".join("(" + " + ".join(
-        _term_text([(nm, pos)]) for nm, pos in cl) + ")"
-        for cl in pos_clauses) if pos_clauses else "1")
+    # 和项文本：每个括号内是若干单文字之和（A + B'），不是乘积串
+    pos_clause_texts = [" + ".join(_term_text([(nm, pos)]) for nm, pos in cl)
+                        for cl in pos_clauses]
+    pos_expr = (" · ".join("(" + ct + ")" for ct in pos_clause_texts)
+                if pos_clause_texts else "1")
 
     sop_ok = all((_eval_mask(mask, names, ones, dcs) is None)
                  or (_eval_mask(mask, names, ones, dcs)
@@ -1219,7 +1438,7 @@ def op_kmap_minimize(spec, result):
         "dontcares": sorted(dcs),
         "sop": {"terms": [_term_text(t) for t in sop_terms],
                 "expr": sop_expr, "n_terms": len(sop_terms)},
-        "pos": {"clauses": [_term_text(cl) for cl in pos_clauses],
+        "pos": {"clauses": pos_clause_texts,
                 "expr": pos_expr, "n_clauses": len(pos_clauses)},
         "prime_implicants": [
             {"term": _term_text(lit),
@@ -1263,18 +1482,43 @@ def op_gate_cost(spec, result):
     no_and = max(0, len(pos_clauses) - 1)
     ao_fanin = max([len(t) for t in sop_terms] + [len(sop_terms), 2])
     no_fanin = max([len(c) for c in pos_clauses] + [len(pos_clauses), 2])
-    impls = [
-        {"impl": "AND-OR", "gates": ao_and + ao_or + len(inv_names),
-         "levels": 2 if not inv_names else 3, "max_fanin": ao_fanin,
-         "breakdown": {"AND": ao_and, "OR": ao_or, "NOT": len(inv_names)}},
-        {"impl": "全 NAND", "gates": na_term + na_merge + na_inv,
-         "levels": 2 if len(sop_terms) <= 2 else 4, "max_fanin": ao_fanin,
-         "breakdown": {"NAND(项)": na_term, "NAND(合并)": na_merge,
-                       "NOT(级间)": na_inv}},
-        {"impl": "全 NOR", "gates": no_or + no_and + len(inv_names),
-         "levels": 2 if not inv_names else 3, "max_fanin": no_fanin,
-         "breakdown": {"NOR": no_or, "OR": no_and, "NOT": len(inv_names)}},
-    ]
+    # 单变量/单文字退化：F=C 无需逻辑门（0 门 0 级）；F=C' 只需 1 个反相器（1 级）
+    single_lit = (len(sop_terms) == 1 and len(sop_terms[0]) == 1
+                  and len(pos_clauses) == 1 and len(pos_clauses[0]) == 1)
+    if single_lit and not inv_names:
+        impls = [
+            {"impl": "AND-OR", "gates": 0, "levels": 0, "max_fanin": 1,
+             "breakdown": {"AND": 0, "OR": 0, "NOT": 0}},
+            {"impl": "全 NAND", "gates": 0, "levels": 0, "max_fanin": 1,
+             "breakdown": {"NAND(项)": 0, "NAND(合并)": 0, "NOT(级间)": 0}},
+            {"impl": "全 NOR", "gates": 0, "levels": 0, "max_fanin": 1,
+             "breakdown": {"NOR": 0, "OR": 0, "NOT": 0}},
+        ]
+    elif single_lit and inv_names:
+        impls = [
+            {"impl": "AND-OR", "gates": 1, "levels": 1, "max_fanin": 1,
+             "breakdown": {"AND": 0, "OR": 0, "NOT": 1}},
+            {"impl": "全 NAND", "gates": 1, "levels": 1, "max_fanin": 1,
+             "breakdown": {"NAND(项)": 1, "NAND(合并)": 0, "NOT(级间)": 0}},
+            {"impl": "全 NOR", "gates": 1, "levels": 1, "max_fanin": 1,
+             "breakdown": {"NOR": 0, "OR": 0, "NOT": 1}},
+        ]
+    else:
+        ao_levels = ((1 if ao_and > 0 else 0) + (1 if ao_or > 0 else 0)
+                     + (1 if inv_names else 0))
+        impls = [
+            {"impl": "AND-OR", "gates": ao_and + ao_or + len(inv_names),
+             "levels": ao_levels, "max_fanin": ao_fanin,
+             "breakdown": {"AND": ao_and, "OR": ao_or, "NOT": len(inv_names)}},
+            {"impl": "全 NAND", "gates": na_term + na_merge + na_inv,
+             "levels": 2 if len(sop_terms) <= 2 else 4, "max_fanin": ao_fanin,
+             "breakdown": {"NAND(项)": na_term, "NAND(合并)": na_merge,
+                           "NOT(级间)": na_inv}},
+            {"impl": "全 NOR", "gates": no_or + no_and + len(inv_names),
+             "levels": (1 if no_or > 0 else 0) + (1 if no_and > 0 else 0)
+                       + (1 if inv_names else 0), "max_fanin": no_fanin,
+             "breakdown": {"NOR": no_or, "OR": no_and, "NOT": len(inv_names)}},
+        ]
     best = min(impls, key=lambda x: (x["gates"], x["levels"]))
     for x in impls:
         x["min_gates"] = x is best
@@ -1286,7 +1530,8 @@ def op_gate_cost(spec, result):
     result.data = {
         "vars": names,
         "sop_terms": [_term_text(t) for t in sop_terms],
-        "pos_clauses": [_term_text(cl) for cl in pos_clauses],
+        "pos_clauses": [" + ".join(_term_text([(nm, pos)]) for nm, pos in cl)
+                        for cl in pos_clauses],
         "sop_expr": " + ".join(_term_text(t) for t in sop_terms) or "0",
         "pos_expr": (" · ".join("(" + " + ".join(
             _term_text([(nm, pos)]) for nm, pos in cl) + ")"

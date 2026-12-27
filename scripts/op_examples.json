@@ -3239,6 +3239,28 @@
         "r_source_ohm": 5000,
         "op": "adc_impedance"
       }
+    },
+    "asm_delay": {
+      "spec": {
+        "op": "asm_delay",
+        "variant": "mcs51",
+        "f_osc_hz": 12000000,
+        "kind": "single_loop",
+        "count": 250
+      },
+      "branch_seeds": [
+        {
+          "branch": "stc8h_nested",
+          "spec": {
+            "op": "asm_delay",
+            "variant": "stc8h",
+            "f_osc_hz": 24000000,
+            "kind": "nested_loop",
+            "outer": 10,
+            "inner": 200
+          }
+        }
+      ]
     }
   },
   "rf": {
@@ -3263,7 +3285,19 @@
         "op": "fresnel",
         "pol": "te",
         "theta_i": 30
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "pec=true",
+          "spec": {
+            "op": "fresnel",
+            "n1": 1,
+            "pec": true,
+            "theta_i": 0,
+            "pol": "te"
+          }
+        }
+      ]
     },
     "fresnel_multilayer": {
       "spec": {
@@ -3409,7 +3443,19 @@
         "op": "transmission_line",
         "z0": 50,
         "zl": "50+25j"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "zl=0,length=lambda/4",
+          "spec": {
+            "op": "transmission_line",
+            "z0": 50,
+            "zl": 0,
+            "f": 1000000000,
+            "length": 0.0749481145
+          }
+        }
+      ]
     },
     "waveguide": {
       "spec": {
@@ -3449,7 +3495,19 @@
         "s12": "0.03+0j",
         "s21": "0.03+0j",
         "s22": "-0.05+0.03j"
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "lossless",
+          "spec": {
+            "op": "s_params",
+            "s11": "0",
+            "s12": "0-1j",
+            "s21": "0-1j",
+            "s22": "0"
+          }
+        }
+      ]
     },
     "lna_nfmatch": {
       "spec": {
@@ -3498,6 +3556,87 @@
         "freq_hz": 1000000000,
         "op": "onchip_inductor"
       }
+    },
+    "quarter_wave": {
+      "spec": {
+        "op": "quarter_wave",
+        "z0": 50,
+        "zl": "80+50j",
+        "f": 1000000000
+      }
+    },
+    "smith_chart": {
+      "spec": {
+        "op": "smith_chart",
+        "z_norm": "0.5+0.5j",
+        "distance_over_lambda": 0.1
+      }
+    },
+    "normal_incidence": {
+      "spec": {
+        "op": "normal_incidence",
+        "e0": 5,
+        "omega_rad_s": 1000000000,
+        "beta_rad_m": 6.283185307179586,
+        "pec": true
+      }
+    },
+    "directional_coupler": {
+      "spec": {
+        "op": "directional_coupler",
+        "coupling_db": 10,
+        "directivity_db": 20
+      }
+    },
+    "circulator": {
+      "spec": {
+        "op": "circulator"
+      }
+    },
+    "magic_tee": {
+      "spec": {
+        "op": "magic_tee"
+      }
+    },
+    "wilkinson": {
+      "spec": {
+        "op": "wilkinson",
+        "z0": 50
+      }
+    },
+    "pll": {
+      "spec": {
+        "op": "pll",
+        "f_ref_hz": 10000000.0,
+        "r": 10,
+        "n": 2400,
+        "f_range_hz": [
+          100000000.0,
+          6000000000.0
+        ]
+      },
+      "branch_seeds": [
+        {
+          "branch": "fractional_n",
+          "spec": {
+            "op": "pll",
+            "f_ref_hz": 10000000.0,
+            "r": 10,
+            "n": 2400,
+            "frac_num": 1,
+            "frac_den": 4
+          }
+        },
+        {
+          "branch": "solve_n_from_target",
+          "spec": {
+            "op": "pll",
+            "f_ref_hz": 10000000.0,
+            "r": 10,
+            "f_out_hz": 2400000123.0
+          }
+        }
+      ]
     }
   },
   "semi": {
@@ -5394,6 +5533,163 @@
           }
         }
       ]
+    },
+    "ionization": {
+      "spec": {
+        "op": "ionization",
+        "material": "Si",
+        "T": 300,
+        "nd": 1e+18,
+        "ed_ev": 0.05
+      },
+      "branch_seeds": [
+        {
+          "branch": "inverse_nd",
+          "spec": {
+            "op": "ionization",
+            "material": "Si",
+            "T": 300,
+            "ed_ev": 0.04,
+            "fraction": 0.5
+          }
+        },
+        {
+          "branch": "solve_temperature",
+          "spec": {
+            "op": "ionization",
+            "material": "Si",
+            "T": 300,
+            "nd": 1e+18,
+            "ed_ev": 0.05,
+            "fraction": 0.5,
+            "solve_for": "temperature"
+          }
+        }
+      ]
+    },
+    "resistivity": {
+      "spec": {
+        "op": "resistivity",
+        "material": "Si",
+        "T": 300,
+        "rho_ohm_cm": 3,
+        "type": "n"
+      },
+      "branch_seeds": [
+        {
+          "branch": "intrinsic_ni",
+          "spec": {
+            "op": "resistivity",
+            "material": "Ge",
+            "T": 300,
+            "rho_ohm_cm": 47,
+            "mun": 3900,
+            "mup": 1900,
+            "target": "ni"
+          }
+        }
+      ]
+    },
+    "schottky": {
+      "spec": {
+        "op": "schottky",
+        "material": "Si",
+        "T": 300,
+        "phi_m_ev": 4.7,
+        "chi_s_ev": 4.0,
+        "nd": 1000000000000000.0,
+        "nc_cm3": 1e+19,
+        "eps_r": 12,
+        "a_star": 252,
+        "v_f": 0.2
+      }
+    },
+    "band": {
+      "spec": {
+        "op": "band",
+        "mode": "two_valley",
+        "a_nm": 0.314
+      },
+      "branch_seeds": [
+        {
+          "branch": "cosine_band",
+          "spec": {
+            "op": "band",
+            "mode": "cosine_band",
+            "e0_ev": 3,
+            "a_m": 5e-11,
+            "a_cos": 0.1,
+            "b_sin": 0.3
+          }
+        },
+        {
+          "branch": "bloch_time",
+          "spec": {
+            "op": "band",
+            "mode": "bloch_time",
+            "a_nm": 0.25,
+            "e_v_m": 100.0
+          }
+        },
+        {
+          "branch": "polynomial",
+          "spec": {
+            "op": "band",
+            "mode": "polynomial",
+            "ec_coeffs_ev": [
+              1.12,
+              0,
+              0.5
+            ],
+            "ev_coeffs_ev": [
+              0,
+              0,
+              -0.8
+            ],
+            "k_range": [
+              -1,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    "surface_diffusion": {
+      "spec": {
+        "op": "surface_diffusion",
+        "material": "Si",
+        "T": 300,
+        "rho_ohm_cm": 3,
+        "delta_p0": 10000000000000.0,
+        "tau_s": 5e-06,
+        "type": "n",
+        "delta_p_target": 1000000000000.0
+      }
+    },
+    "cmos_inverter": {
+      "spec": {
+        "op": "cmos_inverter",
+        "vdd": 5,
+        "vtn": 0.7,
+        "vtp": 0.7,
+        "kn": 0.0001,
+        "kp": 0.0001
+      },
+      "branch_seeds": [
+        {
+          "branch": "asymmetric_lambda",
+          "spec": {
+            "op": "cmos_inverter",
+            "vdd": 3.3,
+            "vtn": 0.6,
+            "vtp": 0.7,
+            "kn": 0.0002,
+            "kp": 0.0001,
+            "lambda": 0.1,
+            "n_points": 51
+          }
+        }
+      ]
     }
   },
   "signal": {
@@ -6552,6 +6848,14 @@
         "question": "简述 AM 调制效率与调制度的关系",
         "max_score": 10
       }
+    },
+    "knowledge_lookup": {
+      "spec": {
+        "op": "knowledge_lookup",
+        "query": "俄歇复合",
+        "course": "semi_physics",
+        "top_k": 3
+      }
     }
   },
   "em": {
@@ -6561,7 +6865,18 @@
         "er1": 1,
         "er2": 4,
         "theta_i": 30
-      }
+      },
+      "branch_seeds": [
+        {
+          "branch": "pec=true",
+          "spec": {
+            "op": "maxwell_boundary",
+            "er1": 1,
+            "er2": 1000000000,
+            "theta_i": 0
+          }
+        }
+      ]
     },
     "electrostatics": {
       "spec": {
@@ -6635,6 +6950,16 @@
             "q": 1e-09,
             "a": 0.02
           }
+        },
+        {
+          "branch": "kind=coax",
+          "spec": {
+            "op": "electrostatics",
+            "kind": "coax",
+            "a": 0.001,
+            "b": 0.003,
+            "er": 2
+          }
         }
       ]
     },
@@ -6675,6 +7000,16 @@
             "kind": "wire",
             "i": 2.0,
             "r": 0.05
+          }
+        },
+        {
+          "branch": "kind=cylinder",
+          "spec": {
+            "op": "magnetostatics",
+            "kind": "cylinder",
+            "i": 10,
+            "R": 0.02,
+            "r": 0.01
           }
         }
       ]
@@ -6756,6 +7091,24 @@
         "n": 0,
         "p": 1,
         "sigma": 58000000
+      }
+    },
+    "coax": {
+      "spec": {
+        "op": "coax",
+        "a": 0.001,
+        "b": 0.003,
+        "er": 2
+      }
+    },
+    "energy_density": {
+      "spec": {
+        "op": "energy_density",
+        "e": 10,
+        "h": 0.0265,
+        "er": 1,
+        "mur": 1,
+        "sigma": 0
       }
     }
   },
@@ -7009,6 +7362,49 @@
             "t_mag": 1.2,
             "t_phase_deg": 0.0,
             "f0_hz": 1000.0
+          }
+        }
+      ]
+    },
+    "bjt_amp": {
+      "spec": {
+        "op": "bjt_amp",
+        "config": "ce",
+        "vcc": 12,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150,
+        "rl": 2000
+      },
+      "branch_seeds": [
+        {
+          "branch": "cc",
+          "spec": {
+            "op": "bjt_amp",
+            "config": "cc",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150,
+            "rl": 2000
+          }
+        },
+        {
+          "branch": "cb",
+          "spec": {
+            "op": "bjt_amp",
+            "config": "cb",
+            "vcc": 12,
+            "r1": 10000,
+            "r2": 2200,
+            "rc": 1000,
+            "re": 470,
+            "beta": 150,
+            "rl": 2000
           }
         }
       ]
@@ -7313,6 +7709,33 @@
           ]
         }
       }
+    },
+    "msi_logic": {
+      "spec": {
+        "op": "msi_logic",
+        "chip": "74ls138",
+        "address": 5,
+        "minterms": [
+          1,
+          3,
+          5
+        ]
+      },
+      "branch_seeds": [
+        {
+          "branch": "74ls151",
+          "spec": {
+            "op": "msi_logic",
+            "chip": "74ls151",
+            "address": 6,
+            "minterms": [
+              0,
+              2,
+              6
+            ]
+          }
+        }
+      ]
     }
   },
   "ic": {

@@ -192,29 +192,32 @@ def op_lc_resonant_amp(spec, result):
     gm_s = _fnum(spec, "gm_s", positive=True)
     f0 = 1.0 / (2.0 * math.pi * math.sqrt(l_h * c_f))
     omega0 = 2.0 * math.pi * f0
-    q = omega0 * l_h / r_s
-    rp_a = q * q * r_s
+    q0 = omega0 * l_h / r_s  # 空载回路 Q（串联损耗折算）
+    rp_a = q0 * q0 * r_s
     rp_b = l_h / (c_f * r_s)
     result.check("R_p 两路径：Q²·r_s vs L/(C·r_s)（≤1e-9 相对）",
                  abs(rp_a - rp_b) <= 1e-9 * max(rp_a, 1e-300),
-                 "R_p=%.6g kΩ、Q=%.4f" % (rp_a / 1e3, q))
+                 "R_p=%.6g kΩ、Q0=%.4f" % (rp_a / 1e3, q0))
     load_rp = spec.get("load_rp")
     r_eff = rp_a if load_rp is None else (rp_a * _fnum(spec, "load_rp", positive=True)
                                           / (rp_a + _fnum(spec, "load_rp", positive=True)))
+    q = r_eff / (omega0 * l_h)  # 有载 Q：外接并联负载降低 Q，BW 必须按有载 Q 算
+    if q <= 0:
+        raise SpecError("有载 Q ≤ 0：负载电阻非法")
     a_v0 = gm_s * r_eff
     bw = f0 / q
-    result.check("通频带回代：BW·Q=f0（≤1e-12 相对）",
+    result.check("通频带回代：BW·Q_loaded=f0（≤1e-12 相对）",
                  abs(bw * q - f0) <= 1e-12 * f0,
-                 "BW=%.6g kHz（Q=%.4f）" % (bw / 1e3, q))
+                 "BW=%.6g kHz（Q_loaded=%.4f，Q0=%.4f）" % (bw / 1e3, q, q0))
     try:
         import ee as _ee
         nest = _ee.Result("resonance")
         _ee.op_resonance({"l": l_h, "c": c_f, "r": rp_a, "kind": "parallel"}, nest)
         f_ref = float(nest.data["f0_hz"])
         q_ref = float(nest.data["q"])
-        result.check("与 ee:resonance op 交叉：并联口径 f0/Q 一致（≤1e-9）",
-                     abs(f_ref - f0) <= 1e-9 * f0 and abs(q_ref - q) <= 1e-9 * q,
-                     "ee:resonance f0=%.6g MHz、Q=%.6f（R_p 喂并联口径）" % (f_ref / 1e6, q_ref))
+        result.check("与 ee:resonance op 交叉：并联口径空载 f0/Q0 一致（≤1e-9）",
+                     abs(f_ref - f0) <= 1e-9 * f0 and abs(q_ref - q0) <= 1e-9 * q0,
+                     "ee:resonance f0=%.6g MHz、Q0=%.6f（R_p 喂并联口径）" % (f_ref / 1e6, q_ref))
     except Exception as exc:
         result.check("与 ee:resonance op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
     detune = (_fnum(spec, "detune_hz", positive=True) if spec.get("detune_hz") is not None
@@ -239,7 +242,7 @@ def op_lc_resonant_amp(spec, result):
         result.warnings.append("Q=%.3g 过低：回路损耗占比过大，谐振峰不明显，"
                                "增益与选择性都大幅劣化" % q)
     out = {"l_h": l_h, "c_f": c_f, "r_s": r_s, "gm_s": gm_s,
-           "f0_hz": f0, "q_loaded": q, "rp_ohm": rp_a, "r_eff_ohm": r_eff,
+           "f0_hz": f0, "q_unloaded": q0, "q_loaded": q, "rp_ohm": rp_a, "r_eff_ohm": r_eff,
            "a_v0": a_v0, "gain_db": 20.0 * math.log10(a_v0), "bw_hz": bw,
            "detune_hz": detune, "xi": xi, "selectivity": sel_exact,
            "atten_db": -20.0 * math.log10(sel_exact),

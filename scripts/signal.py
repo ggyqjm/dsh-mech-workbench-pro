@@ -725,6 +725,27 @@ def op_convolution(spec, result):
         result.steps.append({"输出长度": len(y_direct), "复核": "直接 vs FFT 偏差 %.2g" % rel})
         return result.to_dict()
     # 连续：y(τ) = ∫ x(t) h(τ−t) dt，数值积分。x(t) 用 expr，h(t) 用 h_expr（两个键，防混写）
+    # v3.8.8：默认按因果信号处理（causal_x=causal_h=true），即 h(t<0)=0、x(t<0)=0。
+    # 这样教材最常见的 x=e^{-t}u(t)、h=e^{-2t}u(t) 直接写 exp(-t)/exp(-2*t) 即得正确结果；
+    # 非因果信号（如 e^{-2|t|}）显式传 causal_h=false / causal_x=false。
+    def _flag(key, default=True):
+        raw = spec.get(key, default)
+        if raw is None:
+            return default
+        if isinstance(raw, bool):
+            return raw
+        if isinstance(raw, (int, float)):
+            return bool(raw)
+        if isinstance(raw, str):
+            t = raw.strip().lower()
+            if t in ("true", "1", "yes", "on"):
+                return True
+            if t in ("false", "0", "no", "off"):
+                return False
+        raise SpecError("参数 %r 应为布尔值（true/false），收到 %r" % (key, raw))
+
+    causal_x = _flag("causal_x", True)
+    causal_h = _flag("causal_h", True)
     func_x = _expr_func(spec, "t", "x(t) 表达式")
     raw_h = spec.get("h_expr")
     if raw_h is None:
@@ -740,6 +761,10 @@ def op_convolution(spec, result):
     with np.errstate(all="ignore"):
         xv = np.asarray(func_x(ts), dtype=float)
         hv = np.asarray(func_h(ts), dtype=float)
+    if causal_x:
+        xv = np.where(ts >= 0.0, xv, 0.0)
+    if causal_h:
+        hv = np.where(ts >= 0.0, hv, 0.0)
     if not (np.all(np.isfinite(xv)) and np.all(np.isfinite(hv))):
         raise SpecError("x(t)/h(t) 在积分区间上有非有限取值，请检查表达式")
     taus = spec.get("taus")
@@ -757,6 +782,8 @@ def op_convolution(spec, result):
         shifted = float(tau) - ts
         with np.errstate(all="ignore"):
             hv_shift = np.asarray(func_h(shifted), dtype=float)
+        if causal_h:
+            hv_shift = np.where(shifted >= 0.0, hv_shift, 0.0)
         hv_shift = np.where(np.isfinite(hv_shift), hv_shift, 0.0)
         y_out.append(float(_trapz(xv * hv_shift, ts)))
     # 复核：与解析解对照（题给解析 ans 解析式 ans_expr，可选项；给了才算这条）
@@ -776,7 +803,10 @@ def op_convolution(spec, result):
     result.data = {
         "mode": "continuous", "t_window": [t_min, t_max], "taus": [round(float(v), 6) for v in taus],
         "y": [round(float(v), 10) for v in y_out],
-        "note": "y(τ)=∫ x(t)h(τ−t)dt（梯形积分 4096 点）；给 ans=解析闭合式可启用独立复核",
+        "causal_x": causal_x, "causal_h": causal_h,
+        "note": "y(τ)=∫ x(t)h(τ−t)dt（梯形积分 4096 点）；默认 causal_x=causal_h=true "
+                "（h(t<0)=x(t<0)=0，适合 e^{-at}u(t) 类因果信号）；非因果信号请显式设 "
+                "causal_h=false / causal_x=false；给 ans=解析闭合式可启用独立复核",
     }
     result.steps.append({"取样点数": len(taus), "区间": "[%g, %g]" % (2 * t_min, 2 * t_max)})
     return result.to_dict()
@@ -2428,7 +2458,7 @@ OP_PARAMS = {
     "fourier_transform": "expr（时域，须在窗外≈0）、t_min/t_max（默认 ±20）、w_max（默认 40）、at（要报 |X| 的 ω 列表）",
     "ztransform": "x（有限序列）、at（DTFT 取样 ω 列表，默认 [0,π/4,π/2,π]）",
     "iztransform": "b、a（X(z)=B/A 系数，z^{-1} 升幂、a[0]≠0）、n（输出长度，默认 32）",
-    "convolution": "mode=discrete：x、h（序列）；mode=continuous：expr（x(t)）、h_expr（h(t)）、t_min/t_max、taus、ans（解析式，可选）",
+    "convolution": "mode=discrete：x、h（序列）；mode=continuous：expr（x(t)）、h_expr（h(t)）、t_min/t_max、taus、ans（解析式，可选）、causal_x/causal_h（默认 true，因果截断）",
     "sampling": "fs、freqs（分量 Hz 列表）、expr（可选，演示 sinc 重建误差）",
     "dft": "x（序列）、fundamental_bin/harmonics（可选，算 THD）",
     "filter_design": "mode=fir：fs、fc、n_taps（奇）、window；method=remez 时改给 f_stop、rp、rs（n_taps 可选起始阶，自动加阶到指标满足）；mode=iir：fs、fc、order，type=cheby1 需 rp、type=cheby2 需 rs（fc=阻带边）、type=ellip 需 rp+rs；mode=active：fc、q、topology（sallen_key_lp/hp、mfb_lp/bp/hp），gain（SK 由 Q 定、MFB 缺省 1）、c（参考电容，默认 10nF）",
@@ -2450,7 +2480,7 @@ _SPEC_KEYS = {
     "fourier_transform": ("expr", "var", "t_min", "t_max", "w_max", "at"),
     "ztransform": ("x", "at"),
     "iztransform": ("b", "a", "n"),
-    "convolution": ("mode", "x", "h", "expr", "h_expr", "t_min", "t_max", "taus", "ans"),
+    "convolution": ("mode", "x", "h", "expr", "h_expr", "t_min", "t_max", "taus", "ans", "causal_x", "causal_h"),
     "sampling": ("fs", "freqs", "expr", "var"),
     "dft": ("x", "fundamental_bin", "harmonics"),
     "filter_design": ("mode", "fs", "fc", "n_taps", "window", "order",

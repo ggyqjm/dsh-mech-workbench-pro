@@ -1491,6 +1491,33 @@
       "tolerance": 1e-09,
       "handcheck": "T = 32768×1/32768 = 1 s（1 Hz 秒脉冲）（period_s = 1）",
       "evidence": "data"
+    },
+    {
+      "id": "mcu-v387-001",
+      "course": "mcu",
+      "point": "mcu.base.1.cpu_isa",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "张毅刚《单片机原理及应用》",
+        "chapter": "指令系统与延时程序",
+        "page": null,
+        "note": "经典 12T 8051 单层 DJNZ 循环"
+      },
+      "cap": "经典 12T 8051 汇编延时：12MHz、MOV R7,#250；LOOP: DJNZ R7,LOOP 的机器周期与延时",
+      "spec": {
+        "op": "asm_delay",
+        "variant": "mcs51",
+        "f_osc_hz": 12000000,
+        "kind": "single_loop",
+        "count": 250
+      },
+      "expected": {
+        "cycles": 501.0,
+        "delay_ms": 0.501
+      },
+      "tolerance": 1e-09,
+      "handcheck": "MOV Rn,#data=1 周期；DJNZ Rn,rel=2 周期×250 次；总周期=1+2×250=501；T_cyc=12/12MHz=1µs；t=501µs=0.501ms",
+      "evidence": "data"
     }
   ]
 }

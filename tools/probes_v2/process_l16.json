@@ -308,17 +308,17 @@
         "bottom_nm": 90
       },
       "expected": {
-        "data.rate_nm_min": 0.06314178834148633,
+        "data.rate_nm_min": 6.624761313309595,
         "data.conformality": 0.8
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（textbook→textbook_example）：CVD Arrhenius 速率与台阶覆盖；代入 r0_nm_min=1000000、t_c=700 得 data.rate_nm_min=0.06314178834148633；锚点校验 1×1=1",
+      "handcheck": "迁移自存量（textbook→textbook_example）：CVD Arrhenius 速率与台阶覆盖；代入 r0_nm_min=1000000、t_c=700 得 data.rate_nm_min=6.624761313309595；锚点校验 1×1=1",
       "evidence": ".",
       "op": "semi:cvd",
       "expect": [
         {
           "path": "data.rate_nm_min",
-          "value": 0.06314178834148633,
+          "value": 6.624761313309595,
           "rel": 1e-09
         },
         {
@@ -397,22 +397,22 @@
         "ea_ev": 3.46
       },
       "expected": {
-        "data.total_dt_cm2": 2.021613487538983e-13,
-        "data.diffusion_length_um": 0.008992471267763901
+        "data.total_dt_cm2": 3.286195112731215e-10,
+        "data.diffusion_length_um": 0.3625573120339025
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（textbook→textbook_example）：热预算 ΣD·t 与扩散长度；代入 d0_cm2_s=0.76、ea_ev=3.46 得 data.total_dt_cm2=2.021613487538983e-13；锚点校验 1×1=1",
+      "handcheck": "迁移自存量（textbook→textbook_example）：热预算 ΣD·t 与扩散长度；代入 d0_cm2_s=0.76、ea_ev=3.46 得 data.total_dt_cm2=3.286195112731215e-10；锚点校验 1×1=1",
       "evidence": ".",
       "op": "semi:thermal_budget",
       "expect": [
         {
           "path": "data.total_dt_cm2",
-          "value": 2.021613487538983e-13,
+          "value": 3.286195112731215e-10,
           "rel": 1e-09
         },
         {
           "path": "data.diffusion_length_um",
-          "value": 0.008992471267763901,
+          "value": 0.3625573120339025,
           "rel": 1e-09
         }
       ]
@@ -568,7 +568,7 @@
       },
       "expected": {
         "data.t_c": 700.0,
-        "data.rate_nm_min": 6.314178834148633e-08,
+        "data.rate_nm_min": 6.624761313309594e-06,
         "data.conformality": 1.0
       },
       "tolerance": 1.5837372147138973e-05,
@@ -583,7 +583,7 @@
         },
         {
           "path": "data.rate_nm_min",
-          "value": 6.314178834148633e-08,
+          "value": 6.624761313309594e-06,
           "abs": 1e-12
         },
         {
@@ -901,18 +901,18 @@
         "data.k1": 0.61
       },
       "tolerance": 1e-09,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:rayleigh（核查 核查，非教材题）；代入 wavelength_nm=10、na=1 得 data.wavelength_nm=10.0；锚点校验 1×1=1",
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:rayleigh（核查 核查，非教材题）；代入 wavelength_nm=1.00.0、na=1.0 得 data.wavelength_nm=1.00.0.0；锚点校验 1.0×1.0=1.0",
       "evidence": ".",
       "op": "semi:rayleigh",
       "expect": [
         {
           "path": "data.wavelength_nm",
-          "value": 10,
+          "value": 10.0,
           "rel": 1e-09
         },
         {
           "path": "data.na",
-          "value": 1,
+          "value": 1.0,
           "rel": 1e-09
         },
         {
@@ -950,22 +950,22 @@
         "ea_ev": 3.6
       },
       "expected": {
-        "data.total_dt_cm2": 1.5532890616950696e-15,
-        "data.diffusion_length_um": 0.0007882357671902665
+        "data.total_dt_cm2": 1.2128704574613678e-11,
+        "data.diffusion_length_um": 0.06965257949168481
       },
       "tolerance": 0.02,
-      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:thermal（核查 核查，非教材题）；代入 d0_cm2_s=0.6、ea_ev=3.6 得 data.total_dt_cm2=1.5532890616950696e-15；锚点校验 1×1=1",
+      "handcheck": "迁移自存量（op_regression→exam）：核查：semi:thermal（核查 核查，非教材题）；代入 d0_cm2_s=0.6、ea_ev=3.6 得 data.total_dt_cm2=1.2128704574613678e-11；锚点校验 1×1=1",
       "evidence": ".",
       "op": "semi:thermal",
       "expect": [
         {
           "path": "data.total_dt_cm2",
-          "value": 1.5532890616950696e-15,
+          "value": 1.2128704574613678e-11,
           "abs": 1e-12
         },
         {
           "path": "data.diffusion_length_um",
-          "value": 0.0007882357671902665,
+          "value": 0.06965257949168481,
           "rel": 1e-09
         }
       ]

@@ -1,0 +1,64 @@
+{
+  "format": "mech-workbench/probes-v2",
+  "course": "rf",
+  "note": "v3.8.8 PLL 频率合成与分数分频手算锚点",
+  "probes": [
+    {
+      "id": "rf-v388-001",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《射频微电子学》Razavi",
+        "chapter": "第10章 振荡器与 PLL",
+        "page": null,
+        "note": "f_out=(N+F)f_ref/R 独立手算"
+      },
+      "cap": "整数 N PLL：f_ref=10MHz,R=10,N=2400 → f_out=2.4GHz,步进=1MHz",
+      "spec": {
+        "op": "pll",
+        "f_ref_hz": 10000000.0,
+        "r": 10,
+        "n": 2400
+      },
+      "expected": {
+        "f_comp_hz": 1000000.0,
+        "f_out_hz": 2400000000.0,
+        "step_hz": 1000000.0,
+        "resolution_hz": 1000000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "f_comp=f_ref/R=10MHz/10=1MHz；f_out=N·f_comp=2400×1MHz=2.4GHz；step=1MHz（f_comp=1000000 Hz、f_out=2400000000 Hz）",
+      "evidence": "data"
+    },
+    {
+      "id": "rf-v388-002",
+      "course": "rf",
+      "point": "rf_ic.base.ch10.s01e06",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "《射频微电子学》Razavi",
+        "chapter": "第10章 振荡器与 PLL",
+        "page": null,
+        "note": "分数分频 f_out=(N+F)f_ref/R 独立手算"
+      },
+      "cap": "分数 N PLL：f_ref=10MHz,R=10,N=2400,F=1/4 → f_out=2.40025GHz,分辨率=250kHz",
+      "spec": {
+        "op": "pll",
+        "f_ref_hz": 10000000.0,
+        "r": 10,
+        "n": 2400,
+        "frac_num": 1,
+        "frac_den": 4
+      },
+      "expected": {
+        "f_comp_hz": 1000000.0,
+        "f_out_hz": 2400250000.0,
+        "resolution_hz": 250000.0
+      },
+      "tolerance": 1e-09,
+      "handcheck": "F=1/4=0.25；f_out=(2400+0.25)×1MHz=2400.25MHz=2.40025GHz；分辨率=f_comp/frac_den=1MHz/4=250kHz（f_out=2400250000 Hz、resolution=250000 Hz）",
+      "evidence": "data"
+    }
+  ]
+}

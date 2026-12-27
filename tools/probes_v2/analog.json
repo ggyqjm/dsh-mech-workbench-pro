@@ -1004,10 +1004,10 @@
         "vref": 0.0
       },
       "expected": {
-        "vt_plus_v": 4.0
+        "vt_plus_v": 8.0
       },
       "tolerance": 1e-09,
-      "handcheck": "VT+ = (R1·Vom+R2·Vref)/(R1+R2) = (10×12+0)/30 = 4 V",
+      "handcheck": "VT+ = (R2·Vom+R1·Vref)/(R1+R2) = (20×12+10×0)/30 = 8 V（R1 输出→V+，R2 V+→Vref）",
       "evidence": "data"
     },
     {
@@ -1030,10 +1030,10 @@
         "vref": 0.0
       },
       "expected": {
-        "hysteresis_v": 8.0
+        "hysteresis_v": 16.0
       },
       "tolerance": 1e-09,
-      "handcheck": "ΔV = 2R1/(R1+R2)·Vom = 2×10/30×12 = 8 V",
+      "handcheck": "ΔV = 2R2/(R1+R2)·Vom = 2×20/30×12 = 16 V（R1 输出→V+，R2 V+→Vref）",
       "evidence": "data"
     },
     {
@@ -1056,10 +1056,10 @@
         "vref": 0.0
       },
       "expected": {
-        "hysteresis_v": 5.0
+        "hysteresis_v": 15.0
       },
       "tolerance": 1e-09,
-      "handcheck": "ΔV = 2R1/(R1+R2)·Vom = 2×5/20×10 = 5 V",
+      "handcheck": "ΔV = 2R2/(R1+R2)·Vom = 2×15/20×10 = 15 V（R1 输出→V+，R2 V+→Vref）",
       "evidence": "data"
     },
     {
@@ -1365,6 +1365,37 @@
       },
       "tolerance": 1e-09,
       "handcheck": "Pd = (15−3.3)×2 = 23.399999999999999 W",
+      "evidence": "data"
+    },
+    {
+      "id": "analog-v387-001",
+      "course": "analog",
+      "point": "analog.base.ch02.s03e07",
+      "kind": "textbook_example",
+      "source": {
+        "textbook": "康华光《电子技术基础 模拟部分》",
+        "chapter": "第2章 基本放大电路",
+        "page": null,
+        "note": "分压偏置共射放大器整题独立手算"
+      },
+      "cap": "分压偏置共射放大器整题：VCC=12V、R1=10k、R2=2.2k、RC=1k、RE=470、β=150、RL=2k 的 Av 与 Ri",
+      "spec": {
+        "op": "bjt_amp",
+        "config": "ce",
+        "vcc": 12,
+        "r1": 10000,
+        "r2": 2200,
+        "rc": 1000,
+        "re": 470,
+        "beta": 150,
+        "rl": 2000
+      },
+      "expected": {
+        "av_vv": -77.77471805628015,
+        "ri_ohm": 750.585850021414
+      },
+      "tolerance": 1e-06,
+      "handcheck": "V_TH=12×2.2/12.2=2.1639V，R_TH=1.8033kΩ，I_B=(2.1639−0.7)/(1803.3+151×470)=20.116µA，I_C=3.0175mA，gm=I_C/V_T=0.116662S，rπ=β/gm=1285.76Ω；R_L'=1k‖2k=666.67Ω，Av=−gm·R_L'=−77.7747；Ri=R_TH‖rπ=750.586Ω",
       "evidence": "data"
     }
   ]

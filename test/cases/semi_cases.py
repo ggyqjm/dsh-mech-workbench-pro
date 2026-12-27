@@ -64,16 +64,17 @@ def main():
     ef = data.get("ef_minus_ei_ev")
     ok = (result.get("ok") and data.get("type") == "n型"
           and n0 is not None and abs(n0 - 1e15) <= 1e-6 * 1e15
-          and p0 is not None and 3.0e4 <= p0 <= 4.6e4  # p0=ni²/n0，ni≈6.12e9 → ≈3.74e4
-          and rho is not None and 4.0 <= rho <= 5.5
-          and ef is not None and 0.28 <= ef <= 0.34)
-    check("Si ND=1e15：n0≈ND、p0=ni²/n0、ρ≈4.6 Ω·cm、EF−Ei≈0.31 eV", ok,
+          and p0 is not None and 2.1e5 <= p0 <= 2.4e5  # 刘恩科 ni=1.5e10 → p0=2.25e5
+          and rho is not None and 4.5 <= rho <= 5.2
+          and ef is not None and 0.27 <= ef <= 0.31)
+    check("Si ND=1e15：n0≈ND、p0=ni²/n0、ρ≈4.8 Ω·cm、EF−Ei≈0.287 eV", ok,
           "n0=%r p0=%r rho=%r ef=%r" % (n0, p0, rho, ef))
     ok = result.get("ok") and not failed_checks(result)
     check("Si ND=1e15：全部复核通过（电中性/质量作用/σ双路径/低注入）", ok,
           "；".join(item["name"] for item in failed_checks(result)))
     l_n = data.get("l_n_cm")
-    d_n = domain_constants._mun_T(mat_si, 300.0) * domain_constants.kT_volt(300.0)
+    mun_used = data.get("mun_cm2_vs") or domain_constants._mun_T(mat_si, 300.0)
+    d_n = mun_used * domain_constants.kT_volt(300.0)
     l_expected = math.sqrt(d_n * 1e-6)
     ok = l_n is not None and abs(l_n - l_expected) <= 1e-9 * l_expected
     check("L_n = √(D_n·τ_n)（与 μ·kT/q 同源现算）", ok,
@@ -89,14 +90,14 @@ def main():
     n0 = data.get("n0_cm3")
     rho = data.get("rho_ohm_cm")
     ef = data.get("ef_minus_ei_ev")
-    ni_ge = domain_constants._ni_T(mat_ge, 300.0)
+    ni_ge = data.get("ni_cm3") or domain_constants._ni_T(mat_ge, 300.0)
     n0_expected = ni_ge * ni_ge / 9.0e16
     ok = (result.get("ok") and data.get("type") == "p型"
           and p0 is not None and 8.9e16 <= p0 <= 9.1e16
           and n0 is not None and abs(n0 - n0_expected) <= 1e-6 * n0_expected
           and rho is not None and 0.030 <= rho <= 0.045
-          and ef is not None and -0.23 <= ef <= -0.20)
-    check("Ge NA=1e17/ND=1e16：p0≈9e16、ρ≈0.036 Ω·cm、EF−Ei≈−0.19 eV", ok,
+          and ef is not None and -0.235 <= ef <= -0.205)
+    check("Ge NA=1e17/ND=1e16：p0≈9e16、ρ≈0.0365 Ω·cm、EF−Ei≈−0.214 eV（ni=2.3e13）", ok,
           "p0=%r n0=%r(期望%.4g) rho=%r ef=%r" % (p0, n0, n0_expected, rho, ef))
 
     # ------------------------------------------------------------------
@@ -137,9 +138,13 @@ def main():
     ok = result.get("ok") and any("简并" in item for item in warns)
     check("Si ND=1e20 触发简并哨兵（Boltzmann 不适用）", ok, "；".join(warns)[:90])
     result = run_op({"op": "semiconductor", "material": "Si", "nd": 1e18})
+    ok = result.get("ok") and "doping" in str(result.get("data", {}).get("mobility_model", ""))
+    check("Si ND=1e18 默认启用 Caughey–Thomas 掺杂迁移率（μn≈330）", ok,
+          str(result.get("data", {}).get("mobility_model")) + " μn=%.1f" % result.get("data", {}).get("mun_cm2_vs", 0))
+    result = run_op({"op": "semiconductor", "material": "Si", "nd": 1e18, "mobility_model": "constant"})
     warns = result.get("warnings", [])
     ok = result.get("ok") and any("重掺杂" in item for item in warns)
-    check("Si ND=1e18 触发重掺杂迁移率哨兵", ok, "；".join(warns)[:90])
+    check("mobility_model=constant + ND=1e18 触发重掺杂迁移率哨兵", ok, "；".join(warns)[:90])
     result = run_op({"op": "semiconductor", "material": "Si", "nd": 1e15, "tn": 0})
     ok = (not result.get("ok")) and ("tn" in result.get("error", "") or "tp" in result.get("error", ""))
     check("tn=0 给可读错误（寿命必须为正）", ok, result.get("error", "")[:90])

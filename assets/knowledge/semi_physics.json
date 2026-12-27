@@ -324,11 +324,16 @@
       "traps": [
         {
           "claim": "掺杂不改变载流子浓度乘积",
+          "verdict": true,
+          "why": "非简并热平衡下质量作用定律 n0·p0=ni² 与掺杂无关：施主抬高 n0 同时按 ni²/n0 压低 p0，乘积不变"
+        },
+        {
+          "claim": "简并或非热平衡条件下 n0·p0=ni² 仍严格成立",
           "verdict": false,
-          "why": "热平衡下 n0*p0=ni² 仍成立，掺杂通过改变费米能级重新分配电子空穴，乘积不变"
+          "why": "简并时须用费米-狄拉克统计，n·p=ni² 不再严格成立；非热平衡时用准费米能级，n·p>ni²（注入）或<ni²（抽取）"
         }
       ],
-      "notes": "定义：热平衡时费米能级统一，电子与空穴浓度满足质量作用定律 n0·p0=ni²。易错说法「掺杂不改变载流子浓度乘积」不成立：乘积守恒恰是掺杂的结果——掺杂抬高多子、压低少子，乘积不动。"
+      "notes": "热平衡（非简并）时费米能级统一，质量作用定律 n0·p0=ni² 恒成立，与掺杂浓度无关；掺杂只改变 n0/p0 的分配。易错说法「掺杂不改变载流子浓度乘积」本身正确；错误的是把它推广到简并或非热平衡情形。"
     },
     {
       "id": "semi_physics.base.ch02.s02e02",
@@ -2520,6 +2525,509 @@
         }
       ],
       "notes": "定义：EF−Ei=kT·ln(n0/ni)；本征温度 T_i 满足 ni(T_i)=|净掺杂|。易错说法「掺杂浓度不随温度变，费米能级也不动」不成立：ni 随 T 指数上升，EF−Ei 向 Ei 回移，T≥T_i 后 EF≈Ei。"
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 载流子漂移运动",
+      "section": "迁移率与电导",
+      "title": "迁移率定义",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor",
+        "semi:conductivity"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 载流子漂移运动",
+        "section": "迁移率与电导",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "mu = v_d / E = q*tau/m*"
+      ],
+      "traps": [
+        {
+          "claim": "迁移率是单位电场下平均漂移速度",
+          "verdict": true,
+          "why": "μ=v_d/E，单位 V^-1·s^-1·cm²；表示单位电场产生的平均漂移速度"
+        },
+        {
+          "claim": "迁移率与电场强度成正比",
+          "verdict": false,
+          "why": "低场下 v_d=μE，μ 由散射决定、与 E 无关；只有高场饱和时 v_d 才偏离线性，且不是 μ∝E"
+        }
+      ],
+      "notes": "定义：迁移率 μ=v_d/E=qτ/m*，即单位电场下的平均漂移速度；单位 cm²/(V·s)。低场下 μ 由平均自由时间 τ 与有效质量 m* 决定，与电场无关。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "过剩载流子的产生与复合",
+      "title": "过剩载流子",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:srh",
+        "semi:lifetime"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "过剩载流子的产生与复合",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "tau_eff = Delta_n / U"
+      ],
+      "traps": [
+        {
+          "claim": "过剩载流子由外力激发产生，并随时间复合衰减",
+          "verdict": true,
+          "why": "光照/电注入使载流子浓度高于平衡值；撤去激发后按 τ 指数衰减 Δn(t)=Δn0·e^(−t/τ)"
+        },
+        {
+          "claim": "过剩载流子一旦产生就会永久保持浓度不变",
+          "verdict": false,
+          "why": "退去激发后过剩载流子通过复合逐步消失，稳态下才由产生率与复合率平衡维持"
+        }
+      ],
+      "notes": "过剩载流子：浓度超出热平衡值的那部分 Δn、Δp（通常 Δn=Δp）。由光照、电注入等外力产生，退去激发后按 exp(−t/τ) 复合衰减；寿命 τ 描述复合快慢。"
+    },
+    {
+      "id": "semi_physics.base.ch03.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第3章 简并半导体",
+      "section": "简并统计",
+      "title": "简并半导体的费米能级位置",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:fermi_dirac",
+        "semi:ionization"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第3章 简并半导体",
+        "section": "简并统计",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "n = Nc * F_{1/2}(eta)",
+        "eta = (EF - Ec)/(kT)"
+      ],
+      "traps": [
+        {
+          "claim": "简并半导体的费米能级接近或进入导带或价带",
+          "verdict": true,
+          "why": "n 型简并时 EF 进入导带（EF>Ec 或距 Ec 几个 kT 内），p 型简并时 EF 进入价带；此时须用费米-狄拉克统计"
+        },
+        {
+          "claim": "简并半导体的费米能级仍位于禁带中央并可用玻尔兹曼统计",
+          "verdict": false,
+          "why": "简并时 EF 靠近/进入能带，玻尔兹曼近似失效，载流子浓度须用 F1/2 费米积分"
+        }
+      ],
+      "notes": "简并半导体：掺杂浓度很高（n 型 ND≳Nc 量级或 EF 距 Ec 几个 kT 以内），费米能级接近或进入导带（p 型进入价带）；载流子统计须用费米-狄拉克 F1/2 积分，不能再用玻尔兹曼分布。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e07",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合机制",
+      "title": "俄歇复合",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:srh"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合机制",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "R_Auger = C_n * n^2 * p + C_p * n * p^2"
+      ],
+      "traps": [
+        {
+          "claim": "俄歇复合属于非辐射复合，能量交给第三个载流子",
+          "verdict": true,
+          "why": "俄歇复合是电子与空穴复合时将能量传递给第三个载流子（激发到高能态），不发射光子，属非辐射复合"
+        },
+        {
+          "claim": "俄歇复合会发射光子",
+          "verdict": false,
+          "why": "发射光子的是辐射（直接）复合；俄歇复合把能量交给第三个载流子并以声子/热耗散"
+        }
+      ],
+      "notes": "俄歇复合（Auger recombination）：电子-空穴复合时将释放的能量交给第三个载流子（电子或空穴）激发，不发射光子，属非辐射复合；重掺杂或窄禁带材料中尤其显著。"
+    },
+    {
+      "id": "semi_physics.base.ch07.s02e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN结",
+      "section": "PN结电容",
+      "title": "PN结电容的组成",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:pn_junction"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN结",
+        "section": "PN结电容",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "C_j = C_T + C_D",
+        "C_T = dQ/dV"
+      ],
+      "traps": [
+        {
+          "claim": "PN结电容包括势垒电容和扩散电容",
+          "verdict": true,
+          "why": "势垒电容 C_T 来自耗尽区空间电荷随电压变化；扩散电容 C_D 来自中性区注入少子电荷的积累，正偏时显著"
+        },
+        {
+          "claim": "PN结电容只有势垒电容，没有扩散电容",
+          "verdict": false,
+          "why": "正偏时少子注入中性区形成电荷存储，扩散电容 C_D 不可忽略；反向偏置时通常 C_T 为主"
+        }
+      ],
+      "notes": "PN结电容由两部分组成：势垒电容 C_T（耗尽区空间电荷随电压变化，反偏时为主）和扩散电容 C_D（中性区少子注入电荷随电压变化，正偏时为主）。"
+    },
+    {
+      "id": "semi_physics.base.ch02.s02e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第2章 能带与本征/杂质半导体",
+      "section": "电中性条件",
+      "title": "电中性条件",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第2章 能带与本征/杂质半导体",
+        "section": "电中性条件",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "p0 + ND+ = n0 + NA-"
+      ],
+      "traps": [
+        {
+          "claim": "热平衡下电中性条件为 p0 + ND+ = n0 + NA-",
+          "verdict": true,
+          "why": "整个半导体净电荷为零：正电荷（空穴+电离施主）等于负电荷（电子+电离受主）"
+        },
+        {
+          "claim": "电中性条件与掺杂浓度无关",
+          "verdict": false,
+          "why": "电中性条件显式含 ND+、NA−；掺杂浓度通过电离杂质和费米能级决定 n0、p0"
+        }
+      ],
+      "notes": "电中性条件：p0+ND+=n0+NA−（完全电离时 p0+ND=n0+NA）；与质量作用定律 n0·p0=ni² 联立可解 n0、p0。"
+    },
+    {
+      "id": "semi_physics.base.ch07.s01e05",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第7章 PN结",
+      "section": "能带图与伏安特性",
+      "title": "n+-p 单边突变结的能带与 I-V",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:pn_junction",
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第7章 PN结",
+        "section": "能带图与伏安特性",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "J = J_s * (exp(qV/kT) - 1)",
+        "J_s ~ q*D_p*p_n0/L_p + q*D_n*n_p0/L_n"
+      ],
+      "traps": [
+        {
+          "claim": "n+-p 结正向偏置时少子扩散电流随电压指数增长",
+          "verdict": true,
+          "why": "正偏降低势垒，中性区边界的少子按 exp(qV/kT) 注入，理想扩散电流 J∝exp(qV/kT)−1"
+        },
+        {
+          "claim": "n+-p 结在正向偏置时势垒区能带弯曲增大",
+          "verdict": false,
+          "why": "正向偏置使势垒降低、能带弯曲减小，少子注入增强；反偏才使能带弯曲增大"
+        }
+      ],
+      "notes": "n+-p 单边突变结：n+ 区掺杂远高于 p 区，耗尽区主要展宽在 p 区；正偏势垒降低、少子注入，能带弯曲减小，理想二极管方程 J=J_s(exp(qV/kT)−1)，反向饱和电流由少子扩散决定。"
+    },
+    {
+      "id": "semi_physics.base.ch08.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第8章 金半接触",
+      "section": "肖特基势垒",
+      "title": "n 型肖特基接触的耗尽层与能带弯曲",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:schottky"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第8章 金半接触",
+        "section": "肖特基势垒",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "q*phi_B = q*(phi_m - chi_s)",
+        "W = sqrt(2*eps_s*(V_D - V)/(q*N_D))"
+      ],
+      "traps": [
+        {
+          "claim": "n 型肖特基接触中半导体表面能带向上弯曲形成耗尽层",
+          "verdict": true,
+          "why": "φm>χs 时金属侧电子转移到半导体，表面附近施主电离形成正空间电荷，能带向上弯曲、电子耗尽"
+        },
+        {
+          "claim": "n 型肖特基接触中半导体表面能带向下弯曲形成积累层",
+          "verdict": false,
+          "why": "能带向下弯曲对应电子积累（欧姆接触/积累型），n 型整流肖特基势垒是向上弯曲耗尽层"
+        }
+      ],
+      "notes": "n 型肖特基接触（φm>χs）：半导体表面能带向上弯曲，形成耗尽层；φB=φm−χs，qVD=φm−Ws，Xd=sqrt(2εs(VD−V)/(qND))，热电子发射 J=A*T²exp(−qφB/kT)[exp(qV/kT)−1]。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s01e08",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "复合机制",
+      "title": "复合机制与光子/声子",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:srh"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "复合机制",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "U_SRH = (pn - ni^2)/(tau_p*(n+n1)+tau_n*(p+p1))"
+      ],
+      "traps": [
+        {
+          "claim": "SRH 复合通过深能级中心，能量主要以声子形式释放",
+          "verdict": true,
+          "why": "SRH（间接）复合经禁带中的缺陷/深能级中心，多步跃迁把能量交给晶格振动（声子），通常不发光"
+        },
+        {
+          "claim": "所有载流子复合都会发射光子",
+          "verdict": false,
+          "why": "只有直接带间辐射复合发射光子；SRH 复合发射声子，俄歇复合把能量交给第三个载流子"
+        }
+      ],
+      "notes": "复合机制：直接（带间）辐射复合发射光子；SRH 间接复合通过深能级中心、能量以声子释放；俄歇复合把能量交给第三载流子，属非辐射复合。间接带隙材料（Si、Ge）辐射复合效率低。"
+    },
+    {
+      "id": "semi_physics.base.ch09.s01e04",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第9章 MOS结构",
+      "section": "MOS 平带电压",
+      "title": "MOS 界面态/固定电荷与平带电压",
+      "level": "method",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:mos_cap"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第9章 MOS结构",
+        "section": "MOS 平带电压",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "V_FB = phi_ms - Q_it/Cox - Q_f/Cox",
+        "V_FB = -sign*q^2*N_it*phi_F*tox/eps_ox + Q_f*tox/(2*eps_ox)"
+      ],
+      "traps": [
+        {
+          "claim": "界面态和氧化层固定电荷会使 MOS 的平带电压偏移",
+          "verdict": true,
+          "why": "界面态电荷 Q_it 与氧化层固定电荷 Q_f 在平带时产生附加电场，V_FB=φms−(Q_it+Q_f)/Cox，使 C-V 曲线平移"
+        },
+        {
+          "claim": "MOS 平带电压只由栅功函数差决定，与界面态和氧化层电荷无关",
+          "verdict": false,
+          "why": "平带电压还含界面态电荷与氧化层固定电荷项；它们是实际器件 C-V 漂移的主要原因"
+        }
+      ],
+      "notes": "MOS 平带电压 V_FB=φ_ms−(Q_it+Q_f)/Cox。界面态电荷按平带时 EF 与 Ei 的位置计算：Q_it=q²·N_it·φ_F（p 衬底）；tox/2 处负固定电荷 Qf 等效 −Qf/2，贡献 +Qf·tox/(2εox)。"
+    },
+    {
+      "id": "semi_physics.base.ch05.s03e06",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第5章 非平衡载流子",
+      "section": "准费米能级",
+      "title": "准费米能级",
+      "level": "concept",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:srh",
+        "semi:semiconductor"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第5章 非平衡载流子",
+        "section": "准费米能级",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "EFn = Ei + kT*ln(n/ni)",
+        "EFp = Ei - kT*ln(p/ni)"
+      ],
+      "traps": [
+        {
+          "claim": "非平衡状态下电子和空穴各有一个准费米能级",
+          "verdict": true,
+          "why": "注入后电子、空穴不再共用统一费米能级，分别用 EFn、EFp 描述；EFn=EFp 时回到热平衡"
+        },
+        {
+          "claim": "非平衡状态下电子和空穴仍共用一个统一的费米能级",
+          "verdict": false,
+          "why": "非平衡时 n·p≠ni²，必须用两个准费米能级；EFn−EFp 反映偏离平衡的程度"
+        }
+      ],
+      "notes": "准费米能级：非平衡时 EFn=Ei+kT·ln(n/ni)，EFp=Ei−kT·ln(p/ni)；n·p=n_i²·exp((EFn−EFp)/kT)；EFn=EFp 时回到热平衡。"
+    },
+    {
+      "id": "semi_physics.base.ch04.s01e08",
+      "layer": "base",
+      "applies": null,
+      "chapter": "第4章 载流子漂移运动",
+      "section": "热电子发射",
+      "title": "热电子发射电流的温度关系",
+      "level": "formula",
+      "prereq": [],
+      "exam_abilities": [
+        "judge",
+        "short"
+      ],
+      "required_ops": [
+        "semi:schottky"
+      ],
+      "status": "supported",
+      "anchor": {
+        "textbook": "liu7",
+        "chapter": "第4章 载流子漂移运动",
+        "section": "热电子发射",
+        "page": null,
+        "unverified": true
+      },
+      "formulas": [
+        "J = A* * T^2 * exp(-q*phi_B/(kT))"
+      ],
+      "traps": [
+        {
+          "claim": "热电子发射电流随温度升高而增大",
+          "verdict": true,
+          "why": "J=A*T²exp(−qφB/kT)，指数项随 T 升高急剧增大，主导热发射电流上升"
+        },
+        {
+          "claim": "热电子发射电流随温度升高而减小",
+          "verdict": false,
+          "why": "温度升高使更多电子获得越过势垒的能量，热发射电流增大；T²因子也随 T 增大"
+        }
+      ],
+      "notes": "热电子发射：金属/半导体中能量超过势垒的电子越过势垒形成电流，J=A*T²exp(−qφB/kT)。温度升高使电流迅速增大；用于肖特基二极管与欧姆接触。"
     }
   ]
 }

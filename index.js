@@ -1853,7 +1853,7 @@ function registerTools(ctx) {
     name: 'semi_analyze',
     description:
       '微电子器件与工艺确定性求解内核（材料常数内置）。op：' +
-      'semiconductor、pn_junction、mos_cap、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、' +
+      'semiconductor、pn_junction、mos_cap、ionization、resistivity、schottky、band、surface_diffusion、knowledge_lookup、oxidation、diffusion、implant、litho、mos_op、current_mirror、diff_pair、opamp、' +
       'logic_effort、power、mos_iv、bjt_iv、diode_iv、sta、elmore、transistor_sizing、noise、mismatch、ff_timing、fsm、' +
       'fermi_dirac、hall、srh、heterojunction、quantum_well、absorption、ft_fmax、breakdown、tempco、' +
       'etch、cvd、cmp、thermal_budget、yield、fsm_minimize、gate_sim、counter、' +
@@ -1952,7 +1952,8 @@ function registerTools(ctx) {
       '高频电子线路 / 电磁场确定性求解内核（公式引擎+独立复核，常数用 CODATA-2018 库）。op：' +
       'resonator、matching、transmission_line、plane_wave、waveguide、antenna、microstrip、fresnel、' +
       'yparams、mixer、phasenoise、stability、fresnel_multilayer、waveguide_mode、polarization、array_factor、' +
-      'lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor。' +
+      'lna_nfmatch、iip3、vco_tuning、pa_loadline、onchip_inductor、quarter_wave、smith_chart、' +
+      'normal_incidence、directional_coupler、circulator、magic_tee、wilkinson。' +
       '复数阻抗写 "50+25j" 或 {"re":..,"im":..}。' +
       '例 {op:"resonator",kind:"series",L:1e-6,C:1e-12,R:1}；其余 op 参数名见 scripts/rf.py 的 OP_PARAMS，完整示例见 scripts/op_examples.json。返回 checks 与 warnings。',
     parameters: {

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 5ad3a80
+          ref: 5ad3a8080a5a15927a8041b9561c37cb43d31986
           fetch-depth: 1
       - name: Fetch, apply and push audit-b
         run: |

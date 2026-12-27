@@ -1,0 +1,27 @@
+name: apply-audit-b
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-audit-b.yml'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5ad3a80
+          fetch-depth: 1
+      - name: Fetch, apply and push audit-b
+        run: |
+          set -e
+          curl -fsSL -o /tmp/audit-b.patch 'https://aka.doubaocdn.com/s/5aB4SVktdW'
+          test "$(wc -c < /tmp/audit-b.patch)" = 243748
+          git apply --binary --check /tmp/audit-b.patch
+          git apply --binary /tmp/audit-b.patch
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git commit -m 'fix(audit-b): 全面普查修复 kmap/fir_linear_phase/filter_design/claim_judge/capture_compare'
+          git push origin HEAD:refs/heads/fix/audit-b-kernels

@@ -3229,6 +3229,66 @@
             "prescaler": 72.0,
             "counts": 1000
           }
+        },
+        {
+          "branch": "compare_mode=pwm1",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "pwm1"
+          }
+        },
+        {
+          "branch": "compare_mode=pwm2",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "pwm2"
+          }
+        },
+        {
+          "branch": "compare_mode=toggle",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "toggle"
+          }
+        },
+        {
+          "branch": "oc_mode=freeze",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "freeze"
+          }
+        },
+        {
+          "branch": "oc_mode=frozen",
+          "spec": {
+            "op": "capture_compare",
+            "mode": "pwm",
+            "f_clk_hz": 72000000,
+            "prescaler": 72,
+            "arr": 999,
+            "ccr": 300,
+            "oc_mode": "frozen"
+          }
         }
       ]
     },

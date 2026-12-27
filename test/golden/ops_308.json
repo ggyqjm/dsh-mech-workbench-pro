@@ -2,9 +2,9 @@
  "format": "mech-golden/1",
  "counts": {
   "op_default": 338,
-  "op_seed": 255,
+  "op_seed": 260,
   "preset": 10,
-  "total": 603
+  "total": 608
  },
  "entries": [
   {
@@ -1278,11 +1278,11 @@
     },
     "data": {
      "anchor": {},
-     "score": 0.8462
+     "score": 0.9
     },
     "ok": "true"
    },
-   "sha256": "9e993959c045f3757e169d9514b4829df7f6a45c9497454798298d1bf4a84a7f"
+   "sha256": "156ff6b664567a6cc3c2e0b4370e467932883a0824c7ae242516467d64e1c633"
   },
   {
    "id": "concept:claim_split",
@@ -1661,6 +1661,10 @@
        7
       ]
      },
+     "essential_terms": {
+      "len": 1,
+      "head": []
+     },
      "kmap": {
       "dontcares": {
        "len": 1,
@@ -1716,20 +1720,12 @@
        "len": 2,
        "head": []
       },
-      "n_clauses": 2
+      "n_clauses": 2,
+      "n_literals": 4
      },
      "prime_implicants": {
       "len": 4,
       "head": [
-       {
-        "covers": {
-         "len": 2,
-         "head": [
-          1,
-          5
-         ]
-        }
-       },
        {
         "covers": {
          "len": 2,
@@ -1743,8 +1739,8 @@
         "covers": {
          "len": 2,
          "head": [
-          5,
-          7
+          0,
+          1
          ]
         }
        },
@@ -1752,14 +1748,24 @@
         "covers": {
          "len": 2,
          "head": [
-          0,
-          1
+          1,
+          5
+         ]
+        }
+       },
+       {
+        "covers": {
+         "len": 2,
+         "head": [
+          5,
+          7
          ]
         }
        }
       ]
      },
      "sop": {
+      "n_literals": 4,
       "n_terms": 2,
       "terms": {
        "len": 2,
@@ -1773,7 +1779,7 @@
     },
     "ok": "true"
    },
-   "sha256": "cc070c6ed4ab5a6793d52670c0777f73ff8400a027a337f6c81fec9b21be1f3f"
+   "sha256": "ef31b557a761bef1e9711d2ecfc49cc9ba4f2e5d441af30ceb109f85161048db"
   },
   {
    "id": "digital:level_interface",
@@ -2384,18 +2390,124 @@
    },
    "out": {
     "checks": {
-     "对称性判定（h[n]=±h[N-1-n]）": 1,
-     "群延迟 τ=(N-1)/2": 1,
-     "四型分类与长度奇偶一致": 1
+     "对称性判定（h[n]=h[N−1−n] 或 h[n]=−h[N−1−n]，容差 3e-09）": 1,
+     "类型强制零点：I 型无强制零点（仅记录 H(0)、H(π)）": 1,
+     "相位线性回代：e^{j(ωτ−φ0)}H(e^{jω}) 虚部≈0（≤1e-8·‖h‖）": 1,
+     "四型幅度闭式 A(ω) 与数值实部逐点一致（≤1e-8 相对）": 1,
+     "群延迟有限差分 −dφ/dω 与 (N−1)/2 一致（偏差 ≤1e-3 采样）": 1
     },
     "data": {
+     "H_dc": 9.0,
+     "H_nyquist": 1.0,
+     "amplitude_samples": {
+      "len": 15,
+      "head": [
+       {
+        "A_formula": 8.7709001866,
+        "abs_H": 8.7709001866,
+        "omega_over_pi": 0.0625,
+        "omega_rad": 0.19634954
+       },
+       {
+        "A_formula": 8.1097316924,
+        "abs_H": 8.1097316924,
+        "omega_over_pi": 0.125,
+        "omega_rad": 0.39269908
+       },
+       {
+        "A_formula": 7.0912453139,
+        "abs_H": 7.0912453139,
+        "omega_over_pi": 0.1875,
+        "omega_rad": 0.58904862
+       },
+       {
+        "A_formula": 5.8284271247,
+        "abs_H": 5.8284271247,
+        "omega_over_pi": 0.25,
+        "omega_rad": 0.78539816
+       },
+       {
+        "A_formula": 4.4569140673,
+        "abs_H": 4.4569140673,
+        "omega_over_pi": 0.3125,
+        "omega_rad": 0.9817477
+       },
+       {
+        "A_formula": 3.1165201671,
+        "abs_H": 3.1165201671,
+        "omega_over_pi": 0.375,
+        "omega_rad": 1.17809725
+       },
+       {
+        "A_formula": 1.932602223,
+        "abs_H": 1.932602223,
+        "omega_over_pi": 0.4375,
+        "omega_rad": 1.37444679
+       },
+       {
+        "A_formula": 1.0,
+        "abs_H": 1.0,
+        "omega_over_pi": 0.5,
+        "omega_rad": 1.57079633
+       }
+      ]
+     },
+     "applications": {
+      "len": 4,
+      "head": []
+     },
+     "forced_zeros": {
+      "len": 0,
+      "head": []
+     },
      "group_delay": 2.0,
+     "group_delay_numeric_max_dev": 1.607800337311005e-09,
+     "group_delay_samples": 2.0,
      "n": 5,
-     "type": "I"
+     "not_suitable_filter_types": {
+      "len": 0,
+      "head": []
+     },
+     "phase_offset_rad": 0.0,
+     "suitable_filter_types": {
+      "len": 4,
+      "head": []
+     },
+     "symmetry_tolerance": 3.0000000000000004e-09,
+     "type": "I",
+     "zeros_approx": {
+      "len": 4,
+      "head": [
+       {
+        "z": {
+         "im": -0.8660254,
+         "re": -0.50000001
+        }
+       },
+       {
+        "z": {
+         "im": -0.86602541,
+         "re": -0.49999999
+        }
+       },
+       {
+        "z": {
+         "im": 0.8660254,
+         "re": -0.50000001
+        }
+       },
+       {
+        "z": {
+         "im": 0.86602541,
+         "re": -0.49999999
+        }
+       }
+      ]
+     }
     },
     "ok": "true"
    },
-   "sha256": "2aad6af1fad51380d563bdb0f66c1322c5e3b0c9e5dd8691609bcb42f54a3fd9"
+   "sha256": "0ff8589d6b3c85d29bc52907aa1ccdef1af64953efd24cff9d0c94466eb86fb2"
   },
   {
    "id": "dsp:frequency_sampling",
@@ -6171,27 +6283,40 @@
    },
    "out": {
     "checks": {
-     "PWM 占空比回代：duty·(arr+1)=ccr（≤1e-12 机械）": 1,
-     "t_high 两路径：ccr·pre/f vs duty·period（≤1e-12 相对）": 1,
-     "与 timer_config op 交叉：同 f/pre/counts(=arr) 的周期一致（≤1e-12）": 1,
-     "ADC 触发链回代：f_sample·n_div = 定时器频率（≤1e-12 相对）": 1
+     "PWM 占空比回代：duty·周期 = t_high（≤1e-12 机械）": 1,
+     "t_high 两路径：有效脉宽·ticks 与 duty·period（≤1e-12 相对）": 1,
+     "PWM 频率两路径：f_clk/(pre·(arr+1)) vs 1/period（≤1e-12 相对）": 1,
+     "与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）": 1,
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
     },
     "data": {
      "arr": 999,
      "ccr": 300,
+     "compare_match_times_s": {
+      "len": 1,
+      "head": [
+       0.0003
+      ]
+     },
      "duty": 0.3,
+     "duty_active": 0.3,
      "f_clk_hz": 72000000.0,
      "f_pwm_hz": 1000.0,
      "f_sample_hz": 1000.0,
      "mode": "pwm",
      "n_div": 1,
      "period_s": 0.001,
-     "prescaler": 72.0,
-     "t_high_s": 0.0003
+     "period_ticks": 1000,
+     "prescaler": 72,
+     "repetition_counter": 0,
+     "t_active_s": 0.0003,
+     "t_high_s": 0.0003,
+     "timer_freq_hz": 1000.0,
+     "update_freq_hz": 1000.0
     },
     "ok": "true"
    },
-   "sha256": "eb080660b65aa2053db02cf0648c3dfb56f316cc1ccd59eb15e03426b0ca6815"
+   "sha256": "20fe91612518f535455065b43cda691e28ede5f2e5ac8bcb4952612cf46dfda3"
   },
   {
    "id": "mcu:gpio",
@@ -24607,6 +24732,157 @@
    "sha256": "1a51661b07666ddd120ef33bbd848d41117aeda7db6fd44ef017d9e71c8d059b"
   },
   {
+   "id": "mcu:capture_compare#compare_mode=pwm1",
+   "kind": "op_seed",
+   "op": "capture_compare",
+   "spec": {
+    "op": "capture_compare",
+    "mode": "pwm",
+    "f_clk_hz": 72000000,
+    "prescaler": 72,
+    "arr": 999,
+    "ccr": 300,
+    "oc_mode": "pwm1"
+   },
+   "out": {
+    "checks": {
+     "PWM 占空比回代：duty·周期 = t_high（≤1e-12 机械）": 1,
+     "t_high 两路径：有效脉宽·ticks 与 duty·period（≤1e-12 相对）": 1,
+     "PWM 频率两路径：f_clk/(pre·(arr+1)) vs 1/period（≤1e-12 相对）": 1,
+     "与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）": 1,
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
+    },
+    "data": {
+     "arr": 999,
+     "ccr": 300,
+     "compare_match_times_s": {
+      "len": 1,
+      "head": [
+       0.0003
+      ]
+     },
+     "duty": 0.3,
+     "duty_active": 0.3,
+     "f_clk_hz": 72000000.0,
+     "f_pwm_hz": 1000.0,
+     "f_sample_hz": 1000.0,
+     "mode": "pwm",
+     "n_div": 1,
+     "period_s": 0.001,
+     "period_ticks": 1000,
+     "prescaler": 72,
+     "repetition_counter": 0,
+     "t_active_s": 0.0003,
+     "t_high_s": 0.0003,
+     "timer_freq_hz": 1000.0,
+     "update_freq_hz": 1000.0
+    },
+    "ok": "true"
+   },
+   "sha256": "20fe91612518f535455065b43cda691e28ede5f2e5ac8bcb4952612cf46dfda3"
+  },
+  {
+   "id": "mcu:capture_compare#compare_mode=pwm2",
+   "kind": "op_seed",
+   "op": "capture_compare",
+   "spec": {
+    "op": "capture_compare",
+    "mode": "pwm",
+    "f_clk_hz": 72000000,
+    "prescaler": 72,
+    "arr": 999,
+    "ccr": 300,
+    "oc_mode": "pwm2"
+   },
+   "out": {
+    "checks": {
+     "PWM 占空比回代：duty·周期 = t_high（≤1e-12 机械）": 1,
+     "t_high 两路径：有效脉宽·ticks 与 duty·period（≤1e-12 相对）": 1,
+     "PWM 频率两路径：f_clk/(pre·(arr+1)) vs 1/period（≤1e-12 相对）": 1,
+     "与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）": 1,
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
+    },
+    "data": {
+     "arr": 999,
+     "ccr": 300,
+     "compare_match_times_s": {
+      "len": 1,
+      "head": [
+       0.0003
+      ]
+     },
+     "duty": 0.7,
+     "duty_active": 0.7,
+     "f_clk_hz": 72000000.0,
+     "f_pwm_hz": 1000.0,
+     "f_sample_hz": 1000.0,
+     "mode": "pwm",
+     "n_div": 1,
+     "period_s": 0.001,
+     "period_ticks": 1000,
+     "prescaler": 72,
+     "repetition_counter": 0,
+     "t_active_s": 0.0007,
+     "t_high_s": 0.0007,
+     "timer_freq_hz": 1000.0,
+     "update_freq_hz": 1000.0
+    },
+    "ok": "true",
+    "warnings": {
+     "len": 1,
+     "head": []
+    }
+   },
+   "sha256": "bd28f3da6a775e0e7504b4c219cea3c06c09fb315b7eddae1b7b6940b21a949d"
+  },
+  {
+   "id": "mcu:capture_compare#compare_mode=toggle",
+   "kind": "op_seed",
+   "op": "capture_compare",
+   "spec": {
+    "op": "capture_compare",
+    "mode": "pwm",
+    "f_clk_hz": 72000000,
+    "prescaler": 72,
+    "arr": 999,
+    "ccr": 300,
+    "oc_mode": "toggle"
+   },
+   "out": {
+    "checks": {
+     "翻转模式两路径：f_out=f_timer/2 vs period_out=2·T_timer（≤1e-12）": 1,
+     "翻转输出占空比回代：t_high=period_out/2（≤1e-12）": 1,
+     "与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）": 1,
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
+    },
+    "data": {
+     "arr": 999,
+     "ccr": 300,
+     "compare_match_times_s": {
+      "len": 1,
+      "head": [
+       0.0003
+      ]
+     },
+     "duty": 0.5,
+     "f_clk_hz": 72000000.0,
+     "f_output_hz": 500.0,
+     "f_pwm_hz": 500.0,
+     "f_sample_hz": 500.0,
+     "mode": "pwm",
+     "n_div": 1,
+     "period_s": 0.001,
+     "period_ticks": 1000,
+     "prescaler": 72,
+     "repetition_counter": 0,
+     "t_high_s": 0.001,
+     "timer_freq_hz": 1000.0
+    },
+    "ok": "true"
+   },
+   "sha256": "17071fa835545c376baabadb95c899b428423b1d49f34bc07e583bf2dd900040"
+  },
+  {
    "id": "mcu:capture_compare#mode=capture",
    "kind": "op_seed",
    "op": "capture_compare",
@@ -24622,7 +24898,7 @@
      "捕获周期两路径：counts·pre/f vs counts·(pre/f)（≤1e-12 相对）": 1,
      "被测频率倒数两路径：1/T vs f_clk/(counts·pre)（≤1e-12 相对）": 1,
      "与 timer_config op 交叉：装载值=counts−1 的周期一致（≤1e-12）": 1,
-     "ADC 触发链回代：f_sample·n_div = 定时器频率（≤1e-12 相对）": 1
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
     },
     "data": {
      "counts": 1000,
@@ -24631,12 +24907,103 @@
      "f_signal_hz": 1000.0,
      "mode": "capture",
      "n_div": 1,
-     "prescaler": 72.0,
-     "t_period_s": 0.001
+     "overflow_count": 0,
+     "prescaler": 72,
+     "raw_counts": 1000,
+     "t_period_s": 0.001,
+     "timer_bits": 16
     },
     "ok": "true"
    },
-   "sha256": "8aff978f57e4629d70b63eb7acc64cce85e556bfaf2795c5b553158fd73279bd"
+   "sha256": "d9e23253987a1fc9a7266963e8ffb46cd821b3a478bf45cf6176703570ba3b77"
+  },
+  {
+   "id": "mcu:capture_compare#oc_mode=freeze",
+   "kind": "op_seed",
+   "op": "capture_compare",
+   "spec": {
+    "op": "capture_compare",
+    "mode": "pwm",
+    "f_clk_hz": 72000000,
+    "prescaler": 72,
+    "arr": 999,
+    "ccr": 300,
+    "oc_mode": "freeze"
+   },
+   "out": {
+    "checks": {
+     "比较匹配时刻：CCR·pre/f_clk 与 tick 构成式一致（≤1e-12）": 1,
+     "与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）": 1,
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
+    },
+    "data": {
+     "arr": 999,
+     "ccr": 300,
+     "compare_match_times_s": {
+      "len": 1,
+      "head": [
+       0.0003
+      ]
+     },
+     "compare_time_s": 0.0003,
+     "f_clk_hz": 72000000.0,
+     "f_sample_hz": 1000.0,
+     "mode": "pwm",
+     "n_div": 1,
+     "period_s": 0.001,
+     "period_ticks": 1000,
+     "prescaler": 72,
+     "repetition_counter": 0,
+     "timer_freq_hz": 1000.0,
+     "update_freq_hz": 1000.0
+    },
+    "ok": "true"
+   },
+   "sha256": "0f199ba9a8b234fc52a40de2d1f65f10cfc6fde47b3054216648ff3f6e5a8010"
+  },
+  {
+   "id": "mcu:capture_compare#oc_mode=frozen",
+   "kind": "op_seed",
+   "op": "capture_compare",
+   "spec": {
+    "op": "capture_compare",
+    "mode": "pwm",
+    "f_clk_hz": 72000000,
+    "prescaler": 72,
+    "arr": 999,
+    "ccr": 300,
+    "oc_mode": "frozen"
+   },
+   "out": {
+    "checks": {
+     "比较匹配时刻：CCR·pre/f_clk 与 tick 构成式一致（≤1e-12）": 1,
+     "与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）": 1,
+     "ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）": 1
+    },
+    "data": {
+     "arr": 999,
+     "ccr": 300,
+     "compare_match_times_s": {
+      "len": 1,
+      "head": [
+       0.0003
+      ]
+     },
+     "compare_time_s": 0.0003,
+     "f_clk_hz": 72000000.0,
+     "f_sample_hz": 1000.0,
+     "mode": "pwm",
+     "n_div": 1,
+     "period_s": 0.001,
+     "period_ticks": 1000,
+     "prescaler": 72,
+     "repetition_counter": 0,
+     "timer_freq_hz": 1000.0,
+     "update_freq_hz": 1000.0
+    },
+    "ok": "true"
+   },
+   "sha256": "0f199ba9a8b234fc52a40de2d1f65f10cfc6fde47b3054216648ff3f6e5a8010"
   },
   {
    "id": "mcu:i2c#mode=fast",
@@ -28649,12 +29016,19 @@
    },
    "out": {
     "checks": {
-     "FIR 回代 |H(0)|≈1（相对偏差 ≤ 0.02）": 1,
-     "FIR 回代 |H(fs/2)| 阻带（≤ −40 dB，hann 窗）": 1,
+     "FIR 回代通带≈1（通带峰值 1.0071、最小 0.9890）": 1,
+     "FIR 回代阻带衰减（hann 窗）": 1,
      "线性相位：群延时 = (N−1)/2（偏差 ≤ 0.01 采样）": 1
     },
     "data": {
+     "design_cutoff_hz": 1000.0,
+     "f1_hz": null,
+     "f2_hz": null,
+     "f_stop_edges_hz": null,
+     "f_stop_hz": null,
      "fc_hz": 1000.0,
+     "fp_edges_hz": null,
+     "fp_hz": null,
      "fs_hz": 10000.0,
      "group_delay_samples": 15.0,
      "h": {
@@ -28670,8 +29044,17 @@
        -0.0169429198
       ]
      },
+     "kaiser_beta": null,
+     "method": "window",
      "mode": "fir",
      "n_taps": 31,
+     "n_taps_auto": null,
+     "normalized": {
+      "fc_over_fs": 0.1,
+      "omega_c_over_pi": 0.2,
+      "omega_c_rad": 0.62831853
+     },
+     "passband_ripple_db": 0.1579,
      "response_check": {
       "len": 5,
       "head": [
@@ -28696,11 +29079,13 @@
         "f_hz": 4500.0
        }
       ]
-     }
+     },
+     "stopband_atten_db": 39.0831,
+     "stopband_atten_spec_db": 39.0831
     },
     "ok": "true"
    },
-   "sha256": "f4b874d1b1cf7d8ff232cad4b52e6dc0610a89af1d6accc0fa4dbd03160465cb"
+   "sha256": "fd6e5c8f391c1331ca0d6da3b5a9ebb8b6a03c1145452e7d8237de501ec3aa2d"
   },
   {
    "id": "signal:filter_design#mode=iir",
@@ -28715,9 +29100,10 @@
    },
    "out": {
     "checks": {
-     "IIR 回代 |H(dc)| = 1（偏差 ≤ 1e-6）": 1,
-     "IIR 回代 |H(fc)| = 1/√2（−3 dB，偏差 ≤ 1e-3）": 1,
-     "Butterworth 单调滚降（|H(fc/2)| > |H(fc)| > |H(2fc)| > |H(4fc)|）": 1
+     "数字稳定性：极点全部在单位圆内（max|z| < 1）": 1,
+     "响应边缘锚点：|H(边缘)|=1/√2（−3 dB 截止点）": 1,
+     "通带峰值归一到 1（max≈1）": 1,
+     "Butterworth 通带/阻带单调滚降": 1
     },
     "data": {
      "a": {
@@ -28740,16 +29126,57 @@
        0.004824343358
       ]
      },
+     "dc_gain": 1.0,
+     "design_edges_hz": {
+      "len": 1,
+      "head": [
+       1000.0
+      ]
+     },
+     "f1_hz": null,
+     "f2_hz": null,
      "fc_hz": 1000.0,
      "fs_hz": 10000.0,
+     "max_pole_magnitude": 0.7954488,
+     "method": "bilinear",
      "mode": "iir",
+     "normalized": {
+      "edges_over_fs": {
+       "len": 1,
+       "head": [
+        0.1
+       ]
+      },
+      "omega_over_pi": {
+       "len": 1,
+       "head": [
+        0.2
+       ]
+      },
+      "omega_rad": {
+       "len": 1,
+       "head": [
+        0.62831853
+       ]
+      }
+     },
      "order": 4,
+     "prewarped_analog_omega": {
+      "len": 1,
+      "head": [
+       6498.393925
+      ]
+     },
      "response_check": {
-      "len": 4,
+      "len": 5,
       "head": [
        {
         "abs_H": 1.0,
         "f_hz": 0.0
+       },
+       {
+        "abs_H": 0.9984099,
+        "f_hz": 500.0
        },
        {
         "abs_H": 0.70710678,
@@ -28764,11 +29191,14 @@
         "f_hz": 4000.0
        }
       ]
-     }
+     },
+     "rp_db": null,
+     "rs_db": null,
+     "type": "butter"
     },
     "ok": "true"
    },
-   "sha256": "fd1b985938c98ba44e3a7972e92db91b809d46cfdcdd27e3a26f5024cd2d4e8b"
+   "sha256": "78306894a05081e170b72c133fda080d430b087313c9ff0066e5c6d23bebd67a"
   },
   {
    "id": "signal:filter_design#type=cheby1",

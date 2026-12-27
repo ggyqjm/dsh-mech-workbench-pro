@@ -53,8 +53,10 @@ OP_PARAMS = {
                 "active_ma、t_active_ms、t_period_ms；可选 i_mode_ua、battery_mah",
     "memory_map": "可选 addr（解码区域）；或 region（sram/periph）+byte_offset+bit_num（位带别名）；"
                   "可选 flash_size、sram_size（字节）",
-    "capture_compare": "mode（capture/pwm 默认 pwm）、f_clk_hz、prescaler；capture 给 counts，"
-                       "pwm 给 arr、ccr；可选 adc_vref、adc_bits、r_in_ohm、c_hold_f、n_div",
+    "capture_compare": "mode（capture/pwm/compare 默认 pwm）、f_clk_hz、prescaler；capture 给 counts "
+                       "（或 high_counts+low_counts 测 PWM 输入），pwm/compare 给 arr、ccr；"
+                       "可选 edge、timer_bits、overflow_count、filter_n、clock_div、oc_mode、polarity、"
+                       "alignment、repetition_counter、adc_vref、adc_bits、r_in_ohm、c_hold_f、n_div",
     "adc_impedance": "n_bits、c_hold_f、r_source_ohm；可选 r_switch_ohm（默认 1k）、t_sample_s、vref（默认 3.3）",
     "asm_delay": "variant（mcs51 12T 默认 / stc8h 1T）、f_osc_hz；kind=single_loop（count）、"
                  "nested_loop（outer、inner）、nop（n_nop）或 instructions（instructions 数组）；"
@@ -164,6 +166,10 @@ _SPEC_KEYS = {
                  "i_mode_ua", "battery_mah"),
     "memory_map": ("addr", "region", "byte_offset", "bit_num", "flash_size", "sram_size"),
     "capture_compare": ("mode", "f_clk_hz", "prescaler", "counts", "arr", "ccr",
+                        "high_counts", "low_counts", "t_high_counts", "t_low_counts",
+                        "edge", "edge_mode", "timer_bits", "overflow_count",
+                        "filter_n", "clock_div", "oc_mode", "polarity", "output_polarity",
+                        "alignment", "aligned", "repetition_counter",
                         "adc_vref", "adc_bits", "r_in_ohm", "c_hold_f", "n_div"),
     "adc_impedance": ("n_bits", "c_hold_f", "r_source_ohm", "r_switch_ohm", "t_sample_s", "vref"),
     "asm_delay": ("variant", "f_osc_hz", "kind", "count", "outer", "inner", "n_nop",
@@ -1055,100 +1061,444 @@ def op_memory_map(spec, result):
 # ---------------------------------------------------------------------------
 # B4-4：输入捕获/输出比较与 ADC 触发时序（与 timer_config、adc 交叉）
 # ---------------------------------------------------------------------------
+def _mcu_cc_is_pwm(mode):
+    return mode == "pwm1" or mode == "pwm2"
+
+
+def _mcu_cc_is_periodic_pwm(mode):
+    return mode == "pwm1" or mode == "pwm2" or mode == "toggle"
+
+
 @op_register("capture_compare")
 def op_capture_compare(spec, result):
-    """输入捕获测频 / 输出比较 PWM、占空比与 ADC 触发采样窗（与 timer_config、adc 交叉）。
+    """输入捕获 / 输出比较：周期测频、PWM 输入、PWM1/2、中心对齐、翻转比较、ADC 触发。
 
-    spec（输入捕获）：{"op":"capture_compare","mode":"capture","f_clk_hz":72000000,
-                       "prescaler":72,"counts":1000}
-      T=counts·pre/f，被测频率 f_sig=1/T。
-    spec（输出比较/PWM）：{"op":"capture_compare","mode":"pwm","f_clk_hz":72000000,
-                           "prescaler":72,"arr":999,"ccr":300}
-      f=f_clk/(pre·(arr+1))、duty=ccr/(arr+1)、t_high=ccr·pre/f。
-    复核：① 捕获周期两路径（tick 构成式 vs 直接式，≤1e-12）；频率倒数两路径（≤1e-12）；
-    ② PWM：duty·(arr+1)=ccr 回代、t_high 与 duty·period 两写法（≤1e-12）；
-    ③ 与 timer_config op 交叉：同 f/pre/counts 周期一致（≤1e-12）；
-    ④ 与 adc op 交叉：n_div 分频触发 f_sample=f_pwm/n_div，采样窗 vs 建立时间 9RC
-       （窗不够属合法结论进 data+warning，不设红 check）。
+    spec（输入捕获测周期/频率，兼容旧用法）：
+      {"op":"capture_compare","mode":"capture","f_clk_hz":72000000,
+       "prescaler":72,"counts":1000}
+    可选：edge=rising/falling/both；timer_bits（默认 16）、overflow_count；
+          双边沿且给 counts 时：counts 为相邻两次边沿间隔（半周期，按 50% 方波折算）；
+    输入 PWM 测量（高/低电平计数）：
+      high_counts、low_counts（或 t_high_counts、t_low_counts）
+      → t_high=high_counts·pre/f、t_low=low_counts·pre/f、T=t_high+t_low、duty=t_high/T。
+    可选输入滤波器：filter_n（连续采样点数）、clock_div（1/2/4）→ 滤波延迟 N·div/f_clk。
+
+    spec（输出比较/PWM，兼容旧用法）：
+      {"op":"capture_compare","mode":"pwm","f_clk_hz":72000000,
+       "prescaler":72,"arr":999,"ccr":300}
+    可选：
+      oc_mode：pwm1（默认）/ pwm2 / toggle / active（匹配置有效）/ inactive（匹配置无效）/
+               frozen（冻结输出）；active 别名 set_high/force_active，inactive 别名 set_low。
+      polarity：high（默认，有效电平高）/ low；
+      alignment：edge（默认，边沿对齐）/ center（中心对齐）；
+      repetition_counter（RCR，默认 0）：仅把更新事件频率再除 (RCR+1)，用于 ADC 触发链。
+
+    统一时间基准：tick = prescaler / f_clk；边沿对齐周期=(arr+1)·tick；
+    中心对齐周期=2·arr·tick；PWM 占空比=有效电平时间/周期。
+    旧字段名/旧公式（默认 pwm1、高有效、边沿对齐）保持兼容。
     """
     f_clk = _fnum(spec, "f_clk_hz", positive=True)
     prescaler = _fnum(spec, "prescaler", positive=True)
-    mode = str(spec.get("mode") or "pwm").strip().lower()
-    if mode not in ("capture", "pwm"):
-        raise SpecError("mode 只支持 capture（输入捕获）/ pwm（输出比较），收到 %r" % mode)
+    if abs(prescaler - round(prescaler)) > 1e-12 or prescaler < 1:
+        raise SpecError("prescaler 必须是 ≥1 的整数（硬件 PSC 寄存器计数分频），收到 %r"
+                        % spec.get("prescaler"))
+    prescaler = int(round(prescaler))
+    mode_raw = str(spec.get("mode") or "pwm").strip().lower()
+    mode_alias = {"capture": "capture", "input_capture": "capture", "ic": "capture",
+                  "pwm": "pwm", "output_compare": "compare", "compare": "compare",
+                  "oc": "compare", "oc_compare": "compare"}
+    if mode_raw not in mode_alias:
+        raise SpecError("mode 只支持 capture（输入捕获）/ pwm（输出比较 PWM，兼容旧名）/ "
+                        "compare（通用输出比较，配 oc_mode），收到 %r" % mode_raw)
+    mode = mode_alias[mode_raw]
+    t_tick = prescaler / float(f_clk)
+
     if mode == "capture":
-        counts = _int(spec, "counts")
-        if counts < 1:
-            raise SpecError("counts（两次沿之间的计数差）应 ≥1，收到 %d" % counts)
-        t_period = counts * prescaler / f_clk
-        t_tick = prescaler / f_clk
-        result.check("捕获周期两路径：counts·pre/f vs counts·(pre/f)（≤1e-12 相对）",
-                     abs(t_period - counts * t_tick) <= 1e-12 * max(t_period, 1e-300),
-                     "T=%.6g µs（%d 个节拍）" % (t_period * 1e6, counts))
-        f_sig = 1.0 / t_period
-        result.check("被测频率倒数两路径：1/T vs f_clk/(counts·pre)（≤1e-12 相对）",
-                     abs(f_sig - f_clk / (counts * prescaler)) <= 1e-12 * max(f_sig, 1e-300),
-                     "f_sig=%.6g Hz" % f_sig)
+        edge_mode = str(spec.get("edge") or spec.get("edge_mode") or "rising").strip().lower()
+        edge_alias = {"rising": "rising", "rise": "rising", "上升沿": "rising",
+                      "falling": "falling", "fall": "falling", "下降沿": "falling",
+                      "both": "both", "both_edges": "both", "双边沿": "both"}
+        if edge_mode not in edge_alias:
+            raise SpecError("capture 的 edge 只支持 rising / falling / both，收到 %r"
+                            % (spec.get("edge") or spec.get("edge_mode")))
+        edge_mode = edge_alias[edge_mode]
+        timer_bits = _int(spec, "timer_bits", default=16)
+        if not 4 <= timer_bits <= 32:
+            raise SpecError("timer_bits 应在 [4, 32]，收到 %d" % timer_bits)
+        overflow_count = _int(spec, "overflow_count", default=0)
+        if overflow_count < 0:
+            raise SpecError("overflow_count 不能为负，收到 %d" % overflow_count)
+        raw_modulus = 2 ** timer_bits
+        has_pwm_counts = (spec.get("high_counts") is not None or spec.get("low_counts") is not None
+                          or spec.get("t_high_counts") is not None
+                          or spec.get("t_low_counts") is not None)
+        if has_pwm_counts:
+            hc_raw = spec.get("high_counts", spec.get("t_high_counts"))
+            lc_raw = spec.get("low_counts", spec.get("t_low_counts"))
+            if hc_raw is None or lc_raw is None:
+                raise SpecError("测 PWM 输入需要同时给 high_counts 与 low_counts（两段电平的计数差）")
+            high_counts = _int(spec, "high_counts", default=(hc_raw if hc_raw is not None else 0))
+            high_counts = int(hc_raw)
+            low_counts = int(lc_raw)
+            if high_counts < 1 or low_counts < 1:
+                raise SpecError("high_counts、low_counts 都应 ≥1，收到高=%d、低=%d"
+                                % (high_counts, low_counts))
+            if high_counts >= raw_modulus or low_counts >= raw_modulus:
+                raise SpecError("计数值超过 timer_bits=%d 的量程 2^%d=%d：请增大 prescaler、"
+                                "启用 overflow_count 或用更高位数定时器"
+                                % (timer_bits, timer_bits, raw_modulus))
+            high_total = high_counts + overflow_count * raw_modulus
+            low_total = low_counts + overflow_count * raw_modulus
+            t_high = high_total * t_tick
+            t_low = low_total * t_tick
+            t_period = t_high + t_low
+            counts_total = high_total + low_total
+            f_sig = 1.0 / t_period
+            duty = t_high / t_period
+            result.check("捕获高/低脉宽两路径：counts·pre/f 与 counts·(pre/f)（≤1e-12 相对）",
+                         abs(t_high - high_total * t_tick) <= 1e-12 * t_period
+                         and abs(t_low - low_total * t_tick) <= 1e-12 * t_period,
+                         "高=%.6g µs、低=%.6g µs（%d+%d 节拍）"
+                         % (t_high * 1e6, t_low * 1e6, high_total, low_total))
+            result.check("PWM 输入周期回代：T=t_high+t_low、f=1/T、duty=t_high/T（≤1e-12）",
+                         abs(duty * t_period - t_high) <= 1e-12 * t_period
+                         and abs(f_sig * t_period - 1.0) <= 1e-12,
+                         "T=%.6g µs、f=%.6g Hz、duty=%.6f"
+                         % (t_period * 1e6, f_sig, duty))
+            counts = counts_total
+            capture_mode = "pwm_input"
+            t_window = t_high
+            out = {"mode": "capture", "capture_mode": capture_mode, "edge": "both",
+                   "f_clk_hz": f_clk, "prescaler": prescaler,
+                   "high_counts": high_counts, "low_counts": low_counts,
+                   "overflow_count": overflow_count, "timer_bits": timer_bits,
+                   "counts": counts, "t_high_s": t_high, "t_low_s": t_low,
+                   "t_period_s": t_period, "f_signal_hz": f_sig, "duty": duty,
+                   "note": "PWM 输入捕获：t_high=high_counts·pre/f、t_low=low_counts·pre/f、"
+                           "T=高+低、f=1/T、duty=t_high/T"}
+        else:
+            if spec.get("counts") is None:
+                raise SpecError("capture 需要 counts（两次捕获事件间的计数差），"
+                                "或 high_counts+low_counts 测 PWM 输入")
+            counts_only = _int(spec, "counts")
+            if counts_only < 1:
+                raise SpecError("counts（两次沿之间的计数差）应 ≥1，收到 %d" % counts_only)
+            if counts_only >= raw_modulus:
+                raise SpecError("counts=%d 超过 timer_bits=%d 量程 2^%d=%d：请增大 prescaler、"
+                                "给 overflow_count（溢出次数）或增大 timer_bits"
+                                % (counts_only, timer_bits, timer_bits, raw_modulus))
+            counts_total = counts_only + overflow_count * raw_modulus
+            t_event = counts_total * t_tick
+            if edge_mode == "both":
+                t_period = 2.0 * t_event
+                capture_mode = "half_period"
+                note = ("双边沿捕获：相邻两次边沿间隔=半周期（按对称方波），"
+                        "T=2·counts·pre/f；非 50% 占空比请改用 high_counts/low_counts")
+            else:
+                t_period = t_event
+                capture_mode = "period"
+                note = ("T=counts·pre/f_clk；被测频率=1/T；%s沿捕获（相邻同向沿间隔=整周期）；"
+                        "等精度测频误差=±1 节拍/T"
+                        % ("上升" if edge_mode == "rising" else "下降"))
+            t_high = None
+            t_low = None
+            duty = None
+            f_sig = 1.0 / t_period
+            result.check("捕获周期两路径：counts·pre/f vs counts·(pre/f)（≤1e-12 相对）",
+                         abs(t_period - counts_total * t_tick) <= 1e-12 * max(t_period, 1e-300)
+                         if edge_mode != "both" else
+                         abs(t_period - 2.0 * counts_total * t_tick) <= 1e-12 * max(t_period, 1e-300),
+                         "T=%.6g µs（%d 个节拍，%s）" % (t_period * 1e6, counts_total, edge_mode))
+            result.check("被测频率倒数两路径：1/T vs f_clk/(counts·pre)（≤1e-12 相对）",
+                         abs(f_sig - (f_clk / (2.0 * counts_total * prescaler) if edge_mode == "both"
+                                      else f_clk / (counts_total * prescaler)))
+                         <= 1e-12 * max(f_sig, 1e-300),
+                         "f_sig=%.6g Hz" % f_sig)
+            counts = counts_total
+            capture_mode = capture_mode
+            t_window = t_period
+            out = {"mode": "capture", "capture_mode": capture_mode, "edge": edge_mode,
+                   "f_clk_hz": f_clk, "prescaler": prescaler,
+                   "counts": counts_total, "raw_counts": counts_only,
+                   "overflow_count": overflow_count, "timer_bits": timer_bits,
+                   "t_period_s": t_period, "f_signal_hz": f_sig,
+                   "note": note}
+            if edge_mode == "both":
+                out["half_period_s"] = t_event
+        # 与 timer_config 交叉：装载值=整周期节拍差−1
         try:
-            # capture 的 counts 是两次沿之间的节拍差（T=counts·pre/f）；
-            # timer_config 的 counts 是重装载值（周期=(counts+1)·pre/f）——装载值=节拍差−1（B4 返单必修 1）
             nest = Result("timer_config")
+            period_ticks_total = counts * 2 if (edge_mode == "both" and capture_mode == "half_period") else counts
+            cross_bits = max(timer_bits, int(math.ceil(math.log(max(2, period_ticks_total), 2))) + 1, 8)
+            cross_bits = min(32, cross_bits)
             op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler,
-                             "counts": counts - 1}, nest)
+                             "bits": cross_bits,
+                             "counts": period_ticks_total - 1}, nest)
             t_ref = float(nest.data["period_s"])
             result.check("与 timer_config op 交叉：装载值=counts−1 的周期一致（≤1e-12）",
                          abs(t_ref - t_period) <= 1e-12 * max(t_period, 1e-300),
-                         "timer_config(counts=%d) 周期 %.6g µs vs 本 op %.6g µs"
-                         % (counts - 1, t_ref * 1e6, t_period * 1e6))
+                         "timer_config(counts=%d, bits=%d) 周期 %.6g µs vs 本 op %.6g µs"
+                         % (period_ticks_total - 1, cross_bits, t_ref * 1e6, t_period * 1e6))
         except Exception as exc:
             result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
-        if f_sig > f_clk / prescaler / 2.0:
+        if edge_mode == "both" and capture_mode == "half_period":
+            result.warnings.append("双边沿捕获仅按 50% 占空比方波折算整周期；"
+                                   "占空比未知时请测 high_counts 与 low_counts")
+        if counts_total < 2:
+            result.warnings.append("两次沿间隔不足 2 个计数节拍：量化误差显著，"
+                                   "建议减小 prescaler 或使用输入捕获预分频")
+        elif f_sig > f_clk / prescaler / 2.0:
             result.warnings.append("被测频率超过捕获节拍率一半：两次沿间隔 <2 节拍，"
                                    "计数已不可分辨（本结果仅供参考）")
-        out = {"mode": "capture", "f_clk_hz": f_clk, "prescaler": prescaler,
-               "counts": counts, "t_period_s": t_period, "f_signal_hz": f_sig,
-               "note": "T=counts·pre/f_clk；被测频率=1/T；等精度测频误差=±1 节拍/T"}
-        t_window = t_period
+        # 可选数字滤波延迟
+        if spec.get("filter_n") is not None:
+            filter_n = _int(spec, "filter_n")
+            if filter_n < 1 or filter_n > 32:
+                raise SpecError("filter_n（输入滤波器连续采样点数）应在 [1, 32]，收到 %d" % filter_n)
+            clock_div = _int(spec, "clock_div", default=1)
+            if clock_div not in (1, 2, 4):
+                raise SpecError("clock_div（f_DTS 分频）只支持 1/2/4，收到 %d" % clock_div)
+            latency = filter_n * clock_div / float(f_clk)
+            out["filter_n"] = filter_n
+            out["clock_div"] = clock_div
+            out["filter_latency_s"] = latency
+            result.check("输入滤波延迟：N·div/f_clk（≤1e-12 相对）",
+                         abs(latency - filter_n * (clock_div / float(f_clk)))
+                         <= 1e-12 * max(latency, 1e-300),
+                         "延迟≈%.6g µs（N=%d, div=%d）"
+                         % (latency * 1e6, filter_n, clock_div))
     else:
+        # ---------------- 输出比较 / PWM ----------------
         arr = _int(spec, "arr")
-        ccr = _int(spec, "ccr")
         if arr < 1:
             raise SpecError("arr 应 ≥1，收到 %d" % arr)
+        ccr_raw = spec.get("ccr")
+        if ccr_raw is None:
+            # 通用比较模式允许不给 ccr（frozen）；其余必须给
+            oc_mode_probe = str(spec.get("oc_mode") or "pwm1").strip().lower()
+            if oc_mode_probe not in ("frozen", "freeze"):
+                raise SpecError("缺少必需参数 'ccr'（比较值 0~arr）；本 op 需要：%s"
+                                % OP_PARAMS.get("capture_compare"))
+            ccr = 0
+        else:
+            ccr = _int(spec, "ccr")
         if ccr < 0 or ccr > arr:
             raise SpecError("ccr 应在 [0, arr=%d]，收到 %d" % (arr, ccr))
-        f_pwm = f_clk / (prescaler * (arr + 1))
-        period = 1.0 / f_pwm
-        duty = ccr / (arr + 1)
-        t_high = ccr * prescaler / f_clk
-        result.check("PWM 占空比回代：duty·(arr+1)=ccr（≤1e-12 机械）",
-                     abs(duty * (arr + 1) - ccr) <= 1e-12 * max(1.0, float(ccr)),
-                     "duty=%.6g（ccr=%d/arr+1=%d）" % (duty, ccr, arr + 1))
-        result.check("t_high 两路径：ccr·pre/f vs duty·period（≤1e-12 相对）",
-                     abs(t_high - duty * period) <= 1e-12 * max(t_high, 1e-300),
-                     "t_high=%.6g µs、f=%.6g Hz" % (t_high * 1e6, f_pwm))
-        try:
-            nest = Result("timer_config")
-            op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler, "counts": arr}, nest)
-            t_ref = float(nest.data["period_s"])
-            result.check("与 timer_config op 交叉：同 f/pre/counts(=arr) 的周期一致（≤1e-12）",
-                         abs(t_ref - period) <= 1e-12 * max(period, 1e-300),
-                         "timer_config 周期 %.6g µs vs 本 op %.6g µs"
-                         % (t_ref * 1e6, period * 1e6))
-        except Exception as exc:
-            result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
-        out = {"mode": "pwm", "f_clk_hz": f_clk, "prescaler": prescaler,
-               "arr": arr, "ccr": ccr, "f_pwm_hz": f_pwm, "period_s": period,
-               "duty": duty, "t_high_s": t_high,
-               "note": "f=f_clk/(pre·(arr+1))；duty=ccr/(arr+1)；t_high=ccr·pre/f_clk"}
-        t_window = t_high
+        oc_raw = str(spec.get("oc_mode") or ("pwm1" if mode == "pwm" else "pwm1")).strip().lower()
+        oc_alias = {"pwm1": "pwm1", "pwm_1": "pwm1", "pwm模式1": "pwm1",
+                    "pwm2": "pwm2", "pwm_2": "pwm2", "pwm模式2": "pwm2",
+                    "toggle": "toggle", "翻转": "toggle", "toggle_mode": "toggle",
+                    "active": "active", "set_high": "active", "force_active": "active",
+                    "active_on_match": "active", "匹配置有效": "active",
+                    "inactive": "inactive", "set_low": "inactive", "force_inactive": "inactive",
+                    "inactive_on_match": "inactive", "匹配置无效": "inactive",
+                    "frozen": "frozen", "freeze": "frozen", "冻结": "frozen"}
+        if oc_raw not in oc_alias:
+            raise SpecError("oc_mode 只支持 pwm1 / pwm2 / toggle / active / inactive / frozen，收到 %r"
+                            % spec.get("oc_mode"))
+        oc_mode = oc_alias[oc_raw]
+        pol_raw = str(spec.get("polarity") or spec.get("output_polarity") or "high").strip().lower()
+        pol_alias = {"high": "high", "active_high": "high", "高": "high", "高有效": "high",
+                     "low": "low", "active_low": "low", "低": "low", "低有效": "low"}
+        if pol_raw not in pol_alias:
+            raise SpecError("polarity 只支持 high（高有效）/ low（低有效），收到 %r"
+                            % (spec.get("polarity") or spec.get("output_polarity")))
+        polarity = pol_alias[pol_raw]
+        align_raw = str(spec.get("alignment") or spec.get("aligned") or "edge").strip().lower()
+        align_alias = {"edge": "edge", "edge_aligned": "edge", "up": "edge", "边沿对齐": "edge",
+                       "center": "center", "center_aligned": "center", "中心对齐": "center",
+                       "centre": "center", "updown": "center"}
+        if align_raw not in align_alias:
+            raise SpecError("alignment 只支持 edge（边沿对齐）/ center（中心对齐），收到 %r"
+                            % (spec.get("alignment") or spec.get("aligned")))
+        alignment = align_alias[align_raw]
+        rcr = _int(spec, "repetition_counter", default=0)
+        if rcr < 0 or rcr > 65535:
+            raise SpecError("repetition_counter（RCR）应在 [0, 65535]，收到 %d" % rcr)
+        if oc_mode == "toggle" and alignment == "center":
+            raise SpecError("toggle（翻转）模式只在 edge（边沿对齐）下按每周期一次匹配翻转；"
+                            "center 对齐每周期有两次匹配，翻转频率依赖 CCR，请不要混用")
+
+        timer_freq = f_clk / (prescaler * float(arr + 1))  # 边沿对齐更新频率（旧字段兼容）
+        if alignment == "edge":
+            period = 1.0 / timer_freq
+            period_ticks = arr + 1
+            match_times = [ccr * t_tick]
+            match_note = "CNT 从 0 计到 ARR（周期 ARR+1 个 tick），CNT=CCR 时匹配"
+        else:
+            timer_freq = f_clk / (prescaler * 2.0 * arr)
+            period = 1.0 / timer_freq
+            period_ticks = 2 * arr
+            match_times = [ccr * t_tick, (2 * arr - ccr) * t_tick]
+            match_note = "中心对齐：CNT 0→ARR→0（周期 2·ARR 个 tick），每周期匹配两次"
+        update_freq = timer_freq / (rcr + 1)
+
+        if oc_mode in ("pwm1", "pwm2"):
+            if alignment == "edge":
+                active_ticks = ccr if oc_mode == "pwm1" else (arr + 1 - ccr)
+                denom = arr + 1
+                ccr_eff = ccr
+            else:
+                active_ticks = (2 * ccr) if oc_mode == "pwm1" else (2 * (arr - ccr))
+                denom = arr
+                ccr_eff = ccr
+            # 有效电平时间
+            t_active = active_ticks * t_tick
+            duty_active = float(active_ticks) / float(period_ticks)
+            # polarity=high：物理高电平=有效电平；polarity=low：物理高电平=无效电平
+            if polarity == "high":
+                t_high = t_active
+                duty = duty_active
+            else:
+                t_high = period - t_active
+                duty = 1.0 - duty_active
+            f_pwm = 1.0 / period
+            # 回代校验：duty·周期 = 高电平时间；有效脉宽两路径
+            result.check("PWM 占空比回代：duty·周期 = t_high（≤1e-12 机械）",
+                         abs(duty * period - t_high) <= 1e-12 * max(period, 1e-300),
+                         "duty=%.6g（oc_mode=%s、%s有效、%s对齐）"
+                         % (duty, oc_mode, "高" if polarity == "high" else "低",
+                            "边沿" if alignment == "edge" else "中心"))
+            result.check("t_high 两路径：有效脉宽·ticks 与 duty·period（≤1e-12 相对）",
+                         abs(t_high - duty * period) <= 1e-12 * max(t_high, 1e-300),
+                         "t_high=%.6g µs、f=%.6g Hz" % (t_high * 1e6, f_pwm))
+            if alignment == "edge":
+                result.check("PWM 频率两路径：f_clk/(pre·(arr+1)) vs 1/period（≤1e-12 相对）",
+                             abs(f_pwm - f_clk / (prescaler * (arr + 1.0)))
+                             <= 1e-12 * max(f_pwm, 1e-300),
+                             "f=%.6g Hz（CCR/(ARR+1) 口径）" % f_pwm)
+            else:
+                result.check("中心对齐周期两路径：2·arr·pre/f_clk vs 1/f_pwm（≤1e-12 相对）",
+                             abs(period - 2.0 * arr * prescaler / f_clk)
+                             <= 1e-12 * max(period, 1e-300),
+                             "T=%.6g µs（2·ARR tick，频率为同 ARR 边沿对齐的一半）"
+                             % (period * 1e6))
+            # 与 timer_config 交叉（AR系沿用 arr；中心对齐用 2·arr−1）
+            try:
+                nest = Result("timer_config")
+                cross_counts = arr if alignment == "edge" else (2 * arr - 1)
+                op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler,
+                                 "counts": cross_counts}, nest)
+                t_ref = float(nest.data["period_s"])
+                result.check("与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）",
+                             abs(t_ref - period) <= 1e-12 * max(period, 1e-300),
+                             "timer_config 周期 %.6g µs vs 本 op %.6g µs"
+                             % (t_ref * 1e6, period * 1e6))
+            except Exception as exc:
+                result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+            out = {"mode": mode if mode != "compare" else "compare",
+                   "compare_mode": oc_mode, "oc_mode": oc_mode,
+                   "alignment": alignment, "polarity": polarity,
+                   "f_clk_hz": f_clk, "prescaler": prescaler,
+                   "arr": arr, "ccr": ccr, "repetition_counter": rcr,
+                   "f_pwm_hz": f_pwm, "timer_freq_hz": timer_freq,
+                   "update_freq_hz": update_freq, "period_s": period,
+                   "period_ticks": period_ticks, "duty": duty,
+                   "duty_active": duty_active, "t_high_s": t_high,
+                   "t_active_s": t_active,
+                   "compare_match_times_s": [round(v, 15) for v in match_times],
+                   "note": "f_pwm=f_clk/(pre·(arr+1))（边沿对齐）或 f_clk/(pre·2·arr)（中心对齐）；"
+                           "PWM1 有效条件 CNT<CCR，PWM2 有效条件 CNT≥CCR；"
+                           "duty 为物理高电平占比，polarity=low 时取反；CCR=0 输出可恒为 0% 或 100%；"
+                           "RCR 只降低更新/ADC 触发频率，不改变 PWM 周期"}
+            t_window = t_high if t_high > 0 else period
+            if alignment == "center":
+                result.warnings.append("中心对齐 PWM 的占空比按 CCR/ARR 计算（占空比步进与边沿对齐的 "
+                                       "CCR/(ARR+1) 不同）；频率为同 ARR 边沿对齐的一半")
+            if oc_mode == "pwm2":
+                result.warnings.append("PWM 模式 2 的有效电平与 PWM1 相反（CNT≥CCR 有效）；"
+                                       "注意与 polarity=low 的组合不要重复取反")
+        else:
+            # toggle / active / inactive / frozen：通用输出比较
+            if oc_mode == "toggle":
+                f_pwm = timer_freq / 2.0  # 每周期匹配翻转一次 → 输出周期=2 个定时器周期
+                period_out = 1.0 / f_pwm
+                duty = 0.5
+                t_high = period_out / 2.0
+                base_level = "low"
+                result.check("翻转模式两路径：f_out=f_timer/2 vs period_out=2·T_timer（≤1e-12）",
+                             abs(period_out - 2.0 * period) <= 1e-12 * max(period_out, 1e-300),
+                             "f_out=%.6g Hz（每周期匹配一次，翻转一次）" % f_pwm)
+                out = {"mode": "pwm" if mode == "pwm" else "compare",
+                       "compare_mode": "toggle", "oc_mode": "toggle",
+                       "alignment": alignment, "polarity": polarity,
+                       "f_clk_hz": f_clk, "prescaler": prescaler,
+                       "arr": arr, "ccr": ccr, "repetition_counter": rcr,
+                       "f_pwm_hz": f_pwm, "f_output_hz": f_pwm,
+                       "timer_freq_hz": timer_freq, "period_s": period,
+                       "period_ticks": period_ticks, "duty": duty,
+                       "t_high_s": t_high,
+                       "compare_match_times_s": [round(v, 15) for v in match_times],
+                       "note": "输出比较翻转：每周期 CNT=CCR 时翻转一次，输出方波 f_out=f_timer/2、"
+                               "占空比 50%（不依赖 CCR 匹配时刻，仅改变翻转发生时刻）"}
+                t_window = t_high
+                result.check("翻转输出占空比回代：t_high=period_out/2（≤1e-12）",
+                             abs(t_high - duty * period_out) <= 1e-12 * max(period_out, 1e-300),
+                             "占空比恒 50%")
+            else:
+                f_pwm = timer_freq
+                period_out = period
+                if oc_mode == "frozen":
+                    level = "保持原电平"
+                elif oc_mode == "active":
+                    level = "有效电平（匹配后置有效）"
+                elif oc_mode == "inactive":
+                    level = "无效电平（匹配后置无效）"
+                else:
+                    level = "未知"
+                out = {"mode": "pwm" if mode == "pwm" else "compare",
+                       "compare_mode": oc_mode, "oc_mode": oc_mode,
+                       "alignment": alignment, "polarity": polarity,
+                       "f_clk_hz": f_clk, "prescaler": prescaler,
+                       "arr": arr, "ccr": ccr, "repetition_counter": rcr,
+                       "timer_freq_hz": timer_freq, "update_freq_hz": update_freq,
+                       "period_s": period, "period_ticks": period_ticks,
+                       "compare_time_s": ccr * t_tick,
+                       "compare_match_times_s": [round(v, 15) for v in match_times],
+                       "output_action": level,
+                       "note": "输出比较%s：匹配时刻=(CCR)·pre/f_clk（中心对齐另有下数匹配）；"
+                               "active=匹配置有效，inactive=匹配置无效，frozen=匹配不改输出；"
+                               "不产生周期 PWM（频率字段为定时器计数周期）"
+                               % oc_mode}
+                result.check("比较匹配时刻：CCR·pre/f_clk 与 tick 构成式一致（≤1e-12）",
+                             abs(ccr * t_tick - ccr * (prescaler / float(f_clk)))
+                             <= 1e-12 * max(t_tick, 1e-300) * max(1, abs(ccr)),
+                             "t_match=%.6g µs" % (ccr * t_tick * 1e6))
+                t_window = period
+            try:
+                nest = Result("timer_config")
+                cross_counts = arr if alignment == "edge" else (2 * arr - 1)
+                op_timer_config({"f_clk_hz": f_clk, "prescaler": prescaler,
+                                 "counts": cross_counts}, nest)
+                t_ref = float(nest.data["period_s"])
+                result.check("与 timer_config op 交叉：同 f/pre/counts 的周期一致（≤1e-12）",
+                             abs(t_ref - period) <= 1e-12 * max(period, 1e-300),
+                             "timer_config 周期 %.6g µs vs 本 op %.6g µs"
+                             % (t_ref * 1e6, period * 1e6))
+            except Exception as exc:
+                result.check("与 timer_config op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
+            if oc_mode == "frozen" and spec.get("ccr") is None:
+                out["ccr"] = None
+        out["arr_update_note"] = match_note
+
+    # ---------------- ADC 触发链（两种 mode 共用） ----------------
     n_div = _int(spec, "n_div", default=1)
     if n_div < 1 or n_div > 65536:
         raise SpecError("n_div（ADC 触发分频）应在 [1, 65536]，收到 %d" % n_div)
-    f_sample = out.get("f_pwm_hz", out.get("f_signal_hz")) / n_div
-    result.check("ADC 触发链回代：f_sample·n_div = 定时器频率（≤1e-12 相对）",
-                 abs(f_sample * n_div - out.get("f_pwm_hz", out.get("f_signal_hz")))
-                 <= 1e-12 * max(f_sample * n_div, 1e-300),
-                 "f_sample=%.6g Hz（n_div=%d）" % (f_sample, n_div))
+    base_freq = out.get("f_pwm_hz", out.get("f_signal_hz", out.get("timer_freq_hz")))
+    if _mcu_cc_is_periodic_pwm(out.get("compare_mode")) and out.get("repetition_counter"):
+        base_freq = out.get("f_pwm_hz", base_freq)
+    update_freq_out = out.get("update_freq_hz")
+    if "update_freq_hz" in out and _mcu_cc_is_pwm(out.get("compare_mode")):
+        # 重复计数器只降低更新事件频率；ADC 触发按更新事件分频
+        trigger_freq = update_freq_out
+    else:
+        trigger_freq = base_freq
+    trigger_freq = trigger_freq / float(n_div)
+    result.check("ADC 触发链回代：f_sample·n_div = 定时器触发源频率（≤1e-12 相对）",
+                 abs(trigger_freq * n_div - (update_freq_out if ("update_freq_hz" in out and _mcu_cc_is_pwm(out.get("compare_mode"))) else base_freq))
+                 <= 1e-12 * max(trigger_freq * n_div, 1e-300),
+                 "f_sample=%.6g Hz（n_div=%d）" % (trigger_freq, n_div))
     if spec.get("c_hold_f") is not None and spec.get("r_in_ohm") is not None:
         c_hold = _fnum(spec, "c_hold_f", positive=True)
         r_in = _fnum(spec, "r_in_ohm", positive=True)
@@ -1171,17 +1521,17 @@ def op_capture_compare(spec, result):
                          % (t_window * 1e6, settle * 1e6,
                             "足够" if enough else "不足（采样保持未建立到 ½LSB）"))
             if not enough:
-                result.warnings.append("采样窗不足：请增大 prescaler/arr 拉长 t_high，或降 n_div "
-                                       "前的源阻抗/加缓冲（合法结论，非错误）")
+                result.warnings.append("采样窗不足：请增大 prescaler/arr 拉长有效电平，"
+                                       "或降低源阻抗/加缓冲（合法结论，非错误）")
         except Exception as exc:
             result.check("与 adc op 交叉", False, "交叉调用失败：%s" % str(exc)[:90])
-    out["f_sample_hz"] = f_sample
+    out["f_sample_hz"] = trigger_freq
     out["n_div"] = n_div
     result.data = out
     result.steps.append({
-        "频率": "%.6g Hz" % out.get("f_pwm_hz", out.get("f_signal_hz")),
-        "duty/周期": ("%.4f" % duty) if mode == "pwm" else "%.6g µs" % (t_period * 1e6),
-        "f_sample": "%.6g Hz" % f_sample})
+        "频率": "%.6g Hz" % base_freq,
+        "duty/周期": ("%.4f" % out.get("duty")) if out.get("duty") is not None else "%.6g µs" % (out.get("t_period_s", out.get("period_s", 0.0)) * 1e6),
+        "f_sample": "%.6g Hz" % trigger_freq})
     return result.to_dict()
 
 

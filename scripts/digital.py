@@ -38,7 +38,7 @@ OP_PARAMS = {
     "adc_dac": "n_bits、vref（满量程 V）；可选 arch（sar/flash，默认 sar）、f_clk（转换时钟）、"
                "fs_hz、fin_hz（Nyquist 哨兵）",
     "truth_table": "vars（1~6 个变量名，vars[0]=编号最高位）；minterms/dontcares 或 expr（三选二可同给但须一致）",
-    "kmap_minimize": "vars + minterms/dontcares（或 expr）；出最小 SOP/POS + 素蕴含覆盖表 + 卡诺图圈组",
+    "kmap_minimize": "单输出：vars + minterms/dontcares（或 expr）；多输出：vars + functions=[{name,minterms,dontcares/expr}]。出最小 SOP/POS、素蕴含覆盖表、卡诺图圈组；多输出另给公共乘积项共享方案",
     "gate_cost": "vars + minterms/dontcares（或 expr）；出 AND-OR/全 NAND/全 NOR 三实现的门数/级数/扇入",
     "logic_verify": "expr + net（门级网表：inputs/outputs/gates）；穷举 2ⁿ 逐位比对",
     "memory_size": "depth（字数）、width（位宽）；可选 unit_depth/unit_width（片选扩展）",
@@ -57,7 +57,7 @@ _SPEC_KEYS = {
     "level_interface": ("driver", "receiver", "fanout", "pullup"),
     "encoder_decoder": ("mode", "inputs", "in_bits", "addr"),
     "truth_table": ("vars", "minterms", "dontcares", "expr"),
-    "kmap_minimize": ("vars", "minterms", "dontcares", "expr"),
+    "kmap_minimize": ("vars", "minterms", "dontcares", "expr", "functions", "outputs", "name"),
     "gate_cost": ("vars", "minterms", "dontcares", "expr"),
     "logic_verify": ("expr", "net"),
     "msi_logic": ("chip", "address", "enables", "enable", "data", "minterms"),
@@ -740,6 +740,10 @@ def _expr_tokens(text, known=()):
             toks.append(("!", ch))
             i += 1
             continue
+        if ch in ("0", "1"):
+            toks.append(("const", int(ch)))
+            i += 1
+            continue
         raise SpecError("表达式含无法识别的字符 %r（位置 %d）" % (ch, i))
     return toks
 
@@ -806,6 +810,8 @@ class _ExprParser(object):
         kind = self.peek()
         if kind == "id":
             return ("var", self.take()[1])
+        if kind == "const":
+            return ("const", self.take()[1])
         if kind == "(":
             self.take()
             v = self.or_()
@@ -824,6 +830,8 @@ def eval_expr(expr, env):
             if node[1] not in env:
                 raise SpecError("表达式变量 %r 不在变量表里" % node[1])
             return 1 if env[node[1]] else 0
+        if kind == "const":
+            return int(node[1])
         if kind == "!":
             return 1 - ev(node[1])
         if kind == "&":
@@ -844,6 +852,8 @@ def expr_vars(expr, known=()):
         if node[0] == "var":
             if node[1] not in seen:
                 seen.append(node[1])
+        elif node[0] == "const":
+            return
         elif node[0] == "!":
             walk(node[1])
         else:
@@ -936,52 +946,77 @@ _TERM_VAR_IDX = {}
 
 
 def qmc_min_cover(n_vars, ones, pis, dontcares=()):
-    """最小覆盖：必要蕴含项 + 分支搜索（小规模精确解）。返回 [(mask, bits)]。"""
+    """最小覆盖：精确分支定界（项数最少 → 总文字数最少 → 字典序）。返回 [(mask, bits)]。
+
+    旧实现用「按索引递增」的深度优先，遇到循环覆盖（无必要质蕴含项）会漏解：
+    例如三变量 F=Σ(1,2,3,4,5,6) 的 6 个质蕴含项每项 2 格，最优 3 项，旧实现给 4 项。
+    现在：先取必要质蕴含项，再对剩余 1 格做带记忆化的分支定界；每步挑
+    「可覆盖它的候选最少」的未覆盖 1 格分支，候选可任意顺序（不再按索引递增），
+    以 (项数, 文字数, 项文本序) 为字典序做严格更优判定。
+    """
     ones = set(int(m) for m in ones)
+    if not ones:
+        return []
     cover_sets = [minterms_of(pi[0], pi[1], n_vars) for pi in pis]
-    remaining = set(ones)
+    lit_counts = [bin(pi[0]).count("1") for pi in pis]
+    cand = [i for i in range(len(pis)) if cover_sets[i] & ones]
+    if not cand:
+        return []
+    # 必要质蕴含项：某个 1 格只被这一个 PI 覆盖
     chosen = []
-    # 必要蕴含项
     for m in sorted(ones):
-        hits = [i for i, cs in enumerate(cover_sets) if m in cs]
+        hits = [i for i in cand if m in cover_sets[i]]
         if len(hits) == 1 and hits[0] not in chosen:
             chosen.append(hits[0])
     covered = set()
     for i in chosen:
         covered |= cover_sets[i]
-    remaining = ones - covered
-    pool = [i for i in range(len(pis)) if i not in chosen]
-    # 分支搜索（最少项数优先；规模小，界内穷举）
-    best = [None]
+    remaining = frozenset(ones - covered)
+    pool = tuple(i for i in cand if i not in chosen)
 
-    def dfs(sel, uncovered, start):
+    best_extra = [None]   # (n_terms, n_lits, tuple(indices))
+    memo = {}
+
+    def sort_key(idx_tuple):
+        return (len(idx_tuple),
+                sum(lit_counts[i] for i in idx_tuple),
+                tuple(sorted((pis[i][0], pis[i][1]) for i in idx_tuple)))
+
+    def dfs(uncovered, sel):
         if not uncovered:
-            if best[0] is None or len(sel) < len(best[0]):
-                best[0] = list(sel)
+            key = (len(sel), sum(lit_counts[i] for i in sel))
+            cur = best_extra[0]
+            if cur is None or key < (cur[0], cur[1]) or (
+                    key == (cur[0], cur[1]) and tuple(sorted(sel)) < cur[2]):
+                best_extra[0] = (key[0], key[1], tuple(sorted(sel)))
             return
-        if best[0] is not None and len(sel) >= len(best[0]):
+        if best_extra[0] is not None and len(sel) > best_extra[0][0]:
             return
-        m = min(uncovered)
-        for i in pool:
-            if i < start or i in sel:
-                continue
-            if m in cover_sets[i]:
-                nxt = sel + [i]
-                dfs(nxt, uncovered - cover_sets[i], i + 1)
-        if best[0] is None:
-            for i in pool:
-                if i > start and i not in sel:
-                    dfs(sel + [i], uncovered - cover_sets[i], i + 1)
-    dfs(list(chosen), remaining, 0)
-    out = [pis[i] for i in (chosen + (best[0] or []))]
-    # 去重保序
-    seen = set()
-    uniq = []
-    for pi in out:
-        if pi not in seen:
-            seen.add(pi)
-            uniq.append(pi)
-    return uniq
+        prev = memo.get(uncovered)
+        cur_best = (len(sel), sum(lit_counts[i] for i in sel))
+        if prev is not None and prev <= cur_best:
+            return
+        memo[uncovered] = cur_best
+        # 选候选最少的未覆盖 1 格（MRV 启发式）
+        best_m = None
+        best_hits = None
+        for m in uncovered:
+            hits = [i for i in pool if m in cover_sets[i]]
+            if not hits:
+                return  # 此分支无解
+            if best_hits is None or len(hits) < len(best_hits):
+                best_m, best_hits = m, hits
+        for i in best_hits:
+            nxt = uncovered - cover_sets[i]
+            dfs(nxt, sel + [i])
+
+    dfs(remaining, [])
+    extra = list(best_extra[0][2]) if best_extra[0] is not None else []
+    out_idx = sorted(set(chosen) | set(extra))
+    # 去掉被其它选中项完全覆盖的多余项（必要项不可能被覆盖；安全清理）
+    out_idx = [i for i in out_idx if not any(
+        j != i and cover_sets[i] <= cover_sets[j] for j in out_idx)]
+    return [pis[i] for i in out_idx]
 
 
 def pi_to_term(mask, bits, n_vars, names):
@@ -1278,6 +1313,10 @@ def _bool_setup(spec, max_vars=6):
         if not 0 <= m < (1 << n):
             raise SpecError("最小项 %d 超出 %d 变量编号范围（0~%d）"
                             % (m, n, (1 << n) - 1))
+    overlap = ones & dcs
+    if overlap:
+        raise SpecError("最小项 %s 同时出现在 minterms 与 dontcares 中：同一格不能既是 1 又是无关项"
+                        % sorted(overlap))
     return names, n, ones, dcs
 
 
@@ -1366,43 +1405,375 @@ def op_truth_table(spec, result):
     return result.to_dict()
 
 
-@op_register("kmap_minimize")
-def op_kmap_minimize(spec, result):
-    """卡诺图/Quine–McCluskey 最小化：vars + minterms/dontcares（或 expr）。
-
-    出：最小 SOP、最小 POS、素蕴含项覆盖表（每个 PI 盖哪些最小项、
-    是否必要项）、卡诺图圈组（每组 = 圈文字 + 覆盖格编号，直接喂
-    figure 预设 kmap 的 groups）。
-    复核：① SOP/POS 逐格真值 = 原函数（无关项除外）②每个圈 2^m 格
-    且不含 0 格 ③覆盖完备（每个 1 格都被某圈盖住）。
-    """
-    names, n, ones, dcs = _bool_setup(spec)
-    pis = [(mask, bits, _literals_of(mask, bits, names))
-           for mask, bits in qmc_prime_implicants(n, ones, dcs)]
+def _minimize_single_core(names, n, ones, dcs):
+    """单输出最小化核心：返回 (data_dict, sop_terms 内部文字表, pos_clauses 内部文字表)。"""
+    raw = qmc_prime_implicants(n, ones, dcs)
+    raw = sorted(raw, key=lambda mb: (min(minterms_of(mb[0], mb[1], n))
+                                      if minterms_of(mb[0], mb[1], n) else -1, mb[0], mb[1]))
+    pis = [(mask, bits, _literals_of(mask, bits, names)) for mask, bits in raw]
+    covers = [minterms_of(mask, bits, n) for mask, bits, _ in pis]
     cover = qmc_min_cover(n, ones, [(m, b) for m, b, _ in pis])
     cover_set = set(cover)
-    sop_terms = []
-    for mask, bits in cover:
-        lit = next(ll for m, b, ll in pis if (m, b) == (mask, bits))
-        sop_terms.append(lit)
-    sop_expr = " + ".join(_term_text(t) for t in sop_terms) or "0"
+    cover_idx = [i for i, (m, b, _) in enumerate(pis) if (m, b) in cover_set]
+    # 必要质蕴含项：至少有一个 1 格只被它一个 PI 覆盖
+    essential_idx = set()
+    for m in ones:
+        hits = [i for i in range(len(pis)) if m in covers[i]]
+        if len(hits) == 1:
+            essential_idx.add(hits[0])
+    sop_terms = [pis[i][2] for i in cover_idx]
+    sop_term_texts = [_term_text(t) for t in sop_terms]
+    sop_expr = " + ".join(sop_term_texts) or "0"
+
     zeros = set(range(1 << n)) - ones - dcs
+    raw0 = qmc_prime_implicants(n, zeros, dcs)
+    raw0 = sorted(raw0, key=lambda mb: (min(minterms_of(mb[0], mb[1], n))
+                                        if minterms_of(mb[0], mb[1], n) else -1, mb[0], mb[1]))
     pis0 = []
-    for mask, bits in qmc_prime_implicants(n, zeros, dcs):
-        lit = [(name, not pos)
-               for name, pos in _literals_of(mask, bits, names)]
+    for mask, bits in raw0:
+        lit = [(name, not pos) for name, pos in _literals_of(mask, bits, names)]
         pis0.append((mask, bits, lit))
     cover0 = qmc_min_cover(n, zeros, [(m, b) for m, b, _ in pis0])
-    pos_clauses = []
-    for mask, bits in cover0:
-        lit = next(ll for m, b, ll in pis0 if (m, b) == (mask, bits))
-        pos_clauses.append(lit)
-    # 和项文本：每个括号内是若干单文字之和（A + B'），不是乘积串
-    pos_clause_texts = [" + ".join(_term_text([(nm, pos)]) for nm, pos in cl)
+    cover0_set = set(cover0)
+    pos_clauses = [lit for mask, bits, lit in pis0 if (mask, bits) in cover0_set]
+    # 极端退化：F 恒 0 时零覆盖只有一个不含文字的立方体 → 和项写 "0"（不是空括号 "()"）
+    pos_clause_texts = [" + ".join(_term_text([(nm, pos)]) for nm, pos in cl) if cl else "0"
                         for cl in pos_clauses]
     pos_expr = (" · ".join("(" + ct + ")" for ct in pos_clause_texts)
                 if pos_clause_texts else "1")
+    if len(pos_clause_texts) == 1 and pos_clause_texts[0] == "0":
+        pos_expr = "0"
 
+    groups = []
+    for t in sop_terms:
+        cells = [mask for mask in range(1 << n) if _sop_val(mask, names, [t])]
+        groups.append({"term": _term_text(t), "cells": cells})
+
+    prime_implicants = []
+    for i, (mask, bits, lit) in enumerate(pis):
+        prime_implicants.append({
+            "term": _term_text(lit),
+            "covers": sorted(covers[i]),
+            "essential": i in essential_idx,
+            "selected": i in cover_idx,
+        })
+
+    data = {
+        "sop": {"terms": sop_term_texts, "expr": sop_expr, "n_terms": len(sop_term_texts),
+                "n_literals": sum(len(t) for t in sop_terms)},
+        "pos": {"clauses": pos_clause_texts, "expr": pos_expr,
+                "n_clauses": len(pos_clause_texts),
+                "n_literals": sum(len(c) for c in pos_clauses)},
+        "prime_implicants": prime_implicants,
+        "groups": groups,
+    }
+    return data, sop_terms, pos_clauses
+
+
+def _parse_bool_function(entry, names, n, idx):
+    """多输出 functions 中的一项 → (name, ones, dcs)。"""
+    if not isinstance(entry, dict):
+        raise SpecError("functions[%d] 应为对象 {name?, minterms?, dontcares?, expr?}，收到 %r"
+                        % (idx, entry))
+    name = str(entry.get("name") or "F%d" % (idx + 1)).strip()
+    if not name:
+        raise SpecError("functions[%d].name 不能为空" % idx)
+    allowed = {"name", "minterms", "dontcares", "expr"}
+    unknown = [k for k in entry if k not in allowed]
+    if unknown:
+        raise SpecError("functions[%d] 含未知键 %s（可用：name/minterms/dontcares/expr）"
+                        % (idx, unknown))
+    ones, dcs = set(), set()
+    if entry.get("expr") is not None:
+        evars = expr_vars(str(entry["expr"]))
+        missing = [v for v in evars if v not in names]
+        if missing:
+            raise SpecError("functions[%d].expr 变量 %s 不在 vars 里" % (idx, "、".join(missing)))
+        for mask in range(1 << n):
+            env = {v: (mask >> i) & 1 for i, v in enumerate(reversed(names))}
+            if eval_expr(str(entry["expr"]), env):
+                ones.add(mask)
+        if entry.get("minterms") is not None:
+            m_list = set(int(m) for m in entry.get("minterms") or [])
+            if m_list != ones:
+                raise SpecError("functions[%d] 的 expr 与 minterms 展开不一致：expr→%s，minterms=%s"
+                                % (idx, sorted(ones), sorted(m_list)))
+    else:
+        for m in entry.get("minterms") or []:
+            ones.add(int(m))
+    for m in entry.get("dontcares") or []:
+        dcs.add(int(m))
+    for m in ones | dcs:
+        if not 0 <= m < (1 << n):
+            raise SpecError("functions[%d] 最小项 %d 超出 %d 变量范围（0~%d）"
+                            % (idx, m, n, (1 << n) - 1))
+    overlap = ones & dcs
+    if overlap:
+        raise SpecError("functions[%d]（%s）最小项 %s 同时是 1 与无关项"
+                        % (idx, name, sorted(overlap)))
+    return name, ones, dcs
+
+
+def _multi_output_shared_plan(names, n, funcs):
+    """多输出公共乘积项共享：精确最小化「不同乘积项总数」，兼顾总文字数。
+
+    funcs: [(name, ones, dcs)]。枚举全部 3ⁿ 个立方体（变量取 0/1/无关），
+    对每个输出 i：立方体是其蕴含项 ⇔ 格集合 ⊆ ones_i∪dcs_i，且至少盖住 ones_i 中一个 1。
+    选取立方体集合使每个输出的 1 都被覆盖（选中的立方体自动对其所有可服务输出生效），
+    目标字典序 (不同乘积项数, 选中项总文字数)。分支定界 + 记忆化 + 节点预算。
+    """
+    m_all = len(funcs)
+    cell_cache = {}
+
+    def cube_cells(mask, bits):
+        key = (mask, bits)
+        if key not in cell_cache:
+            cell_cache[key] = frozenset(minterms_of(mask, bits, n))
+        return cell_cache[key]
+
+    cubes = []  # (mask, bits, serve_dict)
+    for states in _tri_state_iter(n):
+        mask = bits = 0
+        for i, st in enumerate(states):
+            b = 1 << (n - 1 - i)
+            if st == 0:
+                mask |= b
+            elif st == 1:
+                mask |= b
+                bits |= b
+        cells = cube_cells(mask, bits)
+        serve = {}
+        for j, (fname, ones, dcs) in enumerate(funcs):
+            if cells <= (ones | dcs):
+                cov = cells & ones
+                if cov:
+                    serve[j] = frozenset(cov)
+        if serve:
+            cubes.append((mask, bits, serve))
+
+    # 按「能服务输出数降序、覆盖格数降序、文字数升序」排序，优先共享项
+    cubes.sort(key=lambda c: (-len(c[2]), -len(cube_cells(c[0], c[1])),
+                              bin(c[0]).count("1"), c[0], c[1]))
+    lits_of = [bin(c[0]).count("1") for c in cubes]
+    # per cube, per output covered ones
+    cube_cov = []
+    for _, _, serve in cubes:
+        cube_cov.append({j: serve.get(j, frozenset()) for j in range(m_all)})
+    start_state = tuple(frozenset(funcs[j][1]) for j in range(m_all))
+    memo = {}
+    best = [None]
+    budget = [0]
+    exhausted = [False]
+    LIMIT = 300000
+
+    def dfs(state, sel):
+        if budget[0] > LIMIT:
+            exhausted[0] = True
+            return
+        budget[0] += 1
+        if all(not s for s in state):
+            key = (len(sel), sum(lits_of[i] for i in sel))
+            cur = best[0]
+            if cur is None or key < (cur[0], cur[1]) or (
+                    key == (cur[0], cur[1]) and tuple(sorted(sel)) < cur[2]):
+                best[0] = (key[0], key[1], tuple(sorted(sel)))
+            return
+        if best[0] is not None and len(sel) >= best[0][0]:
+            return
+        prev = memo.get(state)
+        cur_cost = (len(sel), sum(lits_of[i] for i in sel))
+        if prev is not None and prev <= cur_cost:
+            return
+        memo[state] = cur_cost
+        # 选候选最少的（输出, 未覆盖 1 格）
+        pick = None
+        for j, s in enumerate(state):
+            if not s:
+                continue
+            for m in s:
+                hits = [i for i in range(len(cubes)) if m in cube_cov[i][j]]
+                if not hits:
+                    continue
+                if pick is None or len(hits) < len(pick[1]):
+                    pick = ((j, m), hits)
+        if pick is None:
+            return
+        (j, m), hits = pick
+        for i in hits:
+            nxt = tuple(state[t] - cube_cov[i][t] for t in range(m_all))
+            dfs(nxt, sel + [i])
+
+    dfs(start_state, [])
+    if best[0] is None:
+        return None, {"complete": not exhausted[0], "nodes": budget[0]}
+    sel_idx = list(best[0][2])
+    # 为每个输出从其可用的已选立方体中取最小覆盖项集合
+    per_output_terms = {}
+    for j, (fname, ones, dcs) in enumerate(funcs):
+        valid_idx = [i for i in sel_idx if j in cube_cov[i]]
+        # 精确最小覆盖（在已选立方体上）
+        best_sel = [None]
+
+        def pick_terms(uncovered, chosen_list):
+            if not uncovered:
+                key = (len(chosen_list), sum(lits_of[i] for i in chosen_list),
+                       tuple(sorted(chosen_list)))
+                if best_sel[0] is None or key < best_sel[0][0]:
+                    best_sel[0] = (key, list(chosen_list))
+                return
+            if best_sel[0] is not None and len(chosen_list) >= best_sel[0][0][0]:
+                return
+            m = min(uncovered)
+            for i in valid_idx:
+                if i in chosen_list:
+                    continue
+                if m in cube_cov[i][j]:
+                    pick_terms(uncovered - cube_cov[i][j], chosen_list + [i])
+        pick_terms(frozenset(ones), [])
+        chosen_terms = best_sel[0][1] if best_sel[0] is not None else []
+        per_output_terms[fname] = chosen_terms
+    used = set()
+    for fname, terms in per_output_terms.items():
+        used.update(terms)
+    return {"selected": sorted(used), "per_output": per_output_terms,
+            "cubes": cubes, "cube_cov": cube_cov, "lits_of": lits_of}, {
+        "complete": not exhausted[0], "nodes": budget[0]}
+
+
+def _tri_state_iter(n):
+    """所有 3ⁿ 个立方体状态（每变量：0=负文字、1=正文字、2=无关）。"""
+    total = 3 ** n
+    for code in range(total):
+        states = []
+        x = code
+        for _ in range(n):
+            states.append(x % 3)
+            x //= 3
+        yield states
+
+
+@op_register("kmap_minimize")
+def op_kmap_minimize(spec, result):
+    """卡诺图/Quine–McCluskey 最小化：单输出 minterms/dontcares（或 expr），或多输出 functions。
+
+    单输出出：最小 SOP、最小 POS、素蕴含项覆盖表（每个 PI 盖哪些最小项、
+    是否必要项 essential、是否被最小覆盖选中 selected）、卡诺图圈组。
+    多输出（functions=[{name, minterms, dontcares?, expr?}, ...]）：每个输出单独给
+    最小 SOP/POS/圈组，并给「公共乘积项共享」方案（精确最小不同乘积项数，
+    无关项可被任一输出用于化简）。
+    复核：① SOP/POS 逐格真值 = 原函数（无关项除外）②每个圈 2^m 格且不含 0 格
+    ③覆盖完备 ④多输出共享方案的每个表达式逐格回代一致且项数不多于独立化简。
+    """
+    names, n, top_ones, top_dcs = _bool_setup(spec)
+    fns_raw = spec.get("functions", spec.get("outputs"))
+    multi = fns_raw is not None
+    if multi:
+        if isinstance(fns_raw, dict):
+            fns_raw = [dict(v, name=k) if isinstance(v, dict) else v for k, v in fns_raw.items()]
+        if not isinstance(fns_raw, list) or not fns_raw:
+            raise SpecError("functions 应为非空数组 [{name?, minterms?, dontcares?, expr?}, ...]")
+        if spec.get("minterms") is not None or spec.get("expr") is not None:
+            raise SpecError("多输出模式请把各输出的 minterms/dontcares 写在 functions 里，不要与顶层 minterms/expr 混用")
+        funcs = []
+        seen_names = set()
+        for idx, entry in enumerate(fns_raw):
+            name, ones, dcs = _parse_bool_function(entry, names, n, idx)
+            if name in seen_names:
+                raise SpecError("functions 输出名重复：%r" % name)
+            seen_names.add(name)
+            funcs.append((name, ones, dcs))
+        out_funcs = []
+        independent_total = 0
+        for name, ones, dcs in funcs:
+            data, sop_terms, pos_clauses = _minimize_single_core(names, n, ones, dcs)
+            independent_total += data["sop"]["n_terms"] if ones else 0
+            out_funcs.append({
+                "name": name, "minterms": sorted(ones), "dontcares": sorted(dcs),
+                "sop": data["sop"], "pos": data["pos"],
+                "prime_implicants": data["prime_implicants"],
+                "kmap": {"vars": names, "minterms": sorted(ones),
+                         "dontcares": sorted(dcs),
+                         "groups": [g["cells"] for g in data["groups"]],
+                         "expression": data["sop"]["expr"]},
+            })
+        plan, meta = _multi_output_shared_plan(names, n, funcs)
+        shared_plan = None
+        if plan is not None:
+            cubes = plan["cubes"]
+            selected = plan["selected"]
+            outputs_plan = {}
+            for (name, ones, dcs), fobj in zip(funcs, out_funcs):
+                terms_idx = plan["per_output"].get(name, [])
+                terms_text = [_term_text(_literals_of(cubes[i][0], cubes[i][1], names))
+                              for i in terms_idx]
+                lit_lists = [_literals_of(cubes[i][0], cubes[i][1], names) for i in terms_idx]
+                expr = " + ".join(terms_text) or "0"
+                outputs_plan[name] = {"terms": terms_text, "expr": expr,
+                                      "n_terms": len(terms_text)}
+                ok_truth = all((_eval_mask(mask, names, ones, dcs) is None)
+                               or (_eval_mask(mask, names, ones, dcs)
+                                   == _sop_val(mask, names, lit_lists))
+                               for mask in range(1 << n))
+                result.check("多输出共享 %s 逐格真值 = 原函数" % name, ok_truth,
+                             "%d 格回代；%d 项：%s" % (1 << n, len(terms_text), expr))
+            shared_total = len(selected)
+            # 实际使用的项（per_output 去重）
+            used_terms = []
+            for i in selected:
+                users = [fname for fname, idxs in plan["per_output"].items() if i in idxs]
+                if users:
+                    used_terms.append({
+                        "term": _term_text(_literals_of(cubes[i][0], cubes[i][1], names)),
+                        "used_by": sorted(users),
+                        "covers": {funcs[j][0]: sorted(set(cubes[i][2].get(j, frozenset())) &
+                                                        set(funcs[j][1]))
+                                   for j in range(len(funcs)) if j in cubes[i][2]},
+                    })
+            shared_terms = [t for t in used_terms if len(t["used_by"]) >= 2]
+            # 与独立化简比较
+            use_shared = shared_total <= independent_total
+            shared_plan = {
+                "method": "exact_branch_and_bound" if meta["complete"] else "budget_limited_branch_and_bound",
+                "independent_total_terms": independent_total,
+                "shared_total_terms": shared_total,
+                "saved_terms": independent_total - shared_total,
+                "improved": shared_total < independent_total,
+                "preferred": "shared" if use_shared else "independent",
+                "outputs": outputs_plan,
+                "shared_terms": shared_terms,
+                "all_terms": used_terms,
+                "search_nodes": meta["nodes"],
+                "note": "多输出先各自最小化，再在所有 3ⁿ 个立方体中精确搜索可被多个输出共用的乘积项；"
+                        "共享项在同一输出只做一次与门（减少乘积项/门电路），无关项按各输出独立参与化简；"
+                        "若共享不减少乘积项总数，preferred=independent",
+            }
+            if not meta["complete"]:
+                result.warnings.append("多输出公共项搜索达到节点预算，结果可能非全局最优（仍逐格验真）")
+        result.check("多输出独立化简总数 ≥ 共享方案总数",
+                     shared_plan is not None
+                     and shared_plan["shared_total_terms"] <= shared_plan["independent_total_terms"],
+                     "独立 %s 项 vs 共享 %s 项" % (independent_total,
+                                               shared_plan["shared_total_terms"] if shared_plan else "-"))
+        result.data = {
+            "vars": names, "n_vars": n, "multi_output": True,
+            "functions": out_funcs,
+            "shared_sop": shared_plan,
+            "kmap": ({"vars": names,
+                      "panels": [{"name": f["name"], "minterms": f["minterms"],
+                                  "dontcares": f["dontcares"],
+                                  "groups": f["kmap"]["groups"],
+                                  "expression": f["kmap"]["expression"]}
+                                 for f in out_funcs]} if 2 <= n <= 4 else None),
+            "note": "多输出模式：functions 各输出独立给最小 SOP/POS；shared_sop 给公共乘积项共享方案；"
+                    "vars[0] 为编号最高位；' 为反变量",
+        }
+        result.steps.append({"输出数": len(funcs),
+                             "独立项数": independent_total,
+                             "共享项数": shared_plan["shared_total_terms"] if shared_plan else "-"})
+        return result.to_dict()
+
+    ones, dcs = top_ones, top_dcs
+    data, sop_terms, pos_clauses = _minimize_single_core(names, n, ones, dcs)
     sop_ok = all((_eval_mask(mask, names, ones, dcs) is None)
                  or (_eval_mask(mask, names, ones, dcs)
                      == _sop_val(mask, names, sop_terms))
@@ -1416,15 +1787,14 @@ def op_kmap_minimize(spec, result):
     result.check("POS 逐格真值 = 原函数（无关项除外）", pos_ok,
                  "%d 格逐一回代" % (1 << n))
     groups = []
-    for t in sop_terms:
-        cells = [mask for mask in range(1 << n) if _sop_val(mask, names, [t])]
+    for g in data["groups"]:
+        cells = g["cells"]
         bad = (not cells or (len(cells) & (len(cells) - 1))
                or any(_eval_mask(c, names, ones, dcs) == 0 for c in cells))
-        result.check("圈 %s 合法（2^m 格、无 0 格）" % _term_text(t),
+        result.check("圈 %s 合法（2^m 格、无 0 格）" % g["term"],
                      not bad, "%d 格：%s" % (len(cells), cells))
-        if bad:
-            return result.to_dict()
-        groups.append({"term": _term_text(t), "cells": cells})
+        if not bad:
+            groups.append({"term": g["term"], "cells": cells})
     covered = set()
     for g in groups:
         covered.update(g["cells"])
@@ -1436,20 +1806,16 @@ def op_kmap_minimize(spec, result):
         "n_vars": n,
         "minterms": sorted(ones),
         "dontcares": sorted(dcs),
-        "sop": {"terms": [_term_text(t) for t in sop_terms],
-                "expr": sop_expr, "n_terms": len(sop_terms)},
-        "pos": {"clauses": pos_clause_texts,
-                "expr": pos_expr, "n_clauses": len(pos_clauses)},
-        "prime_implicants": [
-            {"term": _term_text(lit),
-             "covers": sorted(minterms_of(mask, bits, n)),
-             "essential": (mask, bits) in cover_set}
-            for mask, bits, lit in pis],
+        "sop": data["sop"],
+        "pos": data["pos"],
+        "prime_implicants": data["prime_implicants"],
+        "essential_terms": [pi["term"] for pi in data["prime_implicants"] if pi["essential"]],
         "kmap": {"vars": names, "minterms": sorted(ones),
                  "dontcares": sorted(dcs),
                  "groups": [g["cells"] for g in groups],
-                 "expression": sop_expr},
-        "note": "vars[0] 为编号最高位；' 为反变量；圈可跨格雷边界环绕",
+                 "expression": data["sop"]["expr"]},
+        "note": "vars[0] 为编号最高位；' 为反变量；圈可跨格雷边界环绕；"
+                "essential=必要质蕴含项（有独立 1 格只被它覆盖），selected=进入本最小覆盖",
     }
     return result.to_dict()
 

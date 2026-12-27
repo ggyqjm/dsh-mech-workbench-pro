@@ -1,0 +1,24 @@
+name: apply-9-audit
+on:
+  push:
+    branches: [fix/9-kernels-audit]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/9-kernels-audit
+          fetch-depth: 0
+      - name: apply patch
+        run: |
+          cat tmp_patch_1.b64 tmp_patch_2.b64 tmp_patch_3.b64 | tr -d '\n' | base64 -d | gunzip > /tmp/audit.patch
+          git apply --whitespace=nowarn /tmp/audit.patch
+          git rm tmp_patch_1.b64 tmp_patch_2.b64 tmp_patch_3.b64 .github/workflows/apply-9-audit.yml
+          git config user.name ggyqjm
+          git config user.email 2707662665@qq.com
+          git add -A
+          git commit -m 'fix(9-kernels): 全面普查修复 signal/analog/digital/mcu/ic/concept 等确定性缺陷'
+          git push origin HEAD:fix/9-kernels-audit

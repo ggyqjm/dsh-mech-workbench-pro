@@ -153,14 +153,18 @@ OP_PARAMS = {
                     "ed_ev/ea_ev、statistics",
     "diffusion_current": "kind（n/p，扩散的载流子类型）、material、T；浓度梯度给法："
                          "profile=linear 时 n1/n2/dx_cm 或 grad（cm⁻⁴）；profile=exponential 时 "
-                         "n1/n2/dx_cm（渐变内置电场解析对照）",
+                         "n1/n2/dx_cm（渐变内置电场解析对照）；可选 na/nd（用于掺杂迁移率，cm⁻³）、"
+                         "mun/mup（cm²/V·s 覆盖）、mobility_model（constant/doping）",
     "lifetime": "kind（n/p，少数载流子类型）、tn/tp（体寿命 s，给少子侧即可，两个都给取对应侧）、"
                 "material、T、na 或 nd（≥1e10，确定多子背景）；可选 s_surf（表面复合速度 cm/s）+"
-                " w_cm（样品厚度）→ 有效寿命与扩散长度",
+                " w_cm（样品厚度）→ 有效寿命与扩散长度；可选 mun/mup（cm²/V·s 覆盖）、"
+                "mobility_model（constant/doping）",
     "fermi_temperature": "material、na / nd（cm^-3，至少一个非零）、T（K，默认 300）；"
-                         "可选 t2（K，第二温度点，给则输出 EF−Ei 随温移动）",
+                         "可选 t2（K，第二温度点，给则输出 EF−Ei 随温移动）、"
+                         "ni_cm3（cm⁻³ 覆盖主温度点本征浓度）、eg_ev、nc_cm3、nv_cm3",
     "gummel": "ne/we（发射区掺杂 cm⁻³/宽度 cm 或 we_um）、nb/wb（基区，wb 或 wb_um）；"
-              "可选 nb1（基区靠收集端掺杂，线性渐变）、material、T、area_cm2、vbe（给则出 IC/IB）",
+              "可选 nb1（基区靠收集端掺杂，线性渐变）、material、T、area_cm2、vbe（给则出 IC/IB）；"
+              "可选 ni_cm3/eg_ev/nc_cm3/nv_cm3 与 mun/mup/mobility_model",
     "early_voltage": "mode（two_point/wb_mod）；two_point：vce1/ic1/vce2/ic2（A）；"
                      "wb_mod：wb_um、dwb_dvce_nm_v（基区宽度调制 nm/V）；可选 ic_a 或 beta+ib_a"
                      "（工作点，给则算 ro=VA/IC）",
@@ -347,11 +351,15 @@ _SPEC_KEYS = {
     "surface_diffusion": ("material", "T", "rho_ohm_cm", "delta_p0", "tau_s", "type",
                           "nd", "na", "mun", "mup", "dp_cm2_s", "delta_p_target",
                           "x_cm", "mobility_model"),
-    "diffusion_current": ("kind", "material", "T", "profile", "n1", "n2", "dx_cm", "grad"),
-    "lifetime": ("kind", "material", "T", "tn", "tp", "na", "nd", "s_surf", "w_cm"),
-    "fermi_temperature": ("material", "na", "nd", "T", "t2"),
+    "diffusion_current": ("kind", "material", "T", "profile", "n1", "n2", "dx_cm", "grad",
+                          "na", "nd", "mun", "mup", "mobility_model"),
+    "lifetime": ("kind", "material", "T", "tn", "tp", "na", "nd", "s_surf", "w_cm",
+                 "mun", "mup", "mobility_model"),
+    "fermi_temperature": ("material", "na", "nd", "T", "t2",
+                          "ni_cm3", "eg_ev", "nc_cm3", "nv_cm3"),
     "gummel": ("ne", "we", "we_um", "nb", "wb", "wb_um", "nb1", "material", "T",
-               "area_cm2", "vbe"),
+               "area_cm2", "vbe", "ni_cm3", "eg_ev", "nc_cm3", "nv_cm3",
+               "mun", "mup", "mobility_model"),
     "early_voltage": ("mode", "vce1", "ic1", "vce2", "ic2", "wb_um", "dwb_dvce_nm_v",
                       "ic_a", "beta", "ib_a"),
     "clm": ("lambda", "vov", "vgs", "vth", "kn", "wl", "id_a", "vds"),
@@ -4444,7 +4452,12 @@ def op_diffusion_current(spec, result):
         raise SpecError("profile 只支持 linear / exponential，收到 %r" % profile)
     kt = _c.kT_volt(t_k)
     q = _c.PHYS["q"]
-    mu = _c._mun_T(mat, t_k) if kind == "n" else _c._mup_T(mat, t_k)
+    na = _fnum(spec, "na", default=0.0)
+    nd = _fnum(spec, "nd", default=0.0)
+    if na < 0 or nd < 0:
+        raise SpecError("na/nd 必须 ≥ 0")
+    mun, mup, mob_applied = _resolve_mobility(spec, key, mat, t_k, nd - na, result)
+    mu = mun if kind == "n" else mup
     d_coef = mu * kt  # 爱因斯坦：D=μ·kT/q（kt 数值即 kT/q）
     # 复核 ①：D/μ 回代 = kT/q
     back = d_coef / mu
@@ -4596,7 +4609,8 @@ def op_lifetime(spec, result):
                         "当前 s_surf=%r, w_cm=%r" % (s_surf, w_cm))
 
     kt = _c.kT_volt(t_k)
-    mu = _c._mun_T(mat, t_k) if kind == "n" else _c._mup_T(mat, t_k)
+    mun, mup, mob_applied = _resolve_mobility(spec, key, mat, t_k, nd - na, result)
+    mu = mun if kind == "n" else mup
     d_coef = mu * kt
     tau_eff = tau_bulk
     if s_f is not None:
@@ -4618,8 +4632,12 @@ def op_lifetime(spec, result):
     # 复核 ①：与 diffusion_current op 交叉（B2 表点名「与 semi:diffusion_current 一致」）
     try:
         nest = Result("diffusion_current")
-        op_diffusion_current({"kind": kind, "material": key, "T": t_k,
-                              "profile": "linear", "grad": 1.0}, nest)
+        nest_spec = {"kind": kind, "material": key, "T": t_k,
+                     "profile": "linear", "grad": 1.0, "na": na, "nd": nd}
+        for k in ("mun", "mup", "mobility_model"):
+            if spec.get(k) is not None:
+                nest_spec[k] = spec.get(k)
+        op_diffusion_current(nest_spec, nest)
         d_partner = float(nest.data.get("d_cm2_s"))
         result.check("与 diffusion_current op 交叉：D=μ·kT/q 同源一致（≤1e-12）",
                      abs(d_coef - d_partner) <= 1e-12 * max(d_coef, 1e-300),
@@ -4638,7 +4656,7 @@ def op_lifetime(spec, result):
         "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
         "mu_cm2_vs": mu, "d_cm2_s": d_coef,
         "tau_bulk_s": tau_bulk, "tau_eff_s": tau_eff, "l_diff_cm": length,
-        "l_diff_um": length * 1e4,
+        "l_diff_um": length * 1e4, "mobility_applied": mob_applied,
         "note": "1/τ_eff=1/τ_bulk+2s/w（双面表面复合）；L=√(D·τ_eff)；"
                 "tn/tp 是 SRH 体寿命（与本库 srh op 的 τ 口径一致）",
     }
@@ -4676,9 +4694,16 @@ def op_fermi_temperature(spec, result):
     t2 = spec.get("t2")
     t2_f = _fnum(spec, "t2", positive=True) if t2 is not None else None
 
-    def solve_at(temp):
-        ni = _c._ni_T(mat, temp)
-        nc = _c._nc_T(mat, temp)
+    def band_at(temp, use_ni_override=True):
+        sp = spec
+        if not use_ni_override and spec.get("ni_cm3") is not None:
+            sp = {k: v for k, v in spec.items() if k != "ni_cm3"}
+        return _resolve_band(sp, key, mat, temp)
+
+    def solve_at(temp, use_ni_override=True):
+        band = band_at(temp, use_ni_override=use_ni_override)
+        ni = band["ni"]
+        nc = band["nc"]
         kt = _c.kT_volt(temp)
         root = math.sqrt(net * net + 4.0 * ni * ni)
         if net >= 0:
@@ -4690,28 +4715,33 @@ def op_fermi_temperature(spec, result):
         ef_ei_n = kt * math.log(n0 / ni)
         ef_ei_p = -kt * math.log(p0 / ni)
         return {"ni": ni, "nc": nc, "kt": kt, "n0": n0, "p0": p0,
-                "ef_ei": ef_ei_n, "ef_ei_p": ef_ei_p}
+                "ef_ei": ef_ei_n, "ef_ei_p": ef_ei_p,
+                "ni_source": band["ni_source"]}
 
-    main = solve_at(t_k)
+    main = solve_at(t_k, use_ni_override=True)
+    if spec.get("ni_cm3") is not None:
+        result.warnings.append("题面 ni_cm3 仅用于主温度 T=%.6g K 的单点值；t2 与本征温度 T_i "
+                               "仍按默认温度曲线（Si/Ge 刘恩科 300 K 锚定 + Varshni）计算"
+                               % t_k)
     rel_ef = abs(main["ef_ei"] - main["ef_ei_p"]) / max(abs(main["ef_ei"]), 1e-300)
     result.check("EF−Ei 两路径（电子式 vs 空穴式，≤1e-9）", rel_ef <= 1e-9,
                  "电子式=%.9g vs 空穴式=%.9g eV，相对差 %.3g"
                  % (main["ef_ei"], main["ef_ei_p"], rel_ef))
     # 本征温度：二分解 ni(T)=|net|（ni 随 T 单调增）
     t_lo, t_hi = 1.0, 3000.0
-    if _c._ni_T(mat, t_hi) < abs(net):
+    if band_at(t_hi, use_ni_override=False)["ni"] < abs(net):
         result.warnings.append("到 3000 K 仍有 ni(T)<|净掺杂|=%.3g cm⁻³：本征温度超出"
                                "本库温窗，不外推" % abs(net))
         t_intrinsic = None
     else:
         for _ in range(200):
             mid = 0.5 * (t_lo + t_hi)
-            if _c._ni_T(mat, mid) < abs(net):
+            if band_at(mid, use_ni_override=False)["ni"] < abs(net):
                 t_lo = mid
             else:
                 t_hi = mid
         t_intrinsic = 0.5 * (t_lo + t_hi)
-        back = _c._ni_T(mat, t_intrinsic)
+        back = band_at(t_intrinsic, use_ni_override=False)["ni"]
         result.check("本征温度回代：ni(T_i)=|净掺杂|（≤1e-6 相对）",
                      abs(back - abs(net)) <= 1e-6 * abs(net),
                      "T_i=%.3f K，ni=%.6g vs |net|=%.6g cm⁻³" % (t_intrinsic, back, abs(net)))
@@ -4755,13 +4785,14 @@ def op_fermi_temperature(spec, result):
         "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
         "na_cm3": na, "nd_cm3": nd, "net_cm3": net,
         "ni_cm3": ni, "nc_cm3": nc, "n0_cm3": main["n0"], "p0_cm3": main["p0"],
+        "ni_source": main["ni_source"],
         "ef_minus_ei_ev": main["ef_ei"], "degenerate": degenerate,
         "t_intrinsic_k": t_intrinsic,
         "note": "EF−Ei=kT·ln(n0/ni)（Boltzmann）；本征温度 T_i：ni(T_i)=|净掺杂|；"
                 "Ei 参考能级随 T 微移未建模（Varshni 口径同 semiconductor op）",
     }
     if t2_f is not None:
-        t2d = solve_at(t2_f)
+        t2d = solve_at(t2_f, use_ni_override=False)
         out.update({"t2_k": t2_f, "ef_minus_ei_t2_ev": t2d["ef_ei"],
                     "ef_shift_ev": t2d["ef_ei"] - main["ef_ei"],
                     "ni_t2_cm3": t2d["ni"]})
@@ -4813,9 +4844,11 @@ def op_gummel(spec, result):
 
     kt = _c.kT_volt(t_k)
     q = _c.PHYS["q"]
-    ni = _c._ni_T(mat, t_k)
-    d_b = _c._mun_T(mat, t_k) * kt   # 基区少子（电子）
-    d_e = _c._mup_T(mat, t_k) * kt   # 发射区少子（空穴）
+    ni = _resolve_band(spec, key, mat, t_k)["ni"]
+    mun_b, _, mob_b = _resolve_mobility(spec, key, mat, t_k, nb, result)   # 基区少子电子（掺杂 nb）
+    _, mup_e, mob_e = _resolve_mobility(spec, key, mat, t_k, ne, None)     # 发射区少子空穴（掺杂 ne）
+    d_b = mun_b * kt
+    d_e = mup_e * kt
 
     def g_base_numeric(n_seg=2000):
         # ∫0^W N(x)/D dx，N(x)=N0+(N1−N0)x/W 线性渐变（D 取常数）
@@ -4888,6 +4921,7 @@ def op_gummel(spec, result):
         "material": "%s（%s）" % (key, mat["zh"]), "t_k": t_k,
         "ne_cm3": ne, "we_cm": we_f, "nb_cm3": nb, "wb_cm": wb_f,
         "nb1_cm3": nb1_f, "d_b_cm2_s": d_b, "d_e_cm2_s": d_e,
+        "ni_cm3": ni, "mobility_applied_base": mob_b, "mobility_applied_emitter": mob_e,
         "gummel_base_s_cm4": g_b_ana, "gummel_emitter_s_cm4": g_e,
         "beta_max": beta,
         "note": "G=N·W/D（均匀）；β=G_E/G_B（短基区/短发射区理想极限）；"

@@ -127,32 +127,59 @@ check("  └ 且含零净电流场平衡 check（E=−(kT/q)·(1/n)·dn/dx 时�
       _v.get("ok") and len(_v.get("checks", [])) >= 2
       and any("零净电流场平衡" in c["name"] and c["pass"] for c in _v.get("checks", [])))
 
-run_ok("lifetime：tn=1µs、s=100、w=0.05cm → τeff=9.96e-7s、L=59.0µm",
+run_ok("diffusion_current：题面 mun=1000 覆盖并改变 J（不再忽略迁移率）",
+       "semi", {"op": "diffusion_current", "kind": "n", "material": "Si", "T": 300,
+                "profile": "linear", "n1": 1e16, "n2": 1e15, "dx_cm": 1e-4,
+                "mun": 1000, "mobility_model": "constant"},
+       lambda d: abs(d["mu_cm2_vs"] - 1000.0) < 1e-9
+       and abs(d["j_diff_a_cm2"] + 372.77523) < 1e-4,
+       "D=μ·kT/q=25.852；J=qD·grad=-372.775 A/cm²")
+
+run_ok("lifetime：tn=1µs、s=100、w=0.05cm → τeff=9.96e-7s、L=54.59µm（Si 掺杂迁移率）",
        "semi", {"op": "lifetime", "kind": "n", "material": "Si", "T": 300, "na": 1e16,
                 "tn": 1e-6, "s_surf": 100, "w_cm": 0.05},
        lambda d: abs(d["tau_eff_s"] - 9.9601593625498e-07) < 1e-13
-       and abs(d["l_diff_um"] - 58.958591478530664) < 1e-6,
-       "L=√(D·τeff)（内核已交叉 diffusion_current 的 D）")
+       and abs(d["mu_cm2_vs"] - 1157.1485036848205) < 1e-6
+       and abs(d["l_diff_um"] - 54.58518222502569) < 1e-6
+       and d.get("mobility_applied") == "doping:Si_Caughey-Thomas(net)",
+       "μ(net=1e16)=1157.15 cm²/V·s，L=√(D·τeff)（内核已交叉 diffusion_current 的 D）")
+run_ok("lifetime：题面 mun=1000 + mobility_model=constant 覆盖生效",
+       "semi", {"op": "lifetime", "kind": "n", "material": "Si", "T": 300, "na": 1e16,
+                "tn": 1e-6, "mun": 1000, "mobility_model": "constant"},
+       lambda d: abs(d["mu_cm2_vs"] - 1000.0) < 1e-9
+       and abs(d["l_diff_um"] - 50.84486187063107) < 1e-6
+       and d.get("mobility_applied") == "constant",
+       "D=μ·kT/q=25.852 cm²/s，L=50.8449 µm（题面迁移率不再被忽略）")
 run_err("lifetime：kind 非法", "semi",
         {"op": "lifetime", "kind": "x", "tn": 1e-6, "na": 1e16}, "只支持 n / p")
 
-run_ok("fermi_temperature：nd=1e16 → EF−Ei=0.3699 eV、T_i=674.2 K",
+run_ok("fermi_temperature：nd=1e16 → ni=1.5e10、EF−Ei=0.3467 eV、T_i=627.96 K",
        "semi", {"op": "fermi_temperature", "material": "Si", "nd": 1e16, "T": 300,
                 "t2": 400},
-       lambda d: abs(d["ef_minus_ei_ev"] - 0.36986449997706006) < 1e-9
-       and abs(d["t_intrinsic_k"] - 674.208148925004) < 1e-3
+       lambda d: abs(d["ni_cm3"] - 1.5e10) < 1e-3
+       and abs(d["ef_minus_ei_ev"] - 0.3466764921058292) < 1e-9
+       and abs(d["t_intrinsic_k"] - 627.9578619979109) < 1e-3
+       and abs(d["ef_minus_ei_t2_ev"] - 0.2461564469574035) < 1e-9
        and d["ef_minus_ei_t2_ev"] < d["ef_minus_ei_ev"],
-       "T↑ → EF−Ei 向 Ei 回移（内核已交叉 fermi_dirac）")
+       "Si 刘恩科 ni 锚定 1.5e10；T↑ → EF−Ei 向 Ei 回移（内核已交叉 fermi_dirac）")
+run_ok("fermi_temperature：题面 ni_cm3=1e10 覆盖主温度点并进入 EF−Ei",
+       "semi", {"op": "fermi_temperature", "material": "Si", "nd": 1e16, "T": 300,
+                "ni_cm3": 1e10},
+       lambda d: abs(d["ni_cm3"] - 1e10) < 1e-3
+       and abs(d["ef_minus_ei_ev"] - 0.3571585759940161) < 1e-9
+       and d.get("ni_source") == "题面 ni_cm3",
+       "EF−Ei=kT·ln(n0/ni) 随题面 ni 变化（不再被忽略）")
 run_err("fermi_temperature：本征样品", "semi",
         {"op": "fermi_temperature", "material": "Si", "T": 300}, "至少一个非零")
 
 # ------------------------------------------------------------------ device
-run_ok("gummel：ne=1e19/we=1µm、nb=1e17/wb=0.5µm → β=562.5",
+run_ok("gummel：ne=1e19/we=1µm、nb=1e17/wb=0.5µm → ni=1.5e10、β=2747.42",
        "semi", {"op": "gummel", "ne": 1e19, "we_um": 1.0, "nb": 1e17, "wb_um": 0.5,
                 "material": "Si", "T": 300, "area_cm2": 1e-4, "vbe": 0.7},
-       lambda d: abs(d["beta_max"] - 562.5) < 1e-6
-       and abs(d["ic_a"] - 0.0024051960239780635) < 1e-9
-       and abs(d["ib_a"] - 4.275904042627668e-06) < 1e-12,
+       lambda d: abs(d["ni_cm3"] - 1.5e10) < 1e-3
+       and abs(d["beta_max"] - 2747.4180535557516) < 1e-6
+       and abs(d["ic_a"] - 0.008343772701031404) < 1e-9
+       and abs(d["ib_a"] - 3.0369505253242267e-06) < 1e-12,
        "IC/IB 两电流路径比值=β（内核互检）")
 run_err("gummel：缺基区宽度", "semi",
         {"op": "gummel", "ne": 1e19, "nb": 1e17, "we_um": 1.0}, "需要 we")
@@ -160,7 +187,7 @@ run_err("gummel：缺基区宽度", "semi",
 _v = run_ok("gummel：最小输入（无 vbe/area）→ ≥2 checks 全过（返单回归）",
             "semi", {"op": "gummel", "ne": 1e19, "we_um": 1.0, "nb": 1e17,
                      "wb_um": 0.5, "material": "Si", "T": 300},
-            lambda d: abs(d["beta_max"] - 562.5) < 1e-6,
+            lambda d: abs(d["beta_max"] - 2747.4180535557516) < 1e-6,
             "参考偏置 VBE=0.7V、A=1cm² 声明口径")
 check("  └ 且含 bjt_iv 交叉（β 代入 Ic=β·Ib 模型）",
       _v.get("ok") and len(_v.get("checks", [])) >= 2
